@@ -22,11 +22,12 @@
 import React, { useCallback, useRef, useState } from 'react';
 import { StyleSheet, ActivityIndicator, View, Text } from 'react-native';
 import { AnimatedPressable } from '../../components/AnimatedPressable';
-import { Control, PressScale, Radius, Space, Stroke, LetterSpacing } from '../../theme/designTokens';
+import { Control, HitSlop, PressScale, Radius, Space, Stroke, LetterSpacing } from '../../theme/designTokens';
 import { FontFamily } from '../../theme/designTokens';
 import { TypographyV2 } from '../../theme/typography.v2';
 import { useAppTheme } from '../../theme/ThemeContext';
 import { useHaptic } from '../../hooks/useHaptic';
+import { useAppTranslation } from '../../i18n/useAppTranslation';
 
 // ── Constants ────────────────────────────────────────────────────────
 
@@ -34,7 +35,6 @@ const MIN_HEIGHT = Control.row;
 const PRESS_SCALE = PressScale.tap;
 const LABEL_SIZE = TypographyV2.bodyStrong.size;
 const CONFIRM_TIMEOUT_MS = 3000;
-const CONFIRM_LABEL = 'Are you sure?';
 
 // ── Props ────────────────────────────────────────────────────────────
 
@@ -63,6 +63,7 @@ export function CreatorDestructiveButton({
   accessibilityLabel,
   testID,
 }: CreatorDestructiveButtonProps): React.ReactElement {
+  const { t } = useAppTranslation('creator');
   const { colors } = useAppTheme();
   const haptic = useHaptic();
 
@@ -121,18 +122,18 @@ export function CreatorDestructiveButton({
       onPress={handlePress}
       // `disabled` covers the real disabled state only; `loading` uses
       // disableAnimation + the onPress guard so the spinner stays
-      // full-opacity and inert, exactly as before. hitSlop 0 preserves
-      // the previous no-extra-slop contract.
+      // full-opacity and inert, exactly as before. The button draws a
+      // Control.row (48pt) box, so the derivation adds no extra slop.
       disabled={disabled}
       disableAnimation={loading}
       scaleValue={PRESS_SCALE}
       activeOpacity={1}
       hapticFeedback="none"
-      hitSlop={0}
+      hitSlop={HitSlop.around(Control.row)}
       accessibilityRole="button"
-      accessibilityLabel={accessibilityLabel ?? (confirming ? `${label} — tap again to confirm` : label)}
+      accessibilityLabel={accessibilityLabel ?? (confirming ? t('controls.confirmA11y', { label }) : label)}
       accessibilityState={{ disabled: isDisabled || undefined }}
-      accessibilityHint={confirming ? 'Tap again within 3 seconds to confirm' : undefined}
+      accessibilityHint={confirming ? t('controls.confirmHint') : undefined}
       testID={testID}
     >
       <View
@@ -159,7 +160,7 @@ export function CreatorDestructiveButton({
             ]}
             numberOfLines={1}
           >
-            {confirming ? CONFIRM_LABEL : label}
+            {confirming ? t('controls.confirmLabel') : label}
           </Text>
         )}
       </View>

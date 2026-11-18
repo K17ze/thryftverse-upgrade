@@ -12,6 +12,7 @@ import {
 } from '../recovery/draftEligibility';
 import { sortDraftsByRecency } from './draftOrdering';
 import { createStableId } from '../../../utils/createStableId';
+import { namespaceT } from '../../../i18n/i18n';
 
 const DRAFT_PREFIX = 'creator_draft_';
 const DRAFT_INDEX_KEY = 'creator_draft_index';
@@ -443,7 +444,7 @@ export class CreatorDraftService {
     return mutate(async () => {
       const raw = await AsyncStorage.getItem(DRAFT_INDEX_KEY);
       const items: DraftMeta[] = raw ? JSON.parse(raw) : [];
-      if (!items.some(item => item.id === id)) throw new Error('Draft not found');
+      if (!items.some(item => item.id === id)) throw new Error(namespaceT('creator')('drafts.error.notFound'));
       const removal: DraftRemoval = { token: createStableId('removal'), expiresAt: Date.now() + DRAFT_UNDO_WINDOW_MS };
       await AsyncStorage.setItem(`${REMOVAL_PREFIX}${id}`, JSON.stringify(removal));
       scheduleRemoval(id, removal);

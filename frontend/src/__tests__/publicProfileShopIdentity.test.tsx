@@ -256,6 +256,35 @@ describe('ProfileShopTile Depop mosaic grammar', () => {
     const renderer = renderTile({ item: videoItem });
     const pressable = findByA11yLabel(renderer, 'Open listing Denim Jacket, £24.00, video');
     expect(pressable).toHaveLength(1);
+    expect(renderer.root.findByType('CachedImage' as never).props).toMatchObject({
+      uri: 'https://img.example/poster.jpg', mediaKind: 'image',
+    });
+    act(() => renderer.unmount());
+  });
+
+  it('uses the explicit image kind when an image delivery URL ends in a video suffix', () => {
+    const imageItem = {
+      ...TILE_ITEM,
+      images: ['https://media.example/opaque.mp4'],
+      media: [{ uri: 'https://media.example/opaque.mp4', kind: 'image' }],
+    } as unknown as ListingApiItem;
+    const renderer = renderTile({ item: imageItem });
+    expect(renderer.root.findByType('CachedImage' as never).props).toMatchObject({
+      uri: 'https://media.example/opaque.mp4', mediaKind: 'image',
+    });
+    act(() => renderer.unmount());
+  });
+
+  it('keeps an opaque video source on the video path when no poster is available', () => {
+    const videoItem = {
+      ...TILE_ITEM,
+      images: ['https://media.example/opaque'],
+      media: [{ uri: 'https://media.example/opaque', kind: 'video' }],
+    } as unknown as ListingApiItem;
+    const renderer = renderTile({ item: videoItem });
+    expect(renderer.root.findByType('CachedImage' as never).props).toMatchObject({
+      uri: 'https://media.example/opaque', mediaKind: 'video',
+    });
     act(() => renderer.unmount());
   });
 });

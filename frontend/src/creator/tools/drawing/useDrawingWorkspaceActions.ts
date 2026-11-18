@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { BackHandler } from 'react-native';
-import type { DrawingDocument, Stroke } from './DrawingTypes';
+import type { DrawingDocument, Stroke } from '../../core/projectStore/composition/drawingTypes';
 
 interface Options {
   visible: boolean;

@@ -17,22 +17,29 @@
 import React, { useState, useMemo, useRef } from 'react';
 import { View, Text, StyleSheet, ViewStyle, useWindowDimensions, PanResponder, Pressable } from 'react-native';
 import { Canvas, Rect, Line, Path, Skia, LinearGradient, DashPathEffect, vec } from '@shopify/react-native-skia';
-import Svg, { Path as SvgPath, Line as SvgLine, Rect as SvgRect, Circle as SvgCircle } from 'react-native-svg';
 import { useAppTheme } from '../../theme/ThemeContext';
+import { useAppTranslation } from '../../i18n/useAppTranslation';
 import { LetterSpacing, Radius, Space } from '../../theme/designTokens'
 import { TypographyV2 } from '../../theme/typography.v2';
 import { DIRECTION_COLORS } from '../../constants/colors';
-import { withAlpha } from '../poster/shared/colorUtils';
+import { withAlpha } from '../../utils/color';
 import { AnimatedPressable } from '../AnimatedPressable';
 import { haptics } from '../../utils/haptics';
 import { formatFullCount } from '../../utils/numberFormat';
 import { readerLocale } from '../../utils/readerLocale';
-import { formatRatePercent, groupedNumber, ratePercentSpoken } from '../../utils/currency';
+import { formatRatePercent, groupedNumber } from '../../utils/currency';
+import { ChartTypeGlyph } from '../charts/chartTypeGlyphs';
+import type { ChartType } from '../charts/types';
+import { buildCandleChartSummary, candleChangeRatio, nextCandleInspectionIndex, speakFormattedPercent } from './candleChartAccessibility';
 
 export type CoOwnCandleRange = '1D' | '1W' | '1M' | '3M' | '1Y' | 'ALL';
 
-/** Chart-type switcher (Line / Candlestick / Area). Defaults to candle. */
-export type CoOwnChartType = 'line' | 'candle' | 'area';
+/** Chart-type switcher (Line / Candlestick / Area). Defaults to candle.
+ *  The chart types themselves are owned by the chart layer
+ *  (`components/charts/types.ts`), which also draws the switcher's marks. This alias
+ *  keeps the name this feature's callers already import while moving the definition to
+ *  the layer that renders it. */
+export type CoOwnChartType = ChartType;
 
 export interface CoOwnCandle {
   t: number;   // timestamp (ms)
@@ -84,6 +91,7 @@ export function CoOwnCandleChart({
   style,
 }: CoOwnCandleChartProps) {
   const { colors } = useAppTheme();
+  const { t } = useAppTranslation('coOwn');
   const { width: screenWidth } = useWindowDimensions();
   // Per spec 03_COOWN §4: chart is width-responsive.
   const [measuredWidth, setMeasuredWidth] = useState<number | null>(null);
@@ -113,7 +121,9 @@ export function CoOwnCandleChart({
   // Keep every requested range visible inside the viewport. The previous
   // fixed 8pt slot clipped 3M histories (90 candles) after the first 52.
   const candleSlot = candles.length > 0 ? chartW / candles.length : chartW;
-  const candleWidth = Math.max(2, Math.min(6, candleSlot * 0.72));
+  // Dense ranges can be narrower than 2pt per observation. Never let the
+  // visible body exceed its slot: overlap hides the actual event density.
+  const candleWidth = Math.min(6, candleSlot * 0.72);
 
   // X position for a candle index
   const xForIndex = (i: number) => {
@@ -248,14 +258,13 @@ export function CoOwnCandleChart({
   // period high/low, last close, direction, and total volume. No
   // fabricated values; when there are no candles it says so.
   const textualSummary = useMemo(() => {
-    if (candles.length === 0) return 'No candle data available for this range.';
+    if (candles.length === 0) return buildCandleChartSummary(null, t);
     const first = candles[0];
     const last = candles[candles.length - 1];
     const change = last.c - first.o;
-    const changePct = first.o > 0 ? (change / first.o) * 100 : 0;
-    const direction = change >= 0 ? 'up' : 'down';
+    const changeRatio = candleChangeRatio(first.o, last.c);
+    const direction = change > 0 ? 'up' : change < 0 ? 'down' : 'unchanged';
     const totalVolume = candles.reduce((sum, c) => sum + c.v, 0);
-    const agePart = lastAgeSeconds != null ? `, last trade ${formatAge(lastAgeSeconds)}` : '';
     /* Said and drawn are the same numbers: this sentence is the fallback for the canvas, and every quote
      * in it is written the way it is written on the axis, the tag and the crosshair. Volume already went
      * through formatFullCount; the prices had not, so a screen reader heard "1234567.89" while the axis
@@ -265,8 +274,24 @@ export function CoOwnCandleChart({
     const highText = groupedNumber(maxPrice, 2);
     const lowText = groupedNumber(minPrice, 2);
     const closeText = groupedNumber(last.c, 2);
-    return `GBP ${range} chart: ${candles.length} candles, opened ${openedText}, high ${highText}, low ${lowText}, last close ${closeText}, ${direction} ${ratePercentSpoken(formatRatePercent(changePct / 100, 1))}, volume ${formatFullCount(totalVolume)}${agePart}.`;
-  }, [candles, range, lastAgeSeconds, minPrice, maxPrice]);
+    const changeDescription = changeRatio === null
+      ? t('chart.summary.changeUnavailable')
+      : t('chart.summary.change', {
+          direction: t(`chart.summary.direction.${direction}`),
+          percent: spokenRatePercent(changeRatio, t),
+        });
+    return buildCandleChartSummary({
+      range: t(`chart.range.${range}`),
+      count: candles.length,
+      opened: openedText,
+      high: highText,
+      low: lowText,
+      close: closeText,
+      change: changeDescription,
+      volume: formatFullCount(totalVolume),
+      age: lastAgeSeconds != null ? formatAge(lastAgeSeconds, t) : undefined,
+    }, t);
+  }, [candles, range, lastAgeSeconds, minPrice, maxPrice, t]);
 
   const handleRangeChange = (r: CoOwnCandleRange) => {
     setCrosshairIndex(null);
@@ -289,7 +314,7 @@ export function CoOwnCandleChart({
         </Text>
         <View style={styles.emptyWrap}>
           <Text style={[styles.emptyText, { color: colors.textMuted }]}>
-            {emptyStateTitle ?? 'No trades in this range'}
+            {emptyStateTitle ?? t('chart.empty.title')}
           </Text>
           {emptyStateBody ? (
             <Text style={[styles.emptySubtext, { color: colors.textSecondary }]}>
@@ -297,7 +322,7 @@ export function CoOwnCandleChart({
             </Text>
           ) : (
             <Text style={[styles.emptySubtext, { color: colors.textSecondary }]}>
-              No settled trades are available. Try another range.
+              {t('chart.empty.body')}
             </Text>
           )}
         </View>
@@ -306,6 +331,7 @@ export function CoOwnCandleChart({
           activeRange={range}
           onRangeChange={handleRangeChange}
           colors={colors}
+          t={t}
         />
       </View>
     );
@@ -316,10 +342,13 @@ export function CoOwnCandleChart({
    * both as the tag on the price axis and as the value in the Last row. Each is formatted once, in the
    * reader's grouping, and shared - the same rule the order book and the depth chart follow. Volume is
    * written the way the drawn volume line writes it, through the app's count formatter, rather than raw. */
-  const crosshairCandle = crosshairIndex != null ? candles[crosshairIndex] ?? null : null;
+  const inspectionIndex = crosshairIndex == null
+    ? null
+    : Math.min(crosshairIndex, candles.length - 1);
+  const crosshairCandle = inspectionIndex != null ? candles[inspectionIndex] ?? null : null;
   const crosshairQuotes = crosshairCandle
     ? {
-        stamp: formatCandleTimestamp(crosshairCandle.t),
+        stamp: formatCandleTimestamp(crosshairCandle.t, t('chart.unknownTime')),
         open: groupedNumber(crosshairCandle.o, 2),
         high: groupedNumber(crosshairCandle.h, 2),
         low: groupedNumber(crosshairCandle.l, 2),
@@ -350,6 +379,7 @@ export function CoOwnCandleChart({
           activeRange={range}
           onRangeChange={handleRangeChange}
           colors={colors}
+          t={t}
         />
         {onChartTypeChange && (
           <ChartTypeSegments
@@ -359,6 +389,7 @@ export function CoOwnCandleChart({
               haptics.selection();
             }}
             colors={colors}
+            t={t}
           />
         )}
       </View>
@@ -484,10 +515,10 @@ export function CoOwnCandleChart({
             )}
 
             {/* Crosshair — vertical line at selected candle */}
-            {crosshairIndex != null && candles[crosshairIndex] && (
+            {inspectionIndex != null && candles[inspectionIndex] && (
               <Line
-                p1={{ x: xForIndex(crosshairIndex) + candleWidth / 2, y: 0 }}
-                p2={{ x: xForIndex(crosshairIndex) + candleWidth / 2, y: showVolume ? CHART_HEIGHT : chartH }}
+                p1={{ x: xForIndex(inspectionIndex) + candleWidth / 2, y: 0 }}
+                p2={{ x: xForIndex(inspectionIndex) + candleWidth / 2, y: showVolume ? CHART_HEIGHT : chartH }}
                 color={colors.textMuted}
                 strokeWidth={0.5}
               />
@@ -509,8 +540,40 @@ export function CoOwnCandleChart({
             }}
             {...panResponder.panHandlers}
             accessibilityRole="adjustable"
-            accessibilityLabel="Price chart. Tap or drag to inspect candle values."
-            accessibilityHint="Tap or drag your finger across the chart to see open, high, low, close and volume for each candle."
+            accessibilityLabel={crosshairQuotes
+              ? t('chart.crosshair.selected', {
+                  stamp: crosshairQuotes.stamp,
+                  open: crosshairQuotes.open,
+                  high: crosshairQuotes.high,
+                  low: crosshairQuotes.low,
+                  close: crosshairQuotes.close,
+                  volume: showVolume ? t('chart.crosshair.volume', { volume: crosshairQuotes.volume }) : '',
+                })
+              : t('chart.crosshair.unselected')}
+            accessibilityHint={t('chart.crosshair.hint')}
+            accessibilityActions={[
+              { name: 'decrement', label: t('chart.crosshair.previous') },
+              { name: 'increment', label: t('chart.crosshair.next') },
+            ]}
+            accessibilityValue={{
+              min: 1,
+              max: candles.length,
+              now: inspectionIndex == null ? undefined : inspectionIndex + 1,
+              text: inspectionIndex == null
+                ? t('chart.crosshair.noneAvailable', { count: candles.length })
+                : t('chart.crosshair.position', { current: inspectionIndex + 1, count: candles.length }),
+            }}
+            onAccessibilityAction={(event) => {
+              const nextIndex = nextCandleInspectionIndex(
+                inspectionIndex,
+                candles.length,
+                event.nativeEvent.actionName,
+              );
+              if (nextIndex !== inspectionIndex) {
+                setCrosshairIndex(nextIndex);
+                haptics.selection();
+              }
+            }}
           />
         </View>
       </View>
@@ -531,8 +594,11 @@ export function CoOwnCandleChart({
       {crosshairQuotes != null && (
         <View
           style={[styles.crosshairInfo, { borderColor: colors.border }]}
-          accessibilityRole="text"
-          accessibilityLabel={`Candle ${crosshairQuotes.stamp}. Open ${crosshairQuotes.open}, high ${crosshairQuotes.high}, low ${crosshairQuotes.low}, close ${crosshairQuotes.close}${showVolume ? `, volume ${crosshairQuotes.volume}` : ''}.`}
+          // The adjustable chart control already announces these selected
+          // values. Keep this visual readout out of the tree to avoid a
+          // duplicate OHLCV announcement after the control.
+          accessibilityElementsHidden
+          importantForAccessibility="no-hide-descendants"
         >
           <Text style={[styles.crosshairLabel, { color: colors.textMuted }]} numberOfLines={2}>
             {crosshairQuotes.stamp} · O {crosshairQuotes.open} · H {crosshairQuotes.high} · L {crosshairQuotes.low} · C {crosshairQuotes.close}
@@ -548,13 +614,13 @@ export function CoOwnCandleChart({
       {/* Last price line */}
       {lastPrice != null && (
         <View style={styles.lastPriceRow}>
-          <Text style={[styles.lastPriceLabel, { color: colors.textMuted }]}>Last</Text>
+          <Text style={[styles.lastPriceLabel, { color: colors.textMuted }]}>{t('chart.lastPrice')}</Text>
           <Text style={[styles.lastPriceValue, { color: colors.textPrimary }]}>
             {lastPriceText}
           </Text>
           {lastAgeSeconds != null && (
             <Text style={[styles.lastPriceAge, { color: colors.textMuted }]}>
-              · {formatAge(lastAgeSeconds)}
+              · {formatAge(lastAgeSeconds, t)}
             </Text>
           )}
         </View>
@@ -569,11 +635,13 @@ function RangeChips({
   activeRange,
   onRangeChange,
   colors,
+  t,
 }: {
   ranges: CoOwnCandleRange[];
   activeRange: CoOwnCandleRange;
   onRangeChange: (r: CoOwnCandleRange) => void;
   colors: ReturnType<typeof useAppTheme>['colors'];
+  t: (key: string, options?: Record<string, string | number>) => string;
 }) {
   return (
     <View style={styles.rangeRow}>
@@ -591,7 +659,7 @@ function RangeChips({
             activeOpacity={0.8}
             scaleValue={0.97}
             accessibilityRole="button"
-            accessibilityLabel={`Candle chart range: ${r}`}
+            accessibilityLabel={t('chart.rangeA11y', { range: t(`chart.range.${r}`) })}
             accessibilityState={{ selected: isActive }}
           >
             <Text
@@ -610,94 +678,38 @@ function RangeChips({
   );
 }
 
-const CHART_TYPE_SEGMENTS: { value: CoOwnChartType; label: string }[] = [
-  { value: 'line', label: 'Line' },
-  { value: 'candle', label: 'Candlestick' },
-  { value: 'area', label: 'Area' },
-];
+const CHART_TYPE_SEGMENTS: CoOwnChartType[] = ['line', 'candle', 'area'];
 
-/** Line-chart glyph — rising polyline with a terminal point marker. */
-function LineGlyph({ color }: { color: string }) {
-  return (
-    <Svg width={16} height={16} viewBox="0 0 16 16">
-      <SvgPath
-        d="M2.5 11.5 L6 7.5 L9.5 9.5 L13 4"
-        stroke={color}
-        strokeWidth={1.6}
-        strokeLinecap="round"
-        strokeLinejoin="round"
-        fill="none"
-      />
-      <SvgCircle cx={13} cy={4} r={1.5} fill={color} />
-    </Svg>
-  );
-}
-
-/** Candlestick glyph — two OHLC marks (wick + body), the trading primitive. */
-function CandleGlyph({ color }: { color: string }) {
-  return (
-    <Svg width={16} height={16} viewBox="0 0 16 16">
-      <SvgLine x1={5} y1={2} x2={5} y2={14} stroke={color} strokeWidth={1.2} strokeLinecap="round" />
-      <SvgRect x={3.6} y={4.6} width={2.8} height={5} rx={0.5} fill={color} />
-      <SvgLine x1={11} y1={3} x2={11} y2={13.5} stroke={color} strokeWidth={1.2} strokeLinecap="round" />
-      <SvgRect x={9.6} y={6.5} width={2.8} height={4} rx={0.5} fill={color} />
-    </Svg>
-  );
-}
-
-/** Area-chart glyph — the line path filled down to the baseline. */
-function AreaGlyph({ color }: { color: string }) {
-  return (
-    <Svg width={16} height={16} viewBox="0 0 16 16">
-      <SvgPath
-        d="M2 12 L6 7.5 L9.5 9.5 L13.5 4.5 L13.5 14 L2 14 Z"
-        fill={color}
-        opacity={0.28}
-      />
-      <SvgPath
-        d="M2 12 L6 7.5 L9.5 9.5 L13.5 4.5"
-        stroke={color}
-        strokeWidth={1.6}
-        strokeLinecap="round"
-        strokeLinejoin="round"
-        fill="none"
-      />
-    </Svg>
-  );
-}
-
-const CHART_TYPE_GLYPHS: Record<CoOwnChartType, (color: string) => React.ReactElement> = {
-  line: (color) => <LineGlyph color={color} />,
-  candle: (color) => <CandleGlyph color={color} />,
-  area: (color) => <AreaGlyph color={color} />,
-};
-
-/** Visible chart-type segmented control — line / candle / area glyphs in a
+/** Visible chart-type segmented control — line / candle / area marks in a
  *  single bordered group. Broker convention (Binance, Coinbase Advanced,
  *  TradingView mobile): the chart-type switcher is always visible in the
- *  chart header and communicates the active type by glyph, not a generic
- *  settings icon. One tap switches; no menu. */
+ *  chart header and communicates the active type by mark, not a generic
+ *  settings icon. One tap switches; no menu. The marks come from the chart
+ *  layer (`components/charts/chartTypeGlyphs.tsx`), which is also where the
+ *  chart types are defined. */
 function ChartTypeSegments({
   chartType,
   onChartTypeChange,
   colors,
+  t,
 }: {
   chartType: CoOwnChartType;
   onChartTypeChange: (t: CoOwnChartType) => void;
   colors: ReturnType<typeof useAppTheme>['colors'];
+  t: (key: string, options?: Record<string, string | number>) => string;
 }) {
   return (
     <View
       style={[styles.typeSegments, { borderColor: colors.border }]}
       accessibilityRole="tablist"
-      accessibilityLabel="Chart type"
+      accessibilityLabel={t('chart.typeLabel')}
     >
-      {CHART_TYPE_SEGMENTS.map((opt, i) => {
-        const isActive = opt.value === chartType;
+      {CHART_TYPE_SEGMENTS.map((type, i) => {
+        const isActive = type === chartType;
         return (
           <Pressable
-            key={opt.value}
-            onPress={() => onChartTypeChange(opt.value)}
+            key={type}
+            onPress={() => onChartTypeChange(type)}
             hitSlop={{ top: 8, bottom: 8, left: 6, right: 6 }}
             style={[
               styles.typeSegment,
@@ -705,10 +717,14 @@ function ChartTypeSegments({
               isActive && { backgroundColor: colors.brandSubtle },
             ]}
             accessibilityRole="tab"
-            accessibilityLabel={`Chart type: ${opt.label}`}
+            accessibilityLabel={t('chart.typeA11y', { type: t(`chart.type.${type}`) })}
             accessibilityState={{ selected: isActive }}
           >
-            {CHART_TYPE_GLYPHS[opt.value](isActive ? colors.brand : colors.textSecondary)}
+            <ChartTypeGlyph
+              type={type}
+              color={isActive ? colors.brand : colors.textSecondary}
+              decorative
+            />
           </Pressable>
         );
       })}
@@ -717,19 +733,26 @@ function ChartTypeSegments({
 }
 
 /** Format age in seconds to a human-readable string. */
-function formatAge(ageSeconds: number): string {
-  if (ageSeconds < 60) return 'just now';
+function formatAge(ageSeconds: number, t: (key: string, options?: Record<string, string | number>) => string): string {
+  if (ageSeconds < 60) return t('chart.age.now');
   const mins = Math.floor(ageSeconds / 60);
-  if (mins < 60) return `${mins}m ago`;
+  if (mins < 60) return t('chart.age.minutes', { count: mins });
   const hours = Math.floor(mins / 60);
-  if (hours < 24) return `${hours}h ago`;
+  if (hours < 24) return t('chart.age.hours', { count: hours });
   const days = Math.floor(hours / 24);
-  return `${days}d ago`;
+  return t('chart.age.days', { count: days });
 }
 
-function formatCandleTimestamp(timestampMs: number): string {
+function spokenRatePercent(
+  ratio: number,
+  t: (key: string) => string,
+): string {
+  return speakFormattedPercent(formatRatePercent(ratio, 1), t('chart.summary.percentWord'));
+}
+
+function formatCandleTimestamp(timestampMs: number, unknownTime: string): string {
   const date = new Date(timestampMs);
-  if (!Number.isFinite(date.getTime())) return 'Unknown time';
+  if (!Number.isFinite(date.getTime())) return unknownTime;
   return date.toLocaleString(readerLocale(), {
     day: '2-digit',
     month: 'short',

@@ -6,7 +6,7 @@ import { useAppTheme } from '../../theme/ThemeContext';
 import { PackageContents } from './PackageContents';
 import { EtaBanner } from './EtaBanner';
 import { OrderTrackingTimeline, type TimelineEntry } from './OrderTrackingTimeline';
-import { t } from '../../i18n';
+import { useAppTranslation } from '../../i18n/useAppTranslation';
 import {
   orderDetailScreenStyles as styles,
   createOrderDetailThemedStyles } from './orderDetailScreenStyles';
@@ -52,6 +52,7 @@ export function OrderTrackingSection({
   entries,
   warningText }: OrderTrackingSectionProps) {
   const { colors } = useAppTheme();
+  const { t } = useAppTranslation('orders');
   const themed = useMemo(() => createOrderDetailThemedStyles(colors), [colors]);
 
   return (
@@ -61,7 +62,7 @@ export function OrderTrackingSection({
     >
       {/* Package contents — compact row so buyer can see WHAT is in the parcel */}
       <View style={styles.packageContentsWrap}>
-        <Text style={[styles.packageContentsLabel, themed.detailLabel]}>Package contents</Text>
+        <Text style={[styles.packageContentsLabel, themed.detailLabel]}>{t('tracking.packageContents')}</Text>
         <PackageContents
           title={packageTitle}
           imageUrl={packageImageUrl}
@@ -89,7 +90,7 @@ export function OrderTrackingSection({
         <View style={[styles.staleBanner, themed.staleBanner]}>
           <AppIcon concept="pending" size="sm" color="warningText" decorative />
           <Text style={[styles.staleText, themed.staleText]}>
-            {t('orderDetail.tracking.staleWarning')}
+            {t('tracking.staleWarning')}
           </Text>
         </View>
       ) : null}

@@ -17,8 +17,8 @@ vi.mock('react-native', async () => {
   const React = await import('react');
   const surface = await import('../../../__tests__/reactNativeTestSurface');
   const createMock = (name: string) =>
-    (React as any).forwardRef((props: any, ref: any) =>
-      (React as any).createElement(name, { ref, ...props }));
+    React.forwardRef<unknown, Record<string, unknown>>((props, ref) =>
+      React.createElement(name, { ref, ...props }));
   return { ...surface, Image: createMock('Image') };
 });
 
@@ -30,6 +30,11 @@ const colors = {
   scrimTextTertiary: 'rgba(255,255,255,0.5)',
   mediaOverlayScrim: 'rgba(0,0,0,0.45)', shadow: '#000000',
 };
+// The tray's thumbs are AnimatedPressable controls, whose press primitive reads the app
+// accessibility preferences through `useReducedMotion`. This file measures selection and
+// removal, not motion, so the preference is stubbed to the reduced branch — the treatment
+// `creator/shared/sheetBehaviour.test.tsx:83` gives its sheet.
+vi.mock('../../../hooks/useReducedMotion', () => ({ useReducedMotion: () => true }));
 vi.mock('../../../theme/ThemeContext', () => ({
   useAppTheme: () => ({ colors, isDark: false }),
 }));

@@ -13,7 +13,6 @@ import { Control, Radius, Space } from '../theme/designTokens';
 import { AppIcon } from '../components/common/AppIcon';
 import { TypographyV2 } from '../theme/typography.v2';
 import { useScreenCaptureProtection } from '../platform/screenCapture';
-import { useToast } from '../context/ToastContext';
 import { useAppTranslation } from '../i18n/useAppTranslation';
 import { readerLocale } from '../utils/readerLocale';
 
@@ -57,7 +56,6 @@ export default function BalanceHistoryScreen({ navigation }: Props) {
   useScreenCaptureProtection();
   const { colors } = useAppTheme();
   const { t } = useAppTranslation('stateCopy');
-  const { show } = useToast();
   const styles = useMemo(() => createStyles(colors), [colors]);
   const { formatFromFiat } = useFormattedPrice();
   const currentUser = useStore((state) => state.currentUser);
@@ -66,6 +64,11 @@ export default function BalanceHistoryScreen({ navigation }: Props) {
   const [isLoading, setIsLoading] = useState(true);
   const [isError, setIsError] = useState(false);
   const [isLoadingMore, setIsLoadingMore] = useState(false);
+  // A failed page keeps `hasMore` and surfaces its own inline retry — the
+  // same recovery grammar as WalletTransactionHistory. Clearing `hasMore`
+  // here used to strand older pages behind a "Pull to retry" toast on a
+  // screen that has no pull-to-refresh: a failure with no recovery.
+  const [pageError, setPageError] = useState(false);
   const [hasMore, setHasMore] = useState(true);
   const [offset, setOffset] = useState(0);
 
@@ -76,6 +79,7 @@ export default function BalanceHistoryScreen({ navigation }: Props) {
     }
     setIsLoading(true);
     setIsError(false);
+    setPageError(false);
     setOffset(0);
     setHasMore(true);
     try {
@@ -99,6 +103,7 @@ export default function BalanceHistoryScreen({ navigation }: Props) {
       }
       setIsLoading(true);
       setIsError(false);
+      setPageError(false);
       try {
         const result = await listUserTransactions(currentUser.id, PAGE_SIZE, 0);
         if (!cancelled) {
@@ -128,8 +133,10 @@ export default function BalanceHistoryScreen({ navigation }: Props) {
       setOffset(nextOffset);
       setHasMore(result.items.length >= PAGE_SIZE);
     } catch {
-      setHasMore(false);
-      show('Could not load more transactions. Pull to retry.', 'error');
+      // Keep `hasMore` and the loaded pages intact; surface an inline retry
+      // footer instead of stranding older activity behind a toast that tells
+      // the user to pull-to-refresh a screen that has no pull-to-refresh.
+      setPageError(true);
     } finally {
       setIsLoadingMore(false);
     }
@@ -215,7 +222,21 @@ export default function BalanceHistoryScreen({ navigation }: Props) {
                 {idx < transactions.length - 1 && <View style={styles.separator} />}
               </View>
             ))}
-            {hasMore && (
+            {hasMore && pageError ? (
+              // Recovery grammar mirrors WalletTransactionHistory: a failed
+              // page keeps `hasMore` and offers an inline retry in the same
+              // footer slot, never a dead-end toast.
+              <Pressable
+                style={({ pressed }) => [styles.loadMoreBtn, pressed && styles.loadMoreBtnPressed]}
+                onPress={() => { setPageError(false); void handleLoadMore(); }}
+                accessibilityRole="button"
+                accessibilityLabel={t('commerce:wallet.history.loadMoreRetryA11y')}
+              >
+                <Text style={[styles.loadMoreText, { color: colors.textPrimary }]}>
+                  {t('commerce:wallet.history.loadMoreRetry')}
+                </Text>
+              </Pressable>
+            ) : hasMore ? (
               <Pressable
                 style={({ pressed }) => [styles.loadMoreBtn, pressed && styles.loadMoreBtnPressed]}
                 onPress={() => void handleLoadMore()}
@@ -229,7 +250,7 @@ export default function BalanceHistoryScreen({ navigation }: Props) {
                   <Text style={styles.loadMoreText}>Load more</Text>
                 )}
               </Pressable>
-            )}
+            ) : null}
           </View>
         </>
       )}

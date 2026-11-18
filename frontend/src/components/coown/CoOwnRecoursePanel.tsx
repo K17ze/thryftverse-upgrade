@@ -238,7 +238,7 @@ export function CoOwnRecoursePanel({
           accessibilityRole="button"
           accessibilityLabel="Respond to verification request"
         >
-          <AppIcon name="shieldCheck" size="sm" color="warningText" decorative />
+          <AppIcon name="protection" variant="filled" size="sm" color="warningText" decorative />
           <Text style={[styles.demandButtonText, { color: colors.warningText }]}>
             Respond to verification ({activeVerificationDemands} pending)
           </Text>

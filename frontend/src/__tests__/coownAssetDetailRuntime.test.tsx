@@ -87,11 +87,23 @@ vi.mock('../services/marketApi', async (importOriginal) => {
 
 // ── Coown barrel mock: the barrel transitively pulls Skia. The sections
 // consume exactly these three exports; chart and ladder become stubs. ──
-const candleChartRenderProps: { current: Array<{ candles: unknown[]; range: string; showVolume: boolean }> } = { current: [] };
+const candleChartRenderProps: { current: Array<{
+  candles: unknown[];
+  range: string;
+  showVolume: boolean;
+  emptyStateTitle?: string;
+  emptyStateBody?: string;
+}> } = { current: [] };
 vi.mock('../components/coown', () => {
   const React = require('react');
   return {
-    CoOwnCandleChart: (props: { candles: unknown[]; range: string; showVolume: boolean }) => {
+    CoOwnCandleChart: (props: {
+      candles: unknown[];
+      range: string;
+      showVolume: boolean;
+      emptyStateTitle?: string;
+      emptyStateBody?: string;
+    }) => {
       candleChartRenderProps.current.push(props);
       return React.createElement('CoOwnCandleChartStub', { candlesJson: JSON.stringify(props.candles) });
     },
@@ -430,6 +442,10 @@ describe('AssetOverviewSection — ranged price history', () => {
     const renderer = renderOverview({ candleRange: '1W', candleData: embedded });
     await act(async () => {});
     expect(lastChartCandles()).toEqual([]);
+    expect(candleChartRenderProps.current.at(-1)).toMatchObject({
+      emptyStateTitle: 'No execution history yet',
+      emptyStateBody: expect.stringContaining('No settled trades'),
+    });
     expect(hasText(renderer, 'Saved history')).toBe(false);
   });
 
@@ -449,6 +465,52 @@ describe('AssetOverviewSection — ranged price history', () => {
     expect(lastChartCandles()![0].o).toBe(12.5);
     expect(hasText(renderer, 'Saved history')).toBe(false);
     expect(hasText(renderer, 'Retry price history')).toBe(false);
+  });
+
+  it('shows loading copy while requested history is pending instead of claiming no settled trades', async () => {
+    fetchCoOwnPriceHistory.mockReturnValue(new Promise(() => {}));
+    const renderer = renderOverview({ candleRange: '1M' });
+    const chartProps = candleChartRenderProps.current.at(-1);
+    expect(chartProps).toMatchObject({
+      emptyStateTitle: 'Loading price history…',
+      emptyStateBody: 'Fetching price history for this period…',
+    });
+    expect(chartProps?.emptyStateBody).not.toContain('No settled trades');
+    act(() => renderer.unmount());
+  });
+
+  it('shows recovery after a stalled history request times out, then clears it on successful retry', async () => {
+    vi.useFakeTimers();
+    let renderer: TestRenderer.ReactTestRenderer | null = null;
+    try {
+      fetchCoOwnPriceHistory.mockReturnValueOnce(new Promise(() => {}));
+      renderer = renderOverview({ candleRange: '1M' });
+      expect(fetchCoOwnPriceHistory).toHaveBeenCalledTimes(1);
+
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(10_000);
+      });
+
+      expect(candleChartRenderProps.current.at(-1)).toMatchObject({
+        emptyStateTitle: 'Price history unavailable',
+        emptyStateBody: 'Could not load price history for this range.',
+      });
+      const retry = renderer.root.findAll(node =>
+        node.props.accessibilityLabel === 'Retry price history'
+        && typeof node.props.onPress === 'function')[0];
+      expect(retry).toBeDefined();
+
+      fetchCoOwnPriceHistory.mockResolvedValueOnce({ interval: '1d', candles: [makePriceCandle()] });
+      await act(async () => retry.props.onPress());
+
+      expect(fetchCoOwnPriceHistory).toHaveBeenCalledTimes(2);
+      expect(lastChartCandles()?.[0].o).toBe(12.5);
+      expect(candleChartRenderProps.current.at(-1)?.emptyStateTitle).not.toBe('Price history unavailable');
+      expect(hasText(renderer, 'Retry price history')).toBe(false);
+    } finally {
+      if (renderer) act(() => renderer!.unmount());
+      vi.useRealTimers();
+    }
   });
 
   it('never renders the previous range history under a new range while loading', async () => {
@@ -483,6 +545,47 @@ describe('AssetOverviewSection — ranged price history', () => {
     expect(lastRender).toBeDefined();
     expect(lastRender!.range).toBe('1D');
     expect(lastRender!.candles).toHaveLength(0);
+  });
+
+  it('never shows another asset’s history under the same range', async () => {
+    fetchCoOwnPriceHistory.mockResolvedValueOnce({
+      interval: '1d',
+      candles: [makePriceCandle({ openGbpMinor: 9900 })],
+    });
+    const renderer = renderOverview({ candleRange: '1M' });
+    await act(async () => {});
+    expect(lastChartCandles()![0].o).toBe(99);
+    fetchCoOwnPriceHistory.mockReturnValue(new Promise(() => {}));
+    const priorRenders = candleChartRenderProps.current.length;
+    await act(async () => {
+      renderer.update(React.createElement(AssetOverviewSection, {
+        asset: makeAsset({ id: 'asset-2' }), candleData: [], candleRange: '1M',
+        onCandleRangeChange: noop, showVolume: false, lastExecutionPriceGbp: null,
+        appraisedValuePerUnitGbp: null, referenceVsAppraisalPct: null,
+        onOpenDossier: noop, lifecycleState: 'secondaryTrading',
+      }));
+    });
+    expect(candleChartRenderProps.current.slice(priorRenders).every((props) =>
+      Array.isArray(props.candles) && props.candles.length === 0)).toBe(true);
+    act(() => renderer.unmount());
+  });
+
+  it('does not assert a legal vehicle when the asset does not provide one', async () => {
+    fetchCoOwnPriceHistory.mockResolvedValue({ interval: '4h', candles: [] });
+    const renderer = renderOverview({ asset: makeAsset({ legalVehicleName: null, legalVehicleType: null }) });
+    await act(async () => {});
+    expect(hasText(renderer, 'Ownership details have not been provided.')).toBe(true);
+    expect(hasText(renderer, 'single-asset vehicle')).toBe(false);
+    act(() => renderer.unmount());
+  });
+
+  it('respects an explicit no-vehicle declaration even if a name is also supplied', async () => {
+    fetchCoOwnPriceHistory.mockResolvedValue({ interval: '4h', candles: [] });
+    const renderer = renderOverview({ asset: makeAsset({ legalVehicleName: 'Historic name', legalVehicleType: 'none' }) });
+    await act(async () => {});
+    expect(hasText(renderer, 'No separate legal vehicle has been declared.')).toBe(true);
+    expect(hasText(renderer, 'units of Historic name')).toBe(false);
+    act(() => renderer.unmount());
   });
 });
 

@@ -1,6 +1,6 @@
 import React from 'react';
 import { describe, it, expect } from 'vitest';
-import TestRenderer, { act } from 'react-test-renderer';
+import TestRenderer, { act, type ReactTestRenderer } from 'react-test-renderer';
 import { STROKE_WIDTH, DASH_LINECAP } from '../glyphShared';
 import * as arrangementGlyphs from '../arrangementGlyphs';
 import * as editingGlyphs from '../editingGlyphs';
@@ -277,12 +277,14 @@ const renderGlyph = (
   Glyph: (props: { selected: boolean }) => React.ReactElement,
   selected: boolean,
 ): RenderedElement[] => {
-  let renderer: any;
+  let renderer: ReactTestRenderer;
   act(() => {
     renderer = TestRenderer.create(<Glyph selected={selected} />);
   });
+  // Host-element lookups are cast `as never`: react-test-renderer types that
+  // parameter as a component ElementType, not as a string tag name.
   return ['Path', 'Rect', 'Circle', 'Line', 'Ellipse', 'Polygon', 'Polyline'].flatMap((type) =>
-    renderer.root.findAllByType(type).map((el: any) => ({ type, props: el.props })),
+    renderer.root.findAllByType(type as never).map((el) => ({ type, props: el.props })),
   );
 };
 

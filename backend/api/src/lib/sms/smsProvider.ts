@@ -35,6 +35,25 @@ export interface SmsProvider {
   send(message: SmsMessage): Promise<SmsResult>;
 }
 
+/**
+ * Provider error bodies can echo the recipient number back (e.g. Twilio
+ * 21211 "Invalid 'To' Phone Number: +…"). `SmsResult.error` is logged by
+ * callers through fields the shared pino redact list does not cover, so
+ * strip the recipient — and its digits-only form — before the error
+ * propagates (audit: SMS PII in logs).
+ */
+function redactRecipientFromProviderError(text: string, recipient: string): string {
+  let safe = text;
+  if (recipient.length >= 8) {
+    safe = safe.split(recipient).join('[recipient]');
+  }
+  const digitsOnly = recipient.replace(/\D/g, '');
+  if (digitsOnly.length >= 8) {
+    safe = safe.split(digitsOnly).join('[recipient]');
+  }
+  return safe.slice(0, 500);
+}
+
 // ── Log provider (development only) ──────────────────────────────────
 
 export class LogSmsProvider implements SmsProvider {
@@ -61,13 +80,12 @@ export class LogSmsProvider implements SmsProvider {
     }
 
     // Dev/test-only full-content log so developers can read the
-    // code/OTP. Unreachable in staging/production — the branch above
-    // returns first, so recipient numbers and message bodies never
-    // reach shared log sinks.
-    logger.info(
-      { to: message.to, body: message.body },
-      'sms.provider.log_send',
-    );
+    // code/OTP. Logged as the message string because the shared pino
+    // redact list censors `*.body` object fields — an object field
+    // would render the OTP unreadable. Unreachable in staging/production
+    // — the branch above returns first, so recipient numbers and message
+    // bodies never reach shared log sinks.
+    logger.info(`sms.provider.log_send to=${message.to} body=${message.body}`);
     return {
       success: true,
       messageId: `log_${Date.now()}`,
@@ -135,7 +153,7 @@ export class TwilioSmsProvider implements SmsProvider {
         const errorText = await response.text();
         return {
           success: false,
-          error: `Twilio API error ${response.status}: ${errorText}`,
+          error: `Twilio API error ${response.status}: ${redactRecipientFromProviderError(errorText, message.to)}`,
           provider: 'twilio',
         };
       }
@@ -144,7 +162,7 @@ export class TwilioSmsProvider implements SmsProvider {
       if (data.error_code) {
         return {
           success: false,
-          error: `Twilio error ${data.error_code}: ${data.error_message}`,
+          error: `Twilio error ${data.error_code}: ${redactRecipientFromProviderError(data.error_message ?? '', message.to)}`,
           provider: 'twilio',
         };
       }

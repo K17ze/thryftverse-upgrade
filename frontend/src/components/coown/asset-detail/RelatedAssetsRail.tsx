@@ -5,16 +5,18 @@
  * state. No card chrome per item — flat canvas, spacing, and press
  * feedback carry the structure.
  *
- * State coverage: loading (heading + spinner), empty (hidden — caller
- * omits the rail), error (hidden — discovery enhancement), populated.
+ * State coverage: loading (heading + rail skeleton), empty (hidden —
+ * caller omits the rail), error (hidden — discovery enhancement),
+ * populated.
  */
 import React from 'react';
-import { View, Text, StyleSheet, ScrollView, Pressable, ActivityIndicator } from 'react-native';
+import { View, Text, StyleSheet, ScrollView, Pressable } from 'react-native';
 import { useAppTheme } from '../../../theme/ThemeContext';
 import { Space, Radius } from '../../../theme/designTokens';
 import { TypographyV2 } from '../../../theme/typography.v2';
 import { FontFamily } from '../../../theme/fontFamily';
 import { CachedImage } from '../../CachedImage';
+import { CoOwnRelatedAssetsRailSkeleton } from '../CoOwnSkeletons';
 import { formatCoOwnIze } from '../../../utils/currency';
 import type { MarketCoOwnAsset } from '../../../services/marketApi';
 
@@ -41,9 +43,7 @@ export function RelatedAssetsRail({
         More from {issuerUsername}
       </Text>
       {loading ? (
-        <View style={styles.loadingRow}>
-          <ActivityIndicator size="small" color={colors.textMuted} />
-        </View>
+        <CoOwnRelatedAssetsRailSkeleton />
       ) : (
         <ScrollView
           horizontal
@@ -119,9 +119,6 @@ const styles = StyleSheet.create({
   rail: {
     gap: Space.md,
     paddingRight: Space.md,
-  },
-  loadingRow: {
-    paddingVertical: Space.sm,
   },
   chip: {
     width: 140,

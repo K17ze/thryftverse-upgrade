@@ -16,18 +16,20 @@ import {
   View,
   Text,
   StyleSheet,
-  Pressable,
   ActivityIndicator,
 } from 'react-native';
 import { useAppTheme, type ThemeColors } from '../../theme/ThemeContext';
-import { Space, Radius, Control, Elevation, Stroke } from '../../theme/designTokens';
+import { Space, Radius, Control, Elevation, Stroke, HitSlop } from '../../theme/designTokens';
+import { IconSize } from '../../theme/iconTokens';
 import { AppIcon } from '../../components/common/AppIcon';
 import { TypographyV2 } from '../../theme/typography.v2';
 import { useHaptic } from '../../hooks/useHaptic';
-import { autoCompose } from '../look/layout/autoCompose';
-import { LayoutPreviewRenderer } from '../look/layout/LayoutPreviewRenderer';
+import { autoCompose } from '../canvas/layout/autoCompose';
+import { LayoutPreviewRenderer } from '../canvas/layout/LayoutPreviewRenderer';
 import { SheetContainer } from '../shared/CreatorAnimations';
 import { SheetChrome, useSheetContentWidth } from '../shared/sheetChrome';
+import { AnimatedPressable } from '../../components/AnimatedPressable';
+import { useAppTranslation } from '../../i18n/useAppTranslation';
 
 interface InstantCutSheetProps {
   visible: boolean;
@@ -46,6 +48,7 @@ export function InstantCutSheet({
   onOpenEditor,
 }: InstantCutSheetProps) {
   const { colors } = useAppTheme();
+  const { t } = useAppTranslation('creator');
   const haptic = useHaptic();
   const styles = useMemo(() => createStyles(colors), [colors]);
   const sheetContentWidth = useSheetContentWidth();
@@ -99,20 +102,24 @@ export function InstantCutSheet({
           because Instant Cut needs its asset-count subtitle and close icon. */}
       <View style={styles.header}>
         <View style={styles.headerText}>
-          <Text style={styles.title}>Instant Cut</Text>
+          <Text style={styles.title}>{t('instantCut.title')}</Text>
           <Text style={styles.subtitle}>
-            {assetUris.length} {assetUris.length === 1 ? 'photo' : 'photos'} · auto-composed
+            {t('instantCut.subtitle', {
+              count: assetUris.length,
+              noun: assetUris.length === 1 ? t('instantCut.photo') : t('instantCut.photos'),
+            })}
           </Text>
         </View>
-        <Pressable
+        <AnimatedPressable
           style={styles.closeButton}
           onPress={onClose}
+          hitSlop={HitSlop.around(IconSize.standard)}
           accessibilityRole="button"
-          accessibilityLabel="Close instant cut"
-          accessibilityHint="Closes the instant cut sheet"
+          accessibilityLabel={t('instantCut.closeA11y')}
+          accessibilityHint={t('instantCut.closeHint')}
         >
           <AppIcon concept="close" size="standard" color="textPrimary" decorative />
-        </Pressable>
+        </AnimatedPressable>
       </View>
 
       {/* Preview — the auto-composed layout with real asset thumbnails */}
@@ -128,12 +135,12 @@ export function InstantCutSheet({
       {/* Layout alternatives — horizontal scroll */}
       {alternatives.length > 0 ? (
         <View style={styles.alternativesSection}>
-          <Text style={styles.alternativesLabel}>Try a layout</Text>
+          <Text style={styles.alternativesLabel}>{t('instantCut.tryLayout')}</Text>
           <View style={styles.alternativesRow}>
             {allLayouts.map((layout) => {
               const isSelected = layout.id === selectedLayoutId;
               return (
-                <Pressable
+                <AnimatedPressable
                   key={layout.id}
                   onPress={() => {
                     setSelectedLayoutId(layout.id);
@@ -144,8 +151,8 @@ export function InstantCutSheet({
                     isSelected && { borderColor: colors.brand, borderWidth: Stroke.emphasis },
                   ]}
                   accessibilityRole="button"
-                  accessibilityLabel={`Layout: ${layout.name}`}
-                  accessibilityHint="Applies this layout"
+                  accessibilityLabel={t('instantCut.layoutA11y', { name: layout.name })}
+                  accessibilityHint={t('instantCut.layoutHint')}
                   accessibilityState={{ selected: isSelected }}
                 >
                   <LayoutPreviewRenderer
@@ -154,7 +161,7 @@ export function InstantCutSheet({
                     width={56}
                     height={45}
                   />
-                </Pressable>
+                </AnimatedPressable>
               );
             })}
           </View>
@@ -164,34 +171,34 @@ export function InstantCutSheet({
       {/* Actions */}
       <View style={styles.actionsRow}>
         {onOpenEditor ? (
-          <Pressable
+          <AnimatedPressable
             style={styles.secondaryBtn}
             onPress={handleOpenEditor}
             accessibilityRole="button"
-            accessibilityLabel="Open in editor"
-            accessibilityHint="Opens the cut in the full editor"
+            accessibilityLabel={t('instantCut.openEditorA11y')}
+            accessibilityHint={t('instantCut.openEditorHint')}
           >
             <AppIcon concept="edit" size="compact" color="textPrimary" decorative />
-            <Text style={styles.secondaryBtnText}>Edit</Text>
-          </Pressable>
+            <Text style={styles.secondaryBtnText}>{t('instantCut.edit')}</Text>
+          </AnimatedPressable>
         ) : null}
-        <Pressable
+        <AnimatedPressable
           style={[styles.primaryBtn, { backgroundColor: colors.brand }]}
           onPress={handlePublish}
           disabled={isPublishing}
           accessibilityRole="button"
-          accessibilityLabel="Publish instant cut"
-          accessibilityHint="Opens the publish flow"
+          accessibilityLabel={t('instantCut.publishA11y')}
+          accessibilityHint={t('instantCut.publishHint')}
         >
           {isPublishing ? (
             <ActivityIndicator size="small" color={colors.textInverse} />
           ) : (
             <>
               <AppIcon concept="send" variant="filled" size="sm" color="textInverse" decorative />
-              <Text style={styles.primaryBtnText}>Publish</Text>
+              <Text style={styles.primaryBtnText}>{t('instantCut.publish')}</Text>
             </>
           )}
-        </Pressable>
+        </AnimatedPressable>
       </View>
     </SheetContainer>
   );

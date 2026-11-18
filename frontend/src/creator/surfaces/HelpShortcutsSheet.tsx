@@ -15,11 +15,13 @@ import { Ionicons } from '@expo/vector-icons';
 import { AppIcon } from '../../components/common/AppIcon';
 import { CreatorGlyph, IONICONS_MATCH_STROKE, type CreatorGlyphName } from '../controls/CreatorGlyph';
 import { IconSize } from '../../theme/iconTokens';
-import { SheetContainer, PressScale } from '../shared/CreatorAnimations';
+import { SheetContainer } from '../shared/CreatorAnimations';
+import { AnimatedPressable } from '../../components/AnimatedPressable';
 import { Control, Space, Radius, FontFamily, LetterSpacing } from '../../theme/designTokens';
 import { TypographyV2 } from '../../theme/typography.v2';
 import { useAppTheme } from '../../theme/ThemeContext';
 import { useHaptic } from '../../hooks/useHaptic';
+import { useAppTranslation } from '../../i18n/useAppTranslation';
 
 export interface HelpShortcutsSheetProps {
   visible: boolean;
@@ -32,11 +34,13 @@ export interface HelpShortcutsSheetProps {
 
 interface ShortcutEntry {
   keys: string;
-  label: string;
+  /** i18n key under the `helpShortcuts` group (creator namespace). */
+  labelKey: string;
 }
 
 interface ShortcutCategory {
-  title: string;
+  /** i18n key under the `helpShortcuts` group (creator namespace). */
+  titleKey: string;
   /** Ionicons name, or a purpose-built CreatorGlyph via `glyph`. */
   icon: React.ComponentProps<typeof Ionicons>['name'];
   glyph?: CreatorGlyphName;
@@ -45,39 +49,40 @@ interface ShortcutCategory {
 
 const CATEGORIES: ShortcutCategory[] = [
   {
-    title: 'Navigation',
+    titleKey: 'helpShortcuts.categories.navigation',
     icon: 'navigate-outline',
     entries: [
-      { keys: 'Esc', label: 'Close sheet · deselect · back' },
+      { keys: 'Esc', labelKey: 'helpShortcuts.entries.esc' },
     ] },
   {
-    title: 'Editing',
+    titleKey: 'helpShortcuts.categories.editing',
     icon: 'create-outline',
     glyph: 'edit',
     entries: [
-      { keys: 'Delete', label: 'Delete selected layer' },
-      { keys: '⌫', label: 'Backspace also deletes selection' },
+      { keys: 'Delete', labelKey: 'helpShortcuts.entries.delete' },
+      { keys: '⌫', labelKey: 'helpShortcuts.entries.backspace' },
     ] },
   {
-    title: 'Tools',
+    titleKey: 'helpShortcuts.categories.tools',
     icon: 'construct-outline',
     entries: [
       // No tool-switching keyboard shortcuts exist yet — the tool rail
       // is the primary input. Documented honestly per AGENTS.md §11.
-      { keys: '—', label: 'Use the tool rail to switch tools' },
+      { keys: '—', labelKey: 'helpShortcuts.entries.toolRail' },
     ] },
   {
-    title: 'History',
+    titleKey: 'helpShortcuts.categories.history',
     icon: 'time-outline',
     glyph: 'timer',
     entries: [
-      { keys: '⌘Z', label: 'Undo' },
-      { keys: '⌘⇧Z', label: 'Redo' },
+      { keys: '⌘Z', labelKey: 'helpShortcuts.entries.undo' },
+      { keys: '⌘⇧Z', labelKey: 'helpShortcuts.entries.redo' },
     ] },
 ];
 
 export function HelpShortcutsSheet({ visible, onClose }: HelpShortcutsSheetProps) {
   const { colors } = useAppTheme();
+  const { t } = useAppTranslation('creator');
   const haptic = useHaptic();
 
   const handleClose = () => {
@@ -92,10 +97,10 @@ export function HelpShortcutsSheet({ visible, onClose }: HelpShortcutsSheetProps
         <View style={styles.header}>
           <View style={styles.headerText}>
             <Text style={[styles.title, { color: colors.textPrimary }]}>
-              Help & Shortcuts
+              {t('helpShortcuts.title')}
             </Text>
             <Text style={[styles.subtitle, { color: colors.textSecondary }]}>
-              Keyboard shortcuts for web & tablet
+              {t('helpShortcuts.subtitle')}
             </Text>
           </View>
         </View>
@@ -107,7 +112,7 @@ export function HelpShortcutsSheet({ visible, onClose }: HelpShortcutsSheetProps
           showsVerticalScrollIndicator={false}
         >
           {CATEGORIES.map((cat) => (
-            <View key={cat.title} style={styles.category}>
+            <View key={cat.titleKey} style={styles.category}>
               <View style={styles.categoryHeader}>
                 {cat.glyph ? (
                   <CreatorGlyph name={cat.glyph} size={IconSize.sm} color={colors.textSecondary} strokeWidth={IONICONS_MATCH_STROKE} />
@@ -115,20 +120,20 @@ export function HelpShortcutsSheet({ visible, onClose }: HelpShortcutsSheetProps
                   <AppIcon name={cat.icon} size="sm" color="textSecondary" decorative />
                 )}
                 <Text style={[styles.categoryTitle, { color: colors.textSecondary }]}>
-                  {cat.title}
+                  {t(cat.titleKey)}
                 </Text>
               </View>
               <View style={styles.entryList}>
                 {cat.entries.map((entry, i) => (
                   <View
-                    key={`${cat.title}-${entry.keys}-${i}`}
+                    key={`${cat.titleKey}-${entry.keys}-${i}`}
                     style={[
                       styles.entryRow,
                       i < cat.entries.length - 1 && { borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: colors.borderSubtle },
                     ]}
                   >
                     <Text style={[styles.entryLabel, { color: colors.textPrimary }]}>
-                      {entry.label}
+                      {t(entry.labelKey)}
                     </Text>
                     <Text style={[styles.keyText, { color: colors.textSecondary }]}>
                       {entry.keys}
@@ -142,17 +147,17 @@ export function HelpShortcutsSheet({ visible, onClose }: HelpShortcutsSheetProps
 
         {/* Got it button */}
         <View style={styles.footer}>
-          <PressScale
+          <AnimatedPressable
             onPress={handleClose}
             style={[styles.gotItBtn, { backgroundColor: colors.brand }]}
-            accessibilityLabel="Close"
-            accessibilityHint="Closes the help and shortcuts sheet"
+            accessibilityLabel={t('helpShortcuts.closeA11y')}
+            accessibilityHint={t('helpShortcuts.closeHint')}
             accessibilityRole="button"
           >
             <Text style={[styles.gotItText, { color: colors.surface }]}>
-              Close
+              {t('helpShortcuts.close')}
             </Text>
-          </PressScale>
+          </AnimatedPressable>
         </View>
       </View>
     </SheetContainer>

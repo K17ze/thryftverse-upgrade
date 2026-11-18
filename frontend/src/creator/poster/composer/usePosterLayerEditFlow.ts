@@ -11,11 +11,12 @@
 import { useCallback, useState } from 'react';
 
 import type { CreatorLayer } from '../../core/projectStore/composition';
-import type { AssetPickerMode } from '../../surfaces/CreatorAssetPicker';
+import type { AssetPickerMode } from '../../shared/assetPickerModes';
 import type { CreatorInitialMedia } from '../../../navigation/types';
 import type { ToastOptions, ToastType } from '../../../context/ToastContext';
 import { LAYER_TYPE_TO_PICKER_MODE } from '../../shared/layerEditModes';
 import { buildReplacedMediaLayer } from './replaceMediaLayer';
+import { useAppTranslation } from '../../../i18n/useAppTranslation';
 
 // ── Types ────────────────────────────────────────────────────────────
 
@@ -51,6 +52,7 @@ export function usePosterLayerEditFlow({
   showToast,
   addPosterFrames,
 }: UsePosterLayerEditFlowInput) {
+  const { t } = useAppTranslation('creator');
   const [pickerMode, setPickerMode] = useState<AssetPickerMode | null>(null);
   const [editingLayer, setEditingLayer] = useState<CreatorLayer | null>(null);
 
@@ -66,7 +68,7 @@ export function usePosterLayerEditFlow({
   const handlePickerAddLayer = useCallback((layer: CreatorLayer) => {
     if (editingLayer) {
       if (editingLayer.type === 'media' && layer.type === 'media') {
-        updateLayer(editingLayer.id, buildReplacedMediaLayer(editingLayer, layer), 'Replace clip media');
+        updateLayer(editingLayer.id, buildReplacedMediaLayer(editingLayer, layer), t('composer.history.replaceClipMedia'));
       } else {
         // Sticker edit — swap the payload, keep the authored placement.
         // The picker returns a fresh layer at default transform; replacing
@@ -87,7 +89,7 @@ export function usePosterLayerEditFlow({
           manuallyPositioned: editingLayer.manuallyPositioned,
           timeRange: editingLayer.timeRange,
           keyframes: editingLayer.keyframes,
-        }, 'Edit layer');
+        }, t('composer.history.editLayer'));
       }
     } else {
       const added = addLayer(layer);
@@ -96,12 +98,12 @@ export function usePosterLayerEditFlow({
       // the media becomes its own frame instead of vanishing silently.
       if (!added && layer.type === 'media') {
         showToast?.(
-          'Each frame holds one photo or clip',
+          t('poster.tools.oneMediaPerFrame'),
           'info',
           addPosterFrames
             ? {
                 action: {
-                  label: 'Add as new frame',
+                  label: t('poster.tools.addAsNewFrame'),
                   onPress: () => {
                     addPosterFrames([{
                       id: layer.id,
@@ -116,7 +118,7 @@ export function usePosterLayerEditFlow({
         );
       }
     }
-  }, [editingLayer, updateLayer, addLayer, showToast, addPosterFrames]);
+  }, [editingLayer, updateLayer, addLayer, showToast, addPosterFrames, t]);
 
   const handleEditLayer = useCallback((layer: CreatorLayer) => {
     if (layer.type === 'text') {

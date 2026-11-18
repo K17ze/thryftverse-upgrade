@@ -14,12 +14,12 @@
  */
 import React, { useCallback } from 'react';
 import {
-  Pressable,
   ScrollView,
   StyleSheet,
   Text,
   View,
 } from 'react-native';
+import { AnimatedPressable } from '../../../components/AnimatedPressable';
 import { Image as ExpoImage } from 'expo-image';
 import {
   FontFamily,
@@ -32,10 +32,11 @@ import {
 import { useAppTheme } from '../../../theme/ThemeContext';
 import { useHaptic } from '../../../hooks/useHaptic';
 import { useReducedMotion } from '../../../hooks/useReducedMotion';
-import { withAlpha } from '../../../components/poster/shared/colorUtils';
+import { withAlpha } from '../../../utils/color';
 import { AppIcon } from '../../../components/common/AppIcon';
 import { IconSize } from '../../../theme/iconTokens';
 import { CreatorSlider } from '../../controls/CreatorSlider';
+import { useAppTranslation } from '../../../i18n/useAppTranslation';
 import {
   GRID_LAYOUT_MAX_INTRO_MS,
   type GridLayout,
@@ -65,15 +66,16 @@ function GridLayoutThumb({
   name: string;
 }) {
   const { colors } = useAppTheme();
+  const { t } = useAppTranslation('creator');
   const cell = THUMB_SIZE / size;
   return (
-    <Pressable
+    <AnimatedPressable
       onPress={onPress}
       accessibilityRole="button"
       accessibilityState={{ selected }}
-      accessibilityLabel={`${name} grid collage`}
-      accessibilityHint={selected ? 'Applied to this media' : `Tiles this media into a ${name} grid`}
-      style={({ pressed }) => [styles.touch, { opacity: pressed ? 0.85 : 1 }]}
+      accessibilityLabel={t('effects.grid.thumbA11y', { name })}
+      accessibilityHint={selected ? t('effects.appliedHint') : t('effects.grid.thumbSelectHint', { name })}
+      style={styles.touch}
     >
       <View
         style={[
@@ -124,7 +126,7 @@ function GridLayoutThumb({
       >
         {name}
       </Text>
-    </Pressable>
+    </AnimatedPressable>
   );
 }
 
@@ -148,6 +150,7 @@ export function GridLayoutPicker({
   onIntroCommit,
 }: GridLayoutPickerProps) {
   const { colors } = useAppTheme();
+  const { t } = useAppTranslation('creator');
   const haptic = useHaptic();
   const reducedMotion = useReducedMotion();
 
@@ -166,17 +169,17 @@ export function GridLayoutPicker({
         showsHorizontalScrollIndicator={false}
         contentContainerStyle={styles.content}
         style={styles.scroll}
-        accessibilityLabel="Grid collage layouts"
-        accessibilityHint="Scrolls through tiled grid layouts for this media"
+        accessibilityLabel={t('effects.grid.railA11y')}
+        accessibilityHint={t('effects.grid.railHint')}
       >
         {/* "None" — same crossed-circle grammar as the motion rail. */}
-        <Pressable
+        <AnimatedPressable
           onPress={() => handleSelect(null)}
           accessibilityRole="button"
           accessibilityState={{ selected: value === null }}
-          accessibilityLabel="No grid collage"
-          accessibilityHint="Removes the grid layout from this media"
-          style={({ pressed }) => [styles.touch, { opacity: pressed ? 0.85 : 1 }]}
+          accessibilityLabel={t('effects.grid.noneA11y')}
+          accessibilityHint={t('effects.grid.noneHint')}
+          style={styles.touch}
         >
           <View
             style={[
@@ -211,9 +214,9 @@ export function GridLayoutPicker({
             ]}
             numberOfLines={1}
           >
-            None
+            {t('effects.grid.none')}
           </Text>
-        </Pressable>
+        </AnimatedPressable>
         {GRID_LAYOUT_SIZES.map((size) => (
           <GridLayoutThumb
             key={size}
@@ -233,7 +236,9 @@ export function GridLayoutPicker({
       {value && onIntroCommit && (
         <View style={styles.sliderWrap}>
           <Text style={[styles.sliderLabel, { color: colors.textMuted, fontFamily: FontFamily.regular }]}>
-            Intro {value.introMs > 0 ? `${(value.introMs / 1000).toFixed(1)}s` : 'off'}
+            {value.introMs > 0
+              ? t('effects.grid.introOn', { duration: `${(value.introMs / 1000).toFixed(1)}s` })
+              : t('effects.grid.introOff')}
           </Text>
           <CreatorSlider
             value={value.introMs}
@@ -242,8 +247,8 @@ export function GridLayoutPicker({
             step={250}
             onValueChange={() => {}}
             onCommit={(v) => onIntroCommit(Math.round(v))}
-            accessibilityLabel="Grid intro duration"
-            accessibilityHint="How long the zoom-out reveal into the grid lasts"
+            accessibilityLabel={t('effects.grid.sliderA11y')}
+            accessibilityHint={t('effects.grid.sliderHint')}
           />
         </View>
       )}

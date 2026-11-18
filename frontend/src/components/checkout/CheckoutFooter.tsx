@@ -62,8 +62,8 @@ interface Props {
 // Apple Pay sits above 'Pay with card' — a 15-25% lift in mobile
 // checkout completion." The wallet button is the primary one-tap
 // biometric CTA; the card button is the secondary fallback.
-// The buyer-protection trust narrative is carried by the
-// BuyerProtectionStrip above — no duplicate trust line here.
+// Order-specific trust details are presented in the selection section above.
+// Do not duplicate them or assert payment-hold terms in the footer.
 function CheckoutFooterBase({
   itemLabel,
   deliveryLabel,
@@ -103,18 +103,35 @@ function CheckoutFooterBase({
     >
       {/* Compact cost breakdown — inline above the CTA (2026 checkout UX) */}
       <Pressable
-        style={styles.compactSummary}
+        style={({ pressed }) => [styles.compactSummary, pressed && styles.compactSummaryPressed]}
         onPress={() => { haptics.tap(); onPressSummary(); }}
         accessibilityRole="button"
-        accessibilityLabel={`Order summary. Item ${itemLabel}, Delivery ${deliveryLabel}, ${vatIncludedRowLabel} ${vatIncludedValue}, Buyer protection ${protectionLabel}.${verificationLabel ? ` Verification ${verificationLabel}.` : ''} Total ${totalLabel}. View full breakdown.`}
-        accessibilityHint="Open the full cost breakdown and returns policy"
+        accessibilityLabel={verificationLabel
+          ? t('checkout.footer.summaryA11yWithVerification', {
+              item: itemLabel,
+              delivery: deliveryLabel,
+              vatLabel: vatIncludedRowLabel,
+              vatValue: vatIncludedValue,
+              protection: protectionLabel,
+              verification: verificationLabel,
+              total: totalLabel,
+            })
+          : t('checkout.footer.summaryA11y', {
+              item: itemLabel,
+              delivery: deliveryLabel,
+              vatLabel: vatIncludedRowLabel,
+              vatValue: vatIncludedValue,
+              protection: protectionLabel,
+              total: totalLabel,
+            })}
+        accessibilityHint={t('checkout.footer.summaryHint')}
       >
         <View style={styles.compactSummaryRow}>
-          <Text style={styles.compactSummaryLabel} maxFontSizeMultiplier={MAX_FONT_SCALE.financial}>Item</Text>
+          <Text style={styles.compactSummaryLabel} maxFontSizeMultiplier={MAX_FONT_SCALE.financial}>{t('checkout.item')}</Text>
           <Text style={styles.compactSummaryVal} maxFontSizeMultiplier={MAX_FONT_SCALE.financial}>{itemLabel}</Text>
         </View>
         <View style={styles.compactSummaryRow}>
-          <Text style={styles.compactSummaryLabel} maxFontSizeMultiplier={MAX_FONT_SCALE.financial}>Delivery</Text>
+          <Text style={styles.compactSummaryLabel} maxFontSizeMultiplier={MAX_FONT_SCALE.financial}>{t('checkout.delivery')}</Text>
           <Text style={styles.compactSummaryVal} maxFontSizeMultiplier={MAX_FONT_SCALE.financial}>{deliveryLabel}</Text>
         </View>
         {/* eBay order-summary taxonomy: VAT/sales tax is a first-class row
@@ -125,36 +142,36 @@ function CheckoutFooterBase({
           <Text style={styles.compactSummaryVal} maxFontSizeMultiplier={MAX_FONT_SCALE.financial}>{vatIncludedValue}</Text>
         </View>
         <View style={styles.compactSummaryRow}>
-          <Text style={styles.compactSummaryLabel} maxFontSizeMultiplier={MAX_FONT_SCALE.financial}>Buyer protection</Text>
+          <Text style={styles.compactSummaryLabel} maxFontSizeMultiplier={MAX_FONT_SCALE.financial}>{t('checkout.buyerProtection')}</Text>
           <Text style={styles.compactSummaryVal} maxFontSizeMultiplier={MAX_FONT_SCALE.financial}>{protectionLabel}</Text>
         </View>
         {verificationLabel ? (
           <View style={styles.compactSummaryRow}>
-            <Text style={styles.compactSummaryLabel} maxFontSizeMultiplier={MAX_FONT_SCALE.financial}>Verification</Text>
+            <Text style={styles.compactSummaryLabel} maxFontSizeMultiplier={MAX_FONT_SCALE.financial}>{t('checkout.footer.verification')}</Text>
             <Text style={styles.compactSummaryVal} maxFontSizeMultiplier={MAX_FONT_SCALE.financial}>{verificationLabel}</Text>
           </View>
         ) : null}
         {walletAppliedLabel ? (
           <View style={styles.compactSummaryRow}>
-            <Text style={styles.compactSummaryLabel} maxFontSizeMultiplier={MAX_FONT_SCALE.financial}>Wallet applied</Text>
+            <Text style={styles.compactSummaryLabel} maxFontSizeMultiplier={MAX_FONT_SCALE.financial}>{t('checkout.walletApplied')}</Text>
             <Text style={styles.compactSummaryVal} maxFontSizeMultiplier={MAX_FONT_SCALE.financial}>-{walletAppliedLabel}</Text>
           </View>
         ) : null}
         <View style={styles.compactSummaryDivider} />
         <View style={styles.compactSummaryTotalRow}>
           <View style={styles.compactSummaryTotalLeft}>
-            <Text style={styles.compactSummaryTotalLabel} maxFontSizeMultiplier={MAX_FONT_SCALE.financial}>Total</Text>
+            <Text style={styles.compactSummaryTotalLabel} maxFontSizeMultiplier={MAX_FONT_SCALE.financial}>{t('checkout.total')}</Text>
             <Text
               style={styles.compactSummaryTotalValue}
               accessibilityLiveRegion="polite"
-              accessibilityLabel={`Total ${totalLabel}`}
+              accessibilityLabel={t('checkout.footer.totalA11y', { total: totalLabel })}
               maxFontSizeMultiplier={MAX_FONT_SCALE.financial}
             >
               {totalLabel}
             </Text>
           </View>
           <View style={styles.breakdownChevron}>
-            <Text style={styles.breakdownChevronText} maxFontSizeMultiplier={MAX_FONT_SCALE.financial}>View full breakdown</Text>
+            <Text style={styles.breakdownChevronText} maxFontSizeMultiplier={MAX_FONT_SCALE.financial}>{t('checkout.viewFullBreakdown')}</Text>
             <AppIcon concept="chevron-up" size="sm" color="textMuted" decorative />
           </View>
         </View>
@@ -172,12 +189,12 @@ function CheckoutFooterBase({
             ]}
             disabled={walletDisabled}
             accessibilityRole="button"
-            accessibilityLabel={`Pay ${totalLabel} with Apple Pay`}
-            accessibilityHint="Complete checkout using Apple Pay"
+            accessibilityLabel={t('checkout.footer.payApplePayA11y', { amount: totalLabel })}
+            accessibilityHint={t('checkout.footer.payApplePayHint')}
             accessibilityState={{ disabled: walletDisabled }}
           >
             <AppIcon name="logo-apple" size="standard" color="textInverse" decorative />
-            <Text style={styles.walletBtnText} maxFontSizeMultiplier={MAX_FONT_SCALE.financial}>Pay with Apple Pay</Text>
+            <Text style={styles.walletBtnText} maxFontSizeMultiplier={MAX_FONT_SCALE.financial}>{t('checkout.payWithApplePay')}</Text>
           </Pressable>
         )}
 
@@ -192,12 +209,12 @@ function CheckoutFooterBase({
             ]}
             disabled={walletDisabled}
             accessibilityRole="button"
-            accessibilityLabel={`Pay ${totalLabel} with Google Pay`}
-            accessibilityHint="Complete checkout using Google Pay"
+            accessibilityLabel={t('checkout.footer.payGooglePayA11y', { amount: totalLabel })}
+            accessibilityHint={t('checkout.footer.payGooglePayHint')}
             accessibilityState={{ disabled: walletDisabled }}
           >
             <AppIcon name="logo-google" size="standard" color="textInverse" decorative />
-            <Text style={styles.walletBtnText} maxFontSizeMultiplier={MAX_FONT_SCALE.financial}>Pay with Google Pay</Text>
+            <Text style={styles.walletBtnText} maxFontSizeMultiplier={MAX_FONT_SCALE.financial}>{t('checkout.payWithGooglePay')}</Text>
           </Pressable>
         )}
 
@@ -213,10 +230,10 @@ function CheckoutFooterBase({
           accessibilityRole="button"
           accessibilityLabel={
             walletAvailable
-              ? `Pay ${totalLabel} with card`
-              : `Pay ${totalLabel}`
+              ? t('checkout.footer.payCardA11y', { amount: totalLabel })
+              : t('checkout.footer.payA11y', { amount: totalLabel })
           }
-          accessibilityHint="Complete your purchase"
+          accessibilityHint={t('checkout.footer.completePurchaseHint')}
           accessibilityState={{
             disabled: payDisabled,
             busy: isSubmitting,
@@ -279,17 +296,22 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
   compactSummary: {
     paddingVertical: Space.sm,
   },
+  compactSummaryPressed: {
+    opacity: 0.72,
+  },
   compactSummaryRow: {
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
     gap: Space.sm,
-    paddingVertical: Space.xs + 1,
+    paddingVertical: Space.xs,
   },
   compactSummaryLabel: {
     flexShrink: 1,
-    fontSize: TypographyV2.meta.size,
-    lineHeight: TypographyV2.meta.lineHeight,
+    // Money rows read at body size, not meta — the compact summary is the
+    // buyer's last cost check before the total, so the figures stay legible.
+    fontSize: TypographyV2.body.size,
+    lineHeight: TypographyV2.body.lineHeight,
     fontFamily: FontFamily.regular,
     fontVariant: ['tabular-nums'],
     color: colors.textSecondary,
@@ -297,8 +319,8 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
   compactSummaryVal: {
     flexShrink: 1,
     textAlign: 'right',
-    fontSize: TypographyV2.meta.size,
-    lineHeight: TypographyV2.meta.lineHeight,
+    fontSize: TypographyV2.body.size,
+    lineHeight: TypographyV2.body.lineHeight,
     fontFamily: FontFamily.medium,
     fontVariant: ['tabular-nums'],
     color: colors.textPrimary,

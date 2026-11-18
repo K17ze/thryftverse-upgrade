@@ -7,6 +7,7 @@ import { createStableId } from '../../utils/createStableId';
 import type { CreatorLayer } from '../core/projectStore/composition';
 import type { MediaPaletteEntry } from '../color/ColorTypes';
 import { extractMediaPalette } from '../color/MediaPalette';
+import type { AssetPickerMode } from '../shared/assetPickerModes';
 
 // ── Extracted sheet components (Phase 2: Asset Picker Decomposition) ──
 // These replace the monolithic inline pickers with dedicated, reusable
@@ -14,13 +15,13 @@ import { extractMediaPalette } from '../color/MediaPalette';
 // AssetPickerContent onAddLayer interface.
 import { TextEditorSheet } from '../tools/text/TextEditorSheet';
 import type { TextStyleConfig as NewTextStyleConfig } from '../tools/text/textStylePresets';
-import { StickerBrowserSheet } from '../tools/stickers/StickerBrowserSheet';
-import type { StickerDef as NewStickerDef } from '../tools/stickers/StickerCategories';
-import type { AutoStickerInput } from '../tools/stickers/AutoStickerRail';
+import { StickerBrowserSheet } from './stickers/StickerBrowserSheet';
+import type { StickerDef as NewStickerDef } from './stickers/StickerCategories';
+import type { AutoStickerInput } from './stickers/AutoStickerRail';
 import { DrawingWorkspaceAdapter } from '../tools/drawing/DrawingWorkspaceAdapter';
 import type { DrawingScene } from '../tools/drawing/DrawingCompositionStage';
-import { AudioBrowserSheet } from '../tools/audio/AudioBrowserSheet';
-import type { AudioConfig as NewAudioConfig } from '../tools/audio/AudioTypes';
+import { AudioBrowserSheet } from './audio/AudioBrowserSheet';
+import type { AudioConfig as NewAudioConfig } from './audio/AudioTypes';
 import { baseLayer, TEXT_COLORS, SHAPE_COLORS } from './pickers/pickerShared';
 import { MediaPicker } from './pickers/MediaPicker';
 import { ProductPicker } from './pickers/ProductPicker';
@@ -39,7 +40,9 @@ import { HashtagPicker } from './pickers/HashtagPicker';
 import { TimePicker } from './pickers/TimePicker';
 import { WeatherPicker } from './pickers/WeatherPicker';
 
-export type AssetPickerMode = 'media' | 'photoOverlay' | 'product' | 'mention' | 'look' | 'text' | 'shape' | 'vote' | 'draw' | 'gif' | 'music' | 'quiz' | 'question' | 'emojiSlider' | 'countdown' | 'stickers' | 'link' | 'location' | 'hashtag' | 'time' | 'weather';
+// AssetPickerMode is declared in creator/shared/assetPickerModes.ts. This file opens the
+// pickers the modes name, so it used to own the vocabulary — and four feature groups plus a
+// shared layer imported a data type from a component file.
 
 export interface CreatorAssetPickerProps {
   visible: boolean;
@@ -145,7 +148,7 @@ function StickerBrowserAdapter({ onClose, onAddLayer, scene }: { onClose: () => 
   const handleStickerSelect = useCallback((sticker: NewStickerDef) => {
     if (sticker.interactive && sticker.pickerMode) {
       // Route to the interactive sticker's configuration picker
-      setSubMode(sticker.pickerMode as AssetPickerMode);
+      setSubMode(sticker.pickerMode);
       return;
     }
     // Non-interactive sticker: create a layer directly

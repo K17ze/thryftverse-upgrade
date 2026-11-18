@@ -131,7 +131,7 @@ export const StreamRow = memo(function StreamRow({
         contentVisibility: 'auto',
         containIntrinsicSize: 'auto 64px',
       }}
-      className={`-mx-2 rounded-xl px-2 transition-colors duration-300 ${
+      className={`-mx-2 rounded-xl px-2 transition-colors duration-medium-2 ${
         flashed ? 'bg-brand-subtle' : ''
       }`}
     >

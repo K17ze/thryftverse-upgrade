@@ -138,13 +138,15 @@ function makeOptions(): UseCameraRecordingOptions {
   };
 }
 
-function mount(): {
+function mount(
+  overrides: Partial<UseCameraRecordingOptions> = {},
+): {
   view: TestRenderer.ReactTestRenderer;
   state: () => UseCameraRecordingResult;
 } {
   let state: UseCameraRecordingResult | undefined;
   function Harness(): React.ReactElement | null {
-    state = useCameraRecording(makeOptions());
+    state = useCameraRecording({ ...makeOptions(), ...overrides });
     return null;
   }
   let view!: TestRenderer.ReactTestRenderer;
@@ -231,6 +233,53 @@ describe('recorder stop dedupe', () => {
     expect(unhandled).toEqual([]);
     expect(warn).not.toHaveBeenCalled();
     warn.mockRestore();
+    act(() => view.unmount());
+  });
+});
+
+describe('still capture in-flight dedupe', () => {
+  it('swallows a fast second tap while capturePhoto is in flight', async () => {
+    let resolveCapture: ((photo: unknown) => void) | null = null;
+    const capturePhoto = vi.fn(
+      () =>
+        new Promise((resolve) => {
+          resolveCapture = resolve;
+        }),
+    );
+    const { view, state } = mount({
+      cameraRef: { current: {} } as UseCameraRecordingOptions['cameraRef'],
+      photoOutput: {
+        capturePhoto,
+      } as unknown as UseCameraRecordingOptions['photoOutput'],
+    });
+
+    // First tap enters the capture window and parks on the native await.
+    await act(async () => {
+      void state().takePhoto();
+    });
+    expect(capturePhoto).toHaveBeenCalledTimes(1);
+    expect(state().isCapturing).toBe(true);
+
+    // A second tap inside the window must not stack another native
+    // capture — the shutter stays visually live but the hook refuses.
+    await act(async () => {
+      await state().takePhoto();
+    });
+    expect(capturePhoto).toHaveBeenCalledTimes(1);
+
+    // Resolve the capture — flag clears and the shutter is live again.
+    await act(async () => {
+      resolveCapture?.({
+        width: 4032,
+        height: 3024,
+        containerFormat: 'jpeg',
+        saveToTemporaryFileAsync: async () => '/tmp/capture.jpg',
+        dispose: vi.fn(),
+      });
+      await Promise.resolve();
+      await Promise.resolve();
+    });
+    expect(state().isCapturing).toBe(false);
     act(() => view.unmount());
   });
 });

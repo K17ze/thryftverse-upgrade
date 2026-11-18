@@ -24,6 +24,7 @@ import { CoOwnFeeSchedule, type CoOwnFeeScheduleEntry } from './CoOwnFeeSchedule
 import { formatContractRatePercent } from './assetFeeDisclosure';
 import { formatFullCount } from '../../utils/numberFormat';
 import { IconSize } from '../../theme/iconTokens';
+import { useAppTranslation } from '../../i18n/useAppTranslation';
 
 export interface CoOwnAssetProspectusProps {
   asset: MarketCoOwnAsset;
@@ -31,23 +32,53 @@ export interface CoOwnAssetProspectusProps {
   onOpenRiskDisclosure?: () => void;
 }
 
-const VEHICLE_TYPE_LABELS: Record<string, string> = {
-  spv: 'SPV',
-  llc: 'LLC',
-  series_llc: 'Series LLC',
-  trust: 'Trust',
+const VEHICLE_TYPE_KEYS: Record<string, string> = {
+  spv: 'prospectus.vehicle.spv',
+  llc: 'prospectus.vehicle.llc',
+  series_llc: 'prospectus.vehicle.seriesLlc',
+  trust: 'prospectus.vehicle.trust',
 };
 
-const ISSUER_TIER_LABELS: Record<string, string> = {
-  email: 'Email verified',
-  id: 'ID verified',
-  seller: 'Verified seller',
+const ISSUER_TIER_KEYS: Record<string, string> = {
+  email: 'prospectus.issuerTier.email',
+  id: 'prospectus.issuerTier.id',
+  seller: 'prospectus.issuerTier.seller',
+};
+
+const OFFERING_STATUS_KEYS: Record<string, string> = {
+  offering: 'prospectus.statusOffering.offering',
+  allocated: 'prospectus.statusOffering.allocated',
+  failed: 'prospectus.statusOffering.failed',
+  closed: 'prospectus.statusOffering.closed',
+};
+
+const MARKET_STATUS_KEYS: Record<string, string> = {
+  pre_market: 'prospectus.statusMarket.preMarket',
+  trading: 'prospectus.statusMarket.trading',
+  paused: 'prospectus.statusMarket.paused',
+  closed: 'prospectus.statusMarket.closed',
+};
+
+const LISTING_TIER_KEYS: Record<string, string> = {
+  preview: 'prospectus.statusListingTier.preview',
+  listed: 'prospectus.statusListingTier.listed',
+  badged: 'prospectus.statusListingTier.badged',
+  delisted: 'prospectus.statusListingTier.delisted',
 };
 
 /** 'pre_market' → 'Pre-market'; 'allocated' → 'Allocated'. */
 function humanizeStatus(status: string): string {
   const words = status.replace(/_/g, ' ');
   return words.charAt(0).toUpperCase() + words.slice(1);
+}
+
+type ProspectusT = ReturnType<typeof useAppTranslation>['t'];
+
+/** Known contract enum → localized label; unknown future values keep the
+ * honest humanized fallback rather than a broken key. */
+function enumLabel(map: Record<string, string>, value: string, t: ProspectusT): string {
+  const key = map[value];
+  return key ? t(key) : humanizeStatus(value);
 }
 
 /** Label/value row — same grammar as the dossier info rows. */
@@ -94,6 +125,7 @@ function SectionTitle({
 
 export function CoOwnAssetProspectus({ asset, onOpenRiskDisclosure }: CoOwnAssetProspectusProps) {
   const { colors } = useAppTheme();
+  const { t } = useAppTranslation('coOwn');
 
   // ── Issuer block ──
   const issuerName = asset.issuer
@@ -101,8 +133,8 @@ export function CoOwnAssetProspectus({ asset, onOpenRiskDisclosure }: CoOwnAsset
     : null;
   const issuerVerificationLabel = asset.issuerVerification
     ? asset.issuerVerification.kycVerified
-      ? 'ID verified'
-      : ISSUER_TIER_LABELS[asset.issuerVerification.tier] ?? null
+      ? t('prospectus.issuerTier.id')
+      : enumLabel(ISSUER_TIER_KEYS, asset.issuerVerification.tier, t)
     : null;
   const hasIssuerBlock = Boolean(
     issuerName || issuerVerificationLabel || asset.issuerJurisdiction || asset.listingTier,
@@ -110,10 +142,10 @@ export function CoOwnAssetProspectus({ asset, onOpenRiskDisclosure }: CoOwnAsset
 
   // ── Vehicle block ──
   const vehicleTypeLabel = asset.legalVehicleType && asset.legalVehicleType !== 'none'
-    ? VEHICLE_TYPE_LABELS[asset.legalVehicleType] ?? asset.legalVehicleType
+    ? enumLabel(VEHICLE_TYPE_KEYS, asset.legalVehicleType, t)
     : null;
   const vehicleValue = asset.legalVehicleType === 'none'
-    ? 'None declared'
+    ? t('prospectus.vehicle.noneDeclared')
     : [asset.legalVehicleName, vehicleTypeLabel, asset.legalVehicleJurisdiction]
         .filter(Boolean)
         .join(' · ') || null;
@@ -134,86 +166,86 @@ export function CoOwnAssetProspectus({ asset, onOpenRiskDisclosure }: CoOwnAsset
   const feeEntries: CoOwnFeeScheduleEntry[] = [];
   const fs = asset.feeSchedule;
   if (fs?.managementFeePct != null) {
-    feeEntries.push({ label: 'Management fee', ratePct: fs.managementFeePct, isRecurring: true, description: 'Per year' });
+    feeEntries.push({ label: t('prospectus.fees.management'), ratePct: fs.managementFeePct, isRecurring: true, description: t('prospectus.fees.managementDesc') });
   }
   if (fs?.performanceFeePct != null) {
-    feeEntries.push({ label: 'Performance fee', ratePct: fs.performanceFeePct, description: 'Charged on profit' });
+    feeEntries.push({ label: t('prospectus.fees.performance'), ratePct: fs.performanceFeePct, description: t('prospectus.fees.performanceDesc') });
   }
   if (fs?.platformFeePct != null) {
-    feeEntries.push({ label: 'Platform fee', ratePct: fs.platformFeePct });
+    feeEntries.push({ label: t('prospectus.fees.platform'), ratePct: fs.platformFeePct });
   }
   if (fs?.sourcingFeeGbp != null) {
-    feeEntries.push({ label: 'Sourcing fee', fixedGbp: fs.sourcingFeeGbp });
+    feeEntries.push({ label: t('prospectus.fees.sourcing'), fixedGbp: fs.sourcingFeeGbp });
   }
 
   // ── Key risks — first three non-empty structured disclosures ──
   const rd = asset.riskDisclosures;
-  const keyRisks: { title: string; body: string }[] = [];
-  if (rd?.marketRisk) keyRisks.push({ title: 'Market risk', body: rd.marketRisk });
-  if (rd?.liquidityRisk) keyRisks.push({ title: 'Liquidity risk', body: rd.liquidityRisk });
-  if (rd?.custodyRisk) keyRisks.push({ title: 'Custody risk', body: rd.custodyRisk });
+  const keyRisks: { key: string; title: string; body: string }[] = [];
+  if (rd?.marketRisk) keyRisks.push({ key: 'market', title: t('prospectus.risks.market'), body: rd.marketRisk });
+  if (rd?.liquidityRisk) keyRisks.push({ key: 'liquidity', title: t('prospectus.risks.liquidity'), body: rd.liquidityRisk });
+  if (rd?.custodyRisk) keyRisks.push({ key: 'custody', title: t('prospectus.risks.custody'), body: rd.custodyRisk });
   const topRisks = keyRisks.slice(0, 3);
   const hasRiskSection = topRisks.length > 0 || onOpenRiskDisclosure != null;
 
   // ── Documents — same chip grammar as the dossier sheet ──
   const documents: { label: string; url: string; accessibilityLabel: string }[] = [];
-  if (asset.escrowTermsUrl) documents.push({ label: 'Escrow terms', url: asset.escrowTermsUrl, accessibilityLabel: 'Open escrow terms' });
-  if (asset.safeguardingEvidenceUrl) documents.push({ label: 'Safeguarding evidence', url: asset.safeguardingEvidenceUrl, accessibilityLabel: 'Open safeguarding evidence' });
-  if (asset.safeguardingTermsUrl) documents.push({ label: 'Safeguarding terms', url: asset.safeguardingTermsUrl, accessibilityLabel: 'Open safeguarding terms' });
-  if (asset.buyerProtectionTermsUrl) documents.push({ label: 'Buyer protection', url: asset.buyerProtectionTermsUrl, accessibilityLabel: 'Open buyer protection terms' });
+  if (asset.escrowTermsUrl) documents.push({ label: t('prospectus.docs.escrowTerms'), url: asset.escrowTermsUrl, accessibilityLabel: t('prospectus.docs.escrowTermsA11y') });
+  if (asset.safeguardingEvidenceUrl) documents.push({ label: t('prospectus.docs.safeguardingEvidence'), url: asset.safeguardingEvidenceUrl, accessibilityLabel: t('prospectus.docs.safeguardingEvidenceA11y') });
+  if (asset.safeguardingTermsUrl) documents.push({ label: t('prospectus.docs.safeguardingTerms'), url: asset.safeguardingTermsUrl, accessibilityLabel: t('prospectus.docs.safeguardingTermsA11y') });
+  if (asset.buyerProtectionTermsUrl) documents.push({ label: t('prospectus.docs.buyerProtection'), url: asset.buyerProtectionTermsUrl, accessibilityLabel: t('prospectus.docs.buyerProtectionA11y') });
 
   return (
     <View style={styles.root}>
       {hasIssuerBlock && (
         <View style={styles.section}>
-          <SectionTitle title="Issuer" colors={colors} first />
-          {issuerName ? <Row label="Issuer" value={issuerName} colors={colors} /> : null}
+          <SectionTitle title={t('prospectus.sections.issuer')} colors={colors} first />
+          {issuerName ? <Row label={t('prospectus.rows.issuer')} value={issuerName} colors={colors} /> : null}
           {issuerVerificationLabel ? (
-            <Row label="Verification" value={issuerVerificationLabel} colors={colors} />
+            <Row label={t('prospectus.rows.verification')} value={issuerVerificationLabel} colors={colors} />
           ) : null}
           {asset.issuerJurisdiction ? (
-            <Row label="Jurisdiction" value={asset.issuerJurisdiction} colors={colors} />
+            <Row label={t('prospectus.rows.jurisdiction')} value={asset.issuerJurisdiction} colors={colors} />
           ) : null}
           {asset.listingTier ? (
-            <Row label="Listing tier" value={humanizeStatus(asset.listingTier)} colors={colors} />
+            <Row label={t('prospectus.rows.listingTier')} value={enumLabel(LISTING_TIER_KEYS, asset.listingTier, t)} colors={colors} />
           ) : null}
         </View>
       )}
 
       {hasVehicleBlock && (
         <View style={styles.section}>
-          <SectionTitle title="Legal vehicle" colors={colors} first={!hasIssuerBlock} />
-          {vehicleValue ? <Row label="Vehicle" value={vehicleValue} colors={colors} /> : null}
+          <SectionTitle title={t('prospectus.sections.legalVehicle')} colors={colors} first={!hasIssuerBlock} />
+          {vehicleValue ? <Row label={t('prospectus.rows.vehicle')} value={vehicleValue} colors={colors} /> : null}
           {asset.offeringStatus ? (
-            <Row label="Offering" value={humanizeStatus(asset.offeringStatus)} colors={colors} />
+            <Row label={t('prospectus.rows.offering')} value={enumLabel(OFFERING_STATUS_KEYS, asset.offeringStatus, t)} colors={colors} />
           ) : null}
           {asset.marketStatus ? (
-            <Row label="Market" value={humanizeStatus(asset.marketStatus)} colors={colors} />
+            <Row label={t('prospectus.rows.market')} value={enumLabel(MARKET_STATUS_KEYS, asset.marketStatus, t)} colors={colors} />
           ) : null}
         </View>
       )}
 
       {hasEconomicsBlock && (
         <View style={styles.section}>
-          <SectionTitle title="Economics" colors={colors} first={!hasIssuerBlock && !hasVehicleBlock} />
+          <SectionTitle title={t('prospectus.sections.economics')} colors={colors} first={!hasIssuerBlock && !hasVehicleBlock} />
           {asset.totalUnits != null && (
-            <Row label="Total units" value={formatFullCount(asset.totalUnits)} colors={colors} />
+            <Row label={t('prospectus.rows.totalUnits')} value={formatFullCount(asset.totalUnits)} colors={colors} />
           )}
           {asset.availableUnits != null && (
-            <Row label="Available" value={formatFullCount(asset.availableUnits)} colors={colors} />
+            <Row label={t('prospectus.rows.available')} value={formatFullCount(asset.availableUnits)} colors={colors} />
           )}
           {asset.unitPriceGbp != null && (
-            <Row label="Unit price" value={formatCoOwnIze(asset.unitPriceGbp)} colors={colors} />
+            <Row label={t('prospectus.rows.unitPrice')} value={formatCoOwnIze(asset.unitPriceGbp)} colors={colors} />
           )}
           {asset.tradingFeeRate != null && (
-            <Row label="Trading fee" value={`${formatContractRatePercent(asset.tradingFeeRate)} per execution`} colors={colors} />
+            <Row label={t('prospectus.rows.tradingFee')} value={t('prospectus.rows.tradingFeeValue', { rate: formatContractRatePercent(asset.tradingFeeRate) })} colors={colors} />
           )}
         </View>
       )}
 
       <View style={styles.section}>
         <SectionTitle
-          title="Fees"
+          title={t('prospectus.sections.fees')}
           colors={colors}
           first={!hasIssuerBlock && !hasVehicleBlock && !hasEconomicsBlock}
         />
@@ -225,15 +257,15 @@ export function CoOwnAssetProspectus({ asset, onOpenRiskDisclosure }: CoOwnAsset
           plain language rather than implied by a fabricated fee row. */}
       <View style={[styles.conflictsBlock, { borderTopColor: colors.borderSubtle }]}>
         <Text style={[styles.conflictsText, { color: colors.textMuted }]} maxFontSizeMultiplier={MAX_FONT_SCALE.content}>
-          Thryftverse and its affiliates may receive fees from this vehicle. The issuer controls asset decisions per the rights agreement.
+          {t('prospectus.conflicts.text')}
         </Text>
       </View>
 
       {hasRiskSection && (
         <View style={styles.section}>
-          <SectionTitle title="Key risks" colors={colors} />
+          <SectionTitle title={t('prospectus.risks.title')} colors={colors} />
           {topRisks.map((risk) => (
-            <View key={risk.title} style={styles.riskRow}>
+            <View key={risk.key} style={styles.riskRow}>
               <Text style={[styles.riskTitle, { color: colors.textPrimary }]} maxFontSizeMultiplier={MAX_FONT_SCALE.content}>
                 {risk.title}
               </Text>
@@ -248,10 +280,10 @@ export function CoOwnAssetProspectus({ asset, onOpenRiskDisclosure }: CoOwnAsset
               hitSlop={HitSlop.around(IconSize.xs)}
               style={({ pressed }) => [styles.linkRow, pressed && { opacity: 0.7, transform: [{ scale: PressScale.gentle }] }]}
               accessibilityRole="button"
-              accessibilityLabel="Open full risk disclosure"
+              accessibilityLabel={t('prospectus.risks.openFullA11y')}
             >
               <Text style={[styles.linkText, { color: colors.brand }]} maxFontSizeMultiplier={MAX_FONT_SCALE.content}>
-                Full risk disclosure
+                {t('prospectus.risks.link')}
               </Text>
               <AppIcon
                 concept="forward"
@@ -266,7 +298,7 @@ export function CoOwnAssetProspectus({ asset, onOpenRiskDisclosure }: CoOwnAsset
 
       {documents.length > 0 && (
         <View style={styles.section}>
-          <SectionTitle title="Documents" colors={colors} />
+          <SectionTitle title={t('prospectus.docs.title')} colors={colors} />
           <View style={styles.documentsStrip}>
             {documents.map((doc) => (
               <Pressable

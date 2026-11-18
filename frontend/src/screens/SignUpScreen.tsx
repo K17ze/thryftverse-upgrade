@@ -83,7 +83,7 @@ export default function SignUpScreen() {
       ?? (typeof googleResponse.params?.id_token === 'string' ? googleResponse.params.id_token : null);
     if (!idToken) {
       setSocialLoading(null);
-      setAuthError('Google sign-up failed: Unable to get identity token.');
+      setAuthError(t('signUp.social.googleNoToken'));
       return;
     }
     void (async () => {
@@ -95,17 +95,17 @@ export default function SignUpScreen() {
         trackFunnelStep('signup', 'signup_completed', { method: 'google' });
         navigation.replace('MainTabs');
       } catch (error) {
-        setAuthError(`Google sign-up failed: ${(error as Error).message}`);
+        setAuthError(t('signUp.social.providerFailed', { provider: 'Google', message: (error as Error).message }));
       } finally {
         setSocialLoading(null);
       }
     })();
-  }, [googleResponse, login, navigation, setTwoFactorEnabled]);
+  }, [googleResponse, login, navigation, setTwoFactorEnabled, t]);
 
   const handleGoogleSignUp = async () => {
     if (socialLoading) return;
     if (!googleRequest) {
-      setAuthError('Google sign-up unavailable. Configure Google OAuth client IDs.');
+      setAuthError(t('signUp.social.googleUnavailable'));
       return;
     }
     setSocialLoading('google');
@@ -114,7 +114,7 @@ export default function SignUpScreen() {
       if (response.type !== 'success') setSocialLoading(null);
     } catch (error) {
       setSocialLoading(null);
-      setAuthError(`Google sign-up failed: ${(error as Error).message}`);
+      setAuthError(t('signUp.social.providerFailed', { provider: 'Google', message: (error as Error).message }));
     }
   };
 
@@ -122,7 +122,7 @@ export default function SignUpScreen() {
     if (socialLoading) return;
     const available = await AppleAuthentication.isAvailableAsync();
     if (!available) {
-      setAuthError('Apple sign-up is only available on supported iOS devices.');
+      setAuthError(t('signUp.social.appleIosOnly'));
       return;
     }
     setSocialLoading('apple');
@@ -132,7 +132,7 @@ export default function SignUpScreen() {
           AppleAuthentication.AppleAuthenticationScope.FULL_NAME,
           AppleAuthentication.AppleAuthenticationScope.EMAIL,
         ] });
-      if (!credential.identityToken) throw new Error('Missing Apple identity token');
+      if (!credential.identityToken) throw new Error(t('signUp.social.missingToken'));
       const result = await loginWithAppleIdentityToken(credential.identityToken);
       login(result.storeUser);
       setTwoFactorEnabled(result.user.twoFactorEnabled);
@@ -142,7 +142,7 @@ export default function SignUpScreen() {
     } catch (error) {
       const code = (error as { code?: string }).code;
       if (code !== 'ERR_REQUEST_CANCELED') {
-        setAuthError(`Apple sign-up failed: ${(error as Error).message}`);
+        setAuthError(t('signUp.social.providerFailed', { provider: 'Apple', message: (error as Error).message }));
       }
     } finally {
       setSocialLoading(null);
@@ -177,14 +177,14 @@ export default function SignUpScreen() {
     if (len >= 12) score++;
     if (variety >= 3) score++;
     if (variety >= 4 && len >= 10) score++;
-    if (score <= 1) return { level: 1, label: 'Weak', color: colors.dangerText };
-    if (score === 2) return { level: 2, label: 'Fair', color: colors.warningText };
+    if (score <= 1) return { level: 1, label: t('signUp.strength.weak'), color: colors.dangerText };
+    if (score === 2) return { level: 2, label: t('signUp.strength.fair'), color: colors.warningText };
     // Strength labels follow the theme's *Text ladder (dangerText/warningText/
     // successText): bronze sits in colors.ts's deprecated premium set and
     // measured 3.97:1 as small text on dark surfaces — below WCAG AA 4.5.
-    if (score === 3) return { level: 3, label: 'Good', color: colors.successText };
-    return { level: 4, label: 'Strong', color: colors.successText };
-  }, [password, colors]);
+    if (score === 3) return { level: 3, label: t('signUp.strength.good'), color: colors.successText };
+    return { level: 4, label: t('signUp.strength.strong'), color: colors.successText };
+  }, [password, colors, t]);
 
   const errorPulse = useSharedValue(1);
 
@@ -217,14 +217,14 @@ export default function SignUpScreen() {
   const handleContinueFromEmail = useCallback(() => {
     const normalizedEmail = email.trim().toLowerCase();
     if (!normalizedEmail) {
-      setErrorMsg('Enter your email to continue.');
-      setEmailError('Email is required.');
+      setErrorMsg(t('signUp.validation.emailRequiredMsg'));
+      setEmailError(t('signUp.validation.emailRequired'));
       triggerErrorFeedback();
       return;
     }
     if (!/^\S+@\S+\.\S+$/.test(normalizedEmail)) {
-      setErrorMsg('Enter a valid email address.');
-      setEmailError('Enter a valid email address.');
+      setErrorMsg(t('signUp.validation.emailInvalid'));
+      setEmailError(t('signUp.validation.emailInvalid'));
       triggerErrorFeedback();
       return;
     }
@@ -232,19 +232,19 @@ export default function SignUpScreen() {
     setEmailError('');
     haptic.light();
     setStep(1);
-  }, [email, haptic]);
+  }, [email, haptic, t]);
 
   // Step 1 → 2: validate password before advancing
   const handleContinueFromPassword = useCallback(() => {
     if (!password) {
-      setErrorMsg('Create a password to continue.');
-      setPasswordError('Password is required.');
+      setErrorMsg(t('signUp.validation.passwordRequiredMsg'));
+      setPasswordError(t('signUp.validation.passwordRequired'));
       triggerErrorFeedback();
       return;
     }
     if (password.length < 8) {
-      setErrorMsg('Password must be at least 8 characters.');
-      setPasswordError('Password must be at least 8 characters.');
+      setErrorMsg(t('signUp.validation.passwordTooShort'));
+      setPasswordError(t('signUp.validation.passwordTooShort'));
       triggerErrorFeedback();
       return;
     }
@@ -252,7 +252,7 @@ export default function SignUpScreen() {
     setPasswordError('');
     haptic.light();
     setStep(2);
-  }, [password, haptic]);
+  }, [password, haptic, t]);
 
   const handleBack = useCallback(() => {
     haptic.light();
@@ -275,19 +275,19 @@ export default function SignUpScreen() {
     const normalizedEmail = email.trim().toLowerCase();
 
     if (!normalizedUsername) {
-      setErrorMsg('Pick a username to continue.');
-      setUsernameError('Username is required.');
+      setErrorMsg(t('signUp.validation.usernameRequiredMsg'));
+      setUsernameError(t('signUp.validation.usernameRequired'));
       triggerErrorFeedback();
       return;
     }
     if (normalizedUsername.length < 3) {
-      setErrorMsg('Username must be at least 3 characters.');
-      setUsernameError('Username must be at least 3 characters.');
+      setErrorMsg(t('signUp.validation.usernameTooShort'));
+      setUsernameError(t('signUp.validation.usernameTooShort'));
       triggerErrorFeedback();
       return;
     }
     if (!termsAccepted) {
-      setErrorMsg('Please accept the Terms to create your account.');
+      setErrorMsg(t('signUp.validation.termsRequired'));
       triggerErrorFeedback();
       return;
     }
@@ -312,7 +312,7 @@ export default function SignUpScreen() {
       trackFunnelStep('signup', 'signup_completed', { method: 'email' });
       navigation.replace('MainTabs');
     } catch (error) {
-      const message = (error as Error).message || 'Unable to create account right now.';
+      const message = (error as Error).message || t('signUp.errors.createFailed');
       setErrorMsg(message);
       // The backend returns 409 "An account with this email already
       // exists" for a taken email — offer Depop's recovery path ("please
@@ -324,12 +324,12 @@ export default function SignUpScreen() {
     }
   };
 
-  const stepTitle = step === 0 ? "What's your email?" : step === 1 ? 'Create a password' : 'Pick your handle';
+  const stepTitle = step === 0 ? t('signUp.steps.email.title') : step === 1 ? t('signUp.steps.password.title') : t('signUp.steps.handle.title');
   const stepSubtitle = step === 0
-    ? 'We use this to sign you in. No spam — just order updates and account recovery.'
+    ? t('signUp.steps.email.subtitle')
     : step === 1
-    ? 'At least 8 characters. Mix letters, numbers, and symbols for a stronger password.'
-    : 'Your public handle — how other members find and tag you. Not your login.';
+    ? t('signUp.steps.password.subtitle')
+    : t('signUp.steps.handle.subtitle');
 
   return (
     <SafeAreaView style={styles.container} edges={['top']}>
@@ -340,8 +340,8 @@ export default function SignUpScreen() {
           style={styles.backBtn}
           onPress={handleBack}
           accessibilityRole="button"
-          accessibilityLabel="Go back"
-          accessibilityHint={step > 0 ? 'Returns to the previous step' : 'Returns to the previous screen'}
+          accessibilityLabel={t('signUp.a11y.goBack')}
+          accessibilityHint={step > 0 ? t('signUp.a11y.backStep') : t('signUp.a11y.backScreen')}
         >
           <AppIcon concept="back" variant="filled" size="standard" color="textPrimary" decorative />
         </AnimatedPressable>
@@ -358,7 +358,7 @@ export default function SignUpScreen() {
           />
         </View>
         <Text style={styles.progressText} maxFontSizeMultiplier={MAX_FONT_SCALE.utility}>
-          Step {step + 1} of 3
+          {t('signUp.progress.step', { current: step + 1, total: 3 })}
         </Text>
       </View>
 
@@ -383,15 +383,15 @@ export default function SignUpScreen() {
                 onPress={handleAppleSignUp}
                 disabled={!!socialLoading}
                 accessibilityRole="button"
-                accessibilityLabel="Sign up with Apple"
-                accessibilityHint="Create an account using your Apple ID"
+                accessibilityLabel={t('signUp.social.apple')}
+                accessibilityHint={t('signUp.social.appleHint')}
               >
                 {socialLoading === 'apple' ? (
                   <ActivityIndicator color={colors.textPrimary} size="small" />
                 ) : (
                   <>
                     <AppIcon name="logo-apple" size="md" color="textPrimary" decorative />
-                    <Text style={styles.socialFullText} maxFontSizeMultiplier={1.2}>Sign up with Apple</Text>
+                    <Text style={styles.socialFullText} maxFontSizeMultiplier={1.2}>{t('signUp.social.apple')}</Text>
                   </>
                 )}
               </AnimatedPressable>
@@ -403,15 +403,15 @@ export default function SignUpScreen() {
                   onPress={handleGoogleSignUp}
                   disabled={!!socialLoading}
                   accessibilityRole="button"
-                  accessibilityLabel="Sign up with Google"
-                  accessibilityHint="Create an account using your Google account"
+                  accessibilityLabel={t('signUp.social.google')}
+                  accessibilityHint={t('signUp.social.googleHint')}
                 >
                   {socialLoading === 'google' ? (
                     <ActivityIndicator color={colors.textPrimary} size="small" />
                   ) : (
                     <>
                       <AppIcon name="logo-google" size="compact" color="textPrimary" decorative />
-                      <Text style={styles.socialFullText} maxFontSizeMultiplier={1.2}>Sign up with Google</Text>
+                      <Text style={styles.socialFullText} maxFontSizeMultiplier={1.2}>{t('signUp.social.google')}</Text>
                     </>
                   )}
                 </AnimatedPressable>
@@ -419,7 +419,7 @@ export default function SignUpScreen() {
 
               <View style={styles.socialDivider}>
                 <View style={styles.socialDividerLine} />
-                <Text style={styles.socialDividerText} maxFontSizeMultiplier={MAX_FONT_SCALE.utility}>or use email</Text>
+                <Text style={styles.socialDividerText} maxFontSizeMultiplier={MAX_FONT_SCALE.utility}>{t('signUp.social.orEmail')}</Text>
                 <View style={styles.socialDividerLine} />
               </View>
             </View>
@@ -434,7 +434,7 @@ export default function SignUpScreen() {
                 onPress={() => setAuthError(null)}
                 hitSlop={Control.hit / 2}
                 accessibilityRole="button"
-                accessibilityLabel="Dismiss error"
+                accessibilityLabel={t('signUp.a11y.dismissError')}
               >
                 <AppIcon concept="close" size="sm" color="textMuted" decorative />
               </Pressable>
@@ -450,8 +450,8 @@ export default function SignUpScreen() {
           >
             {step === 0 && (
               <AppInput
-                label="Email"
-                placeholder="you@example.com"
+                label={t('signUp.fields.email')}
+                placeholder={t('signUp.fields.emailPlaceholder')}
                 keyboardType="email-address"
                 autoCapitalize="none"
                 autoCorrect={false}
@@ -476,8 +476,8 @@ export default function SignUpScreen() {
             {step === 1 && (
               <View>
                 <AppInput
-                  label="Password"
-                  placeholder="Create a password"
+                  label={t('signUp.fields.password')}
+                  placeholder={t('signUp.fields.passwordPlaceholder')}
                   secureTextEntry={!showPassword}
                   rightAction={
                     <Pressable
@@ -536,7 +536,7 @@ export default function SignUpScreen() {
                   <View
                     style={styles.passwordStrength}
                     accessibilityRole="text"
-                    accessibilityLabel={`Password strength: ${passwordStrength.label}`}
+                    accessibilityLabel={t('signUp.a11y.passwordStrength', { label: passwordStrength.label })}
                   >
                     <View style={styles.strengthBars}>
                       {[0, 1, 2, 3].map((i) => (
@@ -564,8 +564,8 @@ export default function SignUpScreen() {
             {step === 2 && (
               <View>
                 <AppInput
-                  label="Username"
-                  placeholder="Pick a unique username"
+                  label={t('signUp.fields.username')}
+                  placeholder={t('signUp.fields.usernamePlaceholder')}
                   autoCapitalize="none"
                   autoCorrect={false}
                   returnKeyType="done"
@@ -588,7 +588,7 @@ export default function SignUpScreen() {
                     friend who invited them. Skippable; an empty field is a
                     normal signup. */}
                 <AppInput
-                  label="Referral code (optional)"
+                  label={t('signUp.fields.referral')}
                   placeholder="TV-XXXXXX"
                   autoCapitalize="characters"
                   autoCorrect={false}
@@ -618,7 +618,7 @@ export default function SignUpScreen() {
                   }}
                   accessibilityRole="checkbox"
                   accessibilityState={{ checked: termsAccepted }}
-                  accessibilityLabel="Accept Terms of Service and Privacy Policy"
+                  accessibilityLabel={t('signUp.terms.acceptA11y')}
                 >
                   <View style={[styles.checkbox, termsAccepted && styles.checkboxActive]}>
                     {termsAccepted && (
@@ -626,7 +626,7 @@ export default function SignUpScreen() {
                     )}
                   </View>
                   <Text style={styles.termsText} maxFontSizeMultiplier={MAX_FONT_SCALE.utility}>
-                    I agree to the Terms of Service and Privacy Policy
+                    {t('signUp.terms.agree')}
                   </Text>
                 </Pressable>
                 <View style={styles.termsLinksRow}>
@@ -634,28 +634,28 @@ export default function SignUpScreen() {
                     style={styles.termsLinkTarget}
                     onPress={() => void Linking.openURL('https://thryftverse.com/terms')}
                     accessibilityRole="link"
-                    accessibilityLabel="Open the Terms of Service"
+                    accessibilityLabel={t('signUp.terms.openTermsA11y')}
                   >
                     <Text
                       style={styles.termsLink}
                       maxFontSizeMultiplier={MAX_FONT_SCALE.utility}
                       suppressHighlighting
                     >
-                      Terms of Service
+                      {t('signUp.terms.termsLink')}
                     </Text>
                   </Pressable>
                   <Pressable
                     style={styles.termsLinkTarget}
                     onPress={() => void Linking.openURL('https://thryftverse.com/privacy')}
                     accessibilityRole="link"
-                    accessibilityLabel="Open the Privacy Policy"
+                    accessibilityLabel={t('signUp.terms.openPrivacyA11y')}
                   >
                     <Text
                       style={styles.termsLink}
                       maxFontSizeMultiplier={MAX_FONT_SCALE.utility}
                       suppressHighlighting
                     >
-                      Privacy Policy
+                      {t('signUp.terms.privacyLink')}
                     </Text>
                   </Pressable>
                 </View>
@@ -692,18 +692,18 @@ export default function SignUpScreen() {
           <Reanimated.View style={errorPulseStyle} layout={layoutAnimation}>
             {step < 2 ? (
               <AppButton
-                title="Continue"
+                title={t('signUp.actions.continue')}
                 variant="primary"
                 size="lg"
                 onPress={step === 0 ? handleContinueFromEmail : handleContinueFromPassword}
                 trailingIcon={<AppIcon concept="forward" variant="filled" size="md" color="textInverse" decorative />}
                 style={styles.primaryBtn}
                 hapticFeedback="medium"
-                accessibilityLabel="Continue to next step"
+                accessibilityLabel={t('signUp.a11y.continueStep')}
               />
             ) : (
               <AppButton
-                title={isSubmitting ? 'Creating account...' : 'Create Account'}
+                title={isSubmitting ? t('signUp.actions.creating') : t('signUp.actions.createAccount')}
                 variant="primary"
                 size="lg"
                 onPress={handleSignUp}
@@ -711,7 +711,7 @@ export default function SignUpScreen() {
                 loading={isSubmitting}
                 style={styles.primaryBtn}
                 hapticFeedback="medium"
-                accessibilityLabel="Create account"
+                accessibilityLabel={t('signUp.actions.createAccountA11y')}
               />
             )}
           </Reanimated.View>

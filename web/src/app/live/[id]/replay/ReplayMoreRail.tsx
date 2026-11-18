@@ -27,7 +27,7 @@ export function ReplayRailCard({ session }: { session: LiveSession }) {
           sizes="176px"
           className="h-full w-full"
         />
-        <span className="absolute bottom-2 left-2 flex h-8 w-8 items-center justify-center rounded-full text-scrim-text-primary drop-scrim transition-colors duration-150 group-hover:bg-scrim-text-primary/10">
+        <span className="absolute bottom-2 left-2 flex h-8 w-8 items-center justify-center rounded-full text-scrim-text-primary drop-scrim transition-colors duration-short-3 group-hover:bg-scrim-text-primary/10">
           <Icon name="play" filled size={20} />
         </span>
         {session.durationMinutes != null ? (

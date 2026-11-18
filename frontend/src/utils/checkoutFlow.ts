@@ -1,6 +1,5 @@
 import type { CapabilityCarrier } from '../services/capabilitiesApi';
 import type { ShippingQuoteItem } from '../services/commerceApi';
-import { t } from '../i18n';
 import { namespaceT } from '../i18n/i18n';
 
 export interface CheckoutSavedAddress {
@@ -45,6 +44,18 @@ export type CheckoutStage =
   | 'unknown_outcome';
 
 /**
+ * Returns the authoritative order identifier for a settlement path. Orders
+ * created in the current screen take precedence; resumed offer orders have no
+ * created-order ref and must retain their route-bound identifier.
+ */
+export function checkoutSettlementOrderId(
+  createdOrderId: string | null | undefined,
+  boundOrderId: string | null | undefined
+): string {
+  return createdOrderId ?? boundOrderId ?? '';
+}
+
+/**
  * Payment-progress stage copy, resolved at call time so a locale change
  * mid-checkout still reads in the reader's language. `idle` has no label —
  * the overlay is not mounted before a stage is reached.
@@ -86,15 +97,24 @@ export interface CheckoutPostageOption {
   tracking: boolean;
 }
 
-export const DEFAULT_POSTAGE_OPTION: CheckoutPostageOption = {
-  quoteId: null,
-  carrierId: null,
-  label: t('checkout.postage.default.label'),
-  etaLabel: t('checkout.postage.default.eta'),
-  priceFromGbp: 2.89,
-  liveQuote: false,
-  tracking: false,
-};
+/**
+ * The pre-quote postage fallback shown while capabilities load. Resolved at
+ * call time — a module-level constant would freeze the language active at
+ * import and keep answering in it after a locale change.
+ */
+export function defaultPostageOption(): CheckoutPostageOption {
+  const t = namespaceT('commerce');
+  return {
+    quoteId: null,
+    carrierId: null,
+    label: t('checkout.postage.defaultLabel'),
+    // Same authored range copy the quote ETAs use — "2-3 working days".
+    etaLabel: t('checkout.postage.workingDaysRange', { min: 2, max: 3 }),
+    priceFromGbp: 2.89,
+    liveQuote: false,
+    tracking: false,
+  };
+}
 
 export function unavailableRegionPostageOption(): CheckoutPostageOption {
   const t = namespaceT('commerce');

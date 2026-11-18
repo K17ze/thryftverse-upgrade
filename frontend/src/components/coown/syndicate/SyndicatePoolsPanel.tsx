@@ -39,6 +39,7 @@ import { createStableId } from '../../../utils/createStableId';
 import { getCategoryFocalPoint } from '../../../utils/media';
 import { formatCoOwnGbp, formatRatePercent } from '../../../utils/currency';
 import { readerLocale } from '../../../utils/readerLocale';
+import { useAppTranslation } from '../../../i18n/useAppTranslation';
 import {
   contributeToSyndicate,
   dissolveSyndicate,
@@ -83,20 +84,22 @@ function formatDeadline(iso: string): string {
 /** Deadline + lock-risk line for the pool's current phase — the copy the
  * RC audit found missing everywhere ("funds locked until organizer
  * executes; auto-refund after <deadline>"). */
-function deadlineCopy(syndicate: Syndicate, asset: MarketCoOwnAsset): string | null {
+function deadlineCopy(syndicate: Syndicate, asset: MarketCoOwnAsset, t: AppTFunction): string | null {
   if (syndicate.status !== 'open') return null;
   const phase = syndicatePhase(syndicate, asset);
   const deadlineIso = activeDeadlineIso(syndicate, asset);
   const deadline = deadlineIso ? formatDeadline(deadlineIso) : null;
   if (phase === 'funded') {
     return deadline
-      ? `Commitments are locked until the organizer executes the pooled buy. If it isn't executed by ${deadline}, every commitment is refunded automatically.`
-      : 'Commitments are locked until the organizer executes the pooled buy.';
+      ? t('pools.deadline.fundedWithDeadline', { deadline })
+      : t('pools.deadline.funded');
   }
   return deadline
-    ? `If the pool isn't fully funded by ${deadline}, it dissolves and every commitment is refunded.`
+    ? t('pools.deadline.openWithDeadline', { deadline })
     : null;
 }
+
+type AppTFunction = ReturnType<typeof useAppTranslation>['t'];
 
 export function SyndicatePoolsPanel({
   userId,
@@ -107,6 +110,7 @@ export function SyndicatePoolsPanel({
 }) {
   const { colors } = useAppTheme();
   const { show } = useToast();
+  const { t } = useAppTranslation('coOwn');
 
   const [pools, setPools] = React.useState<Syndicate[]>([]);
   const [assetsById, setAssetsById] = React.useState<Map<string, MarketCoOwnAsset>>(new Map());
@@ -151,13 +155,13 @@ export function SyndicatePoolsPanel({
       if (err instanceof SyndicatesUnavailableError) {
         setUnavailable(true);
       } else {
-        setError(err instanceof Error ? err.message : 'Could not load pools');
+        setError(err instanceof Error ? err.message : t('pools.errors.loadPools'));
       }
     } finally {
       setLoading(false);
       setRefreshing(false);
     }
-  }, []);
+  }, [t]);
 
   React.useEffect(() => {
     void load('initial');
@@ -186,11 +190,11 @@ export function SyndicatePoolsPanel({
         }
       }
     } catch (err) {
-      setDetailError(err instanceof Error ? err.message : 'Could not load this pool');
+      setDetailError(err instanceof Error ? err.message : t('pools.errors.loadPool'));
     } finally {
       setDetailLoading(false);
     }
-  }, [assetsById]);
+  }, [assetsById, t]);
 
   const closeDetail = React.useCallback(() => {
     setSelectedId(null);
@@ -223,12 +227,12 @@ export function SyndicatePoolsPanel({
       await refreshDetail();
       await load('refresh');
     } catch (err) {
-      const message = err instanceof Error ? err.message : 'Something went wrong';
+      const message = err instanceof Error ? err.message : t('pools.errors.generic');
       show(message, 'error');
     } finally {
       setBusy(null);
     }
-  }, [load, refreshDetail, show]);
+  }, [load, refreshDetail, show, t]);
 
   // ── Detail actions ──────────────────────────────────────────────────
 
@@ -238,13 +242,13 @@ export function SyndicatePoolsPanel({
     const issue = checkContribution(detail, detailAsset, userId, amount);
     if (issue) {
       const copy: Record<string, string> = {
-        pool_closed: 'This pool is no longer accepting funds',
-        member_cap: 'This pool has reached its member cap',
-        below_min: `Minimum contribution is ${formatCoOwnGbp(detail.minContributionGbp)}`,
-        above_max: `Total commitment can't exceed ${formatCoOwnGbp(detail.maxContributionGbp)}`,
-        over_remaining: `Only ${formatCoOwnGbp(remainingGbp(detail, detailAsset))} left to fund`,
+        pool_closed: t('pools.contribute.poolClosed'),
+        member_cap: t('pools.contribute.memberCap'),
+        below_min: t('pools.contribute.belowMin', { min: formatCoOwnGbp(detail.minContributionGbp) }),
+        above_max: t('pools.contribute.aboveMax', { max: formatCoOwnGbp(detail.maxContributionGbp) }),
+        over_remaining: t('pools.contribute.overRemaining', { remaining: formatCoOwnGbp(remainingGbp(detail, detailAsset)) }),
       };
-      show(copy[issue] ?? 'Check the amount and try again', 'error');
+      show(copy[issue] ?? t('pools.errors.contributeFallback'), 'error');
       return;
     }
     const key = createStableId('syn_contrib');
@@ -252,79 +256,79 @@ export function SyndicatePoolsPanel({
       'contribute',
       () => contributeToSyndicate(detail.id, amount, key).then((r) => r.syndicate),
       amount >= remainingGbp(detail, detailAsset) - 0.005
-        ? 'Contribution recorded — the pool is now fully funded'
-        : 'Contribution recorded',
+        ? t('pools.contribute.recordedFunded')
+        : t('pools.contribute.recorded'),
     );
     setAmountInput('');
-  }, [amountInput, detail, detailAsset, runAction, show, userId]);
+  }, [amountInput, detail, detailAsset, runAction, show, userId, t]);
 
   const handleWithdraw = React.useCallback(() => {
     if (!detail || !userId) return;
     const member = memberByUserId(detail, userId);
     if (!member || member.contributionGbp <= 0) return;
     Alert.alert(
-      'Withdraw commitment?',
-      `Your ${formatCoOwnGbp(member.contributionGbp)} commitment is released back to your balance and you leave the pool. You can rejoin while it stays open.`,
+      t('pools.withdraw.title'),
+      t('pools.withdraw.message', { amount: formatCoOwnGbp(member.contributionGbp) }),
       [
-        { text: 'Keep pool', style: 'cancel' },
+        { text: t('pools.withdraw.keep'), style: 'cancel' },
         {
-          text: 'Withdraw',
+          text: t('pools.withdraw.confirm'),
           style: 'destructive',
           onPress: () => {
             const key = createStableId('syn_withdraw');
             void runAction(
               'withdraw',
               () => withdrawFromSyndicate(detail.id, member.contributionGbp, key),
-              'Commitment withdrawn',
+              t('pools.withdraw.done'),
             );
           },
         },
       ],
     );
-  }, [detail, runAction, userId]);
+  }, [detail, runAction, userId, t]);
 
   const handleExecute = React.useCallback(() => {
     if (!detail || !detailAsset || !userId) return;
     Alert.alert(
-      'Execute the pooled buy?',
-      `Buys ${detail.unitsTarget} units of ${detailAsset.title} against the primary allocation and allocates them to members pro-rata — this can't be undone.`,
+      t('pools.execute.title'),
+      t('pools.execute.message', { units: detail.unitsTarget, asset: detailAsset.title }),
       [
-        { text: 'Not yet', style: 'cancel' },
+        { text: t('pools.execute.notYet'), style: 'cancel' },
         {
-          text: 'Execute buy',
+          text: t('pools.execute.confirm'),
           onPress: () => {
             void runAction(
               'execute',
               () => executeSyndicate(detail.id),
-              'Pooled buy executed — units allocated to members',
+              t('pools.execute.done'),
             );
           },
         },
       ],
     );
-  }, [detail, detailAsset, runAction, userId]);
+  }, [detail, detailAsset, runAction, userId, t]);
 
   const handleDissolve = React.useCallback(() => {
     if (!detail || !userId) return;
     Alert.alert(
-      'Dissolve this pool?',
-      'Every member\u2019s commitment is refunded to their balance and the pool closes. This can\u2019t be undone.',
+      t('pools.dissolve.title'),
+      t('pools.dissolve.message'),
       [
-        { text: 'Keep pool', style: 'cancel' },
+        { text: t('pools.dissolve.keep'), style: 'cancel' },
         {
-          text: 'Dissolve pool',
+          text: t('pools.dissolve.confirm'),
           style: 'destructive',
           onPress: () => {
             void runAction(
               'dissolve',
               () => dissolveSyndicate(detail.id),
-              'Pool dissolved — commitments refunded',
+              t('pools.dissolve.done'),
             );
           },
         },
       ],
     );
-  }, [detail, runAction, userId]);
+  }, [detail, runAction, userId, t]);
 
   // ── Render ──────────────────────────────────────────────────────────
 
@@ -339,9 +343,9 @@ export function SyndicatePoolsPanel({
   if (unavailable) {
     return (
       <View style={styles.center}>
-        <Text style={[styles.emptyTitle, { color: colors.textPrimary }]}>Pools aren\u2019t available yet</Text>
+        <Text style={[styles.emptyTitle, { color: colors.textPrimary }]}>{t('pools.unavailableTitle')}</Text>
         <Text style={[styles.emptyBody, { color: colors.textSecondary }]}>
-          Group-buy pools aren\u2019t supported by this backend yet.
+          {t('pools.unavailableBody')}
         </Text>
       </View>
     );
@@ -350,15 +354,15 @@ export function SyndicatePoolsPanel({
   if (error) {
     return (
       <View style={styles.center}>
-        <Text style={[styles.emptyTitle, { color: colors.textPrimary }]}>Couldn\u2019t load pools</Text>
+        <Text style={[styles.emptyTitle, { color: colors.textPrimary }]}>{t('pools.loadErrorTitle')}</Text>
         <Text style={[styles.emptyBody, { color: colors.textSecondary }]}>{error}</Text>
         <AnimatedPressable
           onPress={() => void load('initial')}
           style={[styles.retryButton, { borderColor: colors.border }]}
           accessibilityRole="button"
-          accessibilityLabel="Retry loading pools"
+          accessibilityLabel={t('pools.retryA11y')}
         >
-          <Text style={[styles.retryText, { color: colors.textPrimary }]}>Try again</Text>
+          <Text style={[styles.retryText, { color: colors.textPrimary }]}>{t('pools.tryAgain')}</Text>
         </AnimatedPressable>
       </View>
     );
@@ -395,20 +399,18 @@ export function SyndicatePoolsPanel({
         <AppRefreshControl refreshing={refreshing} onRefresh={() => void load('refresh')} tintColor={colors.textSecondary} />
       }
     >
-      <Text style={[styles.sectionKicker, { color: colors.textMuted }]}>GROUP BUYS</Text>
-      <Text style={[styles.sectionTitle, { color: colors.textPrimary }]}>Pools</Text>
+      <Text style={[styles.sectionKicker, { color: colors.textMuted }]}>{t('pools.kicker')}</Text>
+      <Text style={[styles.sectionTitle, { color: colors.textPrimary }]}>{t('pools.title')}</Text>
       <Text style={[styles.sectionSubtitle, { color: colors.textSecondary }]}>
-        Members pool commitments to buy a co-own asset together. Commitments are
-        locked once a pool is funded — every pool has a deadline that refunds
-        them automatically if the buy doesn&apos;t settle.
+        {t('pools.subtitle')}
       </Text>
 
       {pools.length === 0 ? (
         <View style={styles.emptyWrap}>
           <AppIcon concept="people" size="lg" color="textMuted" decorative />
-          <Text style={[styles.emptyTitle, { color: colors.textPrimary }]}>No pools yet</Text>
+          <Text style={[styles.emptyTitle, { color: colors.textPrimary }]}>{t('pools.emptyTitle')}</Text>
           <Text style={[styles.emptyBody, { color: colors.textSecondary }]}>
-            When someone opens a group buy for a co-own asset, it will appear here.
+            {t('pools.emptyBody')}
           </Text>
         </View>
       ) : (
@@ -435,7 +437,7 @@ export function SyndicatePoolsPanel({
               style={styles.fallbackRow}
               activeOpacity={0.75}
               accessibilityRole="button"
-              accessibilityLabel={`View ${pool.name} pool`}
+              accessibilityLabel={t('pools.viewPoolA11y', { name: pool.name })}
             >
               <View style={[styles.fallbackThumb, { backgroundColor: colors.surfaceAlt }]}>
                 <AppIcon concept="package" size="sm" color="textMuted" decorative />
@@ -445,7 +447,7 @@ export function SyndicatePoolsPanel({
                   {pool.name}
                 </Text>
                 <Text style={[styles.fallbackMeta, { color: colors.textMuted }]} numberOfLines={1}>
-                  {pool.members.length}/{pool.memberCap} members
+                  {t('pools.membersMeta', { count: pool.members.length, cap: pool.memberCap })}
                 </Text>
               </View>
               <AppIcon concept="forward" size="sm" color="textMuted" decorative />
@@ -494,6 +496,7 @@ function PoolDetail({
   onRetry: () => void;
   colors: ReturnType<typeof useAppTheme>['colors'];
 }) {
+  const { t } = useAppTranslation('coOwn');
   if (loading) {
     return (
       <View style={styles.center}>
@@ -504,11 +507,11 @@ function PoolDetail({
   if (error || !syndicate) {
     return (
       <View style={styles.center}>
-        <Text style={[styles.emptyTitle, { color: colors.textPrimary }]}>Pool unavailable</Text>
-        <Text style={[styles.emptyBody, { color: colors.textSecondary }]}>{error ?? 'This pool could not be loaded.'}</Text>
+        <Text style={[styles.emptyTitle, { color: colors.textPrimary }]}>{t('pools.detail.poolUnavailable')}</Text>
+        <Text style={[styles.emptyBody, { color: colors.textSecondary }]}>{error ?? t('pools.detail.poolLoadFallback')}</Text>
         <View style={styles.detailActionsRow}>
-          <ActionButton label="Back to pools" variant="outline" onPress={onBack} disabled={false} colors={colors} />
-          <ActionButton label="Try again" variant="primary" onPress={onRetry} disabled={false} colors={colors} />
+          <ActionButton label={t('pools.detail.backToPools')} variant="outline" onPress={onBack} disabled={false} colors={colors} />
+          <ActionButton label={t('pools.tryAgain')} variant="primary" onPress={onRetry} disabled={false} colors={colors} />
         </View>
       </View>
     );
@@ -516,12 +519,12 @@ function PoolDetail({
   if (!asset) {
     return (
       <View style={styles.center}>
-        <Text style={[styles.emptyTitle, { color: colors.textPrimary }]}>Asset unavailable</Text>
+        <Text style={[styles.emptyTitle, { color: colors.textPrimary }]}>{t('pools.detail.assetUnavailable')}</Text>
         <Text style={[styles.emptyBody, { color: colors.textSecondary }]}>
-          The asset this pool targets is no longer listed, so its funding math can&apos;t be shown.
+          {t('pools.detail.assetUnavailableBody')}
         </Text>
         <View style={styles.detailActionsRow}>
-          <ActionButton label="Back to pools" variant="outline" onPress={onBack} disabled={false} colors={colors} />
+          <ActionButton label={t('pools.detail.backToPools')} variant="outline" onPress={onBack} disabled={false} colors={colors} />
         </View>
       </View>
     );
@@ -539,7 +542,7 @@ function PoolDetail({
   const canWithdraw = phase === 'open' && member != null && member.contributionGbp > 0;
   const canExecute = phase === 'funded' && isOrganizer;
   const canDissolve = phase === 'open' && isOrganizer;
-  const lockCopy = deadlineCopy(syndicate, asset);
+  const lockCopy = deadlineCopy(syndicate, asset, t);
   const deadlinePassed = isDeadlinePassed(syndicate, asset);
   const amount = Number(amountInput);
   const contributionIssue = canContribute
@@ -552,10 +555,10 @@ function PoolDetail({
         onPress={onBack}
         style={styles.backRow}
         accessibilityRole="button"
-        accessibilityLabel="Back to pools"
+        accessibilityLabel={t('pools.detail.backA11y')}
       >
         <AppIcon concept="back" size="sm" color="textSecondary" decorative />
-        <Text style={[styles.backText, { color: colors.textSecondary }]}>Pools</Text>
+        <Text style={[styles.backText, { color: colors.textSecondary }]}>{t('pools.title')}</Text>
       </AnimatedPressable>
 
       <View style={styles.detailHeader}>
@@ -570,19 +573,18 @@ function PoolDetail({
           />
         </View>
         <Text style={[styles.detailMeta, { color: colors.textSecondary }]} numberOfLines={2}>
-          Organized by @{syndicate.organizerUsername} · {syndicate.members.length}/{syndicate.memberCap} members
-          {' · '}Opened {formatDeadline(syndicate.createdAt)}
+          {t('pools.detail.organizedBy', { user: syndicate.organizerUsername, count: syndicate.members.length, cap: syndicate.memberCap, date: formatDeadline(syndicate.createdAt) })}
         </Text>
       </View>
 
       {/* Target */}
       <View style={[styles.card, { borderColor: colors.border }]}>
-        <Text style={[styles.cardLabel, { color: colors.textMuted }]}>TARGET</Text>
+        <Text style={[styles.cardLabel, { color: colors.textMuted }]}>{t('pools.detail.target')}</Text>
         <AnimatedPressable
           onPress={() => onOpenAsset?.(asset.id)}
           style={styles.targetRow}
           accessibilityRole="button"
-          accessibilityLabel={`Open ${asset.title} market`}
+          accessibilityLabel={t('pools.detail.openMarketA11y', { asset: asset.title })}
         >
           <CachedImage
             uri={asset.imageUrl ?? ''}
@@ -597,7 +599,7 @@ function PoolDetail({
               {asset.title}
             </Text>
             <Text style={[styles.targetMeta, { color: colors.textMuted }]} numberOfLines={1}>
-              {formatCoOwnGbp(asset.unitPriceGbp)} / unit · {syndicate.unitsTarget} units target
+              {t('pools.detail.unitTarget', { price: formatCoOwnGbp(asset.unitPriceGbp), units: syndicate.unitsTarget })}
             </Text>
           </View>
           <AppIcon concept="forward" size="sm" color="textMuted" decorative />
@@ -607,11 +609,11 @@ function PoolDetail({
           <View style={styles.meterHeader}>
             <Text style={[styles.meterText, { color: colors.textSecondary }]}>
               <Text style={{ color: colors.textPrimary }}>{formatCoOwnGbp(pooled)}</Text>
-              {' pooled of '}
+              {t('pools.detail.pooledOf')}
               <Text style={{ color: colors.textPrimary }}>{formatCoOwnGbp(target)}</Text>
             </Text>
             <Text style={[styles.meterPct, { color: colors.textMuted }]}>
-              {phase === 'open' ? `${formatCoOwnGbp(remaining)} to go` : `${pct}% funded`}
+              {phase === 'open' ? t('pools.detail.toGo', { amount: formatCoOwnGbp(remaining) }) : t('pools.detail.pctFunded', { pct })}
             </Text>
           </View>
           <PoolMeter pct={pct} />
@@ -620,8 +622,7 @@ function PoolDetail({
         {phase === 'funded' && syndicate.fundedPriceGbp != null &&
           Math.abs(syndicate.fundedPriceGbp - asset.unitPriceGbp) > 0.005 ? (
           <Text style={[styles.driftNote, { color: colors.textSecondary }]}>
-            Funded at {formatCoOwnGbp(syndicate.fundedPriceGbp)}/unit — the pooled buy fills at the
-            then-current price ({formatCoOwnGbp(asset.unitPriceGbp)}/unit now), so unit counts can differ.
+            {t('pools.detail.driftNote', { funded: formatCoOwnGbp(syndicate.fundedPriceGbp), current: formatCoOwnGbp(asset.unitPriceGbp) })}
           </Text>
         ) : null}
 
@@ -639,12 +640,12 @@ function PoolDetail({
 
         {phase === 'executed' ? (
           <Text style={[styles.phaseNote, { color: colors.textSecondary }]}>
-            The pooled buy executed and units were allocated pro-rata.
+            {t('pools.detail.executedNote')}
           </Text>
         ) : null}
         {phase === 'dissolved' ? (
           <Text style={[styles.phaseNote, { color: colors.textSecondary }]}>
-            This pool was dissolved and commitments returned.
+            {t('pools.detail.dissolvedNote')}
           </Text>
         ) : null}
       </View>
@@ -653,13 +654,13 @@ function PoolDetail({
       {(canContribute || member || canExecute || canDissolve) && (
         <View style={[styles.card, { borderColor: colors.border }]}>
           <Text style={[styles.cardLabel, { color: colors.textMuted }]}>
-            {phase === 'open' ? (member ? 'YOUR POSITION' : 'JOIN THE POOL') : 'POOL STATUS'}
+            {phase === 'open' ? (member ? t('pools.detail.positionTitle') : t('pools.detail.joinTitle')) : t('pools.detail.statusTitle')}
           </Text>
           {member ? (
             <Text style={[styles.positionLine, { color: colors.textSecondary }]}>
               <Text style={{ color: colors.textPrimary }}>{formatCoOwnGbp(member.contributionGbp)}</Text>
-              {' committed'}
-              {sharePct != null ? ` · ${formatRatePercent(sharePct / 100, 1)} of the pooled buy` : ''}
+              {t('pools.detail.committed')}
+              {sharePct != null ? t('pools.detail.ofPooledBuy', { pct: formatRatePercent(sharePct / 100, 1) }) : ''}
             </Text>
           ) : null}
 
@@ -668,27 +669,27 @@ function PoolDetail({
               <TextInput
                 value={amountInput}
                 onChangeText={onAmountChange}
-                placeholder={`Amount (min ${formatCoOwnGbp(syndicate.minContributionGbp)})`}
+                placeholder={t('pools.detail.amountPlaceholder', { min: formatCoOwnGbp(syndicate.minContributionGbp) })}
                 placeholderTextColor={colors.textMuted}
                 keyboardType="decimal-pad"
                 style={[styles.amountInput, { color: colors.textPrimary, borderColor: colors.border, backgroundColor: colors.surfaceAlt }]}
-                accessibilityLabel="Contribution amount in GBP"
+                accessibilityLabel={t('pools.detail.amountA11y')}
               />
               {amountInput.length > 0 && contributionIssue ? (
                 <Text style={[styles.issueText, { color: colors.textSecondary }]}>
                   {contributionIssue === 'below_min'
-                    ? `Minimum is ${formatCoOwnGbp(syndicate.minContributionGbp)}`
+                    ? t('pools.issues.belowMin', { min: formatCoOwnGbp(syndicate.minContributionGbp) })
                     : contributionIssue === 'above_max'
-                      ? `Max per member is ${formatCoOwnGbp(syndicate.maxContributionGbp)}`
+                      ? t('pools.issues.aboveMax', { max: formatCoOwnGbp(syndicate.maxContributionGbp) })
                       : contributionIssue === 'member_cap'
-                        ? 'Member cap reached'
+                        ? t('pools.issues.memberCap')
                         : contributionIssue === 'over_remaining'
-                          ? `Only ${formatCoOwnGbp(remaining)} left to fund`
-                          : 'Pool is closed'}
+                          ? t('pools.issues.overRemaining', { remaining: formatCoOwnGbp(remaining) })
+                          : t('pools.issues.closed')}
                 </Text>
               ) : null}
               <ActionButton
-                label={busy === 'contribute' ? 'Committing…' : member ? 'Add to commitment' : 'Join pool'}
+                label={busy === 'contribute' ? t('pools.actions.committing') : member ? t('pools.actions.addToCommitment') : t('pools.actions.joinPool')}
                 variant="primary"
                 onPress={onContribute}
                 disabled={busy != null || !Number.isFinite(amount) || amount <= 0 || contributionIssue != null}
@@ -700,7 +701,7 @@ function PoolDetail({
           <View style={styles.actionStack}>
             {canExecute ? (
               <ActionButton
-                label={busy === 'execute' ? 'Executing…' : 'Execute pooled buy'}
+                label={busy === 'execute' ? t('pools.actions.executing') : t('pools.actions.executePooledBuy')}
                 variant="primary"
                 onPress={onExecute}
                 disabled={busy != null}
@@ -709,7 +710,7 @@ function PoolDetail({
             ) : null}
             {canWithdraw ? (
               <ActionButton
-                label={busy === 'withdraw' ? 'Withdrawing…' : `Withdraw ${formatCoOwnGbp(member!.contributionGbp)}`}
+                label={busy === 'withdraw' ? t('pools.actions.withdrawing') : t('pools.actions.withdrawAmount', { amount: formatCoOwnGbp(member!.contributionGbp) })}
                 variant="outline"
                 onPress={onWithdraw}
                 disabled={busy != null}
@@ -718,7 +719,7 @@ function PoolDetail({
             ) : null}
             {canDissolve ? (
               <ActionButton
-                label={busy === 'dissolve' ? 'Dissolving…' : 'Dissolve pool — refund all'}
+                label={busy === 'dissolve' ? t('pools.actions.dissolving') : t('pools.actions.dissolveRefund')}
                 variant="danger"
                 onPress={onDissolve}
                 disabled={busy != null}
@@ -727,7 +728,7 @@ function PoolDetail({
             ) : null}
             {!userId ? (
               <Text style={[styles.guestNote, { color: colors.textMuted }]}>
-                Sign in to join or manage pools.
+                {t('pools.detail.guestNote')}
               </Text>
             ) : null}
           </View>
@@ -738,14 +739,14 @@ function PoolDetail({
       {/* Members */}
       <View style={styles.section}>
         <Text style={[styles.sectionLabel, { color: colors.textMuted }]}>
-          MEMBERS · {syndicate.members.length} OF {syndicate.memberCap}
+          {t('pools.detail.membersLabel', { count: syndicate.members.length, cap: syndicate.memberCap })}
         </Text>
         <MemberList syndicate={syndicate} asset={asset} viewerId={userId} formatGbp={formatCoOwnGbp} />
       </View>
 
       {/* Order history */}
       <View style={styles.section}>
-        <Text style={[styles.sectionLabel, { color: colors.textMuted }]}>ORDER HISTORY</Text>
+        <Text style={[styles.sectionLabel, { color: colors.textMuted }]}>{t('pools.detail.orderHistory')}</Text>
         <ExecutionList syndicate={syndicate} formatGbp={formatCoOwnGbp} />
       </View>
 
@@ -753,15 +754,14 @@ function PoolDetail({
         <View style={[styles.noteRow, styles.termsRow]}>
           <AppIcon name="document" size="xs" color="textMuted" decorative />
           <Text style={[styles.noteText, { color: colors.textSecondary }]}>
-            <Text style={{ color: colors.textPrimary }}>Pool terms — </Text>
+            <Text style={{ color: colors.textPrimary }}>{t('pools.detail.termsPrefix')}</Text>
             {syndicate.termsNote}
           </Text>
         </View>
       ) : null}
 
       <Text style={[styles.footnote, { color: colors.textMuted }]}>
-        Commitments debit your 1ZE balance and are released on withdrawal, on
-        dissolve, or as unspent share after the pooled buy settles. Capital at risk.
+        {t('pools.detail.footnote')}
       </Text>
     </ScrollView>
   );

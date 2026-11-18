@@ -29,7 +29,7 @@
  */
 import { Skia, ColorType } from '@shopify/react-native-skia';
 import { ImageManipulator, SaveFormat } from 'expo-image-manipulator';
-import type { AdjustNode } from './EffectTypes';
+import type { AdjustNode } from '../../../../../packages/domain/creatorEffectTypes';
 
 // ── Analysis result ─────────────────────────────────────────────────────
 

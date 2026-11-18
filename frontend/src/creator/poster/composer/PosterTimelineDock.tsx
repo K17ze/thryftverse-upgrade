@@ -17,7 +17,6 @@ import {
   View,
   Text,
   StyleSheet,
-  Pressable,
   ScrollView,
   type ViewStyle,
   type TextStyle,
@@ -32,23 +31,25 @@ import Reanimated, {
 } from 'react-native-reanimated';
 import { Control, IconGrammar, EditorCanvas, HitSlop, Space } from '../../../theme/designTokens';
 import type { ThemeColors } from '../../../theme/ThemeContext';
-import { PressScale } from '../../shared/CreatorAnimations';
 import { useAppTranslation } from '../../../i18n/useAppTranslation';
-import type { AssetPickerMode } from '../../surfaces/CreatorAssetPicker';
+import type { AssetPickerMode } from '../../shared/assetPickerModes';
 import type { useHaptic } from '../../../hooks/useHaptic';
 import type { ActiveSheet } from '../useActiveSheet';
 import type { PlaybackState } from '../../core/playback';
+import { formatTimecode } from '../../core/playback/timecode';
 import {
   TimelineTrack,
   OverlayTrack,
   TimelineToolbar,
   TimelineRuler,
   WaveformTrack,
-  formatTimecode,
+  type PosterBeatMarkers,
   type PosterClip,
   type OverlayLayer,
   type TimelineOperation,
 } from '../timeline';
+import { AnimatedPressable } from '../../../components/AnimatedPressable';
+import { runTimelineContextAction } from './timelineContextAction';
 
 // ── Types ────────────────────────────────────────────────────────────
 
@@ -76,6 +77,8 @@ export interface PosterTimelineDockStyles {
   timelineUndoRedoBtn: ViewStyle;
   timelineDoneBtn: ViewStyle;
   timelineDoneText: TextStyle;
+  timelineAutoCutBtn: ViewStyle;
+  timelineAutoCutText: TextStyle;
   timelineScrollWrap: ViewStyle;
   timelineScroll: ViewStyle;
   timelineContent: ViewStyle;
@@ -148,6 +151,23 @@ export interface PosterTimelineDockProps {
   handleTimelineTransitionTap: (boundaryIndex: number) => void;
   hasAudioContent: boolean;
   audioUri: string | undefined;
+  /**
+   * Beat markers for the document's derived audio source (GAP-EDT-07),
+   * passed straight through from the timeline hook. Draws ticks on the
+   * waveform lane only when its `sourceUri` matches the lane's `audioUri`
+   * (the lane never annotates one source with another's grid) and feeds
+   * `TimelineTrack`, which applies its own per-clip same-source check.
+   * Null/absent = the timeline renders exactly as before beats existed.
+   */
+  beatMarkers?: PosterBeatMarkers | null;
+  /**
+   * Beat-synced auto cut (G4 residual): splits the plan's eligible clips
+   * as one history entry. The affordance renders only when the planner
+   * currently yields cuts (`autoCutBeatCount > 0`) — same computation the
+   * handler runs, so a visible button never no-ops.
+   */
+  autoCutBeatCount?: number;
+  onAutoCutBeats?: () => void;
   haptic: Haptic;
   /** Opens a mutually-exclusive sheet (speed curve editor). */
   openSheet: (sheet: Exclude<ActiveSheet, null>) => void;
@@ -155,6 +175,10 @@ export interface PosterTimelineDockProps {
   selectLayer: (id: string | null) => void;
   /** Toggles `locked` on the media layer owning a clip. */
   toggleClipLock: (clipId: string) => void;
+  /** Inline text editing owns the canvas until Done/cancel. */
+  inlineTextEditing?: boolean;
+  /** Explains why timeline context actions are currently unavailable. */
+  onInlineEditBlocked?: () => void;
 }
 
 export interface PosterTimelineEmptyDockProps {
@@ -209,12 +233,37 @@ export function PosterTimelineDock({
   handleTimelineTransitionTap,
   hasAudioContent,
   audioUri,
+  beatMarkers,
+  autoCutBeatCount = 0,
+  onAutoCutBeats,
   haptic,
   openSheet,
   selectLayer,
   toggleClipLock,
+  inlineTextEditing = false,
+  onInlineEditBlocked,
 }: PosterTimelineDockProps) {
   const { t } = useAppTranslation('creator');
+
+  // Waveform-lane beat positions (GAP-EDT-07), normalized 0..1 over the
+  // analyzed window — the same full-file span the lane's bars cover, so a
+  // tick lands on the audio it describes. The binding check is deliberate:
+  // markers may only annotate the lane drawing THAT source, never any
+  // lane. Stable identity while `beatMarkers` is stable keeps the memo'd
+  // lane from re-rendering.
+  const beatMarkerPositions = React.useMemo(() => {
+    if (
+      !beatMarkers
+      || !audioUri
+      || beatMarkers.sourceUri !== audioUri
+      || beatMarkers.markersMs.length === 0
+      || !(beatMarkers.durationMs > 0)
+    ) {
+      return undefined;
+    }
+    return beatMarkers.markersMs.map((m) => m / beatMarkers.durationMs);
+  }, [beatMarkers, audioUri]);
+
   return (
     <View
       style={[
@@ -228,7 +277,7 @@ export function PosterTimelineDock({
       <View style={[StyleSheet.absoluteFill, { backgroundColor: colors.mediaOverlayScrim }]} />
       {/* ── Playback bar ── */}
       <View style={styles.timelinePlaybackBar}>
-        <PressScale
+        <AnimatedPressable
           onPress={() => {
             handleTimelineOperation(
               playbackState.isPlaying ? { type: 'pause' } : { type: 'play' },
@@ -246,7 +295,7 @@ export function PosterTimelineDock({
             color={EditorCanvas}
             decorative
           />
-        </PressScale>
+        </AnimatedPressable>
 
         <Text style={styles.timelineTimecode}>
           {formatTimecode(playbackState.currentTimeMs)} / {formatTimecode(timelineTotalDurationMs)}
@@ -254,7 +303,7 @@ export function PosterTimelineDock({
 
         <View style={styles.timelinePlaybackSpacer} />
 
-        <PressScale
+        <AnimatedPressable
           onPress={handleUndo}
           disabled={!canUndo}
           style={[styles.timelineUndoRedoBtn, { opacity: canUndo ? 1 : 0.3 }]}
@@ -265,8 +314,8 @@ export function PosterTimelineDock({
           hitSlop={HitSlop.around(Control.chromeCompact)}
         >
           <CreatorGlyph name="undo" size={IconGrammar.metadata} color={colors.scrimTextPrimary} strokeWidth={IONICONS_MATCH_STROKE} />
-        </PressScale>
-        <PressScale
+        </AnimatedPressable>
+        <AnimatedPressable
           onPress={handleRedo}
           disabled={!canRedo}
           style={[styles.timelineUndoRedoBtn, { opacity: canRedo ? 1 : 0.3 }]}
@@ -277,10 +326,30 @@ export function PosterTimelineDock({
           hitSlop={HitSlop.around(Control.chromeCompact)}
         >
           <CreatorGlyph name="redo" size={IconGrammar.metadata} color={colors.scrimTextPrimary} strokeWidth={IONICONS_MATCH_STROKE} />
-        </PressScale>
+        </AnimatedPressable>
+
+        {/* Auto cut on beat — only when the planner yields splits.
+            Sits before Done: a sequence-level action, not clip chrome. */}
+        {onAutoCutBeats && autoCutBeatCount > 0 && (
+          <AnimatedPressable
+            onPress={() => {
+              haptic.medium();
+              onAutoCutBeats();
+            }}
+            style={styles.timelineAutoCutBtn}
+            accessibilityLabel={t('composer.autoCut')}
+            accessibilityHint={t('composer.autoCutHint')}
+            accessibilityRole="button"
+            hitSlop={HitSlop.around(Control.row)}
+          >
+            <Text style={[styles.timelineAutoCutText, { color: colors.scrimTextPrimary }]}>
+              {t('composer.autoCut')}
+            </Text>
+          </AnimatedPressable>
+        )}
 
         {/* Done — collapses the timeline, returns to canvas tools */}
-        <PressScale
+        <AnimatedPressable
           onPress={handleTimelineDone}
           style={styles.timelineDoneBtn}
           accessibilityLabel={t('common:buttons.done')}
@@ -288,7 +357,7 @@ export function PosterTimelineDock({
           
         >
           <Text style={[styles.timelineDoneText, { color: colors.brand }]}>{t('common:buttons.done')}</Text>
-        </PressScale>
+        </AnimatedPressable>
       </View>
 
       {/* ── Pinch-to-zoom + horizontally scrollable tracks ──────────
@@ -332,19 +401,19 @@ export function PosterTimelineDock({
                 selectedClipId={selectedClipId}
                 playheadMs={playbackState.currentTimeMs}
                 totalDurationMs={timelineTotalDurationMs}
+                beatMarkers={beatMarkers}
                 scrubMsSV={timelineScrubMsSV}
                 onSelectClip={(id) => {
-                  setSelectedClipId(id);
-                  setSelectedOverlayId(null);
-                  // Sync activePageIndex to the clip's owning page so
-                  // subsequent mutations (trim/speed/split/delete) target
-                  // the correct page. Without this, edits can silently
-                  // target the wrong page when the selected clip is on a
-                  // different page than the active one.
-                  const clipIdx = timelineClips.findIndex((c) => c.id === id);
-                  if (clipIdx >= 0 && clipPageIndices[clipIdx] !== activePageIndex) {
-                    setActivePageIndex(clipPageIndices[clipIdx]);
-                  }
+                  runTimelineContextAction(inlineTextEditing, () => {
+                    setSelectedClipId(id);
+                    setSelectedOverlayId(null);
+                    // Sync activePageIndex to the clip's owning page so
+                    // subsequent mutations target the right page.
+                    const clipIdx = timelineClips.findIndex((c) => c.id === id);
+                    if (clipIdx >= 0 && clipPageIndices[clipIdx] !== activePageIndex) {
+                      setActivePageIndex(clipPageIndices[clipIdx]);
+                    }
+                  }, onInlineEditBlocked);
                 }}
                 onTrimClip={(clipId, edge, deltaMs) =>
                   handleTimelineOperation({ type: 'trim', clipId, edge, deltaMs })
@@ -416,6 +485,7 @@ export function PosterTimelineDock({
                     trackWidth={scaledTrackWidth}
                     color={colors.brand}
                     audioUri={audioUri}
+                    beatMarkerPositions={beatMarkerPositions}
                   />
                 </View>
               )}
@@ -450,17 +520,15 @@ export function PosterTimelineDock({
           onSpeedChange={(speed) => handleTimelineOperation({ type: 'speed', clipId: selectedClip.id, speed })}
           onVolumeChange={(volume) => handleTimelineOperation({ type: 'volume', clipId: selectedClip.id, volume })}
           onOpenSpeedCurve={() => {
-            haptic.light();
-            // The curve editor renders only when canvas.selectedLayer
-            // resolves — select the clip's own media layer (clip id ===
-            // layer id) first, syncing the active page the same way
-            // onSelectClip does so the lookup lands on the right page.
-            const clipIdx = timelineClips.findIndex((c) => c.id === selectedClip.id);
-            if (clipIdx >= 0 && clipPageIndices[clipIdx] !== activePageIndex) {
-              setActivePageIndex(clipPageIndices[clipIdx]);
-            }
-            selectLayer(selectedClip.id);
-            openSheet('speedCurve');
+            runTimelineContextAction(inlineTextEditing, () => {
+              haptic.light();
+              const clipIdx = timelineClips.findIndex((c) => c.id === selectedClip.id);
+              if (clipIdx >= 0 && clipPageIndices[clipIdx] !== activePageIndex) {
+                setActivePageIndex(clipPageIndices[clipIdx]);
+              }
+              selectLayer(selectedClip.id);
+              openSheet('speedCurve');
+            }, onInlineEditBlocked);
           }}
           isLocked={!!selectedClip.locked}
           onToggleLock={() => toggleClipLock(selectedClip.id)}
@@ -483,7 +551,7 @@ export function PosterTimelineEmptyDock({
       <View style={[StyleSheet.absoluteFill, { backgroundColor: colors.mediaOverlayScrim }]} />
       <View style={styles.timelineEmptyRow}>
         <Text style={styles.timelineEmptyText}>{t('composer.addFirstClip')}</Text>
-        <Pressable
+        <AnimatedPressable
           onPress={() => { haptic.light(); setPickerMode('media'); }}
           style={styles.timelineEmptyCta}
           accessibilityLabel={t('composer.addMedia')}
@@ -491,7 +559,7 @@ export function PosterTimelineEmptyDock({
           accessibilityRole="button"
         >
           <Text style={[styles.timelineEmptyCtaText, { color: colors.brand }]}>{t('composer.add')}</Text>
-        </Pressable>
+        </AnimatedPressable>
       </View>
     </View>
   );

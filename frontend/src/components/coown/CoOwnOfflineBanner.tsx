@@ -6,13 +6,18 @@
  * "offline" state must be designed, not just a blank screen.
  *
  * See docs/coown/flagship-exchange-upgrade/07 §1.
+ *
+ * GAP-CMP-04: this file hand-drew an exact copy of the commerce-detail
+ * offline surface (its own header said it "delegates to this same pattern"
+ * while repeating its whole style block). It is now a thin consumer of the
+ * shared AppInlineBanner ('inset', warning), so Co-Own and product-detail
+ * surfaces cannot drift apart. Two micro-normalizations come with it and are
+ * recorded in the primitive's header: title→detail gap 2pt → 1pt (the shared
+ * inset value) and the detail line allowed to wrap at 2 lines instead of
+ * clamping at 1 — long "last synced" labels reflow now.
  */
 import React from 'react';
-import { View, Text, StyleSheet } from 'react-native';
-import { AppIcon } from '../common/AppIcon';
-import { useAppTheme } from '../../theme/ThemeContext';
-import { Space, Radius } from '../../theme/designTokens';
-import { TypographyV2 } from '../../theme/typography.v2';
+import { AppInlineBanner } from '../ui/AppInlineBanner';
 
 export interface CoOwnOfflineBannerProps {
   /** Whether the device is currently offline. */
@@ -22,60 +27,21 @@ export interface CoOwnOfflineBannerProps {
 }
 
 export function CoOwnOfflineBanner({ isOffline, lastSyncedLabel }: CoOwnOfflineBannerProps) {
-  const { colors } = useAppTheme();
-
   if (!isOffline) return null;
 
   return (
-    <View
-      style={[styles.container, { backgroundColor: colors.warningSubtle, borderColor: colors.warningBorder }]}
-      accessible
-      accessibilityRole="alert"
-      accessibilityLabel={`Offline. ${lastSyncedLabel ? `Last synced ${lastSyncedLabel}.` : ''} Showing cached data.`}
-    >
-      <AppIcon name="cloud-offline-outline" size="xs" color="warningText" decorative />
-      <View style={styles.textWrap}>
-        <Text style={[styles.title, { color: colors.warningText }]} numberOfLines={1}>
-          Offline
-        </Text>
-        <Text style={[styles.subtitle, { color: colors.textSecondary }]} numberOfLines={1}>
-          {lastSyncedLabel
-            ? `Showing cached data · last synced ${lastSyncedLabel}`
-            : 'Showing cached data'}
-        </Text>
-      </View>
-    </View>
+    <AppInlineBanner
+      placement="inset"
+      severity="warning"
+      icon="cloud-offline-outline"
+      title="Offline"
+      detail={
+        lastSyncedLabel
+          ? `Showing cached data · last synced ${lastSyncedLabel}`
+          : 'Showing cached data'
+      }
+    />
   );
 }
-
-const styles = StyleSheet.create({
-  container: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: Space.sm,
-    paddingHorizontal: Space.md,
-    paddingVertical: Space.sm,
-    borderRadius: Radius.md,
-    borderWidth: StyleSheet.hairlineWidth,
-    marginHorizontal: Space.md,
-    marginTop: Space.sm,
-  },
-  textWrap: {
-    flex: 1,
-    gap: Space.xxs,
-  },
-  title: {
-    fontSize: TypographyV2.meta.size,
-    lineHeight: TypographyV2.meta.lineHeight,
-    fontFamily: TypographyV2.meta.fontFamily,
-    letterSpacing: TypographyV2.label.letterSpacing,
-  },
-  subtitle: {
-    fontSize: TypographyV2.meta.size,
-    lineHeight: TypographyV2.meta.lineHeight,
-    fontFamily: TypographyV2.meta.fontFamily,
-    letterSpacing: TypographyV2.meta.letterSpacing,
-  },
-});
 
 export default CoOwnOfflineBanner;

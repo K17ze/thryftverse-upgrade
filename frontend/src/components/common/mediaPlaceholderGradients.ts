@@ -19,21 +19,15 @@
  * ones both files already drew — moving them here changes no pixel.
  */
 
-/** Light-mode placeholder pairs, indexed by seed. */
-export const PLACEHOLDER_GRADIENT_PAIRS_LIGHT: [string, string][] = [
-  ['#F5F0EB', '#EDE8E1'],
-  ['#EAE5DE', '#E2DDD6'],
-  ['#F0EBE6', '#E8E3DC'],
-  ['#EDE8E1', '#E5E0D9'],
-];
+import {
+  PLACEHOLDER_GRADIENT_PAIRS_LIGHT,
+  PLACEHOLDER_GRADIENT_PAIRS_DARK,
+  AVATAR_FALLBACK_GRADIENT,
+} from '../../theme/gradients';
 
-/** Dark-mode placeholder pairs, indexed by seed. */
-export const PLACEHOLDER_GRADIENT_PAIRS_DARK: [string, string][] = [
-  ['#1A1A1A', '#141414'],
-  ['#1F1F1F', '#181818'],
-  ['#1C1C1C', '#161616'],
-  ['#222222', '#1B1B1B'],
-];
+// Raw artwork tones live in the sanctioned theme source (theme/gradients.ts);
+// this module re-exports them and owns the selection logic only.
+export { PLACEHOLDER_GRADIENT_PAIRS_LIGHT, PLACEHOLDER_GRADIENT_PAIRS_DARK, AVATAR_FALLBACK_GRADIENT };
 
 /** A stable per-instance seed: same label/caption draws the same tone. */
 export const placeholderGradientSeed = (key?: string | null): number =>
@@ -45,17 +39,4 @@ export const placeholderGradientPair = (
 ): [string, string] => {
   const pairs = isDark ? PLACEHOLDER_GRADIENT_PAIRS_DARK : PLACEHOLDER_GRADIENT_PAIRS_LIGHT;
   return pairs[seed % pairs.length];
-};
-
-/**
- * Avatar fallback — one fixed pair per variant, deliberately not part of the seeded
- * rotation: the profile plate reads as a single quiet surface regardless of what is
- * missing. The pair is not in the rotation tables above: it borrows its start
- * endpoints from two different rotation entries' neighborhoods and was composed by
- * hand. Centralizing it is the point — the composition is now stated once, named,
- * and auditable instead of existing as inline literals in a component.
- */
-export const AVATAR_FALLBACK_GRADIENT: { light: [string, string]; dark: [string, string] } = {
-  light: ['#F0EBE6', '#E2DDD6'],
-  dark: ['#1F1F1F', '#161616'],
 };

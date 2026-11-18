@@ -9,7 +9,7 @@ import {
   vec,
   Skia } from '@shopify/react-native-skia';
 import { useAppTheme } from '../../theme/ThemeContext';
-import { withAlpha } from '../poster/shared/colorUtils';
+import { withAlpha } from '../../utils/color';
 
 const PAD_X = 2;
 const PAD_Y = 3;

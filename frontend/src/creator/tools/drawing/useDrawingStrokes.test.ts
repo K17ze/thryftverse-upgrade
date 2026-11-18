@@ -35,7 +35,7 @@ vi.mock('react-native-reanimated', async () => {
     } };
 });
 vi.mock('@shopify/react-native-skia', () => ({ Skia: { Path: { Make: () => ({}) } } }));
-vi.mock('./drawingSkia', () => ({ skiaAvailable: true, smoothPathToSkia: () => ({}) }));
+vi.mock('../../core/drawing/drawingSkia', () => ({ skiaAvailable: true, smoothPathToSkia: () => ({}) }));
 
 describe('drawing history preserves authored content', () => {
   it('bounds an unavailable UI snapshot and releases the request timeout', async () => {

@@ -10,8 +10,8 @@ export type {
 
 export {
   DEFAULT_KEYFRAME_EASING,
-  KEYFRAME_PROPERTY_LABELS,
-  KEYFRAME_EASING_LABELS,
+  KEYFRAME_PROPERTY_LABEL_KEYS,
+  KEYFRAME_EASING_LABEL_KEYS,
   keyframeEasingToReanimated,
 } from './KeyframeTypes';
 

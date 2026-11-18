@@ -1,6 +1,6 @@
 import { sanitizeDecimalInput, sanitizeIntegerInput } from './currencyAuthoringFlows';
-import type { ListingMode } from '../components/listing/ListingModeSelector';
-import { getListingModeOptions } from '../components/listing/ListingModeSelector';
+import type { ListingMode } from '../constants/listingModes';
+import { getListingModeOptions } from '../constants/listingModes';
 
 // Publish-error validation lives in the unified module (F1) — re-exported
 // here so existing `utils/sellScreenLogic` importers (AIPoweredListingScreen,

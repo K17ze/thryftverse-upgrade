@@ -160,7 +160,7 @@ export function ChatListingContextBar({
           <Text style={styles.price} numberOfLines={1}>{priceDisplay}</Text>
           {standing ? (
             <View style={styles.standingRow}>
-              <AppIcon name="star" variant="filled" size="micro" color={colors.warningText} />
+              <AppIcon name="star" variant="filled" size="micro" color={colors.warningText} decorative />
               <Text style={styles.standingText} numberOfLines={1} maxFontSizeMultiplier={MAX_FONT_SCALE.content}>
                 {standing.phrase}
               </Text>
@@ -185,7 +185,7 @@ export function ChatListingContextBar({
       </AnimatedPressable>
       {priorOrders > 0 ? (
         <View style={styles.repeatRow}>
-          <AppIcon name="repeat" size="micro" color={colors.textMuted} />
+          <AppIcon name="repeat" size="micro" color={colors.textMuted} decorative />
           <Text style={styles.repeatText} numberOfLines={1}>
             {t('orders.repeatBuyer', { count: priorOrders })}
           </Text>

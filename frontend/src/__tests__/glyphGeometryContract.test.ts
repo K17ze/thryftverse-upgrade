@@ -17,6 +17,14 @@
  * glyph-defining module it can resolve and holds every `d="..."`/registry path
  * literal to four rules —
  *
+ * Discovery counts drawings, not file names: a module is in scope when it is a known
+ * module or known directory, when its path says glyph and it carries path data, or when
+ * it defines a `<Something>Glyph` component with path data in it. The third clause was
+ * added after `.flagship/scripts/glyph-module-inventory.mjs` found exactly one glyph set
+ * the first two clauses could not see — three chart-type marks drawn inside the co-own
+ * candle chart on a private 16-unit grid. They now live in `components/charts/` on the
+ * 24 grid; the clause is what stops the next one being drawn inside a feature.
+ *
  *   1. it parses as strict SVG path data (M/L/C/A/Q/Z/H/V/S/T and their
  *      relative forms, resolved to absolute coordinates);
  *   2. every declared coordinate lands inside the file's grid plus a
@@ -70,16 +78,29 @@ const STRING_RE = /"((?:[^"\\\n]|\\.)*)"|'((?:[^'\\\n]|\\.)*)'/g;
 /** Path data starts with a moveto: M or m followed by a number/sign/space. */
 const PATH_LIKE = /^\s*[Mm](?=[\s\-+.0-9])/;
 const D_ATTR_RE = /\bd\s*=\s*(["'])([^"'\n]*)\1/g;
+/** A component named `<Something>Glyph` — a drawing, whatever file it lives in. */
+const GLYPH_COMPONENT_RE = /(function|const)\s+[A-Z][A-Za-z0-9_]*Glyph[A-Za-z0-9_]*\s*[=(]/;
 
 const isGlyphModule = (abs: string): boolean => {
   const rel = relative(SRC, abs).replace(/\\/g, '/');
   if (KNOWN_MODULES.includes(rel)) return true;
   if (KNOWN_DIRS.some((dir) => rel.startsWith(`${dir}/`))) return true;
+  const text = readFileSync(abs, 'utf8');
+  const carriesPathData = () => {
+    for (const m of text.matchAll(STRING_RE)) if (PATH_LIKE.test(m[1] ?? m[2])) return true;
+    return false;
+  };
   // Future glyph modules get swept in: a *glyph* file carrying path data is a
   // glyph-defining module whether it was known when this test was written or not.
-  if (!/glyph/i.test(rel)) return false;
-  const text = readFileSync(abs, 'utf8');
-  for (const m of text.matchAll(STRING_RE)) if (PATH_LIKE.test(m[1] ?? m[2])) return true;
+  if (/glyph/i.test(rel) && carriesPathData()) return true;
+  // …and a file that does not have the word glyph in its name but draws one.
+  // Measured 2026-11-10: `components/coown/CoOwnCandleChart.tsx` carried three
+  // chart-type marks on a private 16-unit grid with its own stroke weights, and this
+  // walk could not see them because it was looking for glyph files, not glyphs. A
+  // grammar is only as wide as the walk that enforces it, so the drawing counts, not
+  // the filename. (`.flagship/scripts/glyph-module-inventory.mjs` reports the same
+  // measurement outside the test.)
+  if (carriesPathData() && GLYPH_COMPONENT_RE.test(text)) return true;
   return false;
 };
 
@@ -391,6 +412,62 @@ const SHARED_MOTIFS = new Map<string, { file: string; owners: [string, string]; 
   ],
 ]);
 
+/** Files that draw SVG but are not glyph modules — each must say what class of
+ *  vector it is. GAP-ICO-06: every owned vector is classified glyph or non-glyph;
+ *  an unlisted svg-drawing file is an unclassified vector and fails. Measured
+ *  2026-11-17: 22 svg-drawing files app-wide — 8 inside this contract's glyph
+ *  walk, the rest named below with their class. */
+const NON_GLYPH_VECTOR_REGISTER = new Map<string, string>([
+  [
+    'components/primitives/AppCheckbox.tsx',
+    'the check mark is part of the checkbox control\'s own drawing — a functional primitive, not an icon and not artwork',
+  ],
+  [
+    'components/coown/CoOwnPriceChart.tsx',
+    'data visualization — the co-own price/ candle chart surface',
+  ],
+  [
+    'components/coown/CoOwnPortfolioAllocation.tsx',
+    'data visualization — portfolio allocation chart',
+  ],
+  [
+    'components/listing/UploadProgressRing.tsx',
+    'data visualization — upload progress ring',
+  ],
+  [
+    'components/flagship/FlagshipProfileMedia.tsx',
+    'media frame treatment — gradient/typography overlay on profile media, not a glyph',
+  ],
+  [
+    'components/sellerfulfilment/DropoffCode.tsx',
+    'scannable code graphic for courier drop-off — content artwork, not an icon',
+  ],
+  [
+    'creator/controls/CreatorGlyph.tsx',
+    'glyph-layer plumbing — renders the registered creator glyph modules; draws no vector of its own',
+  ],
+  [
+    'creator/canvas/layers/TextLayerContent.tsx',
+    'canvas text rendering — draws the text layer\'s glyphs onto the composition surface',
+  ],
+  [
+    'creator/capture/camera/FocusReticle.tsx',
+    'camera focus overlay — functional viewfinder chrome',
+  ],
+  [
+    'creator/capture/camera/RecordingRing.tsx',
+    'recording-state ring — functional capture chrome',
+  ],
+  [
+    'creator/shared/emojiArtworkIcon.tsx',
+    'emoji artwork fallback — colored-emoji presentation, not a line glyph',
+  ],
+  [
+    'creator/tools/text/textEditorPreview.tsx',
+    'text-editing preview surface — renders the edited text treatment',
+  ],
+]);
+
 // ── The contract ─────────────────────────────────────────────────────
 
 describe('glyph geometry contract', () => {
@@ -522,5 +599,60 @@ describe('glyph geometry contract', () => {
       ).toBe(true);
     }
     expect(offenders, `silhouettes registered under two names:\n${offenders.join('\n')}`).toEqual([]);
+  });
+
+  it('classifies every owned vector — no svg drawing outside the glyph walk or the register', () => {
+    // GAP-ICO-06's acceptance test: the scanner classifies every owned vector, 0
+    // ambiguous. The walk above only sees glyph modules; this clause is the
+    // other half — a file that draws SVG and is not a glyph module must be named
+    // in NON_GLYPH_VECTOR_REGISTER with its class. "Draws SVG" means a
+    // react-native-svg import or an <Svg> element; a bare path-*like* string
+    // (postcodeLookup's "M1 2AB" is a Manchester postcode) is data, not a vector.
+    const glyphModuleRels = new Set(modules.map((m) => m.rel));
+    const drawsSvg = (text: string) =>
+      /from\s+['"]react-native-svg['"]/.test(text) || /<Svg[\s>]/.test(text);
+    const offenders: string[] = [];
+    for (const abs of collectSourceFiles()) {
+      const rel = relative(SRC, abs).replace(/\\/g, '/');
+      if (glyphModuleRels.has(rel) || NON_GLYPH_VECTOR_REGISTER.has(rel)) continue;
+      if (drawsSvg(readFileSync(abs, 'utf8')))
+        offenders.push(`${rel} draws SVG but is neither a glyph module nor in NON_GLYPH_VECTOR_REGISTER — classify it`);
+    }
+    // Ratchet side: a register entry that no longer draws SVG is stale.
+    for (const rel of NON_GLYPH_VECTOR_REGISTER.keys()) {
+      expect(
+        drawsSvg(readFileSync(join(SRC, rel), 'utf8')),
+        `${rel} no longer draws SVG — remove it from NON_GLYPH_VECTOR_REGISTER`,
+      ).toBe(true);
+    }
+    expect(offenders, `unclassified vectors:\n${offenders.join('\n')}`).toEqual([]);
+  });
+
+  it('keeps drawn nouns off the borrowed family’s variant names', () => {
+    // A noun this product drew is answered by the house layer when it is asked
+    // for by its own name — but `name="analytics-outline"` asks the borrowed
+    // family for ITS bar-chart mark and bypasses the house drawing entirely.
+    // Measured once in CoOwnPriceChart, where the same file's chart-mode
+    // toggle already asked `concept="analytics"`: one component, two drawings
+    // of one noun. The noun list is parsed out of HouseGlyphs' own type union
+    // so a noun added tomorrow is covered the day it is declared.
+    const houseSrc = readFileSync(join(SRC, 'components/common/HouseGlyphs.tsx'), 'utf8');
+    const union = /export type HouseGlyphName\s*=\s*([\s\S]*?);/.exec(houseSrc);
+    expect(union, 'HouseGlyphName union not found in HouseGlyphs.tsx').not.toBeNull();
+    const nouns = [...union![1].matchAll(/'([^']+)'/g)].map((m) => m[1]);
+    expect(nouns.length, `house nouns parsed: ${nouns.join(', ')}`).toBeGreaterThanOrEqual(13);
+
+    const offenders: string[] = [];
+    for (const abs of collectSourceFiles()) {
+      const text = readFileSync(abs, 'utf8');
+      for (const m of text.matchAll(/\bname\s*=\s*["']([^"'\n]+)["']/g)) {
+        const stem = /^(.*)-(?:outline|sharp)$/.exec(m[1]);
+        if (stem && nouns.includes(stem[1]))
+          offenders.push(
+            `${relative(SRC, abs).replace(/\\/g, '/')}:${lineOf(text, m.index)} name="${m[1]}" — '${stem[1]}' is a drawn house noun; ask for it by its own name so AppIcon routes it to the house layer`,
+          );
+      }
+    }
+    expect(offenders, `borrowed-variant leaks of drawn nouns:\n${offenders.join('\n')}`).toEqual([]);
   });
 });

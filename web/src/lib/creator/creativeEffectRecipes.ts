@@ -1,4 +1,4 @@
-import { getAllEffects, getEffect } from "../../../../frontend/src/creator/tools/effects/AIEffectRegistry";
+import { getAllEffects, getEffect } from "../../../../packages/domain/creatorEffectRegistry";
 import { buildPersistedRecipeFilterNode } from "../../../../packages/domain/creatorEffectRecipes";
 
 /**

@@ -20,10 +20,11 @@
  */
 
 import type { CreatorLayer } from '../projectStore/composition';
-import { getLayerCategoryLabel } from '../../../components/poster/shared/layerAccents';
+import { getLayerCategoryLabel } from '../projectStore/composition/layerCategories';
 import type { CreatorColor } from '../../color/ColorTypes';
 import { rgbToHsl, toHexString } from '../../color/ColorMath';
-import { formatTimecode } from '../../poster/timeline/TimelineTypes';
+import { formatTimecode } from '../playback/timecode';
+import { namespaceT } from '../../../i18n/i18n';
 
 // ── Layer labels ───────────────────────────────────────────────────────
 
@@ -35,32 +36,33 @@ import { formatTimecode } from '../../poster/timeline/TimelineTypes';
  * Example: "Text layer, 40×20 percent, at 50%, 50%, selected, locked"
  */
 export function getLayerLabel(layer: CreatorLayer): string {
+  const t = namespaceT('creator');
   const typeLabel = getLayerCategoryLabel(layer.type);
-  const parts: string[] = [`${typeLabel} layer`];
+  const parts: string[] = [t('a11yCanvas.layerOfType', { type: typeLabel })];
 
   // Size as percentage of canvas
   const widthPct = Math.round(layer.width * 100);
   const heightPct = Math.round(layer.height * 100);
-  parts.push(`${widthPct}×${heightPct} percent`);
+  parts.push(t('a11yCanvas.sizePercent', { width: widthPct, height: heightPct }));
 
   // Position as percentage (center-based, 0-100%)
   const xPct = Math.round(layer.x * 100);
   const yPct = Math.round(layer.y * 100);
-  parts.push(`at ${xPct}%, ${yPct}%`);
+  parts.push(t('a11yCanvas.atPosition', { x: xPct, y: yPct }));
 
   // Scale (only mention if non-default)
   if (Math.abs(layer.scale - 1) > 0.01) {
-    parts.push(`${Math.round(layer.scale * 100)}% scale`);
+    parts.push(t('a11yCanvas.scalePercent', { percent: Math.round(layer.scale * 100) }));
   }
 
   // Rotation (only mention if non-zero)
   if (Math.abs(layer.rotation) > 0.5) {
-    parts.push(`${Math.round(layer.rotation)}° rotation`);
+    parts.push(t('a11yCanvas.rotationDegrees', { degrees: Math.round(layer.rotation) }));
   }
 
   // State flags
-  if (layer.locked) parts.push('locked');
-  if (layer.hidden) parts.push('hidden');
+  if (layer.locked) parts.push(t('a11yCanvas.locked'));
+  if (layer.hidden) parts.push(t('a11yCanvas.hidden'));
 
   return parts.join(', ');
 }
@@ -77,8 +79,9 @@ export function getLayerLabelWithZOrder(
   zIndex: number,
   totalLayers: number,
 ): string {
+  const t = namespaceT('creator');
   const base = getLayerLabel(layer);
-  return `${base}, layer ${zIndex + 1} of ${totalLayers}`;
+  return `${base}, ${t('a11yCanvas.layerPosition', { index: zIndex + 1, total: totalLayers })}`;
 }
 
 // ── Tool labels ────────────────────────────────────────────────────────
@@ -127,43 +130,44 @@ export type CreatorToolName =
  * @param isActive Whether the tool is currently active/selected.
  */
 export function getToolLabel(tool: CreatorToolName, isActive: boolean = false): string {
+  const t = namespaceT('creator');
   const labels: Record<CreatorToolName, string> = {
-    media: 'Add media',
-    text: 'Add text',
-    product: 'Add product link',
-    sticker: 'Add sticker',
-    draw: 'Draw',
-    music: 'Add music',
-    effects: 'Effects',
-    filters: 'Filters',
-    adjust: 'Adjustments',
-    trim: 'Trim clip',
-    speed: 'Speed',
-    volume: 'Volume',
-    transitions: 'Transitions',
-    captions: 'Captions',
-    voiceover: 'Voiceover',
-    audio: 'Audio mixer',
-    color: 'Color picker',
-    undo: 'Undo',
-    redo: 'Redo',
-    delete: 'Delete',
-    duplicate: 'Duplicate',
-    split: 'Split clip',
-    replace: 'Replace media',
-    play: 'Play',
-    pause: 'Pause',
-    expand: 'Expand',
-    collapse: 'Collapse',
-    eyedropper: 'Eyedropper',
-    layers: 'Layers',
-    layout: 'Layout',
-    safeZone: 'Safe zone guide',
-    export: 'Export',
+    media: t('a11yCanvas.tool.media'),
+    text: t('a11yCanvas.tool.text'),
+    product: t('a11yCanvas.tool.product'),
+    sticker: t('a11yCanvas.tool.sticker'),
+    draw: t('a11yCanvas.tool.draw'),
+    music: t('a11yCanvas.tool.music'),
+    effects: t('a11yCanvas.tool.effects'),
+    filters: t('a11yCanvas.tool.filters'),
+    adjust: t('a11yCanvas.tool.adjust'),
+    trim: t('a11yCanvas.tool.trim'),
+    speed: t('a11yCanvas.tool.speed'),
+    volume: t('a11yCanvas.tool.volume'),
+    transitions: t('a11yCanvas.tool.transitions'),
+    captions: t('a11yCanvas.tool.captions'),
+    voiceover: t('a11yCanvas.tool.voiceover'),
+    audio: t('a11yCanvas.tool.audio'),
+    color: t('a11yCanvas.tool.color'),
+    undo: t('a11yCanvas.tool.undo'),
+    redo: t('a11yCanvas.tool.redo'),
+    delete: t('a11yCanvas.tool.delete'),
+    duplicate: t('a11yCanvas.tool.duplicate'),
+    split: t('a11yCanvas.tool.split'),
+    replace: t('a11yCanvas.tool.replace'),
+    play: t('a11yCanvas.tool.play'),
+    pause: t('a11yCanvas.tool.pause'),
+    expand: t('a11yCanvas.tool.expand'),
+    collapse: t('a11yCanvas.tool.collapse'),
+    eyedropper: t('a11yCanvas.tool.eyedropper'),
+    layers: t('a11yCanvas.tool.layers'),
+    layout: t('a11yCanvas.tool.layout'),
+    safeZone: t('a11yCanvas.tool.safeZone'),
+    export: t('a11yCanvas.tool.export'),
   };
 
   const base = labels[tool] ?? tool;
-  return isActive ? `${base}, active` : base;
+  return isActive ? t('a11yCanvas.toolActive', { name: base }) : base;
 }
 
 // ── Timeline labels ────────────────────────────────────────────────────
@@ -188,15 +192,16 @@ export interface TimelineLabelState {
  * Example: "Timeline, 2 of 10 seconds, 3 clips, playing"
  */
 export function getTimelineLabel(state: TimelineLabelState): string {
-  const parts: string[] = ['Timeline'];
+  const t = namespaceT('creator');
+  const parts: string[] = [t('a11yCanvas.timeline')];
 
   const currentSec = (state.currentTimeMs / 1000).toFixed(1);
   const totalSec = (state.durationMs / 1000).toFixed(1);
-  parts.push(`${currentSec} of ${totalSec} seconds`);
+  parts.push(t('a11yCanvas.timelinePosition', { current: currentSec, total: totalSec }));
 
-  parts.push(`${state.clipCount} ${state.clipCount === 1 ? 'clip' : 'clips'}`);
+  parts.push(t('a11yCanvas.clipCount', { count: state.clipCount }));
 
-  if (state.isPlaying) parts.push('playing');
+  if (state.isPlaying) parts.push(t('a11yCanvas.playing'));
 
   return parts.join(', ');
 }
@@ -212,6 +217,7 @@ export function getTimelineLabel(state: TimelineLabelState): string {
  * Example: "Red, hex R-R-G-G-B-B, hue 0 degrees, full saturation, 50 percent lightness"
  */
 export function getColorLabel(color: CreatorColor): string {
+  const t = namespaceT('creator');
   const hex = toHexString(color).toUpperCase().replace('#', '');
   const hsl = rgbToHsl(color);
   const hueDeg = Math.round(hsl.h);
@@ -219,47 +225,47 @@ export function getColorLabel(color: CreatorColor): string {
   const lightPct = Math.round(hsl.l * 100);
 
   // Color name from hue (approximate)
-  const colorName = hueToName(hsl.h, hsl.s, hsl.l);
+  const colorName = t(`a11yCanvas.colorName.${hueToName(hsl.h, hsl.s, hsl.l)}`);
 
   // Saturation descriptor
-  const satDesc = satPct === 0 ? 'no saturation'
-    : satPct === 100 ? 'full saturation'
-    : `${satPct} percent saturation`;
+  const satDesc = satPct === 0 ? t('a11yCanvas.noSaturation')
+    : satPct === 100 ? t('a11yCanvas.fullSaturation')
+    : t('a11yCanvas.saturationPercent', { percent: satPct });
 
   // Lightness descriptor
-  const lightDesc = lightPct === 0 ? 'black'
-    : lightPct === 100 ? 'white'
-    : `${lightPct} percent lightness`;
+  const lightDesc = lightPct === 0 ? t('a11yCanvas.black')
+    : lightPct === 100 ? t('a11yCanvas.white')
+    : t('a11yCanvas.lightnessPercent', { percent: lightPct });
 
   // Alpha descriptor (only mention if not fully opaque)
   const alphaPart = color.a < 1
-    ? `, ${Math.round(color.a * 100)} percent opacity`
+    ? `, ${t('a11yCanvas.opacityPercent', { percent: Math.round(color.a * 100) })}`
     : '';
 
-  return `${colorName}, hex ${hex.split('').join('-')}, hue ${hueDeg} degrees, ${satDesc}, ${lightDesc}${alphaPart}`;
+  return `${colorName}, ${t('a11yCanvas.hexValue', { hex: hex.split('').join('-') })}, ${t('a11yCanvas.hueDegrees', { degrees: hueDeg })}, ${satDesc}, ${lightDesc}${alphaPart}`;
 }
 
 /**
- * Approximate color name from HSL values.
- * Used for the human-readable prefix in getColorLabel.
+ * Approximate color name key from HSL values — a stable id resolved through
+ * `a11yCanvas.colorName.*` so the spoken word follows the active locale.
  */
 function hueToName(hue: number, saturation: number, lightness: number): string {
   if (saturation < 0.1) {
-    if (lightness < 0.15) return 'Black';
-    if (lightness > 0.85) return 'White';
-    return 'Gray';
+    if (lightness < 0.15) return 'black';
+    if (lightness > 0.85) return 'white';
+    return 'gray';
   }
 
   const h = ((hue % 360) + 360) % 360;
-  if (h < 15 || h >= 345) return 'Red';
-  if (h < 45) return 'Orange';
-  if (h < 75) return 'Yellow';
-  if (h < 105) return 'Yellow-green';
-  if (h < 165) return 'Green';
-  if (h < 195) return 'Cyan';
-  if (h < 255) return 'Blue';
-  if (h < 285) return 'Purple';
-  return 'Magenta';
+  if (h < 15 || h >= 345) return 'red';
+  if (h < 45) return 'orange';
+  if (h < 75) return 'yellow';
+  if (h < 105) return 'yellowGreen';
+  if (h < 165) return 'green';
+  if (h < 195) return 'cyan';
+  if (h < 255) return 'blue';
+  if (h < 285) return 'purple';
+  return 'magenta';
 }
 
 // ── Slider labels ──────────────────────────────────────────────────────
@@ -283,7 +289,12 @@ export function getSliderLabel(
   const formatted = formatValue ? formatValue(value) : String(Math.round(value));
   const formattedMin = formatValue ? formatValue(min) : String(Math.round(min));
   const formattedMax = formatValue ? formatValue(max) : String(Math.round(max));
-  return `${name} slider, ${formatted}, range ${formattedMin} to ${formattedMax}`;
+  return namespaceT('creator')('a11yCanvas.sliderValue', {
+    name,
+    value: formatted,
+    min: formattedMin,
+    max: formattedMax,
+  });
 }
 
 // ── Canvas container label ─────────────────────────────────────────────
@@ -295,38 +306,90 @@ export function getSliderLabel(
  * @param mode The canvas mode (edit, preview, view).
  */
 export function getCanvasLabel(layerCount: number, mode: 'edit' | 'preview' | 'view'): string {
-  const modeLabel = mode === 'edit' ? 'Editor canvas'
-    : mode === 'preview' ? 'Preview canvas'
-    : 'Canvas';
+  const t = namespaceT('creator');
+  const modeLabel = mode === 'edit' ? t('a11yCanvas.canvasEdit')
+    : mode === 'preview' ? t('a11yCanvas.canvasPreview')
+    : t('a11yCanvas.canvasView');
 
   if (layerCount === 0) {
-    return `${modeLabel}, empty, tap a tool to start`;
+    return t('a11yCanvas.canvasEmpty', { mode: modeLabel });
   }
 
-  const layerWord = layerCount === 1 ? 'layer' : 'layers';
-  return `${modeLabel}, ${layerCount} ${layerWord}`;
+  return t('a11yCanvas.canvasLayers', { mode: modeLabel, count: layerCount });
 }
 
 // ── Accessibility actions for layer selection ──────────────────────────
 
 import type { AccessibilityActionEvent } from 'react-native';
 
+interface CanvasActionDef {
+  name: string;
+  /** Key inside `a11yCanvas.*`, resolved at call time via namespaceT. */
+  labelKey: string;
+}
+
+const CANVAS_ACTION_DEFS: readonly CanvasActionDef[] = [
+  { name: 'selectNextLayer', labelKey: 'a11yCanvas.actionSelectNext' },
+  { name: 'selectPreviousLayer', labelKey: 'a11yCanvas.actionSelectPrevious' },
+  { name: 'selectTopLayer', labelKey: 'a11yCanvas.actionSelectTop' },
+  { name: 'selectBottomLayer', labelKey: 'a11yCanvas.actionSelectBottom' },
+];
+
+const SELECTED_CANVAS_ACTION_DEFS: readonly CanvasActionDef[] = [
+  { name: 'selectNextLayer', labelKey: 'a11yCanvas.actionSelectNextSelected' },
+  { name: 'selectPreviousLayer', labelKey: 'a11yCanvas.actionSelectPreviousSelected' },
+  { name: 'selectTopLayer', labelKey: 'a11yCanvas.actionSelectTopSelected' },
+  { name: 'selectBottomLayer', labelKey: 'a11yCanvas.actionSelectBottomSelected' },
+];
+
 /**
  * Accessibility actions for navigating between layers on the canvas.
- * These are used with the `accessibilityActions` prop on the canvas container.
+ * Resolved at call time so labels follow the active locale — callers must
+ * invoke this inside render, not capture the result at module scope.
  */
-export const CANVAS_ACCESSIBILITY_ACTIONS = [
-  { name: 'selectNextLayer', label: 'Select next layer' },
-  { name: 'selectPreviousLayer', label: 'Select previous layer' },
-  { name: 'selectTopLayer', label: 'Select top layer' },
-  { name: 'selectBottomLayer', label: 'Select bottom layer' },
-] as const;
+export function getCanvasAccessibilityActions(multiSelect = false): { name: string; label: string }[] {
+  const t = namespaceT('creator');
+  const defs = multiSelect ? SELECTED_CANVAS_ACTION_DEFS : CANVAS_ACTION_DEFS;
+  return defs.map((def) => ({ name: def.name, label: t(def.labelKey) }));
+}
+
+/** Resolve canvas layer navigation in painter order (bottom to top). */
+export function getCanvasLayerForAction(
+  layers: readonly CreatorLayer[],
+  selectedLayerId: string | null | undefined,
+  action: string,
+): CreatorLayer | null {
+  if (layers.length === 0) return null;
+
+  if (action === 'selectTopLayer') return layers[layers.length - 1];
+  if (action === 'selectBottomLayer') return layers[0];
+
+  const currentIndex = layers.findIndex((layer) => layer.id === selectedLayerId);
+  if (currentIndex < 0) {
+    if (action === 'selectNextLayer') return layers[0];
+    if (action === 'selectPreviousLayer') return layers[layers.length - 1];
+    return null;
+  }
+  if (action === 'selectNextLayer') {
+    return layers[(currentIndex + 1 + layers.length) % layers.length];
+  }
+  if (action === 'selectPreviousLayer') {
+    return layers[(currentIndex - 1 + layers.length) % layers.length];
+  }
+  return null;
+}
+
+/** Promote the navigated member without changing a multi-selection's membership. */
+export function promoteCanvasLayerSelection(selectedLayerIds: readonly string[], layerId: string): string[] {
+  if (!selectedLayerIds.includes(layerId)) return [layerId];
+  return [layerId, ...selectedLayerIds.filter((id) => id !== layerId)];
+}
 
 /**
  * Type for canvas accessibility action events.
  */
 export type CanvasAccessibilityActionName =
-  (typeof CANVAS_ACCESSIBILITY_ACTIONS)[number]['name'];
+  (typeof CANVAS_ACTION_DEFS)[number]['name'];
 
 /**
  * Handle a canvas accessibility action event.
@@ -335,13 +398,9 @@ export type CanvasAccessibilityActionName =
 export function handleCanvasAccessibilityAction(
   event: AccessibilityActionEvent,
 ): CanvasAccessibilityActionName | null {
-  const actionName = (event as { actionName?: string }).actionName as CanvasAccessibilityActionName;
-  if (CANVAS_ACCESSIBILITY_ACTIONS.some((a) => a.name === actionName)) {
+  const actionName = event.nativeEvent.actionName as CanvasAccessibilityActionName;
+  if (CANVAS_ACTION_DEFS.some((a) => a.name === actionName)) {
     return actionName;
   }
   return null;
 }
-
-// ── Re-export formatTimecode for convenience ───────────────────────────
-
-export { formatTimecode };

@@ -5,6 +5,6 @@ export { LookPreviewCard } from './LookPreviewCard';
 export { ProfileLooksGrid, type ProfileLooksGridProps } from './ProfileLooksGrid';
 export { BoardEmptyGraphic } from './BoardEmptyGraphic';
 export { ProfileTrustSignals, type ProfileTrustSignalsProps } from './ProfileTrustSignals';
-export { VerificationBadge, resolveVerificationTier, type VerificationBadgeProps } from './VerificationBadge';
+export { VerificationBadge, resolveVerificationTier, type VerificationBadgeProps } from '../ui/VerificationBadge';
 export { ReviewSummaryBlock, ProfileReviewRow } from './ProfileReviews';
 export { SellerResponseComposer, type SellerResponseComposerProps } from './SellerResponseComposer';

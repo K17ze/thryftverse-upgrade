@@ -7,7 +7,7 @@ import { AppIcon } from '../common/AppIcon';
 import { IconSize } from '../../theme/iconTokens';
 import { formatTime } from '../../utils/dateFormat';
 import { useAppTranslation } from '../../i18n/useAppTranslation';
-import { getReservationNoticeState } from './checkoutViewModels';
+import { getReservationNoticeState } from '../../utils/reservationNotice';
 import { resolveHoldLiveness } from '../../utils/orderDetailLogic';
 
 // Tick cadence — used only when the payload carries no server answer about the

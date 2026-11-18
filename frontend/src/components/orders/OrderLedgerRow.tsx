@@ -20,7 +20,7 @@ import {
 } from './orderCapabilities';
 import { formatShortDate, formatTime } from '../../utils/dateFormat';
 import { resolveOrderHoldNotice } from '../../utils/orderDetailLogic';
-import { getReservationNoticeState } from '../checkout/checkoutViewModels';
+import { getReservationNoticeState } from '../../utils/reservationNotice';
 
 export interface OrderViewModel {
   id: string;
@@ -85,6 +85,7 @@ interface OrderLedgerRowProps {
 
 function OrderLedgerRowImpl({ order, formattedTotal, onPress }: OrderLedgerRowProps) {
   const { colors } = useAppTheme();
+  const { t } = useAppTranslation('orders');
   const styles = React.useMemo(() => createStyles(colors), [colors]);
 
   const statusLabel = humaniseStatus(order.status);
@@ -127,7 +128,7 @@ function OrderLedgerRowImpl({ order, formattedTotal, onPress }: OrderLedgerRowPr
   const shipByUrgent = shipByDaysLeft != null && shipByDaysLeft >= 0 && shipByDaysLeft <= 1;
   const showDeadlineBadge = isNeedsAction && order.role === 'seller' && order.shipByDate;
 
-  const contextVerb = order.role === 'buyer' ? 'Bought' : 'Sold';
+  const contextVerb = order.role === 'buyer' ? t('list.contextBought') : t('list.contextSold');
   const counterpartyLabel = order.counterpartyUsername
     ? `@${order.counterpartyUsername}`
     : null;
@@ -144,13 +145,13 @@ function OrderLedgerRowImpl({ order, formattedTotal, onPress }: OrderLedgerRowPr
   // the status badge is the whole story.
   const statusKey = normaliseOrderStatus(order.status);
   const isDeliveredState = statusKey === 'delivered' || statusKey === 'completed';
-  const etaSuffix = order.etaWindow ? ` · Est. ${order.etaWindow}` : '';
+  const etaSuffix = order.etaWindow ? ` · ${t('list.etaEstimated', { window: order.etaWindow })}` : '';
 
   let evidenceIcon: IoniconsGlyphName = 'car-outline';
   let evidenceLine: string | null = null;
   if (isDeliveredState && order.deliveredAt) {
     evidenceIcon = 'checkmark-circle-outline';
-    evidenceLine = `Delivered ${formatShortDate(order.deliveredAt)}${
+    evidenceLine = `${t('list.deliveredOn', { date: formatShortDate(order.deliveredAt) })}${
       order.shippingProvider ? ` · ${order.shippingProvider.toUpperCase()}` : ''}`;
   } else if (terminal) {
     evidenceLine = null;
@@ -165,7 +166,15 @@ function OrderLedgerRowImpl({ order, formattedTotal, onPress }: OrderLedgerRowPr
   // Short order number for scannable reference — first 8 chars uppercased
   const shortOrderNumber = order.id.slice(0, 8).toUpperCase();
 
-  const accessibilityLabel = `Order ${shortOrderNumber}, ${order.title}, ${statusLabel}, ${formattedTotal}, ${contextLine}${evidenceLine ? `, ${evidenceLine}` : ''}${nextAction ? `, Next: ${nextAction}` : ''}${showDeadlineBadge ? `, Ship by ${formatShortDate(order.shipByDate!)}` : ''}${returnLine ? `, ${returnLine.text}` : order.hasOpenResolution ? ', Resolution in progress' : ''}`;
+  const accessibilityLabel = `${t('list.rowA11y', {
+    id: shortOrderNumber,
+    title: order.title,
+    status: statusLabel,
+    total: formattedTotal,
+    // `context` is a reserved i18next option — it selects a contextual key variant rather
+    // than naming an interpolation slot — so the row's detail line passes under its own name.
+    detail: contextLine,
+  })}${evidenceLine ? `, ${evidenceLine}` : ''}${nextAction ? `, ${t('list.nextActionA11y', { action: nextAction })}` : ''}${showDeadlineBadge ? `, ${t('list.deadlineBy', { date: formatShortDate(order.shipByDate!) })}` : ''}${returnLine ? `, ${returnLine.text}` : order.hasOpenResolution ? `, ${t('list.resolutionInProgress')}` : ''}`;
 
   return (
     <Pressable
@@ -203,14 +212,16 @@ function OrderLedgerRowImpl({ order, formattedTotal, onPress }: OrderLedgerRowPr
             rendered above one unit — "1×" on every row is noise, not information. */}
         {typeof order.quantity === 'number' && order.quantity > 1 && (
           <Text style={styles.quantity} numberOfLines={1}>
-            {`Quantity: ${order.quantity}`}
+            {t('list.quantity', { count: order.quantity })}
           </Text>
         )}
 
         {/* Bottom row: context (verb · counterparty · date) + total */}
         <View style={styles.bottomRow}>
           <Text style={styles.context} numberOfLines={1}>
-            {cancelled ? (dateLabel ? `Cancelled · ${dateLabel}` : 'Cancelled') : contextLine}
+            {cancelled
+              ? (dateLabel ? `${t('status.cancelled.label')} · ${dateLabel}` : t('status.cancelled.label'))
+              : contextLine}
           </Text>
           <Text style={styles.total}>{formattedTotal}</Text>
         </View>
@@ -253,12 +264,12 @@ function OrderLedgerRowImpl({ order, formattedTotal, onPress }: OrderLedgerRowPr
               { color: shipByOverdue ? colors.dangerText : shipByUrgent ? colors.warningText : colors.textSecondary },
             ]}>
               {shipByOverdue
-                ? 'Overdue — dispatch now'
+                ? t('list.deadlineOverdue')
                 : shipByUrgent && shipByDaysLeft === 0
-                  ? 'Dispatch today'
+                  ? t('list.deadlineToday')
                   : shipByUrgent
-                    ? `Ship tomorrow (${formatShortDate(order.shipByDate!)})`
-                    : `Ship by ${formatShortDate(order.shipByDate!)}`}
+                    ? t('list.deadlineTomorrow', { date: formatShortDate(order.shipByDate!) })
+                    : t('list.deadlineBy', { date: formatShortDate(order.shipByDate!) })}
             </Text>
           </View>
         )}
@@ -293,9 +304,9 @@ function OrderLedgerRowImpl({ order, formattedTotal, onPress }: OrderLedgerRowPr
           </View>
         ) : order.hasOpenResolution && (
           <View style={styles.inlineMetaRow}>
-            <AppIcon name="shield-half-outline" size={IconSize.micro} color="warningText" accessible={false} />
+            <AppIcon name="protection" size={IconSize.sm} color="warningText" accessible={false} />
             <Text style={[styles.tracking, { color: colors.warningText }]} numberOfLines={1}>
-              Resolution in progress
+              {t('list.resolutionInProgress')}
             </Text>
           </View>
         )}

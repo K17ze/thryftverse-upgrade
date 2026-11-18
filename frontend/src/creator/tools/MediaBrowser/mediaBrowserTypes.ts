@@ -53,11 +53,11 @@ export interface MediaAsset {
 
 export type MediaTab = 'recents' | 'albums' | 'photos' | 'videos';
 
-export const MEDIA_TABS: { key: MediaTab; label: string }[] = [
-  { key: 'recents', label: 'Recents' },
-  { key: 'albums', label: 'Albums' },
-  { key: 'photos', label: 'Photos' },
-  { key: 'videos', label: 'Videos' },
+export const MEDIA_TABS: { key: MediaTab; label: string; labelKey: string }[] = [
+  { key: 'recents', label: 'Recents', labelKey: 'mediaBrowser.tab.recents' },
+  { key: 'albums', label: 'Albums', labelKey: 'mediaBrowser.tab.albums' },
+  { key: 'photos', label: 'Photos', labelKey: 'mediaBrowser.tab.photos' },
+  { key: 'videos', label: 'Videos', labelKey: 'mediaBrowser.tab.videos' },
 ];
 
 /**

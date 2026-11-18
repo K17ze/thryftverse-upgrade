@@ -55,6 +55,8 @@ export interface UsePosterFrameNavigationInput {
    * and the canvas never disagree (CapCut/Edits: preview = playhead).
    */
   onNavigate?: (index: number) => void;
+  /** Active inline text edit blocks frame changes to protect its draft. */
+  editingTextLayerId?: string | null;
 }
 
 export interface UsePosterFrameNavigationResult {
@@ -85,6 +87,7 @@ export function usePosterFrameNavigation({
   setSelectedOverlayId,
   haptic,
   onNavigate,
+  editingTextLayerId = null,
 }: UsePosterFrameNavigationInput): UsePosterFrameNavigationResult {
   const pageCount = document.pages.length;
   const hasMultipleFrames = pageCount > 1;
@@ -96,6 +99,7 @@ export function usePosterFrameNavigation({
   // so a stale selection from the previous frame never leaks across pages.
   // The early-return guards prevent no-op navigation and redundant haptics.
   const goToPage = useCallback((index: number) => {
+    if (editingTextLayerId) return;
     if (index < 0 || index >= pageCount) return;
     if (index === activePageIndex) return;
     selectLayer(null);
@@ -104,7 +108,7 @@ export function usePosterFrameNavigation({
     setActivePageIndex(index);
     haptic.light();
     onNavigate?.(index);
-  }, [pageCount, activePageIndex, selectLayer, setSelectedClipId, setSelectedOverlayId, setActivePageIndex, haptic, onNavigate]);
+  }, [pageCount, activePageIndex, editingTextLayerId, selectLayer, setSelectedClipId, setSelectedOverlayId, setActivePageIndex, haptic, onNavigate]);
 
   return {
     activePageIndex,

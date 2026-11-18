@@ -13,7 +13,10 @@
  *   - spring       : damped harmonic oscillation (underdamped)
  *
  * Design references:
- *   - KeyframeTypes.ts: KeyframeProperty, KeyframeEasing, Keyframe
+ *   - KeyframeTypes.ts (this directory): KeyframeProperty, KeyframeEasing,
+ *     Keyframe — re-exported from the document contract in
+ *     `core/projectStore/composition/layers.ts`, which is the single definition
+ *     of the persisted record
  *   - React Native Easing module: quad, cubic, elastic patterns
  *   - iOS CASpringAnimation: damped harmonic oscillator closed-form solution
  *   - atelier83/timeline: per-segment easing applied to the segment leaving
@@ -21,7 +24,7 @@
  *   - AGENTS.md §17: `spring` is reserved for spatial continuity
  *     (position/scale)
  */
-import type { Keyframe, KeyframeProperty, KeyframeEasing } from '../../poster/keyframes/KeyframeTypes';
+import type { Keyframe, KeyframeProperty, KeyframeEasing } from './KeyframeTypes';
 
 // ── Easing functions ────────────────────────────────────────────────
 // Each takes a normalized time t (0..1) and returns an eased time (0..1).
@@ -128,8 +131,10 @@ function applyEasing(
  *                   are sorted internally.
  * @param timeMs     The time offset from the start of the layer's timeline.
  * @param property   The property being animated (used for type safety).
- * @returns The interpolated value, or `null` if no keyframes apply (e.g.
- *          empty array, or time is before the first keyframe).
+ * @returns The interpolated value, or `null` if no keyframes apply (empty
+ *          array, or no keyframes for `property`). Before the first
+ *          keyframe's time the first keyframe's value is held; after the
+ *          last keyframe's time the last value is held.
  */
 export function evaluateKeyframes(
   keyframes: Keyframe[],
@@ -143,12 +148,15 @@ export function evaluateKeyframes(
   const track = keyframes.filter((k) => k.property === property);
   if (track.length === 0) return null;
 
-  // Sort by time (ascending) — defensive against unsorted input
-  const sorted = track.length > 1 && track[0].timeMs > track[track.length - 1].timeMs
-    ? [...track].sort((a, b) => a.timeMs - b.timeMs)
-    : track;
+  // Sort by time (ascending) — defensive against unsorted input. The check
+  // must verify the whole track is ordered, not just that the endpoints are
+  // reversed: a partially-unsorted track like [0, 2000, 1000] is neither
+  // reversed nor sorted, and letting it through makes the first-match
+  // segment scan below pick order-dependent neighbours.
+  const isSorted = track.every((_, i) => i === 0 || track[i].timeMs >= track[i - 1].timeMs);
+  const sorted = isSorted ? track : [...track].sort((a, b) => a.timeMs - b.timeMs);
 
-  // Before the first keyframe: return null (no animation yet)
+  // Before the first keyframe: hold the first keyframe's value
   if (timeMs <= sorted[0].timeMs) {
     return sorted[0].value;
   }

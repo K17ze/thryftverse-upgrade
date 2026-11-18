@@ -7,4 +7,4 @@ export type {
   Stroke,
   DrawingDocument,
   EmojiBrushConfig,
-} from './DrawingTypes';
+} from '../../core/projectStore/composition/drawingTypes';

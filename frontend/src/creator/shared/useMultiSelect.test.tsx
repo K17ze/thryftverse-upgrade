@@ -68,6 +68,44 @@ describe('group manipulation document handoff', () => {
   });
 });
 
+describe('multi-select alignment', () => {
+  it('marks aligned media as manually positioned so auto-layout does not silently replace the edit', () => {
+    const page = createEmptyDocument('look').pages[0];
+    page.layers = ['a', 'b'].map((id, index): CreatorLayer => ({
+      ...baseLayer(id, index),
+      type: 'media',
+      x: index === 0 ? 0.25 : 0.75,
+      y: 0.5,
+      width: 0.2,
+      height: 0.2,
+      payload: { mediaUri: `file://${id}.jpg`, mediaType: 'image', contentFit: 'cover', opacity: 1 },
+    }));
+    const commit = vi.fn();
+    const mutations = {
+      commitMultiLayerTransform: commit,
+      bringSelectedToFront: vi.fn(),
+      sendSelectedToBack: vi.fn(),
+      toggleLayerInSelection: vi.fn(),
+      selectLayer: vi.fn(),
+    };
+    let current!: ReturnType<typeof useMultiSelect>;
+    function Harness() {
+      current = useMultiSelect(page, ['a', 'b'], true, mutations, { light: vi.fn(), selection: vi.fn() });
+      return null;
+    }
+    let tree!: TestRenderer.ReactTestRenderer;
+    act(() => { tree = TestRenderer.create(<Harness />); });
+    act(() => { current.handleMultiAlign('center'); });
+
+    expect(commit).toHaveBeenCalledOnce();
+    expect(commit.mock.calls[0][0]).toEqual([
+      { id: 'a', updates: { x: 0.5, y: 0.5, manuallyPositioned: true } },
+      { id: 'b', updates: { x: 0.5, y: 0.5, manuallyPositioned: true } },
+    ]);
+    act(() => tree.unmount());
+  });
+});
+
 describe('computeDistribution', () => {
   const box = (id: string, x: number, width: number): CreatorLayer => ({ ...baseLayer(id, 0), type: 'text',
     x, y: 0.5, width, height: 0.1,

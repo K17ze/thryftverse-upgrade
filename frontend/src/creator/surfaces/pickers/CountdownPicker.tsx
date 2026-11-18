@@ -4,19 +4,21 @@ import React, {
 import {
   View,
   Text,
-  Pressable,
   TextInput,
-  useWindowDimensions } from 'react-native';
+  useWindowDimensions,
+} from 'react-native';
 import { AppIcon } from '../../../components/common/AppIcon';
 import {
   Space, Control, HitSlop } from '../../../theme/designTokens';
 import { TypographyV2 } from '../../../theme/typography.v2';
 import { useAppTheme } from '../../../theme/ThemeContext';
+import { useAppTranslation } from '../../../i18n/useAppTranslation';
 import { createStableId } from '../../../utils/createStableId';
 import { useHaptic } from '../../../hooks/useHaptic';
 import type { CreatorLayer } from '../../core/projectStore/composition';
 import { PickerShell, baseLayer, createStyles } from './pickerShared';
 import { stickerInkFor } from './stickerInk';
+import { AnimatedPressable } from '../../../components/AnimatedPressable';
 
 // ── Countdown Picker ──────────────────────────────────────────────
 // Instagram 2026 parity: countdown to a date/time sticker.
@@ -25,6 +27,7 @@ type CountdownPayload = Extract<CreatorLayer, { type: 'countdown' }>['payload'];
 
 export const CountdownPicker = React.memo(function CountdownPicker({ onClose, onAddLayer, editingLayer }: { onClose: () => void; onAddLayer: (layer: CreatorLayer) => void; editingLayer?: CreatorLayer | null }) {
   const { colors } = useAppTheme();
+  const { t } = useAppTranslation('creator');
   const haptic = useHaptic();
   const { width: screenWidth } = useWindowDimensions();
   const styles = React.useMemo(() => createStyles(colors, screenWidth), [colors, screenWidth]);
@@ -75,11 +78,11 @@ export const CountdownPicker = React.memo(function CountdownPicker({ onClose, on
   };
 
   return (
-    <PickerShell title={isEditing ? 'Edit Countdown' : 'Countdown'} onClose={onClose} compact>
+    <PickerShell title={isEditing ? t('stickers.countdown.editTitle') : t('stickers.countdown.sheetTitle')} onClose={onClose} compact>
       <View style={styles.textPickerBody}>
         <View style={[styles.textPreview, { backgroundColor: color }]}>
           <Text style={{ color: ink, fontFamily: TypographyV2.bodyStrong.fontFamily, fontSize: TypographyV2.bodyStrong.size }}>
-            {label.trim() || 'Event countdown'}
+            {label.trim() || t('stickers.countdown.previewFallback')}
           </Text>
           <Text style={{ color: ink, fontFamily: TypographyV2.screenTitle.fontFamily, fontSize: TypographyV2.screenTitle.size, marginTop: Space.xs }}>
             {formatDate(endDate)}
@@ -87,17 +90,17 @@ export const CountdownPicker = React.memo(function CountdownPicker({ onClose, on
         </View>
         <TextInput
           style={styles.textInput}
-          placeholder="Countdown label..."
+          placeholder={t('stickers.countdown.inputPlaceholder')}
           placeholderTextColor={colors.textMuted}
           value={label}
           onChangeText={setLabel}
           maxLength={40}
           autoFocus
-          accessibilityLabel="Countdown label"
-          accessibilityHint="Type the countdown label"
+          accessibilityLabel={t('stickers.countdown.inputA11y')}
+          accessibilityHint={t('stickers.countdown.inputHint')}
         />
-        <Text style={styles.pickerSectionLabel}>End Date & Time</Text>
-        <Pressable
+        <Text style={styles.pickerSectionLabel}>{t('stickers.countdown.sectionLabel')}</Text>
+        <AnimatedPressable
           onPress={() => {
             haptic.selection();
             // Simple date adjustment: cycle through next 7 days at 6pm
@@ -107,40 +110,40 @@ export const CountdownPicker = React.memo(function CountdownPicker({ onClose, on
             setEndDate(d);
           }}
           style={styles.countdownDateBtn}
-          accessibilityLabel="Adjust end date"
-          accessibilityHint="Cycles to the next day"
+          accessibilityLabel={t('stickers.countdown.dateA11y')}
+          accessibilityHint={t('stickers.countdown.dateHint')}
           accessibilityRole="button"
         >
           <AppIcon name="calendar-outline" size="standard" color="brand" decorative />
           <Text style={styles.countdownDateText}>{formatDate(endDate)}</Text>
           <AppIcon concept="chevron-right" size="sm" color="textMuted" decorative />
-        </Pressable>
-        <Text style={styles.pickerSectionLabel}>Color</Text>
+        </AnimatedPressable>
+        <Text style={styles.pickerSectionLabel}>{t('stickers.countdown.colorSection')}</Text>
         <View style={styles.colorRow}>
           {COUNTDOWN_COLORS.map((c) => (
-            <Pressable
+            <AnimatedPressable
               key={c}
               onPress={() => { haptic.selection(); setColor(c); }}
               style={[styles.colorOption, { backgroundColor: c }, color === c && styles.colorOptionActive]}
-              accessibilityLabel={`Countdown color ${c}`}
-              accessibilityHint="Sets the countdown color"
+              accessibilityLabel={t('stickers.countdown.colorA11y', { color: c })}
+              accessibilityHint={t('stickers.countdown.colorHint')}
               accessibilityRole="button"
               accessibilityState={{ selected: color === c }}
               hitSlop={HitSlop.around(Control.hit)}
             />
           ))}
         </View>
-        <Pressable
+        <AnimatedPressable
           onPress={handleAdd}
           disabled={!label.trim()}
           style={[styles.saveBtn, !label.trim() && styles.saveBtnDisabled]}
-          accessibilityLabel={isEditing ? 'Update countdown' : 'Add countdown'}
-          accessibilityHint="Saves the countdown sticker"
+          accessibilityLabel={isEditing ? t('stickers.countdown.saveA11yEdit') : t('stickers.countdown.saveA11yAdd')}
+          accessibilityHint={t('stickers.countdown.saveHint')}
           accessibilityRole="button"
           accessibilityState={{ disabled: !label.trim() }}
         >
-          <Text style={styles.saveBtnText}>{isEditing ? 'Update' : 'Add Countdown'}</Text>
-        </Pressable>
+          <Text style={styles.saveBtnText}>{isEditing ? t('stickers.countdown.update') : t('stickers.countdown.addTitle')}</Text>
+        </AnimatedPressable>
       </View>
     </PickerShell>
   );

@@ -4,6 +4,7 @@ import { CheckoutItemSummary } from './CheckoutItemSummary';
 import { CheckoutSelectionRow } from './CheckoutSelectionRow';
 import { CheckoutOnezeOption } from './CheckoutOnezeOption';
 import { CheckoutTrustCluster } from './CheckoutTrustCluster';
+import type { CheckoutProtectionTrust } from './checkoutViewModels';
 
 interface SellerInfo {
   id: string;
@@ -32,6 +33,17 @@ interface Props {
     neededAmount: number;
     onPress: () => void;
   };
+  /** Evidence-backed returns label for the trust cluster — resolved by
+   *  the screen from the order snapshot or selected shipping quote.
+   *  Undefined/null hides the returns row entirely. */
+  returnsLabel?: string | null;
+  /** Buyer-protection evidence from `resolveCheckoutProtectionTrust` — the fee this
+   *  order actually pays for protection. Null hides the protection row: the claim is
+   *  bought, so an order that pays nothing for it is not described as protected. */
+  protection?: CheckoutProtectionTrust | null;
+  /** Whether the selected funding source settles through card credentials
+   *  (`isCheckoutCardBackedTender`). Only then does the card-encryption row appear. */
+  cardBackedTender?: boolean;
 }
 
 // The selection stack: item/seller summary, delivery address, delivery
@@ -48,6 +60,9 @@ export function CheckoutSelectionSection({
   deliveryRow,
   paymentRow,
   onezeOption,
+  returnsLabel,
+  protection,
+  cardBackedTender,
 }: Props) {
   return (
     <View>
@@ -81,11 +96,17 @@ export function CheckoutSelectionSection({
         />
       )}
 
-      {/* Secure payment trust signal — placed inline near the payment method
-          row where card-security anxiety peaks. Per 2026 UX research:
-          "A 'Secure checkout' message next to the card number field is more
-          effective than security badges in the footer." */}
-      <CheckoutTrustCluster />
+      {/* Trust rows, inline under the payment row where card-security anxiety peaks
+          rather than in a footer badge (2026 checkout research: a secure-checkout line
+          beside the card field outperforms footer badges). Each row is printed only for
+          the order it describes — protection requires the fee that buys it, the payment row
+          requires a tender that actually carries card credentials, returns require a policy
+          this order or quote holds. With no evidence the cluster renders nothing. */}
+      <CheckoutTrustCluster
+        protection={protection}
+        returnsLabel={returnsLabel}
+        cardBackedTender={cardBackedTender}
+      />
     </View>
   );
 }

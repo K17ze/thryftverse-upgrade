@@ -180,6 +180,10 @@ export function useTextEditorState({
   }, [animation, animateUnderline, animUnderlineLeft, animUnderlineWidth]);
 
   // ── Migrate legacy fields on open ──
+  // Treat the incoming layer data as the editor session's initial snapshot.
+  // Callers key the sheet by the edited layer; depending on the style object
+  // identity here would rehydrate the whole form on ordinary parent renders
+  // (and discard unsaved text/style changes).
   useEffect(() => {
     if (visible) {
       confirmed.current = false;
@@ -276,7 +280,11 @@ export function useTextEditorState({
       const t = setTimeout(() => inputRef.current?.focus(), 120);
       return () => clearTimeout(t);
     }
-  }, [visible, initialText, initialStyle]);
+  // The sheet is keyed by editing-layer identity at its composition points.
+  // Re-read the latest props when it opens, but preserve the draft for the
+  // lifetime of that open session.
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [visible]);
 
   // ── Color picker handlers ──
   const handleFillCommit = useCallback((c: CreatorColor) => {

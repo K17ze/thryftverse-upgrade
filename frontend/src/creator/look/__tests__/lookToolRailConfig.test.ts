@@ -20,6 +20,9 @@ function params(overrides: Partial<LookToolRailParams> = {}): LookToolRailParams
   return {
     selectedLayer: null,
     cutoutSupported: true,
+    // Labels resolve through the creator namespace; the ordering contract
+    // under test does not depend on copy, so the key itself is the label.
+    t: ((key: string) => key) as LookToolRailParams['t'],
     handleAddPhoto: vi.fn(),
     handleOpenItems: vi.fn(),
     handleAddText: vi.fn(),

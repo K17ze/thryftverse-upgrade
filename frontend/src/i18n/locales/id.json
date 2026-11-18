@@ -327,6 +327,8 @@
       "accessibilitySubtitle": "Ukuran teks, gerak, kontras",
       "searchHistory": "Riwayat pencarian",
       "searchHistorySubtitle": "Hapus pencarian terbaru",
+      "searchCommands": "Pencarian & perintah",
+      "searchCommandsSubtitle": "Buka layar, tindakan, dan setelan",
       "dataSharing": "Berbagi data",
       "dataSharingSubtitle": "Analitik dan personalisasi",
       "agents": "Agen",
@@ -454,7 +456,10 @@
       "priceDropAlertsDisabled": "Peringatan penurunan harga dinonaktifkan",
       "couldNotUpdatePriceAlert": "Tidak dapat memperbarui peringatan harga. Coba lagi.",
       "browseSimilar": "Jelajahi yang serupa",
-      "manageListing": "Kelola listing"
+      "manageListing": "Kelola listing",
+      "sheets": {
+        "returnWindow_other": "{{count}} hari"
+      }
     },
     "edit": {
       "couldNotLoad": "Tidak dapat memuat iklan ini",
@@ -832,6 +837,11 @@
       "subtotal": "Subtotal",
       "shipping": "Pengiriman",
       "tax": "Pajak",
+      "postage": {
+        "sellerCovered": "Gratis ongkir — ditanggung penjual",
+        "sellerCoveredValue": "Ditanggung penjual",
+        "shippingAtCheckout": "Ongkir dihitung saat checkout"
+      },
       "vatIncluded": "PPN termasuk",
       "total": "Total",
       "payNow": "Bayar sekarang",
@@ -1042,7 +1052,9 @@
           "dispatch": "Penjual menyiapkan dan mengirim barang Anda",
           "deliver": "Kurir mengantar ke alamat Anda",
           "confirm_review": "Anda mengonfirmasi penerimaan dan dapat memberi ulasan"
-        }
+        },
+        "etaDay_other": "{{count}} hari",
+        "etaDaysRange": "{{min}}–{{max}} hari"
       }
     },
     "auction": {
@@ -2108,6 +2120,9 @@
       "totalValue": "Nilai total aset",
       "ownershipPercent": "Kepemilikan Anda",
       "distributions": "Distribusi"
+    },
+    "recurring": {
+      "runs_other": "{{count}} kali"
     }
   },
   "stateCopy": {
@@ -2681,6 +2696,12 @@
       "addHint": "Membuka galeri foto",
       "remove": "Hapus foto autentikasi",
       "photoA11y": "Foto autentikasi {{index}}"
+    }
+  },
+  "orders": {
+    "hint": {
+      "etaDay_other": "{{count}} hari",
+      "etaDaysRange": "{{min}}–{{max}} hari"
     }
   }
 }

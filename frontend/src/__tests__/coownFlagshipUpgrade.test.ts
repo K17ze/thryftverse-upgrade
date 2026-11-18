@@ -62,11 +62,14 @@ describe('COOWN-FLAGSHIP: Co-Own department flagship upgrade', () => {
 
     it('BuyoutScreen supports buyout offer creation', () => {
       const src = readSrc('screens/BuyoutScreen.tsx');
+      const en = JSON.parse(readSrc('i18n/locales/en.json'));
       // The screen now provides a self-service buyout offer creation flow
       // using the backend POST /co-own/assets/:assetId/buyout-offers endpoint.
       expect(src).toContain('createCoOwnBuyoutOffer');
-      expect(src).toContain('Submit offer');
-      expect(src).toContain('Offer price');
+      expect(src).toContain("t('buyout.dock.submitOffer')");
+      expect(src).toContain("t('buyout.form.price')");
+      expect(en.coOwn.buyout.dock.submitOffer).toBe('Submit offer');
+      expect(en.coOwn.buyout.form.price).toBe('Offer price');
     });
   });
 
@@ -115,9 +118,12 @@ describe('COOWN-FLAGSHIP: Co-Own department flagship upgrade', () => {
 
     it('SyndicateHubScreen has education module', () => {
       const src = readSrc('screens/SyndicateHubScreen.tsx');
+      const en = JSON.parse(readSrc('i18n/locales/en.json'));
       // Education is reachable from the empty-catalogue state — the inline
       // CoOwnEducationCard block was removed in favour of infinite scroll.
-      expect(src).toContain('Learn how it works');
+      // Copy is localized: assert the t() wiring AND the en.json value.
+      expect(src).toContain("t('hub.empty.learnAction')");
+      expect(en.coOwn.hub.empty.learnAction).toBe('Learn how it works');
       expect(src).toContain('CoOwnOnboarding');
       // The education card component itself remains part of the system.
       expect(readSrc('components/coown/index.ts')).toContain('CoOwnEducationCard');
@@ -162,9 +168,9 @@ describe('COOWN-FLAGSHIP: Co-Own department flagship upgrade', () => {
       expect(src).toContain('FlagshipHeader');
     });
 
-    it('TradeScreen uses Review order button', () => {
+    it('TradeScreen names the side on the order review button', () => {
       const src = readSrc('screens/TradeScreen.tsx');
-      expect(src).toContain('Review order');
+      expect(src).toContain('title={`Review ${side} order`}');
       expect(src).not.toContain('Buy Units');
     });
 
@@ -202,8 +208,11 @@ describe('COOWN-FLAGSHIP: Co-Own department flagship upgrade', () => {
 
     it('CreateSyndicateScreen has review summary', () => {
       const src = readSrc('screens/CreateSyndicateScreen.tsx');
-      expect(src).toContain('Issuance summary');
-      expect(src).toContain('Total value');
+      const en = JSON.parse(readSrc('i18n/locales/en.json'));
+      expect(src).toContain("t('create.review.summary')");
+      expect(src).toContain("t('create.review.totalValue')");
+      expect(en.coOwn.create.review.summary).toBe('Issuance summary');
+      expect(en.coOwn.create.review.totalValue).toBe('Total value');
     });
   });
 

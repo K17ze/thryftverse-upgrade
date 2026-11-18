@@ -10,10 +10,11 @@
 // For a constant-speed clip:
 //   durationMs = (trimEndMs - trimStartMs) / speed
 //
-// For a clip with a variable speed curve (SpeedCurvePoint[]), the display
-// duration is the integral of 1/speed over the source-time domain, computed
-// exactly by the SpeedCurveEvaluator (totalDurationMs). The `speed` field
-// holds the average speed for display.
+// For a clip with a variable speed curve (`SpeedCurve` — the document's record),
+// the display duration is the integral of 1/speed over the source-time domain,
+// approximated by `averageSpeed` in the shared speed contract, the same value the
+// projector divides the source window by. The `speed` field holds that average for
+// display.
 //
 // Per AGENTS.md §11: no fabricated state — bounds are validated and clips
 // with invalid edits are returned unchanged. Per AGENTS.md §17: edits are
@@ -27,13 +28,16 @@ import type {
   ClipCropRect,
 } from './TimelineTypes';
 import { computeTotalDuration } from './TimelineTypes';
-import type { SpeedCurve } from '../speedcurves/SpeedCurveTypes';
-import { averageSpeed } from '../speedcurves/SpeedCurveTypes';
+import { SPEED_MAX, SPEED_MIN, averageSpeed } from '../../../../modules/thryft-media-export/src/speedCurve';
+import type { SpeedCurve } from '../../core/projectStore/composition';
 import { createStableId } from '../../../utils/createStableId';
 
-// ── Speed bounds (match SpeedCurveEvaluator / composition schema) ─────────
-const SPEED_MIN = 0.25;
-const SPEED_MAX = 4.0;
+// ── Speed bounds ────────────────────────────────────────────────────────────
+// SPEED_MIN / SPEED_MAX come from the shared speed contract the document validates
+// against and both export engines read, so an operation cannot clamp to a range the
+// document would reject. (They were re-declared here as private literals until
+// 2026-11-10, alongside two more copies in `SpeedCurveTypes.ts` and
+// `TimelineToolbar.tsx`.)
 /** Minimum trim length in milliseconds — prevents zero/negative-duration clips. */
 const MIN_TRIM_MS = 1;
 /** Valid rotation values for the rotateClip operation. */

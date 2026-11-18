@@ -1,36 +1,51 @@
 /**
- * DraftCard — a draft row for CreatorDraftListScreen with stagger
- * entrance and spring thumbnail. Extracted verbatim from
- * CreatorDraftListScreen.tsx.
+ * DraftCard — one draft tile in the CreatorDraftListScreen thumbnail
+ * grid. The dominant object is the draft's own composition rendered
+ * through CreatorCanvas at its authored aspect ratio. Title + meta sit
+ * flat below the media without additional card chrome.
+ *
+ * Interaction model (Pinterest/Snapchat drafts convention):
+ *  - tap opens the draft (normal mode) or toggles selection
+ *  - long-press enters selection mode with this draft selected
+ *  - selection mode shows check chrome on every tile and hides the
+ *    per-draft overflow affordance; bulk delete/move lives in the
+ *    header while selecting
  */
 import React from 'react';
-import { View, Text, Pressable } from 'react-native';
+import { View, Text } from 'react-native';
 import { AppIcon } from '../../../components/common/AppIcon';
-import Reanimated, {
-  useSharedValue,
-  useAnimatedStyle,
-  withSpring } from 'react-native-reanimated';
-import { Control, HitSlop } from '../../../theme/designTokens';
+import { AnimatedPressable } from '../../../components/AnimatedPressable';
+import { Control, HitSlop, Stroke } from '../../../theme/designTokens';
 import { useAppTranslation } from '../../../i18n/useAppTranslation';
 import type { ThemeColors } from '../../../theme/ThemeContext';
 import type { DraftMeta } from '../../core/projectStore/drafts';
 import { formatRelativeTime } from '../../../utils/dateFormat';
-import { CreatorCanvas } from '../CreatorCanvas';
-import { SwipeableRow } from '../../../components/SwipeableRow';
-import { Motion } from '../../../theme/motionTokens';
+import { CreatorCanvas } from '../../canvas/CreatorCanvas';
 import type { CreatorDocument } from '../../core/projectStore/composition';
 import type { createStyles } from './draftListStyles';
 
-// ── DraftCard with stagger entrance and spring thumbnail ───────────
+// Chrome floating on arbitrary draft imagery — media-overlay roles are
+// theme-independent by design (see Design.md media grammar).
+const SCRIM = 'rgba(0,0,0,0.55)';
+const SCRIM_STRONG = 'rgba(0,0,0,0.72)';
+
 interface DraftCardProps {
   item: DraftMeta;
   doc: CreatorDocument | null | undefined;
   colors: ThemeColors;
   styles: ReturnType<typeof createStyles>;
-  reduceMotion: boolean;
+  /** Column width in px — drives both tile and canvas sizing. */
+  cardWidth: number;
+  /** True when this draft is part of the active multi-selection. */
+  selected: boolean;
+  /** True while the list is in selection (bulk-action) mode. */
+  selectionMode: boolean;
+  /** Tap — open draft, or toggle selection when selectionMode. */
   onPress: () => void;
+  /** Long-press — enter selection mode with this draft selected. */
+  onLongPress: () => void;
+  /** Overflow menu — open / duplicate / delete for this draft. */
   onMore: () => void;
-  onSwipeDelete: () => void;
 }
 
 export function DraftCard({
@@ -38,92 +53,124 @@ export function DraftCard({
   doc,
   colors,
   styles,
-  reduceMotion,
+  cardWidth,
+  selected,
+  selectionMode,
   onPress,
-  onMore,
-  onSwipeDelete }: DraftCardProps) {
+  onLongPress,
+  onMore }: DraftCardProps) {
   const { t } = useAppTranslation('creator');
-  // Thumbnail press spring scale
-  const thumbScale = useSharedValue(1);
-  const thumbAnimatedStyle = useAnimatedStyle(() => ({
-    transform: [{ scale: thumbScale.value }] }));
+  const quarantined = !!item.quarantinedAt;
 
-  // Fit the complete authored composition, not a square reinterpretation.
+  // Fit the complete authored composition inside the grid's square media
+  // well. The two-column list is row-based, so variable-height media would
+  // leave large gaps beside drafts with a different aspect ratio.
   const aspectRatio = doc?.canvas.aspectRatio ?? (item.type === 'look' ? 0.8 : 9 / 16);
-  const finalThumbW = Math.min(72, 88 * aspectRatio);
-  const finalThumbH = finalThumbW / aspectRatio;
+  const thumbWidth = Math.min(cardWidth, cardWidth * aspectRatio);
+  const fittedThumbHeight = thumbWidth / aspectRatio;
+  const mediaHeight = cardWidth;
 
   return (
-    <SwipeableRow
-        accessibilityLabel={`Open draft ${item.title}`}
-        accessibilityHint="Swipe left to delete"
-        onPress={onPress}
-        rightAction={{
-          icon: 'trash-outline',
-          label: 'Delete',
-          onPress: onSwipeDelete,
-          color: colors.dangerText }}
-        swipeThreshold={88}
-      >
-        <View style={styles.draftRow}>
-          <Pressable
-            onPress={onPress}
-            onPressIn={() => { if (!reduceMotion) thumbScale.value = withSpring(0.98, Motion.spring.tap); }}
-            onPressOut={() => { if (!reduceMotion) thumbScale.value = withSpring(1, Motion.spring.tap); }}
-            accessibilityLabel={`Open draft ${item.title}`}
-            accessibilityHint="Opens the draft for editing"
-            accessibilityRole="button"
-            style={{ width: 72, height: 88, alignItems: 'center', justifyContent: 'center' }}
-          >
-            <Reanimated.View style={thumbAnimatedStyle} pointerEvents="none" accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
-              {doc?.pages[0] ? (
-                <View style={[styles.draftThumb, { width: finalThumbW, height: finalThumbH }]}>
-                  <CreatorCanvas
-                    document={doc}
-                    page={doc.pages[0]}
-                    canvasWidth={finalThumbW}
-                    canvasHeight={finalThumbH}
-                    mode="view"
-                    interactionEnabled={false}
-                  />
-                </View>
-              ) : (
-                <View
-                  style={[styles.draftIcon, { width: finalThumbW, height: finalThumbH, backgroundColor: colors.surfaceAlt }]}
-                  accessible={!!item.quarantinedAt}
-                  accessibilityLabel={item.quarantinedAt ? t('drafts.quarantinedBadge') : undefined}
-                  accessibilityHint={item.quarantinedAt ? t('drafts.quarantinedHint') : undefined}
-                >
-                  <AppIcon
-                    // Quarantined drafts (unrecoverable stored payload)
-                    // badge with a warning glyph instead of the type icon.
-                    name={item.quarantinedAt ? 'warning-outline' : item.type === 'look' ? 'shirt-outline' : 'film-outline'}
-                    size="md"
-                    color={item.quarantinedAt ? 'dangerText' : 'textMuted'}
-                    decorative
-                  />
-                </View>
-              )}
-            </Reanimated.View>
-          </Pressable>
-          <View style={styles.draftInfo}>
-            <Text style={styles.draftTitle} numberOfLines={2}>{item.title}</Text>
-            <View style={styles.draftMetaRow}>
-              <Text style={styles.draftMeta} numberOfLines={1}>
-                {item.type === 'look' ? 'Look' : 'Poster'} � {formatRelativeTime(item.updatedAt)}
-              </Text>
-            </View>
+    <AnimatedPressable
+      onPress={onPress}
+      onLongPress={onLongPress}
+      delayLongPress={350}
+      style={[styles.draftCard, { width: cardWidth }]}
+      accessibilityRole="button"
+      accessibilityLabel={selectionMode
+        ? (selected ? t('draftList.cardDeselectA11y', { title: item.title }) : t('draftList.cardSelectA11y', { title: item.title }))
+        : t('draftList.cardOpenA11y', { title: item.title })}
+      accessibilityState={{ selected: selectionMode ? selected : undefined }}
+      accessibilityHint={selectionMode
+        ? t('draftList.cardSelectHint')
+        : t('draftList.cardHint')}
+    >
+      {/* ── Media well ─────────────────────────────────────────── */}
+      <View style={[styles.draftMediaWell, { height: mediaHeight, backgroundColor: colors.surfaceAlt }]}>
+        {doc?.pages[0] ? (
+          <View style={{ width: thumbWidth, height: fittedThumbHeight }}>
+            <CreatorCanvas
+              document={doc}
+              page={doc.pages[0]}
+              canvasWidth={thumbWidth}
+              canvasHeight={fittedThumbHeight}
+              mode="view"
+              interactionEnabled={false}
+            />
           </View>
-          <Pressable
-            onPress={onMore}
-            style={({ pressed }) => [styles.actionBtn, pressed && styles.actionBtnPressed]}
-            hitSlop={HitSlop.around(Control.hit)}
-            accessibilityLabel={`More actions for ${item.title}`}
-            accessibilityRole="button"
+        ) : (
+          <View
+            style={{ width: thumbWidth, height: fittedThumbHeight, alignItems: 'center', justifyContent: 'center' }}
+            accessible={quarantined}
+            accessibilityLabel={quarantined ? t('drafts.quarantinedBadge') : undefined}
+            accessibilityHint={quarantined ? t('drafts.quarantinedHint') : undefined}
           >
-            <AppIcon concept="more" size="standard" color="textSecondary" decorative />
-          </Pressable>
-        </View>
-      </SwipeableRow>
+            <AppIcon
+              // Quarantined drafts (unrecoverable stored payload)
+              // badge with a warning glyph instead of the type icon.
+              name={quarantined ? 'warning-outline' : item.type === 'look' ? 'shirt-outline' : 'film-outline'}
+              size="lg"
+              color={quarantined ? 'dangerText' : 'textMuted'}
+              decorative
+            />
+          </View>
+        )}
+
+        {/* Quarantine badge — unreadable drafts are never presented as
+            ordinary empty drafts; the warning rides on the media. */}
+        {quarantined && doc?.pages[0] && (
+          <View
+            style={styles.draftBadge}
+            accessibilityElementsHidden
+            importantForAccessibility="no-hide-descendants"
+          >
+            <AppIcon name="warning-outline" size="xs" color="mediaOverlayText" decorative />
+          </View>
+        )}
+
+        {/* Selection check — only rendered while selecting so the
+            populated grid stays chrome-free. */}
+        {selectionMode && (
+          <View
+            style={[
+              styles.selectionCheck,
+              { backgroundColor: selected ? colors.brand : SCRIM },
+              !selected && { borderColor: 'rgba(255,255,255,0.65)', borderWidth: Stroke.emphasis },
+            ]}
+            accessibilityElementsHidden
+            importantForAccessibility="no-hide-descendants"
+          >
+            {selected && <AppIcon name="checkmark" size="xs" color="mediaOverlayText" decorative />}
+          </View>
+        )}
+
+        {/* Per-draft overflow — hidden while selecting so bulk mode
+            reads as a distinct interaction state. */}
+        {!selectionMode && (
+          <AnimatedPressable
+            onPress={onMore}
+            hitSlop={HitSlop.around(Control.hit)}
+            style={styles.draftMoreBtn}
+            accessibilityRole="button"
+            accessibilityLabel={t('draftList.cardMoreA11y', { title: item.title })}
+            accessibilityHint={t('draftList.cardMoreHint')}
+          >
+            <View style={[styles.draftMoreChrome, { backgroundColor: SCRIM_STRONG }]}>
+              <AppIcon concept="more" size="xs" color="mediaOverlayText" decorative />
+            </View>
+          </AnimatedPressable>
+        )}
+      </View>
+
+      {/* ── Label block — flat on the canvas, no card chrome ────── */}
+      <View style={styles.draftCardMeta}>
+        <Text style={styles.draftCardTitle} numberOfLines={1}>
+          {item.title}
+        </Text>
+        <Text style={styles.draftCardSub} numberOfLines={1}>
+          {item.type === 'look' ? t('draftList.typeLook') : t('draftList.typePoster')} · {formatRelativeTime(item.updatedAt)}
+        </Text>
+      </View>
+    </AnimatedPressable>
   );
 }

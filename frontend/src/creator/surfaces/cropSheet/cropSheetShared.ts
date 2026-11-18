@@ -10,8 +10,10 @@ import type { CreatorLayer } from '../../core/projectStore/composition';
 export type CropDestination = 'story' | 'reels' | 'feed' | 'marketplace';
 
 // ── Aspect ratio presets (Instagram/Snapchat-grade) ────────────────
-export const ASPECT_PRESETS = [
-  { label: 'Original', ratio: null as number | null },
+export const ASPECT_PRESETS: Array<{ label: string; labelKey?: string; ratio: number | null }> = [
+  // labelKey carries the i18n key for translatable labels; ratio strings
+  // are locale-neutral numerals and stay literal.
+  { label: 'Original', labelKey: 'crop.aspectOriginal', ratio: null },
   { label: '1:1', ratio: 1 },
   { label: '4:5', ratio: 4 / 5 },
   { label: '3:4', ratio: 3 / 4 },
@@ -179,14 +181,16 @@ export const SAFE_ZONES: Record<CropDestination, {
   // Each region is a top/bottom/left/right band (fraction of frame).
   // `top` covers from 0 to `top`; `bottom` covers from `bottom` to 1; etc.
   bands: { top?: number; bottom?: number; left?: number; right?: number };
-  label: string;
+  /** i18n key for the destination name in accessibility strings — the
+      English surface name lives in the catalogue, not here. */
+  labelKey: string;
 }> = {
   // Story: header (avatar + timestamp) ~12%, reply bar ~10%.
-  story: { bands: { top: 0.12, bottom: 0.78 }, label: 'Story' },
+  story: { bands: { top: 0.12, bottom: 0.78 }, labelKey: 'crop.destinationStory' },
   // Reels: header ~10%, caption + audio + actions ~22%.
-  reels: { bands: { top: 0.10, bottom: 0.78 }, label: 'Reels' },
+  reels: { bands: { top: 0.10, bottom: 0.78 }, labelKey: 'crop.destinationReels' },
   // Feed: minimal header ~8%, caption ~12%.
-  feed: { bands: { top: 0.08, bottom: 0.88 }, label: 'Feed' },
+  feed: { bands: { top: 0.08, bottom: 0.88 }, labelKey: 'crop.destinationFeed' },
   // Marketplace: title/price bar ~15%, no bottom chrome.
-  marketplace: { bands: { top: 0.15 }, label: 'Marketplace' },
+  marketplace: { bands: { top: 0.15 }, labelKey: 'crop.destinationMarketplace' },
 };

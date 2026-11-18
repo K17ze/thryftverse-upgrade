@@ -13,11 +13,13 @@ import { Meta, Body, Headline } from './Text';
 import { HitSlop, LetterSpacing, Radius, Space } from '../../theme/designTokens';
 import { TypographyV2 } from '../../theme/typography.v2';
 import { useAppTheme } from '../../theme/ThemeContext';
+import { useAppTranslation } from '../../i18n/useAppTranslation';
 import {
   isBuyNowValid,
   mapApiErrorToTransactionError,
   shouldCloseSheetDueToLifecycle,
   isSheetStateStale,
+  transactionErrorText,
   type TransactionError } from '../../utils/transactionSheetLogic';
 import { parseApiError } from '../../lib/apiClient';
 import { FlagshipState } from '../flagship/FlagshipState';
@@ -62,6 +64,7 @@ export function BuyNowSheet({
   onSubmitBuyNow,
   onRefreshDetail }: BuyNowSheetProps) {
   const { colors } = useAppTheme();
+  const { t } = useAppTranslation('commerce');
   const styles = React.useMemo(() => createStyles(colors), [colors]);
   const [stage, setStage] = React.useState<BuyNowStage>('review');
   const [error, setError] = React.useState<TransactionError | null>(null);
@@ -92,6 +95,7 @@ export function BuyNowSheet({
           : auction.effectiveState === 'settled'
             ? 'This auction has been settled.'
             : 'This auction has ended. Buy Now is no longer available.',
+        messageKey: auction.effectiveState === 'cancelled' ? 'auctionBeenCancelled' : auction.effectiveState === 'settled' ? 'beenSettled' : 'buyNowEnded',
         canRetry: false,
         transactionPossible: false,
         isAmbiguous: false });
@@ -119,7 +123,7 @@ export function BuyNowSheet({
         if (!snapshot) {
           setError({
             kind: 'network_failure',
-            message: 'Unable to verify current auction state. Check your connection and try again.',
+            message: 'Unable to verify current auction state. Check your connection and try again.', messageKey: 'verifyState',
             canRetry: true,
             transactionPossible: true,
             isAmbiguous: true });
@@ -138,7 +142,7 @@ export function BuyNowSheet({
             kind: authoritativeState === 'cancelled' ? 'auction_cancelled'
               : authoritativeState === 'settled' ? 'auction_settled'
               : 'auction_ended',
-            message: 'This auction is no longer live. Buy Now is unavailable.',
+            message: 'This auction is no longer live. Buy Now is unavailable.', messageKey: 'noLongerLiveBuyNow',
             canRetry: false,
             transactionPossible: false,
             isAmbiguous: false });
@@ -151,7 +155,7 @@ export function BuyNowSheet({
         if (expectedPrice !== serverPrice) {
           setError({
             kind: 'buy_now_price_changed',
-            message: 'The Buy Now price has changed. Review the updated price.',
+            message: 'The Buy Now price has changed. Review the updated price.', messageKey: 'buyNowPriceChanged',
             currentBuyNowPriceGbp: serverPrice,
             canRetry: true,
             transactionPossible: true,
@@ -179,16 +183,16 @@ export function BuyNowSheet({
       const result = await onSubmitBuyNow(transactionAmount, idempotencyKeyRef.current);
       // PASS 4: Verify the response explicitly confirms Buy Now
       if (!result.isBuyNow) {
-        throw new Error('The response did not confirm the Buy Now winning bid. Try again.');
+        throw new Error(t('buyNowSheet.errors.confirmUnconfirmed'));
       }
       setStage('success');
       // Purchase-complete compound haptic — confirmed Buy Now win.
       HapticPatterns.purchaseComplete();
     } catch (err) {
-      const parsed = parseApiError(err, 'Unable to confirm Buy Now');
+      const parsed = parseApiError(err, t('buyNowSheet.errors.confirmFallback'));
       const txError = mapApiErrorToTransactionError(
         err,
-        'Unable to confirm Buy Now',
+        t('buyNowSheet.errors.confirmFallback'),
         parsed.code,
         parsed.status,
         parsed.message,
@@ -279,7 +283,7 @@ export function BuyNowSheet({
             />
           ) : (
             <View style={styles.itemThumbPlaceholder}>
-              <AppIcon name="image-outline" size={IconSize.md} color="textMuted" />
+              <AppIcon name="image-outline" size={IconSize.md} color="textMuted" decorative />
             </View>
           )}
           <View style={styles.itemHeaderText}>
@@ -293,7 +297,7 @@ export function BuyNowSheet({
         {/* ── Review stage — distinct fixed-price experience ── */}
         {stage === 'review' && (
           <View style={styles.stageContent}>
-            <Text style={styles.fixedPriceLabel}>FIXED PRICE</Text>
+            <Text style={styles.fixedPriceLabel}>{t('buyNowSheet.review.fixedPriceLabel')}</Text>
 
             {/* Large centered 1ZE value — dominates */}
             <View style={styles.fixedPriceBlock}>
@@ -312,8 +316,7 @@ export function BuyNowSheet({
 
             {/* Calm fixed-price context — not form rows */}
             <Text style={styles.fixedPriceContext}>
-              This records the fixed-price winning bid and ends the auction.{'\n'}
-              Payment and fulfilment are not completed in this step.
+              {t('buyNowSheet.review.context')}
             </Text>
 
             {error && (
@@ -323,7 +326,7 @@ export function BuyNowSheet({
                 accessibilityLiveRegion="polite"
               >
                 <AppIcon name="alert-circle-outline" size={IconSize.xs} color="dangerText" accessible={false} />
-                <Text style={styles.errorText}>{error.message}</Text>
+                <Text style={styles.errorText}>{transactionErrorText(t, error)}</Text>
               </View>
             )}
 
@@ -332,21 +335,21 @@ export function BuyNowSheet({
                 user acknowledges the irreversible nature before acting. */}
             <View style={styles.commitmentBlock}>
               <View style={styles.commitmentRow}>
-                <AppIcon name="information-circle-outline" size={IconSize.xs} color="textSecondary" />
+                <AppIcon name="information-circle-outline" size={IconSize.xs} color="textSecondary" decorative />
                 <Text style={styles.commitmentText}>
-                  This is a binding purchase at the fixed price.
+                  {t('buyNowSheet.review.commitmentBinding')}
                 </Text>
               </View>
               <View style={styles.commitmentRow}>
-                <AppIcon name="time-outline" size={IconSize.xs} color="textSecondary" />
+                <AppIcon name="time-outline" size={IconSize.xs} color="textSecondary" decorative />
                 <Text style={styles.commitmentText}>
-                  Payment is due promptly after the auction ends.
+                  {t('buyNowSheet.review.commitmentPayment')}
                 </Text>
               </View>
               <View style={styles.commitmentRow}>
-                <AppIcon name="lock-closed-outline" size={IconSize.xs} color="textSecondary" />
+                <AppIcon name="lock-closed-outline" size={IconSize.xs} color="textSecondary" decorative />
                 <Text style={styles.commitmentText}>
-                  You cannot cancel a Buy Now after it is confirmed.
+                  {t('buyNowSheet.review.commitmentNoCancel')}
                 </Text>
               </View>
             </View>
@@ -359,17 +362,17 @@ export function BuyNowSheet({
               variant="primary"
               size="md"
               align="center"
-              title={isPreflighting ? 'Checking...' : 'Confirm Buy Now'}
-              accessibilityLabel="Confirm Buy Now winning bid"
+              title={isPreflighting ? t('buyNowSheet.review.checking') : t('buyNowSheet.review.confirmCta')}
+              accessibilityLabel={t('buyNowSheet.review.confirmA11y')}
             />
             <Pressable
               style={styles.dismissLink}
               onPress={handleDismiss}
               hitSlop={HitSlop.around(IconSize.xs)}
               accessibilityRole="button"
-              accessibilityLabel="Cancel Buy Now"
+              accessibilityLabel={t('buyNowSheet.review.cancelA11y')}
             >
-              <Text style={styles.dismissLinkText}>Cancel</Text>
+              <Text style={styles.dismissLinkText}>{t('buyNowSheet.review.cancel')}</Text>
             </Pressable>
           </View>
         )}
@@ -383,8 +386,8 @@ export function BuyNowSheet({
           <View style={styles.centerStage}>
             <FlagshipState
               variant="loading"
-              title="Confirming Buy Now..."
-              subtitle="This may take a moment."
+              title={t('buyNowSheet.states.confirming')}
+              subtitle={t('buyNowSheet.states.moment')}
             />
           </View>
         )}
@@ -393,11 +396,11 @@ export function BuyNowSheet({
         {stage === 'success' && (
           <View style={styles.centerStage}>
             <View style={styles.successIcon}>
-              <AppIcon name="checkmark-circle" size={IconSize.display} color="successText" />
+              <AppIcon name="checkmark-circle" size={IconSize.display} color="successText" decorative />
             </View>
-            <Text style={styles.successTitle}>Auction won with Buy Now</Text>
+            <Text style={styles.successTitle}>{t('buyNowSheet.success.title')}</Text>
             <Text style={styles.successDetail}>
-              Your winning price is {priceText}.{'\n'}Payment and fulfilment details will appear when available.
+              {t('buyNowSheet.success.detail', { price: priceText })}
             </Text>
             <AppButton
               style={styles.doneBtn}
@@ -405,8 +408,8 @@ export function BuyNowSheet({
               variant="primary"
               size="md"
               align="center"
-              title="Done"
-              accessibilityLabel="Close Buy Now confirmation"
+              title={t('buyNowSheet.success.done')}
+              accessibilityLabel={t('buyNowSheet.success.doneA11y')}
             />
           </View>
         )}
@@ -420,12 +423,13 @@ export function BuyNowSheet({
           >
             <View style={styles.errorIconSmall}>
               <AppIcon
+                decorative
                 name={error.isAmbiguous ? 'cloud-offline-outline' : 'alert-circle-outline'}
                 size={IconSize.lg}
                 color={error.isAmbiguous ? 'warningText' : 'dangerText'}
               />
             </View>
-            <Text style={styles.errorTitle}>{error.message}</Text>
+            <Text style={styles.errorTitle}>{transactionErrorText(t, error)}</Text>
             {/* R09: Unknown-outcome recovery — when isAmbiguous is true,
              * the client cannot determine whether the transaction
              * committed. Show a clear explanation that retrying uses
@@ -433,7 +437,7 @@ export function BuyNowSheet({
              * replay without double-charging. */}
             {error.isAmbiguous && (
               <Text style={styles.ambiguousHint}>
-                Your payment may have gone through. Retrying is safe — we'll check the result without charging you twice.
+                {t('buyNowSheet.error.ambiguousHint')}
               </Text>
             )}
             <View style={styles.actions}>
@@ -444,8 +448,8 @@ export function BuyNowSheet({
                   variant="primary"
                   size="md"
                   align="center"
-                  title={error.isAmbiguous ? 'Check result' : 'Try again'}
-                  accessibilityLabel={error.isAmbiguous ? 'Check Buy Now result' : 'Retry Buy Now'}
+                  title={error.isAmbiguous ? t('buyNowSheet.error.checkResult') : t('buyNowSheet.error.tryAgain')}
+                  accessibilityLabel={error.isAmbiguous ? t('buyNowSheet.error.checkResultA11y') : t('buyNowSheet.error.retryA11y')}
                 />
               )}
               <AppButton
@@ -454,8 +458,8 @@ export function BuyNowSheet({
                 variant="secondary"
                 size="md"
                 align="center"
-                title="Close"
-                accessibilityLabel="Close Buy Now sheet"
+                title={t('buyNowSheet.error.close')}
+                accessibilityLabel={t('buyNowSheet.error.closeA11y')}
               />
             </View>
           </View>

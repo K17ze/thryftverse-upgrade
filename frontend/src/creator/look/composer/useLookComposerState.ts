@@ -13,7 +13,7 @@
 import { useCallback, useEffect, useMemo, useReducer, useRef, useState } from 'react';
 import type { LayoutChangeEvent } from 'react-native';
 import type { CreatorLayer } from '../../core/projectStore/composition';
-import type { AssetPickerMode } from '../../surfaces/CreatorAssetPicker';
+import type { AssetPickerMode } from '../../shared/assetPickerModes';
 import { useCreatorColorHistory } from '../../color';
 import { cutoutService } from '../../core/cutout/CutoutService';
 import {

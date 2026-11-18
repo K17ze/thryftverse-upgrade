@@ -81,13 +81,13 @@ export function SwitchMark({ checked, className = '' }: MarkProps) {
     <span
       aria-hidden
       className={[
-        'relative h-7 w-12 shrink-0 rounded-full transition-colors duration-150',
+        'relative h-7 w-12 shrink-0 rounded-full transition-colors duration-short-3',
         checked ? 'bg-brand' : 'bg-surface-alt',
         className,
       ].join(' ')}
     >
       <span
-        className={`absolute top-1/2 h-5 w-5 -translate-y-1/2 rounded-full bg-surface-elevated shadow-subtle transition-[left] duration-150 ${
+        className={`absolute top-1/2 h-5 w-5 -translate-y-1/2 rounded-full bg-surface-elevated shadow-subtle transition-[left] duration-short-3 ${
           checked ? 'left-[calc(100%-1.25rem-0.1875rem)]' : 'left-0.75'
         }`}
       />

@@ -8,7 +8,7 @@ import {
   canSnapshotWindows,
   transitionNodeTransforms,
 } from '../transitions/engine/transitionSnapshot';
-import type { TransitionClipInsets, TransitionNodeSpec } from '../transitions/engine/transitionGraph';
+import type { TransitionClipInsets, TransitionNodeSpec } from '../../../../modules/thryft-media-export/src/transitionGraph';
 
 const strip = (i: number, n: number): TransitionClipInsets => ({
   left: i / n,

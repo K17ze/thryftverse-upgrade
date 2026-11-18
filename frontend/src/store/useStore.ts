@@ -12,8 +12,9 @@ import {
   transitionOwnerScopedPrivateState,
   type AccountPrivateState,
 } from './storePersistence';
-import { getAccountScope, isAccountScopeCurrent, setAccountScope } from '../lib/accountScope';
+import { getAccountScope, isAccountScopeCurrent, setAccountScope, subscribeAccountScope } from '../lib/accountScope';
 import { makeStableId } from '../utils/createStableId';
+import { savedSearchFilterSignature, savedSearchIdentityKey, savedSearchQueryKey } from '../utils/savedSearchIdentity';
 import { setSentryUser } from '../platform/monitoring/sentry';
 import { identifyUser, resetIdentity, track } from '../analytics';
 import { appStorage } from '../storage/mmkv';
@@ -96,8 +97,155 @@ import {
   updateCollection as updateCollectionOnApi,
   deleteCollectionOnApi,
 } from '../services/collectionsApi';
-import { fetchSavedList, setSavedListItem } from '../services/savedListsApi';
+import { fetchSavedList, fetchWishlistMembership, setSavedListItem, writeWishlistMembership, type SavedListResult } from '../services/savedListsApi';
 import { trackListingInteraction } from '../services/listingsApi';
+import { parseApiError } from '../lib/apiClient';
+import { OFFLINE_WRITE_QUEUED_CODE, useOfflineQueue } from '../lib/offlineQueue';
+import { namespaceT } from '../i18n/i18n';
+
+// Saved-search network mutations and hydration are ordered per account-scope
+// generation. A hydration that overlaps an optimistic change must not publish
+// its older snapshot, including when that hydration starts after the change.
+let savedSearchHydrationRequestId = 0;
+const savedSearchMutationStateByGeneration = new Map<number, {
+  version: number;
+  pending: number;
+  hydrations: number;
+}>();
+const savedSearchWriteQueues = new Map<string, Promise<void>>();
+const savedSearchCanonicalIds = new Map<string, string>();
+const savedSearchIntentVersionByKey = new Map<string, number>();
+const savedSearchConfirmedAlertsByKey = new Map<string, boolean>();
+
+// These maps only describe the active account generation. Clear them when
+// ownership changes so old canonical IDs and per-search state cannot linger.
+subscribeAccountScope(({ generation }) => {
+  for (const map of [savedSearchWriteQueues, savedSearchCanonicalIds,
+    savedSearchIntentVersionByKey, savedSearchConfirmedAlertsByKey]) {
+    for (const key of map.keys()) {
+      if (Number(key.slice(0, key.indexOf(':'))) !== generation) map.delete(key);
+    }
+  }
+});
+
+function savedSearchQueueKey(generation: number, identity: string): string {
+  return `${generation}:${identity}`;
+}
+
+function enqueueSavedSearchWrite<T>(
+  generation: number,
+  identity: string,
+  write: () => Promise<T>,
+): Promise<T> {
+  const key = savedSearchQueueKey(generation, identity);
+  const prior = savedSearchWriteQueues.get(key) ?? Promise.resolve();
+  const result = prior.catch(() => undefined).then(write);
+  const tail = result.then(() => undefined, () => undefined);
+  savedSearchWriteQueues.set(key, tail);
+  void tail.finally(() => {
+    if (savedSearchWriteQueues.get(key) === tail) savedSearchWriteQueues.delete(key);
+  });
+  return result;
+}
+
+function savedSearchCanonicalId(generation: number, identity: string, fallback: string): string {
+  return savedSearchCanonicalIds.get(savedSearchQueueKey(generation, identity)) ?? fallback;
+}
+
+function rememberSavedSearchCanonicalId(generation: number, identity: string, id: string): void {
+  savedSearchCanonicalIds.set(savedSearchQueueKey(generation, identity), id);
+}
+
+function beginSavedSearchIntent(generation: number, identity: string): number {
+  const key = savedSearchQueueKey(generation, identity);
+  const version = (savedSearchIntentVersionByKey.get(key) ?? 0) + 1;
+  savedSearchIntentVersionByKey.set(key, version);
+  return version;
+}
+
+function isLatestSavedSearchIntent(generation: number, identity: string, version: number): boolean {
+  return currentSavedSearchIntentVersion(generation, identity) === version;
+}
+
+function currentSavedSearchIntentVersion(generation: number, identity: string): number {
+  return savedSearchIntentVersionByKey.get(savedSearchQueueKey(generation, identity)) ?? 0;
+}
+
+function isUnknownSavedSearchOutcome(error: unknown): boolean {
+  const parsed = parseApiError(error);
+  if (parsed.code === OFFLINE_WRITE_QUEUED_CODE) return false;
+  if (error instanceof Error && 'details' in error) {
+    const details = error.details;
+    if (typeof details === 'object' && details !== null &&
+        (details as { status?: unknown }).status === 'unknown') return true;
+  }
+  return parsed.status === 408 || (parsed.status !== undefined && parsed.status >= 500);
+}
+
+function queuedSavedSearchWriteIds(
+  ownerId: string | null,
+  generation: number,
+  identity: string,
+  searchId: string,
+): string[] {
+  if (!ownerId) return [];
+  const canonicalId = savedSearchCanonicalId(generation, identity, searchId);
+  return useOfflineQueue.getState().queue.filter((request) => {
+    if (request.ownerId !== ownerId || !request.url.includes('/users/me/saved-searches')) return false;
+    const body = typeof request.options.body === 'string' ? request.options.body : '';
+    if (body) {
+      try {
+        const payload = JSON.parse(body) as { query?: unknown; filters?: unknown };
+        if (typeof payload.query === 'string' && typeof payload.filters === 'object' && payload.filters !== null &&
+            savedSearchIdentityKey(payload.query, payload.filters as SavedSearch['filters']) === identity) return true;
+      } catch {
+        // Fall through to the ID-based PATCH/DELETE match.
+      }
+    }
+    const encodedId = request.url.split('/users/me/saved-searches/')[1]?.split(/[?#]/, 1)[0];
+    if (!encodedId) return false;
+    let queuedId = encodedId;
+    try { queuedId = decodeURIComponent(encodedId); } catch { /* retain original path segment */ }
+    return queuedId === searchId || queuedId === canonicalId;
+  }).map((request) => request.id);
+}
+
+function hasQueuedSavedSearchWrite(
+  ownerId: string | null,
+  generation: number,
+  identity: string,
+  searchId: string,
+): boolean {
+  return queuedSavedSearchWriteIds(ownerId, generation, identity, searchId).length > 0;
+}
+
+function rememberSavedSearchAlerts(generation: number, identity: string, enabled: boolean): void {
+  savedSearchConfirmedAlertsByKey.set(savedSearchQueueKey(generation, identity), enabled);
+}
+
+function savedSearchMutationState(generation: number) {
+  let state = savedSearchMutationStateByGeneration.get(generation);
+  if (!state) {
+    state = { version: 0, pending: 0, hydrations: 0 };
+    savedSearchMutationStateByGeneration.set(generation, state);
+  }
+  return state;
+}
+
+function beginSavedSearchMutation(generation: number): void {
+  const state = savedSearchMutationState(generation);
+  state.version += 1;
+  state.pending += 1;
+}
+
+function finishSavedSearchMutation(generation: number): void {
+  const state = savedSearchMutationState(generation);
+  state.version += 1;
+  state.pending = Math.max(0, state.pending - 1);
+  if (state.pending === 0 && state.hydrations === 0) {
+    savedSearchMutationStateByGeneration.delete(generation);
+  }
+}
 
 export interface User {
   id: string;
@@ -284,15 +432,25 @@ interface SavedSearch {
     sort: BrowseSortOption;
     minPrice?: number;
     maxPrice?: number;
+    priceMin?: number;
+    priceMax?: number;
     category?: string;
+    categories?: string[];
+    conditions?: string[];
+    includeSold?: boolean;
     /** "Open to offers" facet — persisted so a replay (and the server alert
      *  matcher) applies the same constraint the buyer saved. */
     openToOffers?: boolean;
     /** Seller-rating floor (0-5). Null/absent = no floor. Unrated sellers are
      *  excluded at every floor, matching the browse and search routes. */
     minSellerRating?: number | null;
+    [key: string]: unknown;
   };
   alertsEnabled: boolean;
+  /** Remote confirmation state for the local cache row. */
+  syncStatus?: 'pending' | 'confirmed' | 'queued' | 'failed' | 'unknown';
+  /** Which local mutation needs reconciliation, when one is outstanding. */
+  pendingAction?: 'save' | 'alerts' | 'delete';
   createdAt: string;
   lastCheckedAt?: string;
   lastMatchCount?: number;
@@ -507,7 +665,12 @@ interface StoreState {
 
   // Global Interactions
   wishlist: string[]; // array of string item IDs
-  toggleWishlist: (id: string) => void;
+  wishlistIntents: WishlistIntent[];
+  toggleWishlist: (id: string) => Promise<WishlistChangeResult>;
+  setWishlisted: (id: string, present: boolean) => Promise<WishlistChangeResult>;
+  syncWishlistChanges: (includeConflicts?: boolean) => Promise<void>;
+  dismissWishlistConflicts: () => void;
+  hydrateWishlist: () => Promise<SavedListResult>;
   isWishlisted: (id: string) => boolean;
   savedProducts: string[];
   toggleSavedProduct: (id: string) => void;
@@ -601,12 +764,12 @@ interface StoreState {
 
   // Saved searches with alerts
   savedSearches: SavedSearch[];
-  addSavedSearch: (search: Omit<SavedSearch, 'id' | 'createdAt'>) => void;
+  addSavedSearch: (search: Omit<SavedSearch, 'id' | 'createdAt' | 'syncStatus'>) => Promise<{ status: 'confirmed' | 'queued' | 'failed' | 'unknown'; error?: unknown }>;
   /** Optimistic remove — rolls back and rejects when the server delete
    *  fails so local state can never diverge from the persisted row. */
-  removeSavedSearch: (id: string) => Promise<void>;
+  removeSavedSearch: (id: string) => Promise<{ status: 'confirmed' | 'queued' | 'unknown' }>;
   /** Optimistic toggle — rolls back and rejects on server failure. */
-  toggleSavedSearchAlerts: (id: string) => Promise<void>;
+  toggleSavedSearchAlerts: (id: string) => Promise<{ status: 'confirmed' | 'queued' | 'unknown' }>;
   updateSavedSearchMeta: (id: string, updates: Partial<Pick<SavedSearch, 'lastCheckedAt' | 'lastMatchCount'>>) => void;
   markAllSavedSearchesSeen: () => void;
   /** Reconcile local saved searches with the server table — server rows
@@ -913,13 +1076,102 @@ function resetTransientPrivateState(): Pick<StoreState,
 }
 
 let savedProductWrite: Promise<void> = Promise.resolve();
+const wishlistWriteQueues = new Map<number, Promise<void>>();
+
+interface WishlistIntent {
+  id: string;
+  listingId: string;
+  present: boolean;
+  expectedRevision?: string;
+  conflict?: boolean;
+}
+
+export interface WishlistChangeResult {
+  state: 'confirmed' | 'pending' | 'conflict' | 'local' | 'superseded' | 'unavailable';
+  present: boolean;
+}
+
+function enqueueWishlistWork<T>(generation: number, work: () => Promise<T>): Promise<T> {
+  const prior = wishlistWriteQueues.get(generation) ?? Promise.resolve();
+  const result = prior.catch(() => undefined).then(work);
+  const tail = result.then(() => undefined, () => undefined);
+  wishlistWriteQueues.set(generation, tail);
+  void tail.finally(() => {
+    if (wishlistWriteQueues.get(generation) === tail) wishlistWriteQueues.delete(generation);
+  });
+  return result;
+}
+
+function applyWishlistIntent(ids: string[], { listingId, present }: Pick<WishlistIntent, 'listingId' | 'present'>): string[] {
+  if (present) return ids.includes(listingId) ? ids : [listingId, ...ids];
+  return ids.filter((id) => id !== listingId);
+}
+
+function isWishlistOwner(scope: ReturnType<typeof getAccountScope>): boolean {
+  const state = useStore.getState();
+  return !!scope.ownerId && isAccountScopeCurrent(scope) && state.isAuthenticated && state.currentUser?.id === scope.ownerId;
+}
+
+function commitWishlist(ids: string[], intents: WishlistIntent[]): void {
+  useStore.setState({ wishlist: ids, wishlistIntents: intents });
+  queryClient.setQueryData<string[]>(queryKeys.wishlist.items, ids);
+}
+
+async function submitWishlistIntent(
+  scope: ReturnType<typeof getAccountScope>, intentId: string, includeConflicts: boolean,
+): Promise<WishlistChangeResult> {
+  const current = () => isWishlistOwner(scope)
+    ? useStore.getState().wishlistIntents.find((intent) => intent.id === intentId)
+    : undefined;
+  const intent = current();
+  if (!intent) return { state: 'superseded', present: false };
+  const { listingId, present } = intent;
+  const result = (state: WishlistChangeResult['state']): WishlistChangeResult => ({ state, present });
+  if (intent.conflict && !includeConflicts) return result('conflict');
+
+  function updateIntent(next: WishlistIntent | null, membership?: boolean): void {
+    const state = useStore.getState();
+    const intents = next
+      ? state.wishlistIntents.map((entry) => entry.id === intentId ? next : entry)
+      : state.wishlistIntents.filter((entry) => entry.id !== intentId);
+    const ids = membership === undefined ? state.wishlist : applyWishlistIntent(state.wishlist, { listingId, present: membership });
+    commitWishlist(ids, intents);
+  }
+
+  try {
+    // Persist the precondition before sending. An interrupted response can
+    // be retried against the same revision without overwriting a newer write.
+    const expectedRevision = intent.conflict || intent.expectedRevision === undefined
+      ? (await fetchWishlistMembership(listingId, scope)).revision
+      : intent.expectedRevision;
+    if (!current()) return result('superseded');
+    updateIntent({ ...intent, expectedRevision, conflict: false }, present);
+    const response = await writeWishlistMembership(listingId, { present, expectedRevision }, scope);
+    if (!current()) return result('superseded');
+    if (response.conflict && response.item.present !== present) {
+      // Preserve the desired change for explicit review. A reconnect alone
+      // cannot rebase this older intent over another device's confirmed write.
+      updateIntent({ ...intent, expectedRevision, conflict: true }, response.item.present);
+      return result('conflict');
+    }
+    updateIntent(null, response.item.present);
+    return result('confirmed');
+  } catch (error) {
+    if (!current()) return result('superseded');
+    if (parseApiError(error).code === 'WISHLIST_LISTING_NOT_FOUND') {
+      updateIntent(null, false);
+      return result('unavailable');
+    }
+    return result('pending');
+  }
+}
 let authStoreGeneration = 0;
 export function getAuthStoreGeneration() { return authStoreGeneration; }
 let authSnapshotWriteQueue: Promise<void> = Promise.resolve();
 
 function assertAccountScopeCurrent(scope: ReturnType<typeof getAccountScope>): void {
   if (!isAccountScopeCurrent(scope)) {
-    throw new Error('Your session changed. Please try again.');
+    throw new Error(namespaceT('common')('errors.sessionChangedRetry'));
   }
 }
 
@@ -999,6 +1251,7 @@ export const useStore = create<StoreState>()(
     // Saved lists: same adoption pattern — local-only saves (made while
     // logged out or offline) are pushed up so the account owns them.
     get().hydrateSavedLists().catch(() => undefined);
+    void get().syncWishlistChanges();
     // Account preferences: holidayMode is persisted locally but the
     // server is authoritative — rehydrate so a stale cached flag can't
     // keep the shop visually paused (or unpaused) after relogin.
@@ -1086,38 +1339,58 @@ export const useStore = create<StoreState>()(
   },
 
   wishlist: [],
-  // Local-first toggle kept synchronous for instant UI. When authenticated,
-  // the change is also persisted to the backend and mirrored into the React
-  // Query wishlist cache so server-backed readers (useWishlist /
-  // useIsWishlisted) never diverge from the local heart state. A failed or
-  // unauthenticated sync keeps the local toggle — matching the pre-existing
-  // local-only guest behaviour.
-  toggleWishlist: (id) => {
+  wishlistIntents: [],
+  toggleWishlist: (id) => get().setWishlisted(id, !get().wishlist.includes(id)),
+  setWishlisted: (id, present) => {
     const scope = getAccountScope();
-    const previous = get().wishlist;
-    const isFav = previous.includes(id);
-    const next = isFav
-      ? previous.filter((fid) => fid !== id)
-      : [...previous, id];
-    set({ wishlist: next });
-    queryClient.setQueryData<string[]>(queryKeys.wishlist.items, next);
-    if (!get().isAuthenticated) return;
-    // Engagement signal: the heart is the 'like' vocabulary (stored as
-    // 'wishlist' — what seller analytics count). The deterministic key means
-    // a save/unsave/save cycle still records exactly once.
-    if (!isFav) {
+    if (!id) return Promise.resolve({ state: 'unavailable', present: false });
+    const { wishlist, wishlistIntents, isAuthenticated } = get();
+    if (wishlist.includes(id) === present) return Promise.resolve({ state: 'superseded', present });
+    const intent: WishlistIntent = { id: makeStableId('wishlist'), listingId: id, present };
+    const next = applyWishlistIntent(wishlist, intent);
+    if (!isAuthenticated) {
+      commitWishlist(next, wishlistIntents);
+      return Promise.resolve({ state: 'local', present: intent.present });
+    }
+    if (!isWishlistOwner(scope)) return Promise.resolve({ state: 'superseded', present: intent.present });
+    commitWishlist(next, [...wishlistIntents.filter((entry) => entry.listingId !== id), intent]);
+    if (intent.present) {
       void trackListingInteraction(id, 'like', { idempotencyKey: `like_${id}` })
         .catch(() => undefined);
     }
-    void setSavedListItem('wishlist', id, isFav ? 'remove' : 'add')
-      .then((itemIds) => {
-        if (!isAccountScopeCurrent(scope)) return;
-        set({ wishlist: itemIds });
-        queryClient.setQueryData<string[]>(queryKeys.wishlist.items, itemIds);
-      })
-      .catch(() => {
-        // Sync failure keeps the local toggle (offline / guest semantics).
-      });
+    return enqueueWishlistWork(scope.generation, () => submitWishlistIntent(scope, intent.id, false));
+  },
+  syncWishlistChanges: async (includeConflicts = false) => {
+    const scope = getAccountScope();
+    if (!isWishlistOwner(scope) || get().wishlistIntents.length === 0) return;
+    await enqueueWishlistWork(scope.generation, async () => {
+      if (!isWishlistOwner(scope)) return;
+      for (const intent of get().wishlistIntents) {
+        await submitWishlistIntent(scope, intent.id, includeConflicts);
+      }
+    });
+  },
+  dismissWishlistConflicts: () => {
+    if (!isWishlistOwner(getAccountScope())) return;
+    // A stale request was rejected. The confirmed server membership is
+    // already displayed, so only the abandoned conflicting intent is removed.
+    set((state) => ({ wishlistIntents: state.wishlistIntents.filter((intent) => !intent.conflict) }));
+  },
+  hydrateWishlist: async () => {
+    const scope = getAccountScope();
+    if (!isWishlistOwner(scope)) return { itemIds: get().wishlist, items: [] };
+    return enqueueWishlistWork(scope.generation, async () => {
+      assertAccountScopeCurrent(scope);
+      const snapshot = await fetchSavedList('wishlist', scope);
+      assertAccountScopeCurrent(scope);
+      const intents = get().wishlistIntents;
+      // A cached heart is not a local write. Only the owner-scoped journal
+      // can overlay the canonical list, so remote removes stay removed.
+      const ids = intents.filter((entry) => !entry.conflict)
+        .reduce((items, intent) => applyWishlistIntent(items, intent), snapshot.itemIds);
+      commitWishlist(ids, intents);
+      return snapshot;
+    });
   },
   isWishlisted: (id) => get().wishlist.includes(id),
   savedProducts: [],
@@ -1138,10 +1411,10 @@ export const useStore = create<StoreState>()(
     const accountId = get().currentUser?.id;
     const write = async () => {
       const sameAccount = () => isAccountScopeCurrent(scope) && !!accountId && get().isAuthenticated && get().currentUser?.id === accountId;
-      if (!sameAccount()) throw new Error('Your session changed. Please try again.');
+      if (!sameAccount()) throw new Error(namespaceT('common')('errors.sessionChangedRetry'));
       const itemIds = await setSavedListItem('saved', id, saved ? 'add' : 'remove');
-      if (!sameAccount()) throw new Error('Your session changed. Please try again.');
-      if (itemIds.includes(id) !== saved) throw new Error('The saved state could not be confirmed.');
+      if (!sameAccount()) throw new Error(namespaceT('common')('errors.sessionChangedRetry'));
+      if (itemIds.includes(id) !== saved) throw new Error(namespaceT('common')('errors.savedStateUnconfirmed'));
       set({ savedProducts: itemIds });
       return { persisted: true };
     };
@@ -1154,33 +1427,29 @@ export const useStore = create<StoreState>()(
   hydrateSavedLists: async () => {
     const scope = getAccountScope();
     if (!scope.ownerId || !get().isAuthenticated) return;
-    const [wishlistRes, savedRes] = await Promise.all([
-      fetchSavedList('wishlist'),
-      fetchSavedList('saved'),
+    const [, savedRes] = await Promise.all([
+      get().hydrateWishlist(),
+      fetchSavedList('saved', scope),
     ]);
     if (!isAccountScopeCurrent(scope)) return;
     // Adopt local-only entries: saves made while logged out/offline are
     // pushed up so the account owns them, then the union becomes state.
-    const adopt = async (list: 'wishlist' | 'saved', serverIds: string[], localIds: string[]) => {
+    const adopt = async (serverIds: string[], localIds: string[]) => {
       if (!isAccountScopeCurrent(scope)) return serverIds;
       const serverSet = new Set(serverIds);
       const orphans = localIds.filter((id) => !serverSet.has(id));
       for (const id of orphans) {
         if (!isAccountScopeCurrent(scope)) return serverIds;
-        await setSavedListItem(list, id, 'add').catch(() => undefined);
+        await setSavedListItem('saved', id, 'add').catch(() => undefined);
       }
       if (!isAccountScopeCurrent(scope)) return serverIds;
       return orphans.length > 0
         ? [...serverIds, ...orphans]
         : serverIds;
     };
-    const [wishlist, savedProducts] = await Promise.all([
-      adopt('wishlist', wishlistRes.itemIds, get().wishlist),
-      adopt('saved', savedRes.itemIds, get().savedProducts),
-    ]);
+    const savedProducts = await adopt(savedRes.itemIds, get().savedProducts);
     if (!isAccountScopeCurrent(scope)) return;
-    set({ wishlist, savedProducts });
-    queryClient.setQueryData<string[]>(queryKeys.wishlist.items, wishlist);
+    set({ savedProducts });
   },
   collections: [],
   createCollection: (name, description, isPrivate) => {
@@ -1200,7 +1469,7 @@ export const useStore = create<StoreState>()(
     const apiCollection = await createCollectionOnApi(name, description, isPrivate);
     assertAccountScopeCurrent(scope);
     if (!get().isAuthenticated || !accountId || get().currentUser?.id !== accountId) {
-      throw new Error('Your session changed. Please try again.');
+      throw new Error(namespaceT('common')('errors.sessionChangedRetry'));
     }
     set((state) => ({
       collections: [
@@ -1224,7 +1493,7 @@ export const useStore = create<StoreState>()(
     const accountScope = getAccountScope();
     const apiCollections = await listCollectionsFromApi();
     if (!isAccountScopeCurrent(accountScope) || !get().isAuthenticated || !accountId || get().currentUser?.id !== accountId) {
-      throw new Error('Your session changed. Please try again.');
+      throw new Error(namespaceT('common')('errors.sessionChangedRetry'));
     }
     const remoteIds = new Set(apiCollections.map((collection) => collection.id));
     set((state) => ({
@@ -1291,9 +1560,9 @@ export const useStore = create<StoreState>()(
     const confirmed = await getCollectionFromApi(collectionId);
     assertAccountScopeCurrent(scope);
     if (!get().isAuthenticated || !accountId || get().currentUser?.id !== accountId) {
-      throw new Error('Your session changed. Please try again.');
+      throw new Error(namespaceT('common')('errors.sessionChangedRetry'));
     }
-    if (!confirmed.itemIds.includes(itemId)) throw new Error('Collection membership could not be confirmed.');
+    if (!confirmed.itemIds.includes(itemId)) throw new Error(namespaceT('common')('errors.collectionMembershipUnconfirmed'));
     set((state) => ({
       collections: state.collections.map((c) =>
         c.id === collectionId
@@ -1305,13 +1574,13 @@ export const useStore = create<StoreState>()(
   reorderCollectionOnApi: async (collectionId, itemIds) => {
     const scope = getAccountScope();
     const owner = get().currentUser?.id;
-    if (!owner || !get().isAuthenticated) throw new Error('Sign in to reorder this collection.');
+    if (!owner || !get().isAuthenticated) throw new Error(namespaceT('common')('errors.signInToReorderCollection'));
     try {
       const confirmed = await reorderCollectionItems(collectionId, itemIds);
       assertAccountScopeCurrent(scope);
-      if (get().currentUser?.id !== owner) throw new Error('Your session changed.');
+      if (get().currentUser?.id !== owner) throw new Error(namespaceT('common')('errors.sessionChanged'));
       set(state => ({collections:state.collections.map(c=>c.id===collectionId ? {...c,itemIds:confirmed.itemIds,updatedAt:new Date(confirmed.updatedAt).getTime()} : c)}));
-      if (confirmed.itemIds.join('\0') !== itemIds.join('\0')) throw new Error('Collection changed on another device. The current order has been refreshed.');
+      if (confirmed.itemIds.join('\0') !== itemIds.join('\0')) throw new Error(namespaceT('common')('errors.collectionChangedElsewhere'));
     } catch (error) {
       if (isAccountScopeCurrent(scope) && get().currentUser?.id === owner) await get().loadCollectionsFromApi().catch(()=>{});
       throw error;
@@ -1333,9 +1602,9 @@ export const useStore = create<StoreState>()(
     const confirmed = await getCollectionFromApi(collectionId);
     assertAccountScopeCurrent(scope);
     if (!get().isAuthenticated || !accountId || get().currentUser?.id !== accountId) {
-      throw new Error('Your session changed. Please try again.');
+      throw new Error(namespaceT('common')('errors.sessionChangedRetry'));
     }
-    if (confirmed.itemIds.includes(itemId)) throw new Error('Collection membership could not be confirmed.');
+    if (confirmed.itemIds.includes(itemId)) throw new Error(namespaceT('common')('errors.collectionMembershipUnconfirmed'));
     set((state) => ({
       collections: state.collections.map((c) =>
         c.id === collectionId
@@ -1418,30 +1687,30 @@ export const useStore = create<StoreState>()(
   checkCoOwnEligibility: (_settlementMode = 'ONEZE') => {
     const c = get().coOwnCompliance;
     if (!c.kycVerified) {
-      return { ok: false, message: 'Identity verification (KYC) required' };
+      return { ok: false, message: namespaceT('common')('errors.kycRequired') };
     }
     if (!c.riskDisclosureAccepted) {
-      return { ok: false, message: 'Risk disclosure must be accepted' };
+      return { ok: false, message: namespaceT('common')('errors.riskDisclosureRequired') };
     }
     if (!c.stableCoinWalletConnected) {
-      return { ok: false, message: 'Stablecoin wallet connection required' };
+      return { ok: false, message: namespaceT('common')('errors.stablecoinWalletRequired') };
     }
     if (!c.educationCompleted) {
-      return { ok: false, message: 'Co-ownership education module required' };
+      return { ok: false, message: namespaceT('common')('errors.coOwnEducationRequired') };
     }
     if (c.dac7Completed === false) {
-      return { ok: false, message: 'DAC7 tax information required' };
+      return { ok: false, message: namespaceT('common')('errors.dac7Required') };
     }
     return { ok: true };
   },
   buyCoOwnUnits: (asset, buyerId, units) => {
     if (!asset.isOpen) {
-      return { ok: false, message: 'Pool currently closed' };
+      return { ok: false, message: namespaceT('common')('errors.poolClosed') };
     }
 
     const requestedUnits = Math.floor(units);
     if (!Number.isFinite(requestedUnits) || requestedUnits <= 0) {
-      return { ok: false, message: 'Units must be at least 1' };
+      return { ok: false, message: namespaceT('common')('errors.unitsMinOne') };
     }
 
     const state = get();
@@ -1459,7 +1728,7 @@ export const useStore = create<StoreState>()(
     };
 
     if (runtime.availableUnits < requestedUnits) {
-      return { ok: false, message: 'Not enough units available' };
+      return { ok: false, message: namespaceT('common')('errors.insufficientUnits') };
     }
 
     const totalUnits = Math.max(1, asset.totalUnits);
@@ -1526,7 +1795,7 @@ export const useStore = create<StoreState>()(
   },
   sellCoOwnUnits: (asset, sellerId, units) => {
     if (!asset.isOpen) {
-      return { ok: false, message: 'Pool currently closed' };
+      return { ok: false, message: namespaceT('common')('errors.poolClosed') };
     }
 
     // Advisory-only local gate — mirrors the deprecated client flags. The
@@ -1540,7 +1809,7 @@ export const useStore = create<StoreState>()(
 
     const requestedUnits = Math.floor(units);
     if (!Number.isFinite(requestedUnits) || requestedUnits <= 0) {
-      return { ok: false, message: 'Units must be at least 1' };
+      return { ok: false, message: namespaceT('common')('errors.unitsMinOne') };
     }
 
     const state = get();
@@ -1558,7 +1827,7 @@ export const useStore = create<StoreState>()(
     };
 
     if (runtime.yourUnits < requestedUnits) {
-      return { ok: false, message: 'Not enough units in holdings' };
+      return { ok: false, message: namespaceT('common')('errors.insufficientHoldings') };
     }
 
     const totalUnits = Math.max(1, asset.totalUnits);
@@ -1695,24 +1964,38 @@ export const useStore = create<StoreState>()(
   resetBrowseFilters: () =>
     set((state) => resetContextPatch(state, state.browseContextKey)),
 
-  // Saved searches — local cache is the render source; every mutation is
-  // mirrored to the server (fire-and-forget) so the backend matcher can
-  // push `saved_search_match` notifications for `alertsEnabled` searches.
+  // Saved searches render from this local cache; server-backed status is only
+  // asserted after the upsert response has been confirmed.
   savedSearches: [],
   addSavedSearch: (search) => {
     const scope = getAccountScope();
-    // Deduplicate by query string — if same query exists, update it instead
-    const normalized = search.query.trim().toLowerCase();
+    beginSavedSearchMutation(scope.generation);
+    // Deduplicate on the FULL selection — normalized query plus every
+    // filter facet — matching the server's (user, query + filters) dedupe
+    // and the "is saved" checks on the search surfaces. Query-only dedupe
+    // used to collapse facet variants into one row: saving "nike"·M then
+    // "nike"·L overwrote the first alert while the UI still reported the
+    // variant unsaved.
+    const normalized = savedSearchQueryKey(search.query);
+    const incomingSignature = savedSearchFilterSignature(search.filters);
     const existing = get().savedSearches.find(
-      (s) => s.query.trim().toLowerCase() === normalized
+      (s) =>
+        savedSearchQueryKey(s.query) === normalized &&
+        savedSearchFilterSignature(s.filters) === incomingSignature
     );
     const searchId = existing?.id ?? makeStableId('saved_search');
+    const identity = savedSearchIdentityKey(search.query, search.filters);
+    const intentVersion = beginSavedSearchIntent(scope.generation, identity);
+    const intentKey = savedSearchQueueKey(scope.generation, identity);
+    if (existing && !savedSearchConfirmedAlertsByKey.has(intentKey)) {
+      rememberSavedSearchAlerts(scope.generation, identity, existing.alertsEnabled);
+    }
     set((state) => {
       if (existing) {
         return {
           savedSearches: state.savedSearches.map((s) =>
             s.id === existing.id
-              ? { ...s, ...search, id: existing.id, createdAt: existing.createdAt }
+              ? { ...s, ...search, id: existing.id, createdAt: existing.createdAt, syncStatus: 'pending' as const, pendingAction: 'save' as const }
               : s
           ),
         };
@@ -1721,17 +2004,40 @@ export const useStore = create<StoreState>()(
         ...search,
         id: searchId,
         createdAt: new Date().toISOString(),
+        syncStatus: 'pending',
+        pendingAction: 'save',
       };
       return { savedSearches: [newSearch, ...state.savedSearches] };
     });
-    upsertSavedSearchOnApi({
-      id: searchId,
-      query: search.query,
-      filters: search.filters as RemoteSavedSearchFilters,
-      alertsEnabled: search.alertsEnabled,
+    return enqueueSavedSearchWrite(scope.generation, identity, async () => {
+      assertAccountScopeCurrent(scope);
+      const remote = await upsertSavedSearchOnApi({
+        id: savedSearchCanonicalId(scope.generation, identity, searchId),
+        query: search.query,
+        filters: search.filters as RemoteSavedSearchFilters,
+        alertsEnabled: search.alertsEnabled,
+      });
+      assertAccountScopeCurrent(scope);
+      rememberSavedSearchCanonicalId(scope.generation, identity, remote.id);
+      rememberSavedSearchAlerts(scope.generation, identity, remote.alertsEnabled);
+      return remote;
     })
       .then((remote) => {
-        if (!isAccountScopeCurrent(scope)) return;
+        if (!isAccountScopeCurrent(scope)) return { status: 'failed' as const };
+        if (!isLatestSavedSearchIntent(scope.generation, identity, intentVersion)) return { status: 'unknown' as const };
+        const queuedIds = scope.ownerId
+          ? queuedSavedSearchWriteIds(scope.ownerId, scope.generation, identity, remote.id)
+          : [];
+        const replayInFlight = queuedIds.length > 0 && useOfflineQueue.getState().isProcessing;
+        if (replayInFlight) {
+          set((state) => ({ savedSearches: state.savedSearches.map((s) =>
+            savedSearchIdentityKey(s.query, s.filters) === identity
+              ? { ...s, syncStatus: 'queued', pendingAction: 'save' }
+              : s,
+          ) }));
+          return { status: 'queued' as const };
+        }
+        for (const queuedId of queuedIds) useOfflineQueue.getState().removeFromQueue(queuedId);
         // Server dedupe may resolve to a different canonical row (e.g. the
         // same query+filters saved on another device) — adopt its id.
         if (remote.id !== searchId) {
@@ -1741,70 +2047,200 @@ export const useStore = create<StoreState>()(
             ),
           }));
         }
+        if (isLatestSavedSearchIntent(scope.generation, identity, intentVersion)) {
+        set((state) => ({ savedSearches: state.savedSearches.map((s) =>
+          savedSearchIdentityKey(s.query, s.filters) === identity ? { ...s, syncStatus: 'confirmed', pendingAction: undefined } : s,
+          ) }));
+        }
+        return { status: 'confirmed' as const };
       })
-      .catch(() => {
-        // Offline or API failure — the write is captured by the offline
-        // queue and the next hydrateSavedSearches reconciles.
-      });
+      .catch((error) => {
+        const parsed = parseApiError(error);
+        const queued = parsed.code === OFFLINE_WRITE_QUEUED_CODE;
+        const unknown = isUnknownSavedSearchOutcome(error);
+        const status = queued ? 'queued' as const : unknown ? 'unknown' as const : 'failed' as const;
+        if (isAccountScopeCurrent(scope) && isLatestSavedSearchIntent(scope.generation, identity, intentVersion)) set((state) => ({ savedSearches: state.savedSearches.map((s) =>
+          savedSearchIdentityKey(s.query, s.filters) === identity
+            ? { ...s, syncStatus: status, pendingAction: 'save' }
+            : s,
+        ) }));
+        return { status, error };
+      })
+      .finally(() => finishSavedSearchMutation(scope.generation));
   },
   removeSavedSearch: (id) => {
     const index = get().savedSearches.findIndex((s) => s.id === id);
-    if (index < 0) return Promise.resolve();
+    if (index < 0) return Promise.resolve({ status: 'confirmed' });
     const removed = get().savedSearches[index];
     const scope = getAccountScope();
+    const identity = savedSearchIdentityKey(removed.query, removed.filters);
+    const intentVersion = beginSavedSearchIntent(scope.generation, identity);
+    beginSavedSearchMutation(scope.generation);
     set((state) => ({
       savedSearches: state.savedSearches.filter((s) => s.id !== id),
     }));
-    return deleteSavedSearchOnApi(id).then(() => {
+    return enqueueSavedSearchWrite(scope.generation, identity, () => {
       assertAccountScopeCurrent(scope);
+      return deleteSavedSearchOnApi(savedSearchCanonicalId(scope.generation, identity, id));
+    }).then(() => {
+      assertAccountScopeCurrent(scope);
+      if (!isLatestSavedSearchIntent(scope.generation, identity, intentVersion)) return { status: 'unknown' as const };
+      const queuedIds = scope.ownerId
+        ? queuedSavedSearchWriteIds(scope.ownerId, scope.generation, identity, id)
+        : [];
+      const replayInFlight = queuedIds.length > 0 && useOfflineQueue.getState().isProcessing;
+      if (replayInFlight) {
+        set((state) => ({
+          savedSearches: [
+            ...state.savedSearches.filter((search) => savedSearchIdentityKey(search.query, search.filters) !== identity),
+            { ...removed, syncStatus: 'queued', pendingAction: 'delete' },
+          ],
+        }));
+        return { status: 'queued' as const };
+      }
+      for (const queuedId of queuedIds) useOfflineQueue.getState().removeFromQueue(queuedId);
+      savedSearchCanonicalIds.delete(savedSearchQueueKey(scope.generation, identity));
+      savedSearchConfirmedAlertsByKey.delete(savedSearchQueueKey(scope.generation, identity));
+      return { status: 'confirmed' as const };
     }).catch((error) => {
+      const parsed = parseApiError(error);
+      const queued = parsed.code === OFFLINE_WRITE_QUEUED_CODE;
+      const unknown = isUnknownSavedSearchOutcome(error);
+      if (isAccountScopeCurrent(scope) && isLatestSavedSearchIntent(scope.generation, identity, intentVersion) &&
+          (queued || unknown)) {
+        const status = queued ? 'queued' as const : 'unknown' as const;
+        set((state) => {
+          if (state.savedSearches.some((search) => savedSearchIdentityKey(search.query, search.filters) === identity)) {
+            return { savedSearches: state.savedSearches.map((search) =>
+              savedSearchIdentityKey(search.query, search.filters) === identity
+                ? { ...search, syncStatus: status, pendingAction: 'delete' }
+                : search,
+            ) };
+          }
+          const next = [...state.savedSearches];
+          next.splice(Math.min(index, next.length), 0, { ...removed, syncStatus: status, pendingAction: 'delete' });
+          return { savedSearches: next };
+        });
+        return { status };
+      }
       // Rollback on failure so the UI tells the truth (§11): the server
       // row still exists, so the search must still render. Reinserted at
       // its original position.
-      if (isAccountScopeCurrent(scope)) {
+      if (isAccountScopeCurrent(scope) && isLatestSavedSearchIntent(scope.generation, identity, intentVersion)) {
         set((state) => {
+          if (state.savedSearches.some((search) =>
+            savedSearchIdentityKey(search.query, search.filters) === identity,
+          )) return state;
           const next = [...state.savedSearches];
-          next.splice(Math.min(index, next.length), 0, removed);
+          next.splice(Math.min(index, next.length), 0, {
+            ...removed,
+            syncStatus: removed.pendingAction === 'delete' ? 'failed' : removed.syncStatus ?? 'unknown',
+            pendingAction: removed.pendingAction === 'delete' ? 'delete' : removed.pendingAction,
+          });
           return { savedSearches: next };
         });
       }
       throw error;
-    });
+    }).finally(() => finishSavedSearchMutation(scope.generation));
   },
   toggleSavedSearchAlerts: (id) => {
     const current = get().savedSearches.find((s) => s.id === id);
-    if (!current) return Promise.resolve();
+    if (!current) return Promise.resolve({ status: 'confirmed' });
     const next = !current.alertsEnabled;
     const scope = getAccountScope();
+    const identity = savedSearchIdentityKey(current.query, current.filters);
+    const intentVersion = beginSavedSearchIntent(scope.generation, identity);
+    const intentKey = savedSearchQueueKey(scope.generation, identity);
+    if (!savedSearchConfirmedAlertsByKey.has(intentKey)) {
+      rememberSavedSearchAlerts(scope.generation, identity, current.alertsEnabled);
+    }
+    beginSavedSearchMutation(scope.generation);
     set((state) => ({
       savedSearches: state.savedSearches.map((s) =>
-        s.id === id ? { ...s, alertsEnabled: next } : s
+        s.id === id ? { ...s, alertsEnabled: next, syncStatus: 'pending', pendingAction: 'alerts' } : s
       ),
     }));
-    return setSavedSearchAlertsEnabledOnApi(id, next).then(() => {
+    return enqueueSavedSearchWrite(scope.generation, identity, () => {
       assertAccountScopeCurrent(scope);
+      return setSavedSearchAlertsEnabledOnApi(savedSearchCanonicalId(scope.generation, identity, id), next);
+    }).then((remote) => {
+      assertAccountScopeCurrent(scope);
+      const canonicalId = remote.id ?? savedSearchCanonicalId(scope.generation, identity, id);
+      const confirmedAlertsEnabled = remote.alertsEnabled ?? next;
+      rememberSavedSearchCanonicalId(scope.generation, identity, canonicalId);
+      rememberSavedSearchAlerts(scope.generation, identity, confirmedAlertsEnabled);
+      if (!isLatestSavedSearchIntent(scope.generation, identity, intentVersion)) return { status: 'unknown' as const };
+      const queuedIds = scope.ownerId
+        ? queuedSavedSearchWriteIds(scope.ownerId, scope.generation, identity, canonicalId)
+        : [];
+      const replayInFlight = queuedIds.length > 0 && useOfflineQueue.getState().isProcessing;
+      if (replayInFlight) {
+        set((state) => ({ savedSearches: state.savedSearches.map((search) =>
+          savedSearchIdentityKey(search.query, search.filters) === identity
+            ? { ...search, alertsEnabled: next, syncStatus: 'queued', pendingAction: 'alerts' }
+            : search,
+        ) }));
+        return { status: 'queued' as const };
+      }
+      if (isLatestSavedSearchIntent(scope.generation, identity, intentVersion)) {
+        for (const queuedId of queuedIds) useOfflineQueue.getState().removeFromQueue(queuedId);
+        set((state) => ({ savedSearches: state.savedSearches.map((search) =>
+          savedSearchIdentityKey(search.query, search.filters) === identity
+            ? { ...search, alertsEnabled: confirmedAlertsEnabled, syncStatus: 'confirmed', pendingAction: undefined }
+            : search,
+        ) }));
+        if (scope.ownerId) {
+          for (const queuedId of queuedSavedSearchWriteIds(scope.ownerId, scope.generation, identity, canonicalId)) {
+            useOfflineQueue.getState().removeFromQueue(queuedId);
+          }
+        }
+      }
+      return { status: 'confirmed' as const };
     }).catch((error) => {
+      const parsed = parseApiError(error);
+      const queued = parsed.code === OFFLINE_WRITE_QUEUED_CODE;
+      const unknown = isUnknownSavedSearchOutcome(error);
+      if (isAccountScopeCurrent(scope) && isLatestSavedSearchIntent(scope.generation, identity, intentVersion) &&
+          (queued || unknown)) {
+        const status = queued ? 'queued' as const : 'unknown' as const;
+        set((state) => ({ savedSearches: state.savedSearches.map((search) =>
+          savedSearchIdentityKey(search.query, search.filters) === identity
+            ? { ...search, alertsEnabled: next, syncStatus: status, pendingAction: 'alerts' }
+            : search,
+        ) }));
+        return { status };
+      }
       // Rollback on failure — the server still holds the previous value.
-      if (isAccountScopeCurrent(scope)) {
+      if (isAccountScopeCurrent(scope) && isLatestSavedSearchIntent(scope.generation, identity, intentVersion)) {
+        const confirmedAlertsEnabled = savedSearchConfirmedAlertsByKey.get(intentKey) ?? current.alertsEnabled;
         set((state) => ({
           savedSearches: state.savedSearches.map((s) =>
-            s.id === id ? { ...s, alertsEnabled: current.alertsEnabled } : s
+            savedSearchIdentityKey(s.query, s.filters) === identity
+              ? { ...s, alertsEnabled: confirmedAlertsEnabled, syncStatus: 'confirmed', pendingAction: undefined }
+              : s
           ),
         }));
       }
       throw error;
-    });
+    }).finally(() => finishSavedSearchMutation(scope.generation));
   },
   hydrateSavedSearches: async () => {
     const scope = getAccountScope();
     if (!scope.ownerId) return;
+    const requestId = ++savedSearchHydrationRequestId;
+    const mutationState = savedSearchMutationState(scope.generation);
+    mutationState.hydrations += 1;
+    const mutationVersion = mutationState.version;
     try {
       const remote = await listSavedSearchesFromApi();
       if (!isAccountScopeCurrent(scope)) return;
+      if (requestId !== savedSearchHydrationRequestId) return;
+      if (mutationState.pending > 0 || mutationVersion !== mutationState.version) return;
       const remoteMapped: SavedSearch[] = remote.map((r) => ({
         id: r.id,
         query: r.query,
         filters: {
+          ...r.filters,
           brands: Array.isArray(r.filters?.brands) ? r.filters.brands : [],
           sizes: Array.isArray(r.filters?.sizes) ? r.filters.sizes : [],
           condition:
@@ -1815,8 +2251,12 @@ export const useStore = create<StoreState>()(
             typeof r.filters?.sort === 'string'
               ? (r.filters.sort as BrowseSortOption)
               : 'Recommended',
-          minPrice: typeof r.filters?.minPrice === 'number' ? r.filters.minPrice : undefined,
-          maxPrice: typeof r.filters?.maxPrice === 'number' ? r.filters.maxPrice : undefined,
+          minPrice: typeof r.filters?.minPrice === 'number'
+            ? r.filters.minPrice
+            : typeof r.filters?.priceMin === 'number' ? r.filters.priceMin : undefined,
+          maxPrice: typeof r.filters?.maxPrice === 'number'
+            ? r.filters.maxPrice
+            : typeof r.filters?.priceMax === 'number' ? r.filters.priceMax : undefined,
           category: typeof r.filters?.category === 'string' ? r.filters.category : undefined,
           // The two newest facets must survive the round-trip or a replayed
           // search silently loses the constraint the buyer saved (and the alert
@@ -1826,51 +2266,168 @@ export const useStore = create<StoreState>()(
             typeof r.filters?.minSellerRating === 'number' ? r.filters.minSellerRating : undefined,
         },
         alertsEnabled: r.alertsEnabled,
+        syncStatus: 'confirmed',
         createdAt: r.createdAt,
       }));
-      const remoteQueries = new Set(
-        remoteMapped.map((r) => r.query.trim().toLowerCase())
+      for (const search of remoteMapped) {
+        const searchIdentity = savedSearchIdentityKey(search.query, search.filters);
+        rememberSavedSearchCanonicalId(scope.generation, searchIdentity, search.id);
+        rememberSavedSearchAlerts(scope.generation, searchIdentity, search.alertsEnabled);
+      }
+      const identity = (search: Pick<SavedSearch, 'query' | 'filters'>) =>
+        savedSearchIdentityKey(search.query, search.filters);
+      const remoteByIdentity = new Map(remoteMapped.map((search) => [identity(search), search]));
+      const localRows = get().savedSearches;
+      const queuedIdentity = (search: SavedSearch) => hasQueuedSavedSearchWrite(
+        scope.ownerId,
+        scope.generation,
+        identity(search),
+        search.id,
       );
       // Local-only searches (created offline or before server persistence
-      // existed) are kept and backfilled to the server below.
-      const unsynced = get().savedSearches.filter(
-        (s) => !remoteQueries.has(s.query.trim().toLowerCase())
+      // existed) are kept and backfilled to the server below. A matching
+      // query alone is insufficient: its saved size, price, or other facets
+      // may describe a different search and a different alert.
+      const unsynced = localRows.filter((search) => {
+        const remoteSearch = remoteByIdentity.get(identity(search));
+        const outstanding = queuedIdentity(search);
+        if (search.pendingAction === 'delete') return !!remoteSearch || outstanding;
+        if (!remoteSearch) return true;
+        if (outstanding) return false;
+        const hasIntent = search.syncStatus === 'pending' || search.syncStatus === 'queued' ||
+          search.syncStatus === 'unknown' || search.syncStatus === 'failed';
+        return hasIntent && remoteSearch.alertsEnabled !== search.alertsEnabled;
+      });
+      const backfillCandidates = unsynced.filter((search) =>
+        !queuedIdentity(search) && search.pendingAction !== 'delete',
       );
       set((state) => {
         const localById = new Map(state.savedSearches.map((s) => [s.id, s]));
+        const localByIdentity = new Map(state.savedSearches.map((s) => [identity(s), s]));
         return {
           savedSearches: [
             ...remoteMapped.map((r) => {
-              const local = localById.get(r.id);
-              return local
-                ? { ...r, lastCheckedAt: local.lastCheckedAt, lastMatchCount: local.lastMatchCount }
-                : r;
+              const local = localById.get(r.id) ?? localByIdentity.get(identity(r));
+              if (!local) return r;
+              const localIdentity = identity(local);
+              const outstanding = queuedIdentity(local);
+              if (local.pendingAction === 'delete') {
+                return {
+                  ...local,
+                  lastCheckedAt: local.lastCheckedAt,
+                  lastMatchCount: local.lastMatchCount,
+                  syncStatus: outstanding ? 'queued' as const : 'failed' as const,
+                };
+              }
+              const hasPendingIntent = !!local.pendingAction || local.syncStatus === 'pending' || local.syncStatus === 'queued' ||
+                local.syncStatus === 'unknown' || local.syncStatus === 'failed';
+              if (outstanding) {
+                return {
+                  ...local,
+                  lastCheckedAt: local.lastCheckedAt,
+                  lastMatchCount: local.lastMatchCount,
+                  syncStatus: 'queued' as const,
+                };
+              }
+              if (hasPendingIntent && r.alertsEnabled !== local.alertsEnabled) {
+                return { ...local, syncStatus: 'pending' as const, pendingAction: local.pendingAction ?? 'save' as const };
+              }
+              return {
+                ...r,
+                lastCheckedAt: local.lastCheckedAt,
+                lastMatchCount: local.lastMatchCount,
+                syncStatus: 'confirmed' as const,
+              };
             }),
-            ...unsynced,
+          ...unsynced
+            .filter((search) => !remoteByIdentity.has(identity(search)))
+            .map((search) => ({
+              ...search,
+              syncStatus: queuedIdentity(search) ? 'queued' as const : 'pending' as const,
+              pendingAction: search.pendingAction ?? 'save' as const,
+            })),
           ],
         };
       });
       // Backfill local-only entries so the matcher can alert on them too.
-      for (const local of unsynced) {
+      for (const local of backfillCandidates) {
         if (!isAccountScopeCurrent(scope)) return;
-        await upsertSavedSearchOnApi({
-          id: local.id,
-          query: local.query,
-          filters: local.filters as RemoteSavedSearchFilters,
-          alertsEnabled: local.alertsEnabled,
-        }).catch(() => undefined);
+        const localIdentity = identity(local);
+        const currentBeforeBackfill = get().savedSearches.find(
+          (search) => identity(search) === localIdentity,
+        );
+        if (!currentBeforeBackfill) continue;
+        let backfillIntentVersion: number | null = null;
+        const canonical = await enqueueSavedSearchWrite(scope.generation, localIdentity, async () => {
+          // A delete may have removed this search while the hydration was
+          // waiting behind another write. Never recreate a row after deletion.
+          const current = get().savedSearches.find((search) => identity(search) === localIdentity);
+          if (!current || !isAccountScopeCurrent(scope)) return null;
+          const writeIntentVersion = currentSavedSearchIntentVersion(scope.generation, localIdentity);
+          backfillIntentVersion = writeIntentVersion;
+          const response = await upsertSavedSearchOnApi({
+            id: savedSearchCanonicalId(scope.generation, localIdentity, current.id),
+            query: current.query,
+            filters: current.filters as RemoteSavedSearchFilters,
+            alertsEnabled: current.alertsEnabled,
+          });
+          assertAccountScopeCurrent(scope);
+          // Canonical ID belongs to this stable identity and is needed by
+          // queued newer writes (for example a delete ordered behind this
+          // backfill). It does not mutate row state or confirm the stale intent.
+          rememberSavedSearchCanonicalId(scope.generation, localIdentity, response.id);
+          return { response, intentVersion: writeIntentVersion };
+        }).catch((error) => {
+          if (isAccountScopeCurrent(scope) && backfillIntentVersion !== null &&
+              isLatestSavedSearchIntent(scope.generation, localIdentity, backfillIntentVersion)) {
+            const parsed = parseApiError(error);
+            const queued = parsed.code === OFFLINE_WRITE_QUEUED_CODE;
+            const unknown = isUnknownSavedSearchOutcome(error);
+            set((state) => ({ savedSearches: state.savedSearches.map((search) =>
+              identity(search) === localIdentity
+                ? { ...search, syncStatus: queued ? 'queued' : unknown ? 'unknown' : 'failed', pendingAction: search.pendingAction ?? 'save' }
+                : search,
+            ) }));
+          }
+          return null;
+        });
+        if (!canonical || !isAccountScopeCurrent(scope)) {
+          continue;
+        }
+        if (!isLatestSavedSearchIntent(scope.generation, localIdentity, canonical.intentVersion)) continue;
+        // Adopt the server ID only while this identity is still present. Keep
+        // the current row's values; this POST may have overlapped a toggle.
+        set((state) => ({
+          savedSearches: state.savedSearches.map((search) =>
+            identity(search) === localIdentity ? { ...search, id: canonical.response.id, syncStatus: 'confirmed', pendingAction: undefined } : search,
+          ),
+        }));
       }
     } catch {
-      // Keep the local cache — saved searches still render offline.
+      // A failed list cannot prove whether an interrupted local write reached
+      // the server. Preserve it as an unknown outcome so the UI offers retry
+      // and does not leave a stale "Syncing" claim indefinitely.
+      if (isAccountScopeCurrent(scope) && mutationState.pending === 0) {
+        set((state) => ({ savedSearches: state.savedSearches.map((search) =>
+          search.syncStatus === 'pending' ? { ...search, syncStatus: 'unknown' } : search,
+        ) }));
+      }
+    } finally {
+      mutationState.hydrations = Math.max(0, mutationState.hydrations - 1);
+      if (mutationState.pending === 0 && mutationState.hydrations === 0 &&
+          savedSearchMutationStateByGeneration.get(scope.generation) === mutationState) {
+        savedSearchMutationStateByGeneration.delete(scope.generation);
+      }
     }
   },
-  updateSavedSearchMeta: (id, updates) =>
+  updateSavedSearchMeta: (id, updates) => {
     set((state) => ({
       savedSearches: state.savedSearches.map((s) =>
         s.id === id ? { ...s, ...updates } : s
       ),
-    })),
-  markAllSavedSearchesSeen: () =>
+    }));
+  },
+  markAllSavedSearchesSeen: () => {
     set((state) => {
       const now = new Date().toISOString();
       return {
@@ -1880,7 +2437,8 @@ export const useStore = create<StoreState>()(
           lastMatchCount: 0,
         })),
       };
-    }),
+    });
+  },
 
   savedAddress: null,
   saveAddress: (address) => set({ savedAddress: address }),
@@ -2720,7 +3278,7 @@ export const useStore = create<StoreState>()(
     } catch (error) {
       if (!isAccountScopeCurrent(scope)) throw error;
       set({ quickRepliesLoadFailed: true });
-      throw new Error('Quick replies could not be loaded');
+      throw new Error(namespaceT('common')('errors.quickRepliesLoadFailed'));
     }
   },
   addQuickReplyOnApi: async (role, title, message) => {
@@ -2739,7 +3297,7 @@ export const useStore = create<StoreState>()(
     const scope = getAccountScope();
     const replies = role === 'seller' ? get().sellerQuickReplies : get().buyerQuickReplies;
     const existing = replies[index];
-    if (!existing) throw new Error('Quick reply not found');
+    if (!existing) throw new Error(namespaceT('common')('errors.quickReplyNotFound'));
     await updateQuickReplyOnApi(existing.id, { title, body: message });
     assertAccountScopeCurrent(scope);
     const reply: QuickReply = { ...existing, title, message };
@@ -2753,7 +3311,7 @@ export const useStore = create<StoreState>()(
     const scope = getAccountScope();
     const replies = role === 'seller' ? get().sellerQuickReplies : get().buyerQuickReplies;
     const existing = replies[index];
-    if (!existing) throw new Error('Quick reply not found');
+    if (!existing) throw new Error(namespaceT('common')('errors.quickReplyNotFound'));
     await deleteQuickReplyOnApi(existing.id);
     assertAccountScopeCurrent(scope);
     if (role === 'seller') {
@@ -3346,6 +3904,7 @@ export const useStore = create<StoreState>()(
         privateStateActiveOwnerId: state.privateStateActiveOwnerId,
         unattributedLegacyPrivateState: state.unattributedLegacyPrivateState,
         wishlist: state.wishlist,
+        wishlistIntents: state.wishlistIntents,
         savedProducts: state.savedProducts,
         collections: state.collections,
         hasSeenSaveToListHint: state.hasSeenSaveToListHint,

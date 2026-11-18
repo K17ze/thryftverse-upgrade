@@ -120,15 +120,16 @@ export interface ThemeColors {
   /** Subtle accent tints — icon-badge fills, category backgrounds. Replaces hex-alpha. */
   commerceTrustSubtle: string;
   discoverySubtle: string;
-  /** @deprecated Premium accent — many external consumers remain. Do not
-   *  add new uses; creator surfaces should use neutral tokens per AGENTS.md §4. */
+  /** Sealed legacy premium accents (GAP-STD-02): closed measured consumer sets,
+   *  registered and named in __tests__/paletteRoleContract.test.ts. The set may
+   *  only shrink; a new use is only representable as a swap. Canvas finishes
+   *  already exclude these hues (creatorFinishPaletteContract). */
   bronzeSubtle: string;
-  /** @deprecated Premium accent from Design.md proposed-luxury. Used sparingly for
-   * verified status, authenticated value, or curated distinction. Do not add
-   * new uses; creator surfaces should use neutral tokens per AGENTS.md §4. */
+  /** Sealed legacy premium accent from Design.md proposed-luxury. It marks the
+   *  funded syndicate states, the 'Satisfactory' condition rung and the
+   *  info-toast signature — nothing outside the measured register may draw it. */
   antiqueGold: string;
-  /** @deprecated Premium accent — many external consumers remain. Do not
-   *  add new uses; creator surfaces should use neutral tokens per AGENTS.md §4. */
+  /** Sealed legacy premium accent — closed measured consumer set. */
   bronze: string;
   /** Text over media scrims — always white regardless of theme, because
    *  scrims are dark-on-image in both light and dark mode. Replaces

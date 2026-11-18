@@ -31,7 +31,7 @@ import Reanimated, {
   withTiming,
 } from 'react-native-reanimated';
 import { useReducedMotion } from '../../hooks/useReducedMotion';
-import { CreatorGlyph, type CreatorGlyphName } from './CreatorGlyph';
+import { CreatorGlyph, IONICONS_MATCH_STROKE, type CreatorGlyphName } from './CreatorGlyph';
 import { AppIcon } from '../../components/common/AppIcon';
 import { AnimatedPressable } from '../../components/AnimatedPressable';
 import { Control, HitSlop, PressScale, Radius } from '../../theme/designTokens';
@@ -64,10 +64,14 @@ export interface CreatorIconButtonProps {
   /** Glyph size override (default 23). */
   size?: number;
   /**
-   * Stroke weight for the custom CreatorGlyph path (24-grid units; default
-   * house weight 1.9). Pass `IONICONS_MATCH_STROKE` (1.5) when this button
-   * co-renders with `icon=` buttons so both families share one optical
-   * weight. No effect on the `icon` (Ionicons) path — its stroke is baked.
+   * Stroke weight for the custom CreatorGlyph path (24-grid units). Defaults to
+   * `IONICONS_MATCH_STROKE` (1.5), not the house weight (1.9): this button offers a
+   * `glyph` channel and an `icon` channel, and a control group that can hold both
+   * carries one optical weight — see creator/controls/glyphs/glyphShared.ts:36 and
+   * AGENTS.md §4 (stroke grammar) with §29 (glyph optical compensation across families).
+   * The house weight is opt-in, for a glyph drawn alone where no Ionicon sits beside
+   * it: a header mark, an onboarding composition, a preview tile.
+   * No effect on the `icon` (Ionicons) path — its stroke is baked.
    */
   strokeWidth?: number;
   /** Glyph color. Defaults to theme textSecondary; accent when selected. */
@@ -98,7 +102,7 @@ export function CreatorIconButton({
   glyph,
   icon,
   size = GLYPH_SIZE,
-  strokeWidth,
+  strokeWidth = IONICONS_MATCH_STROKE,
   color,
   selected = false,
   disabled = false,
@@ -114,9 +118,9 @@ export function CreatorIconButton({
   const haptic = useHaptic();
   const reduceMotion = useReducedMotion();
 
-  // Resolve glyph color: explicit > selected accent > theme secondary
+  // Resolve glyph color: explicit > selected accent > theme secondary. The resolved
+  // value is handed to the glyph primitive directly, so no colour is passed twice.
   const resolvedColor = color ?? (selected ? colors.brand : colors.textSecondary);
-  const resolvedColorRole = color ? undefined : selected ? 'brand' : 'subtle';
 
   const handlePress = useCallback(() => {
     // Loading keeps the button inert: disableAnimation suppresses the
@@ -221,8 +225,7 @@ export function CreatorIconButton({
           <CreatorGlyph
             name={glyph}
             size={size}
-            color={color}
-            colorRole={resolvedColorRole}
+            color={resolvedColor}
             selected={selected}
             strokeWidth={strokeWidth}
           />
@@ -230,8 +233,7 @@ export function CreatorIconButton({
           <AppIcon
             name={icon}
             size={size}
-            color={color}
-            colorRole={resolvedColorRole}
+            color={resolvedColor}
             decorative
           />
         ) : null}

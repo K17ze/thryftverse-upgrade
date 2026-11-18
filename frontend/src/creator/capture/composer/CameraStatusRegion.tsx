@@ -4,7 +4,8 @@ import type { AnimatedStyle } from 'react-native-reanimated';
 import { AppIcon } from '../../../components/common/AppIcon';
 import Reanimated from 'react-native-reanimated';
 import { useAppTheme } from '../../../theme/ThemeContext';
-import type { GreenScreenSettings } from '../../camera/GreenScreenSheet';
+import { useAppTranslation } from '../../../i18n/useAppTranslation';
+import type { GreenScreenRecipe } from '../../../../modules/thryft-media-export/src/chromaKey';
 import { styles } from '../CreatorCameraStyles';
 
 // ── Consolidated status region ───────────────────────────────────────
@@ -24,7 +25,7 @@ export interface CameraStatusRegionProps {
   isMutedRecording: boolean;
   handsFreeMode: boolean;
   handsFreeCountdown: number | null;
-  greenScreenSettings: GreenScreenSettings | null;
+  greenScreenSettings: GreenScreenRecipe | null;
   showGreenScreenSheet: boolean;
   zoomIndicatorStyle: StyleProp<AnimatedStyle<ViewStyle>>;
   zoomLabel: string;
@@ -42,6 +43,7 @@ export function CameraStatusRegion({
   zoomIndicatorStyle,
   zoomLabel }: CameraStatusRegionProps) {
   const { colors } = useAppTheme();
+  const { t } = useAppTranslation('creator');
   return (
     <View style={[styles.statusRegion, { top }]} pointerEvents="none">
       {isRecording ? (
@@ -52,14 +54,14 @@ export function CameraStatusRegion({
           </Text>
           {isMutedRecording && (
             <View style={styles.mutedIndicator}>
-              <AppIcon name="mic-off" size="micro" color="scrimTextPrimary" accessibilityLabel="Microphone muted" />
+              <AppIcon name="mic-off" size="micro" color="scrimTextPrimary" accessibilityLabel={t('camera.micMutedA11y')} />
             </View>
           )}
         </View>
       ) : handsFreeMode && handsFreeCountdown === null ? (
         <View style={[styles.statusPill, { backgroundColor: colors.mediaOverlayScrim }]}>
           <AppIcon name="hand-right-outline" size="micro" color="scrimTextSecondary" decorative />
-          <Text style={[styles.statusPillText, { color: colors.scrimTextPrimary }]}>Hands-free</Text>
+          <Text style={[styles.statusPillText, { color: colors.scrimTextPrimary }]}>{t('camera.toolsHandsFree')}</Text>
         </View>
       ) : greenScreenSettings && !showGreenScreenSheet ? (
         <View style={[styles.statusPill, { backgroundColor: colors.mediaOverlayScrim }]}>
@@ -67,7 +69,7 @@ export function CameraStatusRegion({
             source={{ uri: greenScreenSettings.backgroundUri }}
             style={styles.greenScreenThumb}
           />
-          <Text style={[styles.statusPillText, { color: colors.scrimTextPrimary }]}>Green Screen</Text>
+          <Text style={[styles.statusPillText, { color: colors.scrimTextPrimary }]}>{t('camera.toolsGreenScreen')}</Text>
         </View>
       ) : (
         <Reanimated.View style={[styles.statusPill, { backgroundColor: colors.mediaOverlayScrim }, zoomIndicatorStyle]}>

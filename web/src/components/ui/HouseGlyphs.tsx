@@ -76,23 +76,51 @@ const STROKE = 1.6;
  * Optical compensation — the published weight rule for the drawn layer.
  *
  * A stroke is not a number of grid units; it is a line of a certain width on a
- * screen. 1.6 units on a 24 grid renders as 1.6px at 24px and 1.07px at 16px,
- * and 16px and 18px are exactly the sizes this layer is used at — a notification
- * row and the seller hub rail. Measured against the marks those rows draw beside
- * them (scripts/oct12-icon-weight-capture.mjs + oct12-icon-weight-measure.py,
- * which read ink out of the rendered pixels): at 16px the borrowed outlines carry
- * ~1.5px of line and the drawn nouns ~1.07px; at 18px 2.25px against 1.2px. The
- * drawn nouns were the quieter marks in the two surfaces they were made for.
+ * screen. 1.6 units on a 24 grid lays down 1.6px at 24px, and would lay down
+ * 1.07px at 16px, and 16px and 18px are exactly the sizes this layer is used at —
+ * a notification row and the seller hub rail. Measured against the marks those rows
+ * draw beside them (scripts/oct12-icon-weight-capture.mjs +
+ * oct12-icon-weight-measure.py, which read ink out of the rendered pixels): at 16px
+ * the borrowed outlines carry ~1.5px of line and the drawn nouns ~1.07px; at 18px
+ * 2.25px against 1.2px. The drawn nouns were the quieter marks in the two surfaces
+ * they were made for.
  *
  * So the rule is stated against the rendered line, not the grid:
  *   • never lighter than 1.35px at any size the app asks for — a line thinner
  *     than that on a 1× display reads as a rendering artefact, which is the same
  *     reason hairline borders are banned elsewhere in this house;
- *   • never heavier than 2.0 units on the grid, so a noun stays line art rather
- *     than a filled blob at 12px, and stays lighter than the 2.1-unit detail
- *     weight the knockout and inked-state paths use — a hole cut by a line
- *     thinner than the line it cuts is not a hole.
- * Above 22px the original 1.6 stands: it is correct at the size it was drawn for.
+ *   • never heavier than MAX_GRID_UNITS (2.1 units) on the grid, so a noun stays
+ *     line art rather than a filled blob at 12px, and stays lighter than the
+ *     2.4-unit detail weight (`DETAIL_STROKE`) the knockout and inked-state paths
+ *     use — a hole cut by a line thinner than the line it cuts is not a hole.
+ * The first of those is what `houseStrokeFor` returns from ~15.4px to just above
+ * 20px: 16px, 18px and 20px each receive 1.35px of line. From just above 20px the
+ * base stands: at 24px this file draws 1.6px. Below ~15.4px the two bounds cannot
+ * both be honoured — the floor would need 2.7 units at 12px, above the 2.4-unit
+ * detail weight the knockouts are built on — so the ceiling binds, and 12px
+ * receives 1.05px, 14px 1.23px, 15px 1.31px. That is thinner than this file's own
+ * stated minimum and thinner than the 1.25pt minimum the native token layer states
+ * for glyphs. The native tree is in the same position at the same sizes; both are
+ * printed by `.flagship/scripts/glyph-family-grammar.cjs`, and which line is
+ * correct at 12px is a device question, not an arithmetic one.
+ *
+ * Two corrections to this note, both learned from the code rather than from it.
+ * The ceiling and the detail weight were described here as 2.0 and 2.1 units since
+ * this file first appears in git; the constants have always been 2.1 and 2.4, and
+ * the native port copied the wrong numbers along with the right ones. And the
+ * capture script named above (`scripts/oct12-icon-weight-capture.mjs`) and the
+ * captures it wrote are no longer in the tree, so the measurement below is a
+ * recorded result, not a repeatable one.
+ *
+ * That is the open half of this decision. The native layer
+ * (`frontend/src/components/common/HouseGlyphs.tsx`) raised its base to 2.0 units
+ * on the strength of the numbers above and its own test now asserts 2.0. This
+ * layer has never been measured against the outlines it sits beside, so it stands
+ * at 1.6 — 6.67% of nominal against the other side's 8.33% — and the two trees
+ * draw the same noun with different line weights at every size above 16px. Read
+ * the whole picture before changing it: the comparison lives in
+ * `.flagship/scripts/house-glyph-grammar-parity.cjs`, which prints both grammars
+ * and the line every size receives on each side.
  */
 const MIN_RENDERED_PX = 1.35;
 const MAX_GRID_UNITS = 2.1;
@@ -208,10 +236,11 @@ const box: Drawn = {
 /* A price tag carrying a downward move — distinct from the plain tag the family
  * draws for an item that is merely new.
  *
- * The eyelet is gone. It was 1.3 grid units across against a 1.6 stroke, so at
- * 12pt it filled rather than read, and the tag became a black lozenge. What
- * distinguishes this noun from a tag is the move, so the tag got larger and the
- * move got larger, and the inked state prints the move as a hole in the mass. */
+ * The eyelet is gone. It was 1.3 grid units across, and at 12pt this layer is
+ * forced up to the 2.1-unit ceiling by the 1.35px floor, so the eyelet filled
+ * rather than read and the tag became a black lozenge. What distinguishes this
+ * noun from a tag is the move, so the tag got larger and the move got larger, and
+ * the inked state prints the move as a hole in the mass. */
 const offer: Drawn = {
   outline: (
     <g>
@@ -305,7 +334,10 @@ const verified: Drawn = {
   filled: (
     <g>
       <path d="M12 2.6 19.4 6.9v9.4L12 20.6l-7.4-4.3V6.9z" />
-      <path d="m8.4 11.3 2.7 2.8 4.5-5.5" fill="none" stroke="var(--background)" />
+      {/* A knockout is a hole cut in the inked mass, so it carries the detail weight, not the inherited
+       *  base weight: this file says so for `offer`, the native drawing of this same noun does, and a hole
+       *  cut by a line thinner than the line it cuts is not a hole. */}
+      <path d="m8.4 11.3 2.7 2.8 4.5-5.5" fill="none" stroke="var(--background)" strokeWidth={DETAIL_STROKE} />
     </g>
   ),
 };
@@ -322,8 +354,12 @@ function pair(name: string, drawn: Drawn): HouseGlyphPair {
   };
 }
 
-/** The six drawn nouns. Keyed by the existing semantic names so no call site
- *  changes; anything not listed keeps borrowing the shared family. */
+/** The drawn nouns — this file is the original of the layer, and the count of them is what
+ *  `frontend/scripts/check-house-glyph-parity.mjs` compares any comment here against. Keyed by the existing
+ *  semantic names so no call site changes; anything not listed keeps borrowing the shared family. The native
+ *  port (`frontend/src/components/common/HouseGlyphs.tsx`) draws marks this tree has no surface for, named in
+ *  its own header; every noun both trees draw is the same drawing here and there — same paths, same boxes,
+ *  same radii, same knockout weight — which is what that gate asserts. */
 export const HOUSE_GLYPHS = {
   auction: pair('auction', auction),
   box: pair('box', box),

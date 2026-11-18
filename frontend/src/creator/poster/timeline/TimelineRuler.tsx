@@ -7,7 +7,7 @@ import { TypographyV2 } from '../../../theme/typography.v2';
 import { useAppTheme } from '../../../theme/ThemeContext';
 import { useHaptic } from '../../../hooks/useHaptic';
 import { useAppTranslation } from '../../../i18n/useAppTranslation';
-import { formatTimecode } from './TimelineTypes';
+import { formatTimecode } from '../../core/playback/timecode';
 import { beginTimelineGesture, endTimelineGesture } from './TimelineGestureRegistry';
 
 // ───────────────────────────────────────────────────────────────────────────

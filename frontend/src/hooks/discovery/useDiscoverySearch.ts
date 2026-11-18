@@ -19,6 +19,11 @@ const PEOPLE_SEARCH_DEBOUNCE_MS = 300;
 /** Page size for item search — matches the limit sent to /search/listings. */
 const SEARCH_PAGE_SIZE = 50;
 
+// Stable empty results for the exposure guard — a fresh `[]` per render
+// would churn every memo downstream of `searchResults`.
+const EMPTY_SEARCH_RESULTS: DiscoveryFeedUnit[] = [];
+const EMPTY_PEOPLE_RESULTS: UserSearchResult[] = [];
+
 /** Filter-sheet sort labels → GET /search/listings sort enum
  *  (backend/api/src/routes/searchExtended.ts). 'Ending soon' is only
  *  offered in auction contexts, but the backend honours it for any search —
@@ -49,6 +54,17 @@ export function useDiscoverySearch(initialQuery?: string) {
 
   // ── Search state ──
   const [query, setQuery] = useState(initialQuery ?? '');
+  // Committed intent vs live draft (GAP-DISC-03 / Design.md focused-search
+  // contract): `query` is what the field shows; `committedQuery` is the
+  // search the results surface is answering. Results mode requires a
+  // committed query of live-search length AND the draft still matching it —
+  // editing the field after a commit returns the surface to the suggestion
+  // layer, and only submit/pick re-commits results (Pinterest grammar:
+  // typing refines intent, it does not fire the search). Fetches stay keyed
+  // on the draft so a commit lands on already-warm results; the exposure
+  // guard below keeps units that answer a different draft from ever
+  // rendering under the committed query.
+  const [committedQuery, setCommittedQuery] = useState((initialQuery ?? '').trim());
   // Field focus drives the typeahead landing: focused + below the
   // live-search minimum → recents/trending/suggestions layer instead of
   // the feed (Pinterest `search_guide_*`/`search_autocomplete_*` grammar).
@@ -88,7 +104,6 @@ export function useDiscoverySearch(initialQuery?: string) {
     minSellerRating: browseFilters.minSellerRating ?? undefined,
     sort: SEARCH_SORT_MAP[browseFilters.sort] ?? 'relevance',
   }), [browseFilters]);
-
   // Badge parity with SearchScreen: sort is a presentation preference, not
   // a narrowing filter — it is deliberately NOT counted here.
   const activeSearchFilterCount =
@@ -155,6 +170,12 @@ export function useDiscoverySearch(initialQuery?: string) {
 
   // ── Search results state ──
   const [searchResults, setSearchResults] = useState<DiscoveryFeedUnit[]>([]);
+  // The composite request identity the stored units actually answer. Units fetched
+  // for one draft must never render under another — the committed/draft
+  // split above makes that window reachable (commit 'aa' → type 'aab' →
+  // back to 'aa' before the 'aa' refetch lands), so exposure is gated on
+  // this identity matching the live draft.
+  const [searchResultsFor, setSearchResultsFor] = useState('');
   const [isSearching, setIsSearching] = useState(false);
   const [searchError, setSearchError] = useState<string | null>(null);
   // Append-page failure is a distinct state from initial-load failure: a
@@ -168,9 +189,40 @@ export function useDiscoverySearch(initialQuery?: string) {
   const [searchHasMore, setSearchHasMore] = useState(false);
   const [isSearchingMore, setIsSearchingMore] = useState(false);
   const [peopleResults, setPeopleResults] = useState<UserSearchResult[]>([]);
-  const [isSearchingPeople, setIsSearchingPeople] = useState(false);
+  const [peopleResultsFor, setPeopleResultsFor] = useState('');
   const [peopleError, setPeopleError] = useState<string | null>(null);
+  const [peopleErrorFor, setPeopleErrorFor] = useState('');
+  const [peopleRequestFor, setPeopleRequestFor] = useState('');
+  const [peopleLoadingFor, setPeopleLoadingFor] = useState('');
   const [searchScope, setSearchScope] = useState<DiscoverySearchScope>('items');
+  // The visible item state belongs to the complete request, not just its
+  // text. A filter/sort edit changes the answer immediately, while the next
+  // network request intentionally waits for the debounce.
+  const currentSearchIdentity = JSON.stringify([
+    normalizedQuery,
+    searchScope,
+    searchRetryCount,
+    searchFilters,
+    currentUserId ?? null,
+  ]);
+  // People search may be personalized by the active account, so visible
+  // state must not cross an account switch while this hook remains mounted.
+  const currentPeopleIdentity = JSON.stringify([
+    normalizedQuery,
+    searchScope,
+    peopleRetryCount,
+    currentUserId ?? null,
+  ]);
+  const canSearchPeople = normalizedQuery.length >= 2 && searchScope === 'people';
+  // Treat a new identity as pending immediately, including the debounce
+  // interval before its request effect starts. This prevents stale empty or
+  // error UI from rendering for a newly typed query.
+  const isSearchingPeople = canSearchPeople && (
+    peopleRequestFor !== currentPeopleIdentity || peopleLoadingFor === currentPeopleIdentity
+  );
+  const isSearchingCurrentItems = normalizedQuery.length >= 2 && searchScope === 'items' && (
+    searchResultsFor !== currentSearchIdentity || isSearching
+  );
 
   // ── Request identity (FRESH-02) ──
   // Monotonic epoch incremented on every new query/filter/scope/retry run.
@@ -203,8 +255,9 @@ export function useDiscoverySearch(initialQuery?: string) {
       searchScope,
       searchRetryCount,
       searchFilters,
+      currentUserId,
       t }),
-    [normalizedQuery, searchScope, searchRetryCount, searchFilters, t],
+    [normalizedQuery, searchScope, searchRetryCount, searchFilters, currentUserId, t],
   );
   const debouncedItemSearchInputs = useDebouncedValue(
     itemSearchInputs,
@@ -212,8 +265,8 @@ export function useDiscoverySearch(initialQuery?: string) {
     null,
   );
   const peopleSearchInputs = useMemo(
-    () => ({ normalizedQuery, searchScope, peopleRetryCount, t }),
-    [normalizedQuery, searchScope, peopleRetryCount, t],
+    () => ({ normalizedQuery, searchScope, peopleRetryCount, currentUserId, t }),
+    [normalizedQuery, searchScope, peopleRetryCount, currentUserId, t],
   );
   const debouncedPeopleSearchInputs = useDebouncedValue(
     peopleSearchInputs,
@@ -230,6 +283,7 @@ export function useDiscoverySearch(initialQuery?: string) {
 
     if (!normalizedQuery || normalizedQuery.length < 2) {
       setSearchResults([]);
+      setSearchResultsFor(currentSearchIdentity);
       setSearchError(null);
       setSearchPageError(null);
       setSearchUsedFallback(false);
@@ -237,9 +291,10 @@ export function useDiscoverySearch(initialQuery?: string) {
       setSearchHasMore(false);
       setIsSearchingMore(false);
       setPeopleResults([]);
+      setPeopleResultsFor('');
       setPeopleError(null);
+      setPeopleErrorFor('');
       setIsSearching(false);
-      setIsSearchingPeople(false);
       return;
     }
 
@@ -260,7 +315,7 @@ export function useDiscoverySearch(initialQuery?: string) {
     // `searchFilters` is memoized — a filter edit re-issues the request.
     // The epoch additionally invalidates any page fetch still in flight
     // from the previous identity.
-  }, [normalizedQuery, searchScope, searchRetryCount, searchFilters, t]);
+  }, [normalizedQuery, searchScope, searchRetryCount, searchFilters, currentSearchIdentity, t]);
 
   // ── Item search fetch — fires only when the debounced inputs commit ──
   useEffect(() => {
@@ -276,7 +331,11 @@ export function useDiscoverySearch(initialQuery?: string) {
         if (cancelled || epoch !== searchEpochRef.current) return;
         if (result.error) {
           setSearchResults([]);
+          setSearchResultsFor(JSON.stringify([
+            d.normalizedQuery, d.searchScope, d.searchRetryCount, d.searchFilters, d.currentUserId ?? null,
+          ]));
           setSearchHasMore(false);
+          setSearchUsedFallback(false);
           setSearchError(d.t('errors.searchUnavailableBody'));
         } else {
           setSearchError(null);
@@ -321,6 +380,9 @@ export function useDiscoverySearch(initialQuery?: string) {
                   ? item.mediaWidth / item.mediaHeight
                   : AspectRatio.marketplace),
             )));
+            setSearchResultsFor(JSON.stringify([
+              d.normalizedQuery, d.searchScope, d.searchRetryCount, d.searchFilters, d.currentUserId ?? null,
+            ]));
             setSearchPage(1);
             // Page-based API has no total count — a full page is the only
             // honest signal that another page may exist.
@@ -344,13 +406,15 @@ export function useDiscoverySearch(initialQuery?: string) {
   //  loaded pages and surfaces a failed-page retry, not a full-screen error
   //  (FRESH-03). The epoch captured here ties every write to the query
   //  identity that issued the page request (FRESH-02). ──
-  const loadMoreSearch = useCallback(() => {
+  const requestMoreSearch = useCallback((explicitRetry: boolean) => {
     if (
       normalizedQuery.length < 2 ||
       searchScope !== 'items' ||
+      searchResultsFor !== currentSearchIdentity ||
       isSearching ||
       isSearchingMore ||
-      !searchHasMore
+      !searchHasMore ||
+      (searchPageError != null && !explicitRetry)
     ) {
       return;
     }
@@ -420,21 +484,36 @@ export function useDiscoverySearch(initialQuery?: string) {
     isSearchingMore,
     searchHasMore,
     searchPage,
+    searchPageError,
     searchFilters,
+    searchResultsFor,
+    currentSearchIdentity,
     t,
   ]);
+
+  // Public scroll callback deliberately accepts no arguments. A framework may
+  // supply event data later; that must never be able to opt into retry mode.
+  const loadMoreSearch = useCallback(() => {
+    requestMoreSearch(false);
+  }, [requestMoreSearch]);
 
   // ── People search bookkeeping — runs immediately on every input change;
   //  the cleanup invalidates any in-flight people fetch, the role the old
   //  effect's `cancelled` flag played. ──
   useEffect(() => {
-    if (!normalizedQuery || normalizedQuery.length < 2 || searchScope !== 'people') {
+    if (!canSearchPeople) {
       setPeopleResults([]);
+      setPeopleResultsFor('');
       setPeopleError(null);
-      setIsSearchingPeople(false);
+      setPeopleErrorFor('');
+      setPeopleRequestFor('');
+      setPeopleLoadingFor('');
+    } else {
+      setPeopleError(null);
+      setPeopleErrorFor('');
     }
     return () => { peopleReqIdRef.current += 1; };
-  }, [normalizedQuery, searchScope, peopleRetryCount, t]);
+  }, [normalizedQuery, searchScope, peopleRetryCount, currentUserId, canSearchPeople, t]);
 
   // ── People search fetch — fires only when the debounced inputs commit ──
   useEffect(() => {
@@ -444,47 +523,78 @@ export function useDiscoverySearch(initialQuery?: string) {
       return;
     }
     const reqId = peopleReqIdRef.current;
-    setIsSearchingPeople(true);
+    const requestIdentity = JSON.stringify([
+      d.normalizedQuery,
+      d.searchScope,
+      d.peopleRetryCount,
+      d.currentUserId ?? null,
+    ]);
+    setPeopleRequestFor(requestIdentity);
+    setPeopleLoadingFor(requestIdentity);
     setPeopleError(null);
     searchUsers(d.normalizedQuery, 20)
       .then((results) => {
-        if (reqId === peopleReqIdRef.current) setPeopleResults(results);
+        if (reqId === peopleReqIdRef.current) {
+          setPeopleResults(results);
+          setPeopleResultsFor(requestIdentity);
+          setPeopleErrorFor('');
+        }
       })
       .catch(() => {
         // A failed people search is an error state, not "No people found" —
         // keep the distinction honest so the user can retry.
         if (reqId === peopleReqIdRef.current) {
           setPeopleResults([]);
+          setPeopleResultsFor(requestIdentity);
           setPeopleError(d.t('errors.peopleUnavailableBody'));
+          setPeopleErrorFor(requestIdentity);
         }
       })
       .finally(() => {
-        if (reqId === peopleReqIdRef.current) setIsSearchingPeople(false);
+        if (reqId === peopleReqIdRef.current) {
+          setPeopleLoadingFor((identity) => identity === requestIdentity ? '' : identity);
+        }
       });
   }, [debouncedPeopleSearchInputs]);
 
   const handleSubmitSearch = useCallback(() => {
-    if (normalizedQuery.length >= 2) {
+    const trimmed = query.trim();
+    if (trimmed.length >= 2) {
       haptic.light();
+      // Keyboard Search is a commit: the draft becomes the intent the
+      // results surface answers (GAP-DISC-03). The debounced fetch keyed on
+      // the draft is already warm or in flight, so results land without a
+      // second request.
+      setCommittedQuery(trimmed);
       // Persist the submitted query so it appears in recent searches and
       // future autocomplete. Fire-and-forget — never blocks the search.
       // Record the user's casing (`query.trim()`), not the lowercased
       // request key — history should echo what they typed.
-      recordRecentSearch(query.trim(), currentUserId).catch(() => undefined);
+      recordRecentSearch(trimmed, currentUserId).catch(() => undefined);
     }
-  }, [normalizedQuery, query, haptic, currentUserId]);
+  }, [query, haptic, currentUserId]);
 
   // Typeahead pick — a tapped suggestion is a submitted query: it fills the
-  // field (which re-arms the debounced effect → results) and lands in
-  // recents exactly like a keyboard submit. Terms under the live-search
-  // minimum are rejected so a pick can never dead-end on an empty surface.
+  // field AND commits it (same end state as typing it and pressing the
+  // keyboard's Search), and lands in recents exactly like that submit.
+  // Terms under the live-search minimum are rejected so a pick can never
+  // dead-end on an empty surface.
   const pickSearchTerm = useCallback((term: string) => {
     const trimmed = term.trim();
     if (trimmed.length < 2) return;
     haptic.light();
     setQuery(trimmed);
+    setCommittedQuery(trimmed);
     recordRecentSearch(trimmed, currentUserId).catch(() => undefined);
   }, [haptic, currentUserId]);
+
+  // "Back to discovery" — clears BOTH the draft and the committed intent so
+  // the surface fully leaves search mode rather than retaining a query the
+  // user explicitly dismissed.
+  const clearSearch = useCallback(() => {
+    setQuery('');
+    setCommittedQuery('');
+  }, []);
 
   const retrySearch = useCallback(() => {
     setSearchError(null);
@@ -495,16 +605,23 @@ export function useDiscoverySearch(initialQuery?: string) {
   // Re-issues the exact failed page: `searchPage` only advances on a
   // successful append, so retrying requests the same `page` that failed.
   const retrySearchPage = useCallback(() => {
-    setSearchPageError(null);
-    loadMoreSearch();
-  }, [loadMoreSearch]);
+    requestMoreSearch(true);
+  }, [requestMoreSearch]);
 
   const retryPeopleSearch = useCallback(() => {
     setPeopleError(null);
+    setPeopleErrorFor('');
     setPeopleRetryCount((c) => c + 1);
   }, []);
 
-  const isSearchingMode = normalizedQuery.length >= 2;
+  // Results mode = a committed query at live-search length whose draft the
+  // user has not diverged from. Typing past the commit (or clearing the
+  // field) returns the surface to the focused suggestion layer; only a
+  // submit or pick re-enters results (Design.md "Results transition").
+  const committedNormalizedQuery = committedQuery.toLowerCase();
+  const isSearchingMode =
+    committedNormalizedQuery.length >= 2 &&
+    normalizedQuery === committedNormalizedQuery;
 
   return {
     query,
@@ -512,23 +629,26 @@ export function useDiscoverySearch(initialQuery?: string) {
     setIsSearchFocused,
     isSearchFocused,
     pickSearchTerm,
+    clearSearch,
     isSearchingMode,
     searchScope,
     setSearchScope,
-    // Search results are already feed units (built in the effect)
-    searchResults,
-    isSearching,
-    searchError,
+    // Search results are already feed units (built in the effect) — exposed
+    // only while they answer the live draft, so a re-committed query can
+    // never render units fetched for a different one.
+    searchResults: searchResultsFor === currentSearchIdentity ? searchResults : EMPTY_SEARCH_RESULTS,
+    isSearching: isSearchingCurrentItems,
+    searchError: searchResultsFor === currentSearchIdentity ? searchError : null,
     retrySearch,
-    searchPageError,
+    searchPageError: searchResultsFor === currentSearchIdentity ? searchPageError : null,
     retrySearchPage,
-    searchUsedFallback,
-    searchHasMore,
-    isSearchingMore,
+    searchUsedFallback: searchResultsFor === currentSearchIdentity && searchUsedFallback,
+    searchHasMore: searchResultsFor === currentSearchIdentity && searchHasMore,
+    isSearchingMore: searchResultsFor === currentSearchIdentity && isSearchingMore,
     loadMoreSearch,
-    peopleResults,
+    peopleResults: peopleResultsFor === currentPeopleIdentity ? peopleResults : EMPTY_PEOPLE_RESULTS,
     isSearchingPeople,
-    peopleError,
+    peopleError: peopleErrorFor === currentPeopleIdentity ? peopleError : null,
     retryPeopleSearch,
     activeSearchFilterCount,
     appliedFilters,

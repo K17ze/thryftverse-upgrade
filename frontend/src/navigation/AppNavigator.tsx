@@ -12,6 +12,7 @@ import { isAgeVerified } from '../screens/AgeVerificationScreen';
 import { InAppNotificationCenter } from '../components/notifications/InAppNotificationCenter';
 import { CommandPalette } from '../components/CommandPalette';
 import { AppIcon } from '../components/common/AppIcon';
+import { useAppTranslation } from '../i18n/useAppTranslation';
 import {
   registerRecentScreen,
   useCommandPaletteStore,
@@ -25,7 +26,7 @@ import {
   ScreenBoundaryLayout,
   withScreenErrorBoundary,
 } from '../components/ScreenErrorBoundary';
-import { UploadFailureNotifier } from '../creator/surfaces/UploadFailureNotifier';
+import { UploadFailureNotifier } from '../creator/publish/UploadFailureNotifier';
 
 // Eager — initial routes needed immediately at startup.
 // AuthLandingScreen is the initial route when unauthenticated;
@@ -564,11 +565,12 @@ export default function AppNavigator() {
     {/* Global in-app notification overlay — renders above all screens but
         below native modals (modals are presented by the OS above this view). */}
     <InAppNotificationCenter />
-    {/* Command palette — global ⌘K-style search/navigation modal. Available
-        everywhere via long-press on the Home search entry, the dev-only
-        floating trigger below, or any other surface that calls
-        useCommandPaletteStore().open(). Rendered at the root so it overlays
-        every screen. */}
+    {/* Command palette — global search/navigation modal. Production entry
+        points: long-press the Home header search button, or Settings →
+        Experience → "Search & commands". Any surface can also call
+        useCommandPaletteStore().open(). The floating trigger below is a
+        dev-only convenience. Rendered at the root so it overlays every
+        screen. */}
     <CommandPalette />
     {__DEV__ && <CommandPaletteTrigger />}
     </View>
@@ -584,14 +586,15 @@ export default function AppNavigator() {
 function CommandPaletteTrigger() {
   const open = useCommandPaletteStore((s) => s.open);
   const { colors } = useAppTheme();
+  const { t } = useAppTranslation('commandPalette');
   return (
     <Pressable
       onPress={open}
       hitSlop={HitSlop.around(IconSize.standard)}
       style={[triggerStyles.fab, { backgroundColor: colors.overlay }]}
       accessibilityRole="button"
-      accessibilityLabel="Open command palette"
-      accessibilityHint="Opens the global command palette"
+      accessibilityLabel={t('chrome.openLabel')}
+      accessibilityHint={t('chrome.openHint')}
     >
       <AppIcon name="terminal-outline" size="standard" color="surface" decorative />
     </Pressable>

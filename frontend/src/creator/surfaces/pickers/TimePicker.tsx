@@ -1,20 +1,25 @@
-import { Control, HitSlop } from '../../../theme/designTokens';
-import React, {
+import {
+  Control,
+  HitSlop } from '../../../theme/designTokens';
+import React,
+  {
   useState,
   useCallback } from 'react';
 import {
   View,
   Text,
-  Pressable,
-  useWindowDimensions } from 'react-native';
+  useWindowDimensions,
+} from 'react-native';
 import { AppIcon } from '../../../components/common/AppIcon';
 import { useAppTheme } from '../../../theme/ThemeContext';
+import { useAppTranslation } from '../../../i18n/useAppTranslation';
 import { createStableId } from '../../../utils/createStableId';
 import { useHaptic } from '../../../hooks/useHaptic';
 import type { CreatorLayer } from '../../core/projectStore/composition';
 import { PickerShell, baseLayer, createStyles } from './pickerShared';
 import { stickerInkFor } from './stickerInk';
 import { formatTimeChip } from '../../../../modules/thryft-media-export/src/stickerChipGeometry';
+import { AnimatedPressable } from '../../../components/AnimatedPressable';
 
 // ── Time Picker ───────────────────────────────────────────────────
 
@@ -22,6 +27,7 @@ type TimePayload = Extract<CreatorLayer, { type: 'time' }>['payload'];
 
 export const TimePicker = React.memo(function TimePicker({ onClose, onAddLayer, editingLayer }: { onClose: () => void; onAddLayer: (layer: CreatorLayer) => void; editingLayer?: CreatorLayer | null }) {
   const { colors } = useAppTheme();
+  const { t } = useAppTranslation('creator');
   const haptic = useHaptic();
   const { width: screenWidth } = useWindowDimensions();
   const styles = React.useMemo(() => createStyles(colors, screenWidth), [colors, screenWidth]);
@@ -60,37 +66,40 @@ export const TimePicker = React.memo(function TimePicker({ onClose, onAddLayer, 
   }, [format, colors, isEditing, editingLayer, onAddLayer, onClose, haptic]);
 
   return (
-    <PickerShell title={isEditing ? 'Edit Time' : 'Add Time'} onClose={onClose} compact>
+    <PickerShell title={isEditing ? t('stickers.time.editTitle') : t('stickers.time.addTitle')} onClose={onClose} compact>
       <View style={styles.textPickerBody}>
         <View style={styles.stickerPreviewPill}>
-          <AppIcon name="time-outline" size="sm" color="scrimTextPrimary" decorative />
+          <AppIcon name="time-outline" size="sm" color="textInverse" decorative />
           <Text style={styles.stickerPreviewPillText}>{previewStr}</Text>
         </View>
-        <Text style={styles.pickerSectionLabel}>Format</Text>
+        <Text style={styles.pickerSectionLabel}>{t('stickers.time.sectionLabel')}</Text>
         <View style={styles.alignmentRow}>
           {([
-            { key: 'time' as const, label: 'Time', icon: 'time-outline' as const },
-            { key: 'date' as const, label: 'Date', icon: 'calendar-outline' as const },
-            { key: 'datetime' as const, label: 'Both', icon: 'calendar-number-outline' as const },
-          ] as const).map((f) => (
-            <Pressable
+            { key: 'time' as const, labelKey: 'stickers.time.formatTime', icon: 'time-outline' as const },
+            { key: 'date' as const, labelKey: 'stickers.time.formatDate', icon: 'calendar-outline' as const },
+            { key: 'datetime' as const, labelKey: 'stickers.time.formatBoth', icon: 'calendar-number-outline' as const },
+          ] as const).map((f) => {
+            const formatLabel = t(f.labelKey);
+            return (
+            <AnimatedPressable
               key={f.key}
               onPress={() => { haptic.selection(); setFormat(f.key); }}
               style={[styles.alignmentOption, format === f.key && styles.alignmentOptionActive]}
-              accessibilityLabel={`Time format ${f.label}`}
-              accessibilityHint="Sets the time display format"
+              accessibilityLabel={t('stickers.time.formatA11y', { name: formatLabel })}
+              accessibilityHint={t('stickers.time.formatHint')}
               accessibilityRole="button"
               accessibilityState={{ selected: format === f.key }}
               hitSlop={HitSlop.around(Control.hit)}
             >
               <AppIcon name={f.icon} size="standard" color={format === f.key ? 'brand' : 'textSecondary'} decorative />
-            </Pressable>
-          ))}
+            </AnimatedPressable>
+            );
+          })}
         </View>
-        <Pressable onPress={handleAdd} style={styles.saveBtn} accessibilityLabel={isEditing ? 'Update time' : 'Add time'}
-        accessibilityHint="Saves the time sticker" accessibilityRole="button">
-          <Text style={styles.saveBtnText}>{isEditing ? 'Update' : 'Add Time'}</Text>
-        </Pressable>
+        <AnimatedPressable onPress={handleAdd} style={styles.saveBtn} accessibilityLabel={isEditing ? t('stickers.time.saveA11yEdit') : t('stickers.time.saveA11yAdd')}
+        accessibilityHint={t('stickers.time.saveHint')} accessibilityRole="button">
+          <Text style={styles.saveBtnText}>{isEditing ? t('stickers.time.update') : t('stickers.time.addTitle')}</Text>
+        </AnimatedPressable>
       </View>
     </PickerShell>
   );

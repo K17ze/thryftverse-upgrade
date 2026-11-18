@@ -115,7 +115,7 @@ export function ReturnReasonChoice({
               {isSelected ? (
                 // A selection mark at the metadata glyph band, not a 20pt icon and not
                 // a colour on its own (§13).
-                <AppIcon name="checkmark-circle" size="sm" color="brand" />
+                <AppIcon name="checkmark-circle" size="sm" color="brand" decorative />
               ) : null}
             </Pressable>
           );

@@ -28,6 +28,7 @@ import { describe, expect, it } from 'vitest';
 
 import {
   genericStateCopy,
+  getStateCopy,
   resolveStateCopy,
   type StateVariant,
 } from '../components/flagship/stateCopyRegistry';
@@ -208,5 +209,51 @@ describe('the state surfaces read that copy in the language the app is running i
     const withOverride = resolveStateCopy('error', {}, { headline: '구매 내역을 불러올 수 없습니다' });
     expect(withOverride.headline).toBe('구매 내역을 불러올 수 없습니다');
     expect(withOverride.body).toBe(stateCopy('ko')['variants.error.body']);
+  });
+});
+
+describe('the contextual state copy resolves through the same catalogues', () => {
+  it('answers domain copy from stateCopy.contextual.domains in English', async () => {
+    await setI18nLocale('en');
+    const copy = getStateCopy('inbox', 'empty');
+    expect(copy.headline).toBe('No conversations');
+    expect(copy.body).toBe('Start chatting with a seller from any listing.');
+    expect(copy.actionLabel).toBe('Browse listings');
+    expect(copy.actionIcon).toBe('chat');
+    // A variant the domain does not name falls back to the generic variant copy.
+    const fallback = getStateCopy('inbox', 'loading');
+    expect(fallback.headline).toBe(stateCopy('en')['variants.loading.headline']);
+  });
+
+  it('answers screen first-use and cleared copy with the same field subset', async () => {
+    await setI18nLocale('en');
+    const firstUse = resolveStateCopy('empty', { screen: 'watchlist', emptyReason: 'firstUse' });
+    expect(firstUse.headline).toBe('No saved items');
+    expect(firstUse.actionIcon).toBe('bookmark');
+    const cleared = resolveStateCopy('empty', { screen: 'watchlist', emptyReason: 'cleared' });
+    expect(cleared.headline).toBe('All saved items removed');
+    expect(cleared.secondaryAction).toBeUndefined();
+  });
+
+  it('interpolates the working context the old string surgery produced', async () => {
+    await setI18nLocale('en');
+    const searched = resolveStateCopy('empty', { screen: 'searchResults', emptyReason: 'cleared', query: 'denim jacket' });
+    expect(searched.headline).toBe('No results for "denim jacket"');
+    const permitted = resolveStateCopy('error', { errorReason: 'permission', permission: 'photos', feature: 'the camera' });
+    expect(permitted.headline).toBe('Allow photos access');
+    expect(permitted.body).toBe('Grant access to see the camera.');
+    const networked = resolveStateCopy('offline', { errorReason: 'network', screenLabel: 'Orders' });
+    expect(networked.headline).toBe("Couldn't load Orders");
+  });
+
+  it('keeps contextual copy honest in a non-English locale: catalogue keys resolve or fall back, never render as keys', async () => {
+    await setI18nLocale('de');
+    const domain = getStateCopy('orders', 'empty');
+    expect(domain.headline).toBeTruthy();
+    expect(domain.headline).not.toContain('contextual.');
+    const screen = resolveStateCopy('empty', { screen: 'inbox', emptyReason: 'cleared' });
+    expect(screen.headline).toBeTruthy();
+    expect(screen.headline).not.toContain('contextual.');
+    await setI18nLocale('en');
   });
 });

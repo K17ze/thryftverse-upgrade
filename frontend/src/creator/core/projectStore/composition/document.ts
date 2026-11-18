@@ -3,12 +3,17 @@ import { z } from 'zod';
 import { CreatorPageSchema } from './pages';
 import { CreatorBackgroundSchema } from './pages';
 import { CreatorMetadataSchema } from './metadata';
+import {
+  CREATOR_CHROME_THEMES,
+  CREATOR_DOCUMENT_TYPES,
+  CREATOR_MEDIA_TYPES,
+} from '../../../../../../packages/domain/creatorCompositionVocabulary';
 
 // ── Full document schema ───────────────────────────────────────────
 
 const AssetRegistryEntrySchema = z.object({
   uri: z.string(),
-  type: z.enum(['image', 'video']),
+  type: z.enum(CREATOR_MEDIA_TYPES),
   mimeType: z.string().optional(),
   width: z.number().optional(),
   height: z.number().optional(),
@@ -16,9 +21,21 @@ const AssetRegistryEntrySchema = z.object({
 
 export type AssetRegistryEntry = z.infer<typeof AssetRegistryEntrySchema>;
 
+/**
+ * Document-level audio mix — consumed by the server video exporter
+ * (backend compositionVideoSequence → buildAudioMixGraph). Authored on web
+ * (CanonicalAudioTracksEditor); declared on every authoring surface so a
+ * parse→resave cycle preserves it instead of stripping the user's mix.
+ */
+const AudioMixSchema = z.object({
+  masterVolume: z.number().min(0).max(1).optional(),
+  originalVolume: z.number().min(0).max(1).optional(),
+  trackVolumes: z.record(z.string(), z.number().min(0).max(1)).optional(),
+});
+
 export const CreatorDocumentSchema = z.object({
   id: z.string().min(1),
-  type: z.enum(['look', 'poster']),
+  type: z.enum(CREATOR_DOCUMENT_TYPES),
   version: z.number().int().min(1).default(1),
   // WYSIWYG render contract version — identifies the render pipeline revision
   // the authored document targets (Phase 8). Optional; absent on legacy docs.
@@ -40,11 +57,12 @@ export const CreatorDocumentSchema = z.object({
      * theme (`withAuthoredChromeTheme`). Absent on legacy docs → dark, the
      * only palette published frames used before the field existed.
      */
-    chromeTheme: z.enum(['dark', 'light']).optional(),
+    chromeTheme: z.enum(CREATOR_CHROME_THEMES).optional(),
   }),
   pages: z.array(CreatorPageSchema).min(1).max(10),
   metadata: CreatorMetadataSchema,
   assetRegistry: z.record(z.string(), AssetRegistryEntrySchema).optional(),
+  audioMix: AudioMixSchema.optional(),
   updatedAt: z.string().default(() => new Date().toISOString()),
 });
 

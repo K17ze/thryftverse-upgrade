@@ -1,9 +1,13 @@
 import { resolveAuctionTiming, formatCountdown, type AuctionTimingInput, type AuctionEffectiveState } from '../hooks/useServerClock';
 import type { AuctionScope, AuctionSortMode, MarketAuction, AttentionReason, CategoryWorld, AuctionHomeActivity, SellerSummary } from '../services/marketApi';
+import type { AuctionViewerStateContract } from '../../../packages/contracts/auctions.js';
 import { DEFAULT_CURRENCY_CODE } from '../constants/currencies';
 import type { useFormattedPrice } from '../hooks/useFormattedPrice';
 
-export type AuctionViewerState = 'not_participating' | 'watching' | 'leading' | 'outbid' | 'won' | 'lost' | 'seller';
+/** Per-viewer standing on the run — canonical wire vocabulary
+ *  (packages/contracts/auctions.d.ts), re-exported under the name the
+ *  detail/home logic modules already use. */
+export type AuctionViewerState = AuctionViewerStateContract;
 
 // ── Canonical browse state (Phase 2 — one taxonomy, not three) ──
 

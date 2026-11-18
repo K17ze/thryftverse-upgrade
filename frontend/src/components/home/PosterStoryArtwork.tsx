@@ -7,7 +7,7 @@ import { Space, FontFamily } from '../../theme/designTokens';;
 import { TypographyV2, MAX_FONT_SCALE } from '../../theme/typography.v2';
 import { isVideoUri } from '../../utils/media';
 import { safeValidateDocument, type CreatorDocument } from '../../creator/core/projectStore/composition';
-import { CreatorCanvas } from '../../creator/studio/CreatorCanvas';
+import { CreatorCanvas } from '../../creator/canvas/CreatorCanvas';
 import type { PosterStory } from '../../services/postersApi';
 
 const POSTER_CARD_WIDTH = 76;

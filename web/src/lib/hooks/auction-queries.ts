@@ -1099,7 +1099,9 @@ export function useMyBids(viewerId: string) {
               sellerId: b.auction.sellerId,
               title: b.auction.title,
               image: b.auction.imageUrl ?? '',
-              startsAt: b.auction.startsAt ?? b.createdAt,
+              // The my-bids nested card carries no startsAt — the bid's
+              // own createdAt is the honest placement instant.
+              startsAt: b.createdAt,
               endsAt: b.auction.endsAt,
               startingBid: b.amountGbp,
               currentBid: b.auction.currentBidGbp,

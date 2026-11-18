@@ -90,10 +90,10 @@ export function ChatTopBar({
             accessibilityLabel={t('search.closeSearch')}
             accessibilityRole="button"
           >
-            <AppIcon concept="back" size={IconGrammar.standard} color={colors.textPrimary} />
+            <AppIcon concept="back" size={IconGrammar.standard} color={colors.textPrimary} decorative />
           </AnimatedPressable>
           <View style={styles.searchFieldWrap}>
-            <AppIcon concept="search" size={IconSize.sm} color={colors.textMuted} style={styles.searchFieldIcon} />
+            <AppIcon concept="search" size={IconSize.sm} color={colors.textMuted} style={styles.searchFieldIcon} decorative />
             <TextInput
               style={styles.searchInput}
               value={searchValue}
@@ -119,7 +119,7 @@ export function ChatTopBar({
                   accessibilityLabel={t('search.previousResult')}
                   accessibilityRole="button"
                 >
-                  <AppIcon concept="chevron-up" size={IconSize.sm} color={colors.textPrimary} />
+                  <AppIcon concept="chevron-up" size={IconSize.sm} color={colors.textPrimary} decorative />
                 </AnimatedPressable>
               ) : null}
               {onNextResult ? (
@@ -132,7 +132,7 @@ export function ChatTopBar({
                   accessibilityLabel={t('search.nextResult')}
                   accessibilityRole="button"
                 >
-                  <AppIcon concept="chevron-down" size={IconSize.sm} color={colors.textPrimary} />
+                  <AppIcon concept="chevron-down" size={IconSize.sm} color={colors.textPrimary} decorative />
                 </AnimatedPressable>
               ) : null}
             </View>
@@ -149,7 +149,7 @@ export function ChatTopBar({
             accessibilityLabel={t('common.goBack')}
             accessibilityRole="button"
           >
-            <AppIcon concept="back" size={IconSize.lg} color={colors.textPrimary} />
+            <AppIcon concept="back" size={IconSize.lg} color={colors.textPrimary} decorative />
           </AnimatedPressable>
 
           <AnimatedPressable
@@ -187,7 +187,7 @@ export function ChatTopBar({
                 {isVerified && variant === 'dm' ? (
                   <AppIcon
                     name="checkmark-circle"
-                    size={13}
+                    size={IconSize.sm}
                     color={colors.brand}
                     style={styles.verifiedBadge}
                     accessibilityLabel={t('common.verifiedUser')}
@@ -201,6 +201,7 @@ export function ChatTopBar({
                   // on both surfaces. The digits are read out as the phrase that names them.
                   <View style={styles.signalRow}>
                     <AppIcon
+                      decorative
                       name="star"
                       variant="filled"
                       size={IconSize.micro}
@@ -236,7 +237,7 @@ export function ChatTopBar({
                 accessibilityRole="button"
                 accessibilityState={{ selected: isSearchActive }}
               >
-                <AppIcon name="search" size={IconSize.md} color={isSearchActive ? colors.brand : colors.textPrimary} focused={isSearchActive} />
+                <AppIcon name="search" size={IconSize.md} color={isSearchActive ? colors.brand : colors.textPrimary} focused={isSearchActive} decorative />
               </AnimatedPressable>
             ) : null}
             {onInfo ? (
@@ -249,7 +250,7 @@ export function ChatTopBar({
                 accessibilityLabel={variant === 'group' ? 'Group info' : 'Chat info'}
                 accessibilityRole="button"
               >
-                <AppIcon name="more" size={IconSize.md} color={colors.textPrimary} />
+                <AppIcon name="more" size={IconSize.md} color={colors.textPrimary} decorative />
               </AnimatedPressable>
             ) : null}
           </View>

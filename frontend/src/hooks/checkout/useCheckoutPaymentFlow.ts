@@ -32,8 +32,9 @@ import {
   type CheckoutStage,
   type CheckoutPostageOption,
   buildOrderSignature,
+  checkoutSettlementOrderId,
 } from '../../utils/checkoutFlow';
-import { checkoutTotalsDiverge } from '../../components/checkout/checkoutViewModels';
+import { checkoutTotalsDiverge, isCheckoutPricingValid } from '../../components/checkout/checkoutViewModels';
 import { calculatePlatformChargeGbp } from '../../utils/currencyAuthoringFlows';
 import { createStableId } from '../../utils/createStableId';
 import {
@@ -44,6 +45,7 @@ import { track, trackFunnelStep } from '../../analytics';
 import { haptics } from '../../utils/haptics';
 import { HapticPatterns } from '../../utils/hapticPatterns';
 import type { Listing } from '../../domain';
+import { namespaceT } from '../../i18n/i18n';
 
 const safeMark = (name: string) => {
   if (typeof performance !== 'undefined' && typeof performance.mark === 'function') {
@@ -262,6 +264,10 @@ export function useCheckoutPaymentFlow({
   // Selections last bound to the order via completeOrderCheckout — lets a
   // retry skip re-binding (a bound payment intent makes re-binding a 409).
   const boundCheckoutSignatureRef = useRef<string | null>(null);
+  // A server reprice that returned invalid amounts must be retried for that
+  // order even if a later hydrated projection's fields happen to match. A
+  // valid PATCH clears this guard, preserving the normal bound-intent retry.
+  const invalidBoundCheckoutOrderIdRef = useRef<string | null>(null);
   const pendingIntentIdRef = useRef<string | null>(null);
   const isSubmittingRef = useRef(false);
   const isCheckingStatusRef = useRef(false);
@@ -423,7 +429,7 @@ export function useCheckoutPaymentFlow({
       || stage === 'awaiting_payment'
     ) {
       setOrderError(
-        'Payment is already in progress. Wait for confirmation before changing checkout details.'
+        namespaceT('commerce')('checkout.error.paymentInProgressChange')
       );
       return false;
     }
@@ -475,14 +481,14 @@ export function useCheckoutPaymentFlow({
           return true;
         }
         if (fresh?.status !== 'created') {
-          setOrderError('This order has progressed. Check its status before changing checkout details.');
+          setOrderError(namespaceT('commerce')('checkout.error.orderProgressed'));
           return false;
         }
       } catch {
         // Refetch failed — report the retryable error below.
       }
       setOrderError(
-        'Your existing order could not be cancelled. Checkout details have not been changed.'
+        namespaceT('commerce')('checkout.error.orderCancelFailed')
       );
       return false;
     } finally {
@@ -498,6 +504,7 @@ export function useCheckoutPaymentFlow({
     createdOrderSignatureRef.current = null;
     orderIdempotencyKeyRef.current = null;
     boundCheckoutSignatureRef.current = null;
+    invalidBoundCheckoutOrderIdRef.current = null;
     pendingIntentIdRef.current = null;
     setCheckoutExpiresAt(null);
   }, []);
@@ -527,7 +534,7 @@ export function useCheckoutPaymentFlow({
       if (failureCode === 'WALLET_INSUFFICIENT_BALANCE') {
         if (orderReleased && !boundOrderId) resetDeadOrderRefs();
         setPaymentIssue('insufficient_oneze');
-        setOrderError('Not enough 1ZE for this order. Pay by card or top up your 1ZE wallet.');
+        setOrderError(namespaceT('commerce')('checkout.error.insufficientOneze'));
         return;
       }
 
@@ -537,14 +544,17 @@ export function useCheckoutPaymentFlow({
         } else {
           resetDeadOrderRefs();
           setPaymentIssue('released');
-          setOrderError('Payment didn’t go through — the order was released. Tap “Buy again” to try once more.');
+          setOrderError(namespaceT('commerce')('checkout.error.paymentReleased'));
         }
         return;
       }
 
       setPaymentIssue(null);
-      setOrderError('Payment could not be completed. Try again.');
-      showError('Payment failed', 'Payment could not be completed. Try again.');
+      setOrderError(namespaceT('commerce')('checkout.error.paymentFailed'));
+      showError(
+        namespaceT('commerce')('checkout.error.paymentFailedTitle'),
+        namespaceT('commerce')('checkout.error.paymentFailed')
+      );
     },
     [boundOrderId, resetDeadOrderRefs, showError]
   );
@@ -559,7 +569,10 @@ export function useCheckoutPaymentFlow({
     const tenderEligible = tender === 'platform_pay' ? platformPayEligible : checkoutEligible;
     if (!tenderEligible) {
       setHasAttemptedPay(true);
-      showError('Cannot pay yet', 'Complete address and payment details before paying.');
+      showError(
+        namespaceT('commerce')('checkout.error.cannotPayTitle'),
+        namespaceT('commerce')('checkout.error.cannotPayBody')
+      );
       return;
     }
 
@@ -574,15 +587,7 @@ export function useCheckoutPaymentFlow({
     const itemPriceGbp = boundOrder?.subtotalGbp ?? item?.price ?? 0;
     const PLATFORM_CHARGE = boundOrder?.platformChargeGbp ?? calculatePlatformChargeGbp(itemPriceGbp);
     const POSTAGE_FEE = buyerPostageGbp;
-
-    // Performance mark: checkout flow start (user confirmed payment).
-    safeMark('checkout:start');
-    track('checkout_started', {
-      item_id: listingId,
-      total: itemPriceGbp + PLATFORM_CHARGE + POSTAGE_FEE,
-      ...(boundReservationId ? { reservation_id: boundReservationId } : {}),
-    });
-    trackFunnelStep('checkout', 'checkout_started', { listing_id: listingId });
+    const expectedTotalGbp = itemPriceGbp + PLATFORM_CHARGE + POSTAGE_FEE;
 
     // A wallet tender carries no stored payment method — the credential is
     // created at confirm time — and cannot split tender with wallet credit.
@@ -621,6 +626,45 @@ export function useCheckoutPaymentFlow({
     setPaymentIssue(null);
 
     try {
+      // Never create or bind an order against an unusable client total. If a
+      // listing order from an earlier attempt exists, release it first; a
+      // failed cancellation keeps its refs and blocks this attempt.
+      if (
+        !isCheckoutPricingValid({
+          subtotalGbp: itemPriceGbp,
+          platformChargeGbp: PLATFORM_CHARGE,
+          postageFeeGbp: POSTAGE_FEE,
+          totalGbp: expectedTotalGbp,
+        })
+        || (boundOrder != null && !isCheckoutPricingValid(boundOrder))
+      ) {
+        if (!boundOrderId && createdOrderIdRef.current) {
+          const cancelled = await cancelStaleOrder();
+          if (
+            !isMountedRef.current
+            || paymentAttemptRef.current !== attemptId
+          ) return;
+          if (!cancelled) {
+            setStage('payment_failed');
+            stageRef.current = 'payment_failed';
+            return;
+          }
+        }
+        setOrderError(namespaceT('commerce')('checkout.checkoutRefreshError'));
+        setStage('idle');
+        stageRef.current = 'idle';
+        return;
+      }
+
+      // Do not record a checkout start until its client-side total is usable.
+      safeMark('checkout:start');
+      track('checkout_started', {
+        item_id: listingId,
+        total: expectedTotalGbp,
+        ...(boundReservationId ? { reservation_id: boundReservationId } : {}),
+      });
+      trackFunnelStep('checkout', 'checkout_started', { listing_id: listingId });
+
       let orderId: string;
 
       // Order-bound branch — the order already exists at the accepted-offer
@@ -643,6 +687,8 @@ export function useCheckoutPaymentFlow({
         const alreadyBound =
           boundCheckoutSignatureRef.current === boundSignature
           || (
+            invalidBoundCheckoutOrderIdRef.current !== boundOrderId
+            &&
             boundOrder.addressId != null
             && boundOrder.addressId === savedAddressId
             && boundOrder.shippingCarrierId === (postageOption.carrierId ?? null)
@@ -667,8 +713,6 @@ export function useCheckoutPaymentFlow({
             return;
           }
 
-          boundCheckoutSignatureRef.current = boundSignature;
-
           // The PATCH repriced the order server-side. If the new total is
           // not the total the screen displayed, the intent would charge an
           // amount the buyer never saw — push the server's figures into
@@ -678,6 +722,20 @@ export function useCheckoutPaymentFlow({
             boundOrder.subtotalGbp +
             boundOrder.platformChargeGbp +
             boundOrder.postageFeeGbp;
+          if (!isCheckoutPricingValid(boundCheckout.checkout)) {
+            // The order stays bound, but an invalid server amount is never
+            // copied into the screen and cannot advance to intent creation.
+            // Leave the signature unset so a retry repeats the authoritative
+            // bind/reprice check instead of trusting this response.
+            boundCheckoutSignatureRef.current = null;
+            invalidBoundCheckoutOrderIdRef.current = boundOrderId;
+            setOrderError(namespaceT('commerce')('checkout.checkoutRefreshError'));
+            setStage('idle');
+            stageRef.current = 'idle';
+            return;
+          }
+          boundCheckoutSignatureRef.current = boundSignature;
+          invalidBoundCheckoutOrderIdRef.current = null;
           if (
             checkoutTotalsDiverge(
               boundDisplayedTotal,
@@ -699,7 +757,7 @@ export function useCheckoutPaymentFlow({
                 boundOrder.verificationRequested,
             });
             setOrderError(
-              'The total changed while we refreshed the order — check the new amount, then tap Pay to confirm.',
+              namespaceT('commerce')('checkout.error.totalChangedReprice'),
             );
             setStage('idle');
             stageRef.current = 'idle';
@@ -785,17 +843,37 @@ export function useCheckoutPaymentFlow({
         setReservationStatus(order.reservationStatus ?? null);
         setReservationExpired(order.reservationExpired ?? null);
 
+        if (!isCheckoutPricingValid(order)) {
+          // A server-created order with an unusable amount must not be adopted
+          // or reused. Clear the signature before cancellation so a failed
+          // cancel forces the next attempt back through cancelStaleOrder.
+          createdOrderSignatureRef.current = null;
+          const cancelled = await cancelStaleOrder();
+          if (
+            !isMountedRef.current
+            || paymentAttemptRef.current !== attemptId
+          ) return;
+          if (!cancelled) {
+            setStage('payment_failed');
+            stageRef.current = 'payment_failed';
+            return;
+          }
+          setOrderError(namespaceT('commerce')('checkout.checkoutRefreshError'));
+          setStage('idle');
+          stageRef.current = 'idle';
+          return;
+        }
+
         // The server priced this order from its own truth (current listing
         // price, quote postage, protection fee). If the stored total is
         // not the total this screen displayed, paying now would charge an
         // amount the buyer never saw — adopt the server order so every
         // displayed figure realigns, then have them confirm again.
-        const displayedTotalGbp =
-          itemPriceGbp + PLATFORM_CHARGE + POSTAGE_FEE;
+        const displayedTotalGbp = expectedTotalGbp;
         if (checkoutTotalsDiverge(displayedTotalGbp, order.totalGbp)) {
           applyServerOrder?.(order);
           setOrderError(
-            'The total changed when we locked the order — check the new amount, then tap Pay to confirm.',
+            namespaceT('commerce')('checkout.error.totalChangedLock'),
           );
           setStage('idle');
           stageRef.current = 'idle';
@@ -997,17 +1075,17 @@ export function useCheckoutPaymentFlow({
                 cartItems: [
                   {
                     paymentType: PlatformPay.PaymentType.Immediate,
-                    label: boundOrder?.listingTitle ?? item?.title ?? 'Order',
+                    label: boundOrder?.listingTitle ?? item?.title ?? namespaceT('commerce')('checkout.orderItemFallback'),
                     amount: itemPriceGbp.toFixed(2),
                   },
                   {
                     paymentType: PlatformPay.PaymentType.Immediate,
-                    label: 'Buyer protection',
+                    label: namespaceT('commerce')('checkout.footer.buyerProtectionShort'),
                     amount: PLATFORM_CHARGE.toFixed(2),
                   },
                   {
                     paymentType: PlatformPay.PaymentType.Immediate,
-                    label: 'Delivery',
+                    label: namespaceT('commerce')('checkout.delivery'),
                     amount: POSTAGE_FEE.toFixed(2),
                   },
                   {
@@ -1139,7 +1217,7 @@ export function useCheckoutPaymentFlow({
           pendingIntentIdRef.current = null;
           const message = error instanceof Error && error.message
             ? error.message
-            : 'This seller is away — checkout is paused until they return.';
+            : namespaceT('commerce')('checkout.error.sellerAwayPause');
           setOrderError(message);
           return;
         }
@@ -1148,7 +1226,7 @@ export function useCheckoutPaymentFlow({
           setStage('payment_failed');
           pendingIntentIdRef.current = null;
           setPaymentIssue('seller_unavailable');
-          setOrderError('This seller is currently restricted — this order cannot be paid.');
+          setOrderError(namespaceT('commerce')('checkout.error.sellerRestricted'));
           return;
         }
         // Another checkout holds the listing reservation — transient.
@@ -1156,7 +1234,7 @@ export function useCheckoutPaymentFlow({
           setStage('payment_failed');
           pendingIntentIdRef.current = null;
           setPaymentIssue('reserved');
-          setOrderError('This item is being checked out by another buyer. Try again in a moment.');
+          setOrderError(namespaceT('commerce')('checkout.error.listingReserved'));
           return;
         }
         // 1ZE wallet shortfall — required vs available come from the
@@ -1179,8 +1257,8 @@ export function useCheckoutPaymentFlow({
             : null;
           setOrderError(
             requiredLabel && availableLabel
-              ? `Not enough 1ZE — this order needs ${requiredLabel} and you have ${availableLabel}. Pay by card or top up your 1ZE wallet.`
-              : 'Not enough 1ZE for this order. Pay by card or top up your 1ZE wallet.'
+              ? namespaceT('commerce')('checkout.error.insufficientOnezeDetailed', { required: requiredLabel, available: availableLabel })
+              : namespaceT('commerce')('checkout.error.insufficientOneze')
           );
           return;
         }
@@ -1195,7 +1273,7 @@ export function useCheckoutPaymentFlow({
           } else {
             resetDeadOrderRefs();
             setPaymentIssue('released');
-            setOrderError('Your checkout reservation expired. Tap “Buy again” to reserve the item once more.');
+            setOrderError(namespaceT('commerce')('checkout.error.reservationExpiredRetry'));
           }
           return;
         }
@@ -1225,7 +1303,7 @@ export function useCheckoutPaymentFlow({
             setStage('idle');
             stageRef.current = 'idle';
             setOrderError(
-              'The total changed while we prepared payment — check the new amount, then tap Pay to confirm.',
+              namespaceT('commerce')('checkout.error.totalChangedPrepare'),
             );
           } else {
             resetDeadOrderRefs();
@@ -1236,7 +1314,7 @@ export function useCheckoutPaymentFlow({
             } else {
               setStage('payment_failed');
               setPaymentIssue('released');
-              setOrderError('This order is no longer payable. Tap “Buy again” to try once more.');
+              setOrderError(namespaceT('commerce')('checkout.error.orderNotPayableRetry'));
             }
           }
           return;
@@ -1250,7 +1328,7 @@ export function useCheckoutPaymentFlow({
           setStage('payment_failed');
           pendingIntentIdRef.current = null;
           orderIdempotencyKeyRef.current = null;
-          setOrderError('Your checkout details changed — tap Pay to try again.');
+          setOrderError(namespaceT('commerce')('checkout.error.detailsChanged'));
           return;
         }
         default:
@@ -1267,7 +1345,7 @@ export function useCheckoutPaymentFlow({
         setStage('payment_failed');
         pendingIntentIdRef.current = null;
         setPaymentIssue('sold');
-        setOrderError('This item is no longer available to buy.');
+        setOrderError(namespaceT('commerce')('checkout.error.itemUnavailableToBuy'));
         return;
       }
 
@@ -1299,7 +1377,7 @@ export function useCheckoutPaymentFlow({
         if (stillPayable) {
           // The order is still awaiting payment — only the bind was
           // rejected. Show a retryable error, not a terminal dead end.
-          setOrderError('We could not update your checkout details. Try again.');
+          setOrderError(namespaceT('commerce')('checkout.error.detailsUpdateFailed'));
         } else if (boundOrderId) {
           setBoundOrderIssue('unavailable');
         } else {
@@ -1307,7 +1385,7 @@ export function useCheckoutPaymentFlow({
           // fresh order under a fresh idempotency key.
           resetDeadOrderRefs();
           setPaymentIssue('released');
-          setOrderError('This order is no longer payable — the item was released. Tap “Buy again” to try once more.');
+          setOrderError(namespaceT('commerce')('checkout.error.orderReleasedRetry'));
         }
         return;
       }
@@ -1321,7 +1399,7 @@ export function useCheckoutPaymentFlow({
         } else {
           resetDeadOrderRefs();
           setPaymentIssue('released');
-          setOrderError('Your checkout reservation expired. Tap “Buy again” to reserve the item once more.');
+          setOrderError(namespaceT('commerce')('checkout.error.reservationExpiredRetry'));
         }
         return;
       }
@@ -1331,8 +1409,11 @@ export function useCheckoutPaymentFlow({
         // Show unknown_outcome and poll for the authoritative status instead
         // of telling the user the payment failed (which invites unsafe retry).
         setStage('unknown_outcome');
-        setOrderError('We are checking your payment. Please do not retry yet.');
-        showInfo('Checking payment', 'We are confirming your payment status. Please do not place a new order.');
+        setOrderError(namespaceT('commerce')('checkout.error.checkingPayment'));
+        showInfo(
+          namespaceT('commerce')('checkout.error.checkingPaymentTitle'),
+          namespaceT('commerce')('checkout.error.checkingPaymentBody')
+        );
         const intentId = pendingIntentIdRef.current;
         const settlementStatus = await waitForPaymentIntentSettlement(
           intentId,
@@ -1348,28 +1429,39 @@ export function useCheckoutPaymentFlow({
           setStage('payment_succeeded');
           pendingIntentIdRef.current = null;
           track('purchase_completed', { item_id: listingId, total: itemPriceGbp + PLATFORM_CHARGE + POSTAGE_FEE, payment_method: savedPaymentMethod?.type ?? 'wallet' });
-          handleSettlementNavigation('succeeded', createdOrderIdRef.current ?? '', attemptId);
+          handleSettlementNavigation(
+            'succeeded',
+            checkoutSettlementOrderId(createdOrderIdRef.current, boundOrderId),
+            attemptId
+          );
           return;
         }
         if (settlementStatus === 'pending') {
           setStage('payment_pending');
-          handleSettlementNavigation('pending', createdOrderIdRef.current ?? '', attemptId);
+          handleSettlementNavigation(
+            'pending',
+            checkoutSettlementOrderId(createdOrderIdRef.current, boundOrderId),
+            attemptId
+          );
           return;
         }
         // Confirmed failed — the order may already be cancelled; release it
         // rather than offering a retry that cannot succeed.
         await handleTerminalIntentFailure(
-          createdOrderIdRef.current ?? boundOrderId ?? '',
+          checkoutSettlementOrderId(createdOrderIdRef.current, boundOrderId),
           attemptId,
           null
         );
       } else {
         setStage('payment_failed');
         const message = isNetworkError
-          ? 'You appear to be offline. Check your connection and try again.'
-          : (error instanceof Error ? error.message : 'Payment could not be completed. Try again.');
+          ? namespaceT('commerce')('checkout.error.offline')
+          : (error instanceof Error ? error.message : namespaceT('commerce')('checkout.error.paymentFailed'));
         setOrderError(message);
-        showError('Payment failed', message);
+        showError(
+          namespaceT('commerce')('checkout.error.paymentFailedTitle'),
+          message
+        );
       }
     } finally {
       isSubmittingRef.current = false;
@@ -1445,20 +1537,30 @@ export function useCheckoutPaymentFlow({
             payment_method: savedPaymentMethod?.type ?? 'wallet',
           });
         }
-        handleSettlementNavigation('succeeded', createdOrderIdRef.current ?? '', attemptId);
+        handleSettlementNavigation(
+          'succeeded',
+          checkoutSettlementOrderId(createdOrderIdRef.current, boundOrderId),
+          attemptId
+        );
       } else if (status === 'failed' || status === 'cancelled') {
         await handleTerminalIntentFailure(
-          createdOrderIdRef.current ?? boundOrderId ?? '',
+          checkoutSettlementOrderId(createdOrderIdRef.current, boundOrderId),
           attemptId,
           latest.failureCode ?? null
         );
       } else {
         // Still in flight at the gateway — keep the unknown_outcome banner.
-        showInfo('Still checking', 'Your bank has not confirmed the payment yet. Please do not retry.');
+        showInfo(
+          namespaceT('commerce')('checkout.error.stillCheckingTitle'),
+          namespaceT('commerce')('checkout.error.stillCheckingBank')
+        );
       }
     } catch {
       if (isMountedRef.current && paymentAttemptRef.current === attemptId) {
-        showInfo('Still checking', 'We could not confirm the payment yet. We will keep checking.');
+        showInfo(
+          namespaceT('commerce')('checkout.error.stillCheckingTitle'),
+          namespaceT('commerce')('checkout.error.stillCheckingUnknown')
+        );
       }
     } finally {
       isCheckingStatusRef.current = false;
@@ -1487,7 +1589,7 @@ export function useCheckoutPaymentFlow({
         pendingIntentIdRef.current
       ) {
         const intentId = pendingIntentIdRef.current;
-        const orderId = createdOrderIdRef.current;
+        const orderId = checkoutSettlementOrderId(createdOrderIdRef.current, boundOrderId);
         const attemptId = paymentAttemptRef.current;
 
         void (async () => {

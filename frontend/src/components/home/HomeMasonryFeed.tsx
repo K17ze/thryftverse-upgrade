@@ -1,5 +1,5 @@
 import React from 'react';
-import { View, Pressable, StyleSheet, Platform } from 'react-native';
+import { View, StyleSheet, Platform } from 'react-native';
 import { FlashList } from '@shopify/flash-list';
 import { ListPrefetch } from '../../constants/listPrefetch';
 import Reanimated, {
@@ -8,6 +8,7 @@ import Reanimated, {
 import { useAppTheme, type ThemeColors } from '../../theme/ThemeContext';
 import { Space, Control, GlyphShadow, FeedLayout } from '../../theme/designTokens';
 import { AppIcon } from '../common/AppIcon';
+import { AnimatedPressable } from '../AnimatedPressable';
 import { useAppTranslation } from '../../i18n/useAppTranslation';
 import { HomeDiscoveryCard } from '../discover/HomeDiscoveryCard';
 import type { HomeDiscoveryItemVM } from '../../presentation/homeDiscoveryViewModel';
@@ -133,21 +134,24 @@ export const HomeMasonryFeed = React.forwardRef<any, HomeMasonryFeedProps>(funct
           />
           {/* In-cell hide affordance — 44pt transparent target (the same
               idiom as the card's save glyph), 20pt glyph mirrored to the
-              top-left corner so it never collides with it. */}
-          <Pressable
+              top-left corner so it never collides with it. Canonical
+              press feedback; the parent owns the selection haptic. */}
+          <AnimatedPressable
             style={styles.hideButton}
             onPress={() => onHideTile(item)}
+            hapticFeedback="none"
             accessibilityRole="button"
             accessibilityLabel={t('hide.affordance')}
             accessibilityHint={t('hide.affordanceHint')}
           >
             <AppIcon
+              decorative
               name="more"
               size="md"
               color="scrimTextPrimary"
               glyphStyle={styles.hideGlyph}
             />
-          </Pressable>
+          </AnimatedPressable>
         </View>
       );
     },

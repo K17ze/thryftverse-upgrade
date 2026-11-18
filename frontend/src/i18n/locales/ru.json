@@ -327,6 +327,8 @@
       "accessibilitySubtitle": "Размер текста, движение, контраст",
       "searchHistory": "История поиска",
       "searchHistorySubtitle": "Очистить недавние запросы",
+      "searchCommands": "Поиск и команды",
+      "searchCommandsSubtitle": "Перейти к экранам, действиям и настройкам",
       "dataSharing": "Передача данных",
       "dataSharingSubtitle": "Аналитика и персонализация",
       "agents": "Агенты",
@@ -454,7 +456,13 @@
       "priceDropAlertsDisabled": "Оповещения о снижении цены отключены",
       "couldNotUpdatePriceAlert": "Не удалось обновить оповещение о цене. Попробуйте снова.",
       "browseSimilar": "Похожие товары",
-      "manageListing": "Управлять объявлением"
+      "manageListing": "Управлять объявлением",
+      "sheets": {
+        "returnWindow_one": "{{count}} день",
+        "returnWindow_few": "{{count}} дня",
+        "returnWindow_many": "{{count}} дней",
+        "returnWindow_other": "{{count}} дня"
+      }
     },
     "edit": {
       "couldNotLoad": "Не удалось загрузить это объявление",
@@ -841,6 +849,11 @@
       "subtotal": "Подытог",
       "shipping": "Доставка",
       "tax": "Налог",
+      "postage": {
+        "sellerCovered": "Бесплатная доставка — за счёт продавца",
+        "sellerCoveredValue": "За счёт продавца",
+        "shippingAtCheckout": "Стоимость доставки рассчитывается при оформлении"
+      },
       "vatIncluded": "НДС включён",
       "total": "Итого",
       "payNow": "Оплатить сейчас",
@@ -1051,7 +1064,12 @@
           "dispatch": "Продавец подготовит и отправит ваш товар",
           "deliver": "Перевозчик доставит по вашему адресу",
           "confirm_review": "Вы подтверждаете получение и можете оставить отзыв"
-        }
+        },
+        "etaDay_one": "{{count}} день",
+        "etaDay_few": "{{count}} дня",
+        "etaDay_many": "{{count}} дней",
+        "etaDay_other": "{{count}} дня",
+        "etaDaysRange": "{{min}}–{{max}} дня"
       }
     },
     "auction": {
@@ -2120,6 +2138,12 @@
       "totalValue": "Общая стоимость актива",
       "ownershipPercent": "Ваша доля",
       "distributions": "Распределения"
+    },
+    "recurring": {
+      "runs_one": "{{count}} исполнение",
+      "runs_few": "{{count}} исполнения",
+      "runs_many": "{{count}} исполнений",
+      "runs_other": "{{count}} исполнений"
     }
   },
   "stateCopy": {
@@ -2702,6 +2726,15 @@
       "addHint": "Открывает библиотеку фото",
       "remove": "Удалить фото подлинности",
       "photoA11y": "Фото подлинности {{index}}"
+    }
+  },
+  "orders": {
+    "hint": {
+      "etaDay_one": "{{count}} день",
+      "etaDay_few": "{{count}} дня",
+      "etaDay_many": "{{count}} дней",
+      "etaDay_other": "{{count}} дня",
+      "etaDaysRange": "{{min}}–{{max}} дня"
     }
   }
 }

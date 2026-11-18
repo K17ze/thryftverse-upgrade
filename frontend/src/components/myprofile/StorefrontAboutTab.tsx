@@ -2,6 +2,8 @@ import React from 'react';
 import {
   View,
   Text,
+  Pressable,
+  Linking,
   StyleSheet } from 'react-native';
 import Reanimated, { FadeIn } from 'react-native-reanimated';
 import { AnimatedPressable } from '../AnimatedPressable';
@@ -112,13 +114,25 @@ export function StorefrontAboutTab({
 
       {website ? (
         <View style={styles.aboutContainer}>
-          <View style={[styles.aboutRow, styles.aboutRowLast]}>
+          {/* Website — a real link, same normalization + a11y contract as
+              the identity-hero website seam (the "open" glyph promises an
+              external destination, so the row must deliver it). */}
+          <Pressable
+            style={({ pressed }) => [styles.aboutRow, styles.aboutRowLast, pressed && { opacity: 0.6 }]}
+            onPress={() => {
+              let normalized = website.trim();
+              if (!/^https?:\/\//i.test(normalized)) normalized = `https://${normalized}`;
+              Linking.openURL(normalized).catch(() => {});
+            }}
+            accessibilityRole="link"
+            accessibilityLabel={`Open website ${website}`}
+          >
             <Text style={styles.aboutLabel}>{tt('about.website')}</Text>
             <View style={{ flexDirection: 'row', alignItems: 'center', gap: Space.xs }}>
               <Text style={[styles.aboutValue, { flexShrink: 1 }]} numberOfLines={1}>{website}</Text>
               <AppIcon name="open" size="micro" color="textMuted" decorative />
             </View>
-          </View>
+          </Pressable>
         </View>
       ) : null}
 

@@ -16,8 +16,8 @@ vi.mock('react-native', async () => {
   const React = await import('react');
   const surface = await import('../../../__tests__/reactNativeTestSurface');
   const createMock = (name: string) =>
-    (React as any).forwardRef((props: any, ref: any) =>
-      (React as any).createElement(name, { ref, ...props }));
+    React.forwardRef<unknown, Record<string, unknown>>((props, ref) =>
+      React.createElement(name, { ref, ...props }));
   return { ...surface, Image: createMock('Image') };
 });
 
@@ -29,6 +29,12 @@ const colors = {
   scrimTextTertiary: 'rgba(255,255,255,0.5)',
   mediaOverlayScrim: 'rgba(0,0,0,0.45)', shadow: '#000000',
 };
+// The overlay's verbs are AnimatedPressable controls, whose press primitive reads the app
+// accessibility preferences through `useReducedMotion`. This file measures the handoff — which
+// press delivers which intent — so the motion preference is stubbed to the reduced branch, the
+// treatment `creator/shared/sheetBehaviour.test.tsx:83` and `creator/tools/text/InlineTextEditor.test.tsx:41`
+// give their own surfaces.
+vi.mock('../../../hooks/useReducedMotion', () => ({ useReducedMotion: () => true }));
 vi.mock('../../../theme/ThemeContext', () => ({
   useAppTheme: () => ({ colors, isDark: false }),
 }));
@@ -52,7 +58,7 @@ vi.mock('../../../components/compat/Video', () => ({
 }));
 // The graded-capture overlay pulls @shopify/react-native-skia into the
 // module graph — outside this suite's overlay-behaviour scope.
-vi.mock('../../camera/GradedReviewImage', () => ({ GradedReviewImage: () => null }));
+vi.mock('../camera/GradedReviewImage', () => ({ GradedReviewImage: () => null }));
 
 // Real i18n — the assertions below pin the real 'creator.capture.*'
 // strings ('Send', 'Use', 'Retake photo'), so a missing key fails here.

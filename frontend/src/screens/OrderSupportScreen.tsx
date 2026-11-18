@@ -309,7 +309,7 @@ export default function OrderSupportScreen({ navigation, route }: Props) {
       // this screen uses — not a hand-assembled "£" + toFixed.
       const ticketDetails =
         selectedTopic === 'return' && requestedAmountGbp !== undefined
-          ? `${details.trim()}\n\nRequested refund: ${formatFromFiat(requestedAmountGbp, 'GBP', { displayMode: 'fiat' })}`
+          ? `${details.trim()}\n\n${t('orderSupport.requestedRefund', { amount: formatFromFiat(requestedAmountGbp, 'GBP', { displayMode: 'fiat' }) })}`
           : details.trim();
 
       const ticketId = await createSupportTicketOnApi({
@@ -368,7 +368,7 @@ export default function OrderSupportScreen({ navigation, route }: Props) {
           {openTicket && !isSubmitted && (
             <View style={styles.existingTicketCard}>
               <View style={styles.existingTicketRow}>
-                <AppIcon name="help-circle-outline" size="md" color="brand" />
+                <AppIcon name="help-circle-outline" size="md" color="brand" decorative />
                 <View style={{ flex: 1, marginLeft: Space.smMd }}>
                   <Text style={styles.existingTicketLabel}>{t('orderSupport.openTicketTitle')}</Text>
                   <Caption color={colors.textMuted}>{openTicket.topicLabel}</Caption>
@@ -414,7 +414,7 @@ export default function OrderSupportScreen({ navigation, route }: Props) {
                         </Caption>
                       </View>
                       {isActive && (
-                        <AppIcon name="checkmark" size="md" color="brand" />
+                        <AppIcon name="checkmark" size="md" color="brand" decorative />
                       )}
                     </View>
                   </AnimatedPressable>
@@ -442,7 +442,7 @@ export default function OrderSupportScreen({ navigation, route }: Props) {
               <View>
                 <View style={styles.guidanceCard}>
                   <View style={styles.guidanceHeader}>
-                    <AppIcon name="information-circle-outline" size="sm" color="brand" />
+                    <AppIcon name="information-circle-outline" size="sm" color="brand" decorative />
                     <Text style={styles.guidanceTitle}>{t('orderSupport.whatHappensNext')}</Text>
                   </View>
                   <Text style={styles.guidanceBody}>
@@ -450,7 +450,7 @@ export default function OrderSupportScreen({ navigation, route }: Props) {
                   </Text>
                   {isEscrowHeld && (
                     <View style={styles.escrowNoticeRow}>
-                      <AppIcon name="lock-closed" size="micro" color="successText" />
+                      <AppIcon name="lock-closed" size="micro" color="successText" decorative />
                       <Text style={styles.escrowNoticeText}>
                         {t('orderSupport.escrowHeld')}
                       </Text>
@@ -531,7 +531,7 @@ export default function OrderSupportScreen({ navigation, route }: Props) {
               <View style={styles.timelineStep}>
                 <View style={styles.timelineMarker}>
                   <View style={styles.timelineCheck}>
-                    <AppIcon name="checkmark" size="sm" color="surface" />
+                    <AppIcon name="checkmark" size="sm" color="surface" decorative />
                   </View>
                 </View>
                 <View style={styles.timelineStepContent}>

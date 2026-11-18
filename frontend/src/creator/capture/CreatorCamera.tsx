@@ -24,10 +24,10 @@ import Reanimated, {
   withTiming,
   withSequence,
   withDelay } from 'react-native-reanimated';
-import { FocusReticle } from '../camera/FocusReticle';
-import { PermissionState } from '../camera/PermissionState';
-import { useCameraEffectProcessor } from '../camera/useCameraEffectProcessor';
-import type { CameraEffectId } from '../camera/CameraEffectBar';
+import { FocusReticle } from './camera/FocusReticle';
+import { PermissionState } from './camera/PermissionState';
+import { useCameraEffectProcessor } from './camera/useCameraEffectProcessor';
+import type { CameraEffectId } from '../core/camera/cameraEffects';
 import type { CreatorInitialMedia, CreatorEntryIntent } from '../../navigation/types';
 import { useCreatorCapturePermissions } from './useCreatorCapturePermissions';
 import {
@@ -284,12 +284,19 @@ export default function CreatorCamera({
     toggleMultiCapture,
     handleRemoveCapture,
   } = review;
+  // capturePhoto({flashMode:'on'}) throws on a lens without flash
+  // hardware (vision-camera contract) — clamp the mode per device so a
+  // flash preference carried across a camera flip never asks the native
+  // side for an impossible flash. 'auto' stays: the OS resolves it to
+  // no-flash on hardware that lacks one. (Distinct from `captureFlash`,
+  // the white capture-completion overlay SharedValue.)
+  const effectiveFlash: FlashMode = flash === 'on' && device?.hasFlash === false ? 'off' : flash;
   const recording = useCameraRecording({
     cameraRef,
     cameraReady,
     photoOutput,
     videoOutput,
-    flash,
+    flash: effectiveFlash,
     timerOption,
     capturePermissions,
     haptic,
@@ -310,6 +317,7 @@ export default function CreatorCamera({
   });
   const {
     isRecording,
+    isCapturing,
     recordingElapsed,
     isMutedRecording,
     recordingProgress,
@@ -391,8 +399,9 @@ export default function CreatorCamera({
   const toggleFacing = useCallback(() => {
     // Swapping the device mid-take reconfigures the camera session under a
     // live recorder — refuse instead of corrupting the recording. Same for
-    // a photobooth strip mid-sequence.
-    if (isRecording || photoboothActive) return;
+    // a photobooth strip mid-sequence or a still capture in flight (the
+    // session reconfig would race the native capturePhoto await).
+    if (isRecording || photoboothActive || isCapturing) return;
     haptic.selection();
     setCameraReady(false);
     setCameraInitError(false);
@@ -406,7 +415,7 @@ export default function CreatorCamera({
     }
     setFacing((p) => (p === 'back' ? 'front' : 'back'));
     // device is reactive — useCameraDevice(facing) will resolve the new device
-  }, [haptic, reducedMotion, flipOpacity, isRecording, photoboothActive, setCameraReady, setCameraInitError]);
+  }, [haptic, reducedMotion, flipOpacity, isRecording, photoboothActive, isCapturing, setCameraReady, setCameraInitError]);
 
   const {
     doubleTapGesture,
@@ -551,6 +560,7 @@ export default function CreatorCamera({
         insets={insets}
         onFlip={toggleFacing}
         flash={flash}
+        flashAvailable={device.hasFlash || device.hasTorch}
         onCycleFlash={cycleFlash}
         onOpenTools={openToolsSheet}
       />
@@ -582,6 +592,7 @@ export default function CreatorCamera({
         onGallery={onGallery}
         onGalleryLongPress={handleGalleryLongPress}
         isRecording={isRecording}
+        isCapturing={isCapturing}
         recordLocked={recordLocked}
         handsFreeMode={handsFreeMode}
         lockZoneRef={lockZoneRef}

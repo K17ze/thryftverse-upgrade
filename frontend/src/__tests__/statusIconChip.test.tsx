@@ -4,7 +4,7 @@ import { describe, expect, it, vi } from 'vitest';
 import { LIGHT_COLORS } from '../constants/colors';
 import { IconSize } from '../theme/iconTokens';
 import { Radius, Space } from '../theme/designTokens';
-import { withAlpha } from '../components/poster/shared/colorUtils';
+import { withAlpha } from '../utils/color';
 
 vi.mock('../theme/ThemeContext', () => ({ useAppTheme: () => ({ colors: LIGHT_COLORS }) }));
 

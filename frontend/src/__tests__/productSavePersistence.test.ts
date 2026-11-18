@@ -1,9 +1,12 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { User } from '../domain';
 import { buildClosetBoards } from '../domain/closet';
+import { setAccountScope } from '../lib/accountScope';
+import { useOfflineQueue } from '../lib/offlineQueue';
 
 const api = vi.hoisted(() => ({
-  setSavedListItem: vi.fn(), listCollections: vi.fn(), getCollection: vi.fn(),
+  setSavedListItem: vi.fn(), fetchSavedList: vi.fn(), listCollections: vi.fn(), getCollection: vi.fn(),
+  fetchWishlistMembership: vi.fn(), writeWishlistMembership: vi.fn(),
   addListingToCollection: vi.fn(), removeListingFromCollection: vi.fn(),
   reorderCollectionItems: vi.fn(),
 }));
@@ -18,6 +21,9 @@ vi.mock('../services/collectionsApi', async (original) => ({
 vi.mock('../services/savedListsApi', async (original) => ({
   ...await original<typeof import('../services/savedListsApi')>(),
   setSavedListItem: api.setSavedListItem,
+  fetchSavedList: api.fetchSavedList,
+  fetchWishlistMembership: api.fetchWishlistMembership,
+  writeWishlistMembership: api.writeWishlistMembership,
 }));
 import { useStore } from '../store/useStore';
 
@@ -28,7 +34,18 @@ const user: User = {
 
 beforeEach(() => {
   vi.clearAllMocks();
-  useStore.setState({ currentUser: user, isAuthenticated: true, savedProducts: [] });
+  api.setSavedListItem.mockReset();
+  api.fetchSavedList.mockReset();
+  api.fetchSavedList.mockResolvedValue({ itemIds: [], items: [] });
+  api.fetchWishlistMembership.mockReset();
+  api.fetchWishlistMembership.mockImplementation(async (listingId: string) => ({ listingId, present: false, revision: '0' }));
+  api.writeWishlistMembership.mockReset();
+  api.writeWishlistMembership.mockImplementation(async (listingId: string, command: { present: boolean; expectedRevision: string }) => ({
+    item: { listingId, present: command.present, revision: String(BigInt(command.expectedRevision) + 1n) }, conflict: false,
+  }));
+  setAccountScope(user.id);
+  useOfflineQueue.setState({ queue: [] });
+  useStore.setState({ currentUser: user, isAuthenticated: true, wishlist: [], wishlistIntents: [], savedProducts: [] });
 });
 
 describe('collection refresh ownership', () => {
@@ -112,6 +129,125 @@ describe('collection refresh ownership', () => {
 });
 
 describe('confirmed Saved-list writes', () => {
+  it('confirms the changed item without discarding unrelated wishlist entries', async () => {
+    useStore.setState({ wishlist: ['earlier'] });
+    const change = useStore.getState().toggleWishlist('one');
+    expect(useStore.getState().wishlist).toEqual(['one', 'earlier']);
+    await expect(change).resolves.toEqual({ state: 'confirmed', present: true });
+    expect(useStore.getState().wishlistIntents).toEqual([]);
+    expect(useStore.getState().wishlist).toEqual(['one', 'earlier']);
+  });
+
+  it('serializes opposing taps and discards the older acknowledgement', async () => {
+    let finishAdd!: (value: { item: { listingId: string; present: boolean; revision: string }; conflict: boolean }) => void;
+    api.fetchWishlistMembership.mockResolvedValueOnce({ listingId: 'one', present: false, revision: '0' })
+      .mockResolvedValueOnce({ listingId: 'one', present: true, revision: '1' });
+    api.writeWishlistMembership.mockImplementationOnce(() => new Promise((resolve) => { finishAdd = resolve; }));
+    const added = useStore.getState().toggleWishlist('one');
+    await vi.waitFor(() => expect(finishAdd).toBeDefined());
+    const removed = useStore.getState().toggleWishlist('one');
+    expect(useStore.getState().wishlist).toEqual([]);
+    expect(api.writeWishlistMembership).toHaveBeenCalledTimes(1);
+    finishAdd({ item: { listingId: 'one', present: true, revision: '1' }, conflict: false });
+    await expect(added).resolves.toEqual({ state: 'superseded', present: true });
+    await expect(removed).resolves.toEqual({ state: 'confirmed', present: false });
+    expect(api.writeWishlistMembership).toHaveBeenNthCalledWith(2, 'one', { present: false, expectedRevision: '1' }, expect.anything());
+    expect(useStore.getState().wishlist).toEqual([]);
+  });
+
+  it('treats repeated double-tap likes as add-only', async () => {
+    const added = useStore.getState().setWishlisted('one', true);
+    await expect(useStore.getState().setWishlisted('one', true)).resolves.toEqual({ state: 'superseded', present: true });
+    await expect(added).resolves.toEqual({ state: 'confirmed', present: true });
+    expect(api.writeWishlistMembership).toHaveBeenCalledTimes(1);
+    expect(useStore.getState().wishlist).toEqual(['one']);
+  });
+
+  it('keeps the latest optimistic intent when a list read started before the tap', async () => {
+    let finishWishlist!: (result: { itemIds: string[]; items: [] }) => void;
+    api.fetchSavedList.mockImplementationOnce(() => new Promise((resolve) => { finishWishlist = resolve; }));
+    const hydration = useStore.getState().hydrateWishlist();
+    await vi.waitFor(() => expect(finishWishlist).toBeDefined());
+    const change = useStore.getState().toggleWishlist('one');
+    expect(api.writeWishlistMembership).not.toHaveBeenCalled();
+    finishWishlist({ itemIds: ['server-only'], items: [] });
+    await hydration;
+    expect(useStore.getState().wishlist).toEqual(['one', 'server-only']);
+    await expect(change).resolves.toMatchObject({ state: 'confirmed' });
+  });
+
+  it('does not re-add a remotely removed cached heart or replay an old queue verb', async () => {
+    useStore.setState({ wishlist: ['cached'] });
+    useOfflineQueue.setState({ queue: [{
+      id: 'legacy', ownerId: user.id, url: 'https://api.test/users/me/wishlist',
+      options: { method: 'POST', body: JSON.stringify({ listingId: 'cached', action: 'add' }) },
+      timestamp: 1, retryCount: 0,
+    }] });
+    await useStore.getState().hydrateWishlist();
+    expect(useStore.getState().wishlist).toEqual([]);
+    expect(api.writeWishlistMembership).not.toHaveBeenCalled();
+    expect(api.setSavedListItem).not.toHaveBeenCalled();
+  });
+
+  it('persists the original precondition across a lost response and confirms matching conflict state', async () => {
+    api.writeWishlistMembership.mockRejectedValueOnce(new Error('connection dropped'))
+      .mockResolvedValueOnce({ item: { listingId: 'one', present: true, revision: '1' }, conflict: true });
+    await expect(useStore.getState().toggleWishlist('one')).resolves.toEqual({ state: 'pending', present: true });
+    expect(useStore.getState().wishlistIntents[0]).toMatchObject({ listingId: 'one', present: true, expectedRevision: '0' });
+    await useStore.getState().syncWishlistChanges();
+    expect(api.fetchWishlistMembership).toHaveBeenCalledTimes(1);
+    expect(api.writeWishlistMembership).toHaveBeenNthCalledWith(2, 'one', { present: true, expectedRevision: '0' }, expect.anything());
+    expect(useStore.getState().wishlistIntents).toEqual([]);
+  });
+
+  it('keeps a conflicting change for explicit review and reconnect does not overwrite it', async () => {
+    api.writeWishlistMembership.mockResolvedValueOnce({ item: { listingId: 'one', present: false, revision: '2' }, conflict: true });
+    await expect(useStore.getState().toggleWishlist('one')).resolves.toEqual({ state: 'conflict', present: true });
+    expect(useStore.getState().wishlist).toEqual([]);
+    expect(useStore.getState().wishlistIntents[0]).toMatchObject({ conflict: true });
+    await useStore.getState().syncWishlistChanges();
+    expect(api.writeWishlistMembership).toHaveBeenCalledTimes(1);
+
+    api.fetchWishlistMembership.mockResolvedValueOnce({ listingId: 'one', present: false, revision: '2' });
+    await useStore.getState().syncWishlistChanges(true);
+    expect(api.writeWishlistMembership).toHaveBeenNthCalledWith(2, 'one', { present: true, expectedRevision: '2' }, expect.anything());
+    expect(useStore.getState().wishlist).toEqual(['one']);
+    expect(useStore.getState().wishlistIntents).toEqual([]);
+  });
+
+  it('keeps the current server membership when the user discards a conflict', async () => {
+    api.writeWishlistMembership.mockResolvedValueOnce({ item: { listingId: 'one', present: false, revision: '2' }, conflict: true });
+    await expect(useStore.getState().toggleWishlist('one')).resolves.toMatchObject({ state: 'conflict' });
+    useStore.getState().dismissWishlistConflicts();
+    expect(useStore.getState().wishlist).toEqual([]);
+    expect(useStore.getState().wishlistIntents).toEqual([]);
+    expect(api.writeWishlistMembership).toHaveBeenCalledTimes(1);
+  });
+
+  it('replaces an unsent offline intent with the latest tap', async () => {
+    api.fetchWishlistMembership.mockRejectedValueOnce(new Error('offline')).mockRejectedValueOnce(new Error('offline'));
+    await useStore.getState().toggleWishlist('one');
+    await useStore.getState().toggleWishlist('one');
+    expect(useStore.getState().wishlistIntents).toHaveLength(1);
+    expect(useStore.getState().wishlistIntents[0]).toMatchObject({ listingId: 'one', present: false });
+    await useStore.getState().syncWishlistChanges();
+    expect(api.writeWishlistMembership).toHaveBeenCalledExactlyOnceWith('one', { present: false, expectedRevision: '0' }, expect.anything());
+  });
+
+  it('does not publish an old acknowledgement or stall the new account', async () => {
+    let finishOld!: (value: { item: { listingId: string; present: boolean; revision: string }; conflict: boolean }) => void;
+    api.writeWishlistMembership.mockImplementationOnce(() => new Promise((resolve) => { finishOld = resolve; }));
+    const oldChange = useStore.getState().toggleWishlist('old');
+    await vi.waitFor(() => expect(finishOld).toBeDefined());
+    setAccountScope('other');
+    useStore.setState({ currentUser: { ...user, id: 'other' }, wishlist: [], wishlistIntents: [] });
+    await expect(useStore.getState().toggleWishlist('new')).resolves.toMatchObject({ state: 'confirmed' });
+    finishOld({ item: { listingId: 'old', present: true, revision: '1' }, conflict: false });
+    await expect(oldChange).resolves.toMatchObject({ state: 'superseded' });
+    expect(useStore.getState().wishlist).toEqual(['new']);
+    expect(useStore.getState().wishlistIntents).toEqual([]);
+  });
+
   it('serializes different item saves and publishes only confirmed server state', async () => {
     let finish!: (ids: string[]) => void;
     api.setSavedListItem.mockImplementationOnce(() => new Promise<string[]>((resolve) => { finish = resolve; }))

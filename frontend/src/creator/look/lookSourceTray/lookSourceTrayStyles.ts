@@ -36,8 +36,6 @@ export const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     gap: Space.sm },
-  peekBarPressed: {
-    opacity: 0.6 },
   peekLabel: {
     fontFamily: Typography.family.medium,
     fontSize: TypographyV2.meta.size },
@@ -58,8 +56,6 @@ export const styles = StyleSheet.create({
     paddingHorizontal: Space.sm,
     height: 44,
     position: 'relative' },
-  tabBtnPressed: {
-    opacity: 0.6 },
   tabLabel: {
     fontFamily: Typography.family.medium,
     fontSize: TypographyV2.meta.size },

@@ -13,6 +13,7 @@ import {
   toPostageOptionFromQuote,
   type CheckoutPostageOption,
 } from '../../utils/checkoutFlow';
+import { namespaceT } from '../../i18n/i18n';
 
 // The store's SavedAddress/SavedPaymentMethod shapes are not exported —
 // structural mirrors of the fields these actions read or write.
@@ -163,7 +164,10 @@ export function useCheckoutSelectionActions({
           if (createdOrderIdRef.current) {
             const cancelled = await cancelStaleOrder();
             if (!cancelled) {
-              showInfo('Cannot change selection', 'The existing order is still active.');
+              showInfo(
+                namespaceT('commerce')('checkout.error.cannotChangeSelectionTitle'),
+                namespaceT('commerce')('checkout.error.cannotChangeSelectionBody')
+              );
               return;
             }
           }
@@ -178,7 +182,7 @@ export function useCheckoutSelectionActions({
         }
       }
     } catch {
-      setPaymentError('Payment methods could not be refreshed after adding card.');
+      setPaymentError(namespaceT('commerce')('checkout.paymentRefreshAfterAddError'));
     }
   }, [userId, savedPaymentMethodId, cancelStaleOrder, savePaymentMethod, setBackendPaymentMethods, setPaymentError, showInfo]);
 
@@ -187,7 +191,10 @@ export function useCheckoutSelectionActions({
     haptics.tap();
     setHasAttemptedPay(false);
     if (!allowCardPayments && hasCapabilities) {
-      showError('Cards unavailable', 'Cards are unavailable for your region.');
+      showError(
+        namespaceT('commerce')('checkout.error.cardsUnavailableTitle'),
+        namespaceT('commerce')('checkout.error.cardsUnavailableBody')
+      );
       navigation.navigate('Payments');
       return;
     }
@@ -239,13 +246,21 @@ export function useCheckoutSelectionActions({
       }
       const currentQuote = latestQuotesRef.current.find(candidate => candidate.quoteId === quote.quoteId);
       if (!currentQuote) {
-        showInfo('Delivery options changed', 'Choose one of the refreshed options.');
+        showInfo(
+          namespaceT('commerce')('checkout.error.deliveryChangedTitle'),
+          namespaceT('commerce')('checkout.error.deliveryChangedBody')
+        );
         return;
       }
       setPostageOption(toPostageOptionFromQuote(currentQuote));
       setDeliverySelectorVisible(false);
     } catch {
-      if (mountedRef.current) showError('Could not change delivery', 'Your current choice was kept. Try again.');
+      if (mountedRef.current) {
+        showError(
+          namespaceT('commerce')('checkout.error.deliveryChangeFailedTitle'),
+          namespaceT('commerce')('checkout.error.deliveryChangeFailedBody')
+        );
+      }
     } finally {
       deliveryPendingRef.current = false;
       if (mountedRef.current) setIsSelectingDelivery(false);

@@ -4,6 +4,7 @@ import {
   tradeConfirmationHold,
   evaluateTradeSubmit,
   isTradeSubmitEnabled,
+  isEligibilityEvidenceCurrent,
 } from '../utils/tradeFlow';
 
 const ELIGIBLE = { ok: true };
@@ -118,5 +119,34 @@ describe('confirmation hold uses the same token and unit bands as web', () => {
   });
   it('does not treat unavailable supply or a non-finite token amount as a fabricated band', () => {
     expect(tradeConfirmationHold({ side: 'buy', reservedIze: NaN, units: 1, totalUnits: 0 }).requireHold).toBe(false);
+  });
+});
+
+describe('server eligibility evidence scope and expiry', () => {
+  const result = { expiresAt: '2026-11-11T12:00:00.000Z' };
+  const now = Date.parse('2026-11-11T11:59:00.000Z');
+  const scopeA = {};
+
+  it('accepts current unexpired evidence for the matching account and asset scope', () => {
+    expect(isEligibilityEvidenceCurrent(result, scopeA, scopeA, now)).toBe(true);
+  });
+
+  it('rejects evidence from another account for the same asset', () => {
+    expect(isEligibilityEvidenceCurrent(result, scopeA, {}, now)).toBe(false);
+  });
+
+  it('rejects evidence reused after an A to B to A scope transition', () => {
+    // Each committed route transition gets a new opaque scope token, so
+    // returning to A cannot reuse evidence captured before the detour.
+    const priorA = {};
+    const currentA = {};
+    expect(isEligibilityEvidenceCurrent(result, priorA, currentA, now)).toBe(false);
+  });
+
+  it('rejects expired, malformed, or unscoped evidence', () => {
+    const scope = {};
+    expect(isEligibilityEvidenceCurrent(result, scope, scope, Date.parse(result.expiresAt))).toBe(false);
+    expect(isEligibilityEvidenceCurrent({ expiresAt: 'invalid' }, scope, scope, now)).toBe(false);
+    expect(isEligibilityEvidenceCurrent(result, null, scope, now)).toBe(false);
   });
 });

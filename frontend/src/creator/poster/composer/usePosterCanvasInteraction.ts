@@ -12,9 +12,10 @@ import { Keyboard } from 'react-native';
 
 import { Space } from '../../../theme/designTokens';
 import type { CreatorPage } from '../../core/projectStore/composition';
-import { LAYER_MENU_BAR_HEIGHT, type LayerFloatingMenuAction } from '../../surfaces/LayerFloatingMenu';
+import { LAYER_MENU_BAR_HEIGHT, type LayerFloatingMenuAction } from '../../controls/LayerFloatingMenu';
 import type { useHaptic } from '../../../hooks/useHaptic';
 import { buildLayerFloatingMenuActions } from './layerFloatingMenuActions';
+import { useAppTranslation } from '../../../i18n/useAppTranslation';
 
 // ── Types ────────────────────────────────────────────────────────────
 
@@ -76,6 +77,7 @@ export function usePosterCanvasInteraction({
   removeLayer,
   haptic,
 }: UsePosterCanvasInteractionInput) {
+  const { t } = useAppTranslation('creator');
   const handleCanvasPress = useCallback(() => {
     Keyboard.dismiss();
     if (multiSelectMode) {
@@ -132,8 +134,9 @@ export function usePosterCanvasInteraction({
       toggleLayerLock,
       removeLayer,
       haptic,
+      t,
     });
-  }, [selectedLayerId, selectedLayer, reorderLayer, duplicateLayer, removeLayer, toggleLayerLock, haptic]);
+  }, [selectedLayerId, selectedLayer, reorderLayer, duplicateLayer, removeLayer, toggleLayerLock, haptic, t]);
 
   return {
     handleCanvasPress,

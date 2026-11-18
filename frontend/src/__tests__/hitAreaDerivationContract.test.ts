@@ -244,7 +244,14 @@ describe('touch area is derived from the box a control draws', () => {
 
   it('no hand-authored equal-sided slop survives outside the register', () => {
     const equal = byKind('equal-literal');
-    expect(equal.length).toBeLessThanOrEqual(OPEN_CLASS_CEILINGS['equal-literal']);
+    const ceiling = OPEN_CLASS_CEILINGS['equal-literal'];
+    // When the ceiling is exceeded, name the sites. "16 > 9" tells the next person a
+    // number moved; it does not tell them which ones to read.
+    const offenders = equal.map((s) => `${s.file}:${s.line} ${s.raw}`);
+    expect(
+      offenders.length,
+      `hand-authored equal-sided slop sites (${offenders.length}, ceiling ${ceiling}):\n${offenders.join('\n')}`,
+    ).toBeLessThanOrEqual(ceiling);
   });
 
   it('the open classes are recorded, and none of them grew', () => {

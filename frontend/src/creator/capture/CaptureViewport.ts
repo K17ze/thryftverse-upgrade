@@ -6,10 +6,12 @@
 // coordinates without a measured viewport rect.
 //
 // This module provides:
-//   - `CaptureViewport` type: the measured view rect + authored aspect ratio
 //   - `useCaptureViewport` hook: measures the camera preview area via onLayout
 //     and derives the available viewport after safe-area + chrome subtraction
 //   - Helpers for converting tap points within the viewport
+//   - Re-exports the `CaptureViewport`/`Rect` vocabulary, which lives in
+//     `creator/shared/captureViewport` because look/poster/studio entry
+//     transitions consume the same measured-viewport contract.
 //
 // VisionCamera v5 coordinate conversion:
 //   The Camera/PreviewView exposes `convertViewPointToCameraPoint(...)` and
@@ -24,32 +26,9 @@
 
 import { useCallback, useState } from 'react';
 import type { LayoutChangeEvent } from 'react-native';
+import type { CaptureViewport, Rect } from '../shared/captureViewport';
 
-// ── Types ──────────────────────────────────────────────────────────────
-
-/** A screen-space rectangle measured from the live view. */
-export interface Rect {
-  x: number;
-  y: number;
-  width: number;
-  height: number;
-}
-
-/**
- * The measured capture viewport.
- *
- * `viewRect` is the on-screen rectangle of the guide area (after safe-area
- * and chrome subtraction). `authoredAspectRatio` is the target aspect ratio
- * for the current capture mode (e.g. 9:16 for poster, 4:5 for look) — when
- * set, the guide frame is inset within `viewRect` to match that ratio so
- * the brackets describe the actual capture crop, not the available space.
- */
-export interface CaptureViewport {
-  /** Measured on-screen rect of the guide area (screen coordinates). */
-  viewRect: Rect;
-  /** Target aspect ratio (width / height) for the capture mode, if any. */
-  authoredAspectRatio?: number;
-}
+export type { CaptureViewport, Rect };
 
 // ── Aspect-ratio helpers ───────────────────────────────────────────────
 

@@ -10,7 +10,7 @@
  *   1. every ground declares the caption ink its own luminance requires,
  *   2. that caption clears WCAG 2.2 AA body contrast (4.5:1) on every stop,
  *   3. a finish stays inside the colour family it declares,
- *   4. the two deprecated warm accents stay out of it,
+ *   4. the two sealed legacy warm accents stay out of it,
  *   5. every name is real copy in all thirteen locales,
  *   6. it is used by creator surfaces and never as app chrome.
  */
@@ -24,13 +24,14 @@ import {
   FAMILY_HUES,
   finishCaptionColor,
   finishCaptionMatchesLuminance,
-} from '../creator/palette/finishPalette';
+} from '../creator/look/finishPalette';
 
 const WALK_TIMEOUT_MS = 60_000;
 const LOCALES = ['en', 'es', 'fr', 'de', 'pt', 'hi', 'ar', 'ja', 'ko', 'zh', 'ru', 'tr', 'id'];
 
-/** constants/colors.ts marks both `@deprecated`; AGENTS.md §4 keeps them out of creator surfaces. */
-const DEPRECATED_WARM_ACCENTS = ['#8A6A3F', '#C9A46A'];
+/** Sealed legacy premium accents — closed consumer set, see paletteRoleContract
+ *  (GAP-STD-02). AGENTS.md §4 and the finish-palette header keep them out of canvas grounds. */
+const SEALED_LEGACY_WARM_ACCENTS = ['#8A6A3F', '#C9A46A'];
 const AA_BODY_RATIO = 4.5;
 /** Below this a colour is treated as having no hue at all. */
 const ACHROMATIC_SATURATION = 0.06;
@@ -144,12 +145,12 @@ describe('creator finish palette contract', () => {
     }
   });
 
-  it('adds no deprecated warm accent', () => {
+  it('adds no sealed legacy warm accent', () => {
     for (const entry of allEntries) {
       for (const stop of entry.stops) {
         expect(
-          DEPRECATED_WARM_ACCENTS.some((accent) => accent.toLowerCase() === stop.toLowerCase()),
-          `${entry.id} reintroduces the deprecated accent ${stop}`,
+          SEALED_LEGACY_WARM_ACCENTS.some((accent) => accent.toLowerCase() === stop.toLowerCase()),
+          `${entry.id} reintroduces the sealed legacy accent ${stop}`,
         ).toBe(false);
       }
     }

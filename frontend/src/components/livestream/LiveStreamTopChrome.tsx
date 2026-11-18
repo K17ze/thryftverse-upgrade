@@ -73,7 +73,7 @@ export function LiveStreamTopChrome({
                 {sellerIdentity.name}
               </Text>
               {sellerIdentity.verified ? (
-                <AppIcon name="verified" size={IconSize.micro} color="scrimTextPrimary" accessible={false} />
+                <AppIcon name="verified" size={IconSize.sm} color="scrimTextPrimary" accessible={false} />
               ) : null}
             </View>
             {canFollow ? (

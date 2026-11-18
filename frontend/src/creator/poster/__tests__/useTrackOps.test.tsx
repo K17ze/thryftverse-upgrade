@@ -152,4 +152,35 @@ describe('useTrackOps.handleReorder', () => {
     expect(reorderPages).not.toHaveBeenCalled();
     expect(seek).not.toHaveBeenCalled();
   });
+
+  it('keeps the active page and transition sheet unchanged during inline text editing', () => {
+    const document = makeDoc([makePage('p1', 'm1'), makePage('p2', 'm2')]);
+    const setActivePageIndex = vi.fn();
+    const selectLayer = vi.fn();
+    const openSheet = vi.fn();
+    const reorderPages = vi.fn();
+    const { api, unmount } = renderTrackOps({
+      document,
+      clipPageIndices: [0, 1],
+      playbackClock: { seek: vi.fn() } as unknown as PlaybackClock,
+      commitDocument: vi.fn(),
+      reorderPages,
+      haptic: { light: vi.fn(), medium: vi.fn(), error: vi.fn() } as never,
+      activePageIndex: 0,
+      selectLayer,
+      setActivePageIndex,
+      openSheet,
+      editingTextLayerId: 'text-1',
+    });
+
+    act(() => {
+      api.current.handleTimelineTransitionTap(1);
+      api.current.handleReorder({ type: 'reorder', fromIndex: 0, toIndex: 1 });
+    });
+    unmount();
+    expect(selectLayer).not.toHaveBeenCalled();
+    expect(setActivePageIndex).not.toHaveBeenCalled();
+    expect(openSheet).not.toHaveBeenCalled();
+    expect(reorderPages).not.toHaveBeenCalled();
+  });
 });

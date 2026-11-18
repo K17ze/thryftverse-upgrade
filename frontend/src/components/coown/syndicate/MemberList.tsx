@@ -8,6 +8,7 @@ import type { MarketCoOwnAsset, Syndicate } from '../../../services/marketApi';
 import { sharePctOfPool } from './syndicateDomain';
 import { readerLocale } from '../../../utils/readerLocale';
 import { formatRatePercent } from '../../../utils/currency';
+import { useAppTranslation } from '../../../i18n/useAppTranslation';
 
 /** Pool members — avatar, name, commitment and share of the pooled buy.
  * Organizer first, then by contribution size. */
@@ -23,6 +24,7 @@ export function MemberList({
   formatGbp: (valueGbp: number) => string;
 }) {
   const { colors } = useAppTheme();
+  const { t } = useAppTranslation('coOwn');
   const sorted = [...syndicate.members].sort(
     (a, b) =>
       (a.role === 'organizer' ? 0 : 1) - (b.role === 'organizer' ? 0 : 1) ||
@@ -32,7 +34,7 @@ export function MemberList({
   if (sorted.length === 0) {
     return (
       <Text style={[styles.empty, { color: colors.textSecondary }]}>
-        No members yet — the first contribution opens the pool.
+        {t('pools.members.empty')}
       </Text>
     );
   }
@@ -57,17 +59,17 @@ export function MemberList({
             )}
             <View style={styles.identity}>
               <Text style={[styles.name, { color: colors.textPrimary }]} numberOfLines={1}>
-                {isYou ? 'You' : (m.displayName ?? `@${m.username}`)}
-                {m.role === 'organizer' ? <Text style={[styles.role, { color: colors.textMuted }]}> · Organizer</Text> : null}
+                {isYou ? t('pools.members.you') : (m.displayName ?? `@${m.username}`)}
+                {m.role === 'organizer' ? <Text style={[styles.role, { color: colors.textMuted }]}>{t('pools.members.organizer')}</Text> : null}
               </Text>
               <Text style={[styles.meta, { color: colors.textMuted }]} numberOfLines={1}>
-                @{m.username} · joined {formatJoined(m.joinedAt)}
+                {t('pools.members.joinedMeta', { user: m.username, date: formatJoined(m.joinedAt) })}
               </Text>
             </View>
             <View style={styles.commitment}>
               <Text style={[styles.amount, { color: colors.textPrimary }]}>{formatGbp(m.contributionGbp)}</Text>
               <Text style={[styles.share, { color: colors.textMuted }]}>
-                {formatRatePercent(sharePctOfPool(m.contributionGbp, syndicate, asset) / 100, 1)} of pool
+                {t('pools.members.shareOfPool', { pct: formatRatePercent(sharePctOfPool(m.contributionGbp, syndicate, asset) / 100, 1) })}
               </Text>
             </View>
           </View>

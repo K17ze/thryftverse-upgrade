@@ -3,7 +3,6 @@ import {
   View,
   Text,
   StyleSheet,
-  Pressable,
   ScrollView,
   useWindowDimensions,
   Image as RNImage,
@@ -12,6 +11,8 @@ import { Image } from 'expo-image';
 import { AppIcon } from '../../components/common/AppIcon';
 import * as ImagePicker from 'expo-image-picker';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { useNavigation } from '@react-navigation/native';
+import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import {
   Typography,
   Radius,
@@ -24,17 +25,21 @@ import {
 } from '../../theme/designTokens';
 import { TypographyV2 } from '../../theme/typography.v2';
 import { useAppTheme } from '../../theme/ThemeContext';
+// The palette names the media stage colour so components do not carry their own '#000'
+// (constants/colors.ts:388-391). A themed stage would read as a coloured frame around media.
+import { MEDIA_STAGE_SURFACE } from '../../constants/colors';
 import type { CreatorInitialMedia, CreatorEntryIntent } from '../../navigation/types';
+import type { RootStackParamList } from '../../navigation/types';
 import CreatorCamera from '../capture/CreatorCamera';
-import type { CaptureViewport } from '../capture/CaptureViewport';
-import { PressScale, SheetContainer } from '../shared/CreatorAnimations';
+import type { CaptureViewport } from '../shared/captureViewport';
+import { SheetContainer } from '../shared/CreatorAnimations';
 import { MediaBrowserSheet, type SelectedAsset } from '../tools/MediaBrowser';
 import { CreatorDraftService, type DraftMeta } from '../core/projectStore/drafts';
 import { useHaptic } from '../../hooks/useHaptic';
-import { CreatorModeSwitch, type CreatorCaptureMode } from '../capture/CreatorModeSwitch';
-import { localizeEntryMedia } from './context/entryMediaLocalize';
+import { CreatorModeSwitch, type CreatorCaptureMode } from './CreatorModeSwitch';
+import { localizeEntryMedia } from '../core/session/entryMediaLocalize';
 import { bandFor } from '../shared/creatorBands';
-import { useCreator } from './CreatorContext';
+import { useCreatorSelector } from '../core/session/CreatorContext';
 import { CreatorDocumentSchema } from '../core/projectStore/composition';
 import {
   fetchCreatorDocument,
@@ -44,24 +49,30 @@ import {
 } from '../../services/creatorDocumentsApi';
 import { acceptInvitation } from '../../services/creatorPublicationsApi';
 import { useStore } from '../../store/useStore';
+import { AnimatedPressable } from '../../components/AnimatedPressable';
+import { useAppTranslation } from '../../i18n/useAppTranslation';
+import { namespaceT } from '../../i18n/i18n';
 
 // ── Relative time formatter for draft "Last edited" timestamps ────────
 // Compact, human wording. Falls back to a localized date for old entries.
+// Resolves copy through the creator namespace at call time — this runs
+// during render, never at module scope.
 function formatRelativeTime(iso: string): string {
+  const t = namespaceT('creator');
   const then = new Date(iso).getTime();
   if (!Number.isFinite(then)) return '';
   const now = Date.now();
   const diffMs = now - then;
   const sec = Math.round(diffMs / 1000);
-  if (sec < 60) return 'just now';
+  if (sec < 60) return t('entry.timeJustNow');
   const min = Math.round(sec / 60);
-  if (min < 60) return `${min}m ago`;
+  if (min < 60) return t('entry.timeMinutesAgo', { count: min });
   const hr = Math.round(min / 60);
-  if (hr < 24) return `${hr}h ago`;
+  if (hr < 24) return t('entry.timeHoursAgo', { count: hr });
   const day = Math.round(hr / 24);
-  if (day < 7) return `${day}d ago`;
+  if (day < 7) return t('entry.timeDaysAgo', { count: day });
   const wk = Math.round(day / 7);
-  if (wk < 5) return `${wk}w ago`;
+  if (wk < 5) return t('entry.timeWeeksAgo', { count: wk });
   return new Date(iso).toLocaleDateString();
 }
 
@@ -106,7 +117,7 @@ export interface CreatorEntryScreenProps {
    * props for contract parity but the entry screen no longer hosts the
    * template browser — it lives in the composer chrome.
    */
-  onApplyTemplate?: (template: import('./templates').CreatorTemplate) => void;
+  onApplyTemplate?: (template: import('../core/templates').CreatorTemplate) => void;
   /**
    * Optional: resume a draft from the Drafts affordance in the camera top
    * bar. When not provided, the Drafts button is hidden (truthful UI — no
@@ -139,27 +150,42 @@ export function CreatorEntryScreen({
   onVisualSearchCapture,
   onViewportChange,
 }: CreatorEntryScreenProps) {
+  const navigation = useNavigation<NativeStackNavigationProp<RootStackParamList>>();
+  const { t } = useAppTranslation('creator');
   const insets = useSafeAreaInsets();
   const { height: screenHeight } = useWindowDimensions();
   const isPoster = documentType === 'poster';
   const haptic = useHaptic();
   const { colors } = useAppTheme();
-  const { setDocument } = useCreator();
+  // Slice subscription: the entry screen only needs the document setter —
+  // document edits, selection and autosave churn must not re-render it.
+  const setDocument = useCreatorSelector((value) => value.setDocument);
   const currentUser = useStore((state) => state.currentUser);
 
   // ── In-camera mode switcher (Look / Poster / Search) ──
   // The camera is the root creator state; the mode switcher lets the user
   // reframe the capture intent without leaving the viewfinder. Initialized
   // from the documentType prop so the default mode matches the entry intent.
-  const [mode, setMode] = useState<CreatorCameraMode>(documentType);
+  // Canonical modes belong to the parent document type. Deriving them here
+  // keeps the visible selector and capture callbacks in sync in the same render
+  // as a type change. Search is the only local, transient mode.
+  const [visualSearchForType, setVisualSearchForType] = useState<CreatorEntryScreenProps['documentType'] | null>(null);
+  // Invalidate Search as soon as the canonical owner changes. Updating this
+  // component's state during render makes React retry before committing, so no
+  // stale mode is painted and it cannot reactivate on a later type roundtrip.
+  if (visualSearchForType !== null && visualSearchForType !== documentType) {
+    setVisualSearchForType(null);
+  }
+  const mode: CreatorCameraMode = visualSearchForType === documentType ? 'visual-search' : documentType;
 
   const handleModeChange = useCallback(
     (nextMode: CreatorCaptureMode) => {
       if (nextMode === mode) return;
       if (nextMode === 'visual-search') {
-        setMode(nextMode);
+        setVisualSearchForType(documentType);
         return;
       }
+      setVisualSearchForType(null);
       if (nextMode !== documentType) {
         // Look and Poster are separate canonical composers. Switch the owner
         // before capture so the selected mode can never publish into the wrong
@@ -167,7 +193,6 @@ export function CreatorEntryScreen({
         onDocumentTypeChange(nextMode);
         return;
       }
-      setMode(nextMode);
     },
     [documentType, mode, onDocumentTypeChange],
   );
@@ -181,6 +206,13 @@ export function CreatorEntryScreen({
   const [canonicalDrafts, setCanonicalDrafts] = useState<CreatorDocumentListItem[]>([]);
   const [invitations, setInvitations] = useState<CreatorDocumentListItem[]>([]);
   const [openingCanonicalId, setOpeningCanonicalId] = useState<string | null>(null);
+  const [canonicalDraftsLoading, setCanonicalDraftsLoading] = useState(true);
+  const [canonicalDraftsError, setCanonicalDraftsError] = useState(false);
+  const [openCanonicalError, setOpenCanonicalError] = useState(false);
+  const canonicalRequestId = useRef(0);
+  const canonicalOpenRequestId = useRef(0);
+  const documentTypeRef = useRef(documentType);
+  documentTypeRef.current = documentType;
   const mountedRef = useRef(true);
 
   useEffect(() => {
@@ -207,32 +239,58 @@ export function CreatorEntryScreen({
     };
   }, [documentType, onOpenDraft]);
 
-  useEffect(() => {
-    let cancelled = false;
-    Promise.all([listCreatorDocuments(), listCreatorInvitations()])
-      .then(([documents, pending]) => {
-        if (cancelled) return;
-        setCanonicalDrafts(
-          documents.filter((item) => item.status === 'draft' && item.type === documentType),
-        );
-        setInvitations(pending.filter((item) => item.type === documentType));
-      })
-      .catch(() => {});
-    return () => {
-      cancelled = true;
-    };
+  const loadCanonicalDrafts = useCallback(async () => {
+    const requestId = ++canonicalRequestId.current;
+    setCanonicalDraftsLoading(true);
+    setCanonicalDraftsError(false);
+    try {
+      const [documents, pending] = await Promise.all([
+        listCreatorDocuments(),
+        listCreatorInvitations(),
+      ]);
+      if (!mountedRef.current || requestId !== canonicalRequestId.current) return;
+      setCanonicalDrafts(
+        documents.filter((item) => item.status === 'draft' && item.type === documentType),
+      );
+      setInvitations(pending.filter((item) => item.type === documentType));
+    } catch {
+      if (!mountedRef.current || requestId !== canonicalRequestId.current) return;
+      setCanonicalDraftsError(true);
+    } finally {
+      if (mountedRef.current && requestId === canonicalRequestId.current) {
+        setCanonicalDraftsLoading(false);
+      }
+    }
   }, [documentType]);
+
+  useEffect(() => {
+    setOpeningCanonicalId(null);
+    setOpenCanonicalError(false);
+    void loadCanonicalDrafts();
+    return () => {
+      canonicalRequestId.current += 1;
+      canonicalOpenRequestId.current += 1;
+    };
+  }, [loadCanonicalDrafts]);
 
   const openCanonicalDraft = useCallback(
     async (draft: CreatorDocumentListItem, invited: boolean) => {
       if (openingCanonicalId) return;
+      const requestId = ++canonicalOpenRequestId.current;
       setOpeningCanonicalId(draft.id);
+      setOpenCanonicalError(false);
+      const isCurrentRequest = () =>
+        mountedRef.current &&
+        requestId === canonicalOpenRequestId.current &&
+        documentType === documentTypeRef.current;
       try {
         if (invited) {
           if (!currentUser?.id) throw new Error('Sign in to accept this invitation.');
           await acceptInvitation(draft.id, currentUser.id);
         }
+        if (!isCurrentRequest()) return;
         const result = await fetchCreatorDocument(draft.id);
+        if (!isCurrentRequest()) return;
         const parsed = CreatorDocumentSchema.parse(result.documentJson);
         setDocument({
           ...parsed,
@@ -246,11 +304,12 @@ export function CreatorEntryScreen({
       } catch {
         // Keep the draft discoverable and let the user retry without overwriting
         // their current in-memory project.
+        if (isCurrentRequest()) setOpenCanonicalError(true);
       } finally {
-        setOpeningCanonicalId(null);
+        if (isCurrentRequest()) setOpeningCanonicalId(null);
       }
     },
-    [openingCanonicalId, currentUser?.id, setDocument, onBlankStart],
+    [openingCanonicalId, documentType, currentUser?.id, setDocument, onBlankStart],
   );
 
   // ── Camera capture → typed media payload → enter editor ──
@@ -264,7 +323,28 @@ export function CreatorEntryScreen({
     (uri: string) => {
       if (mode === 'visual-search') {
         haptic.light();
-        onVisualSearchCapture?.(uri);
+        if (onVisualSearchCapture) {
+          onVisualSearchCapture(uri);
+          return;
+        }
+        // Search is an optional host capability. If this entry point is used
+        // without its route handler, keep the captured asset useful by
+        // seeding the editor instead of swallowing the shutter action.
+        RNImage.getSize(
+          uri,
+          (imgW: number, imgH: number) => onMediaSelected([{
+            id: `capture_${Date.now()}`,
+            uri,
+            kind: 'image',
+            width: imgW,
+            height: imgH,
+          }]),
+          () => onMediaSelected([{
+            id: `capture_${Date.now()}`,
+            uri,
+            kind: 'image',
+          }]),
+        );
         return;
       }
       RNImage.getSize(
@@ -298,9 +378,16 @@ export function CreatorEntryScreen({
   const handleCaptureBatch = useCallback(
     (captures: CreatorInitialMedia[], intent?: CreatorEntryIntent) => {
       if (captures.length === 0) return;
+      if (mode === 'visual-search') {
+        haptic.light();
+        if (onVisualSearchCapture) {
+          onVisualSearchCapture(captures[0].uri);
+          return;
+        }
+      }
       onMediaSelected(captures, intent);
     },
-    [onMediaSelected],
+    [mode, onMediaSelected, onVisualSearchCapture, haptic],
   );
 
   // ── Photos: MediaBrowserSheet confirm → typed media payload ──
@@ -313,8 +400,10 @@ export function CreatorEntryScreen({
       if (assets.length === 0) return;
       if (mode === 'visual-search') {
         haptic.light();
-        onVisualSearchCapture?.(assets[0].uri);
-        return;
+        if (onVisualSearchCapture) {
+          onVisualSearchCapture(assets[0].uri);
+          return;
+        }
       }
       // Gallery-picked assets are flagged `fitNatural` so the composer seeds
       // them at their natural aspect (letterboxed inside their cell/frame)
@@ -385,7 +474,8 @@ export function CreatorEntryScreen({
   );
 
   const hasDrafts = Boolean(
-    (onOpenDraft && drafts.length > 0) || canonicalDrafts.length > 0 || invitations.length > 0,
+    (onOpenDraft && drafts.length > 0) || canonicalDrafts.length > 0 || invitations.length > 0 ||
+      canonicalDraftsLoading || canonicalDraftsError,
   );
   const modeBand = bandFor('modeSwitch', {
     insetsBottom: insets.bottom,
@@ -425,7 +515,7 @@ export function CreatorEntryScreen({
         renderTopRightAccessory={
           mode === 'poster'
             ? () => (
-                <Pressable
+                <AnimatedPressable
                   // On-media grammar, like the rest of the camera chrome: the
                   // viewfinder is always dark, so the plate is a scrim over the
                   // image rather than a themed surface. `colors.surface` is
@@ -437,14 +527,14 @@ export function CreatorEntryScreen({
                     haptic.light();
                     onBlankStart();
                   }}
-                  accessibilityLabel="Create text poster"
-                  accessibilityHint="Starts a blank text poster"
+                  accessibilityLabel={t('entry.createTextPosterA11y')}
+                  accessibilityHint={t('entry.createTextPosterHint')}
                   accessibilityRole="button"
                 >
                   <Text style={[styles.textModeBtnLabel, { color: colors.scrimTextPrimary }]}>
                     Aa
                   </Text>
-                </Pressable>
+                </AnimatedPressable>
               )
             : undefined
         }
@@ -456,15 +546,15 @@ export function CreatorEntryScreen({
           controls default to transparent) — the top scrim provides legibility
           and the brand-color dot is the status signal. No glass plate. */}
       {hasDrafts && (
-        <Pressable
+        <AnimatedPressable
           style={[styles.draftsBtn, { top: insets.top + 8, left: 60 }]}
           hitSlop={HitSlop.around(Control.hit)}
           onPress={() => {
             haptic.light();
             setShowDrafts(true);
           }}
-          accessibilityLabel="Open drafts"
-          accessibilityHint="Shows your saved creator drafts"
+          accessibilityLabel={t('entry.openDraftsA11y')}
+          accessibilityHint={t('entry.openDraftsHint')}
           accessibilityRole="button"
         >
           <AppIcon name="documents-outline" size="standard" color="scrimTextPrimary" decorative />
@@ -482,7 +572,7 @@ export function CreatorEntryScreen({
               ]}
             />
           )}
-        </Pressable>
+        </AnimatedPressable>
       )}
 
       {/* ── Photos: MediaBrowserSheet (gallery) ──
@@ -495,7 +585,7 @@ export function CreatorEntryScreen({
         onClose={() => setShowPhotos(false)}
         onConfirm={handlePhotosConfirm}
         maxSelections={mode === 'visual-search' ? 1 : isPoster ? 10 : 6}
-        title="Select photos"
+        title={t('entry.selectPhotos')}
         showCameraTile={false}
         allowVideos
       />
@@ -503,17 +593,33 @@ export function CreatorEntryScreen({
       {/* ── Drafts sheet — simple list of resumable drafts ── */}
       <SheetContainer visible={showDrafts} onClose={() => setShowDrafts(false)} maxHeight={0.7}>
         <View style={styles.draftsSheetHeader}>
-          <Text style={styles.draftsSheetTitle}>Drafts</Text>
-          <Pressable
-            style={styles.draftsCloseBtn}
-            hitSlop={HitSlop.around(Control.hit)}
-            onPress={() => setShowDrafts(false)}
-            accessibilityLabel="Close drafts"
-            accessibilityHint="Closes the drafts view"
-            accessibilityRole="button"
-          >
-            <AppIcon concept="close" size="xl" color="textPrimary" decorative />
-          </Pressable>
+          <Text style={[styles.draftsSheetTitle, { color: colors.textPrimary }]}>{t('draftList.title')}</Text>
+          <View style={styles.draftsHeaderActions}>
+            <AnimatedPressable
+              style={styles.allDraftsBtn}
+              hitSlop={HitSlop.around(Control.hit)}
+              onPress={() => {
+                setShowDrafts(false);
+                haptic.light();
+                navigation.navigate('CreatorDraftList');
+              }}
+              accessibilityLabel={t('entry.allDraftsA11y')}
+              accessibilityHint={t('entry.allDraftsHint')}
+              accessibilityRole="button"
+            >
+              <Text style={[styles.allDraftsText, { color: colors.textPrimary }]}>{t('entry.allDrafts')}</Text>
+            </AnimatedPressable>
+            <AnimatedPressable
+              style={styles.draftsCloseBtn}
+              hitSlop={HitSlop.around(Control.hit)}
+              onPress={() => setShowDrafts(false)}
+              accessibilityLabel={t('entry.closeDraftsA11y')}
+              accessibilityHint={t('entry.closeDraftsHint')}
+              accessibilityRole="button"
+            >
+              <AppIcon concept="close" size="xl" color="textPrimary" decorative />
+            </AnimatedPressable>
+          </View>
         </View>
         <ScrollView
           style={styles.draftsList}
@@ -521,17 +627,17 @@ export function CreatorEntryScreen({
           showsVerticalScrollIndicator={false}
         >
           {drafts.length === 0 ? (
-            <Text style={[styles.draftsEmpty, { color: colors.scrimTextSecondary }]}>
-              No drafts yet
+            <Text style={[styles.draftsEmpty, { color: colors.textMuted }]}>
+              {t('entry.noDrafts')}
             </Text>
           ) : (
             <View style={styles.draftsGrid}>
               {drafts.map((draft) => (
-                <PressScale
+                <AnimatedPressable
                   key={draft.id}
                   style={styles.draftCard}
-                  accessibilityLabel={`Resume ${draft.title}`}
-                  accessibilityHint="Opens this draft in the composer"
+                  accessibilityLabel={t('entry.resumeDraftA11y', { title: draft.title })}
+                  accessibilityHint={t('entry.resumeDraftHint')}
                   onPress={() => handleOpenDraft(draft.id)}
                 >
                   {draft.thumbnailUri ? (
@@ -557,41 +663,85 @@ export function CreatorEntryScreen({
                     </View>
                   )}
                   <Text
-                    style={[styles.draftTitle, { color: colors.scrimTextPrimary }]}
+                    style={[styles.draftTitle, { color: colors.textPrimary }]}
                     numberOfLines={1}
                   >
                     {draft.title}
                   </Text>
                   {draft.updatedAt ? (
                     <Text
-                      style={[styles.draftTimestamp, { color: colors.scrimTextSecondary }]}
+                      style={[styles.draftTimestamp, { color: colors.textMuted }]}
                       numberOfLines={1}
                     >
                       {formatRelativeTime(draft.updatedAt)}
                     </Text>
                   ) : null}
-                </PressScale>
+                </AnimatedPressable>
               ))}
             </View>
           )}
+          {canonicalDraftsLoading ? (
+            <Text style={{ color: colors.textMuted, paddingTop: Space.md }} accessibilityRole="text">
+              {t('entry.loadingShared')}
+            </Text>
+          ) : canonicalDraftsError ? (
+            <View style={{ paddingTop: Space.md }}>
+              <Text style={{ color: colors.warningText, fontSize: TypographyV2.body.size }} accessibilityRole="alert">
+                {t('entry.sharedLoadError')}
+              </Text>
+              <AnimatedPressable
+                onPress={() => void loadCanonicalDrafts()}
+                style={{ minHeight: Control.row, justifyContent: 'center', alignSelf: 'flex-start', paddingRight: Space.md }}
+                accessibilityRole="button"
+                accessibilityLabel={t('entry.retrySharedA11y')}
+                accessibilityHint={t('entry.retrySharedHint')}
+              >
+                <Text style={{ color: colors.brand, fontFamily: TypographyV2.bodyStrong.fontFamily, fontSize: TypographyV2.bodyStrong.size }}>
+                  {t('entry.tryAgain')}
+                </Text>
+              </AnimatedPressable>
+            </View>
+          ) : null}
+          {openCanonicalError ? (
+            <View style={{ paddingVertical: Space.sm }}>
+              <Text
+                style={{ color: colors.warningText, fontSize: TypographyV2.body.size }}
+                accessibilityRole="alert"
+                accessibilityLiveRegion="polite"
+              >
+                {t('entry.openSharedError')}
+              </Text>
+              <AnimatedPressable
+                onPress={() => void loadCanonicalDrafts()}
+                style={{ minHeight: Control.row, justifyContent: 'center', alignSelf: 'flex-start', paddingRight: Space.md }}
+                accessibilityRole="button"
+                accessibilityLabel={t('entry.refreshSharedA11y')}
+                accessibilityHint={t('entry.refreshSharedHint')}
+              >
+                <Text style={{ color: colors.brand, fontFamily: TypographyV2.bodyStrong.fontFamily, fontSize: TypographyV2.bodyStrong.size }}>
+                  {t('entry.refreshList')}
+                </Text>
+              </AnimatedPressable>
+            </View>
+          ) : null}
           {invitations.length > 0 ? (
             <View style={{ marginTop: Space.lg }}>
               <Text
                 style={[
                   styles.draftsSheetTitle,
-                  { color: colors.scrimTextPrimary, marginBottom: Space.sm },
+                  { color: colors.textPrimary, marginBottom: Space.sm },
                 ]}
               >
-                Invitations to shared drafts
+                {t('entry.invitationsTitle')}
               </Text>
               {invitations.map((draft) => (
-                <Pressable
+                <AnimatedPressable
                   key={`invite:${draft.id}`}
                   disabled={openingCanonicalId === draft.id}
                   onPress={() => void openCanonicalDraft(draft, true)}
                   accessibilityRole="button"
-                  accessibilityLabel={`Accept invitation to ${String((draft.metadata && (draft.metadata as Record<string, unknown>).title) || draft.type)}`}
-                  accessibilityHint="Accepts the invitation and opens the shared project"
+                  accessibilityLabel={t('entry.acceptInviteA11y', { title: String((draft.metadata && (draft.metadata as Record<string, unknown>).title) || draft.type) })}
+                  accessibilityHint={t('entry.acceptInviteHint')}
                   style={{
                     minHeight: 52,
                     justifyContent: 'center',
@@ -599,16 +749,18 @@ export function CreatorEntryScreen({
                     borderBottomColor: colors.borderSubtle,
                   }}
                 >
-                  <Text style={{ color: colors.scrimTextPrimary, fontWeight: '600' }}>
+                  <Text style={{ color: colors.textPrimary, fontFamily: TypographyV2.bodyStrong.fontFamily, fontSize: TypographyV2.bodyStrong.size, lineHeight: TypographyV2.bodyStrong.lineHeight }}>
                     {openingCanonicalId === draft.id
-                      ? 'Opening…'
-                      : `${String((draft.metadata as Record<string, unknown> | undefined)?.title || `Untitled ${draft.type}`)} · Accept invitation`}
+                      ? t('entry.opening')
+                      : t('entry.inviteRowTitle', {
+                          title: String((draft.metadata as Record<string, unknown> | undefined)?.title || t('entry.untitledType', { type: t(`draftList.type${draft.type === 'poster' ? 'Poster' : draft.type === 'moodboard' ? 'Moodboard' : 'Look'}`) })),
+                        })}
                   </Text>
-                  <Text style={{ color: colors.scrimTextSecondary, fontSize: TypographyV2.meta.size, lineHeight: TypographyV2.meta.lineHeight }}>
-                    Can {draft.collaboratorRole === 'editor' ? 'edit' : 'view'} ·{' '}
-                    {String(draft.type)}
+                  <Text style={{ color: colors.textMuted, fontSize: TypographyV2.meta.size, lineHeight: TypographyV2.meta.lineHeight }}>
+                    {t('entry.canRole', { role: draft.collaboratorRole === 'editor' ? t('entry.roleEdit') : t('entry.roleView') })} ·{' '}
+                    {t(`draftList.type${draft.type === 'poster' ? 'Poster' : draft.type === 'moodboard' ? 'Moodboard' : 'Look'}`)}
                   </Text>
-                </Pressable>
+                </AnimatedPressable>
               ))}
             </View>
           ) : null}
@@ -617,19 +769,19 @@ export function CreatorEntryScreen({
               <Text
                 style={[
                   styles.draftsSheetTitle,
-                  { color: colors.scrimTextPrimary, marginBottom: Space.sm },
+                  { color: colors.textPrimary, marginBottom: Space.sm },
                 ]}
               >
-                Shared drafts
+                {t('entry.sharedDraftsTitle')}
               </Text>
               {canonicalDrafts.map((draft) => (
-                <Pressable
+                <AnimatedPressable
                   key={`canonical:${draft.id}`}
                   disabled={openingCanonicalId === draft.id}
                   onPress={() => void openCanonicalDraft(draft, false)}
                   accessibilityRole="button"
-                  accessibilityLabel={`Resume ${String((draft.metadata as Record<string, unknown> | undefined)?.title || draft.type)} draft`}
-                  accessibilityHint="Loads the latest latest saved version in the creator editor"
+                  accessibilityLabel={t('entry.resumeSharedA11y', { title: String((draft.metadata as Record<string, unknown> | undefined)?.title || draft.type) })}
+                  accessibilityHint={t('entry.resumeSharedHint')}
                   style={{
                     minHeight: 52,
                     justifyContent: 'center',
@@ -637,18 +789,18 @@ export function CreatorEntryScreen({
                     borderBottomColor: colors.borderSubtle,
                   }}
                 >
-                  <Text style={{ color: colors.scrimTextPrimary, fontWeight: '600' }}>
+                  <Text style={{ color: colors.textPrimary, fontFamily: TypographyV2.bodyStrong.fontFamily, fontSize: TypographyV2.bodyStrong.size, lineHeight: TypographyV2.bodyStrong.lineHeight }}>
                     {openingCanonicalId === draft.id
-                      ? 'Opening…'
+                      ? t('entry.opening')
                       : String(
                           (draft.metadata as Record<string, unknown> | undefined)?.title ||
-                            `Untitled ${draft.type}`,
+                            t('entry.untitledType', { type: t(`draftList.type${draft.type === 'poster' ? 'Poster' : draft.type === 'moodboard' ? 'Moodboard' : 'Look'}`) }),
                         )}
                   </Text>
-                  <Text style={{ color: colors.scrimTextSecondary, fontSize: TypographyV2.meta.size, lineHeight: TypographyV2.meta.lineHeight }}>
-                    {draft.collaboratorRole} · {formatRelativeTime(draft.serverUpdatedAt)}
+                  <Text style={{ color: colors.textMuted, fontSize: TypographyV2.meta.size, lineHeight: TypographyV2.meta.lineHeight }}>
+                    {t(`entry.role${draft.collaboratorRole === 'owner' ? 'Owner' : draft.collaboratorRole === 'editor' ? 'Editor' : 'Viewer'}`)} · {formatRelativeTime(draft.serverUpdatedAt)}
                   </Text>
-                </Pressable>
+                </AnimatedPressable>
               ))}
             </View>
           ) : null}
@@ -663,7 +815,7 @@ export function CreatorEntryScreen({
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: '#000',
+    backgroundColor: MEDIA_STAGE_SURFACE,
   },
 
   // Camera view — "Aa" text-mode button (Instagram "Create" pattern).
@@ -732,6 +884,21 @@ const styles = StyleSheet.create({
     paddingHorizontal: Space.lg,
     paddingTop: Space.sm,
     paddingBottom: Space.sm,
+  },
+  draftsHeaderActions: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: Space.xs,
+  },
+  allDraftsBtn: {
+    minHeight: Control.hit,
+    paddingHorizontal: Space.sm,
+    justifyContent: 'center',
+  },
+  allDraftsText: {
+    fontSize: TypographyV2.bodyStrong.size,
+    lineHeight: TypographyV2.bodyStrong.lineHeight,
+    fontFamily: TypographyV2.bodyStrong.fontFamily,
   },
   draftsSheetTitle: {
     fontSize: TypographyV2.screenTitle.size,

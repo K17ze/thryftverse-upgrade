@@ -4,7 +4,7 @@ import { describe, expect, it, vi } from 'vitest';
 import { createEmptyDocument, validateDocument, type CreatorLayer } from '../../core/projectStore/composition';
 import { baseLayer } from '../../core/projectStore/composition/baseLayer';
 import { useHistoryStack } from '../../core/projectStore/useHistoryStack';
-import { useLayerOps } from '../../studio/context/useLayerOps';
+import { useLayerOps } from '../../core/session/useLayerOps';
 import { useLookLayoutState } from './useLookLayoutState';
 
 vi.mock('../../../context/BackendDataContext', () => ({ useBackendData: () => ({ listings: [] }) }));

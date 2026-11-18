@@ -1,16 +1,10 @@
 import React from 'react';
-import { View, StyleSheet, Pressable, ActivityIndicator } from 'react-native';
-import Reanimated, {
-  useSharedValue,
-  useAnimatedStyle,
-  withTiming,
-  interpolate } from 'react-native-reanimated';
+import { View, StyleSheet, ActivityIndicator } from 'react-native';
 import { useAppTheme } from '../../../theme/ThemeContext';
 import { PressScale, Radius, Space, ZIndex } from '../../../theme/designTokens'
 import { IconSize, type IoniconsGlyphName } from '../../../theme/iconTokens';
 import { AppIcon } from '../../common/AppIcon';
-import { Motion } from '../../../theme/motionTokens';
-import { useReducedMotion } from '../../../hooks/useReducedMotion';
+import { AnimatedPressable } from '../../AnimatedPressable';
 
 /**
  * Media action rail — the visible utility controls over the hero.
@@ -69,7 +63,6 @@ function RailControl({
   hint,
   isActive,
   busy,
-  reducedMotion,
   children }: {
   onPress: () => void;
   onLongPress?: () => void;
@@ -77,37 +70,28 @@ function RailControl({
   hint?: string;
   isActive?: boolean;
   busy?: boolean;
-  reducedMotion: boolean;
   children: React.ReactNode;
 }) {
   const { colors } = useAppTheme();
-  const pressed = useSharedValue(0);
-  const pressStyle = useAnimatedStyle(() => ({
-    opacity: interpolate(pressed.value, [0, 1], [1, PRESS_OPACITY]),
-    transform: [
-      { scale: interpolate(pressed.value, [0, 1], [1, reducedMotion ? 1 : PressScale.tap]) },
-    ],
-  }));
 
+  // The 44pt hit target stays transparent; the 36pt disc is the visible
+  // chrome. Press feedback comes from the canonical AnimatedPressable
+  // spring — the rail no longer runs a second, hand-rolled timing loop.
   return (
-    <Pressable
+    <AnimatedPressable
       onPress={onPress}
       disabled={busy}
       onLongPress={onLongPress}
-      onPressIn={() => {
-        pressed.value = withTiming(1, { duration: Motion.duration.fast });
-      }}
-      onPressOut={() => {
-        pressed.value = withTiming(0, { duration: Motion.duration.fast });
-      }}
+      scaleValue={PressScale.tap}
+      activeOpacity={PRESS_OPACITY}
       accessibilityLabel={label}
       accessibilityHint={hint}
       accessibilityRole="button"
-      accessibilityState={{ selected: !!isActive, busy: !!busy, disabled: !!busy }}
+      accessibilityState={{ selected: !!isActive, busy: !!busy }}
       style={styles.hitTarget}
     >
-      <Reanimated.View style={[styles.controlDisc, { backgroundColor: colors.background }, pressStyle]}>{children}</Reanimated.View>
-    </Pressable>
+      <View style={[styles.controlDisc, { backgroundColor: colors.background }]}>{children}</View>
+    </AnimatedPressable>
   );
 }
 
@@ -118,7 +102,6 @@ export function CommerceDetailMediaRail({
   showOverflow = false,
   topInset }: CommerceDetailMediaRailProps) {
   const { colors } = useAppTheme();
-  const reducedMotion = useReducedMotion();
   const hasOverflow = showOverflow || rightActions.length > 2;
   // Back is a navigation control, not a utility control. The three
   // utility slots are: Share, Save/Collection, and Overflow. This
@@ -130,7 +113,7 @@ export function CommerceDetailMediaRail({
       style={[styles.container, { paddingTop: Math.max(topInset, Space.sm) }]}
       pointerEvents="box-none"
     >
-      <RailControl onPress={onBack} label="Go back" reducedMotion={reducedMotion}>
+      <RailControl onPress={onBack} label="Go back">
         <AppIcon
           name="chevron-back"
           size={IconSize.standard}
@@ -151,7 +134,6 @@ export function CommerceDetailMediaRail({
               hint={action.accessibilityHint}
               isActive={action.isActive}
               busy={action.busy}
-              reducedMotion={reducedMotion}
             >
               {action.busy
                 ? <ActivityIndicator color={colors.textPrimary} size="small" />
@@ -169,7 +151,6 @@ export function CommerceDetailMediaRail({
           <RailControl
             onPress={onOverflow}
             label="More actions"
-            reducedMotion={reducedMotion}
           >
             <AppIcon
               name="ellipsis-horizontal"

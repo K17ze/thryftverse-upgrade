@@ -6,7 +6,10 @@ import { useAppTheme } from '../../../theme/ThemeContext';
 import { TypographyV2 } from '../../../theme/typography.v2';
 import { Radius, Space } from '../../../theme/designTokens';
 import type { Syndicate, SyndicateExecution } from '../../../services/marketApi';
+
+type AppTFunction = ReturnType<typeof useAppTranslation>['t'];
 import { readerLocale } from '../../../utils/readerLocale';
+import { useAppTranslation } from '../../../i18n/useAppTranslation';
 
 const KIND_ICON: Record<SyndicateExecution['kind'], keyof typeof Ionicons.glyphMap> = {
   contribution: 'cash-outline',
@@ -25,12 +28,13 @@ export function ExecutionList({
   formatGbp: (valueGbp: number) => string;
 }) {
   const { colors } = useAppTheme();
+  const { t } = useAppTranslation('coOwn');
   const entries = [...syndicate.executions].sort((a, b) => b.at.localeCompare(a.at));
 
   if (entries.length === 0) {
     return (
       <Text style={[styles.empty, { color: colors.textSecondary }]}>
-        Nothing on the book yet.
+        {t('pools.executions.empty')}
       </Text>
     );
   }
@@ -49,7 +53,7 @@ export function ExecutionList({
             {e.kind === 'contribution' ? (
               <Text style={[styles.line, { color: colors.textSecondary }]} numberOfLines={2}>
                 <Text style={[styles.actor, { color: colors.textPrimary }]}>@{e.actorUsername}</Text>
-                {' committed '}
+                {t('pools.executions.committed')}
                 <Text style={[styles.actor, { color: colors.textPrimary }]}>
                   {e.amountGbp != null ? formatGbp(e.amountGbp) : ''}
                 </Text>
@@ -57,23 +61,23 @@ export function ExecutionList({
             ) : e.kind === 'purchase' ? (
               <Text style={[styles.line, { color: colors.textSecondary }]} numberOfLines={2}>
                 <Text style={[styles.actor, { color: colors.textPrimary }]}>
-                  Pool buy executed{e.units != null ? ` — ${e.units} units` : ''}
+                  {t('pools.executions.purchase')}{e.units != null ? t('pools.executions.purchaseUnits', { units: e.units }) : ''}
                 </Text>
-                {e.amountGbp != null ? ` for ${formatGbp(e.amountGbp)}` : ''}
+                {e.amountGbp != null ? t('pools.executions.purchaseFor', { amount: formatGbp(e.amountGbp) }) : ''}
               </Text>
             ) : e.kind === 'refund' ? (
               <Text style={[styles.line, { color: colors.textSecondary }]} numberOfLines={2}>
                 <Text style={[styles.actor, { color: colors.textPrimary }]}>
-                  Refund{e.actorUsername ? ` to @${e.actorUsername}` : ''}
+                  {t('pools.executions.refund')}{e.actorUsername ? t('pools.executions.refundTo', { user: e.actorUsername }) : ''}
                 </Text>
-                {e.amountGbp != null ? ` ${formatGbp(e.amountGbp)}` : ''}
+                {e.amountGbp != null ? t('pools.executions.refundAmount', { amount: formatGbp(e.amountGbp) }) : ''}
               </Text>
             ) : (
               <Text style={[styles.line, { color: colors.textPrimary }]} numberOfLines={2}>
                 {e.note}
               </Text>
             )}
-            <Text style={[styles.time, { color: colors.textMuted }]}>{formatTimeAgo(e.at)}</Text>
+            <Text style={[styles.time, { color: colors.textMuted }]}>{formatTimeAgo(e.at, t)}</Text>
           </View>
         </View>
       ))}
@@ -81,17 +85,17 @@ export function ExecutionList({
   );
 }
 
-function formatTimeAgo(iso: string): string {
+function formatTimeAgo(iso: string, t: AppTFunction): string {
   const at = new Date(iso).getTime();
   if (!Number.isFinite(at)) return '';
   const seconds = Math.max(0, Math.floor((Date.now() - at) / 1000));
-  if (seconds < 60) return 'just now';
+  if (seconds < 60) return t('pools.executions.time.justNow');
   const minutes = Math.floor(seconds / 60);
-  if (minutes < 60) return `${minutes}m ago`;
+  if (minutes < 60) return t('pools.executions.time.minutesAgo', { count: minutes });
   const hours = Math.floor(minutes / 60);
-  if (hours < 24) return `${hours}h ago`;
+  if (hours < 24) return t('pools.executions.time.hoursAgo', { count: hours });
   const days = Math.floor(hours / 24);
-  if (days < 7) return `${days}d ago`;
+  if (days < 7) return t('pools.executions.time.daysAgo', { count: days });
   return new Date(iso).toLocaleDateString(readerLocale(), { day: 'numeric', month: 'short' });
 }
 

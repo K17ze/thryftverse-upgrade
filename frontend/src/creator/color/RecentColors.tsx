@@ -11,12 +11,14 @@
  * and calls onPick when one is tapped.
  */
 import React from 'react';
-import { StyleSheet, ScrollView, Pressable, ViewStyle } from 'react-native';
+import { StyleSheet, ScrollView, ViewStyle } from 'react-native';
 import { Control, Space, Radius, Stroke, HitSlop } from '../../theme/designTokens';
 import { useAppTheme, type ThemeColors } from '../../theme/ThemeContext';
 import { useHaptic } from '../../hooks/useHaptic';
+import { useAppTranslation } from '../../i18n/useAppTranslation';
 import { toHexString } from './ColorMath';
 import type { RecentColor, CreatorColor } from './ColorTypes';
+import { AnimatedPressable } from '../../components/AnimatedPressable';
 
 // ── Props ────────────────────────────────────────────────────────────
 interface RecentColorsProps {
@@ -31,6 +33,7 @@ export function RecentColors({
   onPick,
   style,
 }: RecentColorsProps) {
+  const { t } = useAppTranslation('creator');
   const { colors } = useAppTheme();
   const haptic = useHaptic();
   const styles = useRecentColorsStyles(colors);
@@ -43,13 +46,13 @@ export function RecentColors({
       showsHorizontalScrollIndicator={false}
       contentContainerStyle={[styles.row, style]}
       accessibilityRole="list"
-      accessibilityLabel="Recent colors"
-      accessibilityHint="Swipe horizontally to browse recent colors"
+      accessibilityLabel={t('color.recentColors')}
+      accessibilityHint={t('color.recentColorsHint')}
     >
       {recents.map((entry, index) => {
         const hex = toHexString(entry.color).toUpperCase();
         return (
-          <Pressable
+          <AnimatedPressable
             key={`recent-${entry.committedAt}-${index}`}
             onPress={() => {
               haptic.selection();
@@ -59,8 +62,8 @@ export function RecentColors({
               styles.swatch,
               { backgroundColor: toHexString(entry.color) },
             ]}
-            accessibilityLabel={`Recent color ${hex}`}
-            accessibilityHint="Selects this color"
+            accessibilityLabel={t('color.recentSwatch', { hex })}
+            accessibilityHint={t('color.selectColorHint')}
             accessibilityRole="button"
             hitSlop={HitSlop.around(Control.chrome)}
           />

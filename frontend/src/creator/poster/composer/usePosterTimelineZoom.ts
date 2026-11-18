@@ -22,6 +22,7 @@ import {
 
 import { Space } from '../../../theme/designTokens';
 import { Motion } from '../../../theme/motionTokens';
+import { useReducedMotion } from '../../../hooks/useReducedMotion';
 import type { CreatorDocument } from '../../core/projectStore/composition';
 import type { PlaybackState, ProjectedTimeline } from '../../core/playback';
 import { usePosterSession } from '../usePosterSession';
@@ -109,6 +110,7 @@ export function usePosterTimelineZoom({
   // the parent scales every child uniformly — no per-child scale prop
   // needed (that would double-scale and break the playhead/trim math).
   const [timelineZoomScale, setTimelineZoomScale] = useState(1);
+  const reducedMotion = useReducedMotion();
   const zoomIndicatorOpacitySV = useSharedValue(0);
   // UI-thread shared values for pinch-zoom. timelineScaleSV mirrors the
   // committed timelineZoomScale but updates on the UI thread during the
@@ -159,17 +161,19 @@ export function usePosterTimelineZoom({
 
   const showZoomIndicator = useCallback(() => {
     zoomIndicatorOpacitySV.value = withTiming(1, {
-      duration: Motion.duration.fast,
+      // Reduced motion: the indicator appears instantly — the dwell
+      // (ZOOM_INDICATOR_HIDE_DELAY_MS) is readability, not animation.
+      duration: reducedMotion ? 0 : Motion.duration.fast,
       easing: Motion.easing.entrance,
     });
-  }, [zoomIndicatorOpacitySV]);
+  }, [zoomIndicatorOpacitySV, reducedMotion]);
 
   const fadeZoomIndicator = useCallback(() => {
     zoomIndicatorOpacitySV.value = withDelay(
       ZOOM_INDICATOR_HIDE_DELAY_MS,
-      withTiming(0, { duration: Motion.duration.slower, easing: Motion.easing.entrance }),
+      withTiming(0, { duration: reducedMotion ? 0 : Motion.duration.slower, easing: Motion.easing.entrance }),
     );
-  }, [zoomIndicatorOpacitySV]);
+  }, [zoomIndicatorOpacitySV, reducedMotion]);
 
   // Pinch activates instantly by default (two fingers down → gesture
   // begins) and coexists with the ScrollView's one-finger horizontal pan —

@@ -32,6 +32,10 @@ import type {
   AuctionBid,
   AuctionMarketItem,
 } from '@/lib/contracts/auction';
+import type {
+  AuctionBidActivityContract,
+  AuctionCardContract,
+} from '../../../../packages/contracts/auctions.js';
 import type { CheckoutVerification } from '@/lib/contracts/verification';
 import type {
   ActivityEvent,
@@ -1469,52 +1473,17 @@ export interface UserTransactionApi {
 // Auctions — mirrors marketApi.ts MarketAuction / AuctionBidActivity
 // ============================================================================
 
-export interface MarketAuctionApi {
-  id: string;
-  listingId: string;
-  seller: {
-    id: string;
-    username: string;
-    displayName: string | null;
-    avatarUrl: string | null;
-  };
-  title: string;
-  imageUrl: string | null;
-  brand?: string | null;
-  category?: string | null;
-  conditionLabel?: string | null;
-  startsAt: string;
-  endsAt: string;
-  startingBidGbp: number;
-  currentBidGbp: number;
-  minimumNextBidGbp?: number;
-  buyNowPriceGbp: number | null;
-  reservePriceGbp?: number | null;
-  bidCount: number;
-  lifecycle: string;
-  viewerState?: string;
-  isWatched?: boolean;
-  winnerBidderId?: string | null;
-  createdAt?: string;
-}
+/** Canonical auction card — packages/contracts/auctions
+ *  AuctionCardContract. The universal row every auction surface emits
+ *  (board list, home rails, watchlist, detail); the richer projections
+ *  are assignable because they only add fields. */
+export type MarketAuctionApi = AuctionCardContract;
 
-export interface AuctionBidActivityApi {
-  id: number;
-  bidderId: string;
-  /** Detail's bidActivity carries the username; the standalone
-   *  /auctions/:id/bids route does not — treat it as optional on the wire. */
-  bidderUsername?: string;
-  bidderAvatar?: string | null;
-  amountGbp: number;
-  createdAt: string;
-  isViewer?: boolean;
-  /** Server-flagged proxy row — the resolver's auto defence/advance. */
-  isAuto?: boolean;
-  /** Set once the bidder retracted — the row stays, withdrawn. */
-  retractedAt?: string | null;
-  /** Bidder-declared reason — projected only to the bidder/seller. */
-  retractedReason?: string | null;
-}
+/** Canonical bid-ledger row — packages/contracts/auctions
+ *  AuctionBidActivityContract, shared by the detail bidActivity window
+ *  (isViewer present, auctionId absent) and the standalone
+ *  /auctions/:id/bids page (auctionId present, isViewer absent). */
+export type AuctionBidActivityApi = AuctionBidActivityContract;
 
 export function mapMarketAuctionToItem(a: MarketAuctionApi): AuctionMarketItem {
   return {
@@ -1544,12 +1513,12 @@ export function mapAuctionBidActivity(b: AuctionBidActivityApi, auctionId: strin
     id: String(b.id),
     auctionId,
     bidderId: b.bidderId,
-    // The bare /bids route omits usernames — fall back to a short
-    // non-identifying handle rather than producing an undefined name.
-    bidderName:
-      b.bidderUsername ??
-      `Bidder ${b.bidderId.replace(/-/g, '').slice(0, 4).toUpperCase()}`,
-    bidderAvatar: b.bidderAvatar ?? null,
+    // The wire always emits the masked handle (maskBidderHandle falls
+    // back to 'u***'/'unknown') — it IS the display name.
+    bidderName: b.bidderUsername,
+    // No auction serializer projects bidderAvatar today — the view
+    // model keeps the slot for fixture rows; live rows read null.
+    bidderAvatar: null,
     amount: b.amountGbp,
     createdAt: b.createdAt,
     isAuto: b.isAuto === true,

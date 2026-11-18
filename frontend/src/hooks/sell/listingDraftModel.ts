@@ -31,7 +31,7 @@ import type { ListingMediaDraftItem } from '../../utils/mediaUploadAsset';
 import { inferMimeTypeFromUri, resolveKind } from '../../utils/mediaUploadAsset';
 import type { PublicationContext } from '../../services/listingPublication';
 import type { TaxonomyNode } from '../../contracts/taxonomy';
-import type { ListingMode } from '../../components/listing/ListingModeSelector';
+import type { ListingMode } from '../../constants/listingModes';
 import type { ListingAttributes } from '../../services/categoryAttributes';
 import { makeStableId } from '../../utils/createStableId';
 

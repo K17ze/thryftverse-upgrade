@@ -10,6 +10,11 @@ vi.mock('react-native', () => ({
   View: 'View', Text: 'Text', Pressable: 'Pressable',
   Appearance: { getColorScheme: () => 'light' },
   StyleSheet: { create: (styles: unknown) => styles, hairlineWidth: 1 },
+  // itemSpecifics.ts resolves copy through the i18n runtime, which reads
+  // Platform/I18nManager at init — the surface must publish both or the
+  // module import throws before any assertion runs.
+  Platform: { OS: 'ios', select: (o: { ios?: unknown; default?: unknown }) => o.ios ?? o.default },
+  I18nManager: { isRTL: false, forceRTL: () => {} },
 }));
 vi.mock('expo-linear-gradient', () => ({ LinearGradient: 'LinearGradient' }));
 vi.mock('../../theme/ThemeContext', () => ({ useAppTheme: () => ({ colors: LIGHT_COLORS }) }));

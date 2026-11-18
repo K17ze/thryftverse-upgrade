@@ -5,14 +5,14 @@
  * Extracted verbatim from CutoutPreviewSheet.tsx.
  */
 import React from 'react';
-import { View, Text, Pressable, type StyleProp, type ViewStyle } from 'react-native';
+import { View, Text, type StyleProp, type ViewStyle } from 'react-native';
+import { AnimatedPressable } from '../../../components/AnimatedPressable';
 import Reanimated, { type SharedValue, type AnimatedStyle } from 'react-native-reanimated';
 import type { ThemeColors } from '../../../theme/ThemeContext';
 import { useAppTranslation } from '../../../i18n/useAppTranslation';
-import { PressScale } from '../../shared/CreatorAnimations';
 import { CreatorSlider } from '../../controls/CreatorSlider';
 import { AppIcon } from '../../../components/common/AppIcon';
-import { CreatorGlyph } from '../../controls/CreatorGlyph';
+import { CreatorGlyph, IONICONS_MATCH_STROKE } from '../../controls/CreatorGlyph';
 import { IconSize } from '../../../theme/iconTokens';
 import type { BrushMode, ModeId, ModeButton } from './cutoutPreviewShared';
 import { styles } from './cutoutPreviewStyles';
@@ -71,7 +71,7 @@ export function CutoutPreviewControls({
       {/* ── Compare / reset / invert controls ── */}
       <View style={styles.controlRow}>
         {/* Reset — clears all strokes and recreates the mask */}
-        <PressScale
+        <AnimatedPressable
           onPress={onResetMask}
           disabled={!canRefine || strokesCount === 0}
           style={[
@@ -100,33 +100,35 @@ export function CutoutPreviewControls({
           >
             {t('controls.reset')}
           </Text>
-        </PressScale>
+        </AnimatedPressable>
 
         {/* Hold to compare — shows the original image. Reduce Motion-safe:
             instant swap, no animation. */}
-        <Pressable
+        <AnimatedPressable
           onPressIn={onCompareIn}
           onPressOut={onCompareOut}
           disabled={!canRefine}
-          style={({ pressed }) => [
+          style={[
             styles.controlBtn,
             {
-              backgroundColor: pressed ? colors.surfaceAlt : 'transparent',
-              borderColor: colors.border,
-              opacity: canRefine ? 1 : 0.4 },
+              backgroundColor: 'transparent',
+              borderColor: colors.border },
           ]}
           accessibilityLabel={t('controls.compare')}
           accessibilityHint={t('controls.compareHint')}
           accessibilityRole="button"
         >
-          <AppIcon name="eye" size={IconSize.sm} color="textSecondary" opticalCenter={true} accessible={false} />
+          {/* Compare shows the cut as a preview: the creator family already draws this noun
+              (glyphs/toolGlyphs.tsx PreviewGlyph — “An eye — preview.”). Drawing it here as an
+              Ionicon while the same row draws its authored noun is the same concept twice. */}
+          <CreatorGlyph name="preview" size={IconSize.sm} color={colors.textSecondary} />
           <Text style={[styles.controlBtnLabel, { color: colors.textSecondary }]}>
             {t('controls.compare')}
           </Text>
-        </Pressable>
+        </AnimatedPressable>
 
         {/* Invert toggle */}
-        <PressScale
+        <AnimatedPressable
           onPress={onInvertToggle}
           disabled={!canRefine}
           style={[
@@ -156,12 +158,12 @@ export function CutoutPreviewControls({
           >
             {t('controls.invert')}
           </Text>
-        </PressScale>
+        </AnimatedPressable>
 
         {/* Refine edges — guided re-fit of the mask boundary to the
             source image's edges. Disabled until at least one stroke
             exists; re-runnable while refining is not in flight. */}
-        <PressScale
+        <AnimatedPressable
           onPress={onRefineEdges}
           disabled={!canRefine || !canRefineEdges || strokesCount === 0 || refining}
           style={[
@@ -176,10 +178,14 @@ export function CutoutPreviewControls({
           accessibilityRole="button"
           accessibilityState={{ busy: refining }}
         >
+          {/* One family of control at one optical size. The nouns this product draws are drawn
+              here; the row keeps its weight consistent across them (AGENTS.md §4 stroke grammar,
+              §29). */}
           <CreatorGlyph
             name="enhance"
             size={IconSize.sm}
             color={colors.textSecondary}
+            strokeWidth={IONICONS_MATCH_STROKE}
           />
           <Text
             style={[
@@ -189,7 +195,7 @@ export function CutoutPreviewControls({
           >
             {refining ? t('controls.refining') : t('controls.refine')}
           </Text>
-        </PressScale>
+        </AnimatedPressable>
       </View>
 
       {/* ── Mode selector — text-only tabs with spring underline ── */}
@@ -198,7 +204,7 @@ export function CutoutPreviewControls({
           const isRestore = btn.id === 'restore';
           const selected = !isRestore && brushMode === btn.id;
           return (
-            <PressScale
+            <AnimatedPressable
               key={btn.id}
               onPress={() => onModeSelect(btn.id)}
               disabled={!canRefine}
@@ -229,7 +235,7 @@ export function CutoutPreviewControls({
               >
                 {btn.label}
               </Text>
-            </PressScale>
+            </AnimatedPressable>
           );
         })}
         {/* Spring-animated underline indicator (brand color, 2pt) */}

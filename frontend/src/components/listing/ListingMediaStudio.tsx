@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import {
   View,
   Text,
@@ -220,7 +220,23 @@ export function ListingMediaStudio({
   // URIs. Null = closed.
   const [cropTargetId, setCropTargetId] = useState<string | null>(null);
   const [cropSheetUri, setCropSheetUri] = useState<string | null>(null);
-  const cropTarget = cropTargetId ? items.find((i) => i.id === cropTargetId) : undefined;
+  const [cropSourceUri, setCropSourceUri] = useState<string | null>(null);
+  const [cropSessionId, setCropSessionId] = useState<number | null>(null);
+  const [cropSourceError, setCropSourceError] = useState(false);
+  const cropTarget = cropTargetId ? items.find((i) => i.id === cropTargetId && i.uri === cropSourceUri) : undefined;
+  const currentItemsRef = useRef(items);
+  const cropRequestRef = useRef(0);
+  useLayoutEffect(() => { currentItemsRef.current = items; }, [items]);
+  useLayoutEffect(() => () => { cropRequestRef.current += 1; }, []);
+  useLayoutEffect(() => {
+    if (cropTargetId && !cropTarget) {
+      cropRequestRef.current += 1;
+      setCropTargetId(null);
+      setCropSheetUri(null);
+      setCropSourceUri(null);
+      setCropSessionId(null);
+    }
+  }, [cropTargetId, cropTarget]);
 
   const prevStatusMap = useRef<Record<string, ItemStatus>>({});
   useEffect(() => {
@@ -274,14 +290,16 @@ export function ListingMediaStudio({
   // sheet. The host stores it as the item's `editResult` — crop info as a
   // first-class model, not a side-channel URI.
   const handleCropComplete = useCallback((result: CropResult) => {
-    if (!onTransformItem || !cropTarget) return;
+    if (!onTransformItem || !cropTarget || cropSessionId !== cropRequestRef.current ||
+      !currentItemsRef.current.some((item) => item.id === cropTarget.id && item.uri === cropSourceUri)) return;
     onTransformItem(cropTarget.id, {
       uri: result.uri,
       width: result.width,
       height: result.height,
       focalPoint: result.focalPoint });
+    setCropSourceError(false);
     haptic.success();
-  }, [onTransformItem, cropTarget, haptic]);
+  }, [onTransformItem, cropTarget, cropSessionId, cropSourceUri, haptic]);
 
   // Resolve the crop source before opening the sheet — a no-op for file://
   // and content://, a temp-file copy for library URIs. If staging fails
@@ -290,15 +308,26 @@ export function ListingMediaStudio({
   const handleEditItem = useCallback(async (itemId: string) => {
     const item = items.find((i) => i.id === itemId);
     if (!item) return;
+    const requestId = ++cropRequestRef.current;
+    const isCurrent = () => requestId === cropRequestRef.current &&
+      currentItemsRef.current.some((current) => current.id === itemId && current.uri === item.uri);
+    setCropSourceError(false);
     haptic.light();
     let stagedUri: string;
     try {
       stagedUri = await resolveCropSourceUri(item.uri);
     } catch {
+      if (!isCurrent()) return;
+      setCropSourceError(true);
       haptic.error();
       return;
     }
+    // A later edit, removal, or replacement makes this staged file stale.
+    if (!isCurrent()) return;
+    setCropSourceError(false);
     setCropTargetId(itemId);
+    setCropSourceUri(item.uri);
+    setCropSessionId(requestId);
     setCropSheetUri(stagedUri);
   }, [items, haptic]);
 
@@ -538,6 +567,12 @@ export function ListingMediaStudio({
         <Text style={styles.errorText}>{errorText}</Text>
       ) : null}
 
+      {cropSourceError ? (
+        <Text style={styles.errorText} accessibilityRole="alert">
+          Couldn’t open this photo for editing. Try again or choose another photo.
+        </Text>
+      ) : null}
+
       {/* ── Crop sheet ── */}
       {cropSheetUri && cropTarget && (
         <CreatorCropSheet
@@ -545,8 +580,14 @@ export function ListingMediaStudio({
           imageUri={cropSheetUri}
           focalPoint={cropTarget.focalPoint}
           onClose={() => {
+            // A prior sheet may finish manipulating after a newer edit opens.
+            // Its close callback must not dismiss the newer session.
+            if (cropSessionId !== cropRequestRef.current) return;
+            cropRequestRef.current += 1;
             setCropSheetUri(null);
             setCropTargetId(null);
+            setCropSourceUri(null);
+            setCropSessionId(null);
           }}
           onCropComplete={handleCropComplete}
         />

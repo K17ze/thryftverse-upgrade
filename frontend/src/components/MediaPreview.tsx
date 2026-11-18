@@ -8,6 +8,8 @@ import type { ListingMediaDerivative } from '../contracts/listingMedia';
 
 interface MediaPreviewProps {
   uri: string;
+  /** Authoritative media contract kind when URI spelling is opaque. */
+  mediaKind?: 'image' | 'video';
   posterUri?: string;
   blurhash?: string;
   style?: StyleProp<ImageStyle>;
@@ -69,6 +71,7 @@ interface MediaPreviewProps {
  */
 export function MediaPreview({
   uri,
+  mediaKind,
   posterUri,
   blurhash,
   style,
@@ -89,11 +92,12 @@ export function MediaPreview({
   derivatives,
 }: MediaPreviewProps) {
   const reducedMotionEnabled = useReducedMotion();
-  const isVideo = isVideoUri(uri);
+  const isVideo = mediaKind == null ? isVideoUri(uri) : mediaKind === 'video';
 
   const media = (
     <CachedImage
       uri={uri}
+      mediaKind={mediaKind}
       previewUri={posterUri}
       blurhash={blurhash}
       style={style}
@@ -123,7 +127,6 @@ export function MediaPreview({
       onPress={onPress}
       onLongPress={onLongPress}
       delayLongPress={350}
-      hitSlop={0}
       accessibilityRole={onPress ? 'button' : undefined}
       accessibilityLabel={isVideo ? 'Play video' : 'View image'}
       accessibilityHint={onPress ? 'Opens the full media view' : undefined}

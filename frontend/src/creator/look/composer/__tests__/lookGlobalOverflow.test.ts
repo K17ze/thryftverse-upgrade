@@ -11,6 +11,14 @@
 import { describe, it, expect, vi } from 'vitest';
 
 import { buildLookGlobalOverflow } from '../lookGlobalOverflow';
+// Resolves defaultValue (with {{var}} interpolation) so label assertions
+// and label-based dedup still see the English copy.
+const translate = ((key: string, opts?: Record<string, unknown>) => {
+  const template = (opts?.defaultValue as string | undefined) ?? key;
+  return template.replace(/{{(\w+)}}/g, (_m, name) => String(opts?.[name] ?? ''));
+}) as never;
+
+
 import type { GlobalOverflowGroup } from '../LookOverflowMenu';
 import type { LookComposerStateResult } from '../useLookComposerState';
 
@@ -40,6 +48,7 @@ function build(overrides: Partial<BuildArgs> = {}) {
     handleSaveVideo: vi.fn(async () => {}),
     handleStopVideoSave: vi.fn(),
     contextOverflowTools: [],
+    t: translate,
     ...overrides,
   };
   return { result: buildLookGlobalOverflow(args), cs, args };

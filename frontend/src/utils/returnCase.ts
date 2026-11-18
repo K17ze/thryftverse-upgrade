@@ -16,6 +16,11 @@ import {
 } from '../services/returnsApi';
 import { formatFullDateTime, formatRelativeTime, formatShortDate } from './dateFormat';
 import { isVideoUri } from './media';
+import {
+  RETURN_CASE_EVIDENCE_ACCEPTING_STATUSES as DOMAIN_EVIDENCE_ACCEPTING,
+  RETURN_CASE_BUYER_WITHDRAWABLE_STATUSES as DOMAIN_BUYER_WITHDRAWABLE,
+} from '../../../packages/domain/returnCaseStatus';
+import { namespaceT } from '../i18n/i18n';
 
 export type RefundAmountError = 'required' | 'invalid' | 'exceeds_total';
 
@@ -110,6 +115,7 @@ export function resolveSellerAbsenceNotice(
   returnCase: Pick<ReturnCase, 'sellerAway' | 'stepInEligibleAt'>,
   state: StepInState,
 ): string | null {
+  const t = namespaceT('orders');
   const away = returnCase.sellerAway ?? null;
   if (away?.active !== true) return null;
   if (state !== 'pending' && state !== 'eligible') return null;
@@ -119,8 +125,8 @@ export function resolveSellerAbsenceNotice(
   if (published !== null && !Number.isFinite(backAt)) return null;
 
   const fact = published === null
-    ? 'The seller has paused their shop while they are away'
-    : `The seller is away until ${formatShortDate(published)}`;
+    ? t('returnCase.absence.paused')
+    : t('returnCase.absence.awayUntil', { date: formatShortDate(published) });
 
   const stepInAt = returnCase.stepInEligibleAt === null
     ? null
@@ -130,8 +136,8 @@ export function resolveSellerAbsenceNotice(
     && (backAt === null || backAt > stepInAt);
 
   return outlastsTheWindow
-    ? `${fact} — you do not have to wait for them to come back.`
-    : `${fact}.`;
+    ? t('returnCase.absence.withStepIn', { fact })
+    : t('returnCase.absence.plain', { fact });
 }
 
 /** Human-readable label for a return case status. */
@@ -186,20 +192,22 @@ export function getReturnCaseStatusLabel(
   returnCase: Pick<ReturnCase, 'status' | 'proposedRemedy'> & Pick<ReturnCase, 'withdrawnAt'>,
   evidenceRecord: ReturnCaseEvidenceRecord = {},
 ): string {
+  const t = namespaceT('orders');
   if (returnCaseEvidenceAskOutstanding(returnCase, evidenceRecord)) {
-    return 'Return waiting on the buyer’s evidence';
+    return t('returnCase.statusLabel.evidenceOutstanding');
   }
   if (
     returnCase.status === 'remedy_accepted' &&
     returnCase.proposedRemedy !== null &&
     REFUND_REMEDIES.has(returnCase.proposedRemedy)
   ) {
-    return 'Refund approved — processing';
+    return t('returnCase.statusLabel.refundApprovedProcessing');
   }
   if (returnCase.status === 'closed' && returnCase.withdrawnAt) {
-    return 'Return withdrawn';
+    return t('returnCase.statusLabel.withdrawn');
   }
-  return RETURN_CASE_STATUS_LABELS[returnCase.status] ?? returnCase.status;
+  const fallback = RETURN_CASE_STATUS_LABELS[returnCase.status] ?? returnCase.status;
+  return t(`returnCase.statusLabel.${returnCase.status}`, { defaultValue: fallback });
 }
 
 /**
@@ -287,8 +295,9 @@ const SELLER_RETURN_ACTIONS: ReadonlyMap<ReturnCaseStatus, string> = new Map([
 export function buyerReturnAction(
   status: ReturnCaseStatus,
 ): { label: string } | null {
+  const t = namespaceT('orders');
   const label = BUYER_RETURN_ACTIONS.get(status);
-  return label ? { label } : null;
+  return label ? { label: t(`returnCase.actions.buyer.${status}`, { defaultValue: label }) } : null;
 }
 
 /**
@@ -300,8 +309,9 @@ export function buyerReturnAction(
 export function sellerReturnAction(
   status: ReturnCaseStatus,
 ): { label: string } | null {
+  const t = namespaceT('orders');
   const label = SELLER_RETURN_ACTIONS.get(status);
-  return label ? { label } : null;
+  return label ? { label: t(`returnCase.actions.seller.${status}`, { defaultValue: label }) } : null;
 }
 
 /**
@@ -399,8 +409,9 @@ export function resolveReturnCaseClaim(
 export function returnCaseRowTitle(
   item: Pick<ReturnCaseListItem, 'orderId' | 'listContext'>,
 ): string {
+  const t = namespaceT('orders');
   const orderRef = item.orderId.slice(0, 8).toUpperCase();
-  return item.listContext.itemTitle ?? `Return on order #${orderRef}`;
+  return item.listContext.itemTitle ?? t('returnCase.rowTitle.fallback', { ref: orderRef });
 }
 
 /**
@@ -461,6 +472,7 @@ export interface ReturnCaseShipmentLine {
 export function describeReturnCaseShipment(
   caseFacts: Pick<ReturnCase, 'status' | 'returnCarrier' | 'returnTrackingNumber'>,
 ): ReturnCaseShipmentLine | null {
+  const t = namespaceT('orders');
   const carrier = caseFacts.returnCarrier?.trim() ?? '';
   const reference = caseFacts.returnTrackingNumber?.trim() ?? '';
   if (!carrier && !reference) return null;
@@ -469,11 +481,11 @@ export function describeReturnCaseShipment(
   if (posted) {
     return {
       text: carrier
-        ? `Sent with ${carrier} · ${reference}`
-        : `Sent · ${reference}`,
+        ? t('returnCase.shipment.sent.textCarrier', { carrier, reference })
+        : t('returnCase.shipment.sent.textReference', { reference }),
       spoken: carrier
-        ? `Return sent with ${carrier}, tracking ${reference}`
-        : `Return sent, tracking ${reference}`,
+        ? t('returnCase.shipment.sent.spokenCarrier', { carrier, reference })
+        : t('returnCase.shipment.sent.spokenReference', { reference }),
     };
   }
   // Nothing in this app's state table puts a parcel on its way before
@@ -482,11 +494,11 @@ export function describeReturnCaseShipment(
   // which is all the row can evidence.
   return {
     text: carrier
-      ? `Return tracking ${reference} (${carrier})`
-      : `Return tracking ${reference}`,
+      ? t('returnCase.shipment.tracking.textCarrier', { reference, carrier })
+      : t('returnCase.shipment.tracking.textReference', { reference }),
     spoken: carrier
-      ? `Return tracking ${reference}, carrier ${carrier}`
-      : `Return tracking ${reference}`,
+      ? t('returnCase.shipment.tracking.spokenCarrier', { reference, carrier })
+      : t('returnCase.shipment.tracking.spokenReference', { reference }),
   };
 }
 
@@ -511,9 +523,10 @@ export function describeReturnCaseShipment(
 export function returnCaseShipmentCorrection(
   caseFacts: Pick<ReturnCase, 'status' | 'returnCarrier' | 'returnTrackingNumber'>,
 ): { label: string } | null {
+  const t = namespaceT('orders');
   if (caseFacts.status !== 'reverse_shipped') return null;
   if (!caseFacts.returnCarrier?.trim() && !caseFacts.returnTrackingNumber?.trim()) return null;
-  return { label: 'Correct the tracking' };
+  return { label: t('returnCase.shipment.correction') };
 }
 
 /**
@@ -528,7 +541,7 @@ export function returnCaseShipmentCorrection(
  * is how a control and its own history start disagreeing about a return.
  */
 export const RETURN_CASE_WITHDRAWABLE_STATUSES: ReadonlySet<ReturnCaseStatus> =
-  new Set<ReturnCaseStatus>(['requested', 'evidence_review', 'approved']);
+  DOMAIN_BUYER_WITHDRAWABLE;
 
 /** One line of the account a return case keeps of itself. */
 export interface ReturnCaseAccountLine {
@@ -558,11 +571,16 @@ export interface ReturnCaseAccountReader {
 }
 
 type AccountPhrase = {
-  /** The act, worded to follow "You", "The buyer", "The seller" or "Thryft". */
+  /** The act, as a returnCase.account.* catalogue key resolved at read time. Worded
+   *  to follow the actor ("You", "The buyer", "The seller" or "Thryft"). The
+   *  catalogue — not this map — owns the words, so the phrase follows the
+   *  reader's locale. */
   acted: string;
   /** The same fact with nobody named. A record whose actor this client has no words
    *  for is stated as a fact, because inventing a person is a lie about a person. */
   unnamed: string;
+  /** Interpolation values the keys carry (attachment counts, amounts). */
+  params?: Record<string, string | number | boolean>;
   /**
    * Whether the words this record holds in `reason` are words a person chose. Half
    * of that column is bookkeeping this application writes for itself, and quoting
@@ -573,63 +591,63 @@ type AccountPhrase = {
 
 const ACCOUNT_PHRASES: Record<ReturnCaseStatus, AccountPhrase> = {
   requested: {
-    acted: 'asked for this return',
-    unnamed: 'this return was requested',
+    acted: 'returnCase.account.phrases.requested.acted',
+    unnamed: 'returnCase.account.phrases.requested.unnamed',
     quotable: false,
   },
   evidence_review: {
-    acted: 'added evidence to this return',
-    unnamed: 'evidence was added to this return',
+    acted: 'returnCase.account.phrases.evidence_review.acted',
+    unnamed: 'returnCase.account.phrases.evidence_review.unnamed',
     quotable: false,
   },
   approved: {
-    acted: 'approved this return',
-    unnamed: 'this return was approved',
+    acted: 'returnCase.account.phrases.approved.acted',
+    unnamed: 'returnCase.account.phrases.approved.unnamed',
     quotable: true,
   },
   rejected: {
-    acted: 'declined this return',
-    unnamed: 'this return was declined',
+    acted: 'returnCase.account.phrases.rejected.acted',
+    unnamed: 'returnCase.account.phrases.rejected.unnamed',
     quotable: true,
   },
   reverse_shipped: {
-    acted: 'recorded the item as on its way back',
-    unnamed: 'the item was recorded as on its way back',
+    acted: 'returnCase.account.phrases.reverse_shipped.acted',
+    unnamed: 'returnCase.account.phrases.reverse_shipped.unnamed',
     quotable: false,
   },
   received: {
-    acted: 'confirmed the item arrived',
-    unnamed: 'the item was confirmed as arrived',
+    acted: 'returnCase.account.phrases.received.acted',
+    unnamed: 'returnCase.account.phrases.received.unnamed',
     quotable: false,
   },
   inspected: {
-    acted: 'inspected the item',
-    unnamed: 'the item was inspected',
+    acted: 'returnCase.account.phrases.inspected.acted',
+    unnamed: 'returnCase.account.phrases.inspected.unnamed',
     quotable: true,
   },
   remedy_proposed: {
-    acted: 'offered a remedy',
-    unnamed: 'a remedy was offered',
+    acted: 'returnCase.account.phrases.remedy_proposed.acted',
+    unnamed: 'returnCase.account.phrases.remedy_proposed.unnamed',
     quotable: true,
   },
   remedy_accepted: {
-    acted: 'accepted the offered remedy',
-    unnamed: 'the offered remedy was accepted',
+    acted: 'returnCase.account.phrases.remedy_accepted.acted',
+    unnamed: 'returnCase.account.phrases.remedy_accepted.unnamed',
     quotable: false,
   },
   refund_confirmed: {
-    acted: 'issued the refund',
-    unnamed: 'the refund was issued',
+    acted: 'returnCase.account.phrases.refund_confirmed.acted',
+    unnamed: 'returnCase.account.phrases.refund_confirmed.unnamed',
     quotable: false,
   },
   appealed: {
-    acted: 'asked Thryft to review the decision',
-    unnamed: 'this return went to Thryft for review',
+    acted: 'returnCase.account.phrases.appealed.acted',
+    unnamed: 'returnCase.account.phrases.appealed.unnamed',
     quotable: true,
   },
   closed: {
-    acted: 'closed this return',
-    unnamed: 'this return was closed',
+    acted: 'returnCase.account.phrases.closed.acted',
+    unnamed: 'returnCase.account.phrases.closed.unnamed',
     quotable: true,
   },
 };
@@ -652,27 +670,28 @@ const ACCOUNT_BOOKKEEPING: ReadonlySet<string> = new Set([
 ]);
 
 /**
- * A remedy named in a sentence. The control labels live with the controls
- * (components/orders/ReturnCaseActions.tsx), which is where a reader chooses one;
- * these are the words a record uses about a remedy someone has already chosen, and
- * the two registers are deliberately different.
+ * The remedies a record can name. Display nouns live in the catalogue
+ * (returnCase.remedyNouns.*) — this set only validates that a stored value is a
+ * remedy this client knows, so an unknown server value stays unnamed rather than
+ * being dressed up as a known one.
  */
-const ACCOUNT_REMEDY_NOUNS: Record<ReturnRemedy, string> = {
-  full_refund: 'full refund',
-  partial_refund: 'partial refund',
-  replacement: 'replacement',
-  repair: 'repair',
-  reject: 'no remedy',
-};
+const KNOWN_REMEDIES: ReadonlySet<string> = new Set([
+  'full_refund',
+  'partial_refund',
+  'replacement',
+  'repair',
+  'reject',
+]);
 
 function accountActor(
   actorRole: string,
   viewerRole: 'buyer' | 'seller',
+  t: ReturnType<typeof namespaceT>,
 ): string | null {
-  if (actorRole === viewerRole) return 'You';
-  if (actorRole === 'buyer') return 'The buyer';
-  if (actorRole === 'seller') return 'The seller';
-  if (actorRole === 'operator') return 'Thryft';
+  if (actorRole === viewerRole) return t('returnCase.actor.you');
+  if (actorRole === 'buyer') return t('returnCase.actor.buyer');
+  if (actorRole === 'seller') return t('returnCase.actor.seller');
+  if (actorRole === 'operator') return t('returnCase.actor.platform');
   return null;
 }
 
@@ -688,10 +707,9 @@ function recordNumber(metadata: Record<string, unknown>, key: string): number | 
   return typeof value === 'number' && Number.isFinite(value) ? value : null;
 }
 
-function recordRemedyNoun(value: unknown): string | null {
-  if (typeof value !== 'string') return null;
-  const noun = ACCOUNT_REMEDY_NOUNS[value as ReturnRemedy];
-  return typeof noun === 'string' ? noun : null;
+function recordRemedy(value: unknown): ReturnRemedy | null {
+  if (typeof value !== 'string' || !KNOWN_REMEDIES.has(value)) return null;
+  return value as ReturnRemedy;
 }
 
 /**
@@ -707,8 +725,8 @@ function accountPhrase(event: ReturnCaseEvent, base: AccountPhrase): AccountPhra
 
   if (from === to && to === 'reverse_shipped') {
     return {
-      acted: 'corrected the tracking on this return',
-      unnamed: 'the tracking on this return was corrected',
+      acted: 'returnCase.account.special.trackingCorrected.acted',
+      unnamed: 'returnCase.account.special.trackingCorrected.unnamed',
       quotable: false,
     };
   }
@@ -721,8 +739,8 @@ function accountPhrase(event: ReturnCaseEvent, base: AccountPhrase): AccountPhra
       // asked for them. The note is quotable because the route put the seller's own words in the
       // record, which is the only thing `quotable` ever means.
       return {
-        acted: 'asked for more evidence on this return',
-        unnamed: 'more evidence was asked for on this return',
+        acted: 'returnCase.account.special.evidenceRequested.acted',
+        unnamed: 'returnCase.account.special.evidenceRequested.unnamed',
         quotable: true,
       };
     }
@@ -743,29 +761,35 @@ function accountPhrase(event: ReturnCaseEvent, base: AccountPhrase): AccountPhra
       // A swap keeps both halves of what it did. Length arithmetic would report nothing
       // happening on the day the seller's decision changed shape.
       return {
-        acted: `changed the attachments on this return, taking ${removed} off and adding ${added}`,
-        unnamed: `the attachments on this return were changed - ${removed} taken off, ${added} added`,
+        acted: 'returnCase.account.special.attachmentsSwapped.acted',
+        unnamed: 'returnCase.account.special.attachmentsSwapped.unnamed',
+        params: { removed, added },
         quotable: false,
       };
     }
     return {
-      acted: `took ${removed} ${removed === 1 ? 'attachment' : 'attachments'} off this return`,
-      unnamed: `${removed} ${removed === 1 ? 'attachment was' : 'attachments were'} taken off this return`,
+      acted: 'returnCase.account.special.attachmentsRemoved.acted',
+      unnamed: 'returnCase.account.special.attachmentsRemoved.unnamed',
+      params: { count: removed },
       quotable: false,
     };
   }
 
   if (to === 'closed') {
     if (from !== null && RETURN_CASE_WITHDRAWABLE_STATUSES.has(from)) {
-      return { acted: 'ended this return', unnamed: 'this return was ended', quotable: false };
+      return {
+        acted: 'returnCase.account.special.withdrawEnded.acted',
+        unnamed: 'returnCase.account.special.withdrawEnded.unnamed',
+        quotable: false,
+      };
     }
     if (from === 'remedy_proposed') {
       // The route that closes a case from an offer is the reader accepting that no
       // remedy would be offered. Anything else from that state is an acceptance or
       // an escalation, and both are recorded under their own state.
       return {
-        acted: 'accepted that no remedy would be offered',
-        unnamed: 'the case was settled without a remedy',
+        acted: 'returnCase.account.special.noRemedyAccepted.acted',
+        unnamed: 'returnCase.account.special.noRemedyAccepted.unnamed',
         quotable: false,
       };
     }
@@ -775,8 +799,8 @@ function accountPhrase(event: ReturnCaseEvent, base: AccountPhrase): AccountPhra
   if (to === 'appealed') {
     if (from === 'remedy_proposed') {
       return {
-        acted: 'declined the offered remedy and asked Thryft to review the return',
-        unnamed: 'the offered remedy was declined and the return went to Thryft for review',
+        acted: 'returnCase.account.special.remedyDeclined.acted',
+        unnamed: 'returnCase.account.special.remedyDeclined.unnamed',
         quotable: true,
       };
     }
@@ -786,8 +810,8 @@ function accountPhrase(event: ReturnCaseEvent, base: AccountPhrase): AccountPhra
       // Nothing was decided, so there is no decision to appeal against: the
       // response window the seller is given ran out and the buyer used the step-in.
       return {
-        acted: 'asked Thryft to step in on this return',
-        unnamed: 'this return went to Thryft for review',
+        acted: 'returnCase.account.special.stepIn.acted',
+        unnamed: 'returnCase.account.phrases.appealed.unnamed',
         quotable: false,
       };
     }
@@ -800,6 +824,7 @@ function accountPhrase(event: ReturnCaseEvent, base: AccountPhrase): AccountPhra
 function accountDetail(
   event: ReturnCaseEvent,
   phrase: AccountPhrase,
+  t: ReturnType<typeof namespaceT>,
 ): string | null {
   const metadata = event.metadata ?? {};
   const to = event.toStatus;
@@ -808,7 +833,9 @@ function accountDetail(
     const replaced = recordString(metadata, 'replacedTrackingNumber');
     const replacedCarrier = recordString(metadata, 'replacedCarrier');
     if (!replaced) return null;
-    return `The tracking before it was ${replacedCarrier ? `${replacedCarrier} ${replaced}` : replaced}.`;
+    return t('returnCase.account.detail.replacedTracking', {
+      replaced: replacedCarrier ? `${replacedCarrier} ${replaced}` : replaced,
+    });
   }
 
   if (to === 'closed' && event.fromStatus !== null
@@ -823,7 +850,7 @@ function accountDetail(
   if (to === 'appealed') {
     const window = recordNumber(event.metadata ?? {}, 'responseWindowHours');
     if (recordString(metadata, 'trigger') === 'seller_no_response' && window !== null) {
-      return `The seller's ${window}-hour response window passed without a decision.`;
+      return t('returnCase.account.detail.sellerWindow', { hours: window });
     }
   }
 
@@ -845,22 +872,37 @@ function accountDetail(
 function offeredRemedy(
   metadata: Record<string, unknown>,
   formatAmount: (amountGbp: number) => string,
+  t: ReturnType<typeof namespaceT>,
 ): { named: string; unnamed: string } | null {
-  const noun = recordRemedyNoun(metadata.remedy);
+  const remedy = recordRemedy(metadata.remedy);
   const amount = recordNumber(metadata, 'amountGbp');
   const isRefund = metadata.remedy === 'full_refund' || metadata.remedy === 'partial_refund';
-  const figure = isRefund && amount !== null ? ` of ${formatAmount(amount)}` : '';
+  const refundAmount = isRefund && amount !== null ? formatAmount(amount) : null;
 
-  if (noun === 'no remedy') {
-    return { named: 'offered no remedy', unnamed: 'no remedy was offered' };
+  if (remedy === 'reject') {
+    return {
+      named: t('returnCase.remedyOffer.noRemedy.named'),
+      unnamed: t('returnCase.remedyOffer.noRemedy.unnamed'),
+    };
   }
-  if (noun !== null) {
-    return { named: `offered a ${noun}${figure}`, unnamed: `a ${noun}${figure} was offered` };
+  if (remedy !== null) {
+    const noun = t(`returnCase.remedyNouns.${remedy}`);
+    if (refundAmount !== null) {
+      return {
+        named: t('returnCase.remedyOffer.nounAmount.named', { noun, amount: refundAmount }),
+        unnamed: t('returnCase.remedyOffer.nounAmount.unnamed', { noun, amount: refundAmount }),
+      };
+    }
+    return {
+      named: t('returnCase.remedyOffer.nounOnly.named', { noun }),
+      unnamed: t('returnCase.remedyOffer.nounOnly.unnamed', { noun }),
+    };
   }
   if (amount !== null) {
+    const figure = formatAmount(amount);
     return {
-      named: `offered ${formatAmount(amount)}`,
-      unnamed: `${formatAmount(amount)} was offered`,
+      named: t('returnCase.remedyOffer.amountOnly.named', { amount: figure }),
+      unnamed: t('returnCase.remedyOffer.amountOnly.unnamed', { amount: figure }),
     };
   }
   return null;
@@ -897,6 +939,7 @@ export function describeReturnCaseAccount(
   events: readonly ReturnCaseEvent[] | null | undefined,
   reader: ReturnCaseAccountReader,
 ): ReturnCaseAccountLine[] {
+  const t = namespaceT('orders');
   if (!events || events.length === 0) return [];
 
   const lines: ReturnCaseAccountLine[] = [];
@@ -906,36 +949,37 @@ export function describeReturnCaseAccount(
 
     const phrase = accountPhrase(event, base);
     const metadata = event.metadata ?? {};
-    const actor = accountActor(event.actorRole, reader.viewerRole);
+    const actor = accountActor(event.actorRole, reader.viewerRole, t);
 
-    let acted = phrase.acted;
-    let unnamed = phrase.unnamed;
+    let acted = t(phrase.acted, phrase.params);
+    let unnamed = t(phrase.unnamed, phrase.params);
 
     if (event.toStatus === 'requested') {
       const amount = recordNumber(metadata, 'requestedAmountGbp');
       if (amount !== null) {
         const figure = reader.formatAmount(amount);
-        acted = `asked for ${figure} back on this order`;
-        unnamed = `${figure} was asked back on this order`;
+        acted = t('returnCase.account.requestedAmount.acted', { amount: figure });
+        unnamed = t('returnCase.account.requestedAmount.unnamed', { amount: figure });
       }
     } else if (event.toStatus === 'remedy_proposed') {
-      const offered = offeredRemedy(metadata, reader.formatAmount);
+      const offered = offeredRemedy(metadata, reader.formatAmount, t);
       if (offered) {
         acted = offered.named;
         unnamed = offered.unnamed;
       }
     } else if (event.toStatus === 'remedy_accepted') {
-      const noun = recordRemedyNoun(metadata.remedy);
-      if (noun === 'no remedy') {
-        acted = 'accepted that no remedy would be offered';
-        unnamed = 'the case was settled without a remedy';
-      } else if (noun !== null) {
-        acted = `accepted the ${noun}`;
-        unnamed = `the ${noun} was accepted`;
+      const remedy = recordRemedy(metadata.remedy);
+      if (remedy === 'reject') {
+        acted = t('returnCase.account.special.noRemedyAccepted.acted');
+        unnamed = t('returnCase.account.special.noRemedyAccepted.unnamed');
+      } else if (remedy !== null) {
+        const noun = t(`returnCase.remedyNouns.${remedy}`);
+        acted = t('returnCase.account.acceptedNoun.acted', { noun });
+        unnamed = t('returnCase.account.acceptedNoun.unnamed', { noun });
       }
     }
 
-    const detail = accountDetail(event, phrase);
+    const detail = accountDetail(event, phrase, t);
     const when = formatFullDateTime(event.createdAt);
     const spokenParts = [actor ? `${actor} ${acted}` : unnamed];
     if (detail) spokenParts.push(detail.replace(/\.$/, ''));
@@ -1025,11 +1069,16 @@ const RETURN_CASE_REASON_LABELS: Partial<Record<string, { label: string; guidanc
 export function describeReturnCaseReason(
   caseFacts: Pick<ReturnCase, 'reason'>,
 ): ReturnCaseReasonLine | null {
+  const t = namespaceT('orders');
   const code = typeof caseFacts.reason === 'string' ? caseFacts.reason.trim() : '';
   if (code.length === 0) return null;
   const named = RETURN_CASE_REASON_LABELS[code];
   if (!named) return null;
-  return { code, label: named.label, guidance: named.guidance };
+  return {
+    code,
+    label: t(`returnCase.reasons.${code}.label`, { defaultValue: named.label }),
+    guidance: t(`returnCase.reasons.${code}.guidance`, { defaultValue: named.guidance }),
+  };
 }
 
 /**
@@ -1069,11 +1118,17 @@ export function describeReturnCaseEvidenceShortfall(
   const attached = Array.isArray(caseFacts.evidence) ? caseFacts.evidence.length : 0;
   if (attached >= expectation.minimumCount) return null;
   const minimum = expectation.minimumCount;
+  const t = namespaceT('orders');
   return {
     minimumCount: minimum,
     attachedCount: attached,
     shortBy: minimum - attached,
-    line: `This reason asks for ${minimum} ${minimum === 1 ? 'photograph' : 'photographs'}. ${attached} ${attached === 1 ? 'has' : 'have'} been attached.`,
+    line: t('returnCase.evidenceShortfall.line', {
+      minimum,
+      unit: t(`returnCase.evidenceShortfall.unit_${minimum === 1 ? 'one' : 'other'}`),
+      attached,
+      aux: t(`returnCase.evidenceShortfall.aux_${attached === 1 ? 'one' : 'other'}`),
+    }),
   };
 }
 
@@ -1088,11 +1143,14 @@ const RETURN_CASE_ENTITLEMENT_LINES: Record<ReturnBasis, string> = {
 export function describeReturnCaseEntitlement(
   caseFacts: Pick<ReturnCase, 'basis' | 'status'>,
 ): string | null {
+  const t = namespaceT('orders');
   if (RETURN_CASE_POSTED_STATUSES.has(caseFacts.status)) return null;
   // Widened on purpose: the lookup must stay total for a basis this client has
   // never been told about, and an unknown one states nothing.
   const lines: Partial<Record<ReturnBasis, string>> = RETURN_CASE_ENTITLEMENT_LINES;
-  return lines[caseFacts.basis] ?? null;
+  const english = lines[caseFacts.basis];
+  if (english === undefined) return null;
+  return t(`returnCase.entitlement.${caseFacts.basis}`, { defaultValue: english });
 }
 
 /** One buyer's own account of the item, attributed and quoted as theirs. */
@@ -1123,12 +1181,12 @@ export function describeReturnCaseStatement(
   caseFacts: Pick<ReturnCase, 'description'>,
   viewerRole: 'buyer' | 'seller',
 ): ReturnCaseStatementLine | null {
+  const t = namespaceT('orders');
   const text = (caseFacts.description ?? '').trim();
   if (text.length === 0) return null;
-  const attribution =
-    viewerRole === 'buyer'
-      ? 'You wrote when you asked for this return'
-      : 'The buyer wrote when they asked for this return';
+  const attribution = t(
+    viewerRole === 'buyer' ? 'returnCase.statement.youWrote' : 'returnCase.statement.buyerWrote',
+  );
   return {
     attribution,
     quote: `“${text}”`,
@@ -1152,10 +1210,11 @@ export function returnCaseEvidenceLabel(
   total: number,
   viewerRole: 'buyer' | 'seller',
 ): string {
-  const ordinal = `${index + 1} of ${total}`;
-  return viewerRole === 'buyer'
-    ? `Evidence attachment ${ordinal} you added to this return`
-    : `Evidence attachment ${ordinal} the buyer added to this return`;
+  const t = namespaceT('orders');
+  return t(
+    viewerRole === 'buyer' ? 'returnCase.evidenceLabel.youAdded' : 'returnCase.evidenceLabel.buyerAdded',
+    { index: index + 1, total },
+  );
 }
 
 /**
@@ -1173,7 +1232,8 @@ export function returnCaseEvidenceLabel(
  * view and inventing one would be describing a control that does not exist.
  */
 export function returnCaseEvidenceRemoveLabel(index: number, total: number): string {
-  return `Take evidence attachment ${index + 1} of ${total} off this return`;
+  const t = namespaceT('orders');
+  return t('returnCase.evidenceRemove', { index: index + 1, total });
 }
 
 /** One attachment, in the position the case record holds it in, with the words a
@@ -1258,7 +1318,7 @@ export const RETURN_CASE_EVIDENCE_LIMIT = 20;
  *  (returns.ts:1292-1294). Evidence belongs to a case whose facts are still the
  *  buyer's to change. */
 export const RETURN_CASE_EVIDENCE_ACCEPTING_STATUSES: ReadonlySet<ReturnCaseStatus> =
-  new Set<ReturnCaseStatus>(['requested', 'evidence_review']);
+  DOMAIN_EVIDENCE_ACCEPTING;
 
 /** How much room a case has left, and whether this reader is the one who may use it. */
 export interface ReturnCaseEvidenceRoom {
@@ -1391,18 +1451,20 @@ export function describeReturnCaseEvidenceAsk(
   events: readonly ReturnCaseEvent[] | null | undefined,
   viewerRole: 'buyer' | 'seller',
 ): ReturnCaseEvidenceAsk | null {
+  const t = namespaceT('orders');
   if (!Array.isArray(events) || events.length === 0) return null;
   if (!returnCaseEvidenceAskOutstanding(caseFacts, { events })) return null;
 
   const last = events[events.length - 1];
   const raw = typeof last?.reason === 'string' ? last.reason.trim() : '';
   const note = raw.length > 0 ? raw : null;
-  const asked =
-    viewerRole === 'seller'
-      ? 'You asked the buyer for more evidence on this return'
-      : 'The seller has asked for more evidence on this return';
+  const asked = t(
+    viewerRole === 'seller' ? 'returnCase.evidenceAsk.youAsked' : 'returnCase.evidenceAsk.sellerAsked',
+  );
   return {
     note,
-    line: note ? `${asked}: “${note}”.` : `${asked}.`,
+    line: note
+      ? t('returnCase.evidenceAsk.lineWithNote', { asked, note })
+      : t('returnCase.evidenceAsk.linePlain', { asked }),
   };
 }

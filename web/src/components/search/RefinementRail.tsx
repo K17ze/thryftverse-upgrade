@@ -351,7 +351,7 @@ export function RefinementRail({
               <Icon
                 name="chevronUp"
                 size={16}
-                className={`text-text-muted transition-transform duration-200 ${
+                className={`text-text-muted transition-transform duration-short-3 ${
                   (collapsed.__nav ?? false) ? 'rotate-180' : ''
                 }`}
               />
@@ -449,7 +449,7 @@ export function RefinementRail({
                 <Icon
                   name="chevronUp"
                   size={16}
-                  className={`text-text-muted transition-transform duration-200 ${
+                  className={`text-text-muted transition-transform duration-short-3 ${
                     isCollapsed ? 'rotate-180' : ''
                   }`}
                 />

@@ -8,13 +8,15 @@
  * component only renders the row and records each tab's layout.
  */
 import React from 'react';
-import { View, Text, Pressable } from 'react-native';
+import { View, Text } from 'react-native';
 import Reanimated, {
   useAnimatedStyle,
   type SharedValue } from 'react-native-reanimated';
 import type { ThemeColors } from '../../../theme/ThemeContext';
 import { MEDIA_TABS, type MediaTab, type TabLayoutMap } from './mediaBrowserTypes';
+import { useAppTranslation } from '../../../i18n/useAppTranslation';
 import type { MediaBrowserStyles } from './mediaBrowserStyles';
+import { AnimatedPressable } from '../../../components/AnimatedPressable';
 
 interface MediaTabBarProps {
   activeTab: MediaTab;
@@ -36,6 +38,7 @@ export function MediaTabBar({
   tabLayoutsRef,
   colors,
   styles }: MediaTabBarProps) {
+  const { t } = useAppTranslation('creator');
   // ── Tab indicator animated style ──
   const tabIndicatorStyle = useAnimatedStyle(() => ({
     transform: [{ translateX: tabIndicatorXSV.value }],
@@ -48,10 +51,11 @@ export function MediaTabBar({
       />
       {MEDIA_TABS.map((tab) => {
         const active = activeTab === tab.key;
+        const tabLabel = t(tab.labelKey);
         // Hide the Videos tab when videos are not allowed
         if (tab.key === 'videos' && !allowVideos) return null;
         return (
-          <Pressable
+          <AnimatedPressable
             key={tab.key}
             onPress={() => onTabPress(tab.key)}
             onLayout={(e) => {
@@ -63,8 +67,8 @@ export function MediaTabBar({
               }
             }}
             style={styles.tab}
-            accessibilityLabel={`Tab ${tab.label}`}
-            accessibilityHint="Shows this media tab"
+            accessibilityLabel={t('mediaBrowser.tabA11y', { name: tabLabel })}
+            accessibilityHint={t('mediaBrowser.tabHint')}
             accessibilityRole="tab"
             accessibilityState={{ selected: active }}
             
@@ -75,9 +79,9 @@ export function MediaTabBar({
                 { color: active ? colors.textPrimary : colors.textSecondary },
               ]}
             >
-              {tab.label}
+              {tabLabel}
             </Text>
-          </Pressable>
+          </AnimatedPressable>
         );
       })}
     </View>

@@ -151,8 +151,10 @@ describe('SETTINGS-01 — Settings information architecture, ownership and subpa
     });
 
     it('has unsaved-changes discard warning', () => {
-      expect(editSrc).toContain('Unsaved changes');
-      expect(editSrc).toContain('Discard');
+      const en = JSON.parse(readSrc('i18n/locales/en.json'));
+      expect(editSrc).toContain("t('edit.confirm.discard.title')");
+      expect(en.profile.edit.confirm.discard.title).toBe('Unsaved changes');
+      expect(en.profile.edit.confirm.discard.confirm).toBe('Discard');
     });
 
     it('exposes public profile fields (name, username, bio, location, website)', () => {
@@ -219,12 +221,17 @@ describe('SETTINGS-01 — Settings information architecture, ownership and subpa
 
     it('explains consequences before deletion', () => {
       // The delete consequence explanation lives in DeleteAccountScreen,
-      // not AccountControlScreen (destructive separation).
+      // not AccountControlScreen (destructive separation). Copy is
+      // localized — assert the i18n wiring and the en.json values.
       const deleteSrc = readFileSync(
         resolve(__dirname, '../screens/DeleteAccountScreen.tsx'),
         'utf-8',
       );
-      expect(deleteSrc).toContain('permanently');
+      const en = JSON.parse(readSrc('i18n/locales/en.json'));
+      expect(deleteSrc).toContain("t('accountDeletion.consequences.profile')");
+      expect(deleteSrc).toContain("t('accountDeletion.consequences.obligations')");
+      expect(en.settings.accountDeletion.consequences.profile).toContain('payment credentials');
+      expect(en.settings.accountDeletion.consequences.obligations).toContain('pending payouts');
     });
 
     it('is not a giant red button in the Settings hub', () => {
@@ -356,7 +363,10 @@ describe('SETTINGS-01 — Settings information architecture, ownership and subpa
     });
 
     it('has unsaved-changes discard protection', () => {
-      expect(formSrc).toContain('Discard changes');
+      // Copy is localized — assert the i18n wiring and the en.json values.
+      const en = JSON.parse(readSrc('i18n/locales/en.json'));
+      expect(formSrc).toContain("t('form.discard.title')");
+      expect(en.addresses.form.discard.title).toBe('Discard changes?');
       expect(formSrc).toContain('beforeRemove');
     });
 

@@ -1,14 +1,22 @@
 /**
  * Regression: registry ("AI") effects previously persisted as
- * `{ type: 'filter', id: 'ai:<id>', amount }` — an id outside the 10
- * named FILTER presets — so every surface resolved them to identity and
+ * `{ type: 'filter', id: 'ai:<id>', amount }` — an id outside the named presets in
+ * `NAMED_FILTER_RECIPES` — so every surface resolved them to identity and
  * the authored effect silently dropped in preview AND export. The fix
  * bakes the effect's render(1) recipe onto the persisted node.
+ *
+ * `resolveFilterSelection` is the same bridge read backwards: a layer's effect stack to the filter
+ * the rail should show as selected. Which id means "no change" comes from the colour contract, so a
+ * document authored with the older alias highlights the same tile an unfiltered layer does.
  */
 import { describe, it, expect } from 'vitest';
 import { evaluateCompositionEffectStack } from '../core/playback/EffectEvaluator';
-import { buildFilterEffectNode } from '../tools/effects/filterNode';
-import { getAllEffects } from '../tools/effects/AIEffectRegistry';
+import { buildFilterEffectNode, resolveFilterSelection } from '../tools/effects/filterNode';
+import {
+  IDENTITY_FILTER_ID,
+  LEGACY_IDENTITY_FILTER_IDS,
+} from '../../../modules/thryft-media-export/src/namedFilters';
+import { getAllEffects } from '../../../../packages/domain/creatorEffectRegistry';
 import type { EffectNode } from '../core/projectStore/composition';
 import { CreatorLayerSchema } from '../core/projectStore/composition/layers';
 
@@ -111,5 +119,32 @@ describe('evaluateCompositionEffectStack — recipe fold', () => {
     const result = evaluateCompositionEffectStack([node], 1);
     expect(result.compiled.isColorIdentity).toBe(true);
     expect(result.compiled.blurRadius).toBe(0);
+  });
+});
+
+describe('resolveFilterSelection — the bridge read backwards', () => {
+  const named = (id: string): EffectNode => ({ type: 'filter', id, amount: 1 });
+
+  it('a layer with no filter node reads as the identity the contract declares', () => {
+    expect(resolveFilterSelection([])).toBe(IDENTITY_FILTER_ID);
+    expect(resolveFilterSelection([{ type: 'adjust', saturation: 0.12 }]))
+      .toBe(IDENTITY_FILTER_ID);
+  });
+
+  it('a node naming no change reads as the identity, under either spelling', () => {
+    expect(resolveFilterSelection([named(IDENTITY_FILTER_ID)])).toBe(IDENTITY_FILTER_ID);
+    expect(resolveFilterSelection([named(LEGACY_IDENTITY_FILTER_IDS[0])])).toBe(IDENTITY_FILTER_ID);
+  });
+
+  it('a node naming a look the rail offers is returned as that look', () => {
+    expect(resolveFilterSelection([named('warm')])).toBe('warm');
+  });
+
+  it('an id the rail does not offer is not reported as unmodified', () => {
+    // A namespaced registry effect and an id that resolves to no recipe at both leave the rail
+    // with nothing highlighted. Claiming the unmodified tile there would say the layer is
+    // unfiltered when it is carrying something.
+    expect(resolveFilterSelection([named('ai:grain-blast')])).toBe('ai:grain-blast');
+    expect(resolveFilterSelection([named('a-look-that-is-gone')])).toBe('a-look-that-is-gone');
   });
 });

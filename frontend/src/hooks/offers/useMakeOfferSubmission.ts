@@ -76,6 +76,11 @@ export interface MakeOfferSubmissionResult {
   handleReviewOffer: () => void;
   handleSendOffer: () => Promise<void>;
   handleMessageSeller: () => Promise<void>;
+  /** A server-confirmed offer; when present, only chat/history recovery remains available. */
+  confirmedOffer: ListingOffer | null;
+  chatResolutionFailed: boolean;
+  retryConfirmedOfferChat: () => Promise<void>;
+  isRetryingConfirmedOfferChat: boolean;
   /** Seller-declared offer floor in GBP — null when the listing has none. */
   offerFloorGbp: number | null;
   /** True when the entered amount is under the floor — the composer shows
@@ -133,6 +138,16 @@ export function useMakeOfferSubmission(params: UseMakeOfferSubmissionParams): Ma
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [expiryHours, setExpiryHours] = useState(48);
   const [showReview, setShowReview] = useState(false);
+  const [confirmedOffer, setConfirmedOffer] = useState<ListingOffer | null>(null);
+  const confirmedOfferRef = useRef<ListingOffer | null>(null);
+  const [chatResolutionFailed, setChatResolutionFailed] = useState(false);
+  const [isRetryingConfirmedOfferChat, setIsRetryingConfirmedOfferChat] = useState(false);
+  const retryConfirmedOfferChatRef = useRef(false);
+  const confirmedOfferChatRef = useRef<{
+    sellerId: string;
+    focusQuery: string;
+    payload: { offerId: string; price: number; originalPrice: number; expiresAt: string; counterRound: number };
+  } | null>(null);
   const idempotencyKeyRef = useRef<string | null>(null);
   // Hard re-entrancy guard — isSubmitting state is async and the confirm
   // button can be double-tapped inside a single frame.
@@ -208,6 +223,7 @@ export function useMakeOfferSubmission(params: UseMakeOfferSubmissionParams): Ma
   const sellerPauseLine = sellerPauseStated ? describeSellerPause(sellerPauseStated) : null;
 
   const handleOfferChange = (value: string) => {
+    if (confirmedOfferRef.current) return;
     setOfferPrice(sanitizeDecimalInput(value));
     if (errorMsg) setErrorMsg('');
   };
@@ -233,6 +249,7 @@ export function useMakeOfferSubmission(params: UseMakeOfferSubmissionParams): Ma
   }, [numericOffer, numericOfferGbp, price, listing, formatFromFiat, isCounterOffer, counterRound, t]);
 
   const handleReviewOffer = useCallback(() => {
+    if (confirmedOfferRef.current) return;
     // Below the seller's floor the submit would be a 422 — the composer
     // shows the honest floor + Message seller CTA instead of advancing to
     // a doomed review step.
@@ -266,20 +283,22 @@ export function useMakeOfferSubmission(params: UseMakeOfferSubmissionParams): Ma
       expiresAt: string;
       counterRound: number;
     },
-  ) => {
-    if (routeConversationId) {
-      navigation.navigate('Chat', {
-        conversationId: routeConversationId,
-        focusQuery,
-        offerPayload,
-      });
-      return;
-    }
+  ): Promise<boolean> => {
     try {
+      if (routeConversationId) {
+        if (!isMountedRef.current) return false;
+        navigation.navigate('Chat', {
+          conversationId: routeConversationId,
+          focusQuery,
+          offerPayload,
+        });
+        return true;
+      }
       const conversation = await createDmConversationOnApi({
         recipientUserId: sellerId,
         itemId,
       });
+      if (!isMountedRef.current) return false;
       upsertConversation(conversation);
       navigation.navigate('Chat', {
         conversationId: conversation.id,
@@ -287,15 +306,107 @@ export function useMakeOfferSubmission(params: UseMakeOfferSubmissionParams): Ma
         partnerUserId: sellerId,
         offerPayload,
       });
+      return true;
     } catch {
-      show(t('offers:make.error.couldNotOpenChat'), 'error');
+      if (isMountedRef.current) {
+        show(
+          offerPayload
+            ? t('offers:make.toast.offerPlacedChatFailed')
+            : t('offers:make.error.couldNotOpenChat'),
+          offerPayload ? 'info' : 'error',
+        );
+      }
+      return false;
     }
-  }, [itemId, routeConversationId, navigation, upsertConversation, show, t]);
+  }, [itemId, routeConversationId, navigation, upsertConversation, show, t, isMountedRef]);
+
+  const openConfirmedOfferChat = useCallback(async (offer: ListingOffer) => {
+    const offerText = isCounterOffer
+      ? t('offers:make.chat.counterOfferText', {
+          amount: formatFromFiat(offer.offerPriceGbp, 'GBP'),
+          previousAmount: formatFromFiat(previousOffer ?? 0, 'GBP'),
+          hours: expiryHours,
+        })
+      : t('offers:make.chat.offerText', {
+          amount: formatFromFiat(offer.offerPriceGbp, 'GBP'),
+          title,
+          hours: expiryHours,
+        });
+    const offerPayload = {
+      offerId: offer.id,
+      price: offer.offerPriceGbp,
+      originalPrice: offer.originalPriceGbp,
+      expiresAt: offer.expiresAt,
+      counterRound: offer.counterRound,
+    };
+    confirmedOfferChatRef.current = {
+      sellerId: offer.sellerId,
+      focusQuery: offerText,
+      payload: offerPayload,
+    };
+    confirmedOfferRef.current = offer;
+    setConfirmedOffer(offer);
+    setChatResolutionFailed(false);
+    setErrorMsg('');
+    setShowReview(false);
+    setRefusedPause(null);
+    void queryClient.invalidateQueries({ queryKey: queryKeys.listing.detail(itemId) });
+    track('offer_submitted', { item_id: itemId, offer_amount: offer.offerPriceGbp });
+
+    retryConfirmedOfferChatRef.current = true;
+    setIsRetryingConfirmedOfferChat(true);
+    try {
+      const opened = await resolveAndOpenOfferConversation(
+        offer.sellerId,
+        offerText,
+        offerPayload,
+      );
+      if (!isMountedRef.current) return;
+      setChatResolutionFailed(!opened);
+      if (opened) show(t('offers:make.toast.openingChat'), 'info');
+    } finally {
+      retryConfirmedOfferChatRef.current = false;
+      if (isMountedRef.current) setIsRetryingConfirmedOfferChat(false);
+    }
+  }, [
+    expiryHours,
+    formatFromFiat,
+    isCounterOffer,
+    isMountedRef,
+    itemId,
+    previousOffer,
+    queryClient,
+    resolveAndOpenOfferConversation,
+    show,
+    t,
+    title,
+  ]);
+
+  const retryConfirmedOfferChat = useCallback(async () => {
+    const confirmed = confirmedOfferChatRef.current;
+    if (!confirmed || !confirmedOfferRef.current || retryConfirmedOfferChatRef.current) return;
+    retryConfirmedOfferChatRef.current = true;
+    setIsRetryingConfirmedOfferChat(true);
+    setChatResolutionFailed(false);
+    try {
+      const opened = await resolveAndOpenOfferConversation(
+        confirmed.sellerId,
+        confirmed.focusQuery,
+        confirmed.payload,
+      );
+      if (!isMountedRef.current) return;
+      setChatResolutionFailed(!opened);
+      if (opened) show(t('offers:make.toast.openingChat'), 'info');
+    } finally {
+      retryConfirmedOfferChatRef.current = false;
+      if (isMountedRef.current) setIsRetryingConfirmedOfferChat(false);
+    }
+  }, [isMountedRef, resolveAndOpenOfferConversation, show, t]);
 
   const handleSendOffer = async () => {
     // Re-entrancy: a double-tap inside one frame or a retry while the
     // reconciliation poll is still running must not submit twice.
-    if (submittingRef.current) return;
+    if (submittingRef.current || confirmedOfferRef.current) return;
     // Below-floor offers are routed to messaging, never submitted —
     // the catch-path OFFER_BELOW_FLOOR handler below stays as the
     // authoritative backstop for a floor that moved mid-compose.
@@ -339,35 +450,9 @@ export function useMakeOfferSubmission(params: UseMakeOfferSubmissionParams): Ma
             originalPriceGbp: price,
             source: 'initial' } });
 
-      // The offer went through: whatever the last attempt reported about the counterparty
-      // being away is no longer what this composer should be stating.
-      setRefusedPause(null);
-
-      // The listing's active-offer count changed — mark its cached detail
-      // stale so the item-detail social-proof line and manage-listing
-      // metrics refetch rather than serving the pre-offer count.
-      void queryClient.invalidateQueries({ queryKey: queryKeys.listing.detail(itemId) });
-
-      track('offer_submitted', { item_id: itemId, offer_amount: numericOfferGbp });
-
-      const offerText = isCounterOffer
-        ? t('offers:make.chat.counterOfferText', { amount: formatFromFiat(numericOfferGbp, 'GBP'), previousAmount: formatFromFiat(previousOffer ?? 0, 'GBP'), hours: expiryHours })
-        : t('offers:make.chat.offerText', { amount: formatFromFiat(numericOfferGbp, 'GBP'), title, hours: expiryHours });
-
-      await resolveAndOpenOfferConversation(
-        // The offer record the server just returned names both parties, so the conversation
-        // is resolved against the parties this negotiation actually has.
-        offer.sellerId,
-        offerText,
-        {
-          offerId: offer.id,
-          price: numericOfferGbp,
-          originalPrice: price,
-          expiresAt: offer.expiresAt,
-          counterRound: offer.counterRound,
-        },
-      );
-      show(t('offers:make.toast.openingChat'), 'info');
+      // This screen is now a receipt. It cannot submit or edit another offer
+      // under the idempotency key that produced this confirmed record.
+      await openConfirmedOfferChat(offer);
     } catch (err) {
       // Seller's floor moved between the last quote and this submit (or
       // the quote never ran). Adopt the server's floor so the composer
@@ -415,25 +500,7 @@ export function useMakeOfferSubmission(params: UseMakeOfferSubmissionParams): Ma
         const idempotencyKey = idempotencyKeyRef.current;
         const result = await reconcile<ListingOffer>({
           lookup: () => lookupOfferByIdempotencyKey(idempotencyKey),
-          onAcknowledged: async (offer) => {
-            idempotencyKeyRef.current = null;
-            void queryClient.invalidateQueries({ queryKey: queryKeys.listing.detail(itemId) });
-            const offerText = isCounterOffer
-              ? t('offers:make.chat.counterOfferText', { amount: formatFromFiat(numericOfferGbp, 'GBP'), previousAmount: formatFromFiat(previousOffer ?? 0, 'GBP'), hours: expiryHours })
-              : t('offers:make.chat.offerText', { amount: formatFromFiat(numericOfferGbp, 'GBP'), title, hours: expiryHours });
-            await resolveAndOpenOfferConversation(
-              offer.sellerId,
-              offerText,
-              {
-                offerId: offer.id,
-                price: numericOfferGbp,
-                originalPrice: price,
-                expiresAt: offer.expiresAt,
-                counterRound: offer.counterRound,
-              },
-            );
-            show(t('offers:make.toast.openingChat') as string, 'info');
-          },
+          onAcknowledged: openConfirmedOfferChat,
           onSafeToRetry: () => {
             idempotencyKeyRef.current = null;
             setErrorMsg('');
@@ -467,6 +534,7 @@ export function useMakeOfferSubmission(params: UseMakeOfferSubmissionParams): Ma
   };
 
   const applyQuickOffer = (percentage: number) => {
+    if (confirmedOfferRef.current) return;
     const gbpAmount = price * percentage;
     const displayAmount = convertGbpToDisplayAmount(gbpAmount, currencyCode, fxRates);
     setOfferPrice((Number.isFinite(displayAmount) ? displayAmount : gbpAmount).toFixed(2));
@@ -476,8 +544,8 @@ export function useMakeOfferSubmission(params: UseMakeOfferSubmissionParams): Ma
 
   const handleMessageSeller = useCallback(async () => {
     if (!listing?.sellerId) return;
-    await resolveAndOpenOfferConversation(listing.sellerId, title);
-    show(t('offers:make.toast.openingSellerChat'), 'info');
+    const conversationOpened = await resolveAndOpenOfferConversation(listing.sellerId, title);
+    if (conversationOpened) show(t('offers:make.toast.openingSellerChat'), 'info');
   }, [itemId, navigation, listing?.sellerId, show, title, resolveAndOpenOfferConversation, t]);
 
   return {
@@ -493,6 +561,10 @@ export function useMakeOfferSubmission(params: UseMakeOfferSubmissionParams): Ma
     handleReviewOffer,
     handleSendOffer,
     handleMessageSeller,
+    confirmedOffer,
+    chatResolutionFailed,
+    retryConfirmedOfferChat,
+    isRetryingConfirmedOfferChat,
     offerFloorGbp,
     isOfferBelowFloor,
     sellerPauseStated,

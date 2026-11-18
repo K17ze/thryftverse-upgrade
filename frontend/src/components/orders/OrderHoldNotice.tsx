@@ -8,7 +8,7 @@ import { IconSize } from '../../theme/iconTokens';
 import { formatTime } from '../../utils/dateFormat';
 import { useAppTranslation } from '../../i18n/useAppTranslation';
 import { resolveOrderHoldNotice } from '../../utils/orderDetailLogic';
-import { getReservationNoticeState } from '../checkout/checkoutViewModels';
+import { getReservationNoticeState } from '../../utils/reservationNotice';
 import type { CommerceOrder } from '../../services/commerceApi';
 
 // Tick cadence — used only for payloads that carry no server answer about the

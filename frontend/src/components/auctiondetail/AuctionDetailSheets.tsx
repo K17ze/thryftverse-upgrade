@@ -4,13 +4,14 @@ import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { useFormattedPrice } from '../../hooks/useFormattedPrice';
 import { useCurrencyContext } from '../../context/CurrencyContext';
 import { formatCountdownSentence } from '../../utils/auctionDetailLogic';
+import { useAppTranslation } from '../../i18n/useAppTranslation';
 import { openProductDetail } from '../../platform/product/openProductDetail';
 import { RootStackParamList } from '../../navigation/types';
 import { BidSheet } from '../ui/BidSheet';
 import { PreBidSheet } from '../ui/PreBidSheet';
 import { BuyNowSheet } from '../ui/BuyNowSheet';
 import { FullscreenMediaViewer } from '../product/FullscreenMediaViewer';
-import { SaveToCollectionModal } from '../closet/SaveToCollectionModal';
+import { SaveToCollectionModal } from '../ui/SaveToCollectionModal';
 import { ShareSheet } from '../ShareSheet';
 import { ConfirmationSheet } from '../ConfirmationSheet';
 import { AuctionOverflowSheet } from '../auction/AuctionOverflowSheet';
@@ -161,6 +162,7 @@ export function AuctionDetailSheets({
   onConfirmRetract,
 }: Props) {
   const navigation = useNavigation<NavT>();
+  const { t } = useAppTranslation('commerce');
   const { formatFromFiat } = useFormattedPrice();
   const { currencyCode, fxRates } = useCurrencyContext();
   // Server-projected effective bid step — the bid sheet's increment
@@ -214,9 +216,9 @@ export function AuctionDetailSheets({
           isSeller,
           extensionState: derived.extensionState,
           countdownText: isLive && liveMsToEnd > 0
-            ? `Ends in ${formatCountdownSentence(liveMsToEnd)}`
+            ? t('auction.dock.countdown.endsIn', { text: formatCountdownSentence(liveMsToEnd) })
             : isUpcoming && liveMsToStart > 0
-              ? `Starts in ${formatCountdownSentence(liveMsToStart)}`
+              ? t('auction.dock.countdown.startsIn', { text: formatCountdownSentence(liveMsToStart) })
               : countdown.text,
         }}
         currencyCode={currencyCode}
@@ -246,7 +248,7 @@ export function AuctionDetailSheets({
           preBidCount: auction.preBidCount ?? 0,
           viewerPreBid: auction.viewerPreBid ?? null,
           countdownText: isUpcoming && liveMsToStart > 0
-            ? `Starts in ${formatCountdownSentence(liveMsToStart)}`
+            ? t('auction.dock.countdown.startsIn', { text: formatCountdownSentence(liveMsToStart) })
             : countdown.text,
         }}
         currencyCode={currencyCode}

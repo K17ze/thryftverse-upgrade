@@ -17,11 +17,14 @@
  * FrameProfiler — no fabricated or estimated values.
  */
 import React, { useState, useEffect, useCallback, useMemo } from 'react';
-import { View, Text, StyleSheet, Pressable, Platform } from 'react-native';
+import { View, Text, StyleSheet, Platform } from 'react-native';
 import { Canvas, Rect, Line, Text as SkiaText, useFont } from '@shopify/react-native-skia';
 import { FrameProfiler, TARGET_FRAME_MS, type FrameMetrics } from './FrameProfiler';
-import { Radius, Space } from '../../../theme/designTokens';
+import { Control, HitSlop, Radius, Space, Stroke } from '../../../theme/designTokens';
+import { useAppTheme, type ThemeColors } from '../../../theme/ThemeContext';
 import { TypographyV2 } from '../../../theme/typography.v2';
+import { AnimatedPressable } from '../../../components/AnimatedPressable';
+import { useAppTranslation } from '../../../i18n/useAppTranslation';
 
 // ── Constants ──────────────────────────────────────────────────────────
 
@@ -109,32 +112,48 @@ function OverlayInner({
     }
   }, [profiler, profilingEnabled]);
 
-  // ── FPS color ───────────────────────────────────────────────────────
+  const { colors } = useAppTheme();
+  const { t } = useAppTranslation('creator');
+  const styles = useMemo(() => createStyles(colors), [colors]);
+
+  // ── Semantic bands ────────────────────────────────────────────────────
+  // The panel sits over the creator canvas, so it is a media scrim: the on-media
+  // semantic tokens are the ones measured to hold ≥4.5:1 there (constants/colors.ts:157-168),
+  // and they stay identical in light and dark. The literal Tailwind-grade hexes this
+  // surface used before (#10B981 / #F59E0B / #EF4444) were a second semantic palette
+  // inside an app that already owns one (§4 "one system, not many").
+  const bands = useMemo(() => ({
+    good: colors.scrimDeltaPositive,
+    watch: colors.scrimWarning,
+    bad: colors.scrimDanger,
+  }), [colors]);
+
   const fpsColor = useMemo(() => {
-    if (metrics.fps >= 58) return '#10B981'; // green
-    if (metrics.fps >= 45) return '#F59E0B'; // amber
-    return '#EF4444'; // red
-  }, [metrics.fps]);
+    if (metrics.fps >= 58) return bands.good;
+    if (metrics.fps >= 45) return bands.watch;
+    return bands.bad;
+  }, [metrics.fps, bands]);
 
   const jankColor = useMemo(() => {
-    if (metrics.jankScore <= 20) return '#10B981';
-    if (metrics.jankScore <= 50) return '#F59E0B';
-    return '#EF4444';
-  }, [metrics.jankScore]);
+    if (metrics.jankScore <= 20) return bands.good;
+    if (metrics.jankScore <= 50) return bands.watch;
+    return bands.bad;
+  }, [metrics.jankScore, bands]);
 
   if (!visible) {
     // Collapsed: show a small toggle button to re-expand
     return (
       <View style={styles.collapsedContainer} pointerEvents="box-none">
-        <Pressable
+        <AnimatedPressable
           onPress={() => setVisible(true)}
           style={styles.toggleBtn}
-          accessibilityLabel="Show performance overlay"
-          accessibilityHint="Expands the performance panel"
+          hitSlop={HitSlop.around(Control.chromeCompact)}
+          accessibilityLabel={t('perf.showA11y')}
+          accessibilityHint={t('perf.showHint')}
           accessibilityRole="button"
         >
-          <Text style={styles.toggleBtnText}>PERF</Text>
-        </Pressable>
+          <Text style={styles.toggleBtnText}>{t('perf.badge')}</Text>
+        </AnimatedPressable>
       </View>
     );
   }
@@ -144,30 +163,32 @@ function OverlayInner({
       <View style={styles.panel}>
         {/* Toggle button — the only interactive element */}
         <View style={styles.headerRow}>
-          <Text style={styles.title}>Performance</Text>
+          <Text style={styles.title}>{t('perf.title')}</Text>
           <View style={styles.headerBtns}>
-            <Pressable
+            <AnimatedPressable
               onPress={toggleProfiling}
               style={[styles.miniBtn, profilingEnabled && styles.miniBtnActive]}
+              hitSlop={HitSlop.around(Control.chromeCompact)}
               accessibilityLabel={
-                profilingEnabled ? 'Pause profiling' : 'Start profiling'
+                profilingEnabled ? t('perf.pauseA11y') : t('perf.startA11y')
               }
-              accessibilityHint="Toggles performance profiling"
+              accessibilityHint={t('perf.toggleHint')}
               accessibilityRole="button"
             >
               <Text style={styles.miniBtnText}>
                 {profilingEnabled ? '⏸' : '▶'}
               </Text>
-            </Pressable>
-            <Pressable
+            </AnimatedPressable>
+            <AnimatedPressable
               onPress={() => setVisible(false)}
               style={styles.miniBtn}
-              accessibilityLabel="Hide performance overlay"
-              accessibilityHint="Collapses the performance panel"
+              hitSlop={HitSlop.around(Control.chromeCompact)}
+              accessibilityLabel={t('perf.hideA11y')}
+              accessibilityHint={t('perf.hideHint')}
               accessibilityRole="button"
             >
               <Text style={styles.miniBtnText}>✕</Text>
-            </Pressable>
+            </AnimatedPressable>
           </View>
         </View>
 
@@ -186,32 +207,39 @@ function OverlayInner({
             width={GRAPH_BAR_WIDTH}
             height={GRAPH_HEIGHT}
             targetMs={TARGET_FRAME_MS}
+            colors={colors}
           />
         </View>
 
         {/* Stats row */}
         <View style={styles.statsRow}>
-          <Stat label="Frame" value={`${metrics.avgFrameTime.toFixed(1)}ms`} />
-          <Stat label="Dropped" value={String(metrics.droppedFrames)} />
+          <Stat label={t('perf.statFrame')} value={`${metrics.avgFrameTime.toFixed(1)}ms`} colors={colors} styles={styles} />
+          <Stat label={t('perf.statDropped')} value={String(metrics.droppedFrames)} colors={colors} styles={styles} />
         </View>
         <View style={styles.statsRow}>
           <Stat
-            label="Jank"
+            label={t('perf.statJank')}
             value={String(metrics.jankScore)}
             color={jankColor}
+            colors={colors}
+            styles={styles}
           />
           <Stat
-            label="Memory"
+            label={t('perf.statMemory')}
             value={memoryUsage != null ? `${memoryUsage.toFixed(0)}MB` : 'N/A'}
+            colors={colors}
+            styles={styles}
           />
         </View>
 
         {/* Sub-label for thread breakdown */}
         <View style={styles.threadRow}>
           <Text style={styles.threadLabel}>
-            UI: {metrics.avgUIThreadFrameTime.toFixed(1)}ms · JS:{' '}
-            {metrics.avgJSThreadFrameTime.toFixed(1)}ms · Canvas:{' '}
-            {metrics.avgCanvasRenderTime.toFixed(1)}ms
+            {t('perf.threadLine', {
+              ui: metrics.avgUIThreadFrameTime.toFixed(1),
+              js: metrics.avgJSThreadFrameTime.toFixed(1),
+              canvas: metrics.avgCanvasRenderTime.toFixed(1),
+            })}
           </Text>
         </View>
       </View>
@@ -224,15 +252,19 @@ function OverlayInner({
 function Stat({
   label,
   value,
-  color = '#FFFFFF' }: {
+  color,
+  colors,
+  styles }: {
   label: string;
   value: string;
   color?: string;
+  colors: ThemeColors;
+  styles: ReturnType<typeof createStyles>;
 }) {
   return (
     <View style={styles.statItem}>
       <Text style={styles.statLabel}>{label}</Text>
-      <Text style={[styles.statValue, { color }]}>{value}</Text>
+      <Text style={[styles.statValue, { color: color ?? colors.scrimTextPrimary }]}>{value}</Text>
     </View>
   );
 }
@@ -248,11 +280,13 @@ function SkiaFrameGraph({
   frameHistory,
   width,
   height,
-  targetMs }: {
+  targetMs,
+  colors }: {
   frameHistory: number[];
   width: number;
   height: number;
   targetMs: number;
+  colors: ThemeColors;
 }) {
   // Skia font for the "60fps" label — use a safe default. If the font
   // fails to load, the label is simply omitted (the bars still render).
@@ -289,7 +323,7 @@ function SkiaFrameGraph({
           y={bar.y}
           width={bar.w}
           height={bar.h}
-          color={bar.isDropped ? '#EF4444' : '#10B981'}
+          color={bar.isDropped ? colors.scrimWarning : colors.scrimDeltaPositive}
           opacity={0.85}
         />
       ))}
@@ -297,9 +331,8 @@ function SkiaFrameGraph({
       <Line
         p1={{ x: 0, y: targetY }}
         p2={{ x: width, y: targetY }}
-        color="#FFFFFF"
+        color={colors.scrimTextTertiary}
         strokeWidth={0.5}
-        opacity={0.4}
       />
       {/* Label */}
       {font && (
@@ -308,7 +341,7 @@ function SkiaFrameGraph({
           y={targetY - 2}
           text="60fps"
           font={font}
-          color="#FFFFFF99"
+          color={colors.scrimTextSecondary}
         />
       )}
     </Canvas>
@@ -317,7 +350,11 @@ function SkiaFrameGraph({
 
 // ── Styles ─────────────────────────────────────────────────────────────
 
-const styles = StyleSheet.create({
+// The overlay is chrome over media in both themes, so it is built from the scrim family —
+// the tokens the palette documents as theme-stable and measured for contrast on a worst-case
+// composited scrim (constants/colors.ts:147-182). Building styles per theme is the house
+// pattern (creator/camera/PermissionState.tsx:145).
+const createStyles = (colors: ThemeColors) => StyleSheet.create({
   container: {
     position: 'absolute',
     top: Platform.select({ ios: 60, android: 50 }),
@@ -332,7 +369,7 @@ const styles = StyleSheet.create({
     elevation: 9999 },
   panel: {
     width: OVERLAY_WIDTH,
-    backgroundColor: 'rgba(0, 0, 0, 0.75)',
+    backgroundColor: colors.mediaOverlayScrim,
     borderRadius: Radius.md,
     padding: Space.sm,
     gap: Space.xs },
@@ -341,7 +378,7 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
     alignItems: 'center' },
   title: {
-    color: '#FFFFFF',
+    color: colors.scrimTextPrimary,
     fontSize: TypographyV2.meta.size,
     fontWeight: '600',
     letterSpacing: 0.5,
@@ -349,17 +386,23 @@ const styles = StyleSheet.create({
   headerBtns: {
     flexDirection: 'row',
     gap: Space.xs },
+  // Compact chrome at the system's own compact box (Control.chromeCompact = 32,
+  // designTokens.ts:589) with the remainder to the target derived (:669). This surface
+  // shipped 22pt buttons, under the 44pt floor §13 sets for every control.
   miniBtn: {
-    width: 22,
-    height: 22,
+    width: Control.chromeCompact,
+    height: Control.chromeCompact,
     borderRadius: Radius.sm,
-    backgroundColor: 'rgba(255, 255, 255, 0.15)',
+    borderWidth: Stroke.standard,
+    borderColor: colors.scrimTextTertiary,
     alignItems: 'center',
     justifyContent: 'center' },
+  // The paused/running state is carried by the glyph itself (⏸ / ▶); the outline emphasis
+  // is reinforcement, not the only signal (§13 — never colour alone).
   miniBtnActive: {
-    backgroundColor: 'rgba(16, 185, 129, 0.3)' },
+    borderColor: colors.scrimDeltaPositive },
   miniBtnText: {
-    color: '#FFFFFF',
+    color: colors.scrimTextPrimary,
     fontSize: TypographyV2.meta.size,
     fontWeight: '600' },
   fpsRow: {
@@ -371,7 +414,7 @@ const styles = StyleSheet.create({
     fontWeight: '700',
     fontVariant: ['tabular-nums'] },
   fpsUnit: {
-    color: '#FFFFFF80',
+    color: colors.scrimTextTertiary,
     fontSize: TypographyV2.meta.size,
     fontWeight: '500' },
   graphContainer: {
@@ -384,32 +427,37 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'baseline',
     gap: Space.xs },
+  // Labels sat at 0.375 and 0.31 alpha here, below the palette's own measured chrome floor
+  // for scrims (constants/colors.ts:150-156: 0.55 → 3.94:1, 0.45 → 2.89:1). scrimTextTertiary
+  // is 0.60 and is the lowest rung the system allows on media chrome.
   statLabel: {
-    color: '#FFFFFF60',
+    color: colors.scrimTextTertiary,
     fontSize: TypographyV2.meta.size,
     fontWeight: '500',
     textTransform: 'uppercase',
     letterSpacing: 0.3 },
   statValue: {
-    color: '#FFFFFF',
+    color: colors.scrimTextPrimary,
     fontSize: TypographyV2.meta.size,
     fontWeight: '600',
     fontVariant: ['tabular-nums'] },
   threadRow: {
     marginTop: Space.xxs },
   threadLabel: {
-    color: '#FFFFFF50',
+    color: colors.scrimTextTertiary,
     fontSize: TypographyV2.meta.size,
     fontVariant: ['tabular-nums'] },
   toggleBtn: {
     width: 44,
-    height: 24,
+    height: Control.chromeCompact,
     borderRadius: Radius.sm,
-    backgroundColor: 'rgba(0, 0, 0, 0.75)',
+    backgroundColor: colors.mediaOverlayScrim,
+    borderWidth: Stroke.standard,
+    borderColor: colors.scrimTextTertiary,
     alignItems: 'center',
     justifyContent: 'center' },
   toggleBtnText: {
-    color: '#FFFFFF',
+    color: colors.scrimTextPrimary,
     fontSize: TypographyV2.meta.size,
     fontWeight: '700',
     letterSpacing: 0.5 } });

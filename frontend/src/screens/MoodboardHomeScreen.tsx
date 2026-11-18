@@ -22,7 +22,7 @@ import { OfflineBanner } from '../components/OfflineBanner';
 import { AppIcon } from '../components/common/AppIcon';
 import { IconSize } from '../theme/iconTokens';
 import { AppInput } from '../components/ui/AppInput';
-import { PremiumSkeletonTile } from '../components/discover/PremiumSkeletonTile';
+import { PremiumSkeletonTile } from '../components/flagship/skeleton/PremiumSkeletonTile';
 import {
   FlagshipScreen,
   FlagshipHeader,

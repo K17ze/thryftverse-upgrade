@@ -1,11 +1,11 @@
 import { useCallback, useLayoutEffect, useRef, useState } from 'react';
-import type { CreatorLayer } from '../../core/projectStore/composition';
-import { highlightModeFor } from './inlineTextAppearance';
-import type { HighlightMode } from './inlineTextAppearance';
+import {
+  highlightModeFor,
+  type HighlightMode,
+  type TextLayer,
+} from '../../core/projectStore/composition';
 import { normalizeTextColorRanges, rebaseTextColorRanges } from '../../../../modules/thryft-media-export/src/textColorRanges';
-export type { HighlightMode } from './inlineTextAppearance';
 
-type TextLayer = Extract<CreatorLayer, { type: 'text' }>;
 export interface InlineTextDraft {
   value: string;
   preset: NonNullable<TextLayer['payload']['textStyle']>;

@@ -33,6 +33,7 @@ vi.mock('../../../../modules/thryft-video-export/src', () => ({
 // (`projectStore/draftPersistence.test.ts`). Nothing here reads from it.
 vi.mock('react-native', () => ({
   Platform: { OS: 'ios', select: (options: Record<string, unknown>) => options.ios },
+  I18nManager: { isRTL: false, forceRTL: () => {} },
   Image: {},
   View: {},
   StyleSheet: { create: (styles: Record<string, unknown>) => styles },
@@ -270,7 +271,11 @@ describe('both draft-export surfaces name a failure in their own vocabulary', ()
       const source = readFileSync(fileURLToPath(new URL(relative, import.meta.url)), 'utf8');
       expect(source).toContain('imageSaveFailureCopy,');
       const named = source.search(new RegExp(`imageSaveFailureCopy\\(err, '${context}'\\)`));
-      const fallback = source.indexOf("show('Could not export ");
+      // The generic fallback is now the localised failed-export toast
+      // (`t('<context>.export.failed')`), not the old inline 'Could not export …'
+      // string. The contract is unchanged: the typed, cause-specific naming must
+      // appear before the generic fallback so a known failure is never swallowed.
+      const fallback = source.indexOf(`show(t('${context}.export.failed')`);
       expect(named).toBeGreaterThanOrEqual(0);
       expect(fallback).toBeGreaterThan(-1);
       expect(named).toBeLessThan(fallback);

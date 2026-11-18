@@ -1,11 +1,13 @@
 import React from 'react';
-import { View, Pressable, ScrollView } from 'react-native';
+import { View, ScrollView } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useAppTheme } from '../../../theme/ThemeContext';
-import { OverflowItem } from '../../studio/OverflowMenu';
+import { OverflowItem } from '../../canvas/OverflowMenu';
 import type { getOverflowTools } from '../../core/toolRegistry';
 import type { CreatorGlyphName } from '../../controls/CreatorGlyph';
 import { lookComposerStyles as styles } from '../LookComposerStyles';
+import { AnimatedPressable } from '../../../components/AnimatedPressable';
+import { ExportQualityPicker, type ExportQuality } from '../../export/ExportQualityPicker';
 
 // ── Global overflow groups ────────────────────────────────────────────
 // Grouped like the Poster composer's overflow sheet: Canvas, Project,
@@ -43,6 +45,9 @@ export function LookOverflowMenu({
   screenHeight,
   overflowContextTools,
   globalOverflowGroups,
+  exportQuality,
+  onExportQualityChange,
+  showExportQuality,
   setShowOverflow,
   colors }: {
   showOverflow: boolean;
@@ -50,6 +55,11 @@ export function LookOverflowMenu({
   screenHeight: number;
   overflowContextTools: ReturnType<typeof getOverflowTools>;
   globalOverflowGroups: GlobalOverflowGroup[];
+  /** G7 export tier — persistent row so the choice is visible before
+   *  either export action fires; hidden when no export path is live. */
+  exportQuality: ExportQuality;
+  onExportQualityChange: (quality: ExportQuality) => void;
+  showExportQuality: boolean;
   setShowOverflow: (show: boolean) => void;
   colors: ReturnType<typeof useAppTheme>['colors'];
 }) {
@@ -65,6 +75,11 @@ export function LookOverflowMenu({
             ]}
           >
             <ScrollView showsVerticalScrollIndicator={false}>
+              {showExportQuality && (
+                <View style={styles.overflowQualityRow}>
+                  <ExportQualityPicker value={exportQuality} onChange={onExportQualityChange} />
+                </View>
+              )}
               {/* Danger-last ordering inside the section: the destructive
                   row always lands at the bottom of its group (IG/Depop menu
                   grammar), regardless of where the registry listed it. */}
@@ -81,7 +96,7 @@ export function LookOverflowMenu({
                   onPress={() => { tool.onPress(); setShowOverflow(false); }}
                 />
               ))}
-              {overflowContextTools.length > 0 && (
+              {(showExportQuality || overflowContextTools.length > 0) && (
                 <View style={[styles.overflowSectionDivider, { backgroundColor: colors.border }]} />
               )}
               {globalOverflowGroups.map((group, groupIndex) => (
@@ -110,7 +125,7 @@ export function LookOverflowMenu({
               ))}
             </ScrollView>
           </View>
-          <Pressable style={styles.overflowBackdrop} onPress={() => setShowOverflow(false)} />
+          <AnimatedPressable style={styles.overflowBackdrop} onPress={() => setShowOverflow(false)} />
         </View>
       )}
     </>

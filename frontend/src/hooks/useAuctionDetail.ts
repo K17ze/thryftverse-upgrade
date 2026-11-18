@@ -1,5 +1,6 @@
 import React from 'react';
 import { useToast } from '../context/ToastContext';
+import { useAppTranslation } from '../i18n/useAppTranslation';
 import { useConnectivity } from '../hooks/useConnectivity';
 import { useSignupWall } from '../hooks/useSignupWall';
 import { parseApiError } from '../lib/apiClient';
@@ -58,6 +59,13 @@ export interface UseAuctionDetailOptions {
  * render via `<ConfirmationSheet>`. Hooks cannot render UI, so they expose
  * a request object and the screen binds it to the sheet.
  */
+/** Client-authored transaction failures carry a commerce.transaction.*
+ *  messageKey so sheets resolve them through transactionErrorText();
+ *  `message` stays the honest English fallback (wave-90 contract). */
+function txError(message: string, messageKey: string): Error {
+  return Object.assign(new Error(message), { messageKey });
+}
+
 export interface AuctionConfirmationRequest {
   title: string;
   message: string;
@@ -227,6 +235,7 @@ export function useAuctionDetail(
   options: UseAuctionDetailOptions = {},
 ): UseAuctionDetailResult {
   const { show } = useToast();
+  const { t } = useAppTranslation('commerce');
   const { isOffline } = useConnectivity();
   const { requireAuth } = useSignupWall();
   const currentUser = useStore((state) => state.currentUser);
@@ -361,7 +370,7 @@ export function useAuctionDetail(
       return res;
     } catch (err) {
       if (!isMountedRef.current) return null;
-      const parsed = parseApiError(err, 'Failed to load auction');
+      const parsed = parseApiError(err, t('auction.detail.loadFailed'));
       setError(parsed.message);
       markResyncFailed();
       return null;
@@ -380,7 +389,7 @@ export function useAuctionDetail(
         void fetchDetailRef.current();
       }
     }
-  }, [auctionId, resync, clearResyncFailed, markResyncFailed]);
+  }, [auctionId, resync, clearResyncFailed, markResyncFailed, t]);
   fetchDetailRef.current = fetchDetail;
 
   // ── Winner-payment reconciliation ──
@@ -396,14 +405,14 @@ export function useAuctionDetail(
       const status = await fetchAuctionPaymentStatus(auctionId);
       if (!isMountedRef.current) return;
       if (status.paymentStatus === 'paid') {
-        if (!opts?.silent) show('Payment confirmed', 'success');
+        if (!opts?.silent) show(t('auction.detail.payConfirmed'), 'success');
         await fetchDetailRef.current();
         return;
       }
       if (status.settlementState === 'requires_reconciliation') {
         show(
           status.settlementReason
-            ?? 'Your payment needs review before this lot can settle.',
+            ?? t('auction.detail.paymentReview'),
           'error',
         );
         await fetchDetailRef.current();
@@ -411,7 +420,7 @@ export function useAuctionDetail(
     } catch {
       // Advisory read — the pay flow still owns the outcome and its copy.
     }
-  }, [auctionId, show]);
+  }, [auctionId, show, t]);
 
   // A winner returning to a lot that is still 'awaiting_payment' may have a
   // captured-but-unsettled payment from an earlier session. Reconcile once per
@@ -675,7 +684,7 @@ export function useAuctionDetail(
     try {
       if (wasWatching) {
         await removeFromWatchlist(auctionId);
-        show('Removed from watchlist', 'info');
+        show(t('auction.detail.watchRemoved'), 'info');
       } else {
         await addToWatchlist(auctionId);
         // Upcoming auctions: make the notification intent explicit so the
@@ -683,7 +692,7 @@ export function useAuctionDetail(
         // (audit 08 P1: upcoming notification toggle)
         const isUpcomingAuction = effectiveState === 'upcoming';
         show(
-          isUpcomingAuction ? 'Watching · we’ll notify you when it goes live' : 'Added to watchlist',
+          isUpcomingAuction ? t('auction.detail.watchUpcoming') : t('auction.detail.watchAdded'),
           'info',
         );
         // Contextual push permission prompt — ask once after the user adds an
@@ -695,7 +704,7 @@ export function useAuctionDetail(
       }
     } catch {
       setAuction({ ...auction, isWatched: wasWatching });
-      show('Failed to update watchlist', 'error');
+      show(t('auction.detail.watchFailed'), 'error');
     } finally {
       setWatchToggling(false);
     }
@@ -705,7 +714,7 @@ export function useAuctionDetail(
     if (!auction) return;
     if (!requireAuth('place_bid')) return;
     if (isOffline) {
-      show('You are offline — reconnect to place a bid.', 'info');
+      show(t('auction.detail.offlinePlaceBid'), 'info');
       return;
     }
     setBidSheetVisible(true);
@@ -719,12 +728,12 @@ export function useAuctionDetail(
   // No duplicate toast — sheet handles inline error/success presentation.
   const handleSubmitBid = async (gbpAmount: number, idempotencyKey: string, maxBidGbp?: number): Promise<MarketAuctionBidResult> => {
     if (!auction || isSubmittingBid) {
-      throw new Error('Bid submission is not available right now.');
+      throw txError('Bid submission is not available right now.', 'bidUnavailable');
     }
     if (isOffline) {
       // Connectivity dropped between sheet-open and submit — fail before
       // the network call so the error state is unambiguous.
-      throw new Error('You are offline. Reconnect and try again.');
+      throw txError('You are offline. Reconnect and try again.', 'offlineRetry');
     }
     setIsSubmittingBid(true);
 
@@ -751,7 +760,7 @@ export function useAuctionDetail(
     if (!auction) return;
     if (!requireAuth('place_bid')) return;
     if (isOffline) {
-      show('You are offline — reconnect to place a pre-bid.', 'info');
+      show(t('auction.detail.offlinePlacePreBid'), 'info');
       return;
     }
     setPreBidSheetVisible(true);
@@ -767,10 +776,10 @@ export function useAuctionDetail(
     maxBidGbp?: number,
   ): Promise<PlaceAuctionPreBidResult> => {
     if (!auction || isSubmittingPreBid) {
-      throw new Error('A pre-bid submission is already in progress.');
+      throw txError('A pre-bid submission is already in progress.', 'preBidInProgress');
     }
     if (isOffline) {
-      throw new Error('You are offline. Reconnect and try again.');
+      throw txError('You are offline. Reconnect and try again.', 'offlineRetry');
     }
     setIsSubmittingPreBid(true);
     try {
@@ -790,10 +799,10 @@ export function useAuctionDetail(
 
   const handleWithdrawPreBid = async (): Promise<{ ok: true; preBidCount: number }> => {
     if (!auction || isSubmittingPreBid) {
-      throw new Error('A pre-bid change is already in progress.');
+      throw txError('A pre-bid change is already in progress.', 'preBidChangeInProgress');
     }
     if (isOffline) {
-      throw new Error('You are offline. Reconnect and try again.');
+      throw txError('You are offline. Reconnect and try again.', 'offlineRetry');
     }
     setIsSubmittingPreBid(true);
     try {
@@ -811,7 +820,7 @@ export function useAuctionDetail(
     if (!auction?.buyNowPriceGbp || auction.buyNowWithdrawn === true || isBuyNowLoading) return;
     if (!requireAuth('purchase')) return;
     if (isOffline) {
-      show('You are offline — reconnect to buy this item.', 'info');
+      show(t('auction.detail.offlineBuyNow'), 'info');
       return;
     }
     setBuyNowSheetVisible(true);
@@ -824,8 +833,8 @@ export function useAuctionDetail(
   // PASS 4: Buy Now calls dedicated API, verifies isBuyNow in response
   // PASS 6: Sheet owns feedback — no duplicate toast from parent
   const handleSubmitBuyNow = async (gbpAmount: number, idempotencyKey: string): Promise<BuyNowResult> => {
-    if (!auction?.buyNowPriceGbp || isBuyNowLoading) throw new Error('Buy Now not available');
-    if (isOffline) throw new Error('You are offline. Reconnect and try again.');
+    if (!auction?.buyNowPriceGbp || isBuyNowLoading) throw txError('Buy Now not available', 'buyNowUnavailable');
+    if (isOffline) throw txError('You are offline. Reconnect and try again.', 'offlineRetry');
     setIsBuyNowLoading(true);
 
     try {
@@ -835,7 +844,7 @@ export function useAuctionDetail(
       });
       // Verify the response explicitly confirms Buy Now
       if (!result.isBuyNow) {
-        throw new Error('The response did not confirm the Buy Now winning bid. Try again.');
+        throw txError('The response did not confirm the Buy Now winning bid. Try again.', 'buyNowUnconfirmed');
       }
       // Post-success refresh — do not convert to error if refresh fails
       try {
@@ -864,9 +873,9 @@ export function useAuctionDetail(
     try {
       await acceptHighestBid(auction.id);
       await fetchDetail();
-      show('Highest bid accepted', 'success');
+      show(t('auction.detail.highestBidAccepted'), 'success');
     } catch (err) {
-      const parsed = parseApiError(err, 'Failed to accept highest bid');
+      const parsed = parseApiError(err, t('auction.detail.acceptHighestFailed'));
       show(parsed.message, 'error');
     } finally {
       setIsAcceptHighestBidLoading(false);
@@ -904,13 +913,13 @@ export function useAuctionDetail(
 
       if (result.paymentStatus === 'paid') {
         await fetchDetail();
-        show('Payment confirmed', 'success');
+        show(t('auction.detail.payConfirmed'), 'success');
         payIdempotencyKeyRef.current = null;
         return;
       }
 
       if (result.paymentStatus === 'failed') {
-        show('Payment failed — you can try again.', 'error');
+        show(t('auction.detail.payFailedRetry'), 'error');
         payIdempotencyKeyRef.current = null;
         await fetchDetail();
         return;
@@ -922,7 +931,7 @@ export function useAuctionDetail(
       // sheet, and only then poll the authoritative intent outcome. The
       // created intent alone can never settle — an unconfirmed Stripe
       // intent sits in requires_payment_method forever.
-      show('Complete the payment to secure your win', 'info');
+      show(t('auction.detail.completePayment'), 'info');
       if (!intent?.id) {
         await fetchDetail();
         return;
@@ -938,7 +947,7 @@ export function useAuctionDetail(
         if (!isMountedRef.current) return;
         sheetOutcome = await presentStripePaymentSheet(sheetConfig);
       } catch (sheetError) {
-        const parsed = parseApiError(sheetError, 'Payment failed');
+        const parsed = parseApiError(sheetError, t('auction.detail.payFailed'));
         if (
           parsed.code === 'PAYMENT_SHEET_UNAVAILABLE'
           || parsed.code === 'PAYMENT_INTENT_FINAL'
@@ -956,7 +965,7 @@ export function useAuctionDetail(
       // next tap replays the live intent (and re-opens its sheet) instead
       // of minting a second provider payment.
       if (sheetOutcome === 'cancelled') {
-        show('Payment not completed — your win is still reserved.', 'info');
+        show(t('auction.detail.paymentNotCompleted'), 'info');
         await fetchDetail();
         return;
       }
@@ -974,12 +983,12 @@ export function useAuctionDetail(
         // reporting success so 'Payment confirmed' means the lot settled.
         await reconcileWinnerPayment({ silent: true });
         await fetchDetail();
-        show('Payment confirmed', 'success');
+        show(t('auction.detail.payConfirmed'), 'success');
         payIdempotencyKeyRef.current = null;
         return;
       }
       if (outcome === 'failed') {
-        show('Payment failed — you can try again.', 'error');
+        show(t('auction.detail.payFailedRetry'), 'error');
         payIdempotencyKeyRef.current = null;
         await fetchDetail();
         return;
@@ -987,10 +996,10 @@ export function useAuctionDetail(
       // Still pending (or polling aborted) — keep the idempotency key so
       // the next tap replays the in-flight attempt rather than minting a
       // second provider payment.
-      show('Waiting for payment confirmation — we will update when it lands.', 'info');
+      show(t('auction.detail.paymentPending'), 'info');
       await fetchDetail();
     } catch (err) {
-      const parsed = parseApiError(err, 'Payment failed');
+      const parsed = parseApiError(err, t('auction.detail.payFailed'));
       show(parsed.message, 'error');
     } finally {
       setIsPayLoading(false);
@@ -1008,10 +1017,10 @@ export function useAuctionDetail(
       const idempotencyKey = secondChanceIdempotencyKeyRef.current;
       await acceptSecondChance(auction.id, idempotencyKey);
       await fetchDetail();
-      show('Second chance accepted', 'success');
+      show(t('auction.detail.secondChanceAccepted'), 'success');
       secondChanceIdempotencyKeyRef.current = null;
     } catch (err) {
-      const parsed = parseApiError(err, 'Failed to accept second chance');
+      const parsed = parseApiError(err, t('auction.detail.secondChanceAcceptFailed'));
       show(parsed.message, 'error');
     } finally {
       setIsAcceptSecondChanceLoading(false);
@@ -1024,9 +1033,9 @@ export function useAuctionDetail(
     try {
       await declineSecondChance(auction.id);
       await fetchDetail();
-      show('Second chance declined', 'info');
+      show(t('auction.detail.secondChanceDeclined'), 'info');
     } catch (err) {
-      const parsed = parseApiError(err, 'Failed to decline second chance');
+      const parsed = parseApiError(err, t('auction.detail.secondChanceDeclineFailed'));
       show(parsed.message, 'error');
     } finally {
       setIsDeclineSecondChanceLoading(false);
@@ -1039,9 +1048,9 @@ export function useAuctionDetail(
     try {
       await cancelAuction(auction.id);
       await fetchDetail();
-      show('Auction cancelled', 'info');
+      show(t('auction.detail.auctionCancelled'), 'info');
     } catch (err) {
-      const parsed = parseApiError(err, 'Failed to cancel auction');
+      const parsed = parseApiError(err, t('auction.detail.cancelFailed'));
       show(parsed.message, 'error');
     } finally {
       setIsCancelLoading(false);
@@ -1051,11 +1060,10 @@ export function useAuctionDetail(
   const handleCancelAuction = () => {
     if (!auction || isCancelLoading) return;
     setCancelAuctionConfirmation({
-      title: 'Cancel auction',
-      message:
-        'This will cancel the auction and notify all bidders. This cannot be undone.',
-      confirmLabel: 'Cancel auction',
-      cancelLabel: 'Keep auction',
+      title: t('auction.detail.cancelTitle'),
+      message: t('auction.detail.cancelMessage'),
+      confirmLabel: t('auction.detail.cancelConfirm'),
+      cancelLabel: t('auction.detail.keepAuction'),
       variant: 'danger',
       onConfirm: performCancelAuction,
     });
@@ -1078,9 +1086,9 @@ export function useAuctionDetail(
     try {
       await endAuctionEarly(auction.id);
       await fetchDetail();
-      show('Auction ended — sold to the highest bidder', 'success');
+      show(t('auction.detail.endedSold'), 'success');
     } catch (err) {
-      const parsed = parseApiError(err, 'Failed to end auction early');
+      const parsed = parseApiError(err, t('auction.detail.endEarlyFailed'));
       show(parsed.message, 'error');
     } finally {
       setIsEndEarlyLoading(false);
@@ -1090,13 +1098,13 @@ export function useAuctionDetail(
   const handleEndEarlyAuction = () => {
     if (!auction || isEndEarlyLoading) return;
     setEndEarlyAuctionConfirmation({
-      title: 'End auction early',
+      title: t('auction.detail.endEarlyTitle'),
       message:
         auction.bidCount > 0
-          ? `This ends the auction now and sells it to the highest bidder at the current price. All bidders will be notified. This cannot be undone.`
-          : 'This auction has no bids — cancelling voids it instead. Use cancel to end it without a sale.',
-      confirmLabel: 'End and sell',
-      cancelLabel: 'Keep auction',
+          ? t('auction.detail.endEarlyMessageBids')
+          : t('auction.detail.endEarlyMessageNoBids'),
+      confirmLabel: t('auction.detail.endAndSell'),
+      cancelLabel: t('auction.detail.keepAuction'),
       variant: 'danger',
       onConfirm: performEndEarlyAuction,
     });
@@ -1135,22 +1143,22 @@ export function useAuctionDetail(
     try {
       await retractAuctionBid(auction.id, target.id, reason);
       setRetractTarget(null);
-      show('Your bids were retracted', 'success');
+      show(t('auction.detail.bidsRetracted'), 'success');
       await fetchDetail();
     } catch (err) {
-      const parsed = parseApiError(err, 'Your bid could not be retracted — try again.');
+      const parsed = parseApiError(err, t('auction.detail.retractFailed'));
       const code = err instanceof RetractBidError ? err.code : parsed.code;
       setRetractError(
         code === 'RETRACTION_WINDOW_CLOSED'
-          ? 'Bids can’t be retracted now — under 12h left and this bid is over an hour old.'
+          ? t('auction.detail.retractWindowClosed')
           : code === 'AUCTION_NOT_LIVE'
-            ? 'This auction is no longer live — bids can’t be retracted now.'
+            ? t('auction.detail.retractNotLive')
             : parsed.message,
       );
     } finally {
       setIsRetractingBid(false);
     }
-  }, [auction, retractTarget, isRetractingBid, show, fetchDetail]);
+  }, [auction, retractTarget, isRetractingBid, show, fetchDetail, t]);
 
   return {
     auction,

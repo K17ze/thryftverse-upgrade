@@ -73,12 +73,12 @@ export function resolveDiscoveryFeedColumns(containerWidth: number): number {
 }
 
 /**
- * Listing-tile depth after which the curated-collections rail interrupts
+ * Listing-only fallback depth after which the curated-collections rail interrupts
  * the stagger. Six listings ≈ two full masonry rows below the hero — the
  * rail lands inside the second viewport as an authored module rather than
  * stacking above the feed as another header block.
  */
-const COLLECTION_RAIL_AFTER_LISTINGS = 6;
+const COLLECTION_RAIL_ROWS_BEFORE_INSERTION = 3;
 
 /**
  * The personalised feed's listing source: the ranked recommendation slate
@@ -147,7 +147,7 @@ export function assembleDiscoveryFeed(
       // tile's primary media. ExpoImage cannot render video URIs, so passing
       // a video here would show a broken tile. Video playback in feed is
       // handled by the full ProductCard, not the lightweight discovery tile.
-      getListingCoverUri(listing.images ?? [], ''),
+      getListingCoverUri(listing.images ?? [], '', listing.media ?? []),
       aspectRatio,
       listing.isSold ? 'sold' : undefined,
     );
@@ -306,7 +306,7 @@ function buildContentBreak(
 /**
  * Weave the curated-collections rail into assembled feed units.
  *
- * Inserted after `COLLECTION_RAIL_AFTER_LISTINGS` listing tiles, but never
+ * Inserted after three complete listing rows, but never
  * directly on the heels of a full-width unit — the same silhouette rule the
  * creator chapters use (a rail right after a hero stacks two wide modules
  * into one flat band). On feeds shorter than the target depth the rail
@@ -324,6 +324,7 @@ export function insertCollectionRailUnit(
   options?: { refreshFailed?: boolean },
 ): DiscoveryFeedUnit[] {
   if (collections.length === 0 || units.length === 0) return units;
+  const listingsBeforeRail = COLLECTION_RAIL_ROWS_BEFORE_INSERTION * Math.max(1, numColumns);
   const rail: CollectionRailFeedUnit = {
     id: 'collectionRail:curated',
     type: 'collection_rail',
@@ -331,18 +332,67 @@ export function insertCollectionRailUnit(
     span: numColumns,
     refreshFailed: options?.refreshFailed === true,
   };
+  // A real creator chapter is already a deliberate change of visual
+  // language. Prefer the first safe trailing seam after any qualifying
+  // chapter; a chapter may be followed by another full-width chapter, so
+  // inspect all chapter seams before falling back to listing depth.
+  let chapterListingsSeen = 0;
+  const chapterIndexes = new Set<number>();
+  for (let i = 0; i < units.length; i++) {
+    const unit = units[i];
+    if (unit.type === 'listing') chapterListingsSeen += 1;
+    if (unit.type !== 'recommendation_break') continue;
+
+    let end = i + 1;
+    while (end < units.length && units[end].type !== 'listing' && units[end].type !== 'recommendation_break') end += 1;
+    const chapterEnd = end - 1;
+    if (chapterEnd <= i) continue;
+    for (let chapterIndex = i; chapterIndex <= chapterEnd; chapterIndex++) chapterIndexes.add(chapterIndex);
+    if (chapterListingsSeen < Math.max(1, numColumns)) continue;
+
+    // A chapter seam is the boundary after its last child, not an arbitrary
+    // compact gap within the chapter. Check the next unit too so another
+    // full-width chapter heading cannot sit directly against the rail.
+    const current = units[chapterEnd];
+    const next = units[chapterEnd + 1];
+    const currentIsWide = (current.span ?? 1) >= numColumns;
+    const nextIsWide = next != null && (next.span ?? 1) >= numColumns;
+    if (!currentIsWide && !nextIsWide) {
+      return [...units.slice(0, chapterEnd + 1), rail, ...units.slice(chapterEnd + 1)];
+    }
+    i = chapterEnd;
+  }
+
   let listingsSeen = 0;
+  let reachedFallbackDepth = false;
+  let earlierSafeBoundary: number | null = null;
   for (let i = 0; i < units.length; i++) {
     const unit = units[i];
     if (unit.type === 'listing') listingsSeen += 1;
-    if (listingsSeen >= COLLECTION_RAIL_AFTER_LISTINGS) {
-      const precededFullWidth = (unit.span ?? 1) >= numColumns;
-      const isLast = i === units.length - 1;
-      if (!precededFullWidth || isLast) {
-        return [...units.slice(0, i + 1), rail, ...units.slice(i + 1)];
-      }
+    if (listingsSeen >= listingsBeforeRail) reachedFallbackDepth = true;
+    const currentIsWide = (unit.span ?? 1) >= numColumns;
+    const next = units[i + 1];
+    const nextIsWide = next != null && (next.span ?? 1) >= numColumns;
+    // The fallback may use a chapter's outer trailing boundary, but it must
+    // never split its heading from its cards or split cards within it.
+    const insideChapter = chapterIndexes.has(i) && chapterIndexes.has(i + 1);
+    const safeBoundary = !insideChapter && !currentIsWide && !nextIsWide;
+    if (safeBoundary && !reachedFallbackDepth) earlierSafeBoundary = i;
+    if (safeBoundary && reachedFallbackDepth) {
+      return [...units.slice(0, i + 1), rail, ...units.slice(i + 1)];
     }
   }
+  // If a wide unit occupies the preferred seam at the end of the feed, move
+  // back to the nearest compact seam rather than losing the available module.
+  if (earlierSafeBoundary != null) {
+    return [
+      ...units.slice(0, earlierSafeBoundary + 1),
+      rail,
+      ...units.slice(earlierSafeBoundary + 1),
+    ];
+  }
+  // Keep the rail available in sparse/all-wide feeds. This final append can
+  // touch a full-width unit only when no safe compact boundary exists.
   return [...units, rail];
 }
 

@@ -35,6 +35,7 @@ import { FontFamily } from '../../theme/designTokens';
 import { TypographyV2 } from '../../theme/typography.v2';
 import { useAppTheme, type ThemeColors } from '../../theme/ThemeContext';
 import { useHaptic } from '../../hooks/useHaptic';
+import { useAppTranslation } from '../../i18n/useAppTranslation';
 
 // ── Constants ────────────────────────────────────────────────────────
 
@@ -227,6 +228,7 @@ interface SegmentButtonProps {
 }
 
 function SegmentButton({ segment, isActive, colors, onPress, children }: SegmentButtonProps) {
+  const { t } = useAppTranslation('creator');
   const [focused, setFocused] = useState(false);
 
   // Press feedback delegated to the canonical AnimatedPressable — it owns
@@ -243,7 +245,7 @@ function SegmentButton({ segment, isActive, colors, onPress, children }: Segment
       onBlur={() => setFocused(false)}
       accessibilityRole="tab"
       accessibilityLabel={segment.label}
-      accessibilityHint="Switches to this segment"
+      accessibilityHint={t('controls.segmentHint')}
       accessibilityState={{ selected: isActive }}
       style={[
         styles.segment,

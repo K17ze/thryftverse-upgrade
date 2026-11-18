@@ -20,7 +20,10 @@ export function ScamWarningCard({ dismissed, onDismiss, isMe }: ScamWarningCardP
 
   return (
     <View style={[styles.container, { backgroundColor: colors.warningSubtle, borderColor: colors.warningBorder }, isMe && styles.containerMe]}>
-      <AppIcon concept="shield" size="compact" color="warningText" decorative />
+      {/* A caution, stated as a caution. The shield here claimed the conversation was
+          protected, which is not what the sentence says and not a state this product
+          holds for a chat — the card already carries the warning accent and copy. */}
+      <AppIcon name="alert-circle-outline" size="compact" color="warningText" decorative />
       <View style={styles.textCol}>
         <Text style={[styles.body, { color: colors.textSecondary }]}>
           {t('safety.scamWarningBody')}

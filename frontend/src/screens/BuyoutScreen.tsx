@@ -5,6 +5,7 @@ import { RouteProp, useNavigation, useRoute } from '@react-navigation/native';
 import { AppIcon } from '../components/common/AppIcon';
 import { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { useAppTheme } from '../theme/ThemeContext';
+import { useAppTranslation } from '../i18n/useAppTranslation';
 import { RootStackParamList } from '../navigation/types';
 import { useStore } from '../store/useStore';
 import { useFormattedPrice } from '../hooks/useFormattedPrice';
@@ -12,7 +13,7 @@ import { useToast } from '../context/ToastContext';
 import { parseApiError } from '../lib/apiClient';
 import { fetchCoOwnAssetById, fetchCoOwnHoldings, createCoOwnBuyoutOffer, listCoOwnBuyoutOffers, acceptCoOwnBuyoutOffer, MarketCoOwnAsset, MarketCoOwnBuyoutOffer } from '../services/marketApi';
 import { AppButton } from '../components/ui/AppButton';
-import { PriceInput } from '../components/price/PriceInput';
+import { PriceInput } from '../components/ui/PriceInput';
 import { CachedImage } from '../components/CachedImage';
 import { Space, Radius, DockConstants, Stroke } from '../theme/designTokens';
 import { TypographyV2 } from '../theme/typography.v2';
@@ -23,10 +24,12 @@ import { FlagshipScreen, FlagshipHeader } from '../components/flagship';
 import { ConfirmationSheet } from '../components/ConfirmationSheet';
 import { sessionStorage } from '../storage/mmkv';
 import { makeStableId } from '../utils/createStableId';
+import { getAccountScope, isAccountScopeCurrent } from '../lib/accountScope';
 import {
   CoOwnStateCanvas,
   CoOwnStickyActionDock } from '../components/coown';
 import { groupedNumber } from '../utils/currency';
+import { buyoutIntent, buyoutPendingStorageKey, readBuyoutPendingOperation, serializeBuyoutPendingOperation } from './buyoutPendingOperation';
 
 type RouteT = RouteProp<RootStackParamList, 'Buyout'>;
 type NavT = NativeStackNavigationProp<RootStackParamList>;
@@ -35,6 +38,7 @@ export default function BuyoutScreen() {
   const navigation = useNavigation<NavT>();
   const route = useRoute<RouteT>();
   const { colors } = useAppTheme();
+  const { t } = useAppTranslation('coOwn');
   const { show } = useToast();
   const { isOffline } = useConnectivity();
   const insets = useSafeAreaInsets();
@@ -43,6 +47,10 @@ export default function BuyoutScreen() {
   const scrollBottomPadding = Math.max(insets.bottom, Space.md) + DockConstants.singleActionHeight;
 
   const buyoutAssetId = route.params?.assetId;
+  const accountScope = getAccountScope();
+  const offersScopeKey = `${buyoutAssetId ?? ''}:${currentUser?.id ?? ''}:${accountScope.ownerId ?? ''}:${accountScope.generation}`;
+  const offersScopeKeyRef = React.useRef(offersScopeKey);
+  offersScopeKeyRef.current = offersScopeKey;
 
   const [asset, setAsset] = React.useState<MarketCoOwnAsset | null>(null);
   const [sharesOwned, setSharesOwned] = React.useState(0);
@@ -53,7 +61,16 @@ export default function BuyoutScreen() {
 
   // U46: Active buyout offers for this asset, surfaced for holder review.
   const [buyoutOffers, setBuyoutOffers] = React.useState<MarketCoOwnBuyoutOffer[]>([]);
-  const [offersLoading, setOffersLoading] = React.useState(false);
+  const [offersUnavailableScope, setOffersUnavailableScope] = React.useState<string | null>(null);
+  const [offersRefreshingScope, setOffersRefreshingScope] = React.useState<string | null>(null);
+  const offersUnavailable = offersUnavailableScope === offersScopeKey;
+  const offersRefreshing = offersRefreshingScope === offersScopeKey;
+  const offerRefreshAttemptRef = React.useRef<{ key: string; token: number } | null>(null);
+  const offerRefreshTokenRef = React.useRef(0);
+  const [offersLoadingScope, setOffersLoadingScope] = React.useState<string | null>(null);
+  const offersLoading = offersLoadingScope === offersScopeKey;
+  const pendingResolveAttemptRef = React.useRef<{ key: string; token: number } | null>(null);
+  const pendingResolveTokenRef = React.useRef(0);
   const [acceptingOfferId, setAcceptingOfferId] = React.useState<string | null>(null);
   // Units the holder commits when accepting an offer. Defaults to their
   // full holding; the input lets them commit a partial quantity.
@@ -70,6 +87,25 @@ export default function BuyoutScreen() {
   // by asset + price + target so a changed intent starts a new operation.
   const [pendingIdempotencyKey, setPendingIdempotencyKey] = React.useState<string | null>(null);
   const [submitUncertain, setSubmitUncertain] = React.useState(false);
+  const [pendingIntent, setPendingIntent] = React.useState<string | null>(null);
+
+  // Asset-only records from older builds have no provable owner. Leave them
+  // untouched; only versioned records carrying this authenticated owner load.
+  React.useEffect(() => {
+    const ownerId = accountScope.ownerId;
+    if (!ownerId || !buyoutAssetId) {
+      setSubmitting(false);
+      setPendingIdempotencyKey(null);
+      setPendingIntent(null);
+      setSubmitUncertain(false);
+      return;
+    }
+    const key = buyoutPendingStorageKey(ownerId, buyoutAssetId);
+    const pending = readBuyoutPendingOperation(sessionStorage.getString(key), ownerId, buyoutAssetId);
+    setPendingIdempotencyKey(pending?.idempotencyKey ?? null);
+    setPendingIntent(pending?.intent ?? null);
+    setSubmitUncertain(Boolean(pending));
+  }, [accountScope.ownerId, accountScope.generation, buyoutAssetId]);
   const [confirmSheet, setConfirmSheet] = React.useState<{
     visible: boolean;
     title: string;
@@ -78,11 +114,16 @@ export default function BuyoutScreen() {
     cancelLabel: string;
     onConfirm: () => void;
     variant: 'default' | 'danger';
-  }>({ visible: false, title: '', message: '', confirmLabel: 'Confirm', cancelLabel: 'Cancel', onConfirm: () => {}, variant: 'default' });
+  }>({ visible: false, title: '', message: '', confirmLabel: t('buyout.confirm.confirmLabel'), cancelLabel: t('buyout.confirm.cancelLabel'), onConfirm: () => {}, variant: 'default' });
 
   React.useEffect(() => {
     if (!buyoutAssetId) { setIsLoading(false); setIsError(true); return; }
     let cancelled = false;
+    const requestScope = getAccountScope();
+    const requestScopeKey = offersScopeKey;
+    const isCurrentRequest = () => !cancelled
+      && offersScopeKeyRef.current === requestScopeKey
+      && isAccountScopeCurrent(requestScope);
     setIsLoading(true);
     setIsError(false);
 
@@ -91,13 +132,12 @@ export default function BuyoutScreen() {
       currentUser?.id
         ? fetchCoOwnHoldings(currentUser.id).catch(() => null)
         : Promise.resolve([]),
-      // U46: fetch active buyout offers for holder review. Degrade to an
-      // empty list on failure — the surface shows "No active buyout offers"
-      // rather than blocking the create flow.
+      // Offer book is optional for creating an offer, but its failure must
+      // remain distinct from a confirmed empty book for holders.
       listCoOwnBuyoutOffers(buyoutAssetId, { status: 'open', limit: 20 }).catch(() => null),
     ])
       .then(([fetchedAsset, holdings, offers]) => {
-        if (cancelled) return;
+        if (!isCurrentRequest()) return;
         setAsset(fetchedAsset);
         if (holdings == null) {
           // Holdings unknown — position rows degrade to unavailable rather
@@ -109,20 +149,50 @@ export default function BuyoutScreen() {
           const holding = holdings.find((h) => h.assetId === buyoutAssetId);
           setSharesOwned(holding?.unitsOwned ?? 0);
         }
-        setBuyoutOffers(offers ?? []);
+        setOffersUnavailableScope(offers == null ? requestScopeKey : null);
+        if (offers) setBuyoutOffers(offers);
       })
       .catch((err) => {
-        if (cancelled) return;
-        const parsed = parseApiError(err, 'Unable to load asset');
+        if (!isCurrentRequest()) return;
+        const parsed = parseApiError(err, t('buyout.errors.loadAssetFallback'));
         show(parsed.message, 'error');
         setIsError(true);
       })
       .finally(() => {
-        if (!cancelled) setIsLoading(false);
+        if (isCurrentRequest()) setIsLoading(false);
       });
 
     return () => { cancelled = true; };
-  }, [buyoutAssetId, currentUser?.id, show]);
+  }, [buyoutAssetId, currentUser?.id, offersScopeKey, show]);
+
+  const refreshBuyoutOffers = React.useCallback(async () => {
+    if (!buyoutAssetId) return;
+    const requestScope = getAccountScope();
+    const requestScopeKey = offersScopeKey;
+    if (!isAccountScopeCurrent(requestScope) || requestScopeKey !== offersScopeKeyRef.current) return;
+    // Ref lock closes the same-turn gap before React can render the disabled
+    // button; a different asset/account scope can start its own request.
+    if (offerRefreshAttemptRef.current?.key === requestScopeKey) return;
+    const token = ++offerRefreshTokenRef.current;
+    offerRefreshAttemptRef.current = { key: requestScopeKey, token };
+    const isCurrentRequest = () => offerRefreshAttemptRef.current?.token === token
+      && offersScopeKeyRef.current === requestScopeKey
+      && isAccountScopeCurrent(requestScope);
+    setOffersRefreshingScope(requestScopeKey);
+    try {
+      const offers = await listCoOwnBuyoutOffers(buyoutAssetId, { status: 'open', limit: 20 });
+      if (!isCurrentRequest()) return;
+      setBuyoutOffers(offers);
+      setOffersUnavailableScope(null);
+    } catch {
+      if (isCurrentRequest()) setOffersUnavailableScope(requestScopeKey);
+    } finally {
+      if (isCurrentRequest()) {
+        offerRefreshAttemptRef.current = null;
+        setOffersRefreshingScope(null);
+      }
+    }
+  }, [buyoutAssetId, offersScopeKey]);
 
   // U45: Resolve a pending (uncertain) buyout offer by matching the persisted
   // idempotency key against existing offers for this asset. Called on mount
@@ -130,24 +200,36 @@ export default function BuyoutScreen() {
   // button. A lost create response may have succeeded — this confirms it.
   const resolvePendingOffer = React.useCallback(async () => {
     if (!buyoutAssetId) return;
+    const requestScope = getAccountScope();
+    const requestScopeKey = offersScopeKey;
+    if (!isAccountScopeCurrent(requestScope) || requestScopeKey !== offersScopeKeyRef.current) return;
+    if (pendingResolveAttemptRef.current?.key === requestScopeKey) return;
+    const token = ++pendingResolveTokenRef.current;
+    pendingResolveAttemptRef.current = { key: requestScopeKey, token };
+    const isCurrentRequest = () => pendingResolveAttemptRef.current?.token === token
+      && offersScopeKeyRef.current === requestScopeKey
+      && isAccountScopeCurrent(requestScope);
     const key = pendingIdempotencyKey;
-    setOffersLoading(true);
+    setOffersLoadingScope(requestScopeKey);
     try {
       const offers = await listCoOwnBuyoutOffers(buyoutAssetId, { limit: 60 });
+      if (!isCurrentRequest()) return;
       setBuyoutOffers(offers.filter((o) => o.status === 'open'));
+      setOffersUnavailableScope(null);
       if (key) {
         const resolved = offers.find((o) => {
           const meta = o.metadata as Record<string, unknown> | null;
           return meta?.idempotencyKey === key;
         });
-        if (resolved) {
+        if (resolved && isCurrentRequest()) {
           // The lost response did create the offer — clear the pending
           // operation and navigate to the asset detail.
-          sessionStorage.remove(`buyout-pending:${buyoutAssetId}`);
+          const ownerId = requestScope.ownerId;
+          if (ownerId) sessionStorage.remove(buyoutPendingStorageKey(ownerId, buyoutAssetId));
           setPendingIdempotencyKey(null);
           setSubmitUncertain(false);
           haptics.success();
-          show('Buyout offer confirmed', 'success');
+          show(t('buyout.toast.confirmed'), 'success');
           navigation.replace('AssetDetail', { assetId: buyoutAssetId });
         }
       }
@@ -155,9 +237,12 @@ export default function BuyoutScreen() {
       // Unable to resolve — keep the uncertain state so the user can
       // retry the check.
     } finally {
-      setOffersLoading(false);
+      if (isCurrentRequest()) {
+        pendingResolveAttemptRef.current = null;
+        setOffersLoadingScope(null);
+      }
     }
-  }, [buyoutAssetId, pendingIdempotencyKey, show, navigation]);
+  }, [buyoutAssetId, offersScopeKey, pendingIdempotencyKey, show, navigation]);
 
   // U45: On mount, check whether a previously-submitted offer (whose
   // response was lost) can be resolved by matching the persisted
@@ -177,12 +262,12 @@ export default function BuyoutScreen() {
     if (!asset || !currentUser?.id) return;
     const priceNum = parseFloat(offerPrice);
     if (!priceNum || priceNum <= 0) {
-      show('Enter a valid offer price', 'error');
+      show(t('buyout.errors.validPrice'), 'error');
       return;
     }
     const unitsNum = targetUnits.trim() ? parseInt(targetUnits, 10) : undefined;
     if (targetUnits.trim() && (!unitsNum || unitsNum <= 0)) {
-      show('Enter a valid target units count', 'error');
+      show(t('buyout.errors.validTargetUnits'), 'error');
       return;
     }
 
@@ -195,31 +280,40 @@ export default function BuyoutScreen() {
       day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit',
     });
     const breakdown = [
-      `£${groupedNumber(priceNum, 2)} per unit × ${groupedNumber(effectiveUnits, 0)} units = £${groupedNumber(totalGbp, 2)} total commitment`,
-      `Target: ${groupedNumber(effectiveUnits, 0)} units`,
-      `Expires: ${expiryLabel}`,
-      `Settlement: GBP`,
+      t('buyout.confirm.breakdownTotal', { price: groupedNumber(priceNum, 2), units: groupedNumber(effectiveUnits, 0), total: groupedNumber(totalGbp, 2) }),
+      t('buyout.confirm.breakdownTarget', { count: groupedNumber(effectiveUnits, 0) }),
+      t('buyout.confirm.breakdownExpires', { date: expiryLabel }),
+      t('buyout.confirm.breakdownSettlement'),
     ].join('\n');
 
     setConfirmSheet({
       visible: true,
-      title: 'Submit buyout offer?',
+      title: t('buyout.confirm.title'),
       message: breakdown,
-      confirmLabel: 'Submit offer',
-      cancelLabel: 'Cancel',
+      confirmLabel: t('buyout.confirm.submit'),
+      cancelLabel: t('buyout.confirm.cancel'),
       onConfirm: async () => {
         setSubmitting(true);
         // U45: generate (or reuse) a durable idempotency key for this
         // operation so a lost response can be resolved on retry/relaunch.
-        const storageKey = `buyout-pending:${asset.id}`;
-        let idempotencyKey = pendingIdempotencyKey;
+        const requestScope = getAccountScope();
+        const storageKey = requestScope.ownerId ? buyoutPendingStorageKey(requestScope.ownerId, asset.id) : null;
+        if (!storageKey || !isAccountScopeCurrent(requestScope) || requestScope.ownerId !== currentUser.id) {
+          setSubmitting(false);
+          return;
+        }
+        const intent = buyoutIntent(priceNum, unitsNum);
+        let idempotencyKey = pendingIntent === intent ? pendingIdempotencyKey : null;
         if (!idempotencyKey) {
           // Crypto-backed stable id (same generator the order ticket uses)
           // — no Math.random/Date.now collision risk on the identity that
           // dedupes a real money commitment.
           idempotencyKey = `buyout-${asset.id}-${makeStableId('key')}`;
-          sessionStorage.set(storageKey, idempotencyKey);
+          sessionStorage.set(storageKey, serializeBuyoutPendingOperation({
+            version: 1, ownerId: requestScope.ownerId, assetId: asset.id, intent, idempotencyKey,
+          }));
           setPendingIdempotencyKey(idempotencyKey);
+          setPendingIntent(intent);
         }
         try {
           await createCoOwnBuyoutOffer(asset.id, {
@@ -231,23 +325,25 @@ export default function BuyoutScreen() {
           });
           // Success — clear the durable operation identity.
           sessionStorage.remove(storageKey);
+          if (!isAccountScopeCurrent(requestScope) || offersScopeKeyRef.current !== offersScopeKey) return;
           setPendingIdempotencyKey(null);
           setSubmitUncertain(false);
           haptics.success();
-          show('Buyout offer submitted', 'success');
+          show(t('buyout.toast.submitted'), 'success');
           setOfferPrice('');
           setTargetUnits('');
           navigation.replace('AssetDetail', { assetId: asset.id });
         } catch (err) {
+          if (!isAccountScopeCurrent(requestScope) || offersScopeKeyRef.current !== offersScopeKey) return;
           const isNetworkError = isOffline || (err instanceof Error && /network|fetch|timeout/i.test(err.message));
           if (isNetworkError) {
             // U45: a lost response means the offer may have been created.
             // Do not claim failure — tell the user to check, and keep the
             // idempotency key so a retry/relaunch resolves the same offer.
             setSubmitUncertain(true);
-            show('Check offer — we could not confirm submission. Your offer may already be live. Retry to check.', 'info');
+            show(t('buyout.toast.unconfirmedInfo'), 'info');
           } else {
-            const parsed = parseApiError(err, 'Failed to submit buyout offer');
+            const parsed = parseApiError(err, t('buyout.errors.submitFallback'));
             show(parsed.message, 'error');
           }
         } finally {
@@ -255,7 +351,7 @@ export default function BuyoutScreen() {
         }
       },
       variant: 'default' });
-  }, [asset, currentUser?.id, offerPrice, targetUnits, navigation, show, holdingsUnavailable, sharesOwned, pendingIdempotencyKey, isOffline]);
+  }, [asset, currentUser?.id, offerPrice, targetUnits, navigation, show, holdingsUnavailable, sharesOwned, pendingIdempotencyKey, pendingIntent, isOffline, offersScopeKey]);
 
   if (isLoading) {
     return (
@@ -263,8 +359,8 @@ export default function BuyoutScreen() {
         style={{ backgroundColor: colors.background }}
         header={
           <FlagshipHeader
-            title="Buyout"
-            subtitle="Acquire remaining units"
+            title={t('buyout.header.title')}
+            subtitle={t('buyout.header.subtitle')}
             onBack={handleBack}
           />
         }
@@ -281,8 +377,8 @@ export default function BuyoutScreen() {
         style={{ backgroundColor: colors.background }}
         header={
           <FlagshipHeader
-            title="Buyout"
-            subtitle="Acquire remaining units"
+            title={t('buyout.header.title')}
+            subtitle={t('buyout.header.subtitle')}
             onBack={handleBack}
           />
         }
@@ -290,9 +386,9 @@ export default function BuyoutScreen() {
       >
         <CoOwnStateCanvas
           variant="error"
-          title="Asset not found"
-          subtitle="This Co-Own item may have been delisted."
-          actionLabel="Back to Co-Own"
+          title={t('buyout.errorState.title')}
+          subtitle={t('buyout.errorState.subtitle')}
+          actionLabel={t('buyout.errorState.action')}
           onAction={() => navigation.navigate('CoOwnHub')}
         />
       </FlagshipScreen>
@@ -310,7 +406,7 @@ export default function BuyoutScreen() {
       contentStyle={{ paddingHorizontal: 0, paddingTop: 0 }}
       header={
         <FlagshipHeader
-          title="Buyout"
+          title={t('buyout.header.title')}
           subtitle={asset.title}
           onBack={handleBack}
         />
@@ -329,21 +425,21 @@ export default function BuyoutScreen() {
         {/* Position summary — flat section with hairline rows */}
         <View style={[styles.positionSection, { borderBottomColor: colors.borderSubtle }]}>
           <View style={[styles.positionRow, { borderBottomColor: colors.borderSubtle }]}>
-            <Text style={[styles.positionLabel, { color: colors.textMuted }]}>Your units</Text>
+            <Text style={[styles.positionLabel, { color: colors.textMuted }]}>{t('buyout.position.yourUnits')}</Text>
             <Text
               style={[styles.positionValue, { color: holdingsUnavailable ? colors.textMuted : colors.textPrimary }]}
             >
-              {holdingsUnavailable ? 'Unavailable' : `${sharesOwned} / ${asset.totalUnits}`}
+              {holdingsUnavailable ? t('buyout.position.unavailable') : `${sharesOwned} / ${asset.totalUnits}` }
             </Text>
           </View>
           <View style={[styles.positionRow, { borderBottomColor: colors.borderSubtle }]}>
-            <Text style={[styles.positionLabel, { color: colors.textMuted }]}>Ownership</Text>
+            <Text style={[styles.positionLabel, { color: colors.textMuted }]}>{t('buyout.position.ownership')}</Text>
             <Text style={[styles.positionValue, { color: colors.textPrimary }]}>
               {ownershipPct != null ? `${ownershipPct.toFixed(1)}%` : '—'}
             </Text>
           </View>
           <View style={styles.positionRowLast}>
-            <Text style={[styles.positionLabel, { color: colors.textMuted }]}>Remaining</Text>
+            <Text style={[styles.positionLabel, { color: colors.textMuted }]}>{t('buyout.position.remaining')}</Text>
             <Text style={[styles.positionValue, { color: colors.textPrimary }]}>
               {remainingUnits != null ? `${remainingUnits} units` : '—'}
             </Text>
@@ -354,7 +450,7 @@ export default function BuyoutScreen() {
         {ownsAll ? (
           <View style={[styles.statusSection, { borderBottomColor: colors.borderSubtle }]}>
             <AppIcon concept="success" variant="filled" size="xl" color="successText" decorative />
-            <Text style={[styles.statusTitle, { color: colors.textPrimary }]}>You own 100% of this item</Text>
+            <Text style={[styles.statusTitle, { color: colors.textPrimary }]}>{t('buyout.position.ownsAll')}</Text>
             <Text style={[styles.statusBody, { color: colors.textSecondary }]}>
               You already hold all units in this Co-Own. No buyout is needed.
             </Text>
@@ -362,7 +458,7 @@ export default function BuyoutScreen() {
         ) : (
           <View style={[styles.statusSection, { borderBottomColor: colors.borderSubtle }]}>
             <AppIcon concept="payout" size="xl" color="brand" decorative />
-            <Text style={[styles.statusTitle, { color: colors.textPrimary }]}>Make a buyout offer</Text>
+            <Text style={[styles.statusTitle, { color: colors.textPrimary }]}>{t('buyout.form.title')}</Text>
             <Text style={[styles.statusBody, { color: colors.textSecondary }]}>
               Submit an offer to acquire the remaining {remainingUnits != null ? `${remainingUnits} ` : ''}units from current holders. Holders will be notified and can accept or decline.
             </Text>
@@ -372,7 +468,7 @@ export default function BuyoutScreen() {
         {/* Buyout offer form — flat section */}
         {!ownsAll && (
           <View style={styles.formSection}>
-            <Text style={[styles.formLabel, { color: colors.textSecondary }]}>Offer price</Text>
+            <Text style={[styles.formLabel, { color: colors.textSecondary }]}>{t('buyout.form.price')}</Text>
             {/* Currency travels inside the field (DEP-048 grammar), resolved from
                 the reader's currency — this label used to hard-code "GBP £" and
                 misstate the currency for every non-GBP reader. */}
@@ -381,22 +477,22 @@ export default function BuyoutScreen() {
               value={offerPrice}
               onChangeText={setOfferPrice}
               keyboardType="decimal-pad"
-              placeholder="e.g. 500.00"
-              accessibilityLabel="Offer price"
+              placeholder={t('buyout.form.pricePlaceholder')}
+              accessibilityLabel={t('buyout.form.priceA11y')}
             />
 
-            <Text style={[styles.formLabel, { color: colors.textSecondary, marginTop: Space.md }]}>Target units (optional)</Text>
+            <Text style={[styles.formLabel, { color: colors.textSecondary, marginTop: Space.md }]}>{t('buyout.form.targetUnits')}</Text>
             <TextInput
               style={[styles.input, { backgroundColor: colors.background, borderColor: colors.border, color: colors.textPrimary }]}
               value={targetUnits}
               onChangeText={setTargetUnits}
-              placeholder={remainingUnits != null ? `All remaining (${remainingUnits})` : 'All remaining units'}
+              placeholder={remainingUnits != null ? t('buyout.form.targetPlaceholderRemaining', { count: remainingUnits }) : t('buyout.form.targetPlaceholderAll')}
               placeholderTextColor={colors.textMuted}
               keyboardType="numeric"
-              accessibilityLabel="Target units to acquire"
+              accessibilityLabel={t('buyout.form.targetA11y')}
             />
             <Text style={[styles.formHint, { color: colors.textMuted }]}>
-              Leave blank to offer on all remaining units.
+              {t('buyout.form.targetHint')}
             </Text>
 
             {/* U44: live per-unit / total breakdown before submit */}
@@ -413,18 +509,18 @@ export default function BuyoutScreen() {
               return (
                 <View style={[styles.breakdown, { borderTopColor: colors.borderSubtle }]}>
                   <Text style={[styles.breakdownLine, { color: colors.textPrimary }]}>
-                    £{groupedNumber(priceNum, 2)} per unit × {groupedNumber(unitsNum, 0)} units = £{groupedNumber(totalGbp, 2)} commitment
+                    {t('buyout.breakdown.line', { price: groupedNumber(priceNum, 2), units: groupedNumber(unitsNum, 0), total: groupedNumber(totalGbp, 2) })}
                   </Text>
                   <View style={[styles.breakdownRow, { borderBottomColor: colors.borderSubtle }]}>
-                    <Text style={[styles.breakdownLabel, { color: colors.textMuted }]}>Target</Text>
-                    <Text style={[styles.breakdownValue, { color: colors.textPrimary }]}>{groupedNumber(unitsNum, 0)} units</Text>
+                    <Text style={[styles.breakdownLabel, { color: colors.textMuted }]}>{t('buyout.breakdown.target')}</Text>
+                    <Text style={[styles.breakdownValue, { color: colors.textPrimary }]}>{t('buyout.breakdown.units', { count: groupedNumber(unitsNum, 0) })}</Text>
                   </View>
                   <View style={[styles.breakdownRow, { borderBottomColor: colors.borderSubtle }]}>
-                    <Text style={[styles.breakdownLabel, { color: colors.textMuted }]}>Expires</Text>
+                    <Text style={[styles.breakdownLabel, { color: colors.textMuted }]}>{t('buyout.breakdown.expires')}</Text>
                     <Text style={[styles.breakdownValue, { color: colors.textPrimary }]}>{expiryLabel}</Text>
                   </View>
                   <View style={styles.breakdownRowLast}>
-                    <Text style={[styles.breakdownLabel, { color: colors.textMuted }]}>Settlement</Text>
+                    <Text style={[styles.breakdownLabel, { color: colors.textMuted }]}>{t('buyout.breakdown.settlement')}</Text>
                     <Text style={[styles.breakdownValue, { color: colors.textPrimary }]}>GBP</Text>
                   </View>
                 </View>
@@ -439,18 +535,18 @@ export default function BuyoutScreen() {
           <View style={[styles.uncertainSection, { borderBottomColor: colors.borderSubtle }]}>
             <AppIcon name="cloud-offline-outline" size="lg" color="warningText" decorative />
             <Text style={[styles.uncertainTitle, { color: colors.textPrimary }]}>
-              Submission not confirmed
+              {t('buyout.uncertain.title')}
             </Text>
             <Text style={[styles.uncertainBody, { color: colors.textSecondary }]}>
-              We could not confirm your offer. It may already be live. Retry to check its status.
+              {t('buyout.uncertain.body')}
             </Text>
             <AppButton
-              title={offersLoading ? 'Checking…' : 'Retry check'}
+              title={offersLoading ? t('buyout.uncertain.checking') : t('buyout.uncertain.retry')}
               onPress={() => { haptics.tap(); void resolvePendingOffer(); }}
               variant="secondary"
               size="md"
               disabled={offersLoading}
-              accessibilityLabel="Retry checking offer status"
+              accessibilityLabel={t('buyout.uncertain.retryA11y')}
               style={{ marginTop: Space.sm, alignSelf: 'stretch' }}
             />
           </View>
@@ -461,11 +557,26 @@ export default function BuyoutScreen() {
         {!ownsAll && (
           <View style={styles.offersSection}>
             <Text style={[styles.offersSectionTitle, { color: colors.textPrimary }]}>
-              Active buyout offers
+              {t('buyout.offers.title')}
             </Text>
-            {buyoutOffers.length === 0 ? (
+            {offersUnavailable ? (
+              <View>
+                <Text style={[styles.offersEmpty, { color: colors.textMuted }]}>
+                  {t('buyout.offers.loadError')}
+                </Text>
+                <AppButton
+                  title={offersRefreshing ? t('buyout.offers.retrying') : t('buyout.offers.retry')}
+                  onPress={() => { haptics.tap(); void refreshBuyoutOffers(); }}
+                  variant="secondary"
+                  size="md"
+                  disabled={offersRefreshing}
+                  accessibilityLabel={t('buyout.offers.retryA11y')}
+                  style={{ marginTop: Space.xs, alignSelf: 'flex-start' }}
+                />
+              </View>
+            ) : buyoutOffers.length === 0 ? (
               <Text style={[styles.offersEmpty, { color: colors.textMuted }]}>
-                No active buyout offers for this asset.
+                {t('buyout.offers.empty')}
               </Text>
             ) : (
               buyoutOffers.map((offer) => {
@@ -489,38 +600,38 @@ export default function BuyoutScreen() {
                     <View style={[styles.offerHeader, { borderBottomColor: colors.borderSubtle }]}>
                       <View style={styles.offerHeaderLeft}>
                         <Text style={[styles.offerPrice, { color: colors.textPrimary }]}>
-                          £{groupedNumber(offer.offerPriceGbp, 2)} per unit
+                          {t('buyout.offers.perUnit', { price: groupedNumber(offer.offerPriceGbp, 2) })}
                         </Text>
                         {offerPremiumPct != null && (
                           <Text style={[styles.offerPremium, { color: offerPremiumPct >= 0 ? colors.successText : colors.dangerText }]}>
-                            {offerPremiumPct >= 0 ? '+' : ''}{offerPremiumPct.toFixed(1)}% vs reference
+                            {t('buyout.offers.premium', { pct: (offerPremiumPct >= 0 ? '+' : '') + offerPremiumPct.toFixed(1) })}
                           </Text>
                         )}
                       </View>
                       <Text style={[styles.offerStatus, { color: offerExpired ? colors.textMuted : colors.successText }]}>
-                        {offerExpired ? 'Expired' : 'Open'}
+                        {offerExpired ? t('buyout.offers.expired') : t('buyout.offers.open')}
                       </Text>
                     </View>
                     <View style={[styles.offerRow, { borderBottomColor: colors.borderSubtle }]}>
-                      <Text style={[styles.offerLabel, { color: colors.textMuted }]}>Target</Text>
+                      <Text style={[styles.offerLabel, { color: colors.textMuted }]}>{t('buyout.breakdown.target')}</Text>
                       <Text style={[styles.offerValue, { color: colors.textPrimary }]}>
                         {groupedNumber(offer.targetUnits, 0)} units
                       </Text>
                     </View>
                     <View style={[styles.offerRow, { borderBottomColor: colors.borderSubtle }]}>
-                      <Text style={[styles.offerLabel, { color: colors.textMuted }]}>Accepted</Text>
+                      <Text style={[styles.offerLabel, { color: colors.textMuted }]}>{t('buyout.breakdown.accepted')}</Text>
                       <Text style={[styles.offerValue, { color: colors.textPrimary }]}>
                         {groupedNumber(offer.acceptedUnits, 0)} / {groupedNumber(offer.targetUnits, 0)} units
                       </Text>
                     </View>
                     <View style={[styles.offerRow, { borderBottomColor: colors.borderSubtle }]}>
-                      <Text style={[styles.offerLabel, { color: colors.textMuted }]}>Remaining</Text>
+                      <Text style={[styles.offerLabel, { color: colors.textMuted }]}>{t('buyout.position.remaining')}</Text>
                       <Text style={[styles.offerValue, { color: colors.textPrimary }]}>
                         {groupedNumber(remainingTarget, 0)} units
                       </Text>
                     </View>
                     <View style={styles.offerRowLast}>
-                      <Text style={[styles.offerLabel, { color: colors.textMuted }]}>Expires</Text>
+                      <Text style={[styles.offerLabel, { color: colors.textMuted }]}>{t('buyout.breakdown.expires')}</Text>
                       <Text style={[styles.offerValue, { color: colors.textPrimary }]}>
                         {new Date(offer.expiresAt).toLocaleString('en-GB', {
                           day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit',
@@ -530,12 +641,12 @@ export default function BuyoutScreen() {
 
                     {isOwnBid ? (
                       <Text style={[styles.offerNote, { color: colors.textMuted }]}>
-                        This is your offer.
+                        {t('buyout.offers.yourOffer')}
                       </Text>
                     ) : canAccept && !offerExpired ? (
                       <View style={styles.offerAccept}>
                         <Text style={[styles.formLabel, { color: colors.textSecondary }]}>
-                          Units to accept (max {groupedNumber(maxAccept, 0)})
+                          {t('buyout.offers.acceptLabel', { count: groupedNumber(maxAccept, 0) })}
                         </Text>
                         <TextInput
                           style={[styles.input, { backgroundColor: colors.background, borderColor: colors.border, color: colors.textPrimary }]}
@@ -544,20 +655,26 @@ export default function BuyoutScreen() {
                           placeholder={String(maxAccept)}
                           placeholderTextColor={colors.textMuted}
                           keyboardType="numeric"
-                          accessibilityLabel={`Units to accept for offer ${offer.id}`}
+                          accessibilityLabel={t('buyout.offers.acceptA11y', { id: offer.id })}
                         />
                         <Text style={[styles.formHint, { color: colors.textMuted }]}>
-                          You receive £{groupedNumber(acceptTotalGbp, 2)} for {groupedNumber(unitsNum, 0)} units.
+                          {t('buyout.offers.receiveHint', { total: groupedNumber(acceptTotalGbp, 2), units: groupedNumber(unitsNum, 0) })}
                         </Text>
                         <AppButton
-                          title={acceptingOfferId === offer.id ? 'Accepting…' : 'Accept offer'}
+                          title={acceptingOfferId === offer.id ? t('buyout.offers.accepting') : t('buyout.offers.acceptCta')}
                           onPress={() => {
                             haptics.press();
                             void (async () => {
                               if (!currentUser?.id) return;
+                              const acceptScope = getAccountScope();
+                              const acceptScopeKey = offersScopeKey;
+                              const isCurrentAccept = () => isAccountScopeCurrent(acceptScope)
+                                && acceptScope.ownerId === currentUser.id
+                                && offersScopeKeyRef.current === acceptScopeKey;
+                              if (!isCurrentAccept()) return;
                               const commit = unitsStr.trim() ? parseInt(unitsStr, 10) : maxAccept;
                               if (!commit || commit <= 0 || commit > maxAccept) {
-                                show('Enter a valid unit count', 'error');
+                                show(t('buyout.errors.validUnitCount'), 'error');
                                 return;
                               }
                               setAcceptingOfferId(offer.id);
@@ -566,8 +683,9 @@ export default function BuyoutScreen() {
                                   holderUserId: currentUser.id,
                                   units: commit,
                                 });
+                                if (!isCurrentAccept()) return;
                                 haptics.success();
-                                show(`Accepted ${commit} units at £${groupedNumber(offer.offerPriceGbp, 2)} per unit`, 'success');
+                                show(t('buyout.toast.accepted', { count: commit, price: groupedNumber(offer.offerPriceGbp, 2) }), 'success');
                                 // Refresh offers to reflect updated accepted_units,
                                 // AND the holder's own units — a stale sharesOwned
                                 // would leave maxAccept overstated and let the UI
@@ -576,6 +694,7 @@ export default function BuyoutScreen() {
                                   listCoOwnBuyoutOffers(asset.id, { status: 'open', limit: 20 }),
                                   fetchCoOwnHoldings(currentUser.id).catch(() => null),
                                 ]);
+                                if (!isCurrentAccept()) return;
                                 setBuyoutOffers(refreshed);
                                 if (refreshedHoldings) {
                                   const holding = refreshedHoldings.find((h) => h.assetId === asset.id);
@@ -587,10 +706,11 @@ export default function BuyoutScreen() {
                                   return next;
                                 });
                               } catch (err) {
-                                const parsed = parseApiError(err, 'Failed to accept offer');
+                                if (!isCurrentAccept()) return;
+                                const parsed = parseApiError(err, t('buyout.errors.acceptFallback'));
                                 show(parsed.message, 'error');
                               } finally {
-                                setAcceptingOfferId(null);
+                                if (isCurrentAccept()) setAcceptingOfferId(null);
                               }
                             })();
                           }}
@@ -598,16 +718,16 @@ export default function BuyoutScreen() {
                           size="md"
                           disabled={acceptingOfferId === offer.id}
                           style={{ marginTop: Space.sm, alignSelf: 'stretch' }}
-                          accessibilityLabel={`Accept buyout offer ${offer.id}`}
+                          accessibilityLabel={t('buyout.offers.acceptSubmitA11y', { id: offer.id })}
                         />
                       </View>
                     ) : !offerExpired ? (
                       <Text style={[styles.offerNote, { color: colors.textMuted }]}>
                         {holdingsUnavailable
-                          ? 'Holdings unavailable — cannot accept.'
+                          ? t('buyout.offers.cannotHoldings')
                           : sharesOwned <= 0
-                            ? 'You hold no units to accept this offer.'
-                            : 'You cannot accept this offer.'}
+                            ? t('buyout.offers.cannotNoUnits')
+                            : t('buyout.offers.cannot')}
                       </Text>
                     ) : null}
                   </View>
@@ -622,32 +742,32 @@ export default function BuyoutScreen() {
       <CoOwnStickyActionDock>
         {ownsAll ? (
           <AppButton
-            title="Back to item"
+            title={t('buyout.dock.backToItem')}
             onPress={() => { haptics.tap(); navigation.replace('AssetDetail', { assetId: asset.id }); }}
             variant="secondary"
             size="lg"
             icon={<AppIcon concept="back" variant="filled" size="sm" color="textPrimary" decorative />}
-            accessibilityLabel="Go back to item detail"
+            accessibilityLabel={t('buyout.dock.backToItemA11y')}
             style={{ flex: 1 }}
           />
         ) : (
           <View style={{ flexDirection: 'row', gap: Space.sm, flex: 1 }}>
             <AppButton
-              title="Back"
+              title={t('buyout.dock.back')}
               onPress={() => { haptics.tap(); handleBack(); }}
               variant="secondary"
               size="lg"
-              accessibilityLabel="Go back"
+              accessibilityLabel={t('buyout.dock.backA11y')}
               style={{ flex: 1 }}
             />
             <AppButton
-              title={submitting ? 'Submitting…' : 'Submit offer'}
+              title={submitting ? t('buyout.dock.submitting') : t('buyout.dock.submitOffer')}
               onPress={() => { haptics.press(); void handleCreateBuyoutOffer(); }}
               variant="primary"
               size="lg"
-              disabled={submitting || !offerPrice}
+              disabled={submitting || submitUncertain || !offerPrice}
               icon={submitting ? <ActivityIndicator size="small" color={colors.textInverse} /> : <AppIcon concept="send" size="sm" color="textInverse" decorative />}
-              accessibilityLabel="Submit buyout offer"
+              accessibilityLabel={t('buyout.dock.submitA11y')}
               style={{ flex: 2 }}
             />
           </View>

@@ -1,6 +1,5 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import {
-  Pressable,
   ScrollView,
   StyleSheet,
   View,
@@ -18,6 +17,7 @@ import { HueSlider } from '../../color/HueSlider';
 import { SVPlane } from '../../color/SVPlane';
 import type { CreatorColor, HSV } from '../../color/ColorTypes';
 import { hsvToRgb, normalize, rgbToHsv, withAlpha } from '../../color/ColorMath';
+import { AnimatedPressable } from '../../../components/AnimatedPressable';
 
 export interface InlineTextColorTarget {
   key: string;
@@ -115,7 +115,7 @@ export function InlineTextColorControls({
           {(targets ?? []).map((option) => {
             const selected = option.key === target;
             return (
-              <Pressable
+              <AnimatedPressable
                 key={option.key}
                 onPress={() => onSelectTarget?.(option.key)}
                 style={[styles.targetPill, { backgroundColor: selected ? colors.brand : colors.surfaceAlt }]}
@@ -127,7 +127,7 @@ export function InlineTextColorControls({
                 <Text style={[styles.targetPillText, { color: selected ? colors.textInverse : colors.textSecondary }]}>
                   {option.label}
                 </Text>
-              </Pressable>
+              </AnimatedPressable>
             );
           })}
         </View>

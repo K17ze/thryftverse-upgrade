@@ -6,6 +6,7 @@ import { putFile } from '../../../platform/media/nativeUploadTransport';
 import { createStableId } from '../../../utils/createStableId';
 import { detectMimeType, deriveFileName } from './MimeDetector';
 import { abortableSleep, computeBackoff } from './UploadBackoff';
+import { namespaceT } from '../../../i18n/i18n';
 import { MultipartUploader, UploadContractError } from './MultipartUploader';
 import type { MultipartCompleteResult } from './MultipartUploader';
 import type { UploadJobStore } from './UploadJobStore';
@@ -814,7 +815,7 @@ export class UploadManager {
       ) {
         return;
       }
-      const message = err instanceof Error ? err.message : 'Unknown upload error';
+      const message = err instanceof Error ? err.message : namespaceT('creator')('upload.unknownError');
       const code = classifyUploadError(err);
       await this.persistState(job.id, {
         status: 'failed',

@@ -81,8 +81,8 @@ describe('creator authored focus', () => {
     // react-test-renderer types that parameter as a component ElementType.
     const slider = sliderRoot
       .findAllByType('View' as never)
-      .find((node: any) => node.props.accessibilityRole === 'adjustable') as any;
-    expect(slider).toBeDefined();
+      .find((node) => node.props.accessibilityRole === 'adjustable');
+    if (!slider) throw new Error('CreatorSlider rendered no adjustable host surface');
 
     act(() => slider.props.onFocus());
     expect(flattenStyle(slider.props.style)).toMatchObject({
@@ -96,7 +96,7 @@ describe('creator authored focus', () => {
     const toggleRoot = render(
       <CreatorToggle value={false} onChange={vi.fn()} accessibilityLabel="Enable" />,
     );
-    const toggle = toggleRoot.findByType('Pressable' as never) as any;
+    const toggle = toggleRoot.findByType('Pressable' as never);
     act(() => toggle.props.onFocus());
     expect(flattenStyle(toggle.props.style)).toMatchObject({
       borderColor: '#2D68FF',

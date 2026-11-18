@@ -14,13 +14,16 @@
  * previously a `useMemo` in the screen.
  */
 import React from 'react';
-import { View, Text, Pressable, ScrollView, type ViewStyle, type TextStyle } from 'react-native';
+import { View, Text, ScrollView, type ViewStyle, type TextStyle } from 'react-native';
 import { AppIcon } from '../../../components/common/AppIcon';
+import { AnimatedPressable } from '../../../components/AnimatedPressable';
 import { Control } from '../../../theme/designTokens';
 import type { ThemeColors } from '../../../theme/ThemeContext';
 import { useAppTranslation } from '../../../i18n/useAppTranslation';
 import { SheetContainer } from '../../shared/CreatorAnimations';
-import { OverflowItem } from '../../studio/OverflowMenu';
+import { OverflowItem } from '../../canvas/OverflowMenu';
+import { ExportQualityPicker } from '../../export/ExportQualityPicker';
+import type { ExportQuality } from '../../export/ExportQualityPicker';
 import type { ToolDefinition } from '../../core/toolRegistry';
 import type { ActiveSheet } from '../useActiveSheet';
 
@@ -45,6 +48,8 @@ export interface PosterOverflowSectionsInput {
   handleExportDraftImage: () => void;
   /** Opens the frame organizer tray. */
   setShowFrameTray: (visible: boolean) => void;
+  /** Resolves `creator` namespace keys for injected tool labels/a11y. */
+  t: ReturnType<typeof useAppTranslation>['t'];
 }
 
 /**
@@ -54,7 +59,6 @@ export interface PosterOverflowSectionsInput {
 export interface PosterOverflowSurfaceStyles {
   overflowHeader: ViewStyle;
   overflowClose: ViewStyle;
-  overflowClosePressed: ViewStyle;
   overflowScrollContent: ViewStyle;
   overflowGroup: ViewStyle;
   overflowGroupGap: ViewStyle;
@@ -74,6 +78,9 @@ export interface PosterOverflowSurfaceProps {
   overflowSections: PosterOverflowSection[];
   /** Destructive tools (Delete) rendered last with danger styling. */
   overflowDestructive: ToolDefinition[];
+  /** Export tier for the draft-export row (G7); picker renders when set. */
+  exportQuality?: ExportQuality | null;
+  onExportQualityChange?: (quality: ExportQuality) => void;
 }
 
 // ── Section builder ──────────────────────────────────────────────────
@@ -84,6 +91,7 @@ export function buildPosterOverflowSections({
   canExportDraft,
   handleExportDraftImage,
   setShowFrameTray,
+  t,
 }: PosterOverflowSectionsInput): PosterOverflowSection[] {
   const sectionFor = (id: string): 'Advanced editing' | 'Accessibility' | 'Project' => {
     if (['draw', 'replace', 'crop', 'adjust', 'effects', 'auto', 'cutout', 'animation', 'speed-curve', 'reverse', 'freeze-frame', 'audio-fade', 'duplicate', 'delete', 'edit-clip'].includes(id)) {
@@ -100,11 +108,11 @@ export function buildPosterOverflowSections({
           ...activeOverflowTools.filter((tool) => tool.id !== 'delete'),
           {
             id: 'manage-frames',
-            label: 'Manage frames',
+            label: t('composer.overflowManageFrames'),
             icon: 'albums-outline' as const,
             onPress: () => { setShowFrameTray(true); },
-            accessibilityLabel: 'Manage frames',
-            accessibilityHint: 'Opens the frame organizer',
+            accessibilityLabel: t('composer.overflowManageFrames'),
+            accessibilityHint: t('composer.overflowManageFramesHint'),
           },
         ]
       : activeOverflowTools.filter((tool) => tool.id !== 'delete')),
@@ -114,11 +122,11 @@ export function buildPosterOverflowSections({
     ...(canExportDraft
       ? [{
           id: 'export-draft',
-          label: 'Export image',
+          label: t('composer.overflowExportImage'),
           icon: 'download-outline' as const,
           onPress: () => { void handleExportDraftImage(); },
-          accessibilityLabel: 'Export image',
-          accessibilityHint: 'Saves the current frame to your camera roll',
+          accessibilityLabel: t('composer.overflowExportImage'),
+          accessibilityHint: t('composer.overflowExportImageHint'),
         }]
       : []),
   ];
@@ -139,6 +147,8 @@ export function PosterOverflowSurface({
   openSheet,
   overflowSections,
   overflowDestructive,
+  exportQuality,
+  onExportQualityChange,
 }: PosterOverflowSurfaceProps) {
   const { t } = useAppTranslation('creator');
   const sectionTitle = (title: PosterOverflowSection['title']): string =>
@@ -154,9 +164,9 @@ export function PosterOverflowSurface({
   return (
     <SheetContainer visible onClose={closeSheet} maxHeight={0.68}>
       <View style={styles.overflowHeader}>
-          <Pressable
+          <AnimatedPressable
             onPress={closeSheet}
-            style={({ pressed }) => [styles.overflowClose, pressed && styles.overflowClosePressed]}
+            style={styles.overflowClose}
             accessibilityRole="button"
             accessibilityLabel={t('composer.closeTools')}
             accessibilityHint={t('composer.closeToolsHint')}
@@ -164,13 +174,21 @@ export function PosterOverflowSurface({
             {/* Themed sheet chrome — the sheet surface follows the app
                 theme, so scrim (white) chrome would vanish on light themes. */}
             <AppIcon concept="close" size="standard" color="textPrimary" decorative />
-          </Pressable>
+          </AnimatedPressable>
         </View>
         <ScrollView
           showsVerticalScrollIndicator={false}
           contentContainerStyle={styles.overflowScrollContent}
           keyboardShouldPersistTaps="handled"
         >
+          {exportQuality != null && onExportQualityChange && (
+            <View style={[styles.overflowGroup, styles.overflowGroupGap]}>
+              <ExportQualityPicker
+                value={exportQuality}
+                onChange={onExportQualityChange}
+              />
+            </View>
+          )}
           {overflowSections.map((section, sectionIndex) => (
             <View
               key={section.title}
@@ -186,6 +204,7 @@ export function PosterOverflowSurface({
                   glyph={tool.glyph}
                   label={tool.label}
                   selected={tool.active}
+                  disabled={tool.disabled}
                   onPress={() => { tool.onPress(); closeSheet(); }}
                 />
               ))}
@@ -227,6 +246,7 @@ export function PosterOverflowSurface({
                   icon={tool.icon}
                   glyph={tool.glyph}
                   label={tool.label}
+                  disabled={tool.disabled}
                   danger
                   onPress={() => { tool.onPress(); closeSheet(); }}
                 />

@@ -172,3 +172,11 @@ docs/audits/2026-10-29-feature-parity/implementation/android-smoke/android-20261
 # Local verification logs and scratch only.
 .tmp/
 docs/audits/2026-10-29-feature-parity/implementation/native-20261101-results.json
+
+# Ad-hoc agent scratch dumps (diff captures, scan outputs, key candidates).
+# One-off *.tmp / *.tmp.json files written at repo root during session work.
+*.tmp
+*.tmp.json
+
+# Report dump written by frontend/scripts/dump-all-violations.mjs
+frontend/all-color-violations.json

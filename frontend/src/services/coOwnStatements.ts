@@ -22,11 +22,62 @@ export interface CoOwnTaxDocument {
 
 export async function fetchCoOwnTaxDocument(taxYear?: string): Promise<CoOwnTaxDocument> {
   const query = taxYear ? `?taxYear=${encodeURIComponent(taxYear)}` : '';
-  const payload = await fetchJson<{ ok?: boolean; taxDocument?: CoOwnTaxDocument }>(`/users/me/co-own/tax-documents${query}`);
-  if (!payload.ok || payload.taxDocument?.currency !== 'GBP' || !payload.taxDocument.taxYear || payload.taxDocument.timezone!=='Europe/London') {
+  const payload: unknown = await fetchJson<unknown>(`/users/me/co-own/tax-documents${query}`);
+  if (!isRecord(payload) || payload.ok !== true || !isValidTaxDocument(payload.taxDocument)) {
     throw new Error('Co-Own statement response is invalid');
   }
   return payload.taxDocument;
+}
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === 'object' && value !== null && !Array.isArray(value);
+}
+
+function isSafeMinor(value: unknown, allowNegative = false): value is number {
+  return typeof value === 'number'
+    && Number.isSafeInteger(value)
+    && (allowNegative || value >= 0);
+}
+
+function isValidTaxDocument(value: unknown): value is CoOwnTaxDocument {
+  if (!isRecord(value)
+    || typeof value.taxYear !== 'string'
+    || !/^\d{4}-\d{4}$/.test(value.taxYear)
+    || Number(value.taxYear.slice(5)) !== Number(value.taxYear.slice(0, 4)) + 1
+    || value.startDate !== `${value.taxYear.slice(0, 4)}-04-06`
+    || value.endDate !== `${value.taxYear.slice(5)}-04-06`
+    || value.timezone !== 'Europe/London'
+    || value.currency !== 'GBP'
+    || typeof value.generatedAt !== 'string'
+    || !Number.isFinite(Date.parse(value.generatedAt))
+    || !isRecord(value.summary)
+    || !Array.isArray(value.purchases)
+    || !Array.isArray(value.sales)
+    || !Array.isArray(value.distributions)) return false;
+
+  const summary = value.summary;
+  if (!isSafeMinor(summary.totalPurchasesGbpMinor)
+    || !isSafeMinor(summary.totalSalesGbpMinor)
+    || !isSafeMinor(summary.totalDistributionsGbpMinor)
+    || !isSafeMinor(summary.realizedPnlGbpMinor, true)
+    || (summary.totalPurchaseFeesGbpMinor !== undefined && !isSafeMinor(summary.totalPurchaseFeesGbpMinor))
+    || (summary.totalSaleFeesGbpMinor !== undefined && !isSafeMinor(summary.totalSaleFeesGbpMinor))
+    || (summary.totalReinvestFailedGbpMinor !== undefined && !isSafeMinor(summary.totalReinvestFailedGbpMinor))) return false;
+
+  const validTrade = (row: unknown): boolean => isRecord(row)
+    && typeof row.assetId === 'string' && row.assetId.length > 0
+    && isSafeMinor(row.totalGbpMinor)
+    && Number.isSafeInteger(row.units) && Number(row.units) >= 0
+    && Number.isSafeInteger(row.executionCount) && Number(row.executionCount) >= 0
+    && (row.feesGbpMinor === undefined || isSafeMinor(row.feesGbpMinor));
+  const validDistribution = (row: unknown): boolean => isRecord(row)
+    && typeof row.assetId === 'string' && row.assetId.length > 0
+    && isSafeMinor(row.totalGbpMinor)
+    && Number.isSafeInteger(row.count) && Number(row.count) >= 0
+    && (row.reinvestFailedGbpMinor === undefined || isSafeMinor(row.reinvestFailedGbpMinor))
+    && (row.reinvestFailedCount === undefined || (Number.isSafeInteger(row.reinvestFailedCount) && Number(row.reinvestFailedCount) >= 0));
+
+  return value.purchases.every(validTrade) && value.sales.every(validTrade) && value.distributions.every(validDistribution);
 }
 
 function cell(value: string | number): string {

@@ -1,12 +1,13 @@
 import React, { useMemo } from 'react';
-import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Keyboard, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useAppTheme, type ThemeColors } from '../../theme/ThemeContext';
+import { AnimatedPressable } from '../AnimatedPressable';
 import { AppIcon } from '../common/AppIcon';
 import { IconSize } from '../../theme/iconTokens';
 import type { IoniconsGlyphName } from '../../theme/iconTokens';
-import { Control, FontFamily, HitSlop, Radius, SearchLayout, Space } from '../../theme/designTokens';
+import { FontFamily, HitSlop, SearchLayout, Space } from '../../theme/designTokens';
 import { MAX_FONT_SCALE, TypographyV2 } from '../../theme/typography.v2';
-import { DISCOVERY_GRID_PADDING } from './unifiedDiscoveryStyles';
+import { DISCOVERY_GRID_PADDING } from '../../presentation/unifiedDiscoveryStyles';
 import type { AutocompleteSuggestion, AutocompleteSuggestionType } from '../../services/searchAutocompleteApi';
 // Side-effect import: initializes i18next so namespaced copy resolves even
 // when the landing mounts outside the app shell (tests, previews).
@@ -16,9 +17,11 @@ import { useAppTranslation } from '../../i18n/useAppTranslation';
 // ============================================================================
 // SEARCH LANDING — the focused, pre-results search surface
 // ============================================================================
-// Pinterest evidence (base.apk resources):
-//  - `search_autocomplete_recent_search_pill_height` = 44dp → recents render
-//    as a bubble cloud, one pill per past query.
+// Pinterest static artifact evidence identifies a dedicated recent-search
+// cell with title and icon slots. Together with Design.md's focused-search
+// contract, recents stay as flat, tappable rows rather than a bubble cloud;
+// this keeps intent scanning fast and avoids wrapping long queries into a
+// second visual system.
 //  - `search_guide_*` / `search_typeahead_*` layouts → a typed-but-
 //    below-threshold query shows suggestion rows, not the bare feed.
 //  - `typeahead_autocomplete_suggestions_single_tab_phone` = 8 → the hook
@@ -29,14 +32,23 @@ import { useAppTranslation } from '../../i18n/useAppTranslation';
 // landing is text intent, not a media surface.
 
 interface Props {
-  /** Live query text — non-empty (but below the live-search minimum) shows
-   *  suggestion rows instead of the recents/trending landing. */
+  /** Live query text — non-empty shows the suggestion list instead of the
+   *  recents/trending landing; at the live-search minimum the first row is
+   *  the broad exact-query action (Design.md focused-search contract). */
   query: string;
   recentSearches: string[];
   trendingSearches: string[];
   suggestions: AutocompleteSuggestion[];
-  /** Picks any term shown on this surface — fills the field and runs the
-   *  search (same end state as typing it and pressing submit). */
+  /** True while the suggestion fetch for the current draft is in flight —
+   *  the quiet pending line, never a spinner. */
+  suggestionsLoading?: boolean;
+  /** True when the rows came from the on-device catalogue rather than the
+   *  backend ranking — the fallback is labelled, not passed off as live. */
+  suggestionsAreLocal?: boolean;
+  /** Opens a taxonomy route only when autocomplete supplies its real id. */
+  onPickCategory?: (categoryId: string) => void;
+  /** Picks any term shown on this surface — fills the field, commits the
+   *  search and runs it (same end state as typing it and pressing submit). */
   onPickTerm: (term: string) => void;
   onClearRecent: () => void;
 }
@@ -55,13 +67,44 @@ export function DiscoverySearchLanding({
   recentSearches,
   trendingSearches,
   suggestions,
+  suggestionsLoading = false,
+  suggestionsAreLocal = false,
+  onPickCategory,
   onPickTerm,
   onClearRecent }: Props) {
   const { colors } = useAppTheme();
   const { t } = useAppTranslation('search');
   const styles = useMemo(() => createStyles(colors), [colors]);
 
-  const typing = query.trim().length > 0;
+  const trimmedQuery = query.trim();
+  const typing = trimmedQuery.length > 0;
+  // The broad exact-query action exists only where a commit can land —
+  // below the live-search minimum "Search for 'a'" would be a dead row.
+  const showExactRow = trimmedQuery.length >= 2;
+  // One quiet status line at the foot of the typed list: pending while the
+  // fetch is in flight, the honest no-close-matches note when a committable
+  // query yields nothing, and the on-device label whenever the rows are the
+  // client catalogue rather than live ranking (Design.md: autocomplete
+  // failure never blocks Search; local matches are labelled).
+  const statusText = suggestionsLoading
+    ? t('autocomplete.loading')
+    : showExactRow && suggestions.length === 0
+      ? t('typeahead.noCloseSuggestions')
+      : suggestions.length > 0 && suggestionsAreLocal
+        ? t('autocomplete.demo')
+        : null;
+  const pickTerm = (term: string) => {
+    Keyboard.dismiss();
+    onPickTerm(term);
+  };
+  const pickSuggestion = (suggestion: AutocompleteSuggestion) => {
+    Keyboard.dismiss();
+    if (suggestion.type === 'category' && suggestion.categoryId && onPickCategory) {
+      onPickCategory(suggestion.categoryId);
+      return;
+    }
+    onPickTerm(suggestion.query);
+  };
 
   return (
     <ScrollView
@@ -71,21 +114,51 @@ export function DiscoverySearchLanding({
       showsVerticalScrollIndicator={false}
     >
       {typing ? (
-        // Sub-threshold typing — catalogue suggestion rows. Each row runs
-        // the real term through the same search path as the keyboard's
-        // submit, so nothing on this surface is a dead affordance.
+        // Typed query — the flat suggestion list the contract puts directly
+        // below the field: the broad `Search for "query"` action first,
+        // then at most five ranked suggestions. Every row runs the real
+        // term through the same commit path as the keyboard's submit, so
+        // nothing on this surface is a dead affordance.
         <View>
-          {suggestions.map((suggestion, index) => (
-            <Pressable
-              key={`${suggestion.type}:${suggestion.query}`}
-              onPress={() => onPickTerm(suggestion.query)}
+          {showExactRow ? (
+            <AnimatedPressable
+              onPress={() => pickTerm(trimmedQuery)}
               accessibilityRole="button"
-              accessibilityLabel={suggestion.query}
-              accessibilityHint={t('autocomplete.fillAndSearchHint')}
-              style={({ pressed }) => [
+              accessibilityLabel={t('typeahead.searchFor', { query: trimmedQuery })}
+              accessibilityHint={t('autocomplete.searchForHint')}
+              style={styles.suggestionRow}
+              activeOpacity={0.85}
+              // Rows already declare the 44pt box; slop would only reach
+              // into the neighbouring row's target.
+              hitSlop={0}
+            >
+              <AppIcon
+                name="search-outline"
+                size={IconSize.sm}
+                color="textPrimary"
+                accessible={false}
+              />
+              <Text style={styles.suggestionText} numberOfLines={1} maxFontSizeMultiplier={MAX_FONT_SCALE.utility}>
+                {t('typeahead.searchFor', { query: trimmedQuery })}
+              </Text>
+            </AnimatedPressable>
+          ) : null}
+          {suggestions.map((suggestion, index) => (
+            <AnimatedPressable
+              key={`${suggestion.type}:${suggestion.categoryId ?? suggestion.query}`}
+              onPress={() => pickSuggestion(suggestion)}
+              accessibilityRole="button"
+              accessibilityLabel={suggestion.type === 'category' && suggestion.categoryId && onPickCategory
+                ? t('autocomplete.categoryA11y', { term: suggestion.query })
+                : suggestion.query}
+              accessibilityHint={suggestion.type === 'category' && suggestion.categoryId && onPickCategory
+                ? undefined
+                : t('autocomplete.fillAndSearchHint')}
+              style={[
                 styles.suggestionRow,
-                index > 0 && styles.suggestionRowBorder,
-                pressed && { backgroundColor: colors.surfaceAlt }]}
+                (showExactRow || index > 0) && styles.suggestionRowBorder]}
+              activeOpacity={0.85}
+              hitSlop={0}
             >
               <AppIcon
                 name={SUGGESTION_GLYPH[suggestion.type]}
@@ -96,8 +169,13 @@ export function DiscoverySearchLanding({
               <Text style={styles.suggestionText} numberOfLines={1} maxFontSizeMultiplier={MAX_FONT_SCALE.utility}>
                 {suggestion.query}
               </Text>
-            </Pressable>
+            </AnimatedPressable>
           ))}
+          {statusText ? (
+            <Text style={styles.statusText} maxFontSizeMultiplier={MAX_FONT_SCALE.utility}>
+              {statusText}
+            </Text>
+          ) : null}
         </View>
       ) : (
         <>
@@ -107,35 +185,45 @@ export function DiscoverySearchLanding({
                 <Text style={styles.sectionTitle} maxFontSizeMultiplier={MAX_FONT_SCALE.utility}>
                   {t('sections.recentSearches')}
                 </Text>
-                <Pressable
+                <AnimatedPressable
                   onPress={onClearRecent}
                   accessibilityRole="button"
                   accessibilityLabel={t('autocomplete.clearRecentA11y')}
                   hitSlop={HitSlop.around(IconSize.sm)}
-                  style={({ pressed }) => ({ opacity: pressed ? 0.6 : 1 })}
+                  activeOpacity={0.6}
                 >
                   <Text style={styles.clearAction} maxFontSizeMultiplier={MAX_FONT_SCALE.utility}>
                     {t('autocomplete.clearRecent')}
                   </Text>
-                </Pressable>
+                </AnimatedPressable>
               </View>
-              {/* 44pt bubbles — Pinterest's packaged recents grammar. */}
-              <View style={styles.bubbleCloud}>
-                {recentSearches.map((term) => (
-                  <Pressable
+              {/* Recents use the same 44pt row rhythm as ranked suggestions.
+                  A clock glyph identifies history without adding a card or
+                  inventing image associations the search record doesn't own. */}
+              <View>
+                {recentSearches.map((term, index) => (
+                  <AnimatedPressable
                     key={term}
-                    onPress={() => onPickTerm(term)}
+                    onPress={() => pickTerm(term)}
                     accessibilityRole="button"
                     accessibilityLabel={t('autocomplete.recentA11y', { term })}
                     accessibilityHint={t('autocomplete.fillAndSearchHint')}
-                    style={({ pressed }) => [
-                      styles.bubble,
-                      pressed && { backgroundColor: colors.surfaceAlt }]}
+                    style={[styles.suggestionRow, index > 0 && styles.suggestionRowBorder]}
+                    activeOpacity={0.85}
+                    // Rows meet the minimum themselves; slop would overlap
+                    // the adjacent history row.
+                    hitSlop={0}
                   >
-                    <Text style={styles.bubbleText} numberOfLines={1} maxFontSizeMultiplier={MAX_FONT_SCALE.utility}>
+                    <AppIcon
+                      name="time-outline"
+                      size={IconSize.sm}
+                      color="textMuted"
+                      accessible={false}
+                    />
+                    <Text style={styles.suggestionText} numberOfLines={1} maxFontSizeMultiplier={MAX_FONT_SCALE.utility}>
                       {term}
                     </Text>
-                  </Pressable>
+                  </AnimatedPressable>
                 ))}
               </View>
             </View>
@@ -150,16 +238,17 @@ export function DiscoverySearchLanding({
               </View>
               <View>
                 {trendingSearches.map((term, index) => (
-                  <Pressable
+                  <AnimatedPressable
                     key={term}
-                    onPress={() => onPickTerm(term)}
+                    onPress={() => pickTerm(term)}
                     accessibilityRole="button"
                     accessibilityLabel={t('autocomplete.trendingA11y', { term })}
                     accessibilityHint={t('autocomplete.fillAndSearchHint')}
-                    style={({ pressed }) => [
+                    style={[
                       styles.suggestionRow,
-                      index > 0 && styles.suggestionRowBorder,
-                      pressed && { backgroundColor: colors.surfaceAlt }]}
+                      index > 0 && styles.suggestionRowBorder]}
+                    activeOpacity={0.85}
+                    hitSlop={0}
                   >
                     <AppIcon
                       concept="trending"
@@ -170,7 +259,7 @@ export function DiscoverySearchLanding({
                     <Text style={styles.suggestionText} numberOfLines={1} maxFontSizeMultiplier={MAX_FONT_SCALE.utility}>
                       {term}
                     </Text>
-                  </Pressable>
+                  </AnimatedPressable>
                 ))}
               </View>
             </View>
@@ -207,24 +296,6 @@ function createStyles(colors: ThemeColors) {
       fontSize: TypographyV2.meta.size,
       fontFamily: FontFamily.medium,
       color: colors.textSecondary },
-    // Recent-search bubble: 44pt tall, full radius, hairline outline —
-    // `search_autocomplete_recent_search_pill_height` = 44dp on Pinterest.
-    bubbleCloud: {
-      flexDirection: 'row',
-      flexWrap: 'wrap',
-      gap: Space.xs },
-    bubble: {
-      minHeight: Control.hit,
-      justifyContent: 'center',
-      paddingHorizontal: Space.smMd + 2,
-      borderRadius: Radius.full,
-      borderWidth: StyleSheet.hairlineWidth,
-      borderColor: colors.border,
-      maxWidth: '100%' },
-    bubbleText: {
-      fontSize: TypographyV2.body.size,
-      fontFamily: FontFamily.regular,
-      color: colors.textPrimary },
     // Suggestion / trending row — the 44pt suggestion row grammar already
     // used by the design tokens (`suggestionRowHeight`).
     suggestionRow: {
@@ -240,5 +311,15 @@ function createStyles(colors: ThemeColors) {
       flex: 1,
       fontSize: TypographyV2.body.size,
       fontFamily: FontFamily.regular,
-      color: colors.textPrimary } });
+      color: colors.textPrimary },
+    // Quiet footnote under the typed list — pending, empty or local-source
+    // honesty. Meta size, muted ink, aligned to the row text's left edge.
+    statusText: {
+      fontSize: TypographyV2.meta.size,
+      fontFamily: FontFamily.regular,
+      color: colors.textMuted,
+      paddingTop: Space.sm,
+      paddingBottom: Space.xs,
+      // Aligns with the row text: icon width + the row's icon/text gap.
+      paddingLeft: IconSize.sm + Space.sm } });
 }

@@ -469,6 +469,10 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
+    // Text-sized disclosure row: Control.row (48pt) already clears the floor.
+    // Naming Control.hit declares the >=44pt target; slop here would steal
+    // touch area from the price row above.
+    minWidth: Control.hit,
     minHeight: Control.row,
   },
   receiptToggleLabel: {
@@ -499,6 +503,9 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: Space.xs,
+    // Same declaration as receiptToggle: a 48pt text row names the hit floor
+    // instead of padding into the receipt rows above it.
+    minWidth: Control.hit,
     minHeight: Control.row,
     marginTop: Space.xs,
   },

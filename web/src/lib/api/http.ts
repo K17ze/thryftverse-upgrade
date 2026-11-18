@@ -17,6 +17,21 @@
  * namespace the mobile app targets.
  */
 
+/**
+ * Auth session blob — `{accessToken, refreshToken, …, userId}` as JSON.
+ *
+ * localStorage is a documented accepted risk (security audit P1): these
+ * are Bearer JWTs readable by any script on the origin, so a stored-XSS
+ * payload could exfiltrate them. httpOnly-cookie auth is NOT possible
+ * client-side today — the backend auth contract returns tokens in JSON
+ * bodies (no Set-Cookie), every request is a cross-origin fetch that
+ * must attach `Authorization: Bearer` itself, and /auth/refresh takes
+ * the refresh token in the request body. Moving the session to
+ * httpOnly cookies requires a backend contract change (cookie issuance
+ * on login/signup/oauth/refresh, cookie-aware auth on all routes,
+ * credentialed CORS, CSRF strategy) — until then this key is the single
+ * source of truth and every reader/writer funnels through this module.
+ */
 export const AUTH_SESSION_STORAGE_KEY = 'thryftverse.auth.session.v1';
 /** Emitted on `window` when refresh fails and the session is dropped — the
  *  SessionProvider subscribes and flips to guest state. */

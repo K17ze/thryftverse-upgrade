@@ -71,8 +71,11 @@ describe('auction-detail flagship closure (spec 02_AUCTION)', () => {
 
     it('dock owns minimum next bid or action state', () => {
       // Owner layer: AuctionDetailDock computes dockValue + label.
+      // Copy is localized — assert the i18n wiring and the en.json value.
+      const en = JSON.parse(readFileSync(resolve(__dirname, '../i18n/locales/en.json'), 'utf-8'));
       expect(dock).toContain('dockValue');
-      expect(dock).toContain('Min next bid');
+      expect(dock).toContain("t('auction.dock.value.minNextBid')");
+      expect(en.commerce.auction.dock.value.minNextBid).toBe('Min next bid');
     });
   });
 
@@ -165,8 +168,11 @@ describe('auction-detail flagship closure (spec 02_AUCTION)', () => {
     it('Buy Now button label does not include price', () => {
       // The old label was `Buy Now · £X`. The new label is just "Buy now".
       // Owner layer: AuctionDetailDock owns the dock actions.
+      // Copy is localized — assert the i18n wiring and the en.json value.
+      const en = JSON.parse(readFileSync(resolve(__dirname, '../i18n/locales/en.json'), 'utf-8'));
       expect(dock).not.toContain('Buy Now ·');
-      expect(dock).toMatch(/label:.*'Buy now'/);
+      expect(dock).toMatch(/actions\.buyNow/);
+      expect(en.commerce.auction.dock.actions.buyNow).toBe('Buy now');
     });
 
     it('uses compact button labels', () => {

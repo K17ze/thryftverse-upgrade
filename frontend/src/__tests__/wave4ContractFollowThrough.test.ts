@@ -34,7 +34,7 @@ import {
   resolveQuoteRemainingMs,
 } from '../components/wallet/convertViewModels';
 import { resolveOrderHoldNotice } from '../utils/orderDetailLogic';
-import { getReservationNoticeState } from '../components/checkout/checkoutViewModels';
+import { getReservationNoticeState } from '../utils/reservationNotice';
 
 const fetchJsonMock = fetchJson as unknown as ReturnType<typeof vi.fn>;
 

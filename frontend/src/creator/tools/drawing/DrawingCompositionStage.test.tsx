@@ -5,10 +5,10 @@ import { Gesture } from 'react-native-gesture-handler';
 import { createEmptyDocument } from '../../core/projectStore/composition/operations';
 import { CreatorLayerSchema } from '../../core/projectStore/composition/layers';
 import { DrawingCompositionStage } from './DrawingCompositionStage';
-import type { CreatorCanvasProps } from '../../studio/CreatorCanvas';
+import type { CreatorCanvasProps } from '../../canvas/CreatorCanvas';
 
 let rendered: CreatorCanvasProps;
-vi.mock('../../studio/CreatorCanvas', () => ({
+vi.mock('../../canvas/CreatorCanvas', () => ({
   CreatorCanvas: (props: CreatorCanvasProps) => {
     rendered = props;
     return null;

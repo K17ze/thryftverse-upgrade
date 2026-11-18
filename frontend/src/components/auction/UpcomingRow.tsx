@@ -76,7 +76,7 @@ export const UpcomingRow = memo(function UpcomingRow({
         accessibilityRole="button"
         accessibilityLabel="View auction"
       >
-        <AppIcon name="chevron-forward" size={IconSize.sm} color="brand" />
+        <AppIcon name="chevron-forward" size={IconSize.sm} color="brand" decorative />
       </Pressable>
     </Pressable>
   );

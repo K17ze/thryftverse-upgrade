@@ -4,7 +4,8 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useAppTheme } from '../../theme/ThemeContext';
 import { Control, Space } from '../../theme/designTokens';
 import { TypographyV2 } from '../../theme/typography.v2';
-import { PressScale } from './CreatorAnimations';
+import { useAppTranslation } from '../../i18n/useAppTranslation';
+import { AnimatedPressable } from '../../components/AnimatedPressable';
 
 /**
  * Draft-save failure notice.
@@ -36,6 +37,7 @@ const RETRY_COOLDOWN_MS = 600;
 type Phase = 'idle' | 'retrying' | 'failed';
 
 export function DraftSaveFailure({ onRetry }: { onRetry: () => Promise<void> }) {
+  const { t } = useAppTranslation('creator');
   const { colors } = useAppTheme();
   const insets = useSafeAreaInsets();
   const [phase, setPhase] = React.useState<Phase>('idle');
@@ -58,8 +60,8 @@ export function DraftSaveFailure({ onRetry }: { onRetry: () => Promise<void> }) 
   const busy = phase === 'retrying';
   const failed = phase === 'failed';
 
-  const message = failed ? 'Draft not saved · retry failed' : 'Draft not saved';
-  const actionLabel = busy ? 'Retrying…' : failed ? 'Try again' : 'Retry';
+  const message = failed ? t('shared.draftSaveFailedRetry') : t('shared.draftSaveFailed');
+  const actionLabel = busy ? t('shared.retrying') : failed ? t('shared.tryAgain') : t('shared.retry');
 
   return (
     <View
@@ -68,18 +70,18 @@ export function DraftSaveFailure({ onRetry }: { onRetry: () => Promise<void> }) 
       accessibilityRole="alert"
     >
       <Text style={[styles.message, { color: colors.warningText }]}>{message}</Text>
-      <PressScale
+      <AnimatedPressable
         onPress={() => { void handleRetry(); }}
         accessibilityRole="button"
-        accessibilityLabel={busy ? 'Retrying draft save' : 'Retry saving draft'}
-        accessibilityHint="Keeps your edits open and tries to save them again"
+        accessibilityLabel={busy ? t('shared.retryingDraftSaveA11y') : t('shared.retryDraftSaveA11y')}
+        accessibilityHint={t('shared.retryDraftSaveHint')}
         accessibilityState={{ busy, disabled: busy }}
         style={styles.retry}
       >
         <Text style={[styles.message, { color: colors.warningText, opacity: busy ? 0.6 : 1 }]}>
           {actionLabel}
         </Text>
-      </PressScale>
+      </AnimatedPressable>
     </View>
   );
 }

@@ -7,15 +7,15 @@
  * it remains an auction-specific action because it controls participation /
  * notifications, not social saving.
  *
- * The wishlist is now backed by React Query (see `useWishlist.ts`) with
- * optimistic mutation + rollback. The Zustand wishlist state is kept in
- * sync as a mirror so legacy consumers continue to work during migration.
+ * The account-scoped store owns optimistic membership, server revisions,
+ * and recovery for pending wishlist changes.
  */
 import { useCallback, useState } from 'react';
 import { useStore } from '../../store/useStore';
 import { useToast } from '../../context/ToastContext';
 import { useHaptic } from '../../hooks/useHaptic';
-import { useIsWishlisted, useToggleWishlist } from '../../hooks/useWishlist';
+import { useWishlist } from '../../hooks/useWishlist';
+import { showWishlistChangeOutcome } from './wishlistFeedback';
 import type { ProductDetailViewModel } from './productDetailViewModel';
 
 export interface ProductSocialState {
@@ -31,10 +31,8 @@ export interface ProductSocialState {
 }
 
 /**
- * Wires like/save/share for any product detail view model. The `objectId` is
- * the canonical id used for wishlist + collection membership (the listing id
- * for direct, the auction id for auction, the asset id for co-own) so that
- * state persists per object across the app.
+ * Wishlist membership is keyed by the underlying listing shared by feeds
+ * and product detail. Collection and sharing flows use the family object ID.
  */
 export function useProductSocialState(
   vm: ProductDetailViewModel | null,
@@ -46,31 +44,34 @@ export function useProductSocialState(
   const isItemSavedAnywhere = useStore((s) => s.isItemSavedAnywhere);
   const { show } = useToast();
   const haptic = useHaptic();
+  const wishlist = useWishlist();
 
   const objectId = vm?.objectId ?? '';
-  const isLiked = useIsWishlisted(objectId);
-  const toggleWishlistMutation = useToggleWishlist(objectId);
+  const listingId = vm?.underlyingListingId ?? '';
+  const isLiked = wishlist.includes(listingId);
+  const toggleWishlist = useStore((state) => state.toggleWishlist);
 
   const [collectionModalVisible, setCollectionModalVisible] = useState(false);
   const [shareVisible, setShareVisible] = useState(false);
 
   const isSavedToCollection = vm ? isItemSavedAnywhere(objectId) : false;
 
-  const toggleLike = useCallback(() => {
-    if (!vm || !objectId) return;
+  const toggleLike = useCallback(async () => {
+    if (!vm || !listingId) return;
     const wasLiked = isLiked;
-    toggleWishlistMutation.mutate(undefined, {
-      onSuccess: () => {
+    // Directional haptic — 'like' pattern on save, light tap on unsave.
+    if (wasLiked) haptic.light(); else haptic.patterns.like();
+    try {
+      const result = await toggleWishlist(listingId);
+      if (result.state === 'confirmed') {
         options?.onLikeAnalytics?.();
-        show(wasLiked ? 'Removed from wishlist' : 'Added to wishlist', 'success');
-      },
-      onError: () => {
-        haptic.error();
-        show('Could not update wishlist. Please try again.', 'error');
-      },
-    });
-    haptic.medium();
-  }, [vm, objectId, isLiked, toggleWishlistMutation, haptic, show, options]);
+      }
+      showWishlistChangeOutcome(show, result);
+    } catch {
+      haptic.error();
+      show('Could not update wishlist. Check the wishlist before trying again.', 'error');
+    }
+  }, [vm, listingId, isLiked, toggleWishlist, haptic, show, options]);
 
   const openCollectionPicker = useCallback(() => {
     if (!vm || !objectId) return;

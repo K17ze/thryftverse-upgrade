@@ -5,6 +5,7 @@ import { useAppTheme, type ThemeColors } from '../../theme/ThemeContext';
 import { Space, FontFamily, Radius, Stroke, Control } from '../../theme/designTokens';
 import { TypographyV2, MAX_FONT_SCALE } from '../../theme/typography.v2';
 import { RadiusRoleValue } from '../../theme/surfaceRadiusRules';
+import { useAppTranslation } from '../../i18n/useAppTranslation';
 
 interface Props {
   /** Whether the toggle row renders (wallet has credit, balance loaded,
@@ -24,6 +25,7 @@ interface Props {
 // split-tender needed).
 function CheckoutBalanceSectionBase({ visible, useBalance, balanceLabel, savingsAmount, onToggle }: Props) {
   const { colors } = useAppTheme();
+  const { t } = useAppTranslation('commerce');
   const styles = React.useMemo(() => createStyles(colors), [colors]);
 
   return (
@@ -34,17 +36,17 @@ function CheckoutBalanceSectionBase({ visible, useBalance, balanceLabel, savings
             style={({ pressed }) => [styles.balanceToggle, pressed && styles.balanceTogglePressed]}
             onPress={onToggle}
             accessibilityRole="switch"
-            accessibilityLabel="Use wallet balance"
-            accessibilityHint="Apply wallet credit to reduce the total"
+            accessibilityLabel={t('checkout.useWalletBalance')}
+            accessibilityHint={t('checkout.balance.hint')}
             accessibilityState={{ checked: useBalance }}
           >
             <View style={[styles.balanceSwitch, useBalance && styles.balanceSwitchOn]}>
               <View style={[styles.balanceKnob, useBalance && styles.balanceKnobOn]} />
             </View>
             <View style={styles.balanceTextCol}>
-              <Text style={styles.balanceLabel} maxFontSizeMultiplier={MAX_FONT_SCALE.content}>Use wallet balance</Text>
-              <Text style={styles.balanceAmount} maxFontSizeMultiplier={MAX_FONT_SCALE.financial} accessibilityLabel={`${balanceLabel} available`}>
-                {balanceLabel} available
+              <Text style={styles.balanceLabel} maxFontSizeMultiplier={MAX_FONT_SCALE.content}>{t('checkout.useWalletBalance')}</Text>
+              <Text style={styles.balanceAmount} maxFontSizeMultiplier={MAX_FONT_SCALE.financial} accessibilityLabel={t('checkout.balance.available', { amount: balanceLabel })}>
+                {t('checkout.balance.available', { amount: balanceLabel })}
               </Text>
             </View>
           </Pressable>
@@ -55,7 +57,7 @@ function CheckoutBalanceSectionBase({ visible, useBalance, balanceLabel, savings
         <View style={styles.savingsBadge}>
           <AppIcon concept="wallet" size="micro" color="successText" decorative />
           <Text style={styles.savingsText} maxFontSizeMultiplier={MAX_FONT_SCALE.content}>
-            Saving {savingsAmount} with wallet balance
+            {t('checkout.savingWithWallet', { amount: savingsAmount })}
           </Text>
         </View>
       ) : null}
@@ -76,7 +78,9 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
     alignItems: 'center',
     gap: Space.smPlus,
     paddingVertical: Space.smPlus,
-    paddingHorizontal: Space.md,
+    // Flush with the selection-row family's left edge (see
+    // CheckoutVerificationSection) — no stray inset.
+    paddingHorizontal: 0,
     borderRadius: Radius.none,
     borderWidth: 0,
     borderColor: colors.border,

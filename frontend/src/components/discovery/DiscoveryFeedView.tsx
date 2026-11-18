@@ -1,17 +1,18 @@
 import React, { useMemo } from 'react';
-import { View, Text, Pressable, ScrollView, useWindowDimensions } from 'react-native';
+import { View, Text, ScrollView, useWindowDimensions } from 'react-native';
+import { AnimatedPressable } from '../AnimatedPressable';
 import { AppRefreshControl } from '../AppRefreshControl';
 import { LinearGradient } from 'expo-linear-gradient';
 import { useAppTheme } from '../../theme/ThemeContext';
 import { MAX_FONT_SCALE } from '../../theme/typography.v2';
-import { Control, FeedLayout } from '../../theme/designTokens';
+import { Control, FeedLayout, HitSlop } from '../../theme/designTokens';
 import { CachedImage } from '../CachedImage';
 import { OfflineBanner } from '../OfflineBanner';
 import { MasonrySkeleton } from '../skeletons/MasonrySkeleton';
 import { FlagshipState } from '../flagship';
 import { PinterestMasonryGrid } from '../discover/PinterestMasonryGrid';
 import { insertCollectionRailUnit } from '../../utils/discoveryFeedAssembly';
-import { createUnifiedDiscoveryStyles } from './unifiedDiscoveryStyles';
+import { createUnifiedDiscoveryStyles } from '../../presentation/unifiedDiscoveryStyles';
 import type { DiscoveryFeedUnit } from '../../contracts/discoveryFeedUnit';
 import type { DiscoveryListingSummary } from '../../contracts/DiscoveryListingSummary';
 import type { DynamicSignalChip } from '../../services/algorithmicSignalsService';
@@ -126,12 +127,12 @@ export function DiscoveryFeedView({
     ) as Record<DiscoveryModuleId, string>,
     [t]);
 
-  // Weave the collections rail into the unfiltered feed: a `collection_rail` unit
-  // interrupts the stagger ~6 listings deep rather than stacking above the
-  // grid as a second header module — the first viewport stays chips → hero
-  // → tiles. When its last refresh failed while cached cards render, the
-  // unit carries the retry attribution itself; suppressed offline, where
-  // the banner owns the state (FRESH-10).
+  // Weave the collections rail into the unfiltered feed: it follows an
+  // available creator chapter's natural seam, with a restrained depth-based
+  // fallback for listing-only feeds. It never stacks above the grid header,
+  // so the first viewport stays chips → hero → tiles. When its last refresh
+  // failed while cached cards render, the unit carries retry attribution;
+  // suppressed offline, where the banner owns the state (FRESH-10).
   const isFiltered = activeCategory !== 'All';
   const collectionsStale =
     !isOffline && staleModules?.includes('collections') === true;
@@ -148,12 +149,16 @@ export function DiscoveryFeedView({
   // A failed module's inline retry — hairline row, meta copy, brand text
   // action. Reuses the active-filters row grammar; no new chrome.
   const renderModuleRetry = (label: string) => (
-    <Pressable
+    <AnimatedPressable
       key={label}
       onPress={onRefresh}
       accessibilityRole="button"
       accessibilityLabel={t('feed.moduleFailedA11y', { label })}
-      style={({ pressed }) => [styles.activeFiltersRow, { opacity: pressed ? 0.6 : 1 }]}
+      // Full-width hairline strip — the row declares its own 48pt box, so the clearance is
+      // computed from that box instead of hand-written as a zero.
+      style={[styles.activeFiltersRow, { minHeight: Control.row }]}
+      activeOpacity={0.85}
+      hitSlop={HitSlop.around(Control.row)}
     >
       <Text style={styles.activeFiltersText} numberOfLines={1} maxFontSizeMultiplier={MAX_FONT_SCALE.utility}>
         {t('feed.moduleFailed', { label })}
@@ -161,7 +166,7 @@ export function DiscoveryFeedView({
       <Text style={styles.clearFiltersText} maxFontSizeMultiplier={MAX_FONT_SCALE.utility}>
         {t('common:buttons.retry')}
       </Text>
-    </Pressable>
+    </AnimatedPressable>
   );
 
   // Feed-positioned modules: looks/posters/moodboards are woven into the
@@ -187,7 +192,12 @@ export function DiscoveryFeedView({
         priority="high"
       />
       <LinearGradient
-        colors={['rgba(0,0,0,0)', 'rgba(0,0,0,0.65)']}
+        // Semantic scrim ramp — the same bottom-band grammar the listing
+        // tiles and collection rail cards paint (DEP-008). 'transparent'
+        // keeps the light stop theme-free while mediaOverlayScrim carries
+        // the dark end, so the hero shares one legibility ramp with every
+        // other media overlay instead of its own raw black.
+        colors={['transparent', colors.mediaOverlayScrim]}
         style={styles.heroGradient}
         pointerEvents="none"
       />
@@ -224,30 +234,34 @@ export function DiscoveryFeedView({
             : chip.filterKey === 'new' ? t('feed.pillNew')
             : chip.label;
           return (
-            <Pressable
+            // The Pressable is the 44pt interaction band; the pill chrome
+            // (hairline outline / active fill) lives on the inner visual so
+            // the rail reads as ~34pt refinement chips, not 44pt buttons.
+            <AnimatedPressable
               key={`pill-${chip.id}-${chip.filterKey}`}
               onPress={() => {
                 scrollRef.current?.scrollToOffset?.({ offset: 0, animated: false });
                 onCategoryChange(chip.label);
               }}
-              style={({ pressed }) => [
-                styles.categoryPill,
-                isSelected && styles.categoryPillActive,
-                pressed && { opacity: 0.65 },
-              ]}
+              style={styles.categoryPill}
+              // Band-to-band gap is only 4pt — slop would merge neighbouring
+              // targets, and the band already declares the 44pt floor itself.
+              hitSlop={0}
               accessibilityRole="button"
               accessibilityLabel={t('feed.categoryFilterA11y', { label: pillLabel, personalized: chip.isPersonalized ? t('feed.personalized') : '' })}
               accessibilityState={{ selected: isSelected }}
             >
-              <Text
-                style={[
-                  styles.categoryPillText,
-                  isSelected && styles.categoryPillTextActive,
-                ]}
-               maxFontSizeMultiplier={MAX_FONT_SCALE.utility}>
-                {pillLabel}
-              </Text>
-            </Pressable>
+              <View style={[styles.categoryPillVisual, isSelected && styles.categoryPillActive]}>
+                <Text
+                  style={[
+                    styles.categoryPillText,
+                    isSelected && styles.categoryPillTextActive,
+                  ]}
+                 maxFontSizeMultiplier={MAX_FONT_SCALE.utility}>
+                  {pillLabel}
+                </Text>
+              </View>
+            </AnimatedPressable>
           );
         })}
       </ScrollView>
@@ -305,11 +319,14 @@ export function DiscoveryFeedView({
           onAction={() => onCategoryChange('All')}
         />
         {hasMore && onEndReached && !isOffline && (
-          <Pressable onPress={onEndReached} disabled={isLoadingMore} accessibilityRole="button"
+          <AnimatedPressable onPress={onEndReached} disabled={isLoadingMore} accessibilityRole="button"
             accessibilityLabel={t('feed.loadMoreItems')} accessibilityState={{ disabled: isLoadingMore, busy: isLoadingMore }}
-            style={({ pressed }) => ({ minHeight: Control.hit, alignItems: 'center', justifyContent: 'center', opacity: pressed || isLoadingMore ? 0.6 : 1 })}>
+            style={{ minHeight: Control.hit, alignItems: 'center', justifyContent: 'center' }}
+            // No neighbouring target here, so derive the remainder from the 44pt
+            // box this row draws and reach the 48pt target instead of resting at the floor.
+            activeOpacity={0.6} hitSlop={HitSlop.around(Control.hit)}>
             <Text style={styles.clearFiltersText}>{t(isLoadingMore ? 'feed.loadingMoreItems' : 'feed.loadMoreItems')}</Text>
-          </Pressable>
+          </AnimatedPressable>
         )}
         </View>
       </View>
@@ -347,15 +364,21 @@ export function DiscoveryFeedView({
           restrained retry row instead of vanishing silently. */}
       {!isFiltered && heroEditorial && heroEditorial.heroImage ? (
         onEditorialPress ? (
-          <Pressable
+          <AnimatedPressable
             onPress={() => onEditorialPress(heroEditorial)}
-            style={({ pressed }) => [styles.heroWrap, { opacity: pressed ? 0.85 : 1 }]}
+            style={styles.heroWrap}
             accessibilityRole="button"
             accessibilityLabel={heroEditorial.title}
             accessibilityHint={t('feed.editorialHint')}
+            // Edge-to-edge media hero — gentler scale than a tile so the
+            // large surface doesn't visibly shrink under the finger.
+            activeOpacity={0.9}
+            scaleValue={0.99}
+            hapticFeedback="light"
+            hitSlop={0}
           >
             {heroMedia}
-          </Pressable>
+          </AnimatedPressable>
         ) : (
           <View style={styles.heroWrap}>
             {heroMedia}

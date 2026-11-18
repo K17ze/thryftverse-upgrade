@@ -8,16 +8,17 @@
  * a flat bag consumed by LookComposerWorkspace.
  */
 
-import { useCallback, useEffect, useMemo, useRef } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useWindowDimensions } from 'react-native';
 import { useNavigation, useRoute, type RouteProp } from '@react-navigation/native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useToast } from '../../../context/ToastContext';
 import { useAppTheme } from '../../../theme/ThemeContext';
+import { useAppTranslation } from '../../../i18n/useAppTranslation';
 import { useHaptic } from '../../../hooks/useHaptic';
 import type { NativeStackNavigationProp, RootStackParamList } from '../../../navigation/types';
-import { useCreator, type CreatorContextValue } from '../../studio/CreatorContext';
-import type { VideoPlayerRef } from '../../studio/CreatorCanvas';
+import { useCreator, type CreatorContextValue } from '../../core/session/CreatorContext';
+import type { VideoPlayerRef } from '../../canvas/CreatorCanvas';
 import { fitCanvasViewport } from '../../engine/canvasGeometry';
 import { useMultiSelect } from '../../shared/useMultiSelect';
 import { useLookEffects } from '../useLookEffects';
@@ -35,6 +36,7 @@ import { useLookSurfaceActions } from './useLookSurfaceActions';
 import { useLookTextActions } from './useLookTextActions';
 import { useLookToolGroups } from './useLookToolGroups';
 import { useLookDraftExport } from './useLookDraftExport';
+import type { ExportQuality } from '../../export/ExportQualityPicker';
 import { useLookVideoSave } from './useLookVideoSave';
 import { buildLookGlobalOverflow } from './lookGlobalOverflow';
 import { useLookLayoutState } from './useLookLayoutState';
@@ -46,6 +48,7 @@ export function useLookComposerController({ openEntry }: { openEntry?: boolean }
   const navigation = useNavigation<LookComposerNavProp>();
   const route = useRoute<LookComposerRouteProp>();
   const { colors } = useAppTheme();
+  const { t } = useAppTranslation('creator');
   const insets = useSafeAreaInsets();
   const haptic = useHaptic();
   const { show } = useToast();
@@ -205,12 +208,17 @@ export function useLookComposerController({ openEntry }: { openEntry?: boolean }
     try { videoPlayerRef.current?.pause(); } catch { /* player released */ }
   }, []);
 
+  // Export tier (G7) — one choice feeds both the still-image draft export
+  // and the on-device video save; the overflow menu's quality row writes it.
+  const [exportQuality, setExportQuality] = useState<ExportQuality>('feed');
+
   const draft = useLookDraftExport({
     document: creator.document,
     page,
     haptic,
     show,
-    pausePlayback: pausePlaybackForExport });
+    pausePlayback: pausePlaybackForExport,
+    quality: exportQuality });
 
   // Saving the edited video to the device. `canSaveVideo` is the same plan
   // the exporter itself runs, so the overflow item below is an offer the
@@ -230,7 +238,8 @@ export function useLookComposerController({ openEntry }: { openEntry?: boolean }
     haptic,
     show,
     onSettled: closeOverflowWhenSaveSettles,
-    pausePlayback: pausePlaybackForExport });
+    pausePlayback: pausePlaybackForExport,
+    quality: exportQuality });
 
   // Preupload (`exportSnapForPreupload`): the overflow sheet is the
   // surface that carries the save action — it stays open while the save
@@ -253,7 +262,8 @@ export function useLookComposerController({ openEntry }: { openEntry?: boolean }
     videoSaveProgress: videoSave.state.progress,
     handleSaveVideo: videoSave.start,
     handleStopVideoSave: videoSave.stop,
-    contextOverflowTools: tools.contextOverflowTools });
+    contextOverflowTools: tools.contextOverflowTools,
+    t });
 
   const layout = useLookLayoutState({
     page,
@@ -295,6 +305,9 @@ export function useLookComposerController({ openEntry }: { openEntry?: boolean }
     ...multi,
     ...tools,
     ...draft,
+    exportQuality,
+    setExportQuality,
+    canSaveVideo: videoSave.canSaveVideo,
     ...overflow,
     ...layout,
   };

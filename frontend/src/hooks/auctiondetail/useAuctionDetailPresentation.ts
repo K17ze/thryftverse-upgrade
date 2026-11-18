@@ -8,6 +8,7 @@ import type { AuctionBidTerms } from '../../services/auctionBidTermsApi';
 import type { AuctionEffectiveState } from '../useServerClock';
 import { useAppTheme } from '../../theme/ThemeContext';
 import { useFormattedPrice } from '../useFormattedPrice';
+import { useAppTranslation } from '../../i18n/useAppTranslation';
 import { useAuctionValueLockup, type AuctionValueLockup } from '../auctionhome';
 import { HapticPatterns } from '../../utils/hapticPatterns';
 import { Space, DockConstants } from '../../theme/designTokens';
@@ -15,6 +16,7 @@ import {
   resolveStateAction,
   resolveAuctionPresentationState,
   resolveDetailPriceLabel,
+  resolveDetailPriceLabelKey,
   resolveDetailPriceAmount,
   resolveDetailCountdown,
   isBuyNowAvailable,
@@ -70,7 +72,7 @@ export interface AuctionDetailPresentation {
     msToEnd: number;
   } | null;
   stateAction: StateActionConfig | null;
-  priceLabel: DetailPriceLabel;
+  priceLabel: string;
   priceAmount: number;
   /** Primary display value — 1ZE in ize/both modes, fiat in fiat mode. */
   priceText: string;
@@ -155,6 +157,7 @@ export function useAuctionDetailPresentation({
 }: UseAuctionDetailPresentationParams): AuctionDetailPresentation {
   const { colors } = useAppTheme();
   const { formatFromFiat } = useFormattedPrice();
+  const { t, i18n } = useAppTranslation('commerce');
   // Canonical auction value lockup — the same formatter the auction
   // home cards use. It splits the dual-currency amount into a dominant
   // primary value (1ZE, or fiat in fiat-only mode) and a subordinate
@@ -221,11 +224,18 @@ export function useAuctionDetailPresentation({
   const stateAction = React.useMemo(() => {
     if (!detailInput || !timing) return null;
     return resolveStateAction(timing.effectiveState, detailInput.viewerState, detailInput);
-  }, [detailInput, timing]);
+  }, [detailInput, timing, i18n.language]);
 
   const priceLabel = React.useMemo(() => {
-    if (!detailInput || !timing) return 'Starting bid' as const;
+    if (!detailInput || !timing) return t('auction.presentation.price.starting');
     return resolveDetailPriceLabel(detailInput, timing.effectiveState);
+  }, [detailInput, timing, i18n.language]);
+
+  // Canonical English union for comparisons — locale must never decide
+  // branch logic (wave-118 contract).
+  const priceLabelKey = React.useMemo<DetailPriceLabel>(() => {
+    if (!detailInput || !timing) return 'Starting bid';
+    return resolveDetailPriceLabelKey(detailInput, timing.effectiveState);
   }, [detailInput, timing]);
 
   const priceAmount = React.useMemo(() => {
@@ -234,9 +244,9 @@ export function useAuctionDetailPresentation({
   }, [detailInput]);
 
   const priceLockup = React.useMemo<AuctionValueLockup>(() => {
-    if (priceLabel === 'No bids') return { izeText: 'No bids', localText: null };
+    if (priceLabelKey === 'No bids') return { izeText: t('auction.presentation.price.noBids'), localText: null };
     return formatValueLockup(priceAmount);
-  }, [priceLabel, priceAmount, formatValueLockup]);
+  }, [priceLabelKey, priceAmount, formatValueLockup, i18n.language]);
   const priceText = priceLockup.izeText;
   const priceEquivalentText = priceLockup.localText;
   // Screen readers keep the full dual amount — the same information
@@ -248,7 +258,7 @@ export function useAuctionDetailPresentation({
   const countdown = React.useMemo(() => {
     if (!timing) return { text: '', isFinalMinutes: false, stage: 'plenty' as const };
     return resolveDetailCountdown(timing, secondClock, minuteClock);
-  }, [timing, secondClock, minuteClock]);
+  }, [timing, secondClock, minuteClock, i18n.language]);
 
   // Canonical presentation state for badge, primary sentence, and dock.
   const presentation = React.useMemo(() => {
@@ -259,7 +269,7 @@ export function useAuctionDetailPresentation({
       detailInput,
       countdown.stage,
     );
-  }, [detailInput, effectiveState, countdown]);
+  }, [detailInput, effectiveState, countdown, i18n.language]);
 
   const accessibilityLabel = React.useMemo(() => {
     if (!detailInput || !timing) return '';
@@ -271,7 +281,7 @@ export function useAuctionDetailPresentation({
       countdown.text,
       detailInput.viewerState,
     );
-  }, [detailInput, timing, priceLabel, priceA11yText, countdown.text]);
+  }, [detailInput, timing, priceLabel, priceA11yText, countdown.text, i18n.language]);
 
   const isLive = effectiveState === 'live';
   const isUpcoming = effectiveState === 'upcoming';
@@ -334,7 +344,7 @@ export function useAuctionDetailPresentation({
   const paymentDeadlineCountdown = React.useMemo(() => {
     if (!auction?.paymentDeadlineAt) return null;
     return resolvePaymentDeadlineCountdown(auction.paymentDeadlineAt, secondClock);
-  }, [auction?.paymentDeadlineAt, secondClock]);
+  }, [auction?.paymentDeadlineAt, secondClock, i18n.language]);
 
   // ── Canonical media array ──
   // Per spec 02_AUCTION §7: render the canonical media array through
@@ -351,7 +361,7 @@ export function useAuctionDetailPresentation({
   const auctionFulfilment = auction?.fulfilment ?? null;
   const terminalAmountText = auction
     ? resolveTerminalAmountText(auction, formatFromFiat)
-    : 'Amount unavailable';
+    : t('auction.presentation.misc.amountUnavailable');
   // The dock renders the terminal amount through the same value
   // lockup split — primary unit dominant, local equivalent demoted —
   // so a dual-mode string can never widen the dock's value cluster.
@@ -359,8 +369,8 @@ export function useAuctionDetailPresentation({
     const gbp = auction ? resolveTerminalAmountGbp(auction) : null;
     return gbp != null
       ? formatValueLockup(gbp)
-      : { izeText: 'Amount unavailable', localText: null };
-  }, [auction, formatValueLockup]);
+      : { izeText: t('auction.presentation.misc.amountUnavailable'), localText: null };
+  }, [auction, formatValueLockup, i18n.language]);
   const terminalPrimaryText = terminalLockup.izeText;
   const terminalEquivalentText = terminalLockup.localText;
 

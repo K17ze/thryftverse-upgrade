@@ -9,9 +9,14 @@
  */
 
 import type { NativeStackNavigationProp, RootStackParamList } from '../../../navigation/types';
+import type { useAppTranslation } from '../../../i18n/useAppTranslation';
 import type { ToolDefinition } from '../../core/toolRegistry';
 import type { GlobalOverflowGroup } from './LookOverflowMenu';
 import type { LookComposerStateResult } from './useLookComposerState';
+
+/** The translator this builder accepts — injected by the controller so the
+ *  module stays pure. Same shape `useAppTranslation('creator')` returns. */
+type LookOverflowTranslate = ReturnType<typeof useAppTranslation>['t'];
 
 export function buildLookGlobalOverflow({
   cs,
@@ -24,6 +29,7 @@ export function buildLookGlobalOverflow({
   handleSaveVideo,
   handleStopVideoSave,
   contextOverflowTools,
+  t,
 }: {
   cs: LookComposerStateResult;
   navigation: NativeStackNavigationProp<RootStackParamList, 'CreatorStudio'>;
@@ -35,6 +41,7 @@ export function buildLookGlobalOverflow({
   handleSaveVideo: () => Promise<void>;
   handleStopVideoSave: () => void;
   contextOverflowTools: ToolDefinition[];
+  t: LookOverflowTranslate;
 }): {
   globalOverflowGroups: GlobalOverflowGroup[];
   overflowContextTools: ToolDefinition[];
@@ -58,16 +65,16 @@ export function buildLookGlobalOverflow({
     {
       id: 'canvas',
       items: [
-        { id: 'look-background', icon: 'color-palette-outline', glyph: 'palette', label: 'Background', onPress: () => { setShowBackground(true); setShowOverflow(false); } },
-        { id: 'look-safe-area', icon: showSafeZone ? 'scan-circle-outline' : 'scan-outline', glyph: 'safe-zone', selected: showSafeZone, label: showSafeZone ? 'Safe Area On' : 'Safe Area', onPress: () => { setShowSafeZone(!showSafeZone); setShowOverflow(false); } },
+        { id: 'look-background', icon: 'color-palette-outline', glyph: 'palette', label: t('look.overflow.background', { defaultValue: 'Background' }), onPress: () => { setShowBackground(true); setShowOverflow(false); } },
+        { id: 'look-safe-area', icon: showSafeZone ? 'scan-circle-outline' : 'scan-outline', glyph: 'safe-zone', selected: showSafeZone, label: showSafeZone ? t('look.overflow.safeAreaOn', { defaultValue: 'Safe Area On' }) : t('look.overflow.safeArea', { defaultValue: 'Safe Area' }), onPress: () => { setShowSafeZone(!showSafeZone); setShowOverflow(false); } },
       ],
     },
     {
       id: 'project',
       items: [
-        { id: 'look-preview', icon: 'eye-outline', label: 'Preview', onPress: () => { setShowPreview(true); setShowOverflow(false); } },
+        { id: 'look-preview', icon: 'eye-outline', label: t('look.overflow.preview', { defaultValue: 'Preview' }), onPress: () => { setShowPreview(true); setShowOverflow(false); } },
         ...(canExportDraft
-          ? [{ id: 'look-export', icon: 'download-outline' as const, label: 'Export image', onPress: () => { setShowOverflow(false); void handleExportDraftImage(); } }]
+          ? [{ id: 'look-export', icon: 'download-outline' as const, label: t('look.overflow.exportImage', { defaultValue: 'Export image' }), onPress: () => { setShowOverflow(false); void handleExportDraftImage(); } }]
           : []),
         // Saving the edited clip. The item is only offered when the on-device
         // pipeline already accepted this frame, and while the save runs the
@@ -86,36 +93,36 @@ export function buildLookGlobalOverflow({
                 id: 'look-stop-video-save',
                 icon: 'stop-circle-outline' as const,
                 label: videoSaveProgress > 0
-                  ? `Stop saving video ${Math.round(videoSaveProgress * 100)}%`
-                  : 'Stop saving video',
+                  ? t('look.overflow.stopSaveVideoProgress', { percent: Math.round(videoSaveProgress * 100), defaultValue: 'Stop saving video {{percent}}%' })
+                  : t('look.overflow.stopSaveVideo', { defaultValue: 'Stop saving video' }),
                 keepSheetOpen: true,
                 onPress: () => { handleStopVideoSave(); },
               }]
             : [{
                 id: 'look-save-video',
                 icon: 'download-outline' as const,
-                label: 'Save video',
+                label: t('look.overflow.saveVideo', { defaultValue: 'Save video' }),
                 keepSheetOpen: true,
                 onPress: () => { void handleSaveVideo(); },
               }]
           : []),
-        { id: 'look-drafts', icon: 'document-outline', label: 'Drafts', onPress: () => { navigation.navigate('CreatorDraftList'); setShowOverflow(false); } },
-        { id: 'look-settings', icon: 'settings-outline', label: 'Settings', onPress: () => { setShowSettings(true); setShowOverflow(false); } },
+        { id: 'look-drafts', icon: 'document-outline', label: t('look.overflow.drafts', { defaultValue: 'Drafts' }), onPress: () => { navigation.navigate('CreatorDraftList'); setShowOverflow(false); } },
+        { id: 'look-settings', icon: 'settings-outline', label: t('look.overflow.settings', { defaultValue: 'Settings' }), onPress: () => { setShowSettings(true); setShowOverflow(false); } },
       ],
     },
     {
       id: 'accessibility',
       items: [
-        { id: 'look-layers', icon: 'layers-outline', glyph: 'layers', label: 'Layers', onPress: () => { setShowLayers(true); setShowOverflow(false); } },
-        { id: 'look-a11y-move', icon: 'accessibility-outline', label: 'Move', onPress: () => { setShowA11yMove(true); setShowOverflow(false); } },
-        { id: 'look-a11y-arrange', icon: 'swap-vertical-outline', glyph: 'arrange', label: 'Arrange', onPress: () => { setShowA11yZOrder(true); setShowOverflow(false); } },
-        { id: 'look-a11y-transform', icon: 'resize-outline', label: 'Resize & rotate', onPress: () => { setShowA11yTransform(true); setShowOverflow(false); } },
+        { id: 'look-layers', icon: 'layers-outline', glyph: 'layers', label: t('look.overflow.layers', { defaultValue: 'Layers' }), onPress: () => { setShowLayers(true); setShowOverflow(false); } },
+        { id: 'look-a11y-move', icon: 'accessibility-outline', label: t('look.overflow.move', { defaultValue: 'Move' }), onPress: () => { setShowA11yMove(true); setShowOverflow(false); } },
+        { id: 'look-a11y-arrange', icon: 'swap-vertical-outline', glyph: 'arrange', label: t('look.overflow.arrange', { defaultValue: 'Arrange' }), onPress: () => { setShowA11yZOrder(true); setShowOverflow(false); } },
+        { id: 'look-a11y-transform', icon: 'resize-outline', label: t('look.overflow.resizeRotate', { defaultValue: 'Resize & rotate' }), onPress: () => { setShowA11yTransform(true); setShowOverflow(false); } },
       ],
     },
     {
       id: 'help',
       items: [
-        { id: 'look-help', icon: 'help-circle-outline', label: 'Help', onPress: () => { setShowHelp(true); setShowOverflow(false); } },
+        { id: 'look-help', icon: 'help-circle-outline', label: t('look.overflow.help', { defaultValue: 'Help' }), onPress: () => { setShowHelp(true); setShowOverflow(false); } },
       ],
     },
   ];

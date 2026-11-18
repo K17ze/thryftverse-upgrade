@@ -197,11 +197,36 @@ describe('ItemDetailTrustBlock', () => {
       onShowPurchaseDetails: vi.fn(),
       onViewSeller: vi.fn(),
     });
-    const icons = renderer.root.findAll((node) => String(node.type) === 'Ionicons');
-    const glyphNames = icons.map((i) => i.props.name);
-    // Protection-program shield is the permitted context; the rest are
-    // quiet outline glyphs. No novelty/banned metaphors.
-    expect(glyphNames).toContain('shield-checkmark-outline');
+    // Two glyph layers render in this band and the test has to see both. The borrowed
+    // family appears in the tree as an Ionicons node carrying `name`; the drawn house
+    // layer appears as an Svg carrying `testID="house-glyph-<noun>"`
+    // (HouseGlyphs.tsx:474-489). Measuring only the first is how a test quietly stops
+    // covering the marks the app actually draws.
+    //
+    // Both layers are measured at the same depth: the node that is *drawn*. Props are
+    // carried by the component instance and by the host node it renders, so matching a
+    // house mark on props alone counts one shield as two — and a grammar test that
+    // counts a mark twice starts asserting a duplicate the product does not have. The
+    // borrowed path has always been measured host-only, because `String(node.type)` on a
+    // component instance is the class source, not 'Ionicons'. (`houseNounGlyphs.test.tsx`
+    // measures this tree host-only for the same reason.)
+    const HOUSE_PREFIX = 'house-glyph-';
+    const isHouseNode = (node: TestRenderer.ReactTestInstance) =>
+      typeof node.type === 'string' && String(node.props.testID ?? '').startsWith(HOUSE_PREFIX);
+    const isGlyphNode = (node: TestRenderer.ReactTestInstance) =>
+      String(node.type) === 'Ionicons' || isHouseNode(node);
+    const nameOf = (node: TestRenderer.ReactTestInstance) =>
+      isHouseNode(node) ? String(node.props.testID).slice(HOUSE_PREFIX.length) : String(node.props.name);
+    const sizeOf = (node: TestRenderer.ReactTestInstance) =>
+      Number(isHouseNode(node) ? node.props.width : node.props.size);
+    const icons = renderer.root.findAll(isGlyphNode);
+    const glyphNames = icons.map(nameOf);
+    // The protection row carries the drawn house shield, and it is the only place in
+    // this band that mark appears. It used to ask the borrowed family for
+    // 'shield-checkmark-outline', which resolves through iconTokens.ts:348 to
+    // 'checkmark-circle' — the same picture a passed field prints.
+    expect(glyphNames).toContain('protection');
+    expect(glyphNames.filter((name) => name === 'protection')).toHaveLength(1);
     expect(glyphNames).toContain('lock-closed-outline');
     expect(glyphNames).toContain('calendar-outline');
     expect(glyphNames).toContain('star-outline');
@@ -209,20 +234,18 @@ describe('ItemDetailTrustBlock', () => {
       expect(name).not.toMatch(/sparkles|color-wand|rocket/);
     }
     for (const icon of icons) {
-      expect(icon.props.size).toBeLessThanOrEqual(IconSize.sm);
-      expect(icon.props.size).toBeGreaterThanOrEqual(IconSize.xs);
+      expect(sizeOf(icon)).toBeLessThanOrEqual(IconSize.sm);
+      expect(sizeOf(icon)).toBeGreaterThanOrEqual(IconSize.xs);
     }
 
     // The band is only a grammar if the mark belongs to the row it states. Four
     // correct glyphs in the wrong four places would satisfy the assertions above,
     // and a reader would be told the wrong thing about a fact they are reading.
     const glyphsOn = (key: string) =>
-      findRows(renderer, key).flatMap((row) =>
-        row.findAll((node) => String(node.type) === 'Ionicons').map((i) => i.props.name),
-      );
+      findRows(renderer, key).flatMap((row) => row.findAll(isGlyphNode).map(nameOf));
     // A drillable row carries both: its mark, then the disclosure affordance that
     // opens the terms it points at. A static row carries the mark only.
-    expect(glyphsOn('buyerProtection')).toEqual(['shield-checkmark-outline', 'chevron-forward']);
+    expect(glyphsOn('buyerProtection')).toEqual(['protection', 'chevron-forward']);
     expect(glyphsOn('secureCheckout')).toEqual(['lock-closed-outline']);
     expect(glyphsOn('memberSince')).toEqual(['calendar-outline']);
     expect(glyphsOn('reviews')).toEqual(['star-outline', 'chevron-forward']);

@@ -1,11 +1,12 @@
 import React from 'react';
-import { View, StyleSheet, Text, Pressable } from 'react-native';
+import { View, StyleSheet, Text } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useAppTheme } from '../../../theme/ThemeContext';
-import { Space, Control } from '../../../theme/designTokens';
+import { Space, Control, PressScale } from '../../../theme/designTokens';
 import { TypographyV2 } from '../../../theme/typography.v2';
 import { IconSize } from '../../../theme/iconTokens';
 import { AppIcon } from '../../common/AppIcon';
+import { AnimatedPressable } from '../../AnimatedPressable';
 import { useHaptic } from '../../../hooks/useHaptic';
 
 /**
@@ -59,12 +60,13 @@ export function CommerceDetailDisclosureRow({
   };
 
   return (
-    <Pressable
+    <AnimatedPressable
       onPress={handlePress}
-      style={({ pressed }) => [
+      scaleValue={PressScale.tap}
+      activeOpacity={0.85}
+      style={[
         styles.row,
         { borderTopColor: colors.borderSubtle },
-        pressed && styles.pressed,
       ]}
       accessibilityLabel={accessibilityLabel ?? [label, summary, typeof count === 'number' ? String(count) : null].filter(Boolean).join(', ')}
       accessibilityRole="button"
@@ -103,7 +105,7 @@ export function CommerceDetailDisclosureRow({
         ) : null}
         <AppIcon concept="chevron-right" size={IconSize.compact} color="textMuted" decorative />
       </View>
-    </Pressable>
+    </AnimatedPressable>
   );
 }
 

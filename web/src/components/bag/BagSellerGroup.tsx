@@ -331,7 +331,7 @@ export function BagSellerGroup({
         </div>
         <div className="mt-2 h-1 w-full overflow-hidden rounded-full bg-border-subtle">
           <div
-            className={`h-full origin-left transition-[transform,background-color] duration-300 ${
+            className={`h-full origin-left transition-[transform,background-color] duration-medium-2 ${
               group.qualifies ? 'bg-success-text' : 'bg-brand'
             }`}
             style={{ transform: `scaleX(${progressPct / 100})` }}
@@ -353,7 +353,7 @@ export function BagSellerGroup({
         </div>
         <div className="mt-2 h-1 w-full overflow-hidden rounded-full bg-border-subtle">
           <div
-            className={`h-full origin-left transition-[transform,background-color] duration-300 ${
+            className={`h-full origin-left transition-[transform,background-color] duration-medium-2 ${
               liveQualifies ? 'bg-success-text' : 'bg-brand'
             }`}
             style={{

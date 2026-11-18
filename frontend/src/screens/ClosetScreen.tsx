@@ -2,6 +2,8 @@ import React, { useState, useCallback } from 'react';
 import {
   View,
   StatusBar,
+  Pressable,
+  Text,
    } from 'react-native';
 import { AppRefreshControl } from '../components/AppRefreshControl';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -39,7 +41,7 @@ import { ClosetIdentityStrip } from '../components/closet/ClosetIdentityStrip';
 import { ClosetListingSection } from '../components/closet/ClosetListingSection';
 import { ClosetCollectionsSection } from '../components/closet/ClosetCollectionsSection';
 import { ClosetOutfitsSection } from '../components/closet/ClosetOutfitsSection';
-import { SaveToCollectionModal } from '../components/closet/SaveToCollectionModal';
+import { SaveToCollectionModal } from '../components/ui/SaveToCollectionModal';
 import { useSaveToCollectionPicker } from '../hooks/useSaveToCollectionPicker';
 
 type NavT = NativeStackNavigationProp<RootStackParamList>;
@@ -80,6 +82,9 @@ export default function ClosetScreen() {
     collectionsSyncError,
     savedListsError,
     savedListsLoaded,
+    wishlistIntents,
+    wishlistSyncing,
+    wishlistSyncIncludesConflicts,
     filteredSaved,
     filteredWishlist,
     collectionBoards,
@@ -92,6 +97,8 @@ export default function ClosetScreen() {
     tabCount,
     searchPlaceholder,
     handleRefresh,
+    syncWishlistChanges,
+    dismissWishlistConflicts,
   } = useClosetData({ activeTab, searchQuery, sortBy, showPriceDropsOnly, endingSoonOnly, activeBrand });
 
   const { scrollY, scrollHandler, headerBgStyle } = useClosetScroll();
@@ -217,6 +224,39 @@ export default function ClosetScreen() {
             OUTFITS: outfits.length }}
           onTabChange={handleTabChange}
         />
+
+        {activeTab === 'WISHLIST' && wishlistIntents.length > 0 ? (() => {
+          const hasConflicts = wishlistIntents.some((intent) => intent.conflict);
+          const applyConflicts = hasConflicts || (wishlistSyncing && wishlistSyncIncludesConflicts);
+          return (
+            <View style={{ paddingHorizontal: Space.md, marginTop: Space.xs }}>
+              <SyncRetryBanner
+                message={translate(applyConflicts ? 'wishlistSync.conflictMessage' : 'wishlistSync.pendingMessage')}
+                onRetry={() => void syncWishlistChanges(applyConflicts)}
+                isRetrying={wishlistSyncing}
+                disabled={wishlistSyncing}
+                retryLabel={translate(applyConflicts ? 'wishlistSync.apply' : 'wishlistSync.retry')}
+                retryingLabel={translate(applyConflicts ? 'wishlistSync.applying' : 'wishlistSync.retrying')}
+                telemetryContext="closet_wishlist_sync"
+              />
+              {applyConflicts ? (
+                <Pressable
+                  onPress={() => { haptic.light(); dismissWishlistConflicts(); }}
+                  disabled={wishlistSyncing}
+                  accessibilityRole="button"
+                  accessibilityLabel={translate('wishlistSync.keepCurrent')}
+                  accessibilityHint={translate('wishlistSync.keepCurrentHint')}
+                  accessibilityState={{ disabled: wishlistSyncing }}
+                  style={{ alignSelf: 'flex-end', minHeight: 44, justifyContent: 'center', paddingHorizontal: Space.sm }}
+                >
+                  <Text style={{ color: colors.textSecondary, fontSize: 14 }}>
+                    {translate('wishlistSync.keepCurrent')}
+                  </Text>
+                </Pressable>
+              ) : null}
+            </View>
+          );
+        })() : null}
 
         {/* Compact search + sort/filter toolbar — single icons, not chip walls */}
         <ClosetToolbar

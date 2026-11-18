@@ -69,7 +69,7 @@ export function ProfileTabs<T extends string>({
         {identity ? (
           <div
             aria-hidden={!identityVisible}
-            className={`flex shrink-0 items-center gap-2 overflow-hidden transition-[max-width,opacity,visibility] duration-200 lg:hidden ${
+            className={`flex shrink-0 items-center gap-2 overflow-hidden transition-[max-width,opacity,visibility] duration-short-3 lg:hidden ${
               identityVisible ? shownCls : hiddenCls
             }`}
           >
@@ -106,7 +106,7 @@ export function ProfileTabs<T extends string>({
         {identity?.action ? (
           <div
             aria-hidden={!identityVisible}
-            className={`flex shrink-0 items-center overflow-hidden transition-[max-width,opacity,visibility] duration-200 lg:hidden ${
+            className={`flex shrink-0 items-center overflow-hidden transition-[max-width,opacity,visibility] duration-short-3 lg:hidden ${
               identityVisible
                 ? 'visible max-w-50 pr-4 opacity-100 sm:pr-6'
                 : 'invisible max-w-0 pr-0 opacity-0 sm:pr-0'

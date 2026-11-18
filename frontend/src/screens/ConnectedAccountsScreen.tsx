@@ -43,11 +43,11 @@ type Props = NativeStackScreenProps<RootStackParamList, 'ConnectedAccounts'>;
 function getProviderMeta(provider: string, colors: ThemeColors): { label: string; icon: React.ComponentProps<typeof Ionicons>['name']; color: string } {
   switch (provider.toLowerCase()) {
     case 'google':
-      return { label: 'Google', icon: 'logo-google', color: '#4285F4' };
+      return { label: 'Google', icon: 'logo-google', color: colors.textPrimary };
     case 'apple':
       return { label: 'Apple', icon: 'logo-apple', color: colors.textPrimary };
     case 'facebook':
-      return { label: 'Facebook', icon: 'logo-facebook', color: '#1877F2' };
+      return { label: 'Facebook', icon: 'logo-facebook', color: colors.textPrimary };
     default:
       return { label: provider, icon: 'key', color: colors.textMuted };
   }

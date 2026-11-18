@@ -32,14 +32,14 @@ import React from 'react';
 import {
   View,
   Text,
-  Pressable,
-  TextInput } from 'react-native';
+  TextInput,
+} from 'react-native';
 import { AppIcon } from '../../../components/common/AppIcon';
 import { IconSize } from '../../../theme/iconTokens';
 import { useAppTheme } from '../../../theme/ThemeContext';
 import { useAppTranslation } from '../../../i18n/useAppTranslation';
 import { HitSlop } from '../../../theme/designTokens';
-import { SheetContainer, PressScale } from '../../shared/CreatorAnimations';
+import { SheetContainer } from '../../shared/CreatorAnimations';
 // Sheet content scrolls through the sheet's own arbitration, so a downward drag
 // scrolls the editor instead of dismissing the panel.
 import { SheetScrollView as KeyboardAwareScrollView } from '../../shared/SheetScrollView';
@@ -58,6 +58,10 @@ import {
   EmphasisRow,
   EffectSectionHeader,
   EffectColorRow } from './textEditorControls';
+import { AnimatedPressable } from '../../../components/AnimatedPressable';
+import { KeyboardStickyView } from '../../../platform/keyboard/KeyboardProvider';
+
+const MAX_TEXT_LENGTH = 200;
 
 export interface TextEditorSheetProps {
   visible: boolean;
@@ -158,27 +162,27 @@ export function TextEditorSheet({
 
   return (
     <SheetContainer visible={visible} onClose={onClose} maxHeight={0.9}>
-      <KeyboardAwareScrollView
-        contentContainerStyle={{ flexGrow: 1 }}
-        keyboardShouldPersistTaps="handled"
-        keyboardDismissMode="on-drag"
-        style={{ maxHeight: '100%' }}
-      >
+      <View style={styles.sheetContent}>
+        <KeyboardAwareScrollView
+          contentContainerStyle={styles.body}
+          keyboardShouldPersistTaps="handled"
+          keyboardDismissMode="on-drag"
+          style={styles.scrollContent}
+        >
         {/* Header */}
         <View style={styles.header}>
-          <Text style={[styles.title, { color: colors.textPrimary }]}>Edit Text</Text>
-          <PressScale
+          <Text style={[styles.title, { color: colors.textPrimary }]}>{t('text.editTitle')}</Text>
+          <AnimatedPressable
             onPress={onClose}
             style={styles.closeBtn}
-            accessibilityLabel="Close text editor"
-            accessibilityHint="Closes the text editor sheet"
+            accessibilityLabel={t('text.closeA11y')}
+            accessibilityHint={t('text.closeHint')}
             hitSlop={HitSlop.around(IconSize.lg)}
           >
             <AppIcon name="close" size={IconSize.lg} color="textPrimary" opticalCenter={true} accessible={false} />
-          </PressScale>
+          </AnimatedPressable>
         </View>
 
-        <View style={styles.body}>
           {/* ── Live preview ── */}
           <TextEditorPreview
             previewText={previewText}
@@ -203,18 +207,24 @@ export function TextEditorSheet({
           <TextInput
             ref={inputRef}
             style={styles.input}
-            placeholder="Type your text..."
+            placeholder={t('text.inputPlaceholder')}
             placeholderTextColor={colors.textMuted}
             value={text}
             onChangeText={setText}
             multiline
-            maxLength={200}
-            accessibilityLabel="Text content"
-            accessibilityHint="Type the layer text"
+            maxLength={MAX_TEXT_LENGTH}
+            accessibilityLabel={t('text.inputA11y')}
+            accessibilityHint={t('text.inputHint')}
           />
+          <Text
+            style={styles.characterCount}
+            accessibilityLabel={t('text.charCountA11y', { current: text.length, max: MAX_TEXT_LENGTH })}
+          >
+            {text.length}/{MAX_TEXT_LENGTH}
+          </Text>
 
           {/* ── Font chooser rail ── */}
-          <Text style={styles.sectionLabel}>Font</Text>
+          <Text style={styles.sectionLabel}>{t('text.sectionFont')}</Text>
           <FontChooserRail
             text={text}
             fonts={fontChoices()}
@@ -223,7 +233,7 @@ export function TextEditorSheet({
           />
 
           {/* ── Fill color ── */}
-          <Text style={styles.sectionLabel}>Text Color</Text>
+          <Text style={styles.sectionLabel}>{t('text.sectionColor')}</Text>
           <CreatorColorPicker
             color={fillColor}
             onChange={setFillColor}
@@ -231,13 +241,13 @@ export function TextEditorSheet({
             mode={expandedColor === 'fill' ? 'expanded' : 'compact'}
             recents={recents}
             onCommitRecent={addRecent}
-            accessibilityLabel="Text fill color picker"
-            accessibilityHint="Choose a fill color"
+            accessibilityLabel={t('text.fillPickerA11y')}
+            accessibilityHint={t('text.fillPickerHint')}
             style={styles.colorPicker}
           />
 
           {/* ── Alignment ── */}
-          <Text style={styles.sectionLabel}>Alignment</Text>
+          <Text style={styles.sectionLabel}>{t('text.sectionAlignment')}</Text>
           <AlignmentTabBar
             alignment={alignment}
             onSelect={setAlignment}
@@ -289,7 +299,8 @@ export function TextEditorSheet({
 
           {/* ── Stroke section ── */}
           <EffectSectionHeader
-            label="Stroke"
+            label={t('text.sectionStroke')}
+            subject={t('text.subjectStroke')}
             enabled={strokeEnabled}
             onToggle={() => setStrokeEnabled((v) => !v)}
             colors={colors}
@@ -298,7 +309,7 @@ export function TextEditorSheet({
           {strokeEnabled && (
             <View style={styles.effectControls}>
               <MiniSlider
-                label="Width"
+                label={t('text.sliderWidth')}
                 value={strokeWidth}
                 min={0}
                 max={20}
@@ -308,7 +319,8 @@ export function TextEditorSheet({
                 colors={colors}
               />
               <EffectColorRow
-                label="Stroke"
+                label={t('text.sectionStroke')}
+                subject={t('text.subjectStroke')}
                 color={strokeColor}
                 expanded={expandedColor === 'stroke'}
                 onToggle={() => toggleColorSection('stroke')}
@@ -323,7 +335,8 @@ export function TextEditorSheet({
 
           {/* ── Shadow section ── */}
           <EffectSectionHeader
-            label="Shadow"
+            label={t('text.sectionShadow')}
+            subject={t('text.subjectShadow')}
             enabled={shadowEnabled}
             onToggle={() => setShadowEnabled((v) => !v)}
             colors={colors}
@@ -332,7 +345,7 @@ export function TextEditorSheet({
           {shadowEnabled && (
             <View style={styles.effectControls}>
               <MiniSlider
-                label="Blur"
+                label={t('text.sliderBlur')}
                 value={shadowBlur}
                 min={0}
                 max={30}
@@ -342,7 +355,7 @@ export function TextEditorSheet({
                 colors={colors}
               />
               <MiniSlider
-                label="Offset X"
+                label={t('text.sliderOffsetX')}
                 value={shadowOffsetX}
                 min={-20}
                 max={20}
@@ -352,7 +365,7 @@ export function TextEditorSheet({
                 colors={colors}
               />
               <MiniSlider
-                label="Offset Y"
+                label={t('text.sliderOffsetY')}
                 value={shadowOffsetY}
                 min={-20}
                 max={20}
@@ -362,7 +375,8 @@ export function TextEditorSheet({
                 colors={colors}
               />
               <EffectColorRow
-                label="Shadow"
+                label={t('text.sectionShadow')}
+                subject={t('text.subjectShadow')}
                 color={shadowColor}
                 expanded={expandedColor === 'shadow'}
                 onToggle={() => toggleColorSection('shadow')}
@@ -377,7 +391,8 @@ export function TextEditorSheet({
 
           {/* ── Background section ── */}
           <EffectSectionHeader
-            label="Background"
+            label={t('text.sectionBackground')}
+            subject={t('text.subjectBackground')}
             enabled={bgEnabled}
             onToggle={() => setBgEnabled((v) => !v)}
             colors={colors}
@@ -386,29 +401,29 @@ export function TextEditorSheet({
           {bgEnabled && (
             <View style={styles.effectControls}>
               <View style={styles.sliderHeader}>
-                <Text style={[styles.sliderLabel, { color: colors.textSecondary }]}>Shape</Text>
+                <Text style={[styles.sliderLabel, { color: colors.textSecondary }]}>{t('text.shapeLabel')}</Text>
                 <View style={styles.tabBar}>
                   {(['block', 'highlight'] as const).map((shape) => (
-                    <Pressable
+                    <AnimatedPressable
                       key={shape}
                       onPress={() => { haptic.selection(); setBgStyle(shape); }}
                       style={styles.shapeOption}
-                      accessibilityLabel={shape === 'block' ? 'Single block background' : 'Per-line highlight background'}
+                      accessibilityLabel={shape === 'block' ? t('text.shapeBlockA11y') : t('text.shapeLinesA11y')}
                       accessibilityHint={shape === 'block'
-                        ? 'Draws one rounded rectangle behind the whole text'
-                        : 'Draws a joined highlight that hugs each line of text'}
+                        ? t('text.shapeBlockHint')
+                        : t('text.shapeLinesHint')}
                       accessibilityRole="button"
                       accessibilityState={{ selected: bgStyle === shape }}
                     >
                       <Text style={[styles.sliderValue, { color: bgStyle === shape ? colors.brand : colors.textMuted }]}>
-                        {shape === 'block' ? 'Box' : 'Lines'}
+                        {shape === 'block' ? t('text.shapeBlock') : t('text.shapeLines')}
                       </Text>
-                    </Pressable>
+                    </AnimatedPressable>
                   ))}
                 </View>
               </View>
               <MiniSlider
-                label="Padding H"
+                label={t('text.sliderPaddingH')}
                 value={bgPaddingX}
                 min={0}
                 max={40}
@@ -418,7 +433,7 @@ export function TextEditorSheet({
                 colors={colors}
               />
               <MiniSlider
-                label="Padding V"
+                label={t('text.sliderPaddingV')}
                 value={bgPaddingY}
                 min={0}
                 max={40}
@@ -428,7 +443,7 @@ export function TextEditorSheet({
                 colors={colors}
               />
               <MiniSlider
-                label="Radius"
+                label={t('text.sliderRadius')}
                 value={bgRadius}
                 min={0}
                 max={30}
@@ -438,7 +453,8 @@ export function TextEditorSheet({
                 colors={colors}
               />
               <EffectColorRow
-                label="Background"
+                label={t('text.sectionBackground')}
+                subject={t('text.subjectBackground')}
                 color={bgColor}
                 expanded={expandedColor === 'background'}
                 onToggle={() => toggleColorSection('background')}
@@ -454,7 +470,7 @@ export function TextEditorSheet({
           {/* ── Composed treatment picker — every tile renders the real
              copies the evaluator produces, so what the swatch shows is
              what the layer, the exporter and the server will paint ── */}
-          <Text style={styles.sectionLabel}>Effect</Text>
+          <Text style={styles.sectionLabel}>{t('text.sectionEffect')}</Text>
           <TextTreatmentRail
             treatment={treatment}
             onSelect={setTreatment}
@@ -463,7 +479,7 @@ export function TextEditorSheet({
           />
 
           {/* ── Animation selector ── */}
-          <Text style={styles.sectionLabel}>Animation</Text>
+          <Text style={styles.sectionLabel}>{t('text.sectionAnimation')}</Text>
           <AnimationTabBar
             animation={animation}
             onSelect={setAnimation}
@@ -475,17 +491,20 @@ export function TextEditorSheet({
             colors={colors}
           />
 
-          {/* ── Done button ── */}
-          <Pressable
+        </KeyboardAwareScrollView>
+
+        {/* Keep the primary commit action in reach while the styling controls scroll. */}
+        <KeyboardStickyView style={styles.footer}>
+          <AnimatedPressable
             onPress={handleConfirm}
             style={[styles.confirmBtn, !canConfirm && styles.confirmBtnDisabled]}
             disabled={!canConfirm}
-            accessibilityLabel="Done"
-            accessibilityHint="Applies the text changes"
+            accessibilityLabel={t('common:buttons.done')}
+            accessibilityHint={t('text.doneHint')}
             accessibilityRole="button"
             accessibilityState={{ disabled: !canConfirm }}
           >
-            <Text style={[styles.confirmBtnText, !canConfirm && { color: colors.textMuted }]}>Done</Text>
+            <Text style={[styles.confirmBtnText, !canConfirm && { color: colors.textMuted }]}>{t('common:buttons.done')}</Text>
             <AppIcon
               name="check"
               size={IconSize.sm}
@@ -493,9 +512,9 @@ export function TextEditorSheet({
               opticalCenter={true}
               accessible={false}
             />
-          </Pressable>
-        </View>
-      </KeyboardAwareScrollView>
+          </AnimatedPressable>
+        </KeyboardStickyView>
+      </View>
     </SheetContainer>
   );
 }

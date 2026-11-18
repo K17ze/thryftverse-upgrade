@@ -299,7 +299,7 @@ vi.mock('../services/liveShoppingApi', () => ({
   fetchLiveSessions: (...args: unknown[]) => fetchLiveSessionsMock(...args),
 }));
 
-vi.mock('../components/live/liveBroadcastApi', () => ({
+vi.mock('../services/liveBroadcastApi', () => ({
   remindBroadcastSession: vi.fn(() => Promise.resolve()),
   unremindBroadcastSession: vi.fn(() => Promise.resolve()),
   persistLocalReminder: vi.fn(() => Promise.resolve()),
@@ -891,11 +891,15 @@ describe('S20-06 — blocked seller public Q&A', () => {
     // READ access preserved.
     expect(hasText(renderer, 'Is this still available?')).toBe(true);
     // The ask composer is gone — replaced by the relationship state.
+    // Copy is localized: the mocked t() is identity, so the rendered text
+    // is the key; en.json carries the English copy.
+    const en = JSON.parse(readSource('i18n/locales/en.json'));
+    expect(en.listing.qa.blockedNotice).toContain('You blocked this seller');
     const askInput = renderer.root.findAll(
-      (n) => n.props.accessibilityLabel === 'Ask a question',
+      (n) => n.props.accessibilityLabel === 'qa.askA11y',
     );
     expect(askInput.length).toBe(0);
-    expect(hasText(renderer, 'You blocked this seller')).toBe(true);
+    expect(hasText(renderer, 'qa.blockedNotice')).toBe(true);
   });
 
   it('renders the ask composer for an unblocked viewer', async () => {
@@ -906,10 +910,10 @@ describe('S20-06 — blocked seller public Q&A', () => {
       await Promise.resolve();
     });
     const askInput = renderer.root.findAll(
-      (n) => (n.type as string) === 'TextInput' && n.props.accessibilityLabel === 'Ask a question',
+      (n) => (n.type as string) === 'TextInput' && n.props.accessibilityLabel === 'qa.askA11y',
     );
     expect(askInput.length).toBe(1);
-    expect(hasText(renderer, 'You blocked this seller')).toBe(false);
+    expect(hasText(renderer, 'qa.blockedNotice')).toBe(false);
   });
 
   it('a blocked viewer cannot submit even via a stale composer path', async () => {

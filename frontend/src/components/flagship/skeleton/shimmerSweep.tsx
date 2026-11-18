@@ -8,6 +8,7 @@ import {
   DimensionValue,
 } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
+import { SHIMMER_PEAK_LIGHT, SHIMMER_PEAK_DARK } from '../../../theme/gradients';
 import Reanimated, {
   useSharedValue,
   useAnimatedStyle,
@@ -70,8 +71,8 @@ export const SHIMMER_SWEEP = {
   bandFraction: 0.55,
   /** Peak highlight — light surfaces carry a touch more presence; dark
    *  mode stays subtler (dark shimmer reads loud). */
-  peakLight: 'rgba(255,255,255,0.20)',
-  peakDark: 'rgba(255,255,255,0.14)',
+  peakLight: SHIMMER_PEAK_LIGHT,
+  peakDark: SHIMMER_PEAK_DARK,
 } as const;
 
 /** Fallback travel used before the first `onLayout` reports a width —

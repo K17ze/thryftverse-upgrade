@@ -7,7 +7,7 @@
 
 import { useCallback, useEffect, useRef } from 'react';
 import { Keyboard } from 'react-native';
-import type { CreatorContextValue } from '../../studio/CreatorContext';
+import type { CreatorContextValue } from '../../core/session/CreatorContext';
 import type { LookComposerStateResult } from './useLookComposerState';
 import type { HapticApi } from './useLookMultiSelectActions';
 

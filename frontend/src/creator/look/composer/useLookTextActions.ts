@@ -5,9 +5,10 @@
  */
 
 import { useCallback } from 'react';
+import { useAppTranslation } from '../../../i18n/useAppTranslation';
 import type { CreatorLayer } from '../../core/projectStore/composition';
 import { TEXT_STYLE_PRESETS } from '../../tools/text/textStylePresets';
-import type { CreatorContextValue } from '../../studio/CreatorContext';
+import type { CreatorContextValue } from '../../core/session/CreatorContext';
 import type { LookComposerStateResult } from './useLookComposerState';
 import type { HapticApi } from './useLookMultiSelectActions';
 
@@ -26,6 +27,7 @@ export function useLookTextActions({
 }) {
   const { setShowTextColorPicker } = cs;
   const { updateLayer } = creator;
+  const { t } = useAppTranslation('creator');
 
   // ── Text editing actions ─────────────────────────────────────────────
   const handleTextEditAction = useCallback(() => {
@@ -51,8 +53,8 @@ export function useLookTextActions({
     updateLayer(selectedLayer.id, {
       type: 'text',
       payload: { ...selectedLayer.payload, textStyle: nextPreset.id as typeof selectedLayer.payload.textStyle },
-    }, 'Change font style');
-  }, [selectedLayer, updateLayer, haptic]);
+    }, t('composer.history.changeFontStyle'));
+  }, [selectedLayer, updateLayer, haptic, t]);
 
   // Color tool — opens the CreatorColorPicker sheet for the selected
   // text layer. Replaces the former hardcoded palette cycling.
@@ -78,8 +80,8 @@ export function useLookTextActions({
     updateLayer(selectedLayer.id, {
       type: 'text',
       payload: { ...selectedLayer.payload, alignment: next },
-    }, 'Change alignment');
-  }, [selectedLayer, updateLayer, haptic]);
+    }, t('composer.history.changeAlignment'));
+  }, [selectedLayer, updateLayer, haptic, t]);
 
   return {
     handleTextEditAction,

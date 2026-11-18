@@ -3,6 +3,7 @@ import { useStore } from '../../store/useStore';
 import { useToast } from '../../context/ToastContext';
 import { useHaptic } from '../useHaptic';
 import { useAppTranslation } from '../../i18n/useAppTranslation';
+import { savedSearchFilterSignature, savedSearchQueryKey } from '../../utils/savedSearchIdentity';
 
 interface Params {
   imageUri: string | null;
@@ -43,20 +44,35 @@ export function useVisualSearchSaveSearch({
   }, [description, selectedCategory, brand, t]);
 
   const isCurrentSaved = useMemo(() => {
-    return savedSearches.some(
-      (s) =>
-        s.query === saveSearchLabel &&
-        (s.filters.category ?? '') === (selectedCategory ?? '') &&
-        s.filters.brands.join(',') === (brand.trim() ? [brand.trim()].join(',') : '')
-    );
-  }, [savedSearches, saveSearchLabel, selectedCategory, brand]);
-
-  const handleSaveSearch = useCallback(() => {
-    if (!imageUri) return;
-    haptic.success();
+    // Same identity contract as the store dedupe and the other save-search
+    // surfaces: query + the full filter selection this save would write.
+    // Comparing only category+brand used to report "saved" for a stored
+    // search whose price bounds or sort differed from the live scope.
     const minPriceNum = minPrice.trim() ? Number(minPrice) : undefined;
     const maxPriceNum = maxPrice.trim() ? Number(maxPrice) : undefined;
-    addSavedSearch({
+    const liveSignature = savedSearchFilterSignature({
+      brands: brand.trim() ? [brand.trim()] : [],
+      sizes: [],
+      condition: 'Any',
+      sort: 'Newest',
+      category: selectedCategory ?? null,
+      minPrice: typeof minPriceNum === 'number' && !Number.isNaN(minPriceNum) ? minPriceNum : null,
+      maxPrice: typeof maxPriceNum === 'number' && !Number.isNaN(maxPriceNum) ? maxPriceNum : null,
+    });
+    const liveQueryKey = savedSearchQueryKey(saveSearchLabel);
+    return savedSearches.some(
+      (s) =>
+        s.syncStatus === 'confirmed' &&
+        savedSearchQueryKey(s.query) === liveQueryKey &&
+        savedSearchFilterSignature(s.filters) === liveSignature,
+    );
+  }, [savedSearches, saveSearchLabel, selectedCategory, brand, minPrice, maxPrice]);
+
+  const handleSaveSearch = useCallback(async function saveSearch() {
+    if (!imageUri) return;
+    const minPriceNum = minPrice.trim() ? Number(minPrice) : undefined;
+    const maxPriceNum = maxPrice.trim() ? Number(maxPrice) : undefined;
+    const result = await addSavedSearch({
       query: saveSearchLabel,
       filters: {
         brands: brand.trim() ? [brand.trim()] : [],
@@ -67,7 +83,20 @@ export function useVisualSearchSaveSearch({
         minPrice: typeof minPriceNum === 'number' && !Number.isNaN(minPriceNum) ? minPriceNum : undefined,
         maxPrice: typeof maxPriceNum === 'number' && !Number.isNaN(maxPriceNum) ? maxPriceNum : undefined },
       alertsEnabled: false });
-    show(t('results.saveToast'), 'success');
+    if (result.status === 'confirmed') {
+      haptic.success();
+      show(t('results.saveToast'), 'success');
+    } else if (result.status === 'queued') {
+      show(t('results.queuedToast', { defaultValue: 'Saved on this device. Sync is pending.' }), 'info');
+    } else if (result.status === 'unknown') {
+      show(t('results.unknownToast', { defaultValue: 'Could not confirm the save. Check your saved searches, then retry if it is missing.' }), 'info', {
+        action: { label: t('results.retryToast', { defaultValue: 'Retry' }), onPress: () => { void saveSearch(); } },
+      });
+    } else {
+      show(t('results.failedToast', { defaultValue: 'Saved on this device, but could not sync.' }), 'error', {
+        action: { label: t('results.retryToast', { defaultValue: 'Retry' }), onPress: () => { void saveSearch(); } },
+      });
+    }
   }, [imageUri, saveSearchLabel, brand, selectedCategory, minPrice, maxPrice, addSavedSearch, show, haptic, t]);
 
   return {

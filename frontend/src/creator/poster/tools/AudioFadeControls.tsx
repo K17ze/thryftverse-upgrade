@@ -8,7 +8,7 @@
  * committed on slider release via `onChange(fadeInMs, fadeOutMs)` so the
  * host performs a single document mutation per gesture.
  *
- * Maps onto AudioConfig.fadeInMs / fadeOutMs (src/creator/tools/audio/AudioTypes.ts).
+ * Maps onto AudioConfig.fadeInMs / fadeOutMs (src/creator/surfaces/audio/AudioTypes.ts).
  *
  * Touch targets are >=44pt (Control.hit). Haptics: `selection` on release
  * (AGENTS.md §13, §27.9).
@@ -26,6 +26,7 @@ import {
   ViewStyle,
 } from 'react-native';
 import { useAppTheme } from '../../../theme/ThemeContext';
+import { useAppTranslation } from '../../../i18n/useAppTranslation';
 import { useHaptic } from '../../../hooks/useHaptic';
 import { CreatorSlider } from '../../controls/CreatorSlider';
 import {
@@ -61,6 +62,7 @@ export function AudioFadeControls({
   onChange,
   maxMs = DEFAULT_MAX_MS,
 }: AudioFadeControlsProps) {
+  const { t } = useAppTranslation('creator');
   const haptic = useHaptic();
 
   // Local live values so the slider thumb tracks the finger before commit.
@@ -94,7 +96,7 @@ export function AudioFadeControls({
   return (
     <View style={styles.container}>
       <FadeSlider
-        label="Fade In"
+        label={t('poster.tools.audioFade.fadeIn')}
         value={localFadeIn}
         min={0}
         max={maxMs}
@@ -102,7 +104,7 @@ export function AudioFadeControls({
         onRelease={commitFadeIn}
       />
       <FadeSlider
-        label="Fade Out"
+        label={t('poster.tools.audioFade.fadeOut')}
         value={localFadeOut}
         min={0}
         max={maxMs}
@@ -136,6 +138,7 @@ function FadeSlider({
   onRelease,
 }: FadeSliderProps) {
   const { colors } = useAppTheme();
+  const { t } = useAppTranslation('creator');
   return (
     <View style={styles.sliderRow}>
       <View style={styles.sliderHeader}>
@@ -154,7 +157,7 @@ function FadeSlider({
         onValueChange={onValueChange}
         onCommit={onRelease}
         accessibilityLabel={label}
-        accessibilityHint="Adjusts the fade amount"
+        accessibilityHint={t('poster.tools.audioFade.sliderHint')}
       />
     </View>
   );

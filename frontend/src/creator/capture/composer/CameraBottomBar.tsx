@@ -6,9 +6,9 @@ import type { SharedValue } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Space } from '../../../theme/designTokens';
 import { useAppTheme } from '../../../theme/ThemeContext';
-import { GalleryCarousel, type GalleryItem } from '../../camera/GalleryCarousel';
-import { ShutterButton } from '../../camera/ShutterButton';
-import type { CameraEffectId } from '../../camera/CameraEffectBar';
+import { GalleryCarousel, type GalleryItem } from './../camera/GalleryCarousel';
+import { ShutterButton } from './../camera/ShutterButton';
+import type { CameraEffectId } from '../../core/camera/cameraEffects';
 import { PhotoboothStepper } from './PhotoboothStepper';
 import { CameraLensStrip, lensStripLeft } from './CameraLensStrip';
 import { styles } from '../CreatorCameraStyles';
@@ -36,6 +36,9 @@ export interface CameraBottomBarProps {
   onGallery: () => void;
   onGalleryLongPress: () => void;
   isRecording: boolean;
+  /** Still capture in flight — the shutter shows a busy state while the
+   *  native capturePhoto → temp-file write resolves. */
+  isCapturing?: boolean;
   recordLocked: boolean;
   handsFreeMode: boolean;
   lockZoneRef: RefObject<View | null>;
@@ -73,6 +76,7 @@ export function CameraBottomBar({
   onGallery,
   onGalleryLongPress,
   isRecording,
+  isCapturing = false,
   recordLocked,
   handsFreeMode,
   lockZoneRef,
@@ -174,6 +178,7 @@ export function CameraBottomBar({
             onHoldTouchStart={onHoldTouchStart}
             onHoldTouchMove={onHoldTouchMove}
             isRecording={isRecording}
+            isCapturing={isCapturing}
             // Stays enabled during countdowns so a tap can abort (handled in
             // handleShutterPress); holds are ignored via handleShutterLongPress.
             disabled={!cameraReady}

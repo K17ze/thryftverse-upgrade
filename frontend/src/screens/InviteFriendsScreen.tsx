@@ -24,8 +24,28 @@ import { useFormattedPrice } from '../hooks/useFormattedPrice';
 import { fetchReferralCode, fetchReferralHistory, fetchReferralStats } from '../services/referralsApi';
 import { readerLocale } from '../utils/readerLocale';
 import { IconSize } from '../theme/iconTokens';
+import { useAppTranslation } from '../i18n/useAppTranslation';
 
 type Props = NativeStackScreenProps<RootStackParamList, 'InviteFriends'>;
+
+type AppTFunction = ReturnType<typeof useAppTranslation>['t'];
+
+const STATUS_KEYS: Record<string, string> = {
+  invited: 'status.invited',
+  joined: 'status.joined',
+  completed: 'status.completed',
+  rewarded: 'status.rewarded',
+};
+
+const TIER_KEYS: Record<string, string> = {
+  gold: 'tier.gold',
+  silver: 'tier.silver',
+};
+
+function keyedLabel(map: Record<string, string>, value: string, t: AppTFunction): string {
+  const key = map[value];
+  return key ? t(key) : value;
+}
 
 interface ReferralHistoryItem {
   id: string;
@@ -41,6 +61,7 @@ export default function InviteFriendsScreen({ navigation }: Props) {
   const currentUser = useStore((s) => s.currentUser);
   const { show } = useToast();
   const { colors } = useAppTheme();
+  const { t } = useAppTranslation('referrals');
   const styles = useMemo(() => createStyles(colors), [colors]);
   const { formatFromFiat } = useFormattedPrice();
 
@@ -146,10 +167,10 @@ export default function InviteFriendsScreen({ navigation }: Props) {
   // Loyalty tier derived from referral activity.
   // Per AGENTS.md §11, we do NOT fabricate a "Bronze Member" tier for users
   // with zero referrals — the tier is only shown when actually earned.
-  const loyaltyTier = useMemo<{ name: string; icon: React.ComponentProps<typeof Ionicons>['name']; color: string; nextThreshold: number | null; progress: number } | null>(() => {
+  const loyaltyTier = useMemo<{ tierKey: string; nextTierKey: string | null; icon: React.ComponentProps<typeof Ionicons>['name']; color: string; nextThreshold: number | null; progress: number } | null>(() => {
     const { rewarded } = referralStats;
-    if (rewarded >= 10) return { name: 'Gold', icon: 'trophy', color: ACCENT, nextThreshold: null, progress: 100 };
-    if (rewarded >= 3) return { name: 'Silver', icon: 'medal', color: MUTED, nextThreshold: 10, progress: (rewarded / 10) * 100 };
+    if (rewarded >= 10) return { tierKey: 'gold', nextTierKey: null, icon: 'trophy', color: ACCENT, nextThreshold: null, progress: 100 };
+    if (rewarded >= 3) return { tierKey: 'silver', nextTierKey: 'gold', icon: 'medal', color: MUTED, nextThreshold: 10, progress: (rewarded / 10) * 100 };
     return null;
   }, [referralStats.rewarded, ACCENT, MUTED, BORDER]);
 
@@ -160,7 +181,7 @@ export default function InviteFriendsScreen({ navigation }: Props) {
     referralStats.creditsBalance > 0;
 
   const shareMessage = referralCode && inviteLink
-    ? `Join me on Thryftverse — the marketplace for second-hand fashion. Use my code ${referralCode} and we both earn credit when you make your first sale. ${inviteLink}`
+    ? t('shareMessage', { code: referralCode, link: inviteLink })
     : null;
 
   const handleShare = async () => {
@@ -168,7 +189,7 @@ export default function InviteFriendsScreen({ navigation }: Props) {
     try {
       await Share.share({
         message: shareMessage,
-        title: 'Invite to Thryftverse' });
+        title: t('shareTitle') });
     } catch {}
   };
 
@@ -192,7 +213,7 @@ export default function InviteFriendsScreen({ navigation }: Props) {
   const handleEmailShare = async () => {
     if (!shareMessage) return;
     try {
-      const url = `mailto:?subject=${encodeURIComponent('Join me on Thryftverse')}&body=${encodeURIComponent(shareMessage)}`;
+      const url = `mailto:?subject=${encodeURIComponent(t('emailSubject'))}&body=${encodeURIComponent(shareMessage)}`;
       await Linking.openURL(url);
       return;
     } catch {}
@@ -202,18 +223,18 @@ export default function InviteFriendsScreen({ navigation }: Props) {
   const handleCopyLink = React.useCallback(async () => {
     if (!inviteLink) return;
     await Clipboard.setStringAsync(inviteLink);
-    show('Invite link copied to clipboard.', 'success');
-  }, [inviteLink, show]);
+    show(t('toasts.linkCopied'), 'success');
+  }, [inviteLink, show, t]);
 
   const handleCopyCode = React.useCallback(async () => {
     if (!referralCode) return;
     await Clipboard.setStringAsync(referralCode);
-    show('Referral code copied.', 'success');
-  }, [referralCode, show]);
+    show(t('toasts.codeCopied'), 'success');
+  }, [referralCode, show, t]);
 
   const renderReferralItem = useCallback<ListRenderItem<ReferralHistoryItem>>(
     ({ item, index }) => {
-      const name = item.inviteeName || item.inviteeHandle || 'Anonymous';
+      const name = item.inviteeName || item.inviteeHandle || t('anonymous');
       const dateLabel = new Date(item.invitedAt).toLocaleDateString(readerLocale(), {
         day: '2-digit',
         month: 'short' });
@@ -225,11 +246,7 @@ export default function InviteFriendsScreen({ navigation }: Props) {
         item.status === 'invited' ? styles.badgeMutedText :
         item.status === 'joined' ? styles.badgeBrandText :
         styles.badgeSuccessText;
-      const label =
-        item.status === 'invited' ? 'Invited' :
-        item.status === 'joined' ? 'Joined' :
-        item.status === 'completed' ? 'Completed' :
-        'Rewarded';
+      const label = keyedLabel(STATUS_KEYS, item.status, t);
       return (
         <View style={[styles.historyRow, index < referralHistory.length - 1 && styles.historyRowBordered]}>
           <View style={styles.historyInfo}>
@@ -242,7 +259,7 @@ export default function InviteFriendsScreen({ navigation }: Props) {
         </View>
       );
     },
-    [styles, referralHistory.length]
+    [styles, referralHistory.length, t]
   );
 
   const referralKeyExtractor = useCallback(
@@ -252,34 +269,34 @@ export default function InviteFriendsScreen({ navigation }: Props) {
 
   return (
     <FlagshipScreen
-      header={<FlagshipHeader title="Invite friends" onBack={() => navigation.goBack()} />}
+      header={<FlagshipHeader title={t('title')} onBack={() => navigation.goBack()} />}
       contentStyle={styles.content}
     >
       {/* Hero — flat, no card */}
       <View style={styles.heroWrap}>
-        <Text style={styles.heroTitle}>Invite & earn</Text>
+        <Text style={styles.heroTitle}>{t('heroTitle')}</Text>
         <Text style={styles.heroSubtitle}>
-          Invite friends to Thryftverse. When they make their first sale, you both earn Thryftverse credit — give credit, get credit.
+          {t('heroSubtitle')}
         </Text>
       </View>
 
       {/* Referral Code */}
       <View style={styles.flatSection}>
-        <Text style={styles.sectionLabel}>YOUR REFERRAL CODE</Text>
+        <Text style={styles.sectionLabel}>{t('codeLabel')}</Text>
         {codeUnavailable ? (
           <View style={styles.statsUnavailableRow}>
             <AppIcon name="cloud-offline-outline" size="md" color={MUTED} decorative />
             <Text style={styles.statsUnavailableText}>
-              Referral code unavailable right now. Try again later.
+              {t('codeUnavailable')}
             </Text>
           </View>
         ) : (
           <View style={styles.codeRow}>
             <Text style={styles.codeText}>{referralCode ?? '—'}</Text>
             {referralCode ? (
-              <AnimatedPressable style={styles.copyBtn} onPress={() => void handleCopyCode()} accessibilityLabel="Copy referral code" accessibilityRole="button">
+              <AnimatedPressable style={styles.copyBtn} onPress={() => void handleCopyCode()} accessibilityLabel={t('copyCodeA11y')} accessibilityRole="button">
                 <AppIcon name="copy-outline" size="compact" color={ACCENT} decorative />
-                <Text style={styles.copyText}>Copy</Text>
+                <Text style={styles.copyText}>{t('copy')}</Text>
               </AnimatedPressable>
             ) : null}
           </View>
@@ -289,14 +306,14 @@ export default function InviteFriendsScreen({ navigation }: Props) {
       {/* Share Link */}
       {inviteLink ? (
         <View style={styles.flatSection}>
-          <Text style={styles.sectionLabel}>YOUR INVITE LINK</Text>
+          <Text style={styles.sectionLabel}>{t('linkLabel')}</Text>
           <View style={styles.linkRow}>
             <Text style={styles.linkText} numberOfLines={1}>
               {inviteLink}
             </Text>
-            <AnimatedPressable style={styles.copyBtn} onPress={() => void handleCopyLink()} accessibilityLabel="Copy invite link" accessibilityRole="button">
+            <AnimatedPressable style={styles.copyBtn} onPress={() => void handleCopyLink()} accessibilityLabel={t('copyLinkA11y')} accessibilityRole="button">
               <AppIcon name="copy-outline" size="compact" color={ACCENT} decorative />
-              <Text style={styles.copyText}>Copy</Text>
+              <Text style={styles.copyText}>{t('copy')}</Text>
             </AnimatedPressable>
           </View>
         </View>
@@ -309,10 +326,10 @@ export default function InviteFriendsScreen({ navigation }: Props) {
       <View>
         <View style={styles.shareRow}>
           {([
-            { icon: 'logo-whatsapp', label: 'WhatsApp', color: '#25D366', onPress: handleWhatsAppShare, a11y: 'Share via WhatsApp' },
-            { icon: 'mail-outline', label: 'Email', color: ACCENT, onPress: handleEmailShare, a11y: 'Share via email' },
-            { icon: 'link-outline', label: 'Copy link', color: MUTED, onPress: () => void handleCopyLink(), a11y: 'Copy invite link' },
-            { icon: 'share-social-outline', label: 'More', color: MUTED, onPress: handleShare, a11y: 'Share invite link' },
+            { icon: 'logo-whatsapp', label: t('share.whatsapp'), color: '#25D366', onPress: handleWhatsAppShare, a11y: t('share.whatsappA11y') },
+            { icon: 'mail-outline', label: t('share.email'), color: ACCENT, onPress: handleEmailShare, a11y: t('share.emailA11y') },
+            { icon: 'link-outline', label: t('share.copyLink'), color: MUTED, onPress: () => void handleCopyLink(), a11y: t('share.copyLinkA11y') },
+            { icon: 'share-social-outline', label: t('share.more'), color: MUTED, onPress: handleShare, a11y: t('share.moreA11y') },
           ] as Array<{ icon: React.ComponentProps<typeof Ionicons>['name']; label: string; color: string; onPress: () => void; a11y: string }>).map(s => (
             <AnimatedPressable key={s.label} style={styles.shareIconBtn} onPress={s.onPress} accessibilityLabel={s.a11y} accessibilityRole="button" hitSlop={HitSlop.around(IconSize.lg)}>
               <AppIcon name={s.icon} size="lg" color={s.color} decorative />
@@ -327,47 +344,47 @@ export default function InviteFriendsScreen({ navigation }: Props) {
       <View style={styles.flatSection}>
         <View style={styles.rewardsHeader}>
           <AppIcon name="ribbon-outline" size="compact" color={ACCENT} decorative />
-          <Text style={styles.rewardsTitle}>Your rewards</Text>
+          <Text style={styles.rewardsTitle}>{t('rewardsTitle')}</Text>
         </View>
         {statsUnavailable ? (
           <View style={styles.statsUnavailableRow}>
             <AppIcon name="cloud-offline-outline" size="md" color={MUTED} decorative />
             <Text style={styles.statsUnavailableText}>
-              Stats unavailable right now. Pull down to refresh or try again later.
+              {t('statsUnavailable')}
             </Text>
           </View>
         ) : !hasReferrals ? (
           <View style={styles.statsUnavailableRow}>
             <AppIcon concept="people" size="md" color={MUTED} decorative />
             <Text style={styles.statsUnavailableText}>
-              No referrals yet — share your code to start earning.
+              {t('noReferrals')}
             </Text>
           </View>
         ) : (
           <View style={styles.statsRow}>
             <View style={styles.statCell}>
               <Text style={styles.statValue}>{referralStats.invited}</Text>
-              <Text style={styles.statLabel}>Invited</Text>
+              <Text style={styles.statLabel}>{t('statInvited')}</Text>
             </View>
             <View style={styles.statDivider} />
             <View style={styles.statCell}>
               <Text style={styles.statValue}>{referralStats.joined}</Text>
-              <Text style={styles.statLabel}>Joined</Text>
+              <Text style={styles.statLabel}>{t('statJoined')}</Text>
             </View>
             <View style={styles.statDivider} />
             <View style={styles.statCell}>
               <Text style={[styles.statValue, { color: SUCCESS }]}>{referralStats.rewarded}</Text>
-              <Text style={styles.statLabel}>Rewarded</Text>
+              <Text style={styles.statLabel}>{t('statRewarded')}</Text>
             </View>
             <View style={styles.statDivider} />
             <View style={styles.statCell}>
               <Text style={[styles.statValue, { color: ACCENT }]}>{formatFromFiat(referralStats.creditsBalance, 'GBP')}</Text>
-              <Text style={styles.statLabel}>Credits</Text>
+              <Text style={styles.statLabel}>{t('statCredits')}</Text>
             </View>
           </View>
         )}
         <Text style={styles.rewardsFootnote}>
-          Earn Thryftverse credit for each friend who completes their first sale. Credits apply to platform fees on your next listing.
+          {t('rewardsFootnote')}
         </Text>
       </View>
 
@@ -376,12 +393,12 @@ export default function InviteFriendsScreen({ navigation }: Props) {
         <View style={styles.flatSection}>
           <View style={styles.rewardsHeader}>
             <AppIcon concept="pending" size="compact" color={ACCENT} decorative />
-            <Text style={styles.rewardsTitle}>Referral history</Text>
+            <Text style={styles.rewardsTitle}>{t('historyTitle')}</Text>
           </View>
           <View style={styles.statsUnavailableRow}>
             <AppIcon name="cloud-offline-outline" size="md" color={MUTED} decorative />
             <Text style={styles.statsUnavailableText}>
-              History unavailable right now. Try again later.
+              {t('historyUnavailable')}
             </Text>
           </View>
         </View>
@@ -389,7 +406,7 @@ export default function InviteFriendsScreen({ navigation }: Props) {
         <View style={styles.flatSection}>
           <View style={styles.rewardsHeader}>
             <AppIcon concept="pending" size="compact" color={ACCENT} decorative />
-            <Text style={styles.rewardsTitle}>Referral history</Text>
+            <Text style={styles.rewardsTitle}>{t('historyTitle')}</Text>
           </View>
           <FlashList
             data={referralHistory}
@@ -411,11 +428,11 @@ export default function InviteFriendsScreen({ navigation }: Props) {
           <View style={styles.loyaltyHeader}>
             <AppIcon name={loyaltyTier.icon} size="lg" color={loyaltyTier.color} decorative />
             <View style={styles.loyaltyInfo}>
-              <Text style={styles.loyaltyTierName}>{loyaltyTier.name} Member</Text>
+              <Text style={styles.loyaltyTierName}>{t('tier.member', { tier: keyedLabel(TIER_KEYS, loyaltyTier.tierKey, t) })}</Text>
               <Text style={styles.loyaltySubtext}>
-                {loyaltyTier.nextThreshold
-                  ? `${loyaltyTier.nextThreshold - referralStats.rewarded} more successful referrals to reach ${loyaltyTier.name === 'Silver' ? 'Gold' : 'Silver'}`
-                  : 'Highest referral tier reached'}
+                {loyaltyTier.nextThreshold && loyaltyTier.nextTierKey
+                  ? t('tier.next', { count: loyaltyTier.nextThreshold - referralStats.rewarded, tier: keyedLabel(TIER_KEYS, loyaltyTier.nextTierKey, t) })
+                  : t('tier.highest')}
               </Text>
             </View>
           </View>
@@ -423,19 +440,19 @@ export default function InviteFriendsScreen({ navigation }: Props) {
             <View style={[styles.loyaltyProgressFill, { width: `${Math.min(loyaltyTier.progress, 100)}%`, backgroundColor: loyaltyTier.color }]} />
           </View>
           <Text style={styles.loyaltyFootnote}>
-            Tier is based on successful referrals only.
+            {t('tier.footnote')}
           </Text>
         </View>
       )}
 
       {/* How it works */}
       <View style={styles.flatSection}>
-        <Text style={styles.sectionLabel}>HOW IT WORKS</Text>
+        <Text style={styles.sectionLabel}>{t('howItWorks')}</Text>
         {([
-          { icon: 'share-outline', text: 'Share your referral link with friends' },
-          { icon: 'person-add-outline', text: 'They sign up and create an account' },
-          { icon: 'bag-handle-outline', text: 'They list their first item for sale' },
-          { icon: 'gift-outline', text: 'You both earn Thryftverse credit' },
+          { icon: 'share-outline', text: t('steps.share') },
+          { icon: 'person-add-outline', text: t('steps.signup') },
+          { icon: 'bag-handle-outline', text: t('steps.list') },
+          { icon: 'gift-outline', text: t('steps.earn') },
         ] as Array<{ icon: React.ComponentProps<typeof Ionicons>['name']; text: string }>).map((step, i) => (
           <View key={i} style={[styles.stepRow, i < 3 && styles.stepRowBordered]}>
             <AppIcon name={step.icon} size="md" color={ACCENT} decorative />

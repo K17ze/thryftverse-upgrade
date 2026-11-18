@@ -129,6 +129,8 @@ const nextConfig: NextConfig = {
     //     still blocks externally-hosted script injection.
     //   • accounts.google.com + appleid.cdn-apple.com are the OAuth
     //     provider SDKs loaded by components/auth/oauthClients.ts.
+    //     https://*.js.stripe.com is Stripe's documented subdomain script
+    //     origin (Elements may start frames/scripts on sibling hosts).
     //   • style-src 'unsafe-inline' covers React style props and the
     //     <style> block in app/global-error.tsx.
     //   • img-src/media-src allow https: because media hosts are
@@ -142,27 +144,36 @@ const nextConfig: NextConfig = {
     //     generativelanguage.googleapis.com, user-supplied custom
     //     endpoints) working without an unmaintainable allowlist.
     //     localhost http is dev-only reachability for the local API.
-    //   • frame-src allows ONLY the Stripe Elements hosts — Stripe.js
-    //     (loadStripe in lib/commerce/payments.ts, StripeCardSetupSheet,
-    //     AddMoneyLiveFlow) injects iframes from js.stripe.com and
-    //     hooks.stripe.com; frame-ancestors 'none' still prevents anyone
+    //   • wss:/ws-loopback are REQUIRED for LiveKit: room.connect() opens
+    //     a WebSocket to the backend-issued wsUrl (useLiveKitPlayback,
+    //     useHostMediaPipeline — wss:// in production, ws:// loopback in
+    //     dev). CSP3 scheme matching is asymmetric — an `https:` source
+    //     does NOT match a `wss:`/`ws:` URL — so without these entries
+    //     the browser blocks every live-shopping join and host broadcast.
+    //   • frame-src allows ONLY the iframe hosts the app actually embeds:
+    //     Stripe Elements (js.stripe.com + *.js.stripe.com sibling
+    //     origins, hooks.stripe.com for redirect methods, m.stripe.network
+    //     for Stripe.js's fraud iframe) and accounts.google.com for the
+    //     Google One Tap prompt iframe (oauthClients.ts googleId.prompt).
+    //     Apple sign-in uses a popup window, not an iframe, so it needs
+    //     no entry. frame-ancestors 'none' still prevents anyone
     //     embedding this app. No other iframe exists in src/.
     //   • worker-src blob: covers Stripe.js's blob workers; connect-src
     //     and img-src https: already cover api.stripe.com / q.stripe.com.
     const csp = [
       "default-src 'self'",
-      "script-src 'self' 'unsafe-inline' https://accounts.google.com https://appleid.cdn-apple.com https://js.stripe.com",
+      "script-src 'self' 'unsafe-inline' https://accounts.google.com https://appleid.cdn-apple.com https://js.stripe.com https://*.js.stripe.com",
       "style-src 'self' 'unsafe-inline'",
       "img-src 'self' data: blob: https:",
       "media-src 'self' blob: https:",
-      "connect-src 'self' https: http://localhost:* http://127.0.0.1:*",
+      "connect-src 'self' https: wss: ws://localhost:* ws://127.0.0.1:* http://localhost:* http://127.0.0.1:*",
       "font-src 'self' data:",
       "worker-src 'self' blob:",
       "manifest-src 'self'",
       "object-src 'none'",
       "base-uri 'self'",
       "form-action 'self'",
-      "frame-src https://js.stripe.com https://hooks.stripe.com",
+      "frame-src https://accounts.google.com https://js.stripe.com https://*.js.stripe.com https://hooks.stripe.com https://m.stripe.network",
       "frame-ancestors 'none'",
     ].join('; ');
 
@@ -184,15 +195,19 @@ const nextConfig: NextConfig = {
           {
             key: 'Permissions-Policy',
             // camera/microphone/geolocation stay self-allowed — the
-            // create flow (CreateCameraSheet, useVoiceRecorder) and
-            // location features use them. Third-party frames are
-            // already impossible via frame-src/frame-ancestors 'none',
-            // so (self) scopes nothing further while keeping the
-            // powerful unused surfaces (USB, serial, HID, MIDI,
-            // payment, ad-topics) denied.
+            // create flow (CreateCameraSheet, useVoiceRecorder), the
+            // live-host pipeline (useHostMediaPipeline) and location
+            // features use them. payment stays self-allowed too: Stripe
+            // PaymentElement (StripeCardSetupSheet) can surface express
+            // checkout via the Payment Request API — denying it would
+            // silently drop wallet/Link options on a money path.
+            // Third-party frames are already impossible via
+            // frame-src/frame-ancestors 'none', so (self) scopes nothing
+            // further while keeping the powerful unused surfaces (USB,
+            // serial, HID, MIDI, ad-topics) denied.
             value:
               'camera=(self), microphone=(self), geolocation=(self), ' +
-              'payment=(), usb=(), serial=(), bluetooth=(), hid=(), ' +
+              'payment=(self), usb=(), serial=(), bluetooth=(), hid=(), ' +
               'midi=(), interest-cohort=(), browsing-topics=()',
           },
         ],

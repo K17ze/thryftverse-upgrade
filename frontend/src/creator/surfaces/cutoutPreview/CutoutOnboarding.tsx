@@ -19,8 +19,8 @@ import { useAppTranslation } from '../../../i18n/useAppTranslation';
 import { AppIcon } from '../../../components/common/AppIcon';
 import { IconSize, type IoniconsGlyphName } from '../../../theme/iconTokens';
 import { Space } from '../../../theme/designTokens';
-import { PressScale } from '../../shared/CreatorAnimations';
-import { CreatorGlyph, type CreatorGlyphName } from '../../controls/CreatorGlyph';
+import { AnimatedPressable } from '../../../components/AnimatedPressable';
+import { CreatorGlyph, IONICONS_MATCH_STROKE, type CreatorGlyphName } from '../../controls/CreatorGlyph';
 import { styles } from './cutoutPreviewStyles';
 
 interface OnboardingRow {
@@ -32,9 +32,10 @@ interface OnboardingRow {
 const ROWS: OnboardingRow[] = [
   { glyph: 'drawing', labelKey: 'onboarding.brush' },
   { glyph: 'enhance', labelKey: 'onboarding.refine' },
-  // "Original" is the untouched-source promise — the shield noun stays
-  // Ionicons; no creator glyph owns that metaphor.
-  { icon: 'shield-checkmark-outline', labelKey: 'onboarding.original' },
+  // "Original" is the untouched-source promise — a provenance claim, which is what the
+  // drawn `verified` mark states. A shield-check here resolved to the same picture as
+  // any passed field; the noun this bullet makes is "this is the genuine source".
+  { icon: 'verified', labelKey: 'onboarding.original' },
 ];
 
 interface CutoutOnboardingProps {
@@ -60,10 +61,14 @@ export function CutoutOnboarding({ onStart }: CutoutOnboardingProps) {
         {ROWS.map((row) => (
           <View key={row.labelKey} style={styles.onboardingRow}>
             {row.glyph ? (
+              // One list, two channels: ROWS draws two custom nouns and one Ionicon
+              // through this same map at the same size, so the glyph branch is drawn
+              // at the weight the list carries (AGENTS.md §4 stroke grammar, §29).
               <CreatorGlyph
                 name={row.glyph}
                 size={IconSize.md}
                 color={colors.textSecondary}
+                strokeWidth={IONICONS_MATCH_STROKE}
               />
             ) : (
               <AppIcon
@@ -80,7 +85,7 @@ export function CutoutOnboarding({ onStart }: CutoutOnboardingProps) {
           </View>
         ))}
       </View>
-      <PressScale
+      <AnimatedPressable
         onPress={onStart}
         style={[styles.onboardingCta, { backgroundColor: colors.brand, marginTop: Space.md }]}
         accessibilityLabel={t('onboarding.start')}
@@ -90,7 +95,7 @@ export function CutoutOnboarding({ onStart }: CutoutOnboardingProps) {
         <Text style={[styles.onboardingCtaText, { color: colors.textInverse }]}>
           {t('onboarding.start')}
         </Text>
-      </PressScale>
+      </AnimatedPressable>
     </View>
   );
 }

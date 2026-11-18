@@ -9,6 +9,9 @@ vi.mock('../theme/ThemeContext', () => ({
   useAppTheme: () => ({ colors: { textPrimary: '#111111', textSecondary: '#666666', textMuted: '#767676' } }),
 }));
 vi.mock('../hooks/useHaptic', () => ({ useHaptic: () => ({ light: vi.fn() }) }));
+// The disclosure header presses through AnimatedPressable, which reads the
+// reduced-motion preference — pin it so no provider is required.
+vi.mock('../hooks/useReducedMotion', () => ({ useReducedMotion: () => true }));
 vi.mock('../hooks/useFormattedPrice', () => ({
   useFormattedPrice: () => ({ currencyCode: 'GBP', formatFromFiat: (value: number) => `£${value.toFixed(2)}` }),
 }));

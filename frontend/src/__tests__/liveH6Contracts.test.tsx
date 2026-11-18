@@ -72,7 +72,7 @@ const emitTopic = (topic: string, type: string, payload: unknown) => {
 };
 
 // ── Remaining leaf deps the service imports at module scope ─────────────
-vi.mock('../components/live/liveBroadcastApi', () => ({
+vi.mock('../services/liveBroadcastApi', () => ({
   loadLocalReminderIds: () => Promise.resolve(new Set<string>()),
 }));
 

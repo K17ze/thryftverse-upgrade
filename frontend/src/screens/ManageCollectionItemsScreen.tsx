@@ -1,4 +1,4 @@
-import React, { useMemo, useCallback, useState } from 'react';
+import React, { useMemo, useCallback, useState, useRef } from 'react';
 import {
   View,
   Text,
@@ -14,7 +14,7 @@ import { useToast } from '../context/ToastContext';
 import { useHaptic } from '../hooks/useHaptic';
 import { useFormattedPrice } from '../hooks/useFormattedPrice';
 import { useAppTheme, type ThemeColors } from '../theme/ThemeContext';
-import { Space, Radius, AspectRatio, Stroke, Control, HitSlop } from '../theme/designTokens';
+import { Space, Radius, AspectRatio, Stroke, Control } from '../theme/designTokens';
 import { TypographyV2 } from '../theme/typography.v2';
 import { FlagshipScreen, FlagshipHeader } from '../components/flagship';
 import { AnimatedPressable } from '../components/AnimatedPressable';
@@ -48,13 +48,26 @@ export default function ManageCollectionItemsScreen({ navigation, route }: Props
 
   const members=useCollectionMembers(collection?.itemIds??[],listings);
   const collectionItems=members.items;
-  const [reordering,setReordering]=useState(false);
+  // Membership writes and reorder both replace the authoritative collection
+  // projection. Serialize actions on this screen so a late response cannot
+  // overwrite a second action that was started from the same snapshot.
+  const mutationLock = useRef(false);
+  const [mutationPending, setMutationPending] = useState(false);
+  const beginMutation = useCallback(() => {
+    if (mutationLock.current) return false;
+    mutationLock.current = true;
+    setMutationPending(true);
+    return true;
+  }, []);
+  const endMutation = useCallback(() => {
+    mutationLock.current = false;
+    setMutationPending(false);
+  }, []);
   const reorder=async (id:string,offset:number)=>{
-    if(!collection||reordering)return;
-    setReordering(true);
+    if(!collection||!beginMutation())return;
     try {await useStore.getState().reorderCollectionOnApi(collectionId,moveMember(collection.itemIds,id,offset));}
     catch(error){show(error instanceof Error?error.message:'Could not save collection order.','error');}
-    finally{setReordering(false);}
+    finally{endMutation();}
   };
 
   // Saved items not yet in this collection — available to add
@@ -81,6 +94,7 @@ export default function ManageCollectionItemsScreen({ navigation, route }: Props
   const styles = useMemo(() => createStyles(colors), [colors]);
 
   const handleRemove = useCallback((itemId: string, itemTitle: string) => {
+    if (mutationLock.current) return;
     haptic.medium();
     setConfirmSheet({
       visible: true,
@@ -90,6 +104,7 @@ export default function ManageCollectionItemsScreen({ navigation, route }: Props
       cancelLabel: 'Cancel',
       variant: 'danger',
       onConfirm: async () => {
+        if (!beginMutation()) return;
         setRemovingIds((prev) => new Set(prev).add(itemId));
         try {
           await removeFromCollectionOnApi(collectionId, itemId);
@@ -102,12 +117,13 @@ export default function ManageCollectionItemsScreen({ navigation, route }: Props
             next.delete(itemId);
             return next;
           });
+          endMutation();
         }
       } });
-  }, [collectionId, haptic, removeFromCollectionOnApi, show]);
+  }, [beginMutation, collectionId, endMutation, haptic, removeFromCollectionOnApi, show]);
 
   const handleAdd = useCallback(async (itemId: string) => {
-    if (addingIds.has(itemId)) return;
+    if (!beginMutation()) return;
     haptic.light();
     setAddingIds((prev) => new Set(prev).add(itemId));
     try {
@@ -121,8 +137,9 @@ export default function ManageCollectionItemsScreen({ navigation, route }: Props
         next.delete(itemId);
         return next;
       });
+      endMutation();
     }
-  }, [addingIds, haptic, collectionId, addToCollectionOnApi, show]);
+  }, [beginMutation, haptic, collectionId, addToCollectionOnApi, endMutation, show]);
 
   if (!collection) {
     return (
@@ -144,43 +161,63 @@ export default function ManageCollectionItemsScreen({ navigation, route }: Props
   const renderItem = ({ item }: { item: typeof collectionItems[0] }) => {
     const isRemoving = removingIds.has(item.id);
     return (
-      <AnimatedPressable
-        style={[styles.row, isRemoving && styles.rowRemoving]}
-        onPress={() => openProductDetail(navigation, { referenceKind: 'listing', canonicalId: item.id, sourceSurface: 'ManageCollectionItems' })}
-        activeOpacity={0.85}
-        accessibilityRole="button"
-        accessibilityLabel={`${item.title}, ${formatFromFiat(item.price, 'GBP', { displayMode: 'fiat' })}${item.brand ? `, ${item.brand}` : ''}`}
-      >
-        {item.images?.[0] ? (
-          <CachedImage uri={item.images[0]} style={styles.thumb} contentFit="cover" />
-        ) : (
-          <View style={styles.thumbEmpty}>
-            <AppIcon concept="image" size="compact" color="textMuted" decorative />
+      <View style={[styles.row, isRemoving && styles.rowRemoving]}>
+        <AnimatedPressable
+          style={styles.itemInfo}
+          onPress={() => openProductDetail(navigation, { referenceKind: 'listing', canonicalId: item.id, sourceSurface: 'ManageCollectionItems' })}
+          activeOpacity={0.85}
+          accessibilityRole="button"
+          accessibilityLabel={`${item.title}, ${formatFromFiat(item.price, 'GBP', { displayMode: 'fiat' })}${item.brand ? `, ${item.brand}` : ''}`}
+        >
+          {item.images?.[0] ? (
+            <CachedImage uri={item.images[0]} style={styles.thumb} contentFit="cover" />
+          ) : (
+            <View style={styles.thumbEmpty}>
+              <AppIcon concept="image" size="compact" color="textMuted" decorative />
+            </View>
+          )}
+          <View style={styles.rowBody}>
+            <BodyEmphasis numberOfLines={1}>{item.title}</BodyEmphasis>
+            <Caption color={colors.textMuted}>{item.brand}</Caption>
           </View>
-        )}
-        <View style={styles.rowBody}>
-          <BodyEmphasis numberOfLines={1}>{item.title}</BodyEmphasis>
-          <Caption color={colors.textMuted}>{item.brand}</Caption>
-        </View>
-        <Text style={styles.rowPrice} numberOfLines={1}>
-          {formatFromFiat(item.price, 'GBP', { displayMode: 'fiat' })}
-        </Text>
+          <Text style={styles.rowPrice} numberOfLines={1}>
+            {formatFromFiat(item.price, 'GBP', { displayMode: 'fiat' })}
+          </Text>
+        </AnimatedPressable>
         <View>
-          <Pressable style={styles.reorderBtn} hitSlop={HitSlop.around(Control.chromeCompact)} disabled={reordering||collection.itemIds.indexOf(item.id)===0} accessibilityRole="button" accessibilityLabel={`Move ${item.title} earlier`} onPress={()=>void reorder(item.id,-1)}><AppIcon concept="chevron-up" size="compact" color="brand" decorative /></Pressable>
-          <Pressable style={styles.reorderBtn} hitSlop={HitSlop.around(Control.chromeCompact)} disabled={reordering||collection.itemIds.indexOf(item.id)===collection.itemIds.length-1} accessibilityRole="button" accessibilityLabel={`Move ${item.title} later`} onPress={()=>void reorder(item.id,1)}><AppIcon concept="chevron-down" size="compact" color="brand" decorative /></Pressable>
+          {([-1, 1] as const).map((offset) => {
+            const disabled = mutationPending || (offset === -1
+              ? collection.itemIds.indexOf(item.id) === 0
+              : collection.itemIds.indexOf(item.id) === collection.itemIds.length - 1);
+            return (
+              <Pressable
+                key={offset}
+                style={styles.reorderBtn}
+                disabled={disabled}
+                accessibilityRole="button"
+                accessibilityLabel={`Move ${item.title} ${offset === -1 ? 'earlier' : 'later'}`}
+                accessibilityState={{ disabled }}
+                onPress={(event) => { event.stopPropagation(); void reorder(item.id, offset); }}
+              >
+                <AppIcon concept={offset === -1 ? 'chevron-up' : 'chevron-down'} size="compact" color={disabled ? 'textMuted' : 'brand'} decorative />
+              </Pressable>
+            );
+          })}
         </View>
         <AnimatedPressable
           style={styles.removeBtn}
-          onPress={() => handleRemove(item.id, item.title)}
+          onPress={(event) => { event.stopPropagation(); handleRemove(item.id, item.title); }}
           activeOpacity={0.7}
           scaleValue={0.97}
           hapticFeedback="light"
-          accessibilityLabel="Remove from collection"
+          disabled={mutationPending}
+          accessibilityLabel={`Remove ${item.title} from collection`}
           accessibilityRole="button"
+          accessibilityState={{ disabled: mutationPending, busy: isRemoving }}
         >
           <AppIcon concept="delete" size="compact" color="dangerText" decorative />
         </AnimatedPressable>
-      </AnimatedPressable>
+      </View>
     );
   };
 
@@ -215,9 +252,10 @@ export default function ManageCollectionItemsScreen({ navigation, route }: Props
           activeOpacity={0.7}
           scaleValue={0.97}
           hapticFeedback="light"
-          disabled={isAdding}
+          disabled={mutationPending}
           accessibilityLabel={`Add ${item.title} to collection`}
           accessibilityRole="button"
+          accessibilityState={{ disabled: mutationPending, busy: isAdding }}
         >
           <AppIcon name={isAdding ? 'hourglass-outline' : 'add-circle-outline'} size="md" color="brand" decorative />
         </AnimatedPressable>
@@ -341,6 +379,11 @@ function createStyles(colors: ThemeColors) {
       alignItems: 'center',
       gap: Space.md,
       flex: 1 },
+    itemInfo: {
+      flex: 1,
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: Space.md },
     thumb: {
       width: THUMB_W,
       height: THUMB_H,
@@ -372,8 +415,8 @@ function createStyles(colors: ThemeColors) {
       justifyContent: 'center',
       alignItems: 'center' },
     reorderBtn: {
-      width: Space.xlXxl,
-      height: Space.xl,
+      width: Control.hit,
+      height: Control.hit,
       borderRadius: Radius.md,
       backgroundColor: 'transparent',
       justifyContent: 'center',

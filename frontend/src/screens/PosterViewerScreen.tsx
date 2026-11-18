@@ -54,7 +54,7 @@ import { Control, Elevation, HitSlop, LetterSpacing, Radius, Space, Typography, 
 import { TypographyV2 } from '../theme/typography.v2';
 import { Motion } from '../theme/motionTokens';
 import { isVideoUrl, shadeColor } from '../utils/posterPhysics';
-import { videoFrameProgress, didVideoReachEnd } from '../utils/posterPlayback';
+import { videoFrameProgress, didVideoReachEnd } from '../creator/core/playback/posterPlayback';
 import { AppIcon } from '../components/common/AppIcon';
 import { IconSize } from '../theme/iconTokens';
 import { useAppTranslation } from '../i18n/useAppTranslation';
@@ -70,7 +70,7 @@ import { StickerInteractionPanel } from '../components/poster/StickerInteraction
 import { ShareSheet } from '../components/ShareSheet';
 import { PosterOptionsMenu } from '../components/poster/PosterOptionsMenu';
 import { CachedImage } from '../components/CachedImage';
-import { VerificationBadge } from '../components/profile/VerificationBadge';
+import { VerificationBadge } from '../components/ui/VerificationBadge';
 import { Video } from '../components/compat/Video';
 import Reanimated, {
   useSharedValue,
@@ -78,7 +78,7 @@ import Reanimated, {
   withSpring } from 'react-native-reanimated';
 import { safeValidateDocument, POSTER_DEFAULT_BACKGROUND, type CreatorDocument, type CreatorLayer, type CreatorPage } from '../creator/core/projectStore/composition';
 import { pageWithRenderedMedia } from '../creator/export/renderedViewDocument';
-import { CreatorCanvas } from '../creator/studio/CreatorCanvas';
+import { CreatorCanvas } from '../creator/canvas/CreatorCanvas';
 import { PosterViewerTransition } from '../components/poster/PosterViewerTransition';
 import * as Clipboard from 'expo-clipboard';
 import {

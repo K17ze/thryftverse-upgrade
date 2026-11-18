@@ -74,7 +74,7 @@ export default function PortfolioScreen() {
     actionSheetAsset,
     closeActionSheet,
     actionSheetActions,
-  } = usePortfolioActions();
+  } = usePortfolioActions(positions);
 
   const [activePortfolioTab, setActivePortfolioTab] = React.useState<PortfolioTab>('positions');
   const [allocationExpanded, setAllocationExpanded] = React.useState(false);

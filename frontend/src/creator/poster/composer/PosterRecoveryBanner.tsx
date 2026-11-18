@@ -11,7 +11,8 @@ import React from 'react';
 import { View, Text, type ViewStyle, type TextStyle } from 'react-native';
 import { AppIcon } from '../../../components/common/AppIcon';
 import type { ThemeColors } from '../../../theme/ThemeContext';
-import { PressScale } from '../../shared/CreatorAnimations';
+import { AnimatedPressable } from '../../../components/AnimatedPressable';
+import { useAppTranslation } from '../../../i18n/useAppTranslation';
 
 // ── Types ────────────────────────────────────────────────────────────
 
@@ -44,28 +45,29 @@ export function PosterRecoveryBanner({
   recoverCrashedProject,
   dismissRecovery,
 }: PosterRecoveryBannerProps) {
+  const { t } = useAppTranslation('creator');
   return (
     <View style={[styles.recoveryBanner, { borderLeftColor: colors.brand }]}>
       <AppIcon name="alert" size="standard" color="textPrimary" decorative />
-      <Text style={[styles.recoveryText, { color: colors.scrimTextPrimary }]}>Recover unsaved project?</Text>
-      <PressScale
+      <Text style={[styles.recoveryText, { color: colors.textPrimary }]}>{t('poster.recovery.prompt')}</Text>
+      <AnimatedPressable
         onPress={() => { void recoverCrashedProject(); }}
         style={styles.recoveryBtn}
-        accessibilityLabel="Recover project"
-        accessibilityHint="Restores the unsaved project"
+        accessibilityLabel={t('poster.recovery.recoverA11y')}
+        accessibilityHint={t('poster.recovery.recoverHint')}
         accessibilityRole="button"
       >
-        <Text style={[styles.recoveryBtnText, { color: colors.brand }]}>Recover</Text>
-      </PressScale>
-      <PressScale
+        <Text style={[styles.recoveryBtnText, { color: colors.brand }]}>{t('poster.recovery.recover')}</Text>
+      </AnimatedPressable>
+      <AnimatedPressable
         onPress={dismissRecovery}
         style={styles.recoveryDismiss}
-        accessibilityLabel="Dismiss recovery prompt"
-        accessibilityHint="Discards the recovery offer"
+        accessibilityLabel={t('poster.recovery.dismissA11y')}
+        accessibilityHint={t('poster.recovery.dismissHint')}
         accessibilityRole="button"
       >
         <AppIcon concept="close" size="standard" color="textSecondary" decorative />
-      </PressScale>
+      </AnimatedPressable>
     </View>
   );
 }

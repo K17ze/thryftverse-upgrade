@@ -12,6 +12,7 @@ import { Radius, Space, Control } from '../../theme/designTokens';
 import { useAppTheme } from '../../theme/ThemeContext';
 import { TypographyV2, MAX_FONT_SCALE } from '../../theme/typography.v2';
 import { AnimatedPressable } from '../AnimatedPressable';
+import { useAppTranslation } from '../../i18n/useAppTranslation';
 import { orderVerificationDecisionAvailability } from './orderVerificationDecision';
 
 interface Props {
@@ -35,6 +36,7 @@ interface Props {
  */
 function OrderVerificationDecisionCardBase({ orderId, record, onChanged }: Props) {
   const { colors } = useAppTheme();
+  const { t } = useAppTranslation('orders');
   const { show } = useToast();
   const [pending, setPending] = useState<'accept' | 'refund' | null>(null);
 
@@ -53,16 +55,16 @@ function OrderVerificationDecisionCardBase({ orderId, record, onChanged }: Props
           : await requestOrderVerificationRefund(orderId);
         onChanged?.(next);
         show(
-          action === 'accept' ? 'Accepted — dispatch can release' : 'Refund requested',
+          action === 'accept' ? t('verification.toastAccepted') : t('verification.toastRefundRequested'),
           'success'
         );
       } catch (err) {
-        const parsed = parseApiError(err, 'Could not record your decision');
+        const parsed = parseApiError(err, t('verification.decisionError'));
         // 409 closes the window under us — say so instead of offering a retry
         // that can never succeed.
         show(
           parsed.code === 'VERIFICATION_NO_WINDOW'
-            ? 'The decision window has closed — the refund is automatic.'
+            ? t('verification.windowClosedToast')
             : parsed.message,
           'error'
         );
@@ -70,32 +72,32 @@ function OrderVerificationDecisionCardBase({ orderId, record, onChanged }: Props
         setPending(null);
       }
     },
-    [onChanged, orderId, pending, show]
+    [onChanged, orderId, pending, show, t]
   );
 
   const confirm = useCallback(
     (action: 'accept' | 'refund') => {
       if (action === 'accept') {
         Alert.alert(
-          'Accept this item?',
-          'Dispatch releases and the refund option closes.',
+          t('verification.acceptTitle'),
+          t('verification.acceptBody'),
           [
-            { text: 'Cancel', style: 'cancel' },
-            { text: 'Accept', onPress: () => void run('accept') },
+            { text: t('common:buttons.cancel'), style: 'cancel' },
+            { text: t('verification.acceptConfirm'), onPress: () => void run('accept') },
           ]
         );
         return;
       }
       Alert.alert(
-        'Request a refund?',
-        'The item is rejected and the refund path opens. This cannot be undone.',
+        t('verification.refundTitle'),
+        t('verification.refundBody'),
         [
-          { text: 'Cancel', style: 'cancel' },
-          { text: 'Request refund', style: 'destructive', onPress: () => void run('refund') },
+          { text: t('common:buttons.cancel'), style: 'cancel' },
+          { text: t('verification.refundConfirm'), style: 'destructive', onPress: () => void run('refund') },
         ]
       );
     },
-    [run]
+    [run, t]
   );
 
   if (!availability.title) return null;
@@ -119,22 +121,22 @@ function OrderVerificationDecisionCardBase({ orderId, record, onChanged }: Props
             onPress={() => confirm('refund')}
             disabled={pending !== null}
             accessibilityRole="button"
-            accessibilityLabel="Request a refund for this item"
+            accessibilityLabel={t('verification.refundA11y')}
             style={[styles.secondaryButton, { borderColor: colors.border }]}
           >
             <Text style={[styles.secondaryLabel, { color: colors.textPrimary }]} maxFontSizeMultiplier={MAX_FONT_SCALE.content}>
-              {pending === 'refund' ? 'Requesting…' : 'Request refund'}
+              {pending === 'refund' ? t('verification.requesting') : t('verification.refundConfirm')}
             </Text>
           </AnimatedPressable>
           <AnimatedPressable
             onPress={() => confirm('accept')}
             disabled={pending !== null}
             accessibilityRole="button"
-            accessibilityLabel="Accept this item and release dispatch"
+            accessibilityLabel={t('verification.acceptA11y')}
             style={[styles.primaryButton, { backgroundColor: colors.brand }]}
           >
             <Text style={[styles.primaryLabel, { color: colors.background }]} maxFontSizeMultiplier={MAX_FONT_SCALE.content}>
-              {pending === 'accept' ? 'Accepting…' : 'Accept item'}
+              {pending === 'accept' ? t('verification.accepting') : t('verification.acceptItem')}
             </Text>
           </AnimatedPressable>
         </View>

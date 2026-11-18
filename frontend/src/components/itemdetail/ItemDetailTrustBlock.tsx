@@ -80,7 +80,7 @@ type TrustNavigation = NativeStackNavigationProp<RootStackParamList>;
  *  these four outline marks and nothing else: each names the kind of fact the row
  *  states, and the union is what stops a decorative metaphor reaching this band. */
 type TrustGlyph =
-  | 'shield-checkmark-outline'
+  | 'protection'
   | 'lock-closed-outline'
   | 'calendar-outline'
   | 'star-outline';
@@ -125,10 +125,13 @@ export function ItemDetailTrustBlock({
   if (commerce?.protectionPolicy?.available) {
     rows.push({
       key: 'buyerProtection',
-      // The shield is the protection-program mark this app already uses on the
-      // checkout and trust-dossier surfaces; the row is not entitled to a metaphor
-      // of its own.
-      icon: 'shield-checkmark-outline',
+      // `protection` is the drawn house shield — the same mark the inspection banner,
+      // the return-case card and the notification feed now use for this fact, and the
+      // shield Design.md:978 specifies for this strip. A trust row is not entitled to a
+      // metaphor of its own, and the borrowed 'shield-checkmark-outline' it used to ask
+      // for renders through iconTokens.ts:348 as a checkmark in a circle — the picture
+      // every other passed field prints.
+      icon: 'protection',
       label: commerce.protectionPolicy.label || t('detail.trust.buyerProtection'),
       detail: commerce.protectionPolicy.summary || undefined,
       onPress: onShowPurchaseDetails,

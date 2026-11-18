@@ -108,7 +108,7 @@ export function TilePhotoPager({
           <div
             key={uri}
             aria-hidden
-            className={`pointer-events-none absolute inset-0 transition-opacity duration-150 motion-reduce:transition-none ${
+            className={`pointer-events-none absolute inset-0 transition-opacity duration-short-3 motion-reduce:transition-none ${
               i === index ? 'opacity-100' : 'opacity-0'
             }`}
           >

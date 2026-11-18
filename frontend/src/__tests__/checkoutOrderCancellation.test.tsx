@@ -23,14 +23,10 @@ vi.mock('../components/checkout/checkoutViewModels', () => ({ checkoutTotalsDive
 vi.mock('../utils/currencyAuthoringFlows', () => ({ calculatePlatformChargeGbp: vi.fn(() => 2) }));
 vi.mock('../analytics', () => ({ track: vi.fn(), trackFunnelStep: vi.fn() }));
 vi.mock('../utils/haptics', () => ({ haptics: { tap: vi.fn() } }));
-vi.mock('../i18n', () => ({
-  t: (key: string) => key,
-  EN_TRANSLATIONS: {},
-  ES_TRANSLATION_PATCH: {},
-  FR_TRANSLATION_PATCH: {},
-  DE_TRANSLATION_PATCH: {},
-  maintainedOverridesFor: () => ({}),
-}));
+// No src/i18n stub here on purpose: this file asserts the sentence a buyer is shown when an
+// order has already moved on, and that sentence comes from the maintained catalogues through
+// namespaceT('commerce'). An empty translation table makes every key answer with itself, so
+// the assertion could only ever compare a key against a key.
 vi.mock('../services/commerceApi', () => ({
   cancelOrder: services.cancelOrder, getOrder: services.getOrder,
   createCommercePaymentIntent: vi.fn(), createOnezeCheckoutIntent: vi.fn(), createStripeOrderSheet: vi.fn(),

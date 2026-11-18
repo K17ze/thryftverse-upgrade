@@ -440,6 +440,10 @@ export default function YourAlgorithmScreen({ navigation }: Props) {
                   <Pressable
                     style={styles.sheetRow}
                     onPress={() => void handleRemoveTopic(sheetTopic.id)}
+                    // `styles.sheetRow` declares its own box (minHeight: Control.row), so the
+                    // target is already the row: slop here would only overlap the row above and
+                    // below it (theme/designTokens.ts:649-652 — "a control that declares its own
+                    // target box … does not need this").
                     disabled={pendingTopicId === sheetTopic.id}
                     accessibilityRole="button"
                     accessibilityLabel={`${t('topics.removeTopic')} ${formatSignalLabel(sheetTopic.label)}`}

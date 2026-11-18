@@ -1,0 +1,561 @@
+/**
+ * useConversationMessages — chat sync request-ordering guards + open
+ * head-sync + terminal send rejections.
+ *
+ * Ordering contracts under test:
+ *   1. syncRequestIdRef + conversationEpochRef: a head-sync response that
+ *      resolves after a newer sync started — or after the conversation
+ *      switched — is dropped entirely (no store write, no cursor writes,
+ *      no loading/error bookkeeping).
+ *   2. olderPageRequestIdRef + conversationEpochRef: an older-history page
+ *      fetch that resolves after the conversation switched can never
+ *      prepend the previous thread's messages into the new one.
+ *
+ * The same screen instance can be re-paramed with a different
+ * conversationId (navigate/deep-link), which is the case the epoch covers
+ * that a plain request id cannot.
+ *
+ * Open head-sync contract: the hook fetches the thread head on mount and
+ * on every conversation switch WITHOUT a manual trigger — the inbox
+ * hydrates conversations with an empty message list, so this initial
+ * fetch is what makes the open flow truthful (no false empty state,
+ * pagination cursors seeded, syncError retry reachable).
+ *
+ * Terminal-rejection contract: a 400 (scam block) or 403 (recipient
+ * block / membership loss) on a voice or media send fails the bubble
+ * visibly and is NEVER queued to the durable outbox — retrying can never
+ * succeed, so 'reconciling' would promise an impossible delivery. An
+ * unknown-outcome (network drop) still reconciles + queues (control).
+ */
+import React from 'react';
+import TestRenderer, { act } from 'react-test-renderer';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+
+import { useConversationMessages } from './useConversationMessages';
+import { ApiRequestError } from '../../lib/apiClient';
+import type { Message } from './types';
+
+// ── House renderHook with props (mirrors hooks/useDebouncedValue.test.ts) ──
+function renderHook<TProps, TResult>(
+  render: (props: TProps) => TResult,
+  initialProps: TProps,
+) {
+  const result = { current: undefined as unknown as TResult };
+
+  function TestComponent({ hookProps }: { hookProps: TProps }) {
+    result.current = render(hookProps);
+    return null;
+  }
+
+  let testRenderer: TestRenderer.ReactTestRenderer;
+  act(() => {
+    testRenderer = TestRenderer.create(
+      React.createElement(TestComponent, { hookProps: initialProps }),
+    );
+  });
+
+  return {
+    result,
+    rerender: (newProps: TProps) => {
+      act(() => {
+        testRenderer.update(
+          React.createElement(TestComponent, { hookProps: newProps }),
+        );
+      });
+    },
+    unmount: () => {
+      act(() => {
+        testRenderer.unmount();
+      });
+    },
+  };
+}
+
+// ── Module mocks ────────────────────────────────────────────────────
+
+const storeState = vi.hoisted(() => ({
+  conversations: [] as unknown[],
+}));
+vi.mock('../../store/useStore', () => {
+  const useStore: any = () => ({});
+  useStore.getState = () => ({
+    ...storeState,
+    patchConversationMessage: vi.fn(),
+    removeConversationMessage: vi.fn(),
+  });
+  useStore.setState = vi.fn();
+  return { useStore };
+});
+
+const fetchMessagesMock = vi.hoisted(() => vi.fn());
+const sendMessageMock = vi.hoisted(() => vi.fn());
+const uploadMediaMock = vi.hoisted(() => vi.fn());
+const enqueueMock = vi.hoisted(() => vi.fn());
+vi.mock('../../services/chatApi', () => ({
+  fetchConversationMessagesFromApi: (...args: unknown[]) =>
+    fetchMessagesMock(...args),
+  sendConversationMessageOnApi: (...args: unknown[]) =>
+    sendMessageMock(...args),
+  editConversationMessageOnApi: vi.fn(async () => ({})),
+  deleteConversationMessageOnApi: vi.fn(async () => ({})),
+  saveMessageInChatOnApi: vi.fn(async () => ({})),
+  unsaveMessageInChatOnApi: vi.fn(async () => ({})),
+  markConversationReadBatchOnApi: vi.fn(async () => ({})),
+  mapApiMessageToConversationMessage: (p: Record<string, unknown>) => ({
+    id: p.id,
+    sender: 'other',
+    senderId: p.senderUserId ?? 'other',
+    text: p.body ?? '',
+    timestamp: p.createdAt ?? '',
+    date: p.createdAt ?? '',
+    type: 'text',
+  }),
+}));
+
+vi.mock('../../services/mediaUpload', () => ({
+  uploadMedia: (...args: unknown[]) => uploadMediaMock(...args),
+}));
+vi.mock('../../services/chatOutbox', () => ({
+  enqueueChatMessage: (...args: unknown[]) => enqueueMock(...args),
+  drainChatOutbox: vi.fn(async () => undefined),
+}));
+
+vi.mock('../../services/realtimeClient', () => ({
+  useChatMessageEvent: vi.fn(),
+  useChatMessageDeletedEvent: vi.fn(),
+  useChatMessageEditedEvent: vi.fn(),
+  useChatMessageSaveEvent: vi.fn(),
+  useChatReactionEvent: vi.fn(),
+  useChatReadReceiptEvent: vi.fn(),
+  useChatPollVotedEvent: vi.fn(),
+  realtimePayloadToMessage: (p: unknown) => p,
+  chatConversationTopic: (id: string) => `chat.conversation:${id}`,
+}));
+
+vi.mock('../../platform/realtime', () => ({
+  useRealtimeResnapshot: () => false,
+}));
+
+vi.mock('../../lib/pushPermission', () => ({
+  requestPushPermissionWithSoftAsk: vi.fn(async () => undefined),
+}));
+
+vi.mock('../../lib/apiClient', () => ({
+  ApiRequestError: class ApiRequestError extends Error {
+    status?: number;
+  },
+  parseApiError: () => ({ message: 'error' }),
+}));
+
+vi.mock('../../utils/media', () => ({ isVideoUri: () => false }));
+vi.mock('../../utils/chatScrollAnchor', () => ({
+  shouldAutoScrollOnIncomingMessage: () => false,
+}));
+
+let stableIdCounter = 0;
+vi.mock('../../utils/createStableId', () => ({
+  makeStableId: () => `stable-${++stableIdCounter}`,
+  createStableId: () => `stable-${++stableIdCounter}`,
+}));
+
+vi.mock('../../utils/chatSenderName', () => ({
+  describeChatSenderName: () => 'sender',
+}));
+
+vi.mock('../../i18n', () => ({ t: (key: string) => key }));
+vi.mock('../../i18n/i18n', () => ({
+  namespaceT: () => (key: string) => key,
+}));
+
+// ── Fixtures ────────────────────────────────────────────────────────
+
+function deferred<T>() {
+  let resolve!: (value: T) => void;
+  let reject!: (reason?: unknown) => void;
+  const promise = new Promise<T>((res, rej) => {
+    resolve = res;
+    reject = rej;
+  });
+  return { promise, resolve, reject };
+}
+
+type Options = Parameters<typeof useConversationMessages>[0];
+
+function makeOptions(overrides: Partial<Options> = {}): Options {
+  return {
+    conversationId: 'conv-1',
+    hydratedMessages: [] as Message[],
+    formatFromFiat: (amount: number) => `£${amount}`,
+    show: vi.fn(),
+    haptic: {
+      light: vi.fn(),
+      medium: vi.fn(),
+      success: vi.fn(),
+      selection: vi.fn(),
+    },
+    onOfferSent: vi.fn(),
+    clearComposerState: vi.fn(async () => undefined),
+    navigation: { setParams: vi.fn(), navigate: vi.fn() },
+    isGroup: false,
+    conversationUnread: false,
+    markConversationRead: vi.fn(),
+    appendConversationMessage: vi.fn(),
+    replaceConversationMessages: vi.fn(),
+    currentUser: { id: 'me', username: 'me' },
+    ...overrides,
+  } as Options;
+}
+
+function apiPage(overrides: Record<string, unknown> = {}) {
+  return {
+    messages: [
+      {
+        id: 'srv-1',
+        body: 'hello',
+        senderUserId: 'them',
+        senderType: 'user',
+        createdAt: '2026-01-01T00:00:00.000Z',
+      },
+    ],
+    oldestCursor: 'cur-1',
+    newestCursor: 'cur-n',
+    hasMore: true,
+    ...overrides,
+  };
+}
+
+function makeApiError(status: number) {
+  const err = new ApiRequestError('rejected');
+  err.status = status;
+  return err;
+}
+
+const voiceDraft = {
+  uri: 'file:///voice.m4a',
+  fileName: 'voice.m4a',
+  contentType: 'audio/m4a',
+  durationMs: 1200,
+  sizeBytes: 2048,
+};
+
+beforeEach(() => {
+  vi.clearAllMocks();
+  fetchMessagesMock.mockReset();
+  sendMessageMock.mockReset();
+  sendMessageMock.mockResolvedValue({ id: 'srv-sent' });
+  uploadMediaMock.mockReset();
+  // Presign→PUT→finalize resolves to a canonical remote URL derived from
+  // the local file name, mirroring the real upload contract.
+  uploadMediaMock.mockImplementation(async (uri: string) => ({
+    publicUrl: `https://cdn.example/${String(uri).split('/').pop()}`,
+  }));
+  enqueueMock.mockReset();
+  enqueueMock.mockResolvedValue(undefined);
+  stableIdCounter = 0;
+});
+
+describe('useConversationMessages sync ordering', () => {
+  it('drops a head-sync response that resolves after the conversation switched', async () => {
+    const pending = deferred<ReturnType<typeof apiPage>>();
+    fetchMessagesMock.mockImplementationOnce(() => pending.promise);
+
+    const options = makeOptions();
+    const { result, rerender } = renderHook(
+      (props: Options) => useConversationMessages(props),
+      options,
+    );
+
+    // The mount head-sync for conv-1 starts and stays in flight.
+    await act(async () => {});
+    expect(fetchMessagesMock).toHaveBeenCalledWith('conv-1');
+    expect(result.current.isSyncing).toBe(true);
+
+    // The same screen instance is re-paramed to conv-2 before the
+    // conv-1 response lands. The switch epoch-bumps and conv-2's own
+    // mount head-sync starts (kept in flight too).
+    const conv2Sync = deferred<ReturnType<typeof apiPage>>();
+    fetchMessagesMock.mockImplementationOnce(() => conv2Sync.promise);
+    const options2 = makeOptions({ conversationId: 'conv-2' });
+    rerender(options2);
+    await act(async () => {});
+    expect(fetchMessagesMock).toHaveBeenLastCalledWith('conv-2');
+
+    await act(async () => {
+      pending.resolve(apiPage());
+    });
+
+    // The stale conv-1 response must not write conv-1's store, and its
+    // completion must not clear the spinner owned by conv-2's in-flight
+    // sync (nor flip its error flag).
+    expect(options.replaceConversationMessages).not.toHaveBeenCalled();
+    expect(result.current.isSyncing).toBe(true);
+    expect(result.current.syncError).toBe(false);
+
+    // conv-2's own sync still lands normally.
+    await act(async () => {
+      conv2Sync.resolve(apiPage());
+    });
+    expect(options2.replaceConversationMessages).toHaveBeenCalledTimes(1);
+    expect(result.current.isSyncing).toBe(false);
+    expect(result.current.syncError).toBe(false);
+  });
+
+  it('drops an older-page response that resolves after the conversation switched', async () => {
+    // The mount head-sync for conv-1 populates oldestCursor/hasMoreOlder.
+    const headSync = deferred<ReturnType<typeof apiPage>>();
+    fetchMessagesMock.mockImplementationOnce(() => headSync.promise);
+
+    const options = makeOptions();
+    const { result, rerender } = renderHook(
+      (props: Options) => useConversationMessages(props),
+      options,
+    );
+
+    await act(async () => {
+      headSync.resolve(apiPage());
+    });
+    expect(options.replaceConversationMessages).toHaveBeenCalledTimes(1);
+
+    // Scroll-up pagination for conv-1 starts and stays in flight.
+    const olderPage = deferred<ReturnType<typeof apiPage>>();
+    fetchMessagesMock.mockImplementationOnce(() => olderPage.promise);
+    await act(async () => {
+      void result.current.loadOlderMessages();
+    });
+    expect(fetchMessagesMock).toHaveBeenLastCalledWith('conv-1', {
+      before: 'cur-1',
+    });
+    expect(result.current.isLoadingOlder).toBe(true);
+
+    // Conversation switches while the page fetch is in flight; conv-2's
+    // mount head-sync stays in flight (never resolved in this test).
+    const conv2Sync = deferred<ReturnType<typeof apiPage>>();
+    fetchMessagesMock.mockImplementationOnce(() => conv2Sync.promise);
+    rerender(makeOptions({ conversationId: 'conv-2' }));
+    expect(result.current.isLoadingOlder).toBe(false);
+
+    await act(async () => {
+      olderPage.resolve(
+        apiPage({
+          messages: [
+            {
+              id: 'srv-0',
+              body: 'older conv-1 message',
+              senderUserId: 'them',
+              senderType: 'user',
+              createdAt: '2025-12-31T00:00:00.000Z',
+            },
+          ],
+          oldestCursor: 'cur-0',
+        }),
+      );
+    });
+
+    // conv-1's older page must never prepend into conv-2's list.
+    expect(result.current.messages).toHaveLength(0);
+    expect(result.current.isLoadingOlder).toBe(false);
+  });
+
+  it('still applies an older page for the same conversation (control)', async () => {
+    const headSync = deferred<ReturnType<typeof apiPage>>();
+    fetchMessagesMock.mockImplementationOnce(() => headSync.promise);
+
+    const options = makeOptions();
+    const { result } = renderHook(
+      (props: Options) => useConversationMessages(props),
+      options,
+    );
+
+    await act(async () => {
+      headSync.resolve(apiPage());
+    });
+
+    const olderPage = deferred<ReturnType<typeof apiPage>>();
+    fetchMessagesMock.mockImplementationOnce(() => olderPage.promise);
+    await act(async () => {
+      void result.current.loadOlderMessages();
+    });
+    await act(async () => {
+      olderPage.resolve(
+        apiPage({
+          messages: [
+            {
+              id: 'srv-0',
+              body: 'older message',
+              senderUserId: 'them',
+              senderType: 'user',
+              createdAt: '2025-12-31T00:00:00.000Z',
+            },
+          ],
+          oldestCursor: 'cur-0',
+        }),
+      );
+    });
+
+    expect(result.current.messages).toHaveLength(1);
+    expect(result.current.messages[0]?.id).toBe('srv-0');
+    expect(result.current.isLoadingOlder).toBe(false);
+  });
+});
+
+describe('useConversationMessages open head-sync', () => {
+  it('fetches the thread head on mount and on conversation switch without a manual trigger', async () => {
+    fetchMessagesMock.mockResolvedValue(apiPage());
+
+    const options = makeOptions();
+    const { result, rerender } = renderHook(
+      (props: Options) => useConversationMessages(props),
+      options,
+    );
+
+    // Mount alone seeds the list, cursors and loading bookkeeping — the
+    // inbox hydrates conversations with an empty message list, so this
+    // initial fetch is the only thing standing between a cold open and a
+    // false "Start the conversation" empty state.
+    await act(async () => {});
+    expect(fetchMessagesMock).toHaveBeenCalledTimes(1);
+    expect(fetchMessagesMock).toHaveBeenCalledWith('conv-1');
+    expect(options.replaceConversationMessages).toHaveBeenCalledTimes(1);
+    expect(result.current.isSyncing).toBe(false);
+    expect(result.current.syncError).toBe(false);
+
+    const options2 = makeOptions({ conversationId: 'conv-2' });
+    rerender(options2);
+    await act(async () => {});
+    expect(fetchMessagesMock).toHaveBeenCalledTimes(2);
+    expect(fetchMessagesMock).toHaveBeenLastCalledWith('conv-2');
+    expect(options2.replaceConversationMessages).toHaveBeenCalledTimes(1);
+    // The previous thread's store writer is never touched again.
+    expect(options.replaceConversationMessages).toHaveBeenCalledTimes(1);
+  });
+
+  it('surfaces syncError on a failed open head-sync so the retry state is reachable', async () => {
+    fetchMessagesMock.mockRejectedValue(new Error('network down'));
+
+    const options = makeOptions();
+    const { result } = renderHook(
+      (props: Options) => useConversationMessages(props),
+      options,
+    );
+
+    await act(async () => {});
+    expect(result.current.syncError).toBe(true);
+    expect(result.current.isSyncing).toBe(false);
+    expect(result.current.messages).toHaveLength(0);
+  });
+});
+
+describe('useConversationMessages terminal send rejections', () => {
+  it('fails a voice send terminally on 403 — no reconciling, no outbox', async () => {
+    fetchMessagesMock.mockResolvedValue(apiPage({ messages: [] }));
+    const options = makeOptions();
+    const { result } = renderHook(
+      (props: Options) => useConversationMessages(props),
+      options,
+    );
+    await act(async () => {});
+
+    sendMessageMock.mockRejectedValueOnce(makeApiError(403));
+    await act(async () => {
+      await result.current.handleSendVoice(voiceDraft);
+    });
+    // The send is fire-and-forget after the upload — flush its catch.
+    await act(async () => {});
+
+    const voice = result.current.messages.find((m) => m.type === 'voice');
+    expect(voice?.status).toBe('failed');
+    expect(voice?.uploadStatus).toBe('sent');
+    expect(voice?.voiceUri).toBe('https://cdn.example/voice.m4a');
+    expect(enqueueMock).not.toHaveBeenCalled();
+    expect(options.show).toHaveBeenCalledWith(
+      "You can't send messages in this conversation.",
+      'error',
+    );
+  });
+
+  it('fails a voice send terminally on 400 (scam block) — no outbox', async () => {
+    fetchMessagesMock.mockResolvedValue(apiPage({ messages: [] }));
+    const options = makeOptions();
+    const { result } = renderHook(
+      (props: Options) => useConversationMessages(props),
+      options,
+    );
+    await act(async () => {});
+
+    sendMessageMock.mockRejectedValueOnce(makeApiError(400));
+    await act(async () => {
+      await result.current.handleSendVoice(voiceDraft);
+    });
+    await act(async () => {});
+
+    const voice = result.current.messages.find((m) => m.type === 'voice');
+    expect(voice?.status).toBe('failed');
+    expect(enqueueMock).not.toHaveBeenCalled();
+    expect(options.show).toHaveBeenCalledWith(
+      'This message was blocked to protect you from potential scams. Keep payments on the platform.',
+      'error',
+    );
+  });
+
+  it('fails an image send terminally on 403 — no reconciling, no outbox', async () => {
+    fetchMessagesMock.mockResolvedValue(apiPage({ messages: [] }));
+    const options = makeOptions();
+    const { result } = renderHook(
+      (props: Options) => useConversationMessages(props),
+      options,
+    );
+    await act(async () => {});
+
+    sendMessageMock.mockRejectedValueOnce(makeApiError(403));
+    await act(async () => {
+      result.current.handleSendPendingAttachment(
+        '',
+        { uri: 'file:///photo.jpg', mediaType: 'image' },
+        vi.fn(),
+      );
+    });
+    await act(async () => {});
+
+    const media = result.current.messages.find((m) => m.type === 'media');
+    expect(media?.status).toBe('failed');
+    expect(media?.uploadStatus).toBe('sent');
+    expect(media?.mediaUri).toBe('https://cdn.example/photo.jpg');
+    expect(enqueueMock).not.toHaveBeenCalled();
+    expect(options.show).toHaveBeenCalledWith(
+      "You can't send messages in this conversation.",
+      'error',
+    );
+  });
+
+  it('keeps an unknown-outcome voice send reconciling and queues it to the outbox (control)', async () => {
+    fetchMessagesMock.mockResolvedValue(apiPage({ messages: [] }));
+    const options = makeOptions();
+    const { result } = renderHook(
+      (props: Options) => useConversationMessages(props),
+      options,
+    );
+    await act(async () => {});
+
+    // A dropped response is NOT a terminal rejection — the server may
+    // have accepted the message. Reconcile + durable idempotent replay.
+    sendMessageMock.mockRejectedValueOnce(new Error('network dropped'));
+    await act(async () => {
+      await result.current.handleSendVoice(voiceDraft);
+    });
+    await act(async () => {});
+
+    const voice = result.current.messages.find((m) => m.type === 'voice');
+    expect(voice?.status).toBe('reconciling');
+    expect(voice?.voiceUri).toBe('https://cdn.example/voice.m4a');
+    expect(enqueueMock).toHaveBeenCalledTimes(1);
+    expect(enqueueMock).toHaveBeenCalledWith(
+      expect.objectContaining({
+        conversationId: 'conv-1',
+        metadata: expect.objectContaining({
+          type: 'voice',
+          mediaUri: 'https://cdn.example/voice.m4a',
+        }),
+      }),
+    );
+  });
+});

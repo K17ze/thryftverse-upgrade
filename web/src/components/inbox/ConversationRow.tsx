@@ -17,6 +17,7 @@ import { formatPrice } from '@/lib/utils/format';
 import { useSession } from '@/lib/session/SessionProvider';
 import { useReadReceiptsEnabled } from '@/lib/store/chatPrefs';
 import { useConversationTyping } from '@/lib/hooks/inbox-typing';
+import { TYPING_DOT_STAGGER_MS } from '@/lib/motion';
 import { Avatar } from '@/components/ui/Avatar';
 import { AppImage } from '@/components/ui/AppImage';
 import { Icon } from '@/components/ui/Icon';
@@ -205,7 +206,7 @@ export function ConversationRow({ conversation: c, active, rawUnread, draft }: C
                   <span
                     key={i}
                     className="h-[5px] w-[5px] animate-pulse rounded-full bg-brand"
-                    style={{ animationDelay: `${i * 200}ms` }}
+                    style={{ animationDelay: `${i * TYPING_DOT_STAGGER_MS}ms` }}
                   />
                 ))}
               </span>

@@ -17,9 +17,11 @@ import TestRenderer, {act} from 'react-test-renderer';
 import {TextInput} from 'react-native';
 import {
   firstErrorSection,
+  resolveMissingFieldScrollTarget,
   SELL_ERROR_FIELD_SECTION,
   type SellSectionKey,
 } from '../components/sell/sellSectionTargets';
+import { Space } from '../theme/designTokens';
 
 // ---------------------------------------------------------------------------
 // Mocks
@@ -217,6 +219,28 @@ describe('firstErrorSection (F2 scroll-to-error mapping)', () => {
 
   it('enhance errors land on the collapsed-by-default Enhance section', () => {
     expect(firstErrorSection({minOfferPct: 'x'})).toBe('enhance');
+  });
+});
+
+describe('resolveMissingFieldScrollTarget (banner jump behavior)', () => {
+  it('uses the first missing field owner and subtracts the section lead-in', () => {
+    const sectionY: Partial<Record<SellSectionKey, number>> = {
+      title: 120,
+      details: 248,
+      price: 512,
+    };
+    expect(resolveMissingFieldScrollTarget(['category', 'price'], sectionY, Space.lg, false))
+      .toEqual({ y: 248 - Space.lg, animated: true });
+  });
+
+  it('keeps the same target but disables animation when reduced motion is enabled', () => {
+    expect(resolveMissingFieldScrollTarget(['images'], { media: 8 }, Space.lg, true))
+      .toEqual({ y: 0, animated: false });
+  });
+
+  it('does not request a jump when nothing is missing or the owner has not measured yet', () => {
+    expect(resolveMissingFieldScrollTarget([], { title: 100 }, Space.lg, false)).toBeNull();
+    expect(resolveMissingFieldScrollTarget(['shippingMethod'], {}, Space.lg, false)).toBeNull();
   });
 });
 

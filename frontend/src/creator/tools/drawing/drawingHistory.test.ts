@@ -5,7 +5,7 @@ import {
   MAX_UNDO_LEVELS,
   type DrawingHistory,
 } from './drawingHistory';
-import type { Stroke } from './DrawingTypes';
+import type { Stroke } from '../../core/projectStore/composition/drawingTypes';
 
 function stroke(id: string): Stroke {
   return { id, brushType: 'pen', color: '#ffffff', size: 8, points: [{ x: 0.1, y: 0.1 }] };

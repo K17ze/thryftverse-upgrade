@@ -20,7 +20,7 @@
  *   history only after configured send policy satisfied.
  */
 
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 
 import { useStore } from "../../store/useStore";
 import {
@@ -79,17 +79,34 @@ export function useConversationAgents({
     [deployments],
   );
 
+  // Request-ordering guard: deploy/remove actions and the mount effect can
+  // overlap refreshDeployments calls; only the newest response may write
+  // the deployment snapshot (object-identity check, same idiom as
+  // syncRequestIdRef in useConversationMessages).
+  const deploymentsRequestRef = useRef({ seq: 0, conversationId: '' });
+  const activeConversationRef = useRef(conversationId);
+  activeConversationRef.current = conversationId;
+
   const refreshDeployments = useCallback(() => {
     if (!conversationId) return;
+    const request = {
+      seq: deploymentsRequestRef.current.seq + 1,
+      conversationId,
+    };
+    deploymentsRequestRef.current = request;
+    const isLatestRequest = () =>
+      deploymentsRequestRef.current === request &&
+      request.conversationId === activeConversationRef.current;
     fetchConversationDeploymentsFromApi(conversationId)
-      .then((items) =>
+      .then((items) => {
+        if (!isLatestRequest()) return;
         useStore.setState((s) => ({
           conversationDeployments: {
             ...s.conversationDeployments,
             [conversationId]: items,
           },
-        })),
-      )
+        }));
+      })
       .catch(() => undefined);
   }, [conversationId]);
 

@@ -4,6 +4,7 @@ import Svg, { Path, Rect } from 'react-native-svg';
 import QRCode from 'qrcode';
 import { useAppTheme } from '../../theme/ThemeContext';
 import { Space, Radius, Control } from '../../theme/designTokens';
+import { QR_CODE_BACKGROUND, QR_CODE_FOREGROUND } from '../../constants/colors';
 import { TypographyV2 } from '../../theme/typography.v2';
 import type { OrderDropoffCode } from '../../services/commerceApi';
 
@@ -88,8 +89,8 @@ export function DropoffCode({ state, onRetry, onOpenLabel }: {
         accessibilityLabel={carrierIssued ? `Drop-off QR code for ${code.carrierLabel ?? 'the carrier'}` : 'Order tracking reference QR code'}
       >
         <Svg width={QR_SIZE} height={QR_SIZE} viewBox={`0 0 ${qr.modules} ${qr.modules}`}>
-          <Rect width={qr.modules} height={qr.modules} fill="#FFFFFF" />
-          <Path d={qr.d} fill="#000000" />
+          <Rect width={qr.modules} height={qr.modules} fill={QR_CODE_BACKGROUND} />
+          <Path d={qr.d} fill={QR_CODE_FOREGROUND} />
         </Svg>
       </View>
       <Text style={[styles.body, { color: colors.textPrimary }]} selectable>
@@ -110,7 +111,7 @@ export function DropoffCode({ state, onRetry, onOpenLabel }: {
 
 const styles = StyleSheet.create({
   wrap: { alignItems: 'center', gap: Space.xs },
-  plate: { padding: Space.sm, borderRadius: Radius.md, backgroundColor: '#FFFFFF' },
+  plate: { padding: Space.sm, borderRadius: Radius.md, backgroundColor: QR_CODE_BACKGROUND },
   plateSlot: { height: QR_SIZE + Space.md },
   centered: { alignItems: 'center', justifyContent: 'center' },
   errorBlock: { gap: Space.xs },

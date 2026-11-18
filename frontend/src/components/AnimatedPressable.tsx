@@ -197,6 +197,11 @@ export function AnimatedPressable({
           onPressOut(event);
         }
       }}
+      // The platform needs the disabled state itself, not only a suppressed callback:
+      // `Pressable` refuses the press outright, so a disabled control does not dim or
+      // scale under a finger (AGENTS.md §13 "clear disabled state"), and the announced
+      // state below is the same fact the interaction enforces.
+      disabled={disabled}
       onPress={disabled ? undefined : (event) => {
         // Haptic fires on activation, not press-in, so aborted scroll
         // gestures don't trigger spurious haptics (AGENTS.md P1-UI-2).

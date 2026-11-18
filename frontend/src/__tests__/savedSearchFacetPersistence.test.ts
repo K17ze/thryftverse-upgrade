@@ -80,6 +80,7 @@ describe('saved search filter round-trip', () => {
       alertsEnabled: true,
     });
 
+    await vi.waitFor(() => expect(h.upsert).toHaveBeenCalledOnce());
     const payload = h.upsert.mock.calls[0][0];
     expect(payload.filters.openToOffers).toBe(true);
     expect(payload.filters.minSellerRating).toBe(4.8);

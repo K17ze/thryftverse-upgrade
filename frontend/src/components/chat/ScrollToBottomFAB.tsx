@@ -43,7 +43,7 @@ export function ScrollToBottomFAB({
         scaleValue={0.97}
         hapticFeedback="light"
       >
-        <AppIcon concept="chevron-down" size="md" color="textPrimary" />
+        <AppIcon concept="chevron-down" size="md" color="textPrimary" decorative />
         {unreadCount > 0 ? (
           <View style={styles.badge}>
             <Caption color={colors.textInverse} style={styles.badgeText}>

@@ -327,6 +327,8 @@
       "accessibilitySubtitle": "글자 크기, 모션, 대비",
       "searchHistory": "검색 기록",
       "searchHistorySubtitle": "최근 검색 지우기",
+      "searchCommands": "검색 및 명령",
+      "searchCommandsSubtitle": "화면, 작업 및 설정으로 이동",
       "dataSharing": "데이터 공유",
       "dataSharingSubtitle": "분석 및 맞춤화",
       "agents": "에이전트",
@@ -454,7 +456,10 @@
       "priceDropAlertsDisabled": "가격 인하 알림이 비활성화되었습니다",
       "couldNotUpdatePriceAlert": "가격 알림을 업데이트할 수 없습니다. 다시 시도하세요.",
       "browseSimilar": "유사한 상품 둘러보기",
-      "manageListing": "리스팅 관리"
+      "manageListing": "리스팅 관리",
+      "sheets": {
+        "returnWindow_other": "{{count}}일"
+      }
     },
     "edit": {
       "couldNotLoad": "이 리스팅을 불러올 수 없습니다",
@@ -832,6 +837,11 @@
       "subtotal": "소계",
       "shipping": "배송비",
       "tax": "세금",
+      "postage": {
+        "sellerCovered": "배송 무료 — 판매자 부담",
+        "sellerCoveredValue": "판매자 부담",
+        "shippingAtCheckout": "배송비는 결제 단계에서 계산됩니다"
+      },
       "vatIncluded": "부가세 포함",
       "total": "총액",
       "payNow": "지금 결제",
@@ -1042,7 +1052,9 @@
           "dispatch": "판매자가 상품을 준비해 발송합니다",
           "deliver": "배송사가 주소로 배송합니다",
           "confirm_review": "수령을 확인하고 리뷰를 남길 수 있습니다"
-        }
+        },
+        "etaDay_other": "{{count}}일",
+        "etaDaysRange": "{{min}}~{{max}}일"
       }
     },
     "auction": {
@@ -2108,6 +2120,9 @@
       "totalValue": "자산 총액",
       "ownershipPercent": "귀하의 지분",
       "distributions": "분배금"
+    },
+    "recurring": {
+      "runs_other": "{{count}}회"
     }
   },
   "stateCopy": {
@@ -2681,6 +2696,12 @@
       "addHint": "사진 보관함을 엽니다",
       "remove": "인증 사진 삭제",
       "photoA11y": "인증 사진 {{index}}"
+    }
+  },
+  "orders": {
+    "hint": {
+      "etaDay_other": "{{count}}일",
+      "etaDaysRange": "{{min}}~{{max}}일"
     }
   }
 }

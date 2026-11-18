@@ -19,6 +19,7 @@ import type { CreatorDocument } from '../core/projectStore/composition';
 import type { PublishGuard } from '../core/projectStore/compositionContract';
 import type { useHaptic } from '../../hooks/useHaptic';
 import { invalidateCachesAfterPublish, type PublishState } from './publishWorkflowShared';
+import { useAppTranslation } from '../../i18n/useAppTranslation';
 
 export interface PublishReconciliationParams {
   document: CreatorDocument;
@@ -44,6 +45,7 @@ export function usePublishReconciliation({
   currentUserId,
   setPublishState,
   updateMetadataLive }: PublishReconciliationParams) {
+  const { t } = useAppTranslation('creator');
   const [isCheckingResult, setIsCheckingResult] = useState(false);
 
   const handleCheckPublishResult = useCallback(async () => {
@@ -89,13 +91,13 @@ export function usePublishReconciliation({
         failureCode: 'NOT_FOUND',
         lastCheckedAt: new Date().toISOString(),
       });
-      setPublishState({ tag: 'unknown', reason: 'publication_not_found', detail: 'No result yet. Check again.' });
+      setPublishState({ tag: 'unknown', reason: 'publication_not_found', detail: t('publish.noResultYet') });
     } catch (checkErr) {
-      setPublishState({ tag: 'unknown', reason: toPublishFlowError(checkErr).reason, detail: 'No result yet. Check again.' });
+      setPublishState({ tag: 'unknown', reason: toPublishFlowError(checkErr).reason, detail: t('publish.noResultYet') });
     } finally {
       setIsCheckingResult(false);
     }
-  }, [document.id, document.type, haptic, progressWidth, currentUserId, publicationAttemptId, publishGuardRef, setPublishState]);
+  }, [document.id, document.type, haptic, progressWidth, currentUserId, publicationAttemptId, publishGuardRef, setPublishState, t]);
 
   // Check schedule result — resolves an unknown schedule outcome by
   // looking up the schedule row by idempotency key. This is separate
@@ -112,7 +114,7 @@ export function usePublishReconciliation({
         const pending = await getPendingAttemptForDocument(document.id);
         // Only consider schedule-type attempts for schedule reconciliation.
         if (pending?.commandType !== 'schedule') {
-          setPublishState({ tag: 'scheduleFailed', reason: 'publication_not_found', error: "Couldn't connect. Try again." });
+          setPublishState({ tag: 'scheduleFailed', reason: 'publication_not_found', error: t('publish.checkConnectionFailed') });
           return;
         }
         attemptId = pending.attemptId;
@@ -144,7 +146,7 @@ export function usePublishReconciliation({
           setPublishState({
             tag: 'error',
             reason: 'publication_failed',
-            message: schedule.failureReason ?? 'The post could not be published.',
+            message: schedule.failureReason ?? t('publish.publicationFailedFallback'),
             canRetry: true,
             canSaveDraft: true,
           });
@@ -162,7 +164,7 @@ export function usePublishReconciliation({
           setPublishState({
             tag: 'error',
             reason: 'publication_superseded',
-            message: 'This publish attempt was replaced by a newer one.',
+            message: t('publish.publicationReplaced'),
             canRetry: true,
             canSaveDraft: true,
           });
@@ -175,7 +177,7 @@ export function usePublishReconciliation({
           setPublishState({
             tag: 'scheduleUnknown',
             reason: 'publication_pending',
-            detail: 'Still processing on the server — check again in a moment.',
+            detail: t('publish.stillProcessingCheckAgain'),
           });
           return;
         }
@@ -201,13 +203,13 @@ export function usePublishReconciliation({
         failureCode: 'NOT_FOUND',
         lastCheckedAt: new Date().toISOString(),
       });
-      setPublishState({ tag: 'scheduleFailed', reason: 'publication_not_found', error: 'No schedule yet. Check again.' });
+      setPublishState({ tag: 'scheduleFailed', reason: 'publication_not_found', error: t('publish.noScheduleYet') });
     } catch (checkErr) {
-      setPublishState({ tag: 'scheduleUnknown', reason: toPublishFlowError(checkErr).reason, detail: "Couldn't connect. Try again." });
+      setPublishState({ tag: 'scheduleUnknown', reason: toPublishFlowError(checkErr).reason, detail: t('publish.checkConnectionFailed') });
     } finally {
       setIsCheckingResult(false);
     }
-  }, [document.id, document.type, haptic, progressWidth, scheduleAttemptId, document.metadata.scheduledFor, currentUserId, updateMetadataLive, publishGuardRef, setPublishState]);
+  }, [document.id, document.type, haptic, progressWidth, scheduleAttemptId, document.metadata.scheduledFor, currentUserId, updateMetadataLive, publishGuardRef, setPublishState, t]);
 
   return { isCheckingResult, handleCheckPublishResult, handleCheckSchedule };
 }

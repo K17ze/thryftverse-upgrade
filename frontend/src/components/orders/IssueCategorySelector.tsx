@@ -5,7 +5,7 @@ import { useAppTheme } from '../../theme/ThemeContext';
 import { Space, Radius, Control, ZIndex } from '../../theme/designTokens';
 import { TypographyV2 } from '../../theme/typography.v2';
 import { haptics } from '../../utils/haptics';
-import { t } from '../../i18n';
+import { useAppTranslation } from '../../i18n/useAppTranslation';
 
 // Inline expansion that lets the buyer pick a specific issue type before
 // navigating to support. Object-specific categories per spec:
@@ -18,15 +18,6 @@ export type IssueCategory = {
   description: string;
 };
 
-const ISSUE_CATEGORIES: IssueCategory[] = [
-  { id: 'not_as_described', label: t('orderDetail.issue.notAsDescribed.label'), description: t('orderDetail.issue.notAsDescribed.desc') },
-  { id: 'damaged', label: t('orderDetail.issue.damaged.label'), description: t('orderDetail.issue.damaged.desc') },
-  { id: 'wrong_item', label: t('orderDetail.issue.wrongItem.label'), description: t('orderDetail.issue.wrongItem.desc') },
-  { id: 'counterfeit', label: t('orderDetail.issue.counterfeit.label'), description: t('orderDetail.issue.counterfeit.desc') },
-  { id: 'parcel_issue', label: t('orderDetail.issue.parcelIssue.label'), description: t('orderDetail.issue.parcelIssue.desc') },
-  { id: 'missing_contents', label: t('orderDetail.issue.missingContents.label'), description: t('orderDetail.issue.missingContents.desc') },
-];
-
 export function IssueCategorySelector({
   onSelect,
   onClose,
@@ -36,6 +27,7 @@ export function IssueCategorySelector({
   contextualIssues?: IssueCategory[];
 }) {
   const { colors } = useAppTheme();
+  const { t } = useAppTranslation('orders');
   const themed = useMemo(() => ({
     sheetBackdrop: { backgroundColor: colors.overlay },
     sheet: { backgroundColor: colors.surface },
@@ -49,19 +41,30 @@ export function IssueCategorySelector({
 
   const hasContextual = contextualIssues && contextualIssues.length > 0;
 
+  // Resolved per render so a locale change reaches the list — the ids are
+  // stable identifiers passed to OrderSupport, only the copy translates.
+  const issueCategories = useMemo<IssueCategory[]>(() => [
+    { id: 'not_as_described', label: t('issue.notAsDescribed.label'), description: t('issue.notAsDescribed.desc') },
+    { id: 'damaged', label: t('issue.damaged.label'), description: t('issue.damaged.desc') },
+    { id: 'wrong_item', label: t('issue.wrongItem.label'), description: t('issue.wrongItem.desc') },
+    { id: 'counterfeit', label: t('issue.counterfeit.label'), description: t('issue.counterfeit.desc') },
+    { id: 'parcel_issue', label: t('issue.parcelIssue.label'), description: t('issue.parcelIssue.desc') },
+    { id: 'missing_contents', label: t('issue.missingContents.label'), description: t('issue.missingContents.desc') },
+  ], [t]);
+
   return (
     <View style={styles.issueSheetBackdrop} accessibilityRole="alert">
-      <Pressable style={[styles.issueSheetBackdropPress, themed.sheetBackdrop]} onPress={onClose} accessibilityLabel="Close issue category selector" />
+      <Pressable style={[styles.issueSheetBackdropPress, themed.sheetBackdrop]} onPress={onClose} accessibilityLabel={t('issueSelector.closeA11y')} />
       <View style={[styles.issueSheet, themed.sheet]}>
-        <Text style={[styles.issueSheetTitle, themed.title]}>{t('orderDetail.issueSelector.title')}</Text>
+        <Text style={[styles.issueSheetTitle, themed.title]}>{t('issueSelector.title')}</Text>
         <Text style={[styles.issueSheetSub, themed.sub]}>
-          {t('orderDetail.issueSelector.subtitle')}
+          {t('issueSelector.subtitle')}
         </Text>
 
         {/* Contextual issues — specific to the current order state, shown first */}
         {hasContextual ? (
           <>
-            <Text style={[styles.issueContextHeader, themed.contextHeader]}>{t('orderDetail.issueSelector.contextHeader')}</Text>
+            <Text style={[styles.issueContextHeader, themed.contextHeader]}>{t('issueSelector.contextHeader')}</Text>
             {contextualIssues!.map((category) => (
               <Pressable
                 key={category.id}
@@ -77,11 +80,11 @@ export function IssueCategorySelector({
                 <AppIcon concept="chevron-right" size="sm" color="textMuted" decorative />
               </Pressable>
             ))}
-            <Text style={[styles.issueContextHeader, themed.contextHeader]}>{t('orderDetail.issueSelector.otherHeader')}</Text>
+            <Text style={[styles.issueContextHeader, themed.contextHeader]}>{t('issueSelector.otherHeader')}</Text>
           </>
         ) : null}
 
-        {ISSUE_CATEGORIES.map((category) => (
+        {issueCategories.map((category) => (
           <Pressable
             key={category.id}
             style={({ pressed }) => [styles.issueRow, themed.row, pressed && styles.issueRowPressed]}
@@ -100,9 +103,9 @@ export function IssueCategorySelector({
           style={({ pressed }) => [styles.issueCancelBtn, pressed && styles.issueCancelBtnPressed]}
           onPress={onClose}
           accessibilityRole="button"
-          accessibilityLabel={t('orderDetail.issueSelector.cancelA11y')}
+          accessibilityLabel={t('common:buttons.cancel')}
         >
-          <Text style={[styles.issueCancelBtnText, themed.cancelBtn]}>{t('orderDetail.issueSelector.cancel')}</Text>
+          <Text style={[styles.issueCancelBtnText, themed.cancelBtn]}>{t('common:buttons.cancel')}</Text>
         </Pressable>
       </View>
     </View>

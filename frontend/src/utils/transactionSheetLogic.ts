@@ -43,6 +43,10 @@ export type TransactionErrorKind =
 export interface TransactionError {
   kind: TransactionErrorKind;
   message: string;
+  /** i18n key suffix under commerce.transaction.* — resolved by
+   *  transactionErrorText(); `message` remains the English fallback. */
+  messageKey?: string;
+  messageParams?: Record<string, string | number>;
   updatedMinimumGbp?: number;
   currentBuyNowPriceGbp?: number;
   buyNowPriceGbp?: number;
@@ -82,7 +86,7 @@ export function validateBidEntry(
       gbpAmount: null,
       error: {
         kind: 'seller_restricted',
-        message: 'Sellers can\'t bid on their own auctions.',
+        message: 'Sellers can\'t bid on their own auctions.', messageKey: 'sellerOwnBid',
         canRetry: false,
         transactionPossible: false,
         isAmbiguous: false,
@@ -96,7 +100,7 @@ export function validateBidEntry(
       gbpAmount: null,
       error: {
         kind: 'auction_cancelled',
-        message: 'This auction was cancelled.',
+        message: 'This auction was cancelled.', messageKey: 'auctionCancelled',
         canRetry: false,
         transactionPossible: false,
         isAmbiguous: false,
@@ -110,7 +114,7 @@ export function validateBidEntry(
       gbpAmount: null,
       error: {
         kind: 'auction_settled',
-        message: 'This auction has ended and settled.',
+        message: 'This auction has ended and settled.', messageKey: 'auctionSettled',
         canRetry: false,
         transactionPossible: false,
         isAmbiguous: false,
@@ -124,7 +128,7 @@ export function validateBidEntry(
       gbpAmount: null,
       error: {
         kind: 'auction_ended',
-        message: 'Bidding closed — this auction has ended.',
+        message: 'Bidding closed — this auction has ended.', messageKey: 'biddingClosed',
         canRetry: false,
         transactionPossible: false,
         isAmbiguous: false,
@@ -138,7 +142,7 @@ export function validateBidEntry(
       gbpAmount: null,
       error: {
         kind: 'auction_not_started',
-        message: 'Auction hasn\'t started yet — check back soon.',
+        message: 'Auction hasn\'t started yet — check back soon.', messageKey: 'notStarted',
         canRetry: false,
         transactionPossible: false,
         isAmbiguous: false,
@@ -153,7 +157,7 @@ export function validateBidEntry(
       gbpAmount: null,
       error: {
         kind: 'invalid_amount',
-        message: 'Enter a bid amount.',
+        message: 'Enter a bid amount.', messageKey: 'enterBidAmount',
         canRetry: true,
         transactionPossible: true,
         isAmbiguous: false,
@@ -168,7 +172,7 @@ export function validateBidEntry(
       gbpAmount: null,
       error: {
         kind: 'invalid_amount',
-        message: 'Couldn\'t convert bid to this currency.',
+        message: 'Couldn\'t convert bid to this currency.', messageKey: 'convertBid',
         canRetry: true,
         transactionPossible: true,
         isAmbiguous: false,
@@ -183,7 +187,7 @@ export function validateBidEntry(
       gbpAmount: null,
       error: {
         kind: 'below_minimum',
-        message: `Bid must be at least ${CURRENCIES[currencyCode].symbol}${minimumDisplay.toFixed(2)}.`,
+        message: `Bid must be at least ${CURRENCIES[currencyCode].symbol}${minimumDisplay.toFixed(2)}.`, messageKey: 'bidBelowMin', messageParams: { symbol: CURRENCIES[currencyCode].symbol, amount: minimumDisplay.toFixed(2) },
         canRetry: true,
         transactionPossible: true,
         isAmbiguous: false,
@@ -229,7 +233,7 @@ export function validatePreBidEntry(
       gbpAmount: null,
       error: {
         kind: 'seller_restricted',
-        message: 'Sellers can\'t pre-bid on their own auctions.',
+        message: 'Sellers can\'t pre-bid on their own auctions.', messageKey: 'sellerOwnPreBid',
         canRetry: false,
         transactionPossible: false,
         isAmbiguous: false,
@@ -243,7 +247,7 @@ export function validatePreBidEntry(
       gbpAmount: null,
       error: {
         kind: 'auction_cancelled',
-        message: 'This auction was cancelled.',
+        message: 'This auction was cancelled.', messageKey: 'auctionCancelled',
         canRetry: false,
         transactionPossible: false,
         isAmbiguous: false,
@@ -259,7 +263,7 @@ export function validatePreBidEntry(
         gbpAmount: null,
         error: {
           kind: 'invalid_amount',
-          message: 'Enter a pre-bid amount.',
+          message: 'Enter a pre-bid amount.', messageKey: 'enterPreBidAmount',
           canRetry: true,
           transactionPossible: true,
           isAmbiguous: false,
@@ -274,7 +278,7 @@ export function validatePreBidEntry(
         gbpAmount: null,
         error: {
           kind: 'invalid_amount',
-          message: 'Couldn\'t convert pre-bid to this currency.',
+          message: 'Couldn\'t convert pre-bid to this currency.', messageKey: 'convertPreBid',
           canRetry: true,
           transactionPossible: true,
           isAmbiguous: false,
@@ -289,7 +293,7 @@ export function validatePreBidEntry(
         gbpAmount: null,
         error: {
           kind: 'below_minimum',
-          message: `Pre-bid must be at least ${CURRENCIES[currencyCode].symbol}${minimumDisplay.toFixed(2)}.`,
+          message: `Pre-bid must be at least ${CURRENCIES[currencyCode].symbol}${minimumDisplay.toFixed(2)}.`, messageKey: 'preBidBelowMin', messageParams: { symbol: CURRENCIES[currencyCode].symbol, amount: minimumDisplay.toFixed(2) },
           canRetry: true,
           transactionPossible: true,
           isAmbiguous: false,
@@ -312,7 +316,7 @@ export function validatePreBidEntry(
       gbpAmount: null,
       error: {
         kind: 'auction_opened',
-        message: 'This auction is live — pre-bids are closed. Place a bid instead.',
+        message: 'This auction is live — pre-bids are closed. Place a bid instead.', messageKey: 'preBidClosedLive',
         canRetry: false,
         transactionPossible: false,
         isAmbiguous: false,
@@ -325,7 +329,7 @@ export function validatePreBidEntry(
     gbpAmount: null,
     error: {
       kind: 'auction_ended',
-      message: 'Pre-bids are closed — this auction has ended.',
+      message: 'Pre-bids are closed — this auction has ended.', messageKey: 'preBidsClosed',
       canRetry: false,
       transactionPossible: false,
       isAmbiguous: false,
@@ -400,7 +404,7 @@ export function mapApiErrorToTransactionError(
   if (isNetworkError) {
     return {
       kind: 'network_failure',
-      message: 'Connection failed. Your bid may have gone through — check your bids before retrying.',
+      message: 'Connection failed. Your bid may have gone through — check your bids before retrying.', messageKey: 'networkFailure',
       canRetry: true,
       transactionPossible: true,
       isAmbiguous: true,
@@ -411,7 +415,7 @@ export function mapApiErrorToTransactionError(
   if (parsedStatus === 401) {
     return {
       kind: 'auth_required',
-      message: 'Session expired — sign in to continue.',
+      message: 'Session expired — sign in to continue.', messageKey: 'sessionExpired',
       canRetry: false,
       transactionPossible: false,
       isAmbiguous: false,
@@ -422,7 +426,7 @@ export function mapApiErrorToTransactionError(
   if (parsedCode === 'AML_BLOCKED') {
     return {
       kind: 'aml_blocked',
-      message: parsedMessage || 'Bid blocked by security checks. Contact support for help.',
+      message: parsedMessage || 'Bid blocked by security checks. Contact support for help.', ...(parsedMessage ? {} : { messageKey: 'securityBlocked' }),
       canRetry: false,
       transactionPossible: false,
       isAmbiguous: false,
@@ -433,7 +437,7 @@ export function mapApiErrorToTransactionError(
   if (parsedStatus === 403) {
     return {
       kind: 'eligibility_blocked',
-      message: parsedMessage || 'You\'re not eligible to bid on this auction.',
+      message: parsedMessage || 'You\'re not eligible to bid on this auction.', ...(parsedMessage ? {} : { messageKey: 'notEligible' }),
       canRetry: false,
       transactionPossible: false,
       isAmbiguous: false,
@@ -445,7 +449,7 @@ export function mapApiErrorToTransactionError(
     if (parsedCode === 'SELLER_RESTRICTED' || parsedMessage.toLowerCase().includes('seller')) {
       return {
         kind: 'seller_restricted',
-        message: 'Sellers can\'t bid on their own auctions.',
+        message: 'Sellers can\'t bid on their own auctions.', messageKey: 'sellerOwnBid',
         canRetry: false,
         transactionPossible: false,
         isAmbiguous: false,
@@ -462,7 +466,7 @@ export function mapApiErrorToTransactionError(
         kind: 'below_minimum',
         message: minimumDisplay != null
           ? `Pre-bid must be at least ${CURRENCIES[currencyCode].symbol}${minimumDisplay.toFixed(2)}.`
-          : 'Your pre-bid is below the opening floor. Raise it and try again.',
+          : 'Your pre-bid is below the opening floor. Raise it and try again.', messageKey: minimumDisplay != null ? 'preBidBelowMin' : 'preBidBelowFloor', ...(minimumDisplay != null ? { messageParams: { symbol: CURRENCIES[currencyCode].symbol, amount: minimumDisplay.toFixed(2) } } : {}),
         updatedMinimumGbp: updatedMin,
         canRetry: true,
         transactionPossible: true,
@@ -480,7 +484,7 @@ export function mapApiErrorToTransactionError(
         kind: 'minimum_changed',
         message: minimumDisplay != null
           ? `The minimum bid is now ${CURRENCIES[currencyCode].symbol}${minimumDisplay.toFixed(2)}. Review your amount and try again.`
-          : 'The minimum bid has changed. Review your amount and try again.',
+          : 'The minimum bid has changed. Review your amount and try again.', messageKey: minimumDisplay != null ? 'minChangedAmount' : 'minChanged', ...(minimumDisplay != null ? { messageParams: { symbol: CURRENCIES[currencyCode].symbol, amount: minimumDisplay.toFixed(2) } } : {}),
         updatedMinimumGbp: updatedMin,
         canRetry: true,
         transactionPossible: true,
@@ -491,7 +495,7 @@ export function mapApiErrorToTransactionError(
     if (parsedMessage.toLowerCase().includes('ended') || parsedMessage.toLowerCase().includes('closed')) {
       return {
         kind: 'auction_ended',
-        message: 'Bidding closed — this auction has ended.',
+        message: 'Bidding closed — this auction has ended.', messageKey: 'biddingClosed',
         canRetry: false,
         transactionPossible: false,
         isAmbiguous: false,
@@ -500,7 +504,7 @@ export function mapApiErrorToTransactionError(
     if (parsedMessage.toLowerCase().includes('cancelled')) {
       return {
         kind: 'auction_cancelled',
-        message: 'This auction was cancelled.',
+        message: 'This auction was cancelled.', messageKey: 'auctionCancelled',
         canRetry: false,
         transactionPossible: false,
         isAmbiguous: false,
@@ -515,7 +519,7 @@ export function mapApiErrorToTransactionError(
         ?? (parsedMessage.match(/\(([\d.]+)\)/)?.[1] ? Number(parsedMessage.match(/\(([\d.]+)\)/)![1]) : undefined);
       return {
         kind: 'buy_now_review_required',
-        message: 'Your bid meets or exceeds the Buy Now price. Use Buy Now to purchase this item immediately.',
+        message: 'Your bid meets or exceeds the Buy Now price. Use Buy Now to purchase this item immediately.', messageKey: 'buyNowReview',
         buyNowPriceGbp: buyNowPrice,
         canRetry: true,
         transactionPossible: true,
@@ -526,7 +530,7 @@ export function mapApiErrorToTransactionError(
     if (parsedCode === 'AUCTION_ALREADY_WON' || parsedMessage.toLowerCase().includes('already been won')) {
       return {
         kind: 'auction_already_won',
-        message: 'This auction has already been won via Buy Now.',
+        message: 'This auction has already been won via Buy Now.', messageKey: 'alreadyWon',
         canRetry: false,
         transactionPossible: false,
         isAmbiguous: false,
@@ -538,7 +542,7 @@ export function mapApiErrorToTransactionError(
         ?? (parsedMessage.match(/([\d.]+)/)?.[1] ? Number(parsedMessage.match(/([\d.]+)/)![1]) : undefined);
       return {
         kind: 'buy_now_price_changed',
-        message: 'The Buy Now price has changed. Review the updated price.',
+        message: 'The Buy Now price has changed. Review the updated price.', messageKey: 'buyNowPriceChanged',
         currentBuyNowPriceGbp: updatedPrice,
         canRetry: true,
         transactionPossible: true,
@@ -552,7 +556,7 @@ export function mapApiErrorToTransactionError(
     if (parsedCode === 'IDEMPOTENCY_KEY_REUSED' || parsedCode === 'IDEMPOTENCY_PAYLOAD_MISMATCH') {
       return {
         kind: 'idempotency_key_reused',
-        message: 'This action was already submitted with different details. Try again.',
+        message: 'This action was already submitted with different details. Try again.', messageKey: 'idempotencyReuse',
         canRetry: true,
         transactionPossible: true,
         isAmbiguous: false,
@@ -562,7 +566,7 @@ export function mapApiErrorToTransactionError(
     if (parsedCode === 'AUCTION_CANCELLED' || parsedMessage.toLowerCase().includes('cancelled')) {
       return {
         kind: 'auction_cancelled',
-        message: 'This auction was cancelled.',
+        message: 'This auction was cancelled.', messageKey: 'auctionCancelled',
         canRetry: false,
         transactionPossible: false,
         isAmbiguous: false,
@@ -571,7 +575,7 @@ export function mapApiErrorToTransactionError(
     if (parsedCode === 'AUCTION_SETTLED' || parsedMessage.toLowerCase().includes('settled')) {
       return {
         kind: 'auction_settled',
-        message: 'This auction has ended and settled.',
+        message: 'This auction has ended and settled.', messageKey: 'auctionSettled',
         canRetry: false,
         transactionPossible: false,
         isAmbiguous: false,
@@ -580,7 +584,7 @@ export function mapApiErrorToTransactionError(
     if (parsedCode === 'AUCTION_NOT_STARTED' || parsedMessage.toLowerCase().includes('not started')) {
       return {
         kind: 'auction_not_started',
-        message: 'Auction hasn\'t started yet — check back soon.',
+        message: 'Auction hasn\'t started yet — check back soon.', messageKey: 'notStarted',
         canRetry: false,
         transactionPossible: false,
         isAmbiguous: false,
@@ -594,7 +598,7 @@ export function mapApiErrorToTransactionError(
         kind: 'auction_opened',
         message: parsedCode === 'PREBID_FOLDED'
           ? 'Your pre-bid has entered the live book — manage it from the bid history.'
-          : 'This auction is live — pre-bids are closed. Place a bid instead.',
+          : 'This auction is live — pre-bids are closed. Place a bid instead.', messageKey: parsedCode === 'PREBID_FOLDED' ? 'preBidFolded' : 'preBidClosedLive',
         canRetry: false,
         transactionPossible: false,
         isAmbiguous: false,
@@ -603,7 +607,7 @@ export function mapApiErrorToTransactionError(
     // Default 409 — auction ended
     return {
       kind: 'auction_ended',
-      message: parsedMessage || 'Bidding closed — this auction has ended.',
+      message: parsedMessage || 'Bidding closed — this auction has ended.', ...(parsedMessage ? {} : { messageKey: 'biddingClosed' }),
       canRetry: false,
       transactionPossible: false,
       isAmbiguous: false,
@@ -614,7 +618,7 @@ export function mapApiErrorToTransactionError(
   if (parsedStatus !== undefined && parsedStatus >= 500) {
     return {
       kind: 'unknown_backend',
-      message: 'Server error. Your bid may have been processed. Check your activity before retrying.',
+      message: 'Server error. Your bid may have been processed. Check your activity before retrying.', messageKey: 'serverError',
       canRetry: true,
       transactionPossible: true,
       isAmbiguous: true,
@@ -688,4 +692,22 @@ export function isSheetStateStale(
   staleThresholdMs: number = 30_000,
 ): boolean {
   return (currentTimeMs - sheetOpenedAtMs) > staleThresholdMs;
+}
+
+// ── Localized error text ──
+
+/**
+ * Resolve a TransactionError to display text. Errors carrying a
+ * `messageKey` render through the caller's translator under
+ * `commerce.transaction.*`; everything else (server-supplied messages,
+ * caller-localized fallbacks) falls back to the English `message`.
+ */
+export function transactionErrorText(
+  t: (key: string, options?: Record<string, unknown>) => string,
+  error: TransactionError,
+): string {
+  if (error.messageKey) {
+    return t(`transaction.${error.messageKey}`, error.messageParams);
+  }
+  return error.message;
 }

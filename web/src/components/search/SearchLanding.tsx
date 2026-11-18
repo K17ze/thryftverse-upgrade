@@ -110,7 +110,7 @@ function GalleriaBanner() {
         <Icon
           name="forward"
           size={18}
-          className="shrink-0 text-text-muted transition-transform duration-200 group-hover:translate-x-0.5 group-hover:text-text-primary"
+          className="shrink-0 text-text-muted transition-transform duration-short-3 group-hover:translate-x-0.5 group-hover:text-text-primary"
         />
       </div>
     </Link>
@@ -235,7 +235,7 @@ export function SearchLanding({
             <Icon
               name="forward"
               size={16}
-              className="shrink-0 text-text-muted transition-transform duration-200 group-hover:translate-x-0.5 group-hover:text-text-primary"
+              className="shrink-0 text-text-muted transition-transform duration-short-3 group-hover:translate-x-0.5 group-hover:text-text-primary"
             />
           </Link>
 

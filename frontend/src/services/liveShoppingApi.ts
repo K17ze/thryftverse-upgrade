@@ -23,9 +23,9 @@ import { createStableId } from '../utils/createStableId';
 // that renders one: these two guards are the ones the offers boundary already
 // uses, and a hold parsed differently in two services is two holds.
 import { checkoutReservationStatus, readHoldDeadline, type CheckoutReservationStatus } from './listingOffersApi';
-// liveBroadcastApi lives under components/live but is a pure API module —
+// liveBroadcastApi lives in services/ — a pure API module —
 // it owns the remind endpoints and their on-device persistence.
-import { loadLocalReminderIds } from '../components/live/liveBroadcastApi';
+import { loadLocalReminderIds } from './liveBroadcastApi';
 
 // ---------------------------------------------------------------------------
 // Types

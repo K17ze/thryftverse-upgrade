@@ -176,7 +176,7 @@ export function UserProfileHeader({
           Legal details (name, address, registration) are only shown for
           verified traders — non-traders see only the classification. */}
       {traderDisclosure ? (
-        <View style={styles.traderDisclosureWrap}>
+        <View style={[styles.traderDisclosureWrap, { borderTopColor: colors.border }]}>
           <Text style={[styles.traderClassification, { color: TEXT }]}>
             {traderDisclosure.classification === 'trader'
               ? t('trader.business')

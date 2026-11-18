@@ -67,6 +67,7 @@ const styles = StyleSheet.create({
 
 type Findings = {
   filesScanned: number;
+  p0: { file: string; line: number; rule: string; message: string }[];
   p1: { file: string; line: number; rule: string; message: string }[];
 };
 
@@ -100,16 +101,21 @@ describe('the hit-target rule', () => {
     // The scan really was pointed at the fixtures and not at the app.
     expect(findings.filesScanned).toBe(Object.keys(FIXTURES).length);
 
-    const flagged = findings.p1
-      .filter((v) => v.rule === 'missing-hitslop')
+    // The rule was promoted P1 → P0 on 2026-11-10, when its measured count in the app reached zero
+    // (Design.md §"Gate and instrument rules" 1). This test reads the finding wherever the gate files it
+    // and then asserts which band it landed in, so a quiet demotion back to a band the build ignores
+    // would be caught here rather than discovered in a month.
+    const hitslop = [...findings.p0, ...findings.p1].filter((v) => v.rule === 'missing-hitslop');
+    const flagged = hitslop
       .map((v) => v.file.replace(/\\/g, '/').split('/').pop());
 
     // Only the control that is actually smaller than the target.
     expect(flagged).toEqual(['SmallerThanTarget.tsx']);
+    expect(findings.p0.some((v) => v.rule === 'missing-hitslop')).toBe(true);
   });
 
   it('names the gap it found, so the fix is an instruction and not a guess', () => {
-    const [violation] = findings.p1.filter((v) => v.rule === 'missing-hitslop');
+    const [violation] = [...findings.p0, ...findings.p1].filter((v) => v.rule === 'missing-hitslop');
     expect(violation).toBeTruthy();
     expect(violation.line).toBeGreaterThan(0);
     expect(violation.message).toContain('44pt');

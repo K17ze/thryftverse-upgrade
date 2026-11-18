@@ -4,7 +4,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { useAppTheme, type ThemeColors } from '../../theme/ThemeContext';
 import { AppIcon } from '../common/AppIcon';
 import { Control, Space, Typography } from '../../theme/designTokens';
-import { TypographyV2 } from '../../theme/typography.v2';
+import { TypographyV2, MAX_FONT_SCALE } from '../../theme/typography.v2';
 
 type IoniconName = React.ComponentProps<typeof Ionicons>['name'];
 
@@ -68,18 +68,18 @@ function CheckoutSelectionRowBase({
             </View>
           )}
           <View style={styles.textCol}>
-            <Text style={[styles.title, !isFilled && styles.titleEmpty]}>{title}</Text>
-            {subtitle ? <Text style={styles.subtitle}>{subtitle}</Text> : null}
+            <Text style={[styles.title, !isFilled && styles.titleEmpty]} maxFontSizeMultiplier={MAX_FONT_SCALE.content}>{title}</Text>
+            {subtitle ? <Text style={styles.subtitle} maxFontSizeMultiplier={MAX_FONT_SCALE.content}>{subtitle}</Text> : null}
             {warningText ? (
               <View style={styles.alertRow}>
                 <AppIcon concept="warning" size="micro" color="warningText" decorative />
-                <Text style={styles.warningText}>{warningText}</Text>
+                <Text style={styles.warningText} maxFontSizeMultiplier={MAX_FONT_SCALE.content}>{warningText}</Text>
               </View>
             ) : null}
             {errorText ? (
               <View style={styles.alertRow}>
                 <AppIcon concept="error" size="micro" color="dangerText" decorative />
-                <Text style={styles.errorText}>{errorText}</Text>
+                <Text style={styles.errorText} maxFontSizeMultiplier={MAX_FONT_SCALE.content}>{errorText}</Text>
               </View>
             ) : null}
           </View>
@@ -87,7 +87,7 @@ function CheckoutSelectionRowBase({
         <View style={styles.right}>
           {rightElement}
           <View style={styles.actionRow}>
-            <Text style={[styles.actionLabel, !isFilled && styles.actionLabelAdd]}>
+            <Text style={[styles.actionLabel, !isFilled && styles.actionLabelAdd]} maxFontSizeMultiplier={MAX_FONT_SCALE.financial}>
               {actionLabel}
             </Text>
             <AppIcon
@@ -145,17 +145,19 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
     flex: 1,
     gap: Space.xxs },
   title: {
-    fontSize: TypographyV2.body.size,
-    fontFamily: TypographyV2.body.fontFamily,
+    // The selected value is the row's primary datum — bodyStrong keeps it one
+    // step above the meta subtitle instead of the old body/body flat pair.
+    fontSize: TypographyV2.bodyStrong.size,
+    fontFamily: TypographyV2.bodyStrong.fontFamily,
     color: colors.textPrimary },
   titleEmpty: {
     fontFamily: Typography.family.regular,
     color: colors.textSecondary },
   subtitle: {
-    fontSize: TypographyV2.body.size,
-    fontFamily: TypographyV2.body.fontFamily,
+    fontSize: TypographyV2.meta.size,
+    fontFamily: TypographyV2.meta.fontFamily,
     color: colors.textSecondary,
-    lineHeight: TypographyV2.body.lineHeight },
+    lineHeight: TypographyV2.meta.lineHeight },
   alertRow: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -179,8 +181,11 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
     alignItems: 'center',
     gap: Space.xxs },
   actionLabel: {
+    // Trailing slot carries money as often as verbs (delivery price, "Free"),
+    // so figures stay tabular against the rows above and below.
     fontSize: TypographyV2.bodyStrong.size,
     fontFamily: TypographyV2.bodyStrong.fontFamily,
+    fontVariant: ['tabular-nums'],
     color: colors.textPrimary },
   actionLabelAdd: {
     color: colors.brand } });

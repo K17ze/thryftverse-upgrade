@@ -49,6 +49,7 @@ const PRICED_HOLDING = {
   marketValueGbp: 250,
   costBasisGbp: 200,
   unrealisedPnlGbp: 50,
+  unpriced: false,
   realizedPnlGbp: 30,
   marketStatus: 'open',
   offeringStatus: 'closed',
@@ -72,6 +73,7 @@ const UNPRICED_HOLDING = {
   marketValueGbp: null,
   costBasisGbp: 100,
   unrealisedPnlGbp: null,
+  unpriced: true,
   // realizedPnlGbp intentionally absent — the "unknown" case.
   marketStatus: 'open',
   offeringStatus: 'live',
@@ -139,6 +141,72 @@ describe('B — realised P&L maps the payload field, null stays null', () => {
     const result = await fetchCoOwnPortfolioProjection('u1');
     expect(result.positions[0].realizedPnlGbp).toBeNull();
     expect(result.summary.totalRealizedGbp).toBeNull();
+  });
+});
+
+describe('portfolio projection wire contract fails closed', () => {
+  it('rejects non-finite money before it can enter portfolio totals', async () => {
+    fetchJson.mockResolvedValue({
+      ok: true,
+      holdings: [{ ...PRICED_HOLDING, marketValueGbp: Number.POSITIVE_INFINITY }],
+      partial: false,
+    });
+    await expect(fetchCoOwnPortfolioProjection('u1')).rejects.toThrow(/marketValueGbp/);
+  });
+
+  it('rejects a backend row that claims an unpriced holding has a mark', async () => {
+    fetchJson.mockResolvedValue({
+      ok: true,
+      holdings: [{ ...UNPRICED_HOLDING, unitPriceGbp: 20 }],
+      partial: false,
+    });
+    await expect(fetchCoOwnPortfolioProjection('u1')).rejects.toThrow(/fabricated mark/);
+  });
+
+  it('rejects missing partial-data state instead of silently calling it complete', async () => {
+    fetchJson.mockResolvedValue({ ok: true, holdings: [PRICED_HOLDING] });
+    await expect(fetchCoOwnPortfolioProjection('u1')).rejects.toThrow(/invalid response/);
+  });
+
+  it('requires complete nullable money fields and a consistent backend unpriced flag', async () => {
+    fetchJson.mockResolvedValue({
+      ok: true,
+      holdings: [{ ...PRICED_HOLDING, marketValueGbp: undefined }],
+      partial: false,
+    });
+    await expect(fetchCoOwnPortfolioProjection('u1')).rejects.toThrow(/marketValueGbp/);
+
+    fetchJson.mockResolvedValue({
+      ok: true,
+      holdings: [{ ...PRICED_HOLDING, marketValueGbp: null }],
+      partial: false,
+    });
+    await expect(fetchCoOwnPortfolioProjection('u1')).rejects.toThrow(/missing marked value or P&L/);
+
+    fetchJson.mockResolvedValue({
+      ok: true,
+      holdings: [{ ...UNPRICED_HOLDING, unpriced: false }],
+      partial: false,
+    });
+    await expect(fetchCoOwnPortfolioProjection('u1')).rejects.toThrow(/inconsistent unpriced state/);
+  });
+
+  it('rejects negative prices but preserves signed loss fields', async () => {
+    fetchJson.mockResolvedValue({
+      ok: true,
+      holdings: [{ ...PRICED_HOLDING, unitPriceGbp: -1 }],
+      partial: false,
+    });
+    await expect(fetchCoOwnPortfolioProjection('u1')).rejects.toThrow(/unitPriceGbp/);
+
+    fetchJson.mockResolvedValue({
+      ok: true,
+      holdings: [{ ...PRICED_HOLDING, unrealisedPnlGbp: -50, realizedPnlGbp: -20 }],
+      partial: false,
+    });
+    const result = await fetchCoOwnPortfolioProjection('u1');
+    expect(result.positions[0].unrealizedPnlGbp).toBe(-50);
+    expect(result.positions[0].realizedPnlGbp).toBe(-20);
   });
 });
 

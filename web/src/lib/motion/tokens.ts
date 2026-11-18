@@ -120,6 +120,20 @@ export type InteractionIntensityLevel =
   (typeof InteractionIntensity)[keyof typeof InteractionIntensity];
 
 /**
+ * Typing-indicator dot phase offset (ms per dot index).
+ *
+ * Mirrors the mobile TypingIndicator grammar: three dots phase-offset by
+ * `CYCLE_DURATION / DOT_COUNT` where the cycle is `Motion.duration.crawl`
+ * (600ms) — i.e. 200ms between dots. Web typing dots are CSS-loop phase
+ * shifts (`animate-pulse`/`animate-bounce` + `animation-delay`), not
+ * transitions, so the offset is the only timing they own; deriving it
+ * from the crawl rung keeps the three web implementations (convsearch
+ * bubble, inbox row, composer slot) on one value instead of the 140/150/200
+ * drift they carried.
+ */
+export const TYPING_DOT_STAGGER_MS = MOTION.duration.crawl / 3;
+
+/**
  * Reduced-motion policy — the global `prefers-reduced-motion` block in
  * globals.css collapses all animation/transition durations to ~0. CSS
  * consumers get this free. JS consumers (e.g. rAF-driven) must check:

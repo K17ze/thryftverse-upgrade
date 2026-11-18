@@ -165,7 +165,7 @@ describe('aspect ratios name the published enum', () => {
    *  This list only ever shrinks: a new ad-hoc ratio fails the contract. */
   const AD_HOC = [
     { file: 'components/chat/MarketplaceChatCard.tsx', value: '1.2' },
-    { file: 'components/closet/CollectionSaveTile.tsx', value: '1.45' },
+    { file: 'components/ui/CollectionSaveTile.tsx', value: '1.45' },
     { file: 'components/coown/CoOwnInstrumentCard.tsx', value: '1.04' },
     { file: 'components/profile/LookPreviewCard.tsx', value: '0.85' },
     { file: 'screens/GalleriaEditorialScreen.tsx', value: '16 / 10' },

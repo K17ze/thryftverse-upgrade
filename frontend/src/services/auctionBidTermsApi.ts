@@ -1,10 +1,18 @@
 import { fetchJson } from '../lib/apiClient';
-import type { BidRetractionReason } from './marketApi';
+import type {
+  AuctionBidTermsContract,
+  AuctionLifecycleContract,
+  AuctionReserveStatusContract,
+} from '../../../packages/contracts/auctions.js';
 
 // ── GET /auctions/:auctionId/bid-terms ──────────────────────────────────
 //
 // Additive advisory read surface the auction detail consults before
 // rendering action affordances (backend/api/src/routes/auctionBidTerms.ts).
+// The wire shape is declared once in packages/contracts/auctions.d.ts
+// (AuctionBidTermsContract); the exports below alias it under the names
+// mobile consumers already import, plus the nested vocabulary types.
+//
 // It projects three contract families the canonical detail payload does
 // not compute for the client:
 //
@@ -24,79 +32,30 @@ import type { BidRetractionReason } from './marketApi';
 // routes re-derive each rule inside the auction row lock, so a stale read
 // degrades to the server's authoritative refusal, never a wrong write.
 
-export type AuctionBidTermsLifecycle =
-  | 'cancelled'
-  | 'settled'
-  | 'ended'
-  | 'live'
-  | 'upcoming';
+/** Auction lifecycle vocabulary on the bid-terms read — the full
+ *  canonical nine-state union (the legacy local union listed only the
+ *  five pre-resolution states). */
+export type AuctionBidTermsLifecycle = AuctionLifecycleContract;
 
-export type AuctionReserveStatus = 'not_set' | 'met' | 'not_met';
+/** Reserve posture — 'not_set' reports met (the CTA is never gated by a
+ *  phantom floor). */
+export type AuctionReserveStatus = AuctionReserveStatusContract;
 
 /** The server's verdict on the viewer's retraction window — the same
  *  enum the retract route's window evaluation produces. */
 export type BidRetractionVerdict =
-  | 'allowed'
-  | 'window_closed'
-  | 'auction_not_live'
-  | 'no_live_bids';
+  NonNullable<AuctionBidTermsContract['retraction']['viewer']>['reason'];
 
-export interface AuctionBidTermsViewer {
-  participant: boolean;
-  canRetract: boolean;
-  reason: BidRetractionVerdict;
-  participationStartedAt: string | null;
-  liveBidCount: number;
-}
+/** The viewer's retractability projection — null for anonymous viewers;
+ *  authed viewers always get a row (participant:false + 'no_live_bids'
+ *  when they hold none). */
+export type AuctionBidTermsViewer =
+  NonNullable<AuctionBidTermsContract['retraction']['viewer']>;
 
-export type AuctionBidTermsViewerRole =
-  | 'anonymous'
-  | 'seller'
-  | 'bidder'
-  | 'spectator';
+export type AuctionBidTermsViewerRole = AuctionBidTermsContract['viewerRole'];
 
-export interface AuctionBidTerms {
-  ok: true;
-  auction: {
-    id: string;
-    lifecycle: AuctionBidTermsLifecycle;
-    status: string;
-    startsAt: string;
-    endsAt: string;
-    currentBidGbp: number;
-    /** The effective enforced bid step at the standing price — the larger
-     *  of the seller's floor and the price-scaled tier. Render increment
-     *  chips from this; the write route resolves the same function. */
-    minIncrementGbp: number;
-    minimumNextBidGbp: number;
-    bidCount: number;
-  };
-  reserve: {
-    /** The configured reserve — emitted ONLY to the auction's seller at
-     *  the wire (G-01 server-side gating); null for every other viewer.
-     *  Bidders get the met/not-met state without the figure, matching
-     *  eBay's reserve confidentiality. */
-    priceGbp: number | null;
-    met: boolean;
-    status: AuctionReserveStatus;
-  };
-  antiSniping: {
-    enabled: boolean;
-    windowSeconds: number | null;
-    extensionSeconds: number | null;
-    maxExtensions: number | null;
-    extensionsUsed: number;
-  };
-  retraction: {
-    /** Policy constants — render copy from these, never a locally assumed
-     *  window, so the rules text cannot drift from the enforced window. */
-    closeWindowHours: number;
-    recentBidMinutes: number;
-    allowedReasons: BidRetractionReason[];
-    viewer: AuctionBidTermsViewer | null;
-  };
-  viewerRole: AuctionBidTermsViewerRole;
-}
+/** GET /auctions/:auctionId/bid-terms — canonical contract verbatim. */
+export type AuctionBidTerms = AuctionBidTermsContract;
 
 /**
  * Fetches the server-projected bid terms for an auction. Advisory — callers

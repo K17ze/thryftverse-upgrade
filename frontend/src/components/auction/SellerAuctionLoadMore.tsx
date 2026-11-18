@@ -42,12 +42,12 @@ export function SellerAuctionLoadMore({
           <Text style={styles.loadMoreText}>Loading…</Text>
         ) : loadMoreError ? (
           <>
-            <AppIcon name="refresh" size={IconSize.xs} color="brand" />
+            <AppIcon name="refresh" size={IconSize.xs} color="brand" decorative />
             <Text style={styles.loadMoreText}>Retry</Text>
           </>
         ) : (
           <>
-            <AppIcon name="chevron-down" size={IconSize.xs} color="brand" />
+            <AppIcon name="chevron-down" size={IconSize.xs} color="brand" decorative />
             <Text style={styles.loadMoreText}>Load more</Text>
           </>
         )}

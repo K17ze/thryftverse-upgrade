@@ -121,10 +121,6 @@ const REGISTER: RegisterEntry[] = [
     file: 'components/coown/CoOwnConciergeCTA.tsx',
     reason: '“No recent trades” is one line inside a CTA card — copy adjacent to an action, not an area to occupy.',
   },
-  {
-    file: 'components/CommandPalette.tsx',
-    reason: 'The palette echoes the live query back (“No results for …”) in its own overlay voice; the bespoke empty row is part of the palette’s documented visual system.',
-  },
 ];
 
 const detect = (): string[] => {

@@ -5,7 +5,7 @@ import { AnimatedPressable } from '../AnimatedPressable';
 import { t } from '../../i18n';
 import { AppIcon } from '../common/AppIcon';
 import { IconSize } from '../../theme/iconTokens';
-import { PriceInput } from '../price/PriceInput';
+import { PriceInput } from '../ui/PriceInput';
 import { CURRENCIES } from '../../constants/currencies';
 import { SellHairline } from './SellFieldChrome';
 import { sellFormStyles as styles, useSellFormThemedStyles } from './sellFormStyles';

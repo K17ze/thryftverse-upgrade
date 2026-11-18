@@ -29,6 +29,10 @@ import { useToast } from '../context/ToastContext';
 import { useScreenCaptureProtection } from '../platform/screenCapture';
 import { useFormattedPrice } from '../hooks/useFormattedPrice';
 import { readerLocale } from '../utils/readerLocale';
+// Side-effect import: initializes i18next so namespaced copy resolves even
+// when the component renders outside the app bootstrap (tests, sheets).
+import '../i18n/i18n';
+import { useAppTranslation } from '../i18n/useAppTranslation';
 
 type RouteT = RouteProp<RootStackParamList, 'DistributionHistory'>;
 type NavT = NativeStackNavigationProp<RootStackParamList>;
@@ -61,6 +65,7 @@ export default function DistributionHistoryScreen() {
   const filterAssetId = route.params?.assetId;
   const styles = React.useMemo(() => createStyles(colors), [colors]);
   const { formatFromFiat } = useFormattedPrice();
+  const { t } = useAppTranslation('coOwn');
   const formatDistributionAmount = React.useCallback(
     (minor: number) => formatFromFiat(minor / 100, 'GBP', { displayMode: 'fiat', fiatFractionDigits: 2 }),
     [formatFromFiat],
@@ -100,7 +105,7 @@ export default function DistributionHistoryScreen() {
           // U55: Preserve the fetch error instead of silently treating
           // failure as "no enrollments" (which is indistinguishable from
           // explicitly-not-enrolled).
-          setDripFetchError(err instanceof Error ? err.message : 'Failed to load DRIP settings');
+          setDripFetchError(err instanceof Error ? err.message : t('distributions.errors.dripLoad'));
           return [];
         }),
       ]);
@@ -147,12 +152,12 @@ export default function DistributionHistoryScreen() {
       titleEntries.forEach(([id, title]) => { if (title) titleMap[id] = title; });
       setAssetTitles(titleMap);
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Failed to load distributions');
+      setError(err instanceof Error ? err.message : t('distributions.errors.load'));
     } finally {
       setLoading(false);
       setRefreshing(false);
     }
-  }, [filterAssetId, dripFetchError]);
+  }, [filterAssetId, dripFetchError, t]);
 
   React.useEffect(() => {
     void loadDistributions();
@@ -180,11 +185,11 @@ export default function DistributionHistoryScreen() {
       setDistributions((prev) => [...prev, ...result.items]);
       setNextCursor(result.nextCursor);
     } catch (err) {
-      showToast(err instanceof Error ? err.message : 'Failed to load more', 'error');
+      showToast(err instanceof Error ? err.message : t('distributions.errors.loadMore'), 'error');
     } finally {
       setLoadingMore(false);
     }
-  }, [nextCursor, loadingMore, filterAssetId, showToast]);
+  }, [nextCursor, loadingMore, filterAssetId, showToast, t]);
 
   const handleBack = React.useCallback(() => {
     if (navigation.canGoBack()) { navigation.goBack(); return; }
@@ -218,7 +223,7 @@ export default function DistributionHistoryScreen() {
     try {
       await updateDripEnrollment(assetId, enrolled);
       haptics.success();
-      showToast(enrolled ? 'DRIP enabled — distributions will be reinvested' : 'DRIP disabled — distributions will be paid as cash', 'success');
+      showToast(enrolled ? t('distributions.toasts.dripEnabled') : t('distributions.toasts.dripDisabled'), 'success');
       setDripStates((prev) => ({
         ...prev,
         [assetId]: { ...(prev[assetId] ?? { enrolled: false, unknown: false, pending: false, error: null }), pending: false, error: null },
@@ -231,12 +236,12 @@ export default function DistributionHistoryScreen() {
           ...(prev[assetId] ?? { enrolled: false, unknown: false, pending: false, error: null }),
           enrolled: !enrolled,
           pending: false,
-          error: err instanceof Error ? err.message : 'Failed to update DRIP setting',
+          error: err instanceof Error ? err.message : t('distributions.errors.dripUpdate'),
         },
       }));
-      showToast('Failed to update DRIP setting', 'error');
+      showToast(t('distributions.errors.dripUpdate'), 'error');
     }
-  }, [showToast]);
+  }, [showToast, t]);
 
   // U50: Settled-only aggregate for the headline total. Pending and
   // reversed distributions are shown separately so the user can see
@@ -287,8 +292,8 @@ export default function DistributionHistoryScreen() {
     <FlagshipScreen
       header={
         <FlagshipHeader
-          title="Distributions"
-          subtitle={filterAssetId ? 'For this position' : 'All positions'}
+          title={t('distributions.title')}
+          subtitle={filterAssetId ? t('distributions.subtitle.position') : t('distributions.subtitle.all')}
           onBack={handleBack}
         />
       }
@@ -301,29 +306,29 @@ export default function DistributionHistoryScreen() {
       ) : error ? (
         <CoOwnStateCanvas
           variant="error"
-          title="Couldn't load distributions"
+          title={t('distributions.error.title')}
           subtitle={error}
-          actionLabel="Retry"
+          actionLabel={t('distributions.actions.retry')}
           onAction={() => { haptics.tap(); setLoading(true); void loadDistributions(); }}
         />
       ) : distributions.length === 0 && distributionAggregates.length === 0 ? (
         <CoOwnStateCanvas
           variant="empty"
-          title="No distributions yet"
-          subtitle="Payouts from assets you hold appear here."
-          actionLabel="Back to portfolio"
+          title={t('distributions.empty.title')}
+          subtitle={t('distributions.empty.subtitle')}
+          actionLabel={t('distributions.empty.back')}
           onAction={() => { haptics.tap(); handleBack(); }}
         />
       ) : distributionScope === 'asset_aggregates' ? (
         <ScrollView contentContainerStyle={styles.content} refreshControl={<AppRefreshControl refreshing={refreshing} onRefresh={handleRefresh} tintColor={colors.textSecondary} />}>
           <View style={styles.section}>
-            <Text accessibilityRole="header" style={[styles.sectionTitle, { color: colors.textPrimary }]}>Public distribution history</Text>
-            <Text style={[styles.sectionBody, { color: colors.textSecondary }]}>These are asset level totals. They do not describe payments to your account.</Text>
+            <Text accessibilityRole="header" style={[styles.sectionTitle, { color: colors.textPrimary }]}>{t('distributions.aggregate.title')}</Text>
+            <Text style={[styles.sectionBody, { color: colors.textSecondary }]}>{t('distributions.aggregate.note')}</Text>
             {distributionAggregates.map((aggregate) => (
               <View key={aggregate.assetId} style={[styles.rowSeparated, { borderTopColor: colors.borderSubtle }]}>
-                <Text style={[styles.dripAssetName, { color: colors.textPrimary }]}>{assetTitles[aggregate.assetId] ?? 'Co-Own asset'}</Text>
-                <Text style={[styles.breakdownValue, { color: colors.textSecondary }]}>{formatDistributionAmount(aggregate.totalDistributedGbpMinor)} distributed</Text>
-                <Text style={[styles.sectionBody, { color: colors.textMuted }]}>{aggregate.distributionCount} payments · latest {formatDate(aggregate.latestDistributionAt)}</Text>
+                <Text style={[styles.dripAssetName, { color: colors.textPrimary }]}>{assetTitles[aggregate.assetId] ?? t('distributions.aggregate.fallbackTitle')}</Text>
+                <Text style={[styles.breakdownValue, { color: colors.textSecondary }]}>{t('distributions.aggregate.distributed', { amount: formatDistributionAmount(aggregate.totalDistributedGbpMinor) })}</Text>
+                <Text style={[styles.sectionBody, { color: colors.textMuted }]}>{t('distributions.aggregate.paymentsLine', { count: aggregate.distributionCount, date: formatDate(aggregate.latestDistributionAt) })}</Text>
               </View>
             ))}
           </View>
@@ -343,19 +348,19 @@ export default function DistributionHistoryScreen() {
           {/* Total — typographic hero on canvas. The number is the
               object; no card, no icon, no badge chrome. */}
           <View style={styles.section}>
-            <Text style={[styles.summaryLabel, { color: colors.textMuted }]}>Total received</Text>
+            <Text style={[styles.summaryLabel, { color: colors.textMuted }]}>{t('distributions.summary.totalReceived')}</Text>
             <Text style={[styles.summaryValue, { color: colors.successText }]}>
               {formatDistributionAmount(totalReceived)}
             </Text>
             <Text style={[styles.summaryCount, { color: colors.textSecondary }]}>
-              {settledDistributions.length} settled distribution{settledDistributions.length !== 1 ? 's' : ''}
+              {t('distributions.summary.settledCount', { count: settledDistributions.length })}
             </Text>
             {/* U50: Pending and reversed shown separately from the settled total */}
             {pendingDistributions.length > 0 || reversedDistributions.length > 0 ? (
               <View style={styles.summaryBreakdown}>
                 {pendingDistributions.length > 0 && (
                   <View style={[styles.breakdownRow, { borderTopColor: colors.borderSubtle }]}>
-                    <Text style={[styles.breakdownLabel, { color: colors.textMuted }]}>Pending</Text>
+                    <Text style={[styles.breakdownLabel, { color: colors.textMuted }]}>{t('distributions.summary.pending')}</Text>
                     <Text style={[styles.breakdownValue, { color: colors.warningText }]}>
                       {formatDistributionAmount(pendingTotal)}
                     </Text>
@@ -363,7 +368,7 @@ export default function DistributionHistoryScreen() {
                 )}
                 {reversedDistributions.length > 0 && (
                   <View style={[styles.breakdownRow, { borderTopColor: colors.borderSubtle }]}>
-                    <Text style={[styles.breakdownLabel, { color: colors.textMuted }]}>Reversed</Text>
+                    <Text style={[styles.breakdownLabel, { color: colors.textMuted }]}>{t('distributions.summary.reversed')}</Text>
                     <Text style={[styles.breakdownValue, { color: colors.dangerText }]}>
                       {formatDistributionAmount(reversedTotal)}
                     </Text>
@@ -379,7 +384,7 @@ export default function DistributionHistoryScreen() {
           {upcomingEntries.length > 0 ? (
             <View style={[styles.section, styles.sectionSeparated, { borderTopColor: colors.borderSubtle }]}>
               <Text accessibilityRole="header" style={[styles.sectionTitle, { color: colors.textPrimary }]}>
-                Upcoming
+                {t('distributions.sections.upcoming')}
               </Text>
               <CoOwnDistributionCalendar entries={upcomingEntries} maxEntries={4} />
             </View>
@@ -389,10 +394,10 @@ export default function DistributionHistoryScreen() {
               switches, hairline-separated. */}
           <View style={[styles.section, styles.sectionSeparated, { borderTopColor: colors.borderSubtle }]}>
             <Text accessibilityRole="header" style={[styles.sectionTitle, { color: colors.textPrimary }]}>
-              Dividend reinvestment
+              {t('distributions.sections.drip')}
             </Text>
             <Text style={[styles.sectionBody, { color: colors.textSecondary }]}>
-              Automatically reinvest distributions into additional units of the same asset.
+              {t('distributions.drip.description')}
             </Text>
 
             {/* U55: Section-level fetch error with retry — distinct from
@@ -406,9 +411,9 @@ export default function DistributionHistoryScreen() {
                   style={({ pressed }) => pressed && { opacity: 0.6 }}
                   onPress={handleRetryDrip}
                   accessibilityRole="button"
-                  accessibilityLabel="Retry loading DRIP settings"
+                  accessibilityLabel={t('distributions.a11y.retryDrip')}
                 >
-                  <Text style={[styles.dripRetryText, { color: colors.brand }]}>Retry</Text>
+                  <Text style={[styles.dripRetryText, { color: colors.brand }]}>{t('distributions.actions.retry')}</Text>
                 </Pressable>
               </View>
             ) : Object.keys(dripStates).length > 0 ? (
@@ -417,7 +422,7 @@ export default function DistributionHistoryScreen() {
                   <View key={assetId} style={index > 0 ? [styles.rowSeparated, { borderTopColor: colors.borderSubtle }] : undefined}>
                     <View style={styles.dripAssetRow}>
                       <Text style={[styles.dripAssetName, { color: colors.textPrimary }]} numberOfLines={1}>
-                        {assetTitles[assetId] ?? 'Asset'}
+                        {assetTitles[assetId] ?? t('distributions.fallbacks.asset')}
                       </Text>
                       {state.error ? (
                         <AppIcon concept="error" variant="filled" size="xs" color="dangerText" decorative />
@@ -429,7 +434,7 @@ export default function DistributionHistoryScreen() {
                         trackColor={{ false: colors.surfaceAlt, true: colors.brand }}
                         thumbColor={colors.surfaceElevated}
                         accessibilityRole="switch"
-                        accessibilityLabel={`DRIP for ${assetTitles[assetId] ?? 'asset'}`}
+                        accessibilityLabel={t('distributions.a11y.dripFor', { asset: assetTitles[assetId] ?? t('distributions.fallbacks.assetLower') })}
                       />
                     </View>
                     {/* U55: Per-asset error message */}
@@ -441,7 +446,7 @@ export default function DistributionHistoryScreen() {
                     {/* U55: Unknown state indicator */}
                     {state.unknown && !state.error ? (
                       <Text style={[styles.dripAssetUnknown, { color: colors.textMuted }]}>
-                        Enrollment status unavailable
+                        {t('distributions.drip.unknown')}
                       </Text>
                     ) : null}
                   </View>
@@ -449,7 +454,7 @@ export default function DistributionHistoryScreen() {
               </View>
             ) : (
               <Text style={[styles.sectionBody, { color: colors.textMuted }]}>
-                No DRIP enrollments yet.
+                {t('distributions.drip.empty')}
               </Text>
             )}
 
@@ -468,16 +473,16 @@ export default function DistributionHistoryScreen() {
                     ]}
                     onPress={() => { haptics.tap(); navigation.navigate('AssetDetail', { assetId }); }}
                     accessibilityRole="button"
-                    accessibilityLabel={`View ${assetTitles[assetId] ?? 'asset'} to enroll in DRIP`}
+                    accessibilityLabel={t('distributions.a11y.viewToEnroll', { asset: assetTitles[assetId] ?? t('distributions.fallbacks.assetLower') })}
                   >
                     <Text style={[styles.eligibleName, { color: colors.textPrimary }]} numberOfLines={1}>
-                      {assetTitles[assetId] ?? 'Asset'}
+                      {assetTitles[assetId] ?? t('distributions.fallbacks.asset')}
                     </Text>
                     <AppIcon concept="chevron-right" size="sm" color="textMuted" decorative />
                   </Pressable>
                 ))}
                 <Text style={[styles.eligibleNote, { color: colors.textMuted }]}>
-                  Enable DRIP from an asset's distribution card.
+                  {t('distributions.drip.eligibleNote')}
                 </Text>
               </View>
             )}
@@ -487,7 +492,7 @@ export default function DistributionHistoryScreen() {
               reference, dates and the proceeds waterfall. */}
           <View style={[styles.section, styles.sectionSeparated, { borderTopColor: colors.borderSubtle }]}>
             <Text accessibilityRole="header" style={[styles.sectionTitle, { color: colors.textPrimary }]}>
-              History
+              {t('distributions.sections.history')}
             </Text>
             {distributions.map((dist, index) => {
               // U50: Status-specific amount colours — settled (success),
@@ -499,8 +504,8 @@ export default function DistributionHistoryScreen() {
                 : dist.status === 'reinvest_failed' ? colors.dangerText
                 : dist.status === 'retained_cash' ? colors.textSecondary
                 : colors.warningText;
-              const typeLabel = dist.distributionType === 'revenue_share' ? 'Revenue share'
-                : dist.distributionType === 'dividend' ? 'Dividend'
+              const typeLabel = dist.distributionType === 'revenue_share' ? t('distributions.types.revenueShare')
+                : dist.distributionType === 'dividend' ? t('distributions.types.dividend')
                 : dist.distributionType.charAt(0).toUpperCase() + dist.distributionType.slice(1).replace(/_/g, ' ');
               const expanded = expandedIds.has(dist.id);
               const amountLabel = `${dist.status === 'reversed' ? '−' : dist.status === 'reinvested' || dist.status === 'retained_cash' ? '' : '+'}${formatDistributionAmount(dist.amountGbpMinor)}`;
@@ -528,16 +533,16 @@ export default function DistributionHistoryScreen() {
                     <View style={styles.distDetails}>
                   {dist.reference && (
                     <View style={styles.detailRow}>
-                      <Text style={[styles.detailLabel, { color: colors.textMuted }]}>Reference</Text>
+                      <Text style={[styles.detailLabel, { color: colors.textMuted }]}>{t('distributions.details.reference')}</Text>
                       <Text style={[styles.detailValue, { color: colors.textPrimary }]}>{dist.reference}</Text>
                     </View>
                   )}
                   <View style={styles.detailRow}>
-                    <Text style={[styles.detailLabel, { color: colors.textMuted }]}>Status</Text>
+                    <Text style={[styles.detailLabel, { color: colors.textMuted }]}>{t('distributions.details.status')}</Text>
                     <Text style={[styles.detailValue, { color: amountColor }]}>
-                      {dist.status === 'reinvested' ? 'Reinvested'
-                        : dist.status === 'reinvest_failed' ? 'Reinvest failed'
-                        : dist.status === 'retained_cash' ? 'Retained as cash'
+                      {dist.status === 'reinvested' ? t('distributions.statuses.reinvested')
+                        : dist.status === 'reinvest_failed' ? t('distributions.statuses.reinvestFailed')
+                        : dist.status === 'retained_cash' ? t('distributions.statuses.retainedCash')
                         : dist.status.charAt(0).toUpperCase() + dist.status.slice(1)}
                     </Text>
                   </View>
@@ -545,19 +550,19 @@ export default function DistributionHistoryScreen() {
                       payload carries them; never fabricated. */}
                   {dist.recordDate && (
                     <View style={styles.detailRow}>
-                      <Text style={[styles.detailLabel, { color: colors.textMuted }]}>Record date</Text>
+                      <Text style={[styles.detailLabel, { color: colors.textMuted }]}>{t('distributions.details.recordDate')}</Text>
                       <Text style={[styles.detailValue, { color: colors.textPrimary }]}>{formatDate(dist.recordDate)}</Text>
                     </View>
                   )}
                   {dist.exDate && (
                     <View style={styles.detailRow}>
-                      <Text style={[styles.detailLabel, { color: colors.textMuted }]}>Ex date</Text>
+                      <Text style={[styles.detailLabel, { color: colors.textMuted }]}>{t('distributions.details.exDate')}</Text>
                       <Text style={[styles.detailValue, { color: colors.textPrimary }]}>{formatDate(dist.exDate)}</Text>
                     </View>
                   )}
                   {dist.projectedPayableDate && (
                     <View style={styles.detailRow}>
-                      <Text style={[styles.detailLabel, { color: colors.textMuted }]}>Payable</Text>
+                      <Text style={[styles.detailLabel, { color: colors.textMuted }]}>{t('distributions.details.payable')}</Text>
                       <Text style={[styles.detailValue, { color: colors.textPrimary }]}>{formatDate(dist.projectedPayableDate)}</Text>
                     </View>
                   )}
@@ -567,35 +572,35 @@ export default function DistributionHistoryScreen() {
                       payload has no separate cost/fee lines, so none are
                       invented — the note below says so. */}
                   <View style={[styles.waterfall, { borderTopColor: colors.borderSubtle }]}>
-                    <Text style={[styles.waterfallTitle, { color: colors.textMuted }]}>Proceeds</Text>
+                    <Text style={[styles.waterfallTitle, { color: colors.textMuted }]}>{t('distributions.details.proceeds')}</Text>
                     <View style={styles.detailRow}>
-                      <Text style={[styles.detailLabel, { color: colors.textMuted }]}>Gross distribution</Text>
+                      <Text style={[styles.detailLabel, { color: colors.textMuted }]}>{t('distributions.details.gross')}</Text>
                       <Text style={[styles.detailValue, { color: colors.textPrimary }]}>
                         {formatDistributionAmount(dist.amountGbpMinor)}
                       </Text>
                     </View>
                     <View style={styles.detailRow}>
-                      <Text style={[styles.detailLabel, { color: colors.textMuted }]}>Per unit</Text>
+                      <Text style={[styles.detailLabel, { color: colors.textMuted }]}>{t('distributions.details.perUnit')}</Text>
                       <Text style={[styles.detailValue, { color: colors.textPrimary }]}>
                         {formatPerUnit(dist.perUnitGbpMinor)}
                       </Text>
                     </View>
                     <View style={styles.detailRow}>
-                      <Text style={[styles.detailLabel, { color: colors.textMuted }]}>Your units at record</Text>
+                      <Text style={[styles.detailLabel, { color: colors.textMuted }]}>{t('distributions.details.unitsAtRecord')}</Text>
                       <Text style={[styles.detailValue, { color: colors.textPrimary }]}>{dist.unitsAtRecord}</Text>
                     </View>
                     <View style={[styles.detailRow, styles.waterfallNet, { borderTopColor: colors.borderSubtle }]}>
                       <Text style={[styles.detailLabel, { color: colors.textPrimary }]}>
-                        {dist.status === 'pending' ? 'Projected to you'
-                          : dist.status === 'reversed' ? 'Paid (later reversed)'
-                          : 'You received'}
+                        {dist.status === 'pending' ? t('distributions.details.projected')
+                          : dist.status === 'reversed' ? t('distributions.details.paidReversed')
+                          : t('distributions.details.youReceived')}
                       </Text>
                       <Text style={[styles.detailValue, { color: amountColor }]}>
                         {formatDistributionAmount(dist.amountGbpMinor)}
                       </Text>
                     </View>
                     <Text style={[styles.waterfallNote, { color: colors.textMuted }]}>
-                      Costs and fees are not itemised for this distribution.
+                      {t('distributions.details.noFeesNote')}
                     </Text>
                   </View>
                     </View>
@@ -612,12 +617,12 @@ export default function DistributionHistoryScreen() {
               onPress={handleLoadMore}
               disabled={loadingMore}
               accessibilityRole="button"
-              accessibilityLabel="Load more distributions"
+              accessibilityLabel={t('distributions.a11y.loadMore')}
             >
               {loadingMore ? (
                 <ActivityIndicator size="small" color={colors.brand} />
               ) : (
-                <Text style={[styles.loadMoreText, { color: colors.brand }]}>Load more</Text>
+                <Text style={[styles.loadMoreText, { color: colors.brand }]}>{t('distributions.actions.loadMore')}</Text>
               )}
             </Pressable>
           )}

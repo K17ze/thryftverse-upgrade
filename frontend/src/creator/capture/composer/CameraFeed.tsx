@@ -1,12 +1,13 @@
 import React from 'react';
-import type { RefObject } from 'react';
+import type {
+  RefObject } from 'react';
 import {
   View,
   StyleSheet,
-  Pressable,
   GestureResponderEvent,
   type StyleProp,
-  type ViewStyle } from 'react-native';
+  type ViewStyle,
+} from 'react-native';
 import {
   Camera,
   type CameraRef,
@@ -16,9 +17,11 @@ import {
 import { SkiaCamera, type SkiaCameraRef } from 'react-native-vision-camera-skia';
 import { Gesture, GestureDetector } from 'react-native-gesture-handler';
 import Reanimated, { type AnimatedStyle } from 'react-native-reanimated';
-import type { CameraEffectId } from '../../camera/CameraEffectBar';
-import type { SkiaOnFrameCallback } from '../../camera/useCameraEffectProcessor';
+import type { CameraEffectId } from '../../core/camera/cameraEffects';
+import type { SkiaOnFrameCallback } from './../camera/useCameraEffectProcessor';
 import { CameraInitOverlay } from './CameraInitOverlay';
+import { AnimatedPressable } from '../../../components/AnimatedPressable';
+import { useAppTranslation } from '../../../i18n/useAppTranslation';
 
 // ── CameraFeed ───────────────────────────────────────────────────────
 // The live viewfinder surface: double-tap-to-flip gesture wrapping the
@@ -70,16 +73,25 @@ export function CameraFeed({
   onCameraStarted,
   onCameraError,
 }: CameraFeedProps) {
+  // A lens without torch hardware must never receive torchMode:'on' —
+  // the native setTorchMode throws and surfaces through onError as a
+  // camera-init failure (front cameras on iOS have no torch).
+  const torchMode = flash === 'on' && device.hasTorch ? 'on' : 'off';
+  // Declarative low-light boost — only where the device reports support
+  // (device.supportsLowLightBoost). Unsupported hardware gets `false`,
+  // which is the native default anyway; no fabricated scene detection.
+  const enableLowLightBoost = device.supportsLowLightBoost;
+  const { t } = useAppTranslation('creator');
   return (
     <GestureDetector gesture={doubleTapGesture}>
       <View style={StyleSheet.absoluteFill}>
         {/* Full-screen camera feed with tap-to-focus visual indicator + 3D flip rotation */}
-        <Pressable
+        <AnimatedPressable
           style={StyleSheet.absoluteFill}
           onPress={onTapFocus}
           accessibilityRole="button"
-          accessibilityLabel="Camera viewfinder"
-          accessibilityHint="Tap to focus at that point"
+          accessibilityLabel={t('camera.viewfinderA11y')}
+          accessibilityHint={t('camera.viewfinderHint')}
         >
           {/* Camera sits in a plain View — never animate a SurfaceView's
               ancestor (opacity/transform forces a composition-mode switch
@@ -93,7 +105,8 @@ export function CameraFeed({
                 device={device}
                 isActive={cameraActive}
                 outputs={[photoOutput, videoOutput]}
-                torchMode={flash === 'on' ? 'on' : 'off'}
+                torchMode={torchMode}
+                enableLowLightBoost={enableLowLightBoost}
                 zoom={effectiveZoom}
                 orientationSource="interface"
                 onFrame={effectFrameProcessor}
@@ -107,7 +120,8 @@ export function CameraFeed({
                 device={device}
                 isActive={cameraActive}
                 outputs={[photoOutput, videoOutput]}
-                torchMode={flash === 'on' ? 'on' : 'off'}
+                torchMode={torchMode}
+                enableLowLightBoost={enableLowLightBoost}
                 zoom={effectiveZoom}
                 orientationSource="interface"
                 onStarted={onCameraStarted}
@@ -129,7 +143,7 @@ export function CameraFeed({
             pointerEvents="none"
             style={[StyleSheet.absoluteFill, { backgroundColor: 'black' }, cameraFlipVeilStyle]}
           />
-        </Pressable>
+        </AnimatedPressable>
       </View>
     </GestureDetector>
   );

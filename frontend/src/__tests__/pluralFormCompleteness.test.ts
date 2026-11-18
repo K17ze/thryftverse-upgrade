@@ -114,6 +114,23 @@ const AWAITING_THEIR_SCREEN = [
   'commerce.checkout.sellerRatingA11y',
   'commerce.checkout.sellerReviewCount',
   'creator.camera.toolsPhotosSelected',
+  // The creator draft-list bulk-management surface (draftsCount, selectedCount,
+  // confirmTitle, toastRemoved) and the canvas accessibility counters
+  // (canvasLayers, clipCount) shipped English-only with the creator-engine waves:
+  // the whole creator.draftList (85 EN keys) and creator.a11yCanvas (92 EN keys)
+  // namespaces are absent in all twelve other catalogues, exactly like the camera
+  // counter named above. Their plural forms arrive with the translation pass that
+  // localises those surfaces as a unit — not as six isolated pairs that would still
+  // be surrounded by ~177 English strings. Naming them keeps the register true.
+  'creator.a11yCanvas.canvasLayers',
+  'creator.a11yCanvas.clipCount',
+  'creator.draftList.confirmTitle',
+  'creator.draftList.draftsCount',
+  'creator.draftList.selectedCount',
+  'creator.draftList.toastRemoved',
+  // The on-device export refusal counter ("+N more") shipped English-only with the
+  // creator export surface; its plural pair arrives with that surface's translation pass.
+  'creator.export.imageSave.kindsMore',
   'inventory.bulkEdit.apply',
   'inventory.bulkEdit.resultFailed',
   'inventory.bulkEdit.resultSkipped',

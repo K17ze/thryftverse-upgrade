@@ -63,7 +63,7 @@ export function DiscoveryMediaPager({ media, width, height, title, onOpen, onLon
             onPress={(event) => { event.stopPropagation(); onOpen(item.uri); }}
             onLongPress={onLongPress ? (event) => { event.stopPropagation(); onLongPress(); } : undefined}
             delayLongPress={Motion.gestures.longPressMs}>
-            <MediaPreview uri={item.uri} blurhash={item.blurhash}
+            <MediaPreview uri={item.uri} mediaKind={item.kind} blurhash={item.blurhash}
               posterUri={item.blurhash ? undefined : item.lqip}
               derivatives={item.derivatives} focalPoint={item.focalPoint}
               style={{ width, height }} contentFit="contain" downscaleWidth={width}

@@ -11,6 +11,7 @@ const read = (relativePath: string) => readFileSync(path.join(SRC, relativePath)
 
 describe('creator touch-target contract', () => {
   it('keeps the audited creator controls at the 48pt preferred target', () => {
+    expect(HitSlop.target).toBe(Control.row);
     expect(Control.chrome + HitSlop.chrome * 2).toBe(Control.row);
     expect(14 + HitSlop.around(14) * 2).toBe(Control.row);
     expect(28 + HitSlop.around(28) * 2).toBe(Control.row);
@@ -23,7 +24,7 @@ describe('creator touch-target contract', () => {
     expect(read('creator/surfaces/CreatorTemplateBrowser.tsx')).toContain('width: Control.row');
     expect(read('creator/surfaces/CreatorSettingsSheet.tsx')).toContain('width: Control.row');
     expect(read('creator/look/composer/LookCanvasStage.tsx')).toContain('minHeight: Control.row');
-    expect(read('creator/surfaces/cutoutSheet/cutoutSheetStyles.ts')).toContain('height: Control.row');
+    expect(read('creator/look/cutoutSheet/cutoutSheetStyles.ts')).toContain('height: Control.row');
     expect(read('creator/poster/PosterComposerStyles.ts')).toContain('pageSegmentAddTarget');
     expect(read('creator/poster/composer/PosterPageSegments.tsx')).toContain('style={styles.pageSegmentAddTarget}');
     expect(read('creator/poster/timeline/TimelineRuler.tsx')).toContain(
@@ -36,6 +37,12 @@ describe('creator touch-target contract', () => {
       'const POINT_HIT_SLOP = HitSlop.around(POINT_HIT)',
     );
     expect(read('creator/poster/speedcurves/SpeedCurveEditor.tsx')).toContain('height: Control.row');
+
+    const toolButton = read('creator/controls/CreatorToolButton.tsx');
+    expect(toolButton).toContain('const targetSize = Math.max(HIT_TARGET, HIT_MIN)');
+    expect(toolButton).toContain('width: targetSize');
+    expect(toolButton).toContain('hitSlop={0}');
+    expect(read('components/AnimatedPressable.tsx')).toContain('hitSlop={hitSlop ?? DEFAULT_HIT_SLOP}');
   });
 
   it('gives segmented controls authored pressed and focus feedback', () => {

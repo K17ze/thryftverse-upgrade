@@ -27,6 +27,10 @@ import {
   type ShopBoostStatus,
 } from '../../services/promotionsApi';
 import { groupedNumber } from '../../utils/currency';
+// Side-effect import: initializes i18next so namespaced copy resolves even
+// when the component renders outside the app bootstrap (tests, sheets).
+import '../../i18n/i18n';
+import { useAppTranslation } from '../../i18n/useAppTranslation';
 
 export interface ShopBoostSectionProps {
   /**
@@ -81,6 +85,7 @@ export function ShopBoostSection({
   const { formatFromFiat } = useFormattedPrice();
   const haptic = useHaptic();
   const { show } = useToast();
+  const { t } = useAppTranslation('promotions');
 
   // `undefined` = never loaded (skeleton); `null` = loaded, no active boost.
   const [boost, setBoost] = useState<ShopBoostStatus | null | undefined>(undefined);
@@ -112,10 +117,10 @@ export function ShopBoostSection({
       // A failed refresh never masks known state — only a first-load
       // failure renders the error row.
       if (!hasLoadedRef.current) {
-        setLoadError(parseApiError(err, 'Could not load Boost shop.').message);
+        setLoadError(parseApiError(err, t('shopBoost.errors.loadFailed')).message);
       }
     }
-  }, []);
+  }, [t]);
 
   useEffect(() => {
     if (active) void load();
@@ -146,16 +151,16 @@ export function ShopBoostSection({
   }, [budgetText]);
 
   const budgetError = useMemo(() => {
-    if (budgetText.trim().length === 0) return 'Enter a daily budget.';
-    if (dailyBudgetMinor === null) return 'Enter a valid amount in pounds.';
+    if (budgetText.trim().length === 0) return t('shopBoost.budget.required');
+    if (dailyBudgetMinor === null) return t('shopBoost.budget.invalid');
     if (dailyBudgetMinor < PROMOTION_MIN_DAILY_BUDGET_MINOR) {
-      return `Minimum ${formatFromFiat(PROMOTION_MIN_DAILY_BUDGET_MINOR / 100, 'GBP')} per listing, per day.`;
+      return t('shopBoost.budget.min', { amount: formatFromFiat(PROMOTION_MIN_DAILY_BUDGET_MINOR / 100, 'GBP') });
     }
     if (dailyBudgetMinor > PROMOTION_MAX_DAILY_BUDGET_MINOR) {
-      return `Maximum ${formatFromFiat(PROMOTION_MAX_DAILY_BUDGET_MINOR / 100, 'GBP')} per listing, per day.`;
+      return t('shopBoost.budget.max', { amount: formatFromFiat(PROMOTION_MAX_DAILY_BUDGET_MINOR / 100, 'GBP') });
     }
     return null;
-  }, [budgetText, dailyBudgetMinor, formatFromFiat]);
+  }, [budgetText, dailyBudgetMinor, formatFromFiat, t]);
 
   const budgetValid = dailyBudgetMinor !== null && budgetError === null;
   // The real ceiling: per-listing fee × the seller's live listings (the same
@@ -180,10 +185,10 @@ export function ShopBoostSection({
       setBoost(result.shopBoost);
       setEnableOpen(false);
       haptic.success();
-      show('Boost shop on — every live listing is sponsored', 'success');
+      show(t('shopBoost.toasts.enabled'), 'success');
       onChanged?.();
     } catch (err) {
-      const parsed = parseApiError(err, 'Could not turn on Boost shop — try again');
+      const parsed = parseApiError(err, t('shopBoost.errors.enableFailed'));
       if (parsed.status === 409 || parsed.code === 'SHOP_BOOST_ALREADY_ACTIVE') {
         // Already on — a concurrent enable (or a retry after a dropped
         // connection) won. Not an error: reconcile to the server's state
@@ -204,7 +209,7 @@ export function ShopBoostSection({
     } finally {
       setPending(false);
     }
-  }, [dailyBudgetMinor, budgetValid, pending, haptic, show, load, onChanged]);
+  }, [dailyBudgetMinor, budgetValid, pending, haptic, show, load, onChanged, t]);
 
   const handleEnd = useCallback(async () => {
     if (pending) return;
@@ -214,10 +219,10 @@ export function ShopBoostSection({
       await endShopBoost();
       setBoost(null);
       haptic.success();
-      show('Boost shop off — boosted listings left Sponsored placements', 'success');
+      show(t('shopBoost.toasts.disabled'), 'success');
       onChanged?.();
     } catch (err) {
-      const parsed = parseApiError(err, 'Could not turn off Boost shop — try again');
+      const parsed = parseApiError(err, t('shopBoost.errors.disableFailed'));
       if (parsed.status === 404 || parsed.code === 'NO_ACTIVE_BOOST') {
         // Already off elsewhere — refresh so the row agrees with the server.
         await load();
@@ -230,7 +235,7 @@ export function ShopBoostSection({
     } finally {
       setPending(false);
     }
-  }, [pending, haptic, show, load, onChanged]);
+  }, [pending, haptic, show, load, onChanged, t]);
 
   // ── Section body ─────────────────────────────────────────────────────────
 
@@ -240,7 +245,7 @@ export function ShopBoostSection({
       <View
         style={styles.section}
         accessible
-        accessibilityLabel="Loading Boost shop"
+        accessibilityLabel={t('shopBoost.a11y.loading')}
         accessibilityState={{ busy: true }}
       >
         <View style={styles.skeletonRow}>
@@ -263,9 +268,12 @@ export function ShopBoostSection({
   if (isOn && boost) {
     const boosted = formatCount(boost.boostedListings);
     if (boosted !== null) {
-      statusCopy = `${boosted} ${
-        boost.boostedListings === 1 ? 'listing' : 'listings'
-      } boosted · ${formatFromFiat(boost.perListingDailyBudgetGbp, 'GBP')}/day each · up to ${formatFromFiat(boost.dailyTotalGbp, 'GBP')}/day`;
+      statusCopy = t('shopBoost.status.line', {
+        count: boost.boostedListings,
+        formatted: boosted,
+        price: formatFromFiat(boost.perListingDailyBudgetGbp, 'GBP'),
+        total: formatFromFiat(boost.dailyTotalGbp, 'GBP'),
+      });
     }
     const parts: string[] = [];
     const chargedToday = formatCount(boost.chargedTodayMinor);
@@ -273,16 +281,16 @@ export function ShopBoostSection({
     const impressions = formatCount(boost.impressions);
     const clicks = formatCount(boost.clicks);
     if (chargedToday !== null) {
-      parts.push(`${formatFromFiat(boost.chargedTodayMinor / 100, 'GBP')} charged today`);
+      parts.push(t('shopBoost.spend.chargedToday', { amount: formatFromFiat(boost.chargedTodayMinor / 100, 'GBP') }));
     }
     if (totalSpend !== null) {
-      parts.push(`${formatFromFiat(boost.totalSpendGbp, 'GBP')} all time`);
+      parts.push(t('shopBoost.spend.allTime', { amount: formatFromFiat(boost.totalSpendGbp, 'GBP') }));
     }
-    if (impressions !== null) parts.push(`${impressions} impressions`);
-    if (clicks !== null) parts.push(`${clicks} taps`);
+    if (impressions !== null) parts.push(t('shopBoost.spend.impressions', { count: boost.impressions ?? 0, formatted: impressions }));
+    if (clicks !== null) parts.push(t('shopBoost.spend.taps', { count: boost.clicks ?? 0, formatted: clicks }));
     const exhausted = formatCount(boost.exhaustedListings);
     if (boost.exhaustedListings > 0 && exhausted !== null) {
-      parts.push(`${exhausted} stopped — balance ran out`);
+      parts.push(t('shopBoost.spend.stopped', { formatted: exhausted }));
     }
     spendCopy = parts.length > 0 ? parts.join(' · ') : null;
   }
@@ -290,18 +298,18 @@ export function ShopBoostSection({
   /** Spend line for one enrolment row — every figure is real posted state;
    *  a non-active enrolment says so in the same quiet grammar (web parity). */
   const enrolmentSpendCopy = (e: ShopBoostEnrolment): string => {
-    const parts = [`Spent ${formatFromFiat(e.totalSpendMinor / 100, 'GBP')}`];
+    const parts = [t('shopBoost.enrolment.spent', { amount: formatFromFiat(e.totalSpendMinor / 100, 'GBP') })];
     if (e.spendTodayMinor > 0) {
-      parts.push(`${formatFromFiat(e.spendTodayMinor / 100, 'GBP')} today`);
+      parts.push(t('shopBoost.enrolment.today', { amount: formatFromFiat(e.spendTodayMinor / 100, 'GBP') }));
     }
-    if (e.status === 'paused') parts.push('Paused');
-    else if (e.status === 'exhausted') parts.push('Stopped — balance ran out');
-    else if (e.status === 'ended') parts.push('Ended');
+    if (e.status === 'paused') parts.push(t('shopBoost.enrolment.paused'));
+    else if (e.status === 'exhausted') parts.push(t('shopBoost.enrolment.stopped'));
+    else if (e.status === 'ended') parts.push(t('shopBoost.enrolment.ended'));
     return parts.join(' · ');
   };
 
   return (
-    <View style={styles.section} accessibilityLabel="Boost shop">
+    <View style={styles.section} accessibilityLabel={t('shopBoost.title')}>
       <View style={styles.row}>
         <AppIcon
           name="trending"
@@ -313,9 +321,9 @@ export function ShopBoostSection({
         />
         <View style={styles.body}>
           <View style={styles.titleRow}>
-            <Text style={styles.title}>Boost shop</Text>
+            <Text style={styles.title}>{t('shopBoost.title')}</Text>
             {isOn ? (
-              <Text style={[styles.onText, { color: colors.successText }]}>On</Text>
+              <Text style={[styles.onText, { color: colors.successText }]}>{t('shopBoost.status.on')}</Text>
             ) : null}
           </View>
           {loadError !== null ? (
@@ -335,7 +343,7 @@ export function ShopBoostSection({
                 </Text>
               ) : null}
               <Text style={styles.mutedCopy} numberOfLines={2}>
-                New listings you publish are boosted automatically while this is on.
+                {t('shopBoost.status.autoBoost')}
               </Text>
               {/* Per-listing rollup — which listings are boosted and what
                   each has cost. `enrolments` absent on a pre-breakdown
@@ -343,7 +351,7 @@ export function ShopBoostSection({
               {boost.enrolments !== undefined ? (
                 boost.enrolments.length === 0 ? (
                   <Text style={styles.mutedCopy} numberOfLines={2}>
-                    No live listings enrolled
+                    {t('shopBoost.listings.empty')}
                   </Text>
                 ) : (
                   <View style={styles.rollup}>
@@ -357,10 +365,10 @@ export function ShopBoostSection({
                       hapticFeedback="none"
                       accessibilityRole="button"
                       accessibilityState={{ expanded: listingsOpen }}
-                      accessibilityLabel={`Boosted listings, ${boost.enrolments.length}`}
+                      accessibilityLabel={t('shopBoost.listings.a11y', { count: boost.enrolments.length })}
                       style={styles.disclosureRow}
                     >
-                      <Text style={styles.title}>Listings</Text>
+                      <Text style={styles.title}>{t('shopBoost.listings.title')}</Text>
                       <Text style={[styles.mutedCopy, styles.disclosureCount]}>
                         {boost.enrolments.length}
                       </Text>
@@ -401,7 +409,7 @@ export function ShopBoostSection({
                             )}
                             <View style={styles.enrolBody}>
                               <Text style={styles.enrolTitle} numberOfLines={1}>
-                                {e.title ?? 'Listing'}
+                                {e.title ?? t('shopBoost.enrolment.fallbackTitle')}
                               </Text>
                               <Text style={styles.mutedCopy} numberOfLines={2}>
                                 {enrolmentSpendCopy(e)}
@@ -411,7 +419,7 @@ export function ShopBoostSection({
                         ))}
                         {boost.enrolments.length > ROLLUP_ROW_CAP ? (
                           <Text style={[styles.mutedCopy, styles.enrolMore]}>
-                            +{boost.enrolments.length - ROLLUP_ROW_CAP} more
+                            {t('shopBoost.listings.more', { count: boost.enrolments.length - ROLLUP_ROW_CAP })}
                           </Text>
                         ) : null}
                       </View>
@@ -422,9 +430,7 @@ export function ShopBoostSection({
             </>
           ) : (
             <Text style={styles.statusCopy}>
-              Put every live listing into Sponsored placements at one daily
-              budget per listing — new listings are boosted automatically while
-              it’s on.
+              {t('shopBoost.status.off')}
             </Text>
           )}
         </View>
@@ -439,31 +445,31 @@ export function ShopBoostSection({
             scaleValue={0.97}
             hapticFeedback="none"
             accessibilityRole="button"
-            accessibilityLabel="Retry loading Boost shop"
+            accessibilityLabel={t('shopBoost.a11y.retry')}
             style={styles.retryAction}
           >
-            <Text style={[styles.retryText, { color: colors.brand }]}>Try again</Text>
+            <Text style={[styles.retryText, { color: colors.brand }]}>{t('shopBoost.actions.retry')}</Text>
           </AnimatedPressable>
         ) : isOn ? (
           <AppButton
-            title="Turn off"
+            title={t('shopBoost.actions.turnOff')}
             variant="ghost"
             size="sm"
             disabled={pending}
             onPress={() => setConfirmEnd(true)}
-            accessibilityLabel="Turn off Boost shop"
-            accessibilityHint="Ends boosting on every listing"
+            accessibilityLabel={t('shopBoost.a11y.turnOff')}
+            accessibilityHint={t('shopBoost.a11y.turnOffHint')}
             style={styles.action}
           />
         ) : (
           <AppButton
-            title="Turn on"
+            title={t('shopBoost.actions.turnOn')}
             variant="primary"
             size="sm"
             disabled={pending}
             onPress={openEnable}
-            accessibilityLabel="Turn on Boost shop"
-            accessibilityHint="Boosts every live listing at one daily budget"
+            accessibilityLabel={t('shopBoost.a11y.turnOn')}
+            accessibilityHint={t('shopBoost.a11y.turnOnHint')}
             style={styles.action}
           />
         )}
@@ -487,15 +493,13 @@ export function ShopBoostSection({
       >
         <View style={styles.sheetBody}>
           <Text style={styles.sheetTitle} accessibilityRole="header">
-            Boost shop
+            {t('shopBoost.sheet.title')}
           </Text>
           <Text style={styles.sheetCopy}>
-            Every live listing enters a Sponsored placement at the same flat
-            daily fee, debited from your payable balance once a day. Listings
-            you publish later are boosted automatically while it’s on.
+            {t('shopBoost.sheet.copy')}
           </Text>
           <AppInput
-            label="Daily budget per listing"
+            label={t('shopBoost.budget.label')}
             value={budgetText}
             onChangeText={(text) => {
               setBudgetText(text.replace(/[^0-9.]/g, ''));
@@ -511,21 +515,24 @@ export function ShopBoostSection({
             }
             helperText={
               budgetError === null
-                ? `${formatFromFiat(PROMOTION_MIN_DAILY_BUDGET_MINOR / 100, 'GBP')}–${formatFromFiat(PROMOTION_MAX_DAILY_BUDGET_MINOR / 100, 'GBP')} per listing, per day`
+                ? t('shopBoost.budget.range', {
+                    min: formatFromFiat(PROMOTION_MIN_DAILY_BUDGET_MINOR / 100, 'GBP'),
+                    max: formatFromFiat(PROMOTION_MAX_DAILY_BUDGET_MINOR / 100, 'GBP'),
+                  })
                 : undefined
             }
-            accessibilityLabel="Daily budget per listing in pounds"
+            accessibilityLabel={t('shopBoost.budget.a11y')}
           />
           {estimatedDailyTotalMinor !== null && liveListingsCount !== null ? (
             <Text style={styles.estimateLine}>
-              {liveListingsCount} live{' '}
-              {liveListingsCount === 1 ? 'listing' : 'listings'} — up to{' '}
-              {formatFromFiat(estimatedDailyTotalMinor / 100, 'GBP')}/day total
+              {t('shopBoost.sheet.estimate', {
+                count: liveListingsCount,
+                amount: formatFromFiat(estimatedDailyTotalMinor / 100, 'GBP'),
+              })}
             </Text>
           ) : null}
           <Text style={styles.sheetNote}>
-            A listing your balance can’t cover stops itself rather than serving
-            free — you can top up and resume it anytime.
+            {t('shopBoost.sheet.note')}
           </Text>
           {formError ? (
             <Text style={styles.formError} accessibilityLiveRegion="polite">
@@ -534,33 +541,33 @@ export function ShopBoostSection({
           ) : null}
           <View style={styles.sheetFooter}>
             <AppButton
-              title={pending ? 'Turning on…' : 'Turn on Boost shop'}
+              title={pending ? t('shopBoost.sheet.turningOn') : t('shopBoost.sheet.turnOn')}
               onPress={() => void handleEnable()}
               disabled={!budgetValid || pending}
               loading={pending}
               variant="primary"
               size="lg"
-              accessibilityLabel="Turn on Boost shop"
-              accessibilityHint="Charges each boosted listing the daily fee from your balance"
+              accessibilityLabel={t('shopBoost.a11y.turnOn')}
+              accessibilityHint={t('shopBoost.a11y.turnOnSubmitHint')}
             />
             {insufficientBalance && onOpenWallet ? (
               <AppButton
-                title="Top up in Wallet"
+                title={t('shopBoost.sheet.topUp')}
                 onPress={onOpenWallet}
                 variant="ghost"
                 size="md"
-                accessibilityLabel="Open wallet to top up your balance"
-                accessibilityHint="Leaves Boost shop setup and opens your wallet"
+                accessibilityLabel={t('shopBoost.a11y.topUp')}
+                accessibilityHint={t('shopBoost.a11y.topUpHint')}
               />
             ) : null}
             <AppButton
-              title="Cancel"
+              title={t('shopBoost.actions.cancel')}
               onPress={() => setEnableOpen(false)}
               variant="ghost"
               size="md"
               disabled={pending}
-              accessibilityLabel="Cancel"
-              accessibilityHint="Dismisses without turning on Boost shop"
+              accessibilityLabel={t('shopBoost.actions.cancel')}
+              accessibilityHint={t('shopBoost.a11y.cancelHint')}
             />
           </View>
         </View>
@@ -570,16 +577,17 @@ export function ShopBoostSection({
       <ConfirmationSheet
         visible={confirmEnd}
         onDismiss={() => setConfirmEnd(false)}
-        title="Turn off Boost shop?"
+        title={t('shopBoost.confirm.title')}
         message={
           boost
-            ? `${formatCount(boost.boostedListings) ?? '0'} boosted ${
-                boost.boostedListings === 1 ? 'listing leaves' : 'listings leave'
-              } Sponsored placements and no further daily fees post. Spend already charged stays on your ledger.`
+            ? t('shopBoost.confirm.message', {
+                count: boost.boostedListings,
+                boosted: formatCount(boost.boostedListings) ?? '0',
+              })
             : undefined
         }
-        confirmLabel="Turn off"
-        cancelLabel="Keep it on"
+        confirmLabel={t('shopBoost.actions.turnOff')}
+        cancelLabel={t('shopBoost.confirm.keepOn')}
         variant="danger"
         onConfirm={() => void handleEnd()}
       />

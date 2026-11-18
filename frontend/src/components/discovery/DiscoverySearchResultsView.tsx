@@ -1,6 +1,7 @@
 import React, { useMemo, useRef } from 'react';
-import { View, Text, Pressable, ScrollView, StyleSheet, useWindowDimensions } from 'react-native';
+import { View, Text, ScrollView, StyleSheet, useWindowDimensions } from 'react-native';
 import { useAppTheme, type ThemeColors } from '../../theme/ThemeContext';
+import { AnimatedPressable } from '../AnimatedPressable';
 import { FlagshipState } from '../flagship';
 import { AppIcon } from '../common/AppIcon';
 import { IconSize } from '../../theme/iconTokens';
@@ -8,7 +9,7 @@ import { PinterestMasonryGrid } from '../discover/PinterestMasonryGrid';
 import { MasonrySkeleton } from '../skeletons/MasonrySkeleton';
 import { DiscoveryPeopleResultRow } from './DiscoveryPeopleResultRow';
 import { DiscoveryPeopleSkeleton } from './DiscoveryPeopleSkeleton';
-import { createUnifiedDiscoveryStyles, DISCOVERY_GRID_PADDING } from './unifiedDiscoveryStyles';
+import { createUnifiedDiscoveryStyles, DISCOVERY_GRID_PADDING } from '../../presentation/unifiedDiscoveryStyles';
 import { Control, FeedLayout, FontFamily, Radius, Space, HitSlop } from '../../theme/designTokens';
 import { TypographyV2, MAX_FONT_SCALE } from '../../theme/typography.v2';
 import { useFormattedPrice } from '../../hooks/useFormattedPrice';
@@ -31,15 +32,12 @@ import type { UserSearchResult } from '../../services/profileApi';
 // visible without replacing the loaded results (FRESH-03).
 const createPageFailureStyles = (colors: ThemeColors) => StyleSheet.create({
   pageErrorBar: {
-    position: 'absolute',
-    left: 0,
-    right: 0,
-    bottom: 0,
     flexDirection: 'row',
     alignItems: 'center',
     gap: Space.sm,
     paddingHorizontal: Space.md,
     paddingVertical: Space.sm,
+    marginTop: Space.sm,
     borderTopWidth: StyleSheet.hairlineWidth,
     borderTopColor: colors.border,
     backgroundColor: colors.background },
@@ -286,37 +284,64 @@ export function DiscoverySearchResultsView({
       </View>
     ) : undefined;
 
+  const pageFailureFooter = searchScope === 'items' && units.length > 0 && pageError ? (
+    <View style={pageFailureStyles.pageErrorBar} accessibilityLiveRegion="polite">
+      <Text style={pageFailureStyles.pageErrorText} numberOfLines={1} maxFontSizeMultiplier={MAX_FONT_SCALE.utility}>
+        {pageError}
+      </Text>
+      <AnimatedPressable
+        onPress={onRetryPage}
+        accessibilityRole="button"
+        accessibilityLabel={t('results.retryMore')}
+        hitSlop={HitSlop.around(IconSize.compact)}
+        activeOpacity={0.6}
+      >
+        <Text style={pageFailureStyles.pageErrorRetry} maxFontSizeMultiplier={MAX_FONT_SCALE.utility}>
+          {t('common:buttons.retry')}
+        </Text>
+      </AnimatedPressable>
+    </View>
+  ) : undefined;
+
   return (
     <View style={styles.searchResultsWrap}>
-      {/* Scope tabs — Items | People */}
+      {/* Scope tabs — Items | People. Each tab declares the 48pt row box
+          (`scopeTab`); hitSlop stays off so the wide targets never reach
+          under the save/filter actions beside them. */}
       <View style={styles.scopeBar}>
-        <Pressable
+        <AnimatedPressable
           onPress={() => onScopeChange('items')}
           style={[styles.scopeTab, searchScope === 'items' && styles.scopeTabActive]}
           accessibilityRole="button"
           accessibilityState={{ selected: searchScope === 'items' }}
+          activeOpacity={0.7}
+          // The scope tab draws the 48pt row box its style declares
+          // (unifiedDiscoveryStyles.ts:183-188); its clearance is computed from that box.
+          hitSlop={HitSlop.around(Control.row)}
         >
           <Text style={[styles.scopeTabText, searchScope === 'items' && styles.scopeTabTextActive]} maxFontSizeMultiplier={MAX_FONT_SCALE.utility}>
             {t('scope.items')}
           </Text>
           {searchScope === 'items' && <View style={styles.scopeIndicator} />}
-        </Pressable>
-        <Pressable
+        </AnimatedPressable>
+        <AnimatedPressable
           onPress={() => onScopeChange('people')}
           style={[styles.scopeTab, searchScope === 'people' && styles.scopeTabActive]}
           accessibilityRole="button"
           accessibilityState={{ selected: searchScope === 'people' }}
+          activeOpacity={0.7}
+          hitSlop={HitSlop.around(Control.row)}
         >
           <Text style={[styles.scopeTabText, searchScope === 'people' && styles.scopeTabTextActive]} maxFontSizeMultiplier={MAX_FONT_SCALE.utility}>
             {t('scope.people')}
           </Text>
           {searchScope === 'people' && <View style={styles.scopeIndicator} />}
-        </Pressable>
+        </AnimatedPressable>
 
         {/* Save-search — persist the current query + filters with match
             alerts. Quiet glyph button; filled when already saved. */}
         {searchScope === 'items' && onSaveSearch ? (
-          <Pressable
+          <AnimatedPressable
             onPress={onSaveSearch}
             style={styles.scopeAction}
             accessibilityRole="button"
@@ -324,6 +349,7 @@ export function DiscoverySearchResultsView({
             accessibilityHint={t('saveSearch.hint')}
             accessibilityState={{ selected: isSearchSaved === true }}
             hitSlop={HitSlop.around(IconSize.sm)}
+            activeOpacity={0.6}
           >
             <AppIcon
               name="bookmark"
@@ -332,24 +358,25 @@ export function DiscoverySearchResultsView({
               color={isSearchSaved ? 'brand' : 'textSecondary'}
               accessible={false}
             />
-          </Pressable>
+          </AnimatedPressable>
         ) : null}
 
         {/* Filter entry point — only meaningful for item results. */}
         {searchScope === 'items' && (
-          <Pressable
+          <AnimatedPressable
             onPress={onOpenFilters}
             style={styles.filterTrigger}
             accessibilityRole="button"
             accessibilityLabel={activeFilterCount > 0 ? t('filters.a11yTriggerWithCount', { count: activeFilterCount }) : t('filters.a11yTrigger')}
             accessibilityHint={t('filters.openSheetHint')}
             hitSlop={HitSlop.around(IconSize.sm)}
+            activeOpacity={0.7}
           >
             <AppIcon name="options-outline" size={IconSize.sm} color={activeFilterCount > 0 ? 'brand' : 'textSecondary'} accessible={false} />
             <Text style={[styles.filterTriggerText, activeFilterCount > 0 && styles.filterTriggerTextActive]}>
               {activeFilterCount > 0 ? t('filters.triggerWithCount', { count: activeFilterCount }) : t('filters.trigger')}
             </Text>
-          </Pressable>
+          </AnimatedPressable>
         )}
       </View>
 
@@ -368,7 +395,7 @@ export function DiscoverySearchResultsView({
               contentContainerStyle={chipStyles.chipRailContent}
             >
               {filterChips.map((chip) => (
-                <Pressable
+                <AnimatedPressable
                   key={chip.key}
                   style={chipStyles.chip}
                   onPress={() => {
@@ -378,24 +405,26 @@ export function DiscoverySearchResultsView({
                   accessibilityRole="button"
                   accessibilityLabel={chip.a11y}
                   hitSlop={HitSlop.around(IconSize.micro)}
+                  activeOpacity={0.7}
                 >
                   <Text style={chipStyles.chipText} numberOfLines={1} maxFontSizeMultiplier={MAX_FONT_SCALE.utility}>
                     {chip.label}
                   </Text>
                   <AppIcon name="close" size={IconSize.micro} color="textSecondary" accessible={false} />
-                </Pressable>
+                </AnimatedPressable>
               ))}
-              <Pressable
+              <AnimatedPressable
                 style={chipStyles.clearAll}
                 onPress={onClearFilters}
                 accessibilityRole="button"
                 accessibilityLabel={t('common:filters.clearAllA11y')}
                 hitSlop={HitSlop.around(IconSize.micro)}
+                activeOpacity={0.7}
               >
                 <Text style={chipStyles.clearAllText} maxFontSizeMultiplier={MAX_FONT_SCALE.utility}>
                   {t('common:buttons.clearAll')}
                 </Text>
-              </Pressable>
+              </AnimatedPressable>
             </ScrollView>
           </View>
         ) : (
@@ -403,14 +432,15 @@ export function DiscoverySearchResultsView({
             <Text style={styles.activeFiltersText} numberOfLines={1}>
               {t('filters.a11yTriggerWithCount', { count: activeFilterCount })}
             </Text>
-            <Pressable
+            <AnimatedPressable
               onPress={onClearFilters}
               accessibilityRole="button"
               accessibilityLabel={t('common:filters.clearAllA11y')}
               hitSlop={HitSlop.around(IconSize.micro)}
+              activeOpacity={0.7}
             >
               <Text style={styles.clearFiltersText}>{t('common:buttons.clearAll')}</Text>
-            </Pressable>
+            </AnimatedPressable>
           </View>
         )
       ) : null}
@@ -469,33 +499,9 @@ export function DiscoverySearchResultsView({
             isLoadingMore={isLoadingMore}
             hasMore={hasMore ?? false}
             listHeaderComponent={resultsHeader}
+            listFooterAccessory={pageFailureFooter}
           />
         )
-      ) : null}
-
-      {/* Failed-page retry — a page fetch that failed on a populated list is
-          surfaced as a bottom strip with an inline retry, never silently
-          dropped and never disguised as the end of results (FRESH-03). */}
-      {searchScope === 'items' && units.length > 0 && pageError ? (
-        <View
-          style={pageFailureStyles.pageErrorBar}
-          accessibilityLiveRegion="polite"
-        >
-          <Text style={pageFailureStyles.pageErrorText} numberOfLines={1} maxFontSizeMultiplier={MAX_FONT_SCALE.utility}>
-            {pageError}
-          </Text>
-          <Pressable
-            onPress={onRetryPage}
-            accessibilityRole="button"
-            accessibilityLabel={t('results.retryMore')}
-            hitSlop={HitSlop.around(IconSize.compact)}
-            style={({ pressed }) => ({ opacity: pressed ? 0.6 : 1 })}
-          >
-            <Text style={pageFailureStyles.pageErrorRetry} maxFontSizeMultiplier={MAX_FONT_SCALE.utility}>
-              {t('common:buttons.retry')}
-            </Text>
-          </Pressable>
-        </View>
       ) : null}
 
       {searchScope === 'items' ? null : (
@@ -522,7 +528,18 @@ export function DiscoverySearchResultsView({
             />
           </View>
         ) : (
-          <View style={styles.peopleList}>
+          // People results scroll independently of the scope bar. The screen
+          // mounts with scrollEnabled={false}, so a plain View here clipped
+          // every row past the first viewport — up to 20 matches returned,
+          // ~9 reachable. The list is bounded (searchUsers caps at 20), so a
+          // ScrollView keeps the row grammar without a second virtualized
+          // list beside the items grid.
+          <ScrollView
+            style={styles.peopleScroll}
+            contentContainerStyle={styles.peopleList}
+            showsVerticalScrollIndicator={false}
+            keyboardShouldPersistTaps="handled"
+          >
             {peopleResults.map((user) => (
               <DiscoveryPeopleResultRow
                 key={user.id}
@@ -530,7 +547,7 @@ export function DiscoverySearchResultsView({
                 onPress={() => onUserPress(user.id)}
               />
             ))}
-          </View>
+          </ScrollView>
         )
       )}
     </View>

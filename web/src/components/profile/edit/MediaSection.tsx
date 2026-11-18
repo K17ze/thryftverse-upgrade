@@ -52,7 +52,7 @@ function UploadProgress({ slot, label }: { slot: MediaSlot; label: string }) {
           className="absolute inset-x-0 bottom-0 h-1 bg-scrim-text-tertiary"
         >
           <div
-            className="h-full bg-scrim-text-primary transition-[width] duration-150"
+            className="h-full bg-scrim-text-primary transition-[width] duration-short-3"
             style={{ width: `${Math.round(slot.progress * 100)}%` }}
           />
         </div>

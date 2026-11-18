@@ -417,7 +417,7 @@ describe('offscreen image export contract', () => {
  * twice as literal JSX. Three copies of one table agree today - this block is what fails when one
  * of them stops agreeing. */
 describe('a stroke is painted with the same passes on every surface', () => {
-  const preview = read('../../tools/drawing/drawingSkia.tsx');
+  const preview = read('../../core/drawing/drawingSkia.tsx');
   const renderer = read('../../../../modules/thryft-media-export/src/drawingRenderer.ts');
 
   it('the export resolves every stroke through the canonical brush graph', () => {
@@ -541,10 +541,10 @@ describe('a stroke is painted with the same passes on every surface', () => {
     // implementation to drift - and every surface seeds a stroke by its index in the stack,
     // so the seeded jitter lands identically. These assertions pin the contract, not a copy.
     const workspace = read('../../tools/drawing/DrawingWorkspace.tsx');
-    const layerContent = read('../../studio/layers/DrawLayerContent.tsx');
+    const layerContent = read('../../canvas/layers/DrawLayerContent.tsx');
     expect(workspace).toContain('seed={i}');                            // committed strokes
     expect(workspace).toContain('seed={strokes.length}');               // the live one is the next index
-    expect(read('../../tools/drawing/EmojiStroke.tsx')).toContain('layoutEmojiStamps(points, spacing, jitter, size, seed, rotation)');
+    expect(read('../../core/drawing/EmojiStroke.tsx')).toContain('layoutEmojiStamps(points, spacing, jitter, size, seed, rotation)');
     expect(layerContent).toContain('seed={index}');
     expect(layerContent).toContain('stroke.emojiRotation ?? 15');
     expect(renderer).toContain('layoutEmojiStamps(points, (stroke.emojiSpacing ?? 24) * scale');

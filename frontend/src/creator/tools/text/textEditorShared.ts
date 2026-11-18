@@ -12,7 +12,7 @@ import type { Animated } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import type { CreatorGlyphName } from '../../controls/CreatorGlyph';
 import {
-  fromHexString,
+  parseHexToColorOrDefault,
   toRgbaString,
   WHITE,
   type CreatorColor } from '../../color';
@@ -50,34 +50,46 @@ export type AnimateUnderline = (
 
 // ── Static option sets ────────────────────────────────────────────────
 
-export const ALIGNMENTS: Array<{ key: AlignmentKey; glyph: CreatorGlyphName }> = [
-  { key: 'left', glyph: 'align-left' },
-  { key: 'center', glyph: 'align-center' },
-  { key: 'right', glyph: 'align-right' },
+/* Option lists carry i18n KEYS, not display strings — a module-level label
+   would freeze whichever language was active at import (the same rule
+   InlineTextEditor.colorTargets documents). Components resolve them with
+   t() at render time. */
+export const ALIGNMENTS: Array<{ key: AlignmentKey; glyph: CreatorGlyphName; labelKey: string }> = [
+  { key: 'left', glyph: 'align-left', labelKey: 'text.alignLeft' },
+  { key: 'center', glyph: 'align-center', labelKey: 'text.alignCenter' },
+  { key: 'right', glyph: 'align-right', labelKey: 'text.alignRight' },
 ];
 
-export const ANIMATIONS: Array<{ key: AnimationKey; label: string; icon: React.ComponentProps<typeof Ionicons>['name']; glyph?: CreatorGlyphName }> = [
-  { key: 'none', label: 'None', icon: 'close-outline' },
-  { key: 'fade', label: 'Fade', icon: 'eye-outline', glyph: 'fade-in' },
-  { key: 'rise', label: 'Rise', icon: 'arrow-up-outline' },
-  { key: 'type', label: 'Type', icon: 'keypad-outline' },
-  { key: 'pop', label: 'Pop', icon: 'add-circle-outline' },
-  { key: 'slide', label: 'Slide', icon: 'arrow-forward-outline' },
-  { key: 'glitchIn', label: 'Glitch in', icon: 'flash-outline' },
-  { key: 'glitchOut', label: 'Glitch out', icon: 'flash-off-outline' },
-  { key: 'wave', label: 'Wave', icon: 'water-outline' },
-  { key: 'karaoke', label: 'Karaoke', icon: 'color-wand-outline' },
-  { key: 'blurIn', label: 'Blur in', icon: 'eye-off-outline' },
-  { key: 'blurOut', label: 'Blur out', icon: 'eye-off-outline' },
-  { key: 'displaceIn', label: 'Displace in', icon: 'expand-outline' },
-  { key: 'displaceOut', label: 'Displace out', icon: 'contract-outline' },
-  { key: 'stretch', label: 'Stretch', icon: 'swap-horizontal-outline' },
-  { key: 'bulge', label: 'Bulge', icon: 'ellipse-outline' },
-  { key: 'softMaskIn', label: 'Wipe in', icon: 'enter-outline' },
-  { key: 'softMaskOut', label: 'Wipe out', icon: 'exit-outline' },
-  { key: 'path', label: 'Drift', icon: 'move-outline' },
-  { key: 'crafty', label: 'Crafty', icon: 'cut-outline' },
-  { key: 'spooky', label: 'Spooky', icon: 'skull-outline' },
+/** State-word labels for the inline editor's "Text alignment: {{x}}" readout —
+    the lowercase citation form, distinct from the tab's action phrase. */
+export const ALIGNMENT_STATE_KEYS: Record<AlignmentKey, string> = {
+  left: 'text.alignmentLeft',
+  center: 'text.alignmentCenter',
+  right: 'text.alignmentRight',
+  justify: 'text.alignmentJustify' };
+
+export const ANIMATIONS: Array<{ key: AnimationKey; labelKey: string; icon: React.ComponentProps<typeof Ionicons>['name']; glyph?: CreatorGlyphName }> = [
+  { key: 'none', labelKey: 'text.animNone', icon: 'close-outline' },
+  { key: 'fade', labelKey: 'text.animFade', icon: 'eye-outline', glyph: 'fade-in' },
+  { key: 'rise', labelKey: 'text.animRise', icon: 'arrow-up-outline' },
+  { key: 'type', labelKey: 'text.animType', icon: 'keypad-outline' },
+  { key: 'pop', labelKey: 'text.animPop', icon: 'add-circle-outline' },
+  { key: 'slide', labelKey: 'text.animSlide', icon: 'arrow-forward-outline' },
+  { key: 'glitchIn', labelKey: 'text.animGlitchIn', icon: 'flash-outline' },
+  { key: 'glitchOut', labelKey: 'text.animGlitchOut', icon: 'flash-off-outline' },
+  { key: 'wave', labelKey: 'text.animWave', icon: 'water-outline' },
+  { key: 'karaoke', labelKey: 'text.animKaraoke', icon: 'color-wand-outline' },
+  { key: 'blurIn', labelKey: 'text.animBlurIn', icon: 'eye-off-outline' },
+  { key: 'blurOut', labelKey: 'text.animBlurOut', icon: 'eye-off-outline' },
+  { key: 'displaceIn', labelKey: 'text.animDisplaceIn', icon: 'expand-outline' },
+  { key: 'displaceOut', labelKey: 'text.animDisplaceOut', icon: 'contract-outline' },
+  { key: 'stretch', labelKey: 'text.animStretch', icon: 'swap-horizontal-outline' },
+  { key: 'bulge', labelKey: 'text.animBulge', icon: 'ellipse-outline' },
+  { key: 'softMaskIn', labelKey: 'text.animSoftMaskIn', icon: 'enter-outline' },
+  { key: 'softMaskOut', labelKey: 'text.animSoftMaskOut', icon: 'exit-outline' },
+  { key: 'path', labelKey: 'text.animPath', icon: 'move-outline' },
+  { key: 'crafty', labelKey: 'text.animCrafty', icon: 'cut-outline' },
+  { key: 'spooky', labelKey: 'text.animSpooky', icon: 'skull-outline' },
 ];
 
 export const ANIMATION_TO_PAYLOAD: Record<AnimationKey, TextAnimationId> = {
@@ -109,14 +121,14 @@ export const ANIMATION_TO_PAYLOAD: Record<AnimationKey, TextAnimationId> = {
  * copies the swatch draws are the ones the canvas, the exporter and the
  * server renderer stamp, so a tile is a preview, not a promise.
  */
-export const TREATMENTS: Array<{ key: TreatmentKey; label: string }> = [
-  { key: 'none', label: 'None' },
-  { key: 'extrude', label: '3D' },
-  { key: 'block', label: 'Block' },
-  { key: 'chromatic', label: 'Chroma' },
-  { key: 'offset', label: 'Offset' },
-  { key: 'lift', label: 'Lift' },
-  { key: 'matcha', label: 'Matcha' },
+export const TREATMENTS: Array<{ key: TreatmentKey; labelKey: string }> = [
+  { key: 'none', labelKey: 'text.treatmentNone' },
+  { key: 'extrude', labelKey: 'text.treatmentExtrude' },
+  { key: 'block', labelKey: 'text.treatmentBlock' },
+  { key: 'chromatic', labelKey: 'text.treatmentChromatic' },
+  { key: 'offset', labelKey: 'text.treatmentOffset' },
+  { key: 'lift', labelKey: 'text.treatmentLift' },
+  { key: 'matcha', labelKey: 'text.treatmentMatcha' },
 ];
 
 // ── Helpers ───────────────────────────────────────────────────────────
@@ -126,7 +138,7 @@ export function clamp(v: number, min: number, max: number): number {
 }
 
 export function hexToColor(hex: string): CreatorColor {
-  return fromHexString(hex) ?? WHITE;
+  return parseHexToColorOrDefault(hex, WHITE);
 }
 
 export function colorToRgba(c: CreatorColor): string {

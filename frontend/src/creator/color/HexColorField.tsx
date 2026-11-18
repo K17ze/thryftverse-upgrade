@@ -19,6 +19,7 @@ import {
 import { Control, Radius, Space, Stroke, Typography } from '../../theme/designTokens';
 import { TypographyV2 } from '../../theme/typography.v2';
 import { useAppTheme, type ThemeColors } from '../../theme/ThemeContext';
+import { useAppTranslation } from '../../i18n/useAppTranslation';
 import { sanitizeHexInput, isValidHex, parseHexToColor, colorToHexDisplay } from './ColorParser';
 import type { CreatorColor } from './ColorTypes';
 
@@ -42,7 +43,9 @@ export function HexColorField({
   onCommit,
   onPreview,
   style,
-  accessibilityLabel = 'Hex color value' }: HexColorFieldProps) {
+  accessibilityLabel }: HexColorFieldProps) {
+  const { t } = useAppTranslation('creator');
+  const resolvedLabel = accessibilityLabel ?? t('color.hexValue');
   const { colors } = useAppTheme();
   const styles = useHexFieldStyles(colors);
   const inputRef = useRef<TextInput>(null);
@@ -127,14 +130,14 @@ export function HexColorField({
         autoCorrect={false}
         maxLength={9}
         keyboardType="ascii-capable"
-        accessibilityLabel={accessibilityLabel}
-        accessibilityHint="Enter a hex color value like #RRGGBB or #RRGGBBAA"
+        accessibilityLabel={resolvedLabel}
+        accessibilityHint={t('color.hexHint')}
         accessibilityRole="text"
         accessibilityValue={{
           text: displayValue }}
       />
       {!isValid && (
-        <Text style={styles.errorText} accessibilityLiveRegion="polite">Invalid hex</Text>
+        <Text style={styles.errorText} accessibilityLiveRegion="polite">{t('color.invalidHex')}</Text>
       )}
     </View>
   );

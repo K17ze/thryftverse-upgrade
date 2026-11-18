@@ -4,7 +4,7 @@
  * PosterSheetStack.tsx.
  */
 import React from 'react';
-import { PageMenu } from '../../studio/PageMenu';
+import { PageMenu } from '../PageMenu';
 import type { CreatorDocument } from '../../core/projectStore/composition';
 
 interface PageMenuSheetProps {

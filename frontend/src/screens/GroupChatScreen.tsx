@@ -683,6 +683,8 @@ export default function GroupChatScreen({ navigation, route }: Props) {
                   onPress={() => handleMessageLongPress(item)}
                   onLongPress={() => handleMessageLongPress(item)}
                   accessibilityRole="button"
+                  accessibilityLabel="Deleted message — open actions"
+                  accessibilityHint="Opens actions for this deleted message"
                 >
                   {tombstoneBody}
                 </Pressable>

@@ -31,6 +31,7 @@ import { fetchWithAuth } from '../../lib/apiClient';
 import { safeCacheName } from '../../services/publishedMediaSave';
 import { visibleMediaLayers } from './mediaExportService';
 import type { CreatorDocument } from '../core/projectStore/composition';
+import { namespaceT } from '../../i18n/i18n';
 
 /** A reason the server cannot be asked for this frame at all. */
 export type ServerFramePrecondition =
@@ -189,26 +190,45 @@ export async function renderDraftFrameOnServer({
  * What each server refusal means to the person who pressed Save. Mirrors
  * `imageSaveFailureCopy` in the same way the request mirrors it: a named
  * condition and what to do next, never "something went wrong".
+ *
+ * `detail` carries the local precondition reason when the frame was refused
+ * before any request (`no_page`, `no_media`, `video_page`, `media_local`) —
+ * those are different sentences from the server-side `media_unbound` they are
+ * reported under, so they are answered first. Server error text in `detail`
+ * matches none of the precondition names and falls through to the cause.
  */
-export function serverFrameFailureCopy(cause: ServerFrameFailure): string {
+export function serverFrameFailureCopy(cause: ServerFrameFailure, detail?: string): string {
+  // Resolved at call time — a module-level translator would freeze the
+  // language at import (see namespaceT's contract in i18n/i18n.ts).
+  const t = namespaceT('creator');
+  switch (detail) {
+    case 'no_page':
+      return t('export.serverFrame.noPage');
+    case 'no_media':
+      return t('export.serverFrame.noMedia');
+    case 'video_page':
+      return t('export.serverFrame.videoPage');
+    case 'media_local':
+      return t('export.serverFrame.mediaLocal');
+  }
   switch (cause) {
     case 'not_signed_in':
-      return 'Sign in to save this frame from the server — nothing in your frame was changed.';
+      return t('export.serverFrame.notSignedIn');
     case 'document_missing':
-      return 'This frame is not saved on the server yet. Publish it once and it can be framed there.';
+      return t('export.serverFrame.documentMissing');
     case 'no_page':
-      return 'This frame is no longer part of the saved draft.';
+      return t('export.serverFrame.noPage');
     case 'video_page':
-      return 'This frame is a video. Publish it to get the clip, or export a still frame.';
+      return t('export.serverFrame.videoPage');
     case 'media_unbound':
-      return "The photo in this frame is only on this device, so the server can't frame it. Publish to send it up.";
+      return t('export.serverFrame.mediaUnbound');
     case 'media_not_ready':
-      return 'A photo in this frame is still being prepared on the server — try again in a moment.';
+      return t('export.serverFrame.mediaNotReady');
     case 'document_invalid':
-      return 'The saved version of this draft is missing something the server needs to draw it.';
-    case 'no_cache_directory':
-      return "This device has no room to hold the frame it was given. Free up space and try again.";
+      return t('export.serverFrame.documentInvalid');
     case 'render_failed':
-      return 'The frame could not be rendered. Nothing in your frame was changed.';
+      return t('export.serverFrame.renderFailed');
+    case 'no_cache_directory':
+      return t('export.serverFrame.noCacheDirectory');
   }
 }

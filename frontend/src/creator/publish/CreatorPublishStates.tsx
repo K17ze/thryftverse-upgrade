@@ -1,15 +1,14 @@
 import React, { useMemo, useEffect } from 'react';
-import { View, Text, Pressable } from 'react-native';
+import { View, Text } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { AppIcon } from '../../components/common/AppIcon';
 import Reanimated, { useSharedValue, useAnimatedStyle, withSpring, withTiming, type SharedValue } from 'react-native-reanimated';
 import { Space } from '../../theme/designTokens';
 import type { ThemeColors } from '../../theme/ThemeContext';
-import { PressScale } from '../shared/CreatorAnimations';
-import type { useHaptic } from '../../hooks/useHaptic';
 import { Motion } from '../../theme/motionTokens';
 import { createPublishStyles as createStyles } from './CreatorPublishStyles';
 import { useAppTranslation } from '../../i18n/useAppTranslation';
+import { AnimatedPressable } from '../../components/AnimatedPressable';
 
 function humanizePublishError(error: string, fallback: string): string {
   if (!error || /\b[45]\d{2}\b/.test(error) || /error[: ]|exception|abort|failed to fetch|network request failed/i.test(error)) {
@@ -72,10 +71,21 @@ export function SharingStateView({
 
   return (
     <View style={localStyles.progressState}>
-      <View style={localStyles.progressBarTrack} accessibilityRole="progressbar">
+      <View
+        style={localStyles.progressBarTrack}
+        accessibilityRole="progressbar"
+        accessibilityLabel={t('publish.sharing')}
+        accessibilityValue={{ min: 0, max: 100, now: pct }}
+      >
         <Reanimated.View style={[localStyles.progressBarFill, progressAnimatedStyle]} />
       </View>
-      <Text style={localStyles.progressLabel}>
+      {/* Phase transitions (bytes → confirming → stalled) are the whole
+          point of this surface — announce them, don't leave a screen
+          reader on a static "Uploading" label. */}
+      <Text
+        style={localStyles.progressLabel}
+        accessibilityLiveRegion="polite"
+      >
         {phaseLabel}
       </Text>
       {etaLabel && (
@@ -84,7 +94,7 @@ export function SharingStateView({
         </Text>
       )}
       {showCancel && (
-        <Pressable
+        <AnimatedPressable
           onPress={onCancel}
           style={localStyles.cancelUploadBtn}
           accessibilityLabel={t('publish.cancelUpload')}
@@ -93,28 +103,41 @@ export function SharingStateView({
           
         >
           <Text style={localStyles.cancelUploadText}>{t('common:buttons.cancel')}</Text>
-        </Pressable>
+        </AnimatedPressable>
       )}
     </View>
   );
 }
 
 // ── Error State View with spring entrance and retry ────────────────
+// The actions offered are the FSM's own verdict (`canRetry` /
+// `canSaveDraft` on the error state), never a fixed pair: a draft-save
+// failure offers neither publish-retry nor another doomed save — it
+// offers the way back to review. Rendering both buttons unconditionally
+// would offer a "Retry publishing" that re-runs the wrong pipeline and
+// a "Save as draft" that just failed.
 interface ErrorStateViewProps {
   colors: ThemeColors;
   reduceMotion: boolean;
   errorMessage: string;
+  canRetry: boolean;
+  canSaveDraft: boolean;
   onRetry: () => void;
   onSaveDraft: () => void;
-  haptic: ReturnType<typeof useHaptic>;
+  /** Returns to the review step — the recovery when neither retry nor
+   *  save-draft is a meaningful action for this failure. */
+  onBack: () => void;
 }
 
 export function ErrorStateView({
   colors,
   reduceMotion,
   errorMessage,
+  canRetry,
+  canSaveDraft,
   onRetry,
-  onSaveDraft }: ErrorStateViewProps) {
+  onSaveDraft,
+  onBack }: ErrorStateViewProps) {
   const { t } = useAppTranslation('creator');
   const localStyles = useMemo(() => createStyles(colors), [colors]);
   const opacity = useSharedValue(0);
@@ -131,30 +154,46 @@ export function ErrorStateView({
     opacity: opacity.value }));
 
   return (
-    <Reanimated.View style={[localStyles.centerState, animatedStyle]}>
+    <Reanimated.View
+      style={[localStyles.centerState, animatedStyle]}
+      accessibilityLiveRegion="polite"
+    >
       <AppIcon name="alert" size="lg" color="dangerText" decorative />
       <Text style={localStyles.errorTitle}>{t('publish.errorTitle')}</Text>
       <Text style={localStyles.errorDetail}>{humanizePublishError(errorMessage, t('publish.genericError'))}</Text>
-      <PressScale
-        onPress={onRetry}
-        style={localStyles.retryBtn}
-        accessibilityLabel={t('publish.retryPublish')}
-        accessibilityHint={t('publish.retryPublishHint')}
-        scale={0.95}
-        
-      >
-        <Text style={localStyles.retryBtnText}>{t('common:buttons.retry')}</Text>
-      </PressScale>
-      <Pressable
-        onPress={onSaveDraft}
-        style={localStyles.saveDraftLink}
-        accessibilityLabel={t('publish.saveAsDraft')}
-        accessibilityHint={t('publish.saveAsDraftHint')}
-        accessibilityRole="button"
-        
-      >
-        <Text style={localStyles.saveDraftLinkText}>{t('publish.saveAsDraft')}</Text>
-      </Pressable>
+      {canRetry && (
+        <AnimatedPressable
+          onPress={onRetry}
+          style={localStyles.retryBtn}
+          accessibilityLabel={t('publish.retryPublish')}
+          accessibilityHint={t('publish.retryPublishHint')}
+          scaleValue={0.95}
+        >
+          <Text style={localStyles.retryBtnText}>{t('common:buttons.retry')}</Text>
+        </AnimatedPressable>
+      )}
+      {canSaveDraft && (
+        <AnimatedPressable
+          onPress={onSaveDraft}
+          style={localStyles.saveDraftLink}
+          accessibilityLabel={t('publish.saveAsDraft')}
+          accessibilityHint={t('publish.saveAsDraftHint')}
+          accessibilityRole="button"
+        >
+          <Text style={localStyles.saveDraftLinkText}>{t('publish.saveAsDraft')}</Text>
+        </AnimatedPressable>
+      )}
+      {!canRetry && !canSaveDraft && (
+        <AnimatedPressable
+          onPress={onBack}
+          style={localStyles.saveDraftLink}
+          accessibilityLabel={t('publish.backToReview')}
+          accessibilityHint={t('publish.backToReviewHint')}
+          accessibilityRole="button"
+        >
+          <Text style={localStyles.saveDraftLinkText}>{t('common:navigation.back')}</Text>
+        </AnimatedPressable>
+      )}
     </Reanimated.View>
   );
 }
@@ -195,24 +234,27 @@ export function SuccessView({
   const iconStyle = useAnimatedStyle(() => ({ transform: [{ scale: iconScale.value }] }));
 
   return (
-    <Reanimated.View style={[localStyles.centerState, contentStyle]}>
+    <Reanimated.View
+      style={[localStyles.centerState, contentStyle]}
+      accessibilityLiveRegion="polite"
+    >
       <Reanimated.View style={[localStyles.successCircle, iconStyle]}>
         <AppIcon concept="check" size="xl" color="successText" decorative />
       </Reanimated.View>
       <Text style={localStyles.successTitle}>{t('publish.sharedTitle')}</Text>
-      <PressScale
+      <AnimatedPressable
         onPress={onDone}
         style={localStyles.doneBtn}
         accessibilityLabel={t('common:buttons.done')}
         accessibilityHint={t('publish.doneHint')}
-        scale={0.97}
+        scaleValue={0.97}
         
       >
         <Text style={localStyles.doneBtnText}>{t('common:buttons.done')}</Text>
-      </PressScale>
+      </AnimatedPressable>
       <View style={localStyles.successLinks}>
         {onView && (
-          <Pressable
+          <AnimatedPressable
             onPress={onView}
             style={localStyles.viewLink}
             accessibilityRole="button"
@@ -221,10 +263,10 @@ export function SuccessView({
             
           >
             <Text style={localStyles.viewLinkText}>{t('publish.view')}</Text>
-          </Pressable>
+          </AnimatedPressable>
         )}
         {onShare && (
-          <Pressable
+          <AnimatedPressable
             onPress={onShare}
             style={localStyles.viewLink}
             accessibilityRole="button"
@@ -233,7 +275,7 @@ export function SuccessView({
             
           >
             <Text style={localStyles.viewLinkText}>{t('common:buttons.share')}</Text>
-          </Pressable>
+          </AnimatedPressable>
         )}
       </View>
     </Reanimated.View>
@@ -284,7 +326,7 @@ export function UnknownOutcomeView({
         {t('publish.unknownBody')}
       </Text>
       {detail ? <Text style={localStyles.unknownDetail}>{detail}</Text> : null}
-      <PressScale
+      <AnimatedPressable
         onPress={onCheck}
         disabled={isChecking}
         style={isChecking
@@ -293,12 +335,12 @@ export function UnknownOutcomeView({
         accessibilityLabel={isChecking ? t('publish.checking') : checkLabelText}
         accessibilityHint={t('publish.checkServerHint')}
         accessibilityState={{ disabled: isChecking, busy: isChecking }}
-        scale={0.97}
+        scaleValue={0.97}
         
       >
         <AppIcon name="refresh-outline" size="sm" color="textInverse" style={{ marginRight: Space.sm }} decorative />
         <Text style={localStyles.retryBtnText}>{isChecking ? t('publish.checking') : checkLabelText}</Text>
-      </PressScale>
+      </AnimatedPressable>
     </Reanimated.View>
   );
 }
@@ -331,7 +373,10 @@ export function ConflictStateView({
   const animatedStyle = useAnimatedStyle(() => ({ opacity: opacity.value }));
 
   return (
-    <Reanimated.View style={[localStyles.centerState, animatedStyle]}>
+    <Reanimated.View
+      style={[localStyles.centerState, animatedStyle]}
+      accessibilityLiveRegion="polite"
+    >
       <View style={localStyles.errorCircle}>
         <AppIcon name="sync-outline" size="xl" color="warningText" decorative />
       </View>
@@ -340,26 +385,26 @@ export function ConflictStateView({
         {errorMessage || t('publish.conflictFallback')}
       </Text>
       <View style={localStyles.successBtnGroup}>
-        <PressScale
+        <AnimatedPressable
           onPress={onReload}
           style={localStyles.viewBtn}
           accessibilityLabel={t('publish.reloadFromServer')}
           accessibilityHint={t('publish.reloadFromServerHint')}
-          scale={0.97}
+          scaleValue={0.97}
           
         >
           <Text style={localStyles.viewBtnText}>{t('publish.reload')}</Text>
-        </PressScale>
-        <PressScale
+        </AnimatedPressable>
+        <AnimatedPressable
           onPress={onDuplicate}
           style={localStyles.createBtn}
           accessibilityLabel={t('publish.duplicateAsDraft')}
           accessibilityHint={t('publish.duplicateAsDraftHint')}
-          scale={0.97}
+          scaleValue={0.97}
           
         >
           <Text style={localStyles.createBtnText}>{t('publish.duplicate')}</Text>
-        </PressScale>
+        </AnimatedPressable>
       </View>
     </Reanimated.View>
   );
@@ -401,7 +446,10 @@ export function ScheduleFailedView({
     opacity: opacity.value }));
 
   return (
-    <Reanimated.View style={[localStyles.centerState, animatedStyle]}>
+    <Reanimated.View
+      style={[localStyles.centerState, animatedStyle]}
+      accessibilityLiveRegion="polite"
+    >
       <View style={localStyles.errorCircle}>
         <AppIcon name="time-outline" size="xl" color="dangerText" decorative />
       </View>
@@ -413,36 +461,36 @@ export function ScheduleFailedView({
         <Text style={localStyles.scheduleFailedDetail}>{scheduleError}</Text>
       ) : null}
       <View style={localStyles.successBtnGroup}>
-        <PressScale
+        <AnimatedPressable
           onPress={onRetrySchedule}
           style={localStyles.viewBtn}
           accessibilityLabel={t('publish.retryScheduling')}
           accessibilityHint={t('publish.retrySchedulingHint')}
-          scale={0.97}
+          scaleValue={0.97}
           
         >
           <Text style={localStyles.viewBtnText}>{t('publish.retrySchedule')}</Text>
-        </PressScale>
-        <PressScale
+        </AnimatedPressable>
+        <AnimatedPressable
           onPress={onPublishNow}
           style={localStyles.createBtn}
           accessibilityLabel={t('publish.publishNowInstead')}
           accessibilityHint={t('publish.publishNowInsteadHint')}
-          scale={0.97}
+          scaleValue={0.97}
           
         >
           <Text style={localStyles.createBtnText}>{t('publish.publishNow')}</Text>
-        </PressScale>
-        <PressScale
+        </AnimatedPressable>
+        <AnimatedPressable
           onPress={onBack}
           style={localStyles.scheduleFailedViewBtn}
           accessibilityLabel={t('publish.backToPublish')}
           accessibilityHint={t('publish.backToPublishHint')}
-          scale={0.97}
+          scaleValue={0.97}
           
         >
           <Text style={localStyles.scheduleFailedViewText}>{t('common:navigation.back')}</Text>
-        </PressScale>
+        </AnimatedPressable>
       </View>
     </Reanimated.View>
   );
@@ -504,31 +552,34 @@ export function ConfirmationView({
   const contentStyle = useAnimatedStyle(() => ({ opacity: contentOpacity.value }));
 
   return (
-    <Reanimated.View style={[styles.centerState, contentStyle]}>
+    <Reanimated.View
+      style={[styles.centerState, contentStyle]}
+      accessibilityLiveRegion="polite"
+    >
       <AppIcon name={icon} size="xl" color={iconColor} decorative />
       <Text style={styles.successTitle}>{title}</Text>
       <Text style={styles.centerStateText}>{body}</Text>
       <View style={styles.successBtnGroup}>
-        <PressScale
+        <AnimatedPressable
           onPress={primaryAction.onPress}
           style={styles.viewBtn}
           accessibilityLabel={primaryAction.accessibilityLabel}
           accessibilityHint={primaryAction.accessibilityHint}
-          scale={0.97}
+          scaleValue={0.97}
           
         >
           <Text style={styles.viewBtnText}>{primaryAction.label}</Text>
-        </PressScale>
-        <PressScale
+        </AnimatedPressable>
+        <AnimatedPressable
           onPress={secondaryAction.onPress}
           style={styles.createBtn}
           accessibilityLabel={secondaryAction.accessibilityLabel}
           accessibilityHint={secondaryAction.accessibilityHint}
-          scale={0.97}
+          scaleValue={0.97}
           
         >
           <Text style={styles.createBtnText}>{secondaryAction.label}</Text>
-        </PressScale>
+        </AnimatedPressable>
       </View>
     </Reanimated.View>
   );

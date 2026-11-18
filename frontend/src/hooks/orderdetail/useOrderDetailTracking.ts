@@ -7,7 +7,7 @@ import {
   parseEstimatedDeliveryDate,
   isStaleTrackingEvent,
   formatPackageSummary } from '../../utils/orderDetailLogic';
-import { t } from '../../i18n';
+import { useAppTranslation } from '../../i18n/useAppTranslation';
 import type { CommerceOrder, OrderParcelEvent } from '../../services/commerceApi';
 import type { OrderReview } from '../../services/reviewApi';
 import type { FulfilmentSnapshot } from '../../components/orders/orderCapabilities';
@@ -62,6 +62,7 @@ export function useOrderDetailTracking({
   normalisedStatus,
   isBuyer,
   openTicket }: UseOrderDetailTrackingParams): UseOrderDetailTrackingResult {
+  const { t } = useAppTranslation('orders');
   // --- Timeline ---
   const timelineEntries = useMemo(() => {
     if (!backendOrder) return [];
@@ -94,7 +95,7 @@ export function useOrderDetailTracking({
   const latestEventSummary = useMemo(() => {
     if (!latestParcelEvent) return null;
     const display = getParcelEventDisplay(latestParcelEvent);
-    const parts: string[] = [`Latest: ${display.label}`];
+    const parts: string[] = [t('tracking.latest', { label: display.label })];
     // Carrier / source
     const carrier = latestParcelEvent.provider || backendOrder?.shippingProvider;
     if (carrier) parts.push(carrier);
@@ -106,18 +107,18 @@ export function useOrderDetailTracking({
       if (diffMs < 0) {
         // future-dated event — just show absolute
       } else if (diffMs < 60 * 1000) {
-        parts.push(t('orderDetail.tracking.justNow'));
+        parts.push(t('tracking.justNow'));
       } else if (diffMs < 60 * 60 * 1000) {
-        parts.push(t('orderDetail.tracking.minutesAgo', { minutes: Math.floor(diffMs / (60 * 1000)) }));
+        parts.push(t('tracking.minutesAgo', { minutes: Math.floor(diffMs / (60 * 1000)) }));
       } else if (diffMs < 24 * 60 * 60 * 1000) {
-        parts.push(t('orderDetail.tracking.hoursAgo', { hours: Math.floor(diffMs / (60 * 60 * 1000)) }));
+        parts.push(t('tracking.hoursAgo', { hours: Math.floor(diffMs / (60 * 60 * 1000)) }));
       } else {
         const days = Math.floor(diffMs / (24 * 60 * 60 * 1000));
-        parts.push(t('orderDetail.tracking.daysAgo', { days }));
+        parts.push(t('tracking.daysAgo', { days }));
       }
     }
     return parts.join(' · ');
-  }, [latestParcelEvent, backendOrder?.shippingProvider]);
+  }, [latestParcelEvent, backendOrder?.shippingProvider, t]);
 
   // --- ETA from fulfilment snapshot ---
   const snapshot = backendOrder?.fulfilmentSnapshot ?? null;
@@ -162,8 +163,8 @@ export function useOrderDetailTracking({
       return [
         {
           id: 'carrier_not_scanned',
-          label: t('orderDetail.issue.carrierNotScanned.label'),
-          description: t('orderDetail.issue.carrierNotScanned.desc') },
+          label: t('issue.carrierNotScanned.label'),
+          description: t('issue.carrierNotScanned.desc') },
       ];
     }
 
@@ -172,8 +173,8 @@ export function useOrderDetailTracking({
       return [
         {
           id: 'delivery_delayed',
-          label: t('orderDetail.issue.deliveryDelayed.label'),
-          description: t('orderDetail.issue.deliveryDelayed.desc') },
+          label: t('issue.deliveryDelayed.label'),
+          description: t('issue.deliveryDelayed.desc') },
       ];
     }
 
@@ -182,12 +183,12 @@ export function useOrderDetailTracking({
       return [
         {
           id: 'parcel_not_found',
-          label: t('orderDetail.issue.parcelNotFound.label'),
-          description: t('orderDetail.issue.parcelNotFound.desc') },
+          label: t('issue.parcelNotFound.label'),
+          description: t('issue.parcelNotFound.desc') },
         {
           id: 'item_problem',
-          label: t('orderDetail.issue.itemProblem.label'),
-          description: t('orderDetail.issue.itemProblem.desc') },
+          label: t('issue.itemProblem.label'),
+          description: t('issue.itemProblem.desc') },
       ];
     }
 
@@ -196,13 +197,13 @@ export function useOrderDetailTracking({
       return [
         {
           id: 'track_return',
-          label: t('orderDetail.issue.trackReturn.label'),
-          description: t('orderDetail.issue.trackReturn.desc') },
+          label: t('issue.trackReturn.label'),
+          description: t('issue.trackReturn.desc') },
       ];
     }
 
     return [];
-  }, [isBuyer, normalisedStatus, parcelEvents.length, isStaleTracking]);
+  }, [isBuyer, normalisedStatus, parcelEvents.length, isStaleTracking, t]);
 
   // --- Package summary from snapshot ---
   const packageSummary = useMemo(() => {

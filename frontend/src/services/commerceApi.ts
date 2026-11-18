@@ -11,6 +11,7 @@ import type {
   OrderParcelEvent,
   OrderParcelEventsResponse,
   OrderReturnCaseSummary,
+  OrderReturnPolicySnapshot,
   OrderSaleReceipt,
   OrderSellerPolicySnapshot,
   OrderVerificationBuyerDecision,
@@ -177,6 +178,10 @@ export type CommerceOrder = Omit<OrderCheckoutPayload, 'verificationRequested'> 
 export interface ShippingQuoteItem {
   /** Same snapshot persisted with this quote and carried into its order. */
   sellerPolicySnapshot?: OrderSellerPolicySnapshot | null;
+  /** The listing's resolved return policy frozen into this quote — the
+   *  checkout trust row renders this verbatim instead of a universal
+   *  claim. Absent on quotes minted before the field existed. */
+  returnPolicy?: OrderReturnPolicySnapshot | null;
   quoteId: string | null;
   quoteHash: string | null;
   expiresAt: string | null;

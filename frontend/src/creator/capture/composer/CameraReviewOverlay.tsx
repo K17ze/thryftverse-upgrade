@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useState } from 'react';
-import { View, Text, StyleSheet, Pressable, Image, ActivityIndicator, type StyleProp, type ViewStyle } from 'react-native';
+import { View, Text, StyleSheet, Image, ActivityIndicator, type StyleProp, type ViewStyle } from 'react-native';
 import type { AnimatedStyle } from 'react-native-reanimated';
 import { LinearGradient } from 'expo-linear-gradient';
 import Reanimated from 'react-native-reanimated';
@@ -12,10 +12,11 @@ import { useHaptic } from '../../../hooks/useHaptic';
 import { AppIcon } from '../../../components/common/AppIcon';
 import { IconSize } from '../../../theme/iconTokens';
 import { Control, HitSlop } from '../../../theme/designTokens';
+import { AnimatedPressable } from '../../../components/AnimatedPressable';
 import type { CreatorEntryIntent } from '../../../navigation/types';
 import { Video, ResizeMode } from '../../../components/compat/Video';
-import { GradedReviewImage } from '../../camera/GradedReviewImage';
-import type { CameraEffectId } from '../../camera/CameraEffectBar';
+import { GradedReviewImage } from './../camera/GradedReviewImage';
+import type { CameraEffectId } from '../../core/camera/cameraEffects';
 import { styles } from '../CreatorCameraStyles';
 
 // ── Quick-review overlay ─────────────────────────────────────────────
@@ -124,8 +125,8 @@ export function CameraReviewOverlay({
           style={StyleSheet.absoluteFill}
           accessible
           accessibilityRole="image"
-          accessibilityLabel="Recorded video preview"
-          accessibilityHint="Plays the recorded clip on loop"
+          accessibilityLabel={t('camera.reviewVideoA11y')}
+          accessibilityHint={t('camera.reviewVideoHint')}
         >
           <Video
             source={{ uri }}
@@ -166,8 +167,8 @@ export function CameraReviewOverlay({
           editing inside the review overlay. */}
       {showComposerVerbs && (
         <View style={styles.reviewCaptionAnchor} pointerEvents="box-none">
-          <Pressable
-            style={({ pressed }) => [styles.reviewCaptionChip, { backgroundColor: colors.mediaOverlayScrim }, pressed && styles.reviewRetakePressed, confirmedIntent !== null && styles.reviewRetakePressed]}
+          <AnimatedPressable
+            style={[styles.reviewCaptionChip, { backgroundColor: colors.mediaOverlayScrim }]}
             onPress={() => confirmOnce('caption')}
             disabled={confirmedIntent !== null}
             accessibilityLabel={t('capture.reviewCaptionHint')}
@@ -178,13 +179,13 @@ export function CameraReviewOverlay({
             <Text style={[styles.reviewCaptionChipText, { color: colors.scrimTextPrimary }]}>
               {t('capture.reviewCaptionHint')}
             </Text>
-          </Pressable>
+          </AnimatedPressable>
         </View>
       )}
 
       {/* Retake — top-left quiet text-only button (no icon chrome). */}
-      <Pressable
-        style={({ pressed }) => [styles.reviewRetakeBtn, { top: Math.max(insets.top, 16) + 8 }, pressed && styles.reviewRetakePressed]}
+      <AnimatedPressable
+        style={[styles.reviewRetakeBtn, { top: Math.max(insets.top, 16) + 8 }]}
         onPress={onRetake}
         hitSlop={HitSlop.around(Control.hit)}
         accessibilityLabel={t('capture.reviewRetakeLabel')}
@@ -194,16 +195,17 @@ export function CameraReviewOverlay({
         <Text style={[styles.reviewRetakeText, { color: colors.scrimTextPrimary }]}>
           {t('capture.reviewRetake')}
         </Text>
-      </Pressable>
+      </AnimatedPressable>
 
       {/* Action row — Save on the left (Snap's bottom-left preview verb),
           Use/Send on the right. Visual search keeps the single Search
           primary: the photo is a query, not content to keep or publish. */}
       <View style={[styles.reviewActionRow, { paddingBottom: Math.max(insets.bottom, 16) + 16 }]}>
         {!isVisualSearch && (
-          <Pressable
-            style={({ pressed }) => [styles.reviewSaveBtn, pressed && styles.reviewRetakePressed]}
+          <AnimatedPressable
+            style={styles.reviewSaveBtn}
             onPress={handleSave}
+            hitSlop={HitSlop.around(Control.hit)}
             disabled={saving || saved}
             accessibilityLabel={saved ? t('capture.reviewSaved') : t('capture.reviewSave')}
             accessibilityHint={t('capture.reviewSaveHint')}
@@ -223,13 +225,13 @@ export function CameraReviewOverlay({
             <Text style={[styles.reviewSaveLabel, { color: colors.scrimTextPrimary }]}>
               {saved ? t('capture.reviewSaved') : t('capture.reviewSave')}
             </Text>
-          </Pressable>
+          </AnimatedPressable>
         )}
 
         {showComposerVerbs ? (
           <View style={styles.reviewActionRight}>
-            <Pressable
-              style={({ pressed }) => [styles.reviewSecondaryPill, { borderColor: colors.scrimTextPrimary }, pressed && styles.reviewPrimaryPressed, confirmedIntent !== null && styles.reviewRetakePressed]}
+            <AnimatedPressable
+              style={[styles.reviewSecondaryPill, { borderColor: colors.scrimTextPrimary }]}
               onPress={() => confirmOnce('edit')}
               disabled={confirmedIntent !== null}
               accessibilityLabel={t('capture.reviewUse')}
@@ -240,9 +242,9 @@ export function CameraReviewOverlay({
               <Text style={[styles.reviewSecondaryPillLabel, { color: colors.scrimTextPrimary }]}>
                 {t('capture.reviewUse')}
               </Text>
-            </Pressable>
-            <Pressable
-              style={({ pressed }) => [styles.reviewSendPill, { backgroundColor: colors.textPrimary }, pressed && styles.reviewPrimaryPressed, confirmedIntent !== null && styles.reviewRetakePressed]}
+            </AnimatedPressable>
+            <AnimatedPressable
+              style={[styles.reviewSendPill, { backgroundColor: colors.textPrimary }]}
               onPress={() => confirmOnce('send')}
               disabled={confirmedIntent !== null}
               accessibilityLabel={t('capture.reviewSend')}
@@ -254,11 +256,11 @@ export function CameraReviewOverlay({
                 {t('capture.reviewSend')}
               </Text>
               <AppIcon name="send" size={IconSize.sm} color="background" decorative />
-            </Pressable>
+            </AnimatedPressable>
           </View>
         ) : (
-          <Pressable
-            style={({ pressed }) => [styles.reviewPrimaryFullBtn, { flex: 1, backgroundColor: colors.textPrimary }, pressed && styles.reviewPrimaryPressed, confirmedIntent !== null && styles.reviewRetakePressed]}
+          <AnimatedPressable
+            style={[styles.reviewPrimaryFullBtn, { flex: 1, backgroundColor: colors.textPrimary }]}
             onPress={() => confirmOnce('edit')}
             disabled={confirmedIntent !== null}
             accessibilityLabel={isVisualSearch ? t('capture.reviewSearch') : t('capture.reviewUse')}
@@ -269,7 +271,7 @@ export function CameraReviewOverlay({
             <Text style={[styles.reviewPrimaryFullLabel, { color: colors.background }]}>
               {isVisualSearch ? t('capture.reviewSearch') : t('capture.reviewUse')}
             </Text>
-          </Pressable>
+          </AnimatedPressable>
         )}
       </View>
     </Reanimated.View>

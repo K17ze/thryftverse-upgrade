@@ -344,7 +344,7 @@ export function ReturnCaseClaimFacts({
                 hitSlop={HitSlop.around(IconSize.lg)}
                 style={({ pressed }) => [styles.tileRemove, pressed && styles.tilePressed]}
               >
-                <AppIcon name="close-circle" size="lg" color="dangerText" />
+                <AppIcon name="close-circle" size="lg" color="dangerText" decorative />
               </Pressable>
             ) : null;
 

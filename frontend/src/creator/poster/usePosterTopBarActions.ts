@@ -24,7 +24,7 @@
  * Pattern follows usePosterSession.ts and usePosterEffects.ts.
  */
 
-import { useCallback, useState } from 'react';
+import { useCallback, useRef, useState } from 'react';
 import type { RefObject } from 'react';
 
 import type { VideoPlayer } from 'expo-video';
@@ -32,6 +32,7 @@ import type { VideoPlayer } from 'expo-video';
 import type { NativeStackNavigationProp, RootStackParamList } from '../../navigation/types';
 import type { ToastType } from '../../context/ToastContext';
 import type { useHaptic } from '../../hooks/useHaptic';
+import { useAppTranslation } from '../../i18n/useAppTranslation';
 
 // ── Types ────────────────────────────────────────────────────────────
 
@@ -124,6 +125,7 @@ export function usePosterTopBarActions({
   setSelectedClipId,
   setSelectedOverlayId,
 }: UsePosterTopBarActionsInput): UsePosterTopBarActionsResult {
+  const { t } = useAppTranslation('creator');
   // ── Confirmation sheet state ────────────────────────────────────────
   const [confirmSheet, setConfirmSheet] = useState<ConfirmSheetState>({
     visible: false,
@@ -140,9 +142,9 @@ export function usePosterTopBarActions({
     }
     setConfirmSheet({
       visible: true,
-      title: 'Save draft?',
-      message: 'Unpublished changes.',
-      confirmLabel: 'Save draft',
+      title: t('composer.backGuard.title'),
+      message: t('composer.backGuard.message'),
+      confirmLabel: t('composer.backGuard.confirm'),
       variant: 'default',
       onConfirm: async () => {
         try {
@@ -151,16 +153,16 @@ export function usePosterTopBarActions({
         } catch {
           setConfirmSheet({
             visible: true,
-            title: 'Could not save draft',
-            message: 'Try again.',
-            confirmLabel: 'OK',
+            title: t('composer.backGuard.errorTitle'),
+            message: t('composer.backGuard.errorMessage'),
+            confirmLabel: t('common:buttons.ok'),
             variant: 'default',
             onConfirm: () => {},
           });
         }
       },
     });
-  }, [isDirty, navigation, saveDraft]);
+  }, [isDirty, navigation, saveDraft, t]);
 
   // ── Flagship Story Top Bar: Live audio mute & quick save ────────────
   const [isAudioMuted, setIsAudioMuted] = useState(false);
@@ -171,25 +173,30 @@ export function usePosterTopBarActions({
       if (videoPlayerRef.current) {
         videoPlayerRef.current.muted = next;
       }
-      show(next ? 'Audio muted' : 'Audio unmuted', 'info');
+      show(next ? t('poster.topBar.audioMuted') : t('poster.topBar.audioUnmuted'), 'info');
       return next;
     });
-  }, [haptic, show, videoPlayerRef]);
+  }, [haptic, show, videoPlayerRef, t]);
 
   const [isQuickSaving, setIsQuickSaving] = useState(false);
+  const isQuickSavingRef = useRef(false);
   const handleQuickSaveDraft = useCallback(async () => {
-    if (isQuickSaving) return;
+    // State disables the rendered control after React commits. The ref closes
+    // the same-turn window where two native press events can arrive first.
+    if (isQuickSavingRef.current) return;
+    isQuickSavingRef.current = true;
     try {
       setIsQuickSaving(true);
       haptic.medium();
       await saveDraft();
-      show('Saved to drafts', 'info');
+      show(t('poster.topBar.savedToDrafts'), 'info');
     } catch {
-      show('Could not save draft', 'error');
+      show(t('composer.backGuard.errorTitle'), 'error');
     } finally {
+      isQuickSavingRef.current = false;
       setIsQuickSaving(false);
     }
-  }, [isQuickSaving, haptic, saveDraft, show]);
+  }, [haptic, saveDraft, show, t]);
 
   // ── Undo / Redo with transient selection reset ──────────────────────
   // Reset transient timeline selection: after an undo the selected

@@ -10,7 +10,7 @@ import { Space, GlyphShadow, Radius } from '../../theme/designTokens';
 import { TypographyV2 } from '../../theme/typography.v2';
 import { SupportedCurrencyCode } from '../../constants/currencies';
 import { CurrencyDisplayMode } from '../../utils/currency';
-import { isVideoUri, getCategoryFocalPoint } from '../../utils/media';
+import { findListingMediaRecord, isVideoUri, getCategoryFocalPoint } from '../../utils/media';
 import { useAppTranslation } from '../../i18n/useAppTranslation';
 import type { ListingApiItem } from '../../services/listingsApi';
 
@@ -60,10 +60,13 @@ const ProfileShopTile = React.memo(function ProfileShopTile({
   // owner ClosetGridItem).
   const imageUri = item.images?.[0] ?? item.imageUrl ?? '';
   const hasImage = imageUri.length > 0;
-  const coverIsVideo = isVideoUri(imageUri);
-  const primaryMedia = (item.media ?? []).find(
-    (m) => m.uri === imageUri || m.url === imageUri,
-  ) ?? (item.media ?? []).find((m) => m.kind === 'image') ?? null;
+  const primaryMedia = findListingMediaRecord(item.media, imageUri);
+  const coverIsVideo = primaryMedia ? primaryMedia.kind === 'video' : isVideoUri(imageUri);
+  const coverUri = coverIsVideo ? (primaryMedia?.poster ?? imageUri) : imageUri;
+  // A record's kind describes the source URI. A verified video poster is
+  // itself an image; when no poster exists, preserve the source kind so an
+  // opaque canonical video URL still reaches the video renderer.
+  const coverMediaKind = coverIsVideo && !primaryMedia?.poster ? 'video' : 'image';
   const isFeatured = item.featured === true;
   const priceText = formatPrice(item.priceGbp, 'GBP', { displayMode: 'fiat' });
   // Media-only mosaic means the price is not visible — it belongs in the
@@ -92,7 +95,8 @@ const ProfileShopTile = React.memo(function ProfileShopTile({
       >
         {hasImage ? (
           <CachedImage
-            uri={coverIsVideo ? (primaryMedia?.poster ?? imageUri) : imageUri}
+            uri={coverUri}
+            mediaKind={coverMediaKind}
             style={styles.gridImage}
             containerStyle={{ width: '100%', height: '100%' }}
             contentFit="cover"

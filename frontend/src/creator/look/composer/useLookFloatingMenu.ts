@@ -11,9 +11,10 @@
 
 import { useEffect, useMemo, useState } from 'react';
 import { Space } from '../../../theme/designTokens';
+import { useAppTranslation } from '../../../i18n/useAppTranslation';
 import type { CreatorLayer } from '../../core/projectStore/composition';
-import { LAYER_MENU_BAR_HEIGHT, type LayerFloatingMenuAction } from '../../surfaces/LayerFloatingMenu';
-import type { CreatorContextValue } from '../../studio/CreatorContext';
+import { LAYER_MENU_BAR_HEIGHT, type LayerFloatingMenuAction } from '../../controls/LayerFloatingMenu';
+import type { CreatorContextValue } from '../../core/session/CreatorContext';
 import type { LookComposerStateResult } from './useLookComposerState';
 import type { HapticApi } from './useLookMultiSelectActions';
 
@@ -47,6 +48,7 @@ export function useLookFloatingMenu({
     toggleLayerLock,
     removeLayer,
   } = creator;
+  const { t } = useAppTranslation('creator');
 
   // ── Floating z-order / context menu for the selected layer ─────────
   // Appears above the selected layer's top edge. Provides quick access
@@ -85,21 +87,21 @@ export function useLookFloatingMenu({
       {
         id: 'front',
         icon: 'arrow-up-outline',
-        label: 'Bring to front',
+        label: t('look.floatingMenu.bringToFront'),
         disabled: selectedLayer?.locked,
         onPress: () => { reorderLayer(selectedLayerId, 'front'); haptic.light(); },
       },
       {
         id: 'back',
         icon: 'arrow-down-outline',
-        label: 'Send to back',
+        label: t('look.floatingMenu.sendToBack'),
         disabled: selectedLayer?.locked,
         onPress: () => { reorderLayer(selectedLayerId, 'back'); haptic.light(); },
       },
       {
         id: 'duplicate',
         icon: 'copy-outline',
-        label: 'Duplicate',
+        label: t('look.floatingMenu.duplicate'),
         onPress: () => { duplicateLayer(selectedLayerId); haptic.light(); },
       },
     ];
@@ -107,19 +109,19 @@ export function useLookFloatingMenu({
       actions.push({
         id: 'lock',
         icon: selectedLayer.locked ? 'lock-open-outline' : 'lock-closed-outline',
-        label: selectedLayer.locked ? 'Unlock' : 'Lock',
+        label: selectedLayer.locked ? t('look.floatingMenu.unlock') : t('look.floatingMenu.lock'),
         onPress: () => { toggleLayerLock?.(selectedLayerId); haptic.light(); },
       });
     }
     actions.push({
       id: 'delete',
       icon: 'trash-outline',
-      label: 'Delete',
+      label: t('look.floatingMenu.delete'),
       onPress: () => { removeLayer(selectedLayerId); haptic.medium(); },
       destructive: true,
     });
     return actions;
-  }, [selectedLayerId, selectedLayer, reorderLayer, duplicateLayer, removeLayer, haptic, toggleLayerLock]);
+  }, [selectedLayerId, selectedLayer, reorderLayer, duplicateLayer, removeLayer, haptic, toggleLayerLock, t]);
 
   return {
     floatingMenuVisible,

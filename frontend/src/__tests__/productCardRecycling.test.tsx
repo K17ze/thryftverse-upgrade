@@ -4,6 +4,9 @@ import { describe, expect, it, vi } from 'vitest';
 import { LIGHT_COLORS } from '../constants/colors';
 import type { Listing } from '../domain';
 import type { ListingMediaRecord } from '../contracts/listingMedia';
+import { resolveServerListingMediaAspectRatio } from '../utils/listingMediaGeometry';
+import { toHomeDiscoveryItemVM } from '../presentation/homeDiscoveryViewModel';
+import { assembleDiscoveryFeed } from '../utils/discoveryFeedAssembly';
 
 const { measureCover } = vi.hoisted(() => ({ measureCover: vi.fn() }));
 vi.mock('../utils/measuredMediaRatio', () => ({ useMeasuredMediaRatio: () => null, recordMeasuredMediaRatio: measureCover }));
@@ -47,6 +50,129 @@ const listing = (id: string, image: string): Listing => ({
 const onPress = vi.fn();
 
 describe('ProductCard recycled media', () => {
+  it('does not borrow another image’s derivatives, placeholder or geometry for an unmatched cover', async () => {
+    const otherImage: ListingMediaRecord = {
+      id: 'other', uri: 'other.jpg', url: 'other.jpg', kind: 'image', sortOrder: 1,
+      width: 1200, height: 800, focalPoint: { x: 0.1, y: 0.2 },
+      poster: null, posterVerifiedAt: null, blurhash: 'other-hash', lqip: 'other-preview',
+      derivatives: [{ variant: 'jpeg_400', url: 'other-400.jpg', width: 400, height: 267, format: 'jpeg', contentType: 'image/jpeg' }],
+    };
+    const item = { ...listing('a', 'cover.jpg'), media: [otherImage], mediaAspectRatio: 1.5, mediaWidth: 1200, mediaHeight: 800 };
+    expect(resolveServerListingMediaAspectRatio(item)).toBeNull();
+    const home = toHomeDiscoveryItemVM(item, { isSaved: false, currency: 'GBP' });
+    expect(home.media.uri).toBe('cover.jpg');
+    expect(home.media.derivatives).toBeUndefined();
+    expect(home.media.blurhash).toBeUndefined();
+    expect(home.media.lqip).toBeUndefined();
+    expect(home.media.focalPoint).not.toEqual(otherImage.focalPoint);
+    expect(home.aspectRatio).toBeCloseTo(4 / 3);
+    for (const element of [
+      <ProductCard key="card" item={item} onPress={onPress} />,
+      <ProductDiscoveryTile key="tile" item={item} downscaleWidth={180} onPress={onPress} />,
+    ]) {
+      let tree!: TestRenderer.ReactTestRenderer;
+      await act(async () => { tree = TestRenderer.create(element); });
+      const image = tree.root.findByType('CardImage' as React.ElementType);
+      expect(image.props.uri).toBe('cover.jpg');
+      expect(image.props.derivatives).toBeUndefined();
+      expect(image.props.blurhash).toBeUndefined();
+      expect(image.props.previewUri).toBeUndefined();
+      expect(image.props.focalPoint).not.toEqual(otherImage.focalPoint);
+      await act(async () => tree.unmount());
+    }
+  });
+
+  it('uses the matching cover record even when a different image appears first', () => {
+    const item = { ...listing('a', 'cover.jpg'), media: [
+      { kind: 'image', uri: 'other.jpg', width: 1200, height: 800 },
+      { kind: 'image', uri: 'canonical.jpg', url: 'cover.jpg', width: 600, height: 800 },
+    ] };
+    expect(resolveServerListingMediaAspectRatio(item)).toBe(0.75);
+  });
+
+  it('uses the first real still when a video has an opaque URL', async () => {
+    const record = (uri: string, kind: 'image' | 'video', width: number, height: number): ListingMediaRecord => ({
+      id: uri, uri, url: uri, kind, sortOrder: 0, width, height, focalPoint: null,
+      poster: null, posterVerifiedAt: null, blurhash: null, lqip: null, derivatives: [],
+    });
+    const video = record('opaque-video', 'video', 1600, 900);
+    const still = record('still.jpg', 'image', 600, 800);
+    const item = { ...listing('a', video.uri), images: ['', video.uri, still.uri], media: [video, still] };
+    expect(resolveServerListingMediaAspectRatio(item)).toBe(0.75);
+    expect(assembleDiscoveryFeed([item], 2)[0]).toMatchObject({ mediaUri: 'still.jpg', aspectRatio: 0.75 });
+    let tree!: TestRenderer.ReactTestRenderer;
+    await act(async () => { tree = TestRenderer.create(<ProductDiscoveryTile item={item} downscaleWidth={180} onPress={onPress} />); });
+    expect(tree.root.findByType('CardImage' as React.ElementType).props.uri).toBe('still.jpg');
+    await act(async () => tree.unmount());
+
+    const videoOnly = { ...item, images: [video.uri], media: [video] };
+    await act(async () => { tree = TestRenderer.create(<ProductDiscoveryTile item={videoOnly} downscaleWidth={180} onPress={onPress} />); });
+    expect(tree.root.findAllByType('CardImage' as React.ElementType)).toHaveLength(0);
+    await act(async () => tree.unmount());
+  });
+
+  it('reserves geometry for the displayed still instead of the first video', () => {
+    const record = (uri: string, kind: 'image' | 'video', width: number | null, height: number | null): ListingMediaRecord => ({
+      id: uri, uri, url: uri, kind, sortOrder: 0, width, height, focalPoint: null,
+      poster: null, posterVerifiedAt: null, blurhash: null, lqip: null, derivatives: [],
+    });
+    const video = record('video-source', 'video', 1600, 900);
+    const still = record('still.jpg', 'image', 600, 800);
+    const item = { ...listing('a', video.uri), images: [video.uri, still.uri], media: [video, still],
+      mediaAspectRatio: 1600 / 900, mediaWidth: 1600, mediaHeight: 900 };
+    expect(resolveServerListingMediaAspectRatio(item)).toBe(0.75);
+    expect(assembleDiscoveryFeed([item], 2)[0]).toMatchObject({ mediaUri: still.uri, aspectRatio: 0.75 });
+    expect(toHomeDiscoveryItemVM(item, { isSaved: false, currency: 'GBP' }).aspectRatio).toBeCloseTo(900 / 1600);
+    expect(resolveServerListingMediaAspectRatio({ ...item, media: [video, { ...still, width: null, height: null }] })).toBeNull();
+  });
+
+  it('honours an explicit image kind even when the URI resembles a video', async () => {
+    const still: ListingMediaRecord = {
+      id: 'still', uri: 'cover.mp4', url: 'cover.mp4', kind: 'image', sortOrder: 0,
+      width: 600, height: 800, focalPoint: null, poster: null, posterVerifiedAt: null,
+      blurhash: null, lqip: null, derivatives: [],
+    };
+    const item = { ...listing('a', still.uri), media: [still] };
+    expect(assembleDiscoveryFeed([item], 2)[0]).toMatchObject({ mediaUri: still.uri, aspectRatio: 0.75 });
+    let tree!: TestRenderer.ReactTestRenderer;
+    await act(async () => { tree = TestRenderer.create(<ProductDiscoveryTile item={item} downscaleWidth={180} onPress={onPress} />); });
+    const image = tree.root.findByType('CardImage' as React.ElementType);
+    expect(image.props.uri).toBe(still.uri);
+    expect(image.props.mediaKind).toBe('image');
+    await act(async () => tree.unmount());
+  });
+
+  it('prefers a canonical cover URI over another record’s conflicting alias', async () => {
+    const record = (id: string, uri: string, url: string, kind: 'image' | 'video', width: number, height: number): ListingMediaRecord => ({
+      id, uri, url, kind, width, height, sortOrder: 0, focalPoint: null, poster: null,
+      posterVerifiedAt: null, blurhash: null, lqip: null, derivatives: [],
+    });
+    const video = record('video', 'opaque-video', 'cover.jpg', 'video', 1600, 900);
+    const still = record('still', 'cover.jpg', 'another-alias.jpg', 'image', 600, 800);
+    const item = { ...listing('a', still.uri), media: [video, still], mediaAspectRatio: 1600 / 900 };
+    expect(resolveServerListingMediaAspectRatio(item)).toBe(0.75);
+    expect(assembleDiscoveryFeed([item], 2)[0]).toMatchObject({ mediaUri: still.uri, aspectRatio: 0.75 });
+    let tree!: TestRenderer.ReactTestRenderer;
+    await act(async () => { tree = TestRenderer.create(<ProductDiscoveryTile item={item} downscaleWidth={180} onPress={onPress} />); });
+    expect(tree.root.findByType('CardImage' as React.ElementType).props.mediaKind).toBe('image');
+    await act(async () => tree.unmount());
+  });
+
+  it('keeps the full product card’s video source for a video-only listing', async () => {
+    const item = { ...listing('a', 'opaque-video'), media: [{
+      id: 'video', uri: 'opaque-video', url: 'opaque-video', kind: 'video', sortOrder: 0,
+      width: 600, height: 800, focalPoint: null, poster: null, posterVerifiedAt: null, blurhash: null, lqip: null,
+      derivatives: [{ variant: 'jpeg_400', url: 'poster.jpg', width: 400, height: 533, format: 'jpeg', contentType: 'image/jpeg' }],
+    } as ListingMediaRecord] };
+    let tree!: TestRenderer.ReactTestRenderer;
+    await act(async () => { tree = TestRenderer.create(<ProductCard item={item} onPress={onPress} />); });
+    const image = tree.root.findByType('CardImage' as React.ElementType);
+    expect(image.props.uri).toBe('opaque-video');
+    expect(image.props.mediaKind).toBe('video');
+    expect(image.props.derivatives).toBeUndefined();
+    await act(async () => tree.unmount());
+  });
+
   it('inspects actual photos in discovery, retains open/preview and resets the recycled pager', async () => {
     const open = vi.fn(); const preview = vi.fn(); const save = vi.fn();
     const item = { ...listing('a', 'cover.jpg'), images: ['cover.jpg', 'back.jpg', 'cover.jpg', 'clip.mp4'] };

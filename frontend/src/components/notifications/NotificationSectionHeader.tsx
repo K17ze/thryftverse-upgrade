@@ -32,7 +32,8 @@ function NotificationSectionHeaderBase({
     <View style={[styles.sectionHeaderRow, isAttention && styles.sectionHeaderRowAttention]}>
       {isAttention ? (
         <View style={styles.sectionAttentionLeading}>
-          <AppIcon name="alert-circle" size="xs" color="dangerText" />
+          {/* Decorative: the section title next to it names the attention group. */}
+          <AppIcon name="alert-circle" size="xs" color="dangerText" decorative />
           <Text style={[styles.sectionTitle, styles.sectionTitleAttention]}>{sectionTitle}</Text>
         </View>
       ) : (

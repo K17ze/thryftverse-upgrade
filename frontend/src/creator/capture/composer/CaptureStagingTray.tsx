@@ -1,6 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { View, Text, Pressable, Image, ScrollView, StyleSheet } from 'react-native';
+import { View, Text, Image, ScrollView, StyleSheet } from 'react-native';
 import { AppIcon } from '../../../components/common/AppIcon';
+import { AnimatedPressable } from '../../../components/AnimatedPressable';
 import { useAppTheme } from '../../../theme/ThemeContext';
 import { useAppTranslation } from '../../../i18n/useAppTranslation';
 import { HitSlop, Radius, Space } from '../../../theme/designTokens';
@@ -78,7 +79,7 @@ export function CaptureStagingTray({ captures, top, onRemoveCapture, onDone }: C
           const armed = cap.id === armedId;
           return (
             <View key={cap.id} style={styles.stagingThumbWrap}>
-              <Pressable
+              <AnimatedPressable
                 onPress={() => setSelectedId(nextTraySelection(armedId, cap.id))}
                 hitSlop={HitSlop.around(IconSize.micro)}
                 accessibilityLabel={t('capture.stagingFrame', { index: i + 1, count: captures.length })}
@@ -104,11 +105,11 @@ export function CaptureStagingTray({ captures, top, onRemoveCapture, onDone }: C
                 <View style={[styles.stagingOrderBadge, { backgroundColor: colors.mediaOverlayScrim }]}>
                   <Text style={[styles.stagingOrderText, { color: colors.scrimTextPrimary }]}>{i + 1}</Text>
                 </View>
-              </Pressable>
+              </AnimatedPressable>
               {/* Remove — Snap's onRemoveSegment: a separate deliberate
                   action on the armed segment, not the thumb tap itself. */}
               {armed && (
-                <Pressable
+                <AnimatedPressable
                   style={[localStyles.stagingRemoveBadge, { backgroundColor: colors.danger }]}
                   onPress={() => onRemoveCapture(cap.id)}
                   hitSlop={HitSlop.around(IconSize.xs)}
@@ -117,15 +118,15 @@ export function CaptureStagingTray({ captures, top, onRemoveCapture, onDone }: C
                   accessibilityRole="button"
                 >
                   <AppIcon concept="close" size="micro" color="scrimTextPrimary" decorative />
-                </Pressable>
+                </AnimatedPressable>
               )}
             </View>
           );
         })}
         {/* Done button — finish multi-capture and enter the editor
             with the full batch. */}
-        <Pressable
-          style={({ pressed }) => [styles.stagingDoneBtn, { backgroundColor: colors.scrimTextTertiary }, pressed && styles.btnPressed]}
+        <AnimatedPressable
+          style={[styles.stagingDoneBtn, { backgroundColor: colors.scrimTextTertiary }]}
           onPress={onDone}
           hitSlop={HitSlop.around(IconSize.micro)}
           accessibilityLabel={t('capture.stagingDoneA11y', { count: captures.length })}
@@ -134,7 +135,7 @@ export function CaptureStagingTray({ captures, top, onRemoveCapture, onDone }: C
         >
           <AppIcon concept="check" size="micro" color="scrimTextPrimary" decorative />
           <Text style={[styles.stagingDoneText, { color: colors.scrimTextPrimary }]}>{t('capture.stagingDone', { count: captures.length })}</Text>
-        </Pressable>
+        </AnimatedPressable>
       </ScrollView>
     </View>
   );

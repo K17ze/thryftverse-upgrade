@@ -16,6 +16,7 @@ import { Meta, Headline } from './Text';
 import { Control, HitSlop, LetterSpacing, Radius, Space } from '../../theme/designTokens'
 import { TypographyV2 } from '../../theme/typography.v2';
 import { useAppTheme } from '../../theme/ThemeContext';
+import { useAppTranslation } from '../../i18n/useAppTranslation';
 import {
   sanitizeDecimalInput,
   convertDisplayToGbpAmount,
@@ -36,6 +37,7 @@ import {
   mapApiErrorToTransactionError,
   formatGbpEquivalent,
   isSheetStateStale,
+  transactionErrorText,
   type BidSheetStage,
   type TransactionError } from '../../utils/transactionSheetLogic';
 import { parseApiError } from '../../lib/apiClient';
@@ -105,6 +107,7 @@ export function PreBidSheet({
   onWithdrawPreBid,
   onRefreshDetail }: PreBidSheetProps) {
   const { colors } = useAppTheme();
+  const { t } = useAppTranslation('commerce');
   const themed = {
     textPrimary: colors.textPrimary,
     textSecondary: colors.textSecondary,
@@ -215,6 +218,7 @@ export function PreBidSheet({
           : auction.effectiveState === 'cancelled'
             ? 'This auction has been cancelled.'
             : 'This auction has ended. Pre-bids are closed.',
+        messageKey: auction.effectiveState === 'live' ? 'preBidWentLive' : auction.effectiveState === 'cancelled' ? 'auctionBeenCancelled' : 'preBidEnded',
         canRetry: false,
         transactionPossible: false,
         isAmbiguous: false });
@@ -252,7 +256,7 @@ export function PreBidSheet({
         gbp: null,
         error: {
           kind: 'invalid_amount',
-          message: 'Enter a maximum bid.',
+          message: 'Enter a maximum bid.', messageKey: 'enterMaxBid',
           canRetry: true,
           transactionPossible: true,
           isAmbiguous: false } };
@@ -263,7 +267,7 @@ export function PreBidSheet({
         gbp: null,
         error: {
           kind: 'invalid_amount',
-          message: 'Couldn\'t convert maximum bid to this currency.',
+          message: 'Couldn\'t convert maximum bid to this currency.', messageKey: 'convertMaxBid',
           canRetry: true,
           transactionPossible: true,
           isAmbiguous: false } };
@@ -273,7 +277,7 @@ export function PreBidSheet({
         gbp: null,
         error: {
           kind: 'invalid_amount',
-          message: 'Maximum bid must be at least your pre-bid amount.',
+          message: 'Maximum bid must be at least your pre-bid amount.', messageKey: 'maxBidBelowPreBid',
           canRetry: true,
           transactionPossible: true,
           isAmbiguous: false } };
@@ -283,7 +287,7 @@ export function PreBidSheet({
         gbp: null,
         error: {
           kind: 'below_minimum',
-          message: 'Maximum bid is below the opening minimum.',
+          message: 'Maximum bid is below the opening minimum.', messageKey: 'maxBidBelowOpening',
           canRetry: true,
           transactionPossible: true,
           isAmbiguous: false } };
@@ -303,7 +307,7 @@ export function PreBidSheet({
       if (!snapshot) {
         setError({
           kind: 'network_failure',
-          message: 'Unable to verify current auction state. Check your connection and try again.',
+          message: 'Unable to verify current auction state. Check your connection and try again.', messageKey: 'verifyState',
           canRetry: true,
           transactionPossible: true,
           isAmbiguous: true });
@@ -354,7 +358,7 @@ export function PreBidSheet({
       if (!snapshot) {
         setError({
           kind: 'network_failure',
-          message: 'Unable to verify current auction state. Check your connection and try again.',
+          message: 'Unable to verify current auction state. Check your connection and try again.', messageKey: 'verifyState',
           canRetry: true,
           transactionPossible: true,
           isAmbiguous: true });
@@ -410,10 +414,10 @@ export function PreBidSheet({
       // Bid-placed compound haptic — committed pre-bid only.
       HapticPatterns.bidPlaced();
     } catch (err) {
-      const parsed = parseApiError(err, 'Unable to place pre-bid');
+      const parsed = parseApiError(err, t('preBidSheet.errors.placeFallback'));
       const txError = mapApiErrorToTransactionError(
         err,
-        'Unable to place pre-bid',
+        t('preBidSheet.errors.placeFallback'),
         parsed.code,
         parsed.status,
         parsed.message,
@@ -427,6 +431,7 @@ export function PreBidSheet({
       // which isn't offered until the lot opens. Keep the wire's truth.
       if (txError.kind === 'buy_now_review_required') {
         txError.message = 'Your pre-bid meets or exceeds the Buy Now price — Buy Now becomes available when the auction opens.';
+        txError.messageKey = 'preBidBuyNowReview';
         txError.transactionPossible = false;
         txError.canRetry = false;
       }
@@ -494,10 +499,10 @@ export function PreBidSheet({
       setStage('success');
       haptics.success();
     } catch (err) {
-      const parsed = parseApiError(err, 'Unable to withdraw pre-bid');
+      const parsed = parseApiError(err, t('preBidSheet.errors.withdrawFallback'));
       const txError = mapApiErrorToTransactionError(
         err,
-        'Unable to withdraw pre-bid',
+        t('preBidSheet.errors.withdrawFallback'),
         parsed.code,
         parsed.status,
         parsed.message,
@@ -558,7 +563,7 @@ export function PreBidSheet({
             />
           ) : (
             <View style={styles.itemThumbPlaceholder}>
-              <AppIcon name="image-outline" size={IconSize.md} color={themed.textMuted} />
+              <AppIcon name="image-outline" size={IconSize.md} color={themed.textMuted} decorative />
             </View>
           )}
           <View style={styles.itemHeaderText}>
@@ -574,18 +579,18 @@ export function PreBidSheet({
           <View style={styles.stageContent}>
             <View style={styles.bidContextStack}>
               <View style={styles.bidContextRow}>
-                <Text style={styles.bidContextLabel}>Bidding opens</Text>
+                <Text style={styles.bidContextLabel}>{t('preBidSheet.context.biddingOpens')}</Text>
                 <Text style={styles.bidContextValueSecondary}>{auction.countdownText}</Text>
               </View>
               <View style={styles.bidContextRow}>
-                <Text style={styles.bidContextLabel}>Minimum pre-bid</Text>
+                <Text style={styles.bidContextLabel}>{t('preBidSheet.context.minimumPreBid')}</Text>
                 <Text style={styles.bidContextValue}>{formatFromFiat(currentMinimum, 'GBP')}</Text>
               </View>
               {auction.preBidCount > 0 && (
                 <View style={styles.bidContextRow}>
-                  <Text style={styles.bidContextLabel}>Pre-bids placed</Text>
+                  <Text style={styles.bidContextLabel}>{t('preBidSheet.context.preBidsPlaced')}</Text>
                   <Text style={styles.bidContextValueSecondary}>
-                    {auction.preBidCount} {auction.preBidCount === 1 ? 'pre-bid' : 'pre-bids'}
+                    {auction.preBidCount} {t('preBidSheet.context.preBidWord', { count: auction.preBidCount })}
                   </Text>
                 </View>
               )}
@@ -597,13 +602,13 @@ export function PreBidSheet({
               <View style={styles.ownPreBidRow}>
                 <View style={styles.ownPreBidTextWrap}>
                   <Text style={[styles.ownPreBidTitle, { color: themed.textPrimary }]}>
-                    Your pre-bid · {formatFromFiat(ownPreBid.amountGbp, 'GBP')}
+                    {t('preBidSheet.entry.ownPreBid', { amount: formatFromFiat(ownPreBid.amountGbp, 'GBP') })}
                     {ownPreBid.maxBidGbp != null
-                      ? ` · max ${formatFromFiat(ownPreBid.maxBidGbp, 'GBP')}`
+                      ? ` ${t('preBidSheet.entry.ownPreBidMax', { amount: formatFromFiat(ownPreBid.maxBidGbp, 'GBP') })}`
                       : ''}
                   </Text>
                   <Text style={[styles.ownPreBidMeta, { color: themed.textMuted }]}>
-                    Enters the book when bidding opens
+                    {t('preBidSheet.entry.ownPreBidMeta')}
                   </Text>
                 </View>
                 <Pressable
@@ -611,15 +616,15 @@ export function PreBidSheet({
                   disabled={isPreflighting || isSubmitting}
                   hitSlop={HitSlop.around(IconSize.compact)}
                   accessibilityRole="button"
-                  accessibilityLabel="Withdraw your pre-bid"
+                  accessibilityLabel={t('preBidSheet.entry.withdrawA11y')}
                 >
-                  <Text style={[styles.withdrawText, { color: themed.danger }]}>Withdraw</Text>
+                  <Text style={[styles.withdrawText, { color: themed.danger }]}>{t('preBidSheet.entry.withdraw')}</Text>
                 </Pressable>
               </View>
             ) : null}
 
             <Text style={styles.entryHeading}>
-              {ownPreBid ? 'RAISE YOUR PRE-BID' : 'PLACE A PRE-BID'}
+              {ownPreBid ? t('preBidSheet.entry.raiseHeading') : t('preBidSheet.entry.placeHeading')}
             </Text>
 
             <View style={styles.amountContainer}>
@@ -629,8 +634,8 @@ export function PreBidSheet({
                 onChangeText={handleInputChange}
                 keyboardType="decimal-pad"
                 placeholder="0.00"
-                accessibilityLabel="Pre-bid amount"
-                accessibilityHint={`Enter your pre-bid in ${currencyCode}`}
+                accessibilityLabel={t('preBidSheet.entry.amountA11y')}
+                accessibilityHint={t('preBidSheet.entry.amountHint', { currency: currencyCode })}
                 containerStyle={styles.amountInput}
                 autoFocus
               />
@@ -660,7 +665,7 @@ export function PreBidSheet({
 
             {/* Proxy ceiling — armed when the pre-bid folds at go-live */}
             <View style={styles.proxyToggleRow}>
-              <Text style={styles.proxyToggleLabel}>Set maximum bid</Text>
+              <Text style={styles.proxyToggleLabel}>{t('preBidSheet.entry.proxyLabel')}</Text>
               <Switch
                 value={proxyEnabled}
                 onValueChange={(v) => {
@@ -672,7 +677,7 @@ export function PreBidSheet({
                 disabled={isPreflighting || isSubmitting}
                 trackColor={{ false: themed.border, true: themed.brand }}
                 ios_backgroundColor={themed.border}
-                accessibilityLabel="Arm a maximum bid for when the auction opens"
+                accessibilityLabel={t('preBidSheet.entry.proxyA11y')}
                 accessibilityRole="switch"
               />
             </View>
@@ -686,8 +691,8 @@ export function PreBidSheet({
                     onChangeText={handleMaxBidChange}
                     keyboardType="decimal-pad"
                     placeholder="0.00"
-                    accessibilityLabel="Maximum bid amount"
-                    accessibilityHint={`Enter your maximum bid in ${currencyCode}`}
+                    accessibilityLabel={t('preBidSheet.entry.maxBidA11y')}
+                    accessibilityHint={t('preBidSheet.entry.maxBidHint', { currency: currencyCode })}
                     containerStyle={styles.amountInput}
                   />
                 </View>
@@ -704,12 +709,13 @@ export function PreBidSheet({
               return (
                 <View style={[styles.confidenceRow, { backgroundColor: meetsFloor ? themed.successSubtle : themed.dangerSubtle }]}>
                   <AppIcon
+                    decorative
                     name={meetsFloor ? 'checkmark-circle-outline' : 'alert-circle-outline'}
                     size={IconSize.xs}
                     color={meetsFloor ? themed.success : themed.danger}
                   />
                   <Text style={[styles.confidenceText, { color: meetsFloor ? themed.success : themed.danger }]}>
-                    {meetsFloor ? 'This pre-bid clears the opening minimum' : 'Below the opening minimum — raise your pre-bid'}
+                    {meetsFloor ? t('preBidSheet.entry.clearsMinimum') : t('preBidSheet.entry.belowMinimum')}
                   </Text>
                 </View>
               );
@@ -722,7 +728,7 @@ export function PreBidSheet({
                 accessibilityLiveRegion="polite"
               >
                 <AppIcon name="alert-circle-outline" size={IconSize.xs} color={themed.danger} accessible={false} />
-                <Text style={styles.errorText}>{error.message}</Text>
+                <Text style={styles.errorText}>{transactionErrorText(t, error)}</Text>
               </View>
             )}
 
@@ -732,18 +738,18 @@ export function PreBidSheet({
               variant="primary"
               size="md"
               align="center"
-              title={isPreflighting ? 'Checking...' : 'Review pre-bid'}
+              title={isPreflighting ? t('preBidSheet.entry.checking') : t('preBidSheet.entry.reviewCta')}
               disabled={isPreflighting || isSubmitting}
-              accessibilityLabel="Review your pre-bid"
+              accessibilityLabel={t('preBidSheet.entry.reviewA11y')}
             />
             <Pressable
               style={styles.dismissLink}
               onPress={handleDismiss}
               hitSlop={HitSlop.around(IconSize.xs)}
               accessibilityRole="button"
-              accessibilityLabel="Cancel pre-bid"
+              accessibilityLabel={t('preBidSheet.entry.cancelA11y')}
             >
-              <Text style={styles.dismissLinkText}>Cancel</Text>
+              <Text style={styles.dismissLinkText}>{t('preBidSheet.entry.cancel')}</Text>
             </Pressable>
           </View>
         )}
@@ -751,7 +757,7 @@ export function PreBidSheet({
         {/* ── Review stage ── */}
         {stage === 'review' && (
           <View style={styles.stageContent}>
-            <Text style={styles.reviewHeading}>CONFIRM YOUR PRE-BID</Text>
+            <Text style={styles.reviewHeading}>{t('preBidSheet.review.heading')}</Text>
 
             <View style={styles.reviewAmountBlock}>
               <Text style={styles.reviewAmountValue} numberOfLines={1} accessibilityLabel={`${currencyCode} ${bidInput}`}>
@@ -767,21 +773,21 @@ export function PreBidSheet({
 
             <View style={styles.reviewReceipt}>
               <View style={styles.reviewReceiptRow}>
-                <Text style={styles.reviewReceiptLabel}>Opening minimum</Text>
+                <Text style={styles.reviewReceiptLabel}>{t('preBidSheet.review.openingMinimum')}</Text>
                 <Text style={styles.reviewReceiptValue}>{formatFromFiat(currentMinimum, 'GBP')}</Text>
               </View>
               {proxyEnabled && maxBidGbp != null && (
                 <View style={styles.reviewReceiptRow}>
-                  <Text style={styles.reviewReceiptLabel}>Maximum bid</Text>
+                  <Text style={styles.reviewReceiptLabel}>{t('preBidSheet.review.maximumBid')}</Text>
                   <Text style={styles.reviewReceiptValue}>{formatFromFiat(maxBidGbp, 'GBP')}</Text>
                 </View>
               )}
               <View style={styles.reviewReceiptRow}>
-                <Text style={styles.reviewReceiptLabel}>Bidding opens</Text>
+                <Text style={styles.reviewReceiptLabel}>{t('preBidSheet.context.biddingOpens')}</Text>
                 <Text style={styles.reviewReceiptValue}>{auction.countdownText}</Text>
               </View>
               <View style={styles.reviewReceiptRow}>
-                <Text style={styles.reviewReceiptLabel}>Seller</Text>
+                <Text style={styles.reviewReceiptLabel}>{t('preBidSheet.review.seller')}</Text>
                 <Text style={styles.reviewReceiptValue}>{auction.sellerName}</Text>
               </View>
             </View>
@@ -791,21 +797,21 @@ export function PreBidSheet({
                 own terms block. */}
             <View style={styles.commitmentBlock}>
               <View style={styles.commitmentRow}>
-                <AppIcon name="information-circle-outline" size={IconSize.xs} color={themed.textSecondary} />
+                <AppIcon name="information-circle-outline" size={IconSize.xs} color={themed.textSecondary} decorative />
                 <Text style={styles.commitmentText}>
-                  Your pre-bid enters the book in order when bidding opens.
+                  {t('preBidSheet.review.commitmentOrder')}
                 </Text>
               </View>
               <View style={styles.commitmentRow}>
-                <AppIcon name="time-outline" size={IconSize.xs} color={themed.textSecondary} />
+                <AppIcon name="time-outline" size={IconSize.xs} color={themed.textSecondary} decorative />
                 <Text style={styles.commitmentText}>
-                  Withdraw it any time before the auction goes live.
+                  {t('preBidSheet.review.commitmentWithdraw')}
                 </Text>
               </View>
               <View style={styles.commitmentRow}>
-                <AppIcon name="lock-closed-outline" size={IconSize.xs} color={themed.textSecondary} />
+                <AppIcon name="lock-closed-outline" size={IconSize.xs} color={themed.textSecondary} decorative />
                 <Text style={styles.commitmentText}>
-                  Once live it follows the same retraction rules as any bid.
+                  {t('preBidSheet.review.commitmentRules')}
                 </Text>
               </View>
             </View>
@@ -817,7 +823,7 @@ export function PreBidSheet({
                 accessibilityLiveRegion="polite"
               >
                 <AppIcon name="alert-circle-outline" size={IconSize.xs} color={themed.danger} accessible={false} />
-                <Text style={styles.errorText}>{error.message}</Text>
+                <Text style={styles.errorText}>{transactionErrorText(t, error)}</Text>
               </View>
             )}
 
@@ -827,18 +833,18 @@ export function PreBidSheet({
               variant="primary"
               size="md"
               align="center"
-              title={isPreflighting ? 'Checking...' : 'Confirm pre-bid'}
+              title={isPreflighting ? t('preBidSheet.review.checking') : t('preBidSheet.review.confirmCta')}
               disabled={isPreflighting || isSubmitting}
-              accessibilityLabel="Confirm and submit your pre-bid"
+              accessibilityLabel={t('preBidSheet.review.confirmA11y')}
             />
             <Pressable
               style={styles.dismissLink}
               onPress={handleEditFromReview}
               hitSlop={HitSlop.around(IconSize.xs)}
               accessibilityRole="button"
-              accessibilityLabel="Edit your pre-bid"
+              accessibilityLabel={t('preBidSheet.review.editA11y')}
             >
-              <Text style={styles.dismissLinkText}>Edit pre-bid</Text>
+              <Text style={styles.dismissLinkText}>{t('preBidSheet.review.editLabel')}</Text>
             </Pressable>
           </View>
         )}
@@ -852,8 +858,8 @@ export function PreBidSheet({
           <View style={styles.centerStage}>
             <FlagshipState
               variant="loading"
-              title={pendingAction === 'withdraw' ? 'Withdrawing your pre-bid...' : 'Submitting your pre-bid...'}
-              subtitle="This may take a moment."
+              title={pendingAction === 'withdraw' ? t('preBidSheet.states.withdrawing') : t('preBidSheet.states.submitting')}
+              subtitle={t('preBidSheet.states.moment')}
             />
           </View>
         )}
@@ -866,8 +872,8 @@ export function PreBidSheet({
           <View style={styles.centerStage}>
             <FlagshipState
               variant="loading"
-              title="Checking your pre-bid..."
-              subtitle="We lost connection while placing your pre-bid. We are checking whether it went through. Please do not submit another."
+              title={t('preBidSheet.states.checkingTitle')}
+              subtitle={t('preBidSheet.states.checkingSubtitle')}
             />
           </View>
         )}
@@ -876,17 +882,17 @@ export function PreBidSheet({
         {stage === 'success' && (
           <View style={styles.centerStage}>
             <View style={styles.successIcon}>
-              <AppIcon name="checkmark-circle" size={IconSize.display} color={themed.success} />
+              <AppIcon name="checkmark-circle" size={IconSize.display} color={themed.success} decorative />
             </View>
             <Text style={styles.successTitle}>
               {pendingAction === 'withdraw'
-                ? 'Pre-bid withdrawn'
-                : replaced ? 'Pre-bid raised' : 'Pre-bid placed'}
+                ? t('preBidSheet.success.withdrawn')
+                : replaced ? t('preBidSheet.success.raised') : t('preBidSheet.success.placed')}
             </Text>
             <Text style={styles.successDetail}>
               {pendingAction === 'withdraw'
-                ? 'Your pre-bid was withdrawn before the auction opened'
-                : `Your pre-bid of ${formatFromFiat(gbpAmount ?? 0, 'GBP')} enters the book when bidding opens`}
+                ? t('preBidSheet.success.withdrawDetail')
+                : t('preBidSheet.success.placedDetail', { amount: formatFromFiat(gbpAmount ?? 0, 'GBP') })}
             </Text>
             <AppButton
               style={styles.doneBtn}
@@ -894,8 +900,8 @@ export function PreBidSheet({
               variant="primary"
               size="md"
               align="center"
-              title="Done"
-              accessibilityLabel="Close pre-bid confirmation"
+              title={t('preBidSheet.success.done')}
+              accessibilityLabel={t('preBidSheet.success.doneA11y')}
             />
           </View>
         )}
@@ -904,9 +910,9 @@ export function PreBidSheet({
         {stage === 'error' && error && (
           <View style={styles.stageContent}>
             <View style={styles.errorIconSmall}>
-              <AppIcon name="alert-circle-outline" size={IconSize.lg} color={themed.danger} />
+              <AppIcon name="alert-circle-outline" size={IconSize.lg} color={themed.danger} decorative />
             </View>
-            <Text style={styles.errorTitle}>{error.message}</Text>
+            <Text style={styles.errorTitle}>{transactionErrorText(t, error)}</Text>
             <View style={styles.actions}>
               {error.canRetry && (
                 <AppButton
@@ -915,8 +921,8 @@ export function PreBidSheet({
                   variant="primary"
                   size="md"
                   align="center"
-                  title="Try again"
-                  accessibilityLabel="Retry pre-bid"
+                  title={t('preBidSheet.error.tryAgain')}
+                  accessibilityLabel={t('preBidSheet.error.retryA11y')}
                 />
               )}
               <AppButton
@@ -925,8 +931,8 @@ export function PreBidSheet({
                 variant="secondary"
                 size="md"
                 align="center"
-                title="Close"
-                accessibilityLabel="Close pre-bid sheet"
+                title={t('preBidSheet.error.close')}
+                accessibilityLabel={t('preBidSheet.error.closeA11y')}
               />
             </View>
           </View>

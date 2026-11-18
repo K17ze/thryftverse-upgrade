@@ -31,6 +31,9 @@ vi.mock('react-native-reanimated', () => ({
   useSharedValue: (v: unknown) => ({ value: v }),
   useAnimatedStyle: (fn: () => unknown) => fn(),
   useAnimatedProps: (fn: () => unknown) => fn(),
+  // AnimatedPressable cancels its press animations in its unmount cleanup; without this the
+  // teardown of every tile threw.
+  cancelAnimation: (_value: unknown) => {},
   withSpring: (v: unknown) => v,
   withTiming: (v: unknown) => v,
   withSequence: (...args: unknown[]) => args[args.length - 1],
@@ -66,17 +69,26 @@ import {
   lensStripLeft,
   LENS_STRIP_GAP,
 } from './CameraLensStrip';
-import { CAMERA_EFFECTS, type CameraEffectId } from '../../camera/CameraEffectBar';
-import { SHUTTER_SIZE } from '../../camera/ShutterButton';
+import { CAMERA_EFFECTS } from './../camera/CameraEffectBar';
+import type { CameraEffectId } from '../../core/camera/cameraEffects';
+import { SHUTTER_SIZE } from './../camera/ShutterButton';
+import { AccessibilityPreferencesProvider } from '../../../context/AccessibilityPreferencesContext';
 
 function render(activeEffect: CameraEffectId) {
   let tree!: TestRenderer.ReactTestRenderer;
   act(() => {
     tree = TestRenderer.create(
-      <CameraLensStrip
-        activeEffect={activeEffect}
-        onSelectEffect={() => {}}
-      />,
+      // The tiles are AnimatedPressable controls: the press primitive reads the app's
+      // accessibility preferences for reduced motion, exactly as `App.tsx` supplies them to
+      // every screen. Rendering the strip bare threw instead of measuring it, so the strip is
+      // mounted inside the provider it actually runs under (the same treatment
+      // `creator/look/composer/__tests__/LookOverflowMenu.test.tsx` gives its rows).
+      <AccessibilityPreferencesProvider>
+        <CameraLensStrip
+          activeEffect={activeEffect}
+          onSelectEffect={() => {}}
+        />
+      </AccessibilityPreferencesProvider>,
     );
   });
   return tree;

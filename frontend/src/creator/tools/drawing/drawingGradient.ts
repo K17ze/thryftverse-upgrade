@@ -18,8 +18,10 @@ export type DrawingGradientMode = 'spectrum' | 'bright' | 'grayscale';
 
 export interface DrawingGradientBar {
   mode: DrawingGradientMode;
-  /** Accessibility label for the strip. */
-  label: string;
+  /** i18n key for the strip name (display + a11y frame). */
+  labelKey: string;
+  /** i18n key for the lowercase strip name used mid-sentence in hints. */
+  labelLowerKey: string;
   /** Color stops in bar order — fed to LinearGradient and to the picker. */
   stops: string[];
 }
@@ -28,19 +30,22 @@ export interface DrawingGradientBar {
 export const DRAWING_GRADIENT_BARS: readonly DrawingGradientBar[] = [
   {
     mode: 'spectrum',
-    label: 'Spectrum',
+    labelKey: 'drawing.gradientSpectrum',
+    labelLowerKey: 'drawing.gradientSpectrumLower',
     // Matches the hue slider's ramp — saturated hues, red → violet → red.
     stops: ['#ff0000', '#ffff00', '#00ff00', '#00ffff', '#0000ff', '#ff00ff', '#ff0000'],
   },
   {
     mode: 'bright',
-    label: 'Bright',
+    labelKey: 'drawing.gradientBright',
+    labelLowerKey: 'drawing.gradientBrightLower',
     // White head bleeding into the vivid ramp — the light tonal family.
     stops: ['#ffffff', '#ffe600', '#00ff85', '#00cfff', '#7a5cff', '#ff5ce1', '#ff3b30'],
   },
   {
     mode: 'grayscale',
-    label: 'Grayscale',
+    labelKey: 'drawing.gradientGrayscale',
+    labelLowerKey: 'drawing.gradientGrayscaleLower',
     stops: ['#000000', '#ffffff'],
   },
 ];

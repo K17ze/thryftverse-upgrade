@@ -38,6 +38,19 @@ export function createStyles(colors: ThemeColors) {
     fontFamily: Typography.family.semibold,
     fontSize: TypographyV2.screenTitle.size,
     color: colors.textPrimary },
+  searchInput: {
+    flex: 1,
+    minWidth: 0,
+    marginLeft: Space.md,
+    fontFamily: Typography.family.regular,
+    fontSize: TypographyV2.body.size,
+    color: colors.textPrimary,
+    paddingVertical: Space.xs },
+  headerActionBtn: {
+    width: Control.hit,
+    height: Control.hit,
+    justifyContent: 'center',
+    alignItems: 'center' },
   // ── Folder tab bar ──
   folderTabBar: {
     flexDirection: 'row',
@@ -49,48 +62,66 @@ export function createStyles(colors: ThemeColors) {
     paddingHorizontal: Space.md,
     paddingVertical: Space.xs },
   listContent: {
-    padding: Space.md },
-  // ── Draft row ──
-  draftRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: Space.md,
-    paddingVertical: Space.sm,
-    borderBottomWidth: StyleSheet.hairlineWidth,
-    borderBottomColor: colors.border },
-  draftRowPressed: {
-    opacity: 0.85 },
-  draftThumb: {
+    paddingTop: Space.md,
+    paddingHorizontal: Space.xs,
+    paddingBottom: Space.md },
+  // ── Draft grid tile ──
+  draftCard: {
+    // Column gutter — pairs with listContent's Space.xs edge padding so
+    // media wells align with the folder tabs and keep a 16px gap.
+    marginHorizontal: Space.xs,
+    marginBottom: Space.md },
+  draftMediaWell: {
     borderRadius: Radius.md,
     overflow: 'hidden',
-    backgroundColor: colors.surfaceAlt },
-  draftIcon: {
-    borderRadius: Radius.md,
+    alignItems: 'center',
+    justifyContent: 'center' },
+  draftBadge: {
+    position: 'absolute',
+    left: Space.xs,
+    bottom: Space.xs,
+    width: 22,
+    height: 22,
+    borderRadius: Radius.full,
+    backgroundColor: 'rgba(0,0,0,0.6)',
+    alignItems: 'center',
+    justifyContent: 'center' },
+  selectionCheck: {
+    position: 'absolute',
+    top: Space.xs,
+    left: Space.xs,
+    width: 24,
+    height: 24,
+    borderRadius: 12,
+    alignItems: 'center',
+    justifyContent: 'center' },
+  draftMoreBtn: {
+    position: 'absolute',
+    top: 0,
+    right: 0,
+    width: Control.hit,
+    height: Control.hit,
+    alignItems: 'flex-end',
+    justifyContent: 'flex-start' },
+  draftMoreChrome: {
+    width: 30,
+    height: 30,
+    borderRadius: 15,
+    alignItems: 'center',
     justifyContent: 'center',
-    alignItems: 'center' },
-  draftInfo: {
-    flex: 1,
+    marginTop: Space.xs,
+    marginRight: Space.xs },
+  draftCardMeta: {
+    paddingTop: Space.xs,
     gap: Space.xxs },
-  draftTitle: {
+  draftCardTitle: {
     fontFamily: Typography.family.semibold,
     fontSize: TypographyV2.bodyStrong.size,
     color: colors.textPrimary },
-  draftMetaRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: Space.xs },
-  draftMeta: {
+  draftCardSub: {
     fontFamily: Typography.family.regular,
     fontSize: TypographyV2.meta.size,
     color: colors.textSecondary },
-  actionBtn: {
-    width: Control.hit,
-    height: Control.hit,
-    justifyContent: 'center',
-    alignItems: 'center',
-    borderRadius: Radius.sm },
-  actionBtnPressed: {
-    opacity: 0.6 },
   // ── Empty state ──
   emptyState: {
     alignItems: 'center',

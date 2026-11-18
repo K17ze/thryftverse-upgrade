@@ -33,9 +33,17 @@
 import type { HybridObject } from 'react-native-nitro-modules';
 
 // ── Speed curve (type-only import — erased at runtime) ──────────────
-// Imported from the app's creator domain so the native contract shares the
-// exact same SpeedCurve shape the editor uses for variable speed ramping.
-import type { SpeedCurve } from '../../../src/creator/poster/speedcurves/SpeedCurveTypes';
+// The shape comes from the shared media contract in the sibling module
+// (`thryft-media-export/src/speedCurve.ts`), which is the same record the creator
+// document validates (`SpeedCurveSchema` in `core/projectStore/composition/layers.ts`)
+// and the same one the backend mirrors. Until 2026-11-10 (wave 20) this line
+// pointed at `src/creator/poster/speedcurves/SpeedCurveTypes.ts` — a native export
+// contract depending on a Poster feature, and the only import from
+// `frontend/modules/**` into `frontend/src/**` anywhere in the tree; wave 21 removed
+// that upward edge by pointing it at its own tree. Whether a Nitro ABI should reach
+// outside its own package at all is a packaging question still open, recorded in
+// docs/audits/2026-11-10-full-reference-parity/10-editor-creator-reference-anatomy.md.
+import type { SpeedCurve } from '../../thryft-media-export/src/speedCurve';
 
 // ── Overlays ────────────────────────────────────────────────────────
 

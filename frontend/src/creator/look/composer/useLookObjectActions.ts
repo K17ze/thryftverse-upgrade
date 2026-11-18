@@ -8,7 +8,7 @@
 import { useCallback } from 'react';
 import type { CreatorLayer } from '../../core/projectStore/composition';
 import { LAYER_TYPE_TO_PICKER_MODE } from '../../shared/layerEditModes';
-import type { CreatorContextValue } from '../../studio/CreatorContext';
+import type { CreatorContextValue } from '../../core/session/CreatorContext';
 import type { LookComposerStateResult } from './useLookComposerState';
 import type { HapticApi } from './useLookMultiSelectActions';
 

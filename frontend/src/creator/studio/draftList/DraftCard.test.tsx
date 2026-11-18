@@ -6,18 +6,20 @@ import '../../../i18n/i18n';
 import { Ionicons } from '@expo/vector-icons';
 import { DraftCard } from './DraftCard';
 import { DraftActionSheet } from './DraftListOverlays';
-import { CreatorCanvas } from '../CreatorCanvas';
-import { SwipeableRow } from '../../../components/SwipeableRow';
+import { CreatorCanvas } from '../../canvas/CreatorCanvas';
 import { createEmptyDocument } from '../../core/projectStore/composition';
 import { LIGHT_COLORS } from '../../../constants/colors';
 import { createStyles } from './draftListStyles';
 
-vi.mock('../CreatorCanvas', () => ({ CreatorCanvas: () => null }));
-vi.mock('../../../components/SwipeableRow', () => ({ SwipeableRow: ({ children }: { children: React.ReactNode }) => <>{children}</> }));
+vi.mock('../../canvas/CreatorCanvas', () => ({ CreatorCanvas: () => null }));
 vi.mock('../../../components/sheets/ActionSheet', () => ({ ActionSheet: ({ children }: { children: React.ReactNode }) => <>{children}</> }));
 // DraftCard receives colors as props and renders outside a ThemeProvider in
 // this suite; AppIcon resolves its own theme through useAppTheme, so the hook
 // is stubbed to the same LIGHT_COLORS the suite passes around.
+// The card's press primitive reads the app accessibility preferences through
+// `useReducedMotion`; this suite measures preview geometry and action
+// reachability, so the preference is stubbed to the reduced branch.
+vi.mock('../../../hooks/useReducedMotion', () => ({ useReducedMotion: () => true }));
 vi.mock('../../../theme/ThemeContext', async (importOriginal) => {
   const { LIGHT_COLORS } = await import('../../../constants/colors');
   return {
@@ -29,27 +31,62 @@ let tree: TestRenderer.ReactTestRenderer;
 afterEach(() => { act(() => tree?.unmount()); });
 const item = { id: 'draft', title: 'My composition', type: 'look' as const, updatedAt: '2026-10-25T00:00:00Z' };
 const colors = LIGHT_COLORS;
+const CARD_WIDTH = 160;
 
-it.each([9 / 16, 0.8, 1, 16 / 9])('preserves authored aspect %s in the preview and keeps actions reachable', ratio => {
+function renderCard(overrides: Partial<React.ComponentProps<typeof DraftCard>> = {}) {
+  const props: React.ComponentProps<typeof DraftCard> = {
+    item,
+    doc: undefined,
+    colors,
+    styles: createStyles(colors),
+    cardWidth: CARD_WIDTH,
+    selected: false,
+    selectionMode: false,
+    onPress: vi.fn(),
+    onLongPress: vi.fn(),
+    onMore: vi.fn(),
+    ...overrides,
+  };
+  act(() => { tree = TestRenderer.create(<DraftCard {...props} />); });
+  return props;
+}
+
+it.each([9 / 16, 0.8, 1, 16 / 9])('preserves authored aspect %s in the draft preview', ratio => {
   const doc = createEmptyDocument('look');
   doc.canvas.aspectRatio = ratio;
-  const open = vi.fn(), more = vi.fn(), remove = vi.fn();
-  act(() => { tree = TestRenderer.create(<DraftCard item={item} doc={doc} colors={colors} styles={createStyles(colors)} reduceMotion onPress={open} onMore={more} onSwipeDelete={remove} />); });
+  const props = renderCard({ doc });
   const canvas = tree.root.findByType(CreatorCanvas);
+  expect(canvas.props.canvasWidth).toBeCloseTo(Math.min(CARD_WIDTH, CARD_WIDTH * ratio));
+  expect(canvas.props.canvasHeight).toBeLessThanOrEqual(CARD_WIDTH);
   expect(canvas.props.canvasWidth / canvas.props.canvasHeight).toBeCloseTo(ratio);
-  expect(canvas.props.canvasWidth).toBeLessThanOrEqual(72);
-  expect(canvas.props.canvasHeight).toBeLessThanOrEqual(88);
   expect(canvas.props.interactionEnabled).toBe(false);
-  const control = tree.root.findAll(node => typeof node.type === 'string' && node.props.accessibilityLabel === 'More actions for My composition')[0];
-  act(() => { control.props.onPress(); tree.root.findByType(SwipeableRow).props.onPress(); tree.root.findByType(SwipeableRow).props.rightAction.onPress(); });
-  expect(more).toHaveBeenCalledOnce();
-  expect(open).toHaveBeenCalledOnce();
-  expect(remove).toHaveBeenCalledOnce();
+
+  const open = tree.root.find(node => node.props.accessibilityLabel === 'Open draft My composition');
+  act(() => { open.props.onPress(); });
+  expect(props.onPress).toHaveBeenCalledOnce();
+  act(() => { open.props.onLongPress(); });
+  expect(props.onLongPress).toHaveBeenCalledOnce();
+
+  const more = tree.root.find(node => node.props.accessibilityLabel === 'More actions for My composition');
+  act(() => { more.props.onPress(); });
+  expect(props.onMore).toHaveBeenCalledOnce();
+});
+
+it('renders selection chrome and relabels the tile while selecting', () => {
+  const props = renderCard({ selectionMode: true, selected: true });
+  const tile = tree.root.find(node => node.props.accessibilityLabel === 'Deselect draft My composition');
+  expect(tile.props.accessibilityState.selected).toBe(true);
+  // Check glyph present; overflow affordance hidden in selection mode.
+  const icons = tree.root.findAllByType(Ionicons).map(node => node.props.name);
+  expect(icons).toContain('checkmark');
+  expect(tree.root.findAll(node => node.props.accessibilityLabel === 'More actions for My composition')).toHaveLength(0);
+  act(() => { tile.props.onPress(); });
+  expect(props.onPress).toHaveBeenCalledOnce();
 });
 
 it('badges a quarantined draft with a warning glyph instead of the type icon', () => {
   const quarantined = { ...item, quarantinedAt: '2026-10-26T00:00:00Z', quarantineReason: 'unreadable-payload' };
-  act(() => { tree = TestRenderer.create(<DraftCard item={quarantined} doc={null} colors={colors} styles={createStyles(colors)} reduceMotion onPress={vi.fn()} onMore={vi.fn()} onSwipeDelete={vi.fn()} />); });
+  renderCard({ item: quarantined, doc: null });
   const icons = tree.root.findAllByType(Ionicons).map(node => node.props.name);
   expect(icons).toContain('warning-outline');
   expect(icons).not.toContain('shirt-outline');

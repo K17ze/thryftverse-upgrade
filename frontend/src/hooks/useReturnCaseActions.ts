@@ -21,6 +21,7 @@
  */
 
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { useAppTranslation } from '../i18n/useAppTranslation';
 import { parseApiError } from '../lib/apiClient';
 import {
   acceptReturnRemedy,
@@ -57,6 +58,7 @@ export interface UseReturnCaseActionsResult {
 export function useReturnCaseActions(
   options: UseReturnCaseActionsOptions = {},
 ): UseReturnCaseActionsResult {
+  const { t } = useAppTranslation('orders');
   const [isSubmitting, setIsSubmitting] = useState(false);
   const isMountedRef = useRef(true);
   // The guard a disabled control cannot be trusted to provide on its own: two
@@ -81,7 +83,7 @@ export function useReturnCaseActions(
     action: ReturnCaseAction,
   ): Promise<ReturnCaseActionOutcome> => {
     if (inFlightRef.current) {
-      return { ok: false, message: 'Already sending — one action at a time.' };
+      return { ok: false, message: t('returnCase.outcome.busy') };
     }
 
     inFlightRef.current = true;
@@ -94,7 +96,9 @@ export function useReturnCaseActions(
             decision: action.decision,
             reason: action.reason,
           });
-          message = action.decision === 'approved' ? 'Return approved.' : 'Return declined.';
+          message = action.decision === 'approved'
+            ? t('returnCase.outcome.decisionApproved')
+            : t('returnCase.outcome.decisionDeclined');
           break;
         case 'reverse_shipment': {
           const shipment = await provideReturnShipment(returnCaseId, {
@@ -106,22 +110,22 @@ export function useReturnCaseActions(
           // a call that changed nothing is submitted from it just as easily. What
           // the record says it took is what the reader is told.
           message = shipment.decision === 'correct'
-            ? 'Return tracking corrected.'
+            ? t('returnCase.outcome.trackingCorrected')
             : shipment.decision === 'unchanged'
-              ? 'That is already the tracking on this return.'
-              : 'Return tracking added.';
+              ? t('returnCase.outcome.trackingUnchanged')
+              : t('returnCase.outcome.trackingAdded');
           break;
         }
         case 'receipt':
           await confirmReturnReceipt(returnCaseId);
-          message = 'Return marked as received.';
+          message = t('returnCase.outcome.markedReceived');
           break;
         case 'inspection':
           await recordReturnInspection(returnCaseId, {
             notes: action.notes,
             condition: action.condition,
           });
-          message = 'Inspection recorded.';
+          message = t('returnCase.outcome.inspectionRecorded');
           break;
         case 'remedy':
           await proposeReturnRemedy(returnCaseId, {
@@ -129,26 +133,26 @@ export function useReturnCaseActions(
             amountGbp: action.amountGbp,
             notes: action.notes,
           });
-          message = 'Remedy proposed to the buyer.';
+          message = t('returnCase.outcome.remedyProposed');
           break;
         case 'remedy_accept':
           await acceptReturnRemedy(returnCaseId);
-          message = 'Remedy accepted.';
+          message = t('returnCase.outcome.remedyAccepted');
           break;
         case 'remedy_reject':
           await rejectReturnRemedy(returnCaseId, action.reason);
-          message = 'Declined — Thryft will review this case.';
+          message = t('returnCase.outcome.remedyDeclinedReview');
           break;
         case 'appeal':
           await appealReturnCase(returnCaseId, action.reason);
-          message = 'Appeal submitted — Thryft will review this case.';
+          message = t('returnCase.outcome.appealSubmitted');
           break;
         case 'withdraw':
           // The buyer ending their own request. On success the case is closed and
           // the seller has been told; on refusal the server's own wording is what
           // shows.
           await withdrawReturnCase(returnCaseId, action.reason, action.note);
-          message = 'Return withdrawn. The seller has been told.';
+          message = t('returnCase.outcome.withdrawn');
           break;
         case 'evidence': {
           // Verified upload URLs only — the file picker's own states gate what a
@@ -157,7 +161,7 @@ export function useReturnCaseActions(
           // one thing it is true to state. The state the case ends in is the server's
           // answer, which the caller re-reads.
           await submitReturnEvidence(returnCaseId, action.urls);
-          message = 'Evidence added to this return.';
+          message = t('returnCase.outcome.evidenceAdded');
           break;
         }
         case 'evidence-remove': {
@@ -167,7 +171,7 @@ export function useReturnCaseActions(
           // there: the route leaves the case's state and its other attachments where
           // they were, so claiming anything more would be a claim this call did not earn.
           await removeReturnCaseEvidence(returnCaseId, action.evidenceId);
-          message = 'That attachment is no longer on this return.';
+          message = t('returnCase.outcome.evidenceRemoved');
           break;
         }
         case 'evidence-request': {
@@ -177,7 +181,7 @@ export function useReturnCaseActions(
           // claims no more than the notice the transition emits with it, which is the same basis
           // the withdrawal line above already speaks from.
           await requestReturnCaseEvidence(returnCaseId, action.note);
-          message = 'The buyer has been asked for more evidence on this return.';
+          message = t('returnCase.outcome.evidenceRequested');
           break;
         }
       }
@@ -190,7 +194,7 @@ export function useReturnCaseActions(
       inFlightRef.current = false;
       if (isMountedRef.current) setIsSubmitting(false);
     }
-  }, []);
+  }, [t]);
 
   return { run, isSubmitting };
 }

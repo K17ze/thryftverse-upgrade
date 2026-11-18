@@ -60,9 +60,9 @@ export function AuctionSellerActions(props: Props) {
           accessibilityState={{ disabled: action.disabled, busy: action.disabled }}
           style={({ pressed }) => [styles.row, { borderTopColor: colors.borderSubtle, opacity: pressed || action.disabled ? 0.6 : 1 }]}
         >
-          <AppIcon name={action.icon} size={IconGrammar.standard} color={action.destructive ? colors.dangerText : colors.textSecondary} />
+          <AppIcon name={action.icon} size={IconGrammar.standard} color={action.destructive ? colors.dangerText : colors.textSecondary} decorative />
           <Text style={[styles.label, { color: action.destructive ? colors.dangerText : colors.textPrimary }]}>{action.label}</Text>
-          {!action.destructive ? <AppIcon name="chevron-forward" size={IconSize.sm} color="textMuted" /> : null}
+          {!action.destructive ? <AppIcon name="chevron-forward" size={IconSize.sm} color="textMuted" decorative /> : null}
         </Pressable>
       ))}
       <View style={{ height: Space.md }} />

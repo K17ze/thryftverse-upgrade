@@ -425,13 +425,40 @@ Luxury in ThryftVerse comes first from photography, composition, typography, int
 
 ### Implementation status
 
-Most luxury tokens in the YAML front matter remain **proposed** and are not implemented in `ThemeContext.tsx`. Three of them — `antiqueGold`, `bronze` and `bronzeSubtle` — are already exposed at runtime but marked `@deprecated`: existing consumers are legacy, and no new uses may be added. Before any production component uses the remaining proposed keys:
+Most luxury tokens in the YAML front matter remain **proposed** and are not implemented in `ThemeContext.tsx`. Three of them — `antiqueGold`, `bronze` and `bronzeSubtle` — are already exposed at runtime, but their use is **sealed**: existing consumers are legacy and must not be extended, and that claim is measured (see below) rather than asserted. Before any production component uses the remaining proposed keys:
 
 1. add every required key to `ThemeColors`;
 2. define both `LIGHT_COLORS` and `DARK_COLORS` values;
 3. update theme tests and design-token linting;
 4. migrate one focused surface at a time;
 5. visually validate light/dark mode.
+
+**Sealed legacy scope — enforced 2026-11-14 (closes `GAP-STD-02`).** "Existing
+consumers are legacy, no new uses may be added" was written in three places — the
+palette contract, the palette source, the `ThemeColors` interface — while eight
+production surfaces consumed the accent daily and nothing counted them. The
+contradiction is resolved in the direction this document already decided
+(`target-premium-tokens`: legacy consumers "must not be extended"), not by deleting
+the roles, which would restyle every consumer from a comment. Consumption is a
+**closed measured set**: `paletteRoleContract.test.ts` registers every product file
+that reaches a sealed role, each entry naming what the accent carries there — the
+funded syndicate pool states, the fourth rung of the condition scale, the info-variant
+toast identity, an analytics peak-hour highlight, celebration particles, creator
+layer-kind identity, a settings toggle icon — and a walk test fails on an unnamed
+consumer or on a registered consumer that has gone. The register may only shrink; the
+entries annotated with a migration stance are the order a render-backed pass moves
+surfaces to the role layer, and a new use is only representable as a swap. Two
+boundaries the same pass wrote down: **content colour is not a theme consumer** —
+persisted document defaults, picker swatch values, template payloads and demo poster
+data hold their own hex by design (the canvas finishes are gated on their own terms
+by `creatorFinishPaletteContract`, which keeps the warm accents out of grounds) — and
+the **icon role layer routes nothing to a sealed accent**, now guarded by its own
+test, because an icon role would be a new consumer wearing a different name. One real
+shrink landed with the enforcement: the in-app notification banner declared
+`antiqueGold` as an accent its type configuration could never select; that dead type
+member is removed, making the accent's representable scope one narrower. What remains
+open is the half a render owns: migrating individual registered surfaces to the role
+layer, weakest claim first — a device-backed pass, not a rename from a comment.
 
 ### Accessible roles
 
@@ -995,6 +1022,39 @@ These specs define the exact token-level details that separate a functional comp
 - Max one premium badge cluster per row.
 - No solid antique-gold fill with white text unless contrast has been measured and passed. Use `luxuryOnAccent` for text on gold fills.
 
+### Inline status banner micro spec
+
+Added 2026-11-13 (wave 33), from the design-system inventory comparison and this repository's own feature-local banner audit (`.flagship/reports/wave33-reference-engine-and-component-anatomy.md`, GAP-CMP-04).
+
+- **One component.** `AppInlineBanner` in `components/ui`. Feature-local banner files (`ChatSafetyBanner`, `CheckoutPartialDataBanner`, `CommerceDetailOfflineBanner`, …) become consumers that supply copy and an action, never container geometry, severity colour or icon choice. A new hand-drawn status strip outside the primitive is a gate violation, not a style.
+- **Named severity variants, exactly five:** `info · success · warning · error · recommendation`. A banner draws no other severity treatment; severity is never carried by a local colour value. (The reference system names precisely these five variants, as one component, distinct from its named transient `toast` and blocking `modal_alert` families — the same three-mechanism split this document already keeps between toast, sheet and inline copy.)
+- **Composition:** hairline outline in the severity role colour, no fill-and-border-and-shadow stack, no card-in-card. Leading glyph 20pt (14–18pt in dense inline rows) from the owning icon family; title `Type.body` ≤2 lines with truncation-safe expansion; optional single recovery action via `AppButton` secondary/ghost. Icon-only banners do not exist; colour never carries severity alone.
+- **Placement:** in the content flow at the head of the affected section, or as the section's blocked-state content. Never fixed chrome; never two banners for one cause. Transient news is a toast, blocking news is a sheet or state screen, persistent state is a banner — one mechanism per state.
+- **Truthfulness:** renders only from an evidenced cause (backend row, or a locally-true fact like offline). Dismiss is present only where dismissal is recorded or the state is session-local; a banner that reappears on next focus without a recorded dismissal is a lie of the §11 kind.
+- **Targets:** action buttons follow the 44pt rule; a dismiss control is a transparent 44pt target with an accessible label.
+
+Implemented 2026-11-14 (wave 35). `AppInlineBanner` exists in `components/ui` and the five severities are its closed enum; a banner with no copy returns null, and every render is gated on an evidenced cause. Reading the shipped surfaces before extracting them taught the family a composition fact the inventory could not supply, and it is now the binding claim:
+
+- **Three placement grammars are canonical, not one.** `edge` — the chat strip: neutral `surfaceAlt` fill, bottom hairline only, quiet ink, severity in glyph and title. `ruled` — the extraction status row: no fill, top and bottom hairlines, body text always quiet, severity carried by the glyph alone. `inset` — the status card: `Radius.md` full hairline severity outline, severity-derived fill. The spec's no-fill-and-border-and-shadow stack holds in all three. A new status surface picks one of these grammars or carries a named exemption; a fourth grammar is not allowed.
+- **The ownership boundary is enforced in code, not by convention.** Severity colour, the severity-default glyphs, each grammar's icon band, the line budgets, the action kinds (`link` inline text, `button` compact outlined box, `whole` banner tap), and the announcement behaviour (`role="alert"`, polite live region, `maxFontSizeMultiplier`) are owned by the primitive. Consumers supply copy, the evidenced cause, and subject glyphs — and pass no colour.
+- **Dismiss was not added, because no surface in this family records a dismissal.** All seven consumer files render from a current cause (offline flag, freshness state, extraction outcome row, moderation row) and disappear when the cause does; that is the truthful reading of the clause above. The 44pt dismiss control remains available for whichever surface first records one.
+- **An exemption is only valid as a statement of what a surface draws that the banner grammar does not own.** The gate's `feature-local-banner-geometry` rule flags every component-local severity-pair declaration outside the primitive and the register; every registered file carries its reason (a checkout stage panel, a reconciliation panel, held-money trust cards, an advisory portfolio block). The register is where those design judgements live — it is not an exemption list you add names to silently.
+- **Two clauses of this spec remain restyle paths, not extraction facts.** The 20pt glyph band and the `AppButton` action shape describe surfaces this family does not have yet; extraction transcribed the shipped 14–18pt bands (what the dense-inline-rows clause covers) and the three shipped action grammars, with a per-grammar glyph band and type table as the single lever a render-backed pass changes. Four micro-normalizations the extraction made (checkout vertical padding, checkout border width, the CoOwn title-to-detail gap and line count) are flagged for that same device pass.
+
+All nine files the wave-33 audit named now import the primitive or keep a documented site exemption — the two non-importers are a countdown-bar surface keeping countdown-bar geometry and a status orchestrator that composes consumers and owns no geometry of its own. The consumer list, the register, and the acceptance evidence (tsc 0, the 23-test family test, gate at P1 0 with the rule live) are recorded in the wave-35 ledger entry. Status: `IMPLEMENTED — NATIVE VALIDATION PENDING`.
+
+### Trust-mark glyph size micro spec
+
+Added 2026-11-15 (wave 36), from the reference vector-drawable sweep `.flagship/scripts/reference-vector-weights.mjs` and this product's own glyph geometry. The finding and its measurements are in the wave-36 ledger entry and the wave-36 audit section.
+
+- **A trust mark is not a metadata glyph.** `verified` and `protection` assert a status about something the user is being asked to believe; timestamps, counters and chip affordances do not. The charter's 14-18pt metadata band therefore does not apply to them, and the 20-24pt band is where they belong when the surface has room for them.
+- **Never drawn below 16pt.** `ICON_STATUS_MIN_SIZE` is the floor, named in `theme/iconTokens.ts` and enforced by `AppIcon` for the nouns `HOUSE_STATUS_NOUNS` names, whichever size vocabulary the caller used (token rung or string rung). A call site asking for 12pt or 14pt is answered at 16pt.
+- **16pt is the floor, not the target.** The references put 115 of their 156 status nouns at 18dp or above and 77 of them at 21-24dp. Where copy is set at body size, draw the mark at 20-24pt.
+- **Both variants are governed.** A filled mark carries the same size floor and the same stroke ladder: `frame()` in `components/common/HouseGlyphs.tsx` sets a stroke even when the shape is filled. There is no "small because it is filled" exemption.
+- **The size is the correction, not the weight.** Making 12pt marks carry a heavier line by raising the stroke ceiling was considered and rejected: the references carry their base weight at their small sizes, and a mark whose relative weight inflates as it shrinks stops reading as the same mark.
+
+Implemented 2026-11-15 (wave 36). The rule lives in the shared layer, not in 22 call sites: `components/common/HouseGlyphs.tsx` names the two status nouns and states the measurement behind the ladder inline; `theme/iconTokens.ts` names `ICON_STATUS_MIN_SIZE` and records the three independent measurements that converge on 16pt; `AppIcon` resolves the asked-for size to the drawn size for those nouns and passes the drawn size to the drawing layer and to the knockout dot it derives from it. 22 call sites that asked for a trust mark at 12pt or 14pt now ask at 16pt (16 in one pass, 6 in the next); 30 ask at or above the floor. `frontend/src/__tests__/statusGlyphSizeFloor.test.tsx` asserts the behaviour, including the negative control that a noun which pictures a thing — `case` — is still drawn at the 12pt its caller asked for. Verification: `tsc --noEmit` exit 0 (it needs `--max-old-space-size=8192`; at 4GB it dies in allocation), `check-icon-grammar.mjs --strict` exit 0, `check-house-glyph-parity.mjs` 0 findings over 2 files, the glyph and icon test sets 18 files / 987 tests passing. What this does **not** establish is layout: 22 rows were composed around 12pt and 14pt marks, and whether 16pt fits them at the densest is a rendered question. Status: `IMPLEMENTED — NATIVE DEVICE VALIDATION PENDING`.
+
 ### Premium profile accent micro spec
 
 - A flagship profile may have **zero gold** when media, hierarchy and storefront composition already provide identity.
@@ -1474,6 +1534,14 @@ Every flagship visual pass should compare the native render and its supplied ref
 - loading-to-final geometry movement.
 
 Apply two rejection tests. At 25% thumbnail scale, the primary object and reading order must remain clear. Under a squint/blur test, content and media must dominate while chrome recedes. If rounded rectangles, empty grey placeholders or header controls dominate either test, the screen is not flagship.
+
+### Glyph, badge, illustration — three asset classes
+
+Added 2026-11-13 (wave 33). The two design-system references separate these classes in their own resource tables: Pinterest's system names `ic_*` glyphs apart from an `illustration` asset class, and eBay names its trust claims as badge resources (`badge_authenticity_guarantee`, `badge_money_back_guarantee`, `badge_top_rated_plus`, … — 700 `uir_*` resources parsed in `.flagship/metrics/ebay-uir-inventory-wave33.json`). This tree currently owns the first class well and the other two not at all.
+
+- **A glyph is grid-bound, single-role, token-resolved.** Nothing else may impersonate one: an illustration never shrinks to fake a glyph, and a glyph is never drawn bespoke per screen. (Unchanged house rule; stated here as the boundary for the two classes below.)
+- **A trust claim that a surface renders repeatedly gets a named drawn noun** in HouseGlyphs (GAP-ICO-03's sequence — trust nouns ordered first), and the fail-closed rule is untouched by the drawing: the badge renders only with a backend row that evidences it. Naming the art is not asserting the claim.
+- **An illustration is its own asset class** (GAP-ICO-06): editorial-scale artwork with its own file discipline, used where text alone cannot do explanatory work (first-run, emotionally significant absence). Until the class has an owner, empty states follow the restraint default in §Empty states — quiet composition plus an appropriate next action — and no bespoke SVG is drawn to fill one.
 
 ## ThryftVerse Differentiation Gate
 
@@ -2157,6 +2225,486 @@ Do not substitute ADB poking for design implementation.
 - Publish failure is recoverable.
 - Unsupported video/file flows must not be exposed as working.
 
+### Editor and creator model ownership
+
+Added 2026-11-10 (wave 18) after comparing this department section by section against TikTok's and
+Instagram's editor inventories (`docs/audits/2026-11-10-full-reference-parity/10-editor-creator-reference-anatomy.md`).
+Neither reference contains an engine or persistence package importing a feature package; this department did.
+
+- **A persisted record is declared once, in the contract layer.** `creator/core/projectStore/composition`
+  owns the document types. Features, renderers and evaluators import them. A record declared inline in the
+  schema *and* re-declared as interfaces in a feature is how field drift starts; the keyframe record was
+  exactly that, and it is now one Zod schema (`KeyframeSchema`) with named enum consts so the schema and
+  the inferred types cannot disagree silently.
+- **Anything two features need goes below both of them.** If a capability layer (`creator/core/*`,
+  `creator/engine`, `creator/shared`) imports from a feature (`creator/poster`, `creator/tools`,
+  `creator/publish`), the model or helper is in the wrong place — move it down and let the feature keep its
+  UI, labels and defaults. `keyframeEasingToReanimated` moved from Poster to `creator/core/playback` for
+  this reason.
+- **A contract that a second tree consumes is not owned by a feature.** `transitionGraph.ts` was pure,
+  zero-import and byte-identical to `backend/api/src/lib/media/transitionGraph.ts`, yet it lived inside
+  `creator/poster/`, which forced `creator/core/playback` to import a feature. Its three siblings
+  (`colorPipeline.ts`, `brushGraph.ts`, `chromaKey.ts`) already show the correct home:
+  `modules/thryft-media-export/src/`, each mirrored into the backend with a byte-identity mirror test.
+  Rule now applied: **import-free shared contracts go to `modules/thryft-media-export/src/`; a contract that
+  depends on creator document types goes to the capability layer that consumes it**
+  (`transitionTiming.ts` → `creator/core/playback/`, because `TimelineProjector` and `posterPlayback` fold its
+  windows into the timeline); a feature may draw a contract but may not own it. Edit both copies of a vendored
+  file with identical text — the mirror gate is a byte comparison.
+- **Do not put an engine inside a feature while the department has an engine layer.**
+  `creator/poster/transitions/engine/` imported upward by `creator/core/playback` was that shape; it is closed
+  (2026-11-10, wave 19). What remains in that directory is the Poster's own compositor UI, which is correct.
+- **A naming comparison is not a gap list.** Reference vocabularies (`viewmodel`, `repository`,
+  `datasource`, `usecase`) are an Android idiom; this department's idiom is hooks plus a Zod contract, and
+  seven apparent gaps from the reference comparison were checked against the source and all seven were
+  already implemented (drafts, autosave, undo, persistence with stale-snapshot rejection, an upload engine,
+  the schema, geometry value types). What is measurable and fixable is **dependency direction and
+  duplicated contracts** — not vocabulary. Renaming to match a reference is not an upgrade.
+
+### Creator control placement
+
+- Keep Poster frame navigation below the top bar and More outside the horizontally scrolling
+  tool strip. Next opens the share sheet in the default composer. Selection modes retain a share
+  shortcut when their controls replace Next.
+- Loading, compare and mask editing use the same centered cutout frame once the image dimensions
+  are known. Brush points use the fitted rectangle the user sees.
+
+Added 2026-11-10 (wave 20) after asking both editor references directly where they keep a curve record, and
+reading our own speed-ramping subsystem end to end
+(`docs/audits/2026-11-10-full-reference-parity/11-speed-curve-contract-and-export-divergence.md`). TikTok keeps a
+curve in its engine (`nle.editor_jni.NLECurveSpeedCalculator`, `nle.editor_jni.SpeedConfig`) and SDK
+(`vesdk.VECurveSpeedUtils`); Instagram keeps the record and its control point in shared model and API-schema
+packages (`common.clips.model.ClipSpeedCurve` + `ClipSpeedKeyPoint`, `api.schemas.BaselSpeedInfo`,
+`unifieddatamodel.volumecurve.VolumeCurve` + `VolumeCurvePoint`, `unifieddatamodel.keyframes.KeyframeCurve`) and
+puts only the curve UI and a mutator in the feature. Neither puts a record or a sampler inside a feature.
+
+- **A persisted record's numeric bounds are part of the record.** They are declared beside it and **used by the
+  validator**, not re-typed by every consumer that clamps against them. The speed field carried one value in six
+  places and **two different floors inside a single schema** (`min(0.25)` for `speed`, `min(0.01)` inside
+  `speedCurve`), with nothing naming the difference. `SPEED_MIN` / `SPEED_MAX` / `FREEZE_SPEED` /
+  `SPEED_CURVE_EASINGS` are declared once in `modules/thryft-media-export/src/speedCurve.ts` (wave 21), re-exported by
+  `creator/core/projectStore/composition/layers.ts`, and consumed by that file's Zod schema and by the backend route and
+  renderer. Corollary: **a control may not offer a value the schema rejects** — a slider whose range is hand-typed can
+  author something the document will refuse.
+- **A curve is three things in three places.** The record and its bounds in the contract layer; the sampling and
+  duration maths in the capability layer below every feature that uses it; the authored preset catalogue and the editor
+  UI in the feature that draws it (`creator/poster/speedcurves/SpeedCurvePresets.ts`). A feature owning the maths is
+  what made a shared module import a feature: `modules/thryft-video-export/src/VideoExportModule.nitro.ts` was the only
+  import from `frontend/modules/**` into `frontend/src/**` in the whole tree, and it existed only to fetch a curve type
+  from a Poster feature. Whether a native export ABI should reach into app source at all is an open packaging question —
+  the answer is a vendored contract in the module tree, mirroring `colorPipeline.ts`, not an upward import. That answer
+  was implemented on 2026-11-11 (wave 21); the packaging half — a declared dependency between the two private module
+  packages, or one contract entry point — is still undecided, and is recorded as undecided rather than half-built.
+- **An unchecked cast across a contract boundary is where drift hides.** `payload.speedCurve as SpeedCurve` let a
+  schema field and a feature's copy of it diverge silently. Where the two are the same declaration, a renamed or
+  narrowed field is a type error at the consumer — that is the point of removing the cast, not a nicety.
+- **A comment may only name a symbol that exists.** Three files pointed at a `SpeedCurveEvaluator` that has never
+  existed anywhere in this repository; grep proved it. A model outlives its implementation when the comments are the
+  only place it lives.
+- **A preview/export disagreement is a contract decision, not a clamp edit.** The document and the preview honour a
+  curve point at `FREEZE_SPEED = 0.01`; the server-side renderer clamped every authored point into `[0.25, 4]`
+  before it segmented the clip from that curve, and kept its own hand-written copy of the record with no parity
+  gate (GAP-EDIT-06). Do not change export behaviour from a diff alone: add the shared vendored contract, add the
+  parity gate, and confirm with the pipeline exercised. Two different freeze mechanisms exist
+  (`freezeFrameMs`/`freezeDurationMs` versus a curve preset) and they are not interchangeable.
+- **Boundary instruments only see what their scan root sees.** Both instruments here scan `frontend/src`, so
+  `frontend/modules/**` upward edges are invisible to them — the one such edge in the tree was found by reading
+  imports. When an instrument's coverage would decide a claim, state its scan root.
+
+Added 2026-11-11 (wave 21) when that plan was implemented and the floor question was settled by reading this
+repository's own backend and native sources
+(`docs/audits/2026-11-10-full-reference-parity/11-speed-curve-contract-and-export-divergence.md` §9).
+
+- **A vendored contract is a leaf: zero imports.** The backend resolves `./sibling.js` while this tree resolves
+  `./sibling`, so a mirrored file that imports anything cannot stay byte-identical to its copy. Every file in this
+  pattern (`colorPipeline.ts`, `brushGraph.ts`, `chromaKey.ts`, `transitionGraph.ts`, `speedCurve.ts`) is import-free
+  for that reason, not by preference. Consequence worth naming before it surprises anyone: a mirrored file that
+  re-derives a bound by hand (`motionEffects.ts:146`) is a **pattern decision**, not a lint finding — either it inlines
+  the numbers and the mirror test compares them, or the pattern gains a documented exception. Do not "fix" it by adding
+  an import.
+- **A shared record and the validator that accepts it need a compile-time parity assertion, not a comment.** Where a
+  contract module declares a record and the document layer declares the schema for it, write the mutual-assignability
+  check (`SPEED_CURVE_CONTRACT_CONFORMANCE` in `layers.ts`, and the same shape for `KeyframeSchema`, `GRID_LAYOUT_*`,
+  `MAX_TEXT_COLOR_RANGES`): a typed `true` that resolves to `never` when the two descriptions diverge, so drift fails
+  `tsc` instead of surfacing in an exported file or a device render. Byte identity of the two contract files is the
+  cross-tree half of the same idea, and it is a stronger gate for a leaf contract than a table diff.
+- **Consumers read a contract from two directions, and both are named.** A feature imports the **record type** from the
+  document owner (`creator/core/projectStore/composition`) and the **bounds and maths** from the shared contract module
+  (`modules/thryft-media-export/src/speedCurve`). Features do not import the shared module for document types, and the
+  document layer does not re-declare a record it has already re-exported.
+- **Move a floor only where the media pipeline can express it, and count the implementations before you move it.** The
+  curve floor moved to `FREEZE_SPEED` because four things already agreed — the backend's own accepting route, both
+  native request validators (Swift and Kotlin, both 0.01–4.0), both native renderers' own samplers — and because
+  `buildAtempoChain` already decomposes any sub-0.5 speed into chained in-range factors, so 0.01 is representable in
+  the FFmpeg graph. The scalar control floor stayed `SPEED_MIN` on both sides: a floor is per-purpose, and two floors in
+  one contract are legitimate **when the contract names them**. The same reading is what tells you a fix is a contract
+  change: when a sampler exists in four implementations, editing one is editing the contract, and the record must name
+  the other three.
+- **A decision deferred for caution is not a prohibition.** Wave 20 declined to lower a clamp because the pipeline could
+  not be exercised here, and wrote the fix down as a plan with its verification. Wave 21 did the plan, read the rest of
+  the chain, found three implementations agreeing with the document, and made the change with its risk characterised and
+  its status labelled `IMPLEMENTED — EXPORT VALIDATION PENDING`. The order was what made the change safe; the pending
+  half is still pending, and saying so is part of the rule.
+- **Delete only what a measurement says is unused.** A barrel with zero importers, a duplicate record whose only three
+  occurrences in the whole tree were its declaration and two comments, a façade whose content had moved: each deletion
+  carries the grep or instrument output that justified it. An unused type in a shared file is not harmless — it is a
+  second unit for the same object, and the next reader cannot tell which one is real.
+- **Class names are not behaviour.** Everything this department took from the reference inventories is a placement
+  signal: which package owns a record, and where the maths sits relative to the feature. No reference behaviour, timing,
+  curve shape or export semantics was observed, and none of this department's claims about its own export may lean on a
+  class name. Where behaviour matters, the measurement is the measurement.
+
+Added 2026-11-11 (wave 22), after closing the last four source-side inverted edges inside this department and finding a
+duplicate declaration behind each one
+(`docs/audits/2026-11-10-full-reference-parity/10-editor-creator-reference-anatomy.md` §12).
+
+- **A classification of a record type lives with the record it classifies.** Which category a layer type belongs to is
+  one answer used by three consumers — the selection accent, the layer-row icon, the screen-reader announcement — and it
+  was declared twice in a feature file (`components/poster/shared/layerAccents.ts`) while a capability file imported it
+  from there. It is now `creator/core/projectStore/composition/layerCategories.ts`, keyed by `LayerType` itself. The
+  feature keeps what is genuinely its own: the colours, the icons, the copy. What it may not keep is the answer to "what
+  kind of thing is this document object".
+- **A list that documents itself as mirroring a union is a drift generator; write a table keyed by the union instead.**
+  `LAYER_TYPES` was introduced as "Mirrors the discriminated union in composition.ts" and had **19** of the union's
+  **20** members. Replacing it with `Record<LayerType, LayerCategory>` failed `tsc` the same day (`TS2741: Property
+  'adjustment' is missing`). That is the whole argument: the compiler checks an enumeration; a reviewer cannot.
+- **Two `default:` branches in two files mislabelled one real object in two subsystems at once, and nothing failed.**
+  The unclassified type was `adjustment` — a persisted (`layers.ts:784`), evaluated (`AdjustmentLayerEvaluator.ts`)
+  grading layer — which one switch drew with the text accent and the other announced to a screen reader as **"Sticker"**.
+  A `default:` in a classification is not a safety net; it is where an object goes to be described wrongly. Fix the
+  classification, then keep the visual decision separate: the accent was left exactly as it renders today, because
+  changing the colour of a real layer type needs a render to justify it, and the word was changed because the record
+  says what it is.
+- **A vocabulary several features and a shared file import is not a component's private type**, whichever component
+  happens to open the screens it names. `AssetPickerMode` lived inside `creator/surfaces/CreatorAssetPicker.tsx` and
+  travelled to 13 files, including `creator/index.ts` — the department's public surface — and `creator/shared`, a
+  declared shared layer. It is in `creator/shared/assetPickerModes.ts` now, and the fan-in instrument shows the
+  component leaving the misplaced-file queue as a result: consumers stopped reaching into a feature for a noun.
+- **Where two maps look identical but route different actions, keep both and say why.** `creator/shared/layerEditModes.ts`
+  maps an existing layer to the picker that *edits* it (`media → media`); the sticker catalogue maps a sticker the user
+  is *adding* to the picker that configures it (`media → photoOverlay`). Merging them would have looked like cleanup and
+  changed behaviour. Both are typed against the shared mode vocabulary, which is what removed the
+  `sticker.pickerMode as AssetPickerMode` cast in the sheet — **an `as` at a module boundary is usually the symptom of
+  the value being typed as `string` further up the chain; type the source instead of auditing the cast.**
+- **A record that no producer ever fills is not a contract.** `creator/publish/publishTypes.ts` was 44 lines of 13
+  optional fields, had exactly one importer, no producer ever populated a field of it, and omitted `backgroundColor` that
+  the transport record declares. `OutfitTag` was `LookCreateTag` field for field, and the document migration imported the
+  component's copy. Judge such a duplicate by two counts — who imports it, and whether anything writes into it — and let
+  the transport contract that actually carries the payload own the declaration.
+- **When a library forbids the shared module, keep the local copy and make both files name each other.**
+  `creator/poster/timeline/Playhead.tsx` keeps its own `formatTimecode` because it is a Reanimated **worklet**: worklets
+  run on the UI thread and cannot import a plain function. That is a constraint, not drift. The shared formatter
+  (`creator/core/playback/timecode.ts`) took the clamp the worklet already had, so the two agree on every non-negative
+  input and neither silently redefines the other's output.
+
+Added 2026-11-11 (wave 23), after closing the last eight test-side inverted edges in this department and finding that
+six of them were records, not tests
+(`docs/audits/2026-11-10-full-reference-parity/10-editor-creator-reference-anatomy.md` §13).
+
+- **An inverted edge says two things reached across a boundary; it does not say which one is in the wrong place.** Six of
+  the eight remaining test-side edges in `creator/core/projectStore` and `creator/shared` pointed at modules inside
+  `creator/tools` and `creator/studio`. Each target was read before being touched, on two questions: *does this file
+  import anything above itself*, and *is it read by three or more sub-departments*. Three modules answered yes to both
+  and moved. Two were assertions sitting in correctly-placed tests, and moving the test — not the module — is what closed
+  the edge. Two were not architecture at all.
+- **Record-building code lives with the records it builds.** `inlineTextAppearance.ts` (pure colour and highlight
+  resolution over the colour contract), `textLayerFit.ts` (the text box's own bounds, the preview/export fit rule, a
+  commit whose undo lives in `projectStore/history.ts`) and `mediaBuilders.ts` (a builder of whole documents) were
+  reached from four sub-departments each while sitting in a tool directory and two rendering directories. They are in
+  `creator/core/projectStore/composition` now. `creator/engine/` was considered and rejected: that directory holds
+  geometry evaluation, not record construction.
+- **A module name must not carry the context of the feature that first asked for it.** `inlineTextAppearance` was named
+  after where it was used, not after what it resolves; it is `textAppearance.ts`. The other two names survived the move
+  unchanged, because every consumer diff was a specifier change and the name already described the thing.
+- **When the misplaced half is the test, its home is the file that already owns the claim — and check that it owns it
+  before moving anything.** The font-rail → preset → resolver face parity moved into
+  `src/__tests__/textFaceParityContract.test.ts`, whose stated subject is that claim; it had never called the resolver,
+  so the case added coverage rather than duplicating it. The publish-command and upload-error assertions moved to
+  `creator/publish/__tests__/publishCommandMedia.test.ts`, beside the mapping they assert. The judgement that
+  `publishWorkflowShared.ts` is a feature module — and therefore that the test was the misplaced half — came from reading
+  its consumers: all of them are inside `creator/publish/**`, and it imports only downward.
+- **Where a record's defaults are written out twice, consolidate at the owner and carry the intent that made the second
+  one differ.** `creator/studio/templates/shared.ts` had its own `baseLayer` deliberately without `width`/`height`, so
+  that a template must author a size. That intent is not drift and it is preserved: the record layer now exposes
+  `baseLayerPose()`, the template kit re-exports it under the name its ~189 call sites use, and `baseLayer()` is that
+  pose plus the named default box. Consolidating is not cosmetics — the third site that restates a record by hand is
+  usually where a field has quietly stopped being carried. In this case it was: the Look entry transition's hand-built
+  media layer preserved `speed`, `cameraEffect` and `greenScreen` and dropped `reversed` and `gridLayout`, so the same
+  capture intent reached the document two different ways depending on the path the user entered through. Its sibling
+  seeding path already called `createMediaLayer`.
+- **Compare both grammars before replacing a hand-written construction with the shared one.** Every field the old literal
+  produced is still produced, including the `effects` array shape for a camera effect and the green-screen spread. The
+  switch is justified by the fields it *adds*, which is the opposite of most consolidation.
+- **Do not declare a layer because an instrument dislikes its path — measure it against the threshold the declaring file
+  itself uses.** `src/__tests__/harness` measured 4 consumer feature groups across 5 files: under the
+  ≥4-groups-and-≥6-files rule, so declaring it would buy two edges with a declared-without-evidence row. What the edges
+  really were is smaller: both sheet tests re-mocked `react-native-gesture-handler` to that harness while
+  `frontend/vitest.config.ts` already aliases it there. Deleting the redundant mocks closed the edges, and the tests were
+  run to prove the alias is enough.
+- **When a measurement instrument is counting the wrong thing, name the exception on its register and tighten the table;
+  do not move the ceiling.** Two of this campaign's own gates treated `minHeight: 0` as a control-geometry violation. In
+  `creator/tools/text/textEditorStyles.ts` it is the flex overflow guard that lets a scroll child shrink below its own
+  content instead of inflating a sheet; in `screens/VerificationStatusScreen.tsx` it takes the row floor back off the
+  last item of a timeline — a site that exists in `HEAD`, which is how it became the second measured zero and tripped a
+  ceiling of 1. Both gates now carry a layout-floor register that names each zero and what it guards, the ceiling table
+  no longer carries an unnamed allowance for value 0, and a stale register entry fails as loudly as an unnamed site. The
+  style declarations were not touched: they are load-bearing on the web target and no render was run to argue otherwise.
+- **Re-measure with the same definition before quoting a change.** A candidate scan run at 3 consumer feature groups and
+  4 files returned a different label mix for the same tree. It was discarded and the scan re-run at the previous wave's
+  thresholds before any number in this record was written.
+
+Added 2026-11-12 (wave 24), after taking the owner-side follow-up of that wave: the record a capture hands the
+composer, and the chroma-key record inside it
+(`docs/audits/2026-11-10-full-reference-parity/10-editor-creator-reference-anatomy.md` §14).
+
+- **A record belongs to the layer that decides which of its fields survive into the document.** `CreatorInitialMedia` —
+  `speed`, `greenScreen`, `cameraEffect`, `fitNatural`, `reversed`, `gridLayout` — was declared in
+  `navigation/types.ts` and read from 113 places, and the document layer is where the decision is written:
+  `composition/mediaBuilders.ts` names the surviving fields three times with `Pick<…>` under `preserveCaptureMeta`. It
+  now lives at `creator/core/projectStore/composition/entryMedia.ts`. Producers were not the owner: `creator/capture`
+  authors it and `creator/studio` seeds it, and neither decides what reaches a payload.
+- **A declaration's own documentation is evidence about where it belongs.** Its `reversed` field said "Seeding writes it
+  to `mediaLayer.payload.reversed`" and its `gridLayout` field said the same. A record documented by explaining the layer
+  record it becomes is describing the document layer's work, and a router's file had been carrying that description for
+  it.
+- **A router may name a record it transports, and may not define it.** `navigation/types.ts` imports the record from its
+  owner and re-exports it, because `RootStackParamList` has route parameters typed with it. Every consumer's import kept
+  working; the definition moved once. Measured effect: the router lost one consumer file (47 groups / 271 → 270) and the
+  record layer gained one (22 / 231) — the same dependency, now written in the direction it actually runs.
+- **Judge a duplicate by what it does.** The payload's `z.object` for `greenScreen` stays: a document validator bounds
+  what a document accepts, and bounds like `tolerance 0–1` belong to the record that accepts a document. It is named
+  `GreenScreenRecipeSchema` now and tied to the shared contract by the same two-way conformance assertion the speed curve
+  uses (`GREEN_SCREEN_CONTRACT_CONFORMANCE`), so a field added on either side fails typecheck instead of producing a
+  document that renders as something else. The entry record's inline five-field restatement and the sheet's exported
+  `GreenScreenSettings` (imported as a type by six files) are deleted: they restated fields and did nothing else.
+- **A default that a component re-declares with a "mirrors X" comment is a second answer to one question.** The green
+  screen sheet's `const DEFAULT_DESPILL = 1` is the import now. Its `DEFAULT_TOLERANCE` and `DEFAULT_FEATHER` stay in the
+  sheet: those are where its sliders start, and no other layer has an opinion about that. Keeping a duplicate is wrong
+  only when nothing owns the difference.
+- **A literal that lists a record's fields is how a field gets dropped.** Two capture paths built `media.greenScreen` by
+  naming all five chroma fields — one of them two lines below a line that already used a spread for `gridLayout`. Both
+  spread the record now. This is the failure mode the previous wave paid for, and the fix is not a lint: the record types
+  on both sides are the same contract, so listing fields buys nothing.
+- **Prose that lists a value set is a mirror with nothing watching it.** The same record documented speed as
+  `0.3, 1, 2, 3` where `CaptureToolsSheet.tsx` offers five modes including `0.5`, and camera effects as six ids where
+  `CameraEffectBar.tsx` declares ten including `clarendon`, `moon` and `gingham`. Neither was a bug — the offered speeds
+  sit inside the shared speed contract's bounds and the camera map covers all ten ids — which is why the correct answer is
+  to measure the drift against both declaring files and then delete the lists, not to "fix" a defect that isn't there.
+  Point at the file that authors the set.
+- **Where typing a field would create a worse dependency, say so and measure the cost.** `cameraEffect` stays `string`.
+  Typing it as `CameraEffectId` means a capability-layer record imports a union declared inside
+  `creator/camera/CameraEffectBar.tsx`, and the boundary instrument would rightly count it as a new inverted edge
+  (18 → 19). The persisted value is the shared filter name and a test enforces that the two vocabularies are identical
+  today; the owner fix is moving that union out of the component first. Declining to type a field with the number named
+  is better than buying a green type with a new boundary violation.
+- **A declared semantic model that no producer ever filled is not a contract.** `CreatorAcquisitionResult` — a
+  poster-frames / look-layers / single-media union — had one match in the whole source tree, its own declaration, and its
+  three mode strings appeared nowhere else. The real distinction is implemented and named where it happens
+  (`usePosterFrames`, `useEntryMediaSeeding`, `createCompositionFromClips`). It was deleted, with the reason and the
+  location of the real mechanism written where the type stood.
+
+Added 2026-11-12 (wave 25), after closing the item the previous wave named — the camera's lens vocabulary — and finding
+that the ids a document persists as filter names were not declared anywhere
+(`docs/audits/2026-11-10-full-reference-parity/10-editor-creator-reference-anatomy.md` §15).
+
+- **A vocabulary a contract implements is declared by the contract.** The colour pipeline implements 68 looks and fails an
+  unknown id closed to no change; the record layer types the persisted filter id as `z.string()`. The only hand-enumerated
+  filter lists in the tree were a Poster feature's 43-name `ImageFilter` union — whose own registry implements 10 of them
+  — and the camera's 10. `modules/thryft-media-export/src/namedFilters.ts` declares the 68 now, byte-mirrored into the
+  backend, with its ids asserted against the recipe table's own keys rather than against a second hand-written list.
+  **A feature may select a subset of a contract vocabulary; it may not re-declare it.** Three subsets of one language is
+  how a document ends up holding ids that no surface can name.
+- **When a type is blocked by a boundary, move the vocabulary rather than bend the boundary.** The previous wave's open
+  item was a `string` field. Before moving the union into the capability layer, a one-line probe file importing the
+  Poster union measured the cost of that version: 18 inverted edges across 12 files became 19 across 13. A capability
+  layer may not import a feature's type, so the fix was not the move — it was creating the vocabulary the move needed.
+  Pay for the tempting version with a probe before you pay for it in the tree.
+- **A fallback must read the same table the real path reads.** The viewfinder paints a lens either as a RuntimeEffect
+  built from the recipe or, where SkSL is unavailable, as a 4×5 affine approximation documented as "recipe-derived". It
+  was looked up in the poster strip's UI registry of ten names, so three of the camera's ten lenses — `clarendon`,
+  `moon`, `gingham` — resolved to the identity matrix while their tiles and their documents carried real recipes. The
+  approximation now comes from `FILTER_PRESET_MATRICES` through the camera grammar, which is byte-identical to the
+  contract's own derivation. A registry that exists to draw chips is not a source of truth for a renderer.
+- **Measure what an approximation cannot express, and record it instead of asserting past it.** `vivid`'s derived
+  approximation is the identity on both paths: its look is `vibrance` plus master curves, and the affine table carries
+  only affine colour ops. The test that claimed every graded lens resolves a non-identity approximation was refuted by
+  its own run. State the invariant you measured and name the exception; do not widen a claim to cover a limit you have
+  already measured.
+- **A component's presentation table may be typed on the vocabulary it renders, and derived from itself.**
+  `CameraEffectBar.tsx` keeps the rail — order, labels, legacy icon metadata — as `as const satisfies
+  Record<CameraEffectId, { labelKey, icon }>`, with `CameraEffectLabelKey` read off the table, the order array typed
+  `as const satisfies readonly CameraEffectId[]`, and `CAMERA_EFFECT_RAIL_COVERAGE` failing `tsc` if a lens is missing
+  from the rail. `cameraEffectLabelKey` became total over the lens set, so its `'effectsNone'` fallback is gone. Note
+  the TypeScript detail: a plain `satisfies` widens string-valued fields to `string`, which produced three
+  translation-key errors; `as const satisfies` is what preserves the literals.
+- **Measure a new directory before declaring it, and accept `low_fan_in` as an answer.** `creator/core/camera` measures 2
+  consumer feature groups and 15 consumer files against this file's 4-group / 6-file shared-layer threshold, and its
+  consumers are exactly the two camera features. It is a grammar inside the already-declared capability layer, not a
+  layer of its own, and declaring it would state a claim the measurement does not support.
+- **A test that mirrors a builder is weaker than a call to the builder.** The lens↔document parity test hand-wrote the
+  node list it expected; it now calls `createMediaLayer` and compares the real payload against the grammar's output. The
+  hand-written mirror and the `EFFECT_TO_FILTER` re-export that "kept a stable path" for no importer were both deleted
+  for the same reason: neither did any work.
+- **Correct a stale declared number in the run that measures it, and attribute the change.** `creator/core` and
+  `creator/shared` carried consumer counts from older definitions across three waves. Both were corrected from the
+  wave-25 run, with the parts attributable to this campaign's move separated from the parts attributable to a concurrent
+  process editing the same tree, and the parts that could not be separated said so.
+
+Added 2026-11-12 (wave 26), after measuring what each client tree calls "no filter" and finding two answers, one of
+them a name the filter catalog does not contain
+(`docs/audits/2026-11-10-full-reference-parity/10-editor-creator-reference-anatomy.md` §16).
+
+- **A declared vocabulary is incomplete until its negative term is declared with it.** The contract names 68 filter ids
+  and two of them compile to nothing, but no layer said which one *means* no filter — so each surface wrote its own
+  sentinel: the native surfaces `'original'`, the web control `"normal"`, the camera `normal` as its no-lens value. The
+  control that gave the game away filtered its own option list with `preset.id !== "original"` while its identity option
+  was `value="normal"`, an id the catalog it renders does not contain. **Where a contract permits an absence, the
+  contract names it**; otherwise the absence is a string, and two clients write different strings.
+- **Accepting a legacy spelling is cheaper than migrating it when both spellings already mean the same thing.**
+  `namedFilters.ts` declares `IDENTITY_FILTER_ID` with `LEGACY_IDENTITY_FILTER_IDS` beside it and nothing else changed:
+  no document, no request, no version gate, because both ids already resolve to zero colour operations. Migration is for
+  meaning that changed, not for a name you have just learned. Read both spellings; author only the declared one.
+- **A bridge between a control and a document has two directions, and owning one of them is how a document selects
+  nothing in its own editor.** `filterNode.ts` already wrote filter nodes; it now reads them back
+  (`resolveFilterSelection`), and both editors' rails, the poster's sheet-close revert guard and its cycle use that one
+  read. **Do not report "unfiltered" for a look the control was never given**: an id the rail does not offer — a
+  namespaced `ai:` effect, or one that resolves to no recipe — is returned unchanged, so nothing is highlighted, which is
+  what the document says.
+- **Leave a record-model question open rather than answer it twice.** The tree writes "no filter" as a node in one place
+  and as the absence of a node in another. This wave made the read side tolerant of both and changed neither writer,
+  because the decision belongs to the document format and its cost is measured elsewhere. Tolerance now is what makes the
+  later decision cheap; a second spelling now is what makes it expensive.
+- **A translated string that no surface renders is a defect in the surface, not in the catalogue.** The unmodified filter
+  tile drew its accessibility name from `creator.effects.none`, which exists in all 13 locales, while its visible label
+  was a hardcoded English `'None'`. Visible name and spoken name now come from the same key, and which tile has no
+  strength is answered by `isIdentityFilterId` rather than by each surface comparing a literal. The rendering consequence
+  is `IMPLEMENTED — DEVICE VALIDATION PENDING`; the code fact and the pending claim are stated separately.
+- **Delete a superseded file only after the tree has nothing left to say about it.** `git grep` first:
+  `components/poster/filters/filterConfig.ts` was referenced only by itself, two test imports, two gate exemptions and
+  prose, and its last source consumers had already moved. Its capability was not removed — the looks it named are
+  rendered by `creator/tools/effects` and offered by the shared catalog — and its ten legacy names stay pinned in a test
+  as ids documents carry, so the compatibility guarantee outlived the file. The previous wave's queued follow-up (derive
+  that registry from the declared vocabulary) closed with the deletion instead: deriving a registry nobody imports from a
+  vocabulary the surfaces already use produces a well-typed file with no consumer.
+- **A gate's exemption list is code, and nothing re-measures it.** `.flagship/scripts/gate-exempt-inventory.cjs` tests
+  the path patterns in `check-visual-release-gates.mjs` and `dump-all-violations.mjs` against `git ls-files`: 75 and 70
+  path-shaped exemptions, of which 29 and 28 match no tracked file, the two lists copies of the same hand-maintained
+  vocabulary. A deleted file leaves its permission behind, and it leaves it twice. When you remove a file, remove its
+  exemption in the same pass; when you are in the list, measure the list. **Closed 2026-11-15:** the two copies are
+  now one module, `frontend/scripts/visualGatePermissions.mjs`, reduced 75 → 31 with a file-for-file coverage
+  proof, and the gate reports any permission matching no file on every run — see the [no-hardcoded-color] entry at
+  the end of this document. The number that bullet reported was measured against tracked files; the gate walks the
+  working tree, and 30 of its permissions matched no file present in it. The gate can only act on the second
+  number, so the re-measurement instrument walks what the gate walks.
+- **Where the type system already proves the claim, write the comment and not the test.** `CREATOR_FILTER_CATALOG` is
+  `as const`, so its ids are a literal union TypeScript refuses to compare against `'normal'`: "the catalog does not
+  offer the alias" is a compile-time fact, and the test case that tried to assert it was deleted rather than cast
+  (AGENTS.md §20). Conversely, when a tree has no compiler installed at all — `web/node_modules` does not exist here —
+  say which check was actually run: the edited web file was parse-checked with the frontend's TypeScript, which is a
+  syntax guarantee, not a type guarantee.
+
+Added 2026-11-13 (wave 33). Two editor references were asked which capabilities their engine code
+names as APIs, and two design-system references which components their resource tables name
+(`.flagship/reports/wave33-reference-engine-and-component-anatomy.md`; measurements in
+`.flagship/metrics/*-wave33*.json`). Class naming only — the rule at the top of this section applies:
+a name proves the capability is *named in the shipped binary*, never what it does.
+
+- **Where an editor capability crosses renderers, the reference engine declares it as a named API, not
+  as feature code.** TikTok's engine surface names `NLEAudioBeatTracking`, `NLEBeatTrackingInfo`,
+  `NLEBeatTrackingParam`, `NLEMask` / `NLESegment` / `NLESegmentAIMatting`, `INLETemplateMattingService`,
+  `INLEAsyncRenderPlayStatusListener` (`ev_92493b5b…`, query-bounded class naming). The shape our tree
+  lacks is not a module — the capability layer already exists — it is the *named capability* behind one of
+  those names: audio beat analysis is absent from `creator/core/audio` (grep-clean; the only "beats" hits
+  in `frontend/src/creator` are hit-slop spacing comments), while `poster/timeline` already carries a
+  `WaveformExtractor` and trim-snap detents that a beat array would drive. The engine capability our
+  references name and we do not have is beat detection (`GAP-EDT-07`); it lands in `creator/core/audio`
+  like every other cross-renderer capability, and the timeline consumes it the way it consumes waveform
+  data.
+- **Three halves of that engine surface are already parity, and naming them stops a future "alignment"
+  from duplicating them.** Export progress exists (`creator/export/mediaExportService.ts` — `onProgress`
+  0..1, progress/cancel keyed by native job id), cutout is a capability layer (`creator/core/cutout`),
+  and the colour pipeline is evaluated identically by every renderer (`modules/thryft-media-export/colorPipeline.ts`,
+  waves 25–26). TikTok names the same roles as engine APIs (`INLEAsyncRenderPlayStatusListener`,
+  `INLETemplateMattingService`); Instagram places filters inside `cameracore.litecamera.mediapipeline`
+  (`ev_c001d8a6…`). If a later wave proposes to "match the reference" by re-building any of the three,
+  that is duplication, not closure.
+- **The half of the editor a drafts module names is reachability, not storage.** Instagram's drafts split
+  into `data` / `asset` / `viewmodel` subpackages and, beyond storage, expose a `contentprovider` and a
+  URL-handler activity that opens a draft screen (`ev_621ddd1f…`). Our storage half is matched
+  (`ProjectStore` + `AssetRegistry` + draft list). The missing half is draft *identity* — no declared route
+  reaches a draft from outside its list — which is GAP-NAV-02's editor instance. Close it at the navigation
+  contract layer when that gap is worked; a second draft store would be the wrong act (`GAP-EDT-08`).
+- **A component noun reused across features is a missing shared primitive, and the design-system
+  references show the intended shape.** Pinterest's shared system names a `banner` with exactly five
+  severity variants (`banner_variant_{error,info,recommendation,success,warning}`) beside named `toast`,
+  `modal_alert` and `popovermessage` families — 1,022 `gestalt_*` resources parsed from the retained
+  resource table (`.flagship/metrics/pinterest-gestalt-inventory-wave33.json`). This tree carries at
+  least nine feature-local `*Banner` components across four departments (auction, chat, checkout, commerce,
+  catalogImport), each drawing its own severity treatment, and no shared inline banner. Consolidate into
+  one primitive with the named variants; the feature halves keep copy, not geometry (`GAP-CMP-04`; see the
+  "Inline status banner micro spec" in Component Micro Specs). The same inventory names an `illustration`
+  asset class, confirming GAP-ICO-06 from a second independent reading of the same APK.
+- **Probe budget ran out twice and both bounds are recorded.** TikTok queries `monet` and `gamora` both
+  exceeded the provider's 120 s limit (`provider_timeout`, retryable) — the engine is known richer than
+  the 825-class `editor` slice; the larger-slice claim stays unverified on this host. Pinterest's `editor`
+  query returned only `shuffles.cutout.editor` classes (`ev_b3abb5aa…`): Pinterest is a discovery
+  benchmark, not an editor benchmark, and that assignment belongs in the campaign's reference registry.
+
+Implemented 2026-11-13 (wave 34, the same-day follow-up where the user chose beats over banner
+consolidation) — **beat detection is now the named capability this block asked for**
+(`GAP-EDT-07`): `creator/core/audio/beatAnalysis.ts` estimates a beat grid (tempo + phase) from an
+amplitude-bar envelope — deterministic; onset flux, mean-removed normalized autocorrelation with a
+harmonic comb, a gentle log-Gaussian 120 BPM prior for the octave decision, parabolic sub-bar period
+refinement, weighted circular-mean phase — and `useBeatGrid` hands the timeline a fail-closed answer.
+The poster timeline consumes it exactly the way it consumes waveform data: `PosterBeatMarkers` is
+declared in `poster/timeline/TimelineTypes.ts` as derived edit-time data and is never persisted in a
+document, because the grid is a function of the media and the media is the source of truth. The rules
+here are the ones a future wave must not quietly re-litigate:
+
+- **The trim snap family has one order: playhead → same-source neighbour → beat.** Cut continuity is
+  the structural snap and outranks the musical one when both are in range; the beat snap reuses the
+  same 150 ms radius and the same strict comparison on both the live drag path (targets added through
+  `computeTrimSnapTargetsPx`) and the commit path (`nearestBeatSourceMs` inside `handleTrim`). A
+  second snap mechanism would be the defect, not a feature.
+- **Same-source only, on both sides.** Markers are instants in the analyzed source's own time; only a
+  clip carrying that audio may snap to them, and only the lane drawing that audio may annotate them —
+  the derivation is `derivePosterAudioUri`, the one existing audio derivation, so snap and lane can
+  never analyze different sources. A music layer's beats moving unrelated video trims is a
+  timeline-space question that needs `OverlayLayer`/`startOffsetMs` semantics first — a separate
+  contract act (`GAP-EDT-07` records it), deliberately not half-built.
+- **Fail-closed extends to beats exactly as it does to waveforms (§11).** A declined analysis —
+  no-clear-tempo, silent, not-enough-data, or a synthetic envelope — draws no ticks and snaps nothing;
+  a beat grid fabricated from a synthetic stand-in would be the same class of lie as a fake
+  waveform. Today real grids exist exactly where real envelopes exist (WAV-decoded sources).
+- **Lane ticks are hairline annotations, not a second waveform.** They draw only over real samples,
+  sit as short marks at the lane's top edge, and thin to ≥8 px apart at any zoom; the waveform bars
+  remain the only thing that reads as amplitude.
+- **Acceptance evidence is recorded in the wave-34 ledger entry**: deterministic-fixture unit tests
+  (120/100 BPM found within half a BPM, 80 BPM not doubled to 160, noise declines, synthetic sources
+  decline, byte-identical repeat analyses), the unchanged inverted-edge count, and the full-suite run.
+  What remains open is this gap's stated last mile: analysis quality against real audio fixtures or a
+  device run — `IMPLEMENTED — ANALYSIS VALIDATION PENDING`.
+**2026-11-15 (wave 37) — the editing session and the template registry got owners.** Ownership in this
+section is not a diagram, it is a location, and a location is decided by what a module imports and who
+imports it. Measured with the boundary instruments (`.flagship/scripts/shared-in-the-wrong-place.mjs`,
+`.flagship/metrics/misplaced-direction-probe.mjs`): the editor session — document handle, selection, the
+undo/redo stack, autosave, draft loading, the layer and page operations that mutate a document through
+history — sat inside the studio feature while eight creator groups imported it and it imported nothing
+upward; the document template registry sat in the same feature and imported nothing at all. Both now
+live in the declared editor capability layer (`creator/core/session`, `creator/core/templates`) and both
+are declared from measurement, with their fan-in attached in `frontend/module-boundaries.json`. The one
+module the move exposed — page surgery over the record model that the session needs to keep overlay
+timing correct across a page insert — moved from the Poster feature to
+`creator/core/projectStore/composition/timelineDocOps.ts`, beside the page surgery that already lived
+there. What deliberately did *not* move is equally decided: `CreatorCanvas` stays a surface of the
+studio feature until its own import into `creator/surfaces` is re-owned, and `components/commerce/detail`
+stays where it is until the three feature imports inside it belong to a layer. From now on a creator
+screen composes the session through `creator/core/session` rather than reaching into a sibling
+feature's internals or re-implementing document operations the record layer already owns; no gate rule
+was added to police that this wave, so the boundary instruments are what would notice it being broken.
+Full record: `.flagship/editor-creator-audit.md`, wave 37.
+
+
 ### Poster / Story Composer
 
 The Poster composer (Instagram/Snapchat Stories equivalent) is a **media-first, full-screen task with tools over the authored object**. “Full-screen” describes the immersive task, not the document coordinate space. It is never a form, never a small canvas in a card, and never a device-dependent editor layout.
@@ -2797,6 +3345,171 @@ grep -Rn "fontSize:" frontend/src/screens frontend/src/components \
 
 Interpret grep output; do not treat every match as automatically wrong.
 
+### Gate and instrument rules
+
+Added 2026-11-10 after measured use of these gates in the reference-parity campaign. Each is a rule
+about the checks themselves, because three defects found this month were defects of the instruments.
+
+1. **A gate rule is promoted when its count reaches zero.** When a rule measured 0 findings, its
+   severity goes from `info` to `warn` so `--strict` blocks a regression. Applied to
+   `undeclared-icon-intent` (1,306 → 94 → 0, now `warn`; `npm run check:icons:strict` is the gate).
+   Zero is not a finish line; it is the point at which the rule starts earning its keep.
+2. **A rule that finds things by name must also find them by content.** The glyph geometry contract
+   walked files matching `/glyph/i`, so a file defining `<X>Glyph` components with path data behind a
+   non-glyph name was invisible to it. Exactly one such file existed. Discovery now matches both, and a
+   contract whose coverage depends on a filename is not a contract.
+3. **A move must prove the deletion, and a green typecheck does not prove one happened.** The mover
+   instrument reported "moved and deleted the source" and never deleted it; both copies stayed on disk
+   and `npx tsc --noEmit` passed, because the resolver happily finds a duplicate module. Any script
+   that moves a file deletes it in the same operation and fails if the old path still exists.
+4. **A ceiling is re-measured, never re-baselined by the agent who exceeded it.** `hitAreaDerivation`
+   reported 15 against a ceiling of 9 and 27 against 26 at the last close. Re-measured 2026-11-11 (wave 23) it reports
+   **11 against 9 and 27 against 26**: the hand-authored equal-sided class fell by four because this campaign's own
+   control work removed equal-sided boxes, and neither ceiling was touched. The test names every offender so the debt is
+   attributable. Raising a ceiling is allowed only with a written reason for the growth. The same discipline governs an
+   exception a gate needs. `controlGeometryContract` and `creatorControlBoxGate` each counted `minHeight: 0` as a
+   control-geometry violation — a `{ flex: 1, minHeight: 0 }` sheet body, which is the overflow guard that lets a scroll
+   child shrink below its own content, and the last row of a verification timeline, whose floor removal is present in
+   `HEAD`. No value was raised and neither style was changed: both gates now carry a layout-floor register naming each
+   site and what it guards, the ceiling table dropped its unnamed allowance for value 0, and a register entry whose site
+   has gone fails the gate. An exception that is neither named nor expiring is the same defect as a ceiling that quietly
+   grows.
+
+5. **A boundary is a file in the repository, not an argument passed to an instrument.** The same tree
+   was reported as 8 inverted dependency edges, then 5, under two ad-hoc shared-layer lists typed into
+   a command line, and a third informal variant produced 5 again. The boundary now lives in
+   `frontend/module-boundaries.json` with a reason and a measured fan-in per entry, every instrument
+   reads that file, and each one writes the definition it used into its artifact. A number from one
+   definition is not comparable to a number from another.
+6. **A detector widened to stop a false positive has to be measured for what it now cannot see.** The
+   hit-area rule once looked for `<Text>` by name and so missed `Meta`, `Body` and every other alias of
+   `Text` this app renders through — two false positives. Its first content-based replacement collected
+   766 "text components", including `EMPTY_PRESET_NO_MESSAGES` and `SELLER_BADGES`: a rule that matches
+   almost everything has stopped being a rule. It now counts only names this tree actually writes as
+   elements, and the names it found are written into the `--json` output, so a silenced finding can be
+   traced to what the rule actually looked for.
+
+7. **A coverage rule must read the owner of the fact it is checking.** The department-coverage rule
+   looked for a list of screen filenames under `src/screens/`, so two departments that had moved — search
+   to `VisualSearchScreen` / `ConversationalSearchScreen` (`navigation/AppNavigator.tsx:463`, `:544`) and
+   camera/creation to the `CreatorStudio` route (`creator/studio/CreatorStudioShell.tsx:31`, viewfinder in
+   `creator/capture/CreatorCamera.tsx`) — were reported as missing for the whole campaign, while seventeen
+   entries passed only because their filenames had never changed. Reachability is owned by the navigator,
+   so the rule now reads navigator registrations as well as files, and reports which of the two it checked.
+   A rule that can only be satisfied by an old name will keep reporting a gap that no longer exists.
+
+8. **A rule change is only trusted when a case that must stay reported is proven to stay reported.** The
+   hit-area rule was widened to find text components by content instead of by name, and the app's count
+   went to zero in the same run — which looks like a fix and is not evidence. The repository already had
+   a fixture test holding three controls: a 30×30 icon-only control that must be reported, a control with
+   a declared 44pt box that must not, and one with `hitSlop` that must not. It failed, and that is what
+   found the real defect: the new pattern was built by splicing a measured name list into a regex
+   alternation, and when the list is empty the group matches the empty string, so `<Ionicons` counted as
+   text and the rule stopped reporting anything. Numbers going to zero is a question to answer with a
+   fixture, not a result to report.
+
+9. **A parity gate must be as strong as the thing it compares.** For a table of presets shared by two trees, the
+   right gate is a table diff (`packages/domain/creatorTransitionTiming.test.cjs`, 51 presets). For a leaf contract
+   vendored as identical bytes, a table diff is the weak form: the strong form is (a) a byte comparison of the two
+   files and (b) a compile-time mutual-assignability assertion between the shared record type and the schema that
+   accepts it, which fails `tsc` rather than failing a test someone remembered to run. Building the weaker gate when
+   the stronger one is available is how drift survives a "parity gate" that passes.
+
+10. **A zero is a result only after a case that must be reported is proven reported.** `modules-depend-on-app.mjs`
+   measured 0 edges from `frontend/modules/**` into `frontend/src/**`. Before that number was used, a synthetic file
+   placed at the exact depth the just-removed import used was run through the same instrument and reported 1 edge. The
+   same rule as item 8, applied to a brand-new detector: the first run of a new instrument is not evidence about the
+   tree, it is evidence about the instrument.
+
+11. **Build the instrument for the edge class you intend to remove, and say which instrument produced which number.**
+   Two boundary instruments scan `frontend/src`; a module-to-app edge cannot move their counts. Wave 21 removed one and
+   the counts stayed 31/21 and 147 (42/28/77), which is the honest outcome — but only because a third instrument now
+   measures that edge class and reports its own scan root. An unchanged number next to a claim of change is a question
+   about coverage, not a contradiction, and the answer must be an artifact rather than an explanation.
+
+12. **Prefer a table keyed by the union over a list that claims to mirror it, and do not write a test for what the
+    compiler already checks.** `LAYER_TYPES` was documented as mirroring the layer union and had 19 of its 20 members;
+    the keyed replacement (`Record<LayerType, LayerCategory>`) failed `tsc` on the day it was written. That is a gate
+    that runs on every edit, in the file that owns the fact. The corollary is a test-policy boundary: once the
+    enumeration is keyed by the union and every consumer switches on the category exhaustively, a runtime test asserting
+    "text is text" repeats what the compiler proves and is not a regression test. Nothing was added to the suite for
+    this change, and that is the correct outcome, not a gap.
+
+13. **A `default:` branch in a classification is a finding, not a safety net.** An unclassified member of a real,
+    persisted, evaluated union reached the user through two independent defaults in two files: drawn with another type's
+    accent, and announced to a screen reader as a different kind of object. Fix the classification first, and keep the
+    visual decision separate and named — a colour change for a real layer type needs a render to justify it, and a word
+    change that no device has heard is labelled unverified rather than presented as fixed.
+
+14. **A duplicate record is judged by two counts: who imports it, and whether anything writes into it.** 44 lines of 13
+    optional fields with one importer and no producer ever filling a field is a shadow of the transport record that
+    actually carries the payload; a same-field duplicate sitting beside a component's props is the same case in the other
+    direction. Say which count justified the deletion. And where a duplicate survives as a cast —
+    `sticker.pickerMode as AssetPickerMode` — treat the cast as the symptom of the value being typed as `string` at its
+    source, and fix the source.
+
+15. **A boundary move is confirmed when the fan-in instrument relabels what the feature stopped supplying.** Moving the
+    layer classification, the timecode formatter and the picker vocabulary out of three feature directories did more than
+    remove inverted edges (31 → 26): it dropped `components/poster/shared` from the shared-candidate surface, relabelled
+    `components/look`, `components/poster` and `creator/poster/timeline` from `undeclared_shared_layer` to `low_fan_in`,
+    and took `creator/surfaces/CreatorAssetPicker` out of the misplaced-file queue (20 → 19). A directory only ever
+    looked shared because it was handing out nouns; when the nouns move it stops looking shared. That relabelling is the
+    measurement agreeing with the move, and it is the signal to look for after a placement change.
+
+16. **Classify before you move: an inverted edge names a crossing, not a defect.** The eight test-side edges left after
+    wave 22 looked like one problem and were three. Six pointed at feature-directory modules from capability-layer tests;
+    reading each target on two questions — *does it import anything above itself*, *is it read by three or more
+    sub-departments* — separated three shared modules that had been trapped in a feature (`textAppearance`,
+    `textLayerFit`, `mediaBuilders`, all now in `creator/core/projectStore/composition`) from two assertions sitting in
+    correctly-placed tests, and from two redundant `vi.mock` lines. Deciding which half is misplaced is the work; moving
+    whatever the report points at is not.
+
+17. **A test may not reach across a boundary to reach the behaviour it exercises, and when it does, the fix belongs where
+    the claim is owned.** A document-model test that can only reach the behaviour it tests by importing upward into a
+    feature is a placement finding wearing a test filename. The home of a moved assertion is the file that already states
+    the claim it proves (`src/__tests__/textFaceParityContract.test.ts` for face parity across picker, document and
+    exporter; a publish-side test for a publish-command mapping), checked by reading what that file already asserts so the
+    move adds coverage instead of duplicating it. Before calling anything a misplaced module, read who consumes it:
+    `creator/publish/publishWorkflowShared.ts` is imported only from inside `creator/publish/**` and imports only
+    downward, so it is a feature module and the test reading it from the record layer was the edge. Closed the test side
+    of the instrument to 0 (26 → 18 edges, 17 → 12 files).
+
+18. **One definition per record shape, with the intentional difference preserved rather than deleted.** Two
+    `baseLayer`-named constructors existed, one deliberately without a size so that templates must author one. The record
+    layer now defines the pose once (`baseLayerPose()`) and the feature re-exports it under the name its ~189 call sites
+    already use, which keeps the constraint and removes the duplicate. Then compare both grammars before replacing a
+    hand-written construction with the shared one: the Look entry transition's own media-layer literal dropped `reversed`
+    and `gridLayout` that every other seeding path preserved, and switching it to `createMediaLayer` was justified by
+    verifying field by field that nothing it produced was lost. A third site restating a record by hand is where a field
+    has usually stopped being carried.
+
+19. **An instrument's exception goes on its own register, and a delta is only quoted after re-measuring at the earlier
+    definition.** When two of this campaign's gates counted `minHeight: 0` — a flex overflow guard in a sheet body, a
+    floor removed from a timeline's last row — as control-geometry violations, the fix was a named layout-floor register
+    in each gate and the removal of the ceiling table's unnamed allowance for value 0, plus a stale-entry assertion. No
+    ceiling moved, and the counts are still printed. Likewise a shared-layer candidate scan run at 3 groups / 4 files
+    produced a different label mix for the same tree and was re-run at the previous wave's 4 / 6 thresholds before any
+    number was recorded: a measurement compared against a different definition is not a result.
+
+20. **Ownership of a record is decided by which layer chooses what survives into the document, and the declaration's own
+   comments are evidence on that question.** A field documented as 'seeding writes it to `mediaLayer.payload.reversed`'
+   belongs with the layer that seeds and renders, not with the file that carries it between screens. A router may import a
+   record from its owner and re-export it for its parameter lists; that is naming, not owning, and it keeps every
+   consumer's import working while the definition moves once.
+21. **A duplicated shape is judged by what it does, and the shared contract is the only place a field may be added.**
+   A document validator stays and is tied to the contract it bounds by a two-way compile-time conformance assertion (the
+   pattern is `SPEED_CURVE_CONTRACT_CONFORMANCE`, now also `GREEN_SCREEN_CONTRACT_CONFORMANCE` at
+   `composition/layers.ts`); a type that only restates fields is deleted, and so is a default a component re-declares
+   with a 'mirrors X' comment. Where a spread and a field-by-field literal both compile, spread the record: a literal
+   that lists fields is how a field gets dropped, and nothing watches the list.
+22. **A value set written out in prose is measured against the file that authors it before it is called a defect.** Two
+   documented lists in one record were wrong in this wave - speed (four values against five in
+   `creator/camera/CaptureToolsSheet.tsx`) and camera effects (six ids against ten in `creator/camera/CameraEffectBar.tsx`) -
+   and neither produced a behavioural bug, so the fix was to remove the lists and point at the declaring files, after
+   checking the offered sets against the contract bounds (`SPEED_MIN` 0.25, `SPEED_MAX` 4.0). If a type would force a
+   capability layer to import a feature component's vocabulary, name the boundary cost instead of paying it: the
+   inverted-edge count is the measurement of that decision.
+
 ### Verification commands
 
 ```bash
@@ -3002,3 +3715,186 @@ BLOCKED — INCORRECT REPOSITORY OPEN
 BLOCKED — REFERENCE IMAGES UNAVAILABLE
 BLOCKED — RUNTIME FAILURE
 ```
+
+---
+
+## Reference-benchmarked acceptance (2026-11-10)
+
+Codified from shipped-APK reverse engineering (REA, jadx/aapt2) of the four benchmark
+apps plus the 2026-11-09 deep audits. These are measurable acceptance criteria, not
+adjectives. Evidence lives in `.flagship/rea-evidence/` and `docs/audits/2026-11-09-deep-*.md`.
+Where a pattern is already at parity, preserve it — do not rebuild.
+
+### Discovery / feed — Pinterest (aesthetic)
+
+- Media is the surface: the tile image carries the color; no card shell around routine
+  media. On-media price rides a bottom scrim; identity below is disclosure + title only.
+- Masonry rhythm: one tile radius (16pt), gutter quantized to the spacing scale; the next
+  module peeks into the first viewport (≥2 meaningful media objects above the fold).
+- Continuation feeds render ratio-parity placeholders in the FINAL grid geometry while the
+  query is pending (zero layout shift on arrival); static under reduced motion; error keeps
+  a retry. Acceptance: `ItemDetailSimilarGrid` shows a skeleton during `recommendationsLoading`.
+- A failed search page keeps the loaded items and places Retry after them in the scrollable list.
+  Reaching the end of the list again leaves the failed page waiting for that explicit retry.
+- Save confirmation names the destination board when the item lands in exactly one named
+  collection ("Saved to {name}"); null/ambiguous → generic "Saved" (fail-closed); a visible
+  tap path opens the picker (not long-press-only). Acceptance: `useProductSave`.
+
+### Commerce / checkout — eBay (robust)
+
+- Wishlist hearts use the underlying listing ID across feeds and detail screens. Pending changes
+  survive reconnect without showing a synced confirmation. When another write has won, show the
+  current server membership and let the user apply their change or keep the current state.
+- Every money-surface error states a cause + one recovery action; retry reuses the
+  idempotency key; no dead-end copy. Unknown-outcome is a distinct state, never success.
+- Returns/policy entitlements render only from the authoritative server contract
+  (order snapshot wins over live quote); absent policy → no fixed entitlement asserted.
+  Acceptance: `resolveCheckoutReturnPolicy` / `resolveCheckoutReturnsDisclosure` (fail-closed).
+- Order-summary rows are single focusable a11y units (label+value announced together),
+  tabular numerals, value right-constrained.
+
+### Co-Own / trading — Coinbase + Robinhood
+
+- One canonical protected-market band (best-ask/bid ±2%) shared by native, web and the
+  backend preview gate; no client recomputes it. Acceptance: `packages/domain/coownProtectedBand`
+  three-surface parity gate.
+- Confirmation ≠ execution: receipts distinguish placed / pending / queued and partial-fill
+  remainder from server rows; limit confirms state the execution condition; closed market
+  names the next session. Null mark → "No mark", never a fabricated £0.00.
+- An order preview labels the limit or protection price separately from estimated fills.
+  Preserve the published quote precision through order review, including sub-penny amounts.
+- Money uses tabular numerals (U+2212 for negatives) with glyph+color pairing; chart range
+  chips announce full words to assistive tech ("One week", "All time"). Acceptance:
+  `CoOwnCandleChart` RANGE_SPOKEN.
+- Trust/custody exclusions and registration lines render only from backend rows (null = no
+  render); portfolio time-series stays blocked until a valuation-history endpoint exists.
+
+### Cross-cutting control / performance / a11y
+
+- Icon-only controls have a ≥44pt effective target (hitSlop or explicit hit area) with the
+  visible glyph kept at 20–24pt and no resting plate. Enforced by
+  `check-visual-release-gates.mjs` [missing-hitslop].
+- FlashList/FlatList `renderItem` is a stable `useCallback`/memoized renderer (cell recycling
+  stability). Enforced by [inline-render-item].
+- Icon intent is declared at every call site (`decorative` inside labelled controls,
+  `accessibilityLabel` when the glyph carries meaning). Enforced by `check-icon-grammar.mjs`.
+- A control group carries one optical weight, and the primitive that owns the group decides it, not the
+  call site. `CreatorToolButton`, `CreatorIconButton`, `CreatorSegmentControl` and `CreatorPrimaryButton`
+  each expose a `glyph` channel (the department's own nouns) and an `icon` channel (Ionicons); where a
+  group can hold both families the custom glyph draws at `IONICONS_MATCH_STROKE` (1.5,
+  `creator/controls/glyphs/glyphShared.ts:36`), and where a group is entirely the department's nouns the
+  house weight (1.9) is correct and stays. Enforced by `check-icon-grammar.mjs`
+  [control-primitive-glyph-weight], which resolves a call's family from the channel it uses — a control
+  primitive rendering both families must declare its glyph's `strokeWidth`. Recorded 2026-11-13.
+- A ported glyph grammar's numbers are one decision, and they belong in the file that carries them. The
+  house noun layer exists in two trees — `components/common/HouseGlyphs.tsx` and its web port — on the
+  same 24 grid, with the same path data for every noun both trees draw, and different base weights: 2.0 on the app side,
+  measured once against reference outlines and asserted by `houseNounGlyphs.test.tsx`; 1.6 on the web
+  side, never measured. A weight that was measured and tested may not be reverted from a comment; a
+  weight that was never measured may not be copied across a tree without measuring it. Both files now
+  state which is which, and which numbers their own comments used to get wrong. Measured by
+  `.flagship/scripts/house-glyph-grammar-parity.cjs`, which compares the two grammars, prints the line
+  every `IconSize` rung receives on each side, and reports any comment naming a number that is not the
+  constant its wording names. No gate used to enforce this rule; that gap was named rather than implied. From 2026-11-13 it is enforced by
+   `frontend/scripts/check-house-glyph-parity.mjs` (`npm run check:house-glyphs`, wired into `verify:phase` behind its
+   own `--self-check` mode, ten fixtures run through the same assertions). It asserts the relationship, never equality:
+   the shared grid, detail weight, rendered-pixel floor and grid clamp may not drift; the size ladder must stay the same
+   function written twice; base < clamp < detail on each side; every noun both trees draw must be the same drawing,
+   primitive for primitive (measured: seven shared nouns, fourteen of fourteen outline and inked states identical); an
+   inked knockout must ask for the same weight on both sides; a noun drawn on one side only must be named in the file
+   that draws it; a count claim in a comment must match the registry it introduces; and where the two bases differ — 2.0
+   against 1.6, 25.0% heavier on the app side at the same grid, agreeing at 12–16px and diverging by 0.15px to 0.80px
+   from 18px up — each file must state the value it differs from. Three defects it found on its first run of the real
+   tree, all three fixed: the web layer's inked `verified` check inherited the base weight while the identical noun
+   carries the 2.4-unit detail knockout on the app side; a comment introducing that registry said six nouns where it
+   declares seven; and this layer drew `case`, `deposit`, `dispatch`, `protection`, `trade` and `withdraw` while its own
+   header claimed "Same nouns". Two more were defects in the gate itself: it read prose claims only mid-sentence, and it
+   judged a disclosure line by line, so the same sentence passed or failed depending on where somebody wrapped it. What
+   it cannot do is decide which base is correct at any size, and it reads numeric grammar out of source, so a value
+   written another way is missed. Recorded 2026-11-13; enforced 2026-11-13.
+  Recorded 2026-11-13.
+- One icon slot, one family, one optical band. A shared row primitive that offers two icon branches hands the
+  icon-grammar decision to every call site that uses it, and four of them disagreed. `SettingsRow.tsx` put an
+  authored-glyph branch (`AppGlyph`, hard-coded `IconSize.md`, 20pt) and a font branch (`AppIcon`, hard-coded
+  `IconSize.lg`, 24pt) in the same 28×28 target slot; measured, 20 authored call sites in 4 settings files against
+  130 font call sites, with `glyph="theme-palette"` in the row directly above `icon="color-palette-outline"` — one
+  idea, adjacent rows, two families, two sizes. Both branches now resolve through one named constant
+  (`ICON_SLOT_SIZE`) carrying the region's dominant band, and the file says which half is still a device call:
+  whether the region draws authored paths or the font it already uses 130 times. Where a primitive resolves an
+  optical value *for a region*, it resolves it once and names it; where two candidates exist, it takes the region's
+  dominant band and records the undecided half rather than letting call sites split. Measured by
+  `.flagship/scripts/glyph-family-grammar.cjs` (which counts the font as a family, so a file drawing an authored
+  glyph beside a borrowed one is visible) and `.flagship/scripts/settings-row-icon-branch.cjs`. Enforced from 2026-11-13 by `frontend/scripts/check-icon-grammar.mjs`, which now
+   derives the components offering two icon channels from their own props instead of naming them in a list — measured:
+   the list named four, the source contains six, `SettingsRow` and `OverflowItem` were missing from it, and 194 icon
+   decisions at their call sites were outside the scan. Rule 14 `two-branch-icon-slot-size` (warn, fails `--strict`)
+   fails one slot naming two sizes for its two branches and opens at 0 findings, because the four slots in the tree pass
+   one expression to both branches; `--self-check` runs that rule against three fixtures — the shape this defect had, the
+   shape it has now, and a slot whose branches state no size, about which the rule makes no claim. A call that selects
+   neither channel yields no family rather than a guessed one. The limit is stated rather than hidden: whether a control
+   group's rows all draw one family is a fact about the group, and a scan cannot see groups. Recorded 2026-11-13;
+   enforced 2026-11-13.
+  Related, and recorded the same day: a declared standard must state its real consumers, and a deprecated alias may
+  not be kept for call sites that do not exist (`IconStroke` had zero uses and was deleted); and where a family's
+  floor, ceiling and detail weight cannot all hold — the house layer's floor needs more grid units than its ceiling
+  allows below ~15.4px — the code must say which bound gives way. Recorded 2026-11-13.
+
+### Partial-data & functional color (observed 2026-11-11)
+
+- Partial-data isolates, never blanks: when one region of a market/list surface fails while
+  another succeeds, keep the available region live and give the failed region its own cause +
+  recovery inline. Observed on Co-Own: offerings grid stayed populated (8 markets) while the
+  holdings region read "Positions unavailable — Your markets are still available. Retry to load
+  portfolio holdings." + Retry. A whole-screen error over partially-available data is a defect.
+- Functional colors are constants, not theme roles: QR module/quiet-zone black-white, media
+  legibility scrims, and contrast anchors live in sanctioned color sources
+  (`constants/colors.ts`: `QR_CODE_*`, `EVIDENCE_TILE_SCRIM*`) or a dependency-free color-math
+  module (`utils/color.ts`), never in `useAppTheme().colors` — a themed QR plate or scrim would
+  invert in dark mode and break scanning/legibility. Enforced by [no-hardcoded-color] with those
+  files allow-listed as sources; components must import the named constant, not re-literal it.
+- **The permission list that lets a colour stay is code, and from 2026-11-15 it is one list, measured, and
+  audited by the gate that uses it.** Two scripts applied [no-hardcoded-color] — `check-visual-release-gates.mjs`
+  and `dump-all-violations.mjs` — and each held its own copy of the allow-list. The copies had drifted: five
+  permissions existed only in the gate. The consequence was measured before it was fixed. On 2026-11-13 the
+  diagnostic script wrote **15 colour findings in 3 files — every one of them exempted by the gate it claims to
+  dump**. Re-run on 2026-11-15, the same comparison gave **17 findings in 5 files, 15 of them exempted**: the tree
+  had moved in between, the disagreement had not, and its whole artifact was false positives relative to the rule
+  it was derived from — and nothing in the repository had compared the two lists well enough to notice.
+  All of it now lives in `frontend/scripts/visualGatePermissions.mjs`, imported by both scripts, and holds **31**
+  permissions with what each one is measured to permit stated beside it.
+  Measured again on 2026-11-13 against the 2 595 files both scripts walked: 75 permissions, **30 of which matched
+  no file at all**, 23 matching files that had no colour value to permit, 9 covered entirely by another entry in
+  the same list — and the 31 survivors were proved to cover **the same 749 files**, verified file-for-file. The
+  instrument re-runs on any tree and says the same thing today, on 2 609 files: the list as written is already its
+  own minimal cover, 31 of 31. Exactly one permission is absent from that equality, and it is the one whose removal
+  was the point: `/orderCapabilities/` matched a single file, and the colour literals it existed to permit were
+  deleted with it in the same pass — which is precisely what a coverage proof is for: it makes that removal visible
+  instead of invisible. Nothing else loses protection today, or the day someone edits it — including the
+  reduced-motion rule, which consumes the same list.
+  `.flagship/scripts/colour-gate-exemption-audit.mjs` re-runs the audit and the coverage proof in one pass
+  (`.flagship/metrics/colour-gate-exemptions-wave32.txt`) and reports "the list as written already equals that
+  cover". A permission should end with the thing it permitted: `/orderCapabilities/` existed only to excuse a
+  `LEGACY_HEX` status palette inside `getStatusColor`, an exported function with **zero call sites** in `frontend`,
+  `web` or `packages`, superseded by `getStatusBadgeColors`, which has two real consumers; the function and its
+  six hex values went together, and so did the permission. `src/utils/avatarColor.ts` was in the token-source list
+  on the strength of a comment describing `'#000000'`/`'#ffffff'` contrast anchors that in fact live in
+  `utils/color.ts:283-285`; it is 49 lines with no colour literal in any of them, so it is not in the list. A
+  scope defect in the same rule produced its two remaining P0s: everything under `__tests__/` was skipped while a
+  `*.test.tsx` sitting next to the component it tested was flagged — two halves of one category treated as two
+  categories. Both findings were the same line in two files, `vi.mock('../theme/ThemeContext', … get: () => '#222')`,
+  and the gate's advice for them was "use `useAppTheme().colors` or verified theme exports" in a file whose job is
+  to replace `useAppTheme` with a stand-in; following it would pin a test to a token value, which §20 already
+  refuses. A test harness is not a surface, so 151 such files are out of this rule's scope, and `isTestHarness`
+  carries that reasoning where someone will read it. The gate now audits its own permissions on every run — the
+  count in force, the list matching no file, the count of test files skipped — in the console and in `--json`,
+  **reported and never enforced**: a stale permission is a bookkeeping defect, and failing a merge for one blocks
+  unrelated work over a name that outlived the thing it named. Opened at 31 in force, 0 matching no file, and the
+  colour rule at 0 findings on both scripts — the first time those two numbers have agreed. What this does not
+  decide is stated: whether a permission's *reason* is sound is a human call, so the audit names which files each
+  one uniquely owns (`/performance/` covers files outside the creator tree, `/ContextMenu/` chat and poster files)
+  and the list states its measured reasons in-file instead of inheriting a vocabulary from deleted components; and
+  the gate's other four rules still scan test files, where it happens to report nothing today. Measured
+  2026-11-13 and re-measured 2026-11-15 — the tree was edited concurrently between the two runs and the numbers
+  that moved moved by two findings, named in `.flagship/editor-creator-audit.md` rather than smoothed into one
+  figure. Recorded 2026-11-15 as wave 32, the number `.flagship/campaign.json` twice called owed; enforced
+  2026-11-15.

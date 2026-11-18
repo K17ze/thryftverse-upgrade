@@ -1,15 +1,33 @@
 /**
  * AppGlyph — app-level SVG glyph system for Thryftverse, built from coolicons.
  *
- * Mirrors CreatorGlyph's optical system so app surfaces and creator tools share
- * one icon grammar:
- *   - 24×24 viewBox
- *   - stroke weight resolved optically by `strokeFor(size)` — a constant 8.33%
- *     of nominal (the same Instagram 2/24 rule the token layer declares),
- *     which is 2.0 viewBox units at every unclamped render size; the 1.25pt
- *     floor / 4.5pt ceiling only engage below ~15pt and above ~54pt
- *   - round caps and joins
- *   - currentColor semantics via the color prop
+ * The grammar this family shares with `creator/controls/CreatorGlyph`, and the part
+ * it does not share, measured across both files on 2026-11-13
+ * (`.flagship/scripts/glyph-family-grammar.cjs` reproduces every number below):
+ *   - 24×24 viewBox — shared.
+ *   - currentColor semantics through the color prop — shared; the creator family's
+ *     paths paint `currentColor` the same way.
+ *   - round caps and round joins — shared. `HouseGlyphs.tsx` is the authored family
+ *     that draws butt caps and miter joins; this one and the creator family do not.
+ *   - 2.0 viewBox units at every unclamped size — shared, and shared with the house
+ *     layer as well: all three land on the 8.33% line the token declares, from 16pt
+ *     upward.
+ *   - what happens below 16pt — not shared. This family is the only one that
+ *     honours the declared 1.25pt floor, so at 12pt it draws 1.25px while
+ *     CreatorGlyph draws 1.00px (it applies no bounds at all) and the house layer
+ *     draws 1.05px (its 2.1-unit ceiling overrides its own 1.35px floor). The 4.5pt
+ *     ceiling engages above ~54pt.
+ *   - how the weight is obtained — not shared. `strokeFor(size)` from the token
+ *     layer is consumed here and nowhere else; `creator/controls/glyphs/glyphShared.ts`
+ *     paints a fixed 2.0 units and `HouseGlyphs.tsx` resolves its own privately.
+ *
+ * Where this family is actually reached: one product component, `SettingsRow.tsx`,
+ * through its `glyph` prop — 20 row call sites across four settings files, each at
+ * `IconSize.md` (20pt). Those same four files ask the same primitive for 130
+ * `AppIcon` rows at `IconSize.lg` (24pt, the Ionicons font). One shared row
+ * primitive offering two icon families at two optical sizes is an icon-grammar
+ * defect in the settings region, and the wave-29 audit records it as the open
+ * decision it is. Nothing about this file's own drawing answers it.
  *
  * Source set: coolicons by Kryston Schwarze — 41 glyphs curated from the
  * 1320-icon 24×24 stroke-2 set (https://www.figma.com/design/O4upkgYOzNJKLftWhGJNCp,

@@ -9,8 +9,9 @@ import { TypographyV2 } from '../../../theme/typography.v2';
 import { RadiusRoleValue } from '../../../theme/surfaceRadiusRules';
 import { useAppTheme } from '../../../theme/ThemeContext';
 import { useHaptic } from '../../../hooks/useHaptic';
-import { PressScale } from '../../shared/CreatorAnimations';
-import { formatTimecode, type PosterClip } from './TimelineTypes';
+import { AnimatedPressable } from '../../../components/AnimatedPressable';
+import { formatTimecode } from '../../core/playback/timecode';
+import { type PosterClip } from './TimelineTypes';
 import {
   beginTimelineGesture,
   endTimelineGesture,
@@ -20,6 +21,7 @@ import { getToolLabel, getSliderLabel } from '../../core/a11y/CanvasAccessibilit
 import { IconSize } from '../../../theme/iconTokens';
 import { ScrimChrome } from '../../shared/scrimChrome';
 import { useAppTranslation } from '../../../i18n/useAppTranslation';
+import { SPEED_MAX, SPEED_MIN } from '../../../../modules/thryft-media-export/src/speedCurve';
 
 // ───────────────────────────────────────────────────────────────────────────
 // TimelineToolbar — context-sensitive toolbar for the selected clip.
@@ -32,8 +34,9 @@ import { useAppTranslation } from '../../../i18n/useAppTranslation';
 // ───────────────────────────────────────────────────────────────────────────
 
 const TOOL_HIT = 44;
-const SPEED_MIN = 0.25;
-const SPEED_MAX = 4;
+// The speed slider offers exactly the range the document accepts: these are the
+// bounds the shared speed contract declares, the schema clamps to, and the
+// `speed` field validates against — imported rather than re-typed here.
 
 export interface TimelineToolbarProps {
   selectedClip: PosterClip | null;
@@ -96,7 +99,7 @@ export const TimelineToolbar = React.memo(function TimelineToolbar({
       {/* Play/pause button + current timecode from the PlaybackClock. */}
       {hasPlaybackIntegration && (
         <View style={toolbarStyles.playbackRow}>
-          <PressScale
+          <AnimatedPressable
             onPress={() => {
               // Snap TimelineHeader parity: "onTapPlayButton no-op due to
               // mid-dragging" — starting playback while a trim/slip/
@@ -109,7 +112,7 @@ export const TimelineToolbar = React.memo(function TimelineToolbar({
             }}
             style={toolbarStyles.playBtn}
             accessibilityLabel={getToolLabel(isPlaying ? 'pause' : 'play')}
-            accessibilityHint="Plays or pauses the timeline"
+            accessibilityHint={t('composer.playPauseHint')}
             accessibilityRole="button"
             accessibilityState={{ selected: isPlaying }}
             hitSlop={HitSlop.around(IconSize.sm)}
@@ -121,7 +124,7 @@ export const TimelineToolbar = React.memo(function TimelineToolbar({
               opticalCenter={true}
               accessible={false}
             />
-          </PressScale>
+          </AnimatedPressable>
           <Text style={[toolbarStyles.timecode, { color: colors.scrimTextSecondary }]}>
             {formatTimecode(currentTimeMs ?? 0)} / {formatTimecode(totalDurationMs ?? 0)}
           </Text>
@@ -176,7 +179,7 @@ export const TimelineToolbar = React.memo(function TimelineToolbar({
             />
           </View>
           {onOpenSpeedCurve && (
-            <PressScale
+            <AnimatedPressable
               onPress={() => { if (!isLocked) { haptic.light(); onOpenSpeedCurve(); } }}
               style={{ ...toolbarStyles.curveButton, opacity: isLocked ? 0.35 : 1 }}
               accessibilityRole="button"
@@ -185,7 +188,7 @@ export const TimelineToolbar = React.memo(function TimelineToolbar({
               accessibilityState={{ disabled: !!isLocked }}
             >
               <CreatorGlyph name="speed-curve" size={IconSize.compact} color={colors.brand} strokeWidth={IONICONS_MATCH_STROKE} />
-            </PressScale>
+            </AnimatedPressable>
           )}
         </View>
         <SliderRow
@@ -248,7 +251,7 @@ const ToolButton = React.memo(function ToolButton({
   const { t } = useAppTranslation('creator');
   const tint = danger ? colors.dangerText : colors.scrimTextPrimary;
   return (
-    <PressScale
+    <AnimatedPressable
       onPress={() => {
         if (disabled) return;
         if (danger) haptic.heavy();
@@ -270,7 +273,7 @@ const ToolButton = React.memo(function ToolButton({
       <Text style={[toolbarStyles.toolLabel, { color: tint }]} numberOfLines={1}>
         {label}
       </Text>
-    </PressScale>
+    </AnimatedPressable>
   );
 });
 

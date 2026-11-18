@@ -31,9 +31,11 @@ import { Space, Radius, Typography, FontFamily, Stroke, HitSlop, Control } from 
 import { TypographyV2 } from '../../theme/typography.v2';
 import { useAppTheme } from '../../theme/ThemeContext';
 import { useHaptic } from '../../hooks/useHaptic';
-import { PressScale, SheetContainer } from '../shared/CreatorAnimations';
+import { SheetContainer } from '../shared/CreatorAnimations';
+import { AnimatedPressable } from '../../components/AnimatedPressable';
 import { AppIcon } from '../../components/common/AppIcon';
 import { IconSize } from '../../theme/iconTokens';
+import { useAppTranslation } from '../../i18n/useAppTranslation';
 
 const TOUCH = Control.hit;
 const FINE_STEP = 0.01; // 1%
@@ -64,6 +66,7 @@ export function AccessibilityMoveSheet({
   const insets = useSafeAreaInsets();
   const { colors } = useAppTheme();
   const haptic = useHaptic();
+  const { t } = useAppTranslation('creator');
 
   const [coarse, setCoarse] = useState(false);
   const [xText, setXText] = useState('');
@@ -90,10 +93,12 @@ export function AccessibilityMoveSheet({
       haptic.selection();
       onMove(next.x, next.y);
       AccessibilityInfo.announceForAccessibility(
-        `Position ${Math.round(next.x * 100)} percent X, ${Math.round(next.y * 100)} percent Y`,
+        t('a11yMove.positionAnnouncement', {
+          x: Math.round(next.x * 100),
+          y: Math.round(next.y * 100) }),
       );
     },
-    [position, clamp, haptic, onMove],
+    [position, clamp, haptic, onMove, t],
   );
 
   const handleApplyNumeric = useCallback(() => {
@@ -106,18 +111,20 @@ export function AccessibilityMoveSheet({
     onMove(nx, ny);
     Keyboard.dismiss();
     AccessibilityInfo.announceForAccessibility(
-      `Position ${Math.round(nx * 100)} percent X, ${Math.round(ny * 100)} percent Y`,
+      t('a11yMove.positionAnnouncement', {
+        x: Math.round(nx * 100),
+        y: Math.round(ny * 100) }),
     );
-  }, [position, xText, yText, clamp, haptic, onMove]);
+  }, [position, xText, yText, clamp, haptic, onMove, t]);
 
   const handleCenter = useCallback(() => {
     if (!position) return;
     haptic.medium();
     onMove(0.5, 0.5);
     AccessibilityInfo.announceForAccessibility(
-      'Position 50 percent X, 50 percent Y',
+      t('a11yMove.positionAnnouncement', { x: 50, y: 50 }),
     );
-  }, [position, haptic, onMove]);
+  }, [position, haptic, onMove, t]);
 
   const handleCoarseToggle = useCallback(() => {
     haptic.selection();
@@ -136,18 +143,18 @@ export function AccessibilityMoveSheet({
       <View>
         {/* ── Header ── */}
         <View style={styles.header}>
-          <PressScale
+          <AnimatedPressable
             onPress={onClose}
             style={styles.closeBtn}
-            accessibilityLabel="Close move sheet"
-            accessibilityHint="Closes the accessibility move sheet"
+            accessibilityLabel={t('a11yMove.closeA11y')}
+            accessibilityHint={t('a11yMove.closeHint')}
             accessibilityRole="button"
             hitSlop={HitSlop.around(Control.hit)}
           >
             <AppIcon name="close" size={IconSize.lg} color="textSecondary" opticalCenter={true} accessible={false} />
-          </PressScale>
+          </AnimatedPressable>
           <Text style={[styles.title, { color: colors.textPrimary }]}>
-            Move
+            {t('a11yMove.title')}
           </Text>
           <View style={styles.closeBtnPlaceholder} />
         </View>
@@ -155,10 +162,10 @@ export function AccessibilityMoveSheet({
         {!canEdit ? (
           <View style={styles.emptyState}>
             <Text style={[styles.emptyText, { color: colors.textSecondary }]}>
-              Select an object to move it
+              {t('a11yMove.emptyTitle')}
             </Text>
             <Text style={[styles.emptySubtext, { color: colors.textMuted }]}>
-              Tap an object on the canvas, then reopen this sheet
+              {t('a11yMove.emptyHint')}
             </Text>
           </View>
         ) : (
@@ -190,14 +197,14 @@ export function AccessibilityMoveSheet({
             {/* ── Fine / Coarse toggle — underline selection ── */}
             <View style={styles.toggleRow}>
               <Text style={[styles.toggleLabel, { color: colors.textSecondary }]}>
-                Step size
+                {t('a11yMove.stepSize')}
               </Text>
               <View style={styles.toggleGroup}>
-                <PressScale
+                <AnimatedPressable
                   onPress={() => coarse && handleCoarseToggle()}
                   style={styles.toggleBtn}
-                  accessibilityLabel="Fine step, 1 percent per tap"
-                  accessibilityHint="Sets the nudge step to 1 percent"
+                  accessibilityLabel={t('a11yMove.fineA11y')}
+                  accessibilityHint={t('a11yMove.fineHint')}
                   accessibilityRole="button"
                   hitSlop={HitSlop.around(Control.chrome)}
                 >
@@ -209,14 +216,14 @@ export function AccessibilityMoveSheet({
                         textDecorationLine: !coarse ? 'underline' : 'none' },
                     ]}
                   >
-                    Fine
+                    {t('a11yMove.fine')}
                   </Text>
-                </PressScale>
-                <PressScale
+                </AnimatedPressable>
+                <AnimatedPressable
                   onPress={() => !coarse && handleCoarseToggle()}
                   style={styles.toggleBtn}
-                  accessibilityLabel="Coarse step, 10 percent per tap"
-                  accessibilityHint="Sets the nudge step to 10 percent"
+                  accessibilityLabel={t('a11yMove.coarseA11y')}
+                  accessibilityHint={t('a11yMove.coarseHint')}
                   accessibilityRole="button"
                   hitSlop={HitSlop.around(Control.chrome)}
                 >
@@ -228,9 +235,9 @@ export function AccessibilityMoveSheet({
                         textDecorationLine: coarse ? 'underline' : 'none' },
                     ]}
                   >
-                    Coarse
+                    {t('a11yMove.coarse')}
                   </Text>
-                </PressScale>
+                </AnimatedPressable>
               </View>
             </View>
 
@@ -238,55 +245,55 @@ export function AccessibilityMoveSheet({
             <View style={styles.nudgePad}>
               <View style={styles.nudgeRow}>
                 <View style={styles.nudgeSpacer} />
-                <PressScale
+                <AnimatedPressable
                   onPress={() => nudge('y', -step)}
                   style={styles.nudgeBtn}
-                  accessibilityLabel="Nudge up"
-                  accessibilityHint={`Moves the object up by ${coarse ? 10 : 1} percent`}
+                  accessibilityLabel={t('a11yMove.nudgeUp')}
+                  accessibilityHint={t('a11yMove.nudgeHint', { direction: t('a11yMove.up'), amount: coarse ? 10 : 1 })}
                   accessibilityRole="button"
                   hitSlop={{ top: HitSlop.around(IconSize.hero), bottom: HitSlop.around(IconSize.hero), left: 8, right: 8 }}
                 >
                   <AppIcon name="up" size={IconSize.hero} color="textPrimary" opticalCenter={true} accessible={false} />
-                </PressScale>
+                </AnimatedPressable>
                 <View style={styles.nudgeSpacer} />
               </View>
               <View style={styles.nudgeRow}>
-                <PressScale
+                <AnimatedPressable
                   onPress={() => nudge('x', -step)}
                   style={styles.nudgeBtn}
-                  accessibilityLabel="Nudge left"
-                  accessibilityHint={`Moves the object left by ${coarse ? 10 : 1} percent`}
+                  accessibilityLabel={t('a11yMove.nudgeLeft')}
+                  accessibilityHint={t('a11yMove.nudgeHint', { direction: t('a11yMove.left'), amount: coarse ? 10 : 1 })}
                   accessibilityRole="button"
                   hitSlop={{ top: HitSlop.around(IconSize.hero), bottom: HitSlop.around(IconSize.hero), left: 8, right: 8 }}
                 >
                   <AppIcon name="back" size={IconSize.hero} color="textPrimary" opticalCenter={true} accessible={false} />
-                </PressScale>
+                </AnimatedPressable>
                 <View style={styles.nudgeCenter}>
                   <AppIcon name="move" size={IconSize.md} color="textMuted" opticalCenter={true} accessible={false} />
                 </View>
-                <PressScale
+                <AnimatedPressable
                   onPress={() => nudge('x', step)}
                   style={styles.nudgeBtn}
-                  accessibilityLabel="Nudge right"
-                  accessibilityHint={`Moves the object right by ${coarse ? 10 : 1} percent`}
+                  accessibilityLabel={t('a11yMove.nudgeRight')}
+                  accessibilityHint={t('a11yMove.nudgeHint', { direction: t('a11yMove.right'), amount: coarse ? 10 : 1 })}
                   accessibilityRole="button"
                   hitSlop={HitSlop.around(IconSize.hero)}
                 >
                   <AppIcon name="forward" size={IconSize.hero} color="textPrimary" opticalCenter={true} accessible={false} />
-                </PressScale>
+                </AnimatedPressable>
               </View>
               <View style={styles.nudgeRow}>
                 <View style={styles.nudgeSpacer} />
-                <PressScale
+                <AnimatedPressable
                   onPress={() => nudge('y', step)}
                   style={styles.nudgeBtn}
-                  accessibilityLabel="Nudge down"
-                  accessibilityHint={`Moves the object down by ${coarse ? 10 : 1} percent`}
+                  accessibilityLabel={t('a11yMove.nudgeDown')}
+                  accessibilityHint={t('a11yMove.nudgeHint', { direction: t('a11yMove.down'), amount: coarse ? 10 : 1 })}
                   accessibilityRole="button"
                   hitSlop={{ top: HitSlop.around(IconSize.hero), bottom: HitSlop.around(IconSize.hero), left: 8, right: 8 }}
                 >
                   <AppIcon name="down" size={IconSize.hero} color="textPrimary" opticalCenter={true} accessible={false} />
-                </PressScale>
+                </AnimatedPressable>
                 <View style={styles.nudgeSpacer} />
               </View>
             </View>
@@ -303,8 +310,8 @@ export function AccessibilityMoveSheet({
                   onChangeText={setXText}
                   keyboardType="number-pad"
                   maxLength={3}
-                  accessibilityLabel="X position in percent"
-                  accessibilityHint="Enter a number from 0 to 100"
+                  accessibilityLabel={t('a11yMove.xPositionA11y')}
+                  accessibilityHint={t('a11yMove.percentRangeHint')}
                   returnKeyType="done"
                   onSubmitEditing={handleApplyNumeric}
                 />
@@ -319,39 +326,39 @@ export function AccessibilityMoveSheet({
                   onChangeText={setYText}
                   keyboardType="number-pad"
                   maxLength={3}
-                  accessibilityLabel="Y position in percent"
-                  accessibilityHint="Enter a number from 0 to 100"
+                  accessibilityLabel={t('a11yMove.yPositionA11y')}
+                  accessibilityHint={t('a11yMove.percentRangeHint')}
                   returnKeyType="done"
                   onSubmitEditing={handleApplyNumeric}
                 />
               </View>
             </View>
 
-            <PressScale
+            <AnimatedPressable
               onPress={handleApplyNumeric}
               style={[styles.applyBtn, { borderColor: colors.border }]}
-              accessibilityLabel="Apply position"
-              accessibilityHint="Moves the object to the entered X and Y values"
+              accessibilityLabel={t('a11yMove.applyA11y')}
+              accessibilityHint={t('a11yMove.applyHint')}
               accessibilityRole="button"
             >
               <Text style={[styles.applyBtnText, { color: colors.textPrimary }]}>
-                Apply Position
+                {t('a11yMove.apply')}
               </Text>
-            </PressScale>
+            </AnimatedPressable>
 
             {/* ── Center on canvas ── */}
-            <PressScale
+            <AnimatedPressable
               onPress={handleCenter}
               style={[styles.centerBtn, { backgroundColor: colors.brand }]}
-              accessibilityLabel="Center on canvas"
-              accessibilityHint="Moves the object to the center of the canvas"
+              accessibilityLabel={t('a11yMove.centerA11y')}
+              accessibilityHint={t('a11yMove.centerHint')}
               accessibilityRole="button"
             >
               <AppIcon name="locate-outline" size={IconSize.md} color="textInverse" opticalCenter={true} accessible={false} />
               <Text style={[styles.centerBtnText, { color: colors.textInverse }]}>
-                Center on Canvas
+                {t('a11yMove.center')}
               </Text>
-            </PressScale>
+            </AnimatedPressable>
           </View>
         )}
       </View>

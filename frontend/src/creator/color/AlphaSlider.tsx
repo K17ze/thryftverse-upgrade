@@ -24,6 +24,7 @@ import Reanimated, {
 import { Radius, Stroke } from '../../theme/designTokens';
 import { Motion } from '../../theme/motionTokens';
 import { useAppTheme } from '../../theme/ThemeContext';
+import { useAppTranslation } from '../../i18n/useAppTranslation';
 import { toRgbaString } from './ColorMath';
 import type { CreatorColor } from './ColorTypes';
 
@@ -104,8 +105,10 @@ export function AlphaSlider({
   width,
   onChange,
   onCommit,
-  accessibilityLabel = 'Alpha opacity slider',
+  accessibilityLabel,
 }: AlphaSliderProps) {
+  const { t } = useAppTranslation('creator');
+  const resolvedLabel = accessibilityLabel ?? t('color.alphaSlider');
   const { colors } = useAppTheme();
   // Shared value (not useRef) so the worklet can read the measured width
   // without triggering Reanimated's "Tried to modify key `current`" freeze
@@ -200,17 +203,17 @@ export function AlphaSlider({
         onLayout={handleLayout}
         style={[styles.hitArea, { width }]}
         accessibilityRole="adjustable"
-        accessibilityLabel={accessibilityLabel}
-        accessibilityHint="Drag left for transparent, right for fully opaque"
+        accessibilityLabel={resolvedLabel}
+        accessibilityHint={t('color.alphaHint')}
         accessibilityValue={{
           min: 0,
           max: 100,
           now: Math.round(alpha * 100),
-          text: `Opacity ${Math.round(alpha * 100)} percent`,
+          text: t('color.opacityValue', { percent: Math.round(alpha * 100) }),
         }}
         accessibilityActions={[
-          { name: 'increment', label: 'Increase opacity' },
-          { name: 'decrement', label: 'Decrease opacity' },
+          { name: 'increment', label: t('color.increaseOpacity') },
+          { name: 'decrement', label: t('color.decreaseOpacity') },
         ]}
         onAccessibilityAction={(e) => {
           const delta = e.nativeEvent.actionName === 'increment' ? 0.05 : -0.05;

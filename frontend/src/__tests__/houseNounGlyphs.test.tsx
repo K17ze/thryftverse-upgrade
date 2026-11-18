@@ -5,9 +5,14 @@
  *   - The drawn list is checked as a set. A layer like this grows by accretion
  *     until it is drawing chevrons and info-circles and has become its own
  *     generic library; the nouns are the ones that name a thing this product
- *     has — the original census of seven plus the three funding/exchange
- *     verbs task I4 audited in (`.flagship/icon-milestone/task-I4-report.md`),
- *     and that boundary is worth a test.
+ *     has: the original census of seven, the three funding/exchange verbs task
+ *     I4 audited in (`.flagship/icon-milestone/task-I4-report.md`), and the three
+ *     trust nouns — `case` (a message or claim under review), `dispatch` (the
+ *     hand-off to a courier), `protection` (what a purchase safeguard is) — added
+ *     when the item-detail, order and conversation trust rows were moved off
+ *     borrowed marks. Naming them here is the point of the assertion: an added
+ *     noun is a deliberate act, and it then has to pass every grammar rule below
+ *     like the rest of the layer.
  *   - The geometry is compared against `AppGlyph`'s licensed coolicons set. The
  *     failure this layer exists to fix is a noun drawn from somebody else's
  *     library, so "not copied from the library" is the load-bearing assertion.
@@ -67,9 +72,12 @@ const NOUNS = [
   'analytics',
   'auction',
   'box',
+  'case',
   'deposit',
+  'dispatch',
   'inventory',
   'offer',
+  'protection',
   'trade',
   'trending',
   'verified',

@@ -9,7 +9,7 @@
  *   - EmphasisRow: bold / italic / underline glyph toggles
  */
 import React from 'react';
-import { Pressable, Text, View } from 'react-native';
+import { Text, View } from 'react-native';
 import { CreatorSlider } from '../../controls/CreatorSlider';
 import { CreatorGlyph, IONICONS_MATCH_STROKE, type CreatorGlyphName } from '../../controls/CreatorGlyph';
 import { AppIcon } from '../../../components/common/AppIcon';
@@ -25,6 +25,7 @@ import {
   type RecentColor } from '../../color';
 import { clamp, colorToRgba } from './textEditorShared';
 import { useEditorStyles } from './textEditorStyles';
+import { AnimatedPressable } from '../../../components/AnimatedPressable';
 
 // ── MiniSlider (delegates to shared CreatorSlider) ──────────────────
 
@@ -52,6 +53,7 @@ export function MiniSlider({
   onChange,
   colors }: MiniSliderProps) {
   const styles = useEditorStyles(colors);
+  const { t } = useAppTranslation('creator');
   const clamped = clamp(value, min, max);
 
   return (
@@ -70,8 +72,8 @@ export function MiniSlider({
         max={max}
         step={step}
         onValueChange={onChange}
-        accessibilityLabel={accessibilityLabel ?? `${label} slider`}
-        accessibilityHint="Adjusts the value"
+        accessibilityLabel={accessibilityLabel ?? t('text.sliderA11y', { label })}
+        accessibilityHint={t('text.sliderHint')}
       />
     </View>
   );
@@ -80,8 +82,12 @@ export function MiniSlider({
 // ── EffectSectionHeader (section label + enable toggle) ───────────────
 
 export interface EffectSectionHeaderProps {
-  /** Display label, e.g. 'Stroke' — accessibility strings are derived from it. */
+  /** Display label, e.g. t('text.sectionStroke') — the visible section name. */
   label: string;
+  /** Lowercase subject for the derived accessibility strings, e.g.
+      t('text.subjectStroke') — a translated label cannot be lowercased
+      reliably across locales, so the citation form is passed explicitly. */
+  subject: string;
   enabled: boolean;
   onToggle: () => void;
   colors: ThemeColors;
@@ -89,21 +95,22 @@ export interface EffectSectionHeaderProps {
 
 export function EffectSectionHeader({
   label,
+  subject,
   enabled,
   onToggle,
   colors }: EffectSectionHeaderProps) {
   const haptic = useHaptic();
+  const { t } = useAppTranslation('creator');
   const styles = useEditorStyles(colors);
-  const subject = label.toLowerCase();
 
   return (
     <View style={styles.effectSectionHeader}>
       <Text style={styles.sectionLabel}>{label}</Text>
-      <Pressable
+      <AnimatedPressable
         onPress={() => { haptic.selection(); onToggle(); }}
         style={[styles.enableToggle, enabled && styles.enableToggleActive]}
-        accessibilityLabel={enabled ? `Disable ${subject}` : `Enable ${subject}`}
-        accessibilityHint={`Toggles the text ${subject}`}
+        accessibilityLabel={enabled ? t('text.effectDisable', { subject }) : t('text.effectEnable', { subject })}
+        accessibilityHint={t('text.effectToggleHint', { subject })}
         accessibilityRole="switch"
         accessibilityState={{ checked: enabled }}
         hitSlop={HitSlop.around(IconSize.hero)}
@@ -115,7 +122,7 @@ export function EffectSectionHeader({
           opticalCenter={true}
           accessible={false}
         />
-      </Pressable>
+      </AnimatedPressable>
     </View>
   );
 }
@@ -159,7 +166,7 @@ export function EmphasisRow({
   return (
     <View style={styles.tabBar}>
       {items.map((item) => (
-        <Pressable
+        <AnimatedPressable
           key={item.key}
           onPress={() => { haptic.selection(); item.onToggle(); }}
           disabled={!item.enabled}
@@ -179,7 +186,7 @@ export function EmphasisRow({
             selected={item.enabled && item.selected}
             strokeWidth={IONICONS_MATCH_STROKE}
           />
-        </Pressable>
+        </AnimatedPressable>
       ))}
     </View>
   );
@@ -188,8 +195,11 @@ export function EmphasisRow({
 // ── EffectColorRow (color well toggle + expandable picker) ────────────
 
 export interface EffectColorRowProps {
-  /** Display label, e.g. 'Stroke' — accessibility strings are derived from it. */
+  /** Display label, e.g. t('text.sectionStroke') — the visible section name. */
   label: string;
+  /** Lowercase subject for the derived accessibility strings — see
+      EffectSectionHeader.subject. */
+  subject: string;
   color: CreatorColor;
   expanded: boolean;
   onToggle: () => void;
@@ -202,6 +212,7 @@ export interface EffectColorRowProps {
 
 export function EffectColorRow({
   label,
+  subject,
   color,
   expanded,
   onToggle,
@@ -211,15 +222,15 @@ export function EffectColorRow({
   onCommitRecent,
   colors }: EffectColorRowProps) {
   const styles = useEditorStyles(colors);
-  const subject = label.toLowerCase();
+  const { t } = useAppTranslation('creator');
 
   return (
     <>
-      <Pressable
+      <AnimatedPressable
         onPress={onToggle}
         style={styles.colorSectionToggle}
-        accessibilityLabel={`${label} color`}
-        accessibilityHint={`Shows the ${subject} color picker`}
+        accessibilityLabel={t('text.colorToggleA11y', { label })}
+        accessibilityHint={t('text.colorWellHint', { subject })}
         accessibilityRole="button"
       >
         <View style={[styles.colorWell, { backgroundColor: colorToRgba(color) }]} />
@@ -233,7 +244,7 @@ export function EffectColorRow({
           opticalCenter={true}
           accessible={false}
         />
-      </Pressable>
+      </AnimatedPressable>
       {expanded && (
         <CreatorColorPicker
           color={color}
@@ -242,8 +253,8 @@ export function EffectColorRow({
           mode="expanded"
           recents={recents}
           onCommitRecent={onCommitRecent}
-          accessibilityLabel={`${label} color picker`}
-          accessibilityHint={`Choose a ${subject} color`}
+          accessibilityLabel={t('text.colorPickerA11y', { label })}
+          accessibilityHint={t('text.colorPickerChooseHint', { subject })}
           style={styles.colorPicker}
         />
       )}

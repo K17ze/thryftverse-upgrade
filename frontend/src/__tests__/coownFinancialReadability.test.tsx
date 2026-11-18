@@ -193,7 +193,7 @@ vi.mock('../components/BottomSheet', () => ({
 vi.mock('../components/product', () => ({
   FullscreenMediaViewer: () => null,
 }));
-vi.mock('../components/closet/SaveToCollectionModal', () => ({
+vi.mock('../components/ui/SaveToCollectionModal', () => ({
   SaveToCollectionModal: () => null,
 }));
 vi.mock('../components/ShareSheet', () => ({
@@ -376,7 +376,7 @@ function renderModals(overrides: Record<string, unknown> = {}) {
     availableUnits: 400,
     allocatedPct: 60,
     viewerPct: null,
-    feePct: 1,
+    feePct: '1.00%',
     rightsRows: [],
     isWatched: false,
     social: {
@@ -844,6 +844,19 @@ describe('CoOwnOrderBook — the spread band states a gap in basis points', () =
 
 
 describe('trade denomination follows the shared backend contract', () => {
+  it.each([
+    { label: 'missing', props: {}, expected: 'Fee unavailable' },
+    { label: 'valid zero', props: { feeRate: 0 }, expected: 'Fee (0.00%)' },
+    { label: 'known schedule', props: { feeRate: 0.01 }, expected: 'Fee (1.00%)' },
+  ])('renders $label fee evidence from direct composer props', ({ props, expected }) => {
+    const tree = renderTree(<CoOwnTradeComposer title="Archive" side="buy" mode="market" units={3}
+      unitPriceLabel="£10.00" grossLabel="£30.00" feeLabel="Fee amount" totalLabel="Total amount"
+      totalCaption="Total caption" settlementLabel="1ZE" availableUnits={10} sellableUnits={0} maxUnits={20}
+      {...props} />);
+    expect(getAllText(tree).join(' ')).toContain(expected);
+    act(() => tree.unmount());
+  });
+
   it('renders composer fills as GBP and leaves token reservation to server review', () => {
     const tree = renderTree(<CoOwnTradeComposer title="Archive" side="buy" mode="market" units={3}
       unitPriceLabel="£10.00" grossLabel="£30.00" feeLabel="£0.30" totalLabel="£30.30"
@@ -858,7 +871,7 @@ describe('trade denomination follows the shared backend contract', () => {
     act(() => tree.unmount());
   });
 
-  async function renderConfirmation(maxReserved1ze = 41.267) {
+  async function renderConfirmation(maxReserved1ze = 41.267, noImmediateFill = false) {
     const future = new Date(Date.now() + 60000).toISOString();
     const props = { navigation: { navigate: vi.fn(), goBack: vi.fn() }, route: { params: {
       assetId: 'asset', assetTitle: 'Archive', side: 'buy', quantity: 5, totalValue: 30, fee: 0.3, netValue: 30.3,
@@ -866,6 +879,10 @@ describe('trade denomination follows the shared backend contract', () => {
       limitPriceGbp: 11, protectionPriceGbp: 11, averageFillPriceGbp: 10, worstPriceGbp: 11,
       estimatedFilledUnits: 3, estimatedRemainingUnits: 2, reservationId: 'confirmed',
       reservationExpiresAt: future, previewValidUntil: future, maxReserved1ze, feeRate: 0.01,
+      ...(noImmediateFill ? {
+        totalValue: 0, fee: 0, netValue: 0, limitPriceGbp: 11.0001, protectionPriceGbp: 11.0001,
+        averageFillPriceGbp: 0, worstPriceGbp: 0, estimatedFilledUnits: 0, estimatedRemainingUnits: 5,
+      } : {}),
     } } } as unknown as React.ComponentProps<typeof TradeConfirmScreen>;
     let tree!: TestRenderer.ReactTestRenderer;
     await act(async () => { tree = TestRenderer.create(<TradeConfirmScreen {...props} />); });
@@ -890,6 +907,19 @@ describe('trade denomination follows the shared backend contract', () => {
       expect(getAllText(tree).join(' ')).toContain('Quote incomplete');
       const commit = tree.root.find(node => String(node.type) === 'HoldToSubmitButton' && node.props.title === 'Confirm buy');
       expect(commit.props.disabled).toBe(true);
+    } finally { act(() => tree.unmount()); }
+  });
+
+  it('names a protective price bound without implying a fill or a submitted order', async () => {
+    const tree = await renderConfirmation(41.267, true);
+    try {
+      const output = getAllText(tree).join(' ');
+      expect(output).toContain('Order preview');
+      expect(output).toContain('Max price');
+      expect(output).toContain('£11.0001');
+      expect(output).toContain('No immediate fill');
+      expect(output).not.toContain('Unit price');
+      expect(output).not.toContain('Pending');
     } finally { act(() => tree.unmount()); }
   });
 });

@@ -5,9 +5,11 @@ import Reanimated, { useSharedValue, useAnimatedRef, useAnimatedScrollHandler } 
 import { useReducedMotion } from '../../hooks/useReducedMotion';
 import { AppIcon } from '../../components/common/AppIcon';
 import { useAppTheme } from '../../theme/ThemeContext';
-import { useCreator } from '../studio/CreatorContext';
+import { useCreatorSelector, type CreatorContextValue } from '../core/session/CreatorContext';
+import { shallow } from 'zustand/shallow';
 import { getAllLayersSorted } from '../core/projectStore/composition';
-import { SheetContainer, PressScale } from '../shared/CreatorAnimations';
+import { SheetContainer } from '../shared/CreatorAnimations';
+import { AnimatedPressable } from '../../components/AnimatedPressable';
 import { useHaptic } from '../../hooks/useHaptic';
 import { Motion } from '../../theme/motionTokens';
 import type { CreatorLayer } from '../core/projectStore/composition';
@@ -17,6 +19,7 @@ import {
 import { styles } from './layersSheet/layersSheetStyles';
 import { LayerRow, type LayerRowLayout, type LayerStackDrag } from './layersSheet/LayerRow';
 import { LayerOverflowActionSheet } from './layersSheet/LayerOverflowActionSheet';
+import { useAppTranslation } from '../../i18n/useAppTranslation';
 
 export interface CreatorLayersSheetProps {
   visible: boolean;
@@ -27,10 +30,33 @@ if (Platform.OS === 'android' && UIManager.setLayoutAnimationEnabledExperimental
   UIManager.setLayoutAnimationEnabledExperimental(true);
 }
 
+// Selector slices. The sheet's render inputs are the document, the active
+// page and the selected layer; the layer operations are stable callbacks.
+// Reading them through useCreatorSelector keeps the sheet mounted-but-quiet
+// while unrelated context fields churn (autosave status, publish progress,
+// recovery flags) — a document edit still re-renders it, as it must.
+const selectLayersSheetState = (v: CreatorContextValue) => ({
+  document: v.document,
+  activePageIndex: v.activePageIndex,
+  selectedLayerId: v.selectedLayerId,
+});
+const selectLayersSheetOps = (v: CreatorContextValue) => ({
+  selectLayer: v.selectLayer,
+  removeLayer: v.removeLayer,
+  duplicateLayer: v.duplicateLayer,
+  reorderLayer: v.reorderLayer,
+  moveLayerInStack: v.moveLayerInStack,
+  toggleLayerLock: v.toggleLayerLock,
+  toggleLayerVisibility: v.toggleLayerVisibility,
+});
+
 export function CreatorLayersSheet({ visible, onClose }: CreatorLayersSheetProps) {
-  const { document, activePageIndex, selectedLayerId, selectLayer, removeLayer, duplicateLayer, reorderLayer, moveLayerInStack, toggleLayerLock, toggleLayerVisibility } = useCreator();
+  const { document, activePageIndex, selectedLayerId } = useCreatorSelector(selectLayersSheetState, shallow);
+  const { selectLayer, removeLayer, duplicateLayer, reorderLayer, moveLayerInStack, toggleLayerLock, toggleLayerVisibility } =
+    useCreatorSelector(selectLayersSheetOps, shallow);
   const { colors } = useAppTheme();
   const haptic = useHaptic();
+  const { t } = useAppTranslation('creator');
   const reduceMotion = useReducedMotion();
   const [reorderMode, setReorderMode] = useState(false);
   const [draggingId, setDraggingId] = useState<string | null>(null);
@@ -177,13 +203,13 @@ export function CreatorLayersSheet({ visible, onClose }: CreatorLayersSheetProps
   return (
     <SheetContainer visible={visible} onClose={handleClose} maxHeight={0.7}>
       <View style={styles.header}>
-        <PressScale onPress={handleClose} style={styles.closeBtn} accessibilityLabel="Close layers" accessibilityHint="Closes the layers panel" accessibilityRole="button" hitSlop={HitSlop.around(Control.hit)}>
+        <AnimatedPressable onPress={handleClose} style={styles.closeBtn} accessibilityLabel={t('layersSheet.closeA11y')} accessibilityHint={t('layersSheet.closeHint')} accessibilityRole="button" hitSlop={HitSlop.around(Control.hit)}>
           <AppIcon concept="close" size="standard" color="textSecondary" decorative />
-        </PressScale>
-        <Text style={[styles.title, { color: colors.textPrimary }]}>{reorderMode ? 'Reorder' : 'Layers'}</Text>
-        <PressScale onPress={reorderMode ? handleExitReorder : handleClose} style={styles.doneBtn} accessibilityLabel={reorderMode ? 'Done reordering' : 'Done'} accessibilityHint={reorderMode ? 'Exits reorder mode' : 'Closes the layers panel'} accessibilityRole="button" hitSlop={HitSlop.around(Control.hit)}>
-          <Text style={[styles.doneBtnText, { color: colors.brand }]}>Done</Text>
-        </PressScale>
+        </AnimatedPressable>
+        <Text style={[styles.title, { color: colors.textPrimary }]}>{reorderMode ? t('layersSheet.reorderTitle') : t('layersSheet.title')}</Text>
+        <AnimatedPressable onPress={reorderMode ? handleExitReorder : handleClose} style={styles.doneBtn} accessibilityLabel={reorderMode ? t('layersSheet.doneReorderingA11y') : t('layersSheet.doneA11y')} accessibilityHint={reorderMode ? t('layersSheet.exitReorderHint') : t('layersSheet.closeHint')} accessibilityRole="button" hitSlop={HitSlop.around(Control.hit)}>
+          <Text style={[styles.doneBtnText, { color: colors.brand }]}>{t('layersSheet.done')}</Text>
+        </AnimatedPressable>
       </View>
 
       <Reanimated.ScrollView ref={scrollRef} scrollEnabled={!draggingId}
@@ -193,13 +219,13 @@ export function CreatorLayersSheet({ visible, onClose }: CreatorLayersSheetProps
         style={styles.scrollBody} contentContainerStyle={styles.scrollContent}>
         {layers.length === 0 ? (
           <View style={styles.emptyState}>
-            <Text style={[styles.emptyText, { color: colors.textMuted }]}>No layers yet</Text>
+            <Text style={[styles.emptyText, { color: colors.textMuted }]}>{t('layersSheet.empty')}</Text>
           </View>
         ) : (
           <>
             {reorderMode && (
               <Text style={[styles.reorderHint, { color: colors.textMuted }]}>
-                Drag to reorder
+                {t('layersSheet.dragToReorder')}
               </Text>
             )}
             {layers.map((layer, index) => {

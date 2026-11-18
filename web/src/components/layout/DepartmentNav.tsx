@@ -139,7 +139,7 @@ const FLYOUTS: Record<string, FlyoutSection[]> = {
 /**
  * Flyout panel — the invisible bridge (pt-2) keeps hover continuous
  * between the trigger and the card. visibility participates in the
- * 150ms transition so a closed panel is untabble and unannounced.
+ * short-3 transition so a closed panel is untabble and unannounced.
  */
 function FlyoutPanel({
   id,
@@ -160,7 +160,7 @@ function FlyoutPanel({
       id={id}
       role="group"
       aria-label={t('chrome.aria.sections', { label })}
-      className={`absolute left-1/2 top-full z-dropdown w-max max-w-[calc(100vw-2rem)] -translate-x-1/2 pt-2 transition-[opacity,visibility] duration-200 ease-standard ${
+      className={`absolute left-1/2 top-full z-dropdown w-max max-w-[calc(100vw-2rem)] -translate-x-1/2 pt-2 transition-[opacity,visibility] duration-short-3 ease-standard ${
         open ? 'visible opacity-100' : 'invisible opacity-0'
       }`}
     >

@@ -8,7 +8,7 @@ import Reanimated, {
   Easing,
 } from 'react-native-reanimated';
 import { Gesture, GestureDetector } from 'react-native-gesture-handler';
-import { Ionicons } from '@expo/vector-icons';
+import type { Ionicons } from '@expo/vector-icons';
 import { Control, Elevation, Radius, Space, ZIndex } from '../../theme/designTokens';
 import { SheetChrome } from '../../theme/sheetChrome';
 import { TypographyV2 } from '../../theme/typography.v2';

@@ -2,7 +2,8 @@ import { Control, HitSlop } from '../../theme/designTokens';
 import React from 'react';
 import { View, Text, ActivityIndicator, Share } from 'react-native';
 import { AppIcon } from '../../components/common/AppIcon';
-import { SheetContainer, PressScale } from '../shared/CreatorAnimations';
+import { SheetContainer } from '../shared/CreatorAnimations';
+import { AnimatedPressable } from '../../components/AnimatedPressable';
 import { useCreatorPublishWorkflow, REVIEW_STATE, type CreatorPublishSheetProps } from './useCreatorPublishWorkflow';
 export type { CreatorPublishSheetProps } from './useCreatorPublishWorkflow';
 import { PublishReview } from './CreatorPublishReview';
@@ -17,9 +18,9 @@ export function CreatorPublishSheet({ visible, onClose, editingLookId, onOpenPre
     <SheetContainer visible={visible} onClose={handleClose} maxHeight={0.85}>
         <View style={styles.header}>
           <Text style={styles.title}>{t('common:buttons.share')}</Text>
-          <PressScale onPress={handleClose} style={styles.closeBtn} accessibilityLabel={t('publish.closeShare')} accessibilityHint={t('publish.closeShareHint')} hitSlop={HitSlop.around(Control.hit)}>
+          <AnimatedPressable onPress={handleClose} style={styles.closeBtn} accessibilityLabel={t('publish.closeShare')} accessibilityHint={t('publish.closeShareHint')} hitSlop={HitSlop.around(Control.hit)}>
             <AppIcon concept="close" size="standard" color="textPrimary" decorative />
-          </PressScale>
+          </AnimatedPressable>
         </View>
 
         {stage === 'review' && (
@@ -122,9 +123,14 @@ export function CreatorPublishSheet({ visible, onClose, editingLookId, onOpenPre
             colors={colors}
             reduceMotion={reduceMotion}
             errorMessage={errorMessage}
+            canRetry={publishState.tag === 'error' ? publishState.canRetry : false}
+            canSaveDraft={publishState.tag === 'error' ? publishState.canSaveDraft : false}
             onRetry={handleRetry}
             onSaveDraft={handleSaveDraftFromError}
-            haptic={haptic}
+            onBack={() => {
+              haptic.selection();
+              setPublishState(REVIEW_STATE);
+            }}
           />
         )}
 

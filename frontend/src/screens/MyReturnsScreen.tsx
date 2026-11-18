@@ -54,7 +54,7 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { View, Text, StyleSheet, Pressable } from 'react-native';
 import { AppRefreshControl } from '../components/AppRefreshControl';
-import { FlashList } from '@shopify/flash-list';
+import { FlashList, type ListRenderItem } from '@shopify/flash-list';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useNavigation, useFocusEffect } from '@react-navigation/native';
 import { useAppTheme, type ThemeColors } from '../theme/ThemeContext';
@@ -254,6 +254,21 @@ export default function MyReturnsScreen() {
     onAccepted: () => load('refresh'),
   });
 
+  // Stable cell renderer so the ledger keeps its recycled rows across refreshes
+  // (LIST_RENDERING_POLICY.md §3.1). Both handlers are stable callbacks: openOrder
+  // closes over navigation only, and caseSheet.open is the hook's own useCallback.
+  const renderReturnCase: ListRenderItem<ReturnCaseListItem> = useCallback(
+    ({ item }) => (
+      <ReturnCaseLedgerRow
+        item={item}
+        viewerRole="buyer"
+        onOpenOrder={openOrder}
+        onActOnCase={caseSheet.open}
+      />
+    ),
+    [openOrder, caseSheet.open],
+  );
+
   const renderEmpty = useCallback(() => {
     if (loadFailed) {
       return (
@@ -379,14 +394,7 @@ export default function MyReturnsScreen() {
       <FlashList
         data={items}
         keyExtractor={(item) => item.id}
-        renderItem={({ item }) => (
-          <ReturnCaseLedgerRow
-            item={item}
-            viewerRole="buyer"
-            onOpenOrder={openOrder}
-            onActOnCase={caseSheet.open}
-          />
-        )}
+        renderItem={renderReturnCase}
         ListEmptyComponent={
           isInitialLoading ? <ReturnCaseLedgerRowSkeleton /> : renderEmpty
         }

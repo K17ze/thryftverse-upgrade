@@ -67,6 +67,7 @@ export function InboxSheets({
               accessibilityLabel={actionSheet.isMuted ? t('inbox.unmuteConversation') : t('inbox.muteConversation')}
             >
               <AppIcon
+                decorative
                 name={actionSheet.isMuted ? 'notifications-outline' : 'notifications-off-outline'}
                 size={Control.icon}
                 color="brand"
@@ -90,6 +91,7 @@ export function InboxSheets({
               accessibilityLabel={actionSheet.isPinned ? t('inbox.unpinConversation') : t('inbox.pinConversation')}
             >
               <AppIcon
+                decorative
                 name={actionSheet.isPinned ? 'pin-outline' : 'pin'}
                 size={Control.icon}
                 color="brand"
@@ -112,7 +114,7 @@ export function InboxSheets({
               accessibilityRole="button"
               accessibilityLabel={t('inbox.deleteConversation')}
             >
-              <AppIcon name="trash-outline" size={Control.icon} color="dangerText" />
+              <AppIcon name="trash-outline" size={Control.icon} color="dangerText" decorative />
               <Text style={[styles.actionSheetRowLabel, { color: colors.dangerText }]}>
                 {t('common.delete')}
               </Text>

@@ -103,6 +103,9 @@ export default function NotificationPreferencesScreen({ navigation }: Props) {
   const [editingQuietTime, setEditingQuietTime] = React.useState<'start' | 'end' | null>(null);
   const [syncingKeys, setSyncingKeys] = React.useState<Set<string>>(new Set());
   const [prefsLoading, setPrefsLoading] = React.useState(true);
+  const [prefsLoadError, setPrefsLoadError] = React.useState(false);
+  const [prefsRetryKey, setPrefsRetryKey] = React.useState(0);
+  const prefsRequestId = React.useRef(0);
   // Master pause is server-persisted (the 'master' sentinel preference row,
   // enforced at push time). Pausing keeps every per-channel value exactly as
   // stored, so resuming restores the user's mix without rewriting it.
@@ -115,15 +118,23 @@ export default function NotificationPreferencesScreen({ navigation }: Props) {
       .catch(() => setPushPermissionStatus(null));
   }, []);
 
-  // Sync server preferences on mount — categories, quiet hours, and the
-  // preview policy are all server-persisted. Local state is the cache; the
-  // server is authoritative when it returns a value.
+  // Sync server preferences on mount and retry. The local preview value is
+  // only a cache: read it alongside the server, then let the server win.
+  // Preference controls stay hidden until this read succeeds so context
+  // defaults never look like confirmed account settings after a failure.
   React.useEffect(() => {
-    let mounted = true;
+    let active = true;
+    const requestId = ++prefsRequestId.current;
+    const isCurrent = () => active && requestId === prefsRequestId.current;
+    setPrefsLoading(true);
+    setPrefsLoadError(false);
     (async () => {
       try {
-        const serverPrefs = await getNotificationPreferences();
-        if (!mounted) return;
+        const [cachedPreview, serverPrefs] = await Promise.all([
+          AsyncStorage.getItem(SHOW_PREVIEW_KEY).catch(() => null),
+          getNotificationPreferences(),
+        ]);
+        if (!isCurrent()) return;
         for (const [key, enabled] of Object.entries(serverPrefs.preferences)) {
           if (toggles[key] !== undefined && toggles[key] !== enabled) {
             setPushNotificationToggle(key, enabled);
@@ -132,45 +143,34 @@ export default function NotificationPreferencesScreen({ navigation }: Props) {
         if (serverPrefs.quietHours) {
           setQuietHours(serverPrefs.quietHours);
         }
-        if (serverPrefs.previewPolicy) {
-          setPreviewPolicy(serverPrefs.previewPolicy);
-          AsyncStorage.setItem(SHOW_PREVIEW_KEY, serverPrefs.previewPolicy).catch(() => {});
+        const cachedPolicy: NotificationPreviewPolicy | undefined =
+          cachedPreview === 'true' || cachedPreview === 'full' ? 'full'
+            : cachedPreview === 'false' || cachedPreview === 'hidden' ? 'hidden'
+            : cachedPreview === 'sender_only' ? 'sender_only'
+            : undefined;
+        const resolvedPreview = serverPrefs.previewPolicy ?? cachedPolicy;
+        if (resolvedPreview) {
+          setPreviewPolicy(resolvedPreview);
+          if (serverPrefs.previewPolicy) {
+            AsyncStorage.setItem(SHOW_PREVIEW_KEY, serverPrefs.previewPolicy).catch(() => {});
+          }
         }
         // Master pause is server-authoritative — absent means not paused.
         if (serverPrefs.masterEnabled !== undefined) {
           setNotificationsPaused(!serverPrefs.masterEnabled);
         }
       } catch {
-        // best-effort — local state remains as cache
+        if (isCurrent()) setPrefsLoadError(true);
       } finally {
-        if (mounted) setPrefsLoading(false);
+        if (isCurrent()) setPrefsLoading(false);
       }
     })();
-    return () => { mounted = false; };
+    return () => {
+      active = false;
+      if (prefsRequestId.current === requestId) prefsRequestId.current += 1;
+    };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
-
-  // Hydrate the first-paint preview cache on mount.
-  React.useEffect(() => {
-    let mounted = true;
-    (async () => {
-      try {
-        const spVal = await AsyncStorage.getItem(SHOW_PREVIEW_KEY);
-        if (!mounted) return;
-        if (spVal !== null) {
-          // Legacy boolean cache migrates to the policy vocabulary.
-          if (spVal === 'true') setPreviewPolicy('full');
-          else if (spVal === 'false') setPreviewPolicy('hidden');
-          else if (spVal === 'full' || spVal === 'sender_only' || spVal === 'hidden') {
-            setPreviewPolicy(spVal);
-          }
-        }
-      } catch {
-        // AsyncStorage read failure — keep defaults
-      }
-    })();
-    return () => { mounted = false; };
-  }, []);
+  }, [prefsRetryKey]);
 
   // Preview policy — persisted server-side so the lock-screen posture
   // follows the account, not the device. AsyncStorage stays as the local
@@ -293,6 +293,7 @@ export default function NotificationPreferencesScreen({ navigation }: Props) {
   };
 
   return (
+    <View style={{ flex: 1 }}>
     <FlagshipScreen
       header={
         <FlagshipHeader
@@ -308,7 +309,7 @@ export default function NotificationPreferencesScreen({ navigation }: Props) {
           accessibilityRole="alert"
           accessibilityLabel={t('prefs.blockedA11y')}
         >
-          <AppIcon name="notifications-off-outline" size={Control.iconCompact} color="dangerText" />
+          <AppIcon name="notifications-off-outline" size={Control.iconCompact} color="dangerText" decorative />
           <Text style={[styles.permissionBannerText, { color: colors.textSecondary }]}>
             {t('prefs.blocked')}
           </Text>
@@ -325,31 +326,49 @@ export default function NotificationPreferencesScreen({ navigation }: Props) {
         </View>
       )}
 
-      {/* ── Master toggle — a pause gate, not a category reset ── */}
-        <SettingsSection title={t('prefs.delivery')} noCard>
-          <SettingsRow
-            icon="notifications-outline"
-            title={t('prefs.pushNotifications')}
-            subtitle={masterOn ? t('prefs.alertsReachDevice') : t('prefs.pausedCategoriesKept')}
-            toggleValue={masterOn}
-            onToggle={(v) => void handleMasterToggle(v)}
-            isFirst
-            isLast
-          />
+      {prefsLoading ? (
+        <SettingsSection title={t('prefs.categories')} noCard>
+          <View style={styles.prefsLoading} accessibilityRole="progressbar">
+            <ActivityIndicator size="small" color={colors.textSecondary} />
+            <Text style={[styles.prefsLoadingText, { color: colors.textMuted }]}>
+              {t('prefs.loading')}
+            </Text>
+          </View>
         </SettingsSection>
-
-      {/* ── Category toggles — one section per category with rows ── */}
-        {prefsLoading ? (
-          <SettingsSection title={t('prefs.categories')} noCard>
-            <View style={styles.prefsLoading} accessibilityRole="progressbar">
-              <ActivityIndicator size="small" color={colors.textSecondary} />
-              <Text style={[styles.prefsLoadingText, { color: colors.textMuted }]}>
-                {t('prefs.loading')}
-              </Text>
-            </View>
+      ) : prefsLoadError ? (
+        <View style={styles.prefsError} accessibilityRole="alert">
+          <Text style={[styles.prefsErrorText, { color: colors.textSecondary }]}>
+            {t('prefs.loadFailed')}
+          </Text>
+          <AnimatedPressable
+            style={styles.prefsRetry}
+            onPress={() => setPrefsRetryKey((value) => value + 1)}
+            accessibilityRole="button"
+            accessibilityLabel={t('prefs.retryLoad')}
+            hapticFeedback="light"
+          >
+            <Text style={[styles.prefsRetryText, { color: colors.brand }]}>
+              {t('common:buttons.retry')}
+            </Text>
+          </AnimatedPressable>
+        </View>
+      ) : (
+        <>
+          {/* ── Master toggle — a pause gate, not a category reset ── */}
+          <SettingsSection title={t('prefs.delivery')} noCard>
+            <SettingsRow
+              icon="notifications-outline"
+              title={t('prefs.pushNotifications')}
+              subtitle={masterOn ? t('prefs.alertsReachDevice') : t('prefs.pausedCategoriesKept')}
+              toggleValue={masterOn}
+              onToggle={(v) => void handleMasterToggle(v)}
+              isFirst
+              isLast
+            />
           </SettingsSection>
-        ) : (
-          categorySections.map((section) => (
+
+          {/* ── Category toggles — one section per category with rows ── */}
+          {categorySections.map((section) => (
             <SettingsSection key={section.key} title={t(`prefs.groups.${section.key}`, { defaultValue: section.label })} noCard>
               {section.items.map((item, idx) => (
                 <SettingsRow
@@ -366,69 +385,70 @@ export default function NotificationPreferencesScreen({ navigation }: Props) {
                 />
               ))}
             </SettingsSection>
-          ))
-        )}
+          ))}
 
-      {/* ── Quiet Hours ── */}
-        <SettingsSection title={t('prefs.quietHours')} noCard>
-          <SettingsRow
-            icon="moon-outline"
-            title={t('prefs.doNotDisturb')}
-            toggleValue={quietHours.enabled}
-            onToggle={() => { haptic.selection(); void applyQuietHours({ enabled: !quietHours.enabled }); }}
-            isFirst
-            isLast={!quietHours.enabled}
-          />
-          {quietHours.enabled ? (
-            <View style={styles.quietHoursRow}>
-              <AnimatedPressable
-                scaleValue={0.98}
-                hapticFeedback="light"
-                style={styles.quietTimePicker}
-                onPress={() => setEditingQuietTime(editingQuietTime === 'start' ? null : 'start')}
-                accessibilityRole="button"
-                accessibilityLabel={t('prefs.quietStartA11y', { time: formatHour(quietHours.startHour) })}
-              >
-                <Text style={styles.quietTimeLabel}>{t('prefs.from')}</Text>
-                <Text style={styles.quietTimeValue}>{formatHour(quietHours.startHour)}</Text>
-                <AppIcon name="chevron-down" size="xs" color="textMuted" />
-              </AnimatedPressable>
-              <AppIcon name="arrow-forward" size="sm" color="textMuted" />
-              <AnimatedPressable
-                scaleValue={0.98}
-                hapticFeedback="light"
-                style={[styles.quietTimePicker, { backgroundColor: colors.surfaceAlt }]}
-                onPress={() => setEditingQuietTime(editingQuietTime === 'end' ? null : 'end')}
-                accessibilityRole="button"
-                accessibilityLabel={t('prefs.quietEndA11y', { time: formatHour(quietHours.endHour) })}
-              >
-                <Text style={[styles.quietTimeLabel, { color: colors.textMuted }]}>{t('prefs.to')}</Text>
-                <Text style={[styles.quietTimeValue, { color: colors.textPrimary }]}>{formatHour(quietHours.endHour)}</Text>
-                <AppIcon name="chevron-down" size="xs" color="textMuted" />
-              </AnimatedPressable>
-            </View>
-          ) : null}
-          {quietHours.enabled ? (
-            <SettingsInfoBanner
+          {/* ── Quiet Hours ── */}
+          <SettingsSection title={t('prefs.quietHours')} noCard>
+            <SettingsRow
               icon="moon-outline"
-              text={t('prefs.quietInfo', {
-                start: formatHour(quietHours.startHour),
-                end: formatHour(quietHours.endHour) })}
+              title={t('prefs.doNotDisturb')}
+              toggleValue={quietHours.enabled}
+              onToggle={() => { haptic.selection(); void applyQuietHours({ enabled: !quietHours.enabled }); }}
+              isFirst
+              isLast={!quietHours.enabled}
             />
-          ) : null}
-        </SettingsSection>
+            {quietHours.enabled ? (
+              <View style={styles.quietHoursRow}>
+                <AnimatedPressable
+                  scaleValue={0.98}
+                  hapticFeedback="light"
+                  style={styles.quietTimePicker}
+                  onPress={() => setEditingQuietTime(editingQuietTime === 'start' ? null : 'start')}
+                  accessibilityRole="button"
+                  accessibilityLabel={t('prefs.quietStartA11y', { time: formatHour(quietHours.startHour) })}
+                >
+                  <Text style={styles.quietTimeLabel}>{t('prefs.from')}</Text>
+                  <Text style={styles.quietTimeValue}>{formatHour(quietHours.startHour)}</Text>
+                  <AppIcon name="chevron-down" size="xs" color="textMuted" decorative />
+                </AnimatedPressable>
+                <AppIcon name="arrow-forward" size="sm" color="textMuted" decorative />
+                <AnimatedPressable
+                  scaleValue={0.98}
+                  hapticFeedback="light"
+                  style={[styles.quietTimePicker, { backgroundColor: colors.surfaceAlt }]}
+                  onPress={() => setEditingQuietTime(editingQuietTime === 'end' ? null : 'end')}
+                  accessibilityRole="button"
+                  accessibilityLabel={t('prefs.quietEndA11y', { time: formatHour(quietHours.endHour) })}
+                >
+                  <Text style={[styles.quietTimeLabel, { color: colors.textMuted }]}>{t('prefs.to')}</Text>
+                  <Text style={[styles.quietTimeValue, { color: colors.textPrimary }]}>{formatHour(quietHours.endHour)}</Text>
+                  <AppIcon name="chevron-down" size="xs" color="textMuted" decorative />
+                </AnimatedPressable>
+              </View>
+            ) : null}
+            {quietHours.enabled ? (
+              <SettingsInfoBanner
+                icon="moon-outline"
+                text={t('prefs.quietInfo', {
+                  start: formatHour(quietHours.startHour),
+                  end: formatHour(quietHours.endHour) })}
+              />
+            ) : null}
+          </SettingsSection>
 
-      {/* ── Notification preview — lock-screen policy, three choices ── */}
-        <SettingsSection title={t('prefs.lockScreen')} noCard>
-          <SettingsRow
-            icon="eye-off-outline"
-            title={t('prefs.preview')}
-            subtitle={t(`prefs.previewOptions.${previewPolicy}`)}
-            onPress={() => { haptic.selection(); setPreviewPickerOpen(true); }}
-            isFirst
-            isLast
-          />
-        </SettingsSection>
+          {/* ── Notification preview — lock-screen policy, three choices ── */}
+          <SettingsSection title={t('prefs.lockScreen')} noCard>
+            <SettingsRow
+              icon="eye-off-outline"
+              title={t('prefs.preview')}
+              subtitle={t(`prefs.previewOptions.${previewPolicy}`)}
+              onPress={() => { haptic.selection(); setPreviewPickerOpen(true); }}
+              isFirst
+              isLast
+            />
+          </SettingsSection>
+        </>
+      )}
 
       {/* ── Diagnostics — quiet footer action, not a settings row ── */}
         <AnimatedPressable
@@ -444,6 +464,12 @@ export default function NotificationPreferencesScreen({ navigation }: Props) {
           </Text>
         </AnimatedPressable>
 
+    </FlagshipScreen>
+
+      {/* BottomSheetPickers MUST be rendered OUTSIDE FlagshipScreen's
+          ScrollView. When inside the ScrollView, absoluteFill fills the
+          scrollable content container — not the screen viewport — so the
+          sheet renders below the fold and is invisible to the user. */}
       {/* ── Quiet-hours pickers — bottom sheet, not a 24-cell wall ── */}
       <BottomSheetPicker
         visible={editingQuietTime !== null}
@@ -474,7 +500,7 @@ export default function NotificationPreferencesScreen({ navigation }: Props) {
           if (policy) handlePreviewPolicyChange(policy);
         }}
       />
-    </FlagshipScreen>
+    </View>
   );
 }
 
@@ -504,6 +530,21 @@ function createStyles(colors: ThemeColors) {
     prefsLoadingText: {
       fontSize: TypographyV2.meta.size,
       fontFamily: TypographyV2.meta.fontFamily },
+    prefsError: {
+      paddingHorizontal: Space.md,
+      paddingVertical: Space.lg,
+      alignItems: 'flex-start' },
+    prefsErrorText: {
+      fontSize: TypographyV2.body.size,
+      fontFamily: TypographyV2.body.fontFamily },
+    prefsRetry: {
+      minHeight: Control.row,
+      justifyContent: 'center',
+      marginTop: Space.xs,
+      paddingRight: Space.md },
+    prefsRetryText: {
+      fontSize: TypographyV2.body.size,
+      fontFamily: TypographyV2.bodyStrong.fontFamily },
     quietHoursRow: {
       flexDirection: 'row',
       alignItems: 'center',

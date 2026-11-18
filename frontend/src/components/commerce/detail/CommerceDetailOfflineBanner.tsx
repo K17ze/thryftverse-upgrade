@@ -6,16 +6,15 @@
  * interaction — cached data may still be visible. Follows spec 05
  * §14: "offline" state must be designed, not just a blank screen.
  *
- * This is the canonical shared primitive. The Co-Own-specific
- * `CoOwnOfflineBanner` delegates to this same pattern.
+ * GAP-CMP-04: thin consumer of the shared AppInlineBanner ('inset' placement,
+ * warning severity). The container this file drew by hand — subtle fill,
+ * hairline severity outline, meta-role title/detail — is now the primitive's
+ * 'inset' grammar, which `CoOwnOfflineBanner` consumes identically. The
+ * rendered surface is unchanged; the cloud-offline glyph remains this
+ * surface's subject glyph override.
  */
 import React from 'react';
-import { AppIcon } from '../../common/AppIcon';
-import { IconSize } from '../../../theme/iconTokens';
-import { View, Text, StyleSheet } from 'react-native';
-import { useAppTheme } from '../../../theme/ThemeContext';
-import { Space, Radius } from '../../../theme/designTokens';
-import { TypographyV2 } from '../../../theme/typography.v2';
+import { AppInlineBanner } from '../../ui/AppInlineBanner';
 
 export interface CommerceDetailOfflineBannerProps {
   /** Whether the device is currently offline. */
@@ -26,64 +25,21 @@ export interface CommerceDetailOfflineBannerProps {
 
 export function CommerceDetailOfflineBanner({
   isOffline,
-  lastSyncedLabel }: CommerceDetailOfflineBannerProps) {
-  const { colors } = useAppTheme();
-
+  lastSyncedLabel,
+}: CommerceDetailOfflineBannerProps) {
   if (!isOffline) return null;
 
   return (
-    <View
-      style={[
-        styles.container,
-        {
-          backgroundColor: colors.warningSubtle,
-          borderColor: colors.warningBorder },
-      ]}
-    >
-      <AppIcon
-        name="cloud-offline-outline"
-        size={IconSize.xs}
-        color={colors.warningText}
-        decorative
-      />
-      <View style={styles.textWrap}>
-        <Text style={[styles.title, { color: colors.warningText }]} numberOfLines={1}>
-          Offline
-        </Text>
-        <Text
-          style={[styles.subtitle, { color: colors.textSecondary }]}
-          numberOfLines={2}
-        >
-          {lastSyncedLabel
-            ? `Showing cached data · last synced ${lastSyncedLabel}`
-            : 'Showing cached data'}
-        </Text>
-      </View>
-    </View>
+    <AppInlineBanner
+      placement="inset"
+      severity="warning"
+      icon="cloud-offline-outline"
+      title="Offline"
+      detail={
+        lastSyncedLabel
+          ? `Showing cached data · last synced ${lastSyncedLabel}`
+          : 'Showing cached data'
+      }
+    />
   );
 }
-
-const styles = StyleSheet.create({
-  container: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: Space.sm,
-    paddingHorizontal: Space.md,
-    paddingVertical: Space.sm,
-    borderRadius: Radius.md,
-    borderWidth: StyleSheet.hairlineWidth,
-    marginHorizontal: Space.md,
-    marginTop: Space.sm },
-  textWrap: {
-    flex: 1,
-    gap: Space.xs / 4 },
-  title: {
-    fontSize: TypographyV2.meta.size,
-    lineHeight: TypographyV2.meta.lineHeight,
-    fontFamily: TypographyV2.meta.fontFamily,
-    letterSpacing: TypographyV2.label.letterSpacing },
-  subtitle: {
-    fontSize: TypographyV2.meta.size,
-    lineHeight: TypographyV2.meta.lineHeight,
-    fontFamily: TypographyV2.meta.fontFamily,
-    letterSpacing: TypographyV2.meta.letterSpacing } });

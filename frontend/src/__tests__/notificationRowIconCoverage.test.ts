@@ -60,6 +60,43 @@ const IONICONS_GLYPHMAP: Record<string, number> = JSON.parse(
   ),
 );
 
+/** Borrowed marks the commerce family may keep: each states the object or the clock
+ *  outright (a card, a cash line, a calendar, a countdown) rather than standing in for
+ *  the event with a metaphor. `bulb-outline` is the sanctioned auto/suggest mark named
+ *  by AGENTS.md §38.2. Everything else in this family must be a house noun. */
+const COMMERCE_LITERAL_UNIVERSALS = new Set([
+  'bag-outline',
+  'card-outline',
+  'checkmark-done-circle-outline',
+  'close-circle-outline',
+  'cash-outline',
+  'alert-circle-outline',
+  'warning-outline',
+  'search-outline',
+  'hourglass-outline',
+  'ban-outline',
+  'bulb-outline',
+  'timer-outline',
+  'calendar-clear-outline',
+  'time-outline',
+  'receipt-outline',
+]);
+
+/** Marks that stand in for an event with an object or a feeling instead of depicting
+ *  it. A trophy for a win, a sad face for a loss, a life-ring for an opened case, a
+ *  bicycle for a delivery stage, a diamond for a settled buyout. Banned by the icon
+ *  grammar (AGENTS.md §38.2) and by the reference construction, which draws the noun.
+ *  A deny-list, not an allow-list: the auction and commerce families are closed to
+ *  borrowed marks outside their allow-lists; financial and system are not there yet,
+ *  so this is what holds the line for them today. */
+const NOVELTY_METAPHORS = new Set([
+  'trophy-outline', 'medal-outline', 'sad-outline', 'flash-outline', 'radio-outline', 'hammer-outline',
+  'trending-up-outline', 'trending-down-outline', 'hourglass', 'car-outline', 'airplane-outline',
+  'bicycle-outline', 'cube-outline', 'bandage-outline', 'help-buoy-outline', 'repeat-outline',
+  'git-merge-outline', 'diamond-outline', 'pricetag-outline', 'albums-outline', 'people-circle-outline',
+  'hand-left-outline', 'megaphone-outline',
+]);
+
 /** Union members grouped by the semantic role the registry assigns. */
 function typesForRole(role: NotificationSemanticRole): NotificationEventType[] {
   return (Object.keys(NotificationEventRegistry) as NotificationEventType[]).filter(
@@ -97,9 +134,25 @@ describe('commerce row family', () => {
     expect(visual.statusLabel.length).toBeGreaterThan(0);
   });
 
-  it('assigns a distinct metaphor to every commerce member', () => {
+  it('draws its own nouns, and borrows only literal universals', () => {
+    // Replaces the earlier "every member owns a distinct metaphor" assertion, which
+    // measured the number of borrowed pictures and therefore rewarded a car, an
+    // aeroplane and a bicycle for one parcel's journey. The measured reference
+    // construction is one mark per category with the state carried by accent and copy
+    // (Depop: `ic_shipping_notification`, `ic_notifications_enabled` / `_disabled`).
     const icons = types.map((type) => resolveCommerceVisual(type, t).icon);
-    expect(new Set(icons).size).toBe(types.length);
+    const borrowed = icons.filter((icon) => !isHouseGlyphName(icon));
+    for (const icon of borrowed) {
+      expect(COMMERCE_LITERAL_UNIVERSALS.has(icon), `'${icon}' is a metaphor, not a literal mark`).toBe(true);
+    }
+    const house = icons.length - borrowed.length;
+    expect(house, 'the offer, order and parcel nouns are what these rows are about').toBeGreaterThanOrEqual(6);
+    // Every member still resolves its own copy and its own accent.
+    const states = types.map((type) => {
+      const visual = resolveCommerceVisual(type, t);
+      return `${visual.icon}|${visual.accentKey}|${visual.statusLabel}`;
+    });
+    expect(new Set(states).size).toBe(types.length);
   });
 });
 
@@ -110,13 +163,25 @@ describe('financial row family', () => {
   it.each(types)('%s resolves a non-default icon', (eventType) => {
     const visual = resolveFinancialVisual(eventType, t);
     expect(visual.icon).not.toBe(defaultIcon);
-    expect(IONICONS_GLYPHMAP, `'${visual.icon}' must be a real Ionicons glyph`).toHaveProperty(visual.icon);
+    expect(
+        isHouseGlyphName(visual.icon) || Object.prototype.hasOwnProperty.call(IONICONS_GLYPHMAP, visual.icon),
+        `'${visual.icon}' must be a drawn house noun or a real Ionicons glyph`,
+      ).toBe(true);
     expect(visual.typeLabel.length).toBeGreaterThan(0);
   });
 
-  it('assigns a distinct metaphor to every financial member', () => {
+  it('draws the capital nouns it names, and borrows no metaphor', () => {
+    // Replaces "every member owns a distinct metaphor": this family had three marks of
+    // an arrow going backwards for one refund path, and a git-merge glyph and a diamond
+    // for one buyout. Refund initiated and refund completed are now the same house mark
+    // in the same accent, as the reference rows handle a state pair; the buyout and
+    // syndicate paths use the house exchange, tag, gavel and capital marks.
     const icons = types.map((type) => resolveFinancialVisual(type, t).icon);
-    expect(new Set(icons).size).toBe(types.length);
+    const house = icons.filter((icon) => isHouseGlyphName(icon)).length;
+    expect(house, 'capital in, capital out, the exchange and the tag are what these rows are about').toBeGreaterThanOrEqual(8);
+    for (const icon of icons) {
+      expect(NOVELTY_METAPHORS.has(icon), `'${icon}' is a metaphor standing in for the event`).toBe(false);
+    }
   });
 
   it('accents match the semantic outcome of each member', () => {
@@ -135,7 +200,10 @@ describe('system row family', () => {
   it.each(types)('%s resolves a non-default icon', (eventType) => {
     const visual = resolveSystemVisual(eventType, t);
     expect(visual.icon).not.toBe(defaultIcon);
-    expect(IONICONS_GLYPHMAP, `'${visual.icon}' must be a real Ionicons glyph`).toHaveProperty(visual.icon);
+    expect(
+        isHouseGlyphName(visual.icon) || Object.prototype.hasOwnProperty.call(IONICONS_GLYPHMAP, visual.icon),
+        `'${visual.icon}' must be a drawn house noun or a real Ionicons glyph`,
+      ).toBe(true);
     expect(visual.statusLabel.length).toBeGreaterThan(0);
   });
 

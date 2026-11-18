@@ -169,6 +169,7 @@ export function InventoryRowActionsSheet({
                 accessibilityLabel={action.label}
               >
                 <AppIcon
+                  decorative
                   name={action.icon}
                   size={Control.icon}
                   color={action.danger ? colors.dangerText : colors.textPrimary}

@@ -106,7 +106,7 @@ export function ProgressStep({ source, onDone, live }: ProgressStepProps) {
         aria-valuenow={Math.min(index, phases.length)}
       >
         <div
-          className="h-full origin-left bg-brand transition-transform duration-500"
+          className="h-full origin-left bg-brand transition-transform duration-medium-3"
           style={{ transform: `scaleX(${Math.min(index, phases.length) / phases.length})` }}
         />
       </div>

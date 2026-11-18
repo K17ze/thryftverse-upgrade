@@ -20,7 +20,7 @@ import { useAppTheme } from '../../../theme/ThemeContext';
 import { useAppTranslation } from '../../../i18n/useAppTranslation';
 import { AppIcon } from '../../../components/common/AppIcon';
 import { IconSize } from '../../../theme/iconTokens';
-import { PressScale } from '../../shared/CreatorAnimations';
+import { AnimatedPressable } from '../../../components/AnimatedPressable';
 import type { CutoutErrorCode } from '../../core/cutout/cutoutCandidates';
 import { styles } from './cutoutPreviewStyles';
 
@@ -62,7 +62,7 @@ export function CutoutCandidatesRail({
 
   return (
     <View style={styles.candidateRail}>
-      <PressScale
+      <AnimatedPressable
         onPress={onRequest}
         disabled={busy || ready}
         style={[
@@ -101,7 +101,7 @@ export function CutoutCandidatesRail({
             />
           )}
         </View>
-      </PressScale>
+      </AnimatedPressable>
       <View style={styles.candidateTextCol}>
         <Text style={[styles.candidateLabel, { color: colors.textPrimary }]}>
           {t('candidates.auto')}

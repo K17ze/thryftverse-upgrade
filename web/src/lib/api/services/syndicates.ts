@@ -47,15 +47,7 @@ import type {
 
 type SyndicateMemberApi = CoOwnSyndicateMemberContract;
 type SyndicateExecutionApi = CoOwnSyndicateExecutionContract;
-/** The shared contract predates the C1 lifecycle columns — the wire
- *  parser passes unknown keys through, so the deadline/funded-price
- *  fields are typed here at the boundary instead of editing
- *  packages/contracts (outside this change's ownership). */
-type SyndicateApi = CoOwnSyndicateReadContract & {
-  fundingDeadline?: string | null;
-  executionDeadline?: string | null;
-  fundedPriceGbp?: number | null;
-};
+type SyndicateApi = CoOwnSyndicateReadContract;
 
 // ── Boundary mapping — parse once here, never in components ───────────
 
@@ -101,6 +93,7 @@ function mapSyndicate(row: SyndicateApi): Syndicate {
     executions: (row.executions ?? []).map(mapExecution),
     createdAt: String(row.createdAt),
     fundingDeadline: row.fundingDeadline ?? null,
+    fundedAt: row.fundedAt ?? null,
     executionDeadline: row.executionDeadline ?? null,
     fundedPriceGbp: row.fundedPriceGbp ?? null,
   };

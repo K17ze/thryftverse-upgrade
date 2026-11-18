@@ -16,13 +16,13 @@ export type {
   EffectPresetCategory,
   EffectPreset,
   EffectStack,
-} from './EffectTypes';
+} from '../../../../../packages/domain/creatorEffectTypes';
 
 export {
   IDENTITY_MATRIX,
   getThumbnailMatrix,
   interpolateMatrix,
-} from './EffectTypes';
+} from '../../../../../packages/domain/creatorEffectTypes';
 
 export {
   FILTER_PRESETS,
@@ -42,6 +42,13 @@ export type { AdjustPanelProps } from './AdjustPanel';
 
 export { computeAutoAdjust, isAutoAdjustNode, isRealAnalysis } from './AutoAdjust';
 
+export {
+  applyFilterToAllMediaLayers,
+  applyAiEffectToAllMediaLayers,
+  applyEffectsStackToAllMediaLayers,
+  applyAdjustToAllMediaLayers,
+} from './effectBatchOps';
+
 export { AutoAdjustButton } from './AutoAdjustButton';
 export type { AutoAdjustButtonProps } from './AutoAdjustButton';
 
@@ -50,3 +57,14 @@ export type { MotionEffectPickerProps, MotionEffectPreset } from './MotionEffect
 
 export { GridLayoutPicker, GRID_LAYOUT_SIZES } from './GridLayoutPicker';
 export type { GridLayoutPickerProps } from './GridLayoutPicker';
+
+export {
+  CURVES_EFFECT_ID,
+  getToneChannels,
+  withToneChannels,
+  applyToneChannelsToAllMediaLayers,
+} from './colorRecipeNodes';
+export type { ToneChannels, ToneCurvePoints } from './colorRecipeNodes';
+
+export { ToneCurveEditor } from './ToneCurveEditor';
+export type { ToneCurveEditorProps } from './ToneCurveEditor';

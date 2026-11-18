@@ -29,7 +29,7 @@ function ListingContextThumbnail({ itemId }: { itemId: string }) {
   if (!listing?.images?.[0]) {
     return (
       <View style={[styles.contextThumb, listingThemed.contextThumb]} accessible={false} importantForAccessibility="no-hide-descendants">
-        <AppIcon name="bag-handle-outline" size="xs" color="textMuted" />
+        <AppIcon name="bag-handle-outline" size="xs" color="textMuted" decorative />
       </View>
     );
   }
@@ -149,7 +149,7 @@ function InboxRowBase({
       )}
       {(item.botIds?.length ?? 0) > 0 && (
         <View style={[styles.botIndicator, t.botIndicator]} accessible={false} importantForAccessibility="no-hide-descendants">
-          <AppIcon name="bulb-outline" size="xs" color="brand" />
+          <AppIcon name="bulb-outline" size="xs" color="brand" decorative />
         </View>
       )}
     </View>

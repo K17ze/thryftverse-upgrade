@@ -55,7 +55,7 @@ it('retains saved rows on read failure and recovers on retry', async () => {
   await act(async () => { focus.effect?.(); });
   await act(async () => { await value.loadDrafts(); });
   expect(value.drafts[0].id).toBe('saved');
-  expect(value.error).toContain('Could not refresh');
+  expect(value.error).toContain('Could not refresh drafts'); // i18n resolves real English once i18n.ts initializes
   await act(async () => { await value.loadDrafts(); });
   expect(value.error).toBeNull();
   expect(value.drafts[0].id).toBe('updated');

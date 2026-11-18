@@ -9,12 +9,14 @@
  * from the composition document and passes it in.
  */
 import React from 'react';
-import { StyleSheet, ScrollView, Pressable, ViewStyle } from 'react-native';
+import { StyleSheet, ScrollView, ViewStyle } from 'react-native';
 import { Control, Space, Radius, Stroke, HitSlop } from '../../theme/designTokens';
 import { useAppTheme, type ThemeColors } from '../../theme/ThemeContext';
 import { useHaptic } from '../../hooks/useHaptic';
+import { useAppTranslation } from '../../i18n/useAppTranslation';
 import { toHexString } from './ColorMath';
 import type { ProjectPaletteEntry, CreatorColor } from './ColorTypes';
+import { AnimatedPressable } from '../../components/AnimatedPressable';
 
 // ── Props ────────────────────────────────────────────────────────────
 interface ProjectPaletteProps {
@@ -29,6 +31,7 @@ export function ProjectPalette({
   onPick,
   style,
 }: ProjectPaletteProps) {
+  const { t } = useAppTranslation('creator');
   const { colors } = useAppTheme();
   const haptic = useHaptic();
   const styles = useProjectPaletteStyles(colors);
@@ -41,13 +44,13 @@ export function ProjectPalette({
       showsHorizontalScrollIndicator={false}
       contentContainerStyle={[styles.row, style]}
       accessibilityRole="list"
-      accessibilityLabel="Colors used in this project"
-      accessibilityHint="Swipe horizontally to browse project colors"
+      accessibilityLabel={t('color.projectPalette')}
+      accessibilityHint={t('color.projectPaletteHint')}
     >
       {palette.map((entry, index) => {
         const hex = toHexString(entry.color).toUpperCase();
         return (
-          <Pressable
+          <AnimatedPressable
             key={`project-${index}-${hex}`}
             onPress={() => {
               haptic.selection();
@@ -57,8 +60,8 @@ export function ProjectPalette({
               styles.swatch,
               { backgroundColor: toHexString(entry.color) },
             ]}
-            accessibilityLabel={`${entry.source} color ${hex}`}
-            accessibilityHint="Selects this color"
+            accessibilityLabel={t('color.projectSwatch', { source: entry.source, hex })}
+            accessibilityHint={t('color.selectColorHint')}
             accessibilityRole="button"
             hitSlop={HitSlop.around(Control.chrome)}
           />

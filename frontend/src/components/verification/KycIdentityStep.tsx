@@ -91,7 +91,7 @@ export function KycIdentityStep({
         ]}
         accessibilityLiveRegion="polite"
       >
-        <AppIcon name="shieldCheck" size="md" color={colors.brand} />
+        <AppIcon name="protection" variant="filled" size="md" color={colors.brand} decorative />
         <Text style={[styles.noteText, { color: colors.textSecondary }]}>
           {t('kyc.providerNote')}
         </Text>

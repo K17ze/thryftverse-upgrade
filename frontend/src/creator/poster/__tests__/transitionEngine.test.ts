@@ -1,10 +1,12 @@
 /**
  * transitionEngine — unit tests for the pure transition evaluator.
  *
- * The evaluator (`transitions/engine/transitionGraph.ts`) is the single
- * source of truth for both the editor compositor and the backend's xfade
- * mapping, so these tests pin its contract: normalized progress, endpoint
- * identity, per-family grammar, and the preset→xfade mapping.
+ * The evaluator (`modules/thryft-media-export/src/transitionGraph.ts`) is the
+ * single source of truth for the editor compositor, the backend's xfade mapping
+ * and the web timeline model, so these tests pin its contract: normalized
+ * progress, endpoint identity, per-family grammar, and the preset→xfade mapping.
+ * It lives in the shared media module rather than in this feature for that
+ * reason; the window rule that consumes it is `core/playback/transitionTiming.ts`.
  */
 import { describe, it, expect } from 'vitest';
 import {
@@ -14,7 +16,7 @@ import {
   resolveTransitionDurationMs,
   resolveTransitionSpec,
   xfadeTransitionName,
-} from '../transitions/engine/transitionGraph';
+} from '../../../../modules/thryft-media-export/src/transitionGraph';
 import { TRANSITION_PRESETS } from '../transitions/TransitionPresets';
 
 // ── Catalog integrity ────────────────────────────────────────────────

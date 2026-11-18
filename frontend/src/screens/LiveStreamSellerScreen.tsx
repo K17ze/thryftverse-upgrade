@@ -15,7 +15,7 @@
  *   degrades to an honest 'Video unavailable' state — the session stays
  *   live for lots and chat.
  * - Session lifecycle goes through the real backend routes
- *   (components/live/liveBroadcastApi). When session creation fails, the
+ *   (services/liveBroadcastApi). When session creation fails, the
  *   screen reports the error — it never pretends to be live.
  * - Viewer count, chat and bid events come from realtime subscriptions.
  *   Metrics that are not reported (likes, earnings mid-stream) are omitted.

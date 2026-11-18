@@ -27,6 +27,7 @@
  */
 import { makeStableId } from '../../../utils/createStableId';
 import type { CreatorLayer } from '../projectStore/composition';
+import { baseLayer } from '../projectStore/composition/baseLayer';
 import type { AlphaBounds } from './maskRefinement';
 import type { CutoutResult } from './CutoutService';
 
@@ -88,19 +89,13 @@ export function buildCutoutStickerLayer(
   const width = clampDim(options.width ?? STICKER_DEFAULT_WIDTH);
   const height = clampDim(width / aspect);
 
+  // The pose is the record layer's own; only what a cutout genuinely authors —
+  // its measured size, its mask, and its media — is written here.
   return {
-    id: makeStableId('cutout'),
+    ...baseLayer(makeStableId('cutout'), 10), // addLayerToPage re-assigns to maxZ + 1
     type: 'media',
-    x: 0.5,
-    y: 0.5,
     width,
     height,
-    scale: 1,
-    rotation: 0,
-    zIndex: 10, // addLayerToPage re-assigns to maxZ + 1
-    locked: false,
-    hidden: false,
-    opacity: 1,
     maskRef: result.maskRef?.uri,
     payload: {
       mediaUri: result.uri,

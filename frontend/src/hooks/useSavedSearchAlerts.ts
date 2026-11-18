@@ -50,7 +50,9 @@ export function useSavedSearchAlerts(): SavedSearchAlertResult[] {
 
   const results = React.useMemo<SavedSearchAlertResult[]>(() => {
     return savedSearches
-      .filter((s) => s.alertsEnabled)
+      // Local intent can be shown in the saved-search list while syncing, but
+      // it must not produce an alert badge until the server row is confirmed.
+      .filter((s) => s.alertsEnabled && s.syncStatus === 'confirmed')
       .map((search) => {
         const matched = listings.filter((listing) => listingMatchesSearch(listing, search));
         const newMatchedIds = matched.map((l) => l.id);

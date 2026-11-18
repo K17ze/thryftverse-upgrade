@@ -1,15 +1,10 @@
+import { creatorBoundaryWindowMs } from "../../../../packages/domain/creatorTransitionTiming";
+
 export type TimelineRange = { startMs: number; endMs: number };
 
 export const MIN_FRAME_DURATION_MS = 500;
 export const MAX_FRAME_DURATION_MS = 60_000;
 export const MIN_LAYER_DURATION_MS = 200;
-
-const TRANSITION_WINDOWS: Record<string, { durationMs: number; minDurationMs: number; maxDurationMs: number }> = {
-  fade: { durationMs: 300, minDurationMs: 120, maxDurationMs: 1500 },
-  dissolve: { durationMs: 400, minDurationMs: 120, maxDurationMs: 1500 },
-  slide: { durationMs: 350, minDurationMs: 120, maxDurationMs: 1500 },
-  wipe: { durationMs: 400, minDurationMs: 120, maxDurationMs: 1500 },
-};
 
 export function clampTimelineValue(value: number, min: number, max: number): number {
   if (!Number.isFinite(value)) return min;
@@ -40,16 +35,17 @@ export function computeTimelinePageStarts(pages: Array<{
       return;
     }
     const outgoing = pages[index - 1]!;
-    const transition = typeof outgoing.transitionId === "string" ? TRANSITION_WINDOWS[outgoing.transitionId] : undefined;
-    const authoredDuration = outgoing.transitionDurationMs;
-    const requested = transition
-      ? clampTimelineValue(
-          typeof authoredDuration === "number" && Number.isFinite(authoredDuration) ? authoredDuration : transition.durationMs,
-          transition.minDurationMs,
-          transition.maxDurationMs,
-        )
-      : 0;
-    const overlapMs = requested > 0 && requested < accumulatedMs && requested < spanMs ? requested : 0;
+    // One boundary rule for every surface: the domain contract resolves the
+    // window (authored override clamped to preset bounds) and degrades
+    // edge-touching windows to a cut — identical to the native projector
+    // and the backend xfade chain. Unknown ids consume no time.
+    const overlapMs = creatorBoundaryWindowMs({
+      transitionId: typeof outgoing.transitionId === "string" ? outgoing.transitionId : undefined,
+      transitionDurationMs:
+        typeof outgoing.transitionDurationMs === "number" ? outgoing.transitionDurationMs : undefined,
+      accumulatedOutputMs: accumulatedMs,
+      incomingSpanMs: spanMs,
+    });
     const startMs = accumulatedMs - overlapMs;
     starts.push(startMs);
     accumulatedMs = startMs + spanMs;

@@ -4,13 +4,15 @@
  * delete). Extracted verbatim from CreatorLayersSheet.tsx.
  */
 import React, { useEffect, useRef } from 'react';
-import { View, Text, StyleSheet, Pressable, useWindowDimensions } from 'react-native';
+import { View, Text, StyleSheet, useWindowDimensions } from 'react-native';
+import { AnimatedPressable } from '../../../components/AnimatedPressable';
 import { Ionicons } from '@expo/vector-icons';
 import Reanimated, {
   useSharedValue,
   useAnimatedStyle,
   withTiming } from 'react-native-reanimated';
 import { Space, Radius, Typography, Control } from '../../../theme/designTokens';
+import { IconSize } from '../../../theme/iconTokens';
 import { TypographyV2 } from '../../../theme/typography.v2';
 import { AppIcon } from '../../../components/common/AppIcon';
 import { CreatorGlyph, IONICONS_MATCH_STROKE, type CreatorGlyphName } from '../../controls/CreatorGlyph';
@@ -20,6 +22,7 @@ import { SheetChrome } from '../../../theme/sheetChrome';
 import type { CreatorLayer } from '../../core/projectStore/composition';
 import type { OverflowAction } from './layersSheetShared';
 import { getLayerDisplayName } from './layersSheetShared';
+import { useAppTranslation } from '../../../i18n/useAppTranslation';
 
 interface LayerOverflowActionSheetProps {
   layer: CreatorLayer | null;
@@ -39,6 +42,7 @@ export function LayerOverflowActionSheet({
   reduceMotion,
   onClose,
   onAction }: LayerOverflowActionSheetProps) {
+  const { t } = useAppTranslation('creator');
   // The sheet renders nested inside CreatorLayersSheet's own SheetContainer,
   // so it deliberately does not adopt SheetContainer (a second swipe-to-
   // dismiss pan would fight the parent's). It still follows the same
@@ -80,17 +84,17 @@ export function LayerOverflowActionSheet({
 
   if (!layer && !mounted.current) return null;
 
-  const options: { key: OverflowAction; label: string; icon: React.ComponentProps<typeof Ionicons>['name']; glyph?: CreatorGlyphName; danger?: boolean; disabled?: boolean }[] = [
-    { key: 'front', label: 'Bring to front', icon: 'arrow-up-outline', glyph: 'bring-forward', disabled: !canBringToFront },
-    { key: 'back', label: 'Send to back', icon: 'arrow-down-outline', glyph: 'bring-back', disabled: !canSendToBack },
-    { key: 'duplicate', label: 'Duplicate', icon: 'copy-outline' },
-    { key: 'delete', label: 'Delete', icon: 'trash-outline', danger: true },
+  const options: { key: OverflowAction; label: string; hint: string; icon: React.ComponentProps<typeof Ionicons>['name']; glyph?: CreatorGlyphName; danger?: boolean; disabled?: boolean }[] = [
+    { key: 'front', label: t('layersSheet.overflowFront'), hint: t('layersSheet.overflowFrontHint'), icon: 'arrow-up-outline', glyph: 'bring-forward', disabled: !canBringToFront },
+    { key: 'back', label: t('layersSheet.overflowBack'), hint: t('layersSheet.overflowBackHint'), icon: 'arrow-down-outline', glyph: 'bring-back', disabled: !canSendToBack },
+    { key: 'duplicate', label: t('layersSheet.overflowDuplicate'), hint: t('layersSheet.overflowDuplicateHint'), icon: 'copy-outline' },
+    { key: 'delete', label: t('layersSheet.overflowDelete'), hint: t('layersSheet.overflowDeleteHint'), icon: 'trash-outline', danger: true, disabled: layer?.locked ?? false },
   ];
 
   return (
     <View style={[StyleSheet.absoluteFill, { zIndex: 400 }]} pointerEvents={layer ? 'auto' : 'none'}>
       <Reanimated.View style={[StyleSheet.absoluteFill, backdropStyle, { backgroundColor: colors.overlay }]}>
-        <Pressable style={StyleSheet.absoluteFill} onPress={onClose}  accessibilityLabel="Close actions" accessibilityHint="Dismisses the layer actions sheet" accessibilityRole="button" />
+        <AnimatedPressable style={StyleSheet.absoluteFill} onPress={onClose}  accessibilityLabel={t('layersSheet.closeActionsA11y')} accessibilityHint={t('layersSheet.closeActionsHint')} accessibilityRole="button" />
       </Reanimated.View>
       <Reanimated.View
         style={[
@@ -114,24 +118,21 @@ export function LayerOverflowActionSheet({
           {layer ? getLayerDisplayName(layer) : ''}
         </Text>
         {options.map((opt) => (
-          <Pressable
+          <AnimatedPressable
             key={opt.key}
             disabled={opt.disabled}
             accessibilityState={{ disabled: !!opt.disabled }}
             onPress={() => onAction(opt.key)}
-            style={({ pressed }) => [
-              overflowStyles.optionRow,
-              { backgroundColor: pressed ? colors.surfaceAlt : 'transparent' },
-            ]}
+            style={overflowStyles.optionRow}
             
             accessibilityLabel={opt.label}
-            accessibilityHint={opt.danger ? `Deletes the layer` : `Performs ${opt.label.toLowerCase()} on the layer`}
+            accessibilityHint={opt.hint}
             accessibilityRole="button"
           >
             {opt.glyph ? (
               <CreatorGlyph
                 name={opt.glyph}
-                size={20}
+                size={IconSize.md}
                 color={opt.disabled ? colors.textMuted : opt.danger ? colors.dangerText : colors.textPrimary}
                 strokeWidth={IONICONS_MATCH_STROKE}
               />
@@ -141,21 +142,18 @@ export function LayerOverflowActionSheet({
             <Text style={[overflowStyles.optionText, { color: opt.disabled ? colors.textMuted : opt.danger ? colors.dangerText : colors.textPrimary }]}>
               {opt.label}
             </Text>
-          </Pressable>
+          </AnimatedPressable>
         ))}
-        <Pressable
+        <AnimatedPressable
           onPress={onClose}
-          style={({ pressed }) => [
-            overflowStyles.cancelRow,
-            { backgroundColor: pressed ? colors.surfaceAlt : 'transparent' },
-          ]}
+          style={overflowStyles.cancelRow}
           
-          accessibilityLabel="Cancel"
-          accessibilityHint="Closes the layer actions sheet without taking action"
+          accessibilityLabel={t('layersSheet.cancelA11y')}
+          accessibilityHint={t('layersSheet.cancelHint')}
           accessibilityRole="button"
         >
-          <Text style={[overflowStyles.cancelText, { color: colors.textSecondary }]}>Cancel</Text>
-        </Pressable>
+          <Text style={[overflowStyles.cancelText, { color: colors.textSecondary }]}>{t('layersSheet.cancel')}</Text>
+        </AnimatedPressable>
       </Reanimated.View>
     </View>
   );

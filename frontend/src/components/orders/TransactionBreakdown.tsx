@@ -3,6 +3,7 @@ import { View, Text, StyleSheet } from 'react-native';
 import { useAppTheme } from '../../theme/ThemeContext';
 import { Space } from '../../theme/designTokens';
 import { TypographyV2 } from '../../theme/typography.v2';
+import { useAppTranslation } from '../../i18n/useAppTranslation';
 import { TxRow } from './OrderDetailRows';
 
 interface Props {
@@ -29,6 +30,7 @@ export function TransactionBreakdown({
   formatFromFiat,
   fiatOpts }: Props) {
   const { colors } = useAppTheme();
+  const { t } = useAppTranslation('orders');
 
   const themed = useMemo(() => ({
     sectionLabel: { color: colors.textMuted },
@@ -36,28 +38,28 @@ export function TransactionBreakdown({
 
   return (
     <View style={styles.transactionSection}>
-      <Text style={[styles.sectionLabel, themed.sectionLabel]}>Transaction</Text>
-      <TxRow label="Item" value={formatFromFiat(subtotal, 'GBP', fiatOpts)} />
-      <TxRow label="Platform charge" value={formatFromFiat(platformCharge, 'GBP', fiatOpts)} />
+      <Text style={[styles.sectionLabel, themed.sectionLabel]}>{t('transaction.title')}</Text>
+      <TxRow label={t('commerce:checkout.item')} value={formatFromFiat(subtotal, 'GBP', fiatOpts)} />
+      <TxRow label={t('commerce:order.receipt.platformCharge')} value={formatFromFiat(platformCharge, 'GBP', fiatOpts)} />
       {buyerProtectionFee != null && buyerProtectionFee !== 0 && buyerProtectionFee !== platformCharge ? (
-        <TxRow label="Buyer protection fee" value={formatFromFiat(buyerProtectionFee, 'GBP', fiatOpts)} />
+        <TxRow label={t('commerce:checkout.breakdown.buyerProtectionFee')} value={formatFromFiat(buyerProtectionFee, 'GBP', fiatOpts)} />
       ) : null}
       <TxRow
         label={
           postageModel === 'combined_payer' || postageModel === 'combined_member'
-            ? 'Combined postage'
-            : 'Delivery'
+            ? t('commerce:order.receipt.combinedPostage')
+            : t('commerce:checkout.delivery')
         }
         value={
           postageModel === 'seller_covered'
-            ? 'Free delivery — covered by seller'
+            ? t('commerce:order.receipt.sellerCoveredDelivery')
             : postageFee != null
               ? formatFromFiat(postageFee, 'GBP', fiatOpts)
-              : 'Not recorded'
+              : t('transaction.notRecorded')
         }
       />
       <View style={[styles.txDivider, themed.txDivider]} />
-      <TxRow label="Total" value={formatFromFiat(totalPaid, 'GBP', fiatOpts)} bold />
+      <TxRow label={t('commerce:checkout.total')} value={formatFromFiat(totalPaid, 'GBP', fiatOpts)} bold />
     </View>
   );
 }

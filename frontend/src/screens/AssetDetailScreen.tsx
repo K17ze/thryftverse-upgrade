@@ -42,7 +42,7 @@ import {
   useCoOwnHoldingsQuery,
   useInvalidateCoOwnAsset,
 } from '../platform/server/useCoOwnQueries';
-import { CO_OWN_FEE_RATE } from '../utils/tradeFlow';
+import { formatCoOwnFeeDisclosure } from '../utils/coOwnFeeEvidence';
 import { formatCoOwnGbp } from '../utils/currency';
 import {
   CommerceMediaStage,
@@ -102,6 +102,7 @@ type NavT = NativeStackNavigationProp<RootStackParamList>;
 // Extracted to corporateActionHelpers.ts — shared with AssetOwnershipSection.
 import { formatDayMonth, corporateActionDateLabel, corporateActionAmountLabel } from '../components/coown/asset-detail/corporateActionHelpers';
 import { readerLocale } from '../utils/readerLocale';
+import { useAppTranslation } from '../i18n/useAppTranslation';
 
 export default function AssetDetailScreen() {
   useScreenCaptureProtection();
@@ -122,6 +123,7 @@ export default function AssetDetailScreen() {
   const isCoOwnWatched = useStore((state) => state.isCoOwnWatched);
   const toggleCoOwnWatch = useStore((state) => state.toggleCoOwnWatch);
   const { show } = useToast();
+  const { t } = useAppTranslation('coOwn');
   const [signingRecourse, setSigningRecourse] = React.useState(false);
   const { requireAuth } = useSignupWall();
 
@@ -144,21 +146,21 @@ export default function AssetDetailScreen() {
   const signPreviewRecourse = React.useCallback(() => {
     if (!asset || asset.listingTier !== 'preview' || asset.issuerId !== currentUser?.id || signingRecourse) return;
     Alert.alert(
-      'Sign seller recourse agreement?',
-      'Signing confirms your personal guarantee under the recourse agreement and makes this market available for trading.',
+      t('detail.recourse.alertTitle'),
+      t('detail.recourse.alertBody'),
       [
-        { text: 'Review later', style: 'cancel' },
-        { text: 'Sign agreement', onPress: () => {
+        { text: t('detail.recourse.reviewLater'), style: 'cancel' },
+        { text: t('detail.recourse.sign'), onPress: () => {
           setSigningRecourse(true);
           void signRecourseAgreement(asset.id, { personalGuarantee: true })
-            .then(() => { show('Recourse agreement signed; market is now listed.', 'success'); return assetQuery.refetch(); })
-            .catch((error) => show(parseApiError(error, 'Could not sign recourse agreement').message, 'error'))
+            .then(() => { show(t('detail.recourse.signed'), 'success'); return assetQuery.refetch(); })
+            .catch((error) => show(parseApiError(error, t('detail.recourse.signError')).message, 'error'))
             .finally(() => setSigningRecourse(false));
         } },
       ],
       { cancelable: true },
     );
-  }, [asset, assetQuery, currentUser?.id, show, signingRecourse]);
+  }, [asset, assetQuery, currentUser?.id, show, signingRecourse, t]);
 
   const [lastDistribution, setLastDistribution] = React.useState<CoOwnDistribution | null>(null);
   const [distributionList, setDistributionList] = React.useState<CoOwnDistribution[]>([]);
@@ -337,11 +339,11 @@ export default function AssetDetailScreen() {
       })
       .catch((err) => {
         setDripPending(false);
-        const parsed = parseApiError(err, 'Could not update reinvestment setting');
+        const parsed = parseApiError(err, t('detail.errors.reinvestSetting'));
         setDripError(parsed.message);
         show(parsed.message, 'error');
       });
-  }, [assetId, currentUser?.id, dripPending, show]);
+  }, [assetId, currentUser?.id, dripPending, show, t]);
 
   // ── Corporate actions — latest 3 events for the ownership timeline ──
   React.useEffect(() => {
@@ -467,10 +469,10 @@ export default function AssetDetailScreen() {
   // Show error toast on asset fetch failure
   React.useEffect(() => {
     if (assetQuery.error) {
-      const parsed = parseApiError(assetQuery.error, 'Unable to load asset');
+      const parsed = parseApiError(assetQuery.error, t('detail.errors.loadAsset'));
       show(parsed.message, 'error');
     }
-  }, [assetQuery.error, show]);
+  }, [assetQuery.error, show, t]);
 
   const retryOrderBook = React.useCallback(() => {
     void refetchOrderBook();
@@ -497,14 +499,14 @@ export default function AssetDetailScreen() {
       (o) => o.orderId === orderId && o.referenceId === assetId
     );
     if (!orderExists) {
-      show('Order not found. Refresh and try again.', 'error');
+      show(t('detail.errors.orderNotFound'), 'error');
       return;
     }
     // P1 #3: block cancel during reconciliation — compute inline since
     // reconciliationActive is declared later in the render flow.
     const orderBookReconciling = orderBook != null && orderBook.reconciliationState !== 'reconciled';
     if (orderBookReconciling) {
-      show('Orders cannot be cancelled while balances are reconciling.', 'error');
+      show(t('detail.errors.cancelReconcile'), 'error');
       return;
     }
     haptics.tap();
@@ -525,12 +527,12 @@ export default function AssetDetailScreen() {
       })
       .catch((err) => {
         setCancellingOrderId(null);
-        const parsed = parseApiError(err, 'Could not cancel order');
+        const parsed = parseApiError(err, t('detail.errors.cancelOrder'));
         show(parsed.message, 'error');
         // Reconcile the authoritative order state after a failed response.
         setRefreshKey((k) => k + 1);
       });
-  }, [assetId, currentUser?.id, show, yourOpenOrders, orderBook, invalidateCoOwnAsset, refetchOrderBook, cancellingOrderId]);
+  }, [assetId, currentUser?.id, show, yourOpenOrders, orderBook, invalidateCoOwnAsset, refetchOrderBook, cancellingOrderId, t]);
 
   // Pull-to-refresh — reloads asset, order book, and holdings in parallel.
   // Bumping refreshKey also re-runs the distributions, corporate-actions,
@@ -588,14 +590,14 @@ export default function AssetDetailScreen() {
         && ageSeconds > STALENESS_THRESHOLD_SECONDS);
     if (!stale) return { dataStale: false, dataStaleAgeLabel: undefined };
     const ageLabel = !Number.isFinite(ageSeconds)
-      ? 'age unavailable'
+      ? t('detail.staleness.ageUnavailable')
       : ageSeconds > 86400 * 2
-      ? `${Math.floor(ageSeconds / 86400)}d ago`
+      ? t('detail.staleness.ageDaysAgo', { count: Math.floor(ageSeconds / 86400) })
       : ageSeconds > 3600
-        ? `${Math.floor(ageSeconds / 3600)}h ago`
-        : `${Math.floor(ageSeconds / 60)}m ago`;
+        ? t('detail.staleness.ageHoursAgo', { count: Math.floor(ageSeconds / 3600) })
+        : t('detail.staleness.ageMinutesAgo', { count: Math.floor(ageSeconds / 60) });
     return { dataStale: true, dataStaleAgeLabel: ageLabel };
-  }, [asset, dataLoadedAt, orderBookStreaming]);
+  }, [asset, dataLoadedAt, orderBookStreaming, t]);
 
   const supplyIsValid = React.useMemo(() => {
     if (!asset) return false;
@@ -667,9 +669,9 @@ export default function AssetDetailScreen() {
         <StatusBar style={isDark ? 'light' : 'dark'} />
         <CoOwnStateCanvas
           variant="error"
-          title="Item not found"
-          subtitle="This item may have been delisted."
-          actionLabel="Back to Co-Own"
+          title={t('detail.canvas.notFoundTitle')}
+          subtitle={t('detail.canvas.notFoundSub')}
+          actionLabel={t('detail.canvas.back')}
           onAction={() => navigation.navigate('CoOwnHub')}
         />
       </View>
@@ -682,9 +684,9 @@ export default function AssetDetailScreen() {
         <StatusBar style={isDark ? 'light' : 'dark'} />
         <CoOwnStateCanvas
           variant="error"
-          title="Supply data unavailable"
-          subtitle="Trading is disabled until this is corrected."
-          actionLabel="Back to Co-Own"
+          title={t('detail.canvas.supplyTitle')}
+          subtitle={t('detail.canvas.supplySub')}
+          actionLabel={t('detail.canvas.back')}
           onAction={() => navigation.navigate('CoOwnHub')}
         />
       </View>
@@ -698,7 +700,7 @@ export default function AssetDetailScreen() {
     asset.issuer?.displayName
     || asset.issuer?.username
     || issuerTrust?.username
-    || 'Issuer';
+    || t('detail.issuerFallback');
 
   const availableUnits = asset.availableUnits;
   const totalUnits = asset.totalUnits;
@@ -746,7 +748,7 @@ export default function AssetDetailScreen() {
     && dripMarkPrice != null && dripMarkPrice > 0
     ? (lastDistributionPerUnit * yourUnits) / dripMarkPrice
     : null;
-  const feePct = Math.round((asset.tradingFeeRate ?? CO_OWN_FEE_RATE) * 100);
+  const feePct = formatCoOwnFeeDisclosure(asset.tradingFeeRate);
 
   const bestBid = orderBook && orderBook.bids.length > 0 ? orderBook.bids[0] : null;
   const bestAsk = orderBook && orderBook.asks.length > 0 ? orderBook.asks[0] : null;
@@ -754,12 +756,12 @@ export default function AssetDetailScreen() {
     ? Math.max(0, bestAsk.unitPriceGbp - bestBid.unitPriceGbp)
     : null;
   const depthStatusLabel = orderBookHasGap
-    ? 'Resyncing depth'
+    ? t('detail.depth.resyncing')
     : orderBookStreaming
-      ? 'Live depth'
+      ? t('detail.depth.live')
       : orderBook
-        ? 'Snapshot depth'
-        : 'Depth unavailable';
+        ? t('detail.depth.snapshot')
+        : t('detail.depth.unavailable');
   const reconciliationActive =
     orderBook != null && orderBook.reconciliationState !== 'reconciled';
   const marketSnapshot = asset.marketSnapshot ?? null;
@@ -784,10 +786,10 @@ export default function AssetDetailScreen() {
   // trade price with timestamp dominates. Falls back to offering
   // price when no trades have occurred.
   const dominantPriceLabel = isInitialOffering
-    ? 'Offering price'
+    ? t('detail.price.offering')
     : hasTrades
-      ? 'Last trade'
-      : 'Offering price';
+      ? t('detail.price.lastTrade')
+      : t('detail.price.offering');
   const dominantPriceValue = isInitialOffering || lastExecutionPriceGbp == null
     ? asset.unitPriceGbp
     : lastExecutionPriceGbp;
@@ -846,20 +848,20 @@ export default function AssetDetailScreen() {
   const handleTradePress = (side: 'buy' | 'sell') => {
     if (!requireAuth('purchase')) return;
     if (isInitialOffering && side === 'sell') {
-      show('Selling opens after the initial allocation closes.', 'info');
+      show(t('detail.trade.sellAfterOffering'), 'info');
       return;
     }
     if (holdingsError || yourUnits == null) {
-      show('Your position is unavailable. Refresh it before trading.', 'error');
+      show(t('detail.trade.positionUnavailable'), 'error');
       return;
     }
     const canBuyPrimaryOffering = isInitialOffering && side === 'buy' && availableUnits > 0;
     if (!canBuyPrimaryOffering && (orderBookError || !orderBook || orderBook.source !== 'live' || reconciliationActive)) {
-      show('The live market is unavailable while balances are reconciled.', 'error');
+      show(t('detail.trade.liveUnavailableReconcile'), 'error');
       return;
     }
     if (lifecycleState === 'secondaryTrading' && dataStale) {
-      show('Market data is stale. Refresh before trading.', 'error');
+      show(t('detail.trade.stale'), 'error');
       return;
     }
     // Risk acknowledgment precedes education — the compliance profile's
@@ -883,11 +885,11 @@ export default function AssetDetailScreen() {
   const handleSelectOrderBookLevel = (bookSide: 'bid' | 'ask', price: number) => {
     haptics.tap();
     if (!orderBook || orderBook.source !== 'live') {
-      show('Live market data is unavailable. Refresh before trading.', 'error');
+      show(t('detail.trade.liveUnavailable'), 'error');
       return;
     }
     if (lifecycleState === 'secondaryTrading' && dataStale) {
-      show('Market data is stale. Refresh before trading.', 'error');
+      show(t('detail.trade.stale'), 'error');
       return;
     }
     const tradeSide: 'buy' | 'sell' = bookSide === 'ask' ? 'buy' : 'sell';
@@ -946,7 +948,7 @@ export default function AssetDetailScreen() {
     } catch (error) {
       const parsed = parseApiError(
         error,
-        'Could not record your acknowledgment. Check your connection and try again.'
+        t('detail.riskAck.failed')
       );
       if (parsed.code === OFFLINE_WRITE_QUEUED_CODE) {
         // The consent write was queued for automatic replay — the honest
@@ -958,7 +960,7 @@ export default function AssetDetailScreen() {
         show(
           error instanceof RiskDisclosureUnavailableError
             ? error.message
-            : 'Could not record your acknowledgment. Check your connection and try again.',
+            : t('detail.riskAck.failed'),
           'error'
         );
       }
@@ -1009,7 +1011,7 @@ export default function AssetDetailScreen() {
     }
     return {
       label,
-      answer: rightsTbcReason ?? 'To be confirmed',
+      answer: rightsTbcReason ?? t('detail.rights.tbc'),
       isTbc: true,
       tbcReason: rightsTbcReason,
       tbcEtaDate: rightsTbcEtaDate,
@@ -1034,7 +1036,7 @@ export default function AssetDetailScreen() {
         onBack={() => navigation.goBack()}
         rightAction={{
           icon: 'share-outline',
-          label: 'Share asset',
+          label: t('detail.share.asset'),
           onPress: social.openShare,
         }}
       />
@@ -1091,14 +1093,14 @@ export default function AssetDetailScreen() {
           rightActions={[
             {
               icon: 'share-outline',
-              label: 'Share',
+              label: t('detail.share.share'),
               onPress: social.openShare,
             },
             {
               // 'bookmark' is a state-grammar pair — `isActive` resolves its
               // outline/filled members via AppIcon's `focused` in the rail.
               icon: 'bookmark',
-              label: social.isSavedToCollection ? 'Saved to collection' : 'Save to collection',
+              label: social.isSavedToCollection ? t('detail.share.saved') : t('detail.share.save'),
               onPress: guardedOpenCollectionPicker,
               isActive: social.isSavedToCollection,
             },
@@ -1142,10 +1144,10 @@ export default function AssetDetailScreen() {
         {asset.listingTier === 'preview' && asset.issuerId === currentUser?.id ? (
           <View style={[styles.previewIssuanceNotice, { borderColor: colors.borderSubtle }]}>
             <View style={styles.previewIssuanceCopy}>
-              <Text style={[styles.previewIssuanceTitle, { color: colors.textPrimary }]}>Your market is waiting for recourse signing</Text>
-              <Text style={[styles.previewIssuanceBody, { color: colors.textSecondary }]}>This unsigned preview remains unavailable for trading until you sign the seller recourse agreement.</Text>
+              <Text style={[styles.previewIssuanceTitle, { color: colors.textPrimary }]}>{t('detail.preview.title')}</Text>
+              <Text style={[styles.previewIssuanceBody, { color: colors.textSecondary }]}>{t('detail.preview.body')}</Text>
             </View>
-            <AppButton title={signingRecourse ? 'Signing…' : 'Review and sign'} loading={signingRecourse} disabled={signingRecourse} onPress={signPreviewRecourse} />
+            <AppButton title={signingRecourse ? t('detail.preview.signing') : t('detail.preview.review')} loading={signingRecourse} disabled={signingRecourse} onPress={signPreviewRecourse} />
           </View>
         ) : null}
 
@@ -1266,8 +1268,8 @@ export default function AssetDetailScreen() {
               effectLabel: action.description ?? action.title,
               amountLabel: corporateActionAmountLabel(action),
               status: action.status,
-              recordDateLabel: action.recordDate ? `Record date: ${formatDayMonth(action.recordDate)}` : undefined,
-              paymentDateLabel: action.payableDate ? `Payment: ${formatDayMonth(action.payableDate)}` : undefined,
+              recordDateLabel: action.recordDate ? t('detail.corpAction.recordDate', { date: formatDayMonth(action.recordDate) }) : undefined,
+              paymentDateLabel: action.payableDate ? t('detail.corpAction.payment', { date: formatDayMonth(action.payableDate) }) : undefined,
               actionId: action.id,
             })}
             onNavigateToVote={(action) => navigation.navigate('CorporateActionVote', {

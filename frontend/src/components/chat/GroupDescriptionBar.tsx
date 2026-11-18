@@ -42,7 +42,7 @@ export function GroupDescriptionBar({
       accessibilityLabel={t('a11y.description')}
       accessibilityHint={description}
     >
-      <AppIcon name="people-outline" size={IconSize.sm} color={colors.textMuted} />
+      <AppIcon name="people-outline" size={IconSize.sm} color={colors.textMuted} decorative />
       <Text style={styles.text} numberOfLines={2}>
         {description}
       </Text>
@@ -53,7 +53,7 @@ export function GroupDescriptionBar({
           accessibilityRole="button"
           accessibilityLabel={t('a11y.dismissDescription')}
         >
-          <AppIcon name="close" size={IconSize.sm} color={colors.textMuted} />
+          <AppIcon name="close" size={IconSize.sm} color={colors.textMuted} decorative />
         </Pressable>
       ) : null}
     </Pressable>

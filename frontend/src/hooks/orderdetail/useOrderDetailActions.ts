@@ -6,7 +6,7 @@ import * as Clipboard from 'expo-clipboard';
 import { useToast } from '../../context/ToastContext';
 import { useStore } from '../../store/useStore';
 import { haptics } from '../../utils/haptics';
-import { t } from '../../i18n';
+import { useAppTranslation } from '../../i18n/useAppTranslation';
 import { createDmConversationOnApi } from '../../services/chatApi';
 import { respondDispatchExtension } from '../../services/commerceApi';
 import type { CommerceOrder } from '../../services/commerceApi';
@@ -92,6 +92,7 @@ export function useOrderDetailActions({
   setIssueSelectorVisible,
   setConfirmSheet }: UseOrderDetailActionsParams): UseOrderDetailActionsResult {
   const navigation = useNavigation<any>();
+  const { t } = useAppTranslation('orders');
   const { show } = useToast();
   const upsertConversation = useStore((state) => state.upsertConversation);
 
@@ -115,9 +116,9 @@ export function useOrderDetailActions({
         itemId,
       });
     } catch {
-      show('Could not start conversation. Try again.', 'error');
+      show(t('detail.toastConversationFailed'), 'error');
     }
-  }, [navigation, upsertConversation, show]);
+  }, [navigation, upsertConversation, show, t]);
 
   const handleTrackOnCarrierSite = useCallback(async () => {
     if (!carrierTrackingUrl) return;
@@ -125,14 +126,14 @@ export function useOrderDetailActions({
     try {
       const supported = await Linking.canOpenURL(carrierTrackingUrl);
       if (!supported) {
-        show(t('orderDetail.toast.unableOpenCarrier'), 'error');
+        show(t('detail.toastUnableOpenCarrier'), 'error');
         return;
       }
       await Linking.openURL(carrierTrackingUrl);
     } catch {
-      show(t('orderDetail.toast.unableOpenCarrier'), 'error');
+      show(t('detail.toastUnableOpenCarrier'), 'error');
     }
-  }, [carrierTrackingUrl, show]);
+  }, [carrierTrackingUrl, show, t]);
 
   // --- Issue category selection ---
   // Opens an in-screen category selector so the buyer picks a specific
@@ -157,8 +158,8 @@ export function useOrderDetailActions({
       await respondDispatchExtension(orderId, accept, pendingExtension.id);
       show(
         accept
-          ? 'Extension accepted — the seller has a new dispatch deadline.'
-          : 'Extension declined.',
+          ? t('detail.toastExtensionAccepted')
+          : t('detail.toastExtensionDeclined'),
         accept ? 'success' : 'info'
       );
       // Refetch so the accepted shipByDate / cleared extension flows through.
@@ -168,7 +169,7 @@ export function useOrderDetailActions({
     } finally {
       if (isMountedRef.current) setIsRespondingExtension(false);
     }
-  }, [isRespondingExtension, pendingExtension, orderId, show, refreshOrder, isMountedRef]);
+  }, [isRespondingExtension, pendingExtension, orderId, show, refreshOrder, isMountedRef, t]);
 
   // --- Build action footer from canonical capabilities ---
   const footerActions = useMemo((): { primary?: OrderActionConfig; secondary?: OrderActionConfig } => {
@@ -182,20 +183,20 @@ export function useOrderDetailActions({
       switch (action) {
         case 'pay':
           return {
-            label: t('orderDetail.action.completePayment'),
+            label: t('detail.actionCompletePayment'),
             onPress: () => { haptics.heavyPress(); navigation.navigate('Checkout', { orderId }); },
             variant: 'primary',
-            accessibilityLabel: t('orderDetail.action.completePaymentA11y') };
+            accessibilityLabel: t('detail.actionCompletePaymentA11y') };
         case 'dispatch':
           // Seller paid → guided fulfilment. NEVER a direct generic mark-shipped.
           return {
-            label: t('orderDetail.action.shipItem'),
+            label: t('detail.actionShipItem'),
             onPress: () => { haptics.heavyPress(); navigation.navigate('SellerFulfilment', { orderId }); },
             variant: 'primary',
-            accessibilityLabel: t('orderDetail.action.shipItemA11y') };
+            accessibilityLabel: t('detail.actionShipItemA11y') };
         case 'track_order':
           return {
-            label: t('orderDetail.action.trackParcel'),
+            label: t('detail.actionTrackParcel'),
             onPress: () => {
               haptics.tap();
               if (carrierTrackingUrl) {
@@ -206,40 +207,40 @@ export function useOrderDetailActions({
               }
             },
             variant: 'primary',
-            accessibilityLabel: t('orderDetail.action.trackParcelA11y') };
+            accessibilityLabel: t('detail.actionTrackParcelA11y') };
         case 'inspect':
           // Buyer delivered → check your item before confirming/reviewing.
           return {
-            label: t('orderDetail.action.checkItem'),
+            label: t('detail.actionCheckItem'),
             onPress: () => { haptics.tap(); openReviewPrompt(); },
             variant: 'primary',
-            accessibilityLabel: t('orderDetail.action.checkItemA11y') };
+            accessibilityLabel: t('detail.actionCheckItemA11y') };
         case 'leave_review':
           return {
-            label: t('orderDetail.action.leaveReview'),
+            label: t('detail.actionLeaveReview'),
             onPress: () => { haptics.tap(); openReviewPrompt(); },
             variant: 'primary',
-            accessibilityLabel: t('orderDetail.action.leaveReviewA11y') };
+            accessibilityLabel: t('detail.actionLeaveReviewA11y') };
         case 'view_review':
           // The review itself is rendered by WriteReviewScreen's published
           // state — OrderReceipt shows the order summary, not the review.
           return {
-            label: t('orderDetail.action.viewReview'),
+            label: t('detail.actionViewReview'),
             onPress: () => { haptics.tap(); navigation.navigate('WriteReview', { orderId }); },
             variant: 'secondary',
-            accessibilityLabel: t('orderDetail.action.viewReviewA11y') };
+            accessibilityLabel: t('detail.actionViewReviewA11y') };
         case 'confirm_delivery':
           // Demoted secondary — releases escrowed funds (high-consequence).
           return {
-            label: t('orderDetail.action.confirmReceipt'),
+            label: t('detail.confirmReceipt'),
             onPress: () => {
               haptics.heavyPress();
               setConfirmSheet({
                 visible: true,
-                title: t('orderDetail.action.confirmReceiptTitle'),
-                message: t('orderDetail.action.confirmReceiptBody'),
-                confirmLabel: t('orderDetail.action.confirmReceipt'),
-                cancelLabel: t('orderDetail.action.notYet'),
+                title: t('detail.actionConfirmReceiptTitle'),
+                message: t('detail.actionConfirmReceiptBody'),
+                confirmLabel: t('detail.confirmReceipt'),
+                cancelLabel: t('detail.notYet'),
                 // The sheet stays mounted with busy=true for the mutation's
                 // duration, then dismisses on settle — the toast reports
                 // the outcome either way.
@@ -253,20 +254,20 @@ export function useOrderDetailActions({
             variant: 'secondary',
             loading: orderMutation === 'deliver',
             disabled: mutationLocked && orderMutation !== 'deliver',
-            accessibilityLabel: 'Confirm delivery — releases funds to seller' };
+            accessibilityLabel: t('detail.actionConfirmDeliveryA11y') };
         case 'cancel':
           return {
-            label: t('orderDetail.action.cancelOrder'),
+            label: t('detail.actionCancelOrder'),
             onPress: () => {
               haptics.heavyPress();
               setConfirmSheet({
                 visible: true,
-                title: t('orderDetail.action.cancelOrderTitle'),
+                title: t('detail.actionCancelOrderTitle'),
                 message: isBuyer
-                  ? t('orderDetail.action.cancelOrderBodyBuyer')
-                  : t('orderDetail.action.cancelOrderBodySeller'),
-                confirmLabel: t('orderDetail.action.cancelOrder'),
-                cancelLabel: t('orderDetail.action.keepOrder'),
+                  ? t('detail.actionCancelOrderBodyBuyer')
+                  : t('detail.actionCancelOrderBodySeller'),
+                confirmLabel: t('detail.actionCancelOrder'),
+                cancelLabel: t('detail.actionKeepOrder'),
                 onConfirm: () => {
                   void handleCancel().finally(() => {
                     setConfirmSheet((prev) => ({ ...prev, visible: false }));
@@ -277,13 +278,13 @@ export function useOrderDetailActions({
             variant: 'destructive',
             loading: orderMutation === 'cancel',
             disabled: mutationLocked && orderMutation !== 'cancel',
-            accessibilityLabel: t('orderDetail.action.cancelOrder') };
+            accessibilityLabel: t('detail.actionCancelOrder') };
         case 'report_issue':
           return {
-            label: t('orderDetail.action.reportIssue'),
+            label: t('detail.actionReportIssue'),
             onPress: () => { haptics.tap(); setIssueSelectorVisible(true); },
             variant: 'secondary',
-            accessibilityLabel: t('orderDetail.action.reportIssueA11y') };
+            accessibilityLabel: t('detail.actionReportIssueA11y') };
         case 'view_resolution':
           // Capabilities emit this on the server-derived hasOpenResolution
           // flag, which can lead the local ticket store by a frame — when
@@ -291,7 +292,7 @@ export function useOrderDetailActions({
           // so fall back to the order support surface (it loads the ticket
           // itself) instead of pushing a dead-end detail with an empty ID.
           return {
-            label: t('orderDetail.action.viewResolution'),
+            label: t('detail.actionViewResolution'),
             onPress: () => {
               haptics.tap();
               if (openTicket?.id) {
@@ -301,11 +302,11 @@ export function useOrderDetailActions({
               }
             },
             variant: 'secondary',
-            accessibilityLabel: t('orderDetail.action.viewResolutionA11y') };
+            accessibilityLabel: t('detail.actionViewResolutionA11y') };
         case 'contact':
           if (!counterparty) return undefined;
           return {
-            label: t('orderDetail.action.messageRole', { role: counterparty.role.toLowerCase() }),
+            label: t('detail.actionMessageRole', { role: counterparty.role.toLowerCase() }),
             onPress: () => {
               haptics.tap();
               resolveAndOpenConversation(
@@ -315,13 +316,13 @@ export function useOrderDetailActions({
               );
             },
             variant: 'secondary',
-            accessibilityLabel: t('orderDetail.action.messageRole', { role: counterparty.role.toLowerCase() }) };
+            accessibilityLabel: t('detail.actionMessageRole', { role: counterparty.role.toLowerCase() }) };
         case 'view_receipt':
           return {
-            label: t('orderDetail.action.viewReceipt'),
+            label: t('detail.actionViewReceipt'),
             onPress: () => { haptics.tap(); navigation.navigate('OrderReceipt', { orderId }); },
             variant: 'secondary',
-            accessibilityLabel: t('orderDetail.action.viewReceiptA11y') };
+            accessibilityLabel: t('detail.actionViewReceiptA11y') };
         default:
           return undefined;
       }
@@ -330,18 +331,18 @@ export function useOrderDetailActions({
     return {
       primary: buildAction(primary),
       secondary: buildAction(secondary) ?? undefined };
-  }, [backendOrder, isKnown, capabilities, carrierTrackingUrl, handleTrackOnCarrierSite, handleDeliver, handleCancel, navigation, orderId, isBuyer, counterparty, openTicket, orderMutation, mutationLocked, openReviewPrompt, setIssueSelectorVisible, setConfirmSheet, resolveAndOpenConversation, scrollViewRef, timelineYRef]);
+  }, [backendOrder, isKnown, capabilities, carrierTrackingUrl, handleTrackOnCarrierSite, handleDeliver, handleCancel, navigation, orderId, isBuyer, counterparty, openTicket, orderMutation, mutationLocked, openReviewPrompt, setIssueSelectorVisible, setConfirmSheet, resolveAndOpenConversation, scrollViewRef, timelineYRef, t]);
 
   // --- Copy tracking number ---
   const handleCopyTracking = useCallback(async (trackingNumber: string) => {
     haptics.tap();
     try {
       await Clipboard.setStringAsync(trackingNumber);
-      show(t('orderDetail.toast.trackingCopied'), 'success');
+      show(t('detail.toastTrackingCopied'), 'success');
     } catch {
-      show(t('orderDetail.toast.trackingCopyFailed'), 'error');
+      show(t('detail.toastTrackingCopyFailed'), 'error');
     }
-  }, [show]);
+  }, [show, t]);
 
   // --- Open shipping label ---
   const handleOpenShippingLabel = useCallback(async (url: string) => {
@@ -349,14 +350,14 @@ export function useOrderDetailActions({
     try {
       const supported = await Linking.canOpenURL(url);
       if (!supported) {
-        show(t('orderDetail.toast.unableOpenShippingLabelUrl'), 'error');
+        show(t('detail.toastUnableOpenShippingLabelUrl'), 'error');
         return;
       }
       await Linking.openURL(url);
     } catch {
-      show(t('orderDetail.toast.unableOpenShippingLabel'), 'error');
+      show(t('detail.toastUnableOpenShippingLabel'), 'error');
     }
-  }, [show]);
+  }, [show, t]);
 
   // --- Manual refresh ---
   const handleManualRefresh = useCallback(() => {
@@ -370,7 +371,7 @@ export function useOrderDetailActions({
 
     actions.push({
       key: 'receipt',
-      label: t('orderDetail.action.viewReceipt'),
+      label: t('detail.actionViewReceipt'),
       icon: 'receipt-outline',
       onPress: () => navigation.navigate('OrderReceipt', { orderId }) });
 
@@ -380,7 +381,7 @@ export function useOrderDetailActions({
     if (counterparty) {
       actions.push({
         key: 'contact',
-        label: t('orderDetail.action.messageRole', { role: counterparty.role.toLowerCase() }),
+        label: t('detail.actionMessageRole', { role: counterparty.role.toLowerCase() }),
         icon: 'chatbubble-outline',
         onPress: () => resolveAndOpenConversation(
           counterparty.id,
@@ -391,14 +392,14 @@ export function useOrderDetailActions({
 
     actions.push({
       key: 'support',
-      label: t('orderDetail.overflow.getHelp'),
+      label: t('detail.overflowGetHelp'),
       icon: 'help-circle-outline',
       onPress: () => navigation.navigate('OrderSupport', { orderId }) });
 
     if (isBuyer) {
       actions.push({
         key: 'buyer_protection',
-        label: t('orderDetail.overflow.buyerProtection'),
+        label: t('detail.overflowBuyerProtection'),
         icon: 'checkmark-circle-outline',
         onPress: () => navigation.navigate('BuyerProtection', { orderId }) });
     }
@@ -407,7 +408,7 @@ export function useOrderDetailActions({
     if (openTicket) {
       actions.push({
         key: 'view_resolution',
-        label: t('orderDetail.action.viewResolution'),
+        label: t('detail.actionViewResolution'),
         icon: 'folder-open-outline',
         onPress: () => navigation.navigate('SupportTicketDetail', { ticketId: openTicket.id }),
         variant: 'primary' });
@@ -416,14 +417,14 @@ export function useOrderDetailActions({
     if (isBuyer && (normalisedStatus === 'delivered' || normalisedStatus === 'completed')) {
       actions.push({
         key: 'review',
-        label: t('orderDetail.overflow.writeReview'),
+        label: t('detail.overflowWriteReview'),
         icon: 'star-outline',
         onPress: () => { haptics.tap(); openReviewPrompt(); },
         variant: 'primary' });
     }
 
     return actions;
-  }, [navigation, orderId, counterparty, backendOrder, openTicket, isBuyer, normalisedStatus, resolveAndOpenConversation, openReviewPrompt]);
+  }, [navigation, orderId, counterparty, backendOrder, openTicket, isBuyer, normalisedStatus, resolveAndOpenConversation, openReviewPrompt, t]);
 
   return {
     resolveAndOpenConversation,

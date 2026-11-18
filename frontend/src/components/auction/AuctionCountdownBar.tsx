@@ -60,6 +60,7 @@ export function AuctionCountdownBar({ isLive, liveMsToEnd, isUpcoming, liveMsToS
         }
       >
         <AppIcon
+          decorative
           name="time-outline"
           size={IconSize.sm}
           color={isUrgent ? colors.onDanger : colors.textSecondary}
@@ -74,7 +75,7 @@ export function AuctionCountdownBar({ isLive, liveMsToEnd, isUpcoming, liveMsToS
           ]}
           numberOfLines={1}
         >
-          {`Ends in ${formatCountdownSentence(liveMsToEnd)}`}
+          {t('auction.dock.countdown.endsIn', { text: formatCountdownSentence(liveMsToEnd) })}
         </Text>
         {extensionLabel && (
           <Text
@@ -95,18 +96,27 @@ export function AuctionCountdownBar({ isLive, liveMsToEnd, isUpcoming, liveMsToS
   }
 
   if (isUpcoming && liveMsToStart > 0) {
+    // Starting-soon escalation: an imminent open is a different state from a
+    // lot days away, but the bar previously rendered both identically. Under
+    // an hour it takes the warning wash so a bidder can scan it without reading
+    // the digits; the countdown text stays the non-colour signal. This mirrors
+    // the live bar's meaningful-threshold grammar (warning before danger).
+    const startsSoon = liveMsToStart < 60 * 60 * 1000;
     return (
       <View
-        style={[styles.countdownBar, { backgroundColor: colors.surface, borderBottomColor: colors.border }]}
+        style={[
+          styles.countdownBar,
+          { backgroundColor: startsSoon ? colors.warningSubtle : colors.surface, borderBottomColor: colors.border },
+        ]}
         accessibilityLiveRegion="polite"
         accessibilityLabel={t('auction.startsInA11y', { remaining: formatCountdownSentence(liveMsToStart) })}
       >
-        <AppIcon name="time-outline" size={IconSize.sm} color="brand" />
+        <AppIcon name="time-outline" size={IconSize.sm} color={startsSoon ? 'warningText' : 'brand'} decorative />
         <Text
           style={[styles.countdownBarText, { color: colors.textPrimary, fontVariant: ['tabular-nums'] }]}
           numberOfLines={1}
         >
-          Starts in {formatCountdownSentence(liveMsToStart)}
+          {t('auction.dock.countdown.startsIn', { text: formatCountdownSentence(liveMsToStart) })}
         </Text>
       </View>
     );

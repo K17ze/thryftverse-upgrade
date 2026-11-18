@@ -8,8 +8,16 @@
  * Extracted from CreatorCanvas.tsx and CreatorLayersSheet.tsx so that the
  * poster composition surface, the creator canvas, and the layers sheet all
  * share one source of truth for layer-type accent colouring.
+ *
+ * This file owns colour only. Which category a layer type belongs to — the thing the accent
+ * colour, the layer-row icon and the screen-reader announcement all agree on — is declared with
+ * the record it classifies, in `creator/core/projectStore/composition/layerCategories.ts`. The
+ * spoken label (`getLayerCategoryLabel`) used to live here, which is what forced a capability
+ * file (`creator/core/a11y/CanvasAccessibilityLabels.ts`) to import a feature for a record
+ * description; it moved there.
  */
-import type { CreatorLayer, LayerType } from '../../../creator/core/projectStore/composition';
+import type { CreatorLayer } from '../../../creator/core/projectStore/composition';
+import { getLayerCategory } from '../../../creator/core/projectStore/composition/layerCategories';
 
 // ── Accent colour constants ──────────────────────────────────────────
 /** Text layers — blue. */
@@ -24,84 +32,28 @@ export const ACCENT_IMAGE = '#F59E0B';
 /**
  * Returns the accent colour for a given layer type.
  *
- * Sticker-type layers (decorative, product, mention, look, vote, quiz,
- * question, emojiSlider, countdown, music, link, location, hashtag, time,
- * weather) all share the purple accent. Media and gif share the orange
- * accent. Draw uses green. Text uses blue. Unknown types fall back to the
- * text accent so the UI never renders an unstyled selection ring.
+ * Colour follows category, and the category is declared with the record it classifies
+ * (creator/core/projectStore/composition/layerCategories.ts): text blue, drawing green, media
+ * and gif orange, every sticker-type layer purple. This file used to carry its own 19-case
+ * switch, which meant a new layer type had to be enumerated here as well as in the record and
+ * in the label table. It cannot reach here unclassified: the category table is keyed by the
+ * record's own union, so an unclassified layer type fails the typecheck.
  */
 export function getLayerAccentColor(type: CreatorLayer['type']): string {
-  switch (type) {
+  switch (getLayerCategory(type)) {
     case 'text':
       return ACCENT_TEXT;
-    case 'draw':
+    case 'drawing':
       return ACCENT_DRAWING;
-    case 'media':
+    case 'image':
     case 'gif':
       return ACCENT_IMAGE;
-    // All sticker-type layers share the purple accent
-    case 'decorative':
-    case 'product':
-    case 'mention':
-    case 'look':
-    case 'vote':
-    case 'quiz':
-    case 'question':
-    case 'emojiSlider':
-    case 'countdown':
-    case 'music':
-    case 'link':
-    case 'location':
-    case 'hashtag':
-    case 'time':
-    case 'weather':
+    case 'sticker':
       return ACCENT_STICKER;
-    default:
+    // A grading layer keeps the accent it has drawn today (the old `default:` branch returned the
+    // text accent). Its classification is now correct in the record layer; changing its colour is
+    // a visual decision that needs a render to justify it, and this pass renders nothing.
+    case 'adjustment':
       return ACCENT_TEXT;
   }
 }
-
-/**
- * Maps a layer type to a human-readable category label for context menus,
- * selection announcements, and the layers sheet.
- */
-export function getLayerCategoryLabel(type: CreatorLayer['type']): string {
-  switch (type) {
-    case 'text':
-      return 'Text';
-    case 'draw':
-      return 'Drawing';
-    case 'media':
-      return 'Image';
-    case 'gif':
-      return 'GIF';
-    default:
-      return 'Sticker';
-  }
-}
-
-/**
- * The full ordered list of layer types, useful for iteration and lookups.
- * Mirrors the discriminated union in composition.ts.
- */
-export const LAYER_TYPES: readonly LayerType[] = [
-  'media',
-  'text',
-  'product',
-  'mention',
-  'look',
-  'vote',
-  'quiz',
-  'question',
-  'emojiSlider',
-  'countdown',
-  'decorative',
-  'draw',
-  'gif',
-  'music',
-  'link',
-  'location',
-  'hashtag',
-  'time',
-  'weather',
-] as const;

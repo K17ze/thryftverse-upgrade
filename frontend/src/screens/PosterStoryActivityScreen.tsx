@@ -31,7 +31,7 @@ import { CachedImage } from '../components/CachedImage';
 import { AppIcon } from '../components/common/AppIcon';
 import { IconSize } from '../theme/iconTokens';
 import { useAppTranslation } from '../i18n/useAppTranslation';
-import { computeCompletionRate } from '../utils/posterPlayback';
+import { computeCompletionRate } from '../creator/core/playback/posterPlayback';
 
 type Props = NativeStackScreenProps<RootStackParamList, 'PosterStoryActivity'>;
 
@@ -402,7 +402,7 @@ export default function PosterStoryActivityScreen({ navigation, route }: Props) 
   const renderStyleVote = useCallback(({ item }: { item: ActivityData['styleVotes'][0] }) => (
     <View style={styles.row} accessibilityLabel={t('activity.votedA11y', { user: `@${item.username ?? item.userId}` })}>
       <View style={[styles.avatar, styles.avatarPlaceholder, styles.voteAvatar]}>
-        <AppIcon name="stats-chart-outline" size={IconSize.sm} color={colors.textSecondary} />
+        <AppIcon name="stats-chart-outline" size={IconSize.sm} color={colors.textSecondary} decorative />
       </View>
       <View style={styles.rowContent}>
         <Text style={styles.rowTitle}>@{item.username ?? item.userId}</Text>
@@ -491,14 +491,14 @@ export default function PosterStoryActivityScreen({ navigation, route }: Props) 
             accessibilityHint={t('activity.backHint')}
             accessibilityRole="button"
           >
-            <AppIcon name="chevron-back" size={IconSize.lg} color={colors.textPrimary} />
+            <AppIcon name="chevron-back" size={IconSize.lg} color={colors.textPrimary} decorative />
           </AnimatedPressable>
           <Text style={styles.topTitle}>{t('activity.title')}</Text>
           <View style={styles.iconBtn} />
         </View>
         <View style={styles.errorBody}>
           <View style={styles.errorIconWrap}>
-            <AppIcon name="alert-circle-outline" size={IconSize.hero} color={colors.textMuted} />
+            <AppIcon name="alert-circle-outline" size={IconSize.hero} color={colors.textMuted} decorative />
           </View>
           <Text style={styles.errorTitle}>{t('activity.missingStoryTitle')}</Text>
           <Text style={styles.errorHint}>{t('activity.missingStoryHint')}</Text>
@@ -522,7 +522,7 @@ export default function PosterStoryActivityScreen({ navigation, route }: Props) 
             accessibilityHint={t('activity.backHint')}
             accessibilityRole="button"
           >
-            <AppIcon name="chevron-back" size={IconSize.lg} color={colors.textPrimary} />
+            <AppIcon name="chevron-back" size={IconSize.lg} color={colors.textPrimary} decorative />
           </AnimatedPressable>
           <Text style={styles.topTitle}>{t('activity.title')}</Text>
           <View style={styles.iconBtn} />
@@ -579,14 +579,14 @@ export default function PosterStoryActivityScreen({ navigation, route }: Props) 
             accessibilityHint={t('activity.backHint')}
             accessibilityRole="button"
           >
-            <AppIcon name="chevron-back" size={IconSize.lg} color={colors.textPrimary} />
+            <AppIcon name="chevron-back" size={IconSize.lg} color={colors.textPrimary} decorative />
           </AnimatedPressable>
           <Text style={styles.topTitle}>{t('activity.title')}</Text>
           <View style={styles.iconBtn} />
         </View>
         <View style={styles.errorBody}>
           <View style={styles.errorIconWrap}>
-            <AppIcon name="cloud-offline-outline" size={IconSize.hero} color={colors.textMuted} />
+            <AppIcon name="cloud-offline-outline" size={IconSize.hero} color={colors.textMuted} decorative />
           </View>
           <Text style={styles.errorTitle}>{t('activity.loadFailed')}</Text>
           <Text style={styles.errorHint}>{t('activity.loadFailedHint')}</Text>
@@ -600,7 +600,7 @@ export default function PosterStoryActivityScreen({ navigation, route }: Props) 
             accessibilityHint={t('activity.retryHint')}
             accessibilityRole="button"
           >
-            <AppIcon name="refresh-outline" size={IconSize.sm} color={colors.textInverse} />
+            <AppIcon name="refresh-outline" size={IconSize.sm} color={colors.textInverse} decorative />
             <Text style={styles.retryBtnText}>{t('common:buttons.retry')}</Text>
           </AnimatedPressable>
         </View>
@@ -631,14 +631,14 @@ export default function PosterStoryActivityScreen({ navigation, route }: Props) 
             accessibilityHint={t('activity.backHint')}
             accessibilityRole="button"
           >
-            <AppIcon name="chevron-back" size={IconSize.lg} color={colors.textPrimary} />
+            <AppIcon name="chevron-back" size={IconSize.lg} color={colors.textPrimary} decorative />
           </AnimatedPressable>
           <Text style={styles.topTitle}>{t('activity.title')}</Text>
           <View style={styles.iconBtn} />
         </View>
         <View style={styles.emptyBody}>
           <View style={styles.emptyIconWrap}>
-            <AppIcon name="bar-chart-outline" size={IconSize.display} color={colors.textMuted} />
+            <AppIcon name="bar-chart-outline" size={IconSize.display} color={colors.textMuted} decorative />
           </View>
           <Text style={styles.emptyTitle}>{t('activity.emptyTitle')}</Text>
           <Text style={styles.emptyHint}>{t('activity.emptyHint')}</Text>
@@ -671,7 +671,7 @@ export default function PosterStoryActivityScreen({ navigation, route }: Props) 
           accessibilityHint={t('activity.backHint')}
           accessibilityRole="button"
         >
-          <AppIcon name="chevron-back" size={IconSize.lg} color={colors.textPrimary} />
+          <AppIcon name="chevron-back" size={IconSize.lg} color={colors.textPrimary} decorative />
         </AnimatedPressable>
         <Text style={styles.topTitle}>{t('activity.title')}</Text>
         <View style={styles.iconBtn} />
@@ -771,7 +771,7 @@ export default function PosterStoryActivityScreen({ navigation, route }: Props) 
         ListEmptyComponent={
           <View style={styles.emptyBody}>
             <View style={styles.emptyIconWrap}>
-              <AppIcon name={emptyIcon} size={IconSize.display} color={colors.textMuted} />
+              <AppIcon name={emptyIcon} size={IconSize.display} color={colors.textMuted} decorative />
             </View>
             <Text style={styles.emptyTitle}>{emptyLabel}</Text>
             <Text style={styles.emptyHint}>{emptyHint}</Text>

@@ -75,7 +75,7 @@ export function AuctionBidLadderPreview({
     <View style={styles.container}>
       <View style={styles.headerRow}>
         <View style={styles.headerTitleWrap}>
-          <AppIcon name="podium-outline" size={IconSize.sm} color="brand" />
+          <AppIcon name="podium-outline" size={IconSize.sm} color="brand" decorative />
           <Text style={styles.headerTitle}>BID PROGRESSION LADDER</Text>
         </View>
         <Text style={styles.headerSubtitle}>Preview</Text>
@@ -86,7 +86,7 @@ export function AuctionBidLadderPreview({
         <View style={styles.rungRow}>
           <View style={styles.rungIndicatorCol}>
             <View style={[styles.rungDot, styles.rungDotStart]}>
-              <AppIcon name="play" size={IconSize.micro} color="textInverse" />
+              <AppIcon name="play" size={IconSize.micro} color="textInverse" decorative />
             </View>
             <View style={styles.rungLine} />
           </View>
@@ -108,7 +108,7 @@ export function AuctionBidLadderPreview({
         <View style={styles.rungRow}>
           <View style={styles.rungIndicatorCol}>
             <View style={[styles.rungDot, styles.rungDotNext]}>
-              <AppIcon name="arrow-up" size={IconSize.micro} color="textSecondary" />
+              <AppIcon name="arrow-up" size={IconSize.micro} color="textSecondary" decorative />
             </View>
             <View style={styles.rungLine} />
           </View>
@@ -131,9 +131,11 @@ export function AuctionBidLadderPreview({
           <View style={styles.rungIndicatorCol}>
             <View style={[styles.rungDot, reservePrice ? styles.rungDotReserveActive : styles.rungDotReserveMuted]}>
               <AppIcon
-                name={reservePrice ? 'shield-checkmark' : 'shield-outline'}
-                size={IconSize.micro}
+                name="protection"
+                  variant={reservePrice ? 'filled' : 'outline'}
+                size={IconSize.sm}
                 color={reservePrice ? colors.brand : colors.textMuted}
+                decorative
               />
             </View>
             {buyNowPrice ? <View style={styles.rungLine} /> : null}
@@ -159,7 +161,7 @@ export function AuctionBidLadderPreview({
           <View style={styles.rungRow}>
             <View style={styles.rungIndicatorCol}>
               <View style={[styles.rungDot, styles.rungDotBuyNow]}>
-                <AppIcon name="flash" size={IconSize.micro} color={colors.warning} />
+                <AppIcon name="flash" size={IconSize.micro} color={colors.warning} decorative />
               </View>
             </View>
             <View style={styles.rungContent}>

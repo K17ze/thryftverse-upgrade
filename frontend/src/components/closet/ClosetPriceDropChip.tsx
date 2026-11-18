@@ -39,6 +39,7 @@ export function ClosetPriceDropChip({ count, active, onToggle }: ClosetPriceDrop
       accessibilityLabel={translate('filters.priceDropsA11y', { count })}
     >
       <AppIcon
+        decorative
         name="cash-outline"
         size={IconSize.xs}
         color={active ? colors.background : colors.brand}

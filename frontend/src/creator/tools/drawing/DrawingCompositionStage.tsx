@@ -2,7 +2,7 @@ import React, { useMemo } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { GestureDetector, type PanGesture } from 'react-native-gesture-handler';
 import { Canvas, Group } from '@shopify/react-native-skia';
-import { CreatorCanvas, type CreatorCanvasProps } from '../../studio/CreatorCanvas';
+import { CreatorCanvas, type CreatorCanvasProps } from '../../canvas/CreatorCanvas';
 import type { DrawLayer } from './drawingViewport';
 import { DRAWING_REFERENCE_WIDTH } from './drawingViewport';
 

@@ -3,6 +3,7 @@ import { View, Text, Pressable } from 'react-native';
 import { useAppTheme } from '../../theme/ThemeContext';
 import { AppIcon } from '../common/AppIcon';
 import { IconSize } from '../../theme/iconTokens';
+import { useAppTranslation } from '../../i18n/useAppTranslation';
 import { createAddressFormStyles } from './addressFormStyles';
 
 export interface DefaultAddressToggleProps {
@@ -17,6 +18,7 @@ export interface DefaultAddressToggleProps {
  */
 export function DefaultAddressToggle({ checked, onToggle }: DefaultAddressToggleProps) {
   const { colors } = useAppTheme();
+  const { t } = useAppTranslation('addresses');
   const styles = useMemo(() => createAddressFormStyles(colors), [colors]);
 
   return (
@@ -24,18 +26,18 @@ export function DefaultAddressToggle({ checked, onToggle }: DefaultAddressToggle
       style={styles.defaultToggleRow}
       onPress={onToggle}
       accessibilityRole="switch"
-      accessibilityLabel="Save as default delivery address"
+      accessibilityLabel={t('form.defaultToggle.a11y')}
       accessibilityState={{ checked }}
-      accessibilityHint="When enabled, this address is selected automatically at checkout"
+      accessibilityHint={t('form.defaultToggle.hint')}
     >
       <View style={styles.defaultToggleLeft}>
         <AppIcon name="checkmark-circle-outline" size={IconSize.sm} color="textSecondary" opticalCenter accessible={false} />
         <View style={styles.defaultToggleTextCol}>
           <Text style={[styles.defaultToggleTitle, { color: colors.textPrimary }]}>
-            Save as default
+            {t('form.defaultToggle.title')}
           </Text>
           <Text style={[styles.defaultToggleSub, { color: colors.textMuted }]}>
-            Use this address automatically at checkout
+            {t('form.defaultToggle.subtitle')}
           </Text>
         </View>
       </View>

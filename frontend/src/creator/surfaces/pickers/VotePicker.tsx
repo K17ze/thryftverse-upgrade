@@ -4,17 +4,18 @@ import React, {
 import {
   View,
   Text,
-  Pressable,
   ScrollView,
   TextInput,
   useWindowDimensions } from 'react-native';
+import { AnimatedPressable } from '../../../components/AnimatedPressable';
 import { Typography, Space, Control, HitSlop } from '../../../theme/designTokens';
 import { AppIcon } from '../../../components/common/AppIcon';
 import { TypographyV2 } from '../../../theme/typography.v2';
 import { useAppTheme } from '../../../theme/ThemeContext';
+import { useAppTranslation } from '../../../i18n/useAppTranslation';
 import { createStableId } from '../../../utils/createStableId';
 import { useHaptic } from '../../../hooks/useHaptic';
-import { withAlpha } from '../../../components/poster/shared/colorUtils';
+import { withAlpha } from '../../../utils/color';
 import type { CreatorLayer } from '../../core/projectStore/composition';
 import { PickerShell, baseLayer, createStyles } from './pickerShared';
 
@@ -22,6 +23,7 @@ import { PickerShell, baseLayer, createStyles } from './pickerShared';
 
 export const VotePicker = React.memo(function VotePicker({ onClose, onAddLayer }: { onClose: () => void; onAddLayer: (layer: CreatorLayer) => void }) {
   const { colors } = useAppTheme();
+  const { t } = useAppTranslation('creator');
   const haptic = useHaptic();
   const { width: screenWidth } = useWindowDimensions();
   const styles = React.useMemo(() => createStyles(colors, screenWidth), [colors, screenWidth]);
@@ -30,11 +32,11 @@ export const VotePicker = React.memo(function VotePicker({ onClose, onAddLayer }
   const [timerMs, setTimerMs] = useState<number | null>(null);
 
   const TIMER_OPTIONS = [
-    { label: 'No timer', value: null as number | null },
-    { label: '1h', value: 3600000 },
-    { label: '6h', value: 21600000 },
-    { label: '24h', value: 86400000 },
-    { label: '3d', value: 259200000 },
+    { labelKey: 'stickers.vote.timerNone', value: null as number | null },
+    { labelKey: 'stickers.vote.timer1h', value: 3600000 },
+    { labelKey: 'stickers.vote.timer6h', value: 21600000 },
+    { labelKey: 'stickers.vote.timer24h', value: 86400000 },
+    { labelKey: 'stickers.vote.timer3d', value: 259200000 },
   ];
 
   const canSave = question.trim().length > 0 && options.filter(o => o.trim().length > 0).length >= 2;
@@ -77,12 +79,12 @@ export const VotePicker = React.memo(function VotePicker({ onClose, onAddLayer }
   }, [question, options, timerMs, canSave, onAddLayer, onClose, haptic]);
 
   return (
-    <PickerShell title="Add Style Poll" onClose={onClose} compact>
+    <PickerShell title={t('stickers.vote.sheetTitle')} onClose={onClose} compact>
       <View style={styles.textPickerBody}>
         {/* Live preview — mini vote sticker */}
         <View style={styles.votePreviewWrap}>
           <Text style={styles.votePreviewQuestion} numberOfLines={2}>
-            {question.trim() || 'Which outfit is better?'}
+            {question.trim() || t('stickers.vote.previewFallback')}
           </Text>
           <View style={[styles.votePreviewOptions, { flexWrap: 'wrap' }]}>
             {options.filter(o => o.trim().length > 0).length > 0 ? (
@@ -96,10 +98,10 @@ export const VotePicker = React.memo(function VotePicker({ onClose, onAddLayer }
             ) : (
               <>
                 <View style={[styles.votePreviewOption, { backgroundColor: withAlpha(colors.brand, 0.13), borderColor: withAlpha(colors.brand, 0.33) }]}>
-                  <Text style={styles.votePreviewOptionText} numberOfLines={1}>Option 1</Text>
+                  <Text style={styles.votePreviewOptionText} numberOfLines={1}>{t('stickers.vote.optionName', { index: 1 })}</Text>
                 </View>
                 <View style={[styles.votePreviewOption, { backgroundColor: withAlpha(colors.brand, 0.13), borderColor: withAlpha(colors.brand, 0.33) }]}>
-                  <Text style={styles.votePreviewOptionText} numberOfLines={1}>Option 2</Text>
+                  <Text style={styles.votePreviewOptionText} numberOfLines={1}>{t('stickers.vote.optionName', { index: 2 })}</Text>
                 </View>
               </>
             )}
@@ -113,86 +115,86 @@ export const VotePicker = React.memo(function VotePicker({ onClose, onAddLayer }
             </View>
           )}
         </View>
-        <Text style={styles.sectionLabel}>Question</Text>
+        <Text style={styles.sectionLabel}>{t('stickers.vote.questionSection')}</Text>
         <TextInput
           style={styles.textInput}
-          placeholder="e.g. Which outfit is better?"
+          placeholder={t('stickers.vote.questionPlaceholder')}
           placeholderTextColor={colors.textMuted}
           value={question}
           onChangeText={setQuestion}
           maxLength={100}
           autoFocus
-          accessibilityLabel="Poll question"
-          accessibilityHint="Type the poll question"
+          accessibilityLabel={t('stickers.vote.questionA11y')}
+          accessibilityHint={t('stickers.vote.questionHint')}
         />
         {options.map((opt, i) => (
           <View key={i}>
             <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
-              <Text style={styles.sectionLabel}>Option {i + 1}</Text>
+              <Text style={styles.sectionLabel}>{t('stickers.vote.optionSection', { index: i + 1 })}</Text>
               {options.length > 2 && (
-                <Pressable onPress={() => removeOption(i)} hitSlop={HitSlop.around(Control.iconCompact)} accessibilityLabel={`Remove option ${i + 1}`}
-                accessibilityHint="Removes this option" accessibilityRole="button"
+                <AnimatedPressable onPress={() => removeOption(i)} hitSlop={HitSlop.around(Control.iconCompact)} accessibilityLabel={t('stickers.vote.removeA11y', { index: i + 1 })}
+                accessibilityHint={t('stickers.vote.removeHint')} accessibilityRole="button"
 >
                   <AppIcon name="close-circle" size="standard" color="dangerText" decorative />
-                </Pressable>
+                </AnimatedPressable>
               )}
             </View>
             <TextInput
               style={styles.textInput}
-              placeholder={`Option ${i + 1}`}
+              placeholder={t('stickers.vote.optionName', { index: i + 1 })}
               placeholderTextColor={colors.textMuted}
               value={opt}
               onChangeText={(v) => updateOption(i, v)}
               maxLength={50}
-              accessibilityLabel={`Poll option ${i + 1}`}
-              accessibilityHint="Type the option text"
+              accessibilityLabel={t('stickers.vote.optionA11y', { index: i + 1 })}
+              accessibilityHint={t('stickers.vote.optionHint')}
             />
           </View>
         ))}
         {options.length < 4 && (
-          <Pressable
+          <AnimatedPressable
             onPress={addOption}
-            style={({ pressed }) => [styles.addOptionBtn, pressed && { opacity: 0.7 }]}
-            accessibilityLabel="Add option"
-            accessibilityHint="Adds another poll option"
+            style={styles.addOptionBtn}
+            accessibilityLabel={t('stickers.vote.addOptionA11y')}
+            accessibilityHint={t('stickers.vote.addOptionHint')}
             accessibilityRole="button"
             hitSlop={HitSlop.around(Control.hit)}
           >
             <AppIcon name="add-circle-outline" size="standard" color="brand" decorative />
-            <Text style={styles.addOptionBtnText}>Add Option ({options.length}/4)</Text>
-          </Pressable>
+            <Text style={styles.addOptionBtnText}>{t('stickers.vote.addOptionLabel', { count: options.length, max: 4 })}</Text>
+          </AnimatedPressable>
         )}
         {/* Timer selection */}
-        <Text style={styles.sectionLabel}>Timer</Text>
+        <Text style={styles.sectionLabel}>{t('stickers.vote.timerSection')}</Text>
         <ScrollView keyboardShouldPersistTaps="handled" horizontal showsHorizontalScrollIndicator={false} style={styles.styleScroll}>
-          {TIMER_OPTIONS.map((t) => {
-            const isActive = timerMs === t.value;
+          {TIMER_OPTIONS.map((timer) => {
+            const isActive = timerMs === timer.value;
+            const timerLabel = t(timer.labelKey);
             return (
-              <Pressable
-                key={t.label}
-                onPress={() => { haptic.selection(); setTimerMs(t.value); }}
-                style={({ pressed }) => [
+              <AnimatedPressable
+                key={timer.labelKey}
+                onPress={() => { haptic.selection(); setTimerMs(timer.value); }}
+                style={[
                   styles.timerChip,
                   isActive && { backgroundColor: colors.brand, borderColor: colors.brand },
-                  pressed && { opacity: 0.7 },
                 ]}
-                accessibilityLabel={`Timer: ${t.label}`}
-                accessibilityHint="Sets the vote timer"
+                accessibilityLabel={t('stickers.vote.timerA11y', { label: timerLabel })}
+                accessibilityHint={t('stickers.vote.timerHint')}
                 accessibilityRole="button"
                 accessibilityState={{ selected: isActive }}
                 hitSlop={HitSlop.around(Control.hit)}
               >
-                <Text style={[styles.timerChipText, isActive && { color: colors.scrimTextPrimary }]}>
-                  {t.label}
+                <Text style={[styles.timerChipText, isActive && { color: colors.textInverse }]}>
+                  {timerLabel}
                 </Text>
-              </Pressable>
+              </AnimatedPressable>
             );
           })}
         </ScrollView>
-        <Pressable onPress={handleAdd} style={[styles.saveBtn, !canSave && styles.saveBtnDisabled]} disabled={!canSave} accessibilityLabel="Add poll"
-        accessibilityHint="Adds the poll to the canvas" accessibilityRole="button" accessibilityState={{ disabled: !canSave }}>
-          <Text style={styles.saveBtnText}>Add Poll</Text>
-        </Pressable>
+        <AnimatedPressable onPress={handleAdd} style={styles.saveBtn} disabled={!canSave} accessibilityLabel={t('stickers.vote.saveA11yAdd')}
+        accessibilityHint={t('stickers.vote.saveHint')} accessibilityRole="button" accessibilityState={{ disabled: !canSave }}>
+          <Text style={styles.saveBtnText}>{t('stickers.vote.addTitle')}</Text>
+        </AnimatedPressable>
       </View>
     </PickerShell>
   );

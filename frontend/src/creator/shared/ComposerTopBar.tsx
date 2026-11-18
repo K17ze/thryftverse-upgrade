@@ -54,7 +54,7 @@ import { TypographyV2 } from '../../theme/typography.v2';
 import { RadiusRoleValue } from '../../theme/surfaceRadiusRules';
 import type { ThemeColors } from '../../theme/ThemeContext';
 import { useAppTranslation } from '../../i18n/useAppTranslation';
-import { PressScale } from './CreatorAnimations';
+import { AnimatedPressable } from '../../components/AnimatedPressable';
 
 // ── Geometry constants ───────────────────────────────────────────────
 
@@ -195,7 +195,7 @@ export function ComposerIconButton({
   children,
 }: ComposerIconButtonProps) {
   return (
-    <PressScale
+    <AnimatedPressable
       onPress={onPress}
       disabled={disabled}
       style={style ? [composerChromeStyles.iconButton, style] : composerChromeStyles.iconButton}
@@ -206,7 +206,7 @@ export function ComposerIconButton({
       hitSlop={CHROME_HIT_SLOP}
     >
       {children}
-    </PressScale>
+    </AnimatedPressable>
   );
 }
 
@@ -362,7 +362,10 @@ export function ComposerTopBar({
       label={t('composer.moreOptions')}
       hint={t('composer.moreOptionsHint')}
     >
-      <AppIcon concept="more" size="standard" color="scrimTextPrimary" decorative />
+      {/* The bar already draws its authored undo and redo here; the overflow control is the same
+          control family at the same optical size, so it draws the authored noun too, at the weight
+          this bar carries (AGENTS.md §4 icon grammar). */}
+      <CreatorGlyph name="more" size={IconGrammar.standard} color={colors.scrimTextPrimary} strokeWidth={IONICONS_MATCH_STROKE} />
     </ComposerIconButton>
   ) : null;
 
@@ -441,18 +444,18 @@ export function ComposerTopBar({
               <View style={composerChromeStyles.rightGroup}>
                 {trailingActions}
                 {onPrimary && primaryLabel ? (
-                  <PressScale
+                  <AnimatedPressable
                     onPress={onPrimary}
                     style={[composerChromeStyles.primaryPill, { backgroundColor: colors.brand }]}
                     accessibilityLabel={primaryLabel}
                     accessibilityHint={primaryHint}
-                    scale={PressFeedback.tap}
+                    scaleValue={PressFeedback.tap}
                     hitSlop={PILL_HIT_SLOP}
                   >
                     <Text style={[composerChromeStyles.primaryPillText, { color: colors.textInverse }]}>
                       {primaryLabel}
                     </Text>
-                  </PressScale>
+                  </AnimatedPressable>
                 ) : null}
               </View>
             </>

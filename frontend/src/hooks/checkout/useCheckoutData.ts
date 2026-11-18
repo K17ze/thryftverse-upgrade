@@ -1,6 +1,7 @@
 import { useState, useEffect } from 'react';
 import { getIzePosition } from '../../services/walletApi';
 import type { Listing } from '../../services/listingsApi';
+import { namespaceT } from '../../i18n/i18n';
 
 export interface UseCheckoutDataOptions {
   currentUserId?: string;
@@ -40,7 +41,7 @@ export function useCheckoutData({
           // available" and hide real spendable funds. The screen shows an
           // error + retry row instead. Mirrors useWithdrawData /
           // useConvertData.
-          setBalanceError('We could not load your wallet balance.');
+          setBalanceError(namespaceT('commerce')('checkout.balanceLoadError'));
         }
       })
       .finally(() => {

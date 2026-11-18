@@ -99,7 +99,7 @@ export function InboxList({
                 style={styles.requestsBannerTap}
               >
                 <View style={[styles.requestsAvatar, t.requestsAvatar]}>
-                  <AppIcon name="mail-unread-outline" size={Control.iconCompact} color="brand" />
+                  <AppIcon name="mail-unread-outline" size={Control.iconCompact} color="brand" decorative />
                 </View>
                 <View style={{ flex: 1 }}>
                   <Text style={[styles.requestsBannerText, t.requestsBannerText]}>{tr('requests.title')}</Text>
@@ -110,7 +110,7 @@ export function InboxList({
                 <View style={[styles.requestsBadge, t.requestsBadge]}>
                   <Text style={[styles.requestsBadgeText, t.requestsBadgeText]}>{requestsCount}</Text>
                 </View>
-                <AppIcon name="chevron-forward" size="sm" color="textMuted" />
+                <AppIcon name="chevron-forward" size="sm" color="textMuted" decorative />
               </AnimatedPressable>
             </View>
           )}

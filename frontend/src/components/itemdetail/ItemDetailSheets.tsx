@@ -7,7 +7,7 @@ import { AppIcon } from '../common/AppIcon';
 import { IconSize } from '../../theme/iconTokens';
 import { AnimatedPressable } from '../AnimatedPressable';
 import type { Listing } from '../../services/listingsApi';
-import { SaveToCollectionModal } from '../closet/SaveToCollectionModal';
+import { SaveToCollectionModal } from '../ui/SaveToCollectionModal';
 import { ShareSheet } from '../ShareSheet';
 import { ShareCard, buildListingShareUrl } from '../share';
 import { ForwardSheet } from '../chat/ForwardSheet';
@@ -38,6 +38,11 @@ import type { ItemDetailConditionMeta } from '../../hooks/itemDetail/itemDetailD
 
 type FormatFromFiat = ReturnType<typeof useFormattedPrice>['formatFromFiat'];
 
+// Per-unit qualifier for multi-unit selections. The listing namespace ships
+// no per-item key; the literal follows the derived layer's copy convention
+// (e.g. 'Price drop', '1 person likes this').
+const PER_ITEM_QUALIFIER = 'per item';
+
 export interface ItemDetailSheetsProps {
   /** The resolved listing (non-null — sheets only render with an item). */
   item: Listing;
@@ -46,6 +51,11 @@ export interface ItemDetailSheetsProps {
   hasPrice: boolean;
   commerce: ListingCommerceContext;
   formattedProtectionTotal: string | null;
+  /** Buyer's chosen quantity (screen-owned, clamped to availability). The
+   *  server quote is per-unit, so a multi-unit selection states the quantity
+   *  and qualifies the money rows as per-item — the order total stays
+   *  checkout's fact to confirm. Defaults to 1. */
+  selectedQuantity?: number;
   conditionMeta: ItemDetailConditionMeta | null;
   isFav: boolean;
   /** item.seller?.id === currentUser?.id — forwarded for ListingQA. */
@@ -97,6 +107,7 @@ export function ItemDetailSheets({
   hasPrice,
   commerce,
   formattedProtectionTotal,
+  selectedQuantity,
   conditionMeta,
   isFav,
   isSeller,
@@ -123,6 +134,19 @@ export function ItemDetailSheets({
   const currentUserId = useStore((s) => s.currentUser?.id);
   const [chatPickerVisible, setChatPickerVisible] = React.useState(false);
 
+  // The purchase sheet quotes per-unit money: the detail endpoint takes no
+  // quantity, so the item price, protection fee and estimated total are
+  // per-item facts. A multi-unit selection states the quantity and qualifies
+  // each money row instead of letting a per-unit estimate read as the order
+  // total. Nothing is multiplied client-side — checkout confirms the total.
+  const quantity =
+    selectedQuantity != null && Number.isFinite(selectedQuantity)
+      ? Math.max(1, Math.floor(selectedQuantity))
+      : 1;
+  const multiUnit = quantity > 1;
+  const exclShipping =
+    commerce.shippingPayer === 'seller' ? null : translate('detail.sheets.exclShipping');
+
   const handleSendToChat = React.useCallback(async (conversationId: string) => {
     setChatPickerVisible(false);
     onShareDismiss();
@@ -131,11 +155,11 @@ export function ItemDetailSheets({
         id: item.id,
         title: item.title ?? displayTitle,
       }, currentUserId);
-      show('Sent to chat', 'success');
+      show(translate('detail.sheets.sentToChat'), 'success');
     } catch {
-      show('Could not send to chat. Try again.', 'error');
+      show(translate('detail.sheets.sendToChatFailed'), 'error');
     }
-  }, [item, displayTitle, currentUserId, show, onShareDismiss]);
+  }, [item, displayTitle, currentUserId, show, onShareDismiss, translate]);
 
   return (
     <>
@@ -203,7 +227,7 @@ export function ItemDetailSheets({
         <View style={[styles.purchaseSheetHeader, { borderBottomColor: colors.borderSubtle }]}>
           <View>
             <Text style={[styles.purchaseSheetTitle, { color: colors.textPrimary }]} maxFontSizeMultiplier={MAX_FONT_SCALE.heading}>
-              Costs, delivery & protection
+              {translate('detail.sheets.purchaseTitle')}
             </Text>
             <Text style={[styles.purchaseSheetSubtitle, { color: colors.textMuted }]} maxFontSizeMultiplier={MAX_FONT_SCALE.content}>
               {translate('sellerPolicies.checkoutReview')}
@@ -214,78 +238,95 @@ export function ItemDetailSheets({
             style={styles.sheetCloseTarget}
             scaleValue={0.98}
             hapticFeedback="light"
-            accessibilityLabel="Close costs, delivery and protection"
+            accessibilityLabel={translate('detail.sheets.purchaseCloseA11y')}
             accessibilityRole="button"
           >
             <AppIcon name="close" size={IconGrammar.standard} color="textSecondary" decorative />
           </AnimatedPressable>
         </View>
         <View style={styles.purchaseSheetBody}>
+          {multiUnit ? (
+            <CommerceDetailMetricRow
+              label={translate('detail.quantity.label')}
+              value={String(quantity)}
+            />
+          ) : null}
           {hasPrice ? (
-            <CommerceDetailMetricRow label="Item price" value={formattedPrice} />
+            <CommerceDetailMetricRow
+              label={translate('detail.sheets.itemPrice')}
+              value={formattedPrice}
+              subLabel={multiUnit ? PER_ITEM_QUALIFIER : undefined}
+            />
           ) : null}
           {commerce.buyerProtectionFee != null ? (
             <CommerceDetailMetricRow
-              label="Buyer protection fee"
+              label={translate('detail.sheets.buyerProtectionFee')}
               value={formatFromFiat(commerce.buyerProtectionFee, DEFAULT_CURRENCY_CODE, { displayMode: 'fiat' })}
+              subLabel={multiUnit ? PER_ITEM_QUALIFIER : undefined}
             />
           ) : null}
           <CommerceDetailMetricRow
-            label="Shipping"
+            label={translate('detail.sheets.shipping')}
             value={
               commerce.shippingPayer === 'seller'
                 ? sellerCoveredPostageLabel()
-                : 'Calculated at checkout'
+                : translate('detail.sheets.calculatedAtCheckout')
             }
             muted={commerce.shippingPayer !== 'seller'}
           />
           {formattedProtectionTotal ? (
             <CommerceDetailMetricRow
-              label="Estimated total"
+              label={translate('detail.sheets.estimatedTotal')}
               value={formattedProtectionTotal}
-              subLabel={commerce.shippingPayer === 'seller' ? undefined : 'excl. shipping'}
+              subLabel={
+                multiUnit
+                  ? exclShipping
+                    ? `${PER_ITEM_QUALIFIER} · ${exclShipping}`
+                    : PER_ITEM_QUALIFIER
+                  : exclShipping ?? undefined
+              }
               emphasis
               large
               separated
             />
           ) : null}
           <CommerceDetailMetricRow
-            label="Delivery method"
-            value={commerce.shippingMethod ?? 'Confirmed at checkout'}
+            label={translate('detail.sheets.deliveryMethod')}
+            value={commerce.shippingMethod ?? translate('detail.sheets.confirmedAtCheckout')}
             muted={!commerce.shippingMethod}
           />
           <CommerceDetailMetricRow
-            label="Buyer protection"
-            value={commerce.protectionPolicy?.available ? commerce.protectionPolicy.label : 'Not included'}
+            label={translate('detail.sheets.buyerProtection')}
+            value={commerce.protectionPolicy?.available ? commerce.protectionPolicy.label : translate('detail.sheets.notIncluded')}
             subLabel={commerce.protectionPolicy?.summary ?? undefined}
           />
           <CommerceDetailMetricRow
-            label="Returns"
+            label={translate('detail.sheets.returns')}
             value={
               commerce.returnPolicy?.accepted === true
                 ? commerce.returnPolicy.windowDays
-                  ? `${commerce.returnPolicy.windowDays} days`
-                  : 'Accepted'
+                  ? translate('detail.sheets.returnWindow', { count: commerce.returnPolicy.windowDays })
+                  : translate('detail.sheets.accepted')
                 : commerce.returnPolicy?.accepted === false
-                  ? 'Not accepted'
+                  ? translate('detail.sheets.notAccepted')
                   // accepted === null — undetermined; prefer the
                   // server-authored summary, else the truthful
                   // checkout-confirmation fallback. Null is not
                   // "not accepted".
-                  : commerce.returnPolicy?.summary ?? 'Confirmed at checkout'
+                  : commerce.returnPolicy?.summary ?? translate('detail.sheets.confirmedAtCheckout')
             }
           />
           <SellerPolicyDisclosure key={item.id} policies={commerce.sellerPolicies} initiallyExpanded />
           {commerce.authenticity && commerce.authenticity.status !== 'not_offered' && (
             <CommerceDetailMetricRow
-              label="Authenticity"
+              label={translate('detail.sheets.authenticity')}
               value={
                 commerce.authenticity.label
                   ?? (commerce.authenticity.status === 'verified'
-                    ? 'Verified'
+                    ? translate('detail.sheets.verified')
                     : commerce.authenticity.status === 'in_progress'
-                      ? 'Verification in progress'
-                      : 'Eligible')
+                      ? translate('detail.sheets.verificationInProgress')
+                      : translate('detail.sheets.eligible'))
               }
             />
           )}
@@ -299,14 +340,14 @@ export function ItemDetailSheets({
       >
         <View style={[styles.qaSheetHeader, { borderBottomColor: colors.borderSubtle }]}>
           <Text style={[styles.qaSheetTitle, { color: colors.textPrimary }]} maxFontSizeMultiplier={MAX_FONT_SCALE.heading}>
-            Questions & answers
+            {translate('detail.sheets.qaTitle')}
           </Text>
           <AnimatedPressable
             onPress={dismiss.qa}
             style={styles.sheetCloseTarget}
             scaleValue={0.98}
             hapticFeedback="light"
-            accessibilityLabel="Close questions and answers"
+            accessibilityLabel={translate('detail.sheets.qaCloseA11y')}
             accessibilityRole="button"
           >
             <AppIcon name="close" size={IconGrammar.standard} color="textSecondary" decorative />
@@ -327,7 +368,7 @@ export function ItemDetailSheets({
         snapPoint={0.4}
       >
         <View style={[styles.overflowHeader, { borderColor: colors.border }]}>
-          <Text style={[styles.overflowTitle, { color: colors.textPrimary }]} maxFontSizeMultiplier={MAX_FONT_SCALE.heading}>More actions</Text>
+          <Text style={[styles.overflowTitle, { color: colors.textPrimary }]} maxFontSizeMultiplier={MAX_FONT_SCALE.heading}>{translate('detail.sheets.moreActions')}</Text>
         </View>
         {/* Long-press media parity — the same entry the overflow's media
             long-press opens. Seeds VisualSearch with the displayed photo
@@ -342,11 +383,11 @@ export function ItemDetailSheets({
               onSearchImage();
             }}
             accessibilityRole="button"
-            accessibilityLabel={`Search image for ${displayTitle}`}
-            accessibilityHint="Opens visual search seeded with this item's photo"
+            accessibilityLabel={translate('detail.sheets.searchImageA11y', { title: displayTitle })}
+            accessibilityHint={translate('detail.sheets.searchImageHint')}
           >
             <AppIcon name="images-outline" size={IconSize.md} color="textPrimary" decorative />
-            <Text style={[styles.overflowRowText, { color: colors.textPrimary }]} maxFontSizeMultiplier={MAX_FONT_SCALE.content}>Search image</Text>
+            <Text style={[styles.overflowRowText, { color: colors.textPrimary }]} maxFontSizeMultiplier={MAX_FONT_SCALE.content}>{translate('detail.sheets.searchImage')}</Text>
           </AnimatedPressable>
         ) : null}
         <AnimatedPressable
@@ -358,10 +399,10 @@ export function ItemDetailSheets({
             onShare();
           }}
           accessibilityRole="button"
-          accessibilityLabel="Share listing"
+          accessibilityLabel={translate('detail.shareListing')}
         >
           <AppIcon name="share-outline" size={IconSize.md} color="textPrimary" decorative />
-          <Text style={[styles.overflowRowText, { color: colors.textPrimary }]} maxFontSizeMultiplier={MAX_FONT_SCALE.content}>Share listing</Text>
+          <Text style={[styles.overflowRowText, { color: colors.textPrimary }]} maxFontSizeMultiplier={MAX_FONT_SCALE.content}>{translate('detail.shareListing')}</Text>
         </AnimatedPressable>
         <AnimatedPressable
           style={styles.overflowRow}
@@ -373,11 +414,11 @@ export function ItemDetailSheets({
           }}
           accessibilityRole="button"
           accessibilityState={{ selected: isFav }}
-          accessibilityLabel={isFav ? 'Remove from Saved' : 'Add to Saved'}
+          accessibilityLabel={isFav ? translate('detail.sheets.removeFromSaved') : translate('detail.sheets.addToSaved')}
         >
           <AppIcon name="heart" focused={isFav} size={IconSize.md} color={isFav ? 'dangerText' : 'textPrimary'} decorative />
           <Text style={[styles.overflowRowText, { color: colors.textPrimary }]} maxFontSizeMultiplier={MAX_FONT_SCALE.content}>
-            {isFav ? 'Remove from Saved' : 'Add to Saved'}
+            {isFav ? translate('detail.sheets.removeFromSaved') : translate('detail.sheets.addToSaved')}
           </Text>
         </AnimatedPressable>
         <AnimatedPressable
@@ -389,10 +430,10 @@ export function ItemDetailSheets({
             onReport();
           }}
           accessibilityRole="button"
-          accessibilityLabel="Report this listing"
+          accessibilityLabel={translate('detail.sheets.reportListingA11y')}
         >
           <AppIcon name="flag-outline" size={IconSize.md} color="textSecondary" decorative />
-          <Text style={[styles.overflowRowText, { color: colors.textSecondary }]} maxFontSizeMultiplier={MAX_FONT_SCALE.content}>Report listing</Text>
+          <Text style={[styles.overflowRowText, { color: colors.textSecondary }]} maxFontSizeMultiplier={MAX_FONT_SCALE.content}>{translate('detail.sheets.reportListing')}</Text>
         </AnimatedPressable>
       </BottomSheet>
 
@@ -420,14 +461,14 @@ export function ItemDetailSheets({
         <View style={styles.conditionSheetWrap}>
           <View style={styles.conditionSheetHeader}>
             <Text style={[styles.conditionSheetTitle, { color: colors.textPrimary }]} maxFontSizeMultiplier={MAX_FONT_SCALE.heading}>
-              Condition
+              {translate('detail.itemCondition')}
             </Text>
             <AnimatedPressable
               onPress={dismiss.conditionInfo}
               style={styles.sheetCloseTarget}
               scaleValue={0.98}
               hapticFeedback="light"
-              accessibilityLabel="Close condition definition"
+              accessibilityLabel={translate('detail.sheets.conditionCloseA11y')}
               accessibilityRole="button"
             >
               <AppIcon name="close" size={IconGrammar.standard} color="textSecondary" decorative />
@@ -460,14 +501,14 @@ export function ItemDetailSheets({
                   // evidence (FRESH-09).
                   media.openViewer(0);
                 }}
-                accessibilityLabel="View all item photos"
+                accessibilityLabel={translate('detail.itemDetails.viewAllPhotosA11y')}
                 accessibilityRole="button"
               >
                 {/* Labelled control — both glyphs are decorative; the trailing
                     affordance rides the named detail-row size (IconSize.compact). */}
                 <AppIcon name="images-outline" size={Control.iconCompact} color="brand" decorative />
                 <Text style={[styles.conditionEvidenceJumpText, { color: colors.brand }]} maxFontSizeMultiplier={MAX_FONT_SCALE.utility}>
-                  View all photos
+                  {translate('detail.itemDetails.viewAllPhotos')}
                 </Text>
                 <AppIcon name="chevron-forward" size={IconSize.compact} color="brand" decorative />
               </AnimatedPressable>

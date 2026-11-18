@@ -48,6 +48,7 @@ export function ChatSelectionToolbar({
         accessibilityHint={t('conversation.exitSelectionModeHint')}
       >
         <AppIcon
+          decorative
           name="close"
           size="lg"
           color="textPrimary"
@@ -69,7 +70,7 @@ export function ChatSelectionToolbar({
         accessibilityRole="button"
         accessibilityHint={t('conversation.deleteSelectedHint')}
       >
-        <AppIcon name="trash" size={Control.icon} color="dangerText" />
+        <AppIcon name="trash" size={Control.icon} color="dangerText" decorative />
       </AnimatedPressable>
     </View>
   );

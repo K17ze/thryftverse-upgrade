@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
 import { AppIcon } from '../../common/AppIcon';
 import { IconSize } from '../../../theme/iconTokens';
-import { View, StyleSheet, Text, Pressable, ActivityIndicator, useWindowDimensions } from 'react-native';
+import { View, StyleSheet, Text, ActivityIndicator, useWindowDimensions } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Animated, { FadeIn } from 'react-native-reanimated';
 import { useAppTheme } from '../../../theme/ThemeContext';
@@ -11,6 +11,7 @@ import { Motion } from '../../../theme/motionTokens';
 import { useReducedMotion } from '../../../hooks/useReducedMotion';
 import { useHaptic } from '../../../hooks/useHaptic';
 import { CachedImage } from '../../CachedImage';
+import { AnimatedPressable } from '../../AnimatedPressable';
 import { COMMERCE_DETAIL_COMPACT_WIDTH } from './types';
 import type { CommerceDetailDockLayout } from './types';
 
@@ -259,7 +260,7 @@ export function CommerceDetailStateDock({
                   trust dossier and the trust tail carry — so it stops sharing
                   the generic check-circle the authentication strip uses. */}
               <AppIcon
-                name="shield-checkmark-outline"
+                name="protection" variant="filled"
                 size={IconSize.sm}
                 color={colors.successText}
                 decorative
@@ -369,12 +370,13 @@ export function CommerceDetailStateDock({
             </Text>
           ) : null}
           {secondaryAction ? (
-            <Pressable
+            <AnimatedPressable
               onPress={() => handlePress(secondaryAction, false)}
               disabled={secondaryAction.disabled || secondaryAction.loading}
-              style={({ pressed }) => [
+              scaleValue={PressScale.tap}
+              activeOpacity={0.85}
+              style={[
                 shouldStack ? styles.secondaryActionStacked : styles.secondaryAction,
-                pressed && !secondaryAction.disabled && styles.pressed,
                 secondaryAction.disabled && styles.disabled,
               ]}
               accessibilityLabel={secondaryAction.accessibilityLabel ?? secondaryAction.label}
@@ -401,13 +403,15 @@ export function CommerceDetailStateDock({
                   {secondaryAction.label}
                 </Text>
               )}
-            </Pressable>
+            </AnimatedPressable>
           ) : null}
           {primaryAction ? (
-            <Pressable
+            <AnimatedPressable
               onPress={() => handlePress(primaryAction, true)}
               disabled={primaryAction.disabled || primaryAction.loading}
-              style={({ pressed }) => [
+              scaleValue={PressScale.tap}
+              activeOpacity={0.85}
+              style={[
                 shouldStack ? styles.primaryActionStacked : styles.primaryAction,
                 {
                   backgroundColor: primaryAction.disabled
@@ -420,7 +424,6 @@ export function CommerceDetailStateDock({
                 primaryAction.loading && primaryLabelWidth != null
                   ? { minWidth: primaryLabelWidth + Space.xl * 2 }
                   : null,
-                pressed && !primaryAction.disabled && styles.pressed,
                 primaryAction.disabled && styles.disabled,
               ]}
               accessibilityLabel={primaryAction.accessibilityLabel ?? primaryAction.label}
@@ -456,7 +459,7 @@ export function CommerceDetailStateDock({
                   {primaryAction.label}
                 </Text>
               )}
-            </Pressable>
+            </AnimatedPressable>
           ) : null}
         </View>
       </View>

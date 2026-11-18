@@ -50,7 +50,7 @@ export function ReserveStatusBadge({ status, compact, showExplanation }: Props) 
             paddingVertical: pillPaddingV },
         ]}
       >
-        <AppIcon name={iconName} size={iconSize} color={color} />
+        <AppIcon name={iconName} size={iconSize} color={color} decorative />
         <Text style={[styles.label, { color, fontSize }]} numberOfLines={1}>
           {label}
         </Text>

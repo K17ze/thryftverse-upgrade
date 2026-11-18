@@ -5,9 +5,8 @@ import { NativeStackScreenProps } from '@react-navigation/native-stack';
 import { AppIcon } from '../components/common/AppIcon';
 import { RootStackParamList } from '../navigation/types';
 import { useAppTheme } from '../theme/ThemeContext';
-import { Space, Radius, DockConstants, Stroke } from '../theme/designTokens';
+import { Control, Space, Radius, DockConstants } from '../theme/designTokens';
 import { TypographyV2 } from '../theme/typography.v2';
-import { AnimatedPressable } from '../components/AnimatedPressable';
 import { AppButton } from '../components/ui/AppButton';
 import { AppInput } from '../components/ui/AppInput';
 import { FlagshipScreen, FlagshipHeader } from '../components/flagship';
@@ -19,24 +18,28 @@ import { useConnectivity } from '../hooks/useConnectivity';
 import { CoOwnStickyActionDock, CoOwnOfflineBanner } from '../components/coown';
 import { useScreenCaptureProtection } from '../platform/screenCapture';
 import { parseApiError } from '../lib/apiClient';
+import { useAppTranslation } from '../i18n/useAppTranslation';
 
 type Props = NativeStackScreenProps<RootStackParamList, 'CoOwnIssue'>;
 
-const CATEGORIES = [
-  { value: 'dispute', label: 'Ownership dispute', icon: 'alert-circle-outline' as const },
-  { value: 'technical', label: 'Technical problem', icon: 'bug-outline' as const },
-  { value: 'fraud', label: 'Fraud or scam', icon: 'warning-outline' as const },
-  { value: 'other', label: 'Other', icon: 'chatbox-ellipses-outline' as const },
+type IssueCategory = 'dispute' | 'technical' | 'fraud' | 'other';
+
+const CATEGORIES: ReadonlyArray<{ value: IssueCategory; icon: 'alert-circle-outline' | 'bug-outline' | 'warning-outline' | 'chatbox-ellipses-outline' }> = [
+  { value: 'dispute', icon: 'alert-circle-outline' },
+  { value: 'technical', icon: 'bug-outline' },
+  { value: 'fraud', icon: 'warning-outline' },
+  { value: 'other', icon: 'chatbox-ellipses-outline' },
 ];
 
 export default function CoOwnIssueScreen({ navigation, route }: Props) {
   useScreenCaptureProtection();
   const { colors } = useAppTheme();
+  const { t } = useAppTranslation('coOwn');
   const { show } = useToast();
   const { isOffline } = useConnectivity();
   const insets = useSafeAreaInsets();
   const scrollBottomPadding = Math.max(insets.bottom, Space.md) + DockConstants.singleActionHeight;
-  const [category, setCategory] = useState<string | null>(null);
+  const [category, setCategory] = useState<IssueCategory | null>(null);
   const [description, setDescription] = useState('');
   const [assetTitle, setAssetTitle] = useState<string | null>(null);
   const [isAssetTitleLoading, setIsAssetTitleLoading] = useState(true);
@@ -73,13 +76,13 @@ export default function CoOwnIssueScreen({ navigation, route }: Props) {
     // Inline validation — clear errors first, then re-validate
     let hasError = false;
     if (!category) {
-      setCategoryError('Select an issue category');
+      setCategoryError(t('reportIssue.errorCategoryRequired'));
       hasError = true;
     } else {
       setCategoryError(null);
     }
     if (description.trim().length < 10) {
-      setDescriptionError('Add at least 10 characters so the team can investigate.');
+      setDescriptionError(t('reportIssue.errorDescriptionMin'));
       hasError = true;
     } else {
       setDescriptionError(null);
@@ -89,14 +92,14 @@ export default function CoOwnIssueScreen({ navigation, route }: Props) {
       return;
     }
     if (!assetId) {
-      show('Unable to submit — missing asset context', 'error');
+      show(t('reportIssue.errorMissingAsset'), 'error');
       return;
     }
 
     // Offline — fail fast and keep the draft rather than letting the
     // request hang and die on a network error toast.
     if (isOffline) {
-      show('You are offline. Your report is kept here — reconnect and retry.', 'info');
+      show(t('reportIssue.offlineNotice'), 'info');
       return;
     }
 
@@ -104,17 +107,17 @@ export default function CoOwnIssueScreen({ navigation, route }: Props) {
     try {
       const result = await createCoOwnAssetIssue({
         assetId,
-        category: category as 'dispute' | 'technical' | 'fraud' | 'other',
+        category: category as IssueCategory,
         description: description.trim(),
       });
       haptics.success();
       setSubmittedCaseId(result.id);
       setIsSubmitted(true);
-      show('Issue reported. Our team will review it shortly.', 'success');
+      show(t('reportIssue.submitSuccess'), 'success');
     } catch (error) {
       haptics.error();
       // Draft is preserved — user can retry without re-entering
-      const parsed = parseApiError(error, 'Could not submit this report. Your text is still here; please retry.');
+      const parsed = parseApiError(error, t('reportIssue.submitError'));
       show(parsed.message, 'error');
     } finally {
       setIsSubmitting(false);
@@ -125,8 +128,8 @@ export default function CoOwnIssueScreen({ navigation, route }: Props) {
     <FlagshipScreen
       header={
         <FlagshipHeader
-          title="Report an issue"
-          subtitle="Help us resolve your concern"
+          title={t('reportIssue.title')}
+          subtitle={t('reportIssue.subtitle')}
           onBack={() => navigation.goBack()}
         />
       }
@@ -147,20 +150,20 @@ export default function CoOwnIssueScreen({ navigation, route }: Props) {
               <AppIcon concept="check" size="xl" color="surface" decorative />
             </View>
             <Text style={[styles.confirmationTitle, { color: colors.textPrimary }]}>
-              Case submitted
+              {t('reportIssue.caseSubmitted')}
             </Text>
             <Text style={[styles.confirmationCaseId, { color: colors.textSecondary }]}>
-              Reference #{submittedCaseId.slice(-8).toUpperCase()}
+              {t('reportIssue.caseReference', { ref: submittedCaseId.slice(-8).toUpperCase() })}
             </Text>
             <Text style={[styles.confirmationText, { color: colors.textMuted }]}>
-              Our support team will review your report and respond shortly. Keep this reference for follow-up.
+              {t('reportIssue.caseBody')}
             </Text>
             {assetId && (
               <View style={[styles.assetContext, { backgroundColor: colors.surface, borderColor: colors.border }]}>
                 <AppIcon concept="cart" size="sm" color="textMuted" decorative />
-                <Text style={[styles.assetContextLabel, { color: colors.textMuted }]}>Item:</Text>
+                <Text style={[styles.assetContextLabel, { color: colors.textMuted }]}>{t('reportIssue.itemLabel')}</Text>
                 <Text style={[styles.assetContextText, { color: colors.textPrimary }]} numberOfLines={1}>
-                  {assetTitle ?? 'Item unavailable'}
+                  {assetTitle ?? t('reportIssue.itemUnavailable')}
                 </Text>
               </View>
             )}
@@ -171,41 +174,43 @@ export default function CoOwnIssueScreen({ navigation, route }: Props) {
             {assetId && (
               <View style={[styles.assetContext, { backgroundColor: colors.surface, borderColor: colors.border }]}>
                 <AppIcon concept="cart" size="sm" color="textMuted" decorative />
-                <Text style={[styles.assetContextLabel, { color: colors.textMuted }]}>Item:</Text>
+                <Text style={[styles.assetContextLabel, { color: colors.textMuted }]}>{t('reportIssue.itemLabel')}</Text>
                 <Text style={[styles.assetContextText, { color: colors.textPrimary }]} numberOfLines={1}>
-                  {assetTitle ?? (isAssetTitleLoading ? 'Loading…' : 'Item unavailable')}
+                  {assetTitle ?? (isAssetTitleLoading ? t('reportIssue.itemLoading') : t('reportIssue.itemUnavailable'))}
                 </Text>
               </View>
             )}
 
-            {/* Issue category */}
+            {/* Issue category — flat radio rows, hairline-separated */}
             <View>
-              <Text style={[styles.sectionLabel, { color: colors.textMuted }]}>Issue category</Text>
-              <View style={styles.categoryGrid}>
+              <Text style={[styles.sectionLabel, { color: colors.textSecondary }]}>{t('reportIssue.categoryLabel')}</Text>
+              <View>
                 {CATEGORIES.map((cat) => {
                   const active = category === cat.value;
+                  const catLabel = String(t(`reportIssue.categories.${cat.value}`));
                   return (
-                    <AnimatedPressable
+                    <Pressable
                       key={cat.value}
-                      style={[
-                        styles.categoryCard,
-                        {
-                          backgroundColor: active ? colors.surfaceAlt : colors.surface,
-                          borderColor: active ? colors.brand : categoryError ? colors.danger : colors.border,
-                        },
+                      style={({ pressed }) => [
+                        styles.categoryRow,
+                        { borderBottomColor: colors.borderSubtle, opacity: pressed ? 0.7 : 1 },
                       ]}
                       onPress={() => { haptics.selection(); setCategory(cat.value); setCategoryError(null); }}
-                      scaleValue={0.97}
-                      hapticFeedback="light"
-                      accessibilityRole="button"
-                      accessibilityLabel={cat.label}
-                      accessibilityState={{ selected: active }}
+                      accessibilityRole="radio"
+                      accessibilityLabel={catLabel}
+                      accessibilityState={{ selected: active, checked: active }}
                     >
-                      <AppIcon name={cat.icon} size="standard" color={active ? 'brand' : 'textSecondary'} decorative />
-                      <Text style={[styles.categoryLabel, { color: active ? colors.brand : colors.textPrimary }]}>
-                        {cat.label}
+                      <AppIcon name={cat.icon} size="sm" color={active ? 'brand' : 'textMuted'} decorative />
+                      <Text
+                        style={[
+                          styles.categoryRowText,
+                          { color: colors.textPrimary, fontFamily: active ? TypographyV2.bodyStrong.fontFamily : TypographyV2.body.fontFamily },
+                        ]}
+                      >
+                        {catLabel}
                       </Text>
-                    </AnimatedPressable>
+                      {active ? <AppIcon name="checkmark" size="sm" color="textPrimary" decorative /> : null}
+                    </Pressable>
                   );
                 })}
               </View>
@@ -219,8 +224,8 @@ export default function CoOwnIssueScreen({ navigation, route }: Props) {
             {/* Description */}
             <View style={{ marginTop: Space.lg }}>
               <AppInput
-                label="Description"
-                placeholder="Describe what happened and what you need..."
+                label={t('reportIssue.descriptionLabel')}
+                placeholder={t('reportIssue.descriptionPlaceholder')}
                 value={description}
                 onChangeText={(text) => { setDescription(text); setDescriptionError(null); }}
                 maxLength={4000}
@@ -236,22 +241,10 @@ export default function CoOwnIssueScreen({ navigation, route }: Props) {
               )}
             </View>
 
-            {/* Note — trust card */}
-            <View style={styles.note}>
-              <View style={[styles.noteCard, { backgroundColor: colors.surface, borderColor: colors.border }]}>
-                <View style={styles.noteIconWrap}>
-                  <AppIcon concept="info" variant="filled" size="sm" color="textSecondary" decorative />
-                </View>
-                <View style={styles.noteTextWrap}>
-                  <Text style={[styles.noteTitle, { color: colors.textPrimary }]}>
-                    How this works
-                  </Text>
-                  <Text style={[styles.noteText, { color: colors.textMuted }]}>
-                    Your report will be submitted to our support team for review. You can follow up in the Help & Support chat if needed.
-                  </Text>
-                </View>
-              </View>
-            </View>
+            {/* Where the report goes — one muted line, no trust card */}
+            <Text style={[styles.noteLine, { color: colors.textMuted }]}>
+              {t('reportIssue.noteLine')}
+            </Text>
           </>
         )}
       </KeyboardAwareScrollView>
@@ -260,24 +253,24 @@ export default function CoOwnIssueScreen({ navigation, route }: Props) {
       <CoOwnStickyActionDock>
         {isSubmitted ? (
           <AppButton
-            title="Done"
+            title={t('common:buttons.done')}
             onPress={() => navigation.goBack()}
             variant="primary"
             size="lg"
             hapticFeedback="medium"
-            accessibilityLabel="Close issue report"
+            accessibilityLabel={t('reportIssue.closeA11y')}
             style={{ flex: 1 }}
           />
         ) : (
           <AppButton
-            title={isSubmitting ? 'Submitting…' : 'Submit report'}
+            title={isSubmitting ? t('reportIssue.submitting') : t('reportIssue.submit')}
             onPress={handleSubmit}
             variant="primary"
             size="lg"
             loading={isSubmitting}
             disabled={isSubmitting || !category || description.trim().length < 10}
             hapticFeedback="medium"
-            accessibilityLabel="Submit issue report"
+            accessibilityLabel={t('reportIssue.submitA11y')}
             style={{ flex: 1 }}
           />
         )}
@@ -314,64 +307,32 @@ const styles = StyleSheet.create({
     lineHeight: TypographyV2.bodyStrong.lineHeight,
   },
   sectionLabel: {
-    fontSize: TypographyV2.label.size,
-    fontFamily: TypographyV2.label.fontFamily,
-    marginBottom: Space.sm,
-    textTransform: 'uppercase',
-    letterSpacing: TypographyV2.label.letterSpacing,
-    lineHeight: TypographyV2.label.lineHeight,
-  },
-  categoryGrid: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    gap: Space.sm,
-  },
-  categoryCard: {
-    width: '48%',
-    borderRadius: Radius.lg,
-    borderWidth: Stroke.standard,
-    padding: Space.md,
-    gap: Space.sm,
-    alignItems: 'flex-start',
-  },
-  categoryLabel: {
-    fontSize: TypographyV2.bodyStrong.size,
-    fontFamily: TypographyV2.bodyStrong.fontFamily,
-    letterSpacing: TypographyV2.bodyStrong.letterSpacing,
-    lineHeight: TypographyV2.bodyStrong.lineHeight,
-  },
-  note: {
-    marginTop: Space.lg,
-  },
-  noteCard: {
-    flexDirection: 'row',
-    gap: Space.md,
-    borderRadius: Radius.lg,
-    borderWidth: StyleSheet.hairlineWidth,
-    padding: Space.md,
-  },
-  noteIconWrap: {
-    width: Space.xl - Space.xs,
-    height: Space.xl - Space.xs,
-    borderRadius: Radius.full,
-    justifyContent: 'center',
-    alignItems: 'center',
-  },
-  noteTextWrap: {
-    flex: 1,
-  },
-  noteTitle: {
-    fontSize: TypographyV2.bodyStrong.size,
-    fontFamily: TypographyV2.bodyStrong.fontFamily,
-    letterSpacing: TypographyV2.bodyStrong.letterSpacing,
-    lineHeight: TypographyV2.bodyStrong.lineHeight,
-    marginBottom: Space.xxs,
-  },
-  noteText: {
     fontSize: TypographyV2.meta.size,
     fontFamily: TypographyV2.meta.fontFamily,
+    marginBottom: Space.sm,
     letterSpacing: TypographyV2.meta.letterSpacing,
     lineHeight: TypographyV2.meta.lineHeight,
+  },
+  categoryRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: Space.sm,
+    minHeight: Control.row,
+    paddingVertical: Space.smPlus,
+    borderBottomWidth: StyleSheet.hairlineWidth,
+  },
+  categoryRowText: {
+    flex: 1,
+    fontSize: TypographyV2.body.size,
+    letterSpacing: TypographyV2.body.letterSpacing,
+    lineHeight: TypographyV2.body.lineHeight,
+  },
+  noteLine: {
+    marginTop: Space.lg,
+    fontSize: TypographyV2.metaCopy.size,
+    fontFamily: TypographyV2.metaCopy.fontFamily,
+    letterSpacing: TypographyV2.metaCopy.letterSpacing,
+    lineHeight: TypographyV2.metaCopy.lineHeight,
   },
   inlineError: {
     fontSize: TypographyV2.meta.size,

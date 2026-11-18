@@ -45,4 +45,43 @@ describe('duplicatePageGraph', () => {
     copiedOverlay.payload.text = 'Edited copy';
     expect(overlay.payload.text).toBe('On this clip');
   });
+
+  it('shifts stored timeRanges by timeShiftMs for timeline-placed duplicates', () => {
+    // Overlay timeRange is stored in ABSOLUTE timeline ms — a page cloned
+    // into a later slot must move its overlays by the source page's span
+    // or they keep rendering inside the source page's window.
+    const media: CreatorLayer = {
+      ...baseLayer('media_source', 0),
+      type: 'media',
+      payload: { mediaUri: 'file:///photo.jpg', mediaType: 'image', contentFit: 'cover', opacity: 1 },
+    };
+    const timedOverlay: CreatorLayer = {
+      ...baseLayer('timed_source', 1),
+      type: 'text',
+      timeRange: { startMs: 4000, endMs: 6000 },
+      payload: { text: 'Timed', textStyle: 'clean', textColor: '#fff', alignment: 'center', opacity: 1 },
+    };
+    const untimedOverlay: CreatorLayer = {
+      ...baseLayer('untimed_source', 2),
+      type: 'text',
+      payload: { text: 'Always', textStyle: 'clean', textColor: '#fff', alignment: 'center', opacity: 1 },
+    };
+    const source: CreatorPage = {
+      id: 'page_source',
+      layers: [media, timedOverlay, untimedOverlay],
+      durationMs: 5000,
+    };
+
+    const shifted = duplicatePageGraph(source, { timeShiftMs: 5000 });
+    expect(shifted.layers[1].timeRange).toEqual({ startMs: 9000, endMs: 11000 });
+    // Layers without a stored range are untouched — the strip derives
+    // their default window from the owning page each projection.
+    expect(shifted.layers[2].timeRange).toBeUndefined();
+    // The source page is never mutated.
+    expect(timedOverlay.timeRange).toEqual({ startMs: 4000, endMs: 6000 });
+
+    // Default remains a pure graph clone: ranges pass through verbatim.
+    const plain = duplicatePageGraph(source);
+    expect(plain.layers[1].timeRange).toEqual({ startMs: 4000, endMs: 6000 });
+  });
 });

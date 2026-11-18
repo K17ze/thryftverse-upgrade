@@ -3,12 +3,14 @@
  * Tap commits to a layout; long-press triggers a temporary preview.
  */
 import React, { useCallback } from 'react';
-import { StyleSheet, Pressable, ScrollView } from 'react-native';
+import { StyleSheet, ScrollView } from 'react-native';
 import { Space } from '../../../theme/designTokens';
 import { useHaptic } from '../../../hooks/useHaptic';
 import { useReducedMotion } from '../../../hooks/useReducedMotion';
-import { LayoutPreviewRenderer } from './LayoutPreviewRenderer';
-import type { LayoutId, LayoutPreview } from './layoutTypes';
+import { LayoutPreviewRenderer } from '../../canvas/layout/LayoutPreviewRenderer';
+import type { LayoutId, LayoutPreview } from '../../canvas/layout/layoutTypes';
+import { AnimatedPressable } from '../../../components/AnimatedPressable';
+import { useAppTranslation } from '../../../i18n/useAppTranslation';
 
 export interface LayoutPreviewRailProps {
   assetUris: string[];
@@ -36,6 +38,7 @@ export function LayoutPreviewRail({
 }: LayoutPreviewRailProps) {
   const haptic = useHaptic();
   const reducedMotion = useReducedMotion();
+  const { t } = useAppTranslation('creator');
 
   const handleSelect = useCallback(
     (id: LayoutId) => {
@@ -65,8 +68,9 @@ export function LayoutPreviewRail({
     >
       {layouts.map((layout) => {
         const isSelected = layout.id === selectedId;
+        const layoutName = layout.nameKey ? t(layout.nameKey as never) : layout.name;
         return (
-          <Pressable
+          <AnimatedPressable
             key={layout.id}
             onPress={() => handleSelect(layout.id)}
             onLongPress={() => handleLongPress(layout.id)}
@@ -74,8 +78,8 @@ export function LayoutPreviewRail({
             style={styles.item}
             accessibilityRole="button"
             accessibilityState={{ selected: isSelected }}
-            accessibilityLabel={`${layout.name} layout`}
-            accessibilityHint="Applies this layout; long-press to preview"
+            accessibilityLabel={t('look.layout.previewA11y', { name: layoutName })}
+            accessibilityHint={t('look.layout.previewHint')}
           >
             <LayoutPreviewRenderer
               assetUris={assetUris}
@@ -83,7 +87,7 @@ export function LayoutPreviewRail({
               layout={layout}
               selected={isSelected}
             />
-          </Pressable>
+          </AnimatedPressable>
         );
       })}
     </ScrollView>

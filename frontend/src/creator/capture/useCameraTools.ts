@@ -8,9 +8,9 @@
 import { useState, useCallback } from 'react';
 import type { Dispatch, SetStateAction } from 'react';
 import { useHaptic } from '../../hooks/useHaptic';
-import { type GreenScreenSettings } from '../camera/GreenScreenSheet';
-import { type TimerOption as SheetTimerOption } from '../camera/CaptureToolsSheet';
-import type { CameraEffectId } from '../camera/CameraEffectBar';
+import { type GreenScreenRecipe } from '../../../modules/thryft-media-export/src/chromaKey';
+import { type TimerOption as SheetTimerOption } from './camera/CaptureToolsSheet';
+import type { CameraEffectId } from '../core/camera/cameraEffects';
 import { CreatorAnalytics } from '../shared/creatorAnalytics';
 import { DEFAULT_SPEED } from './captureConstants';
 import type { GridLayout } from '../../../modules/thryft-media-export/src/gridLayout';
@@ -38,9 +38,9 @@ export interface UseCameraToolsResult {
   handleSpeedChange: (value: string) => void;
   showGreenScreenSheet: boolean;
   setShowGreenScreenSheet: Dispatch<SetStateAction<boolean>>;
-  greenScreenSettings: GreenScreenSettings | null;
+  greenScreenSettings: GreenScreenRecipe | null;
   toggleGreenScreen: () => void;
-  handleGreenScreenApply: (settings: GreenScreenSettings) => void;
+  handleGreenScreenApply: (settings: GreenScreenRecipe) => void;
   handleGreenScreenCancel: () => void;
   handleOpenGreenScreen: () => void;
   handleEffectChange: (nextEffect: CameraEffectId) => void;
@@ -80,7 +80,7 @@ export function useCameraTools({
   // Settings are preserved in CreatorInitialMedia.greenScreen so the
   // timeline can re-render the composite.
   const [showGreenScreenSheet, setShowGreenScreenSheet] = useState(false);
-  const [greenScreenSettings, setGreenScreenSettings] = useState<GreenScreenSettings | null>(null);
+  const [greenScreenSettings, setGreenScreenSettings] = useState<GreenScreenRecipe | null>(null);
 
   // ── Layout mode (grid collage capture) ──
   // IG offers grid layouts directly in the camera: the capture lands
@@ -145,7 +145,7 @@ export function useCameraTools({
     }
   }, [haptic, greenScreenSettings, setCameraReady, setCameraInitError]);
 
-  const handleGreenScreenApply = useCallback((settings: GreenScreenSettings) => {
+  const handleGreenScreenApply = useCallback((settings: GreenScreenRecipe) => {
     haptic.light();
     // A picked backdrop mounts the SkiaCamera surface (or demounts it when
     // the backdrop is removed) — block the shutter until the reconfigured

@@ -13,7 +13,7 @@ import { RootStackParamList } from '../navigation/types';
 import { useStore } from '../store/useStore';
 import { useBackendData } from '../context/BackendDataContext';
 import { useSaveToCollectionPicker } from '../hooks/useSaveToCollectionPicker';
-import { SaveToCollectionModal } from '../components/closet/SaveToCollectionModal';
+import { SaveToCollectionModal } from '../components/ui/SaveToCollectionModal';
 import { useWindowGutter } from '../hooks/useBreakpoint';
 import { useDynamicAlgorithmSignals } from '../hooks/useDynamicAlgorithmSignals';
 import {

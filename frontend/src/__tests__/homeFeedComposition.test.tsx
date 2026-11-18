@@ -11,6 +11,7 @@ vi.mock('../theme/ThemeContext', () => ({ useAppTheme: () => ({ colors: LIGHT_CO
 vi.mock('../components/discover/HomeDiscoveryCard', () => ({ HomeDiscoveryCard: (props: Record<string, unknown>) => React.createElement('product-card', props) }));
 vi.mock('../components/home/HomeLookBreak', () => ({ HomeLookBreak: () => React.createElement('look-rail') }));
 vi.mock('../components/common/AppIcon', () => ({ AppIcon: () => null }));
+vi.mock('../components/AnimatedPressable', () => ({ AnimatedPressable: (props: Record<string, unknown>) => React.createElement('animated-pressable', props) }));
 vi.mock('../i18n/useAppTranslation', () => ({ useAppTranslation: () => ({ t: (key: string) => key }) }));
 
 const product = toHomeDiscoveryItemVM({ id: 'product', sellerId: 'seller', title: 'Coat', price: 40, brand: null, condition: 'Good', size: null, category: 'Outerwear', images: ['coat.jpg', 'detail.jpg'], likes: 0, description: '' }, { currency: 'GBP', isSaved: false });

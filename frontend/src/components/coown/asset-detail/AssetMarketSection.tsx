@@ -20,6 +20,11 @@ import {
   CommerceDetailUnavailableInline,
 } from '../../commerce/detail';
 import { CoOwnOrderBook, CoOwnDepthChart } from '../';
+import {
+  CoOwnExecutionTapeSkeleton,
+  CoOwnOpenOrdersSkeleton,
+  CoOwnOrderBookSkeleton,
+} from '../CoOwnSkeletons';
 import type { AssetLifecycleState } from './types';
 import { formatFullCount } from '../../../utils/numberFormat';
 import { readerLocale } from '../../../utils/readerLocale';
@@ -570,12 +575,7 @@ export function AssetMarketSection({
         <View style={styles.orderBookCardContent}>
           {orderBookView === 'tape' ? (
             executionsLoading ? (
-              <View style={styles.tapeLoadingRow}>
-                <ActivityIndicator size="small" color={colors.textMuted} />
-                <Text style={[styles.tapeLoadingText, { color: colors.textMuted }]}>
-                  Loading recent trades…
-                </Text>
-              </View>
+              <CoOwnExecutionTapeSkeleton />
             ) : executionsFailed ? (
               <CommerceDetailUnavailableInline
                 title="Executions unavailable"
@@ -685,14 +685,7 @@ export function AssetMarketSection({
               />
             ) : null
           ) : orderBook == null && !orderBookError && isMarketOpen ? (
-            <View style={styles.depthNoticeBlock}>
-              <Text style={[styles.depthNoticeTitle, { color: colors.textPrimary }]}>
-                Synchronizing depth…
-              </Text>
-              <Text style={[styles.depthNoticeBody, { color: colors.textSecondary }]}>
-                Waiting for the first live market snapshot.
-              </Text>
-            </View>
+            <CoOwnOrderBookSkeleton style={{ paddingHorizontal: 0 }} />
           ) : (
             <View style={styles.depthNoticeBlock}>
               <Text style={[styles.depthNoticeTitle, { color: colors.textPrimary }]}>
@@ -732,9 +725,7 @@ export function AssetMarketSection({
             </Pressable>}
             </View>
           ) : yourOpenOrdersLoading ? (
-            <View style={styles.openOrdersLoadingRow}>
-              <ActivityIndicator size="small" color={colors.textMuted} />
-            </View>
+            <CoOwnOpenOrdersSkeleton />
           ) : yourOpenOrders != null && yourOpenOrders.length > 0 ? (
             <View>
               {isOffline ? (
@@ -948,16 +939,6 @@ const styles = StyleSheet.create({
   },
   venueMetadataRow: {
     paddingTop: Space.xs,
-  },
-  tapeLoadingRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: Space.sm,
-    paddingVertical: Space.sm,
-  },
-  tapeLoadingText: {
-    fontSize: TypographyV2.meta.size,
-    fontFamily: FontFamily.regular,
   },
   venueMetadataText: {
     fontSize: TypographyV2.caption.size,
@@ -1207,9 +1188,5 @@ const styles = StyleSheet.create({
     fontFamily: FontFamily.regular,
     lineHeight: TypographyV2.metaCopy.lineHeight,
     paddingVertical: Space.xs,
-  },
-  openOrdersLoadingRow: {
-    paddingVertical: Space.sm,
-    alignItems: 'center',
   },
 });

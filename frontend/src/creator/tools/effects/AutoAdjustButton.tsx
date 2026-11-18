@@ -3,12 +3,8 @@
  * Labeled "Auto" with real analysis, "Enhance" with curated presets.
  */
 import React, { useCallback, useEffect, useRef, useState } from 'react';
-import { Text, StyleSheet, Pressable, ActivityIndicator } from 'react-native';
-import Animated, {
-  useSharedValue,
-  useAnimatedStyle,
-  withTiming,
-} from 'react-native-reanimated';
+import { Text, StyleSheet, ActivityIndicator } from 'react-native';
+import Animated from 'react-native-reanimated';
 import { useReducedMotion } from '../../../hooks/useReducedMotion';
 import {
   Space,
@@ -22,6 +18,7 @@ import { useHaptic } from '../../../hooks/useHaptic';
 import { AppIcon } from '../../../components/common/AppIcon';
 import { IconSize } from '../../../theme/iconTokens';
 import { useAppTranslation } from '../../../i18n/useAppTranslation';
+import { AnimatedPressable } from '../../../components/AnimatedPressable';
 
 export interface AutoAdjustButtonProps {
   /** Called when the button is tapped — toggles the auto-adjust effect. */
@@ -40,8 +37,6 @@ export interface AutoAdjustButtonProps {
 
 /** How long the "Applied" confirmation state remains visible. */
 const APPLIED_CONFIRMATION_MS = 1500;
-const PRESS_SCALE = 0.97;
-const PRESS_DURATION_MS = 100;
 const ICON_SIZE = 16;
 
 export function AutoAdjustButton({
@@ -56,7 +51,6 @@ export function AutoAdjustButton({
   const reducedMotion = useReducedMotion();
   const [justApplied, setJustApplied] = useState(false);
   const timerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const scaleSV = useSharedValue(1);
 
   // Clear any pending confirmation timer on unmount.
   useEffect(() => {
@@ -76,18 +70,6 @@ export function AutoAdjustButton({
       timerRef.current = setTimeout(() => setJustApplied(false), APPLIED_CONFIRMATION_MS);
     }
   }, [reducedMotion, haptic, onApply, isActive, isLoading]);
-
-  const handlePressIn = useCallback(() => {
-    scaleSV.value = reducedMotion
-      ? PRESS_SCALE
-      : withTiming(PRESS_SCALE, { duration: PRESS_DURATION_MS });
-  }, [reducedMotion, scaleSV]);
-
-  const handlePressOut = useCallback(() => {
-    scaleSV.value = reducedMotion
-      ? 1
-      : withTiming(1, { duration: PRESS_DURATION_MS });
-  }, [reducedMotion, scaleSV]);
 
   const showingApplied = justApplied;
   const active = isActive || showingApplied;
@@ -125,15 +107,9 @@ export function AutoAdjustButton({
         ? t('effects.autoApplyHint')
         : 'Apply enhance preset';
 
-  const chipStyle = useAnimatedStyle(() => ({
-    transform: [{ scale: scaleSV.value }],
-  }));
-
   return (
-    <Pressable
+    <AnimatedPressable
       onPress={handlePress}
-      onPressIn={handlePressIn}
-      onPressOut={handlePressOut}
       disabled={isLoading}
       hitSlop={Space.xs}
       accessibilityRole="button"
@@ -145,7 +121,6 @@ export function AutoAdjustButton({
       <Animated.View
         style={[
           styles.chip,
-          chipStyle,
           {
             backgroundColor: active ? colors.brandSubtle : colors.surfaceAlt,
             opacity: isLoading ? 0.6 : 1,
@@ -174,7 +149,7 @@ export function AutoAdjustButton({
           {label}
         </Text>
       </Animated.View>
-    </Pressable>
+    </AnimatedPressable>
   );
 }
 

@@ -33,9 +33,7 @@ import {
   rollbackMyStorefront,
 } from '../services/storefrontApi';
 import {
-  SHOP_STATUS_COPY,
   shopPublishBlock,
-  shopPublishBlockMessage,
   snapshotShopLifecycle,
   type ShopLifecycleSnapshot,
 } from '../hooks/myprofile/shopLifecycle';
@@ -47,6 +45,7 @@ import { ConfirmationSheet } from '../components/ConfirmationSheet';
 import { queryKeys } from '../platform/server/queryKeys';
 import { useProfileMediaUpload } from '../hooks/useProfileMediaUpload';
 import { EditProfilePreview } from '../components/profile/EditProfilePreview';
+import { useAppTranslation } from '../i18n/useAppTranslation';
 
 const GENDER_OPTIONS = ['Prefer not to say', 'Female', 'Male', 'Non-binary', 'Custom'];
 
@@ -56,6 +55,7 @@ export default function EditProfileScreen() {
   const navigation = useNavigation<NativeStackNavigationProp<RootStackParamList>>();
   const route = useRoute<EditProfileRoute>();
   const { show } = useToast();
+  const { t } = useAppTranslation('profile');
   const insets = useSafeAreaInsets();
   const { colors } = useAppTheme();
   const styles = useMemo(() => createStyles(colors), [colors]);
@@ -198,7 +198,7 @@ export default function EditProfileScreen() {
       const parsed = new URL(/^https?:\/\//i.test(value.trim()) ? value.trim() : `https://${value.trim()}`);
       if (!['https:', 'http:'].includes(parsed.protocol) || !parsed.hostname.includes('.') || /\s/.test(value.trim())) throw new Error('Invalid URL');
     } catch {
-      setWebsiteError('Enter a valid URL (e.g. https://example.com)');
+      setWebsiteError(t('edit.validation.websiteInvalid'));
       return false;
     }
     setWebsiteError('');
@@ -222,7 +222,7 @@ export default function EditProfileScreen() {
         .then((available) => {
           if (seq !== usernameCheckSeq.current) return;
           setUsernameStatus(available ? 'available' : 'taken');
-          if (!available) AccessibilityInfo.announceForAccessibility('That username is taken.');
+          if (!available) AccessibilityInfo.announceForAccessibility(t('edit.fields.username.taken'));
         })
         .catch(() => {
           if (seq === usernameCheckSeq.current) setUsernameStatus('idle');
@@ -233,22 +233,22 @@ export default function EditProfileScreen() {
 
   const handleSave = async () => {
     if (!hasChanges || savingRef.current || avatar.status === 'uploading' || cover.status === 'uploading') return;
-    const nextNameError = !name.trim() ? 'Enter your name.' : '';
+    const nextNameError = !name.trim() ? t('edit.validation.nameRequired') : '';
     const nextUsernameError = username.trim().length < 3
-      ? 'Use at least 3 characters.'
+      ? t('edit.validation.usernameMin')
       : usernameStatus === 'taken'
-        ? 'That username is taken.'
+        ? t('edit.fields.username.taken')
         : '';
     setNameError(nextNameError);
     setUsernameError(nextUsernameError);
     const validWebsite = validateWebsite(website);
     if (nextNameError || nextUsernameError || !validWebsite) {
-      AccessibilityInfo.announceForAccessibility('Check the highlighted profile fields.');
+      AccessibilityInfo.announceForAccessibility(t('edit.validation.fieldsInvalid'));
       (nextNameError ? nameInput : nextUsernameError ? usernameInput : websiteInput).current?.focus();
       return;
     }
     if (gender === 'Custom' && !customGender.trim()) {
-      setSaveError('Enter your gender or choose Prefer not to say.');
+      setSaveError(t('edit.validation.genderRequired'));
       return;
     }
     savingRef.current = true;
@@ -315,19 +315,19 @@ export default function EditProfileScreen() {
       if (user?.id) {
         await queryClient.invalidateQueries({ queryKey: queryKeys.user.profile(user.id) });
       }
-      show('Profile updated', 'success');
+      show(t('edit.toasts.updated'), 'success');
       setDidSave(true);
     } catch (err: unknown) {
-      const parsed = parseApiError(err, 'Could not save your profile. Try again.');
+      const parsed = parseApiError(err, t('edit.toasts.saveFallback'));
       if (parsed.code === 'USERNAME_TAKEN' || (parsed.status === 409 && username !== initialUsername)) {
-        const taken = 'That username is taken.';
+        const taken = t('edit.fields.username.taken');
         setUsernameStatus('taken');
         setUsernameError(taken);
         usernameInput.current?.focus();
         AccessibilityInfo.announceForAccessibility(taken);
       } else {
         const message = parsed.isNetworkError
-          ? 'Save could not be confirmed. Your edits are still here. Reconnect and save again to confirm them.'
+          ? t('edit.toasts.saveUnconfirmed')
           : parsed.message;
         setSaveError(message);
         AccessibilityInfo.announceForAccessibility(message);
@@ -353,7 +353,7 @@ export default function EditProfileScreen() {
       if (action === 'publish') {
         const block = shopPublishBlock(shopLifecycle, shopChanged);
         if (block) {
-          show(shopPublishBlockMessage(block), 'info');
+          show(t(`edit.shop.block.${block}`), 'info');
           return;
         }
       }
@@ -371,14 +371,14 @@ export default function EditProfileScreen() {
         );
         show(
           action === 'publish'
-            ? 'Your shop is live'
+            ? t('edit.shop.toasts.live')
             : action === 'pause'
-              ? 'Shop paused — hidden from buyers'
-              : 'Shop reverted to draft',
+              ? t('edit.shop.toasts.paused')
+              : t('edit.shop.toasts.reverted'),
           'success',
         );
       } catch (err: unknown) {
-        const parsed = parseApiError(err, 'Could not update your shop.');
+        const parsed = parseApiError(err, t('edit.shop.toasts.updateError'));
         if (parsed.code === 'STALE_REVISION') {
           // Another client moved the storefront — refetch so the next
           // attempt carries the live revision.
@@ -396,10 +396,10 @@ export default function EditProfileScreen() {
   const requestShopRollback = useCallback(() => {
     setConfirmSheet({
       visible: true,
-      title: 'Revert to draft?',
+      title: t('edit.confirm.rollback.title'),
       message:
-        'Your shop comes off your profile until you publish it again. Your announcement, policies and pins stay saved.',
-      confirmLabel: 'Revert to draft',
+        t('edit.confirm.rollback.message'),
+      confirmLabel: t('edit.confirm.rollback.confirm'),
       variant: 'danger',
       onConfirm: () => {
         setConfirmSheet((prev) => ({ ...prev, visible: false }));
@@ -410,14 +410,14 @@ export default function EditProfileScreen() {
 
   usePreventRemove(!didSave && (hasChanges || isSaving), ({ data }) => {
     if (isSaving || avatar.status === 'uploading' || cover.status === 'uploading') {
-      show('Wait for your profile to finish saving.', 'info');
+      show(t('edit.toasts.waitSaving'), 'info');
       return;
     }
     setConfirmSheet({
       visible: true,
-      title: 'Unsaved changes',
-      message: 'Discard your changes and go back?',
-      confirmLabel: 'Discard',
+      title: t('edit.confirm.discard.title'),
+      message: t('edit.confirm.discard.message'),
+      confirmLabel: t('edit.confirm.discard.confirm'),
       variant: 'danger',
       onConfirm: () => {
         revertAvatar();
@@ -449,16 +449,16 @@ export default function EditProfileScreen() {
       <FlagshipScreen
         header={
           <FlagshipHeader
-            title="Edit profile"
+            title={t('edit.title')}
             onBack={() => navigation.goBack()}
           />
         }
       >
         <EmptyState
           icon="person-outline"
-          title="Not signed in"
-          subtitle="Sign in to edit your profile."
-          ctaLabel="Sign In"
+          title={t('edit.signedOut.title')}
+          subtitle={t('edit.signedOut.subtitle')}
+          ctaLabel={t('edit.signedOut.cta')}
           onCtaPress={() => navigation.navigate('Login')}
         />
       </FlagshipScreen>
@@ -473,7 +473,7 @@ export default function EditProfileScreen() {
       scaleValue={0.98}
       hapticFeedback="light"
       accessibilityRole="button"
-      accessibilityLabel={isSaving ? 'Saving' : 'Save changes'}
+      accessibilityLabel={isSaving ? t('edit.save.saving') : t('edit.save.changes')}
       accessibilityState={{ disabled: !canSave, busy: isSaving }}
       style={[styles.saveBtn, (canSave || isSaving) && styles.saveBtnActive]}
     >
@@ -481,7 +481,7 @@ export default function EditProfileScreen() {
         <ActivityIndicator size="small" color={colors.textInverse} />
       ) : (
         <Text style={[styles.saveBtnText, canSave && styles.saveBtnTextActive]}>
-          Save
+          {t('edit.save.text')}
         </Text>
       )}
     </AnimatedPressable>
@@ -491,7 +491,7 @@ export default function EditProfileScreen() {
     <FlagshipScreen
       header={
         <FlagshipHeader
-          title="Edit profile"
+          title={t('edit.title')}
           onBack={() => navigation.goBack()}
           rightAction={saveAction}
         />
@@ -511,7 +511,7 @@ export default function EditProfileScreen() {
           username={username}
           bio={bio}
           location={location}
-          memberSince={user?.createdAt ? new Date(user.createdAt).getFullYear().toString() : '2026'}
+          memberSince={user?.createdAt ? new Date(user.createdAt).getFullYear().toString() : undefined}
           onEditCover={() => void pickCover()}
           onEditAvatar={() => void pickAvatar()}
           isUploadingCover={cover.status === 'uploading'}
@@ -525,24 +525,24 @@ export default function EditProfileScreen() {
         {avatar.status === 'failed' && (
           <View style={styles.statusBlock}>
             <Text style={styles.fieldError} accessibilityRole="alert">
-              {avatar.error || 'Your avatar could not be saved.'}
+              {avatar.error || t('edit.errors.avatarFallback')}
             </Text>
             <View style={styles.recoveryActions}>
               <Pressable
                 accessibilityRole="button"
-                accessibilityLabel="Retry avatar upload"
+                accessibilityLabel={t('edit.a11y.retryAvatar')}
                 onPress={() => void retryAvatar()}
                 style={({ pressed }) => [styles.recoveryButton, pressed && styles.pressed]}
               >
-                <Text style={styles.editPictureActionText}>Retry</Text>
+                <Text style={styles.editPictureActionText}>{t('edit.actions.retry')}</Text>
               </Pressable>
               <Pressable
                 accessibilityRole="button"
-                accessibilityLabel="Discard pending avatar"
+                accessibilityLabel={t('edit.a11y.discardAvatar')}
                 onPress={() => revertAvatar()}
                 style={({ pressed }) => [styles.recoveryButton, pressed && styles.pressed]}
               >
-                <Text style={styles.fieldHelper}>Discard</Text>
+                <Text style={styles.fieldHelper}>{t('edit.actions.discard')}</Text>
               </Pressable>
             </View>
           </View>
@@ -551,24 +551,24 @@ export default function EditProfileScreen() {
         {cover.status === 'failed' && (
           <View style={styles.statusBlock}>
             <Text style={styles.fieldError} accessibilityRole="alert">
-              {cover.error || 'Your cover could not be saved.'}
+              {cover.error || t('edit.errors.coverFallback')}
             </Text>
             <View style={styles.recoveryActions}>
               <Pressable
                 accessibilityRole="button"
-                accessibilityLabel="Retry cover upload"
+                accessibilityLabel={t('edit.a11y.retryCover')}
                 onPress={() => void retryCover()}
                 style={({ pressed }) => [styles.recoveryButton, pressed && styles.pressed]}
               >
-                <Text style={styles.editPictureActionText}>Retry</Text>
+                <Text style={styles.editPictureActionText}>{t('edit.actions.retry')}</Text>
               </Pressable>
               <Pressable
                 accessibilityRole="button"
-                accessibilityLabel="Discard pending cover"
+                accessibilityLabel={t('edit.a11y.discardCover')}
                 onPress={() => revertCover()}
                 style={({ pressed }) => [styles.recoveryButton, pressed && styles.pressed]}
               >
-                <Text style={styles.fieldHelper}>Discard</Text>
+                <Text style={styles.fieldHelper}>{t('edit.actions.discard')}</Text>
               </Pressable>
             </View>
           </View>
@@ -581,10 +581,10 @@ export default function EditProfileScreen() {
         ) : null}
 
         <View style={styles.sectionGroup}>
-          <Text style={styles.sectionLabel}>Public profile</Text>
+          <Text style={styles.sectionLabel}>{t('edit.sections.public')}</Text>
 
           <ProfileEditField
-            label="Name"
+            label={t('edit.fields.name.label')}
             value={name}
             onChangeText={(value) => { setName(value); setNameError(''); }}
             inputRef={nameInput}
@@ -592,39 +592,39 @@ export default function EditProfileScreen() {
             error={nameError}
             maxLength={120}
             editable={!isSaving}
-            placeholder="Your name"
+            placeholder={t('edit.fields.name.placeholder')}
             autoCapitalize="words"
             returnKeyType="next"
           />
 
           <ProfileEditField
-            label="Username"
+            label={t('edit.fields.username.label')}
             value={username}
             onChangeText={(value) => { setUsername(value); setUsernameError(''); }}
             inputRef={usernameInput}
             onSubmitEditing={() => pronounsInput.current?.focus()}
-            error={usernameError || (usernameStatus === 'taken' ? 'That username is taken.' : '')}
+            error={usernameError || (usernameStatus === 'taken' ? t('edit.fields.username.taken') : '')}
             helper={
-              usernameStatus === 'checking' ? 'Checking availability…'
-                : usernameStatus === 'available' ? 'Username is available.'
+              usernameStatus === 'checking' ? t('edit.fields.username.checking')
+                : usernameStatus === 'available' ? t('edit.fields.username.available')
                 : undefined
             }
             maxLength={32}
             editable={!isSaving}
-            placeholder="username"
+            placeholder={t('edit.fields.username.placeholder')}
             autoCapitalize="none"
             returnKeyType="next"
           />
 
           <ProfileEditField
-            label="Pronouns"
+            label={t('edit.fields.pronouns.label')}
             value={pronouns}
             onChangeText={setPronouns}
             inputRef={pronounsInput}
             onSubmitEditing={() => bioInput.current?.focus()}
             maxLength={60}
             editable={!isSaving}
-            placeholder="they/them, she/her, he/him"
+            placeholder={t('edit.fields.pronouns.placeholder')}
             autoCapitalize="none"
             returnKeyType="next"
           />
@@ -632,39 +632,39 @@ export default function EditProfileScreen() {
 
         <View style={styles.sectionGroup}>
           <ProfileEditField
-            label="Bio"
+            label={t('edit.fields.bio.label')}
             value={bio}
             onChangeText={setBio}
             inputRef={bioInput}
             editable={!isSaving}
-            placeholder="Tell people about yourself…"
+            placeholder={t('edit.fields.bio.placeholder')}
             multiline
             maxLength={500}
             autoCapitalize="sentences"
           />
 
           <ProfileEditField
-            label="Location"
+            label={t('edit.fields.location.label')}
             value={location}
             onChangeText={setLocation}
             inputRef={locationInput}
             onSubmitEditing={() => websiteInput.current?.focus()}
             maxLength={120}
             editable={!isSaving}
-            placeholder="City, Country"
+            placeholder={t('edit.fields.location.placeholder')}
             autoCapitalize="words"
             returnKeyType="next"
           />
 
           <ProfileEditField
-            label="Website"
+            label={t('edit.fields.website.label')}
             value={website}
             onChangeText={(value) => { setWebsite(value); setWebsiteError(''); }}
             inputRef={websiteInput}
             maxLength={255}
             editable={!isSaving}
             onBlur={() => validateWebsite(website)}
-            placeholder="https://"
+            placeholder={t('edit.fields.website.placeholder')}
             error={websiteError}
             autoCapitalize="none"
             keyboardType="url"
@@ -674,17 +674,17 @@ export default function EditProfileScreen() {
         </View>
 
         <View style={styles.sectionGroup}>
-          <Text style={styles.sectionLabel}>Shop</Text>
+          <Text style={styles.sectionLabel}>{t('edit.sections.shop')}</Text>
           {shopStatus === 'error' ? (
             <View style={styles.shopStatusRow}>
-              <Text style={styles.fieldHelper}>Couldn't load your shop details.</Text>
+              <Text style={styles.fieldHelper}>{t('edit.shop.loadError')}</Text>
               <Pressable
                 accessibilityRole="button"
-                accessibilityLabel="Retry loading shop details"
+                accessibilityLabel={t('edit.a11y.retryShop')}
                 onPress={loadShop}
                 style={({ pressed }) => [styles.recoveryButton, pressed && styles.pressed]}
               >
-                <Text style={styles.editPictureActionText}>Retry</Text>
+                <Text style={styles.editPictureActionText}>{t('edit.actions.retry')}</Text>
               </Pressable>
             </View>
           ) : shopStatus === 'loading' ? (
@@ -695,41 +695,41 @@ export default function EditProfileScreen() {
           ) : (
             <>
               <ProfileEditField
-                label="Shop announcement"
+                label={t('edit.shop.announcement.label')}
                 value={announcement}
                 onChangeText={setAnnouncement}
                 editable={!isSaving}
-                placeholder="A note shown at the top of your shop…"
+                placeholder={t('edit.shop.announcement.placeholder')}
                 multiline
                 maxLength={500}
                 autoCapitalize="sentences"
               />
               <ProfileEditField
-                label="Shipping policy"
+                label={t('edit.shop.shipping.label')}
                 value={shippingPolicy}
                 onChangeText={setShippingPolicy}
                 editable={!isSaving}
-                placeholder="e.g. Dispatches within 2 days, tracked shipping"
+                placeholder={t('edit.shop.shipping.placeholder')}
                 multiline
                 maxLength={500}
                 autoCapitalize="sentences"
               />
               <ProfileEditField
-                label="Returns policy"
+                label={t('edit.shop.returns.label')}
                 value={returnsPolicy}
                 onChangeText={setReturnsPolicy}
                 editable={!isSaving}
-                placeholder="e.g. Returns accepted within 14 days"
+                placeholder={t('edit.shop.returns.placeholder')}
                 multiline
                 maxLength={500}
                 autoCapitalize="sentences"
               />
               <ProfileEditField
-                label="Additional policies"
+                label={t('edit.shop.additional.label')}
                 value={additionalPolicy}
                 onChangeText={setAdditionalPolicy}
                 editable={!isSaving}
-                placeholder="Anything else buyers should know…"
+                placeholder={t('edit.shop.additional.placeholder')}
                 multiline
                 maxLength={500}
                 autoCapitalize="sentences"
@@ -747,7 +747,7 @@ export default function EditProfileScreen() {
                             ? styles.shopStatusPillPaused
                             : styles.shopStatusPillDraft,
                       ]}
-                      accessibilityLabel={`Shop status: ${SHOP_STATUS_COPY[shopLifecycle.status].label}`}
+                      accessibilityLabel={t('edit.a11y.shopStatus', { status: t(`edit.shop.status.${shopLifecycle.status}.label`) })}
                     >
                       <Text
                         style={[
@@ -759,52 +759,52 @@ export default function EditProfileScreen() {
                               : styles.shopStatusPillTextDraft,
                         ]}
                       >
-                        {SHOP_STATUS_COPY[shopLifecycle.status].label}
+                        {t(`edit.shop.status.${shopLifecycle.status}.label`)}
                       </Text>
                     </View>
                     <Text style={styles.shopLifecycleLine}>
-                      {SHOP_STATUS_COPY[shopLifecycle.status].line}
+                      {t(`edit.shop.status.${shopLifecycle.status}.line`)}
                     </Text>
                   </View>
                   <View style={styles.shopLifecycleActions}>
                     {shopLifecycle.status === 'published' ? (
                       <>
                         <AppButton
-                          title="Pause"
+                          title={t('edit.shop.action.pause')}
                           variant="secondary"
                           size="sm"
                           onPress={() => void runShopStatusAction('pause')}
                           disabled={shopBusy}
                           loading={shopAction === 'pause'}
-                          accessibilityLabel="Pause shop"
-                          accessibilityHint="Hides your shop from buyers until you publish again"
+                          accessibilityLabel={t('edit.a11y.pauseShop')}
+                          accessibilityHint={t('edit.a11y.pauseShopHint')}
                         />
                         <AppButton
-                          title="Revert to draft"
+                          title={t('edit.shop.action.revert')}
                           variant="ghost"
                           size="sm"
                           onPress={requestShopRollback}
                           disabled={shopBusy}
-                          accessibilityLabel="Revert shop to draft"
-                          accessibilityHint="Takes your shop offline until you publish it again"
+                          accessibilityLabel={t('edit.a11y.revertShop')}
+                          accessibilityHint={t('edit.a11y.revertShopHint')}
                         />
                       </>
                     ) : (
                       <AppButton
-                        title="Publish"
+                        title={t('edit.shop.action.publish')}
                         variant="primary"
                         size="sm"
                         onPress={() => void runShopStatusAction('publish')}
                         disabled={shopBusy || shopPublishBlockReason !== null}
                         loading={shopAction === 'publish'}
-                        accessibilityLabel="Publish shop"
-                        accessibilityHint="Puts your shop live for buyers"
+                        accessibilityLabel={t('edit.a11y.publishShop')}
+                        accessibilityHint={t('edit.a11y.publishShopHint')}
                       />
                     )}
                   </View>
                   {shopLifecycle.status !== 'published' && shopPublishBlockReason ? (
                     <Text style={styles.fieldHelper}>
-                      {shopPublishBlockMessage(shopPublishBlockReason)}
+                      {t(`edit.shop.block.${shopPublishBlockReason}`)}
                     </Text>
                   ) : null}
                   {shopActionError ? (
@@ -823,52 +823,52 @@ export default function EditProfileScreen() {
         </View>
 
         <View style={styles.sectionGroup}>
-          <Text style={styles.sectionLabel}>Creator disclosure</Text>
+          <Text style={styles.sectionLabel}>{t('edit.sections.creator')}</Text>
           <View style={styles.toggleRow}>
             <View style={styles.toggleLabelWrap}>
-              <Text style={styles.toggleTitle}>AI-generated content</Text>
+              <Text style={styles.toggleTitle}>{t('edit.creator.label')}</Text>
               <Text style={styles.toggleSubtitle}>
-                AI-generated content label
+                {t('edit.creator.hint')}
               </Text>
             </View>
             <PremiumToggle
               value={isAiCreator}
               onValueChange={setIsAiCreator}
               disabled={isSaving}
-              accessibilityLabel={`AI-generated content, ${isAiCreator ? 'enabled' : 'disabled'}`}
+              accessibilityLabel={t('edit.creator.a11y', { state: isAiCreator ? t('edit.creator.enabled') : t('edit.creator.disabled') })}
             />
           </View>
         </View>
 
         <View style={styles.sectionGroup}>
-          <Text style={styles.sectionLabel}>Private details</Text>
+          <Text style={styles.sectionLabel}>{t('edit.sections.private')}</Text>
 
           <Pressable
             style={({ pressed }) => [styles.selectableField, pressed && styles.pressed]}
             onPress={() => setShowGenderPicker(true)}
             disabled={isSaving}
             accessibilityRole="button"
-            accessibilityLabel={`Gender, currently ${gender === 'Custom' ? customGender || 'Custom' : gender}`}
+            accessibilityLabel={t('edit.a11y.gender', { value: gender === 'Custom' ? customGender || t('edit.private.gender.custom') : gender })}
             accessibilityState={{ disabled: isSaving }}
           >
             <View style={styles.selectableFieldContent}>
-              <Text style={styles.fieldLabel}>Gender</Text>
+              <Text style={styles.fieldLabel}>{t('edit.private.gender.label')}</Text>
               <Text style={styles.selectableFieldValue}>{gender === 'Custom' ? customGender || 'Custom' : gender}</Text>
             </View>
             <AppIcon concept="chevron-right" size="md" color="textMuted" decorative />
           </Pressable>
-          {gender === 'Custom' && <ProfileEditField label="Your gender" value={customGender} onChangeText={setCustomGender} maxLength={80} editable={!isSaving} returnKeyType="done" />}
+          {gender === 'Custom' && <ProfileEditField label={t('edit.private.gender.customLabel')} value={customGender} onChangeText={setCustomGender} maxLength={80} editable={!isSaving} returnKeyType="done" />}
 
           <ProfileEditField
-            label="Email"
+            label={t('edit.private.email.label')}
             value={user.email ?? '—'}
             onChangeText={() => {}}
             readOnly
           />
 
           <ProfileEditField
-            label="Email verification"
-            value={user.emailVerified === true ? 'Verified' : user.emailVerified === false ? 'Not verified' : 'Not available'}
+            label={t('edit.private.emailVerification.label')}
+            value={user.emailVerified === true ? t('edit.private.verified') : user.emailVerified === false ? t('edit.private.notVerified') : t('edit.private.notAvailable')}
             onChangeText={() => {}}
             readOnly
             isLast
@@ -876,41 +876,41 @@ export default function EditProfileScreen() {
         </View>
 
         <View style={styles.navSection}>
-          <Text style={[styles.sectionLabel, styles.navSectionLabel]}>Security</Text>
+          <Text style={[styles.sectionLabel, styles.navSectionLabel]}>{t('edit.sections.security')}</Text>
 
           {/* Verification — the single entry point for identity/seller
               verification. The subtitle mirrors the verification status shown
               previously in Settings (trusted seller > identity > none). */}
           <FlagshipNavigationRow
-            title="Verification"
+            title={t('edit.security.verification.title')}
             subtitle={
               user.sellerVerified
-                ? 'Trusted seller'
+                ? t('edit.security.verification.trustedSeller')
                 : user.identityVerified
-                  ? 'Identity verified'
-                  : 'Get verified'
+                  ? t('edit.security.verification.identityVerified')
+                  : t('edit.security.verification.getVerified')
             }
             onPress={() => navigation.navigate('Verification')}
-            accessibilityHint="Manage identity and seller verification"
+            accessibilityHint={t('edit.security.verification.hint')}
           />
 
           <FlagshipNavigationRow
-            title="Password"
+            title={t('edit.security.password.title')}
             onPress={() => navigation.navigate('ChangePassword')}
-            accessibilityHint="Change your password"
+            accessibilityHint={t('edit.security.password.hint')}
           />
 
           <FlagshipNavigationRow
-            title="Two-factor authentication"
-            subtitle={user.twoFactorEnabled ? 'On' : 'Off'}
+            title={t('edit.security.twofa.title')}
+            subtitle={user.twoFactorEnabled ? t('edit.security.twofa.on') : t('edit.security.twofa.off')}
             onPress={() => navigation.navigate('TwoFactorSetup')}
             separator={false}
-            accessibilityHint="Manage two-factor authentication"
+            accessibilityHint={t('edit.security.twofa.hint')}
           />
         </View>
 
         <View style={styles.navSection}>
-          <Text style={[styles.sectionLabel, styles.navSectionLabel]}>Account</Text>
+          <Text style={[styles.sectionLabel, styles.navSectionLabel]}>{t('edit.sections.account')}</Text>
 
           {/* Account control is the security/data hub — password, sessions,
               2FA and data export. Destructive deletion lives only at the
@@ -918,11 +918,11 @@ export default function EditProfileScreen() {
               row is not danger-styled and does not promise deactivation —
               no /users/me/deactivate endpoint exists. */}
           <FlagshipNavigationRow
-            title="Account control"
-            subtitle="Security, sessions and your data"
+            title={t('edit.account.control.title')}
+            subtitle={t('edit.account.control.subtitle')}
             onPress={() => navigation.navigate('AccountControl')}
             separator={false}
-            accessibilityHint="Manage account security, sessions and data"
+            accessibilityHint={t('edit.account.control.hint')}
           />
         </View>
       </KeyboardAwareScrollView>
@@ -932,7 +932,7 @@ export default function EditProfileScreen() {
         onDismiss={() => setConfirmSheet((prev) => ({ ...prev, visible: false }))}
         title={confirmSheet.title}
         message={confirmSheet.message}
-        confirmLabel={confirmSheet.confirmLabel ?? 'Confirm'}
+        confirmLabel={confirmSheet.confirmLabel ?? t('edit.confirm.default')}
         variant={confirmSheet.variant ?? 'default'}
         onConfirm={confirmSheet.onConfirm}
       />
@@ -940,7 +940,7 @@ export default function EditProfileScreen() {
       <BottomSheetPicker
         visible={showGenderPicker}
         onClose={() => setShowGenderPicker(false)}
-        title="Gender"
+        title={t('edit.private.gender.pickerTitle')}
         options={GENDER_OPTIONS}
         selectedValue={GENDER_OPTIONS.includes(gender) ? gender : 'Custom'}
         onSelect={(val) => setGender(val)}

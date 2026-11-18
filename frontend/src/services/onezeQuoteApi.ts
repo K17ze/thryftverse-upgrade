@@ -1,22 +1,16 @@
 import { fetchJson } from '../lib/apiClient';
 import { DEFAULT_FX_RATES, FxRates } from '../utils/currency';
 import { SupportedCurrencyCode } from '../constants/currencies';
+import type {
+  AuctionOnezeRateEntryContract,
+  AuctionOnezeRatesContract,
+} from '../../../packages/contracts/auctions.js';
 
-export interface OnezeRateEntry {
-  rate: number;
-  source: string;
-  updatedAt: string;
-  settlementSupported: boolean;
-}
+/** GET /auctions/1ze-rates entry — canonical contract alias. */
+export type OnezeRateEntry = AuctionOnezeRateEntryContract;
 
-export interface OnezeRatesResponse {
-  ok: true;
-  anchorCurrency: string;
-  anchorValue: number;
-  rates: Record<string, OnezeRateEntry>;
-  source: string;
-  updatedAt: string;
-}
+/** GET /auctions/1ze-rates envelope — canonical contract alias. */
+export type OnezeRatesResponse = AuctionOnezeRatesContract;
 
 export interface OnezeDisplayRates {
   fxRates: FxRates;

@@ -45,6 +45,7 @@ export function ReportReasonList({ selectedReason, onSelect, styles }: ReportRea
           >
             <View style={[styles.reasonIcon, selected && styles.reasonIconSelected]}>
               <AppIcon
+                decorative
                 name={reason.icon}
                 size="md"
                 color={selected ? 'textPrimary' : 'textMuted'}

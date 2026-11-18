@@ -56,6 +56,7 @@ export {
   sanitizeHexInput,
   normalizeHexString,
   parseHexToColor,
+  parseHexToColorOrDefault,
   colorToHex,
   colorToHexDisplay,
 } from './ColorParser';

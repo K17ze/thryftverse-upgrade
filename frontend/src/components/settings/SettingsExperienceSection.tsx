@@ -16,6 +16,7 @@ import {
   type AccentPreset } from '../../theme/accentPreference';
 import { SettingsSection } from './SettingsSection';
 import { SettingsRow } from './SettingsRow';
+import { useCommandPaletteStore } from '../../hooks/useCommandPalette';
 
 type NavT = NativeStackNavigationProp<RootStackParamList>;
 
@@ -50,6 +51,7 @@ export function SettingsExperienceSection({
   const navigation = useNavigation<NavT>();
   const { t: ts } = useAppTranslation('settings');
   const { analyticsOptOut, setAnalyticsOptOut } = useSettingsPreferences();
+  const openCommandPalette = useCommandPaletteStore((s) => s.open);
 
   return (
     <SettingsSection title={ts('sections.experience')}>
@@ -130,6 +132,15 @@ export function SettingsExperienceSection({
         title={ts('rows.searchHistory')}
         subtitle={ts('rows.searchHistorySubtitle')}
         onPress={() => void onClearSearchHistory()}
+      />
+      {/* Command palette — the labelled, discoverable entry point for the
+          global search/navigation surface (also reachable by long-pressing
+          the Home header search button). */}
+      <SettingsRow
+        icon="search-outline"
+        title={ts('rows.searchCommands')}
+        subtitle={ts('rows.searchCommandsSubtitle')}
+        onPress={openCommandPalette}
       />
       <SettingsRow
         glyph="connection-link"

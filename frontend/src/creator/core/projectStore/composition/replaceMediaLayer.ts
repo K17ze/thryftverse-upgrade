@@ -1,6 +1,4 @@
-import type { CreatorLayer } from './layers';
-
-type MediaLayer = Extract<CreatorLayer, { type: 'media' }>;
+import type { MediaLayer } from './layers';
 
 /** Replace a media source while retaining the layer's authored composition and edits. */
 export function buildReplacedMediaLayer(editingLayer: MediaLayer, layer: MediaLayer): MediaLayer {

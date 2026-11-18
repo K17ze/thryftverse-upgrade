@@ -1,7 +1,13 @@
-// Barrel export for the Poster transitions module.
-// Frame-to-frame transition types, the built-in preset catalog, the shared
-// pure engine (mirrored into the backend), the timing/compositor pieces,
-// and the horizontal preview rail used in the Poster composer.
+// Barrel export for the Poster transitions surface.
+// Frame-to-frame transition types, the built-in preset catalog, the horizontal
+// preview rail and the compositor stage used by the Poster composer.
+//
+// The shared contract is not declared here: the pure render table is
+// `modules/thryft-media-export/src/transitionGraph.ts` (the copy the backend
+// vendors, beside colorPipeline/brushGraph/chromaKey) and the window rule is
+// `creator/core/playback/transitionTiming.ts`, because the playback layer folds
+// those boundaries into the timeline. This barrel re-exports both so existing
+// Poster consumers keep one import path.
 
 export type {
   TransitionType,
@@ -20,7 +26,7 @@ export {
   evaluateTransition,
   rasterizeTransitionMask,
   MASK_RASTER_COLUMNS,
-} from './engine/transitionGraph';
+} from '../../../../modules/thryft-media-export/src/transitionGraph';
 export type {
   TransitionFamily,
   TransitionDirection,
@@ -32,14 +38,14 @@ export type {
   TransitionMaskSpec,
   TransitionParticle,
   TransitionFrameSpec,
-} from './engine/transitionGraph';
+} from '../../../../modules/thryft-media-export/src/transitionGraph';
 
 // ── Timing + compositor ──────────────────────────────────────────────
 export {
   computePageSpans,
   computeActiveTransition,
-} from './engine/transitionTiming';
-export type { PageSpan, ActiveTransition } from './engine/transitionTiming';
+} from '../../core/playback/transitionTiming';
+export type { PageSpan, ActiveTransition } from '../../core/playback/transitionTiming';
 export { usePosterPageTransition } from './engine/usePosterPageTransition';
 export { TransitionStage, transitionNodeStyle } from './engine/TransitionStage';
 

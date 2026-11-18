@@ -25,8 +25,8 @@ export function useEditorStyles(colors: ThemeColors) {
           alignItems: 'center',
           justifyContent: 'space-between',
           paddingHorizontal: Space.md,
-          paddingTop: Space.sm,
-          paddingBottom: Space.sm },
+          paddingTop: Space.md,
+          paddingBottom: Space.xs },
         title: {
           fontFamily: Typography.family.semibold,
           fontSize: TypographyV2.bodyStrong.size },
@@ -37,17 +37,29 @@ export function useEditorStyles(colors: ThemeColors) {
           justifyContent: 'center' },
         body: {
           paddingHorizontal: Space.md,
-          paddingBottom: Space.lg,
-          gap: Space.sm },
+          paddingTop: Space.xs,
+          paddingBottom: Space.md,
+          gap: Space.xs },
+        sheetContent: {
+          flex: 1,
+          minHeight: 0 },
+        scrollContent: {
+          flex: 1 },
+        footer: {
+          paddingHorizontal: Space.md,
+          paddingTop: Space.sm,
+          paddingBottom: Space.sm,
+          borderTopWidth: Stroke.hairline,
+          borderTopColor: colors.borderSubtle,
+          backgroundColor: colors.surfaceElevated },
         preview: {
-          minHeight: 72,
-          borderRadius: Radius.lg,
-          borderWidth: Stroke.hairline,
-          borderColor: colors.borderSubtle,
+          minHeight: 104,
+          borderRadius: Radius.md,
+          backgroundColor: colors.surfaceAlt,
           alignItems: 'center',
           justifyContent: 'center',
-          paddingHorizontal: Space.md,
-          paddingVertical: Space.sm,
+          paddingHorizontal: Space.lg,
+          paddingVertical: Space.md,
           overflow: 'hidden' },
         strokePreviewWrap: {
           // The multi-shadow stroke technique requires a relative container
@@ -58,19 +70,26 @@ export function useEditorStyles(colors: ThemeColors) {
           fontFamily: Typography.family.regular,
           fontSize: TypographyV2.body.size,
           color: colors.textPrimary,
-          borderWidth: Stroke.standard,
-          borderColor: colors.border,
+          borderWidth: Stroke.hairline,
+          borderColor: colors.borderSubtle,
           borderRadius: Radius.md,
           paddingHorizontal: Space.md,
-          paddingVertical: Space.sm,
-          minHeight: Control.row },
+          paddingVertical: Space.md,
+          minHeight: Control.row + Space.md },
+        characterCount: {
+          color: colors.textMuted,
+          fontFamily: TypographyV2.meta.fontFamily,
+          fontSize: TypographyV2.meta.size,
+          fontVariant: ['tabular-nums'],
+          textAlign: 'right',
+        },
         sectionLabel: {
           fontFamily: Typography.family.semibold,
           fontSize: TypographyV2.label.size,
           letterSpacing: TypographyV2.label.letterSpacing,
           textTransform: 'uppercase',
           color: colors.textSecondary,
-          marginTop: Space.xs },
+          marginTop: Space.md },
         colorPicker: {
           // No extra padding — CreatorColorPicker manages its own layout
         },
@@ -162,7 +181,7 @@ export function useEditorStyles(colors: ThemeColors) {
           alignItems: 'center',
           justifyContent: 'center',
           gap: Space.xs,
-          marginTop: Space.sm },
+          marginTop: 0 },
         confirmBtnDisabled: {
           backgroundColor: colors.surfaceAlt },
         confirmBtnText: {

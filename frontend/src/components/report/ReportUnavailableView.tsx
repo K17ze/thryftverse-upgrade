@@ -22,6 +22,8 @@ export function ReportUnavailableView({ onGoBack, styles }: ReportUnavailableVie
         name="alert-circle-outline"
         size="xl"
         color="textMuted"
+        // Decorative: the title and body below state why the route is unusable.
+        decorative
       />
       <Text style={styles.completeTitle}>{t('unavailable.title')}</Text>
       <Text style={styles.completeBody}>

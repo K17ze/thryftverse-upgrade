@@ -327,6 +327,8 @@
       "accessibilitySubtitle": "文字サイズ、モーション、コントラスト",
       "searchHistory": "検索履歴",
       "searchHistorySubtitle": "最近の検索を消去",
+      "searchCommands": "検索とコマンド",
+      "searchCommandsSubtitle": "画面・アクション・設定へ移動",
       "dataSharing": "データ共有",
       "dataSharingSubtitle": "分析とパーソナライズ",
       "agents": "エージェント",
@@ -454,7 +456,10 @@
       "priceDropAlertsDisabled": "値下げアラートは無効です",
       "couldNotUpdatePriceAlert": "価格アラートを更新できませんでした。もう一度お試しください。",
       "browseSimilar": "類似品を見る",
-      "manageListing": "出品を管理"
+      "manageListing": "出品を管理",
+      "sheets": {
+        "returnWindow_other": "{{count}}日"
+      }
     },
     "edit": {
       "couldNotLoad": "このリスティングを読み込めませんでした",
@@ -832,6 +837,11 @@
       "subtotal": "小計",
       "shipping": "配送",
       "tax": "税金",
+      "postage": {
+        "sellerCovered": "送料込み — 出品者が負担",
+        "sellerCoveredValue": "出品者が負担",
+        "shippingAtCheckout": "送料は購入手続きで計算されます"
+      },
       "vatIncluded": "消費税込み",
       "total": "合計",
       "payNow": "今すぐ支払う",
@@ -1042,7 +1052,9 @@
           "dispatch": "出品者が商品を準備して発送します",
           "deliver": "配送業者がご住所にお届けします",
           "confirm_review": "受け取りを確認し、レビューを投稿できます"
-        }
+        },
+        "etaDay_other": "{{count}}日",
+        "etaDaysRange": "{{min}}〜{{max}}日"
       }
     },
     "auction": {
@@ -2108,6 +2120,9 @@
       "totalValue": "資産総額",
       "ownershipPercent": "あなたの持分",
       "distributions": "分配金"
+    },
+    "recurring": {
+      "runs_other": "{{count}}回"
     }
   },
   "stateCopy": {
@@ -2681,6 +2696,12 @@
       "addHint": "フォトライブラリを開きます",
       "remove": "認証写真を削除",
       "photoA11y": "認証写真{{index}}"
+    }
+  },
+  "orders": {
+    "hint": {
+      "etaDay_other": "{{count}}日",
+      "etaDaysRange": "{{min}}〜{{max}}日"
     }
   }
 }

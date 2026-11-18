@@ -37,15 +37,7 @@ import {
   type CatalogSource } from '../services/catalogImportApi';
 import { AppIcon } from '../components/common/AppIcon';
 
-// ── Navigation param list (registered separately by the main agent) ──────────
-export type CatalogImportStackParamList = {
-  CatalogImportStart: undefined;
-  CatalogImportConsent: { source: CatalogSource };
-  CatalogImportProgress: { batchId: string };
-  CatalogImportReview: { batchId: string };
-  CatalogImportSummary: { batchId: string };
-  CatalogImportItem: { itemId: string; batchId: string };
-};
+import type { CatalogImportStackParamList } from '../navigation/types';
 
 type Nav = NativeStackNavigationProp<CatalogImportStackParamList, 'CatalogImportStart'>;
 

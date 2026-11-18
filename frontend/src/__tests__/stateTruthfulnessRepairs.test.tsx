@@ -183,7 +183,7 @@ vi.mock('../services/liveShoppingApi', () => ({
   fetchLiveSessions: (...args: unknown[]) => fetchLiveSessionsMock(...args),
 }));
 
-vi.mock('../components/live/liveBroadcastApi', () => ({
+vi.mock('../services/liveBroadcastApi', () => ({
   remindBroadcastSession: vi.fn(() => Promise.resolve()),
   unremindBroadcastSession: vi.fn(() => Promise.resolve()),
   persistLocalReminder: vi.fn(() => Promise.resolve()),
@@ -1249,7 +1249,11 @@ describe('P3 — ListingQA timestamp honesty', () => {
     await act(async () => {
       await Promise.resolve();
     });
-    expect(hasText(renderer, '2d ago')).toBe(true);
+    // Copy is localized: the mocked t() is identity, so the rendered text
+    // is the key; en.json carries the English "{{count}}d ago" copy.
+    const en = JSON.parse(readSource('i18n/locales/en.json'));
+    expect(en.listing.qa.time.daysAgo).toBe('{{count}}d ago');
+    expect(hasText(renderer, 'qa.time.daysAgo')).toBe(true);
 
     act(() => { renderer.unmount(); });
   });

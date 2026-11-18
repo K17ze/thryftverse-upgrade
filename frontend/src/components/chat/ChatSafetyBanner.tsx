@@ -1,78 +1,43 @@
-import React, { useMemo } from "react";
-import { View, Text, StyleSheet } from "react-native";
-import { useAppTheme } from "../../theme/ThemeContext";
-import { AppIcon } from "../common/AppIcon";
-import { TypographyV2 } from "../../theme/typography.v2";
-import { type ChatSafetyWarning } from "../../utils/chatSafetyWarnings";
-import { Space } from '../../theme/designTokens';
-import { MAX_FONT_SCALE } from '../../theme/typography.v2';
+/**
+ * ChatSafetyBanner — conversation-level safety banner, rendered above the
+ * message list as the highest-priority contextual element. Uses semantic
+ * tokens only; level emphasis comes from the icon/text colour, not alpha.
+ *
+ * GAP-CMP-04: thin consumer of the shared AppInlineBanner ('edge' placement).
+ * The safety level maps onto the banner's severity enum — danger → error,
+ * caution → warning, info → info — and the severity→token table in the
+ * primitive replaces this file's per-level colour ternaries. Glyphs stay the
+ * subject glyphs this banner renders today (filled warning / filled
+ * alert-circle / filled lock). Appearance is unchanged by the extraction.
+ */
+import React from 'react';
+import { AppInlineBanner, type AppInlineBannerSeverity } from '../ui/AppInlineBanner';
+import { type ChatSafetyWarning } from '../../utils/chatSafetyWarnings';
+
 export interface ChatSafetyBannerProps {
   warning: ChatSafetyWarning;
 }
 
-// Conversation-level safety banner — rendered above the message list
-// as the highest-priority contextual element. Uses semantic tokens
-// only; level emphasis comes from the icon/text colour, not alpha.
+// The three levels this banner has always drawn, mapped onto the closed
+// severity family. Glyphs are the exact names this file supplied before.
+const LEVEL_PRESENTATION: Record<
+  ChatSafetyWarning['level'],
+  { severity: AppInlineBannerSeverity; glyph: string }
+> = {
+  danger: { severity: 'error', glyph: 'warning' },
+  caution: { severity: 'warning', glyph: 'alert-circle-outline' },
+  info: { severity: 'info', glyph: 'lock-closed-outline' },
+};
+
 export function ChatSafetyBanner({ warning }: ChatSafetyBannerProps) {
-  const { colors } = useAppTheme();
-
-  const styles = useMemo(() => StyleSheet.create({
-    safetyBannerWrap: {
-      flexDirection: 'row',
-      alignItems: 'flex-start',
-      gap: Space.xs + 1,
-      paddingHorizontal: Space.md,
-      paddingVertical: Space.sm - 1,
-      backgroundColor: colors.surfaceAlt,
-      borderBottomWidth: StyleSheet.hairlineWidth,
-      borderBottomColor: colors.borderSubtle },
-
-    safetyBannerText: {
-      flex: 1,
-      fontSize: TypographyV2.meta.size,
-      lineHeight: TypographyV2.meta.lineHeight,
-      fontFamily: TypographyV2.meta.fontFamily } }), [colors]);
-
+  const presentation = LEVEL_PRESENTATION[warning.level];
   return (
-    <View
-      style={styles.safetyBannerWrap}
-      accessibilityRole="alert"
-      accessibilityLiveRegion="polite"
-    >
-      <AppIcon
-        name={
-          warning.level === "danger"
-            ? "warning"
-            : warning.level === "caution"
-              ? "alert-circle-outline"
-              : "lock-closed-outline"
-        }
-        variant="filled"
-        size="xs"
-        color={
-          warning.level === "danger"
-            ? 'dangerText'
-            : warning.level === "caution"
-              ? 'warningText'
-              : 'textMuted'
-        }
-        decorative
-      />
-      <Text
-        style={[
-          styles.safetyBannerText,
-          {
-            color:
-              warning.level === "danger"
-                ? colors.dangerText
-                : warning.level === "caution"
-                  ? colors.warningText
-                  : colors.textSecondary },
-        ]}
-        numberOfLines={2}
-       maxFontSizeMultiplier={MAX_FONT_SCALE.content}>
-        {warning.message}
-      </Text>
-    </View>
+    <AppInlineBanner
+      placement="edge"
+      severity={presentation.severity}
+      icon={presentation.glyph}
+      iconFilled
+      message={warning.message}
+    />
   );
 }

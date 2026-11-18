@@ -1,5 +1,6 @@
 import { useState, useCallback, useRef, useMemo } from 'react';
 import { TextInput } from 'react-native';
+import { useAppTranslation } from '../../i18n/useAppTranslation';
 import {
   buildInitialAddressForm,
   addressFormsEqual,
@@ -21,6 +22,7 @@ export interface UseAddressFormStateOptions {
  * Keeps AddressFormScreen as a pure orchestrator.
  */
 export function useAddressFormState({ isEditing, savedAddress }: UseAddressFormStateOptions) {
+  const { t } = useAppTranslation('addresses');
   const initialForm = useMemo<AddressFormState>(
     () => buildInitialAddressForm(isEditing, savedAddress),
     [isEditing, savedAddress],
@@ -51,12 +53,12 @@ export function useAddressFormState({ isEditing, savedAddress }: UseAddressFormS
 
   const validateField = useCallback(
     (field: keyof AddressFieldErrors) => {
-      const allErrors = validateAddressForm(form);
+      const allErrors = validateAddressForm(form, t);
       setErrors((prev) => ({
         ...prev,
         [field]: allErrors[field] }));
     },
-    [form]
+    [form, t]
   );
 
   const handleCountrySelect = useCallback(

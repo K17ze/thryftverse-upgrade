@@ -12,6 +12,7 @@ import { Icon } from "@/components/ui/Icon";
 import { useToast } from "@/components/ui/Toast";
 import { parseApiError } from "@/lib/api/http";
 import { dropDraftReceipt } from "@/lib/creator/draftReceipts";
+import type { MediaLayerPayload } from "@/lib/creator/document";
 import {
   clearCreatorLocalDraftRecoveryIfMatches,
   discardCreatorLocalDraftRecoveryRevision,
@@ -25,6 +26,8 @@ import { CanonicalCollaborationPanel } from "./CanonicalCollaborationPanel";
 import { CanonicalCredentialAsset } from "./CanonicalCredentialAsset";
 import { CanonicalHistoryPanel } from "./CanonicalHistoryPanel";
 import { CanonicalTimeline } from "./CanonicalTimeline";
+import { IconButton } from "@/components/ui/IconButton";
+import { useDocumentHistory } from "@/lib/creator/useDocumentHistory";
 
 /** Browser editor for documents authored on either client. It changes the
  * common title/caption/page controls and preserves every unrecognised layer
@@ -40,7 +43,15 @@ export function CanonicalDocumentComposer({
   onSaved: () => void;
   initialFile?: File;
 }) {
-  const [document, setDocument] = useState(source);
+  const {
+    document,
+    setDocument,
+    replaceDocument,
+    undo,
+    redo,
+    canUndo,
+    canRedo,
+  } = useDocumentHistory<CreatorDocument>(source);
   const [activePageIndex, setActivePageIndex] = useState(0);
   const [saving, setSaving] = useState(false);
   const [dueAt, setDueAt] = useState("");
@@ -85,7 +96,7 @@ export function CanonicalDocumentComposer({
       sourceDocumentRef.current = source;
       if (editorWasClean) {
         cleanDocumentRef.current = JSON.stringify(source);
-        setDocument(source);
+        replaceDocument(source);
       }
     }
     setRecoveryReady(false);
@@ -127,6 +138,34 @@ export function CanonicalDocumentComposer({
       if (serialized !== cleanDocumentRef.current) flush();
     };
   }, [document, recoveryCandidate, recoveryReady, user?.id]);
+  useEffect(() => {
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (!(event.ctrlKey || event.metaKey) || event.altKey) return;
+      const key = event.key.toLowerCase();
+      if (key !== "z" && key !== "y") return;
+      const target = event.target as HTMLElement | null;
+      // Fields keep native text undo — the document stack owns page edits.
+      if (
+        target &&
+        (target.tagName === "INPUT" ||
+          target.tagName === "TEXTAREA" ||
+          target.tagName === "SELECT" ||
+          target.isContentEditable)
+      )
+        return;
+      if (key === "y" || event.shiftKey) {
+        if (!canRedo) return;
+        event.preventDefault();
+        redo();
+      } else {
+        if (!canUndo) return;
+        event.preventDefault();
+        undo();
+      }
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [canUndo, canRedo, undo, redo]);
   const scheduleQuery = useQuery({
     queryKey: ["creator-schedule", document.id],
     queryFn: ({ signal }) =>
@@ -164,9 +203,11 @@ export function CanonicalDocumentComposer({
         // A failed cleanup leaves a recoverable copy; it cannot undo the server save.
       }
     }
-    setDocument((current) => JSON.stringify(current) === JSON.stringify(submitted)
+    // Server canonicalisation is a new baseline, not an undoable edit —
+    // undoing it would restore a stale serverVersion/documentHash pair.
+    replaceDocument(JSON.stringify(currentDocumentRef.current) === JSON.stringify(submitted)
       ? canonical
-      : { ...current, serverVersion: canonical.serverVersion, documentHash: canonical.documentHash });
+      : { ...currentDocumentRef.current, serverVersion: canonical.serverVersion, documentHash: canonical.documentHash });
   };
   useEffect(() => {
     void creator
@@ -200,7 +241,7 @@ export function CanonicalDocumentComposer({
   const updateMediaPayload = (
     pageIndex: number,
     layerId: string,
-    patch: Record<string, unknown>,
+    patch: Partial<MediaLayerPayload>,
   ) =>
     setDocument((doc) => ({
       ...doc,
@@ -519,7 +560,7 @@ export function CanonicalDocumentComposer({
   const recoverLatest = async () => {
     try {
       const latest = await creator.fetchCreatorDocument(document.id);
-      setDocument(latest);
+      replaceDocument(latest);
       setConflict(false);
       show("Latest server revision loaded.", "info");
     } catch (error) {
@@ -682,6 +723,24 @@ export function CanonicalDocumentComposer({
         <h1 className="text-section-title font-semibold">
           Edit {document.type}
         </h1>
+        <div className="ml-auto flex items-center">
+          <IconButton
+            name="undo"
+            quiet
+            aria-label="Undo last edit"
+            title="Undo last edit"
+            disabled={!canUndo}
+            onClick={undo}
+          />
+          <IconButton
+            name="redo"
+            quiet
+            aria-label="Redo last edit"
+            title="Redo last edit"
+            disabled={!canRedo}
+            onClick={redo}
+          />
+        </div>
       </header>
       <p className="mt-2 text-caption text-text-secondary">
         Revision {document.serverVersion} · {document.collaboratorRole}

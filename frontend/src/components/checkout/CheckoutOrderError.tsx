@@ -5,6 +5,7 @@ import { Space, FontFamily, Stroke, Control } from '../../theme/designTokens';
 import { TypographyV2, MAX_FONT_SCALE } from '../../theme/typography.v2';
 import { RadiusRoleValue } from '../../theme/surfaceRadiusRules';
 import { haptics } from '../../utils/haptics';
+import { useAppTranslation } from '../../i18n/useAppTranslation';
 
 interface Props {
   message: string;
@@ -17,8 +18,10 @@ interface Props {
   retryLabel?: string;
 }
 
-const CheckoutOrderErrorBase = React.forwardRef<Text, Props>(function CheckoutOrderErrorBase({ message, showRetry, onRetry, retryLabel = 'Retry payment' }, ref) {
+const CheckoutOrderErrorBase = React.forwardRef<Text, Props>(function CheckoutOrderErrorBase({ message, showRetry, onRetry, retryLabel }, ref) {
   const { colors } = useAppTheme();
+  const { t } = useAppTranslation('commerce');
+  const resolvedRetryLabel = retryLabel ?? t('checkout.retryPayment');
   const styles = React.useMemo(() => createStyles(colors), [colors]);
 
   return (
@@ -32,9 +35,9 @@ const CheckoutOrderErrorBase = React.forwardRef<Text, Props>(function CheckoutOr
           style={({ pressed }) => [styles.retryBtn, pressed && { opacity: 0.7 }]}
           onPress={() => { haptics.tap(); onRetry(); }}
           accessibilityRole="button"
-          accessibilityLabel={retryLabel}
+          accessibilityLabel={resolvedRetryLabel}
         >
-          <Text style={styles.retryBtnText} maxFontSizeMultiplier={MAX_FONT_SCALE.content}>{retryLabel}</Text>
+          <Text style={styles.retryBtnText} maxFontSizeMultiplier={MAX_FONT_SCALE.content}>{resolvedRetryLabel}</Text>
         </Pressable>
       )}
     </View>
@@ -50,12 +53,20 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: Space.sm,
+    marginTop: Space.sm,
+    paddingHorizontal: Space.md,
     paddingVertical: Space.xs,
+    // A failed payment is a status surface, not floating red text — the
+    // dangerSubtle well gives the message containment the rest of the
+    // checkout's notice grammar already uses.
+    borderRadius: RadiusRoleValue.mediaThumbnail,
+    borderWidth: Stroke.hairline,
+    borderColor: colors.dangerBorder,
+    backgroundColor: colors.dangerSubtle,
   },
   orderErrorText: {
     fontSize: TypographyV2.body.size,
     fontFamily: FontFamily.medium,
-    paddingVertical: Space.sm,
     flex: 1,
     fontVariant: ['tabular-nums'],
     color: colors.dangerText,

@@ -27,7 +27,7 @@ export function PosterHotspots({ tags, onTagPress }: PosterHotspotsProps) {
         >
           {/* 44px transparent hit area around the 12px dot */}
           <span className="block -translate-x-1/2 -translate-y-1/2 p-4">
-            <span className="block h-3 w-3 rounded-full bg-brand ring-2 ring-scrim-text-primary/80 transition-opacity duration-150 group-hover:opacity-80" />
+            <span className="block h-3 w-3 rounded-full bg-brand ring-2 ring-scrim-text-primary/80 transition-opacity duration-short-3 group-hover:opacity-80" />
           </span>
           <MediaBadge className="absolute left-1/2 top-4 block -translate-x-1/2 whitespace-nowrap">
             {tag.label}

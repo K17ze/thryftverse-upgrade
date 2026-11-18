@@ -30,8 +30,8 @@ export type PaletteName =
 
 export interface Palette {
   name: PaletteName;
-  /** Human-readable label for the palette switcher UI. */
-  label: string;
+  /** i18n key for the palette switcher label. */
+  labelKey: string;
   /** 6–8 hex color strings (#RRGGBB). */
   colors: string[];
 }
@@ -41,7 +41,7 @@ export interface Palette {
 const PALETTES: Record<Exclude<PaletteName, 'custom'>, Palette> = {
   default: {
     name: 'default',
-    label: 'Default',
+    labelKey: 'drawing.paletteDefault',
     colors: [
       '#000000',
       '#FFFFFF',
@@ -55,7 +55,7 @@ const PALETTES: Record<Exclude<PaletteName, 'custom'>, Palette> = {
   },
   pastel: {
     name: 'pastel',
-    label: 'Pastel',
+    labelKey: 'drawing.palettePastel',
     colors: [
       '#FADADD',
       '#FFDFBA',
@@ -69,7 +69,7 @@ const PALETTES: Record<Exclude<PaletteName, 'custom'>, Palette> = {
   },
   vibrant: {
     name: 'vibrant',
-    label: 'Vibrant',
+    labelKey: 'drawing.paletteVibrant',
     colors: [
       '#FF0D57',
       '#FF7A00',
@@ -83,7 +83,7 @@ const PALETTES: Record<Exclude<PaletteName, 'custom'>, Palette> = {
   },
   monochrome: {
     name: 'monochrome',
-    label: 'Mono',
+    labelKey: 'drawing.paletteMono',
     colors: [
       '#000000',
       '#333333',
@@ -96,7 +96,7 @@ const PALETTES: Record<Exclude<PaletteName, 'custom'>, Palette> = {
   },
   earth: {
     name: 'earth',
-    label: 'Earth',
+    labelKey: 'drawing.paletteEarth',
     colors: [
       '#5D4037',
       '#8D6E63',
@@ -110,7 +110,7 @@ const PALETTES: Record<Exclude<PaletteName, 'custom'>, Palette> = {
   },
   neon: {
     name: 'neon',
-    label: 'Neon',
+    labelKey: 'drawing.paletteNeon',
     colors: [
       '#FF073A',
       '#FF6EC7',
@@ -127,7 +127,7 @@ const PALETTES: Record<Exclude<PaletteName, 'custom'>, Palette> = {
   // undertones, so any subject can be drawn accurately.
   skin: {
     name: 'skin',
-    label: 'Skin',
+    labelKey: 'drawing.paletteSkin',
     colors: [
       '#FBE4D6', // very light — cool undertone
       '#F3D2C1', // light — warm undertone
@@ -175,11 +175,11 @@ export function getAllPalettes(): Palette[] {
 }
 
 /**
- * Returns the human-readable label for a palette name.
+ * Returns the i18n key for a palette name.
  */
-export function getPaletteLabel(name: PaletteName): string {
-  if (name === 'custom') return 'Custom';
-  return PALETTES[name].label;
+export function getPaletteLabelKey(name: PaletteName): string {
+  if (name === 'custom') return 'drawing.paletteCustom';
+  return PALETTES[name].labelKey;
 }
 
 // ── Custom palette (persisted) ─────────────────────────────────────────

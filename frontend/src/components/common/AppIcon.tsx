@@ -16,11 +16,13 @@ import { View, StyleSheet, type StyleProp, type ViewStyle, type TextStyle } from
 import { Ionicons } from '@expo/vector-icons';
 import {
   IconSize,
+  ICON_STATUS_MIN_SIZE,
   IconOpticalOffset,
   IconColorRoleMap,
   SemanticIconMap,
   ConceptAliasMap,
   getIconName,
+  isStatusRequestName,
   resolveIconName,
   type IconSizeKey,
   type IoniconsGlyphName,
@@ -31,7 +33,7 @@ import {
 } from '../../theme/iconTokens';
 import { useAppTheme, type ThemeColors } from '../../theme/ThemeContext';
 import { Radius, Stroke } from '../../theme/designTokens';
-import { HOUSE_GLYPHS, isHouseGlyphName } from './HouseGlyphs';
+import { HOUSE_GLYPHS, HOUSE_STATUS_NOUNS, isHouseGlyphName } from './HouseGlyphs';
 
 export interface AppIconProps {
   /**
@@ -174,6 +176,34 @@ export const AppIcon = memo(function AppIcon({
       ? size
       : IconSize[size] ?? IconSize.md;
 
+  // 1a. A status noun is a claim about an object — "this is protected", "this is
+  // verified" — and the mark carrying the claim is only worth drawing where it can be
+  // read. Three measurements agree on where that is (the full numbers are recorded at
+  // components/common/HouseGlyphs.tsx:531 and in theme/iconTokens.ts): the reference
+  // apps author their status nouns at 21–24dp and 16dp and almost never at 12dp or
+  // 14dp; this product's three authored families agree to 0.02pt only from 16pt up;
+  // and the house ladder cannot reach its own 1.35pt floor below ~15.4pt. So a
+  // request under ICON_STATUS_MIN_SIZE is answered at that size rather than drawn
+  // unreadable. The 21 call sites that asked for 12pt or 14pt were corrected to ask
+  // for IconSize.sm instead, so this bound is the backstop, not the mechanism the
+  // layout is written against.
+  const askedFor = concept
+    ? ConceptAliasMap[concept]
+    : isHouseGlyphName(name)
+      ? (name as string)
+      : undefined;
+  // A status claim is held to the size floor whether this product drew the glyph or the shared family
+  // did. `askedFor` is only defined for a concept or a house noun, so on its own it cannot see a raw
+  // platform name — which is how the 269 measured usages of state chrome (offline cloud, alert
+  // circle, confirm check) sat outside the rule that exists to keep a claim readable. The drawing
+  // stays where it is: houseNounGlyphs.test.tsx is right that a universal idea must not be
+  // house-drawn. The standard does not have to travel with the drawing.
+  const isStatusNoun =
+    (askedFor !== undefined && (HOUSE_STATUS_NOUNS as readonly string[]).includes(askedFor)) ||
+    isStatusRequestName(askedFor) ||
+    isStatusRequestName(name);
+  const drawnSize = isStatusNoun ? Math.max(ICON_STATUS_MIN_SIZE, resolvedSize) : resolvedSize;
+
   // 2. Resolve color — a stated role outranks a raw value, the way a Gestalt
   // `p` is the whole color field rather than an overload of it.
   const resolvedColor: string = colorRole
@@ -210,7 +240,7 @@ export const AppIcon = memo(function AppIcon({
   // that carries it. Never announces itself; meaning lives on the icon's or
   // the control's label.
   const showIndicator = Boolean(indicator);
-  const dotSize = Math.max(6, Math.round(resolvedSize * 0.3));
+  const dotSize = Math.max(6, Math.round(drawnSize * 0.3));
   const indicatorDot = showIndicator ? (
     <View
       style={[
@@ -231,14 +261,9 @@ export const AppIcon = memo(function AppIcon({
     />
   ) : null;
 
-  const askedFor = concept
-    ? ConceptAliasMap[concept]
-    : isHouseGlyphName(name)
-      ? (name as string)
-      : undefined;
   if (askedFor && isHouseGlyphName(askedFor)) {
     const glyph = HOUSE_GLYPHS[askedFor][effectiveVariant]({
-      size: resolvedSize,
+      size: drawnSize,
       color: resolvedColor,
       knockout: colors.textInverse,
       style,
@@ -294,7 +319,7 @@ export const AppIcon = memo(function AppIcon({
   const iconElement = (
     <Ionicons
       name={resolvedGlyph as any}
-      size={resolvedSize}
+      size={drawnSize}
       color={resolvedColor}
       style={glyphStyle}
       testID={testID}
@@ -308,7 +333,7 @@ export const AppIcon = memo(function AppIcon({
   }
 
   const offsetTransform = isOffsetNeeded
-    ? [{ translateX: offset.x * (resolvedSize / 24) }, { translateY: offset.y * (resolvedSize / 24) }]
+    ? [{ translateX: offset.x * (drawnSize / 24) }, { translateY: offset.y * (drawnSize / 24) }]
     : undefined;
 
   return (

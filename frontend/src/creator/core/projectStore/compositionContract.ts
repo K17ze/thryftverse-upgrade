@@ -7,8 +7,7 @@ import {
   LATEST_DOCUMENT_VERSION,
 } from './composition';
 import type { LookCreateBody, LookCreateTag, LookMediaEntry } from '../../../services/looksApi';
-import type { PosterStoryCreateBody, PosterStickerType } from '../../../services/postersApi';
-import type { CreatorStoryCreateFrame } from '../../publish/publishTypes';
+import type { PosterStoryCreateBody, PosterStoryCreateFrame, PosterStickerType } from '../../../services/postersApi';
 
 // ── Schema version strategy ───────────────────────────────────────
 export const COMPOSITION_SCHEMA_VERSION = LATEST_DOCUMENT_VERSION;
@@ -445,7 +444,12 @@ export function serialiseToPosterPayload(doc: CreatorDocument): {
     throw new Error('Cannot serialise non-poster document to poster payload');
   }
 
-  const frames: CreatorStoryCreateFrame[] = doc.pages.map((page, i) => {
+  // The frames array is the transport record, declared once in services/postersApi.ts.
+  // (A second copy of this record lived in creator/publish/publishTypes.ts with thirteen
+  // optional fields the only producer never filled; nothing imported it. If per-frame timeline
+  // operations are ever sent through the create body, extend PosterStoryCreateFrame there and
+  // check the endpoint accepts them - not here.)
+  const frames: PosterStoryCreateFrame[] = doc.pages.map((page, i) => {
     const mediaLayer = page.layers.find((l) => l.type === 'media' && !l.hidden);
     const isCaptionLayer = (l: CreatorLayer) =>
       l.type === 'text' && (l.payload.isCaption === true || l.id.startsWith('caption_'));

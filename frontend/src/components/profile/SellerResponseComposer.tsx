@@ -34,6 +34,17 @@ export function SellerResponseComposer({
   const styles = React.useMemo(() => createStyles(colors), [colors]);
   const [text, setText] = useState('');
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const [submitFailed, setSubmitFailed] = useState(false);
+
+  // Fresh draft per open — a draft typed for one review must never carry
+  // over into another review's composer (the sheet stays mounted between
+  // opens, so state would otherwise leak across reviews).
+  React.useEffect(() => {
+    if (visible) {
+      setText('');
+      setSubmitFailed(false);
+    }
+  }, [visible, reviewId]);
 
   const canSubmit = text.trim().length > 0 && !isSubmitting;
 
@@ -41,6 +52,7 @@ export function SellerResponseComposer({
     if (!canSubmit) return;
     haptics.press();
     setIsSubmitting(true);
+    setSubmitFailed(false);
     try {
       await onSubmit(reviewId, text.trim());
       setText('');
@@ -48,6 +60,9 @@ export function SellerResponseComposer({
       onClose();
     } catch {
       haptics.error();
+      // Visible failure state — the sheet stays open with the draft intact
+      // so the seller can retry; a haptic alone is not feedback.
+      setSubmitFailed(true);
     } finally {
       setIsSubmitting(false);
     }
@@ -106,12 +121,29 @@ export function SellerResponseComposer({
               multiline
               textAlignVertical="top"
               value={text}
-              onChangeText={setText}
+              onChangeText={(value) => {
+                setText(value);
+                if (submitFailed) setSubmitFailed(false);
+              }}
               maxLength={MAX_LENGTH}
               autoFocus
             />
             <Text style={styles.charCount}>{text.length}/{MAX_LENGTH}</Text>
           </View>
+
+          {/* Submit failure — inline alert, draft preserved for retry. */}
+          {submitFailed ? (
+            <View
+              style={styles.errorRow}
+              accessibilityRole="alert"
+              accessibilityLiveRegion="polite"
+            >
+              <AppIcon name="warning" size="xs" color="dangerText" opticalCenter accessible={false} />
+              <Text style={styles.errorText}>
+                Couldn't post your response. Check your connection and try again.
+              </Text>
+            </View>
+          ) : null}
 
           {/* Actions */}
           <View style={styles.actions}>
@@ -203,6 +235,18 @@ function createStyles(colors: ThemeColors) {
     color: colors.textMuted,
     textAlign: 'right',
     marginTop: Space.xs },
+  errorRow: {
+    flexDirection: 'row',
+    alignItems: 'flex-start',
+    gap: Space.xsSm,
+    marginHorizontal: Space.md,
+    marginTop: Space.sm },
+  errorText: {
+    flex: 1,
+    fontSize: TypographyV2.meta.size,
+    fontFamily: TypographyV2.meta.fontFamily,
+    color: colors.dangerText,
+    lineHeight: TypographyV2.meta.lineHeight },
   actions: {
     paddingHorizontal: Space.md,
     paddingTop: Space.md } });

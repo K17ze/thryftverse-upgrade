@@ -71,7 +71,12 @@ export function CheckoutDeliverySelector({
               onPress={() => onSelect(quote)}
               disabled={disabled}
               hitSlop={{ top: 4, bottom: 4, left: 8, right: 8 }}
-              style={({ pressed }) => [styles.row, disabled && styles.rowDisabled, pressed && !disabled && styles.rowPressed]}
+              style={({ pressed }) => [
+                styles.row,
+                isSelected && styles.rowSelected,
+                disabled && styles.rowDisabled,
+                pressed && !disabled && styles.rowPressed,
+              ]}
               accessibilityRole="radio"
               accessibilityState={{ checked: isSelected, disabled }}
               accessibilityLabel={`${quote.label}, ${priceLabel}, ${meta}`}
@@ -84,9 +89,11 @@ export function CheckoutDeliverySelector({
                 decorative
               />
               <View style={styles.rowInfo}>
-                <Text style={styles.optionLabel} maxFontSizeMultiplier={MAX_FONT_SCALE.content}>{quote.label}</Text>
-                <Text style={styles.optionMeta} maxFontSizeMultiplier={MAX_FONT_SCALE.content}>{meta}</Text>
-                <Text style={styles.optionPrice} maxFontSizeMultiplier={MAX_FONT_SCALE.content}>{priceLabel}</Text>
+                <View style={styles.optionTextCol}>
+                  <Text style={styles.optionLabel} maxFontSizeMultiplier={MAX_FONT_SCALE.content}>{quote.label}</Text>
+                  <Text style={styles.optionMeta} maxFontSizeMultiplier={MAX_FONT_SCALE.content}>{meta}</Text>
+                </View>
+                <Text style={styles.optionPrice} maxFontSizeMultiplier={MAX_FONT_SCALE.financial}>{priceLabel}</Text>
               </View>
             </Pressable>
           );
@@ -128,7 +135,11 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
     gap: Space.sm, borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: colors.borderSubtle },
   rowPressed: { opacity: 0.76 },
   rowDisabled: { opacity: 0.45 },
-  rowInfo: { flex: 1, minWidth: 0, gap: Space.xxs },
+  // Selected option gets the same brandSubtle wash the payment sheet uses —
+  // one selection grammar across both pickers.
+  rowSelected: { backgroundColor: colors.brandSubtle },
+  rowInfo: { flex: 1, minWidth: 0, flexDirection: 'row', alignItems: 'center', gap: Space.sm },
+  optionTextCol: { flex: 1, minWidth: 0, gap: Space.xxs },
   empty: { paddingVertical: Space.lg, gap: Space.sm, alignItems: 'flex-start' },
   emptyText: { fontSize: TypographyV2.body.size, lineHeight: TypographyV2.body.lineHeight,
     fontFamily: TypographyV2.body.fontFamily, color: colors.textSecondary },
@@ -139,8 +150,9 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
     fontFamily: TypographyV2.body.fontFamily, color: colors.textPrimary },
   optionMeta: { fontSize: TypographyV2.meta.size, lineHeight: TypographyV2.meta.lineHeight,
     fontFamily: TypographyV2.meta.fontFamily, color: colors.textSecondary },
-  optionPrice: { fontSize: TypographyV2.bodyStrong.size, lineHeight: TypographyV2.bodyStrong.lineHeight,
-    fontFamily: TypographyV2.bodyStrong.fontFamily, fontVariant: ['tabular-nums'], color: colors.textPrimary },
+  optionPrice: { flexShrink: 1, fontSize: TypographyV2.bodyStrong.size, lineHeight: TypographyV2.bodyStrong.lineHeight,
+    fontFamily: TypographyV2.bodyStrong.fontFamily, fontVariant: ['tabular-nums'], color: colors.textPrimary,
+    textAlign: 'right' },
   noteFooter: { paddingVertical: Space.sm, borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.borderSubtle },
   noteText: { fontSize: TypographyV2.meta.size, lineHeight: TypographyV2.meta.lineHeight,
     fontFamily: TypographyV2.meta.fontFamily, color: colors.textMuted, textAlign: 'center' },

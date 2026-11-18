@@ -23,12 +23,13 @@ import { AppButton } from '../components/ui/AppButton';
 import { AppIcon } from '../components/common/AppIcon';
 import { IconSize, type IoniconsGlyphName } from '../theme/iconTokens';
 import { AppInput } from '../components/ui/AppInput';
-import { PriceInput } from '../components/price/PriceInput';
+import { PriceInput } from '../components/ui/PriceInput';
 import { AnimatedPressable } from '../components/AnimatedPressable';
 import { Space, Radius, DockConstants, Control, Stroke, LetterSpacing } from '../theme/designTokens';
 import { Motion } from '../theme/motionTokens';
 import { TypographyV2 } from '../theme/typography.v2';
 import { useBackendData } from '../context/BackendDataContext';
+import { useAppTranslation } from '../i18n/useAppTranslation';
 import { useQueryClient } from '@tanstack/react-query';
 import { queryKeys } from '../platform/server/queryKeys';
 import { useHaptic } from '../hooks/useHaptic';
@@ -58,6 +59,7 @@ export default function CreateCoOwnScreen() {
   const route = useRoute<RouteT>();
   const { colors } = useAppTheme();
   const { show } = useToast();
+  const { t } = useAppTranslation('coOwn');
   const { formatFromFiat } = useFormattedPrice();
   const { currencyCode, fxRates } = useCurrencyContext();
   const haptic = useHaptic();
@@ -211,29 +213,29 @@ export default function CreateCoOwnScreen() {
 
   const issueCoOwn = async () => {
     if (!selectedListing) {
-      show('Select a listing to issue', 'error');
+      show(t('create.errors.selectListing'), 'error');
       return;
     }
     if (!issuerId) {
-      show('Sign in to issue co-owns', 'error');
+      show(t('create.errors.signIn'), 'error');
       return;
     }
 
     const totalUnits = Number(totalUnitsInput);
     if (!Number.isFinite(totalUnits) || totalUnits < 1 || totalUnits > maxIssuanceUnits || !Number.isInteger(totalUnits)) {
-      show(`Units must be an integer between 1 and ${maxIssuanceUnits}`, 'error');
+      show(t('create.errors.unitsRange', { max: maxIssuanceUnits }), 'error');
       return;
     }
 
     const unitPriceGBP = fromDisplayToGbp(Number(unitPriceInput));
     if (!Number.isFinite(unitPriceGBP) || unitPriceGBP <= 0) {
-      show(`Enter a valid ${currencyCode} unit price`, 'error');
+      show(t('create.errors.unitPrice', { currency: currencyCode }), 'error');
       return;
     }
 
     const unitPriceStable = toIze(unitPriceGBP, 'GBP', fxRates);
     if (!Number.isFinite(unitPriceStable) || unitPriceStable <= 0) {
-      show('Unable to derive a valid stablecoin value from this price', 'error');
+      show(t('create.errors.stableValue'), 'error');
       return;
     }
 
@@ -279,7 +281,7 @@ export default function CreateCoOwnScreen() {
       // Move to the recourse agreement signing stage
       setStage('recourse');
     } catch (err) {
-      show(parseApiError(err, 'Failed to issue co-own. Try again.').message, 'error');
+      show(parseApiError(err, t('create.errors.issueFallback')).message, 'error');
     } finally {
       setIsSubmitting(false);
     }
@@ -287,18 +289,18 @@ export default function CreateCoOwnScreen() {
 
   const signAndFinish = async () => {
     if (!createdAssetId) {
-      show('Asset not created yet', 'error');
+      show(t('create.errors.assetNotCreated'), 'error');
       return;
     }
     if (!recourseAccepted) {
-      show('You must accept the recourse agreement to continue', 'error');
+      show(t('create.errors.recourseRequired'), 'error');
       return;
     }
 
     setIsSubmitting(true);
     try {
       await signRecourseAgreement(createdAssetId, { personalGuarantee: true });
-      show('Co-Own issued successfully', 'success');
+      show(t('create.success.issued'), 'success');
       // The backend pauses the listing when a co-own asset is created from
       // it. Refresh the feed + invalidate the listing detail so the paused
       // status propagates immediately when the user returns.
@@ -315,8 +317,8 @@ export default function CreateCoOwnScreen() {
       }
       navigation.goBack();
     } catch (err) {
-      const { message } = parseApiError(err, 'Failed to sign recourse agreement.');
-      show(`${message} The asset was created but cannot be traded until signed.`, 'error');
+      const { message } = parseApiError(err, t('create.errors.signFallback'));
+      show(t('create.errors.signPartial', { message }), 'error');
     } finally {
       setIsSubmitting(false);
     }
@@ -378,10 +380,10 @@ export default function CreateCoOwnScreen() {
   };
 
   const stageTitles: Record<Stage, string> = {
-    select: 'Select listing',
-    configure: 'Configure',
-    review: 'Review & issue',
-    recourse: 'Seller liability',
+    select: t('create.stages.select'),
+    configure: t('create.stages.configure'),
+    review: t('create.stages.review'),
+    recourse: t('create.stages.recourse'),
   };
 
   const renderListingCard = ({ item }: { item: ListingApiItem }) => {
@@ -395,7 +397,7 @@ export default function CreateCoOwnScreen() {
         onPress={() => { haptic.selection(); setSelectedListingId(item.id); }}
         scaleValue={0.97}
         accessibilityRole="button"
-        accessibilityLabel={`Select ${item.title}`}
+        accessibilityLabel={t('create.a11y.selectListingItem', { title: item.title })}
         accessibilityState={{ selected }}
       >
         <CachedImage
@@ -425,8 +427,8 @@ export default function CreateCoOwnScreen() {
       <FlagshipScreen
         header={
           <FlagshipHeader
-            title="Issue Co-Own"
-            subtitle="Create a shared ownership item"
+            title={t('create.header.title')}
+            subtitle={t('create.header.subtitle')}
             onBack={handleBack}
           />
         }
@@ -444,8 +446,8 @@ export default function CreateCoOwnScreen() {
       <FlagshipScreen
         header={
           <FlagshipHeader
-            title="Issue Co-Own"
-            subtitle="Create a shared ownership item"
+            title={t('create.header.title')}
+            subtitle={t('create.header.subtitle')}
             onBack={handleBack}
           />
         }
@@ -454,9 +456,9 @@ export default function CreateCoOwnScreen() {
       >
         <CoOwnStateCanvas
           variant="error"
-          title="Listings unavailable"
-          subtitle="We couldn't load your listings. Check your connection and try again."
-          actionLabel="Try again"
+          title={t('create.errorState.title')}
+          subtitle={t('create.errorState.subtitle')}
+          actionLabel={t('create.errorState.action')}
           onAction={() => { haptics.tap(); loadListings(); }}
         />
       </FlagshipScreen>
@@ -469,8 +471,8 @@ export default function CreateCoOwnScreen() {
       <FlagshipScreen
         header={
           <FlagshipHeader
-            title="Issue Co-Own"
-            subtitle="Create a shared ownership item"
+            title={t('create.header.title')}
+            subtitle={t('create.header.subtitle')}
             onBack={handleBack}
           />
         }
@@ -479,12 +481,12 @@ export default function CreateCoOwnScreen() {
       >
         <CoOwnStateCanvas
           variant="empty"
-          title={issuerId ? 'No eligible listings' : 'Sign in required'}
+          title={issuerId ? t('create.emptyState.noListings.title') : t('create.emptyState.signIn.title')}
           subtitle={issuerId
-            ? 'Create a listing first to issue a Co-Own from it.'
-            : 'Sign in to issue a Co-Own from your listings.'
+            ? t('create.emptyState.noListings.subtitle')
+            : t('create.emptyState.signIn.subtitle')
           }
-          actionLabel={issuerId ? 'Create listing' : 'Sign in'}
+          actionLabel={issuerId ? t('create.emptyState.noListings.action') : t('create.emptyState.signIn.action')}
           onAction={() => {
             haptics.tap();
             if (issuerId) navigation.navigate('Sell');
@@ -501,7 +503,7 @@ export default function CreateCoOwnScreen() {
       header={
         <FlagshipHeader
           title={stageTitles[stage]}
-          subtitle="Issue Co-Own"
+          subtitle={t('create.header.title')}
           onBack={handleBack}
         />
       }
@@ -516,8 +518,8 @@ export default function CreateCoOwnScreen() {
             <CoOwnIssueStudioStep
               stepNumber={1}
               totalSteps={4}
-              title="Select a listing"
-              description="Choose one of your active listings to split into Co-Own units."
+              title={t('create.steps.select.title')}
+              description={t('create.steps.select.description')}
             >
               {/* ── WS2: KYC gate ──
                   Issuers must have 'id' or 'seller' tier verification to
@@ -530,19 +532,19 @@ export default function CreateCoOwnScreen() {
                   <AppIcon name="cloud-offline-outline" size={IconSize.md} color="warningText" accessible={false} />
                   <View style={styles.kycGateBody}>
                     <Text style={[styles.kycGateTitle, { color: colors.textPrimary }]}>
-                      Verification status unavailable
+                      {t('create.kyc.unavailable.title')}
                     </Text>
                     <Text style={[styles.kycGateText, { color: colors.textSecondary }]}>
-                      We couldn't confirm your verification tier. Check your connection and retry.
+                      {t('create.kyc.unavailable.text')}
                     </Text>
                     <Pressable
                       style={[styles.kycRetryBtn, { borderColor: colors.border }]}
                       onPress={() => { haptics.tap(); loadVerification(); }}
                       accessibilityRole="button"
-                      accessibilityLabel="Retry verification check"
+                      accessibilityLabel={t('create.a11y.retryVerification')}
                     >
                       <Text style={[styles.kycRetryText, { color: colors.textPrimary }]}>
-                        Retry
+                        {t('create.kyc.unavailable.retry')}
                       </Text>
                     </Pressable>
                   </View>
@@ -553,10 +555,10 @@ export default function CreateCoOwnScreen() {
                   <AppIcon name="lock-closed-outline" size={IconSize.md} color="warningText" accessible={false} />
                   <View style={styles.kycGateBody}>
                     <Text style={[styles.kycGateTitle, { color: colors.textPrimary }]}>
-                      Identity verification required
+                      {t('create.kyc.required.title')}
                     </Text>
                     <Text style={[styles.kycGateText, { color: colors.textSecondary }]}>
-                      Complete ID verification to issue Co-Own assets. This protects buyers and meets regulatory standards.
+                      {t('create.kyc.required.text')}
                     </Text>
                   </View>
                 </View>
@@ -594,8 +596,8 @@ export default function CreateCoOwnScreen() {
             <CoOwnIssueStudioStep
               stepNumber={2}
               totalSteps={4}
-              title="Configure units & price"
-              description="Set how many units to split the item into and the price per unit."
+              title={t('create.steps.configure.title')}
+              description={t('create.steps.configure.description')}
             >
               {/* Selected listing context */}
               <View style={[styles.contextCard, { backgroundColor: colors.surface, borderColor: colors.border }]}>
@@ -611,16 +613,16 @@ export default function CreateCoOwnScreen() {
               {/* Total units */}
               <View style={styles.formCard}>
                 <View style={styles.formLabelRow}>
-                  <Text style={[styles.formLabel, { color: colors.textMuted }]}>Total units</Text>
-                  <Text style={[styles.formHint, { color: colors.textMuted }]}>Max {maxIssuanceUnits}</Text>
+                  <Text style={[styles.formLabel, { color: colors.textMuted }]}>{t('create.form.totalUnits')}</Text>
+                  <Text style={[styles.formHint, { color: colors.textMuted }]}>{t('create.form.maxUnits', { max: maxIssuanceUnits })}</Text>
                 </View>
                 <AppInput
                   value={totalUnitsInput}
                   onChangeText={handleTotalUnitsChange}
                   keyboardType="number-pad"
                   placeholder="1"
-                  suffix="units"
-                  accessibilityLabel="Total units"
+                  suffix={t('create.form.unitsSuffix')}
+                  accessibilityLabel={t('create.a11y.totalUnits')}
                 />
                 <View style={styles.unitPresets}>
                   {[5, 10, 20].map((preset) => (
@@ -629,7 +631,7 @@ export default function CreateCoOwnScreen() {
                       style={[styles.unitPreset, { backgroundColor: colors.surfaceAlt, borderColor: colors.border }]}
                       onPress={() => { haptic.selection(); setTotalUnitsInput(String(preset)); }}
                       accessibilityRole="button"
-                      accessibilityLabel={`Set units to ${preset}`}
+                      accessibilityLabel={t('create.a11y.setUnits', { count: preset })}
                       scaleValue={0.97}
                       hapticFeedback="light"
                     >
@@ -643,13 +645,13 @@ export default function CreateCoOwnScreen() {
                   issuance (fromDisplayToGbp). The shared money field carries
                   the reader's currency glyph inside (DEP-048). */}
               <View style={styles.formCard}>
-                <Text style={[styles.formLabel, { color: colors.textMuted }]}>Unit price ({currencyCode})</Text>
+                <Text style={[styles.formLabel, { color: colors.textMuted }]}>{t('create.form.unitPrice', { currency: currencyCode })}</Text>
                 <PriceInput
                   variant="field"
                   value={unitPriceInput}
                   onChangeText={(value) => setUnitPriceInput(sanitizeDecimalInput(value))}
                   placeholder="0.00"
-                  accessibilityLabel="Unit price"
+                  accessibilityLabel={t('create.a11y.unitPrice')}
                 />
               </View>
 
@@ -660,9 +662,9 @@ export default function CreateCoOwnScreen() {
                   optional but shown so the issuer can substantiate
                   trust signals on the asset detail screen. */}
               <View style={styles.formCard}>
-                <Text style={[styles.formLabel, { color: colors.textMuted }]}>Legal vehicle</Text>
+                <Text style={[styles.formLabel, { color: colors.textMuted }]}>{t('create.form.legalVehicle')}</Text>
                 <Text style={[styles.formHint, { color: colors.textMuted, marginBottom: Space.sm }]}>
-                  Required — the legal structure that holds the asset
+                  {t('create.form.legalVehicleHint')}
                 </Text>
                 <View style={styles.vehicleTypeRow}>
                   {(['spv', 'llc', 'trust', 'series_llc', 'none'] as const).map((vt) => (
@@ -677,12 +679,12 @@ export default function CreateCoOwnScreen() {
                       ]}
                       onPress={() => { haptic.selection(); setLegalVehicleType(vt); }}
                       accessibilityRole="button"
-                      accessibilityLabel={`Legal vehicle: ${vt}`}
+                      accessibilityLabel={t('create.a11y.legalVehicle', { type: t(`create.vehicle.${vt}`) })}
                       scaleValue={0.97}
                       hapticFeedback="light"
                     >
                       <Text style={[styles.vehicleTypeText, { color: legalVehicleType === vt ? colors.textPrimary : colors.textSecondary }]}>
-                        {vt === 'spv' ? 'SPV' : vt === 'series_llc' ? 'Series LLC' : vt === 'llc' ? 'LLC' : vt === 'trust' ? 'Trust' : 'None'}
+                        {t(`create.vehicle.${vt}`)}
                       </Text>
                     </AnimatedPressable>
                   ))}
@@ -692,39 +694,39 @@ export default function CreateCoOwnScreen() {
                     <AppInput
                       value={legalVehicleName}
                       onChangeText={setLegalVehicleName}
-                      placeholder="Vehicle name"
-                      accessibilityLabel="Legal vehicle name"
+                      placeholder={t('create.placeholder.vehicleName')}
+                      accessibilityLabel={t('create.a11y.vehicleName')}
                     />
                     <AppInput
                       value={legalVehicleJurisdiction}
                       onChangeText={setLegalVehicleJurisdiction}
-                      placeholder="Jurisdiction (e.g. England, Delaware)"
-                      accessibilityLabel="Legal vehicle jurisdiction"
+                      placeholder={t('create.placeholder.vehicleJurisdiction')}
+                      accessibilityLabel={t('create.a11y.vehicleJurisdiction')}
                     />
                   </>
                 )}
               </View>
 
               <View style={styles.formCard}>
-                <Text style={[styles.formLabel, { color: colors.textMuted }]}>Custodian (optional)</Text>
+                <Text style={[styles.formLabel, { color: colors.textMuted }]}>{t('create.form.custodian')}</Text>
                 <AppInput
                   value={custodianName}
                   onChangeText={setCustodianName}
-                  placeholder="Custodian name"
-                  accessibilityLabel="Custodian name"
+                  placeholder={t('create.placeholder.custodianName')}
+                  accessibilityLabel={t('create.a11y.custodianName')}
                 />
                 <AppInput
                   value={custodianLocation}
                   onChangeText={setCustodianLocation}
-                  placeholder="Storage location"
-                  accessibilityLabel="Custodian location"
+                  placeholder={t('create.placeholder.custodianLocation')}
+                  accessibilityLabel={t('create.a11y.custodianLocation')}
                 />
                 <View style={styles.insuranceRow}>
                   <AnimatedPressable
                     style={[styles.insuranceToggle, { borderColor: custodyInsured ? colors.brand : colors.border }]}
                     onPress={() => { haptic.selection(); setCustodyInsured((v) => !v); }}
                     accessibilityRole="switch"
-                    accessibilityLabel="Toggle custody insurance"
+                    accessibilityLabel={t('create.a11y.toggleCustodyInsurance')}
                     accessibilityState={{ checked: custodyInsured }}
                     scaleValue={0.97}
                     hapticFeedback="light"
@@ -736,56 +738,56 @@ export default function CreateCoOwnScreen() {
                       accessible={false}
                     />
                     <Text style={[styles.insuranceToggleText, { color: custodyInsured ? colors.textPrimary : colors.textSecondary }]}>
-                      Insured
+                      {t('create.form.insured')}
                     </Text>
                   </AnimatedPressable>
                 </View>
                 {custodyInsured && (
                   <>
-                    <AppInput value={custodyInsurer} onChangeText={setCustodyInsurer} placeholder="Insurer name" accessibilityLabel="Custody insurer name" />
-                    <AppInput value={custodyPolicyRef} onChangeText={setCustodyPolicyRef} placeholder="Policy reference" accessibilityLabel="Custody policy reference" />
+                    <AppInput value={custodyInsurer} onChangeText={setCustodyInsurer} placeholder={t('create.placeholder.insurerName')} accessibilityLabel={t('create.a11y.insurerName')} />
+                    <AppInput value={custodyPolicyRef} onChangeText={setCustodyPolicyRef} placeholder={t('create.placeholder.policyRef')} accessibilityLabel={t('create.a11y.policyRef')} />
                     {/* GBP-denominated legal disclosure — persists as
                         `custodyCoverageGbp` verbatim. */}
-                    <PriceInput variant="field" currencyCode="GBP" value={custodyCoverageInput} onChangeText={setCustodyCoverageInput} placeholder="Coverage amount (GBP)" accessibilityLabel="Custody coverage amount in GBP" />
+                    <PriceInput variant="field" currencyCode="GBP" value={custodyCoverageInput} onChangeText={setCustodyCoverageInput} placeholder={t('create.placeholder.coverageGbp')} accessibilityLabel={t('create.a11y.coverageGbp')} />
                   </>
                 )}
               </View>
 
               <View style={styles.formCard}>
-                <Text style={[styles.formLabel, { color: colors.textMuted }]}>Authenticity (optional)</Text>
+                <Text style={[styles.formLabel, { color: colors.textMuted }]}>{t('create.form.authenticity')}</Text>
                 <AppInput
                   value={authenticityMethod}
                   onChangeText={setAuthenticityMethod}
-                  placeholder="Verification method (e.g. third-party appraisal)"
-                  accessibilityLabel="Authenticity verification method"
+                  placeholder={t('create.placeholder.verificationMethod')}
+                  accessibilityLabel={t('create.a11y.verificationMethod')}
                 />
-                <AppInput value={provenance} onChangeText={setProvenance} placeholder="Provenance and ownership history" accessibilityLabel="Asset provenance" multiline />
-                  <AppInput value={issuerJurisdiction} onChangeText={setIssuerJurisdiction} placeholder="Issuer jurisdiction (e.g. England and Wales)" accessibilityLabel="Issuer jurisdiction" />
-                <AppInput value={conditionGrade} onChangeText={setConditionGrade} placeholder="Condition grade" accessibilityLabel="Condition grade" />
+                <AppInput value={provenance} onChangeText={setProvenance} placeholder={t('create.placeholder.provenance')} accessibilityLabel={t('create.a11y.provenance')} multiline />
+                  <AppInput value={issuerJurisdiction} onChangeText={setIssuerJurisdiction} placeholder={t('create.placeholder.issuerJurisdiction')} accessibilityLabel={t('create.a11y.issuerJurisdiction')} />
+                <AppInput value={conditionGrade} onChangeText={setConditionGrade} placeholder={t('create.placeholder.conditionGrade')} accessibilityLabel={t('create.a11y.conditionGrade')} />
                 {/* GBP-denominated — persists as `appraisalValueGbp` verbatim. */}
-                <PriceInput variant="field" currencyCode="GBP" value={appraisalValueInput} onChangeText={setAppraisalValueInput} placeholder="Appraisal value (GBP)" accessibilityLabel="Appraisal value in GBP" />
-                <AppInput value={appraisalValuedAt} onChangeText={setAppraisalValuedAt} placeholder="Appraisal date (YYYY-MM-DD)" accessibilityLabel="Appraisal date" />
-                <AppInput value={appraisalValuer} onChangeText={setAppraisalValuer} placeholder="Appraiser / valuer" accessibilityLabel="Appraisal valuer" />
-                <AnimatedPressable style={[styles.insuranceToggle, { borderColor: buyerProtection ? colors.brand : colors.border }]} onPress={() => setBuyerProtection((v) => !v)} accessibilityRole="switch" accessibilityLabel="Toggle buyer protection" accessibilityState={{ checked: buyerProtection }}>
-                  <Text style={{ color: colors.textPrimary }}>{buyerProtection ? 'Buyer protection disclosed' : 'Buyer protection not offered'}</Text>
+                <PriceInput variant="field" currencyCode="GBP" value={appraisalValueInput} onChangeText={setAppraisalValueInput} placeholder={t('create.placeholder.appraisalValueGbp')} accessibilityLabel={t('create.a11y.appraisalValue')} />
+                <AppInput value={appraisalValuedAt} onChangeText={setAppraisalValuedAt} placeholder={t('create.placeholder.appraisalDate')} accessibilityLabel={t('create.a11y.appraisalDate')} />
+                <AppInput value={appraisalValuer} onChangeText={setAppraisalValuer} placeholder={t('create.placeholder.appraiser')} accessibilityLabel={t('create.a11y.appraiser')} />
+                <AnimatedPressable style={[styles.insuranceToggle, { borderColor: buyerProtection ? colors.brand : colors.border }]} onPress={() => setBuyerProtection((v) => !v)} accessibilityRole="switch" accessibilityLabel={t('create.a11y.toggleBuyerProtection')} accessibilityState={{ checked: buyerProtection }}>
+                  <Text style={{ color: colors.textPrimary }}>{buyerProtection ? t('create.form.buyerProtectionOn') : t('create.form.buyerProtectionOff')}</Text>
                 </AnimatedPressable>
-                {buyerProtection && <AppInput value={buyerProtectionTermsUrl} onChangeText={setBuyerProtectionTermsUrl} placeholder="Buyer protection terms URL" accessibilityLabel="Buyer protection terms URL" />}
+                {buyerProtection && <AppInput value={buyerProtectionTermsUrl} onChangeText={setBuyerProtectionTermsUrl} placeholder={t('create.placeholder.buyerProtectionUrl')} accessibilityLabel={t('create.a11y.buyerProtectionUrl')} />}
               </View>
 
               {/* Estimated value */}
               <View style={[styles.estimateCard, { borderTopColor: colors.border }]}>
-                <Text style={[styles.formLabel, { color: colors.textMuted }]}>Estimated value</Text>
+                <Text style={[styles.formLabel, { color: colors.textMuted }]}>{t('create.form.estimatedValue')}</Text>
                 <View style={styles.estimatedRow}>
                   <View>
                     <Text style={[styles.estimatedValue, { color: colors.textPrimary }]}>
                       {estimatedValue > 0 ? formatFromFiat(estimatedValue, 'GBP', { displayMode: 'fiat' }) : '—'}
                     </Text>
                     <Text style={[styles.estimatedSub, { color: colors.textMuted }]}>
-                      {estimatedValueIze > 0 ? `${formatIzeAmount(estimatedValueIze)} stablecoin` : ''}
+                      {estimatedValueIze > 0 ? `${formatIzeAmount(estimatedValueIze)} ${t('create.form.stablecoinUnit')}` : ''}
                     </Text>
                   </View>
                   <View style={styles.stablePreview}>
-                    <Text style={[styles.stableLabel, { color: colors.textMuted }]}>Stable / unit</Text>
+                    <Text style={[styles.stableLabel, { color: colors.textMuted }]}>{t('create.form.stablePerUnit')}</Text>
                     <Text style={[styles.stableValue, { color: colors.textSecondary }]}>
                       {unitPriceStablePreview > 0 ? formatIzeAmount(unitPriceStablePreview) : '—'}
                     </Text>
@@ -802,56 +804,52 @@ export default function CreateCoOwnScreen() {
             <CoOwnIssueStudioStep
               stepNumber={3}
               totalSteps={4}
-              title="Review & issue"
-              description="Confirm the details below. Once issued, the Co-Own will be available on the marketplace."
+              title={t('create.steps.review.title')}
+              description={t('create.steps.review.description')}
             >
               {/* Asset preview */}
               <View style={[styles.reviewAssetCard, { backgroundColor: colors.surface, borderColor: colors.border }]}>
                 <CachedImage uri={previewImage} style={styles.reviewAssetImage} contentFit="cover" />
                 <View style={styles.reviewAssetInfo}>
                   <Text style={[styles.reviewAssetTitle, { color: colors.textPrimary }]} numberOfLines={2}>
-                    {selectedListing?.title} Split
+                    {selectedListing?.title} {t('create.review.splitSuffix')}
                   </Text>
-                  <Text style={[styles.reviewAssetSub, { color: colors.textSecondary }]}>Co-Own issuance</Text>
+                  <Text style={[styles.reviewAssetSub, { color: colors.textSecondary }]}>{t('create.review.issuance')}</Text>
                 </View>
               </View>
 
               {/* Summary */}
               <View style={[styles.summaryCard, { borderTopColor: colors.border }]}>
-                <Text style={[styles.summaryLabel, { color: colors.textMuted }]}>Issuance summary</Text>
+                <Text style={[styles.summaryLabel, { color: colors.textMuted }]}>{t('create.review.summary')}</Text>
                 <View style={[styles.summaryRow, { borderColor: colors.border }]}>
-                  <Text style={[styles.summaryKey, { color: colors.textSecondary }]}>Listing</Text>
+                  <Text style={[styles.summaryKey, { color: colors.textSecondary }]}>{t('create.review.listing')}</Text>
                   <Text style={[styles.summaryValue, { color: colors.textPrimary }]} numberOfLines={1}>{selectedListing?.title}</Text>
                 </View>
                 <View style={[styles.summaryRow, { borderColor: colors.border }]}>
-                  <Text style={[styles.summaryKey, { color: colors.textSecondary }]} numberOfLines={1}>Total units</Text>
+                  <Text style={[styles.summaryKey, { color: colors.textSecondary }]} numberOfLines={1}>{t('create.review.totalUnits')}</Text>
                   <Text style={[styles.summaryValue, { color: colors.textPrimary }]} numberOfLines={1}>{totalUnitsInput}</Text>
                 </View>
                 <View style={[styles.summaryRow, { borderColor: colors.border }]}>
-                  <Text style={[styles.summaryKey, { color: colors.textSecondary }]} numberOfLines={1}>Unit price</Text>
+                  <Text style={[styles.summaryKey, { color: colors.textSecondary }]} numberOfLines={1}>{t('create.review.unitPrice')}</Text>
                   <Text style={[styles.summaryValue, { color: colors.textPrimary }]} numberOfLines={1}>
                     {Number(unitPriceInput) > 0 ? `${unitPriceInput} ${currencyCode}` : '—'}
                   </Text>
                 </View>
                 <View style={[styles.summaryRow, { borderColor: colors.border }]}>
-                  <Text style={[styles.summaryKey, { color: colors.textSecondary }]} numberOfLines={1}>Settlement</Text>
+                  <Text style={[styles.summaryKey, { color: colors.textSecondary }]} numberOfLines={1}>{t('create.review.settlement')}</Text>
                   {/* Canonical settlement unit — the create payload sends
                       settlementMode: 'ONEZE', never TVUSD. */}
                   <Text style={[styles.summaryValue, { color: colors.textPrimary }]} numberOfLines={1}>1ZE</Text>
                 </View>
                 <View style={[styles.summaryRow, { borderColor: colors.border }]}>
-                  <Text style={[styles.summaryKey, { color: colors.textSecondary }]} numberOfLines={1}>Legal vehicle</Text>
+                  <Text style={[styles.summaryKey, { color: colors.textSecondary }]} numberOfLines={1}>{t('create.review.legalVehicle')}</Text>
                   <Text style={[styles.summaryValue, { color: colors.textPrimary }]} numberOfLines={1}>
-                    {legalVehicleType === 'spv' ? 'SPV'
-                      : legalVehicleType === 'series_llc' ? 'Series LLC'
-                      : legalVehicleType === 'llc' ? 'LLC'
-                      : legalVehicleType === 'trust' ? 'Trust'
-                      : 'None'}
+                    {t(`create.vehicle.${legalVehicleType}`)}
                     {legalVehicleType !== 'none' && legalVehicleName ? ` · ${legalVehicleName}` : ''}
                   </Text>
                 </View>
                 <View style={[styles.totalRow, { borderColor: colors.border }]}>
-                  <Text style={[styles.totalKey, { color: colors.textPrimary }]} numberOfLines={1}>Total value</Text>
+                  <Text style={[styles.totalKey, { color: colors.textPrimary }]} numberOfLines={1}>{t('create.review.totalValue')}</Text>
                   <Text style={[styles.totalValue, { color: colors.textPrimary }]} numberOfLines={1}>
                     {estimatedValue > 0 ? formatFromFiat(estimatedValue, 'GBP', { displayMode: 'fiat' }) : '—'}
                   </Text>
@@ -870,8 +868,8 @@ export default function CreateCoOwnScreen() {
             <CoOwnIssueStudioStep
               stepNumber={4}
               totalSteps={4}
-              title="Seller liability agreement"
-              description="You are personally liable for safeguarding this asset. Read carefully before signing."
+              title={t('create.steps.recourse.title')}
+              description={t('create.steps.recourse.description')}
             >
               {/* Liability summary */}
               <View style={[styles.recourseSummaryCard, { backgroundColor: colors.surface, borderColor: colors.border }]}>
@@ -879,7 +877,7 @@ export default function CreateCoOwnScreen() {
                   <AppIcon name="checkmark-done" size={IconSize.md} color="brand" accessible={false} />
                   <View style={styles.recourseLiabilityBody}>
                     <Text style={[styles.recourseLiabilityLabel, { color: colors.textMuted }]}>
-                      Personal liability
+                      {t('create.recourse.personalLiability')}
                     </Text>
                     <Text style={[styles.recourseLiabilityValue, { color: colors.textPrimary }]}>
                       {estimatedValue > 0
@@ -890,16 +888,16 @@ export default function CreateCoOwnScreen() {
                 </View>
                 <View style={styles.recourseLiabilityBullets}>
                   <Text style={[styles.recourseBulletText, { color: colors.textSecondary }]}>
-                    {'\u2022'} If you fail to safeguard the physical asset in the condition stated
+                    {'\u2022'} {t('create.recourse.bullet1')}
                   </Text>
                   <Text style={[styles.recourseBulletText, { color: colors.textSecondary }]}>
-                    {'\u2022'} If you cannot prove authenticity when requested by a unit holder
+                    {'\u2022'} {t('create.recourse.bullet2')}
                   </Text>
                   <Text style={[styles.recourseBulletText, { color: colors.textSecondary }]}>
-                    {'\u2022'} If you cannot produce the physical item on demand within 14 days
+                    {'\u2022'} {t('create.recourse.bullet3')}
                   </Text>
                   <Text style={[styles.recourseBulletText, { color: colors.textSecondary }]}>
-                    {'\u2192'} You are legally liable to repay the total traded value of this asset
+                    {'\u2192'} {t('create.recourse.bullet4')}
                   </Text>
                 </View>
               </View>
@@ -907,13 +905,13 @@ export default function CreateCoOwnScreen() {
               {/* Obligations list */}
               <View style={styles.recourseObligationsList}>
                 <Text style={[styles.recourseObligationsTitle, { color: colors.textSecondary }]}>
-                  Your obligations
+                  {t('create.recourse.obligationsTitle')}
                 </Text>
                 {([
-                  { icon: 'lock-closed-outline', text: 'Safeguard the physical asset in the condition stated' },
-                  { icon: 'search-outline', text: 'Prove authenticity when requested by a unit holder' },
-                  { icon: 'hand-right-outline', text: 'Produce the physical item on demand within 14 days' },
-                  { icon: 'cash-outline', text: 'Repay the total traded value if you fail any obligation' },
+                  { icon: 'lock-closed-outline', text: t('create.recourse.obligation1') },
+                  { icon: 'search-outline', text: t('create.recourse.obligation2') },
+                  { icon: 'hand-right-outline', text: t('create.recourse.obligation3') },
+                  { icon: 'cash-outline', text: t('create.recourse.obligation4') },
                 ] as Array<{ icon: IoniconsGlyphName; text: string }>).map((ob, i) => (
                   <View key={i} style={[styles.recourseObligationRow, i < 3 && { borderBottomColor: colors.borderSubtle }]}>
                     <AppIcon name={ob.icon} size={IconSize.sm} color="textMuted" accessible={false} />
@@ -934,7 +932,7 @@ export default function CreateCoOwnScreen() {
                 onPress={() => { haptic.selection(); setRecourseAccepted(!recourseAccepted); }}
                 accessibilityRole="checkbox"
                 accessibilityState={{ checked: recourseAccepted }}
-                accessibilityLabel="Accept personal liability agreement"
+                accessibilityLabel={t('create.a11y.acceptLiability')}
               >
                 <View style={[
                   styles.recourseCheckbox,
@@ -948,7 +946,7 @@ export default function CreateCoOwnScreen() {
                   )}
                 </View>
                 <Text style={[styles.recourseAcceptText, { color: colors.textPrimary }]}>
-                  I understand and accept personal liability for this asset
+                  {t('create.recourse.acceptText')}
                 </Text>
               </Pressable>
             </CoOwnIssueStudioStep>
@@ -960,38 +958,38 @@ export default function CreateCoOwnScreen() {
       <CoOwnStickyActionDock>
         {stage === 'review' ? (
           <AppButton
-            title={isSubmitting ? 'Issuing...' : 'Issue Co-Own'}
+            title={isSubmitting ? t('create.actions.issuing') : t('create.actions.issue')}
             icon={<AppIcon name="speedometer-outline" size={IconSize.sm} color="background" accessible={false} />}
             onPress={() => void issueCoOwn()}
             variant="primary"
             size="lg"
             disabled={isSubmitting}
             hapticFeedback="heavy"
-            accessibilityLabel="Issue co-own"
+            accessibilityLabel={t('create.a11y.issue')}
             style={{ flex: 1 }}
           />
         ) : stage === 'recourse' ? (
           <AppButton
-            title={isSubmitting ? 'Signing...' : 'Sign & finish'}
+            title={isSubmitting ? t('create.actions.signing') : t('create.actions.signFinish')}
             icon={<AppIcon name="checkmark-done" size={IconSize.sm} color="background" accessible={false} />}
             onPress={() => void signAndFinish()}
             variant="primary"
             size="lg"
             disabled={isSubmitting || !recourseAccepted}
             hapticFeedback="heavy"
-            accessibilityLabel="Sign recourse agreement and finish"
+            accessibilityLabel={t('create.a11y.signFinish')}
             style={{ flex: 1 }}
           />
         ) : (
           <AppButton
-            title="Next step"
+            title={t('create.actions.next')}
             icon={<AppIcon name="arrow-forward" size={IconSize.compact} color="background" accessible={false} />}
             onPress={handleNext}
             variant="primary"
             size="lg"
             disabled={stage === 'select' ? !canProceedToConfigure : !canProceedToReview}
             hapticFeedback="medium"
-            accessibilityLabel="Continue to next step"
+            accessibilityLabel={t('create.a11y.nextStep')}
             style={{ flex: 1 }}
           />
         )}
@@ -1002,10 +1000,10 @@ export default function CreateCoOwnScreen() {
       <ConfirmationSheet
         visible={leaveConfirmVisible}
         onDismiss={() => setLeaveConfirmVisible(false)}
-        title="Leave without signing?"
-        message="Your Co-Own asset was created but the seller liability agreement isn't signed yet. You can sign it later — the asset can't be traded until then."
-        confirmLabel="Leave"
-        cancelLabel="Keep signing"
+        title={t('create.leaveConfirm.title')}
+        message={t('create.leaveConfirm.message')}
+        confirmLabel={t('create.leaveConfirm.confirm')}
+        cancelLabel={t('create.leaveConfirm.cancel')}
         onConfirm={() => {
           setLeaveConfirmVisible(false);
           navigation.goBack();

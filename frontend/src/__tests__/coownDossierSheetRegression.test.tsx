@@ -124,7 +124,7 @@ vi.mock('../components/BottomSheet', () => ({
 vi.mock('../components/product', () => ({
   FullscreenMediaViewer: () => null,
 }));
-vi.mock('../components/closet/SaveToCollectionModal', () => ({
+vi.mock('../components/ui/SaveToCollectionModal', () => ({
   SaveToCollectionModal: () => null,
 }));
 vi.mock('../components/ShareSheet', () => ({

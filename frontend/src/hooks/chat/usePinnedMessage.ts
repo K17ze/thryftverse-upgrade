@@ -24,11 +24,31 @@ export function usePinnedMessage(
   conversations: Conversation[],
 ): { pinnedMessage: PinnedMessageSummary | null; refresh: () => void } {
   const [pinnedMessage, setPinnedMessage] = useState<PinnedMessageSummary | null>(null);
+  // Request-ordering guard: pin/unpin realtime events can fire overlapping
+  // refetches, and a conversation switch can strand an in-flight fetch for
+  // the previous thread. Only the newest request — for the current
+  // conversation — may write state (object-identity check, same idiom as
+  // syncRequestIdRef in useConversationMessages).
+  const pinnedRequestRef = useRef({ seq: 0, conversationId: '' });
+  // Render-synced conversation id — closes the window between a
+  // conversationId change and the refetch effect firing, so a response for
+  // the previous thread is stale from the first render of the new one.
+  const activeConversationRef = useRef(conversationId);
+  activeConversationRef.current = conversationId;
 
   const loadPinnedMessage = useCallback(async () => {
     if (!isGroup) return;
+    const request = {
+      seq: pinnedRequestRef.current.seq + 1,
+      conversationId,
+    };
+    pinnedRequestRef.current = request;
+    const isLatestRequest = () =>
+      pinnedRequestRef.current === request &&
+      request.conversationId === activeConversationRef.current;
     try {
       const result = await fetchPinnedMessageFromApi(conversationId);
+      if (!isLatestRequest()) return;
       if (result.pinned) {
         const msg = result.pinned.message as Record<string, unknown>;
         const body = typeof msg.body === 'string' ? msg.body : '';

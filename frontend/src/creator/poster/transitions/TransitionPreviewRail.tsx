@@ -21,14 +21,16 @@
  *   - useHaptic `selection` for the tap acknowledgement.
  */
 import React from 'react';
-import { View, StyleSheet, ScrollView, Pressable, Image, Text } from 'react-native';
+import { View, StyleSheet, ScrollView, Image, Text } from 'react-native';
 import type { TransitionPreset } from './TransitionTypes';
-import { evaluateTransition, type TransitionFrameSpec } from './engine/transitionGraph';
+import { evaluateTransition, type TransitionFrameSpec } from '../../../../modules/thryft-media-export/src/transitionGraph';
 import { TransitionStage } from './engine/TransitionStage';
 import { useAppTheme } from '../../../theme/ThemeContext';
 import { useHaptic } from '../../../hooks/useHaptic';
 import { useMotionConfig } from '../../../hooks/useMotionConfig';
 import { Control, Space, Radius, Stroke, FontFamily, FontSize, LetterSpacing } from '../../../theme/designTokens';
+import { AnimatedPressable } from '../../../components/AnimatedPressable';
+import { useAppTranslation } from '../../../i18n/useAppTranslation';
 
 export interface TransitionPreviewRailProps {
   presets: TransitionPreset[];
@@ -117,6 +119,7 @@ export function TransitionPreviewRail({
   toThumbnailUri,
 }: TransitionPreviewRailProps) {
   const { colors } = useAppTheme();
+  const { t } = useAppTranslation('creator');
   const haptic = useHaptic();
   const { isReducedMotion } = useMotionConfig();
 
@@ -144,19 +147,22 @@ export function TransitionPreviewRail({
       showsHorizontalScrollIndicator={false}
       contentContainerStyle={styles.content}
       accessibilityRole="list"
-      accessibilityLabel="Transition presets"
-      accessibilityHint="Swipe horizontally to browse transitions"
+      accessibilityLabel={t('poster.transitions.railA11y')}
+      accessibilityHint={t('poster.transitions.railHint')}
     >
       {presets.map((preset) => {
         const selected = preset.id === effectiveSelectedId;
+        const presetName = t(preset.nameKey);
         return (
-          <Pressable
+          <AnimatedPressable
             key={preset.id}
             onPress={() => handleSelect(preset.id)}
             accessibilityRole="button"
             accessibilityState={{ selected }}
-            accessibilityLabel={`${preset.name} transition${selected ? ', selected' : ''}`}
-            accessibilityHint={`Apply the ${preset.name} transition to this frame boundary`}
+            accessibilityLabel={selected
+              ? t('poster.transitions.itemA11ySelected', { name: presetName })
+              : t('poster.transitions.itemA11y', { name: presetName })}
+            accessibilityHint={t('poster.transitions.itemHint', { name: presetName })}
             style={[
               styles.cell,
               {
@@ -183,9 +189,9 @@ export function TransitionPreviewRail({
               ]}
               numberOfLines={1}
             >
-              {preset.name}
+              {presetName}
             </Text>
-          </Pressable>
+          </AnimatedPressable>
         );
       })}
     </ScrollView>

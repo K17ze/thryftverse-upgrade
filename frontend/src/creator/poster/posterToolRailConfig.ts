@@ -27,11 +27,19 @@ import type {
   ToolDefinition,
   ToolContext,
 } from '../core/toolRegistry';
-import type { CreatorToolRailLane } from '../plugins/CreatorToolPlugin';
+import type { CreatorToolRailLane } from './plugins/CreatorToolPlugin';
 import { TEXT_STYLE_PRESETS } from '../tools/text/textStylePresets';
 import { listingPriceText } from '../../../modules/thryft-media-export/src/stickerCardGeometry';
 import type { ActiveSheet } from './useActiveSheet';
-import type { AssetPickerMode } from '../surfaces/CreatorAssetPicker';
+import type { AssetPickerMode } from '../shared/assetPickerModes';
+import type { useAppTranslation } from '../../i18n/useAppTranslation';
+
+/**
+ * The `t` function returned by `useAppTranslation('creator')`. Rail labels,
+ * accessibility strings and toast copy are resolved at build time inside
+ * the caller's `useMemo`, so a locale change rebuilds the groups fresh.
+ */
+export type PosterToolRailTranslate = ReturnType<typeof useAppTranslation>['t'];
 
 // ── Types ────────────────────────────────────────────────────────────
 
@@ -68,6 +76,8 @@ type BottomSurface = 'tools' | 'timeline' | 'effects' | null;
 export interface BuildPosterToolRailInput {
   /** Haptic engine. */
   haptic: Haptic;
+  /** Resolves `creator` namespace keys for rail labels, a11y and toasts. */
+  t: PosterToolRailTranslate;
   /** Opens a sheet (from useActiveSheet). */
   openSheet: (sheet: Exclude<ActiveSheet, null>) => void;
   /** The currently selected layer (drives context-specific tools). */
@@ -180,6 +190,7 @@ export interface BuildPosterToolRailInput {
  */
 export function buildPosterToolRail({
   haptic,
+  t,
   openSheet,
   selectedLayer,
   updateLayer,
@@ -257,22 +268,22 @@ export function buildPosterToolRail({
   // The function is per-context because availability is resolved
   // against the group's own context.
   const sharedOverflow = (context: ToolContext): ToolDefinition[] => [
-    mk('transitions', 'Transitions', 'swap-horizontal-outline', () => { haptic.light(); openSheet('transitions'); }, 'Transitions', 'Opens the transition picker for the current frame', 'transition'),
-    mk('layers', 'Layers', 'layers-outline', () => { openSheet('layers'); }, 'Layers', 'Opens the layers panel', 'layers'),
-    mk('preview', 'Preview', 'eye-outline', () => { setShowPreview(true); }, 'Preview', 'Previews the story', 'preview'),
+    mk('transitions', t('poster.toolRail.transitions'), 'swap-horizontal-outline', () => { haptic.light(); openSheet('transitions'); }, t('poster.toolRail.transitions'), t('poster.toolRail.transitionsHint'), 'transition'),
+    mk('layers', t('poster.toolRail.layers'), 'layers-outline', () => { openSheet('layers'); }, t('poster.toolRail.layers'), t('poster.toolRail.layersHint'), 'layers'),
+    mk('preview', t('poster.toolRail.preview'), 'eye-outline', () => { setShowPreview(true); }, t('poster.toolRail.preview'), t('poster.toolRail.previewHint'), 'preview'),
     ...pluginItems(context, 'overflow'),
-    mk('templates', 'Templates', 'grid-outline', () => { setShowTemplates(true); }, 'Templates', 'Opens the template browser', 'templates'),
-    mk('moodboard', 'Moodboard', 'albums-outline', () => { onEntryTypeChange('moodboard'); }, 'Moodboard Studio', 'Switch to Moodboard Studio', 'moodboard'),
-    mk('drafts', 'Drafts', 'document-text-outline', () => { navigation.navigate('CreatorDraftList'); }, 'Drafts', 'Opens saved drafts', 'drafts'),
-    mk('settings', 'Settings', 'settings-outline', () => { openSheet('settings'); }, 'Settings', 'Opens composer settings', 'settings'),
+    mk('templates', t('poster.toolRail.templates'), 'grid-outline', () => { setShowTemplates(true); }, t('poster.toolRail.templates'), t('poster.toolRail.templatesHint'), 'templates'),
+    mk('moodboard', t('poster.toolRail.moodboard'), 'albums-outline', () => { onEntryTypeChange('moodboard'); }, t('poster.toolRail.moodboardStudioA11y'), t('poster.toolRail.moodboardHint'), 'moodboard'),
+    mk('drafts', t('poster.toolRail.drafts'), 'document-text-outline', () => { navigation.navigate('CreatorDraftList'); }, t('poster.toolRail.drafts'), t('poster.toolRail.draftsHint'), 'drafts'),
+    mk('settings', t('poster.toolRail.settings'), 'settings-outline', () => { openSheet('settings'); }, t('poster.toolRail.settings'), t('poster.toolRail.settingsHint'), 'settings'),
   ];
 
   const addFrameOverflow: ToolDefinition[] = pageCount < 10
-    ? [mk('add-frame', 'Add Frame', 'add-circle-outline', handleAddFrame, 'Add frame', 'Adds a new frame', 'add-frame')]
+    ? [mk('add-frame', t('poster.toolRail.addFrame'), 'add-circle-outline', handleAddFrame, t('poster.toolRail.addFrameA11y'), t('poster.toolRail.addFrameHint'), 'add-frame')]
     : [];
 
   const productOverflow: ToolDefinition[] = [
-    mk('product', 'Listing', 'pricetag-outline', handleAddProduct, 'Add listing', 'Opens the listing picker', 'product-tag', undefined, 'stickerProduct'),
+    mk('product', t('poster.toolRail.listing'), 'pricetag-outline', handleAddProduct, t('poster.toolRail.addListingA11y'), t('poster.toolRail.listingHint'), 'product-tag', undefined, 'stickerProduct'),
   ];
 
   // ── poster-photo-default: Text, Stickers, Draw, Product ──
@@ -295,17 +306,17 @@ export function buildPosterToolRail({
   const photoDefault: ToolGroup = {
     context: 'poster-photo-default',
     primary: [
-      mk('text', 'Text', 'text', handleAddText, 'Add text', 'Opens the text picker', 'text', undefined, 'stickerText'),
-      mk('stickers', 'Stickers', 'happy-outline', handleAddStickers, 'Add stickers', 'Opens the sticker picker', 'sticker'),
-      mk('draw', 'Draw', 'brush-outline', handleDraw, 'Draw', 'Opens the drawing tool', 'drawing', undefined, 'layerDraw'),
+      mk('text', t('poster.toolRail.text'), 'text', handleAddText, t('poster.toolRail.addTextA11y'), t('poster.toolRail.textPickerHint'), 'text', undefined, 'stickerText'),
+      mk('stickers', t('poster.toolRail.stickers'), 'happy-outline', handleAddStickers, t('poster.toolRail.addStickersA11y'), t('poster.toolRail.stickerPickerHint'), 'sticker'),
+      mk('draw', t('poster.toolRail.draw'), 'brush-outline', handleDraw, t('poster.toolRail.draw'), t('poster.toolRail.drawHint'), 'drawing', undefined, 'layerDraw'),
       ...productOverflow,
     ],
     overflow: [
-      mk('effects', 'Effects', 'color-filter-outline', handleAddEffects, 'Effects', 'Opens effects for the background photo', 'filter', undefined, 'imageFilter'),
-      mk('gif', 'GIF', 'film-outline', () => setPickerMode('gif'), 'Add GIF', 'Opens the GIF picker', 'gif', undefined, 'layerGif'),
-      mk('music', 'Music', 'musical-notes-outline', () => setPickerMode('music'), 'Add music', 'Opens the music picker', 'music', undefined, 'stickerMusic'),
-      mk('shape', 'Shape', 'shapes-outline', () => setPickerMode('shape'), 'Add shape', 'Opens the shape picker', 'shape', undefined, 'layerDecorative'),
-      mk('timeline', 'Timeline', 'film-outline', handleTimelineToggle, 'Timeline', 'Expands the timeline for editing clip timing and overlays', 'timeline', bottomSurface === 'timeline'),
+      mk('effects', t('poster.toolRail.effects'), 'color-filter-outline', handleAddEffects, t('poster.toolRail.effects'), t('poster.toolRail.effectsPhotoHint'), 'filter', undefined, 'imageFilter'),
+      mk('gif', t('poster.toolRail.gif'), 'film-outline', () => setPickerMode('gif'), t('poster.toolRail.addGifA11y'), t('poster.toolRail.gifPickerHint'), 'gif', undefined, 'layerGif'),
+      mk('music', t('poster.toolRail.music'), 'musical-notes-outline', () => setPickerMode('music'), t('poster.toolRail.addMusicA11y'), t('poster.toolRail.musicPickerHint'), 'music', undefined, 'stickerMusic'),
+      mk('shape', t('poster.toolRail.shape'), 'shapes-outline', () => setPickerMode('shape'), t('poster.toolRail.addShapeA11y'), t('poster.toolRail.shapePickerHint'), 'shape', undefined, 'layerDecorative'),
+      mk('timeline', t('poster.toolRail.timeline'), 'film-outline', handleTimelineToggle, t('poster.toolRail.timeline'), t('poster.toolRail.timelineExpandHint'), 'timeline', bottomSurface === 'timeline'),
       ...addFrameOverflow,
       ...sharedOverflow('poster-photo-default'),
     ],
@@ -318,16 +329,16 @@ export function buildPosterToolRail({
   const videoDefault: ToolGroup = {
     context: 'poster-video-default',
     primary: [
-      mk('text', 'Text', 'text', handleAddText, 'Add text', 'Opens the text picker', 'text', undefined, 'stickerText'),
-      mk('stickers', 'Stickers', 'happy-outline', handleAddStickers, 'Add stickers', 'Opens the sticker picker', 'sticker'),
-      mk('timeline', 'Timeline', 'film-outline', handleTimelineToggle, 'Timeline', 'Toggles the video timeline', 'timeline', bottomSurface === 'timeline'),
+      mk('text', t('poster.toolRail.text'), 'text', handleAddText, t('poster.toolRail.addTextA11y'), t('poster.toolRail.textPickerHint'), 'text', undefined, 'stickerText'),
+      mk('stickers', t('poster.toolRail.stickers'), 'happy-outline', handleAddStickers, t('poster.toolRail.addStickersA11y'), t('poster.toolRail.stickerPickerHint'), 'sticker'),
+      mk('timeline', t('poster.toolRail.timeline'), 'film-outline', handleTimelineToggle, t('poster.toolRail.timeline'), t('poster.toolRail.timelineToggleHint'), 'timeline', bottomSurface === 'timeline'),
       ...productOverflow,
     ],
     overflow: [
-      mk('draw', 'Draw', 'brush-outline', handleDraw, 'Draw', 'Opens the drawing tool', 'drawing', undefined, 'layerDraw'),
-      mk('gif', 'GIF', 'film-outline', () => setPickerMode('gif'), 'Add GIF', 'Opens the GIF picker', 'gif', undefined, 'layerGif'),
-      mk('music', 'Music', 'musical-notes-outline', () => setPickerMode('music'), 'Add music', 'Opens the music picker', 'music', undefined, 'stickerMusic'),
-      mk('shape', 'Shape', 'shapes-outline', () => setPickerMode('shape'), 'Add shape', 'Opens the shape picker', 'shape', undefined, 'layerDecorative'),
+      mk('draw', t('poster.toolRail.draw'), 'brush-outline', handleDraw, t('poster.toolRail.draw'), t('poster.toolRail.drawHint'), 'drawing', undefined, 'layerDraw'),
+      mk('gif', t('poster.toolRail.gif'), 'film-outline', () => setPickerMode('gif'), t('poster.toolRail.addGifA11y'), t('poster.toolRail.gifPickerHint'), 'gif', undefined, 'layerGif'),
+      mk('music', t('poster.toolRail.music'), 'musical-notes-outline', () => setPickerMode('music'), t('poster.toolRail.addMusicA11y'), t('poster.toolRail.musicPickerHint'), 'music', undefined, 'stickerMusic'),
+      mk('shape', t('poster.toolRail.shape'), 'shapes-outline', () => setPickerMode('shape'), t('poster.toolRail.addShapeA11y'), t('poster.toolRail.shapePickerHint'), 'shape', undefined, 'layerDecorative'),
       ...addFrameOverflow,
       ...sharedOverflow('poster-video-default'),
     ],
@@ -340,17 +351,17 @@ export function buildPosterToolRail({
   const multiSelect: ToolGroup = {
     context: 'poster-multi-select',
     primary: [
-      mk('multi-front', 'Front', 'arrow-up', handleMultiFront, 'Bring to front', 'Brings all selected layers to the front', 'bring-forward'),
-      mk('multi-back', 'Back', 'arrow-down', handleMultiBack, 'Send to back', 'Sends all selected layers to the back', 'bring-back'),
-      mk('multi-delete', 'Delete', 'trash-outline', handleMultiDelete, 'Delete', 'Deletes all selected layers', 'delete'),
+      mk('multi-front', t('poster.toolRail.front'), 'arrow-up', handleMultiFront, t('poster.toolRail.bringToFrontA11y'), t('poster.toolRail.bringToFrontHint'), 'bring-forward'),
+      mk('multi-back', t('poster.toolRail.back'), 'arrow-down', handleMultiBack, t('poster.toolRail.sendToBackA11y'), t('poster.toolRail.sendToBackHint'), 'bring-back'),
+      mk('multi-delete', t('poster.toolRail.delete'), 'trash-outline', handleMultiDelete, t('poster.toolRail.delete'), t('poster.toolRail.deleteSelectedHint'), 'delete'),
     ],
     overflow: [
-      mk('multi-align-center', 'Center horizontally', 'swap-horizontal-outline', () => handleMultiAlign('center'), 'Center horizontally', 'Aligns selected layers to the horizontal center of the selection', 'align-h-center'),
-      mk('multi-align-middle', 'Center vertically', 'swap-vertical-outline', () => handleMultiAlign('middle'), 'Center vertically', 'Aligns selected layers to the vertical center of the selection', 'align-v-center'),
+      mk('multi-align-center', t('poster.toolRail.centerHorizontally'), 'swap-horizontal-outline', () => handleMultiAlign('center'), t('poster.toolRail.centerHorizontally'), t('poster.toolRail.centerHorizontallyHint'), 'align-h-center'),
+      mk('multi-align-middle', t('poster.toolRail.centerVertically'), 'swap-vertical-outline', () => handleMultiAlign('middle'), t('poster.toolRail.centerVertically'), t('poster.toolRail.centerVerticallyHint'), 'align-v-center'),
       // Distribution needs three layers; with two it would be a silent no-op.
       ...(handleMultiDistribute && selectedLayerIds.length >= 3 ? [
-        mk('multi-distribute-h', 'Space evenly across', 'reorder-four-outline', () => handleMultiDistribute('horizontal'), 'Space evenly across', 'Gives the selected layers equal horizontal gaps', 'distribute-h'),
-        mk('multi-distribute-v', 'Space evenly down', 'reorder-three-outline', () => handleMultiDistribute('vertical'), 'Space evenly down', 'Gives the selected layers equal vertical gaps', 'distribute-v'),
+        mk('multi-distribute-h', t('poster.toolRail.spaceEvenlyAcross'), 'reorder-four-outline', () => handleMultiDistribute('horizontal'), t('poster.toolRail.spaceEvenlyAcross'), t('poster.toolRail.spaceEvenlyAcrossHint'), 'distribute-h'),
+        mk('multi-distribute-v', t('poster.toolRail.spaceEvenlyDown'), 'reorder-three-outline', () => handleMultiDistribute('vertical'), t('poster.toolRail.spaceEvenlyDown'), t('poster.toolRail.spaceEvenlyDownHint'), 'distribute-v'),
       ] : []),
     ],
   };
@@ -362,53 +373,53 @@ export function buildPosterToolRail({
   // tools (cutout, animation, speed curve, reverse, freeze frame,
   // audio fade) remain in overflow grouped under Edit.
   const isVideoMedia = selectedLayer?.type === 'media' && selectedLayer.payload.mediaType === 'video';
-  const editClipTool = mk('edit-clip', 'Edit Clip', 'film-outline', () => {
+  const editClipTool = mk('edit-clip', t('poster.toolRail.editClip'), 'film-outline', () => {
     if (!selectedLayer) return;
     haptic.light();
     setSelectedClipId(selectedLayer.id);
     setUserRequestedTimeline(true);
     setBottomSurface('timeline');
-  }, 'Edit clip', 'Expands the timeline to trim and adjust the video clip', 'timeline');
+  }, t('poster.toolRail.editClipA11y'), t('poster.toolRail.editClipHint'), 'timeline');
   const mediaSelected: ToolGroup = {
     context: 'poster-media-selected',
     primary: isVideoMedia
       ? [
-          mk('replace', 'Replace', 'swap-horizontal-outline', () => { if (selectedLayer) handleEditLayer(selectedLayer); }, 'Replace video', 'Replaces the selected video', 'replace'),
+          mk('replace', t('poster.toolRail.replace'), 'swap-horizontal-outline', () => { if (selectedLayer) handleEditLayer(selectedLayer); }, t('poster.toolRail.replaceVideoA11y'), t('poster.toolRail.replaceVideoHint'), 'replace'),
           editClipTool,
-          mk('duplicate', 'Duplicate', 'duplicate-outline', () => { if (selectedLayer) handleDuplicateLayer(selectedLayer.id); }, 'Duplicate clip', 'Duplicates the selected video clip', 'duplicate'),
-          mk('delete', 'Delete', 'trash-outline', () => { if (selectedLayer) handleDeleteLayer(selectedLayer.id); }, 'Delete clip', 'Deletes the selected video clip', 'delete'),
+          mk('duplicate', t('poster.toolRail.duplicate'), 'duplicate-outline', () => { if (selectedLayer) handleDuplicateLayer(selectedLayer.id); }, t('poster.toolRail.duplicateClipA11y'), t('poster.toolRail.duplicateClipHint'), 'duplicate'),
+          mk('delete', t('poster.toolRail.delete'), 'trash-outline', () => { if (selectedLayer) handleDeleteLayer(selectedLayer.id); }, t('poster.toolRail.deleteClipA11y'), t('poster.toolRail.deleteClipHint'), 'delete'),
         ]
       : [
-          mk('replace', 'Replace', 'swap-horizontal-outline', () => { if (selectedLayer) handleEditLayer(selectedLayer); }, 'Replace photo', 'Replaces the selected photo', 'replace'),
-          mk('crop', 'Crop', 'crop-outline', handleCropAction, 'Crop', 'Opens the pixel crop editor', 'crop'),
-          mk('adjust', 'Adjust', 'options-outline', handleAdjustAction, 'Adjust', 'Opens exposure and color controls', 'adjust'),
-          mk('effects', 'Effects', 'color-filter-outline', handleAddEffects, 'Effects', 'Opens photo effects and filters', 'filter'),
+          mk('replace', t('poster.toolRail.replace'), 'swap-horizontal-outline', () => { if (selectedLayer) handleEditLayer(selectedLayer); }, t('poster.toolRail.replacePhotoA11y'), t('poster.toolRail.replacePhotoHint'), 'replace'),
+          mk('crop', t('poster.toolRail.crop'), 'crop-outline', handleCropAction, t('poster.toolRail.crop'), t('poster.toolRail.cropHint'), 'crop'),
+          mk('adjust', t('poster.toolRail.adjust'), 'options-outline', handleAdjustAction, t('poster.toolRail.adjust'), t('poster.toolRail.adjustHint'), 'adjust'),
+          mk('effects', t('poster.toolRail.effects'), 'color-filter-outline', handleAddEffects, t('poster.toolRail.effects'), t('poster.toolRail.effectsFilterHint'), 'filter'),
         ],
     overflow: [
       // Motion — the animated transform overlay (handheld / ken-burns /
       // zoom bursts…) shared by photos and clips: it previews on the
       // canvas through the same evaluator the exporter samples.
-      mk('motion', 'Motion', 'pulse-outline', () => { haptic.light(); openSheet('motion'); }, 'Motion', 'Opens the motion effect picker for this media', 'keyframe'),
+      mk('motion', t('poster.toolRail.motion'), 'pulse-outline', () => { haptic.light(); openSheet('motion'); }, t('poster.toolRail.motion'), t('poster.toolRail.motionHint'), 'keyframe'),
       ...(!isVideoMedia ? [
-        mk('auto', 'Auto', 'bulb-outline', handleAutoAdjust, 'Auto', 'Applies one-tap color correction', 'enhance'),
-        ...(cutoutSupported ? [mk('cutout', 'Cutout', 'cut-outline', handleCutoutAction, 'Cutout', 'Paint a mask to keep or remove parts of the photo', 'cutout')] : []),
-        mk('animation', 'Animation', 'analytics-outline', () => { haptic.light(); openSheet('keyframes'); }, 'Animation', 'Opens the keyframe editor for the selected layer', 'keyframe'),
+        mk('auto', t('poster.toolRail.auto'), 'bulb-outline', handleAutoAdjust, t('poster.toolRail.auto'), t('poster.toolRail.autoHint'), 'enhance'),
+        ...(cutoutSupported ? [mk('cutout', t('poster.toolRail.cutout'), 'cut-outline', handleCutoutAction, t('poster.toolRail.cutout'), t('poster.toolRail.cutoutHint'), 'cutout')] : []),
+        mk('animation', t('poster.toolRail.animation'), 'analytics-outline', () => { haptic.light(); openSheet('keyframes'); }, t('poster.toolRail.animation'), t('poster.toolRail.animationHint'), 'keyframe'),
       ] : [
         // ── Video-specific advanced tools (time context) ──
         // Per report §7.4: Split, Trim, Speed, Volume appear only when
         // a video clip is selected (via Edit Clip → timeline toolbar).
         // These advanced tools extend that set — they are grouped under
         // Edit in the overflow, not flat-dumped.
-        mk('speed-curve', 'Speed Curve', 'analytics-outline', () => { haptic.light(); openSheet('speedCurve'); }, 'Speed curve', 'Opens the variable speed ramping editor', 'speed-curve'),
-        mk('reverse', 'Reverse', 'play-skip-back-outline', () => { haptic.light(); openSheet('reverse'); }, 'Reverse', 'Reverses the video clip playback', 'reverse'),
-        mk('freeze-frame', 'Freeze Frame', 'pause-outline', () => { haptic.light(); openSheet('freezeFrame'); }, 'Freeze frame', 'Adds a freeze frame at a specific point', 'freeze-frame'),
-        mk('audio-fade', 'Audio Fade', 'volume-mute-outline', () => { haptic.light(); openSheet('audioFade'); }, 'Audio fade', 'Sets audio fade in and out durations', 'waveform'),
+        mk('speed-curve', t('poster.toolRail.speedCurve'), 'analytics-outline', () => { haptic.light(); openSheet('speedCurve'); }, t('poster.toolRail.speedCurve'), t('poster.toolRail.speedCurveHint'), 'speed-curve'),
+        mk('reverse', t('poster.toolRail.reverse'), 'play-skip-back-outline', () => { haptic.light(); openSheet('reverse'); }, t('poster.toolRail.reverse'), t('poster.toolRail.reverseHint'), 'reverse'),
+        mk('freeze-frame', t('poster.toolRail.freezeFrame'), 'pause-outline', () => { haptic.light(); openSheet('freezeFrame'); }, t('poster.toolRail.freezeFrame'), t('poster.toolRail.freezeFrameHint'), 'freeze-frame'),
+        mk('audio-fade', t('poster.toolRail.audioFade'), 'volume-mute-outline', () => { haptic.light(); openSheet('audioFade'); }, t('poster.toolRail.audioFade'), t('poster.toolRail.audioFadeHint'), 'waveform'),
       ]),
-      mk('front', 'Front', 'arrow-up', () => { if (selectedLayer) handleReorderLayer(selectedLayer.id, 'forward'); }, 'Bring forward', 'Brings the layer forward', 'bring-forward'),
-      mk('back', 'Back', 'arrow-down', () => { if (selectedLayer) handleReorderLayer(selectedLayer.id, 'backward'); }, 'Send backward', 'Sends the layer backward', 'bring-back'),
+      mk('front', t('poster.toolRail.front'), 'arrow-up', () => { if (selectedLayer) handleReorderLayer(selectedLayer.id, 'forward'); }, t('poster.toolRail.bringForwardA11y'), t('poster.toolRail.bringForwardHint'), 'bring-forward'),
+      mk('back', t('poster.toolRail.back'), 'arrow-down', () => { if (selectedLayer) handleReorderLayer(selectedLayer.id, 'backward'); }, t('poster.toolRail.sendBackwardA11y'), t('poster.toolRail.sendBackwardHint'), 'bring-back'),
       ...(!isVideoMedia ? [
-        mk('duplicate', 'Duplicate', 'duplicate-outline', () => { if (selectedLayer) handleDuplicateLayer(selectedLayer.id); }, 'Duplicate', 'Duplicates the layer', 'duplicate'),
-        mk('delete', 'Delete', 'trash-outline', () => { if (selectedLayer) handleDeleteLayer(selectedLayer.id); }, 'Delete', 'Deletes the layer', 'delete'),
+        mk('duplicate', t('poster.toolRail.duplicate'), 'duplicate-outline', () => { if (selectedLayer) handleDuplicateLayer(selectedLayer.id); }, t('poster.toolRail.duplicate'), t('poster.toolRail.duplicateHint'), 'duplicate'),
+        mk('delete', t('poster.toolRail.delete'), 'trash-outline', () => { if (selectedLayer) handleDeleteLayer(selectedLayer.id); }, t('poster.toolRail.delete'), t('poster.toolRail.deleteHint'), 'delete'),
       ] : []),
       ...sharedOverflow('poster-media-selected'),
     ],
@@ -428,8 +439,8 @@ export function buildPosterToolRail({
   const textSelected: ToolGroup = {
     context: 'poster-text-selected',
     primary: [
-      mk('edit', 'Edit', 'create-outline', () => { if (selectedLayer) handleEditLayer(selectedLayer); }, 'Edit text', 'Opens the inline text editor', 'edit'),
-      mk('font', 'Font', 'text-outline', () => {
+      mk('edit', t('poster.toolRail.edit'), 'create-outline', () => { if (selectedLayer) handleEditLayer(selectedLayer); }, t('poster.toolRail.editTextA11y'), t('poster.toolRail.editTextHint'), 'edit'),
+      mk('font', t('poster.toolRail.font'), 'text-outline', () => {
         if (!selectedLayer || selectedLayer.type !== 'text') return;
         haptic.light();
         // Cycle through font presets (matches InlineTextToolbar behavior)
@@ -438,14 +449,14 @@ export function buildPosterToolRail({
         updateLayer(selectedLayer.id, {
           type: 'text',
           payload: { ...selectedLayer.payload, textStyle: nextPreset.id as typeof selectedLayer.payload.textStyle },
-        }, 'Change font style');
-      }, 'Font', 'Cycles through font styles', 'text'),
-      mk('color', 'Color', 'color-palette-outline', () => {
+        }, t('composer.history.changeFontStyle'));
+      }, t('poster.toolRail.font'), t('poster.toolRail.fontHint'), 'text'),
+      mk('color', t('poster.toolRail.color'), 'color-palette-outline', () => {
         if (!selectedLayer || selectedLayer.type !== 'text') return;
         haptic.light();
         setShowTextColorPicker(true);
-      }, 'Color', 'Opens the color picker', 'palette'),
-      mk('align', 'Align', 'text', () => {
+      }, t('poster.toolRail.color'), t('poster.toolRail.colorHint'), 'palette'),
+      mk('align', t('poster.toolRail.align'), 'text', () => {
         if (!selectedLayer || selectedLayer.type !== 'text') return;
         haptic.light();
         const current = selectedLayer.payload.alignment ?? 'center';
@@ -453,14 +464,14 @@ export function buildPosterToolRail({
         updateLayer(selectedLayer.id, {
           type: 'text',
           payload: { ...selectedLayer.payload, alignment: next },
-        }, 'Change alignment');
-      }, 'Align', 'Cycles text alignment', alignGlyph),
+        }, t('composer.history.changeAlignment'));
+      }, t('poster.toolRail.align'), t('poster.toolRail.alignHint'), alignGlyph),
     ],
     overflow: [
-      mk('front', 'Front', 'arrow-up', () => { if (selectedLayer) handleReorderLayer(selectedLayer.id, 'forward'); }, 'Bring forward', 'Brings the layer forward', 'bring-forward'),
-      mk('back', 'Back', 'arrow-down', () => { if (selectedLayer) handleReorderLayer(selectedLayer.id, 'backward'); }, 'Send backward', 'Sends the layer backward', 'bring-back'),
-      mk('duplicate', 'Duplicate', 'duplicate-outline', () => { if (selectedLayer) handleDuplicateLayer(selectedLayer.id); }, 'Duplicate', 'Duplicates the layer', 'duplicate'),
-      mk('delete', 'Delete', 'trash-outline', () => { if (selectedLayer) handleDeleteLayer(selectedLayer.id); }, 'Delete', 'Deletes the layer', 'delete'),
+      mk('front', t('poster.toolRail.front'), 'arrow-up', () => { if (selectedLayer) handleReorderLayer(selectedLayer.id, 'forward'); }, t('poster.toolRail.bringForwardA11y'), t('poster.toolRail.bringForwardHint'), 'bring-forward'),
+      mk('back', t('poster.toolRail.back'), 'arrow-down', () => { if (selectedLayer) handleReorderLayer(selectedLayer.id, 'backward'); }, t('poster.toolRail.sendBackwardA11y'), t('poster.toolRail.sendBackwardHint'), 'bring-back'),
+      mk('duplicate', t('poster.toolRail.duplicate'), 'duplicate-outline', () => { if (selectedLayer) handleDuplicateLayer(selectedLayer.id); }, t('poster.toolRail.duplicate'), t('poster.toolRail.duplicateHint'), 'duplicate'),
+      mk('delete', t('poster.toolRail.delete'), 'trash-outline', () => { if (selectedLayer) handleDeleteLayer(selectedLayer.id); }, t('poster.toolRail.delete'), t('poster.toolRail.deleteHint'), 'delete'),
       ...sharedOverflow('poster-text-selected'),
     ],
   };
@@ -472,23 +483,23 @@ export function buildPosterToolRail({
       // Edit only exists when the layer type has a dedicated editor —
       // decorative/gif/music/adjustment layers get Replace + ordering only.
       ...(selectedLayer && LAYER_TYPE_TO_PICKER_MODE[selectedLayer.type]
-        ? [mk('edit', 'Edit', 'create-outline', () => { handleEditLayer(selectedLayer); }, 'Edit sticker', 'Edits the selected sticker', 'edit')]
+        ? [mk('edit', t('poster.toolRail.edit'), 'create-outline', () => { handleEditLayer(selectedLayer); }, t('poster.toolRail.editStickerA11y'), t('poster.toolRail.editStickerHint'), 'edit')]
         : []),
       // Replace must mark the selected layer as the picker's edit target
       // (the same editingLayer path handleEditLayer uses) — picker mode
       // alone leaves editingLayer null, so the picked sticker would
       // append a second layer instead of swapping onto this one.
-      mk('replace', 'Replace', 'swap-horizontal-outline', () => {
+      mk('replace', t('poster.toolRail.replace'), 'swap-horizontal-outline', () => {
         if (!selectedLayer) return;
         setEditingLayer(selectedLayer);
         setPickerMode('stickers');
-      }, 'Replace sticker', 'Replaces the selected sticker', 'replace'),
+      }, t('poster.toolRail.replaceStickerA11y'), t('poster.toolRail.replaceStickerHint'), 'replace'),
     ],
     overflow: [
-      mk('front', 'Front', 'arrow-up', () => { if (selectedLayer) handleReorderLayer(selectedLayer.id, 'forward'); }, 'Bring forward', 'Brings the layer forward', 'bring-forward'),
-      mk('back', 'Back', 'arrow-down', () => { if (selectedLayer) handleReorderLayer(selectedLayer.id, 'backward'); }, 'Send backward', 'Sends the layer backward', 'bring-back'),
-      mk('duplicate', 'Duplicate', 'duplicate-outline', () => { if (selectedLayer) handleDuplicateLayer(selectedLayer.id); }, 'Duplicate', 'Duplicates the layer', 'duplicate'),
-      mk('delete', 'Delete', 'trash-outline', () => { if (selectedLayer) handleDeleteLayer(selectedLayer.id); }, 'Delete', 'Deletes the layer', 'delete'),
+      mk('front', t('poster.toolRail.front'), 'arrow-up', () => { if (selectedLayer) handleReorderLayer(selectedLayer.id, 'forward'); }, t('poster.toolRail.bringForwardA11y'), t('poster.toolRail.bringForwardHint'), 'bring-forward'),
+      mk('back', t('poster.toolRail.back'), 'arrow-down', () => { if (selectedLayer) handleReorderLayer(selectedLayer.id, 'backward'); }, t('poster.toolRail.sendBackwardA11y'), t('poster.toolRail.sendBackwardHint'), 'bring-back'),
+      mk('duplicate', t('poster.toolRail.duplicate'), 'duplicate-outline', () => { if (selectedLayer) handleDuplicateLayer(selectedLayer.id); }, t('poster.toolRail.duplicate'), t('poster.toolRail.duplicateHint'), 'duplicate'),
+      mk('delete', t('poster.toolRail.delete'), 'trash-outline', () => { if (selectedLayer) handleDeleteLayer(selectedLayer.id); }, t('poster.toolRail.delete'), t('poster.toolRail.deleteHint'), 'delete'),
       ...sharedOverflow('poster-sticker-selected'),
     ],
   };
@@ -497,7 +508,7 @@ export function buildPosterToolRail({
   const productSelected: ToolGroup = {
     context: 'poster-product-selected',
     primary: [
-      mk('item', 'Item', 'bag-handle-outline', () => { if (selectedLayer) handleEditLayer(selectedLayer); }, 'Edit item', 'Links a different listing', 'product-tag'),
+      mk('item', t('poster.toolRail.item'), 'bag-handle-outline', () => { if (selectedLayer) handleEditLayer(selectedLayer); }, t('poster.toolRail.editItemA11y'), t('poster.toolRail.editItemHint'), 'product-tag'),
       // The price this action reads out is the price the sticker the author just placed shows, so it
       // goes through the one rule money has in this product (`stickerCardGeometry.ts`'s
       // `listingPriceText`): the currency the amount is stored in, pence only when the amount carries
@@ -505,7 +516,7 @@ export function buildPosterToolRail({
       // the amount fixed to two decimals, this action said `£85.00` and `£1234.75` while the sticker
       // beside it said `£85` and `£1,234.75`. The glyph is a price tag rather than a dollar sign for the
       // same reason: the action has no authority to name a currency the document does not.
-      mk('price', 'Price', 'pricetag-outline', () => {
+      mk('price', t('poster.toolRail.price'), 'pricetag-outline', () => {
         if (!selectedLayer || selectedLayer.type !== 'product') return;
         haptic.light();
         const amount = selectedLayer.payload.snapshotPriceGbp;
@@ -513,15 +524,15 @@ export function buildPosterToolRail({
         if (priceText !== '') {
           show(priceText);
         } else {
-          show('No price set');
+          show(t('poster.toolRail.noPriceSet'));
         }
-      }, 'Price', 'Shows the linked listing price'),
+      }, t('poster.toolRail.price'), t('poster.toolRail.priceHint')),
     ],
     overflow: [
-      mk('front', 'Front', 'arrow-up', () => { if (selectedLayer) handleReorderLayer(selectedLayer.id, 'forward'); }, 'Bring forward', 'Brings the layer forward', 'bring-forward'),
-      mk('back', 'Back', 'arrow-down', () => { if (selectedLayer) handleReorderLayer(selectedLayer.id, 'backward'); }, 'Send backward', 'Sends the layer backward', 'bring-back'),
-      mk('duplicate', 'Duplicate', 'duplicate-outline', () => { if (selectedLayer) handleDuplicateLayer(selectedLayer.id); }, 'Duplicate', 'Duplicates the layer', 'duplicate'),
-      mk('delete', 'Delete', 'trash-outline', () => { if (selectedLayer) handleDeleteLayer(selectedLayer.id); }, 'Delete', 'Deletes the layer', 'delete'),
+      mk('front', t('poster.toolRail.front'), 'arrow-up', () => { if (selectedLayer) handleReorderLayer(selectedLayer.id, 'forward'); }, t('poster.toolRail.bringForwardA11y'), t('poster.toolRail.bringForwardHint'), 'bring-forward'),
+      mk('back', t('poster.toolRail.back'), 'arrow-down', () => { if (selectedLayer) handleReorderLayer(selectedLayer.id, 'backward'); }, t('poster.toolRail.sendBackwardA11y'), t('poster.toolRail.sendBackwardHint'), 'bring-back'),
+      mk('duplicate', t('poster.toolRail.duplicate'), 'duplicate-outline', () => { if (selectedLayer) handleDuplicateLayer(selectedLayer.id); }, t('poster.toolRail.duplicate'), t('poster.toolRail.duplicateHint'), 'duplicate'),
+      mk('delete', t('poster.toolRail.delete'), 'trash-outline', () => { if (selectedLayer) handleDeleteLayer(selectedLayer.id); }, t('poster.toolRail.delete'), t('poster.toolRail.deleteHint'), 'delete'),
       ...sharedOverflow('poster-product-selected'),
     ],
   };

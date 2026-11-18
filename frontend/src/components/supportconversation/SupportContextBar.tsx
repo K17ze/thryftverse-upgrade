@@ -27,6 +27,8 @@ export function SupportContextBar({ context }: SupportContextBarProps) {
         name={context.icon as IoniconsGlyphName}
         size="sm"
         color="textSecondary"
+        // Decorative: the row's text is the context label; the glyph only marks the row kind.
+        decorative
       />
       <Text style={styles.contextText} numberOfLines={1}>
         {context.label}

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { compositionDrawingStrokes, workspaceDrawing } from './drawingDocumentAdapter';
-import type { DrawingDocument } from './DrawingTypes';
+import type { DrawingDocument } from '../../core/projectStore/composition/drawingTypes';
 import { traceDrawingPath } from '../../../../modules/thryft-media-export/src/drawingGeometry';
 import { CreatorLayerSchema } from '../../core/projectStore/composition/layers';
 import { DRAWING_EMOJI_ARTWORK_ID } from '../../../../modules/thryft-media-export/src/drawingEmojiArtwork';

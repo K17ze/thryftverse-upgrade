@@ -156,7 +156,8 @@ export function AuctionRetractBidSheet({
 
           {error ? (
             <View style={styles.errorRow} accessibilityRole="alert" accessibilityLiveRegion="polite">
-              <AppIcon name="alert-circle-outline" size={IconSize.xs} color="dangerText" />
+              {/* The row is an alert and the message carries it; the glyph is reinforcement. */}
+              <AppIcon name="alert-circle-outline" size={IconSize.xs} color="dangerText" decorative />
               <Text style={[styles.errorText, { color: colors.dangerText }]}>{error}</Text>
             </View>
           ) : null}

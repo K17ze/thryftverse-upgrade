@@ -16,14 +16,14 @@ import { TypographyV2 } from '../../../theme/typography.v2';
 import {
   useAppTheme,
   type ThemeColors } from '../../../theme/ThemeContext';
+import { useAppTranslation } from '../../../i18n/useAppTranslation';
 import { SheetScrollView as KeyboardAwareScrollView } from '../../shared/SheetScrollView';
-import {
-  SheetContainer,
-  PressScale } from '../../shared/CreatorAnimations';
+import { SheetContainer } from '../../shared/CreatorAnimations';
+import { AnimatedPressable } from '../../../components/AnimatedPressable';
 import { useSheetContentWidth } from '../../shared/sheetChrome';
 import { useReducedMotion } from '../../../hooks/useReducedMotion';
 import { Motion } from '../../../theme/motionTokens';
-import { withAlpha } from '../../../components/poster/shared/colorUtils';
+import { withAlpha } from '../../../utils/color';
 import Reanimated, {
   useSharedValue,
   useAnimatedStyle,
@@ -34,15 +34,16 @@ import Reanimated, {
 
 export function PickerShell({ title, onClose, children, compact }: { title: string; onClose: () => void; children: React.ReactNode; compact?: boolean }) {
   const { colors } = useAppTheme();
+  const { t } = useAppTranslation('creator');
   const sheetContentWidth = useSheetContentWidth();
   const styles = React.useMemo(() => createStyles(colors, sheetContentWidth), [colors, sheetContentWidth]);
   return (
     <SheetContainer visible={true} onClose={onClose} compact={compact}>
       <KeyboardAwareScrollView contentContainerStyle={{ flex: 1 }} keyboardShouldPersistTaps="handled" keyboardDismissMode="on-drag" style={{ maxHeight: '100%' }}>
         <View style={styles.header}>
-          <PressScale onPress={onClose} style={styles.closeBtn} accessibilityLabel="Close picker" accessibilityHint="Closes the picker sheet" hitSlop={HitSlop.around(Control.hit)}>
+          <AnimatedPressable onPress={onClose} style={styles.closeBtn} accessibilityLabel={t('stickers.shared.closeA11y')} accessibilityHint={t('stickers.shared.closeHint')} hitSlop={HitSlop.around(Control.hit)}>
             <AppIcon concept="close" size="standard" color="textSecondary" decorative />
-          </PressScale>
+          </AnimatedPressable>
           <Text style={[styles.title, { color: colors.textPrimary }]}>{title}</Text>
           <View style={styles.headerSpacer} />
         </View>
@@ -88,6 +89,7 @@ export function PermissionDeniedState({
   colors: ThemeColors;
   styles: ReturnType<typeof createStyles>;
 }) {
+  const { t } = useAppTranslation('creator');
   const reduceMotion = useReducedMotion();
   const entranceSV = useSharedValue(reduceMotion ? 1 : 0);
 
@@ -110,18 +112,28 @@ export function PermissionDeniedState({
       <Text style={[styles.mediaPermissionText, { color: colors.textSecondary }]}>
         {message}
       </Text>
-      <PressScale
+      <AnimatedPressable
         onPress={onCta}
         style={[styles.mediaPermissionBtn, { backgroundColor: colors.brand }]}
         accessibilityLabel={ctaLabel}
-        accessibilityHint="Takes the suggested action"
+        accessibilityHint={t('stickers.shared.actionHint')}
         
       >
         <Text style={[styles.mediaPermissionBtnText, { color: colors.textInverse }]}>{ctaLabel}</Text>
-      </PressScale>
+      </AnimatedPressable>
     </Reanimated.View>
   );
 }
+/* A sticker payload carries a ground and an ink, and the three renderers that draw a
+ * sticker — the composer's layer components, the draft export in
+ * `modules/thryft-media-export`, and the published render in
+ * `backend/api/src/lib/media/compositionRenderer.ts` — paint the two values the document
+ * carries. These lists are therefore document data, not app chrome: a theme token name is
+ * not a colour, and `'colors.antiqueGold'` in a swatch row is a swatch React Native cannot
+ * paint, a ground `stickerInkFor` (pickers/stickerInk.ts:51) cannot measure against — it
+ * falls back to the scrim ink — and a saved frame the backend cannot bake. Where a picker
+ * genuinely wants a theme colour it must resolve it at the call site and write the resolved
+ * value into the payload; nothing here may hold a token name. */
 export const TEXT_COLORS = ['#ffffff', '#000000', '#9b0202', '#215634', '#06489A', '#C9A46A', '#8A6A3F', '#6B3245', '#E06666', '#B85566'];
 export const RAINBOW_GRADIENT = ['#ff0000', '#ffff00', '#00ff00', '#00ffff', '#0000ff', '#ff00ff', '#ff0000'] as const;
 export const DEFAULT_STICKER_BG_COLOR = '#C9A46A';
@@ -140,9 +152,7 @@ export function createStyles(colors: ThemeColors, contentWidth: number) {
     ...createMediaGridStyles(colors, THUMB_SIZE),
     ...createSearchResultStyles(colors),
     ...createTextPickerStyles(colors),
-    ...createDrawStyles(colors),
     ...createMediaPickerStyles(colors),
-    ...createSpectrumStyles(colors),
     ...createChipStyles(colors),
     ...createPreviewStyles(colors),
   });
@@ -263,7 +273,6 @@ function createMediaGridStyles(colors: ThemeColors, THUMB_SIZE: number) {
   return StyleSheet.create({
     // ── Media grid ──
     mediaGridContent: { paddingHorizontal: Space.md, paddingBottom: Space.xl },
-    mediaGridRow: { gap: Space.xs, marginBottom: Space.xs },
     mediaCameraHero: {
       width: '100%',
       aspectRatio: 2,
@@ -317,9 +326,6 @@ function createMediaGridStyles(colors: ThemeColors, THUMB_SIZE: number) {
       alignItems: 'center' },
     mediaGridFooter: {
       paddingVertical: Space.md,
-      alignItems: 'center' },
-    mediaLoadingState: {
-      paddingVertical: Space.xxl,
       alignItems: 'center' },
     mediaEmptyState: {
       paddingVertical: Space.xxl,
@@ -388,7 +394,6 @@ function createSearchResultStyles(colors: ThemeColors) {
     resultName: { fontFamily: TypographyV2.body.fontFamily, fontSize: TypographyV2.body.size, color: colors.textPrimary },
     resultPrice: { fontFamily: TypographyV2.meta.fontFamily, fontSize: TypographyV2.meta.size, color: colors.brand },
     resultSubtext: { fontFamily: TypographyV2.meta.fontFamily, fontSize: TypographyV2.meta.size, color: colors.textMuted },
-    loadingBody: { paddingVertical: Space.xl, alignItems: 'center' },
     emptyState: { paddingVertical: Space.xl, alignItems: 'center' },
     emptyText: { fontFamily: TypographyV2.body.fontFamily, fontSize: TypographyV2.body.size, color: colors.textMuted },
     errorBody: { paddingVertical: Space.xl, alignItems: 'center', gap: Space.sm },
@@ -412,9 +417,6 @@ function createTextPickerStyles(colors: ThemeColors) {
       paddingHorizontal: Space.lg,
       borderWidth: StyleSheet.hairlineWidth,
       borderColor: colors.scrimTextTertiary },
-    textPreviewText: {
-      fontFamily: Typography.family.medium,
-      fontSize: TypographyV2.body.size },
     sectionLabel: { fontFamily: TypographyV2.meta.fontFamily, fontSize: TypographyV2.meta.size, color: colors.textSecondary, textTransform: 'uppercase', letterSpacing: TypographyV2.label.letterSpacing },
     textInput: {
       borderWidth: Stroke.standard, borderColor: colors.border, borderRadius: Radius.lg,
@@ -426,12 +428,9 @@ function createTextPickerStyles(colors: ThemeColors) {
     styleScroll: { marginHorizontal: -Space.md, paddingHorizontal: Space.md },
     styleOption: { paddingHorizontal: Space.md + 2, paddingVertical: Space.smPlus, borderRadius: Radius.lg, borderWidth: StyleSheet.hairlineWidth, borderColor: colors.border, marginRight: Space.sm, backgroundColor: colors.surfaceAlt },
     styleOptionActive: { borderColor: colors.brand, backgroundColor: withAlpha(colors.brand, 0.09), borderWidth: Stroke.emphasis },
-    styleOptionText: { fontFamily: TypographyV2.body.fontFamily, fontSize: TypographyV2.body.size, color: colors.textPrimary },
-    styleOptionTextActive: { color: colors.brand },
     colorRow: { flexDirection: 'row', gap: Space.smPlus, flexWrap: 'wrap' },
     colorOption: { width: 44, height: 44, borderRadius: Radius.full, borderWidth: Stroke.emphasis, borderColor: 'transparent', ...Elevation.card },
     colorOptionActive: { borderColor: colors.brand, shadowColor: colors.brand, shadowOpacity: 0.3, shadowRadius: 4, shadowOffset: { width: 0, height: 0 }, elevation: 2 },
-    colorOptionTransparent: { borderWidth: Stroke.standard, borderColor: colors.border, justifyContent: 'center', alignItems: 'center' },
     alignmentRow: { flexDirection: 'row', gap: Space.sm },
     alignmentOption: { width: 44, height: 44, borderRadius: Radius.md, borderWidth: StyleSheet.hairlineWidth, borderColor: colors.border, justifyContent: 'center', alignItems: 'center' },
     alignmentOptionActive: { borderColor: colors.brand, backgroundColor: withAlpha(colors.brand, 0.08) },
@@ -441,51 +440,10 @@ function createTextPickerStyles(colors: ThemeColors) {
   });
 }
 
-function createDrawStyles(colors: ThemeColors) {
-  return StyleSheet.create({
-    // ── Draw picker ──
-    drawBody: { paddingHorizontal: Space.md, paddingBottom: Space.xl, gap: Space.xs },
-    drawCanvasWrap: {
-      flex: 1,
-      minHeight: 280,
-      borderRadius: Radius.lg,
-      backgroundColor: colors.surface,
-      borderWidth: StyleSheet.hairlineWidth,
-      borderColor: colors.scrimTextTertiary,
-      overflow: 'hidden',
-      marginBottom: Space.sm },
-    drawCanvasHint: {
-      position: 'absolute',
-      bottom: Space.sm,
-      left: 0,
-      right: 0,
-      alignItems: 'center',
-      pointerEvents: 'none' },
-    drawCanvasHintText: {
-      fontFamily: Typography.family.regular,
-      fontSize: TypographyV2.meta.size,
-      color: colors.scrimTextSecondary,
-      letterSpacing: 0.3 },
-    brushSizeRow: { flexDirection: 'row', gap: Space.md, alignItems: 'center', paddingVertical: Space.xs },
-    brushSizeOption: { width: 44, height: 44, borderRadius: Radius.full, justifyContent: 'center', alignItems: 'center', borderWidth: StyleSheet.hairlineWidth, borderColor: colors.border },
-    brushSizeOptionActive: { borderColor: colors.brand, backgroundColor: withAlpha(colors.brand, 0.08) },
-    brushSizeDot: { borderRadius: Radius.full },
-    brushPreviewWrap: { flexDirection: 'row', alignItems: 'center', gap: Space.sm, paddingVertical: Space.xs },
-    brushPreviewDot: { ...Elevation.floating },
-    brushPreviewLabel: { fontFamily: TypographyV2.meta.fontFamily, fontSize: TypographyV2.meta.size, color: colors.textSecondary },
-    drawActions: { flexDirection: 'row', alignItems: 'center', gap: Space.md, marginTop: Space.md },
-    drawActionBtn: { flexDirection: 'row', alignItems: 'center', gap: Space.sm, paddingHorizontal: Space.md, paddingVertical: Space.sm, borderRadius: Radius.md, borderWidth: StyleSheet.hairlineWidth, borderColor: colors.border },
-    drawActionLabel: { fontFamily: TypographyV2.meta.fontFamily, fontSize: TypographyV2.meta.size, color: colors.textSecondary },
-    drawDoneBtn: { paddingHorizontal: Space.xl, paddingVertical: Space.sm, borderRadius: Radius.full, marginLeft: 'auto' },
-    drawDoneBtnText: { fontFamily: TypographyV2.bodyStrong.fontFamily, fontSize: TypographyV2.bodyStrong.size, color: colors.textInverse },
-  });
-}
-
 function createMediaPickerStyles(colors: ThemeColors) {
   return StyleSheet.create({
     // ── GIF picker ──
     gifList: { paddingHorizontal: Space.md, paddingBottom: Space.xl },
-    gifRow: { gap: Space.xs, marginBottom: Space.xs },
     gifCell: {
       flex: 1,
       aspectRatio: 1,
@@ -493,21 +451,6 @@ function createMediaPickerStyles(colors: ThemeColors) {
       overflow: 'hidden',
       backgroundColor: colors.surfaceAlt },
     gifThumb: { width: '100%', height: '100%' },
-    // ── Music picker ──
-    musicPreviewCard: { flexDirection: 'row', alignItems: 'center', gap: Space.sm, backgroundColor: colors.surface, borderRadius: Radius.lg, padding: Space.md, marginHorizontal: Space.md, marginBottom: Space.sm, ...Elevation.card },
-    musicPreviewArt: { width: 48, height: 48, borderRadius: Radius.md },
-    musicPreviewInfo: { flex: 1, gap: Space.xxs },
-    musicPreviewTrackName: { fontFamily: TypographyV2.bodyStrong.fontFamily, fontSize: TypographyV2.bodyStrong.size, color: colors.textPrimary },
-    musicPreviewArtistName: { fontFamily: TypographyV2.meta.fontFamily, fontSize: TypographyV2.meta.size, color: colors.textSecondary },
-    musicPreviewPlayBtn: { width: 44, height: 44, justifyContent: 'center', alignItems: 'center' },
-    musicLoadingRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: Space.sm, paddingVertical: Space.sm },
-    musicLoadingText: { fontFamily: TypographyV2.meta.fontFamily, fontSize: TypographyV2.meta.size, color: colors.textSecondary },
-    musicRow: { flexDirection: 'row', alignItems: 'center', gap: Space.sm, paddingVertical: Space.sm, paddingHorizontal: Space.md, borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: colors.border },
-    musicArtwork: { width: 56, height: 56, borderRadius: Radius.md, ...Elevation.floating },
-    musicInfo: { flex: 1, gap: Space.xxs },
-    musicTrackName: { fontFamily: TypographyV2.bodyStrong.fontFamily, fontSize: TypographyV2.bodyStrong.size, color: colors.textPrimary },
-    musicArtistName: { fontFamily: TypographyV2.meta.fontFamily, fontSize: TypographyV2.meta.size, color: colors.textSecondary },
-    musicAddBtn: { width: 44, height: 44, justifyContent: 'center', alignItems: 'center' },
     // ── Quiz picker ──
     quizOptionRow: { flexDirection: 'row', alignItems: 'center', gap: Space.sm, marginBottom: Space.xs },
     quizCorrectDot: { width: 28, height: 28, borderRadius: Radius.full, borderWidth: Stroke.emphasis, borderColor: colors.border, justifyContent: 'center', alignItems: 'center' },
@@ -517,35 +460,17 @@ function createMediaPickerStyles(colors: ThemeColors) {
     // ── Countdown picker ──
     countdownDateBtn: { flexDirection: 'row', alignItems: 'center', gap: Space.sm, paddingHorizontal: Space.md, paddingVertical: Space.md, borderRadius: Radius.md, borderWidth: Stroke.standard, borderColor: colors.border },
     countdownDateText: { flex: 1, fontFamily: TypographyV2.body.fontFamily, fontSize: TypographyV2.body.size, color: colors.textPrimary },
-    // ── Sticker tray ──
-    stickerSearchWrap: { flexDirection: 'row', alignItems: 'center', gap: Space.sm, paddingHorizontal: Space.md, paddingVertical: Space.sm, backgroundColor: colors.surfaceAlt, borderRadius: Radius.lg, marginHorizontal: Space.md, marginBottom: Space.sm },
-    stickerSearchInput: { flex: 1, fontSize: TypographyV2.body.size, color: colors.textPrimary, fontFamily: TypographyV2.body.fontFamily, paddingVertical: Space.xs },
-    stickerSearchClear: { width: 32, height: 32, justifyContent: 'center', alignItems: 'center' },
-    stickerCategoryScroll: { marginHorizontal: -Space.md, marginBottom: Space.xs },
-    stickerCategoryContent: { paddingHorizontal: Space.md, gap: Space.sm },
-    stickerCategoryChip: { paddingHorizontal: Space.md, paddingVertical: Space.sm, borderRadius: Radius.xl, borderWidth: StyleSheet.hairlineWidth, borderColor: colors.border },
-    stickerCategoryChipText: { fontFamily: TypographyV2.meta.fontFamily, fontSize: TypographyV2.meta.size, color: colors.textSecondary },
-    stickerGridScroll: { flex: 1 },
-    stickerGridContent: { paddingHorizontal: Space.md, paddingBottom: Space.xl },
-    stickerCategorySection: { marginBottom: Space.lg },
-    stickerCategoryTitle: { fontFamily: TypographyV2.meta.fontFamily, fontSize: TypographyV2.meta.size, color: colors.textSecondary, textTransform: 'uppercase', letterSpacing: TypographyV2.label.letterSpacing, marginBottom: Space.sm },
-    stickerGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: Space.md },
-    stickerCell: { width: 80, height: 80, borderRadius: Radius.lg, backgroundColor: colors.surface, justifyContent: 'center', alignItems: 'center', gap: Space.xs, borderWidth: Stroke.standard, borderColor: colors.borderSubtle },
-    stickerCellLabel: { fontFamily: TypographyV2.meta.fontFamily, fontSize: TypographyV2.meta.size, color: colors.textPrimary },
-    stickerEmptyState: { paddingVertical: Space.xxl, alignItems: 'center', gap: Space.md },
-    stickerEmptyText: { fontFamily: TypographyV2.body.fontFamily, fontSize: TypographyV2.body.size, color: colors.textMuted },
     // ── Sticker preview pill (shared by Link/Location/Hashtag/Time/Weather) ──
     stickerPreviewPill: { flexDirection: 'row', alignItems: 'center', gap: Space.sm, paddingHorizontal: Space.md, paddingVertical: Space.md, borderRadius: Radius.lg, backgroundColor: 'rgba(201,164,106,0.9)', alignSelf: 'center', marginBottom: Space.sm },
     stickerPreviewPillText: { fontFamily: TypographyV2.body.fontFamily, fontSize: TypographyV2.body.size, color: colors.textInverse },
-    stickerPreviewPillEmoji: { fontSize: TypographyV2.priceList.size },
     // ── Weather picker ──
     weatherPreviewPill: { flexDirection: 'row', alignItems: 'center', gap: Space.sm, paddingHorizontal: Space.md, paddingVertical: Space.md, borderRadius: Radius.xl, backgroundColor: 'rgba(201,164,106,0.95)', alignSelf: 'center', marginBottom: Space.sm, ...Elevation.floating, minWidth: 180 },
     weatherPreviewEmoji: { fontSize: TypographyV2.display.size },
     weatherPreviewInfo: { gap: 0 },
     weatherPreviewTemp: { fontFamily: TypographyV2.sectionTitle.fontFamily, fontSize: TypographyV2.sectionTitle.size, color: colors.textInverse },
-    weatherPreviewCondition: { fontFamily: TypographyV2.meta.fontFamily, fontSize: TypographyV2.meta.size, color: colors.scrimTextSecondary },
+    weatherPreviewCondition: { fontFamily: TypographyV2.meta.fontFamily, fontSize: TypographyV2.meta.size, color: withAlpha(colors.textInverse, 0.72) },
     weatherPreviewLocation: { flexDirection: 'row', alignItems: 'center', gap: Space.xs, marginLeft: 'auto' },
-    weatherPreviewLocationText: { fontFamily: TypographyV2.meta.fontFamily, fontSize: TypographyV2.meta.size, color: colors.scrimTextSecondary },
+    weatherPreviewLocationText: { fontFamily: TypographyV2.meta.fontFamily, fontSize: TypographyV2.meta.size, color: withAlpha(colors.textInverse, 0.72) },
     weatherGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: Space.sm },
     weatherCell: { width: 80, height: 80, borderRadius: Radius.lg, backgroundColor: colors.surfaceAlt, justifyContent: 'center', alignItems: 'center', gap: Space.xs },
     weatherCellActive: { backgroundColor: colors.brand },
@@ -558,40 +483,8 @@ function createMediaPickerStyles(colors: ThemeColors) {
   });
 }
 
-function createSpectrumStyles(colors: ThemeColors) {
-  return StyleSheet.create({
-    // ── Spectrum color picker ──
-    spectrumWrap: { marginTop: Space.sm, gap: Space.xs },
-    spectrumBar: { height: 36, borderRadius: Radius.full, overflow: 'hidden', position: 'relative', ...Elevation.floating },
-    spectrumOverlay: { ...StyleSheet.absoluteFill },
-    spectrumIndicator: { position: 'absolute', top: -4, width: 28, height: 28, borderRadius: Radius.full, borderWidth: Stroke.emphasis, borderColor: colors.textInverse, backgroundColor: colors.textInverse, ...Elevation.modal, left: '50%', marginLeft: -14 },
-    spectrumClose: { alignSelf: 'center', paddingVertical: Space.xs },
-    // ── Vertical brush size slider ──
-    brushSliderWrap: { position: 'absolute', left: Space.sm, top: '50%', marginTop: -60, zIndex: 10, ...Elevation.modal },
-    brushSliderTrack: { width: 28, height: 120, borderRadius: Radius.full, backgroundColor: colors.mediaOverlayScrim, justifyContent: 'flex-end', overflow: 'hidden', borderWidth: StyleSheet.hairlineWidth, borderColor: colors.scrimTextTertiary },
-    brushSliderFill: { width: '100%', backgroundColor: colors.scrimTextTertiary, borderRadius: Radius.full },
-    brushSliderHandle: { position: 'absolute', left: '50%', marginLeft: -11, width: 22, height: 22, justifyContent: 'center', alignItems: 'center' },
-    brushSliderDot: { borderWidth: Stroke.standard, borderColor: colors.scrimTextSecondary },
-  });
-}
-
 function createChipStyles(colors: ThemeColors) {
   return StyleSheet.create({
-    // ── Text effect chips (visual preview) ──
-    effectChip: { width: 56, height: 56, borderRadius: Radius.lg, borderWidth: StyleSheet.hairlineWidth, borderColor: colors.border, marginRight: Space.sm, backgroundColor: colors.surfaceAlt, justifyContent: 'center', alignItems: 'center', gap: Space.xxs },
-    effectChipActive: { borderColor: colors.brand, backgroundColor: withAlpha(colors.brand, 0.09), borderWidth: Stroke.emphasis },
-    effectChipSample: { fontFamily: TypographyV2.priceList.fontFamily, fontSize: TypographyV2.priceList.size, lineHeight: TypographyV2.priceList.lineHeight },
-    effectChipLabel: { fontFamily: TypographyV2.meta.fontFamily, fontSize: TypographyV2.meta.size, color: colors.textSecondary },
-    effectChipLabelActive: { color: colors.brand },
-    // ── Text animation chips (visual preview) ──
-    animChip: { width: 48, height: 56, borderRadius: Radius.lg, borderWidth: StyleSheet.hairlineWidth, borderColor: colors.border, marginRight: Space.sm, backgroundColor: colors.surfaceAlt, justifyContent: 'center', alignItems: 'center', gap: Space.xs },
-    animChipActive: { borderColor: colors.brand, backgroundColor: withAlpha(colors.brand, 0.09), borderWidth: Stroke.emphasis },
-    animChipLabel: { fontFamily: TypographyV2.meta.fontFamily, fontSize: TypographyV2.meta.size, color: colors.textSecondary, textAlign: 'center' },
-    animChipLabelActive: { color: colors.brand },
-    // ── Draw brush chips (premium tool selection) ──
-    brushChipScroll: { gap: Space.sm, paddingVertical: Space.xs },
-    brushChip: { width: 48, height: 48, borderRadius: Radius.lg, backgroundColor: colors.surfaceAlt, justifyContent: 'center', alignItems: 'center', marginRight: Space.sm },
-    brushChipActive: { backgroundColor: colors.brand },
     // ── Shape preview box ──
     shapePreviewBox: { width: 56, height: 56, borderRadius: Radius.lg, backgroundColor: colors.surfaceAlt, justifyContent: 'center', alignItems: 'center', marginBottom: Space.xsSm },
     // ── GIF category chips ──

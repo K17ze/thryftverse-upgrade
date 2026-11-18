@@ -1,5 +1,5 @@
 import { useState, useCallback } from 'react';
-import type { ListingMode } from '../../components/listing/ListingModeSelector';
+import type { ListingMode } from '../../constants/listingModes';
 import type { ListingAttributes } from '../../services/categoryAttributes';
 
 /**

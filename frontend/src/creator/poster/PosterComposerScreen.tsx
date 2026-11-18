@@ -6,10 +6,12 @@ import { useNavigation, useRoute, type RouteProp } from '@react-navigation/nativ
 import { useAppTheme } from '../../theme/ThemeContext';
 import { Motion } from '../../theme/motionTokens';
 import { useToast } from '../../context/ToastContext';
-import { useCreator } from '../studio/CreatorContext';
+import { useCreator } from '../core/session/CreatorContext';
 import { fitCanvasViewport } from '../engine/canvasGeometry';
 import { type NativeStackNavigationProp, type RootStackParamList, type CreatorInitialMedia } from '../../navigation/types';
 import { useHaptic } from '../../hooks/useHaptic';
+import { useReducedMotion } from '../../hooks/useReducedMotion';
+import { useAppTranslation } from '../../i18n/useAppTranslation';
 import { usePosterEffects } from './usePosterEffects';
 import { usePosterEntryTransition } from './usePosterEntryTransition';
 import { usePosterTopBarActions } from './usePosterTopBarActions';
@@ -17,7 +19,7 @@ import { usePosterFrameNavigation } from './usePosterFrameNavigation';
 import { usePosterPlayback } from './usePosterPlayback';
 import { usePosterTimeline } from './usePosterTimeline';
 import { CreatorEntryScreen } from '../studio/CreatorEntryScreen';
-import { CreatorEntryEditorCrossfade } from '../studio/CreatorEntryEditorCrossfade';
+import { CreatorEntryEditorCrossfade } from '../canvas/CreatorEntryEditorCrossfade';
 // Performance monitoring — dev-only overlay + frame profiler hook
 import { usePerformanceMonitor } from '../core/performance/usePerformanceMonitor';
 // Extracted composer pieces (pure extraction — identical behavior):
@@ -71,6 +73,7 @@ function PosterComposerInner({ onEntryTypeChange, openEntry }: {
   const insets = useSafeAreaInsets();
   const haptic = useHaptic();
   const { show } = useToast();
+  const { t } = useAppTranslation('creator');
   const styles = useMemo(() => createStyles(colors), [colors]);
 
   // ── Performance monitoring (dev-only) ────────────────────────────
@@ -296,9 +299,11 @@ function PosterComposerInner({ onEntryTypeChange, openEntry }: {
   // user is actively dragging/pinching/rotating a layer, then spring back
   // on release. The canvas stays at full opacity — the chrome recedes,
   // not the content. 0.35 keeps controls discoverable during gestures.
+  // Reduced motion collapses the fade to an instant opacity change.
+  const reducedMotion = useReducedMotion();
   const chromeFadeStyle = useAnimatedStyle(() => ({
     opacity: withTiming(manipulationActiveSV.value === 1 ? 0.35 : 1, {
-      duration: Motion.duration.railSwap,
+      duration: reducedMotion ? 0 : Motion.duration.railSwap,
       easing: Motion.easing.entrance,
     }),
   }));
@@ -357,6 +362,7 @@ function PosterComposerInner({ onEntryTypeChange, openEntry }: {
     openSheet,
     setEditingLayer: edit.setEditingLayer,
     setPickerMode: edit.setPickerMode,
+    editingTextLayerId: ui.editingTextLayerId,
   });
 
   // ── Send-veto: timeline duration validity ──────────────────────────
@@ -402,6 +408,7 @@ function PosterComposerInner({ onEntryTypeChange, openEntry }: {
     setSelectedClipId,
     setSelectedOverlayId,
     haptic,
+    editingTextLayerId: ui.editingTextLayerId,
     onNavigate: (index: number) => {
       const pageId = document.pages[index]?.id;
       const clip = timeline.projectedTimeline.clips.find((c) => c.pageId === pageId);
@@ -445,7 +452,7 @@ function PosterComposerInner({ onEntryTypeChange, openEntry }: {
   // swipe-to-filter HUD animation. It is called here (before the frame
   // swipe gesture) so the returned `cycleFilter` is in scope for the
   // single-frame swipe-to-filter gesture.
-  const effects = usePosterEffects(selectedLayer, page, bottomSurface, updateLayer, updateLayerLive, haptic, ui.manipulationActiveSV);
+  const effects = usePosterEffects(selectedLayer, page, bottomSurface, updateLayer, updateLayerLive, haptic, document, commitDocument, ui.manipulationActiveSV);
 
   // ── Frame navigation & Filter gesture (swipe horizontal) ───────────
   // One current frame fills the viewport.
@@ -487,6 +494,7 @@ function PosterComposerInner({ onEntryTypeChange, openEntry }: {
     addLayer,
     addPage,
     setEditingTextLayerId,
+    editingTextLayerId: ui.editingTextLayerId,
     setPickerMode: edit.setPickerMode,
     setUserRequestedTimeline: ui.setUserRequestedTimeline,
     setBottomSurface: ui.setBottomSurface,
@@ -619,6 +627,7 @@ function PosterComposerInner({ onEntryTypeChange, openEntry }: {
       zoom={zoom}
       effects={effects}
       toolActions={toolActions}
+      onInlineEditBlocked={() => show(t('poster.timeline.finishEditingTextClipControls'), 'info')}
       sheetOps={sheetOps}
       toolRail={toolRail}
     />
@@ -683,7 +692,7 @@ function PosterComposerScreenWithProvider(props: {
   onEntryTypeChange: (type: 'look' | 'poster' | 'moodboard') => void;
 }) {
   // Lazy import to avoid circular dependency at module load time
-  const { CreatorProvider } = require('../studio/CreatorContext');
+  const { CreatorProvider } = require('../core/session/CreatorContext');
   return (
     <CreatorProvider
       initialType="poster"

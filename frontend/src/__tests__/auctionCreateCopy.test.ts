@@ -152,10 +152,10 @@ describe('the migration is a move, not a duplicate', () => {
     for (const name of KEY_NAMES) {
       expect(screenSource, 'the screen still writes ' + EXPECTED_ENGLISH[name] + ' inline').not.toContain("'" + EXPECTED_ENGLISH[name] + "'");
     }
-    // Recorded, not asserted: this screen still writes its duration and start-window presets,
-    // its header ("LAUNCH AUCTION DROP") and a bid-step validation message as literals. Those
-    // belong to the round that translates the auction creator's visible copy as one unit, because
-    // a field label and the error for that field cannot be translated apart from each other.
+    // Recorded, not asserted: this screen still writes its duration and start-window presets as
+    // English literals that fall back when a catalogue key is missing. Those belong to the round
+    // that translates the auction creator's visible copy as one unit, because a field label and
+    // the error for that field cannot be translated apart from each other.
     const inlinePresets = [...screenSource.matchAll(/\{\s*label:\s*'([^']+)'/g)].map((m) => m[1]);
     expect(inlinePresets.length).toBeGreaterThanOrEqual(9);
   });

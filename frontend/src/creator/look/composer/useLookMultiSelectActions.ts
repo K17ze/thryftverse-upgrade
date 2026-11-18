@@ -10,7 +10,7 @@
 
 import { useCallback } from 'react';
 import { useHaptic } from '../../../hooks/useHaptic';
-import type { CreatorContextValue } from '../../studio/CreatorContext';
+import type { CreatorContextValue } from '../../core/session/CreatorContext';
 import type { LookComposerStateResult } from './useLookComposerState';
 
 export type HapticApi = ReturnType<typeof useHaptic>;

@@ -13,6 +13,7 @@ import { queryClient, queryKeys } from '../../platform/server';
 export { replaceMediaReference as replaceUriInDoc } from '../core/projectStore/mediaReferenceReplacement';
 import { CreatorDraftService } from '../core/projectStore/drafts';
 import type { PublishFailureReason } from './publishErrors';
+import { namespaceT } from '../../i18n/i18n';
 
 /**
  * Discriminated union for the publish sheet's finite state machine.
@@ -116,17 +117,21 @@ export function isNetworkError(error: string | undefined): boolean {
  * into plain language a user can act on.
  */
 export function humanizeUploadError(error: string | undefined): string {
-  if (!error) return 'Something went wrong. Try again.';
+  // Resolved at call time so locale changes apply without restart; the
+  // substring matching below stays literal — it reads the canonical
+  // English sentinels thrown by the upload layer, never displayed text.
+  const t = namespaceT('creator');
+  if (!error) return t('publish.uploadError.generic');
   const e = error.toLowerCase();
   if (e.includes('could not determine file size') || e.includes('file may be inaccessible')) {
-    return 'This media is no longer available. Choose it again before publishing.';
+    return t('publish.uploadError.mediaUnavailable');
   }
-  if (e.includes('network') || e.includes('fetch')) return 'Check your connection and try again.';
-  if (e.includes('403')) return 'Permission denied. Try again.';
-  if (e.includes('413') || e.includes('too large')) return 'File too large.';
-  if (e.includes('aborted') || e.includes('cancel')) return 'Upload cancelled.';
-  if (e.includes('timeout')) return 'Upload timed out. Try again.';
-  return 'Something went wrong. Try again.';
+  if (e.includes('network') || e.includes('fetch')) return t('publish.uploadError.network');
+  if (e.includes('403')) return t('publish.uploadError.permission');
+  if (e.includes('413') || e.includes('too large')) return t('publish.uploadError.tooLarge');
+  if (e.includes('aborted') || e.includes('cancel')) return t('publish.uploadError.cancelled');
+  if (e.includes('timeout')) return t('publish.uploadError.timeout');
+  return t('publish.uploadError.generic');
 }
 
 /**

@@ -7,17 +7,18 @@ import React, {
 import {
   View,
   Text,
-  Pressable,
   ScrollView,
   TextInput,
   ActivityIndicator,
   useWindowDimensions } from 'react-native';
+import { AnimatedPressable } from '../../../components/AnimatedPressable';
 import { Image } from 'expo-image';
 import {
   FlashList,
   ListRenderItem } from '@shopify/flash-list';
 import { AppIcon } from '../../../components/common/AppIcon';
 import { useAppTheme } from '../../../theme/ThemeContext';
+import { useAppTranslation } from '../../../i18n/useAppTranslation';
 import { createStableId } from '../../../utils/createStableId';
 import { useHaptic } from '../../../hooks/useHaptic';
 import type { CreatorLayer } from '../../core/projectStore/composition';
@@ -35,13 +36,13 @@ const GIPHY_API_KEY = process.env.EXPO_PUBLIC_GIPHY_API_KEY?.trim() ?? '';
 const GIPHY_CONFIGURED = GIPHY_API_KEY.length > 0;
 const GIPHY_BASE = 'https://api.giphy.com/v1/gifs';
 
-const GIF_CATEGORIES: Array<{ key: string; label: string; tag: string }> = [
-  { key: 'trending', label: 'Trending', tag: '' },
-  { key: 'reactions', label: 'Reactions', tag: 'reactions' },
-  { key: 'emotions', label: 'Emotions', tag: 'emotions' },
-  { key: 'animals', label: 'Animals', tag: 'animals' },
-  { key: 'celebrate', label: 'Celebrate', tag: 'celebrate' },
-  { key: 'memes', label: 'Mem', tag: 'memes' },
+const GIF_CATEGORIES: Array<{ key: string; labelKey: string; tag: string }> = [
+  { key: 'trending', labelKey: 'stickers.gif.catTrending', tag: '' },
+  { key: 'reactions', labelKey: 'stickers.gif.catReactions', tag: 'reactions' },
+  { key: 'emotions', labelKey: 'stickers.gif.catEmotions', tag: 'emotions' },
+  { key: 'animals', labelKey: 'stickers.gif.catAnimals', tag: 'animals' },
+  { key: 'celebrate', labelKey: 'stickers.gif.catCelebrate', tag: 'celebrate' },
+  { key: 'memes', labelKey: 'stickers.gif.catMem', tag: 'memes' },
 ];
 
 interface GifResult {
@@ -72,6 +73,7 @@ interface GiphyGif {
 
 export const GifPicker = React.memo(function GifPicker({ onClose, onAddLayer }: { onClose: () => void; onAddLayer: (layer: CreatorLayer) => void }) {
   const { colors } = useAppTheme();
+  const { t } = useAppTranslation('creator');
   const haptic = useHaptic();
   const { width: screenWidth } = useWindowDimensions();
   const styles = React.useMemo(() => createStyles(colors, screenWidth), [colors, screenWidth]);
@@ -115,7 +117,7 @@ export const GifPicker = React.memo(function GifPicker({ onClose, onAddLayer }: 
       setResults(gifs);
     } catch (err) {
       if (!mountedRef.current) return;
-      setError((err as Error).message || 'Failed to load GIFs');
+      setError((err as Error).message || t('stickers.gif.loadError'));
     } finally {
       if (mountedRef.current) setIsLoading(false);
     }
@@ -159,48 +161,48 @@ export const GifPicker = React.memo(function GifPicker({ onClose, onAddLayer }: 
   }, [onAddLayer, onClose, haptic]);
 
   const renderGifItem = useCallback<ListRenderItem<GifResult>>(({ item }) => (
-    <Pressable
+    <AnimatedPressable
       onPress={() => handleSelect(item)}
       style={styles.gifCell}
-      accessibilityLabel={`Select GIF ${item.altText}`}
-      accessibilityHint="Adds this GIF to the canvas"
+      accessibilityLabel={t('stickers.gif.selectA11y', { name: item.altText })}
+      accessibilityHint={t('stickers.gif.selectHint')}
       accessibilityRole="button"
-      
+
     >
       <Image
         source={{ uri: item.stillUrl || item.gifUrl }}
         style={styles.gifThumb}
         contentFit="cover"
       />
-    </Pressable>
-  ), [handleSelect, styles]);
+    </AnimatedPressable>
+  ), [handleSelect, styles, t]);
 
   return (
-    <PickerShell title="GIF" onClose={onClose} compact>
+    <PickerShell title={t('stickers.gif.sheetTitle')} onClose={onClose} compact>
       {/* Category chips — premium style matching sticker tray */}
       <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.gifCategoryScroll} contentContainerStyle={styles.gifCategoryContent}>
         {GIF_CATEGORIES.map((cat) => {
           const isActive = activeCategory === cat.key;
+          const catLabel = t(cat.labelKey);
           return (
-            <Pressable
+            <AnimatedPressable
               key={cat.key}
               onPress={() => handleCategorySelect(cat.key)}
-              style={({ pressed }) => [
+              style={[
                 styles.gifCategoryChip,
                 isActive && { backgroundColor: colors.brand },
-                pressed && { opacity: 0.7 },
               ]}
-              accessibilityLabel={`GIF category ${cat.label}`}
-              accessibilityHint="Shows GIFs in this category"
+              accessibilityLabel={t('stickers.gif.categoryA11y', { name: catLabel })}
+              accessibilityHint={t('stickers.gif.categoryHint')}
               accessibilityRole="button"
               accessibilityState={{ selected: isActive }}
             hitSlop={HitSlop.around(Control.chrome)}
               
             >
               <Text style={[styles.gifCategoryChipText, isActive && { color: colors.textInverse }]}>
-                {cat.label}
+                {catLabel}
               </Text>
-            </Pressable>
+            </AnimatedPressable>
           );
         })}
       </ScrollView>
@@ -208,15 +210,15 @@ export const GifPicker = React.memo(function GifPicker({ onClose, onAddLayer }: 
         <AppIcon concept="search" variant="filled" size="sm" color="textMuted" style={styles.searchIcon} decorative />
         <TextInput
           style={styles.searchInput}
-          placeholder="Search GIFs..."
+          placeholder={t('stickers.gif.searchPlaceholder')}
           placeholderTextColor={colors.textMuted}
           value={query}
           onChangeText={setQuery}
           autoCapitalize="none"
           autoCorrect={false}
           autoFocus
-          accessibilityLabel="Search GIFs"
-          accessibilityHint="Type to search for GIFs"
+          accessibilityLabel={t('stickers.gif.searchA11y')}
+          accessibilityHint={t('stickers.gif.searchHint')}
         />
         {isLoading && <ActivityIndicator size="small" color={colors.brand} />}
       </View>
@@ -224,15 +226,15 @@ export const GifPicker = React.memo(function GifPicker({ onClose, onAddLayer }: 
         // No API key configured — fail closed with an honest unavailable
         // state rather than calling GIPHY with a dead key.
         <View style={styles.errorBody}>
-          <Text style={styles.errorText}>GIFs aren't available right now</Text>
+          <Text style={styles.errorText}>{t('stickers.gif.unavailable')}</Text>
         </View>
       ) : error ? (
         <View style={styles.errorBody}>
-          <Text style={styles.errorText}>Couldn't load GIFs</Text>
-          <Pressable onPress={() => fetchGifs(query, activeCategory)} style={styles.retryBtn} hitSlop={HitSlop.around(Control.chrome)} accessibilityLabel="Retry GIF search"
-          accessibilityHint="Retries the GIF search" accessibilityRole="button" >
-            <Text style={styles.retryBtnText}>Retry</Text>
-          </Pressable>
+          <Text style={styles.errorText}>{t('stickers.gif.loadError')}</Text>
+          <AnimatedPressable onPress={() => fetchGifs(query, activeCategory)} style={styles.retryBtn} hitSlop={HitSlop.around(Control.chrome)} accessibilityLabel={t('stickers.gif.retryA11y')}
+          accessibilityHint={t('stickers.gif.retryHint')} accessibilityRole="button" >
+            <Text style={styles.retryBtnText}>{t('common:buttons.retry')}</Text>
+          </AnimatedPressable>
         </View>
       ) : (
         <FlashList
@@ -243,7 +245,7 @@ export const GifPicker = React.memo(function GifPicker({ onClose, onAddLayer }: 
           style={styles.gifList}
           keyboardShouldPersistTaps="handled"
           drawDistance={250}
-          ListEmptyComponent={!isLoading ? <View style={styles.emptyState}><Text style={styles.emptyText}>No GIFs found</Text></View> : null}
+          ListEmptyComponent={!isLoading ? <View style={styles.emptyState}><Text style={styles.emptyText}>{t('stickers.gif.empty')}</Text></View> : null}
         />
       )}
     </PickerShell>

@@ -36,6 +36,14 @@ function logNotificationAttempt(input: {
   orderId?: string;
   success: boolean;
   error?: string;
+  /**
+   * Severity override. Defaults to 'info' on success and 'error' on
+   * failure — order SMS sends are fire-and-forget, so a failed attempt
+   * must reach error-level logs to be alertable (audit: SMS fail-open).
+   * Pass 'warn' for caller/data problems (e.g. malformed recipient)
+   * that are not provider outages.
+   */
+  level?: 'info' | 'warn' | 'error';
 }): void {
   const payload: Record<string, unknown> = {
     channel: input.channel,
@@ -49,7 +57,14 @@ function logNotificationAttempt(input: {
   if (input.error) {
     payload.error = input.error;
   }
-  logger.info(payload, 'sms.notification.attempt');
+  const level = input.level ?? (input.success ? 'info' : 'error');
+  if (level === 'error') {
+    logger.error(payload, 'sms.notification.attempt');
+  } else if (level === 'warn') {
+    logger.warn(payload, 'sms.notification.attempt');
+  } else {
+    logger.info(payload, 'sms.notification.attempt');
+  }
 }
 
 async function dispatch<T extends SmsTemplate>(input: {
@@ -66,6 +81,7 @@ async function dispatch<T extends SmsTemplate>(input: {
       orderId: input.orderId,
       success: false,
       error: 'Invalid phone number',
+      level: 'warn',
     });
     return { success: false, error: 'Invalid phone number' };
   }

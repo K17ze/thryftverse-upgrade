@@ -6,17 +6,21 @@
  * compared three hand-duplicated matrix tables; those tables are gone.
  *
  * What remains worth pinning:
- *  - every id the camera/picker can produce resolves in the recipe table;
+ *  - every id a document may still carry resolves in the recipe table;
  *  - the camera-only compat matrices (FILTER_PRESET_MATRICES) are the
  *    derived approximations of those same recipes, not an independent
  *    look definition that could drift;
  *  - the backend source contains the vendored recipe table and no
  *    residual duplicate matrix table.
+ *
+ * The case that used to assert the Poster filter registry pointed at the
+ * derived table rather than restating one no longer has a subject: that
+ * registry is deleted (no production file imported it). Its ten names are
+ * still pinned here as ids documents carry.
  */
 import { describe, it, expect } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
-import { FILTERS } from '../../components/poster/filters/filterConfig';
 import {
   FILTER_PRESET_MATRICES,
   IDENTITY_MATRIX,
@@ -32,6 +36,8 @@ const BACKEND_FILE = resolve(
   '../../../../backend/api/src/lib/media/colorPipeline.ts',
 );
 
+// The names the deleted Poster filter registry could persist. Documents carrying any of them must
+// keep resolving, which is the only reason these ten are listed here.
 const LEGACY_IDS = [
   'normal', 'warm', 'cool', 'vintage', 'bw',
   'cinematic', 'fade', 'vivid', 'noir', 'golden',
@@ -51,17 +57,6 @@ describe('single preset table across renderers', () => {
 
   it.each([...LEGACY_IDS])('id "%s" still resolves to a recipe', (id) => {
     expect(NAMED_FILTER_RECIPES[id]).toBeDefined();
-  });
-
-  it('every camera FILTERS entry uses the derived compat matrix', () => {
-    for (const entry of FILTERS) {
-      if (!('colorMatrix' in entry) || !entry.colorMatrix) continue;
-      const derived = FILTER_PRESET_MATRICES[entry.name];
-      expect(derived, `no derived matrix for "${entry.name}"`).toBeDefined();
-      // filterConfig entries literally reference the derived table — if an
-      // independent matrix ever comes back this fails.
-      expect(entry.colorMatrix).toBe(derived);
-    }
   });
 
   it('the compat matrices are the recipe-derived approximations', () => {

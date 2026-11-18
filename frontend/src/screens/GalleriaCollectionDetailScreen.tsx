@@ -27,7 +27,7 @@ import { RootStackParamList } from '../navigation/types';
 import { AnimatedPressable } from '../components/AnimatedPressable';
 import { CachedImage } from '../components/CachedImage';
 import { EmptyState } from '../components/EmptyState';
-import { PremiumSkeletonTile } from '../components/discover/PremiumSkeletonTile';
+import { PremiumSkeletonTile } from '../components/flagship/skeleton/PremiumSkeletonTile';
 import { OfflineBanner } from '../components/OfflineBanner';
 import { useHaptic } from '../hooks/useHaptic';
 import { useFormattedPrice } from '../hooks/useFormattedPrice';

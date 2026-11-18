@@ -143,7 +143,7 @@ export const ProfileReviewRow = React.memo(function ProfileReviewRow({
       >
         {isAuto ? (
           <View style={[styles.reviewAvatar, styles.reviewAvatarFallback]}>
-            <AppIcon name="shieldCheck" focused size={IconSize.md} color="textMuted" opticalCenter accessible={false} />
+            <AppIcon name="protection" variant="filled" focused size={IconSize.md} color="textMuted" opticalCenter accessible={false} />
           </View>
         ) : item.reviewer.avatar ? (
           <CachedImage
@@ -166,7 +166,7 @@ export const ProfileReviewRow = React.memo(function ProfileReviewRow({
               </View>
             ) : (
               <View style={styles.verifiedBadge}>
-                <AppIcon name="shieldCheck" focused size={IconSize.micro} color="successText" opticalCenter accessible={false} />
+                <AppIcon name="protection" variant="filled" focused size={IconSize.sm} color="successText" opticalCenter accessible={false} />
                 <Text style={styles.verifiedBadgeText}>Verified buyer</Text>
               </View>
             )}

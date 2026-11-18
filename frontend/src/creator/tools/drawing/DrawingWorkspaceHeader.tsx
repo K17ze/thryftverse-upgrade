@@ -4,7 +4,7 @@ import { useTranslation } from 'react-i18next';
 import { useAppTheme } from '../../../theme/ThemeContext';
 import { Control, Space } from '../../../theme/designTokens';
 import { CreatorIconButton } from '../../controls';
-import { PressScale } from '../../shared/CreatorAnimations';
+import { AnimatedPressable } from '../../../components/AnimatedPressable';
 import { createDrawingWorkspaceStyles } from './drawingWorkspaceStyles';
 import type { DrawingPersistence } from './useDrawingPersistence';
 
@@ -53,13 +53,13 @@ export const DrawingWorkspaceHeader = React.memo(function DrawingWorkspaceHeader
           </Text>
         )}
         {snapshotPending ? <Text style={[styles.fallbackText, { textAlign: 'center' }]} accessibilityLiveRegion="polite">
-          {t('drawing.finishingStroke')}</Text> : snapshotError ? <PressScale onPress={onRetrySnapshot}
+          {t('drawing.finishingStroke')}</Text> : snapshotError ? <AnimatedPressable onPress={onRetrySnapshot}
           accessibilityLabel={t(snapshotError === 'active' ? 'drawing.finishStrokeFirst' : 'drawing.snapshotFailed')}
           accessibilityHint={t('drawing.retrySnapshotHint')} style={{ minHeight: Control.hit, justifyContent: 'center' }}>
           <Text style={[styles.fallbackText, { color: colors.dangerText, textAlign: 'center' }]} accessibilityRole="alert">
             {t(snapshotError === 'active' ? 'drawing.finishStrokeFirst' : 'drawing.snapshotFailed')}</Text>
-        </PressScale> : persistence.status === 'failed' ? (
-          <PressScale
+        </AnimatedPressable> : persistence.status === 'failed' ? (
+          <AnimatedPressable
             onPress={persistence.retry}
             accessibilityLabel={`${t(persistence.failedAction === 'discard' ? 'drawing.discardFailed' : 'drawing.saveFailed')}. ${t('drawing.retrySave')}`}
             accessibilityHint={t('drawing.retrySaveHint')}
@@ -78,7 +78,7 @@ export const DrawingWorkspaceHeader = React.memo(function DrawingWorkspaceHeader
             <Text style={[styles.fallbackText, { color: colors.brand, textAlign: 'center' }]}>
               {t('drawing.retrySave')}
             </Text>
-          </PressScale>
+          </AnimatedPressable>
         ) : (
           persistence.status !== 'idle' && (
             <Text
@@ -90,16 +90,16 @@ export const DrawingWorkspaceHeader = React.memo(function DrawingWorkspaceHeader
           )
         )}
       </View>
-      <PressScale
+      <AnimatedPressable
         disabled={!ready}
         accessibilityState={{ disabled: !ready, busy: persistence.busy || snapshotPending }}
         accessibilityLabel={t('drawing.done')}
         accessibilityHint={t('drawing.doneHint')}
         onPress={onDone}
-        style={[styles.doneButton, { backgroundColor: colors.brand, opacity: ready ? 1 : 0.4 }]}
+        style={[styles.doneButton, { backgroundColor: colors.brand }]}
       >
         <Text style={[styles.doneText, { color: colors.textInverse }]}>{t('drawing.done')}</Text>
-      </PressScale>
+      </AnimatedPressable>
     </View>
   );
 });

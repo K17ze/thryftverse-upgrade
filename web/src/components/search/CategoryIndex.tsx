@@ -63,7 +63,7 @@ export function CategoryIndex() {
                 <Icon
                   name="chevronDown"
                   size={16}
-                  className={`transition-transform duration-200 ${open ? 'rotate-180' : ''}`}
+                  className={`transition-transform duration-short-3 ${open ? 'rotate-180' : ''}`}
                 />
               </span>
             </button>

@@ -36,6 +36,34 @@ export interface QueuedRequest {
   lastError?: string;
 }
 
+/** Legacy collection creates have no server idempotency key. Replaying an old
+ * queued POST can create a duplicate when the original response was lost. */
+export function isNonReplayableCollectionCreate(request: Pick<QueuedRequest, 'url' | 'options'>): boolean {
+  if ((request.options.method ?? 'GET').toUpperCase() !== 'POST') return false;
+  // Stored queue URLs are constructed from the API base and request path.
+  // Avoid depending on native URL parsing support here: a parser failure
+  // must not allow a potentially unsafe create to be replayed.
+  const pathname = request.url.split(/[?#]/, 1)[0];
+  const lastSegment = pathname.split('/').filter(Boolean).at(-1);
+  if (!lastSegment) return false;
+  try {
+    return decodeURIComponent(lastSegment).toLowerCase() === 'collections';
+  } catch {
+    return lastSegment.toLowerCase() === 'collections';
+  }
+}
+
+/** Legacy wishlist writes may have committed before their response was lost.
+ * Preserve them for owner review instead of replaying a duplicate toggle. */
+export function isNonReplayableLegacyWrite(request: Pick<QueuedRequest, 'url' | 'options'>): boolean {
+  if (isNonReplayableCollectionCreate(request)) return true;
+  if ((request.options.method ?? 'GET').toUpperCase() !== 'POST') return false;
+  const segments = request.url.split(/[?#]/, 1)[0].split('/').filter(Boolean).map((segment) => {
+    try { return decodeURIComponent(segment).toLowerCase(); } catch { return segment.toLowerCase(); }
+  });
+  return segments.length >= 3 && segments.slice(-3).join('/') === 'users/me/wishlist';
+}
+
 interface OfflineQueueState {
   queue: QueuedRequest[];
   deadLetterQueue: QueuedRequest[];
@@ -153,7 +181,7 @@ export const useOfflineQueue = create<OfflineQueueState>()(
       retryDeadLetter: (id) => {
         set((state) => {
           const item = state.deadLetterQueue.find((req) => req.id === id && isOwnedByCurrentAccount(req));
-          if (!item) return state;
+          if (!item || isNonReplayableLegacyWrite(item)) return state;
           return {
             deadLetterQueue: state.deadLetterQueue.filter((req) => req.id !== id || !isOwnedByCurrentAccount(req)),
             queue: [...state.queue, { ...item, retryCount: 0, lastAttemptAt: undefined }],
@@ -171,11 +199,19 @@ export const useOfflineQueue = create<OfflineQueueState>()(
       },
 
       retryAllDeadLetters: () => {
+        const retryableOwned = get().deadLetterQueue.some((req) =>
+          isOwnedByCurrentAccount(req) && !isNonReplayableLegacyWrite(req),
+        );
+        if (!retryableOwned) return;
         set((state) => ({
-          deadLetterQueue: state.deadLetterQueue.filter((req) => !isOwnedByCurrentAccount(req)),
+          deadLetterQueue: state.deadLetterQueue.filter((req) =>
+            !isOwnedByCurrentAccount(req) || isNonReplayableLegacyWrite(req),
+          ),
           queue: [
             ...state.queue,
-            ...state.deadLetterQueue.filter(isOwnedByCurrentAccount).map((req) => ({
+            ...state.deadLetterQueue.filter((req) =>
+              isOwnedByCurrentAccount(req) && !isNonReplayableLegacyWrite(req),
+            ).map((req) => ({
               ...req,
               retryCount: 0,
               lastAttemptAt: undefined,
@@ -191,19 +227,42 @@ export const useOfflineQueue = create<OfflineQueueState>()(
 
       flushQueue: async (fetchImplementation) => {
         lastFlushFetch = fetchImplementation;
-        const { queue, isProcessing, removeFromQueue } = get();
+        const { isProcessing, removeFromQueue } = get();
 
-        if (isProcessing || queue.length === 0) return;
+        if (isProcessing || get().queue.length === 0) return;
 
         const scope = getAccountScope();
         if (!scope.ownerId) return;
         // Acquire before the first await so two connectivity events cannot replay twice.
         set({ isProcessing: true });
         try {
+          // Quarantine legacy account-owned writes before the network check
+          // or any fetch. Their original outcome is unknown, so only the owner
+          // may review and dismiss them; retry controls leave them here.
+          set((state) => {
+            const quarantined = state.queue.filter((req) =>
+              req.ownerId === scope.ownerId && isNonReplayableLegacyWrite(req),
+            );
+            if (quarantined.length === 0) return state;
+            const quarantinedIds = new Set(quarantined.map((req) => req.id));
+            return {
+              queue: state.queue.filter((req) => !quarantinedIds.has(req.id)),
+              deadLetterQueue: [
+                ...state.deadLetterQueue,
+                ...quarantined.map((req) => ({
+                  ...req,
+                  lastError: isNonReplayableCollectionCreate(req)
+                    ? 'Collection creation may already have succeeded. Check your collections before discarding this request.'
+                    : 'Wishlist change may already have succeeded. Check your wishlist before discarding this request.',
+                })),
+              ],
+            };
+          });
+
           const networkState = await Network.getNetworkStateAsync();
           if (!networkState.isInternetReachable || !isAccountScopeCurrent(scope)) return;
 
-          const sortedQueue = queue.filter((req) => req.ownerId === scope.ownerId)
+          const sortedQueue = get().queue.filter((req) => req.ownerId === scope.ownerId)
             .sort((a, b) => a.timestamp - b.timestamp);
 
           for (const req of sortedQueue) {

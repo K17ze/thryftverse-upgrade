@@ -233,7 +233,7 @@ vi.mock('../components/discover/PinterestMasonryGrid', async () => {
       return React.createElement(
         'MasonryGrid',
         props,
-        [props.listHeaderComponent, ...unitNodes],
+        [props.listHeaderComponent, ...unitNodes, props.listFooterAccessory],
       );
     },
   };
@@ -266,6 +266,17 @@ vi.mock('../components/common/AppIcon', async () => {
   return { AppIcon: (props: any) => React.createElement('AppIcon', props) };
 });
 
+vi.mock('../components/AnimatedPressable', async () => {
+  const React = await import('react');
+  // Host-element stand-in — keeps pressability props (onPress,
+  // accessibilityLabel) readable in the tree without pulling reanimated and
+  // the motion/accessibility contexts into the test render (same convention
+  // as discoveryMasonryGeometry.test.tsx).
+  return {
+    AnimatedPressable: (props: any) => React.createElement('animated-pressable', props),
+  };
+});
+
 // ── Screen-level mocks: the hooks barrel and child views are stubbed so the
 //  assertions run against the real screen orchestration. ──
 vi.mock('../hooks/discovery', () => ({
@@ -291,7 +302,7 @@ vi.mock('../components/discovery', () => ({
   createUnifiedDiscoveryStyles: () => ({}),
 }));
 
-vi.mock('../components/closet/SaveToCollectionModal', () => ({
+vi.mock('../components/ui/SaveToCollectionModal', () => ({
   SaveToCollectionModal: () => null,
 }));
 vi.mock('../components/algorithm/FeedExplanationSheet', () => ({

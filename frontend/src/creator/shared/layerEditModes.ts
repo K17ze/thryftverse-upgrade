@@ -6,10 +6,15 @@
  * own picker in edit mode; types without an editor (decorative, gif,
  * music, adjustment) are absent — the rail gates Edit on this map so it
  * never renders a dead action.
+ *
+ * The mode vocabulary is declared in `./assetPickerModes.ts`; this map is the **edit-time**
+ * routing. The add-time map in `creator/surfaces/stickers/StickerCategories.ts` is a different
+ * mapping on purpose (a sticker added over media routes to `photoOverlay`, a media layer being
+ * edited routes to `media`), so the two must not be merged without checking both flows.
  */
 
 import type { CreatorLayer } from '../core/projectStore/composition';
-import type { AssetPickerMode } from '../surfaces/CreatorAssetPicker';
+import type { AssetPickerMode } from './assetPickerModes';
 
 export const LAYER_TYPE_TO_PICKER_MODE: Partial<Record<CreatorLayer['type'], AssetPickerMode>> = {
   media: 'media',

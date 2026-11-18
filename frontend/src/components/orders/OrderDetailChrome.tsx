@@ -12,6 +12,7 @@ import { useAppTheme } from '../../theme/ThemeContext';
 import { Space, HitSlop } from '../../theme/designTokens';
 import { haptics } from '../../utils/haptics';
 import { ScreenHeader } from '../ui/ScreenHeader';
+import { useAppTranslation } from '../../i18n/useAppTranslation';
 import {
   orderDetailScreenStyles as styles,
   createOrderDetailThemedStyles } from './orderDetailScreenStyles';
@@ -35,13 +36,14 @@ export function OrderDetailChrome({
   rightAction,
   children }: OrderDetailChromeProps) {
   const { colors, isDark } = useAppTheme();
+  const { t } = useAppTranslation('orders');
   const themed = useMemo(() => createOrderDetailThemedStyles(colors), [colors]);
 
   return (
     <SafeAreaView style={[styles.container, themed.container]} edges={['top']}>
       <StatusBar barStyle={!isDark ? 'dark-content' : 'light-content'} backgroundColor={colors.background} />
       <ScreenHeader
-        title="Order"
+        title={t('commerce:order.title')}
         variant="large"
         onBack={onBack}
         style={{
@@ -71,6 +73,7 @@ export function OrderDetailHeaderActions({
   onRefresh,
   onMore }: OrderDetailHeaderActionsProps) {
   const { colors } = useAppTheme();
+  const { t } = useAppTranslation('orders');
 
   return (
     <View style={styles.headerRight}>
@@ -79,7 +82,7 @@ export function OrderDetailHeaderActions({
         onPress={onRefresh}
         hitSlop={HitSlop.around(IconSize.standard)}
         accessibilityRole="button"
-        accessibilityLabel="Refresh order"
+        accessibilityLabel={t('detail.refreshOrderA11y')}
         accessibilityState={{ busy: isRefreshing }}
       >
         {isRefreshing ? (
@@ -93,7 +96,7 @@ export function OrderDetailHeaderActions({
         onPress={onMore}
         hitSlop={HitSlop.around(IconSize.standard)}
         accessibilityRole="button"
-        accessibilityLabel="More options"
+        accessibilityLabel={t('detail.moreOptionsA11y')}
       >
         <AppIcon concept="more" size="standard" color="textPrimary" decorative />
       </Pressable>
@@ -108,20 +111,21 @@ interface OrderDetailLoadErrorProps {
 /** Full-screen load-failure state (no cached order). Verbatim copy. */
 export function OrderDetailLoadError({ onRetry }: OrderDetailLoadErrorProps) {
   const { colors } = useAppTheme();
+  const { t } = useAppTranslation('orders');
   const themed = useMemo(() => createOrderDetailThemedStyles(colors), [colors]);
 
   return (
     <View style={styles.errorContainer}>
       <AppIcon name="cloud-offline-outline" size="xl" color="textMuted" decorative />
-      <Text style={[styles.errorTitle, themed.errorTitle]}>Order could not be loaded</Text>
-      <Text style={[styles.errorBody, themed.errorBody]}>Check your connection and try again.</Text>
+      <Text style={[styles.errorTitle, themed.errorTitle]}>{t('detail.loadErrorTitle')}</Text>
+      <Text style={[styles.errorBody, themed.errorBody]}>{t('detail.loadErrorBody')}</Text>
       <Pressable
         style={({ pressed }) => [styles.retryBtn, themed.retryBtn, pressed && styles.retryBtnPressed]}
         onPress={onRetry}
         accessibilityRole="button"
-        accessibilityLabel="Retry loading order"
+        accessibilityLabel={t('detail.retryLoadA11y')}
       >
-        <Text style={[styles.retryBtnText, themed.retryBtnText]}>Retry</Text>
+        <Text style={[styles.retryBtnText, themed.retryBtnText]}>{t('detail.retry')}</Text>
       </Pressable>
     </View>
   );
@@ -130,12 +134,13 @@ export function OrderDetailLoadError({ onRetry }: OrderDetailLoadErrorProps) {
 /** Full-screen not-found state (order loaded as null). Verbatim copy. */
 export function OrderDetailNotFound() {
   const { colors } = useAppTheme();
+  const { t } = useAppTranslation('orders');
   const themed = useMemo(() => createOrderDetailThemedStyles(colors), [colors]);
 
   return (
     <View style={styles.errorContainer}>
       <AppIcon name="document-outline" size="xl" color="textMuted" decorative />
-      <Text style={[styles.errorTitle, themed.errorTitle]}>Order not found</Text>
+      <Text style={[styles.errorTitle, themed.errorTitle]}>{t('commerce:order.receipt.notFoundTitle')}</Text>
     </View>
   );
 }

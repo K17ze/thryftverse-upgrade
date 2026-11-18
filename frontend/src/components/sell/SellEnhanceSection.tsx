@@ -5,14 +5,14 @@ import { AppSwitch } from '../primitives';
 import { t } from '../../i18n';
 import { useAppTranslation } from '../../i18n/useAppTranslation';
 import { sanitizeDecimalInput } from '../../utils/currencyAuthoringFlows';
-import { PriceInput } from '../price/PriceInput';
+import { PriceInput } from '../ui/PriceInput';
 import { CURRENCIES } from '../../constants/currencies';
 import { useFormattedPrice } from '../../hooks/useFormattedPrice';
 import TagInputWithSuggestions from './TagInputWithSuggestions';
 import { SustainabilityTags } from './SustainabilityTags';
 import { SellDisclosureRow, SellFieldLabel, SellHairline } from './SellFieldChrome';
 import { sellFormStyles as styles, useSellFormThemedStyles } from './sellFormStyles';
-import type { ListingMode } from '../listing/ListingModeSelector';
+import type { ListingMode } from '../../constants/listingModes';
 import type { AutocompleteSuggestion } from '../../services/searchAutocompleteApi';
 
 interface SellEnhanceSectionProps {

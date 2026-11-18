@@ -3,9 +3,14 @@
  * text with a one-shot entrance fade. Extracted verbatim from
  * CreatorDraftListScreen.tsx.
  */
-import { Control, HitSlop } from '../../../theme/designTokens';
-import React, { useEffect } from 'react';
-import { View, Text, Pressable } from 'react-native';
+import {
+  Control,
+  HitSlop } from '../../../theme/designTokens';
+import React,
+  { useEffect } from 'react';
+import { View,
+  Text,
+} from 'react-native';
 import Reanimated, {
   useSharedValue,
   useAnimatedStyle,
@@ -15,6 +20,8 @@ import Reanimated, {
   Extrapolation } from 'react-native-reanimated';
 import { Motion } from '../../../theme/motionTokens';
 import type { createStyles } from './draftListStyles';
+import { AnimatedPressable } from '../../../components/AnimatedPressable';
+import { useAppTranslation } from '../../../i18n/useAppTranslation';
 
 // ── Empty state — static icon with one-shot entrance fade ──────────
 // Per AGENTS.md §17, continuous pulsing/breathing is prohibited on
@@ -27,6 +34,7 @@ interface EmptyDraftsStateProps {
 }
 
 export function EmptyDraftsState({ styles, reduceMotion, onCreate }: EmptyDraftsStateProps) {
+  const { t } = useAppTranslation('creator');
   const entranceSV = useSharedValue(reduceMotion ? 1 : 0);
 
   useEffect(() => {
@@ -43,19 +51,19 @@ export function EmptyDraftsState({ styles, reduceMotion, onCreate }: EmptyDrafts
   return (
     <View style={styles.emptyState}>
       <Reanimated.View style={entranceStyle}>
-        <Text style={styles.emptyTitle}>No drafts yet</Text>
-        <Text style={styles.emptySubtitle}>Start creating to see your drafts here.</Text>
+        <Text style={styles.emptyTitle}>{t('draftList.emptyTitle')}</Text>
+        <Text style={styles.emptySubtitle}>{t('draftList.emptySubtitle')}</Text>
       </Reanimated.View>
-      <Pressable
+      <AnimatedPressable
         onPress={onCreate}
         style={{ minHeight: Control.hit, justifyContent: 'center' }}
         hitSlop={HitSlop.around(Control.hit)}
-        accessibilityLabel="New post"
-        accessibilityHint="Starts a new draft"
+        accessibilityLabel={t('draftList.emptyCtaA11y')}
+        accessibilityHint={t('draftList.emptyCtaHint')}
         accessibilityRole="button"
       >
-        <Text style={styles.emptyCtaText}>New post</Text>
-      </Pressable>
+        <Text style={styles.emptyCtaText}>{t('draftList.emptyCta')}</Text>
+      </AnimatedPressable>
     </View>
   );
 }

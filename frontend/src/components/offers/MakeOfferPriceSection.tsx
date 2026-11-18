@@ -1,6 +1,6 @@
 import React from 'react';
 import { View, Text, Pressable } from 'react-native';
-import { PriceInput } from '../price/PriceInput';
+import { PriceInput } from '../ui/PriceInput';
 import { useAppTheme } from '../../theme/ThemeContext';
 import { useFormattedPrice } from '../../hooks/useFormattedPrice';
 import { useCurrencyContext } from '../../context/CurrencyContext';
@@ -9,7 +9,7 @@ import { AppIcon } from '../common/AppIcon';
 import { useAppTranslation } from '../../i18n/useAppTranslation';
 import { offerShippingNote } from '../../utils/checkoutFlow';
 import { makeOfferScreenStyles as styles } from './makeOfferScreenStyles';
-import { MakeOfferExplainerCard } from './MakeOfferExplainerCard';
+import { MakeOfferExplainerCard } from '../ui/MakeOfferExplainerCard';
 
 export interface MakeOfferPriceSectionProps {
   isCounterOffer: boolean;
@@ -83,7 +83,7 @@ export function MakeOfferPriceSection({
 
       {/* The amount is the visual object — currency glyph at display weight,
           hairline underline, tabular figures. Same shared price component the
-          filter entry and the buyout form use (`components/price/PriceInput`);
+          filter entry and the buyout form use (`components/ui/PriceInput`);
           the offer grammar is text entry throughout, never a slider (DEP-036). */}
       <PriceInput
         variant="amount"

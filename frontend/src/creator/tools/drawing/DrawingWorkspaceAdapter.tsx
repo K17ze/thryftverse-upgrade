@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { StyleSheet, Text, View } from 'react-native';
 import { useTranslation } from 'react-i18next';
 import { useAppTheme } from '../../../theme/ThemeContext';
 import { createStableId } from '../../../utils/createStableId';
@@ -7,11 +7,12 @@ import type { CreatorLayer } from '../../core/projectStore/composition';
 import { baseLayer } from '../../core/projectStore/composition/baseLayer';
 import { DrawingWorkspace } from './DrawingWorkspace';
 import { workspaceDrawing } from './drawingDocumentAdapter';
-import { useCreator } from '../../studio/CreatorContext';
+import { useCreatorSelector } from '../../core/session/CreatorContext';
 import { useDrawingPersistence } from './useDrawingPersistence';
 import { drawingAuthoringSize, type DrawLayer } from './drawingViewport';
 import type { DrawingScene } from './DrawingCompositionStage';
 import { Control, Space } from '../../../theme/designTokens';
+import { AnimatedPressable } from '../../../components/AnimatedPressable';
 interface DrawingWorkspaceAdapterProps {
   onClose: () => void;
   editingLayer?: CreatorLayer | null;
@@ -33,7 +34,7 @@ export function DrawingWorkspaceAdapter(props: DrawingWorkspaceAdapterProps) {
         <Text accessibilityRole="alert" style={{ color: colors.textPrimary }}>
           {t('drawing.canvasUnavailable')}
         </Text>
-        <Pressable
+        <AnimatedPressable
           onPress={props.onClose}
           style={styles.close}
           accessibilityRole="button"
@@ -41,7 +42,7 @@ export function DrawingWorkspaceAdapter(props: DrawingWorkspaceAdapterProps) {
           accessibilityHint={t('drawing.closeHint')}
         >
           <Text style={{ color: colors.brand }}>{t('drawing.close')}</Text>
-        </Pressable>
+        </AnimatedPressable>
       </View>
     );
   return <DrawingEditorSession {...props} scene={props.scene} />;
@@ -52,7 +53,7 @@ function DrawingEditorSession({
   editingLayer,
   onClose,
 }: DrawingWorkspaceAdapterProps & { scene: DrawingScene }) {
-  const { beginDrawingEdit } = useCreator();
+  const beginDrawingEdit = useCreatorSelector((v) => v.beginDrawingEdit);
   // Capture the page/playhead at entry. A precision drawing session must not
   // follow a playing timeline or silently switch to a different page.
   const [scene] = useState(() => ({

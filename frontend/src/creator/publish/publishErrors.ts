@@ -54,17 +54,25 @@ export class PublishFlowError extends Error {
   readonly reason: PublishFailureReason;
   readonly statusCode?: number;
   readonly serverCode?: string;
+  /**
+   * When the message is OUR authored fallback (not server/transport
+   * words), this is the creator-namespace key that renders it. The state
+   * mappers resolve it through `t`; server-authored messages leave it
+   * undefined and pass through verbatim.
+   */
+  readonly messageKey?: string;
 
   constructor(
     reason: PublishFailureReason,
     message: string,
-    opts?: { statusCode?: number; serverCode?: string },
+    opts?: { statusCode?: number; serverCode?: string; messageKey?: string },
   ) {
     super(message);
     this.name = 'PublishFlowError';
     this.reason = reason;
     this.statusCode = opts?.statusCode;
     this.serverCode = opts?.serverCode;
+    this.messageKey = opts?.messageKey;
   }
 }
 
@@ -123,6 +131,7 @@ export function toPublishFlowError(err: unknown): PublishFlowError {
     return new PublishFlowError(
       'publication_failed',
       err.failureReason ?? 'The post could not be published.',
+      { messageKey: err.failureReason ? undefined : 'publish.publicationFailedFallback' },
     );
   }
 
@@ -130,6 +139,7 @@ export function toPublishFlowError(err: unknown): PublishFlowError {
     return new PublishFlowError(
       'publication_timeout',
       'Publication is still processing on the server',
+      { messageKey: 'publish.stillProcessing' },
     );
   }
 
@@ -154,7 +164,7 @@ export function toPublishFlowError(err: unknown): PublishFlowError {
     );
   }
 
-  return new PublishFlowError('raw', 'Publishing failed');
+  return new PublishFlowError('raw', 'Publishing failed', { messageKey: 'publish.genericError' });
 }
 
 /**

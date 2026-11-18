@@ -35,7 +35,7 @@ export function ArticleAccordion({ articles }: ArticleAccordionProps) {
               <Icon
                 name="chevronDown"
                 size={18}
-                className={`shrink-0 text-text-muted transition-transform duration-150 ${open ? 'rotate-180' : ''}`}
+                className={`shrink-0 text-text-muted transition-transform duration-short-3 ${open ? 'rotate-180' : ''}`}
               />
             </button>
             {open ? (

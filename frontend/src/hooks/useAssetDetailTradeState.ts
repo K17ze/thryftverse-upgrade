@@ -5,10 +5,11 @@ import {
 } from '../services/marketApi';
 import {
   buildTradeQuote,
-  CO_OWN_FEE_RATE,
   CO_OWN_MAX_UNITS,
   type TradeOrderMode,
 } from '../utils/tradeFlow';
+import { describeProtectionPrice } from '../../../packages/domain/coownProtectedBand';
+import { resolveCoOwnFeeEvidence } from '../utils/coOwnFeeEvidence';
 
 export type TradeSide = 'buy' | 'sell';
 
@@ -121,25 +122,25 @@ export function useAssetDetailTradeState(
     tradeMode === 'limit' ? 'limit' : 'market';
 
   const marketPrice = asset?.unitPriceGbp ?? 0;
-  const feeRate = asset?.tradingFeeRate ?? CO_OWN_FEE_RATE;
+  const feeEvidence = resolveCoOwnFeeEvidence(asset?.tradingFeeRate);
+  const feeRate = feeEvidence.calculationRate;
 
-  // For protected_instant, derive a protection price from the live book
-  // (best ask × 1.02 for buys, best bid × 0.98 for sells), falling back
-  // to the reference price when the book is empty.
+  // A protected order's bound is measured from the price it would actually trade with:
+  // the best ask for a buy (the asset's issue/reference price when that side is empty),
+  // the best bid for a sell, ±PROTECTION_BAND_RATE. One rule with the browser client and
+  // the API — see packages/domain/coownProtectedBand.js and its test.
   const bestBid = orderBook?.bids[0]?.unitPriceGbp ?? 0;
   const bestAsk = orderBook?.asks[0]?.unitPriceGbp ?? 0;
-  const protectedReferencePrice =
-    tradeSide === 'buy'
-      ? bestAsk > 0
-        ? bestAsk
-        : marketPrice
-      : bestBid;
-  const protectedLimitPrice =
-    protectedReferencePrice > 0
-      ? Number(
-          (protectedReferencePrice * (tradeSide === 'buy' ? 1.02 : 0.98)).toFixed(4),
-        )
-      : 0;
+  const protection = describeProtectionPrice({
+    side: tradeSide,
+    bestBidGbp: bestBid,
+    bestAskGbp: bestAsk,
+    // A buy against an empty ask side is a primary offering: the issue price is the anchor.
+    // A sell needs a bid to be protected; nothing is invented when there is none.
+    assetReferenceGbp: tradeSide === 'buy' ? marketPrice : null,
+  });
+  const protectedReferencePrice = protection.referenceGbp ?? 0;
+  const protectedLimitPrice = protection.boundGbp ?? 0;
 
   // The effective limit price depends on the order type:
   //  - protected_instant / protected_market → the computed protection price
@@ -181,12 +182,12 @@ export function useAssetDetailTradeState(
   // positive limit price has been entered. Server-authoritative
   // eligibility is evaluated at submission time, not here.
   const isSubmitEnabled = React.useMemo(() => {
-    if (!asset) return false;
+    if (!asset || !feeEvidence.available) return false;
     if (parsedUnits == null || parsedUnits <= 0) return false;
     if (parsedUnits > CO_OWN_MAX_UNITS) return false;
     if (tradeMode === 'limit') return parsedLimitPrice != null;
     return true;
-  }, [asset, parsedUnits, parsedLimitPrice, tradeMode]);
+  }, [asset, feeEvidence.available, parsedUnits, parsedLimitPrice, tradeMode]);
 
   const reset = React.useCallback(() => {
     setTradeSide(DEFAULT_SIDE);

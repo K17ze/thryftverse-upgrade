@@ -19,7 +19,7 @@
  *     effect — every preset maps to a real, renderable animation.
  */
 
-import type { TransitionFamily } from './engine/transitionGraph';
+import type { TransitionFamily } from '../../../../modules/thryft-media-export/src/transitionGraph';
 
 /**
  * Backward-compatible alias for the preset id union. The catalog is
@@ -42,6 +42,8 @@ export interface TransitionPreset {
   family: TransitionFamily;
   /** Human-readable label shown under the preview tile. */
   name: string;
+  /** Locale key resolving `name` at render time (creator namespace). */
+  nameKey: string;
   /** Default duration in milliseconds. `cut` is 0. */
   durationMs: number;
 }

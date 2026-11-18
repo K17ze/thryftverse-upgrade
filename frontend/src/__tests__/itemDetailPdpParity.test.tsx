@@ -56,9 +56,9 @@ vi.mock('../hooks/useFormattedPrice', () => ({
     formatFromFiat: (v: number) => `£${v.toFixed(2)}`,
   }),
 }));
-vi.mock('../i18n/useAppTranslation', () => ({
-  useAppTranslation: () => ({ t: (key: string) => key }),
-}));
+// i18n initialises on import (expo-localization is mocked in setup.ts);
+// the real 'listing' namespace resource drives the rendered copy.
+import '../i18n/i18n';
 vi.mock('../components/common/AppIcon', () => ({ AppIcon: () => null }));
 vi.mock('../components/AnimatedPressable', () => {
   const React = require('react');

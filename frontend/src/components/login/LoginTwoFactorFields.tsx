@@ -19,7 +19,7 @@ function TwoFactorHeader() {
   return (
     <View style={styles.twoFactorHeader}>
       <View style={[styles.twoFactorIcon, { backgroundColor: colors.commerceTrustSubtle }]}>
-        <AppIcon name="shieldCheck" size={IconSize.sm} color="commerceTrust" accessible={false} />
+        <AppIcon name="protection" variant="filled" size={IconSize.sm} color="commerceTrust" accessible={false} />
       </View>
       <Text style={styles.twoFactorTitle} maxFontSizeMultiplier={MAX_FONT_SCALE.utility}>{t('twoFactor.panelTitle')}</Text>
     </View>

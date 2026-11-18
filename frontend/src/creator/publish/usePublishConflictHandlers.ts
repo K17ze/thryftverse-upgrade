@@ -18,6 +18,7 @@ import type { PublishGuard } from '../core/projectStore/compositionContract';
 import type { useToast } from '../../context/ToastContext';
 import { toPublishFlowError } from './publishErrors';
 import { REVIEW_STATE, type PublishState } from './publishWorkflowShared';
+import { useAppTranslation } from '../../i18n/useAppTranslation';
 
 export interface PublishConflictHandlersParams {
   document: CreatorDocument;
@@ -37,12 +38,14 @@ export function usePublishConflictHandlers({
   progressWidth,
   setPublishState,
   showToast }: PublishConflictHandlersParams) {
+  const { t } = useAppTranslation('creator');
+
   const handleReloadFromServer = useCallback(async () => {
     try {
       const fresh = await fetchCreatorDocument(document.id);
       const freshDoc = safeValidateDocument(fresh.documentJson);
       if (!freshDoc.success || !freshDoc.data) {
-        setPublishState({ tag: 'error', reason: 'raw', message: 'The server version could not be read. Try duplicating instead.', canRetry: true, canSaveDraft: true });
+        setPublishState({ tag: 'error', reason: 'raw', message: t('publish.conflictReloadFailed'), canRetry: true, canSaveDraft: true });
         return;
       }
       setDocument(freshDoc.data);
@@ -56,16 +59,16 @@ export function usePublishConflictHandlers({
       setPublishState(REVIEW_STATE);
       progressWidth.value = 0;
       publishGuardRef.current.reset();
-      showToast('Loaded the latest version');
+      showToast(t('publish.loadedLatestVersion'));
     } catch (err) {
       // 404 = deleted server-side — the draft only exists locally now.
       const gone = err instanceof ApiRequestError && err.status === 404;
       serverDocMetaRef.current = null;
       setPublishState(gone
-        ? { tag: 'error', reason: 'document_gone', message: 'This document no longer exists on the server. Save as draft to keep a local copy.', canRetry: false, canSaveDraft: true }
-        : { tag: 'error', reason: toPublishFlowError(err).reason, message: 'Could not load the latest version. Try again.', canRetry: true, canSaveDraft: true });
+        ? { tag: 'error', reason: 'document_gone', message: t('publish.documentGone'), canRetry: false, canSaveDraft: true }
+        : { tag: 'error', reason: toPublishFlowError(err).reason, message: t('publish.loadLatestFailed'), canRetry: true, canSaveDraft: true });
     }
-  }, [document.id, setDocument, showToast, progressWidth, serverDocMetaRef, publishGuardRef, setPublishState]);
+  }, [document.id, setDocument, showToast, progressWidth, serverDocMetaRef, publishGuardRef, setPublishState, t]);
 
   const handleDuplicateAsNewDraft = useCallback(() => {
     setDocument({
@@ -86,8 +89,8 @@ export function usePublishConflictHandlers({
     setPublishState(REVIEW_STATE);
     progressWidth.value = 0;
     publishGuardRef.current.reset();
-    showToast('Saved as a new draft');
-  }, [document, setDocument, showToast, progressWidth, serverDocMetaRef, publishGuardRef, setPublishState]);
+    showToast(t('publish.savedAsNewDraft'));
+  }, [document, setDocument, showToast, progressWidth, serverDocMetaRef, publishGuardRef, setPublishState, t]);
 
   return { handleReloadFromServer, handleDuplicateAsNewDraft };
 }

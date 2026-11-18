@@ -138,10 +138,12 @@ export async function uploadLocalMediaForPublish({
         ? new PublishFlowError(
             'media_upload_paused',
             'An upload was paused. Resume it and try publishing again.',
+            { messageKey: 'publish.uploadPaused' },
           )
         : new PublishFlowError(
             'media_upload',
             'Uploads did not finish. Check your connection and try again.',
+            { messageKey: 'publish.uploadsUnfinished' },
           );
     }
 
@@ -273,6 +275,10 @@ export interface PublishErrorContext {
   schedAttemptId: string;
   setPublishState: (state: PublishState) => void;
   serverDocMetaRef: MutableRefObject<CreatorDocumentSaveResult | null>;
+  /** Namespace-scoped translator for the copy this mapper authors —
+   *  server-authored messages (flow.message, details.error) pass
+   *  through verbatim; only our own literals go through `t`. */
+  t: (key: string) => string;
 }
 
 /**
@@ -292,7 +298,8 @@ export function mapPublishErrorToState(err: unknown, ctx: PublishErrorContext): 
     attemptId,
     schedAttemptId,
     setPublishState,
-    serverDocMetaRef } = ctx;
+    serverDocMetaRef,
+    t } = ctx;
 
   if (abortController.signal.aborted || (err instanceof Error && err.name === 'AbortError')) {
     setPublishState(REVIEW_STATE);
@@ -302,6 +309,9 @@ export function mapPublishErrorToState(err: unknown, ctx: PublishErrorContext): 
   // Typed classification — every state set below carries `reason`, and
   // the persisted attempt record stores the server code when one exists.
   const flow = toPublishFlowError(err);
+  // Authored fallbacks carry a messageKey; server/transport words pass
+  // through verbatim. Resolved once so every branch below shares it.
+  const errorMessage = flow.messageKey ? t(flow.messageKey) : flow.message;
 
   // Detect stale-document conflicts from the publication endpoint (409
   // with DOCUMENT_VERSION_CONFLICT or DOCUMENT_HASH_CONFLICT). The
@@ -319,8 +329,7 @@ export function mapPublishErrorToState(err: unknown, ctx: PublishErrorContext): 
       setPublishState({
         tag: 'conflict',
         reason: 'document_conflict',
-        message: details?.error
-          ?? 'The document was edited on another device. Reload the latest version or duplicate your changes.',
+        message: details?.error ?? t('publish.conflictFallback'),
       });
       if (publicationRequestStarted && attemptId) {
         void updatePublicationAttemptState(attemptId, {
@@ -345,7 +354,9 @@ export function mapPublishErrorToState(err: unknown, ctx: PublishErrorContext): 
     setPublishState({
       tag: 'error',
       reason: flow.reason,
-      message: flow.message,
+      // The worker's own reason wins (messageKey only exists when the
+      // server sent none); errorMessage already resolved it.
+      message: errorMessage,
       canRetry: true,
       canSaveDraft: true,
     });
@@ -368,13 +379,12 @@ export function mapPublishErrorToState(err: unknown, ctx: PublishErrorContext): 
     setPublishState({
       tag: 'scheduleUnknown',
       reason: flow.reason,
-      detail: 'Still processing on the server — check the result in a moment.',
+      detail: t('publish.stillProcessing'),
     });
     CreatorAnalytics.publishUnknown(document.type);
     return;
   }
 
-  const errorMessage = flow.message;
   // Once a write has left the device, a dropped response is ambiguous:
   // the backend may have committed it. Never call that failure or success.
   const isUnknown = publicationRequestStarted && flow.reason === 'network';
@@ -388,7 +398,11 @@ export function mapPublishErrorToState(err: unknown, ctx: PublishErrorContext): 
     setPublishState({
       tag: isSchedule ? 'scheduleUnknown' : 'unknown',
       reason: flow.reason,
-      detail: errorMessage,
+      // A dropped response is a connectivity fact, not the server's words —
+      // say that plainly instead of surfacing the transport error verbatim.
+      detail: flow.reason === 'network'
+        ? t('publish.networkUnknownDetail')
+        : errorMessage,
     });
   } else {
     setPublishState({

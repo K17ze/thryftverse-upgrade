@@ -9,14 +9,13 @@
 
 import { useCallback, useRef, useState } from 'react';
 import { makeStableId } from '../../../utils/createStableId';
-import { computeLookLayout } from '../../core/projectStore/composition';
+import { computeLookLayout, createMediaLayer, naturalMediaDims } from '../../core/projectStore/composition';
 import type { CreatorLayer } from '../../core/projectStore/composition';
 import type { CreatorInitialMedia, CreatorEntryIntent, NativeStackNavigationProp, RootStackParamList } from '../../../navigation/types';
-import type { CreatorContentTransform } from '../../studio/CreatorEntryEditorCrossfade';
-import { containFitFrame } from '../../studio/CreatorEntryEditorCrossfade';
-import { naturalMediaDims } from '../../studio/context/mediaBuilders';
-import type { CaptureViewport } from '../../capture/CaptureViewport';
-import type { CreatorContextValue } from '../../studio/CreatorContext';
+import type { CreatorContentTransform } from '../../canvas/CreatorEntryEditorCrossfade';
+import { containFitFrame } from '../../canvas/CreatorEntryEditorCrossfade';
+import type { CaptureViewport } from '../../shared/captureViewport';
+import type { CreatorContextValue } from '../../core/session/CreatorContext';
 import type { LookComposerStateResult } from './useLookComposerState';
 
 export function useLookEntryTransition({
@@ -72,34 +71,17 @@ export function useLookEntryTransition({
   const clearEntryAction = useCallback(() => setPendingEntryAction(null), []);
   const handleEntryMediaSelected = useCallback((media: CreatorInitialMedia[], intent: CreatorEntryIntent = 'edit') => {
     setPendingEntryAction(intent === 'edit' ? null : intent);
-    const mediaLayers: CreatorLayer[] = media.map((asset, i) => ({
+    // One grammar for a seeded media layer: the same createMediaLayer the
+    // studio entry seeding and the poster frame paths call, so a capture recipe
+    // — speed, the boomerang half, a grid layout, a camera effect, a chroma
+    // key — reaches the document whichever way a person entered the editor.
+    // This path used to build the layer by hand and carried only speed, the
+    // camera effect and the chroma key; reversed and gridLayout were dropped.
+    const mediaLayers: CreatorLayer[] = media.map((asset, i) => createMediaLayer(asset, {
       id: makeStableId(`media_${i}`),
-      type: 'media' as const,
-      x: 0.5,
-      y: 0.5,
-      width: 1,
-      height: 1,
-      scale: 1,
-      rotation: 0,
       zIndex: i,
-      locked: false,
-      hidden: false,
-      opacity: 1,
-      payload: {
-        mediaUri: asset.uri,
-        mediaType: asset.kind,
-        contentFit: 'cover' as const,
-        videoDurationMs: asset.kind === 'video' ? asset.durationMs : undefined,
-        opacity: 1,
-        ...(asset.speed ? { speed: asset.speed } : {}),
-        // Apply camera effect post-capture: store as a filter node in
-        // the effect stack so the renderer applies the color matrix.
-        // The effect ID matches the filter system's ImageFilter names.
-        ...(asset.cameraEffect ? {
-          effects: [{ type: 'filter' as const, id: asset.cameraEffect, amount: 1 }] } : {}),
-        // Chroma-key capture intent — same preservation grammar as
-        // createMediaLayer's preserveCaptureMeta path.
-        ...(asset.greenScreen ? { greenScreen: { ...asset.greenScreen } } : {}) } }));
+      preserveCaptureMeta: true,
+    }));
     // Gallery imports carry `fitNatural` + source dims → each layer box is
     // sized to the image's natural aspect inside its layout cell (cover
     // then crops nothing). Camera captures omit the flag and keep their

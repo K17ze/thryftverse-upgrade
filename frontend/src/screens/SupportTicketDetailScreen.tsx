@@ -114,7 +114,7 @@ export default function SupportTicketDetailScreen({ navigation, route }: Props) 
         header={<FlagshipHeader title={t('header.ticket')} onBack={() => navigation.goBack()} />}
       >
         <View style={styles.center}>
-          <AppIcon name="help-circle-outline" size="display" color="textMuted" />
+          <AppIcon name="help-circle-outline" size="display" color="textMuted" decorative />
           <Text style={styles.emptyTitle}>{t('ticket.notFound')}</Text>
           <Text style={styles.emptySub}>{t('ticket.notFoundSub')}</Text>
         </View>
@@ -157,7 +157,7 @@ export default function SupportTicketDetailScreen({ navigation, route }: Props) 
         {/* Status header — flat canvas, no nested surface */}
         <View>
           <View style={styles.statusHeader}>
-            <AppIcon name="checkmark-circle-outline" size="xl" color="brand" />
+            <AppIcon name="checkmark-circle-outline" size="xl" color="brand" decorative />
             <View style={{ flex: 1 }}>
               <BodyEmphasis style={styles.statusTitle}>{ticket.topicLabel}</BodyEmphasis>
               <Caption color={colors.textMuted} style={styles.statusId}>
@@ -230,7 +230,7 @@ export default function SupportTicketDetailScreen({ navigation, route }: Props) 
               </View>
               <View style={styles.timelineBody}>
                 <View style={styles.timelineTitleRow}>
-                  <AppIcon name="flag-outline" size="xs" color="textSecondary" />
+                  <AppIcon name="flag-outline" size="xs" color="textSecondary" decorative />
                   <Text style={styles.timelineItemTitle}>{t('ticket.submitted')}</Text>
                 </View>
                 <Text style={styles.timelineItemDate}>{createdDate}</Text>
@@ -246,6 +246,7 @@ export default function SupportTicketDetailScreen({ navigation, route }: Props) 
                     name={ticket.status === 'open' ? 'time-outline' : ticket.status === 'resolved' ? 'checkmark-circle-outline' : 'close-circle-outline'}
                     size="xs"
                     color="textSecondary"
+                    decorative
                   />
                   <Text style={styles.timelineItemTitle}>
                     {t(config?.labelKey ?? 'state.open')}
@@ -264,7 +265,7 @@ export default function SupportTicketDetailScreen({ navigation, route }: Props) 
               title={t('ticket.closeAction')}
               variant="secondary"
               size="lg"
-              icon={<AppIcon name="close-circle-outline" size="sm" color="textPrimary" />}
+              icon={<AppIcon name="close-circle-outline" size="sm" color="textPrimary" decorative />}
               style={styles.actionBtn}
               onPress={handleClose}
               hapticFeedback="medium"
@@ -276,7 +277,7 @@ export default function SupportTicketDetailScreen({ navigation, route }: Props) 
               title={t('ticket.reopenAction')}
               variant="primary"
               size="lg"
-              icon={<AppIcon name="refresh-outline" size="sm" color="background" />}
+              icon={<AppIcon name="refresh-outline" size="sm" color="background" decorative />}
               style={styles.actionBtn}
               onPress={handleReopen}
               hapticFeedback="medium"
@@ -293,9 +294,9 @@ export default function SupportTicketDetailScreen({ navigation, route }: Props) 
             accessibilityRole="button"
             accessibilityLabel={t('ticket.viewOrder')}
           >
-            <AppIcon name="bag-handle-outline" size="sm" color="textSecondary" />
+            <AppIcon name="bag-handle-outline" size="sm" color="textSecondary" decorative />
             <Text style={styles.orderLinkText}>{t('ticket.viewOrder')}</Text>
-            <AppIcon name="chevron-forward" size="sm" color="textMuted" />
+            <AppIcon name="chevron-forward" size="sm" color="textMuted" decorative />
           </AnimatedPressable>
         </View>
 

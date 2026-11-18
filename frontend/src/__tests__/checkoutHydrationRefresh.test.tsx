@@ -20,14 +20,9 @@ vi.mock('../services/commerceApi', () => ({
 vi.mock('../services/capabilitiesApi', () => ({
   getUserCountryCapabilities: services.getUserCountryCapabilities,
 }));
-vi.mock('../i18n', () => ({
-  t: (key: string) => key,
-  EN_TRANSLATIONS: {},
-  ES_TRANSLATION_PATCH: {},
-  FR_TRANSLATION_PATCH: {},
-  DE_TRANSLATION_PATCH: {},
-  maintainedOverridesFor: () => ({}),
-}));
+// No src/i18n stub here on purpose: the assertion below pins the sentence a buyer reads when
+// a shipping quote goes stale, and that sentence comes from the maintained catalogues through
+// namespaceT('commerce'). An empty translation table makes every key answer with itself.
 import { useCheckoutHydration } from '../hooks/checkout/useCheckoutHydration';
 import type { Listing } from '../domain';
 import type { UserCountryCapabilities } from '../services/capabilitiesApi';

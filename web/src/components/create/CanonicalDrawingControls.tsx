@@ -4,11 +4,13 @@ import { useId, useMemo, useState } from "react";
 import { CREATOR_DRAWING_TOOL_CATALOG, CREATOR_EMOJI_BRUSH_CATEGORIES } from "../../../../packages/domain/creatorCatalogs";
 import { DRAWING_EMOJI_ARTWORK_ID } from "../../../../frontend/modules/thryft-media-export/src/drawingEmojiArtworkMeta";
 import type { CreatorDocument } from "@/lib/api/services/creator";
+import type { CreatorLayerAdder } from "@/lib/creator/document";
 import { buildDrawingPreviewModel, type DrawingPreviewBrush, type DrawingPreviewStroke } from "@/lib/creator/drawingPreview";
 
 type Layer = CreatorDocument["pages"][number]["layers"][number];
 type Point = { x: number; y: number };
-type AddLayer = (pageIndex: number, type: string, payload: Record<string, unknown>, geometry?: Record<string, number>) => void;
+type DrawToolId = (typeof CREATOR_DRAWING_TOOL_CATALOG)[number]["id"];
+type AddLayer = CreatorLayerAdder;
 
 export function CanonicalDrawingControls({
   pageIndex,
@@ -22,7 +24,7 @@ export function CanonicalDrawingControls({
   const [drawColor, setDrawColor] = useState("#ef4444");
   const [drawWidth, setDrawWidth] = useState(4);
   const [drawOpacity, setDrawOpacity] = useState(1);
-  const [drawTool, setDrawTool] = useState("pen");
+  const [drawTool, setDrawTool] = useState<DrawToolId>("pen");
   const [drawEmoji, setDrawEmoji] = useState("🔥");
   const [drawEmojiCategory, setDrawEmojiCategory] = useState("faces");
   const [drawEmojiSize, setDrawEmojiSize] = useState(32);
@@ -94,7 +96,11 @@ export function CanonicalDrawingControls({
     <div className="mt-5">
       <h3 className="text-caption font-medium">Draw on frame {pageIndex + 1}</h3>
       <div className="mt-2 grid grid-cols-2 gap-2 sm:grid-cols-4">
-        <label className="text-meta">Brush<select value={drawTool} onChange={(event) => setDrawTool(event.target.value)} className="mt-1 w-full rounded border border-border bg-input px-2 py-1">{CREATOR_DRAWING_TOOL_CATALOG.map((brush) => <option key={brush.id} value={brush.id}>{brush.name}</option>)}</select></label>
+        <label className="text-meta">Brush<select value={drawTool} onChange={(event) => {
+          // Narrow the DOM string back to the declared brush vocabulary.
+          const tool = CREATOR_DRAWING_TOOL_CATALOG.find((brush) => brush.id === event.target.value);
+          if (tool) setDrawTool(tool.id);
+        }} className="mt-1 w-full rounded border border-border bg-input px-2 py-1">{CREATOR_DRAWING_TOOL_CATALOG.map((brush) => <option key={brush.id} value={brush.id}>{brush.name}</option>)}</select></label>
         <label className="text-meta">Ink color<input aria-label="Drawing color" type="color" value={drawColor} onChange={(event) => setDrawColor(event.target.value)} className="mt-1 block h-9 w-full rounded border border-border bg-input p-1" /></label>
         <label className="text-meta">Brush size ({drawWidth})<input aria-label="Brush size" type="range" min={1} max={30} step={1} value={drawWidth} onChange={(event) => setDrawWidth(Number(event.target.value))} className="mt-2 w-full" /></label>
         <label className="text-meta">Brush opacity ({Math.round(drawOpacity * 100)}%)<input aria-label="Brush opacity" type="range" min={0.05} max={1} step={0.05} value={drawOpacity} onChange={(event) => setDrawOpacity(Number(event.target.value))} className="mt-2 w-full" /></label>

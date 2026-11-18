@@ -5,8 +5,9 @@
  * CreatorDraftListScreen.tsx.
  */
 import React from 'react';
-import { View, Text, Pressable } from 'react-native';
+import { View, Text } from 'react-native';
 import { AppIcon } from '../../../components/common/AppIcon';
+import { AnimatedPressable } from '../../../components/AnimatedPressable';
 import Reanimated, {
   useAnimatedStyle,
   type SharedValue } from 'react-native-reanimated';
@@ -16,6 +17,7 @@ import type { ThemeColors } from '../../../theme/ThemeContext';
 import type { DraftMeta } from '../../core/projectStore/drafts';
 import { ActionSheet } from '../../../components/sheets/ActionSheet';
 import { SheetContainer } from '../../shared/CreatorAnimations';
+import { useAppTranslation } from '../../../i18n/useAppTranslation';
 
 export function DraftActionSheet({ draft, colors, duplicating, onDismiss, onOpen, onDuplicate, onDelete }: {
   draft: DraftMeta | null;
@@ -26,20 +28,21 @@ export function DraftActionSheet({ draft, colors, duplicating, onDismiss, onOpen
   onDuplicate: () => void;
   onDelete: () => void;
 }) {
+  const { t } = useAppTranslation('creator');
   if (!draft) return null;
   return (
     <ActionSheet visible onDismiss={onDismiss}>
       <View style={{ paddingHorizontal: Space.md }}>
         <Text style={{ color: colors.textPrimary, fontFamily: Typography.family.semibold, fontSize: TypographyV2.itemTitle.size, marginBottom: Space.sm }} numberOfLines={2}>{draft.title}</Text>
         {[
-          { label: 'Continue editing', onPress: onOpen, destructive: false },
-          { label: duplicating ? 'Duplicating…' : 'Duplicate', onPress: onDuplicate, destructive: false },
-          { label: 'Delete draft', onPress: onDelete, destructive: true },
+          { label: t('draftList.actionContinue'), onPress: onOpen, destructive: false },
+          { label: duplicating ? t('draftList.actionDuplicating') : t('draftList.actionDuplicate'), onPress: onDuplicate, destructive: false },
+          { label: t('draftList.actionDelete'), onPress: onDelete, destructive: true },
         ].map(action => (
-          <Pressable key={action.label} onPress={action.onPress} disabled={duplicating} accessibilityState={{ disabled: duplicating, busy: duplicating && action.onPress === onDuplicate }} accessibilityRole="button" accessibilityLabel={action.label}
-            style={({ pressed }) => ({ minHeight: Control.row, justifyContent: 'center', paddingVertical: Space.sm, marginTop: action.destructive ? Space.sm : 0, opacity: pressed || duplicating ? 0.6 : 1 })}>
+          <AnimatedPressable key={action.label} onPress={action.onPress} disabled={duplicating} accessibilityState={{ disabled: duplicating, busy: duplicating && action.onPress === onDuplicate }} accessibilityRole="button" accessibilityLabel={action.label}
+            style={{ minHeight: Control.row, justifyContent: 'center', paddingVertical: Space.sm, marginTop: action.destructive ? Space.sm : 0 }}>
             <Text style={{ color: action.destructive ? colors.dangerText : colors.textPrimary, fontFamily: Typography.family.medium, fontSize: TypographyV2.body.size }}>{action.label}</Text>
-          </Pressable>
+          </AnimatedPressable>
         ))}
       </View>
     </ActionSheet>
@@ -48,7 +51,10 @@ export function DraftActionSheet({ draft, colors, duplicating, onDismiss, onOpen
 
 interface UndoToastProps {
   visible: boolean;
+  /** Heading detail — single title or "N drafts" for bulk removal. */
   title: string;
+  /** Number of removed drafts — drives "Draft removed" vs "N drafts removed". */
+  count: number;
   colors: ThemeColors;
   toastTranslateY: SharedValue<number>;
   toastOpacity: SharedValue<number>;
@@ -59,11 +65,13 @@ interface UndoToastProps {
 export function UndoToast({
   visible,
   title,
+  count,
   colors,
   toastTranslateY,
   toastOpacity,
   onUndo,
   onDismiss }: UndoToastProps) {
+  const { t } = useAppTranslation('creator');
   const toastStyle = useAnimatedStyle(() => ({
     transform: [{ translateY: toastTranslateY.value }],
     opacity: toastOpacity.value }));
@@ -101,7 +109,7 @@ export function UndoToast({
             color: colors.textPrimary }}
           numberOfLines={1}
         >
-          Draft removed
+          {t('draftList.toastRemoved', { count })}
         </Text>
         <Text
           style={{
@@ -113,19 +121,17 @@ export function UndoToast({
           {title}
         </Text>
       </View>
-      <Pressable
+      <AnimatedPressable
         onPress={onUndo}
-        style={({ pressed }) => [
-          {
-            paddingHorizontal: Space.md,
-            paddingVertical: Space.sm,
-            minHeight: Control.row,
-            justifyContent: 'center',
-            borderRadius: Radius.lg,
-            backgroundColor: pressed ? colors.brandPressed : colors.brand },
-        ]}
-        accessibilityLabel="Undo delete"
-        accessibilityHint="Restores the deleted draft"
+        style={{
+          paddingHorizontal: Space.md,
+          paddingVertical: Space.sm,
+          minHeight: Control.row,
+          justifyContent: 'center',
+          borderRadius: Radius.lg,
+          backgroundColor: colors.brand }}
+        accessibilityLabel={t('draftList.toastUndoA11y')}
+        accessibilityHint={t('draftList.toastUndoHint')}
         accessibilityRole="button"
       >
         <Text
@@ -134,82 +140,123 @@ export function UndoToast({
             fontSize: TypographyV2.bodyStrong.size,
             color: colors.textInverse }}
         >
-          Undo
+          {t('draftList.toastUndo')}
         </Text>
-      </Pressable>
-      <Pressable
+      </AnimatedPressable>
+      <AnimatedPressable
         onPress={onDismiss}
         style={{ width: Control.chromeCompact, height: Control.chromeCompact, justifyContent: 'center', alignItems: 'center' }}
-        accessibilityLabel="Dismiss"
-        accessibilityHint="Hides this message"
+        accessibilityLabel={t('draftList.toastDismissA11y')}
+        accessibilityHint={t('draftList.toastDismissHint')}
         accessibilityRole="button"
         hitSlop={HitSlop.around(Control.chromeCompact)}
       >
         <AppIcon concept="close" size="sm" color="textSecondary" decorative />
-      </Pressable>
+      </AnimatedPressable>
     </Reanimated.View>
   );
 }
 
 // ── Delete confirmation ActionSheet ────────────────────────────────
 interface DeleteConfirmSheetProps {
-  draft: DraftMeta | null;
+  /** Number of drafts pending deletion — 1 for single, N for bulk. */
+  count: number;
+  visible: boolean;
   colors: ThemeColors;
   reduceMotion: boolean;
   onCancel: () => void;
   onConfirm: () => void;
 }
 
-export function DeleteConfirmSheet({ draft, colors, onCancel, onConfirm }: DeleteConfirmSheetProps) {
+export function DeleteConfirmSheet({ count, visible, colors, onCancel, onConfirm }: DeleteConfirmSheetProps) {
+  const { t } = useAppTranslation('creator');
   // Standard sheet chrome (scrim, grabber, sheet radius, slide-up, swipe
   // and back dismissal) is owned by SheetContainer — this keeps only the
   // confirm/cancel content. `reduceMotion` is handled inside SheetContainer.
   return (
-    <SheetContainer visible={!!draft} onClose={onCancel} maxHeight={0.5}>
+    <SheetContainer visible={visible} onClose={onCancel} maxHeight={0.5}>
       <View style={{ paddingHorizontal: Space.md, paddingBottom: Space.lg }}>
         <Text style={{ fontFamily: TypographyV2.sectionTitle.fontFamily, fontSize: TypographyV2.sectionTitle.size, color: colors.textPrimary, textAlign: 'center' }}>
-          Delete draft?
+          {t('draftList.confirmTitle', { count })}
         </Text>
         <Text style={{ fontFamily: TypographyV2.body.fontFamily, fontSize: TypographyV2.body.size, color: colors.textSecondary, textAlign: 'center', marginTop: Space.xs, marginBottom: Space.md }}>
-          This can&rsquo;t be undone.
+          {t('draftList.confirmBody')}
         </Text>
-        <Pressable
+        <AnimatedPressable
           onPress={onConfirm}
-          style={({ pressed }) => ({
-            backgroundColor: pressed ? colors.danger : colors.danger,
-            opacity: pressed ? 0.85 : 1,
+          style={{
+            backgroundColor: colors.danger,
             paddingVertical: Space.md,
             minHeight: Control.row,
             justifyContent: 'center',
             borderRadius: Radius.lg,
             alignItems: 'center',
-            marginBottom: Space.sm })}
-          accessibilityLabel="Confirm delete"
-          accessibilityHint="Permanently deletes the draft"
+            marginBottom: Space.sm }}
+          accessibilityLabel={t('draftList.confirmA11y')}
+          accessibilityHint={t('draftList.confirmHint')}
           accessibilityRole="button"
         >
           <Text style={{ fontFamily: TypographyV2.bodyStrong.fontFamily, fontSize: TypographyV2.bodyStrong.size, color: colors.textInverse }}>
-            Delete
+            {t('draftList.confirmDelete')}
           </Text>
-        </Pressable>
-        <Pressable
+        </AnimatedPressable>
+        <AnimatedPressable
           onPress={onCancel}
-          style={({ pressed }) => ({
-            backgroundColor: pressed ? colors.surfaceAlt : 'transparent',
+          style={{
+            backgroundColor: 'transparent',
             paddingVertical: Space.md,
             minHeight: Control.row,
             justifyContent: 'center',
             borderRadius: Radius.lg,
-            alignItems: 'center' })}
-          accessibilityLabel="Cancel"
-          accessibilityHint="Dismisses without deleting"
+            alignItems: 'center' }}
+          accessibilityLabel={t('draftList.cancelA11y')}
+          accessibilityHint={t('draftList.cancelHint')}
           accessibilityRole="button"
         >
           <Text style={{ fontFamily: TypographyV2.body.fontFamily, fontSize: TypographyV2.body.size, color: colors.textSecondary }}>
-            Cancel
+            {t('draftList.cancel')}
           </Text>
-        </Pressable>
+        </AnimatedPressable>
       </View>
     </SheetContainer>
+  );
+}
+
+// ── Folder pick sheet — bulk "move to folder" target chooser ───────
+interface FolderPickSheetProps {
+  visible: boolean;
+  folders: { id: string; name: string }[];
+  colors: ThemeColors;
+  onDismiss: () => void;
+  /** folderId is null for "No folder" (unfile). */
+  onPick: (folderId: string | null) => void;
+}
+
+export function FolderPickSheet({ visible, folders, colors, onDismiss, onPick }: FolderPickSheetProps) {
+  const { t } = useAppTranslation('creator');
+  return (
+    <ActionSheet visible={visible} onDismiss={onDismiss}>
+      <View style={{ paddingHorizontal: Space.md, paddingBottom: Space.lg }}>
+        <Text style={{ fontFamily: TypographyV2.sectionTitle.fontFamily, fontSize: TypographyV2.sectionTitle.size, color: colors.textPrimary, textAlign: 'center', marginBottom: Space.sm }}>
+          {t('draftList.moveToFolder')}
+        </Text>
+        {[
+          { id: null as string | null, name: t('draftList.noFolder') },
+          ...folders.map(folder => ({ id: folder.id as string | null, name: folder.name })),
+        ].map(option => (
+          <AnimatedPressable
+            key={option.id ?? 'none'}
+            onPress={() => onPick(option.id)}
+            accessibilityRole="button"
+            accessibilityLabel={t('draftList.moveToA11y', { name: option.name })}
+            style={{ minHeight: Control.row, justifyContent: 'center', paddingVertical: Space.sm }}
+          >
+            <Text style={{ fontFamily: Typography.family.medium, fontSize: TypographyV2.body.size, color: colors.textPrimary }}>
+              {option.name}
+            </Text>
+          </AnimatedPressable>
+        ))}
+      </View>
+    </ActionSheet>
   );
 }

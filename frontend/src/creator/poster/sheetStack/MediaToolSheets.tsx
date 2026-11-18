@@ -12,14 +12,14 @@ import { SheetScrollView as ScrollView } from '../../shared/SheetScrollView';
 import { Space } from '../../../theme/designTokens';
 import type { ThemeColors } from '../../../theme/ThemeContext';
 import type { useHaptic } from '../../../hooks/useHaptic';
-import { GlassSheet } from '../../surfaces/GlassSheet';
+import { GlassSheet } from '../GlassSheet';
 import { TransitionPreviewRail } from '../transitions/TransitionPreviewRail';
 import { TRANSITION_PRESETS } from '../transitions/TransitionPresets';
 import { KeyframeEditor } from '../keyframes/KeyframeEditor';
 import type { Keyframe } from '../keyframes/KeyframeTypes';
 import { SpeedCurveEditor } from '../speedcurves/SpeedCurveEditor';
-import type { SpeedCurve } from '../speedcurves/SpeedCurveTypes';
-import { DEFAULT_SPEED_CURVE } from '../speedcurves/SpeedCurveTypes';
+import { DEFAULT_SPEED_CURVE } from '../speedcurves/SpeedCurvePresets';
+import type { SpeedCurve } from '../../core/projectStore/composition';
 import { ReverseToggle, FreezeFramePicker, AudioFadeControls } from '../tools';
 import { MotionEffectPicker } from '../../tools/effects/MotionEffectPicker';
 import { GridLayoutPicker } from '../../tools/effects/GridLayoutPicker';
@@ -28,10 +28,11 @@ import type { GridLayout } from '../../../../modules/thryft-media-export/src/gri
 import {
   CreatorColorPicker,
   toHexString,
-  fromHexString,
   type CreatorColor,
   type RecentColor,
 } from '../../color';
+import { textFillFor } from '../../core/projectStore/composition';
+import { useAppTranslation } from '../../../i18n/useAppTranslation';
 import type { CreatorDocument, CreatorLayer, CreatorPage } from '../../core/projectStore/composition';
 import type { PosterSheetStackStyles } from '../PosterSheetStack';
 
@@ -110,6 +111,7 @@ export function MediaToolSheets({
   setShowTextColorPicker,
   colorRecents,
   commitRecentColor }: MediaToolSheetsProps) {
+  const { t } = useAppTranslation('creator');
   // Frame-pair thumbnails for the transition rail's live previews — the
   // tile animates the user's own outgoing/incoming frames when both exist.
   const pageIndex = document.pages.findIndex((p) => p.id === page?.id);
@@ -125,9 +127,9 @@ export function MediaToolSheets({
           uses to animate the transition to the next page. */}
       {showTransitions && (
         <GlassSheet
-          title="Transitions"
+          title={t('poster.tools.sheetTransitions')}
           onClose={closeSheet}
-          doneHint="Closes the transitions panel"
+          doneHint={t('poster.tools.doneTransitions')}
           paddingBottom={sheetPaddingBottom}
         >
           <ScrollView
@@ -152,9 +154,9 @@ export function MediaToolSheets({
           renderer over the layer's timeline. */}
       {showKeyframes && selectedLayer && (
         <GlassSheet
-          title="Animation"
+          title={t('poster.tools.sheetAnimation')}
           onClose={closeSheet}
-          doneHint="Closes the keyframe editor"
+          doneHint={t('poster.tools.doneAnimation')}
           paddingBottom={sheetPaddingBottom}
         >
           <KeyframeEditor
@@ -186,9 +188,9 @@ export function MediaToolSheets({
           (Instagram Edits parity, August 2026). */}
       {showSpeedCurve && selectedLayer && selectedLayer.type === 'media' && (
         <GlassSheet
-          title="Speed Curve"
+          title={t('poster.tools.sheetSpeedCurve')}
           onClose={closeSheet}
-          doneHint="Closes the speed curve editor"
+          doneHint={t('poster.tools.doneSpeedCurve')}
           paddingBottom={sheetPaddingBottom}
         >
           <ScrollView
@@ -206,9 +208,9 @@ export function MediaToolSheets({
       {/* ── Reverse toggle sheet ────────────────────────────────────── */}
       {showReverse && selectedLayer && selectedLayer.type === 'media' && (
         <GlassSheet
-          title="Reverse Clip"
+          title={t('poster.tools.sheetReverse')}
           onClose={closeSheet}
-          doneHint="Closes the reverse panel"
+          doneHint={t('poster.tools.doneReverse')}
           paddingBottom={sheetPaddingBottom}
         >
           <View style={{ padding: Space.md, alignItems: 'center' }}>
@@ -218,7 +220,7 @@ export function MediaToolSheets({
                 updateLayer(selectedLayer.id, {
                   type: 'media',
                   payload: { ...selectedLayer.payload, reversed },
-                }, reversed ? 'Reverse clip' : 'Unreverse clip');
+                }, reversed ? t('history.reverseClip') : t('history.unreverseClip'));
                 haptic.medium();
               }}
             />
@@ -228,7 +230,7 @@ export function MediaToolSheets({
                 { color: colors.textSecondary },
               ]}
             >
-              Preview plays forward. Reverse is applied when the video is exported.
+              {t('poster.tools.reversePreviewNote')}
             </Text>
           </View>
         </GlassSheet>
@@ -236,9 +238,9 @@ export function MediaToolSheets({
       {/* ── Freeze frame picker sheet ───────────────────────────────── */}
       {showFreezeFrame && selectedLayer && selectedLayer.type === 'media' && (
         <GlassSheet
-          title="Freeze Frame"
+          title={t('poster.tools.sheetFreezeFrame')}
           onClose={closeSheet}
-          doneHint="Closes the freeze frame panel"
+          doneHint={t('poster.tools.doneFreezeFrame')}
           paddingBottom={sheetPaddingBottom}
         >
           <FreezeFramePicker
@@ -259,7 +261,7 @@ export function MediaToolSheets({
                   freezeFrameMs: freezeMs,
                   freezeDurationMs: freezeDurMs,
                 },
-              }, freezeMs ? 'Set freeze frame' : 'Clear freeze frame');
+              }, freezeMs ? t('history.setFreezeFrame') : t('history.clearFreezeFrame'));
               haptic.medium();
             }}
           />
@@ -269,16 +271,16 @@ export function MediaToolSheets({
               { color: colors.textSecondary },
             ]}
           >
-            Preview does not hold the frame. The freeze is applied when the video is exported.
+            {t('poster.tools.freezePreviewNote')}
           </Text>
         </GlassSheet>
       )}
       {/* ── Audio fade controls sheet ───────────────────────────────── */}
       {showAudioFade && selectedLayer && selectedLayer.type === 'media' && (
         <GlassSheet
-          title="Audio Fade"
+          title={t('poster.tools.sheetAudioFade')}
           onClose={closeSheet}
-          doneHint="Closes the audio fade panel"
+          doneHint={t('poster.tools.doneAudioFade')}
           paddingBottom={sheetPaddingBottom}
         >
           <AudioFadeControls
@@ -293,7 +295,7 @@ export function MediaToolSheets({
                   fadeInMs,
                   fadeOutMs,
                 },
-              }, 'Set audio fade');
+              }, t('history.setAudioFade'));
               haptic.medium();
             }}
           />
@@ -307,9 +309,9 @@ export function MediaToolSheets({
           backend FFmpeg staircase. */}
       {showMotion && selectedLayer && selectedLayer.type === 'media' && (
         <GlassSheet
-          title="Motion"
+          title={t('poster.tools.sheetMotion')}
           onClose={closeSheet}
-          doneHint="Closes the motion effect picker"
+          doneHint={t('poster.tools.doneMotion')}
           paddingBottom={sheetPaddingBottom}
         >
           <ScrollView
@@ -334,7 +336,7 @@ export function MediaToolSheets({
                     // (the evaluator also prefers an authored gridLayout).
                     gridLayout: id === 'grid-zoom' ? undefined : selectedLayer.payload.gridLayout,
                   },
-                }, id ? 'Apply motion effect' : 'Remove motion effect');
+                }, id ? t('history.applyMotionEffect') : t('history.removeMotionEffect'));
                 haptic.medium();
               }}
               onIntensityChange={(value) => {
@@ -345,7 +347,7 @@ export function MediaToolSheets({
                     ...selectedLayer.payload,
                     motionEffect: { id: selectedLayer.payload.motionEffect.id, intensity: value },
                   },
-                }, 'Set motion intensity');
+                }, t('history.setMotionIntensity'));
               }}
             />
             {/* ── Grid collage — the tiled layout family (IG
@@ -357,7 +359,7 @@ export function MediaToolSheets({
                 stage — never a fake. */}
             <View style={{ height: Space.md }} />
             <Text style={{ color: colors.textMuted, paddingHorizontal: Space.md, marginBottom: Space.xs }}>
-              Grid collage
+              {t('poster.tools.gridCollageLabel')}
             </Text>
             <GridLayoutPicker
               sourceUri={
@@ -377,7 +379,7 @@ export function MediaToolSheets({
                       ? undefined
                       : selectedLayer.payload.motionEffect,
                   },
-                }, layout ? 'Apply grid collage' : 'Remove grid collage');
+                }, layout ? t('history.applyGridCollage') : t('history.removeGridCollage'));
                 haptic.medium();
               }}
               onIntroCommit={(introMs) => {
@@ -388,7 +390,7 @@ export function MediaToolSheets({
                     ...selectedLayer.payload,
                     gridLayout: { ...selectedLayer.payload.gridLayout, introMs },
                   },
-                }, 'Set grid intro');
+                }, t('history.setGridIntro'));
               }}
             />
             {/* Honest-degrade note — the same grammar the reverse/freeze
@@ -408,7 +410,7 @@ export function MediaToolSheets({
                   { color: colors.textSecondary },
                 ]}
               >
-                Preview tiles the video's poster frame — cells stay still. Each cell plays the video when exported.
+                {t('poster.tools.gridPreviewNote')}
               </Text>
             )}
             <View style={{ height: Space.md }} />
@@ -418,13 +420,13 @@ export function MediaToolSheets({
       {/* ── Text color picker sheet ──────────────────────────────────── */}
       {showTextColorPicker && selectedLayer && selectedLayer.type === 'text' && (
         <GlassSheet
-          title="Text Color"
+          title={t('poster.tools.sheetTextColor')}
           onClose={() => setShowTextColorPicker(false)}
-          doneHint="Closes the color picker"
+          doneHint={t('poster.tools.doneTextColor')}
           paddingBottom={sheetPaddingBottom}
         >
           <CreatorColorPicker
-            color={selectedLayer.payload.fill ?? fromHexString(selectedLayer.payload.textColor ?? '#ffffff') ?? { space: 'srgb', r: 1, g: 1, b: 1, a: 1 }}
+            color={textFillFor(selectedLayer.payload)}
             onChange={(c: CreatorColor) => {
               updateLayer(selectedLayer.id, {
                 type: 'text',
@@ -433,7 +435,7 @@ export function MediaToolSheets({
                   fill: c,
                   textColor: toHexString(c),
                 },
-              }, 'Change text color');
+              }, t('history.changeTextColor'));
             }}
             onCommit={(c: CreatorColor) => {
               updateLayer(selectedLayer.id, {
@@ -443,15 +445,15 @@ export function MediaToolSheets({
                   fill: c,
                   textColor: toHexString(c),
                 },
-              }, 'Change text color');
+              }, t('history.changeTextColor'));
               commitRecentColor(c);
               haptic.light();
             }}
             mode="expanded"
             recents={colorRecents}
             onCommitRecent={commitRecentColor}
-            accessibilityLabel="Text color picker"
-            accessibilityHint="Choose the text color"
+            accessibilityLabel={t('poster.tools.textColorA11y')}
+            accessibilityHint={t('poster.tools.textColorHint')}
           />
         </GlassSheet>
       )}

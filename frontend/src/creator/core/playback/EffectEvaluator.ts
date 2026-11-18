@@ -18,7 +18,7 @@
 import type {
   EffectNode as NativeEffectNode,
   AdjustNode,
-} from '../../tools/effects/EffectTypes';
+} from '../../../../../packages/domain/creatorEffectTypes';
 import type { EffectNode as CompositionEffectNode } from '../projectStore/composition';
 import {
   compileEffectStack,

@@ -779,7 +779,20 @@ function shouldSkipTokenRefresh(path: string) {
  */
 function isOfflineQueueExcludedPath(path: string): boolean {
   const normalized = path.startsWith('/') ? path : `/${path}`;
-  return normalized.startsWith('/auth/');
+  const pathname = normalized.split(/[?#]/, 1)[0].replace(/\/+$/, '');
+  return normalized.startsWith('/auth/') || pathname === '/users/me/wishlist'
+    || /^\/users\/me\/wishlist\/items\/[^/]+$/.test(pathname);
+}
+
+/** Collection creation has no server idempotency key. A dropped response
+ * may follow a committed insert, so neither the offline queue nor transport
+ * retries may replay this exact POST. Other collection routes keep the
+ * existing write policy. */
+function isNonReplayableCollectionCreate(path: string, method: string | undefined): boolean {
+  if (method?.toUpperCase() !== 'POST') return false;
+  const normalized = path.startsWith('/') ? path : `/${path}`;
+  const pathname = normalized.split(/[?#]/, 1)[0].replace(/\/+$/, '') || '/';
+  return pathname === '/collections';
 }
 
 async function hydrateAuthSession() {
@@ -1074,6 +1087,7 @@ export async function fetchJson<T>(
   const isWriteMethod =
     mergedInit.method !== undefined &&
     ['POST', 'PUT', 'DELETE', 'PATCH'].includes(mergedInit.method.toUpperCase());
+  const isCollectionCreate = isNonReplayableCollectionCreate(path, mergedInit.method);
 
   // Orchestrated publish/schedule commands and live bids carry their own
   // idempotency-key and persisted attempt-store recovery. They must NOT
@@ -1095,6 +1109,13 @@ export async function fetchJson<T>(
       throw new ApiRequestError('The session changed before this request was sent.');
     }
     if (networkState.isInternetReachable === false) {
+      if (isCollectionCreate) {
+        throw new ApiRequestError(
+          'You are offline. This collection was not created. Reconnect and try again.',
+          undefined,
+          { code: 'OFFLINE_UNREACHABLE', status: 'not_sent' }
+        );
+      }
       if (isOrchestratedMutation) {
         // Offline before send — the outcome is unknown (the request may
         // reconcile via its idempotency key), NOT queued-for-replay.
@@ -1104,8 +1125,8 @@ export async function fetchJson<T>(
           { code: 'OFFLINE_UNREACHABLE', status: 'unknown' }
         );
       }
-      // Auth writes are excluded from the queue — persisting credentials or
-      // replaying them on reconnect is neither safe nor honest.
+      // Auth and wishlist writes have their own handling. The generic queue
+      // cannot replay a superseded wishlist intent or reconcile its revision.
       if (isOfflineQueueExcludedPath(path)) {
         throw new ApiRequestError(
           'You are offline. This request was not sent — try again when you reconnect.',
@@ -1156,10 +1177,15 @@ export async function fetchJson<T>(
       headers.set('X-Request-Id', requestId);
     }
 
+    // This POST has no idempotency key: a retry after a timeout or 5xx could
+    // create a second collection even though the first insert committed.
+    // The 401 refresh path below is safe because the collection route rejects
+    // unauthenticated requests before its insert, then retries once with the
+    // refreshed token.
     return fetchWithRetry(
       url,
       { ...mergedInit, headers },
-      maxRetries,
+      isCollectionCreate ? 0 : maxRetries,
       timeoutMs
     );
   };
@@ -1183,6 +1209,13 @@ export async function fetchJson<T>(
         throw error;
       }
       if (isWriteMethod) {
+        if (isCollectionCreate) {
+          throw new ApiRequestError(
+            'The connection dropped before collection creation was confirmed. Check your collections before retrying.',
+            undefined,
+            { code: 'OFFLINE_UNREACHABLE', status: 'unknown' }
+          );
+        }
         if (isOrchestratedMutation) {
           // Mid-flight drop — the request may have committed. The
           // orchestrator's keyed reconciliation resolves the outcome; a
@@ -1193,8 +1226,7 @@ export async function fetchJson<T>(
             { code: 'OFFLINE_UNREACHABLE', status: 'unknown' }
           );
         }
-        // Auth writes are never queued — a credential replayed on reconnect
-        // would mint a session without user intent.
+        // Auth and wishlist writes use their own recovery paths.
         if (isOfflineQueueExcludedPath(path)) {
           throw new ApiRequestError(
             'The connection dropped before the server confirmed the request — try again when you reconnect.',

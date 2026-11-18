@@ -8,8 +8,9 @@ import { TypographyV2 } from '../../theme/typography.v2';
 import { CachedImage } from '../CachedImage';
 import { CoOwnDepthPreview } from './CoOwnDepthPreview';
 import { formatFullCount } from '../../utils/numberFormat';
-import { FEE_RATE_PERCENT_DIGITS, formatCoOwnGbp, formatRatePercent, percentNumberToRatio } from '../../utils/currency';
+import { FEE_RATE_PERCENT_DIGITS, formatCoOwnQuoteGbp, formatRatePercent, percentNumberToRatio } from '../../utils/currency';
 import { IconSize } from '../../theme/iconTokens';
+import { getCoOwnMaxOrderDisplayValue } from '../../utils/coOwnTradeTicket';
 
 export type CoOwnTradeSide = 'buy' | 'sell';
 export type CoOwnTradeMode = 'market' | 'limit';
@@ -57,7 +58,7 @@ export interface CoOwnTradeComposerProps {
   totalLabel: React.ReactNode;
   totalCaption: string;
   /** Backend-authoritative proportional trading fee. */
-  feeRate?: number;
+  feeRate?: number | null;
   settlementLabel: string;
   /** WS3: Escrow partner holding funds during settlement. */
   escrowPartner?: string | null;
@@ -66,7 +67,7 @@ export interface CoOwnTradeComposerProps {
   /** WS3: Expected settlement time in hours. */
   settlementEtaHours?: number | null;
   availableUnits: number;
-  sellableUnits: number;
+  sellableUnits: number | null;
   maxUnits: number;
   // ── Phase 2.5: exchange-grade additions (all optional — fail closed) ──
   /** Order type: protected_instant or limit. */
@@ -101,7 +102,7 @@ export function CoOwnTradeComposer({
   feeLabel,
   totalLabel,
   totalCaption,
-  feeRate = 0.01,
+  feeRate,
   settlementLabel,
   escrowPartner,
   escrowTermsUrl,
@@ -122,7 +123,7 @@ export function CoOwnTradeComposer({
   const { colors } = useAppTheme();
   const [detailsExpanded, setDetailsExpanded] = useState(false);
   const isBuy = side === 'buy';
-  const maxForSide = isBuy ? Math.min(availableUnits, maxUnits) : sellableUnits;
+  const maxForSide = getCoOwnMaxOrderDisplayValue(maxUnits, isBuy || sellableUnits !== null);
   const isLiveBook = bookSource === 'live';
   const fillEstimateLabel = isLiveBook ? 'Live estimate' : 'Estimated fill (illustrative)';
 
@@ -159,15 +160,19 @@ export function CoOwnTradeComposer({
       <View style={[styles.availRow, { borderColor: colors.border }]}>
         <View style={styles.availItem}>
           <Text style={[styles.availLabel, { color: colors.textMuted }]} numberOfLines={1}>
-            {isBuy ? 'Available units' : 'Your units'}
+            {isBuy ? 'Executable now' : 'Available to sell'}
           </Text>
           <Text style={[styles.availValue, { color: colors.textPrimary }]} numberOfLines={1}>
-            {isBuy ? availableUnits : sellableUnits}
+            {isBuy
+              ? formatFullCount(availableUnits)
+              : sellableUnits == null ? 'Unavailable' : formatFullCount(sellableUnits)}
           </Text>
         </View>
         <View style={[styles.availItem, { borderLeftWidth: StyleSheet.hairlineWidth, borderLeftColor: colors.border }]}>
           <Text style={[styles.availLabel, { color: colors.textMuted }]} numberOfLines={1}>Max per order</Text>
-          <Text style={[styles.availValue, { color: colors.textPrimary }]} numberOfLines={1}>{maxForSide}</Text>
+          <Text style={[styles.availValue, { color: colors.textPrimary }]} numberOfLines={1}>
+            {maxForSide === null ? 'Unavailable' : formatFullCount(maxForSide)}
+          </Text>
         </View>
       </View>
 
@@ -184,7 +189,7 @@ export function CoOwnTradeComposer({
         </View>
         <View style={[styles.quoteRow, { borderColor: colors.border }]}>
           <Text style={[styles.quoteLabel, { color: colors.textMuted }]} numberOfLines={1}>
-            Fee ({formatRatePercent(feeRate, FEE_RATE_PERCENT_DIGITS)})
+            {feeRate == null ? 'Fee unavailable' : `Fee (${formatRatePercent(feeRate, FEE_RATE_PERCENT_DIGITS)})`}
           </Text>
           <View style={styles.quoteValueWrap}>{feeLabel}</View>
         </View>
@@ -250,11 +255,11 @@ export function CoOwnTradeComposer({
           {fillEstimate && (
             <View style={styles.detailBlock}>
               <Text style={[styles.detailHeader, { color: colors.textMuted }]}>{fillEstimateLabel}</Text>
-              <DetailRow label="Avg fill price" value={formatCoOwnGbp(fillEstimate.avgFillPrice)} colors={colors} />
-              <DetailRow label="Worst price" value={formatCoOwnGbp(fillEstimate.worstPrice)} colors={colors} />
+              <DetailRow label="Avg fill price" value={formatCoOwnQuoteGbp(fillEstimate.avgFillPrice)} colors={colors} />
+              <DetailRow label="Worst price" value={formatCoOwnQuoteGbp(fillEstimate.worstPrice)} colors={colors} />
               <DetailRow label="Units" value={String(fillEstimate.unitsFilled)} colors={colors} />
-              <DetailRow label="Gross" value={formatCoOwnGbp(fillEstimate.gross)} colors={colors} />
-              <DetailRow label={`Fee (${formatRatePercent(feeRate, FEE_RATE_PERCENT_DIGITS)})`} value={feeLabel} colors={colors} />
+              <DetailRow label="Gross" value={formatCoOwnQuoteGbp(fillEstimate.gross)} colors={colors} />
+              <DetailRow label={feeRate == null ? 'Fee unavailable' : `Fee (${formatRatePercent(feeRate, FEE_RATE_PERCENT_DIGITS)})`} value={feeLabel} colors={colors} />
               <DetailRow label="Total" value={totalLabel} colors={colors} emphasis />
             </View>
           )}
@@ -451,6 +456,7 @@ const styles = StyleSheet.create({
   availValue: {
     fontSize: TypographyV2.bodyStrong.size,
     fontFamily: TypographyV2.bodyStrong.fontFamily,
+    fontVariant: ['tabular-nums'],
   },
   quoteCard: {
     paddingVertical: Space.sm,

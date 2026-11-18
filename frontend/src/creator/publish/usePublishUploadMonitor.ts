@@ -13,6 +13,7 @@ import type { UseUploadManagerResult } from '../core/upload/useUploadManager';
 import type { useHaptic } from '../../hooks/useHaptic';
 import type { useToast } from '../../context/ToastContext';
 import { REVIEW_STATE, type PublishState } from './publishWorkflowShared';
+import { useAppTranslation } from '../../i18n/useAppTranslation';
 
 export interface PublishUploadMonitorParams {
   stage: PublishState['tag'];
@@ -36,6 +37,7 @@ export function usePublishUploadMonitor({
   haptic,
   showToast,
   setPublishState }: PublishUploadMonitorParams) {
+  const { t } = useAppTranslation('creator');
   // ── Smooth progress bar (UI-thread animated) ────────────────────
   // During the upload stage, the bar reflects **real transmitted bytes**
   // (uploadManager.progress, 0–1) mapped into the 0.15–0.7 range of the
@@ -111,10 +113,10 @@ export function usePublishUploadMonitor({
     const subscription = AppState.addEventListener('change', (nextState: AppStateStatus) => {
       if (nextState === 'background' || nextState === 'inactive') {
         if (stage === 'uploading' || stage === 'processing' || stage === 'publishing') {
-          showToast('Upload will resume when you return', 'info');
+          showToast(t('publish.resumeUploadToast'), 'info');
         }
       }
     });
     return () => subscription.remove();
-  }, [stage, showToast]);
+  }, [stage, showToast, t]);
 }

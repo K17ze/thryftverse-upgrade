@@ -1,7 +1,12 @@
 import React from 'react';
-import { Alert } from 'react-native';
+import { Alert, type AlertButton } from 'react-native';
 import { useAppTranslation } from '../../i18n/useAppTranslation';
-import { useOfflineQueue, selectPendingCount, selectDeadLetterCount } from '../../lib/offlineQueue';
+import {
+  useOfflineQueue,
+  selectPendingCount,
+  selectDeadLetterCount,
+  isNonReplayableLegacyWrite,
+} from '../../lib/offlineQueue';
 import { SettingsSection } from './SettingsSection';
 import { SettingsRow } from './SettingsRow';
 
@@ -16,6 +21,12 @@ export function SettingsSyncSection() {
   const { t: ts } = useAppTranslation('settings');
   const pendingCount = useOfflineQueue(selectPendingCount);
   const failedCount = useOfflineQueue(selectDeadLetterCount);
+  const reviewOnlyCount = useOfflineQueue((s) => {
+    if (!s.activeOwnerId) return 0;
+    return s.deadLetterQueue.filter((request) =>
+      request.ownerId === s.activeOwnerId && isNonReplayableLegacyWrite(request),
+    ).length;
+  });
   const retryAllDeadLetters = useOfflineQueue((s) => s.retryAllDeadLetters);
   const clearDeadLetters = useOfflineQueue((s) => s.clearDeadLetters);
 
@@ -25,8 +36,12 @@ export function SettingsSyncSection() {
   if (pendingCount > 0) {
     subtitleParts.push(ts('rows.syncPending', { count: pendingCount }));
   }
-  if (failedCount > 0) {
-    subtitleParts.push(ts('rows.syncFailed', { count: failedCount }));
+  const failedActionCount = failedCount - reviewOnlyCount;
+  if (failedActionCount > 0) {
+    subtitleParts.push(ts('rows.syncFailed', { count: failedActionCount }));
+  }
+  if (reviewOnlyCount > 0) {
+    subtitleParts.push(ts('rows.syncReview', { count: reviewOnlyCount }));
   }
 
   const openActions = () => {
@@ -38,30 +53,38 @@ export function SettingsSyncSection() {
       );
       return;
     }
-    Alert.alert(
-      ts('sync.title'),
-      ts('sync.failedBody', { count: failedCount }),
+    const retryableCount = failedCount - reviewOnlyCount;
+    const confirmDiscard = () => Alert.alert(
+      ts(reviewOnlyCount > 0 ? 'sync.discardReviewConfirmTitle' : 'sync.discardConfirmTitle'),
+      reviewOnlyCount > 0
+        ? ts('sync.reviewDiscardConfirmBody', { count: failedCount })
+        : ts('sync.discardConfirmBody', { count: failedCount }),
       [
+        { text: ts('sync.dismiss'), style: 'cancel' },
+        { text: ts('sync.discardConfirm'), style: 'destructive', onPress: clearDeadLetters },
+      ],
+    );
+    const actions: AlertButton[] = [];
+    if (retryableCount > 0) {
+      actions.push({
+        text: reviewOnlyCount > 0 ? ts('sync.retryOther') : ts('sync.retry'),
+        onPress: retryAllDeadLetters,
+      });
+    }
+    actions.push(
         {
-          text: ts('sync.retry'),
-          onPress: retryAllDeadLetters,
-        },
-        {
-          text: ts('sync.discard'),
+          text: ts(reviewOnlyCount > 0 ? 'sync.discardReview' : 'sync.discard'),
           style: 'destructive',
-          onPress: () => {
-            Alert.alert(
-              ts('sync.discardConfirmTitle'),
-              ts('sync.discardConfirmBody', { count: failedCount }),
-              [
-                { text: ts('sync.dismiss'), style: 'cancel' },
-                { text: ts('sync.discardConfirm'), style: 'destructive', onPress: clearDeadLetters },
-              ],
-            );
-          },
+          onPress: confirmDiscard,
         },
         { text: ts('sync.dismiss'), style: 'cancel' },
-      ],
+    );
+    Alert.alert(
+      ts('sync.title'),
+      reviewOnlyCount > 0
+        ? ts(retryableCount > 0 ? 'sync.reviewBody' : 'sync.reviewOnlyBody', { count: reviewOnlyCount })
+        : ts('sync.failedBody', { count: failedCount }),
+      actions,
     );
   };
 

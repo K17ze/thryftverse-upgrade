@@ -3,7 +3,9 @@ import { View, Text, StyleSheet, Pressable } from 'react-native';
 import { AppIcon } from '../common/AppIcon';
 import { useAppTheme, type ThemeColors } from '../../theme/ThemeContext';
 import { Space, FontFamily, Control, HitSlop } from '../../theme/designTokens';;
-import { TypographyV2, MAX_FONT_SCALE } from '../../theme/typography.v2';
+import { TypographyV2, MAX_FONT_SCALE } from '../../theme/typography.v2';
+import { useAppTranslation } from '../../i18n/useAppTranslation';
+
 import { IconSize } from '../../theme/iconTokens';
 
 interface Props {
@@ -13,6 +15,7 @@ interface Props {
 
 function CheckoutHeaderBase({ onClose, closeAccessibilityLabel }: Props) {
   const { colors } = useAppTheme();
+  const { t } = useAppTranslation('commerce');
   const styles = React.useMemo(() => createStyles(colors), [colors]);
 
   return (
@@ -26,7 +29,7 @@ function CheckoutHeaderBase({ onClose, closeAccessibilityLabel }: Props) {
       >
         <AppIcon concept="close" size="standard" color="textPrimary" decorative />
       </Pressable>
-      <Text style={styles.headerTitle} maxFontSizeMultiplier={MAX_FONT_SCALE.content} accessibilityRole="header">Checkout</Text>
+      <Text style={styles.headerTitle} maxFontSizeMultiplier={MAX_FONT_SCALE.content} accessibilityRole="header">{t('checkout.title')}</Text>
       <View style={styles.headerSpacer} />
     </View>
   );

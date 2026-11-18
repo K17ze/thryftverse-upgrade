@@ -1,5 +1,5 @@
 import React from 'react';
-import { View, Text, StyleSheet } from 'react-native';
+import { View, Text, Pressable, Linking, StyleSheet } from 'react-native';
 import { useAppTheme } from '../../theme/ThemeContext';
 import { AppIcon } from '../common/AppIcon';
 import { Space, FontFamily } from '../../theme/designTokens';
@@ -59,13 +59,25 @@ export function UserProfileAboutTab({ targetProfile, storefrontSummary, sellerTr
 
       {website ? (
         <View style={styles.aboutContainer}>
-          <View style={[styles.aboutRow, { borderBottomColor: BORDER }, styles.aboutRowLast]}>
+          {/* Website — a real link, same normalization + a11y contract as
+              ProfileHero's website seam (the "open" glyph promises an
+              external destination, so the row must deliver it). */}
+          <Pressable
+            style={({ pressed }) => [styles.aboutRow, { borderBottomColor: BORDER }, styles.aboutRowLast, pressed && { opacity: 0.6 }]}
+            onPress={() => {
+              let normalized = website;
+              if (!/^https?:\/\//i.test(normalized)) normalized = `https://${normalized}`;
+              Linking.openURL(normalized).catch(() => {});
+            }}
+            accessibilityRole="link"
+            accessibilityLabel={t('hero.openWebsiteA11y', { url: website })}
+          >
             <Text style={[styles.aboutLabel, { color: MUTED }]}>{t('about.website')}</Text>
             <View style={{ flexDirection: 'row', alignItems: 'center', gap: Space.xs }}>
               <Text style={[styles.aboutValue, { color: TEXT }, { flexShrink: 1 }]} numberOfLines={1}>{website}</Text>
               <AppIcon name="open" size="micro" color="textMuted" decorative />
             </View>
-          </View>
+          </Pressable>
         </View>
       ) : null}
 

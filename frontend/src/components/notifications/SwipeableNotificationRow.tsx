@@ -79,7 +79,7 @@ function SwipeableNotificationRowBase({
         <View style={styles.swipeActionContainer}>
           <View style={styles.swipeReadAction}>
             <Animated.View style={{ transform: [{ scale: iconScale }] }}>
-              <AppIcon name="checkmark-circle-outline" size={Control.icon} color="successText" />
+              <AppIcon name="checkmark-circle-outline" size={Control.icon} color="successText" decorative />
             </Animated.View>
             <Text style={styles.swipeReadText}>{t('swipe.read')}</Text>
           </View>
@@ -103,7 +103,7 @@ function SwipeableNotificationRowBase({
         <View style={styles.swipeActionContainer}>
           <View style={styles.swipeDeleteAction}>
             <Animated.View style={{ transform: [{ scale: iconScale }] }}>
-              <AppIcon name="trash-outline" size="md" color="dangerText" />
+              <AppIcon name="trash-outline" size="md" color="dangerText" decorative />
             </Animated.View>
             <Text style={styles.swipeDeleteText}>{t('swipe.clear')}</Text>
           </View>

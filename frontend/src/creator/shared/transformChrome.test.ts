@@ -33,7 +33,7 @@ describe('TransformChrome — marks drawn over content', () => {
 
   it('never tints a boundary over content with brand ink', () => {
     expect(TransformChrome.outline.color).toMatch(/^rgba\(255,255,255,/);
-    for (const path of ['../studio/layers/LayerRenderer.tsx', '../surfaces/cutoutSheet/CutoutCanvas.tsx']) {
+    for (const path of ['../canvas/layers/LayerRenderer.tsx', '../look/cutoutSheet/CutoutCanvas.tsx']) {
       expect(read(path)).not.toMatch(/borderColor: colors\.brand/);
     }
     // The crop frame keeps scrim ink, and only the corner marks carry emphasis.
@@ -70,16 +70,16 @@ describe('TransformChrome — marks drawn over content', () => {
   });
 
   it('drives the chrome from the live gesture and supplies the signal itself', () => {
-    const layer = read('../studio/layers/LayerRenderer.tsx');
+    const layer = read('../canvas/layers/LayerRenderer.tsx');
     expect(layer).toMatch(/useDerivedValue/);
     expect(layer).toMatch(/session\.value\.active & TRANSFORM_PARTS/);
-    const canvas = read('../studio/CreatorCanvas.tsx');
+    const canvas = read('../canvas/CreatorCanvas.tsx');
     expect(canvas).toMatch(/const localManipulationActiveSV = useSharedValue\(0\)/);
     expect(canvas).toMatch(/composeActiveSV=\{canvasManipulationActiveSV\}/);
   });
 
   it('does not make a handle harder to hit in order to make it quieter', () => {
-    const handles = read('../studio/layers/SelectionHandles.tsx');
+    const handles = read('../canvas/layers/SelectionHandles.tsx');
     const size = Number(handles.match(/const handleSize = (\d+)/)?.[1]);
     const slop = Number(handles.match(/const handleHitSlop = \{ top: (\d+)/)?.[1]);
     expect(size).toBeGreaterThan(0);

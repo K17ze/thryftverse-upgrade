@@ -81,7 +81,7 @@ export function CoOwnIssuerCard({
           <View style={styles.nameRow}>
             <Text style={[styles.username, { color: colors.textPrimary }]} numberOfLines={1}>{username}</Text>
             {verified ? (
-              <AppIcon name="verified" focused size={IconSize.xs} color="brand" opticalCenter accessible={false} />
+              <AppIcon name="verified" focused size={IconSize.sm} color="brand" opticalCenter accessible={false} />
             ) : null}
           </View>
           <Text style={[styles.role, { color: colors.textSecondary }]}>
@@ -136,7 +136,7 @@ export function CoOwnIssuerCard({
               <VehicleRow icon="profile" label="Operator" value={operator} colors={colors} />
             )}
             {custodian && (
-              <VehicleRow icon="shieldCheck" label="Custodian" value={custodian} colors={colors} />
+              <VehicleRow icon="protection" label="Custodian" value={custodian} colors={colors} />
             )}
             {documents && documents.length > 0 && (
               <View style={styles.documentsSection}>

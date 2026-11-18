@@ -9,6 +9,7 @@ import { AccessibilityZOrderSheet, type ZOrderLayer } from '../../surfaces/Acces
 import { AccessibilityTransformSheet } from '../../surfaces/AccessibilityTransformSheet';
 import { layerTypeLabel } from '../../shared/layerUtils';
 import type { CreatorLayer, CreatorPage } from '../../core/projectStore/composition';
+import { useAppTranslation } from '../../../i18n/useAppTranslation';
 
 interface AccessibilitySheetsProps {
   showA11yMove: boolean;
@@ -32,6 +33,7 @@ export function AccessibilitySheets({
   closeSheet,
   updateLayer,
   reorderLayer }: AccessibilitySheetsProps) {
+  const { t } = useAppTranslation('creator');
   return (
     <>
       {/* ── Accessibility sheets (drag alternatives) ─────────────────── */}
@@ -44,7 +46,7 @@ export function AccessibilitySheets({
         position={selectedLayer ? { x: selectedLayer.x, y: selectedLayer.y } : null}
         onClose={closeSheet}
         onMove={(x, y) => {
-          if (selectedLayerId) updateLayer(selectedLayerId, { x, y }, 'Move layer');
+          if (selectedLayerId) updateLayer(selectedLayerId, { x, y }, t('history.moveLayer'));
         }}
       />
       <AccessibilityZOrderSheet
@@ -71,7 +73,7 @@ export function AccessibilitySheets({
         onClose={closeSheet}
         onTransform={(scale, rotation) => {
           if (selectedLayerId) {
-            updateLayer(selectedLayerId, { scale, rotation }, 'Resize & rotate layer');
+            updateLayer(selectedLayerId, { scale, rotation }, t('history.resizeRotateLayer'));
           }
         }}
       />

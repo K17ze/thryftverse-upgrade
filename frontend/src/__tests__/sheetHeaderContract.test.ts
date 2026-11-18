@@ -47,7 +47,7 @@ const ALSO_SHEET_MODULES = [
   'creator/look/backgroundSheet/backgroundSheetStyles.ts',
   'creator/poster/PosterComposerStyles.ts',
   'creator/surfaces/cutoutPreview/cutoutPreviewStyles.ts',
-  'creator/surfaces/folderOrganize/folderOrganizeStyles.ts',
+  'creator/studio/folderOrganize/folderOrganizeStyles.ts',
 ];
 
 /**
@@ -56,8 +56,8 @@ const ALSO_SHEET_MODULES = [
  * sheet's own header cell.
  */
 const NOT_A_SHEET_HEADER = [
-  'creator/surfaces/folderOrganize/folderOrganizeStyles.ts dropZoneHeader', // drop-target band inside the sheet body, sized by Control.row
-  'creator/surfaces/cutoutSheet/cutoutSheetStyles.ts titleRow', // title row inside the cutout sheet's body; 44 is the floor it needs
+  'creator/studio/folderOrganize/folderOrganizeStyles.ts dropZoneHeader', // drop-target band inside the sheet body, sized by Control.row
+  'creator/look/cutoutSheet/cutoutSheetStyles.ts titleRow', // title row inside the cutout sheet's body; 44 is the floor it needs
 ];
 
 type Decl = { file: string; key: string; attr: string; expr: string };

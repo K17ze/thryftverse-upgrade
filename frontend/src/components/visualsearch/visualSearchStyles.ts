@@ -1,7 +1,7 @@
 import { StyleSheet } from 'react-native';
 import { Space, Radius, Control, LetterSpacing, Stroke } from '../../theme/designTokens';
 import { TypographyV2 } from '../../theme/typography.v2';
-import { DISCOVERY_GRID_GAP, DISCOVERY_GRID_PADDING } from '../discovery/unifiedDiscoveryStyles';
+import { DISCOVERY_GRID_GAP, DISCOVERY_GRID_PADDING } from '../../presentation/unifiedDiscoveryStyles';
 import type { ThemeColors } from '../../theme/ThemeContext';
 
 export function createVisualSearchStyles(colors: ThemeColors) {

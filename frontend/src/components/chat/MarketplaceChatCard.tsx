@@ -246,7 +246,7 @@ export function MarketplaceChatCard({
               <CachedImage uri={offer.itemImage} style={styles.offerItemThumb} contentFit="cover" />
             ) : (
               <View style={[styles.offerItemThumb, styles.offerItemThumbFallback]}>
-                <AppIcon name="shirt-outline" size={IconSize.sm} color={colors.textMuted} />
+                <AppIcon name="shirt-outline" size={IconSize.sm} color={colors.textMuted} decorative />
               </View>
             )}
             <View style={styles.offerItemMeta}>
@@ -273,7 +273,7 @@ export function MarketplaceChatCard({
               )}
             </View>
             {onViewListing && (
-              <AppIcon concept="chevron-right" size={IconSize.sm} color={colors.textMuted} />
+              <AppIcon concept="chevron-right" size={IconSize.sm} color={colors.textMuted} decorative />
             )}
           </AnimatedPressable>
         )}
@@ -291,7 +291,7 @@ export function MarketplaceChatCard({
             </Text>
             {showCountdown && (
               <View style={[styles.offerUrgencyChip, { backgroundColor: tone.subtle }]}>
-                <AppIcon name={tone.icon} size={IconSize.micro} color={tone.color} />
+                <AppIcon name={tone.icon} size={IconSize.micro} color={tone.color} decorative />
                 <Text style={[styles.offerUrgencyText, { color: tone.color }]}>
                   {formatCountdown(msRemaining, t('offers.expired'))}
                 </Text>
@@ -319,7 +319,7 @@ export function MarketplaceChatCard({
         {/* Status Indicators */}
         {status === 'accepted' && (
           <View style={[styles.offerStatusBanner, styles.offerStatusAccepted]}>
-            <AppIcon name="checkmark-circle" size={IconSize.sm} color={colors.successText} />
+            <AppIcon name="checkmark-circle" size={IconSize.sm} color={colors.successText} decorative />
             <View style={styles.offerStatusTextWrap}>
               <Text style={[styles.offerStatusTitle, { color: colors.successText }]}>
                 {t('offers.accepted')}
@@ -347,7 +347,7 @@ export function MarketplaceChatCard({
 
         {status === 'declined' && (
           <View style={[styles.offerStatusBanner, styles.offerStatusDeclined]}>
-            <AppIcon name="closeCircle" size={IconSize.sm} color={colors.dangerText} />
+            <AppIcon name="closeCircle" size={IconSize.sm} color={colors.dangerText} decorative />
             <View style={styles.offerStatusTextWrap}>
               <Text style={[styles.offerStatusTitle, { color: colors.dangerText }]}>
                 {t('offers.declined')}
@@ -375,7 +375,7 @@ export function MarketplaceChatCard({
 
         {status === 'expired' && (
           <View style={[styles.offerStatusBanner, styles.offerStatusExpired]}>
-            <AppIcon name="clock" size={IconSize.sm} color={colors.textMuted} />
+            <AppIcon name="clock" size={IconSize.sm} color={colors.textMuted} decorative />
             <View style={styles.offerStatusTextWrap}>
               <Text style={[styles.offerStatusTitle, { color: colors.textMuted }]}>
                 {t('offers.expired')}
@@ -406,7 +406,7 @@ export function MarketplaceChatCard({
             withdraw for sellers). */}
         {isPending && (isMe || viewerAuthoredPending) && (
           <View style={styles.offerWaitingRow}>
-            <AppIcon name="paper-plane-outline" size={IconSize.xs} color={colors.textSecondary} />
+            <AppIcon name="paper-plane-outline" size={IconSize.xs} color={colors.textSecondary} decorative />
             <Text style={styles.offerWaitingText}>
               {waitingLabel ?? t('offers.sentWaiting')}
             </Text>
@@ -510,11 +510,11 @@ export function MarketplaceChatCard({
           {/* Seller / Trust row */}
           {listing.sellerUsername && (
             <View style={styles.shareSellerRow}>
-              <AppIcon name="person-circle-outline" size={IconSize.xs} color={colors.textSecondary} />
+              <AppIcon name="person-circle-outline" size={IconSize.xs} color={colors.textSecondary} decorative />
               <Text style={styles.shareSellerText}>@{listing.sellerUsername}</Text>
               {sellerStanding ? (
                 <View style={styles.shareRatingRow}>
-                  <AppIcon name="star" variant="filled" size={IconSize.micro} color={colors.warningText} />
+                  <AppIcon name="star" variant="filled" size={IconSize.micro} color={colors.warningText} decorative />
                   <Text
                     style={styles.shareRatingText}
                     numberOfLines={1}
@@ -540,7 +540,7 @@ export function MarketplaceChatCard({
               accessibilityLabel={t('listingShare.viewItemA11y', { title: listing.title })}
             >
               <Text style={styles.sharePrimaryText}>{t('listingShare.viewItem')}</Text>
-              <AppIcon name="arrow-forward" size={IconSize.xs} color={colors.textInverse} />
+              <AppIcon name="arrow-forward" size={IconSize.xs} color={colors.textInverse} decorative />
             </AnimatedPressable>
 
             {onMakeOffer && !listing.isSold && (
@@ -571,7 +571,7 @@ export function MarketplaceChatCard({
       <View style={styles.purchaseReceiptCard}>
         <View style={styles.purchaseReceiptHeader}>
           <View style={[styles.receiptIconCircle, { backgroundColor: colors.successSubtle }]}>
-            <AppIcon name="checkmark" size={IconSize.sm} color={colors.successText} />
+            <AppIcon name="checkmark" size={IconSize.sm} color={colors.successText} decorative />
           </View>
           <View style={styles.receiptTitleWrap}>
             <Text style={styles.receiptTitle}>{headerTitle}</Text>
@@ -590,7 +590,7 @@ export function MarketplaceChatCard({
             accessibilityHint={t('orders.viewReceiptHint')}
           >
             <Text style={styles.receiptActionText}>{t('orders.viewReceipt')}</Text>
-            <AppIcon concept="chevron-right" size={IconSize.xs} color={colors.brand} />
+            <AppIcon concept="chevron-right" size={IconSize.xs} color={colors.brand} decorative />
           </AnimatedPressable>
         )}
       </View>
@@ -602,7 +602,7 @@ export function MarketplaceChatCard({
     return (
       <View style={styles.safetyCard}>
         <View style={styles.safetyIconSquircle}>
-          <AppIcon name="shield-checkmark" size={IconSize.sm} color={colors.brand} />
+          <AppIcon name="protection" variant="filled" size={IconSize.sm} color={colors.brand} decorative />
         </View>
         <View style={styles.safetyContent}>
           <Text style={styles.safetyHeadline}>{t('safety.protectionTitle')}</Text>
@@ -637,7 +637,7 @@ export function MarketplaceChatCard({
       <View style={styles.systemPillWrap}>
         <View style={styles.systemPill}>
           {systemVerified && (
-            <AppIcon name="shield-checkmark" size={IconSize.micro} color={colors.brand} style={{ marginRight: Space.xs }} />
+            <AppIcon name="protection" variant="filled" size={IconSize.sm} color={colors.brand} style={{ marginRight: Space.xs }} decorative />
           )}
           <Text style={styles.systemPillText}>
             {text || systemTitle}

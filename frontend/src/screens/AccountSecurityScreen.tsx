@@ -34,21 +34,24 @@ import {
   removeUserPasskey,
   type PasskeyInfo } from '../services/passkeyApi';
 import { formatShortDate } from '../utils/dateFormat';
+import { useAppTranslation } from '../i18n/useAppTranslation';
 
 type Props = NativeStackScreenProps<RootStackParamList, 'AccountSecurity'>;
 
-function formatLastActive(iso: string | null): string {
-  if (!iso) return 'Unknown';
+type SecurityTranslate = (key: string, options?: Record<string, unknown>) => string;
+
+function formatLastActive(iso: string | null, t: SecurityTranslate): string {
+  if (!iso) return t('security.time.unknown');
   const date = new Date(iso);
   const now = Date.now();
   const diffMs = now - date.getTime();
   const diffMin = Math.floor(diffMs / 60_000);
-  if (diffMin < 1) return 'Active now';
-  if (diffMin < 60) return `${diffMin}m ago`;
+  if (diffMin < 1) return t('security.time.activeNow');
+  if (diffMin < 60) return t('security.time.minutesAgo', { count: diffMin });
   const diffHr = Math.floor(diffMin / 60);
-  if (diffHr < 24) return `${diffHr}h ago`;
+  if (diffHr < 24) return t('security.time.hoursAgo', { count: diffHr });
   const diffDay = Math.floor(diffHr / 24);
-  if (diffDay < 7) return `${diffDay}d ago`;
+  if (diffDay < 7) return t('security.time.daysAgo', { count: diffDay });
   return formatShortDate(date);
 }
 
@@ -78,6 +81,7 @@ export default function AccountSecurityScreen({ navigation }: Props) {
   const { show } = useToast();
   const haptic = useHaptic();
   const { colors } = useAppTheme();
+  const { t } = useAppTranslation('settings');
   const styles = useMemo(() => createStyles(colors), [colors]);
 
   const [intervention, setIntervention] = useState<UserSafeInterventionState | null>(null);
@@ -112,13 +116,13 @@ export default function AccountSecurityScreen({ navigation }: Props) {
       setSessions(sessionList);
       setPasskeys(passkeyList);
     } catch (err) {
-      const parsed = parseApiError(err, 'Unable to load security details right now.');
+      const parsed = parseApiError(err, t('security.loadError'));
       setError(parsed.message);
     } finally {
       setLoading(false);
       setRefreshing(false);
     }
-  }, []);
+  }, [t]);
 
   useEffect(() => {
     void loadData();
@@ -135,78 +139,78 @@ export default function AccountSecurityScreen({ navigation }: Props) {
     try {
       await revokeSecuritySession(sessionId);
       haptic.medium();
-      show('Session revoked', 'success');
+      show(t('security.sessions.revokedToast'), 'success');
       setSessions((prev) => prev.map((s) => s.id === sessionId ? { ...s, isRevoked: true } : s));
     } catch (err) {
-      const parsed = parseApiError(err, 'Could not revoke this session.');
+      const parsed = parseApiError(err, t('security.sessions.revokeError'));
       show(parsed.message, 'error');
     } finally {
       setRevokingId(null);
     }
-  }, [haptic, show]);
+  }, [haptic, show, t]);
 
   const handleRevokeOthers = useCallback(async () => {
     setConfirmSheet({
       visible: true,
-      title: 'Revoke other sessions',
-      message: 'This will sign out all other devices. You will stay signed in on this device.',
-      confirmLabel: 'Revoke',
+      title: t('security.sessions.revokeSheet.title'),
+      message: t('security.sessions.revokeSheet.message'),
+      confirmLabel: t('security.sessions.revokeSheet.confirm'),
       variant: 'danger',
       onConfirm: async () => {
         setRevokingOthers(true);
         try {
           const result = await revokeOtherSecuritySessions();
           haptic.heavy();
-          show(`${result.revokedCount} session${result.revokedCount === 1 ? '' : 's'} revoked`, 'success');
+          show(t('security.sessions.revokedCount', { count: result.revokedCount }), 'success');
           setSessions((prev) => prev.map((s) => s.isCurrent ? s : { ...s, isRevoked: true }));
         } catch (err) {
-          const parsed = parseApiError(err, 'Could not revoke other sessions.');
+          const parsed = parseApiError(err, t('security.sessions.revokeOthersError'));
           show(parsed.message, 'error');
         } finally {
           setRevokingOthers(false);
         }
       } });
-  }, [haptic, show]);
+  }, [haptic, show, t]);
 
   const handleRegisterPasskey = useCallback(async () => {
     setRegisteringPasskey(true);
     try {
       const result = await registerPasskey();
       haptic.medium();
-      show('Passkey added', 'success');
+      show(t('security.passkeys.addedToast'), 'success');
       // Reload passkeys
       const updated = await listUserPasskeys();
       setPasskeys(updated);
     } catch (err) {
-      const parsed = parseApiError(err, 'Could not add passkey');
+      const parsed = parseApiError(err, t('security.passkeys.addError'));
       show(parsed.message, 'error');
     } finally {
       setRegisteringPasskey(false);
     }
-  }, [haptic, show]);
+  }, [haptic, show, t]);
 
   const handleRemovePasskey = useCallback(async (credentialId: string) => {
     setConfirmSheet({
       visible: true,
-      title: 'Remove passkey',
-      message: 'You will need to use another sign-in method if you remove this passkey.',
-      confirmLabel: 'Remove',
+      title: t('security.passkeys.removeSheet.title'),
+      message: t('security.passkeys.removeSheet.message'),
+      confirmLabel: t('security.passkeys.removeSheet.confirm'),
       variant: 'danger',
       onConfirm: async () => {
         setRemovingPasskeyId(credentialId);
         try {
           await removeUserPasskey(credentialId);
           haptic.medium();
-          show('Passkey removed', 'success');
+          show(t('security.passkeys.removedToast'), 'success');
           setPasskeys((prev) => prev.filter((p) => p.credentialId !== credentialId));
         } catch (err) {
-          const parsed = parseApiError(err, 'Could not remove passkey');
+          const parsed = parseApiError(err, t('security.passkeys.removeError'));
           show(parsed.message, 'error');
         } finally {
           setRemovingPasskeyId(null);
         }
       } });
-  }, [haptic, show]);
+  }, [haptic, show, t]);
 
   // Resolve a real caseId for the recovery surface. POST /incidents is
   // idempotent — when a compromise case is already active it returns the
@@ -217,17 +221,17 @@ export default function AccountSecurityScreen({ navigation }: Props) {
       const result = await declareCompromise({});
       navigation.navigate('AccountSecurityRecovery', { caseId: result.caseId });
     } catch (err) {
-      const parsed = parseApiError(err, 'Could not open account recovery.');
+      const parsed = parseApiError(err, t('security.recovery.openError'));
       show(parsed.message, 'error');
     }
-  }, [navigation, show]);
+  }, [navigation, show, t]);
 
   const handleDeclareCompromise = useCallback(async () => {
     setConfirmSheet({
       visible: true,
-      title: 'Secure your account',
-      message: 'If you think someone else accessed your account, we will sign out other sessions and hold payouts until you confirm it is safe.',
-      confirmLabel: 'Secure account',
+      title: t('security.recovery.sheet.title'),
+      message: t('security.recovery.sheet.message'),
+      confirmLabel: t('security.recovery.sheet.confirm'),
       variant: 'danger',
       onConfirm: async () => {
         setDeclaring(true);
@@ -236,13 +240,13 @@ export default function AccountSecurityScreen({ navigation }: Props) {
           haptic.heavy();
           navigation.navigate('AccountSecurityRecovery', { caseId: result.caseId });
         } catch (err) {
-          const parsed = parseApiError(err, 'Could not start account recovery.');
+          const parsed = parseApiError(err, t('security.recovery.startError'));
           show(parsed.message, 'error');
         } finally {
           setDeclaring(false);
         }
       } });
-  }, [haptic, show, navigation]);
+  }, [haptic, show, navigation, t]);
 
   // ── Loading state ──────────────────────────────────────────────────
   if (loading) {
@@ -250,12 +254,12 @@ export default function AccountSecurityScreen({ navigation }: Props) {
       <FlagshipScreen
         header={
           <FlagshipHeader
-            title="Security"
+            title={t('security.title')}
             onBack={() => navigation.goBack()}
           />
         }
       >
-        <FlagshipState variant="loading" title="Loading security details" />
+        <FlagshipState variant="loading" title={t('security.loading')} />
       </FlagshipScreen>
     );
   }
@@ -266,14 +270,14 @@ export default function AccountSecurityScreen({ navigation }: Props) {
       <FlagshipScreen
         header={
           <FlagshipHeader
-            title="Security"
+            title={t('security.title')}
             onBack={() => navigation.goBack()}
           />
         }
       >
         <FlagshipState
           variant="error"
-          actionLabel="Try again"
+          actionLabel={t('security.retry')}
           onAction={() => {
             setLoading(true);
             void loadData();
@@ -297,7 +301,7 @@ export default function AccountSecurityScreen({ navigation }: Props) {
       contentStyle={{ paddingHorizontal: 0, paddingTop: 0 }}
       header={
         <FlagshipHeader
-          title="Security"
+          title={t('security.title')}
           onBack={() => navigation.goBack()}
         />
       }
@@ -327,7 +331,7 @@ export default function AccountSecurityScreen({ navigation }: Props) {
           </Text>
           {intervention.impactedCapabilities.length > 0 && (
             <Text style={[styles.interventionCaps, { color: colors.textSecondary }]}>
-              {intervention.impactedCapabilities.map(capabilityLabel).join(' · ')}
+              {intervention.impactedCapabilities.map((cap) => capabilityLabel(cap, t)).join(' · ')}
             </Text>
           )}
           {intervention.nextAction.label && intervention.nextAction.route && (
@@ -358,19 +362,19 @@ export default function AccountSecurityScreen({ navigation }: Props) {
       {/* ── Sessions section ────────────────────────────────────────── */}
       <View style={styles.section}>
         <Text style={[styles.sectionTitle, { color: colors.textSecondary }]}>
-          {activeSessions.length === 0 ? 'No active sessions' : 'Where you are signed in'}
+          {activeSessions.length === 0 ? t('security.sessions.emptyTitle') : t('security.sessions.title')}
         </Text>
         {otherSessions.length > 0 && (
           <FlagshipNavigationRow
-            title="Sign out other devices"
-            subtitle={`${otherSessions.length} other session${otherSessions.length === 1 ? '' : 's'}`}
+            title={t('security.sessions.revokeOthers')}
+            subtitle={t('security.sessions.otherCount', { count: otherSessions.length })}
             icon="log-out-outline"
             iconColor={colors.dangerText}
             danger
             onPress={handleRevokeOthers}
             separator={false}
-            accessibilityLabel="Sign out other devices"
-            accessibilityHint="Revokes all sessions except this device"
+            accessibilityLabel={t('security.sessions.revokeOthersA11y')}
+            accessibilityHint={t('security.sessions.revokeOthersHint')}
           />
         )}
         {activeSessions.map((session, index) => (
@@ -386,7 +390,7 @@ export default function AccountSecurityScreen({ navigation }: Props) {
         ))}
         {activeSessions.length === 0 && (
           <Text style={[styles.emptyText, { color: colors.textMuted }]}>
-            No active sessions found.
+            {t('security.sessions.empty')}
           </Text>
         )}
       </View>
@@ -394,19 +398,19 @@ export default function AccountSecurityScreen({ navigation }: Props) {
       {/* ── Recovery section (restrained, no decorative danger zone) ── */}
       <View style={styles.section}>
         <Text style={[styles.sectionTitle, { color: colors.textSecondary }]}>
-          Account access
+          {t('security.accountAccess')}
         </Text>
         <FlagshipNavigationRow
-          title="Add passkey"
+          title={t('security.passkeys.add')}
           disabled={!isPasskeySupported() || registeringPasskey}
-          subtitle={!isPasskeySupported() ? 'Passkey creation is available on the website' : passkeys.length > 0
-            ? `${passkeys.length} passkey${passkeys.length === 1 ? '' : 's'} registered`
-            : 'Use Face ID, Touch ID, or a security key to sign in'}
+          subtitle={!isPasskeySupported() ? t('security.passkeys.websiteOnly') : passkeys.length > 0
+            ? t('security.passkeys.count', { count: passkeys.length })
+            : t('security.passkeys.emptyHint')}
           icon="key-outline"
           onPress={handleRegisterPasskey}
           separator={passkeys.length > 0}
-          accessibilityLabel="Add a passkey"
-          accessibilityHint="Register a passkey for faster, more secure sign-in"
+          accessibilityLabel={t('security.passkeys.addA11y')}
+          accessibilityHint={t('security.passkeys.addHint')}
         />
         {passkeys.map((passkey, index) => (
           <PasskeyRow
@@ -420,25 +424,25 @@ export default function AccountSecurityScreen({ navigation }: Props) {
           />
         ))}
         <FlagshipNavigationRow
-          title="Something looks wrong"
-          subtitle="Secure your account if you see activity you do not recognise"
+          title={t('security.recovery.rowTitle')}
+          subtitle={t('security.recovery.rowSubtitle')}
           icon="lock-closed-outline"
           onPress={handleDeclareCompromise}
           separator={false}
-          accessibilityLabel="Secure your account"
-          accessibilityHint="Starts account recovery if you suspect compromise"
+          accessibilityLabel={t('security.recovery.rowA11y')}
+          accessibilityHint={t('security.recovery.rowHint')}
         />
       </View>
 
       {/* ── Support (restrained secondary) ──────────────────────────── */}
       <View style={styles.section}>
         <FlagshipNavigationRow
-          title="Contact support"
+          title={t('security.support.title')}
           icon="chatbubble-outline"
           onPress={() => navigation.navigate('HelpSupport')}
           separator={false}
-          accessibilityLabel="Contact support"
-          accessibilityHint="Open help and support"
+          accessibilityLabel={t('security.support.a11y')}
+          accessibilityHint={t('security.support.hint')}
         />
       </View>
       </ScrollView>
@@ -448,7 +452,7 @@ export default function AccountSecurityScreen({ navigation }: Props) {
         onDismiss={() => setConfirmSheet((prev) => ({ ...prev, visible: false }))}
         title={confirmSheet.title}
         message={confirmSheet.message}
-        confirmLabel={confirmSheet.confirmLabel ?? 'Confirm'}
+        confirmLabel={confirmSheet.confirmLabel ?? t('common:buttons.confirm')}
         variant={confirmSheet.variant ?? 'default'}
         onConfirm={confirmSheet.onConfirm}
       />
@@ -472,6 +476,7 @@ function SessionRow({
   colors: ThemeColors;
   styles: ReturnType<typeof createStyles>;
 }) {
+  const { t } = useAppTranslation('settings');
   const icon = platformIcon(session.platform);
   return (
     <View style={[styles.sessionRow, !isLast && { borderBottomColor: colors.borderSubtle }]}>
@@ -480,19 +485,19 @@ function SessionRow({
       </View>
       <View style={styles.sessionContent}>
         <Text style={[styles.sessionDevice, { color: colors.textPrimary }]}>
-          {session.deviceName || session.platform || 'Unknown device'}
+          {session.deviceName || session.platform || t('security.sessions.unknownDevice')}
           {session.isCurrent && (
-            <Text style={[styles.sessionCurrent, { color: colors.successText }]}>  · This device</Text>
+            <Text style={[styles.sessionCurrent, { color: colors.successText }]}>  · {t('security.sessions.thisDevice')}</Text>
           )}
         </Text>
         <Text style={[styles.sessionMeta, { color: colors.textSecondary }]}>
-          {formatLastActive(session.lastSeenAt)}
+          {formatLastActive(session.lastSeenAt, t)}
           {session.ipAddress ? `  · ${session.ipAddress}` : ''}
         </Text>
       </View>
       {!session.isCurrent && !session.isRevoked && (
         <AppButton
-          title={isRevoking ? '…' : 'Revoke'}
+          title={isRevoking ? '…' : t('security.sessions.revoke')}
           variant="ghost"
           size="sm"
           onPress={onRevoke}
@@ -502,7 +507,7 @@ function SessionRow({
       )}
       {session.isRevoked && !session.isCurrent && (
         <Text style={[styles.revokedLabel, { color: colors.textMuted }]}>
-          Revoked
+          {t('security.sessions.revoked')}
         </Text>
       )}
     </View>
@@ -511,12 +516,13 @@ function SessionRow({
 
 // ── Helpers ────────────────────────────────────────────────────────────
 
-function capabilityLabel(cap: string): string {
-  const labels: Record<string, string> = {
-    payout_changes: 'Payout changes',
-    withdrawals: 'Withdrawals',
-    protected_field_changes: 'Profile changes' };
-  return labels[cap] ?? cap;
+function capabilityLabel(cap: string, t: SecurityTranslate): string {
+  const keys: Record<string, string> = {
+    payout_changes: 'security.capabilities.payout_changes',
+    withdrawals: 'security.capabilities.withdrawals',
+    protected_field_changes: 'security.capabilities.protected_field_changes' };
+  const key = keys[cap];
+  return key ? t(key) : cap;
 }
 
 // ── Styles ─────────────────────────────────────────────────────────────
@@ -607,7 +613,8 @@ function PasskeyRow({
   colors: ThemeColors;
   styles: ReturnType<typeof createStyles>;
 }) {
-  const label = passkey.name || (passkey.backupEligible ? 'Synced passkey' : 'This device');
+  const { t } = useAppTranslation('settings');
+  const label = passkey.name || (passkey.backupEligible ? t('security.passkeys.syncedPasskey') : t('security.passkeys.thisDevice'));
   return (
     <View style={[styles.sessionRow, !isLast && { borderBottomColor: colors.borderSubtle }]}>
       <View style={styles.sessionIconWrap}>
@@ -618,12 +625,12 @@ function PasskeyRow({
           {label}
         </Text>
         <Text style={[styles.sessionMeta, { color: colors.textSecondary }]}>
-          {passkey.backupEligible ? 'Synced across devices' : 'Single device'}
-          {passkey.lastUsedAt ? `  · Used ${formatLastActive(passkey.lastUsedAt)}` : ''}
+          {passkey.backupEligible ? t('security.passkeys.syncedAcross') : t('security.passkeys.singleDevice')}
+          {passkey.lastUsedAt ? `  · ${t('security.passkeys.usedAgo', { time: formatLastActive(passkey.lastUsedAt, t) })}` : ''}
         </Text>
       </View>
       <AppButton
-        title={isRemoving ? '…' : 'Remove'}
+        title={isRemoving ? '…' : t('security.passkeys.remove')}
         variant="ghost"
         size="sm"
         onPress={onRemove}

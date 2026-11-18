@@ -1,4 +1,5 @@
 import type { CreatorDocument, CreatorLayer } from './composition';
+import { namespaceT } from '../../../i18n/i18n';
 
 /** false commits a discrete action; a string scopes continuous adjustment. */
 export type HistoryCoalescing = boolean | string;
@@ -45,7 +46,7 @@ export class HistoryStack {
   private pendingPreview: { doc: CreatorDocument; key: string } | null = null;
 
   constructor(initialDoc: CreatorDocument) {
-    this.undoStack = [{ document: initialDoc, label: 'Initial state', timestamp: Date.now() }];
+    this.undoStack = [{ document: initialDoc, label: namespaceT('creator')('a11yCanvas.historyInitial'), timestamp: Date.now() }];
   }
 
   push(doc: CreatorDocument, label: string, coalesce: HistoryCoalescing = true, options?: HistoryPushOptions): void {
@@ -61,7 +62,7 @@ export class HistoryStack {
       if (options?.previewKey !== preview.key) {
         const anchor = this.undoStack[this.undoStack.length - 1];
         if (preview.doc !== anchor.document) {
-          this.undoStack.push({ document: preview.doc, label: 'Adjust', timestamp: now, context: options?.context });
+          this.undoStack.push({ document: preview.doc, label: namespaceT('creator')('a11yCanvas.historyAdjust'), timestamp: now, context: options?.context });
           if (this.undoStack.length > MAX_HISTORY) {
             this.undoStack.shift();
           }
@@ -140,14 +141,14 @@ export class HistoryStack {
   }
 
   reset(doc: CreatorDocument): void {
-    this.undoStack = [{ document: doc, label: 'Initial state', timestamp: Date.now() }];
+    this.undoStack = [{ document: doc, label: namespaceT('creator')('a11yCanvas.historyInitial'), timestamp: Date.now() }];
     this.redoStack = [];
     this.coalesceBarrier = false;
     this.pendingPreview = null;
   }
 
   getUndoLabel(): string | null {
-    if (this.pendingPreview) return 'Adjust';
+    if (this.pendingPreview) return namespaceT('creator')('a11yCanvas.historyAdjust');
     if (this.undoStack.length <= 1) return null;
     return this.undoStack[this.undoStack.length - 1].label;
   }

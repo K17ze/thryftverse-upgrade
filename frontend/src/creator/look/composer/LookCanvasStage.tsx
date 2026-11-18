@@ -2,23 +2,25 @@ import React from 'react';
 import {
   View,
   Text,
-  Pressable,
   LayoutChangeEvent,
   ActivityIndicator } from 'react-native';
+import { AnimatedPressable } from '../../../components/AnimatedPressable';
 import type { SharedValue } from 'react-native-reanimated';
-import { Control, Elevation, HitSlop } from '../../../theme/designTokens';
+import { Control, Elevation, HitSlop, Space } from '../../../theme/designTokens';
 import { useAppTheme } from '../../../theme/ThemeContext';
-import type { CreatorContextValue } from '../../studio/CreatorContext';
+import { useAppTranslation } from '../../../i18n/useAppTranslation';
+import type { CreatorContextValue } from '../../core/session/CreatorContext';
 import type { CreatorDocument, CreatorLayer, CreatorPage } from '../../core/projectStore/composition';
-import { CreatorCanvas, isFullBleedMediaLayer, type CreatorCanvasProps } from '../../studio/CreatorCanvas';
-import { useLayerPinning } from '../../studio/useLayerPinning';
-import { LayerFloatingMenu, type LayerFloatingMenuAction } from '../../surfaces/LayerFloatingMenu';
+import { CreatorCanvas, isFullBleedMediaLayer, type CreatorCanvasProps } from '../../canvas/CreatorCanvas';
+import { useLayerPinning } from '../../canvas/useLayerPinning';
+import { LayerFloatingMenu, type LayerFloatingMenuAction } from '../../controls/LayerFloatingMenu';
 import { TrashZone } from '../../surfaces/TrashZone';
 import { InlineTextEditor } from '../../tools/text/InlineTextEditor';
-import { buildPosterTextLayer } from '../../poster/composer/buildPosterTextLayer';
-import { commitTextEdit, type TextLayer } from '../../studio/layers/textLayerFit';
-import { safeZoneInsets } from '../../shared/safeZone';
+import { buildPosterTextLayer } from '../../canvas/buildPosterTextLayer';
+import { commitTextEdit, type TextLayer } from '../../core/projectStore/composition';
+import { safeZoneInsets, TOP_BAR_HEIGHT } from '../../shared/safeZone';
 import { useHaptic } from '../../../hooks/useHaptic';
+import { promoteCanvasLayerSelection } from '../../core/a11y/CanvasAccessibilityLabels';
 import type { EdgeInsets } from 'react-native-safe-area-context';
 import { lookComposerStyles as styles } from '../LookComposerStyles';
 
@@ -123,6 +125,7 @@ export function LookCanvasStage({
   handleRetrySourceLook: () => void;
   colors: ReturnType<typeof useAppTheme>['colors'];
 }) {
+  const { t } = useAppTranslation('creator');
   // An editingTextLayerId with no committed layer is a caption DRAFT —
   // the editor renders from this template and nothing enters the document
   // (or history) until the user types and confirms.
@@ -156,6 +159,9 @@ export function LookCanvasStage({
     return layer && !isFullBleedMediaLayer(layer) ? layer : null;
   }, [page, selectedLayerId, selectedLayerIds]);
   const pinMenuActions = pinning.pinMenuActions(pinSelectedLayer);
+  const handleAccessibilityLayerSelect = React.useCallback((layerId: string) => {
+    selectLayers(promoteCanvasLayerSelection(selectedLayerIds, layerId));
+  }, [selectLayers, selectedLayerIds]);
   return (
     <>
       {/* ── Neutral workspace canvas ───────────────────────────────── */}
@@ -173,8 +179,9 @@ export function LookCanvasStage({
             selectedLayerId={selectedLayerId}
             selectedLayerIds={selectedLayerIds}
             onLayerPress={handleLayerPress}
+            onAccessibilityLayerSelect={handleAccessibilityLayerSelect}
             onCanvasPress={handleCanvasPress}
-            onLayerTransformChange={(layerId, updates) => commitLayerTransform(layerId, updates, 'Transform object')}
+            onLayerTransformChange={(layerId, updates) => commitLayerTransform(layerId, updates, t('composer.history.transformObject'))}
             onLayerDoubleTap={(layerId) => {
               if (multiSelectMode) {
                 handleOverlapCycle(layerId);
@@ -280,49 +287,54 @@ export function LookCanvasStage({
 
         {/* Canvas loading overlay */}
         {(isLoadingSourceLook || isLoadingDraft) && (
-          <View style={styles.canvasLoadingOverlay} pointerEvents="none">
+          <View
+            style={styles.canvasLoadingOverlay}
+            pointerEvents="none"
+            accessibilityLabel={isLoadingSourceLook ? t('look.canvas.loadingSourceLook') : t('look.canvas.loadingDraft')}
+            accessibilityLiveRegion="polite"
+          >
             <ActivityIndicator size="small" color={colors.textSecondary} />
           </View>
         )}
 
         {draftError && !isLoadingDraft && (
-          <View style={[styles.sourceLookErrorBanner, { backgroundColor: colors.surfaceAlt }]}
+          <View style={[styles.sourceLookErrorBanner, { backgroundColor: colors.surfaceAlt, marginTop: insets.top + TOP_BAR_HEIGHT + Space.xs }]}
             accessibilityLiveRegion="polite">
             <Text style={[styles.sourceLookErrorText, { color: colors.dangerText }]}>{draftError}</Text>
             {onRetryDraft && (
-              <Pressable onPress={onRetryDraft}
-                style={({ pressed }) => ({
+              <AnimatedPressable onPress={onRetryDraft}
+                style={{
                   // This text action is a full-width banner control, so grow
                   // its drawn row rather than borrowing space with hitSlop.
                   minHeight: Control.row,
                   justifyContent: 'center',
-                  opacity: pressed ? 0.7 : 1,
-                })}
-                accessibilityRole="button" accessibilityLabel="Retry loading draft"
-                accessibilityHint="Attempts to reopen the saved draft">
-                <Text style={[styles.sourceLookErrorRetry, { color: colors.dangerText }]}>Retry</Text>
-              </Pressable>
+                }}
+                accessibilityRole="button" accessibilityLabel={t('composer.draftRetry')}
+                accessibilityHint={t('look.canvas.retryDraftHint')}>
+                <Text style={[styles.sourceLookErrorRetry, { color: colors.dangerText }]}>{t('common:buttons.retry')}</Text>
+              </AnimatedPressable>
             )}
           </View>
         )}
 
         {/* Source look error banner — minimal, one line + retry button */}
         {sourceLookError && !isLoadingSourceLook && (
-          <View style={[styles.sourceLookErrorBanner, { backgroundColor: colors.surfaceAlt }]}>
+          <View style={[styles.sourceLookErrorBanner, { backgroundColor: colors.surfaceAlt, marginTop: insets.top + TOP_BAR_HEIGHT + Space.xs }]}
+            accessibilityLiveRegion="polite">
             <Text style={[styles.sourceLookErrorText, { color: colors.dangerText }]}>
-              Couldn't load source look
+              {t('look.canvas.sourceError')}
             </Text>
-            <Pressable
+            <AnimatedPressable
               onPress={handleRetrySourceLook}
               hitSlop={HitSlop.around(21)}
-              accessibilityLabel="Retry loading source look"
-              accessibilityHint="Reloads the source look"
+              accessibilityLabel={t('look.canvas.retrySourceA11y')}
+              accessibilityHint={t('look.canvas.retrySourceHint')}
               accessibilityRole="button"
             >
               <Text style={[styles.sourceLookErrorRetry, { color: colors.dangerText }]}>
-                Retry
+                {t('common:buttons.retry')}
               </Text>
-            </Pressable>
+            </AnimatedPressable>
           </View>
         )}
 

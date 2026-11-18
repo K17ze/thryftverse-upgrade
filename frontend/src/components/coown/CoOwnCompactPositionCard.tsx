@@ -8,6 +8,7 @@ import { TypographyV2, MAX_FONT_SCALE } from '../../theme/typography.v2';
 import { AnimatedPressable } from '../AnimatedPressable';
 import { CachedImage } from '../CachedImage';
 import { formatRatePercent, percentNumberToRatio } from '../../utils/currency';
+import { formatFullCount } from '../../utils/numberFormat';
 import { IconSize } from '../../theme/iconTokens';
 
 // Fixed width so the card snaps cleanly inside a horizontal FlashList rail.
@@ -75,7 +76,7 @@ export const CoOwnCompactPositionCard = React.memo(function CoOwnCompactPosition
       scaleValue={0.985}
       activeOpacity={0.94}
       accessibilityRole="button"
-      accessibilityLabel={`${title}, ${unitsOwned} units, ${ownershipPct != null ? `${ownershipPct.toFixed(2)} percent ownership, ` : ''} position value ${positionValueLabel}${hasGainLoss ? `, ${gainDirection} ${gainLossLabel}, ${Math.abs(gainLossPct ?? 0).toFixed(2)} percent` : ''}${attentionLabel ? `, ${attentionLabel}` : ''}`}
+      accessibilityLabel={`${title}, ${formatFullCount(unitsOwned)} units, ${ownershipPct != null ? `${formatRatePercent(percentNumberToRatio(ownershipPct), 2)} ownership, ` : ''} position value ${positionValueLabel}${hasGainLoss ? `, ${gainDirection} ${gainLossLabel}, ${formatRatePercent(percentNumberToRatio(Math.abs(gainLossPct ?? 0)), 2)} percent` : ''}${attentionLabel ? `, ${attentionLabel}` : ''}`}
       accessibilityHint="Opens your position"
     >
       <View style={styles.topRow}>
@@ -103,7 +104,7 @@ export const CoOwnCompactPositionCard = React.memo(function CoOwnCompactPosition
       <View style={[styles.metricsRow, { borderTopColor: colors.border }]}>
         <View style={styles.metric}>
           <Text style={[styles.metricLabel, { color: colors.textMuted }]} maxFontSizeMultiplier={MAX_FONT_SCALE.utility}>Units</Text>
-          <Text style={[styles.metricValue, { color: colors.textPrimary }]} numberOfLines={1} maxFontSizeMultiplier={1.25}>{unitsOwned}</Text>
+          <Text style={[styles.metricValue, { color: colors.textPrimary }]} numberOfLines={1} maxFontSizeMultiplier={1.25}>{formatFullCount(unitsOwned)}</Text>
         </View>
         {ownershipPct != null ? <View style={styles.metric}>
           <Text style={[styles.metricLabel, { color: colors.textMuted }]} maxFontSizeMultiplier={MAX_FONT_SCALE.utility}>Ownership</Text>
@@ -111,7 +112,11 @@ export const CoOwnCompactPositionCard = React.memo(function CoOwnCompactPosition
         </View> : null}
         <View style={[styles.metric, styles.valueMetric]}>
           <Text style={[styles.metricLabel, { color: colors.textMuted }]} maxFontSizeMultiplier={MAX_FONT_SCALE.utility}>Value</Text>
-          <Text style={[styles.positionValue, { color: colors.textPrimary }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.78} maxFontSizeMultiplier={1.25}>{positionValueLabel}</Text>
+          {/* Position value is a financial total: it reflows at large text
+              sizes rather than shrinking (`adjustsFontSizeToFit`) or clipping
+              (`numberOfLines`) — the same rule the readability contract sets
+              for every dominant money figure. */}
+          <Text style={[styles.positionValue, { color: colors.textPrimary }]}>{positionValueLabel}</Text>
         </View>
       </View>
 

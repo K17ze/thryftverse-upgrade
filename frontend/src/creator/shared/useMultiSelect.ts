@@ -255,7 +255,7 @@ export function useMultiSelect(
           case 'middle': newY = boxCenterY; break;
           case 'bottom': newY = boxBottom - halfH; break;
         }
-        updates.push({ id: l.id, updates: { x: newX, y: newY } });
+        updates.push({ id: l.id, updates: { x: newX, y: newY, manuallyPositioned: true } });
       }
       commitMultiLayerTransform(updates, `Align ${alignment}`);
       haptic.light();

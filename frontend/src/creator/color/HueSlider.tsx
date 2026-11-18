@@ -26,6 +26,7 @@ import { useReducedMotion } from '../../hooks/useReducedMotion';
 import { Radius, Stroke } from '../../theme/designTokens';
 import { Motion } from '../../theme/motionTokens';
 import { useAppTheme } from '../../theme/ThemeContext';
+import { useAppTranslation } from '../../i18n/useAppTranslation';
 
 // ── Timing ───────────────────────────────────────────────────────────
 const SNAP_TIMING = { duration: Motion.duration.snapToGuide, easing: Motion.easing.entrance };
@@ -50,8 +51,10 @@ export function HueSlider({
   width,
   onChange,
   onCommit,
-  accessibilityLabel = 'Hue slider',
+  accessibilityLabel,
 }: HueSliderProps) {
+  const { t } = useAppTranslation('creator');
+  const resolvedLabel = accessibilityLabel ?? t('color.hueSlider');
   const { colors } = useAppTheme();
   const reduceMotion = useReducedMotion();
   // Shared value (not useRef) so the worklet can read the measured width
@@ -140,13 +143,13 @@ export function HueSlider({
           { width, height: SLIDER_HEIGHT },
         ]}
         accessibilityRole="adjustable"
-        accessibilityLabel={accessibilityLabel}
-        accessibilityHint="Drag to change the hue"
+        accessibilityLabel={resolvedLabel}
+        accessibilityHint={t('color.hueHint')}
         accessibilityValue={{
           min: 0,
           max: 360,
           now: Math.round(hue),
-          text: `Hue ${Math.round(hue)} degrees`,
+          text: t('color.hueValue', { degrees: Math.round(hue) }),
         }}
       >
         {/* Hue spectrum gradient */}

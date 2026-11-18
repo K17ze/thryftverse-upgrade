@@ -9,7 +9,6 @@ import { Gesture } from 'react-native-gesture-handler';
  * silently regress it: the content must still render inside a sheet, and it must
  * still render when there is no sheet (the degraded path).
  */
-vi.mock('react-native-gesture-handler', () => import('../../__tests__/harness/reactNativeGestureHandler'));
 vi.mock('../../platform/keyboard/KeyboardProvider', () => ({
   KeyboardAwareScrollView: (props: { children?: React.ReactNode }) =>
     React.createElement('KeyboardAwareScrollView', { testID: 'scroll' }, props.children),

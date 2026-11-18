@@ -4,9 +4,9 @@ import React, {
 import {
   View,
   Text,
-  Pressable,
   TextInput,
-  useWindowDimensions } from 'react-native';
+  useWindowDimensions,
+} from 'react-native';
 import { AppIcon } from '../../../components/common/AppIcon';
 import { useAppTheme } from '../../../theme/ThemeContext';
 import { Space, Control, HitSlop } from '../../../theme/designTokens';
@@ -18,6 +18,7 @@ import type { CreatorLayer } from '../../core/projectStore/composition';
 import { PickerShell, baseLayer, createStyles, DEFAULT_STICKER_BG_COLOR } from './pickerShared';
 import { stickerInkFor } from './stickerInk';
 import { normalizeLinkUrl } from './linkUrl';
+import { AnimatedPressable } from '../../../components/AnimatedPressable';
 
 // ── Link Picker ───────────────────────────────────────────────────
 
@@ -28,14 +29,21 @@ type LinkSwatchNameKey = 'warmGold' | 'deepRed' | 'forestGreen' | 'royalBlue' | 
 // Spoken names for the grounds the row offers — "Link color #C9A46A" reads a
 // hex code aloud; the name says which swatch it is. Keys resolve under
 // `creator.stickers.link.colors.*`.
-const LINK_SWATCH_NAMES: Record<string, LinkSwatchNameKey> = {
-  '#C9A46A': 'warmGold',
-  '#9b0202': 'deepRed',
-  '#215634': 'forestGreen',
-  '#06489A': 'royalBlue',
-  '#000000': 'black',
-  '#ffffff': 'white',
-};
+//
+// One list owns the row: the colour painted on the swatch, the colour written into the
+// payload, and the name read aloud are a single entry. A swatch cannot reach this row without
+// a name, and a colour change cannot leave a name behind — which is how this row lost two
+// spoken labels when two hexes here were replaced with theme token names. The grounds are
+// literal colours, not `colors.*` names: `pickerShared.tsx` records why a sticker payload has
+// to carry a colour the composer, the draft export and the backend render can all paint.
+const LINK_SWATCHES: ReadonlyArray<{ color: string; name: LinkSwatchNameKey }> = [
+  { color: '#C9A46A', name: 'warmGold' },
+  { color: '#9b0202', name: 'deepRed' },
+  { color: '#215634', name: 'forestGreen' },
+  { color: '#06489A', name: 'royalBlue' },
+  { color: '#000000', name: 'black' },
+  { color: '#ffffff', name: 'white' },
+];
 
 export const LinkPicker = React.memo(function LinkPicker({ onClose, onAddLayer, editingLayer }: { onClose: () => void; onAddLayer: (layer: CreatorLayer) => void; editingLayer?: CreatorLayer | null }) {
   const { colors } = useAppTheme();
@@ -86,7 +94,7 @@ export const LinkPicker = React.memo(function LinkPicker({ onClose, onAddLayer, 
     <PickerShell title={isEditing ? t('stickers.link.editTitle') : t('stickers.link.addTitle')} onClose={onClose} compact>
       <View style={styles.textPickerBody}>
         <View style={styles.stickerPreviewPill}>
-          <AppIcon name="link-outline" size="sm" color="scrimTextPrimary" decorative />
+          <AppIcon name="link-outline" size="sm" color="textInverse" decorative />
           <Text style={styles.stickerPreviewPillText}>{ctaText || t('stickers.link.defaultCta')}</Text>
         </View>
         <Text style={styles.pickerSectionLabel}>{t('stickers.link.urlLabel')}</Text>
@@ -129,26 +137,23 @@ export const LinkPicker = React.memo(function LinkPicker({ onClose, onAddLayer, 
         />
         <Text style={styles.pickerSectionLabel}>{t('stickers.link.colorLabel')}</Text>
         <View style={styles.colorRow}>
-          {['#C9A46A', '#9b0202', '#215634', '#06489A', '#000000', '#ffffff'].map((c) => {
-            const swatchName = LINK_SWATCH_NAMES[c];
-            return (
-              <Pressable
-                key={c}
-                onPress={() => { haptic.selection(); setBgColor(c); }}
-                style={[styles.colorOption, { backgroundColor: c }, bgColor === c && styles.colorOptionActive]}
-                accessibilityLabel={swatchName ? t(`stickers.link.colors.${swatchName}`) : c}
-                accessibilityHint={t('stickers.link.colorA11yHint')}
-                accessibilityRole="button"
-                accessibilityState={{ selected: bgColor === c }}
-                hitSlop={HitSlop.around(Control.hit)}
-              />
-            );
-          })}
+          {LINK_SWATCHES.map(({ color, name: swatchName }) => (
+            <AnimatedPressable
+              key={color}
+              onPress={() => { haptic.selection(); setBgColor(color); }}
+              style={[styles.colorOption, { backgroundColor: color }, bgColor === color && styles.colorOptionActive]}
+              accessibilityLabel={t(`stickers.link.colors.${swatchName}`)}
+              accessibilityHint={t('stickers.link.colorA11yHint')}
+              accessibilityRole="button"
+              accessibilityState={{ selected: bgColor === color }}
+              hitSlop={HitSlop.around(Control.hit)}
+            />
+          ))}
         </View>
-        <Pressable onPress={handleAdd} style={[styles.saveBtn, !canSave && styles.saveBtnDisabled]} disabled={!canSave} accessibilityLabel={isEditing ? t('stickers.link.saveA11yEdit') : t('stickers.link.saveA11yAdd')}
+        <AnimatedPressable onPress={handleAdd} style={[styles.saveBtn, !canSave && styles.saveBtnDisabled]} disabled={!canSave} accessibilityLabel={isEditing ? t('stickers.link.saveA11yEdit') : t('stickers.link.saveA11yAdd')}
         accessibilityHint={t('stickers.link.saveA11yHint')} accessibilityRole="button" accessibilityState={{ disabled: !canSave }}>
           <Text style={styles.saveBtnText}>{isEditing ? t('stickers.link.update') : t('stickers.link.addTitle')}</Text>
-        </Pressable>
+        </AnimatedPressable>
       </View>
     </PickerShell>
   );

@@ -23,8 +23,8 @@ import {
   useSharedValue,
   runOnJS } from 'react-native-reanimated';
 import { Skia } from '@shopify/react-native-skia';
-import type { BrushType, EmojiBrushConfig, Stroke } from './DrawingTypes';
-import { skiaAvailable, smoothPathToSkia, type SkPath } from './drawingSkia';
+import type { BrushType, EmojiBrushConfig, Stroke } from '../../core/projectStore/composition/drawingTypes';
+import { skiaAvailable, smoothPathToSkia, type SkPath } from '../../core/drawing/drawingSkia';
 import { BRUSH_LOOKS } from '../../../../modules/thryft-media-export/src/brushGraph';
 import { DRAWING_EMOJI_ARTWORK_ID } from '../../../../modules/thryft-media-export/src/drawingEmojiArtwork';
 import { drawingPointFromViewport, drawingPointIsInside, type DrawingInputTransform } from './drawingViewport';

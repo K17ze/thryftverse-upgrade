@@ -302,6 +302,47 @@ test('co-own order reservations require the authenticated account owner', async 
   assert.equal(connectCalls, 0, 'owner checks must run before opening a transaction');
 });
 
+test('co-own order previews require the authenticated account owner before reading market data', async () => {
+  let queryCalls = 0;
+  const fakeDb = {
+    async query() { queryCalls += 1; throw new Error('unauthorized request reached the database'); },
+    async connect() { throw new Error('preview must not open a transaction'); },
+  };
+  const handler = registerRoutesWithDb(fakeDb).get('POST /co-own/assets/:assetId/orders/preview');
+  assert.ok(handler, 'preview handler not registered');
+
+  const body = {
+    userId: 'victim_1',
+    side: 'buy',
+    units: 1,
+    orderType: 'protected_market',
+    maxPriceGbp: 500,
+  };
+  const unauthenticatedReply = createReply();
+  const unauthenticated = await handler(
+    {
+      params: { assetId: 'asset_1' }, body, headers: {}, id: 'req_unauth_preview',
+      ip: '127.0.0.1', log: { error() {} },
+    },
+    unauthenticatedReply,
+  ) as { ok: boolean };
+  assert.equal(unauthenticatedReply.statusCode, 401);
+  assert.equal(unauthenticated.ok, false);
+
+  const mismatchedReply = createReply();
+  const mismatched = await handler(
+    {
+      params: { assetId: 'asset_1' }, body,
+      authUser: { userId: 'attacker_1' }, headers: {}, id: 'req_mismatch_preview',
+      ip: '127.0.0.1', log: { error() {} },
+    },
+    mismatchedReply,
+  ) as { ok: boolean };
+  assert.equal(mismatchedReply.statusCode, 403);
+  assert.equal(mismatched.ok, false);
+  assert.equal(queryCalls, 0, 'preview ownership checks must precede asset and eligibility reads');
+});
+
 test('co-own order placement requires the authenticated account owner', async () => {
   let queryCalls = 0;
   let connectCalls = 0;

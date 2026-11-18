@@ -1,5 +1,5 @@
 ﻿import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
-import type { Pool } from 'pg';
+import type { Pool, PoolClient } from 'pg';
 import { z } from 'zod';
 import { getOrCreateComplianceProfile } from '../lib/compliance.js';
 import { resolveCountryCapabilities } from '../lib/countryCapabilities.js';
@@ -15,6 +15,11 @@ import {
 } from '../lib/media/listingMediaProjection.js';
 import { normalizeStorefrontPolicies } from '../lib/storefrontPolicies.js';
 import { currentUkTaxYear, ukTaxYearPeriod } from '../lib/ukTaxYear.js';
+import type {
+  WishlistMembershipResponse,
+  WishlistVersionRequired,
+  WishlistMembershipConflict,
+} from '../../../../packages/contracts/wishlist.js';
 
 // ── ProfileUserRow (mirrors the type in index.ts) ────────────────────
 type ProfileUserRow = {
@@ -2966,6 +2971,148 @@ const savedListBodySchema = z.object({
   action: z.enum(['add', 'remove']),
 });
 
+const wishlistRevisionParamsSchema = z.object({ listingId: z.string().min(1).max(200) });
+const wishlistRevisionBodySchema = z.object({
+  present: z.boolean(),
+  expectedRevision: z.string().regex(/^(0|[1-9][0-9]{0,18})$/),
+});
+const MAX_WISHLIST_REVISION = 9_223_372_036_854_775_807n;
+
+type WishlistState = { listing_id: string; revision: string; versioned: boolean; present: boolean };
+
+const readWishlistState = async (client: PoolClient, userId: string, listingId: string) => {
+  const result = await client.query<WishlistState>(
+    `SELECT $2::text AS listing_id,
+            COALESCE(r.revision, 0)::text AS revision,
+            COALESCE(r.versioned, false) AS versioned,
+            EXISTS (SELECT 1 FROM user_saved_listings s
+                    WHERE s.user_id = $1 AND s.listing_id = $2 AND s.list = 'wishlist') AS present
+       FROM (SELECT 1) seed
+       LEFT JOIN user_wishlist_revisions r ON r.user_id = $1 AND r.listing_id = $2`,
+    [userId, listingId],
+  );
+  return result.rows[0]!;
+};
+
+const lockWishlistItem = async (client: PoolClient, userId: string, listingId: string) => {
+  await client.query('SELECT pg_advisory_xact_lock(hashtextextended($1, 0))', [`wishlist:${userId}:${listingId}`]);
+};
+
+const registerWishlistRevisionRoute = () => {
+  app.get('/users/me/wishlist/items/:listingId', async (request, reply) => {
+    if (!request.authUser) {
+      reply.code(401);
+      return { ok: false, error: 'Unauthorized' };
+    }
+    const parsed = wishlistRevisionParamsSchema.safeParse(request.params);
+    if (!parsed.success) {
+      reply.code(400);
+      return { ok: false, error: 'Invalid listingId' };
+    }
+    const client = await db.connect();
+    try {
+      await client.query('BEGIN');
+      await lockWishlistItem(client, request.authUser.userId, parsed.data.listingId);
+      const state = await readWishlistState(client, request.authUser.userId, parsed.data.listingId);
+      await client.query('COMMIT');
+      return { ok: true, listingId: state.listing_id, present: state.present, revision: state.revision } satisfies WishlistMembershipResponse;
+    } catch (error) {
+      await client.query('ROLLBACK');
+      throw error;
+    } finally {
+      client.release();
+    }
+  });
+
+  app.put('/users/me/wishlist/items/:listingId', async (request, reply) => {
+    if (!request.authUser) {
+      reply.code(401);
+      return { ok: false, error: 'Unauthorized' };
+    }
+    const params = wishlistRevisionParamsSchema.safeParse(request.params);
+    const body = wishlistRevisionBodySchema.safeParse(request.body);
+    if (!params.success || !body.success) {
+      reply.code(400);
+      return { ok: false, error: 'listingId, present, and a decimal expectedRevision are required' };
+    }
+    let expected: bigint;
+    try {
+      expected = BigInt(body.data.expectedRevision);
+    } catch {
+      reply.code(400);
+      return { ok: false, error: 'Invalid expectedRevision' };
+    }
+    if (expected > MAX_WISHLIST_REVISION) {
+      reply.code(400);
+      return { ok: false, error: 'Invalid expectedRevision' };
+    }
+
+    const { listingId } = params.data;
+    const client = await db.connect();
+    try {
+      await client.query('BEGIN');
+      await lockWishlistItem(client, request.authUser.userId, listingId);
+      const listing = await client.query<{ id: string }>('SELECT id FROM listings WHERE id = $1 LIMIT 1', [listingId]);
+      if ((listing.rowCount ?? 0) === 0) {
+        await client.query('ROLLBACK');
+        reply.code(404);
+        return { ok: false, code: 'WISHLIST_LISTING_NOT_FOUND', error: 'Listing not found' };
+      }
+      await client.query(
+        `INSERT INTO user_wishlist_revisions (user_id, listing_id) VALUES ($1, $2)
+         ON CONFLICT (user_id, listing_id) DO NOTHING`,
+        [request.authUser.userId, listingId],
+      );
+      const current = await readWishlistState(client, request.authUser.userId, listingId);
+      if (BigInt(current.revision) !== expected) {
+        await client.query('ROLLBACK');
+        reply.code(409);
+        return {
+          ok: false,
+          code: 'WISHLIST_CONFLICT',
+          item: { listingId, present: current.present, revision: current.revision },
+          error: 'This wishlist item changed elsewhere. Refresh it before saving again.',
+        } satisfies WishlistMembershipConflict;
+      }
+      if (BigInt(current.revision) === MAX_WISHLIST_REVISION) {
+        await client.query('ROLLBACK');
+        reply.code(409);
+        return {
+          ok: false,
+          code: 'WISHLIST_REVISION_EXHAUSTED',
+          item: { listingId, present: current.present, revision: current.revision },
+          error: 'This wishlist item can no longer be updated.',
+        };
+      }
+      if (body.data.present) {
+        await client.query(
+          `INSERT INTO user_saved_listings (user_id, listing_id, list) VALUES ($1, $2, 'wishlist') ON CONFLICT DO NOTHING`,
+          [request.authUser.userId, listingId],
+        );
+      } else {
+        await client.query(
+          `DELETE FROM user_saved_listings WHERE user_id = $1 AND listing_id = $2 AND list = 'wishlist'`,
+          [request.authUser.userId, listingId],
+        );
+      }
+      const updated = await client.query<{ revision: string }>(
+        `UPDATE user_wishlist_revisions SET revision = revision + 1, versioned = true
+         WHERE user_id = $1 AND listing_id = $2 RETURNING revision::text AS revision`,
+        [request.authUser.userId, listingId],
+      );
+      await client.query('COMMIT');
+      return { ok: true, listingId, present: body.data.present, revision: updated.rows[0]!.revision } satisfies WishlistMembershipResponse;
+    } catch (error) {
+      await client.query('ROLLBACK');
+      throw error;
+    } finally {
+      client.release();
+    }
+  });
+};
+
+registerWishlistRevisionRoute();
+
 const registerSavedListRoutes = (path: string, list: SavedList) => {
   app.get(path, async (request: FastifyRequest, reply: FastifyReply) => {
     if (!request.authUser) {
@@ -2988,6 +3135,46 @@ const registerSavedListRoutes = (path: string, list: SavedList) => {
       return { ok: false, error: 'listingId and action (add|remove) are required' };
     }
     const { listingId, action } = parsed.data;
+    if (list === 'wishlist') {
+      const client = await db.connect();
+      try {
+        await client.query('BEGIN');
+        await lockWishlistItem(client, request.authUser.userId, listingId);
+        const versioned = await client.query<{ versioned: boolean }>(
+          `SELECT versioned FROM user_wishlist_revisions WHERE user_id = $1 AND listing_id = $2`,
+          [request.authUser.userId, listingId],
+        );
+        if (versioned.rows[0]?.versioned) {
+          await client.query('ROLLBACK');
+          reply.code(409);
+          return { ok: false, code: 'WISHLIST_VERSION_REQUIRED', error: 'Use the versioned wishlist item endpoint for this item.' } satisfies WishlistVersionRequired;
+        }
+        if (action === 'add') {
+          const listing = await client.query<{ id: string }>('SELECT id FROM listings WHERE id = $1 LIMIT 1', [listingId]);
+          if ((listing.rowCount ?? 0) === 0) {
+            await client.query('ROLLBACK');
+            reply.code(404);
+            return { ok: false, error: 'Listing not found' };
+          }
+          await client.query(
+            `INSERT INTO user_saved_listings (user_id, listing_id, list) VALUES ($1, $2, 'wishlist') ON CONFLICT DO NOTHING`,
+            [request.authUser.userId, listingId],
+          );
+        } else {
+          await client.query(
+            `DELETE FROM user_saved_listings WHERE user_id = $1 AND listing_id = $2 AND list = 'wishlist'`,
+            [request.authUser.userId, listingId],
+          );
+        }
+        await client.query('COMMIT');
+      } catch (error) {
+        await client.query('ROLLBACK');
+        throw error;
+      } finally {
+        client.release();
+      }
+      return { ok: true, itemIds: await fetchSavedListingIds(request.authUser.userId, list) };
+    }
     if (action === 'add') {
       // The FK would surface as 23503 anyway; an explicit check returns the
       // honest 404 the client maps to "listing unavailable" states.

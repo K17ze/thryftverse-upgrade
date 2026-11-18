@@ -1,4 +1,4 @@
-import { useState, useCallback, useRef, useEffect } from 'react';
+import { useState, useCallback, useRef, useEffect, useLayoutEffect } from 'react';
 import type { MutableRefObject } from 'react';
 import { useFocusEffect } from '@react-navigation/native';
 import { useQueryClient } from '@tanstack/react-query';
@@ -20,11 +20,19 @@ import {
 } from '../services/commerceApi';
 import { getOrderReview, type OrderReview } from '../services/reviewApi';
 import { parseApiError } from '../lib/apiClient';
-import { t } from '../i18n';
+import { useAppTranslation } from '../i18n/useAppTranslation';
 import { useToast } from '../context/ToastContext';
 import { useStore } from '../store/useStore';
 
 export type OrderMutation = 'cancel' | 'ship' | 'deliver' | 'refund' | null;
+
+// deliverOrder's escrow-hold reasons → the toast that reports each one. The
+// reason codes are the contract; the words live in the orders namespace.
+const DELIVERY_HELD_TOAST_KEYS = {
+  VERIFICATION_PENDING: 'detail.toastDeliveryConfirmedHeldVerificationPending',
+  OPEN_DISPUTE: 'detail.toastDeliveryConfirmedHeldOpenDispute',
+  LEDGER_UNAVAILABLE: 'detail.toastDeliveryConfirmedHeldLedgerUnavailable',
+} as const;
 
 export interface UseOrderDetailResult {
   backendOrder: CommerceOrder | null;
@@ -55,29 +63,57 @@ export interface UseOrderDetailResult {
 }
 
 export function useOrderDetail(orderId: string): UseOrderDetailResult {
+  const { t } = useAppTranslation('orders');
   const { show } = useToast();
   const queryClient = useQueryClient();
   const { refreshListings } = useBackendData();
   const loadSupportTicketsForOrderFromApi = useStore((state) => state.loadSupportTicketsForOrderFromApi);
 
   const [backendOrder, setBackendOrder] = useState<CommerceOrder | null>(null);
+  const [backendOrderOwner, setBackendOrderOwner] = useState<string | null>(null);
   const [parcelEvents, setParcelEvents] = useState<OrderParcelEvent[]>([]);
+  const [parcelEventsOwner, setParcelEventsOwner] = useState<string | null>(null);
   const [hasReview, setHasReview] = useState(false);
   const [orderReview, setOrderReview] = useState<OrderReview | null>(null);
+  const [reviewOwner, setReviewOwner] = useState<string | null>(null);
   const [orderAuthentication, setOrderAuthentication] = useState<OrderAuthentication | null>(null);
-  const [isInitialLoading, setIsInitialLoading] = useState(true);
+  const [authenticationOwner, setAuthenticationOwner] = useState<string | null>(null);
+  const [completedRefreshOwner, setCompletedRefreshOwner] = useState<string | null>(null);
   const [isRefreshing, setIsRefreshing] = useState(false);
+  const [refreshingOwner, setRefreshingOwner] = useState<string | null>(null);
   const [loadError, setLoadError] = useState<string | null>(null);
+  const [loadErrorOwner, setLoadErrorOwner] = useState<string | null>(null);
   const [parcelError, setParcelError] = useState<string | null>(null);
+  const [parcelErrorOwner, setParcelErrorOwner] = useState<string | null>(null);
   const [orderMutation, setOrderMutation] = useState<OrderMutation>(null);
+  const [isFocused, setIsFocused] = useState(false);
 
   const isMountedRef = useRef(true);
   const refreshIntervalRef = useRef<ReturnType<typeof setInterval> | null>(null);
+  // Focus refresh, polling, manual refresh, and post-mutation refreshes can
+  // overlap. Only the newest complete refresh may publish its projections.
+  const refreshGenerationRef = useRef(0);
+  const refreshInFlightRef = useRef(false);
+  const currentOrderIdRef = useRef(orderId);
   // Mirror of the last fetched order for use inside stable callbacks. Reading
   // `backendOrder` state directly would make fetchOrder's identity change on
   // every successful fetch — the useFocusEffect below would then re-fire while
   // focused, refetching order + parcels + review in an infinite loop.
   const backendOrderRef = useRef<CommerceOrder | null>(null);
+
+  // Route params can change while React Navigation reuses this screen.
+  // Commit the new request scope before async continuations resume; mutating
+  // this ref during render would let an abandoned concurrent render cancel
+  // live work. Owner tags hide old projections in the transition render.
+  useLayoutEffect(() => {
+    if (currentOrderIdRef.current === orderId) return;
+    currentOrderIdRef.current = orderId;
+    refreshGenerationRef.current += 1;
+    refreshInFlightRef.current = false;
+    backendOrderRef.current = null;
+    setIsRefreshing(false);
+    setRefreshingOwner(null);
+  }, [orderId]);
 
   useEffect(() => {
     isMountedRef.current = true;
@@ -90,109 +126,139 @@ export function useOrderDetail(orderId: string): UseOrderDetailResult {
   }, []);
 
   // --- Fetch order ---
-  const fetchOrder = useCallback(async () => {
+  const fetchOrder = useCallback(async (generation: number) => {
     try {
       const order = await getOrder(orderId);
-      if (!isMountedRef.current) return;
+      if (!isMountedRef.current || currentOrderIdRef.current !== orderId || refreshGenerationRef.current !== generation) return;
       backendOrderRef.current = order;
       setBackendOrder(order);
+      setBackendOrderOwner(orderId);
       setLoadError(null);
+      setLoadErrorOwner(null);
       return order;
     } catch (error) {
-      if (!isMountedRef.current) return;
+      if (!isMountedRef.current || currentOrderIdRef.current !== orderId || refreshGenerationRef.current !== generation) return;
       if (!backendOrderRef.current) {
-        setLoadError(t('orderDetail.error.loadFailed'));
+        setLoadError(t('detail.loadFailed'));
       } else {
-        setLoadError(t('orderDetail.error.refreshFailed'));
+        setLoadError(t('detail.refreshFailed'));
       }
+      setLoadErrorOwner(orderId);
       return null;
     }
-  }, [orderId]);
+  }, [orderId, t]);
 
   // --- Fetch parcel events ---
-  const fetchParcelEvents = useCallback(async () => {
+  const fetchParcelEvents = useCallback(async (generation: number) => {
     try {
       const events = await getOrderParcelEvents(orderId);
-      if (!isMountedRef.current) return;
+      if (!isMountedRef.current || currentOrderIdRef.current !== orderId || refreshGenerationRef.current !== generation) return;
       setParcelEvents(events);
+      setParcelEventsOwner(orderId);
       setParcelError(null);
+      setParcelErrorOwner(orderId);
     } catch {
-      if (!isMountedRef.current) return;
-      setParcelError(t('orderDetail.error.trackingUnavailable'));
+      if (!isMountedRef.current || currentOrderIdRef.current !== orderId || refreshGenerationRef.current !== generation) return;
+      setParcelError(t('detail.trackingUnavailable'));
+      setParcelErrorOwner(orderId);
     }
-  }, [orderId]);
+  }, [orderId, t]);
 
   // --- Fetch review state ---
-  const fetchReview = useCallback(async () => {
+  const fetchReview = useCallback(async (generation: number) => {
     try {
       const review = await getOrderReview(orderId);
-      if (!isMountedRef.current) return;
+      if (!isMountedRef.current || currentOrderIdRef.current !== orderId || refreshGenerationRef.current !== generation) return;
       // Only a buyer-authored review counts — platform auto-feedback is a
       // supersedable placeholder, matching the list payload's NOT is_auto
       // semantics. The full row is still exposed so surfaces can label it.
       setHasReview(review !== null && review.isAuto !== true);
       setOrderReview(review);
+      setReviewOwner(orderId);
     } catch {
       // Review endpoint may not exist for all orders yet; default to false.
-      if (!isMountedRef.current) return;
+      if (!isMountedRef.current || currentOrderIdRef.current !== orderId || refreshGenerationRef.current !== generation) return;
       setHasReview(false);
       setOrderReview(null);
+      setReviewOwner(orderId);
     }
   }, [orderId]);
 
   // --- Fetch verification pipeline state (only when the order asked for it) ---
-  const fetchAuthentication = useCallback(async (order: CommerceOrder | null | undefined) => {
-    if (!isMountedRef.current) return;
-    if (!order?.verificationRequested) {
+  const fetchAuthentication = useCallback(async (order: CommerceOrder | null | undefined, generation: number) => {
+    if (!isMountedRef.current || currentOrderIdRef.current !== orderId || refreshGenerationRef.current !== generation) return;
+    // A failed getOrder returns null while retaining the current order. Keep
+    // its last authentication projection instead of treating the missing
+    // response as proof that verification was never requested.
+    if (!order) return;
+    if (!order.verificationRequested) {
       setOrderAuthentication(null);
+      setAuthenticationOwner(orderId);
       return;
     }
     try {
       const authentication = await getOrderAuthentication(orderId);
-      if (!isMountedRef.current) return;
+      if (!isMountedRef.current || currentOrderIdRef.current !== orderId || refreshGenerationRef.current !== generation) return;
       setOrderAuthentication(authentication);
+      setAuthenticationOwner(orderId);
     } catch {
       // A failed status read must not degrade the order surface — the
       // section renders the durable flag's honest "requested" state.
-      if (!isMountedRef.current) return;
+      if (!isMountedRef.current || currentOrderIdRef.current !== orderId || refreshGenerationRef.current !== generation) return;
       setOrderAuthentication(null);
+      setAuthenticationOwner(orderId);
     }
   }, [orderId]);
 
   // --- Full refresh ---
   const refreshOrder = useCallback(async (isManual: boolean = false) => {
+    if (!isMountedRef.current || currentOrderIdRef.current !== orderId) return;
+    // Manual refresh intentionally supersedes stale polls. Timer polls are
+    // gated separately so a slow request cannot be perpetually superseded by
+    // the next interval tick.
+    const generation = ++refreshGenerationRef.current;
+    refreshInFlightRef.current = true;
     if (isManual) {
       setIsRefreshing(true);
+      setRefreshingOwner(orderId);
     }
 
-    const orderPromise = fetchOrder();
+    const orderPromise = fetchOrder(generation);
     const [orderResult] = await Promise.all([
       orderPromise,
-      fetchParcelEvents(),
-      fetchReview(),
-      orderPromise.then((order) => fetchAuthentication(order)),
+      fetchParcelEvents(generation),
+      fetchReview(generation),
+      orderPromise.then((order) => fetchAuthentication(order, generation)),
     ]);
 
-    if (!isMountedRef.current) return;
+    if (!isMountedRef.current || currentOrderIdRef.current !== orderId || refreshGenerationRef.current !== generation) return;
 
-    if (isManual) {
-      setIsRefreshing(false);
-    } else {
-      setIsInitialLoading(false);
-    }
+    refreshInFlightRef.current = false;
+    setIsRefreshing(false);
+    setCompletedRefreshOwner(orderId);
 
     return orderResult;
-  }, [fetchOrder, fetchParcelEvents, fetchReview, fetchAuthentication]);
+  }, [fetchOrder, fetchParcelEvents, fetchReview, fetchAuthentication, orderId]);
 
   // --- Focus-aware refresh ---
   useFocusEffect(
     useCallback(() => {
+      setIsFocused(true);
       void (async () => {
         await refreshOrder(false);
         void loadSupportTicketsForOrderFromApi(orderId);
       })();
 
       return () => {
+        // A blurred order screen should not accept responses in the background;
+        // focus will start a fresh authoritative read when it returns.
+        if (isMountedRef.current) setIsFocused(false);
+        refreshGenerationRef.current += 1;
+        refreshInFlightRef.current = false;
+        if (isMountedRef.current) {
+          setIsRefreshing(false);
+          setRefreshingOwner(null);
+        }
         if (refreshIntervalRef.current) {
           clearInterval(refreshIntervalRef.current);
           refreshIntervalRef.current = null;
@@ -203,7 +269,7 @@ export function useOrderDetail(orderId: string): UseOrderDetailResult {
 
   // --- Polling interval based on order status ---
   useEffect(() => {
-    if (!backendOrder) return;
+    if (!isFocused || backendOrderOwner !== orderId || !backendOrder) return;
 
     const normalisedStatus = normaliseOrderStatus(backendOrder.status);
     const isTerminal = isTerminalStatus(normalisedStatus);
@@ -214,7 +280,7 @@ export function useOrderDetail(orderId: string): UseOrderDetailResult {
     }
 
     refreshIntervalRef.current = setInterval(() => {
-      void refreshOrder(false);
+      if (!refreshInFlightRef.current) void refreshOrder(false);
     }, intervalMs);
 
     return () => {
@@ -223,7 +289,7 @@ export function useOrderDetail(orderId: string): UseOrderDetailResult {
         refreshIntervalRef.current = null;
       }
     };
-  }, [backendOrder?.status, refreshOrder]);
+  }, [backendOrder?.status, backendOrderOwner, orderId, refreshOrder, isFocused]);
 
   // --- Mutation handlers ---
 
@@ -232,7 +298,7 @@ export function useOrderDetail(orderId: string): UseOrderDetailResult {
     setOrderMutation('cancel');
     try {
       await cancelOrder(orderId);
-      show(t('orderDetail.toast.cancelled'), 'info');
+      show(t('detail.toastCancelled'), 'info');
       // Cancelling releases the order's hold on the listing — propagate so
       // the cached listing detail, the seller's listings pages, and the
       // discovery feed show it as available again rather than a stale
@@ -250,7 +316,7 @@ export function useOrderDetail(orderId: string): UseOrderDetailResult {
     } finally {
       if (isMountedRef.current) setOrderMutation(null);
     }
-  }, [orderMutation, orderId, show, refreshOrder, backendOrder, queryClient, refreshListings]);
+  }, [orderMutation, orderId, show, refreshOrder, backendOrder, queryClient, refreshListings, t]);
 
   const handleDeliver = useCallback(async () => {
     if (orderMutation) return;
@@ -260,9 +326,9 @@ export function useOrderDetail(orderId: string): UseOrderDetailResult {
       if (result.escrowHeld) {
         // Receipt is recorded but the seller is not paid yet — saying only
         // "Delivery confirmed" would imply the order is settled.
-        show(t(`orderDetail.toast.deliveryConfirmedHeld.${result.holdReason}`), 'info');
+        show(t(DELIVERY_HELD_TOAST_KEYS[result.holdReason]), 'info');
       } else {
-        show(t('orderDetail.toast.deliveryConfirmed'), 'success');
+        show(t('detail.toastDeliveryConfirmed'), 'success');
       }
       await refreshOrder(false);
     } catch (error) {
@@ -270,18 +336,18 @@ export function useOrderDetail(orderId: string): UseOrderDetailResult {
     } finally {
       if (isMountedRef.current) setOrderMutation(null);
     }
-  }, [orderMutation, orderId, show, refreshOrder]);
+  }, [orderMutation, orderId, show, refreshOrder, t]);
 
   return {
-    backendOrder,
-    parcelEvents,
-    hasReview,
-    orderReview,
-    orderAuthentication,
-    isInitialLoading,
-    isRefreshing,
-    loadError,
-    parcelError,
+    backendOrder: backendOrderOwner === orderId ? backendOrder : null,
+    parcelEvents: parcelEventsOwner === orderId ? parcelEvents : [],
+    hasReview: reviewOwner === orderId ? hasReview : false,
+    orderReview: reviewOwner === orderId ? orderReview : null,
+    orderAuthentication: authenticationOwner === orderId ? orderAuthentication : null,
+    isInitialLoading: completedRefreshOwner !== orderId && loadErrorOwner !== orderId,
+    isRefreshing: refreshingOwner === orderId && isRefreshing && refreshInFlightRef.current,
+    loadError: loadErrorOwner === orderId ? loadError : null,
+    parcelError: parcelErrorOwner === orderId ? parcelError : null,
     orderMutation,
     isMountedRef,
     refreshOrder,

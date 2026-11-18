@@ -17,7 +17,7 @@ import { TypographyV2, MAX_FONT_SCALE } from '../theme/typography.v2';
 import { useAppTheme, type ThemeColors } from '../theme/ThemeContext';
 import { useHaptic } from '../hooks/useHaptic';
 import { useSaveToCollectionPicker } from '../hooks/useSaveToCollectionPicker';
-import { SaveToCollectionModal } from '../components/closet/SaveToCollectionModal';
+import { SaveToCollectionModal } from '../components/ui/SaveToCollectionModal';
 import { EmptyState } from '../components/EmptyState';
 import { FlagshipScreen, FlagshipHeader } from '../components/flagship';
 import { SkeletonLoader } from '../components/SkeletonLoader';

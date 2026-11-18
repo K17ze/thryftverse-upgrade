@@ -6,6 +6,7 @@ import { AppIcon } from '../common/AppIcon';
 import { LetterSpacing, Radius, Space, Stroke, Typography } from '../../theme/designTokens';
 import { TypographyV2 } from '../../theme/typography.v2';
 import { formatShortDateTime } from '../../utils/dateFormat';
+import { useAppTranslation } from '../../i18n/useAppTranslation';
 
 // ── Types ────────────────────────────────────────────────────────────────────
 
@@ -31,15 +32,20 @@ export interface OrderStatusStepperProps {
 
 interface StageConfig {
   icon: React.ComponentProps<typeof Ionicons>['name'];
-  label: string;
+  labelKey:
+    | 'stepper.placed'
+    | 'status.paid.label'
+    | 'status.shipped.label'
+    | 'status.in transit.label'
+    | 'status.delivered.label';
 }
 
 const STAGE_CONFIG: Record<OrderStepperStage, StageConfig> = {
-  placed: { icon: 'receipt-outline', label: 'Placed' },
-  paid: { icon: 'checkmark-circle-outline', label: 'Paid' },
-  shipped: { icon: 'car-outline', label: 'Shipped' },
-  in_transit: { icon: 'car-outline', label: 'In transit' },
-  delivered: { icon: 'checkmark-done-circle-outline', label: 'Delivered' } };
+  placed: { icon: 'receipt-outline', labelKey: 'stepper.placed' },
+  paid: { icon: 'checkmark-circle-outline', labelKey: 'status.paid.label' },
+  shipped: { icon: 'car-outline', labelKey: 'status.shipped.label' },
+  in_transit: { icon: 'car-outline', labelKey: 'status.in transit.label' },
+  delivered: { icon: 'checkmark-done-circle-outline', labelKey: 'status.delivered.label' } };
 
 const STAGE_ORDER: OrderStepperStage[] = ['placed', 'paid', 'shipped', 'in_transit', 'delivered'];
 
@@ -48,11 +54,13 @@ const STAGE_ORDER: OrderStepperStage[] = ['placed', 'paid', 'shipped', 'in_trans
 export function OrderStatusStepper({
   currentStage,
   isFailure = false,
-  failureLabel = 'Cancelled',
+  failureLabel,
   stageTimestamps }: OrderStatusStepperProps) {
   const { colors } = useAppTheme();
+  const { t } = useAppTranslation('orders');
   const styles = React.useMemo(() => createStyles(colors), [colors]);
   const currentIndex = STAGE_ORDER.indexOf(currentStage);
+  const resolvedFailureLabel = failureLabel ?? t('status.cancelled.label');
 
   function formatStageDate(value?: string): string | undefined {
     if (!value) return undefined;
@@ -66,7 +74,7 @@ export function OrderStatusStepper({
         <View style={[styles.stageIconWrap, styles.failureIconWrap]}>
           <AppIcon name="closeCircle" variant="filled" size="md" color="dangerText" decorative />
         </View>
-        <Text style={[styles.failureLabel, { color: colors.dangerText }]}>{failureLabel}</Text>
+        <Text style={[styles.failureLabel, { color: colors.dangerText }]}>{resolvedFailureLabel}</Text>
       </View>
     );
   }
@@ -104,7 +112,7 @@ export function OrderStatusStepper({
                 ]}
                 numberOfLines={1}
               >
-                {config.label}
+                {t(config.labelKey)}
               </Text>
               {isCompleted && stageTimestamps?.[stage] ? (
                 <Text style={styles.stageTimestamp} numberOfLines={1}>

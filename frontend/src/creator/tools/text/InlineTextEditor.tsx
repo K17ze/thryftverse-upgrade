@@ -18,7 +18,6 @@ import {
   View,
   Text,
   StyleSheet,
-  Pressable,
   ScrollView,
   type NativeSyntheticEvent,
   type TextInputContentSizeChangeEventData,
@@ -26,6 +25,7 @@ import {
   type ViewStyle,
   type TextStyle,
 } from 'react-native';
+import { AnimatedPressable } from '../../../components/AnimatedPressable';
 import { TextInput } from 'react-native-gesture-handler';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Reanimated, {
@@ -39,22 +39,24 @@ import { useAppTheme, type ThemeColors } from '../../../theme/ThemeContext';
 import { useAppTranslation } from '../../../i18n/useAppTranslation';
 import { useHaptic } from '../../../hooks/useHaptic';
 import { CreatorGlyph } from '../../controls/CreatorGlyph';
+import { IconSize } from '../../../theme/iconTokens';
 import { TEXT_STYLE_PRESETS, getPresetById } from './textStylePresets';
 import { normalize, toRgbaString, WHITE } from '../../color/ColorMath';
-import { parseHexToColor } from '../../color/ColorParser';
+import { parseHexToColorOrDefault } from '../../color/ColorParser';
 import type { CreatorColor } from '../../color/ColorTypes';
 import { InlineTextColorControls, type InlineTextColorTarget } from './InlineTextColorControls';
-import { resolveInlineTextAppearance } from './inlineTextAppearance';
 import { useInlineTextSession, textMeasurementKey } from './useInlineTextSession';
 import {
   fitTextLayerBox,
+  resolveInlineTextAppearance,
+  textFillFor,
   TEXT_BOX_MAX_WIDTH,
   textLayerPaddingPx,
+  type HighlightMode,
+  type TextLayer,
   type TextLayerMeasurement,
-} from '../../studio/layers/textLayerFit';
-import type { CreatorLayer } from '../../core/projectStore/composition';
-
-type TextLayer = Extract<CreatorLayer, { type: 'text' }>;
+} from '../../core/projectStore/composition';
+import { ALIGNMENT_STATE_KEYS } from './textEditorShared';
 
 export type TextStylePresetId = NonNullable<TextLayer['payload']['textStyle']>;
 
@@ -68,6 +70,12 @@ function colorTargets(t: (key: string) => string): readonly InlineTextColorTarge
     { key: 'box', label: t('text.colorTargetBox') },
   ];
 }
+
+/** Highlight-mode state words for the toggle's accessibility readout. */
+const HIGHLIGHT_STATE_KEYS: Record<HighlightMode, string> = {
+  none: 'text.highlightModeNone',
+  semi: 'text.highlightModePartial',
+  solid: 'text.highlightModeSolid' };
 
 export interface InlineTextEditorProps {
   layer: TextLayer;
@@ -165,8 +173,8 @@ export function InlineTextEditor({
     ? draft.colorRanges?.find(range => range.start <= selection.start && range.end > selection.start)?.fill
     : undefined;
   const currentFill = effectiveColorScope === 'box'
-    ? draft.boxColor ?? appearance.background?.color ?? parseHexToColor(appearance.backgroundColor ?? '') ?? WHITE
-    : selectedFill ?? appearance.fill ?? parseHexToColor(appearance.textColor ?? '') ?? WHITE;
+    ? draft.boxColor ?? appearance.background?.color ?? parseHexToColorOrDefault(appearance.backgroundColor, WHITE)
+    : selectedFill ?? textFillFor({ fill: appearance.fill, textColor: appearance.textColor });
   const colorPanelMaxHeight = Math.max(Control.row, Math.min(320,
     screenHeight - Math.max(0, keyboardHeight) - Math.max(insets.top, 12) - Control.row - Space.xxl));
   const previewUnitScale = metrics.unitScale * layer.scale;
@@ -360,42 +368,36 @@ export function InlineTextEditor({
         pointerEvents="box-none"
       >
         <View style={styles.topControlsRow}>
-          <Pressable onPress={cancel}
-            style={({ pressed }) => [styles.cancelButton, pressed && styles.pillPressed]}
-            accessibilityRole="button" accessibilityLabel="Cancel editing text" accessibilityHint="Discards these text changes">
-            <Text style={styles.cancelButtonText}>Cancel</Text>
-          </Pressable>
+          <AnimatedPressable onPress={cancel}
+            style={styles.cancelButton}
+            accessibilityRole="button" accessibilityLabel={t('text.cancelEditA11y')} accessibilityHint={t('text.cancelEditHint')}>
+            <Text style={styles.cancelButtonText}>{t('common:buttons.cancel')}</Text>
+          </AnimatedPressable>
           {/* Alignment toggle */}
-          <Pressable onPress={colorMode ? returnToText : showColorControls}
-            style={({ pressed }) => [styles.headerPillButton, pressed && styles.pillPressed]}
-            accessibilityRole="button" accessibilityLabel={colorMode ? 'Return to text' : 'Text color'}
-            accessibilityHint={colorMode ? 'Returns to the caption and font styles' : 'Opens text color and opacity controls'}
+          <AnimatedPressable onPress={colorMode ? returnToText : showColorControls}
+            style={styles.headerPillButton}
+            accessibilityRole="button" accessibilityLabel={colorMode ? t('text.returnToText') : t('text.textColorA11y')}
+            accessibilityHint={colorMode ? t('text.returnToTextHint') : t('text.textColorHint')}
             accessibilityState={{ expanded: colorMode }}>
-            {colorMode ? <CreatorGlyph name="text" size={22} color={colors.scrimTextPrimary} />
+            {colorMode ? <CreatorGlyph name="text" size={IconSize.standard} color={colors.scrimTextPrimary} />
               : <View style={[styles.colorWell, { backgroundColor: toRgbaString(currentFill) }]} />}
-          </Pressable>
-          <Pressable
+          </AnimatedPressable>
+          <AnimatedPressable
             onPress={handleToggleAlignment}
-            style={({ pressed }) => [
-              styles.headerPillButton,
-              pressed && styles.pillPressed,
-            ]}
-            accessibilityLabel={`Text alignment: ${alignment}. Tap to toggle.`}
-            accessibilityHint="Cycles the text alignment"
+            style={styles.headerPillButton}
+            accessibilityLabel={t('text.alignmentStateA11y', { alignment: t(ALIGNMENT_STATE_KEYS[alignment]) })}
+            accessibilityHint={t('text.alignHint')}
             accessibilityRole="button"
           >
-            <CreatorGlyph name={alignGlyph} size={18} color="#FFFFFF" />
-          </Pressable>
+            <CreatorGlyph name={alignGlyph} size={IconSize.compact} color={colors.scrimTextPrimary} />
+          </AnimatedPressable>
 
           {/* Highlight toggle */}
-          <Pressable
+          <AnimatedPressable
             onPress={handleToggleHighlight}
-            style={({ pressed }) => [
-              styles.headerPillButton,
-              pressed && styles.pillPressed,
-            ]}
-            accessibilityLabel={`Text highlight: ${highlightMode}. Tap to cycle.`}
-            accessibilityHint="Cycles the highlight mode"
+            style={styles.headerPillButton}
+            accessibilityLabel={t('text.highlightStateA11y', { mode: t(HIGHLIGHT_STATE_KEYS[highlightMode]) })}
+            accessibilityHint={t('text.highlightCycleHint')}
             accessibilityRole="button"
             accessibilityState={{ selected: highlightMode !== 'none' }}
           >
@@ -415,24 +417,21 @@ export function InlineTextEditor({
                 A
               </Text>
             </View>
-          </Pressable>
+          </AnimatedPressable>
 
           {/* Spacer */}
           <View style={styles.flexSpacer} />
 
           {/* Done action button */}
-          <Pressable
+          <AnimatedPressable
             onPress={() => commit()}
-            style={({ pressed }) => [
-              styles.doneButton,
-              pressed && styles.doneButtonPressed,
-            ]}
-            accessibilityLabel="Done editing text"
-            accessibilityHint="Applies the text changes"
+            style={styles.doneButton}
+            accessibilityLabel={t('text.doneEditA11y')}
+            accessibilityHint={t('text.doneHint')}
             accessibilityRole="button"
           >
-            <Text style={styles.doneButtonText}>Done</Text>
-          </Pressable>
+            <Text style={styles.doneButtonText}>{t('common:buttons.done')}</Text>
+          </AnimatedPressable>
         </View>
       </View>
 
@@ -506,8 +505,8 @@ export function InlineTextEditor({
                   textAlign,
                 },
               ]}
-              accessibilityLabel="Edit text content"
-              accessibilityHint="Type to edit the text. Done to save."
+              accessibilityLabel={t('text.editContentA11y')}
+              accessibilityHint={t('text.editContentHint')}
               accessibilityRole="text"
             >
               {draft.colorRanges?.length ? <Text>{textColorSegments(value, draft.colorRanges).map((segment, index) => (
@@ -527,7 +526,7 @@ export function InlineTextEditor({
       >
         {colorMode ? (
           <InlineTextColorControls color={currentFill} onChange={changeFill} onCommit={changeFill} maxHeight={colorPanelMaxHeight}
-            scopeLabel={effectiveColorScope === 'box' ? t('text.colorScopeCaptionBox') : selection.end > selection.start ? 'Selected text' : 'All text'}
+            scopeLabel={effectiveColorScope === 'box' ? t('text.colorScopeCaptionBox') : selection.end > selection.start ? t('text.colorScopeSelected') : t('text.colorScopeAll')}
             targets={highlightMode !== 'none' ? colorTargets(t) : undefined}
             target={effectiveColorScope}
             onSelectTarget={(key) => { haptic.selection(); setColorScope(key as 'text' | 'box'); }} />
@@ -540,15 +539,12 @@ export function InlineTextEditor({
           {TEXT_STYLE_PRESETS.map((item) => {
             const isSelected = item.id === activePresetId;
             return (
-              <Pressable
+              <AnimatedPressable
                 key={item.id}
                 onPress={() => handleSelectPreset(item.id as TextStylePresetId)}
-                style={({ pressed }) => [
-                  styles.fontPresetTarget,
-                  pressed && styles.pillPressed,
-                ]}
-                accessibilityLabel={`Font style ${item.name}`}
-                accessibilityHint="Applies this font style"
+                style={styles.fontPresetTarget}
+                accessibilityLabel={t('text.fontStyleA11y', { name: item.name })}
+                accessibilityHint={t('text.fontStyleHint')}
                 accessibilityRole="button"
                 accessibilityState={{ selected: isSelected }}
               >
@@ -564,7 +560,7 @@ export function InlineTextEditor({
                     {item.name}
                   </Text>
                 </View>
-              </Pressable>
+              </AnimatedPressable>
             );
           })}
         </ScrollView>}
@@ -607,9 +603,6 @@ function createStyles(colors: ThemeColors) {
     borderRadius: Radius.full,
     borderWidth: Stroke.standard,
     borderColor: colors.scrimTextPrimary,
-  },
-  pillPressed: {
-    opacity: 0.7,
   },
   highlightIconBadge: {
     width: 22,
@@ -654,9 +647,6 @@ function createStyles(colors: ThemeColors) {
     paddingVertical: Space.xs,
     borderRadius: Radius.full,
     backgroundColor: colors.scrimTextPrimary,
-  },
-  doneButtonPressed: {
-    opacity: 0.85,
   },
   doneButtonText: {
     fontFamily: Typography.family.bold,

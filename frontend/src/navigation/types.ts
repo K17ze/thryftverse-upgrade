@@ -3,6 +3,11 @@ import type {
   NativeStackScreenProps as RNNativeStackScreenProps,
   NativeStackNavigationProp as RNNativeStackNavigationProp,
 } from '@react-navigation/native-stack';
+// The record the creator routes carry. Imported from its owner rather than declared here; see the
+// re-export below for why a router may name a record it does not own.
+import type { CreatorInitialMedia } from '../creator/core/projectStore/composition/entryMedia';
+// The catalogue-import flow's source union lives with the API contract; the param list below names it.
+import type { CatalogSource } from '../services/catalogImportApi';
 
 // ---------------------------------------------------------------------------
 // Navigator migration: @react-navigation/stack → @react-navigation/native-stack
@@ -28,82 +33,14 @@ export type NativeStackNavigationProp<ParamList extends Record<string, any | und
   RNNativeStackNavigationProp<ParamList, RouteName>;
 
 // ---------------------------------------------------------------------------
-// Creator initial media acquisition payload (P0.1)
+// Creator initial media acquisition record (owned by the document layer)
 // ---------------------------------------------------------------------------
-// A typed, source-agnostic description of media acquired at the entry point
-// (camera capture, ImagePicker multi-select, etc.) and passed into the
-// CreatorStudio route. Every selected asset is preserved in deterministic
-// order with its kind, dimensions and (for video) duration in milliseconds.
-export type CreatorInitialMedia = {
-  id: string;
-  uri: string;
-  kind: 'image' | 'video';
-  width?: number;
-  height?: number;
-  /** Video duration in milliseconds (normalized at the boundary). */
-  durationMs?: number;
-  mimeType?: string;
-  /**
-   * Playback speed multiplier captured with the camera speed-mode selector.
-   * Native speed control is supported via react-native-vision-camera's fps parameter.
-   * The speed is applied at playback time by the timeline/export engine.
-   * Values: 0.3 (slow), 1, 2, 3 (fast).
-   * @default 1
-   */
-  speed?: number;
-  /**
-   * Green-screen metadata. When present, the clip was captured with a
-   * background-replacement intent. Real-time chroma keying is supported
-   * via vision-camera's Skia frame processors. The background image URI
-   * and key parameters are preserved so the timeline can re-render the
-   * composite.
-   */
-  greenScreen?: {
-    backgroundUri: string;
-    /** Key color as a hex string (e.g. '#00ff00' for green). */
-    keyColor: string;
-    /** Chroma key tolerance 0–1 (how far from the key color to mask). */
-    tolerance: number;
-    /** Edge feather in pixels (softness of the mask boundary). */
-    feather: number;
-    /** Spill suppression 0–1 — clamps the key colour's dominant channel on
-     *  surviving pixels. Absent → DEFAULT_DESPILL in chromaKey.ts. */
-    despill?: number;
-  };
-  /**
-   * Camera effect selected at capture time. Real-time color matrix filters
-   * are supported via vision-camera's Skia frame processors. Values match the
-   * CameraEffectId type: 'vintage', 'noir', 'vivid', 'warm', 'cool',
-   * 'fade'. Absent when 'none' (no effect).
-   */
-  cameraEffect?: string;
-  /**
-   * Set by gallery pickers (system picker + media browser) to mark the
-   * asset as imported media whose natural aspect should be preserved when
-   * it lands on the canvas — the layer box fits the image inside its
-   * allotted frame instead of cover-cropping into the cell. Camera
-   * captures leave this unset: they already carry authored full-bleed
-   * framing from the viewfinder guide, so seeding keeps them full-bleed
-   * even though they also carry width/height.
-   */
-  fitNatural?: boolean;
-  /**
-   * Reverse-playback intent (boomerang's second leg). Seeding writes it to
-   * `mediaLayer.payload.reversed` — the timeline preview, device export and
-   * backend FFmpeg pipeline already render that field, so a capture pair
-   * `[{uri}, {uri, reversed:true}]` plays the source forward then backward
-   * without new render machinery.
-   */
-  reversed?: boolean;
-  /**
-   * Camera layout mode — the capture was taken inside an N×N collage
-   * layout (IG `LAYOUT`/`video_static_grid` grammar). Seeding writes it to
-   * `mediaLayer.payload.gridLayout`; the Skia preview, still export and
-   * FFmpeg split→xstack video export already render that field. `introMs`
-   * stays a payload detail — the camera seeds a static grid (0).
-   */
-  gridLayout?: { size: number; introMs?: number };
-};
+// Re-exported, not declared. The record is authored by `creator/capture` and
+// `creator/studio`, and the fields that survive into a document are decided by
+// `creator/core/projectStore/composition/mediaBuilders.ts` — so that layer owns the declaration
+// (`composition/entryMedia.ts`). This file carries it because a route parameter names it; a router
+// that transports a record does not get to define it.
+export type { CreatorInitialMedia };
 
 /**
  * The intent carried by a capture-review confirm. Snapchat's preview
@@ -119,14 +56,14 @@ export type CreatorEntryIntent = 'edit' | 'caption' | 'send';
 // ---------------------------------------------------------------------------
 // Creator acquisition result (Phase 2 — Poster vs Look semantic model)
 // ---------------------------------------------------------------------------
-// A typed, semantic description of what the user acquired at the entry point.
-// Poster multi-selection creates pages (frames), not layers. Look
-// multi-selection creates layers on one page (collage). Single media is the
-// backward-compatible path for camera capture and legacy callers.
-export type CreatorAcquisitionResult =
-  | { mode: 'poster_frames'; media: CreatorInitialMedia[] }
-  | { mode: 'look_layers'; media: CreatorInitialMedia[] }
-  | { mode: 'single_media'; media: CreatorInitialMedia };
+// Removed 2026-11-11. This union declared the Poster-frames / Look-layers / single-media distinction
+// and nothing ever used it: no file imported it and no function ever produced one. The real mechanism
+// lives where it is decided — `creator/core/session/usePosterFrames.ts` adds pages,
+// `useEntryMediaSeeding.ts` adds layers, `CreatorContext.createCompositionFromClips` builds a poster
+// document — and each names its own entry mode in its own calls. A declared semantic model that no
+// producer ever fills is a second, unwired story about how entry works; the callers were not asked
+// whether they wanted it, and they did not.
+// ---------------------------------------------------------------------------
 
 export type RootStackParamList = {
   // ── Auth & Onboarding ──
@@ -326,9 +263,10 @@ export type RootStackParamList = {
   MakeOffer: { itemId: string; price: number; title: string; counterOffer?: boolean; previousOffer?: number; counterRound?: number; parentOfferId?: string; conversationId?: string };
   /**
    * Offers surface — both directions of GET /users/me/offers.
-   * `listingId` scopes the list to one listing (ManageListing entry point).
+   * `listingId` scopes the list to one listing (ManageListing entry point),
+   * and `segment` selects the buyer/seller side for a known offer owner.
    */
-  Offers: { listingId?: string } | undefined;
+  Offers: { listingId?: string; segment?: 'received' | 'sent' } | undefined;
   PushNotifications: undefined;
   Postage: undefined;
   InviteFriends: undefined;
@@ -586,6 +524,12 @@ export type RootStackParamList = {
     /** Source watermark for secondary markets; omitted for a primary offering
      * when no order-book snapshot exists yet. */
     marketDataTimestamp?: string;
+    /** Limit-order lifetime selected on the trade ticket. */
+    ticketDuration?: 'GFD' | 'GTC90';
+    /** Snapshot values used by the hold-to-submit ownership guard. */
+    feeRate?: number;
+    publicFloatUnits?: number;
+    circulatingUnits?: number;
   };
 
   // ── Auctions & Trading ── (trade confirm)
@@ -597,12 +541,12 @@ export type RootStackParamList = {
   // ── Seller Tools ── (sell, trade hub, seller hub, analytics, verification)
   Sell: undefined;
   // Catalogue Import — concierge importer flow
-  CatalogImportStart: undefined;
-  CatalogImportConsent: { source: 'ebay' | 'seller_package' | 'depop' | 'vinted' };
-  CatalogImportProgress: { batchId: string };
-  CatalogImportReview: { batchId: string };
-  CatalogImportItem: { itemId: string; batchId: string };
-  CatalogImportSummary: { batchId: string };
+  CatalogImportStart: CatalogImportStackParamList['CatalogImportStart'];
+  CatalogImportConsent: CatalogImportStackParamList['CatalogImportConsent'];
+  CatalogImportProgress: CatalogImportStackParamList['CatalogImportProgress'];
+  CatalogImportReview: CatalogImportStackParamList['CatalogImportReview'];
+  CatalogImportItem: CatalogImportStackParamList['CatalogImportItem'];
+  CatalogImportSummary: CatalogImportStackParamList['CatalogImportSummary'];
   // GDPR — Account deletion & data export
   DeleteAccount: undefined;
   DataExport: undefined;
@@ -901,4 +845,18 @@ export type TabParamList = {
   Create: undefined;
   Inbox: NavigatorScreenParams<InboxTabParamList> | undefined;
   Profile: NavigatorScreenParams<ProfileTabParamList> | undefined;
+};
+
+// ── Catalogue Import flow ──
+// The six screens of the concierge importer share this record for their
+// useNavigation/useRoute typing. It used to live inside CatalogImportStartScreen
+// and the sibling screens imported it across a screen boundary; a navigation
+// contract belongs with the other param lists, not inside one screen's file.
+export type CatalogImportStackParamList = {
+  CatalogImportStart: undefined;
+  CatalogImportConsent: { source: CatalogSource };
+  CatalogImportProgress: { batchId: string };
+  CatalogImportReview: { batchId: string };
+  CatalogImportSummary: { batchId: string };
+  CatalogImportItem: { itemId: string; batchId: string };
 };

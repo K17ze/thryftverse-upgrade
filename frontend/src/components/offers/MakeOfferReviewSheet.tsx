@@ -1,5 +1,5 @@
 import React from 'react';
-import { View, Text, Pressable } from 'react-native';
+import { Modal, ScrollView, View, Text, Pressable } from 'react-native';
 import { useAppTheme } from '../../theme/ThemeContext';
 import { useFormattedPrice } from '../../hooks/useFormattedPrice';
 import { CachedImage } from '../CachedImage';
@@ -77,16 +77,20 @@ export function MakeOfferReviewSheet({
     : null;
 
   return (
+    <Modal transparent visible animationType="none" onRequestClose={() => { if (!isSubmitting) onDismiss(); }}>
     <View style={styles.reviewOverlay}>
       <Pressable
         style={[styles.reviewBackdrop, { backgroundColor: colors.overlay }]}
         onPress={onDismiss}
+        disabled={isSubmitting}
         accessibilityLabel={t('offers:make.a11y.cancelReview')}
         accessibilityRole="button"
       />
       <View
         style={[styles.reviewSheet, { backgroundColor: colors.background }]}
+        accessibilityViewIsModal
       >
+        <ScrollView showsVerticalScrollIndicator={false} keyboardShouldPersistTaps="handled">
         <View style={[styles.reviewHandle, { backgroundColor: colors.border }]} />
         <Text style={[styles.reviewTitle, { color: colors.textPrimary }]}>
           {isCounterOffer ? t('offers:make.review.counterTitle') : t('offers:make.review.title')}
@@ -235,7 +239,9 @@ export function MakeOfferReviewSheet({
             })}
           />
         </View>
+        </ScrollView>
       </View>
     </View>
+    </Modal>
   );
 }

@@ -32,7 +32,8 @@
     "parity:assert": "node scripts/_ux-parity-probe.mjs --assert",
     "depth:census": "node scripts/_depth-census.mjs",
     "vitals:report": "node scripts/vitals-report.mjs",
-    "vitals:gate": "node scripts/vitals-gate.mjs"
+    "vitals:gate": "node scripts/vitals-gate.mjs",
+    "icon:gate": "node scripts/icon-artwork-gate.mjs"
   },
   "overrides": {
     "postcss": "8.5.28"

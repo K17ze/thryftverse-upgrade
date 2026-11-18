@@ -1,9 +1,18 @@
 /**
  * Syndicate contracts — group-buy pools for shared ownership targets.
- * Ported from the mobile Syndicate* screens' domain: a named pool of
- * members commits funds toward buying units of one Co-Own asset. When
- * the pool covers the target, the buy executes and each member owns a
- * pro-rata share — contribution over the pool target.
+ * A named pool of members commits funds toward buying units of one
+ * Co-Own asset. When the pool covers the target, the buy executes and
+ * each member owns a pro-rata share — contribution over the pool target.
+ *
+ * Wire shapes are canonical in packages/contracts/coown — the
+ * CoOwnSyndicate*Contract family, emitted by `serializeSyndicate` in
+ * backend/api/src/routes/coOwnSyndicates.ts (the single serializer every
+ * /co-own/syndicates* response is built by). This module re-exports
+ * those types under the names the web surfaces already use and keeps
+ * only the client-side derivations: pool math, the rendered 'funded'
+ * phase, contribution validation and deadline helpers. 'funded' is
+ * derived, never stored — a pool becomes funded the moment contributions
+ * cover the target.
  *
  * Monetary values are GBP numbers at this layer (fixtures), matching the
  * co-own contract's posture: the wire format parses once at the data
@@ -11,68 +20,40 @@
  */
 
 import type { CoOwnAsset } from './coown';
+import type {
+  CoOwnSyndicateExecutionContract,
+  CoOwnSyndicateIssue,
+  CoOwnSyndicateMemberContract,
+  CoOwnSyndicateReadContract,
+  CoOwnSyndicateStatusContract,
+} from '../../../../packages/contracts/coown.js';
 
 // ── Pool ──────────────────────────────────────────────────────────────
 
-/** Stored lifecycle. 'funded' is derived, never stored — a pool becomes
- * funded the moment contributions cover the target. */
-export type SyndicateStatus = 'open' | 'executed' | 'dissolved';
+/** Stored lifecycle — the canonical wire union. 'funded' is derived,
+ *  never stored — a pool becomes funded the moment contributions cover
+ *  the target. */
+export type SyndicateStatus = CoOwnSyndicateStatusContract;
 
 /** Render lifecycle — what a member actually sees. */
 export type SyndicatePhase = 'open' | 'funded' | 'executed' | 'dissolved';
 
-export interface SyndicateMember {
-  id: string;
-  userId: string;
-  username: string;
-  displayName: string | null;
-  avatar: string | null;
-  role: 'organizer' | 'member';
-  /** Total committed to the pool — top-ups fold into this. */
-  contributionGbp: number;
-  joinedAt: string;
-}
+export type SyndicateMember = CoOwnSyndicateMemberContract;
 
 /** One line in the pool's order history — contributions, executions,
- * refunds and milestones, newest rendered first. */
-export interface SyndicateExecution {
-  id: string;
-  kind: 'contribution' | 'purchase' | 'refund' | 'note';
-  actorUsername: string | null;
-  amountGbp: number | null;
-  units: number | null;
-  note: string | null;
-  at: string;
-}
+ * refunds and milestones, recorded chronologically on the wire. */
+export type SyndicateExecution = CoOwnSyndicateExecutionContract;
 
-export interface Syndicate {
-  id: string;
-  name: string;
-  /** The shared ownership target — one Co-Own asset. */
-  assetId: string;
-  organizerId: string;
-  organizerUsername: string;
-  /** Hard cap on distinct members. Top-ups by existing members are not
-   * capped by this — it gates joining, not funding. */
-  memberCap: number;
-  /** Units of the asset the pool buys when funded. */
-  unitsTarget: number;
-  /** Per-member contribution bounds — cumulative per member. */
-  minContributionGbp: number;
-  maxContributionGbp: number;
+/** The pool as the web surfaces hold it — the canonical wire projection
+ *  with members/executions/termsNote narrowed from optional to required:
+ *  the serializer always emits them and the service boundary
+ *  (api/services/syndicates.ts mapSyndicate) always materializes them.
+ *  The C1/C4 lifecycle fields stay optional — absent on payloads written
+ *  before migration 396 shipped the columns. */
+export interface Syndicate extends CoOwnSyndicateReadContract {
   termsNote: string | null;
-  status: SyndicateStatus;
   members: SyndicateMember[];
   executions: SyndicateExecution[];
-  createdAt: string;
-  /** C1 lifecycle deadlines (ISO) — funding bounds the raise; once the
-   * pool funds, executionDeadline bounds the organizer's pooled buy.
-   * Both are null on pre-migration rows and terminal pools. */
-  fundingDeadline?: string | null;
-  executionDeadline?: string | null;
-  /** Unit price the target was measured against when the pool funded —
-   * the pooled buy fills at then-current price, so members see drift. */
-  fundedPriceGbp?: number | null;
 }
 
 /** Creation bounds — kept narrow so pools stay group buys, not solo
@@ -161,17 +142,10 @@ export function unitsForContribution(contributionGbp: number, asset: CoOwnAsset)
 
 // ── Contribution validation ───────────────────────────────────────────
 
-export type ContributionIssue =
-  /** Pool isn't accepting funds — funded, executed or dissolved. */
-  | 'pool_closed'
-  /** Member cap reached and the viewer isn't already a member. */
-  | 'member_cap'
-  /** Below the per-member minimum. */
-  | 'below_min'
-  /** Would push this member past the per-member maximum (cumulative). */
-  | 'above_max'
-  /** More than the pool still needs to reach the target. */
-  | 'over_remaining';
+/** The pool-rules verdict union — canonical wire vocabulary
+ *  (packages/contracts/coown CoOwnSyndicateIssue), echoed by the backend
+ *  on money-route rejections and produced locally by checkContribution. */
+export type ContributionIssue = CoOwnSyndicateIssue;
 
 /**
  * Validate a contribution against the pool's rules. Checks run in the

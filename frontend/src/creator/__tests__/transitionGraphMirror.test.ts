@@ -1,9 +1,10 @@
 /**
  * Mirror test — the backend vendors `transitionGraph.ts` verbatim (the
- * colorPipeline.ts/brushGraph.ts pattern). The two copies define one
- * contract: the editor's transition evaluator and the backend's FFmpeg
- * `xfade` mapping. Any drift means preview and export diverge, so this
- * fails before it can ship.
+ * colorPipeline.ts/brushGraph.ts/chromaKey.ts pattern). The two copies define
+ * one contract: the editor's transition evaluator and the backend's FFmpeg
+ * `xfade` mapping. Any drift means preview and export diverge, so this fails
+ * before it can ship. Both copies live with the other shared media contracts,
+ * not inside a feature.
  */
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
@@ -11,7 +12,7 @@ import { describe, expect, it } from 'vitest';
 
 const FRONTEND = resolve(
   __dirname,
-  '../poster/transitions/engine/transitionGraph.ts',
+  '../../../modules/thryft-media-export/src/transitionGraph.ts',
 );
 const BACKEND = resolve(
   __dirname,

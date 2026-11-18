@@ -3,6 +3,7 @@ import { Text, StyleSheet } from 'react-native';
 import { useNavigation } from '@react-navigation/native';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { useAppTheme } from '../../theme/ThemeContext';
+import { useAppTranslation } from '../../i18n/useAppTranslation';
 import { useConnectivity } from '../../hooks/useConnectivity';
 import { useFormattedPrice } from '../../hooks/useFormattedPrice';
 import { FontFamily, LetterSpacing } from '../../theme/designTokens';
@@ -56,6 +57,7 @@ export function AuctionDetailDock({
   onOpenSellerActions,
 }: Props) {
   const { colors } = useAppTheme();
+  const { t } = useAppTranslation('commerce');
   const { formatFromFiat } = useFormattedPrice();
   const navigation = useNavigation<NavT>();
   // Money mutations must not attempt while offline — the offline banner
@@ -121,46 +123,46 @@ export function AuctionDetailDock({
       // Winner — only expose the backend-backed fulfilment action.
       terminalAction = auctionFulfilment?.orderId
         ? {
-            label: auctionFulfilment.buyerNextAction ?? 'View order',
+            label: auctionFulfilment.buyerNextAction ?? t('auction.dock.terminal.viewOrder'),
             onPress: () => {
               navigation.navigate('OrderDetail', { orderId: auctionFulfilment.orderId! });
             },
-            accessibilityLabel: auctionFulfilment.buyerNextAction ?? 'View auction order',
+            accessibilityLabel: auctionFulfilment.buyerNextAction ?? t('auction.dock.a11y.viewAuctionOrder'),
           }
         : {
-            label: 'View purchases',
+            label: t('auction.dock.terminal.viewPurchases'),
             onPress: () => navigation.navigate('MyOrders'),
-            accessibilityLabel: 'Purchases',
+            accessibilityLabel: t('auction.dock.a11y.purchases'),
           };
     } else if (viewerState === 'lost' || (isSeller && auction.bidCount === 0)) {
       terminalAction = {
-        label: 'Discover similar',
+        label: t('auction.dock.terminal.discoverSimilar'),
         onPress: () => navigation.navigate('AuctionHome'),
-        accessibilityLabel: 'Discover similar auctions',
+        accessibilityLabel: t('auction.dock.a11y.discoverSimilar'),
       };
     } else if (isSeller && auction.bidCount > 0) {
       // Seller with a sale — fulfilment next step.
       terminalAction = auctionFulfilment?.orderId
         ? {
-            label: auctionFulfilment.sellerNextAction ?? 'View order',
+            label: auctionFulfilment.sellerNextAction ?? t('auction.dock.terminal.viewOrder'),
             onPress: () => {
               navigation.navigate('OrderDetail', { orderId: auctionFulfilment.orderId! });
             },
-            accessibilityLabel: auctionFulfilment.sellerNextAction ?? 'View sale order',
+            accessibilityLabel: auctionFulfilment.sellerNextAction ?? t('auction.dock.a11y.viewSaleOrder'),
           }
         : {
-            label: 'Seller centre',
+            label: t('auction.dock.terminal.sellerCentre'),
             onPress: () => navigation.navigate('SellerAuctionCentre'),
-            accessibilityLabel: 'Open seller auction centre',
+            accessibilityLabel: t('auction.dock.a11y.sellerCentre'),
           };
     } else {
       // Not participating (or any other terminal state) — offer
       // discovery as the next valid step so the dock is never
       // empty in a terminal state.
       terminalAction = {
-        label: 'Discover similar',
+        label: t('auction.dock.terminal.discoverSimilar'),
         onPress: () => navigation.navigate('AuctionHome'),
-        accessibilityLabel: 'Discover similar auctions',
+        accessibilityLabel: t('auction.dock.a11y.discoverSimilar'),
       };
     }
 
@@ -197,22 +199,22 @@ export function AuctionDetailDock({
             stateBadge={postEndBadge}
             value={terminalPrimaryText}
             valueEquivalent={terminalEquivalentText ?? undefined}
-            valueLabel="Highest bid"
+            valueLabel={t('auction.dock.value.highestBid')}
             primaryAction={{
-              label: isAcceptHighestBidLoading ? 'Accepting…' : 'Accept highest bid',
+              label: isAcceptHighestBidLoading ? t('auction.dock.actions.accepting') : t('auction.dock.actions.acceptHighestBid'),
               onPress: () => { haptics.press(); void handleAcceptHighestBid(); },
               loading: isAcceptHighestBidLoading,
               disabled: isAcceptHighestBidLoading,
-              accessibilityLabel: 'Accept the highest bid',
+              accessibilityLabel: t('auction.dock.a11y.acceptHighestBid'),
             }}
             secondaryAction={auction.listingId
               ? {
-                  label: 'Relist',
+                  label: t('auction.dock.actions.relist'),
                   onPress: () => {
                     haptics.tap();
                     navigation.navigate('CreateAuction', { listingId: auction.listingId! });
                   },
-                  accessibilityLabel: 'Relist this auction',
+                  accessibilityLabel: t('auction.dock.a11y.relist'),
                   primary: false,
                 }
               : undefined}
@@ -227,25 +229,25 @@ export function AuctionDetailDock({
             stateBadge={postEndBadge}
             value={terminalPrimaryText}
             valueEquivalent={terminalEquivalentText ?? undefined}
-            valueLabel="Highest bid"
+            valueLabel={t('auction.dock.value.highestBid')}
             primaryAction={auction.listingId
               ? {
-                  label: 'Relist',
+                  label: t('auction.dock.actions.relist'),
                   onPress: () => {
                     haptics.tap();
                     navigation.navigate('CreateAuction', { listingId: auction.listingId! });
                   },
-                  accessibilityLabel: 'Relist this auction',
+                  accessibilityLabel: t('auction.dock.a11y.relist'),
                 }
               : {
-                  label: 'Seller centre',
+                  label: t('auction.dock.terminal.sellerCentre'),
                   onPress: () => navigation.navigate('SellerAuctionCentre'),
-                  accessibilityLabel: 'Open seller auction centre',
+                  accessibilityLabel: t('auction.dock.a11y.sellerCentre'),
                 }}
             secondaryAction={{
-              label: 'Discover similar',
+              label: t('auction.dock.terminal.discoverSimilar'),
               onPress: () => navigation.navigate('AuctionHome'),
-              accessibilityLabel: 'Discover similar auctions',
+              accessibilityLabel: t('auction.dock.a11y.discoverSimilar'),
               primary: false,
             }}
           />
@@ -256,11 +258,11 @@ export function AuctionDetailDock({
           stateBadge={postEndBadge}
           value={terminalPrimaryText}
           valueEquivalent={terminalEquivalentText ?? undefined}
-          valueLabel="Highest bid"
+          valueLabel={t('auction.dock.value.highestBid')}
           primaryAction={{
-            label: 'Discover similar',
+            label: t('auction.dock.terminal.discoverSimilar'),
             onPress: () => navigation.navigate('AuctionHome'),
-            accessibilityLabel: 'Discover similar auctions',
+            accessibilityLabel: t('auction.dock.a11y.discoverSimilar'),
           }}
         />
       );
@@ -274,22 +276,22 @@ export function AuctionDetailDock({
             stateBadge={postEndBadge}
             value={terminalPrimaryText}
             valueEquivalent={terminalEquivalentText ?? undefined}
-            valueLabel="Amount due"
+            valueLabel={t('auction.dock.value.amountDue')}
             subtitle={paymentDeadlineCountdown && !paymentDeadlineCountdown.isExpired
-              ? `Pay within ${paymentDeadlineCountdown.text}`
+              ? t('auction.dock.actions.payWithin', { deadline: paymentDeadlineCountdown.text })
               : undefined}
             primaryAction={{
-              label: isPayLoading ? 'Processing…' : 'Pay now',
+              label: isPayLoading ? t('auction.dock.actions.processing') : t('auction.dock.actions.payNow'),
               onPress: () => { haptics.press(); void handlePayNow(); },
               loading: isPayLoading,
               disabled: isPayLoading || isOffline,
-              accessibilityLabel: 'Pay for this auction now',
+              accessibilityLabel: t('auction.dock.a11y.payNow'),
             }}
             secondaryAction={auctionFulfilment?.orderId
               ? {
-                  label: 'View order',
+                  label: t('auction.dock.terminal.viewOrder'),
                   onPress: () => navigation.navigate('OrderDetail', { orderId: auctionFulfilment.orderId! }),
-                  accessibilityLabel: 'View auction order',
+                  accessibilityLabel: t('auction.dock.a11y.viewAuctionOrder'),
                   primary: false,
                 }
               : undefined}
@@ -302,23 +304,23 @@ export function AuctionDetailDock({
             stateBadge={postEndBadge}
             value={terminalPrimaryText}
             valueEquivalent={terminalEquivalentText ?? undefined}
-            valueLabel="Highest bid"
-            subtitle="Awaiting buyer payment"
+            valueLabel={t('auction.dock.value.highestBid')}
+            subtitle={t('auction.dock.subtitle.awaitingPayment')}
             primaryAction={auction.listingId
               ? {
-                  label: 'Manage auction',
+                  label: t('auction.dock.actions.manageAuction'),
                   onPress: () => navigation.navigate('ManageListing', { itemId: auction.listingId!, listingKind: 'auction' }),
-                  accessibilityLabel: 'Manage this auction listing',
+                  accessibilityLabel: t('auction.dock.a11y.manageAuction'),
                 }
               : {
-                  label: 'Seller centre',
+                  label: t('auction.dock.terminal.sellerCentre'),
                   onPress: () => navigation.navigate('SellerAuctionCentre'),
-                  accessibilityLabel: 'Open seller auction centre',
+                  accessibilityLabel: t('auction.dock.a11y.sellerCentre'),
                 }}
             secondaryAction={{
-              label: 'More',
+              label: t('auction.dock.actions.more'),
               onPress: onOpenSellerActions,
-              accessibilityLabel: 'More auction actions',
+              accessibilityLabel: t('auction.dock.a11y.moreActions'),
               primary: false,
             }}
           />
@@ -329,11 +331,11 @@ export function AuctionDetailDock({
           stateBadge={postEndBadge}
           value={terminalPrimaryText}
           valueEquivalent={terminalEquivalentText ?? undefined}
-          valueLabel="Final bid"
+          valueLabel={t('auction.dock.value.finalBid')}
           primaryAction={{
-            label: 'Discover similar',
+            label: t('auction.dock.terminal.discoverSimilar'),
             onPress: () => navigation.navigate('AuctionHome'),
-            accessibilityLabel: 'Discover similar auctions',
+            accessibilityLabel: t('auction.dock.a11y.discoverSimilar'),
           }}
         />
       );
@@ -348,23 +350,23 @@ export function AuctionDetailDock({
             stateBadge={postEndBadge}
             value={terminalPrimaryText}
             valueEquivalent={terminalEquivalentText ?? undefined}
-            valueLabel="Second chance"
+            valueLabel={t('auction.dock.value.secondChance')}
             subtitle={paymentDeadlineCountdown && !paymentDeadlineCountdown.isExpired
               ? `${paymentDeadlineCountdown.text} to decide`
               : undefined}
             primaryAction={{
-              label: isAcceptSecondChanceLoading ? 'Accepting…' : 'Accept second chance',
+              label: isAcceptSecondChanceLoading ? t('auction.dock.actions.accepting') : t('auction.dock.actions.acceptSecondChance'),
               onPress: () => { haptics.press(); void handleAcceptSecondChance(); },
               loading: isAcceptSecondChanceLoading,
               disabled: isAcceptSecondChanceLoading,
-              accessibilityLabel: 'Accept the second chance offer',
+              accessibilityLabel: t('auction.dock.a11y.acceptSecondChance'),
             }}
             secondaryAction={{
               label: isDeclineSecondChanceLoading ? 'Declining…' : 'Decline',
               onPress: () => { haptics.tap(); void handleDeclineSecondChance(); },
               loading: isDeclineSecondChanceLoading,
               disabled: isDeclineSecondChanceLoading,
-              accessibilityLabel: 'Decline the second chance offer',
+              accessibilityLabel: t('auction.dock.a11y.declineSecondChance'),
               primary: false,
             }}
           />
@@ -375,11 +377,11 @@ export function AuctionDetailDock({
           stateBadge={postEndBadge}
           value={terminalPrimaryText}
           valueEquivalent={terminalEquivalentText ?? undefined}
-          valueLabel="Final bid"
+          valueLabel={t('auction.dock.value.finalBid')}
           primaryAction={{
-            label: 'Discover similar',
+            label: t('auction.dock.terminal.discoverSimilar'),
             onPress: () => navigation.navigate('AuctionHome'),
-            accessibilityLabel: 'Discover similar auctions',
+            accessibilityLabel: t('auction.dock.a11y.discoverSimilar'),
           }}
         />
       );
@@ -392,29 +394,29 @@ export function AuctionDetailDock({
       <CommerceDetailStateDock
         stateBadge={
           <Text style={[styles.dockStateBadge, { color: colors.textPrimary }]}>
-            Seller view
+            {t('auction.dock.live.sellerView')}
           </Text>
         }
         subtitle={
           isUpcoming
-            ? 'Your auction is scheduled'
-            : `${auction.bidCount} ${auction.bidCount === 1 ? 'bid' : 'bids'} so far`
+            ? t('auction.dock.live.scheduled')
+            : t('auction.dock.live.bidsSoFar', { count: auction.bidCount })
         }
         primaryAction={auction.listingId
           ? {
-              label: 'Manage auction',
+              label: t('auction.dock.actions.manageAuction'),
               onPress: () => navigation.navigate('ManageListing', { itemId: auction.listingId!, listingKind: 'auction' }),
-              accessibilityLabel: 'Manage this auction listing',
+              accessibilityLabel: t('auction.dock.a11y.manageAuction'),
             }
           : {
-              label: 'Seller centre',
+              label: t('auction.dock.terminal.sellerCentre'),
               onPress: () => navigation.navigate('SellerAuctionCentre'),
-              accessibilityLabel: 'Open seller auction centre',
+              accessibilityLabel: t('auction.dock.a11y.sellerCentre'),
             }}
         secondaryAction={{
-          label: 'More',
+          label: t('auction.dock.actions.more'),
           onPress: onOpenSellerActions,
-          accessibilityLabel: 'More auction actions',
+          accessibilityLabel: t('auction.dock.a11y.moreActions'),
           primary: false,
         }}
       />
@@ -433,22 +435,22 @@ export function AuctionDetailDock({
     const dockValue = dockLockup.izeText;
     const dockValueEquivalent = dockLockup.localText;
     const dockValueLabel = isLive && auction.minimumNextBidGbp > 0
-      ? 'Min next bid'
+      ? t('auction.dock.value.minNextBid')
       : priceLabel;
     // Show countdown as subtitle when live so urgency follows the
     // user as they scroll — they don't need to scroll up to see
     // time remaining. Uses the same per-second format as the
     // primary state sentence for consistency.
     const dockSubtitle = isLive && liveMsToEnd > 0
-      ? `Ends in ${formatCountdownSentence(liveMsToEnd)}`
+      ? t('auction.dock.countdown.endsIn', { text: formatCountdownSentence(liveMsToEnd) })
       : isUpcoming && liveMsToStart > 0
-        ? `Starts in ${formatCountdownSentence(liveMsToStart)}`
+        ? t('auction.dock.countdown.startsIn', { text: formatCountdownSentence(liveMsToStart) })
         : undefined;
     const primaryType = stateAction.primary.type;
     // For upcoming state, use "Notify me" as the primary label to
     // make the notification intent explicit (P4-10 spec).
     const primaryLabel = isUpcoming && primaryType === 'watchAuction'
-      ? (auction.isWatched ? 'Watching' : 'Notify me')
+      ? (auction.isWatched ? t('auction.dock.actions.watching') : t('auction.dock.actions.notifyMe'))
       : stateAction.primary.label;
     return (
       <CommerceDetailStateDock
@@ -513,14 +515,14 @@ export function AuctionDetailDock({
             ? {
                 // Scheduled lots pair the pre-bid verb with the notify
                 // toggle — same quiet grammar as the overflow sheet's.
-                label: watchToggling ? 'Saving…' : stateAction.secondary.label,
+                label: watchToggling ? t('auction.dock.actions.saving') : stateAction.secondary.label,
                 onPress: () => { haptics.selection(); void handleToggleWatch(); },
                 disabled: watchToggling || isOffline,
                 loading: watchToggling,
                 primary: false,
                 accessibilityLabel: auction.isWatched
-                  ? 'Stop notifying me when this auction goes live'
-                  : 'Notify me when this auction goes live',
+                  ? t('auction.dock.a11y.unwatch')
+                  : t('auction.dock.a11y.watch'),
               }
             : buyNowAvailable && stateAction.secondary.type === 'buyNow'
             ? {
@@ -528,11 +530,11 @@ export function AuctionDetailDock({
                 // "Place bid", "Bid again", "Increase bid", "Buy
                 // now". Price stays above buttons or inside the
                 // transaction surface, not in the button label.
-                label: isBuyNowLoading ? 'Processing…' : 'Buy now',
+                label: isBuyNowLoading ? t('auction.dock.actions.processing') : t('auction.dock.actions.buyNow'),
                 onPress: () => { haptics.press(); openBuyNowSheet(); },
                 disabled: isBuyNowLoading || isOffline,
                 loading: isBuyNowLoading,
-                accessibilityLabel: `Buy now for ${formatFromFiat(auction.buyNowPriceGbp ?? 0, 'GBP')}`,
+                accessibilityLabel: t('auction.dock.a11y.buyNowFor', { price: formatFromFiat(auction.buyNowPriceGbp ?? 0, 'GBP') }),
               }
             : undefined
         }

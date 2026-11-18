@@ -18,6 +18,8 @@ import { fileURLToPath } from 'node:url';
 
 const SRC = path.dirname(path.dirname(fileURLToPath(import.meta.url)));
 const signUpSource = readFileSync(path.join(SRC, 'screens', 'SignUpScreen.tsx'), 'utf8');
+const en = JSON.parse(readFileSync(path.join(SRC, 'i18n', 'locales', 'en.json'), 'utf8'));
+const signUpCopy = en.auth.signUp;
 
 describe('signup agreement targets', () => {
   it('keeps the checkbox copy link-free', () => {
@@ -28,12 +30,16 @@ describe('signup agreement targets', () => {
     const checkboxBlock = signUpSource.slice(rowStart, rowEnd);
     // No nested press handlers inside the checkbox's own copy.
     expect(checkboxBlock).not.toContain('Linking.openURL');
-    expect(checkboxBlock).toContain('I agree to the Terms of Service and Privacy Policy');
+    // Copy is localized — assert the i18n wiring and the en.json value.
+    expect(checkboxBlock).toContain("t('signUp.terms.agree')");
+    expect(signUpCopy.terms.agree).toBe('I agree to the Terms of Service and Privacy Policy');
   });
 
   it('renders each legal link as its own labelled link target', () => {
-    expect(signUpSource).toMatch(/accessibilityRole="link"[\s\S]{0,200}Open the Terms of Service/);
-    expect(signUpSource).toMatch(/accessibilityRole="link"[\s\S]{0,200}Open the Privacy Policy/);
+    expect(signUpSource).toMatch(/accessibilityRole="link"[\s\S]{0,200}signUp\.terms\.openTermsA11y/);
+    expect(signUpSource).toMatch(/accessibilityRole="link"[\s\S]{0,200}signUp\.terms\.openPrivacyA11y/);
+    expect(signUpCopy.terms.openTermsA11y).toBe('Open the Terms of Service');
+    expect(signUpCopy.terms.openPrivacyA11y).toBe('Open the Privacy Policy');
     expect(signUpSource).toContain("Linking.openURL('https://thryftverse.com/terms')");
     expect(signUpSource).toContain("Linking.openURL('https://thryftverse.com/privacy')");
   });

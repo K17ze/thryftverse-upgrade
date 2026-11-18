@@ -24,7 +24,7 @@ import {
   validateListingAttributes,
   type ListingAttributes,
 } from '../../services/categoryAttributes';
-import type { ListingMode } from '../../components/listing/ListingModeSelector';
+import type { ListingMode } from '../../constants/listingModes';
 import type { ListingCompletenessResult } from '../../contracts/listingCategoryPolicy';
 import { track, trackFunnelStep } from '../../analytics';
 import { t } from '../../i18n';

@@ -1,4 +1,5 @@
 import type { OrderVerificationRecord } from '../../services/commerceApi';
+import { namespaceT } from '../../i18n/i18n';
 
 /**
  * Why the buyer-decision actions are (or are not) offered.
@@ -41,6 +42,9 @@ export function orderVerificationDecisionAvailability(
   record: OrderVerificationRecord | null,
   now: number
 ): VerificationDecisionAvailability {
+  // Resolved at call time, not module scope — a locale change must reach the
+  // next render, not the first import (see i18n/i18n.ts namespaceT contract).
+  const t = namespaceT('orders');
   if (!record) {
     return { reason: 'no_record', available: false, dueAt: null, title: null, detail: null };
   }
@@ -52,13 +56,13 @@ export function orderVerificationDecisionAvailability(
   }
   if (record.buyerDecision) {
     const decided = record.buyerDecision === 'refund_requested'
-      ? 'You asked for a refund.'
-      : 'You accepted the item as it is.';
+      ? t('verification.decidedRefund')
+      : t('verification.decidedAccept');
     return {
       reason: 'already_decided',
       available: false,
       dueAt: record.buyerDecisionDueAt,
-      title: 'Decision recorded',
+      title: t('verification.decidedTitle'),
       detail: decided,
     };
   }
@@ -69,25 +73,24 @@ export function orderVerificationDecisionAvailability(
       reason: 'window_closed',
       available: false,
       dueAt: record.buyerDecisionDueAt,
-      title: 'Decision window closed',
-      detail: 'The window closed without a decision, so the refund is automatic.',
+      title: t('verification.windowClosedTitle'),
+      detail: t('verification.windowClosedDetail'),
     };
   }
 
   const dueAt = record.buyerDecisionDueAt;
   const title = record.verdict === 'differs_drastically'
-    ? 'This item differs substantially from the listing'
-    : 'This item differs slightly from the listing';
-  const window = dueAt
-    ? ` Accept it to release dispatch, or ask for a refund within ${hoursLeft(dueAt, now)}h.`
-    : ' Accept it to release dispatch, or ask for a refund.';
+    ? t('verification.differsDrasticTitle')
+    : t('verification.differsSlightTitle');
+  const windowText = dueAt
+    ? t('verification.windowDetailHours', { hours: hoursLeft(dueAt, now) })
+    : t('verification.windowDetail');
+  const notes = (record.verdictNotes ?? '').trim();
   return {
     reason: 'open',
     available: true,
     dueAt,
     title,
-    detail: (record.verdictNotes ?? '').trim()
-      ? `${record.verdictNotes!.trim()}${window}`
-      : window.trim(),
+    detail: notes ? `${notes} ${windowText}` : windowText,
   };
 }

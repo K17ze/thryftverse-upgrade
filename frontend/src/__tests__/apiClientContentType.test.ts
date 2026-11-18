@@ -10,7 +10,7 @@ vi.mock('expo-secure-store', () => ({
 import { setAccountScope } from '../lib/accountScope';
 import { Platform } from 'react-native';
 import { fetchJson, fetchWithAuth, getApiBaseUrl, setAuthSession } from '../lib/apiClient';
-import { useOfflineQueue } from '../lib/offlineQueue';
+import { OFFLINE_WRITE_QUEUED_CODE, useOfflineQueue } from '../lib/offlineQueue';
 
 const fetchMock = vi.fn<typeof fetch>();
 beforeEach(async () => {
@@ -23,7 +23,7 @@ beforeEach(async () => {
   fetchMock.mockImplementation(async () => new Response('{"ok":true}', { headers: { 'Content-Type': 'application/json' } }));
   useOfflineQueue.setState({ queue: [], deadLetterQueue: [], isProcessing: false });
 });
-afterEach(() => { vi.unstubAllGlobals(); vi.unstubAllEnvs(); });
+afterEach(() => { vi.useRealTimers(); vi.unstubAllGlobals(); vi.unstubAllEnvs(); });
 
 it.each([fetchJson, fetchWithAuth])('sends serialized JSON with the correct media type through each authenticated transport', async (send) => {
   await send('/users/me/saved', { method: 'POST', body: JSON.stringify({ listingId: 'one', action: 'add' }) });
@@ -54,6 +54,50 @@ it('retains the JSON media type when an offline write is queued', async () => {
     options: RequestInit;
   };
   expect(new Headers(queued.options.headers).get('Content-Type')).toBe('application/json');
+});
+
+it.each(['/collections', 'collections/', '/collections?source=outfit'])('does not queue collection creation at %s while offline, while other writes remain queued', async (path) => {
+  network.getNetworkStateAsync.mockResolvedValue({ isInternetReachable: false });
+
+  const error = await fetchJson(path, {
+    method: 'POST', body: '{"name":"Autumn"}',
+  }).catch((reason: unknown) => reason) as { details?: unknown; message?: string };
+  expect(error).toMatchObject({ details: { code: 'OFFLINE_UNREACHABLE', status: 'not_sent' } });
+  expect(error.message).toContain('This collection was not created');
+  expect(fetchMock).not.toHaveBeenCalled();
+  expect(useOfflineQueue.getState().queue).toHaveLength(0);
+
+  await expect(fetchJson('/collections/collection_1/items', {
+    method: 'POST', body: '{"listingId":"one"}',
+  })).rejects.toMatchObject({ details: { code: OFFLINE_WRITE_QUEUED_CODE, status: 'queued' } });
+  expect(useOfflineQueue.getState().queue).toHaveLength(1);
+  expect(useOfflineQueue.getState().queue[0].url).toContain('/collections/collection_1/items');
+});
+
+it('does not retry or queue collection creation after a dropped response', async () => {
+  vi.useFakeTimers();
+  fetchMock.mockRejectedValue(new TypeError('Network request failed'));
+
+  const request = fetchJson('/collections', {
+    method: 'POST', body: '{"name":"Autumn"}',
+  }).catch((error: unknown) => error);
+  // Advance beyond the API client's normal retry window. The non-idempotent
+  // create must make one attempt even when callers leave maxRetries defaulted.
+  await vi.advanceTimersByTimeAsync(60_000);
+  const error = await request as { details?: unknown; message?: string };
+
+  expect(fetchMock).toHaveBeenCalledOnce();
+  expect(useOfflineQueue.getState().queue).toHaveLength(0);
+  expect(error).toMatchObject({ details: { code: 'OFFLINE_UNREACHABLE', status: 'unknown' } });
+  expect(error.message).toContain('Check your collections before retrying');
+
+  fetchMock.mockRejectedValueOnce(new TypeError('Network request failed'));
+  await expect(fetchJson('/users/me/saved', {
+    method: 'POST', body: '{"listingId":"one","action":"add"}',
+  }, { maxRetries: 0 })).rejects.toMatchObject({
+    details: { code: OFFLINE_WRITE_QUEUED_CODE, status: 'queued' },
+  });
+  expect(useOfflineQueue.getState().queue).toHaveLength(1);
 });
 
 

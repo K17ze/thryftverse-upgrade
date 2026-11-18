@@ -47,8 +47,7 @@ interface TypeConfig {
     | 'brand'
     | 'discovery'
     | 'social'
-    | 'commerceTrust'
-    | 'antiqueGold';
+    | 'commerceTrust';
 }
 
 const TYPE_CONFIG: Record<NotificationType, TypeConfig> = {
@@ -261,7 +260,7 @@ export function InAppNotificationBanner({
               accessibilityLabel={t('a11y.dismissNotification')}
               accessibilityHint={t('a11y.dismissNotificationHint')}
             >
-              <AppIcon name="close" size={Control.iconCompact} color="textSecondary" />
+              <AppIcon name="close" size={Control.iconCompact} color="textSecondary" decorative />
             </AnimatedPressable>
           </View>
         </View>

@@ -327,6 +327,8 @@
       "accessibilitySubtitle": "حجم النص، الحركة، التباين",
       "searchHistory": "سجل البحث",
       "searchHistorySubtitle": "مسح عمليات البحث الأخيرة",
+      "searchCommands": "البحث والأوامر",
+      "searchCommandsSubtitle": "الانتقال إلى الشاشات والإجراءات والإعدادات",
       "dataSharing": "مشاركة البيانات",
       "dataSharingSubtitle": "التحليلات والتخصيص",
       "agents": "الوكلاء",
@@ -454,7 +456,14 @@
       "priceDropAlertsDisabled": "تم تعطيل تنبيهات انخفاض السعر",
       "couldNotUpdatePriceAlert": "تعذّر تحديث تنبيه السعر. حاول مرة أخرى.",
       "browseSimilar": "تصفح مشابه",
-      "manageListing": "إدارة الإدراج"
+      "manageListing": "إدارة الإدراج",
+      "sheets": {
+        "returnWindow_one": "يوم واحد",
+        "returnWindow_two": "يومان",
+        "returnWindow_few": "{{count}} أيام",
+        "returnWindow_many": "{{count}} يومًا",
+        "returnWindow_other": "{{count}} يوم"
+      }
     },
     "edit": {
       "couldNotLoad": "تعذّر تحميل هذا الإدراج",
@@ -844,6 +853,11 @@
       "subtotal": "المجموع الفرعي",
       "shipping": "الشحن",
       "tax": "الضريبة",
+      "postage": {
+        "sellerCovered": "توصيل مجاني — على البائع",
+        "sellerCoveredValue": "على البائع",
+        "shippingAtCheckout": "تُحسب رسوم التوصيل عند إتمام الشراء"
+      },
       "vatIncluded": "الضريبة مشمولة",
       "total": "الإجمالي",
       "payNow": "ادفع الآن",
@@ -1054,7 +1068,13 @@
           "dispatch": "البائع يجهز منتجك ويرسله",
           "deliver": "شركة الشحن توصله إلى عنوانك",
           "confirm_review": "تؤكد الاستلام ويمكنك ترك تقييم"
-        }
+        },
+        "etaDay_one": "يوم واحد",
+        "etaDay_two": "يومان",
+        "etaDay_few": "{{count}} أيام",
+        "etaDay_many": "{{count}} يومًا",
+        "etaDay_other": "{{count}} يوم",
+        "etaDaysRange": "من {{min}} إلى {{max}} أيام"
       }
     },
     "auction": {
@@ -2124,6 +2144,13 @@
       "totalValue": "القيمة الإجمالية للأصل",
       "ownershipPercent": "حصتك الملكية",
       "distributions": "التوزيعات"
+    },
+    "recurring": {
+      "runs_one": "{{count}} تشغيل",
+      "runs_two": "تشغيلان",
+      "runs_few": "{{count}} تشغيلات",
+      "runs_many": "{{count}} تشغيلًا",
+      "runs_other": "{{count}} تشغيل"
     }
   },
   "stateCopy": {
@@ -2715,6 +2742,16 @@
       "addHint": "يفتح مكتبة الصور",
       "remove": "إزالة صورة التوثيق",
       "photoA11y": "صورة التوثيق {{index}}"
+    }
+  },
+  "orders": {
+    "hint": {
+      "etaDay_one": "يوم واحد",
+      "etaDay_two": "يومان",
+      "etaDay_few": "{{count}} أيام",
+      "etaDay_many": "{{count}} يومًا",
+      "etaDay_other": "{{count}} يوم",
+      "etaDaysRange": "من {{min}} إلى {{max}} أيام"
     }
   }
 }

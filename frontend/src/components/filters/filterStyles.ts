@@ -448,7 +448,7 @@ export function createFilterStyles(colors: ThemeColors) {
 
   // ── Price range ──
   // The field itself moved to the shared price component
-  // (`components/price/PriceInput` — one component across filter entry, offer
+  // (`components/ui/PriceInput` — one component across filter entry, offer
   // composer and buyout entry, per VNT-043/044); only the range's own layout
   // (labels, the dash between bounds) lives here now. The old `priceInputShell`
   // composed its height as `Space.xxl - Space.xs`; the shared component

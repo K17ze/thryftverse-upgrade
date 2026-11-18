@@ -16,6 +16,24 @@ export {
   type WaveformData,
 } from './WaveformExtractor';
 
+// ── Beat analysis ────────────────────────────────────────────────────
+// GAP-EDT-07 (wave 33): the reference engines name beat tracking as an
+// engine capability, not a UI feature — so the analysis lives here and the
+// poster timeline consumes it. `analyzeBeatGrid` is pure/testable;
+// `useBeatGrid` is the timeline-facing consumer.
+export {
+  analyzeBeatGrid,
+  analyzeWaveformData,
+  beatMarkersInWindow,
+  BEAT_DEFAULT_MIN_BPM,
+  BEAT_DEFAULT_MAX_BPM,
+  BEAT_CONFIDENCE_THRESHOLD,
+  type BeatAnalysisStatus,
+  type BeatGrid,
+  type BeatGridOptions,
+} from './beatAnalysis';
+export { useBeatGrid, BEAT_ANALYSIS_BARS } from './useBeatGrid';
+
 // ── Audio mixing ─────────────────────────────────────────────────────
 // Only the volume-at-time fade computation is exported — it is consumed
 // by CreatorCanvas for fade-in/out preview parity with export's afade

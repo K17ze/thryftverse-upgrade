@@ -1,5 +1,5 @@
 import React from 'react';
-import { View, StyleSheet, useWindowDimensions } from 'react-native';
+import { View, StyleSheet, useWindowDimensions, type ViewStyle } from 'react-native';
 import { useAppTheme } from '../../theme/ThemeContext';
 import { ButtonGeometry, Space, Radius, ExchangeLayout, Stroke } from '../../theme/designTokens';
 import { TypographyV2 } from '../../theme/typography.v2';
@@ -16,8 +16,8 @@ import { SkeletonBlock as FlagshipSkeletonBlock } from '../flagship/skeleton/Ske
 // The local default radius stays `Radius.md` to preserve each composition's
 // measured look.
 
-function SkeletonBlock({ width, height, radius = Radius.md }: { width: number | string; height: number; radius?: number }) {
-  return <FlagshipSkeletonBlock width={width} height={height} radius={radius} shimmer={false} />;
+function SkeletonBlock({ width, height, radius = Radius.md, style }: { width: number | string; height: number; radius?: number; style?: ViewStyle }) {
+  return <FlagshipSkeletonBlock width={width} height={height} radius={radius} shimmer={false} style={style} />;
 }
 
 // ── Hub skeletons ──
@@ -261,12 +261,12 @@ export function CoOwnValueStripSkeleton() {
 // ── Order book skeleton ──
 // Matches CoOwnOrderBook final geometry: 5 levels per side, deterministic row height.
 
-export function CoOwnOrderBookSkeleton() {
+export function CoOwnOrderBookSkeleton({ style }: { style?: ViewStyle }) {
   const rowH = ExchangeLayout.bookRowHeight;
   const levels = ExchangeLayout.bookVisibleLevels;
 
   return (
-    <View style={[styles.wrap, { paddingVertical: Space.sm }]}>
+    <View style={[styles.wrap, { paddingVertical: Space.sm }, style]}>
       {/* Asks (top, descending) */}
       {[...Array(levels)].map((_, i) => (
         <View key={`ask-${i}`} style={{ height: rowH, flexDirection: 'row', alignItems: 'center', gap: Space.sm }}>
@@ -388,6 +388,88 @@ export function CoOwnRecurringOrderSkeleton({ count = 3 }: { count?: number }) {
           <SkeletonBlock width="82%" height={TypographyV2.body.lineHeight} radius={Radius.sm} />
           <SkeletonBlock width="64%" height={TypographyV2.meta.lineHeight} radius={Radius.sm} />
           <SkeletonBlock width={ButtonGeometry.sm.minHeight * 4} height={ButtonGeometry.sm.minHeight} radius={ButtonGeometry.sm.radius} />
+        </View>
+      ))}
+    </View>
+  );
+}
+
+// ── Execution tape skeleton ──
+// Matches AssetMarketSection's Trades tape rows: time · price · units on
+// hairline-separated rows inside the order-book card — replaces the tape
+// view's loading spinner (same-slot component, not a centred indicator).
+
+export function CoOwnExecutionTapeSkeleton({ count = 6 }: { count?: number }) {
+  const { colors } = useAppTheme();
+  return (
+    <View>
+      {Array.from({ length: count }).map((_, i) => (
+        <View
+          key={i}
+          style={[styles.tapeSkeletonRow, i > 0 && { borderTopColor: colors.borderSubtle }]}
+        >
+          <SkeletonBlock width={44} height={TypographyV2.meta.lineHeight} radius={Radius.sm} />
+          <View style={styles.flexOne}>
+            <SkeletonBlock width="55%" height={TypographyV2.captionElevated.lineHeight} radius={Radius.sm} />
+          </View>
+          <SkeletonBlock width={72} height={TypographyV2.meta.lineHeight} radius={Radius.sm} />
+        </View>
+      ))}
+    </View>
+  );
+}
+
+// ── Open orders skeleton ──
+// Matches AssetMarketSection's "Your open orders" rows: side dot + side·type
+// label, limit price, units, cancel slot — replaces the section's loading
+// spinner while the viewer's resting orders fetch is in flight.
+
+export function CoOwnOpenOrdersSkeleton({ count = 3 }: { count?: number }) {
+  const { colors } = useAppTheme();
+  return (
+    <View>
+      {Array.from({ length: count }).map((_, i) => (
+        <View
+          key={i}
+          style={[styles.openOrderSkeletonRow, i > 0 && { borderTopColor: colors.borderSubtle }]}
+        >
+          <View style={styles.openOrderSkeletonLeading}>
+            <SkeletonBlock width={6} height={6} radius={Radius.full} />
+            <SkeletonBlock width={72} height={TypographyV2.captionElevated.lineHeight} radius={Radius.sm} />
+          </View>
+          <SkeletonBlock width={56} height={TypographyV2.captionElevated.lineHeight} radius={Radius.sm} />
+          <View style={styles.flexOne}>
+            <SkeletonBlock width="50%" height={TypographyV2.meta.lineHeight} radius={Radius.sm} />
+          </View>
+          <SkeletonBlock width={48} height={TypographyV2.caption.lineHeight} radius={Radius.sm} />
+        </View>
+      ))}
+    </View>
+  );
+}
+
+// ── Related assets rail skeleton ──
+// Matches RelatedAssetsRail's "More from {issuer}" chips: 140pt column with
+// 84pt media, title, price and status lines — replaces the rail's loading
+// spinner while related assets fetch.
+
+export function CoOwnRelatedAssetsRailSkeleton({ count = 4 }: { count?: number }) {
+  return (
+    <View style={styles.relatedRailSkeleton}>
+      {Array.from({ length: count }).map((_, i) => (
+        <View key={i} style={styles.relatedRailChipSkeleton}>
+          <SkeletonBlock
+            width="100%"
+            height={84}
+            radius={Radius.sm}
+            style={{ marginBottom: Space.xs }}
+          />
+          <SkeletonBlock width="78%" height={TypographyV2.caption.lineHeight} radius={Radius.sm} />
+          <SkeletonBlock width="52%" height={TypographyV2.meta.lineHeight} radius={Radius.sm} />
+          <View style={styles.relatedRailStatusSkeleton}>
+            <SkeletonBlock width={6} height={6} radius={Radius.full} />
+            <SkeletonBlock width={64} height={TypographyV2.caption.lineHeight} radius={Radius.sm} />
+          </View>
         </View>
       ))}
     </View>
@@ -546,5 +628,45 @@ const styles = StyleSheet.create({
   },
   leaderboardSection: {
     marginBottom: Space.lg,
+  },
+  flexOne: {
+    flex: 1,
+  },
+  tapeSkeletonRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: Space.sm,
+    borderTopWidth: StyleSheet.hairlineWidth,
+    borderTopColor: 'transparent',
+    paddingVertical: Space.xsSm,
+  },
+  openOrderSkeletonRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: Space.sm,
+    borderTopWidth: StyleSheet.hairlineWidth,
+    borderTopColor: 'transparent',
+    paddingVertical: Space.sm,
+  },
+  openOrderSkeletonLeading: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: Space.xsSm,
+    minWidth: 90,
+  },
+  relatedRailSkeleton: {
+    flexDirection: 'row',
+    gap: Space.md,
+    paddingRight: Space.md,
+  },
+  relatedRailChipSkeleton: {
+    width: 140,
+    gap: Space.xs,
+  },
+  relatedRailStatusSkeleton: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: Space.xs,
+    marginTop: Space.xxs,
   },
 });

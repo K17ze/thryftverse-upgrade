@@ -1,4 +1,4 @@
-import React, { useState, useCallback, useEffect, useMemo, useRef } from 'react';
+import React, { useState, useCallback, useEffect, useLayoutEffect, useMemo, useRef } from 'react';
 import {
   View,
   Text,
@@ -9,7 +9,8 @@ import {
   BackHandler,
   AppState,
   StatusBar,
-  ScrollView } from 'react-native';
+  ScrollView,
+  type ViewToken } from 'react-native';
 import Reanimated, {
   useSharedValue,
   useAnimatedStyle,
@@ -356,6 +357,8 @@ export function FullscreenMediaViewer({
   const styles = useMemo(() => createStyles(colors), [colors]);
   const listRef = useRef<FlatList<ProductMediaItem>>(null);
   const viewabilityConfig = useRef({ viewAreaCoveragePercentThreshold: 50 });
+  const onActiveIndexChangeRef = useRef(onActiveIndexChange);
+  useLayoutEffect(() => { onActiveIndexChangeRef.current = onActiveIndexChange; }, [onActiveIndexChange]);
   const mediaItems = useMemo<ProductMediaItem[]>(() => {
     if (media) return media.filter((item) => !!item.uri);
     const videoUriSet = new Set(videoUris);
@@ -366,8 +369,9 @@ export function FullscreenMediaViewer({
         kind: videoUriSet.has(uri) || isVideoUri(uri) ? 'video' : 'image',
         fit: 'contain' }));
   }, [images, media, videoUris]);
+  const requestedInitialIndex = Number.isFinite(initialIndex) ? Math.max(0, Math.floor(initialIndex)) : 0;
   const safeInitialIndex = mediaItems.length > 0
-    ? Math.min(Math.max(initialIndex, 0), mediaItems.length - 1)
+    ? Math.min(requestedInitialIndex, mediaItems.length - 1)
     : 0;
   const [activeIndex, setActiveIndex] = useState(safeInitialIndex);
 
@@ -385,6 +389,7 @@ export function FullscreenMediaViewer({
   // visible so the close button and index are immediately discoverable.
   const [chromeVisible, setChromeVisible] = useState(true);
   const chromeOpacity = useSharedValue(1);
+  const pendingInitialIndexRef = useRef<number | null>(null);
 
   const toggleChrome = useCallback(() => {
     setChromeVisible((prev) => {
@@ -405,24 +410,59 @@ export function FullscreenMediaViewer({
     pointerEvents: chromeOpacity.value > 0.5 ? 'auto' as const : 'none' as const }));
 
   useEffect(() => {
-    if (!visible) return;
+    if (!visible) {
+      pendingInitialIndexRef.current = null;
+      return;
+    }
+    // Retain the requested opening index if the media arrives asynchronously.
+    pendingInitialIndexRef.current = mediaItems.length === 0 ? requestedInitialIndex : null;
     setActiveIndex(safeInitialIndex);
     setChromeVisible(true);
     chromeOpacity.value = 1;
-    requestAnimationFrame(() => {
-      listRef.current?.scrollToIndex({
-        index: safeInitialIndex,
-        animated: false });
+    const frame = requestAnimationFrame(() => {
+      if (mediaItems.length > 0) {
+        listRef.current?.scrollToIndex({
+          index: safeInitialIndex,
+          animated: false });
+      }
     });
-  }, [safeInitialIndex, visible, chromeOpacity]);
+    return () => cancelAnimationFrame(frame);
+    // `initialIndex` seeds each opening. During viewing, parents synchronize
+    // their active index from the pager; treating that as a new initial index
+    // would reset chrome and scroll the pager again after every swipe.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [visible]);
 
-  const onViewableItemsChanged = useCallback(({ viewableItems }: any) => {
+  useEffect(() => {
+    if (!visible || mediaItems.length === 0 || pendingInitialIndexRef.current === null) return;
+    const index = Math.min(pendingInitialIndexRef.current, mediaItems.length - 1);
+    pendingInitialIndexRef.current = null;
+    setActiveIndex(index);
+    const frame = requestAnimationFrame(() => listRef.current?.scrollToIndex({ index, animated: false }));
+    return () => cancelAnimationFrame(frame);
+  }, [visible, mediaItems.length]);
+
+  // Media can be removed while the viewer is open (for example, an order
+  // attachment is withdrawn). Keep the active page within the current list.
+  useEffect(() => {
+    if (!visible || activeIndex < mediaItems.length) return;
+    const nextIndex = Math.max(0, mediaItems.length - 1);
+    setActiveIndex(nextIndex);
+    if (mediaItems.length > 0) {
+      listRef.current?.scrollToIndex({ index: nextIndex, animated: false });
+      onActiveIndexChangeRef.current?.(nextIndex);
+    }
+  }, [activeIndex, mediaItems.length, visible]);
+
+  // FlatList requires a stable callback even if the caller re-renders with a
+  // new handler. The ref keeps delivery current without replacing the callback.
+  const onViewableItemsChanged = useCallback(({ viewableItems }: { viewableItems: ViewToken[] }) => {
     if (viewableItems.length > 0) {
       const nextIndex = viewableItems[0].index ?? 0;
       setActiveIndex(nextIndex);
-      onActiveIndexChange?.(nextIndex);
+      onActiveIndexChangeRef.current?.(nextIndex);
     }
-  }, [onActiveIndexChange]);
+  }, []);
 
   const scrollToIndex = useCallback((index: number) => {
     listRef.current?.scrollToIndex({ index, animated: !reducedMotion });
@@ -447,7 +487,7 @@ export function FullscreenMediaViewer({
         horizontal
         pagingEnabled
         showsHorizontalScrollIndicator={false}
-        initialScrollIndex={safeInitialIndex}
+        initialScrollIndex={mediaItems.length > 0 ? safeInitialIndex : undefined}
         getItemLayout={(_, index) => ({ length: width, offset: width * index, index })}
         onViewableItemsChanged={onViewableItemsChanged}
         viewabilityConfig={viewabilityConfig.current}

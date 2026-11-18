@@ -16,6 +16,7 @@ import { TypographyV2, numericPriceListStyle, MAX_FONT_SCALE } from '../../theme
 import { RadiusRoleValue } from '../../theme/surfaceRadiusRules';
 import { DEFAULT_CURRENCY_CODE } from '../../constants/currencies';
 import type { useFormattedPrice } from '../../hooks/useFormattedPrice';
+import { useAppTranslation } from '../../i18n/useAppTranslation';
 import { IconSize } from '../../theme/iconTokens';
 
 type FormatFromFiat = ReturnType<typeof useFormattedPrice>['formatFromFiat'];
@@ -28,6 +29,9 @@ export interface ItemDetailSimilarGridProps {
   itemCategory: string | null | undefined;
   formatFromFiat: FormatFromFiat;
   onPressItem: (item: Listing, sectionKey?: string, position?: number) => void;
+  /** True while the recommendations query is fetching — render ratio-parity
+   *  placeholders in the final grid geometry so arrival causes no layout shift. */
+  loading?: boolean;
 }
 
 /**
@@ -42,21 +46,27 @@ export function ItemDetailSimilarGrid({
   itemCategory,
   formatFromFiat,
   onPressItem,
+  loading = false,
 }: ItemDetailSimilarGridProps) {
   const { colors } = useAppTheme();
+  const { t } = useAppTranslation('listing');
 
   const similarSection = sections.find((s) => s.key === 'similar_style')
     ?? sections.find((s) => s.key === 'same_brand');
-  if (!similarSection || similarSection.items.length < 3) return null;
+  if (!similarSection || similarSection.items.length < 3) {
+    return loading ? <SimilarGridSkeleton colors={colors} /> : null;
+  }
   const similarItems = similarSection.items
     .filter((i): i is CatalogListing => !isRecommendationLook(i))
     .slice(0, 6) as unknown as Listing[];
-  if (similarItems.length < 3) return null;
+  if (similarItems.length < 3) {
+    return loading ? <SimilarGridSkeleton colors={colors} /> : null;
+  }
   const discoveryLabel = similarSection.title || (itemBrand
-    ? `More from ${itemBrand}`
+    ? t('detail.similar.moreFromBrand', { brand: itemBrand })
     : itemCategory
-    ? `More ${itemCategory.toLowerCase()}`
-    : 'More like this');
+    ? t('detail.similar.moreCategory', { category: itemCategory.toLowerCase() })
+    : t('detail.similar.moreLikeThis'));
 
   return (
     <CommerceDetailSection label={discoveryLabel} divider variant="discovery">
@@ -74,7 +84,9 @@ export function ItemDetailSimilarGrid({
               onPress={() => onPressItem(simItem, similarSection.key, simIndex)}
               hitSlop={HitSlop.around(IconSize.hero)}
               accessibilityRole="button"
-              accessibilityLabel={`View ${simItem.title}${simPriceFormatted ? `, ${simPriceFormatted}` : ''}${simItem.brand ? `, ${simItem.brand}` : ''}`}
+              accessibilityLabel={t('detail.similar.viewItemA11y', {
+                title: `${simItem.title}${simPriceFormatted ? `, ${simPriceFormatted}` : ''}${simItem.brand ? `, ${simItem.brand}` : ''}`,
+              })}
             >
               {simItem.images?.[0] ? (
                 <CachedImage
@@ -109,6 +121,30 @@ export function ItemDetailSimilarGrid({
   );
 }
 
+/** Ratio-parity continuation placeholder (Pinterest related-feed skeleton):
+ *  same grid geometry as the populated state so arrival causes no layout
+ *  shift. Static surface blocks — no decorative shimmer (reduced-motion safe). */
+function SimilarGridSkeleton({ colors }: { colors: ReturnType<typeof useAppTheme>['colors'] }) {
+  const { t } = useAppTranslation('listing');
+  return (
+    <CommerceDetailSection label={t('detail.similar.moreLikeThis')} divider variant="discovery">
+      <View
+        style={styles.moreLikeThisGrid}
+        accessibilityRole="progressbar"
+        accessibilityLabel={t('detail.similar.loadingA11y')}
+      >
+        {[0, 1].map((i) => (
+          <View key={i} style={styles.moreLikeThisCard} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
+            <View style={[styles.moreLikeThisImage, { backgroundColor: colors.surfaceAlt }]} />
+            <View style={[styles.skeletonBar, { backgroundColor: colors.surfaceAlt, width: '82%' }]} />
+            <View style={[styles.skeletonBar, { backgroundColor: colors.surfaceAlt, width: '46%' }]} />
+          </View>
+        ))}
+      </View>
+    </CommerceDetailSection>
+  );
+}
+
 const styles = StyleSheet.create({
   // ── More like this grid ──
   // Discovery density: at least two meaningful media objects.
@@ -131,6 +167,10 @@ const styles = StyleSheet.create({
     borderRadius: RadiusRoleValue.mediaThumbnail,
     alignItems: 'center',
     justifyContent: 'center',
+  },
+  skeletonBar: {
+    height: 12,
+    marginTop: Space.xs,
   },
   moreLikeThisPrice: {
     // Canonical card/list price grammar — `priceList` 20/28/700 tabular,

@@ -64,61 +64,64 @@ export function resolveFinancialVisual(eventType: NotificationEventV2['eventType
     case 'payout_processed':
       return { icon: 'cash-outline', accentKey: 'successText', typeLabel: label('payout') };
     case 'refund_completed':
-      return { icon: 'return-down-back-outline', accentKey: 'warningText', typeLabel: label('refund') };
+      return { icon: 'withdraw', accentKey: 'warningText', typeLabel: label('refund') };
     case 'order_refunded':
       // Same refund family, distinct stroke — undo arrow rather than the
       // return arc, so the two refund rows don't collide in a mixed list.
-      return { icon: 'arrow-undo-outline', accentKey: 'warningText', typeLabel: label('refund') };
+      return { icon: 'withdraw', accentKey: 'warningText', typeLabel: label('refund') };
     case 'order_verification_refund_initiated':
       // Refund in flight, not settled — the circled undo reads "reversing".
-      return { icon: 'arrow-undo-circle-outline', accentKey: 'warningText', typeLabel: label('refundInitiated') };
+// Capital leaving, then the same mark in the settled accent: one noun for the refund
+// path rather than three pictures of an arrow going backwards.
+      return { icon: 'withdraw', accentKey: 'warningText', typeLabel: label('refundInitiated') };
     case 'payment_failed':
       return { icon: 'card-outline', accentKey: 'dangerText', typeLabel: label('paymentFailed') };
     case 'coown_buyout_accepted':
       // Ownership transferred — a key changing hands.
       return { icon: 'key-outline', accentKey: 'successText', typeLabel: label('buyoutAccepted') };
     case 'coown_verification_demanded':
-      return { icon: 'shield-half-outline', accentKey: 'warningText', typeLabel: label('verification') };
+      return { icon: 'protection', accentKey: 'warningText', typeLabel: label('verification') };
     case 'coown_verification_responded':
-      return { icon: 'shield-checkmark-outline', accentKey: 'successText', typeLabel: label('verificationResponded') };
+      return { icon: 'protection', accentKey: 'successText', typeLabel: label('verificationResponded') };
     case 'coown_price_alert_triggered':
       return { icon: 'alarm-outline', accentKey: 'warningText', typeLabel: label('priceAlert') };
     case 'coown_drip_receipt':
       // DRIP reinvestment loop — a repeat cycle.
-      return { icon: 'repeat-outline', accentKey: 'successText', typeLabel: label('dripReceipt') };
+      return { icon: 'withdraw', accentKey: 'successText', typeLabel: label('dripReceipt') };
     // Co-own order lifecycle — pooled-order fill states. Filled/partial are
     // money-moved outcomes; cancelled/expired/rejected are the failure side.
     case 'coown_order_filled':
       return { icon: 'checkmark-done-outline', accentKey: 'successText', typeLabel: label('orderFilled') };
     case 'coown_order_partially_filled':
       // Part of the pool filled — the stacked-sheets mark reads "partial".
-      return { icon: 'albums-outline', accentKey: 'successText', typeLabel: label('orderPartiallyFilled') };
+      return { icon: 'box', accentKey: 'successText', typeLabel: label('orderPartiallyFilled') };
     case 'coown_order_cancelled':
       return { icon: 'close-circle-outline', accentKey: 'warningText', typeLabel: label('orderCancelled') };
     case 'coown_order_expired':
       return { icon: 'time-outline', accentKey: 'warningText', typeLabel: label('orderExpired') };
     case 'coown_order_rejected':
-      return { icon: 'hand-left-outline', accentKey: 'dangerText', typeLabel: label('orderRejected') };
+      return { icon: 'ban-outline', accentKey: 'dangerText', typeLabel: label('orderRejected') };
     // Co-own syndicate lifecycle — the member pool funded, executed its
     // pooled buy, or dissolved with refunds.
     case 'coown_syndicate_funded':
       // The pool reached its target — people-circle reads "community pooled".
-      return { icon: 'people-circle-outline', accentKey: 'successText', typeLabel: label('syndicateFunded') };
+      return { icon: 'deposit', accentKey: 'successText', typeLabel: label('syndicateFunded') };
     case 'coown_syndicate_executed':
-      // Pooled capital merged into the buy — the merge glyph is the metaphor.
-      return { icon: 'git-merge-outline', accentKey: 'successText', typeLabel: label('syndicateExecuted') };
+      // Pooled capital merged into the buy: the house exchange mark, the same one an
+//      // offer counter uses, rather than a source-control glyph standing in for a transaction.
+      return { icon: 'trade', accentKey: 'successText', typeLabel: label('syndicateExecuted') };
     case 'coown_syndicate_dissolved':
       return { icon: 'unlink-outline', accentKey: 'warningText', typeLabel: label('syndicateDissolved') };
     // Co-own buyout lifecycle — offer opened to holders (action), then
     // expired or settled.
     case 'coown_buyout_opened':
       // An offer is on the table — the price tag is the "offer" metaphor.
-      return { icon: 'pricetag-outline', accentKey: 'warningText', typeLabel: label('buyoutOpened') };
+      return { icon: 'offer', accentKey: 'warningText', typeLabel: label('buyoutOpened') };
     case 'coown_buyout_expired':
       return { icon: 'hourglass-outline', accentKey: 'warningText', typeLabel: label('buyoutExpired') };
     case 'coown_buyout_settled':
       // Deal done, asset transferred — the diamond is the settled-value mark.
-      return { icon: 'diamond-outline', accentKey: 'successText', typeLabel: label('buyoutSettled') };
+      return { icon: 'auction', accentKey: 'successText', typeLabel: label('buyoutSettled') };
     default:
       return { icon: 'wallet-outline', accentKey: 'successText', typeLabel: label('transaction') };
   }

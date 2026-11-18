@@ -8,6 +8,7 @@ import { CHECKOUT_ACTION_MIN_HEIGHT } from './CheckoutFooter';
 import { CHECKOUT_SELECTION_ROW_MIN_HEIGHT, CHECKOUT_SELECTION_ICON_SLOT } from './CheckoutSelectionRow';
 import { TypographyV2 } from '../../theme/typography.v2';
 import { RadiusRoleValue } from '../../theme/surfaceRadiusRules';
+import { useAppTranslation } from '../../i18n/useAppTranslation';
 
 // CheckoutSkeleton — matches the final checkout layout geometry so the
 // loading-to-populated transition has no layout shift. Per AGENTS.md §14:
@@ -20,6 +21,7 @@ import { RadiusRoleValue } from '../../theme/surfaceRadiusRules';
 // (UX-polish audit P1-2).
 export function CheckoutSkeleton({ colors }: { colors: ThemeColors }) {
   const insets = useSafeAreaInsets();
+  const { t } = useAppTranslation('commerce');
   const skeletonStyles = useMemo(() => StyleSheet.create({
     container: {
       flex: 1,
@@ -121,6 +123,23 @@ export function CheckoutSkeleton({ colors }: { colors: ThemeColors }) {
       borderRadius: RadiusRoleValue.pillAvatar,
       backgroundColor: colors.surfaceAlt,
     },
+    skeletonSummary: {
+      // Mirrors the footer's compactSummary block — one wrapper so the
+      // footer gap treats the whole cost list as a single child, exactly
+      // like the live Pressable summary.
+    },
+    skeletonSummaryRow: {
+      flexDirection: 'row',
+      justifyContent: 'space-between',
+      alignItems: 'center',
+      gap: Space.sm,
+      paddingVertical: Space.xs,
+    },
+    skeletonDivider: {
+      height: StyleSheet.hairlineWidth,
+      marginVertical: Space.xs,
+      backgroundColor: colors.border,
+    },
     skeletonTotalRow: {
       flexDirection: 'row',
       justifyContent: 'space-between',
@@ -135,7 +154,7 @@ export function CheckoutSkeleton({ colors }: { colors: ThemeColors }) {
         <View style={{ width: Control.hit, height: Control.hit, alignItems: 'center', justifyContent: 'center' }}>
           <AppIcon concept="close" size="standard" color="textPrimary" decorative />
         </View>
-        <Text style={skeletonStyles.headerTitle}>Checkout</Text>
+        <Text style={skeletonStyles.headerTitle}>{t('checkout.title')}</Text>
         <View style={skeletonStyles.headerSpacer} />
       </View>
       <View style={skeletonStyles.scrollContent}>
@@ -172,8 +191,19 @@ export function CheckoutSkeleton({ colors }: { colors: ThemeColors }) {
           </View>
         </View>
       </View>
-      {/* Footer skeleton */}
+      {/* Footer skeleton — reserves the compact cost rows the populated
+          footer draws (item, delivery, VAT, protection) plus the total, so
+          the measured footer height does not jump on data arrival. */}
       <View style={skeletonStyles.skeletonFooter}>
+        <View style={skeletonStyles.skeletonSummary}>
+          {[0, 1, 2, 3].map((row) => (
+            <View key={row} style={skeletonStyles.skeletonSummaryRow}>
+              <View style={[skeletonStyles.skeletonLine, { width: '38%' }]} />
+              <View style={[skeletonStyles.skeletonLine, { width: '30%' }]} />
+            </View>
+          ))}
+        </View>
+        <View style={skeletonStyles.skeletonDivider} />
         <View style={skeletonStyles.skeletonTotalRow}>
           <View style={[skeletonStyles.skeletonLine, skeletonStyles.skeletonLineMeta, { width: 50 }]} />
           <View style={[skeletonStyles.skeletonLine, skeletonStyles.skeletonLineMeta, { width: 90 }]} />

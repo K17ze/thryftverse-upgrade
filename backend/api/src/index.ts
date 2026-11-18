@@ -515,6 +515,8 @@ import {
   listingScheduledAtSchema,
   listingShippingOptionsSchema,
   resolvePdpReturnPolicy,
+  returnPolicySnapshotFromEnvelope,
+  type PdpReturnPolicy,
 } from './lib/listingCommerceFields.js';
 import { parseSellerSustainabilityTags } from '../../../packages/contracts/sustainabilityTags.js';
 import { checkFraudNonBlocking } from './lib/fraudDetection.js';
@@ -34311,9 +34313,18 @@ app.post('/shipping/quote', async (request, reply) => {
   // carrier's label price for the buyer's charge. The order write reads
   // the same column server-side; this field is display truth only.
   let listingShippingPayer: 'buyer' | 'seller' | null = null;
+  // The listing's resolved return policy rides the quote into the order's
+  // quote_snapshot, so checkout and receipts render the policy the buyer
+  // actually saw — never a re-read of live seller text and never a
+  // fabricated window. Null on postcode-only quotes (no listing).
+  let listingReturnPolicy: PdpReturnPolicy | null = null;
   if (payload.listingId) {
-    const listing = await db.query<{ seller_id: string; shipping_payer: string | null }>(
-      'SELECT seller_id, shipping_payer FROM listings WHERE id = $1 LIMIT 1',
+    const listing = await db.query<{
+      seller_id: string;
+      shipping_payer: string | null;
+      return_policy: unknown;
+    }>(
+      'SELECT seller_id, shipping_payer, return_policy FROM listings WHERE id = $1 LIMIT 1',
       [payload.listingId]
     );
     const listingSellerId = listing.rows[0]?.seller_id;
@@ -34328,6 +34339,7 @@ app.post('/shipping/quote', async (request, reply) => {
     // The listing owns seller identity for postage and policy provenance.
     sellerId = listingSellerId;
     listingShippingPayer = listing.rows[0]?.shipping_payer === 'seller' ? 'seller' : 'buyer';
+    listingReturnPolicy = resolvePdpReturnPolicy(listing.rows[0]?.return_policy);
   }
 
   if (!sellerId && !payload.originPostcode) {
@@ -34468,6 +34480,10 @@ app.post('/shipping/quote', async (request, reply) => {
       // so a stale quote can never bill postage the new flag wouldn't.
       shippingPayer: listingShippingPayer,
       sellerPolicySnapshot,
+      // Frozen at quote time — the same resolved policy the PDP showed.
+      // Orders copy it into quote_snapshot so checkout/receipts stay honest
+      // even after the seller edits the listing's return_policy.
+      returnPolicy: listingReturnPolicy,
       currency: 'GBP',
       source: quote.source,
       expiresAt: quoteExpiresAt,
@@ -34476,7 +34492,7 @@ app.post('/shipping/quote', async (request, reply) => {
       .createHash('sha256')
       .update(JSON.stringify(quoteSnapshot))
       .digest('hex');
-    const quoteMetadata = { ...quote.metadata, sellerPolicySnapshot };
+    const quoteMetadata = { ...quote.metadata, sellerPolicySnapshot, returnPolicy: listingReturnPolicy };
     if (payload.listingId && sellerId) {
       await db.query(
         `INSERT INTO commerce_shipping_quotes (
@@ -34522,6 +34538,7 @@ app.post('/shipping/quote', async (request, reply) => {
       buyerPostageGbp: listingShippingPayer === 'seller' ? 0 : quote.priceGbp,
       shippingPayer: listingShippingPayer,
       sellerPolicySnapshot,
+      returnPolicy: listingReturnPolicy,
       etaMinDays: quote.etaMinDays,
       etaMaxDays: quote.etaMaxDays,
       tracking: quote.tracking,
@@ -34865,6 +34882,10 @@ function serializeCheckoutOrder(row: CheckoutOrderRow) {
     postageModel: row.postage_model ?? 'per_item',
     postage: postageBreakdownFromSnapshot(row.quote_snapshot),
     sellerPolicySnapshot: sellerPolicySnapshotFromOrderSnapshot(row.quote_snapshot),
+    returnPolicy: returnPolicySnapshotFromEnvelope(row.quote_snapshot),
+    // The frozen bundle set — clients need it to know a single
+    // returnPolicy snapshot describes only the primary listing.
+    bundleListingIds: bundleListingIdsFromSnapshot(row.quote_snapshot) ?? null,
     totalGbp: Number(row.total_gbp),
     status: row.status,
     addressId: row.address_id,
@@ -35385,6 +35406,9 @@ app.post('/orders', async (request, reply) => {
     const quoteSnapshot = {
       // Copy the buyer-visible, persisted quote; never re-read live shop text here.
       sellerPolicySnapshot: sellerPolicySnapshotFromMetadata(shippingQuote.metadata),
+      // The return policy frozen into the shipping quote at quote time —
+      // checkout renders this instead of a universal claim.
+      returnPolicy: returnPolicySnapshotFromEnvelope(shippingQuote.metadata),
       source: 'direct',
       listingId: listing.id,
       quantity: requestedQuantity,
@@ -35993,6 +36017,7 @@ app.patch('/orders/:orderId/checkout', async (request, reply) => {
     const quoteSnapshot = {
       // Copy the buyer-visible, persisted quote; never re-read live shop text here.
       sellerPolicySnapshot: sellerPolicySnapshotFromMetadata(shippingQuote.metadata),
+      returnPolicy: returnPolicySnapshotFromEnvelope(shippingQuote.metadata),
       source: 'checkout_completion',
       orderId,
       listingId: order.listing_id,
@@ -37304,6 +37329,8 @@ app.get('/orders/:orderId', async (request, reply) => {
       postageModel: row.postage_model ?? 'per_item',
       postage: postageBreakdownFromSnapshot(row.quote_snapshot),
       sellerPolicySnapshot: sellerPolicySnapshotFromOrderSnapshot(row.quote_snapshot),
+      returnPolicy: returnPolicySnapshotFromEnvelope(row.quote_snapshot),
+      bundleListingIds: bundleListingIdsFromSnapshot(row.quote_snapshot) ?? null,
       totalGbp: Number(row.total_gbp),
       status: row.status,
       addressId: row.address_id,
@@ -37825,6 +37852,8 @@ app.get('/users/:userId/orders', async (request, reply) => {
         postageModel: row.postage_model ?? 'per_item',
         postage: postageBreakdownFromSnapshot(row.quote_snapshot),
         sellerPolicySnapshot: sellerPolicySnapshotFromOrderSnapshot(row.quote_snapshot),
+        returnPolicy: returnPolicySnapshotFromEnvelope(row.quote_snapshot),
+        bundleListingIds: bundleListingIdsFromSnapshot(row.quote_snapshot) ?? null,
         totalGbp: Number(row.total_gbp),
         checkoutExpiresAt,
         reservationId: row.reservation_id,

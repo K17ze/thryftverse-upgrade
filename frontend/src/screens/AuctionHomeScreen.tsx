@@ -149,6 +149,10 @@ export default function AuctionHomeScreen() {
     setWatchBusyId((busy) => {
       if (busy) return busy;
       void (async () => {
+        // Selection tick when the toggle dispatches — same feedback the
+        // detail dock gives its watch control. Inside the busy guard so a
+        // rejected repeat tap stays silent.
+        haptics.selection();
         try {
           if (nextWatched) {
             await addToWatchlist(auctionId);

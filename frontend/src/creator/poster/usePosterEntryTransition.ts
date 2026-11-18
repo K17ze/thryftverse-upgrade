@@ -33,8 +33,8 @@ import { useCallback, useRef, useState } from 'react';
 import type { RefObject } from 'react';
 
 import type { NativeStackNavigationProp, RootStackParamList, CreatorInitialMedia, CreatorEntryIntent } from '../../navigation/types';
-import type { CreatorContentTransform } from '../studio/CreatorEntryEditorCrossfade';
-import type { CaptureViewport } from '../capture/CaptureViewport';
+import type { CreatorContentTransform } from '../canvas/CreatorEntryEditorCrossfade';
+import type { CaptureViewport } from '../shared/captureViewport';
 
 // ── Types ────────────────────────────────────────────────────────────
 

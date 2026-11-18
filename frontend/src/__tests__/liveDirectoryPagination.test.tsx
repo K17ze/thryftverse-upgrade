@@ -153,7 +153,7 @@ vi.mock('../components/live/SessionCards', () => {
     UPCOMING_THUMB_SIZE: 56,
   };
 });
-vi.mock('../components/live/liveBroadcastApi', () => ({
+vi.mock('../services/liveBroadcastApi', () => ({
   loadLocalReminderIds: () => Promise.resolve(new Set<string>()),
   remindBroadcastSession: vi.fn(() => Promise.resolve()),
   unremindBroadcastSession: vi.fn(() => Promise.resolve()),

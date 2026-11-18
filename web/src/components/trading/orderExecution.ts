@@ -7,8 +7,12 @@
  * Semantics:
  *  - market: walks the whole opposite side — must fill completely or the
  *    submit gate blocks it.
- *  - protected_market: same walk, capped at the ±1.5% protection band
- *    around the book mid (the mobile's protection price).
+ *  - protected_market: same walk, capped at the shared protection bound — the
+ *    touch of the side this order trades with, widened by the product's
+ *    protection band (packages/domain/coownProtectedBand.js). This is the same
+ *    rule the native app applies and the one the API refuses to exceed; it used
+ *    to be a ±1.5% band around the book mid, which on a wide spread sat below
+ *    the best ask and silently filled nothing.
  *  - limit: fills every resting level at the limit price or better; the
  *    unfilled remainder rests on the book at the limit price.
  */
@@ -19,10 +23,8 @@ import type {
   OrderType,
   TradeSide,
 } from '@/lib/contracts/coown';
+import { protectionBound } from '../../../../packages/domain/coownProtectedBand';
 import { CO_OWN_FEE_RATE, gbpToMinor, minorToGbp } from '@/lib/utils/trade';
-
-/** Protected-market band — ±1.5% around the mid, matching trade.ts. */
-export const PROTECTION_BAND_PCT = 0.015;
 
 export interface LevelFill {
   priceGbp: number;
@@ -112,9 +114,10 @@ export function planExecution(input: {
     orderType === 'limit'
       ? limitPriceGbp
       : orderType === 'protected_market'
-        ? side === 'buy'
-          ? referencePriceGbp * (1 + PROTECTION_BAND_PCT)
-          : referencePriceGbp * (1 - PROTECTION_BAND_PCT)
+        // Measured from the side this order would trade with: a buy bounds against the best ask,
+        // a sell against the best bid. A null bound means there is nothing to bound against, and
+        // the walk below finds no level — the submit gate blocks the order.
+        ? protectionBound({ side, referenceGbp: side === 'buy' ? bestAsk : bestBid }).boundGbp
         : null;
 
   // Walk the opposite side within the cap — buys lift asks ascending,

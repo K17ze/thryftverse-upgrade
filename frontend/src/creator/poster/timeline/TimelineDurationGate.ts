@@ -24,7 +24,7 @@
 // ───────────────────────────────────────────────────────────────────────────
 
 import type { PosterClip } from './TimelineTypes';
-import { formatTimecode } from './TimelineTypes';
+import { formatTimecode } from '../../core/playback/timecode';
 
 /**
  * Minimum clip (page) duration for a sendable poster — the backend

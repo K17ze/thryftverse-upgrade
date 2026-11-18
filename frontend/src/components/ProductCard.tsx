@@ -20,9 +20,10 @@ import { useHaptic } from '../hooks/useHaptic';
 import { useSignupWall } from '../hooks/useSignupWall';
 import { useFormattedPrice } from '../hooks/useFormattedPrice';
 import type { Listing } from '../domain';
-import { isVideoUri, getCategoryFocalPoint, FACE_FOCAL_POINT, getListingCoverUri } from '../utils/media';
+import { isVideoUri, getCategoryFocalPoint, FACE_FOCAL_POINT, getListingCoverUri, findListingCoverMedia, findListingMediaRecord } from '../utils/media';
 import { StaggeredItem } from './StaggeredGridEntrance';
 import { useReducedMotion } from '../hooks/useReducedMotion';
+import { showWishlistChangeOutcome } from '../platform/product/wishlistFeedback';
 import { DEFAULT_LISTING_MEDIA_ASPECT_RATIO, resolveListingMediaAspectRatio, resolveServerListingMediaAspectRatio } from '../utils/listingMediaGeometry';
 import { recordMeasuredMediaRatio, useMeasuredMediaRatio } from '../utils/measuredMediaRatio';
 import { useRenderTrace } from '../performance/renderTrace';
@@ -104,15 +105,19 @@ function ProductCardBase({
   // Filter to only usable URIs so empty-string backend sentinels never reach
   // the image layer or the "multiple media" badge.
   const usableImages = (item.images ?? []).filter(isUsableUri);
+  // The full card can render a video source; preserve the listing's first
+  // playable media instead of applying the image-only discovery cover rule.
   const primaryImage = usableImages[0] ?? '';
   // Canonical media record for the primary image — supplies the pipeline
   // blurhash/LQIP placeholder and the derivative ladder so the card serves
   // a sized rendition instead of the full-resolution original.
-  const primaryMedia = (item.media ?? []).find(
-    (m) => m.kind === 'image' && (m.uri === primaryImage || m.url === primaryImage),
-  ) ?? (item.media ?? []).find((m) => m.kind === 'image') ?? null;
+  const primaryMedia = findListingMediaRecord(item.media, primaryImage);
+  const primaryIsVideo = primaryMedia ? primaryMedia.kind === 'video' : isVideoUri(primaryImage);
   const hasUsableImage = primaryImage.length > 0;
-  const hasVideo = usableImages.some((uri) => isVideoUri(uri));
+  const hasVideo = usableImages.some((uri) => {
+    const record = findListingMediaRecord(item.media, uri);
+    return record ? record.kind === 'video' : isVideoUri(uri);
+  });
   const hasMultiple = usableImages.length > 1;
   // FlashList can reuse this card for another listing. A failed request only
   // belongs to that source; it must not suppress the next listing's image.
@@ -137,13 +142,15 @@ function ProductCardBase({
     !item.isSold &&
     (item.sustainabilityGrade === 'A' || item.sustainabilityGrade === 'B');
 
-  const handleToggleFav = () => {
+  const handleToggleFav = async () => {
     if (!requireAuth('save_item')) return;
     // Haptic owned by AnimatedHeart — 'like' pattern on save, light on
     // unsave. Card-level taps here would double-fire.
-    toggleFav(item.id);
-    if (!isFav) {
-      show('Added to wishlist', 'success');
+    try {
+      const result = await toggleFav(item.id);
+      showWishlistChangeOutcome(show, result);
+    } catch {
+      show('Could not confirm the wishlist change. Check your wishlist before trying again.', 'error');
     }
   };
 
@@ -184,13 +191,14 @@ function ProductCardBase({
         ) : (
           <CachedImage
             uri={primaryImage}
+            mediaKind={primaryMedia?.kind}
             style={[styles.image, { aspectRatio }]}
             contentFit="cover"
             transition={Motion.transitions.mediaLoad.duration}
             focalPoint={primaryMedia?.focalPoint ?? getCategoryFocalPoint(item.category)}
             blurhash={primaryMedia?.blurhash ?? undefined}
             previewUri={primaryMedia?.blurhash ? undefined : (primaryMedia?.lqip ?? undefined)}
-            derivatives={primaryMedia?.derivatives}
+            derivatives={primaryIsVideo ? undefined : primaryMedia?.derivatives}
             onError={() => setFailedImageUri(primaryImage)}
             downscaleWidth={downscaleWidth}
           />
@@ -684,13 +692,11 @@ function ProductDiscoveryTileBase({
       : null;
   // Use getListingCoverUri to always pick an image (not a video) — ExpoImage
   // cannot render video URIs, and the discovery tile is image-only.
-  const primaryImage = getListingCoverUri(item.images ?? [], '');
+  const primaryImage = getListingCoverUri(item.images ?? [], '', item.media ?? []);
   // Resolve the canonical media record matching the cover URI so the tile
   // renders its pipeline blurhash/LQIP and serves a sized derivative
   // instead of the full-resolution original.
-  const primaryMedia = (item.media ?? []).find(
-    (m) => m.kind === 'image' && (m.uri === primaryImage || m.url === primaryImage),
-  ) ?? (item.media ?? []).find((m) => m.kind === 'image') ?? null;
+  const primaryMedia = findListingCoverMedia(item.media, primaryImage);
   const showSaveButton = !!onSaveToggle;
   // Category-sensitive focal point for art-directed crops (AGENTS.md §15:
   // "Do not rely on cover blindly"). Converted to ExpoImage's
@@ -768,6 +774,7 @@ function ProductDiscoveryTileBase({
           <SharedTransitionView style={StyleSheet.absoluteFill} sharedTransitionTag={sharedTag}>
           <CachedImage
             uri={primaryImage}
+            mediaKind={primaryMedia?.kind}
             style={StyleSheet.absoluteFill}
             contentFit="cover"
             // Authored focal point from the media contract wins over the

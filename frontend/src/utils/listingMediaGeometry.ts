@@ -1,6 +1,6 @@
 import type { Listing } from '../domain';
 import { AspectRatio } from "../theme/designTokens";
-import { getListingCoverUri } from './media';
+import { findListingCoverMedia, findListingMediaRecord, getListingCoverUri } from './media';
 
 /**
  * Default listing media aspect ratio (width / height).
@@ -89,11 +89,11 @@ export interface MediaGeometrySource {
  * carries none.
  *
  * Resolution order:
- *   1. `mediaAspectRatio` — the pre-computed cover ratio some endpoints serve.
- *   2. `mediaWidth` / `mediaHeight` — explicit cover geometry fields.
- *   3. The `media[]` record for the rendered cover image — matched by URI so
- *      a video-first row never borrows the video's frame; falls back to the
- *      first image record.
+ * The matched still record wins when the displayed cover is not the first
+ * media item: some endpoints project their top-level geometry from that first
+ * item even when it is a video. Never use that unrelated geometry for a
+ * different still. When no record establishes a conflict, retain the
+ * endpoint's top-level cover geometry and its existing fallbacks.
  *
  * Null is the honest answer, not a defect: rows whose media has not been
  * processed (or endpoints that do not join `listing_images`, e.g. the
@@ -102,6 +102,15 @@ export interface MediaGeometrySource {
  * falling back to the 3:4 standard.
  */
 export function resolveServerListingMediaAspectRatio(listing: MediaGeometrySource): number | null {
+  const records = listing.media;
+  const cover = listing.images ? getListingCoverUri([...listing.images], '', records) : '';
+  const matched = cover ? findListingCoverMedia(records, cover) : undefined;
+  const firstRecord = records?.[0];
+  if (cover && firstRecord && matched !== firstRecord) {
+    // Top-level dimensions describe the first media item, not necessarily the
+    // still the image-only tile selected. Missing dimensions remain unknown.
+    return matched ? ratioFromDimensions(matched.width, matched.height) : null;
+  }
   const directRatio = normalizeMediaAspectRatio(listing.mediaAspectRatio);
   if (directRatio) {
     return directRatio;
@@ -112,17 +121,12 @@ export function resolveServerListingMediaAspectRatio(listing: MediaGeometrySourc
     return fieldRatio;
   }
 
-  const records = listing.media;
   if (records && records.length > 0) {
-    const cover = listing.images ? getListingCoverUri([...listing.images], '') : '';
-    const matched =
-      (cover
-        ? records.find((r) => r.kind !== 'video' && (r.uri === cover || r.url === cover))
-        : undefined) ??
-      records.find((r) => r.kind !== 'video') ??
-      null;
-    if (matched) {
-      const recordRatio = ratioFromDimensions(matched.width, matched.height);
+    const media = cover
+      ? matched
+      : records.find((r) => r.kind !== 'video');
+    if (media) {
+      const recordRatio = ratioFromDimensions(media.width, media.height);
       if (recordRatio) {
         return recordRatio;
       }
@@ -151,5 +155,17 @@ export function resolveListingMediaAspectRatio(listing: MediaGeometrySource): nu
 
 /** Height divided by width, for components that calculate an explicit height. */
 export function resolveListingMediaHeightRatio(listing: Listing): number {
-  return 1 / resolveListingMediaAspectRatio(listing);
+  // Home may render the first media item as video, unlike the image-only
+  // discovery grid. Its top-level geometry describes that first item.
+  const firstUri = listing.images?.[0];
+  const firstMedia = firstUri ? findListingMediaRecord(listing.media, firstUri) : undefined;
+  const recordRatio = firstMedia ? ratioFromDimensions(firstMedia.width, firstMedia.height) : null;
+  const firstRecord = listing.media?.[0];
+  const hasConflictingFirstRecord = Boolean(firstUri && firstRecord && firstMedia !== firstRecord);
+  const ratio = (hasConflictingFirstRecord
+    ? recordRatio
+    : normalizeMediaAspectRatio(listing.mediaAspectRatio)
+      ?? ratioFromDimensions(listing.mediaWidth, listing.mediaHeight)
+      ?? recordRatio) ?? DEFAULT_LISTING_MEDIA_ASPECT_RATIO;
+  return 1 / ratio;
 }

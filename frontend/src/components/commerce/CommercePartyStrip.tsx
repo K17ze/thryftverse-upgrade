@@ -90,10 +90,10 @@ export function CommercePartyStrip({
                 {party.displayName ?? party.username}
               </Text>
               {showSellerVerified && (
-                <AppIcon name="shieldCheck" variant="filled" size="xs" color="successText" decorative />
+                <AppIcon name="protection" variant="filled" size="sm" color="successText" decorative />
               )}
               {showIssuerVerified && (
-                <AppIcon name="shieldCheck" size="xs" color="successText" decorative />
+                <AppIcon name="protection" variant="filled" size="sm" color="successText" decorative />
               )}
             </View>
             {party.location ? (

@@ -9,6 +9,7 @@
  */
 import { useMemo } from 'react';
 
+import { useAppTranslation } from '../../../i18n/useAppTranslation';
 import type { CreatorDocument, CreatorPage } from '../../core/projectStore/composition';
 import type { ToolContext, ToolGroup } from '../../core/toolRegistry';
 import { getOverflowTools } from '../../core/toolRegistry';
@@ -18,10 +19,10 @@ import { derivePosterToolContext } from './posterDerived';
 import { usePosterDraftExport } from '../usePosterDraftExport';
 import { buildPosterOverflowSections } from './PosterOverflowSurface';
 import type { PosterOverflowSection } from './PosterOverflowSurface';
-import { CreatorToolRegistry } from '../../plugins/CreatorToolRegistry';
+import { CreatorToolRegistry } from '../plugins/CreatorToolRegistry';
 import { createSafeZoneToolPlugin, type SafeZoneToolHost } from '../tools/safeZoneToolPlugin';
 
-export interface UsePosterToolRailInput extends BuildPosterToolRailInput {
+export interface UsePosterToolRailInput extends Omit<BuildPosterToolRailInput, 't'> {
   /** Whether multi-select mode is active. */
   multiSelectMode: boolean;
   /** Selected layer ids (from CreatorContext). */
@@ -96,6 +97,8 @@ export function usePosterToolRail(input: UsePosterToolRailInput) {
     resolveSlotItems,
   } = input;
 
+  const { t } = useAppTranslation('creator');
+
   const toolRegistry = useMemo(() => {
     const registry = new CreatorToolRegistry<SafeZoneToolHost>();
     registry.register(createSafeZoneToolPlugin());
@@ -107,6 +110,7 @@ export function usePosterToolRail(input: UsePosterToolRailInput) {
   // EXISTING handlers — no new actions.
   const toolGroups = useMemo<ToolGroup[]>(() => buildPosterToolRail({
     haptic,
+    t,
     openSheet,
     selectedLayer,
     updateLayer,
@@ -148,8 +152,9 @@ export function usePosterToolRail(input: UsePosterToolRailInput) {
     handleMultiDistribute,
     selectedLayerIds,
     resolveSlotItems: (context, lane) => resolveSlotItems?.(context, lane)
-      ?? toolRegistry.railItems(context, lane, { showSafeZone, setShowSafeZone }),
+      ?? toolRegistry.railItems(context, lane, { showSafeZone, setShowSafeZone, t }),
   }), [
+    t,
     handleAddText, handleAddStickers, handleAddProduct, handleAddEffects, handleDraw,
     handleAddFrame, handleTimelineToggle, handleEditLayer, handleReorderLayer, handleDuplicateLayer,
     handleDeleteLayer, handleCropAction, handleCutoutAction, handleAdjustAction, handleAutoAdjust,
@@ -192,7 +197,7 @@ export function usePosterToolRail(input: UsePosterToolRailInput) {
   );
 
   // ── Draft export (Edits parity: export without posting) ────────────
-  const { canExportDraft, handleExportDraftImage } = usePosterDraftExport({
+  const { canExportDraft, handleExportDraftImage, isExporting, exportQuality, setExportQuality } = usePosterDraftExport({
     document,
     page,
     haptic,
@@ -207,8 +212,9 @@ export function usePosterToolRail(input: UsePosterToolRailInput) {
       canExportDraft,
       handleExportDraftImage,
       setShowFrameTray,
+      t,
     });
-  }, [activeOverflowTools, hasMultipleFrames, canExportDraft, handleExportDraftImage, setShowFrameTray]);
+  }, [activeOverflowTools, hasMultipleFrames, canExportDraft, handleExportDraftImage, setShowFrameTray, t]);
 
   return {
     toolGroups,
@@ -217,6 +223,9 @@ export function usePosterToolRail(input: UsePosterToolRailInput) {
     overflowDestructive,
     canExportDraft,
     handleExportDraftImage,
+    isExportingDraft: isExporting,
+    exportQuality,
+    setExportQuality,
     overflowSections,
   };
 }

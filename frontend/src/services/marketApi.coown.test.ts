@@ -5,7 +5,37 @@ const { fetchJson } = vi.hoisted(() => ({ fetchJson: vi.fn() }));
 vi.mock('../lib/apiClient', () => ({ fetchJson }));
 vi.mock('../constants/runtimeFlags',async importOriginal=>({...(await importOriginal<typeof import('../constants/runtimeFlags')>()),ENABLE_RUNTIME_MOCKS:false}));
 
-import { createCoOwnAsset, listCoOwnAssetsPage } from './marketApi';
+import { createCoOwnAsset, fetchCoOwnPriceHistory, listCoOwnAssetsPage } from './marketApi';
+
+describe('Co-Own price history cancellation', () => {
+  beforeEach(() => fetchJson.mockReset());
+
+  it('forwards the optional signal separately from query parameters', async () => {
+    fetchJson.mockResolvedValue({ interval: '1h', candles: [] });
+    const controller = new AbortController();
+
+    await fetchCoOwnPriceHistory('asset / one', {
+      interval: '1h',
+      from: '2026-01-01T00:00:00.000Z',
+      to: '2026-01-02T00:00:00.000Z',
+      signal: controller.signal,
+    });
+
+    expect(fetchJson).toHaveBeenCalledWith(
+      '/co-own/assets/asset%20%2F%20one/price-history?interval=1h&from=2026-01-01T00%3A00%3A00.000Z&to=2026-01-02T00%3A00%3A00.000Z',
+      undefined,
+      { signal: controller.signal },
+    );
+  });
+
+  it('keeps the legacy two-argument fetch call when no signal is supplied', async () => {
+    fetchJson.mockResolvedValue({ interval: '4h', candles: [] });
+
+    await fetchCoOwnPriceHistory('asset-1', { interval: '4h' });
+
+    expect(fetchJson).toHaveBeenCalledWith('/co-own/assets/asset-1/price-history?interval=4h');
+  });
+});
 
 describe('createCoOwnAsset response contract', () => {
   beforeEach(() => fetchJson.mockReset());

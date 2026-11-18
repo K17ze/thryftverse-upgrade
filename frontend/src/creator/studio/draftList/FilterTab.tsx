@@ -3,9 +3,10 @@
  * Extracted verbatim from CreatorDraftListScreen.tsx.
  */
 import React, { useEffect } from 'react';
-import { View, Text, Pressable } from 'react-native';
+import { View, Text } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { AppIcon } from '../../../components/common/AppIcon';
+import { AnimatedPressable } from '../../../components/AnimatedPressable';
 import Reanimated, {
   useSharedValue,
   useAnimatedStyle,
@@ -41,20 +42,17 @@ export function FilterTab({ label, isActive, onPress, colors, icon, accessibilit
     opacity: underlineOpacity.value }));
 
   return (
-    <Pressable
+    <AnimatedPressable
       onPress={onPress}
       accessibilityHint={accessibilityHint}
       accessibilityState={{ selected: isActive }}
-      style={({ pressed }) => [
-        {
-          minHeight: Control.hit,
-          justifyContent: 'center',
-          paddingHorizontal: Space.md,
-          paddingVertical: Space.sm,
-          alignItems: 'center',
-          marginRight: Space.xs },
-        pressed && { opacity: 0.7 },
-      ]}
+      style={{
+        minHeight: Control.hit,
+        justifyContent: 'center',
+        paddingHorizontal: Space.md,
+        paddingVertical: Space.sm,
+        alignItems: 'center',
+        marginRight: Space.xs }}
       accessibilityLabel={accessibilityLabel}
       accessibilityRole="button"
     >
@@ -87,6 +85,6 @@ export function FilterTab({ label, isActive, onPress, colors, icon, accessibilit
           underlineStyle,
         ]}
       />
-    </Pressable>
+    </AnimatedPressable>
   );
 }

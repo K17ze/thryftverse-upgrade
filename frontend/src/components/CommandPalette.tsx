@@ -48,6 +48,7 @@ import { useCommandPaletteStore, useCommandPalette } from '../hooks/useCommandPa
 import type { RootStackParamList } from '../navigation/types';
 import { useHaptic } from '../hooks/useHaptic';
 import { useReducedMotion } from '../hooks/useReducedMotion';
+import { useAppTranslation } from '../i18n/useAppTranslation';
 import {
   getCommands,
   searchCommands,
@@ -94,6 +95,8 @@ export function CommandPalette() {
   const haptic = useHaptic();
   const reducedMotion = useReducedMotion();
   const { height: screenHeight } = useWindowDimensions();
+  const { t, i18n } = useAppTranslation('commandPalette');
+  const activeLanguage = i18n.resolvedLanguage ?? i18n.language;
 
   const [query, setQuery] = useState('');
   // Debounced query — the actual value used to filter results.
@@ -119,7 +122,13 @@ export function CommandPalette() {
   );
 
   // Build the full command catalog (bound to the current navigation).
-  const allCommands = useMemo(() => getCommands(commandNav), [commandNav]);
+  // The active language is an explicit dep so a locale change re-localizes
+  // every label before fuzzy search scores it — search always runs in the
+  // user's language even if `t`'s identity is stable across the switch.
+  const allCommands = useMemo(
+    () => getCommands(commandNav, (key) => t(key)),
+    [commandNav, t, activeLanguage],
+  );
 
   // A lookup so recent-command ids can resolve back to their Command.
   const commandById = useMemo(() => {
@@ -161,7 +170,7 @@ export function CommandPalette() {
         items.push({
           ...match,
           id: `recent-cmd-${match.id}`,
-          subtitle: 'Recently used' });
+          subtitle: t('recent.used') });
       }
     }
 
@@ -177,7 +186,7 @@ export function CommandPalette() {
         items.push({
           ...match,
           id: `recent-screen-${entry.name}`,
-          subtitle: 'Recently visited' });
+          subtitle: t('recent.visited') });
       }
     }
 
@@ -187,14 +196,14 @@ export function CommandPalette() {
       items.push({
         id: `recent-search-${term}`,
         label: term,
-        subtitle: 'Recent search',
+        subtitle: String(t('recent.search')),
         category: 'search',
         icon: 'time-outline',
         action: () => navigation.navigate('UnifiedDiscovery'),
         keywords: [term] });
     }
     return items;
-  }, [recentCommands, recentScreens, recentSearches, allCommands, commandById, navigation]);
+  }, [recentCommands, recentScreens, recentSearches, allCommands, commandById, navigation, t]);
 
   // Build all sections, then filter by the debounced query.
   const sections: CommandSection[] = useMemo(() => {
@@ -203,11 +212,11 @@ export function CommandPalette() {
     if (!debouncedQuery.trim()) {
       const recentSection: CommandSection[] =
         recentItems.length > 0
-          ? [{ key: 'recent', label: 'Recent', commands: recentItems }]
+          ? [{ key: 'recent', label: t('sections.recent'), commands: recentItems }]
           : [];
       const catalogSections = groupCommandsByCategory(allCommands).map((s) => ({
         key: s.category,
-        label: s.label,
+        label: String(t(`sections.${s.category}`)),
         commands: s.commands }));
       return [...recentSection, ...catalogSections];
     }
@@ -219,9 +228,9 @@ export function CommandPalette() {
     const grouped = groupCommandsByCategory(filtered);
     return grouped.map((s) => ({
       key: s.category,
-      label: s.label,
+      label: String(t(`sections.${s.category}`)),
       commands: s.commands.slice(0, MAX_RESULTS_PER_SECTION) }));
-  }, [debouncedQuery, allCommands, recentItems]);
+  }, [debouncedQuery, allCommands, recentItems, t]);
 
   // Flatten for highlight navigation.
   const flatCommands = useMemo(
@@ -279,7 +288,7 @@ export function CommandPalette() {
       onRequestClose={handleClose}
       statusBarTranslucent
     >
-      <Pressable style={styles.backdrop} onPress={handleClose} accessibilityRole="button" accessibilityLabel="Close">
+      <Pressable style={styles.backdrop} onPress={handleClose} accessibilityRole="button" accessibilityLabel={t('common:buttons.close')}>
         <Reanimated.View
           entering={reducedMotion ? undefined : SlideInDown.springify().damping(18).stiffness(260)}
           exiting={reducedMotion ? undefined : SlideOutUp.duration(Motion.duration.normal)}
@@ -289,8 +298,8 @@ export function CommandPalette() {
             onPress={(e) => e.stopPropagation()}
             style={[styles.card, { maxHeight: cardMaxHeight }]}
             accessibilityRole="combobox"
-            accessibilityLabel="Command palette"
-            accessibilityHint="Search for screens, actions and settings. Double tap a result to run it."
+            accessibilityLabel={t('chrome.comboboxLabel')}
+            accessibilityHint={t('chrome.comboboxHint')}
           >
             {/* Search header */}
             <View style={styles.searchHeader}>
@@ -298,24 +307,24 @@ export function CommandPalette() {
               <TextInput
                 ref={inputRef}
                 style={styles.searchInput}
-                placeholder="Search commands, screens, actions…"
+                placeholder={t('chrome.placeholder')}
                 placeholderTextColor={colors.textMuted}
                 value={query}
                 onChangeText={setQuery}
                 returnKeyType="search"
                 autoCorrect={false}
                 autoCapitalize="none"
-                accessibilityLabel="Command palette search"
+                accessibilityLabel={t('chrome.inputLabel')}
                 accessibilityRole="search"
-                accessibilityHint="Type to search across navigation, actions, search, settings and help"
+                accessibilityHint={t('chrome.inputHint')}
               />
               {query.length > 0 ? (
                 <Pressable
                   onPress={handleClear}
                   hitSlop={{ top: HitSlop.around(IconSize.compact), bottom: HitSlop.around(IconSize.compact), left: 8, right: 8 }}
-                  accessibilityLabel="Clear search"
+                  accessibilityLabel={t('chrome.clearLabel')}
                   accessibilityRole="button"
-                  accessibilityHint="Removes the current search text"
+                  accessibilityHint={t('chrome.clearHint')}
                 >
                   <AppIcon name="close-circle" size="compact" color="textMuted" decorative />
                 </Pressable>
@@ -323,9 +332,9 @@ export function CommandPalette() {
               <Pressable
                 onPress={handleClose}
                 hitSlop={{ top: HitSlop.around(IconSize.compact), bottom: HitSlop.around(IconSize.compact), left: 8, right: 8 }}
-                accessibilityLabel="Close command palette"
+                accessibilityLabel={t('chrome.closeLabel')}
                 accessibilityRole="button"
-                accessibilityHint="Closes the command palette"
+                accessibilityHint={t('chrome.closeHint')}
                 style={styles.closeBtn}
               >
                 <AppIcon concept="close" size="compact" color="textSecondary" decorative />
@@ -343,7 +352,7 @@ export function CommandPalette() {
                 keyboardShouldPersistTaps="handled"
                 showsVerticalScrollIndicator={false}
                 accessibilityRole="list"
-                accessibilityLabel="Command results"
+                accessibilityLabel={t('chrome.resultsLabel')}
               >
                 {sections.map((section) => (
                   <View key={section.key} style={styles.section}>
@@ -375,23 +384,23 @@ export function CommandPalette() {
               <View
                 style={styles.emptyState}
                 accessibilityRole="text"
-                accessibilityLabel={`No results for ${debouncedQuery}`}
+                accessibilityLabel={t('chrome.emptyA11y', { query: debouncedQuery })}
               >
                 <AppIcon concept="search" size="hero" color="textMuted" decorative />
-                <Text style={styles.emptyTitle}>No results</Text>
+                <Text style={styles.emptyTitle}>{t('chrome.emptyTitle')}</Text>
                 <Text style={styles.emptySubtitle}>
-                  Try a different search term
+                  {t('chrome.emptySubtitle')}
                 </Text>
               </View>
             )}
 
-            {/* Footer hint — result count + esc affordance */}
+            {/* Footer hint — result count + dismiss affordance */}
             {hasResults ? (
               <View style={styles.footer}>
                 <Text style={styles.footerText}>
-                  {totalResults} {totalResults === 1 ? 'result' : 'results'}
+                  {t(`chrome.resultCount.${totalResults === 1 ? 'singular' : 'plural'}`, { count: totalResults })}
                 </Text>
-                <Text style={styles.footerHint}>Tap backdrop to close</Text>
+                <Text style={styles.footerHint}>{t('chrome.footerHint')}</Text>
               </View>
             ) : null}
           </Pressable>
@@ -418,6 +427,7 @@ const CommandRow = React.memo(function CommandRow({
   onPress,
   colors }: CommandRowProps) {
   const styles = useMemo(() => createRowStyles(colors), [colors]);
+  const { t } = useAppTranslation('commandPalette');
   const iconName = (command.icon as IconName | undefined) ?? 'square-outline';
   return (
     <Pressable
@@ -430,7 +440,7 @@ const CommandRow = React.memo(function CommandRow({
       ]}
       accessibilityRole="button"
       accessibilityLabel={command.label}
-      accessibilityHint={command.subtitle ?? command.category}
+      accessibilityHint={command.subtitle ?? String(t(`sections.${command.category}`))}
     >
       <AppIcon
         name={iconName}

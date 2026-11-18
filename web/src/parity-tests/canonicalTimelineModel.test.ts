@@ -37,6 +37,38 @@ describe("canonical timeline model", () => {
     expect(resolveAbsoluteTimelineRange(null, starts[1]!, 5000, 9500)).toEqual({ startMs: 4500, endMs: 9500 });
   });
 
+  it("overlaps every preset in the canonical grammar, not just the legacy four (GAP-EDIT-01)", () => {
+    // zoom was invisible to the old web table — native/export overlap it by 300ms.
+    const zoomPages = [{ durationMs: 5000, transitionId: "zoom" }, { durationMs: 5000 }];
+    expect(computeTimelinePageStarts(zoomPages)).toEqual([0, 4700]);
+    const rockPages = [{ durationMs: 5000, transitionId: "rock" }, { durationMs: 5000 }];
+    expect(computeTimelinePageStarts(rockPages)).toEqual([0, 4300]);
+  });
+
+  it("clamps authored overrides into preset bounds exactly like the native resolver", () => {
+    const pages = [
+      { durationMs: 5000, transitionId: "fade", transitionDurationMs: 50 },
+      { durationMs: 5000 },
+    ];
+    expect(computeTimelinePageStarts(pages)).toEqual([0, 4880]);
+  });
+
+  it("degrades edge-touching windows to a cut, matching the xfade chain rule", () => {
+    const pages = [
+      { durationMs: 1000, transitionId: "rock", transitionDurationMs: 1500 },
+      { durationMs: 1000 },
+    ];
+    expect(computeTimelinePageStarts(pages)).toEqual([0, 1000]);
+  });
+
+  it("unknown transition ids consume no timeline (plain concat, never a fake)", () => {
+    const pages = [
+      { durationMs: 5000, transitionId: "not-a-transition" },
+      { durationMs: 5000 },
+    ];
+    expect(computeTimelinePageStarts(pages)).toEqual([0, 5000]);
+  });
+
   it("normalizes malformed absolute layer ranges against the sequence bounds", () => {
     expect(resolveAbsoluteTimelineRange({ startMs: 9000, endMs: 100 }, 5000, 5000, 10_000)).toEqual({ startMs: 9000, endMs: 9200 });
   });

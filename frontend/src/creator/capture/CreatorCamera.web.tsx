@@ -9,6 +9,7 @@ import { Control, EditorCanvas, Radius, Space } from '../../theme/designTokens';
 import { IconSize } from '../../theme/iconTokens';
 import { TypographyV2 } from '../../theme/typography.v2';
 import { useAppTheme } from '../../theme/ThemeContext';
+import { useAppTranslation } from '../../i18n/useAppTranslation';
 import type { CaptureViewport } from './CaptureViewport';
 
 export interface CreatorCameraProps {
@@ -48,6 +49,7 @@ export default function CreatorCameraWeb({
   onViewportChange,
 }: CreatorCameraProps) {
   const { colors } = useAppTheme();
+  const { t } = useAppTranslation('creator');
   const insets = useSafeAreaInsets();
 
   useEffect(() => {
@@ -55,10 +57,10 @@ export default function CreatorCameraWeb({
     return () => onViewportChange?.(null);
   }, [onViewportChange]);
 
-  const noun = mode === 'look' ? 'look'
-    : mode === 'poster' ? 'poster'
-    : mode === 'moodboard' ? 'moodboard'
-    : 'search';
+  const noun = mode === 'look' ? t('camera.nounLook')
+    : mode === 'poster' ? t('camera.nounPoster')
+    : mode === 'moodboard' ? t('camera.nounMoodboard')
+    : t('camera.nounSearch');
 
   return (
     <View style={[styles.root, { backgroundColor: EditorCanvas }]}>
@@ -69,26 +71,26 @@ export default function CreatorCameraWeb({
           color="textInverse"
           containerVariant="blur"
           onPress={onClose}
-          accessibilityLabel="Close creator"
-          accessibilityHint="Exits the creator"
+          accessibilityLabel={t('capture.webCloseA11y')}
+          accessibilityHint={t('capture.webCloseHint')}
         />
         {renderTopRightAccessory ? renderTopRightAccessory() : <View style={styles.balance} />}
       </View>
 
       <View style={styles.content}>
         <AppIcon name="images" size={IconSize.display} color="textInverse" opticalCenter accessible={false} />
-        <Text style={[styles.title, { color: colors.textInverse }]}>Start with your media</Text>
-        <Text style={[styles.body, { color: colors.scrimTextSecondary }]}>Choose photos or videos from this device to create your {noun}. Camera capture is available in the mobile app.</Text>
+        <Text style={[styles.title, { color: colors.textInverse }]}>{t('capture.webTitle')}</Text>
+        <Text style={[styles.body, { color: colors.scrimTextSecondary }]}>{t('capture.webBody', { noun })}</Text>
         <AnimatedPressable
           style={[styles.primaryAction, { backgroundColor: colors.textInverse }]}
           onPress={onGallery}
           onLongPress={onGalleryLongPress}
           hapticFeedback="light"
           accessibilityRole="button"
-          accessibilityLabel="Choose photos or videos"
-          accessibilityHint={`Opens the system picker for your ${noun}`}
+          accessibilityLabel={t('capture.webChooseA11y')}
+          accessibilityHint={t('capture.webChooseHint', { noun })}
         >
-          <Text style={[styles.primaryActionLabel, { color: colors.textPrimary }]}>Choose media</Text>
+          <Text style={[styles.primaryActionLabel, { color: colors.textPrimary }]}>{t('capture.webChooseLabel')}</Text>
         </AnimatedPressable>
       </View>
 

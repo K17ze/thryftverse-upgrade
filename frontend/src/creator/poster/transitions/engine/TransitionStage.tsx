@@ -61,7 +61,7 @@ import {
   type TransitionNodeSpec,
   type TransitionOverlaySpec,
   type TransitionParticle,
-} from './transitionGraph';
+} from '../../../../../modules/thryft-media-export/src/transitionGraph';
 import {
   canSnapshotWindows,
   transitionNodeTransforms,

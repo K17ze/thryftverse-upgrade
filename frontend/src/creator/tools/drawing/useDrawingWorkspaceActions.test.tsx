@@ -2,7 +2,7 @@ import React from 'react';
 import TestRenderer, { act } from 'react-test-renderer';
 import { describe, expect, it, vi } from 'vitest';
 import { useDrawingWorkspaceActions } from './useDrawingWorkspaceActions';
-import type { Stroke } from './DrawingTypes';
+import type { Stroke } from '../../core/projectStore/composition/drawingTypes';
 
 const back = vi.hoisted(() => ({ listener: null as (() => boolean) | null, remove: vi.fn() }));
 vi.mock('react-native', () => ({

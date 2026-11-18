@@ -7,8 +7,9 @@ import {
   FontFamily,
   Control } from '../../theme/designTokens';
 import { TypographyV2 } from '../../theme/typography.v2';
-import type { ExtractionRunDTO, ExtractionOutcome } from '../../services/catalogImportApi';
+import type { ExtractionRunDTO } from '../../services/catalogImportApi';
 import { AppIcon } from '../../components/common/AppIcon';
+import { AppInlineBanner } from '../ui/AppInlineBanner';
 
 interface Props {
   run: ExtractionRunDTO | null;
@@ -34,7 +35,35 @@ interface Props {
  * - No gradient hero, no magic wand icon, no decorative chrome.
  * - One line of text, one action. Flat canvas, hairline separator.
  * - Honest outcomes: unavailable/empty states never claim success.
+ *
+ * GAP-CMP-04 split: the terminal-outcome rows are status banners and render
+ * through the shared AppInlineBanner ('ruled' placement — the flat hairline
+ * status-row grammar this file defined). The idle trigger and the running
+ * progress row are controls, not status banners — they keep their local row
+ * by documented exemption, because a trigger is pressed and a spinner is not
+ * a severity.
  */
+
+// Terminal outcomes mapped onto the closed severity family. The outcome glyph
+// stays subject-specific — a bag when there is no model, a broken-image mark
+// when there is no photo, a help mark when the result is unknown — which is
+// exactly what this file drew before. Colours now come from the primitive's
+// severity table instead of per-row literals.
+const OUTCOME_PRESENTATION: Record<string, {
+  severity: 'info' | 'warning';
+  glyph: string;
+  message: string;
+}> = {
+  unavailable_no_model: { severity: 'info', glyph: 'bag-handle-outline', message: 'Extraction unavailable — fill fields manually' },
+  source_missing: { severity: 'info', glyph: 'image-outline', message: 'No photo to extract from' },
+  failed: { severity: 'warning', glyph: 'alert-circle', message: 'Extraction failed — fill fields manually' },
+  outcome_unknown: { severity: 'warning', glyph: 'help-circle-outline', message: 'Extraction result unclear — check and fill manually' },
+  cancelled: { severity: 'info', glyph: 'close-circle-outline', message: 'Extraction cancelled — fill fields manually' },
+  ineligible: { severity: 'info', glyph: 'ban-outline', message: 'This item can’t be extracted — fill manually' },
+};
+
+const EMPTY_RESULT_PRESENTATION = { severity: 'info', glyph: 'search-outline', message: 'No fields detected — fill manually' } as const;
+
 export function ExtractionStatusBanner({
   run,
   loading,
@@ -47,7 +76,7 @@ export function ExtractionStatusBanner({
   // ── Loading: no banner ──
   if (loading) return null;
 
-  // ── Running: compact progress ──
+  // ── Running: compact progress ── (control row, stays local — see header)
   if (isRunning || triggering) {
     return (
       <View style={styles.row}>
@@ -57,7 +86,7 @@ export function ExtractionStatusBanner({
     );
   }
 
-  // ── No run yet: show the trigger action ──
+  // ── No run yet: show the trigger action ── (control row, stays local)
   if (!run) {
     return (
       <View style={styles.row}>
@@ -78,71 +107,34 @@ export function ExtractionStatusBanner({
   // ── Terminal states ──
   const outcome = run.outcome;
 
-  if (outcome === 'unavailable_no_model') {
+  // ── Partial or succeeded: with candidates the field list owns the result,
+  // so this surface draws nothing; with no candidates, say so quietly. ──
+  if (outcome === 'partial' || outcome === 'succeeded') {
+    if (!run.isEmpty) return null;
     return (
-      <View style={styles.row}>
-        <AppIcon name="bag-handle-outline" size={Control.iconCompact} color="textMuted" accessible={false} />
-        <Text style={styles.statusText}>Extraction unavailable — fill fields manually</Text>
-      </View>
+      <AppInlineBanner
+        placement="ruled"
+        severity={EMPTY_RESULT_PRESENTATION.severity}
+        icon={EMPTY_RESULT_PRESENTATION.glyph}
+        message={EMPTY_RESULT_PRESENTATION.message}
+      />
     );
   }
 
-  if (outcome === 'source_missing') {
+  const presentation = outcome ? OUTCOME_PRESENTATION[outcome] : undefined;
+  if (presentation) {
     return (
-      <View style={styles.row}>
-        <AppIcon name="image-outline" size={Control.iconCompact} color="textMuted" accessible={false} />
-        <Text style={styles.statusText}>No photo to extract from</Text>
-      </View>
+      <AppInlineBanner
+        placement="ruled"
+        severity={presentation.severity}
+        icon={presentation.glyph}
+        message={presentation.message}
+      />
     );
   }
 
-  if (outcome === 'failed') {
-    return (
-      <View style={styles.row}>
-        <AppIcon name="alert-circle" size={Control.iconCompact} color="warningText" accessible={false} />
-        <Text style={styles.statusText}>Extraction failed — fill fields manually</Text>
-      </View>
-    );
-  }
-
-  if (outcome === 'outcome_unknown') {
-    return (
-      <View style={styles.row}>
-        <AppIcon name="help-circle-outline" size={Control.iconCompact} color="warningText" accessible={false} />
-        <Text style={styles.statusText}>Extraction result unclear — check and fill manually</Text>
-      </View>
-    );
-  }
-
-  if (outcome === 'cancelled') {
-    return (
-      <View style={styles.row}>
-        <AppIcon name="close-circle-outline" size={Control.iconCompact} color="textMuted" accessible={false} />
-        <Text style={styles.statusText}>Extraction cancelled — fill fields manually</Text>
-      </View>
-    );
-  }
-
-  if (outcome === 'ineligible') {
-    return (
-      <View style={styles.row}>
-        <AppIcon name="ban-outline" size={Control.iconCompact} color="textMuted" accessible={false} />
-        <Text style={styles.statusText}>This item can’t be extracted — fill manually</Text>
-      </View>
-    );
-  }
-
-  // ── Partial or succeeded with no candidates ──
-  if (run.isEmpty && (outcome === 'partial' || outcome === 'succeeded')) {
-    return (
-      <View style={styles.row}>
-        <AppIcon name="search-outline" size={Control.iconCompact} color="textMuted" accessible={false} />
-        <Text style={styles.statusText}>No fields detected — fill manually</Text>
-      </View>
-    );
-  }
-
-  // ── Populated: candidates are shown inline, no banner needed ──
+  // The run stated no outcome this surface is allowed to name — nothing to
+  // draw (fail-closed, AGENTS.md §11).
   return null;
 }
 

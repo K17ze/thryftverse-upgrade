@@ -184,7 +184,7 @@ export function CoOwnFirstTradeGuide({
                   <Text style={[styles.recapTitle, { color: colors.textPrimary }]}>Quick recap</Text>
                   {GUIDE_STEPS.filter((s) => s.keyTakeaway).map((s, i) => (
                     <View key={i} style={styles.recapRow}>
-                      <AppIcon name="shieldCheck" size={IconSize.xs} color="brand" decorative />
+                      <AppIcon name="protection" variant="filled" size={IconSize.sm} color="brand" decorative />
                       <Text style={[styles.recapItem, { color: colors.textSecondary }]}>
                         {s.keyTakeaway}
                       </Text>

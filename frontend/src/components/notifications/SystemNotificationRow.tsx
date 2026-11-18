@@ -75,7 +75,7 @@ export function resolveSystemVisual(eventType: NotificationEventV2['eventType'],
       return { icon: 'send-outline', accentKey: 'successText', statusLabel: label('publicationSuccess') };
     case 'scheduled_publication_blocked':
       // Held back by a gate (rules/moderation) — the raised hand.
-      return { icon: 'hand-left-outline', accentKey: 'warningText', statusLabel: label('publicationBlocked') };
+      return { icon: 'ban-outline', accentKey: 'warningText', statusLabel: label('publicationBlocked') };
     case 'scheduled_publication_failed':
       return { icon: 'close-circle-outline', accentKey: 'dangerText', statusLabel: label('publicationFailed') };
     case 'support.operator_reply':
@@ -94,8 +94,8 @@ export function resolveSystemVisual(eventType: NotificationEventV2['eventType'],
       // Platform-level service broadcast — the megaphone.
       return { icon: 'megaphone-outline', accentKey: 'warningText', statusLabel: label('opsAlert') };
     case 'safety_outcome':
-      // Trust & Safety reached a decision — the shield seal.
-      return { icon: 'shield-outline', accentKey: 'brand', statusLabel: label('safetyOutcome') };
+      // Trust & Safety reached a decision — the house protection mark.
+      return { icon: 'protection', accentKey: 'brand', statusLabel: label('safetyOutcome') };
     case 'listing_scheduled_activated':
       // The scheduled listing launched — the play disc, completing the
       // held=pause / blocked=stop / activated=play state trio this family

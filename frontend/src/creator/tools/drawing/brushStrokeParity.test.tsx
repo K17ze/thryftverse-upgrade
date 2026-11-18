@@ -28,9 +28,9 @@ vi.mock('@shopify/react-native-skia', () => ({
     Color: (c: string) => c,
   },
 }));
-vi.mock('./EmojiStroke', () => ({ EmojiStroke: () => null }));
-import { brushStrokeElements } from './drawingSkia';
-import { StrokePath, LiveStrokePath } from './drawingSkia';
+vi.mock('../../core/drawing/EmojiStroke', () => ({ EmojiStroke: () => null }));
+import { brushStrokeElements } from '../../core/drawing/drawingSkia';
+import { StrokePath, LiveStrokePath } from '../../core/drawing/drawingSkia';
 
 type Node = { type: unknown; props: Record<string, unknown>; key: string | null };
 function shape(node: unknown): unknown {

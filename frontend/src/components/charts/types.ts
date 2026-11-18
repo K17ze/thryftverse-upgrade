@@ -40,6 +40,22 @@ export interface ChartTheme {
 }
 
 // ============================================================================
+// CHART TYPE
+// ============================================================================
+
+/**
+ * The chart-type vocabulary a chart surface can render and a chart-type switcher
+ * can select.
+ *
+ * This lives with the chart layer because it is the chart layer's own vocabulary:
+ * the renderer, the switcher labels and the switcher marks (`chartTypeGlyphs.tsx`)
+ * all speak it. A feature that shows a chart is allowed to re-export it under its
+ * own name for its own consumers; defining it there is how a second chart surface
+ * ends up with a slightly different set of chart types.
+ */
+export type ChartType = 'line' | 'candle' | 'area';
+
+// ============================================================================
 // DATA TYPES
 // ============================================================================
 

@@ -6,10 +6,12 @@
  * Extracted from MediaPicker.tsx (pure move — no behavior change).
  */
 import React from 'react';
-import { Pressable, type ImageStyle } from 'react-native';
+import { type ImageStyle } from 'react-native';
 import { Image } from 'expo-image';
 import { createStyles } from './pickerShared';
+import { useAppTranslation } from '../../../i18n/useAppTranslation';
 import type { MediaAsset } from './mediaPickerTypes';
+import { AnimatedPressable } from '../../../components/AnimatedPressable';
 
 export function MediaPickerPreview({
   asset,
@@ -19,12 +21,13 @@ export function MediaPickerPreview({
   onDismiss: () => void;
   styles: ReturnType<typeof createStyles>;
 }) {
+  const { t } = useAppTranslation('creator');
   return (
-    <Pressable
+    <AnimatedPressable
       style={styles.previewOverlay}
       onPress={onDismiss}
-      accessibilityLabel="Preview, tap to dismiss"
-      accessibilityHint="Closes the preview"
+      accessibilityLabel={t('stickers.media.previewA11y')}
+      accessibilityHint={t('stickers.media.previewHint')}
       accessibilityRole="button"
     >
       <Image
@@ -32,6 +35,6 @@ export function MediaPickerPreview({
         style={styles.previewImage as ImageStyle}
         contentFit="contain"
       />
-    </Pressable>
+    </AnimatedPressable>
   );
 }

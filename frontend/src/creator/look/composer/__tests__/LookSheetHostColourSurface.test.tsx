@@ -15,7 +15,7 @@ vi.mock('../../../surfaces/AccessibilityZOrderSheet', () => ({ AccessibilityZOrd
 vi.mock('../../../surfaces/AccessibilityTransformSheet', () => ({ AccessibilityTransformSheet: () => null }));
 vi.mock('../../../surfaces/CreatorTemplateBrowser', () => ({ CreatorTemplateBrowser: () => null }));
 vi.mock('../../../surfaces/CreatorCropSheet', () => ({ CreatorCropSheet: () => null }));
-vi.mock('../../../surfaces/CreatorCutoutSheet', () => ({ CreatorCutoutSheet: () => null }));
+vi.mock('../../CreatorCutoutSheet', () => ({ CreatorCutoutSheet: () => null }));
 vi.mock('../../../surfaces/CutoutPreviewSheet', () => ({ CutoutPreviewSheet: () => null }));
 vi.mock('../../../surfaces/CreatorAssetPicker', () => ({ CreatorAssetPicker: () => null }));
 vi.mock('../../../../components/ConfirmationSheet', () => ({ ConfirmationSheet: () => null }));
@@ -48,12 +48,14 @@ vi.mock('../../../../theme/ThemeContext', () => ({
 vi.mock('../../../color', () => ({
   CreatorColorPicker: (props: Record<string, unknown>) => React.createElement('CreatorColorPicker', props),
   toHexString: vi.fn(() => '#FFFFFF'),
-  fromHexString: vi.fn(() => ({ space: 'srgb', r: 1, g: 1, b: 1, a: 1 })),
+}));
+
+vi.mock('../../../../components/AnimatedPressable', () => ({
+  AnimatedPressable: ({ children, ...props }: { children?: React.ReactNode; [key: string]: unknown }) =>
+    React.createElement('AnimatedPressable', props, children),
 }));
 
 vi.mock('../../../shared/CreatorAnimations', () => ({
-  PressScale: ({ children, ...props }: { children?: React.ReactNode; [key: string]: unknown }) =>
-    React.createElement('PressScale', props, children),
   SheetContainer: ({ children, onClose, ...props }: { children?: React.ReactNode; onClose: () => void; [key: string]: unknown }) =>
     React.createElement(
       'SheetSurface',
@@ -129,6 +131,7 @@ function hostProps(showTextColorPicker: boolean, setShowTextColorPicker: (show: 
     selectedLayerId: textLayer.id,
     selectedLayer: textLayer,
     updateLayer: vi.fn(),
+    updateLayerLive: vi.fn(),
     page: {} as never,
     reorderLayer: vi.fn(),
     cropTarget: null,

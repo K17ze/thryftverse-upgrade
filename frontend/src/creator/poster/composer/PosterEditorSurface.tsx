@@ -16,9 +16,9 @@ import type { useAnimatedStyle } from 'react-native-reanimated';
 import type { ThemeColors } from '../../../theme/ThemeContext';
 import type { RootStackParamList } from '../../../navigation/types';
 import type { CreatorPage } from '../../core/projectStore/composition';
-import type { CreatorContextValue } from '../../studio/CreatorContext';
+import type { CreatorContextValue } from '../../core/session/CreatorContext';
 import type { useHaptic } from '../../../hooks/useHaptic';
-import { FrameTray } from '../../studio/FrameTray';
+import { FrameTray } from '../FrameTray';
 import { BOTTOM_CHROME_HEIGHT } from '../../shared/safeZone';
 import { PerformanceOverlay } from '../../core/performance/PerformanceOverlay';
 import { createStyles } from '../PosterComposerStyles';
@@ -102,6 +102,7 @@ export interface PosterEditorSurfaceProps {
   zoom: PosterTimelineZoom;
   effects: ReturnType<typeof usePosterEffects>;
   toolActions: PosterToolActions;
+  onInlineEditBlocked: () => void;
   sheetOps: PosterLayerSheetOps;
   toolRail: PosterToolRail;
 }
@@ -140,6 +141,7 @@ export function PosterEditorSurface({
   zoom,
   effects,
   toolActions,
+  onInlineEditBlocked,
   sheetOps,
   toolRail,
 }: PosterEditorSurfaceProps) {
@@ -262,6 +264,7 @@ export function PosterEditorSurface({
         route={route}
         retryDraftLoad={retryDraftLoad}
         showSafeZone={ui.showSafeZone}
+        isExportingDraft={toolRail.isExportingDraft}
       />
 
       {/* ── Performance overlay (dev-only) ── */}
@@ -320,7 +323,7 @@ export function PosterEditorSurface({
           there are multiple frames. Tapping a segment switches frames;
           long-press opens frame options. The frame-tray toggle and add-
           frame control sit at the end of the row. */}
-      {hasMultipleFrames && !selectedLayer && (
+      {hasMultipleFrames && (!selectedLayer || !!ui.editingTextLayerId) && (
         <PosterPageSegments
           styles={styles}
           colors={colors}
@@ -332,6 +335,7 @@ export function PosterEditorSurface({
           setPageMenuIndex={ui.setPageMenuIndex}
           pageCount={pageCount}
           handleAddFrame={toolActions.handleAddFrame}
+          navigationDisabled={!!ui.editingTextLayerId}
         />
       )}
 
@@ -376,14 +380,19 @@ export function PosterEditorSurface({
           setSelectedClipId={ui.setSelectedClipId}
           setSelectedOverlayId={ui.setSelectedOverlayId}
           activePageIndex={activePageIndex}
-          setActivePageIndex={setActivePageIndex}
+          setActivePageIndex={ui.editingTextLayerId ? (() => {}) : setActivePageIndex}
           handleTimelineTransitionTap={timeline.handleTimelineTransitionTap}
           hasAudioContent={media.hasAudioContent}
           audioUri={media.audioUri}
+          beatMarkers={timeline.beatMarkers}
+          autoCutBeatCount={timeline.autoCutBeatCount}
+          onAutoCutBeats={timeline.handleAutoCutBeats}
           haptic={haptic}
           openSheet={ui.openSheet}
           selectLayer={selectLayer}
           toggleClipLock={timeline.toggleClipLock}
+          inlineTextEditing={!!ui.editingTextLayerId}
+          onInlineEditBlocked={onInlineEditBlocked}
         />
       )}
 
@@ -397,25 +406,7 @@ export function PosterEditorSurface({
         />
       )}
 
-      {/* ── Bottom tool rail — ContextToolRail (context-sensitive) ── */}
-      {/* The ContextToolRail is the single bottom surface for both default
-          and selection states. It adapts its visible tool set based on the
-          active ToolContext (editor mode + selection state). Up to 4
-          primary actions are always visible; additional tools (including
-          Edit Clip for video, z-order, duplicate, delete, opacity) are
-          revealed under the trailing "More" button. The legacy context
-          toolbar was removed — it duplicated tools already in the rail
-          and competed with the canvas per the surface budget constraint. */}
-      {/* Replaces the static tool dock. The rail adapts its visible tool set
-          based on the active ToolContext (editor mode + selection state).
-          Up to 4 primary actions are always visible; additional tools are
-          revealed under the trailing "More" button.
-          Frame count indicator sits at the start when multiple frames. */}
-      {/* ── Bottom tool rail — only when bottomSurface === 'tools' ── */}
-      {/* The tool rail is the default bottom surface. When the timeline or
-          effects sheet is active, the tool rail is unmounted — one bottom
-          surface at a time per the spec. The timeline has its own Done
-          button to return here; the effects sheet has its own Done button. */}
+      {/* The rail owns the bottom edge while editing tools are active. */}
       {ui.bottomSurface === 'tools' && (
         <PosterToolRailDock
           styles={styles}
@@ -425,6 +416,7 @@ export function PosterEditorSurface({
           isManipulating={ui.isManipulating}
           hasMultipleFrames={hasMultipleFrames}
           selectedLayer={selectedLayer}
+          showShareShortcut={!!selectedLayer || ui.multiSelectMode}
           activePageIndex={activePageIndex}
           pageCount={pageCount}
           activeToolContext={toolRail.activeToolContext}
@@ -439,11 +431,11 @@ export function PosterEditorSurface({
           reorder/duplicate/delete. It opens from the overflow menu or
           long-press on page dots, not as a persistent navigation aid.
           Page dots at the top are the persistent position indicator. */}
-      {hasMultipleFrames && ui.showFrameTray && (
+      {hasMultipleFrames && ui.showFrameTray && !ui.editingTextLayerId && (
         <FrameTray
           pages={document.pages}
           activePageIndex={activePageIndex}
-          onSelectPage={(i) => { selectLayer(null); setActivePageIndex(i); }}
+          onSelectPage={(i) => goToPage(i)}
           onLongPressPage={(i) => ui.setPageMenuIndex(i)}
           onAddPage={toolActions.handleAddFrame}
           onCollapse={() => { ui.setShowFrameTray(false); ui.setVideoInfoFrameIndex(null); }}
@@ -477,6 +469,8 @@ export function PosterEditorSurface({
           openSheet={ui.openSheet}
           overflowSections={toolRail.overflowSections}
           overflowDestructive={toolRail.overflowDestructive}
+          exportQuality={toolRail.canExportDraft ? toolRail.exportQuality : null}
+          onExportQualityChange={toolRail.setExportQuality}
         />
       )}
 
@@ -540,10 +534,10 @@ export function PosterEditorSurface({
         pageCount={pageCount}
         setPageMenuIndex={ui.setPageMenuIndex}
         updatePageDuration={updatePageDuration}
-        duplicatePage={duplicatePage}
-        removePage={removePage}
-        reorderPages={reorderPages}
-        setActivePageIndex={setActivePageIndex}
+        duplicatePage={ui.editingTextLayerId ? (() => {}) : duplicatePage}
+        removePage={ui.editingTextLayerId ? (() => {}) : removePage}
+        reorderPages={ui.editingTextLayerId ? (() => {}) : reorderPages}
+        setActivePageIndex={ui.editingTextLayerId ? (() => {}) : setActivePageIndex}
         showEffectsSheet={ui.bottomSurface === 'effects'}
         selectedMediaLayer={effects.selectedMediaLayer}
         effectsSourceUri={effects.effectsSourceUri}
@@ -555,12 +549,17 @@ export function PosterEditorSurface({
         handleEffectAdjustChange={effects.handleEffectAdjustChange}
         handleEffectAdjustCommit={effects.handleEffectAdjustCommit}
         handleEffectReset={effects.handleEffectReset}
+        currentToneChannels={effects.currentToneChannels}
+        handleToneChannelsPreview={effects.handleToneChannelsPreview}
+        handleToneChannelsCommit={effects.handleToneChannelsCommit}
         filterAmount={effects.filterAmount}
         handleEffectIntensityChange={effects.handleEffectIntensityChange}
         handleEffectIntensityCommit={effects.handleEffectIntensityCommit}
         activeAIEffectId={effects.activeAIEffectId}
         handleAIEffectApply={effects.handleAIEffectApply}
         handleAIEffectRemove={effects.handleAIEffectRemove}
+        canApplyEffectsToAll={effects.canApplyEffectsToAll}
+        handleApplyEffectsToAll={effects.handleApplyEffectsToAll}
         setBottomSurface={ui.setBottomSurface}
         confirmSheet={topBar.confirmSheet}
         setConfirmSheet={topBar.setConfirmSheet}

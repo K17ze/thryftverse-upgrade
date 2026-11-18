@@ -41,6 +41,7 @@ import {
   getSuggestedBid,
   shouldCloseSheetDueToLifecycle,
   isSheetStateStale,
+  transactionErrorText,
   type BidSheetStage,
   type TransactionError } from '../../utils/transactionSheetLogic';
 import { parseApiError } from '../../lib/apiClient';
@@ -208,10 +209,10 @@ export function BidSheet({
       setError({
         kind: auction.effectiveState === 'cancelled' ? 'auction_cancelled' : 'auction_ended',
         message: auction.effectiveState === 'cancelled'
-          ? 'This auction has been cancelled.'
+          ? t('bidSheet.errors.auctionCancelled')
           : auction.effectiveState === 'settled'
-            ? 'This auction has been settled.'
-            : 'This auction has ended. Bidding is no longer available.',
+            ? t('bidSheet.errors.auctionSettled')
+            : t('bidSheet.errors.auctionEnded'),
         canRetry: false,
         transactionPossible: false,
         isAmbiguous: false });
@@ -265,7 +266,7 @@ export function BidSheet({
         gbp: null,
         error: {
           kind: 'invalid_amount',
-          message: 'Enter a maximum bid.',
+          message: t('bidSheet.errors.enterMaxBid'),
           canRetry: true,
           transactionPossible: true,
           isAmbiguous: false } };
@@ -276,7 +277,7 @@ export function BidSheet({
         gbp: null,
         error: {
           kind: 'invalid_amount',
-          message: 'Couldn\'t convert maximum bid to this currency.',
+          message: t('bidSheet.errors.convertMaxBid'),
           canRetry: true,
           transactionPossible: true,
           isAmbiguous: false } };
@@ -286,7 +287,7 @@ export function BidSheet({
         gbp: null,
         error: {
           kind: 'invalid_amount',
-          message: 'Maximum bid must be at least your bid amount.',
+          message: t('bidSheet.errors.maxBidBelowBid'),
           canRetry: true,
           transactionPossible: true,
           isAmbiguous: false } };
@@ -296,7 +297,7 @@ export function BidSheet({
         gbp: null,
         error: {
           kind: 'below_minimum',
-          message: 'Maximum bid is below the minimum to lead.',
+          message: t('bidSheet.errors.maxBidBelowMin'),
           canRetry: true,
           transactionPossible: true,
           isAmbiguous: false } };
@@ -316,7 +317,7 @@ export function BidSheet({
       if (!snapshot) {
         setError({
           kind: 'network_failure',
-          message: 'Unable to verify current auction state. Check your connection and try again.',
+          message: t('bidSheet.errors.verifyState'),
           canRetry: true,
           transactionPossible: true,
           isAmbiguous: true });
@@ -368,7 +369,7 @@ export function BidSheet({
       if (!snapshot) {
         setError({
           kind: 'network_failure',
-          message: 'Unable to verify current auction state. Check your connection and try again.',
+          message: t('bidSheet.errors.verifyState'),
           canRetry: true,
           transactionPossible: true,
           isAmbiguous: true });
@@ -435,10 +436,10 @@ export function BidSheet({
       // (selection → light tap), never on entry/review/submitting.
       HapticPatterns.bidPlaced();
     } catch (err) {
-      const parsed = parseApiError(err, 'Unable to place bid');
+      const parsed = parseApiError(err, t('bidSheet.errors.placeBidFallback'));
       const txError = mapApiErrorToTransactionError(
         err,
-        'Unable to place bid',
+        t('bidSheet.errors.placeBidFallback'),
         parsed.code,
         parsed.status,
         parsed.message,
@@ -566,7 +567,7 @@ export function BidSheet({
             />
           ) : (
             <View style={styles.itemThumbPlaceholder}>
-              <AppIcon name="image-outline" size={IconSize.md} color={themed.textMuted} />
+              <AppIcon name="image-outline" size={IconSize.md} color={themed.textMuted} decorative />
             </View>
           )}
           <View style={styles.itemHeaderText}>
@@ -585,15 +586,15 @@ export function BidSheet({
             {/* Current bid + minimum to lead — context before input */}
             <View style={styles.bidContextStack}>
               <View style={styles.bidContextRow}>
-                <Text style={styles.bidContextLabel}>Current bid</Text>
+                <Text style={styles.bidContextLabel}>{t('bidSheet.context.currentBid')}</Text>
                 <Text style={styles.bidContextValue}>{formatFromFiat(auction.currentBidGbp, 'GBP')}</Text>
               </View>
               <View style={styles.bidContextRow}>
-                <Text style={styles.bidContextLabel}>Minimum to lead</Text>
+                <Text style={styles.bidContextLabel}>{t('bidSheet.context.minToLead')}</Text>
                 <Text style={styles.bidContextValue}>{formatFromFiat(currentMinimum, 'GBP')}</Text>
               </View>
               <View style={styles.bidContextRow}>
-                <Text style={styles.bidContextLabel}>Time remaining</Text>
+                <Text style={styles.bidContextLabel}>{t('bidSheet.context.timeRemaining')}</Text>
                 <Text style={[styles.bidContextValueSecondary, auction.effectiveState === 'live' && { color: themed.danger }]}>
                   {auction.countdownText}
                 </Text>
@@ -615,7 +616,7 @@ export function BidSheet({
               </View>
             )}
 
-            <Text style={styles.entryHeading}>PLACE YOUR BID</Text>
+            <Text style={styles.entryHeading}>{t('bidSheet.entry.heading')}</Text>
 
             {/* Large amount input — dominates the sheet */}
             <View style={styles.amountContainer}>
@@ -625,8 +626,8 @@ export function BidSheet({
                 onChangeText={handleInputChange}
                 keyboardType="decimal-pad"
                 placeholder="0.00"
-                accessibilityLabel="Bid amount"
-                accessibilityHint={`Enter your bid in ${currencyCode}`}
+                accessibilityLabel={t('bidSheet.a11y.bidAmount')}
+                accessibilityHint={t('bidSheet.a11y.bidAmountHint', { currency: currencyCode })}
                 containerStyle={styles.amountInput}
                 autoFocus
               />
@@ -652,7 +653,7 @@ export function BidSheet({
                     ]}
                     onPress={() => handleIncrementStep(stepGbp)}
                     disabled={isPreflighting || isSubmitting}
-                    accessibilityLabel={`Increase bid by ${stepLabel.replace('+', '')}`}
+                    accessibilityLabel={t('bidSheet.a11y.increaseBid', { amount: stepLabel.replace('+', '') })}
                     accessibilityRole="button"
                   >
                     <Text style={styles.incrementText}>{stepLabel}</Text>
@@ -663,7 +664,7 @@ export function BidSheet({
 
             {/* Proxy bidding toggle — restrained switch, no card chrome */}
             <View style={styles.proxyToggleRow}>
-              <Text style={styles.proxyToggleLabel}>Set maximum bid</Text>
+              <Text style={styles.proxyToggleLabel}>{t('bidSheet.entry.proxyLabel')}</Text>
               <Switch
                 value={proxyEnabled}
                 onValueChange={(v) => {
@@ -675,7 +676,7 @@ export function BidSheet({
                 disabled={isPreflighting || isSubmitting}
                 trackColor={{ false: themed.border, true: themed.brand }}
                 ios_backgroundColor={themed.border}
-                accessibilityLabel="Enable proxy bidding with a maximum bid"
+                accessibilityLabel={t('bidSheet.a11y.proxyToggle')}
                 accessibilityRole="switch"
               />
             </View>
@@ -690,8 +691,8 @@ export function BidSheet({
                     onChangeText={handleMaxBidChange}
                     keyboardType="decimal-pad"
                     placeholder="0.00"
-                    accessibilityLabel="Maximum bid amount"
-                    accessibilityHint={`Enter your maximum bid in ${currencyCode}`}
+                    accessibilityLabel={t('bidSheet.a11y.maxBidAmount')}
+                    accessibilityHint={t('bidSheet.a11y.maxBidAmountHint', { currency: currencyCode })}
                     containerStyle={styles.amountInput}
                   />
                 </View>
@@ -709,12 +710,13 @@ export function BidSheet({
               return (
                 <View style={[styles.confidenceRow, { backgroundColor: wouldLead ? themed.successSubtle : themed.dangerSubtle }]}>
                   <AppIcon
+                    decorative
                     name={wouldLead ? 'checkmark-circle-outline' : 'alert-circle-outline'}
                     size={IconSize.xs}
                     color={wouldLead ? themed.success : themed.danger}
                   />
                   <Text style={[styles.confidenceText, { color: wouldLead ? themed.success : themed.danger }]}>
-                    {wouldLead ? 'This bid would put you in the lead' : 'Below minimum to lead — increase your bid'}
+                    {wouldLead ? t('bidSheet.confidence.wouldLead') : t('bidSheet.confidence.belowMin')}
                   </Text>
                 </View>
               );
@@ -727,7 +729,7 @@ export function BidSheet({
                 accessibilityLiveRegion="polite"
               >
                 <AppIcon name="alert-circle-outline" size={IconSize.xs} color={themed.danger} accessible={false} />
-                <Text style={styles.errorText}>{error.message}</Text>
+                <Text style={styles.errorText}>{transactionErrorText(t, error)}</Text>
               </View>
             )}
 
@@ -738,18 +740,18 @@ export function BidSheet({
               variant="primary"
               size="md"
               align="center"
-              title={isPreflighting ? 'Checking...' : proxyEnabled ? 'Review proxy bid' : 'Review bid'}
+              title={isPreflighting ? t('bidSheet.actions.checking') : proxyEnabled ? t('bidSheet.actions.reviewProxy') : t('bidSheet.actions.review')}
               disabled={isPreflighting || isSubmitting}
-              accessibilityLabel="Review your bid"
+              accessibilityLabel={t('bidSheet.a11y.reviewBid')}
             />
             <Pressable
               style={styles.dismissLink}
               onPress={handleDismiss}
               hitSlop={HitSlop.around(IconSize.xs)}
               accessibilityRole="button"
-              accessibilityLabel="Cancel bid"
+              accessibilityLabel={t('bidSheet.a11y.cancelBid')}
             >
-              <Text style={styles.dismissLinkText}>Cancel</Text>
+              <Text style={styles.dismissLinkText}>{t('bidSheet.actions.cancel')}</Text>
             </Pressable>
           </View>
         )}
@@ -757,7 +759,7 @@ export function BidSheet({
         {/* ── Review stage — clean confirmation receipt ── */}
         {stage === 'review' && (
           <View style={styles.stageContent}>
-            <Text style={styles.reviewHeading}>CONFIRM YOUR BID</Text>
+            <Text style={styles.reviewHeading}>{t('bidSheet.review.heading')}</Text>
 
             {/* Dominant bid amount */}
             <View style={styles.reviewAmountBlock}>
@@ -775,21 +777,21 @@ export function BidSheet({
             {/* Receipt details */}
             <View style={styles.reviewReceipt}>
               <View style={styles.reviewReceiptRow}>
-                <Text style={styles.reviewReceiptLabel}>Current value</Text>
+                <Text style={styles.reviewReceiptLabel}>{t('bidSheet.review.currentValue')}</Text>
                 <Text style={styles.reviewReceiptValue}>{formatFromFiat(auction.currentBidGbp, 'GBP')}</Text>
               </View>
               <View style={styles.reviewReceiptRow}>
-                <Text style={styles.reviewReceiptLabel}>Minimum to lead</Text>
+                <Text style={styles.reviewReceiptLabel}>{t('bidSheet.context.minToLead')}</Text>
                 <Text style={styles.reviewReceiptValue}>{formatFromFiat(currentMinimum, 'GBP')}</Text>
               </View>
               {proxyEnabled && maxBidGbp != null && (
                 <View style={styles.reviewReceiptRow}>
-                  <Text style={styles.reviewReceiptLabel}>Maximum bid</Text>
+                  <Text style={styles.reviewReceiptLabel}>{t('bidSheet.review.maxBid')}</Text>
                   <Text style={styles.reviewReceiptValue}>{formatFromFiat(maxBidGbp, 'GBP')}</Text>
                 </View>
               )}
               <View style={styles.reviewReceiptRow}>
-                <Text style={styles.reviewReceiptLabel}>Time remaining</Text>
+                <Text style={styles.reviewReceiptLabel}>{t('bidSheet.context.timeRemaining')}</Text>
                 <Text style={styles.reviewReceiptValue}>{auction.countdownText}</Text>
               </View>
               {(auction.extensionState === 'may_extend' || auction.extensionState === 'extended') && (
@@ -803,7 +805,7 @@ export function BidSheet({
                 </View>
               )}
               <View style={styles.reviewReceiptRow}>
-                <Text style={styles.reviewReceiptLabel}>Seller</Text>
+                <Text style={styles.reviewReceiptLabel}>{t('bidSheet.review.seller')}</Text>
                 <Text style={styles.reviewReceiptValue}>{auction.sellerName}</Text>
               </View>
             </View>
@@ -814,21 +816,21 @@ export function BidSheet({
                 terms before committing to a near-irreversible action. */}
             <View style={styles.commitmentBlock}>
               <View style={styles.commitmentRow}>
-                <AppIcon name="information-circle-outline" size={IconSize.xs} color={themed.textSecondary} />
+                <AppIcon name="information-circle-outline" size={IconSize.xs} color={themed.textSecondary} decorative />
                 <Text style={styles.commitmentText}>
-                  Bids are binding once accepted.
+                  {t('bidSheet.commitment.binding')}
                 </Text>
               </View>
               <View style={styles.commitmentRow}>
-                <AppIcon name="time-outline" size={IconSize.xs} color={themed.textSecondary} />
+                <AppIcon name="time-outline" size={IconSize.xs} color={themed.textSecondary} decorative />
                 <Text style={styles.commitmentText}>
-                  If you win, payment is due promptly after the auction ends.
+                  {t('bidSheet.commitment.payment')}
                 </Text>
               </View>
               <View style={styles.commitmentRow}>
-                <AppIcon name="lock-closed-outline" size={IconSize.xs} color={themed.textSecondary} />
+                <AppIcon name="lock-closed-outline" size={IconSize.xs} color={themed.textSecondary} decorative />
                 <Text style={styles.commitmentText}>
-                  A bid can only be retracted for a genuine reason.
+                  {t('bidSheet.commitment.retraction')}
                 </Text>
               </View>
             </View>
@@ -840,7 +842,7 @@ export function BidSheet({
                 accessibilityLiveRegion="polite"
               >
                 <AppIcon name="alert-circle-outline" size={IconSize.xs} color={themed.danger} accessible={false} />
-                <Text style={styles.errorText}>{error.message}</Text>
+                <Text style={styles.errorText}>{transactionErrorText(t, error)}</Text>
               </View>
             )}
 
@@ -851,18 +853,18 @@ export function BidSheet({
               variant="primary"
               size="md"
               align="center"
-              title={isPreflighting ? 'Checking...' : proxyEnabled ? 'Place proxy bid' : 'Confirm bid'}
+              title={isPreflighting ? t('bidSheet.actions.checking') : proxyEnabled ? t('bidSheet.actions.placeProxy') : t('bidSheet.actions.confirm')}
               disabled={isPreflighting || isSubmitting}
-              accessibilityLabel="Confirm and submit your bid"
+              accessibilityLabel={t('bidSheet.a11y.confirmSubmit')}
             />
             <Pressable
               style={styles.dismissLink}
               onPress={handleEditFromReview}
               hitSlop={HitSlop.around(IconSize.xs)}
               accessibilityRole="button"
-              accessibilityLabel="Edit your bid"
+              accessibilityLabel={t('bidSheet.a11y.editBid')}
             >
-              <Text style={styles.dismissLinkText}>Edit bid</Text>
+              <Text style={styles.dismissLinkText}>{t('bidSheet.actions.editBid')}</Text>
             </Pressable>
           </View>
         )}
@@ -876,8 +878,8 @@ export function BidSheet({
           <View style={styles.centerStage}>
             <FlagshipState
               variant="loading"
-              title="Submitting your bid..."
-              subtitle="This may take a moment."
+              title={t('bidSheet.states.submitting.title')}
+              subtitle={t('bidSheet.states.submitting.subtitle')}
             />
           </View>
         )}
@@ -892,8 +894,8 @@ export function BidSheet({
           <View style={styles.centerStage}>
             <FlagshipState
               variant="loading"
-              title="Checking your bid..."
-              subtitle="We lost connection while placing your bid. We are checking whether it went through. Please do not place another bid."
+              title={t('bidSheet.states.checking.title')}
+              subtitle={t('bidSheet.states.checking.subtitle')}
             />
           </View>
         )}
@@ -902,11 +904,11 @@ export function BidSheet({
         {stage === 'success' && (
           <View style={styles.centerStage}>
             <View style={styles.successIcon}>
-              <AppIcon name="checkmark-circle" size={IconSize.display} color={themed.success} />
+              <AppIcon name="checkmark-circle" size={IconSize.display} color={themed.success} decorative />
             </View>
-            <Text style={styles.successTitle}>Bid placed</Text>
+            <Text style={styles.successTitle}>{t('bidSheet.success.title')}</Text>
             <Text style={styles.successDetail}>
-              Your bid of {formatFromFiat(gbpAmount ?? 0, 'GBP')} has been submitted
+              {t('bidSheet.success.detail', { amount: formatFromFiat(gbpAmount ?? 0, 'GBP') })}
             </Text>
             {/* Extended-bidding echo — rendered only when THIS bid's own
                 response (or the reconciled lookup replay) proves the
@@ -928,8 +930,8 @@ export function BidSheet({
               variant="primary"
               size="md"
               align="center"
-              title="Done"
-              accessibilityLabel="Close bid confirmation"
+              title={t('bidSheet.success.done')}
+              accessibilityLabel={t('bidSheet.a11y.closeConfirmation')}
             />
           </View>
         )}
@@ -938,13 +940,13 @@ export function BidSheet({
         {stage === 'recoverable_conflict' && error && error.kind === 'buy_now_review_required' && (
           <View style={styles.stageContent}>
             <View style={styles.conflictIconRow}>
-              <AppIcon name="information-circle-outline" size={IconSize.xl} color={themed.brand} />
+              <AppIcon name="information-circle-outline" size={IconSize.xl} color={themed.brand} decorative />
             </View>
-            <Text style={styles.conflictHeading}>Consider Buy Now</Text>
-            <Text style={styles.conflictExplanation}>{error.message}</Text>
+            <Text style={styles.conflictHeading}>{t('bidSheet.conflict.heading')}</Text>
+            <Text style={styles.conflictExplanation}>{transactionErrorText(t, error)}</Text>
             {error.buyNowPriceGbp && (
               <View style={styles.conflictPriceRow}>
-                <Meta style={styles.conflictPriceLabel}>Buy Now price</Meta>
+                <Meta style={styles.conflictPriceLabel}>{t('bidSheet.conflict.buyNowPrice')}</Meta>
                 <Text style={styles.conflictPriceValue}>
                   {formatFromFiat(error.buyNowPriceGbp, 'GBP')}
                 </Text>
@@ -958,8 +960,8 @@ export function BidSheet({
                 variant="secondary"
                 size="md"
                 align="center"
-                title="Edit bid"
-                accessibilityLabel="Edit your bid amount"
+                title={t('bidSheet.conflict.editBid')}
+                accessibilityLabel={t('bidSheet.a11y.editBidAmount')}
               />
               <AppButton
                 style={[styles.actionBtn, styles.primaryBtn]}
@@ -967,8 +969,8 @@ export function BidSheet({
                 variant="primary"
                 size="md"
                 align="center"
-                title="Review Buy Now"
-                accessibilityLabel="Review Buy Now to purchase this item immediately"
+                title={t('bidSheet.conflict.reviewBuyNow')}
+                accessibilityLabel={t('bidSheet.a11y.reviewBuyNow')}
               />
             </View>
           </View>
@@ -978,9 +980,9 @@ export function BidSheet({
         {stage === 'error' && error && (
           <View style={styles.stageContent}>
             <View style={styles.errorIconSmall}>
-              <AppIcon name="alert-circle-outline" size={IconSize.lg} color={themed.danger} />
+              <AppIcon name="alert-circle-outline" size={IconSize.lg} color={themed.danger} decorative />
             </View>
-            <Text style={styles.errorTitle}>{error.message}</Text>
+            <Text style={styles.errorTitle}>{transactionErrorText(t, error)}</Text>
             <View style={styles.actions}>
               {error.canRetry && (
                 <AppButton
@@ -989,8 +991,8 @@ export function BidSheet({
                   variant="primary"
                   size="md"
                   align="center"
-                  title="Try again"
-                  accessibilityLabel="Retry bid"
+                  title={t('bidSheet.error.tryAgain')}
+                  accessibilityLabel={t('bidSheet.a11y.retryBid')}
                 />
               )}
               <AppButton
@@ -999,8 +1001,8 @@ export function BidSheet({
                 variant="secondary"
                 size="md"
                 align="center"
-                title="Close"
-                accessibilityLabel="Close bid sheet"
+                title={t('bidSheet.error.close')}
+                accessibilityLabel={t('bidSheet.a11y.closeSheet')}
               />
             </View>
           </View>

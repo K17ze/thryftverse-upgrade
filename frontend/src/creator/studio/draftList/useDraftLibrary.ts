@@ -2,9 +2,11 @@ import { useCallback, useRef, useState, type Dispatch, type SetStateAction } fro
 import { useFocusEffect } from '@react-navigation/native';
 import { CreatorDraftService, type DraftMeta, type Folder } from '../../core/projectStore/drafts';
 import type { CreatorDocument } from '../../core/projectStore/composition';
+import { useAppTranslation } from '../../../i18n/useAppTranslation';
 
 /** Metadata is useful immediately; document previews may finish later. */
 export function useDraftLibrary() {
+  const { t } = useAppTranslation('creator');
   const [drafts, updateDrafts] = useState<DraftMeta[]>([]);
   const [folders, setFolders] = useState<Folder[]>([]);
   const [draftDocs, setDraftDocs] = useState<Record<string, CreatorDocument | null>>({});
@@ -64,11 +66,11 @@ export function useDraftLibrary() {
         setDraftDocs(previous => ({ ...previous, ...Object.fromEntries(entries) }));
       }
     } catch {
-      if (request === epoch.current) setError('Could not refresh drafts. Your saved work has not been changed.');
+      if (request === epoch.current) setError(t('draftList.refreshError'));
     } finally {
       if (request === epoch.current) { setLoading(false); setRefreshing(false); }
     }
-  }, []);
+  }, [t]);
   useFocusEffect(useCallback(() => {
     void loadDrafts();
     return () => { epoch.current += 1; };

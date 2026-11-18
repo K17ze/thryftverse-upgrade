@@ -7,6 +7,8 @@ import type { IoniconsGlyphName } from '../../theme/iconTokens';
 import { useAppTheme } from '../../theme/ThemeContext';
 import { Control, LetterSpacing, Radius, Space, State, Stroke } from '../../theme/designTokens';
 import { TypographyV2 } from '../../theme/typography.v2';
+import { formatFullCount } from '../../utils/numberFormat';
+import { formatRatePercent, percentNumberToRatio } from '../../utils/currency';
 import { CachedImage } from '../CachedImage';
 import { AnimatedPressable } from '../AnimatedPressable';
 import { BottomSheet } from '../BottomSheet';
@@ -69,7 +71,7 @@ export function CoOwnPositionActionSheet({
             <View style={styles.identity}>
               <Text style={[styles.title, { color: colors.textPrimary }]} numberOfLines={2}>{title}</Text>
               <Text style={[styles.subtitle, { color: colors.textSecondary }]}>
-                {unitsOwned} units{ownershipPct != null ? ` · ${ownershipPct}% ownership` : ''} · {statusLabel}
+                {formatFullCount(unitsOwned)} units{ownershipPct != null ? ` · ${formatRatePercent(percentNumberToRatio(ownershipPct), 2)} ownership` : ''} · {statusLabel}
               </Text>
               <Text style={[styles.value, { color: colors.textPrimary }]}>{currentValueLabel}</Text>
             </View>
@@ -155,7 +157,10 @@ const styles = StyleSheet.create({
   },
   value: {
     fontSize: TypographyV2.priceList.size,
+    lineHeight: TypographyV2.priceList.lineHeight,
     fontFamily: TypographyV2.priceList.fontFamily,
+    letterSpacing: TypographyV2.priceList.letterSpacing,
+    fontVariant: ['tabular-nums'],
     marginTop: Space.xxs,
   },
   actionsScroll: {

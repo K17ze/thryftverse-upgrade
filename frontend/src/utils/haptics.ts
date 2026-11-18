@@ -1,3 +1,17 @@
+/**
+ * LEGACY haptic module — superseded by `useHaptic()` (`src/hooks/useHaptic.ts`)
+ * as the canonical API. New code must use the hook: primitives
+ * (`haptic.light/medium/heavy/success/error/warning/selection`) for single
+ * beats and `haptic.patterns.*` (`src/utils/hapticPatterns.ts`) for compound
+ * gestures, per `src/theme/HAPTIC_GRAMMAR.md`.
+ *
+ * This module stays load-bearing until the migration wave retires it:
+ * `HapticPatterns` composes these primitives, `AnimatedPressable` maps
+ * `hapticFeedback`/`autoHaptic` onto `triggerHaptic`, and ~400 call sites
+ * across ~120 files still import `haptics.*`/`HapticType`. Migrate
+ * surface-by-surface — do not mass-rewrite; each call site should adopt the
+ * semantic primitive or pattern that matches its event, not a 1:1 rename.
+ */
 import * as Haptics from 'expo-haptics';
 
 export enum HapticType {

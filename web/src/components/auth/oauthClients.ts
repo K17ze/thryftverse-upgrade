@@ -100,7 +100,7 @@ function loadScript(src: string): Promise<void> {
 export async function requestGoogleIdToken(): Promise<string> {
   const clientId = GOOGLE_OAUTH_CLIENT_ID;
   if (!clientId) {
-    throw new Error('Google sign-in is not set up on this deployment.');
+    throw new Error('Google sign-in is unavailable right now.');
   }
   try {
     await loadScript(GOOGLE_GSI_SRC);
@@ -149,7 +149,7 @@ export async function requestGoogleIdToken(): Promise<string> {
 export async function requestAppleIdentityToken(): Promise<string> {
   const clientId = APPLE_OAUTH_CLIENT_ID;
   if (!clientId) {
-    throw new Error('Apple sign-in is not set up on this deployment.');
+    throw new Error('Apple sign-in is unavailable right now.');
   }
   try {
     await loadScript(APPLE_SDK_SRC);

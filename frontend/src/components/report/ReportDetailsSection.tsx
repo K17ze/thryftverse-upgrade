@@ -73,7 +73,7 @@ export function ReportDetailsSection({
             accessibilityRole="button"
             accessibilityLabel={t('accessibility.takeEvidenceCamera')}
           >
-            <AppIcon name="camera-outline" size="md" color="textPrimary" />
+            <AppIcon name="camera-outline" size="md" color="textPrimary" decorative />
             <Text style={styles.evidenceUploadText}>{t('evidence.camera')}</Text>
           </AnimatedPressable>
           <AnimatedPressable
@@ -87,7 +87,7 @@ export function ReportDetailsSection({
             {isUploading ? (
               <ActivityIndicator size="small" color={colors.textPrimary} />
             ) : (
-              <AppIcon name="images-outline" size="md" color="textPrimary" />
+              <AppIcon name="images-outline" size="md" color="textPrimary" decorative />
             )}
             <Text style={styles.evidenceUploadText}>{t('evidence.gallery')}</Text>
           </AnimatedPressable>

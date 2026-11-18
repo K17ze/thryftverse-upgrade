@@ -27,6 +27,7 @@ import { LetterSpacing, Radius, Space, Typography } from '../../theme/designToke
 import { TypographyV2 } from '../../theme/typography.v2';
 import { useAppTheme } from '../../theme/ThemeContext';
 import { useHaptic } from '../../hooks/useHaptic';
+import { useAppTranslation } from '../../i18n/useAppTranslation';
 
 interface Props {
   visible: boolean;
@@ -36,6 +37,7 @@ interface Props {
 
 export function AddCardSheet({ visible, onDismiss, onSuccess }: Props) {
   const { colors } = useAppTheme();
+  const { t } = useAppTranslation('commerce');
   const haptic = useHaptic();
   const currentUser = useStore((state) => state.currentUser);
   const [isOpeningProvider, setIsOpeningProvider] = useState(false);
@@ -90,11 +92,11 @@ export function AddCardSheet({ visible, onDismiss, onSuccess }: Props) {
   const handleOpenStripe = async () => {
     if (isOpeningProvider) return;
     if (!currentUser?.id) {
-      show('Sign in to add a payment method.', 'error');
+      show(t('checkout.addCard.signInRequired'), 'error');
       return;
     }
     if (!cardAllowed) {
-      show('Card payments are unavailable for your country policy.', 'error');
+      show(t('checkout.addCard.policyBlocked'), 'error');
       return;
     }
 
@@ -130,14 +132,14 @@ export function AddCardSheet({ visible, onDismiss, onSuccess }: Props) {
       }
 
       haptic.success();
-      show('Payment method added', 'success');
+      show(t('checkout.addCard.successToast'), 'success');
       setupIdempotencyKeyRef.current = createStableId('setup_method');
       onDismiss();
       onSuccess?.();
     } catch (error) {
       const parsed = parseApiError(
         error,
-        'Unable to open card entry right now. Try again.'
+        t('checkout.addCard.openError')
       );
       haptic.error();
       show(parsed.message, 'error');
@@ -152,11 +154,9 @@ export function AddCardSheet({ visible, onDismiss, onSuccess }: Props) {
         <View style={styles.providerMark} accessibilityElementsHidden>
           <AppIcon name="card" size="lg" color="brand" decorative />
         </View>
-        <Text style={styles.title}>Add a payment method</Text>
+        <Text style={styles.title}>{t('checkout.addCard.title')}</Text>
         <Text style={styles.subtitle}>
-          Card details are collected securely. Thryftverse receives a
-          reusable payment-method reference, not your card number or
-          security code.
+          {t('checkout.addCard.subtitle')}
         </Text>
       </View>
 
@@ -169,10 +169,9 @@ export function AddCardSheet({ visible, onDismiss, onSuccess }: Props) {
             decorative
           />
           <View style={styles.boundaryCopy}>
-            <Text style={styles.boundaryTitle}>Secure card entry</Text>
+            <Text style={styles.boundaryTitle}>{t('checkout.addCard.secureEntryTitle')}</Text>
             <Text style={styles.boundaryText}>
-              Card details are collected through our encrypted payment
-              provider with bank-grade security.
+              {t('checkout.addCard.secureEntryBody')}
             </Text>
           </View>
         </View>
@@ -185,10 +184,9 @@ export function AddCardSheet({ visible, onDismiss, onSuccess }: Props) {
             decorative
           />
           <View style={styles.boundaryCopy}>
-            <Text style={styles.boundaryTitle}>Limited card details</Text>
+            <Text style={styles.boundaryTitle}>{t('checkout.addCard.limitedTitle')}</Text>
             <Text style={styles.boundaryText}>
-              We display only the provider-returned brand, last four digits,
-              and expiry.
+              {t('checkout.addCard.limitedBody')}
             </Text>
           </View>
         </View>
@@ -197,17 +195,16 @@ export function AddCardSheet({ visible, onDismiss, onSuccess }: Props) {
       {!cardAllowed ? (
         <View style={styles.blocked} accessibilityRole="alert">
           <Text style={styles.blockedTitle}>
-            Cards unavailable in this region
+            {t('checkout.addCard.blockedTitle')}
           </Text>
           <Text style={styles.blockedText}>
-            This payment corridor is not enabled for your current country
-            policy.
+            {t('checkout.addCard.blockedBody')}
           </Text>
         </View>
       ) : null}
 
       {policyLabel ? (
-        <Text style={styles.policy}>Payment policy: {policyLabel}</Text>
+        <Text style={styles.policy}>{t('checkout.addCard.policyLine', { policy: policyLabel })}</Text>
       ) : null}
 
       <AnimatedPressable
@@ -218,7 +215,7 @@ export function AddCardSheet({ visible, onDismiss, onSuccess }: Props) {
         disabled={!cardAllowed || isOpeningProvider}
         onPress={() => void handleOpenStripe()}
         accessibilityRole="button"
-        accessibilityLabel="Add a card"
+        accessibilityLabel={t('checkout.addCard.actionA11y')}
         accessibilityState={{
           disabled: !cardAllowed || isOpeningProvider,
           busy: isOpeningProvider }}
@@ -234,7 +231,7 @@ export function AddCardSheet({ visible, onDismiss, onSuccess }: Props) {
           />
         )}
         <Text style={styles.primaryActionText}>
-          {isOpeningProvider ? 'Opening secure card entry…' : 'Add card'}
+          {isOpeningProvider ? t('checkout.addCard.opening') : t('checkout.addCard.action')}
         </Text>
       </AnimatedPressable>
     </BottomSheet>

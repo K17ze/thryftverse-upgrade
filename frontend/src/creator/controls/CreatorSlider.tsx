@@ -44,6 +44,7 @@ import { TypographyV2 } from '../../theme/typography.v2';
 import { useAppTheme } from '../../theme/ThemeContext';
 import { Motion } from '../../theme/motionTokens';
 import { useHaptic } from '../../hooks/useHaptic';
+import { useAppTranslation } from '../../i18n/useAppTranslation';
 
 // ── Constants ────────────────────────────────────────────────────────
 
@@ -127,6 +128,7 @@ export function CreatorSlider({
   onDragStateChange,
   testID,
 }: CreatorSliderProps): React.ReactElement {
+  const { t } = useAppTranslation('creator');
   const { colors } = useAppTheme();
   const haptic = useHaptic();
   const reduceMotion = useReducedMotion();
@@ -377,7 +379,7 @@ export function CreatorSlider({
           accessible
           accessibilityRole={'adjustable' as AccessibilityRole}
           accessibilityState={{ disabled }}
-          accessibilityLabel={accessibilityLabel ?? label ?? 'Slider'}
+          accessibilityLabel={accessibilityLabel ?? label ?? t('controls.sliderFallback')}
           accessibilityHint={accessibilityHint}
           accessibilityValue={{
             min,
@@ -386,8 +388,8 @@ export function CreatorSlider({
             text: displayValue,
           }}
           accessibilityActions={[
-            { name: 'increment', label: 'Increment' },
-            { name: 'decrement', label: 'Decrement' },
+            { name: 'increment', label: t('controls.increment') },
+            { name: 'decrement', label: t('controls.decrement') },
           ]}
           onAccessibilityAction={(e) => {
             if (e.nativeEvent.actionName === 'increment') {

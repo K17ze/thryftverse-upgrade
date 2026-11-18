@@ -101,7 +101,7 @@ export function AuctionListingPickerSheet({ visible, listings, selectedId, onSel
                   ) : null}
                 </View>
                 {selected ? (
-                  <AppIcon name="checkmark-circle" size={IconSize.sm} color="brand" />
+                  <AppIcon name="checkmark-circle" size={IconSize.sm} color="brand" decorative />
                 ) : null}
               </Pressable>
             );

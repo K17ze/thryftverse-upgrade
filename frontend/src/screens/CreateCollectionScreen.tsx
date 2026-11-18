@@ -1,4 +1,4 @@
-import React, { useState, useCallback, useMemo } from 'react';
+import React, { useState, useCallback, useMemo, useRef, useEffect } from 'react';
 import {
   View,
   Text,
@@ -28,6 +28,7 @@ import { useFormattedPrice } from '../hooks/useFormattedPrice';
 import { KeyboardAwareScrollView } from '../platform/keyboard/KeyboardProvider';
 import type { Listing } from '../domain';
 import { IconSize } from '../theme/iconTokens';
+import { getAccountScope, isAccountScopeCurrent } from '../lib/accountScope';
 
 type NavT = NativeStackNavigationProp<RootStackParamList>;
 
@@ -50,6 +51,12 @@ export default function CreateCollectionScreen() {
   const [isPrivate, setIsPrivate] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set());
+  const submittingRef = useRef(false);
+  const mountedRef = useRef(true);
+  useEffect(() => {
+    mountedRef.current = true;
+    return () => { mountedRef.current = false; };
+  }, []);
 
   // Saved listings available for selection
   const savedListings = useMemo(
@@ -84,28 +91,48 @@ export default function CreateCollectionScreen() {
   }, [haptic]);
 
   const handleCreate = useCallback(async () => {
-    if (!canSubmit) return;
+    if (!canSubmit || submittingRef.current) return;
+    submittingRef.current = true;
+    const scope = getAccountScope();
     haptic.medium();
     setIsSubmitting(true);
 
     try {
       const trimmed = name.trim();
       const newId = await createCollectionOnApi(trimmed, description.trim() || undefined, isPrivate);
+      if (!isAccountScopeCurrent(scope)) return;
       // Add selected items to the collection via API
+      let unconfirmedItems = 0;
       for (const itemId of selectedIds) {
+        if (!isAccountScopeCurrent(scope)) return;
         try {
           await addToCollectionOnApi(newId, itemId);
         } catch {
-          // Non-fatal — collection is created, items can be added later
+          // A network failure can occur after the server committed the add.
+          // Do not call it a failure or repeat it without checking the board.
+          unconfirmedItems += 1;
         }
       }
-      show('Collection created', 'success');
+      if (!isAccountScopeCurrent(scope)) return;
       track('collection_created', { collection_id: newId });
-      setIsSubmitting(false);
-      navigation.replace('CollectionDetail', { collectionId: newId });
-    } catch {
-      setIsSubmitting(false);
-      show('Unable to create collection. Check your connection and try again.', 'error');
+      if (mountedRef.current && isAccountScopeCurrent(scope)) {
+        show(unconfirmedItems > 0
+          ? `Collection created. Check ${unconfirmedItems} ${unconfirmedItems === 1 ? 'item' : 'items'} that could not be confirmed.`
+          : 'Collection created', unconfirmedItems > 0 ? 'info' : 'success');
+        navigation.replace('CollectionDetail', { collectionId: newId });
+      }
+    } catch (error) {
+      if (mountedRef.current && isAccountScopeCurrent(scope)) {
+        const details = error instanceof Error && 'details' in error ? error.details : undefined;
+        const notSent = typeof details === 'object' && details !== null &&
+          'status' in details && details.status === 'not_sent';
+        show(notSent
+          ? 'You are offline. The collection was not created. Reconnect and try again.'
+          : 'Could not confirm collection creation. Check your collections before trying again.', 'error');
+      }
+    } finally {
+      submittingRef.current = false;
+      if (mountedRef.current) setIsSubmitting(false);
     }
   }, [canSubmit, haptic, name, description, isPrivate, selectedIds, createCollectionOnApi, addToCollectionOnApi, show, navigation]);
 
@@ -152,6 +179,7 @@ export default function CreateCollectionScreen() {
               hapticFeedback="light"
               accessibilityLabel="Create collection"
               accessibilityRole="button"
+              accessibilityState={{ disabled: !canSubmit, busy: isSubmitting }}
             >
               <Text style={[styles.headerAction, !canSubmit && styles.headerActionDisabled]}>
                 Create
@@ -185,6 +213,7 @@ export default function CreateCollectionScreen() {
             placeholder="Collection name"
             autoFocus
             maxLength={40}
+            editable={!isSubmitting}
             accessibilityLabel="Collection name input"
           />
           <Text style={styles.charCount}>{name.length}/40</Text>
@@ -198,6 +227,7 @@ export default function CreateCollectionScreen() {
             placeholder="Describe your collection"
             multiline
             maxLength={200}
+            editable={!isSubmitting}
             inputContainerStyle={styles.textArea}
             accessibilityLabel="Collection description input"
           />
@@ -215,11 +245,12 @@ export default function CreateCollectionScreen() {
                 haptic.light();
                 setIsPrivate((v) => !v);
               }}
+              disabled={isSubmitting}
               activeOpacity={0.7}
               scaleValue={0.97}
               accessibilityLabel="Toggle private collection"
               accessibilityRole="switch"
-              accessibilityState={{ checked: isPrivate }}
+              accessibilityState={{ checked: isPrivate, disabled: isSubmitting }}
               hitSlop={HitSlop.around(IconSize.compact)}
             >
               <View style={[styles.togglePill, isPrivate && styles.togglePillActive]}>
@@ -266,9 +297,10 @@ export default function CreateCollectionScreen() {
                   <Pressable
                     key={item.id}
                     onPress={() => toggleItem(item.id)}
+                    disabled={isSubmitting}
                     accessibilityRole="button"
                     accessibilityLabel={`${isSelected ? 'Remove' : 'Add'} ${item.title} ${isSelected ? 'from' : 'to'} collection`}
-                    accessibilityState={{ selected: isSelected }}
+                    accessibilityState={{ selected: isSelected, disabled: isSubmitting }}
                   >
                     <View style={[
                       styles.itemCard,
@@ -307,6 +339,7 @@ export default function CreateCollectionScreen() {
             title={isSubmitting ? 'Creating...' : 'Create collection'}
             onPress={handleCreate}
             disabled={!canSubmit}
+            loading={isSubmitting}
             variant="primary"
             size="lg"
             style={[!canSubmit && styles.btnDisabled]}

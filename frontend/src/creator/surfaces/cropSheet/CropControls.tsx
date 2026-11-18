@@ -9,8 +9,9 @@ import { AppIcon } from '../../../components/common/AppIcon';
 import { CreatorGlyph, IONICONS_MATCH_STROKE } from '../../controls/CreatorGlyph';
 import { IconGrammar, HitSlop, Control } from '../../../theme/designTokens';
 import { useAppTheme } from '../../../theme/ThemeContext';
+import { useAppTranslation } from '../../../i18n/useAppTranslation';
 import { useHaptic } from '../../../hooks/useHaptic';
-import { PressScale } from '../../shared/CreatorAnimations';
+import { AnimatedPressable } from '../../../components/AnimatedPressable';
 import { CreatorSlider } from '../../controls';
 import { ASPECT_PRESETS, SAFE_ZONES, type CropDestination } from './cropSheetShared';
 import { cropSheetStyles as styles } from './cropSheetStyles';
@@ -50,6 +51,7 @@ export function CropControls({
   onToggleSafeZones: () => void;
 }) {
   const { colors } = useAppTheme();
+  const { t } = useAppTranslation('creator');
   const haptic = useHaptic();
   const [straightenTool, setStraightenTool] = useState(false);
 
@@ -62,8 +64,9 @@ export function CropControls({
       >
         {ASPECT_PRESETS.map((preset) => {
           const active = selectedRatio === preset.ratio;
+          const presetLabel = preset.labelKey ? t(preset.labelKey) : preset.label;
           return (
-            <PressScale
+            <AnimatedPressable
               key={preset.label}
               onPress={() => applyRatio(preset.ratio)}
               style={[
@@ -72,8 +75,8 @@ export function CropControls({
                   ? { backgroundColor: colors.surfaceElevated }
                   : { backgroundColor: 'transparent' },
               ]}
-              accessibilityLabel={`Aspect ratio ${preset.label}`}
-              accessibilityHint="Sets this aspect ratio"
+              accessibilityLabel={t('crop.aspectRatioA11y', { label: presetLabel })}
+              accessibilityHint={t('crop.aspectHint')}
               accessibilityRole="button"
               accessibilityState={{ selected: active }}
             >
@@ -81,19 +84,19 @@ export function CropControls({
                 styles.ratioText,
                 { color: active ? colors.textPrimary : colors.scrimTextSecondary },
               ]}>
-                {preset.label}
+                {presetLabel}
               </Text>
-            </PressScale>
+            </AnimatedPressable>
           );
         })}
       </ScrollView>
 
       <View style={styles.toolRow}>
-        <PressScale
+        <AnimatedPressable
           onPress={onRotate}
           style={styles.toolBtn}
-          accessibilityLabel={`Rotate ${rotation} degrees`}
-          accessibilityHint="Rotates the image 90 degrees"
+          accessibilityLabel={t('crop.rotateA11y', { degrees: rotation })}
+          accessibilityHint={t('crop.rotateHint')}
           accessibilityRole="button"
           hitSlop={HitSlop.around(Control.hit)}
         >
@@ -104,12 +107,12 @@ export function CropControls({
             strokeWidth={IONICONS_MATCH_STROKE}
             selected={rotation % 360 !== 0}
           />
-        </PressScale>
-        <PressScale
+        </AnimatedPressable>
+        <AnimatedPressable
           onPress={onFlipH}
           style={styles.toolBtn}
-          accessibilityLabel="Flip horizontally"
-          accessibilityHint="Mirrors the image horizontally"
+          accessibilityLabel={t('crop.flipHorizontal')}
+          accessibilityHint={t('crop.flipHHint')}
           accessibilityRole="button"
           accessibilityState={{ selected: flippedH }}
           hitSlop={HitSlop.around(Control.hit)}
@@ -121,12 +124,12 @@ export function CropControls({
             opticalCenter={true}
             accessible={false}
           />
-        </PressScale>
-        <PressScale
+        </AnimatedPressable>
+        <AnimatedPressable
           onPress={onFlipV}
           style={styles.toolBtn}
-          accessibilityLabel="Flip vertically"
-          accessibilityHint="Mirrors the image vertically"
+          accessibilityLabel={t('crop.flipVertical')}
+          accessibilityHint={t('crop.flipVHint')}
           accessibilityRole="button"
           accessibilityState={{ selected: flippedV }}
           hitSlop={HitSlop.around(Control.hit)}
@@ -138,12 +141,12 @@ export function CropControls({
             opticalCenter={true}
             accessible={false}
           />
-        </PressScale>
-        <PressScale
+        </AnimatedPressable>
+        <AnimatedPressable
           onPress={() => { haptic.selection(); setStraightenTool((v) => !v); }}
           style={styles.toolBtn}
-          accessibilityLabel="Straighten"
-          accessibilityHint="Adjusts the image rotation"
+          accessibilityLabel={t('crop.straighten')}
+          accessibilityHint={t('crop.straightenHint')}
           accessibilityRole="button"
           accessibilityState={{ selected: straightenTool || straighten !== 0 }}
           hitSlop={HitSlop.around(Control.hit)}
@@ -155,13 +158,15 @@ export function CropControls({
             strokeWidth={IONICONS_MATCH_STROKE}
             selected={straightenTool || straighten !== 0}
           />
-        </PressScale>
+        </AnimatedPressable>
         {destination && (
-          <PressScale
+          <AnimatedPressable
             onPress={() => { haptic.selection(); onToggleSafeZones(); }}
             style={styles.toolBtn}
-            accessibilityLabel={`Safe zones ${safeZonesOn ? 'on' : 'off'} for ${SAFE_ZONES[destination].label}`}
-            accessibilityHint="Toggles preview of platform UI regions that will cover this media"
+            accessibilityLabel={t('crop.safeZonesA11y', {
+              state: safeZonesOn ? t('crop.safeZonesOn') : t('crop.safeZonesOff'),
+              target: t(SAFE_ZONES[destination].labelKey) })}
+            accessibilityHint={t('crop.safeZonesHint')}
             accessibilityRole="button"
             accessibilityState={{ selected: safeZonesOn }}
             hitSlop={HitSlop.around(Control.hit)}
@@ -173,7 +178,7 @@ export function CropControls({
               strokeWidth={IONICONS_MATCH_STROKE}
               selected={safeZonesOn}
             />
-          </PressScale>
+          </AnimatedPressable>
         )}
       </View>
 
@@ -190,24 +195,24 @@ export function CropControls({
               onDragStateChange={onStraightenDragState}
               hapticAtNeutral={true}
               showNeutralTick={true}
-              accessibilityLabel="Straighten"
-              accessibilityHint="Slide to straighten the photo between -30 and 30 degrees"
+              accessibilityLabel={t('crop.straighten')}
+              accessibilityHint={t('crop.straightenSliderHint')}
             />
           </View>
           <Text style={[styles.straightenReadout, { color: colors.textSecondary }]} accessibilityLiveRegion="polite">
             {straighten.toFixed(1)}°
           </Text>
-          <PressScale
+          <AnimatedPressable
             onPress={onStraightenReset}
             disabled={straighten === 0}
             style={[styles.straightenReset, { opacity: straighten === 0 ? 0.35 : 1 }]}
-            accessibilityLabel="Reset straighten to zero"
-            accessibilityHint="Returns the angle to 0 degrees"
+            accessibilityLabel={t('crop.straightenResetA11y')}
+            accessibilityHint={t('crop.straightenResetHint')}
             accessibilityRole="button"
             hitSlop={HitSlop.around(IconSize.compact)}
           >
-            <CreatorGlyph name="undo" size={18} color={colors.textPrimary} strokeWidth={IONICONS_MATCH_STROKE} />
-          </PressScale>
+            <CreatorGlyph name="undo" size={IconSize.compact} color={colors.textPrimary} strokeWidth={IONICONS_MATCH_STROKE} />
+          </AnimatedPressable>
         </View>
       )}
     </>

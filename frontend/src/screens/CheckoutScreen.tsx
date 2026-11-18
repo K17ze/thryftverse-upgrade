@@ -51,7 +51,6 @@ import { isStripeMobileReady, subscribeStripeMobileReady } from '../platform/pay
 import { checkoutStageLabel, sellerCoveredPostageLabel } from '../utils/checkoutFlow';
 import { useAppTranslation } from '../i18n/useAppTranslation';
 import { CommerceDetailOfflineBanner } from '../components/commerce/detail';
-import { BuyerProtectionStrip } from '../components/product';
 import { haptics } from '../utils/haptics';
 import { getListingCoverUri } from '../utils/media';
 import { Space, FontFamily } from '../theme/designTokens';
@@ -65,6 +64,11 @@ import { useSellerTrust } from '../platform/product/useListingQueries';
 import { formatShortDate } from '../utils/dateFormat';
 import {
   resolveCheckoutSellerPolicyReview,
+  resolveCheckoutReturnPolicy,
+  resolveCheckoutReturnsTrustLabel,
+  resolveCheckoutReturnsDisclosure,
+  resolveCheckoutProtectionTrust,
+  isCheckoutCardBackedTender,
   buildPartialDataPrompt,
   computeCheckoutRowErrors,
   computeCheckoutStepCompletion,
@@ -171,6 +175,23 @@ export default function CheckoutScreen() {
   });
 
   const sellerPolicyReview = resolveCheckoutSellerPolicyReview(postageOption.quoteId, shippingQuotes, boundOrder);
+
+  // Returns disclosure for the trust cluster and the cost-breakdown sheet —
+  // sourced from the order's frozen quote_snapshot (order-bound) or the
+  // selected shipping quote's policy (listing-bound), never a universal
+  // claim. Bundles carry per-item policies that can differ across the group,
+  // so both disclosures stay off there and the seller-policy section carries
+  // the per-storefront detail.
+  const checkoutReturnPolicy = resolveCheckoutReturnPolicy(postageOption.quoteId, shippingQuotes, boundOrder);
+  const checkoutReturnsIsBundle =
+    (bundleListingIds?.length ?? 0) > 1 ||
+    (boundOrder?.bundleListingIds?.length ?? 0) > 1;
+  const returnsTrustLabel = resolveCheckoutReturnsTrustLabel(checkoutReturnPolicy.policy, {
+    isBundle: checkoutReturnsIsBundle,
+  });
+  const returnsPolicyDisclosure = resolveCheckoutReturnsDisclosure(checkoutReturnPolicy.policy, {
+    isBundle: checkoutReturnsIsBundle,
+  });
 
   // Wallet balance for balance-at-checkout toggle.
   // useOnezePayment — when true, the buyer pays the full order total
@@ -283,7 +304,7 @@ export default function CheckoutScreen() {
     cancelLabel: string;
     onConfirm: () => void;
     variant: 'default' | 'danger';
-  }>({ visible: false, title: '', message: '', confirmLabel: 'Confirm', cancelLabel: 'Cancel', onConfirm: () => {}, variant: 'default' });
+  }>({ visible: false, title: '', message: '', confirmLabel: checkoutT('common:buttons.confirm'), cancelLabel: checkoutT('common:buttons.cancel'), onConfirm: () => {}, variant: 'default' });
 
   // --- Delivery selection change ---
   // The selector opens when more than one persisted server quote exists —
@@ -346,23 +367,23 @@ export default function CheckoutScreen() {
     if (!boundOrder) return undefined;
     return {
       id: boundOrder.listingId,
-      title: boundOrder.listingTitle || orderListing?.title || 'Ordered item',
+      title: boundOrder.listingTitle || orderListing?.title || checkoutT('checkout.orderedItem'),
       images: orderListing?.images ?? (boundOrder.listingImageUrl ? [boundOrder.listingImageUrl] : []),
       price: boundOrder.subtotalGbp,
       sellerId: boundOrder.sellerId,
       seller: boundOrder.seller ?? orderListing?.seller ?? null,
     };
-  }, [orderId, item, boundOrder, orderListing]);
+  }, [orderId, item, boundOrder, orderListing, checkoutT]);
 
   // --- Close handler ---
   const handleClose = useCallback(() => {
     if (isSubmitting || stage === 'unknown_outcome') {
       setConfirmSheet({
         visible: true,
-        title: 'Payment in progress',
-        message: 'Payment confirmation may still complete after you leave. Check your Orders before trying again.',
-        confirmLabel: 'Leave',
-        cancelLabel: 'Stay',
+        title: checkoutT('checkout.paymentInProgress'),
+        message: checkoutT('checkout.paymentInProgressBody'),
+        confirmLabel: checkoutT('checkout.leave'),
+        cancelLabel: checkoutT('checkout.stay'),
         onConfirm: () => {
           discardPendingPayment();
           navigation.goBack();
@@ -372,7 +393,7 @@ export default function CheckoutScreen() {
       return;
     }
     navigation.goBack();
-  }, [isSubmitting, stage, navigation, discardPendingPayment]);
+  }, [isSubmitting, stage, navigation, discardPendingPayment, checkoutT]);
 
   // --- Message seller ---
   const handleMessageSeller = useCallback(async () => {
@@ -392,9 +413,9 @@ export default function CheckoutScreen() {
         itemId: displayItem.id,
       });
     } catch {
-      showError('Could not start conversation. Try again.');
+      showError(checkoutT('checkout.messageSellerError'));
     }
-  }, [displayItem, navigation, upsertConversation, showError]);
+  }, [displayItem, navigation, upsertConversation, showError, checkoutT]);
 
   // --- Self-purchase check ---
   const isSelfPurchase = useMemo(() => {
@@ -661,6 +682,13 @@ export default function CheckoutScreen() {
   // The bound order's stored platform charge is authoritative; the listing
   // path derives it from the item price as before.
   const PLATFORM_CHARGE = boundOrder?.platformChargeGbp ?? calculatePlatformChargeGbp(displayItem.price);
+  // The client-side total remains visible in the breakdown, but only a fee stored on the
+  // bound order evidences the protection claim.
+  const protectionTrust = resolveCheckoutProtectionTrust({ boundOrder });
+  // The card-encryption row follows the funding source the payment row itself displays: a 1ZE
+  // wallet tender presents no card credentials at all, and a bank account settles off the
+  // card rails, so neither may be described as an encrypted-card payment.
+  const cardBackedTender = isCheckoutCardBackedTender(savedPaymentMethod, { walletTender: useOnezePayment });
   // W30-A: what the buyer pays for postage — a bound order's persisted
   // fee wins; otherwise the quote's buyerPostageGbp (0 when the listing
   // is seller-covered), with priceFromGbp only as the pre-v2 fallback.
@@ -774,7 +802,7 @@ export default function CheckoutScreen() {
       >
       <View style={{ flex: 1, paddingHorizontal: gutterDelta }}>
       {/* 1. Compact close header */}
-      <CheckoutHeader onClose={handleClose} closeAccessibilityLabel="Close checkout" />
+      <CheckoutHeader onClose={handleClose} closeAccessibilityLabel={checkoutT('checkout.closeCheckout')} />
 
       <CommerceDetailOfflineBanner isOffline={isOffline} />
 
@@ -812,170 +840,10 @@ export default function CheckoutScreen() {
           />
         }
       >
-        {/* 2â€“5. Product/seller summary + delivery/payment selection rows */}
-        <CheckoutSelectionSection
-          title={displayItem.title}
-          imageUrl={getListingCoverUri(displayItem.images, '')}
-          seller={{
-            id: resolvedSeller.id,
-            username: resolvedSeller.username,
-            avatar: resolvedSeller.avatar,
-            // Seller trust facts for the eBay item-card feedback line —
-            // the trust query wins over the order snapshot's seller stub.
-            rating: checkoutSellerTrust?.rating ?? (resolvedSeller as { rating?: number | null }).rating ?? null,
-            reviewCount: checkoutSellerTrust?.reviewCount ?? (resolvedSeller as { reviewCount?: number | null }).reviewCount ?? null,
-          }}
-          priceLabel={formatFromFiat(orderSubtotal, 'GBP')}
-          onPressSeller={
-            resolvedSeller.id
-              ? () => { haptics.tap(); openProfile(navigation, resolvedSeller.id, currentUser?.id); }
-              : undefined
-          }
-          onPressMessage={resolvedSeller.id ? () => { haptics.tap(); handleMessageSeller(); } : undefined}
-          addressRow={{
-            label: 'Delivery address',
-            title: savedAddress ? savedAddress.name : 'No address',
-            subtitle: addressSubtitle,
-            actionLabel: savedAddress ? 'Change' : 'Add',
-            onPress: handleAddressPress,
-            icon: 'location-outline',
-            isFilled: !!savedAddress,
-            warningText: addressNeedsSave ? 'Needs saving before payment' : undefined,
-            errorText: suppressAddressError ? undefined : (inlineAddressError ?? addressError ?? undefined),
-            accessibilityLabel: savedAddress
-              ? `Delivery address: ${savedAddress.name}, ${savedAddress.streetAddress}, ${savedAddress.city}, ${savedAddress.postalCode}, ${savedAddress.country}`
-              : 'Add delivery address',
-            accessibilityHint: 'Opens address form to add or edit your delivery address',
-          }}
-          deliveryRow={{
-            label: 'Delivery',
-            title: postageOption.label,
-            subtitle: `${postageOption.etaLabel}${postageOption.liveQuote ? '' : ' (Estimated)'}${postageOption.tracking ? ' · Tracking' : ''}`,
-            actionLabel: postageDisplayLabel,
-            onPress: canChangePostage ? handleDeliveryPress : undefined,
-            icon: 'car-outline',
-            isFilled: !!postageOption.carrierId,
-            // Order-bound checkout for an away seller: the order stays
-            // payable but dispatch waits for the seller's return — the
-            // ETA label still describes transit time, so the away shift
-            // is stated here rather than baked into a fabricated date.
-            warningText: sellerAway
-              ? sellerBackLabel
-                ? `Seller away until ${sellerBackLabel} — ships after they return`
-                : 'Seller away — ships after they return'
-              : undefined,
-            errorText: !postageOption.carrierId
-              ? 'Shipping not available for your region'
-              : suppressShippingError
-                ? undefined
-                : shippingError ?? undefined,
-            accessibilityLabel: `Delivery: ${postageOption.label}, ${postageOption.etaLabel}, ${postageOption.liveQuote ? 'Live quote' : 'Estimated'}, ${postageDisplayLabel}`,
-            accessibilityHint: canChangePostage ? 'Change delivery method and carrier' : undefined,
-          }}
-          paymentRow={{
-            label: 'Payment method',
-            title: useOnezePayment
-              ? '1ZE Wallet'
-              : savedPaymentMethod
-                ? savedPaymentMethod.label
-                : 'No payment method',
-            subtitle: useOnezePayment
-              ? `${onezeBalance.toLocaleString(undefined, { maximumFractionDigits: 0 })} 1ZE available`
-              : savedPaymentMethod?.details ?? undefined,
-            actionLabel: useOnezePayment ? 'Card' : savedPaymentMethod ? 'Change' : 'Add',
-            onPress: useOnezePayment
-              ? () => { haptics.tap(); setUseOnezePayment(false); setHasAttemptedPay(false); }
-              : handlePaymentPress,
-            icon: useOnezePayment ? 'wallet-outline' : (savedPaymentMethod?.type === 'apple_pay' ? 'logo-apple' : 'card-outline'),
-            isFilled: useOnezePayment || !!savedPaymentMethod,
-            warningText:
-              !useOnezePayment && !savedPaymentMethod && !allowCardPayments && checkoutCapabilities
-                ? 'Cards unavailable in your region'
-                : undefined,
-            errorText: suppressPaymentError ? undefined : (inlinePaymentError ?? paymentError ?? undefined),
-            accessibilityLabel: useOnezePayment
-              ? `1ZE Wallet payment, ${groupedNumber(onezeBalance, 2)} 1ZE available. Switch to card payment.`
-              : savedPaymentMethod
-                ? `Payment method: ${savedPaymentMethod.label}${savedPaymentMethod.details ? `, ${savedPaymentMethod.details}` : ''}. Change payment method.`
-                : 'Add payment method',
-            accessibilityHint: 'Add or change your payment method',
-          }}
-          onezeOption={onezeBalance > 0 && !balanceLoading && !useOnezePayment
-            ? {
-                onezeBalance,
-                // 1ZE-denominated requirement — the option renders this as
-                // "N 1ZE needed", so it must be a 1ZE amount, not GBP.
-                neededAmount: onezeRequiredIze ?? onezeRequiredEstimate,
-                onPress: () => { haptics.tap(); setUseOnezePayment(true); setHasAttemptedPay(false); if (useBalance) setUseBalance(false); },
-              }
-            : undefined}
-        />
-
-        {/* Balance load failure — the position fetch failed, so the 1ZE
-            option and wallet toggle stay hidden rather than rendering
-            fabricated zeros. An inline error + retry takes their place. */}
-        {balanceError ? (
-          <CheckoutCapabilityError
-            message={balanceError}
-            onRetry={reloadBalance}
-          />
-        ) : null}
-
-        {/* 5aa. Item verification add-on — a request flag on the order, no
-            charge (the backend exposes no verification price). Rendered
-            with the selection-adjacent toggles so it reads as part of the
-            checkout configuration, not a marketing upsell. */}
-        <CheckoutVerificationSection
-          visible
-          enabled={verificationRequested}
-          onToggle={() => void handleVerificationToggle()}
-        />
-
-        {/* 5b. Buyer protection strip — the single authored trust moment,
-            placed after selection rows and before the price breakdown.
-            Per Design.md: "Trust information must appear before the
-            irreversible payment step." The footer trust badges were removed
-            to avoid duplicate trust signalling — this strip carries the
-            escrow narrative; the breakdown sheet has the full policy. */}
-        <View style={styles.protectionStripWrap}>
-          <BuyerProtectionStrip compact />
-        </View>
-
-        {/* 6a. Balance-at-checkout toggle — kept inline so the user can
-            apply wallet credit before reviewing the compact total in the
-            sticky footer. Hidden when 1ZE payment is selected (1ZE is the
-            full payment source, no split-tender needed). Gated off
-            entirely until the order contract supports split tender —
-            POST /orders rejects walletDebitGbp > 0 with
-            WALLET_SPLIT_TENDER_UNSUPPORTED, so an offered toggle would be
-            a guaranteed-failure dead path. */}
-        {CHECKOUT_SPLIT_TENDER_ENABLED ? (
-          <CheckoutBalanceSection
-            visible={walletBalance > 0 && !balanceLoading && !useOnezePayment && !orderId}
-            useBalance={useBalance}
-            balanceLabel={formatFromFiat(walletBalance, 'GBP')}
-            savingsAmount={useBalance && balanceApplied > 0 ? formatFromFiat(balanceApplied, 'GBP') : undefined}
-            onToggle={() => {
-              haptics.tap();
-              setUseBalance((v) => !v);
-              setHasAttemptedPay(false);
-            }}
-          />
-        ) : null}
-
-        {/* 6b. Listing-hold deadline — the server holds the item for the
-            reservation TTL written with this order, measured from the database
-            clock that also enforces it. Rendered from the payload's own answer
-            (expiresAt + reservation status + the backend's expired flag); the
-            notice renders nothing when none of them exists — a guessed
-            countdown is worse than none. */}
-        <CheckoutReservationNotice
-          expiresAt={checkoutExpiresAt}
-          reservationStatus={reservationStatus}
-          reservationExpired={reservationExpired}
-        />
-
-        {/* 7. Transaction feedback — canonical PaymentStateBanner (audit P0) */}
+        {/* 1. Transaction status first — payment progress and order errors
+            are the most decision-relevant content while a purchase is in
+            flight, so they lead the scroll surface instead of sitting below
+            the fold under the selection rows. */}
         {stage !== 'idle' ? (
           <PaymentStateBanner
             stage={stage}
@@ -1030,6 +898,178 @@ export default function CheckoutScreen() {
           />
         ) : null}
 
+        {/* 2â€“5. Product/seller summary + delivery/payment selection rows */}
+        <CheckoutSelectionSection
+          title={displayItem.title}
+          imageUrl={getListingCoverUri(displayItem.images, '')}
+          seller={{
+            id: resolvedSeller.id,
+            username: resolvedSeller.username,
+            avatar: resolvedSeller.avatar,
+            // Seller trust facts for the eBay item-card feedback line —
+            // the trust query wins over the order snapshot's seller stub.
+            rating: checkoutSellerTrust?.rating ?? (resolvedSeller as { rating?: number | null }).rating ?? null,
+            reviewCount: checkoutSellerTrust?.reviewCount ?? (resolvedSeller as { reviewCount?: number | null }).reviewCount ?? null,
+          }}
+          priceLabel={formatFromFiat(orderSubtotal, 'GBP')}
+          onPressSeller={
+            resolvedSeller.id
+              ? () => { haptics.tap(); openProfile(navigation, resolvedSeller.id, currentUser?.id); }
+              : undefined
+          }
+          onPressMessage={resolvedSeller.id ? () => { haptics.tap(); handleMessageSeller(); } : undefined}
+          returnsLabel={returnsTrustLabel}
+          protection={protectionTrust}
+          cardBackedTender={cardBackedTender}
+          addressRow={{
+            label: checkoutT('checkout.deliveryAddress'),
+            title: savedAddress ? savedAddress.name : checkoutT('checkout.noAddress'),
+            subtitle: addressSubtitle,
+            actionLabel: savedAddress ? checkoutT('checkout.change') : checkoutT('checkout.add'),
+            onPress: handleAddressPress,
+            icon: 'location-outline',
+            isFilled: !!savedAddress,
+            warningText: addressNeedsSave ? checkoutT('checkout.needsSavingBeforePayment') : undefined,
+            errorText: suppressAddressError ? undefined : (inlineAddressError ?? addressError ?? undefined),
+            accessibilityLabel: savedAddress
+              ? checkoutT('checkout.a11y.deliveryAddressFull', {
+                  name: savedAddress.name,
+                  street: savedAddress.streetAddress,
+                  city: savedAddress.city,
+                  postcode: savedAddress.postalCode,
+                  country: savedAddress.country,
+                })
+              : checkoutT('checkout.a11y.addDeliveryAddress'),
+            accessibilityHint: checkoutT('checkout.a11y.addressHint'),
+          }}
+          deliveryRow={{
+            label: checkoutT('checkout.delivery'),
+            title: postageOption.label,
+            subtitle: `${postageOption.etaLabel}${postageOption.liveQuote ? '' : ` (${checkoutT('checkout.estimated')})`}${postageOption.tracking ? ` · ${checkoutT('checkout.tracking')}` : ''}`,
+            actionLabel: postageDisplayLabel,
+            onPress: canChangePostage ? handleDeliveryPress : undefined,
+            icon: 'car-outline',
+            isFilled: !!postageOption.carrierId,
+            // Order-bound checkout for an away seller: the order stays
+            // payable but dispatch waits for the seller's return — the
+            // ETA label still describes transit time, so the away shift
+            // is stated here rather than baked into a fabricated date.
+            warningText: sellerAway
+              ? sellerBackLabel
+                ? checkoutT('checkout.sellerAwayShipsAfter', { date: sellerBackLabel })
+                : checkoutT('checkout.sellerAwayShipsAfterNoDate')
+              : undefined,
+            errorText: !postageOption.carrierId
+              ? checkoutT('checkout.shippingNotAvailable')
+              : suppressShippingError
+                ? undefined
+                : shippingError ?? undefined,
+            accessibilityLabel: checkoutT('checkout.a11y.deliveryOption', {
+              label: postageOption.label,
+              eta: postageOption.etaLabel,
+              quote: postageOption.liveQuote
+                ? checkoutT('deliverySelector.live')
+                : checkoutT('deliverySelector.estimated'),
+              price: postageDisplayLabel,
+            }),
+            accessibilityHint: canChangePostage ? checkoutT('checkout.a11y.changeDelivery') : undefined,
+          }}
+          paymentRow={{
+            label: checkoutT('checkout.paymentMethod'),
+            title: useOnezePayment
+              ? checkoutT('checkout.onezeWallet')
+              : savedPaymentMethod
+                ? savedPaymentMethod.label
+                : checkoutT('checkout.noPaymentMethod'),
+            subtitle: useOnezePayment
+              ? checkoutT('checkout.onezeAvailable', { amount: onezeBalance.toLocaleString(undefined, { maximumFractionDigits: 0 }) })
+              : savedPaymentMethod?.details ?? undefined,
+            actionLabel: useOnezePayment ? checkoutT('checkout.cardTender') : savedPaymentMethod ? checkoutT('checkout.change') : checkoutT('checkout.add'),
+            onPress: useOnezePayment
+              ? () => { haptics.tap(); setUseOnezePayment(false); setHasAttemptedPay(false); }
+              : handlePaymentPress,
+            icon: useOnezePayment ? 'wallet-outline' : (savedPaymentMethod?.type === 'apple_pay' ? 'logo-apple' : 'card-outline'),
+            isFilled: useOnezePayment || !!savedPaymentMethod,
+            warningText:
+              !useOnezePayment && !savedPaymentMethod && !allowCardPayments && checkoutCapabilities
+                ? checkoutT('checkout.cardsUnavailableRegion')
+                : undefined,
+            errorText: suppressPaymentError ? undefined : (inlinePaymentError ?? paymentError ?? undefined),
+            accessibilityLabel: useOnezePayment
+              ? checkoutT('checkout.a11y.onezePayment', { balance: groupedNumber(onezeBalance, 2) })
+              : savedPaymentMethod
+                ? checkoutT('checkout.a11y.paymentMethodRow', {
+                    label: savedPaymentMethod.label,
+                    details: savedPaymentMethod.details ? `, ${savedPaymentMethod.details}` : '',
+                  })
+                : checkoutT('checkout.a11y.addPaymentMethod'),
+            accessibilityHint: checkoutT('checkout.a11y.paymentHint'),
+          }}
+          onezeOption={onezeBalance > 0 && !balanceLoading && !useOnezePayment
+            ? {
+                onezeBalance,
+                // 1ZE-denominated requirement — the option renders this as
+                // "N 1ZE needed", so it must be a 1ZE amount, not GBP.
+                neededAmount: onezeRequiredIze ?? onezeRequiredEstimate,
+                onPress: () => { haptics.tap(); setUseOnezePayment(true); setHasAttemptedPay(false); if (useBalance) setUseBalance(false); },
+              }
+            : undefined}
+        />
+
+        {/* Balance load failure — the position fetch failed, so the 1ZE
+            option and wallet toggle stay hidden rather than rendering
+            fabricated zeros. An inline error + retry takes their place. */}
+        {balanceError ? (
+          <CheckoutCapabilityError
+            message={balanceError}
+            onRetry={reloadBalance}
+          />
+        ) : null}
+
+        {/* 5aa. Item verification add-on — a request flag on the order, no
+            charge (the backend exposes no verification price). Rendered
+            with the selection-adjacent toggles so it reads as part of the
+            checkout configuration, not a marketing upsell. */}
+        <CheckoutVerificationSection
+          visible
+          enabled={verificationRequested}
+          onToggle={() => void handleVerificationToggle()}
+        />
+
+        {/* 6a. Balance-at-checkout toggle — kept inline so the user can
+            apply wallet credit before reviewing the compact total in the
+            sticky footer. Hidden when 1ZE payment is selected (1ZE is the
+            full payment source, no split-tender needed). Gated off
+            entirely until the order contract supports split tender —
+            POST /orders rejects walletDebitGbp > 0 with
+            WALLET_SPLIT_TENDER_UNSUPPORTED, so an offered toggle would be
+            a guaranteed-failure dead path. */}
+        {CHECKOUT_SPLIT_TENDER_ENABLED ? (
+          <CheckoutBalanceSection
+            visible={walletBalance > 0 && !balanceLoading && !useOnezePayment && !orderId}
+            useBalance={useBalance}
+            balanceLabel={formatFromFiat(walletBalance, 'GBP')}
+            savingsAmount={useBalance && balanceApplied > 0 ? formatFromFiat(balanceApplied, 'GBP') : undefined}
+            onToggle={() => {
+              haptics.tap();
+              setUseBalance((v) => !v);
+              setHasAttemptedPay(false);
+            }}
+          />
+        ) : null}
+
+        {/* 6b. Listing-hold deadline — the server holds the item for the
+            reservation TTL written with this order, measured from the database
+            clock that also enforces it. Rendered from the payload's own answer
+            (expiresAt + reservation status + the backend's expired flag); the
+            notice renders nothing when none of them exists — a guessed
+            countdown is worse than none. */}
+        <CheckoutReservationNotice
+          expiresAt={checkoutExpiresAt}
+          reservationStatus={reservationStatus}
+          reservationExpired={reservationExpired}
+        />
+
         <CheckoutSellerPolicies
           key={postageOption.quoteId ?? boundOrder?.id ?? 'no-policy'}
           snapshot={sellerPolicyReview.snapshot}
@@ -1037,7 +1077,7 @@ export default function CheckoutScreen() {
         />
 
         <Text style={[styles.termsText, t.termsText]} maxFontSizeMultiplier={MAX_FONT_SCALE.content}>
-          By tapping "Pay", you agree to our Terms of Sale and Privacy Policy.
+          {checkoutT('checkout.terms')}
         </Text>
       </ScrollView>
 
@@ -1046,7 +1086,7 @@ export default function CheckoutScreen() {
         itemLabel={formatFromFiat(orderSubtotal, 'GBP')}
         deliveryLabel={formatFromFiat(POSTAGE_FEE, 'GBP')}
         protectionLabel={formatFromFiat(PLATFORM_CHARGE, 'GBP')}
-        verificationLabel={verificationRequested ? 'Free' : undefined}
+        verificationLabel={verificationRequested ? checkoutT('checkout.free') : undefined}
         vatIncludedLabel={VAT_INCLUDED_LABEL}
         walletAppliedLabel={useBalance && balanceApplied > 0 ? formatFromFiat(balanceApplied, 'GBP') : undefined}
         totalLabel={formatFromFiat(TOTAL, 'GBP')}
@@ -1103,15 +1143,20 @@ export default function CheckoutScreen() {
         breakdownSheetVisible={breakdownSheetVisible}
         onDismissBreakdown={() => setBreakdownSheetVisible(false)}
         breakdown={{
+          itemTitle: displayItem.title,
           itemLabel: formatFromFiat(orderSubtotal, 'GBP'),
           protectionLabel: formatFromFiat(PLATFORM_CHARGE, 'GBP'),
-          deliveryRowLabel: `Delivery${postageOption.liveQuote ? '' : ' (Estimated)'}`,
+          deliveryRowLabel: `${checkoutT('checkout.delivery')}${postageOption.liveQuote ? '' : ` (${checkoutT('checkout.estimated')})`}`,
           deliveryLabel: postageDisplayLabel,
           vatIncludedLabel: VAT_INCLUDED_LABEL,
-          verificationLabel: verificationRequested ? 'Free' : undefined,
+          verificationLabel: verificationRequested ? checkoutT('checkout.free') : undefined,
           walletAppliedLabel: useBalance && balanceApplied > 0 ? formatFromFiat(balanceApplied, 'GBP') : undefined,
           useBalance,
           totalLabel: formatFromFiat(TOTAL, 'GBP'),
+          returnsDisclosure: returnsPolicyDisclosure,
+          // The protection note asserts coverage — only claim it when the
+          // same evidence object that feeds the trust cluster exists.
+          showProtectionNote: protectionTrust != null,
         }}
         confirmSheet={confirmSheet}
         onDismissConfirm={() => setConfirmSheet((prev) => ({ ...prev, visible: false }))}
@@ -1133,9 +1178,6 @@ const styles = StyleSheet.create({
   scrollContent: {
     paddingHorizontal: Space.md,
     paddingTop: Space.sm,
-  },
-  protectionStripWrap: {
-    marginTop: Space.sm,
   },
   termsText: {
     fontSize: TypographyV2.body.size,

@@ -1,5 +1,4 @@
 import type { ThemeColors } from '../theme/ThemeContext';
-import { t } from '../i18n';
 import { namespaceT } from '../i18n/i18n';
 import type { CommerceOrder, OrderParcelEvent } from '../services/commerceApi';
 import type { TimelineEntry } from '../components/orders/OrderTrackingTimeline';
@@ -162,44 +161,32 @@ export function resolveParcelFailureKind(
 export function getParcelEventDisplay(
   event: Pick<OrderParcelEvent, 'eventType' | 'payload'>
 ): { label: string; subtitle: string } {
+  const t = namespaceT('orders');
   const failureKind = resolveParcelFailureKind(event);
-  if (failureKind === 'lost') {
-    return {
-      label: t('orderDetail.tracking.event.lost.label'),
-      subtitle: t('orderDetail.tracking.event.lost.subtitle'),
-    };
-  }
-  if (failureKind === 'damaged') {
-    return {
-      label: t('orderDetail.tracking.event.damaged.label'),
-      subtitle: t('orderDetail.tracking.event.damaged.subtitle'),
-    };
-  }
-
-  const eventType = event.eventType;
-  switch (eventType) {
-    case 'picked_up':
-      return { label: 'Picked up', subtitle: 'Carrier collected the parcel from the seller.' };
-    case 'in_transit':
-      return { label: 'In transit', subtitle: 'Parcel is moving through the carrier network.' };
-    case 'out_for_delivery':
-      return { label: 'Out for delivery', subtitle: 'Parcel is out for delivery today.' };
-    case 'delivered':
-      return { label: 'Delivered', subtitle: 'Delivery confirmed.' };
-    case 'collection_confirmed':
-      return { label: 'Collection confirmed', subtitle: 'Collection has been confirmed.' };
-    case 'delivery_failed':
-      return { label: 'Delivery failed', subtitle: 'Carrier attempted delivery but could not complete it.' };
-    case 'returned':
-      return { label: 'Returned', subtitle: 'Parcel is being returned to the sender.' };
-    case 'handoff_asserted':
-      // A seller assertion, not carrier evidence — honest attribution so
-      // the buyer doesn't read it as a verified carrier scan.
-      return { label: 'Dropped off (seller reported)', subtitle: 'The seller marked the parcel as handed to the carrier — awaiting the first carrier scan.' };
-    default:
-      return { label: 'Carrier update', subtitle: 'Carrier event received.' };
-  }
+  const eventKey = failureKind ?? event.eventType;
+  const known = PARCEL_EVENT_DISPLAY_KEYS[eventKey as keyof typeof PARCEL_EVENT_DISPLAY_KEYS];
+  const suffix = known ?? 'carrier_update';
+  return {
+    label: t(`tracking.event.${suffix}.label`),
+    subtitle: t(`tracking.event.${suffix}.subtitle`),
+  };
 }
+
+// Display keys per parcel event type — the same map the old switch stated in
+// prose. Unknown/future event types degrade to the honest generic carrier
+// update rather than inventing a status.
+const PARCEL_EVENT_DISPLAY_KEYS: Record<string, string> = {
+  lost: 'lost',
+  damaged: 'damaged',
+  picked_up: 'picked_up',
+  in_transit: 'in_transit',
+  out_for_delivery: 'out_for_delivery',
+  delivered: 'delivered',
+  collection_confirmed: 'collection_confirmed',
+  delivery_failed: 'delivery_failed',
+  returned: 'returned',
+  handoff_asserted: 'handoff_asserted',
+};
 
 // --- Timeline semantic keys ---
 
@@ -299,13 +286,14 @@ export function buildTimelineEntries(
   parcelEvents: OrderParcelEvent[],
   extras?: TimelineExtras
 ): TimelineEntry[] {
+  const t = namespaceT('orders');
   const entries: TimelineEntry[] = [];
   const represented = new Set<TimelineSemanticKey>();
 
   entries.push({
     id: 'created',
-    label: 'Order created',
-    subtitle: 'The order was placed.',
+    label: t('timeline.created.label'),
+    subtitle: t('timeline.created.subtitle'),
     date: formatTimelineDate(order?.createdAt),
     state: 'completed',
   });
@@ -323,8 +311,8 @@ export function buildTimelineEntries(
   if (paymentProvenStatuses.includes(currentSemanticKey)) {
     entries.push({
       id: 'paid',
-      label: 'Payment confirmed',
-      subtitle: 'Payment has been confirmed.',
+      label: t('timeline.paid.label'),
+      subtitle: t('timeline.paid.subtitle'),
       date: formatTimelineDate(order?.paidAt),
       state: 'completed',
     });
@@ -337,8 +325,8 @@ export function buildTimelineEntries(
   if (order?.shippedAt && !hasShippedParcelEvent) {
     entries.push({
       id: 'shipped',
-      label: 'Shipped',
-      subtitle: 'The parcel has been dispatched.',
+      label: t('timeline.shipped.label'),
+      subtitle: t('timeline.shipped.subtitle'),
       date: formatTimelineDate(order.shippedAt),
       state: 'completed',
     });
@@ -373,8 +361,8 @@ export function buildTimelineEntries(
   if (order?.deliveredAt && !hasDeliveredParcelEvent) {
     entries.push({
       id: 'delivered',
-      label: 'Delivered',
-      subtitle: 'Delivery has been confirmed.',
+      label: t('timeline.delivered.label'),
+      subtitle: t('timeline.delivered.subtitle'),
       date: formatTimelineDate(order.deliveredAt),
       state: 'completed',
     });
@@ -401,8 +389,8 @@ export function buildTimelineEntries(
   if (extras?.hasOpenResolution && !represented.has('issue_reported')) {
     entries.push({
       id: 'issue_reported',
-      label: 'Issue reported',
-      subtitle: 'A support request is open for this order. Funds remain held in escrow.',
+      label: t('timeline.issueReported.label'),
+      subtitle: t('timeline.issueReported.subtitle'),
       state: 'active',
     });
     represented.add('issue_reported');
@@ -411,10 +399,10 @@ export function buildTimelineEntries(
   if (extras?.hasReview && !represented.has('review_submitted')) {
     entries.push({
       id: 'review_submitted',
-      label: extras.reviewIsAuto ? 'Automatic feedback' : 'Review submitted',
+      label: t(extras.reviewIsAuto ? 'timeline.reviewAuto.label' : 'timeline.reviewManual.label'),
       subtitle: extras.reviewIsAuto
-        ? 'Left automatically — no review was submitted within the feedback window.'
-        : 'You reviewed this order.',
+        ? t('timeline.reviewAuto.subtitle')
+        : t('timeline.reviewManual.subtitle'),
       date: formatTimelineDate(extras?.reviewCreatedAt ?? extras?.deliveredAt),
       state: 'completed',
     });
@@ -424,8 +412,8 @@ export function buildTimelineEntries(
   if (extras?.slaBreach && !represented.has('dispatch_sla_breach')) {
     entries.push({
       id: 'dispatch_sla_breach',
-      label: 'Dispatch deadline missed',
-      subtitle: 'The seller did not dispatch by the ship-by date. A service-level flag was recorded.',
+      label: t('timeline.slaBreach.label'),
+      subtitle: t('timeline.slaBreach.subtitle'),
       date: formatTimelineDate(extras.slaBreach.detectedAt),
       state: 'failure',
     });
@@ -648,16 +636,17 @@ export function computeReviewEligibleAtMs(
 export function formatEtaWindowFromSnapshot(
   snapshot: { etaMinDays: number | null; etaMaxDays: number | null } | null | undefined
 ): string | null {
+  const t = namespaceT('orders');
   if (!snapshot) return null;
   const min = snapshot.etaMinDays;
   const max = snapshot.etaMaxDays;
   if (min == null && max == null) return null;
   if (min != null && max != null && min !== max) {
-    return `${min}–${max} days`;
+    return t('eta.window.range', { min, max });
   }
   const single = min ?? max;
   if (single == null) return null;
-  return `${single} day${single === 1 ? '' : 's'}`;
+  return t('eta.window.day', { count: single });
 }
 
 // --- Estimated delivery date parsing ---

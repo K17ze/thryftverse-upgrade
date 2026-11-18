@@ -35,8 +35,8 @@ import {
   resolveTransitionDurationMs,
   resolveTransitionSpec,
   type TransitionFrameSpec,
-} from '../../creator/poster/transitions/engine/transitionGraph';
-import { computeViewerActiveTransition } from '../../utils/posterPlayback';
+} from '../../../modules/thryft-media-export/src/transitionGraph';
+import { computeViewerActiveTransition } from '../../creator/core/playback/posterPlayback';
 
 const TICK_MS = 50;
 

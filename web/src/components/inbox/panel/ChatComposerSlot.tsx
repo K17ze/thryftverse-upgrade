@@ -4,6 +4,7 @@ import { Composer } from '../Composer';
 import type { Message } from '@/lib/contracts/domain';
 import type { SendChatMessageInput } from '@/lib/hooks/queries';
 import type { SuggestedReply } from '@/lib/api/services/conversationAgents';
+import { TYPING_DOT_STAGGER_MS } from '@/lib/motion';
 
 interface ChatComposerSlotProps {
   conversationId: string;
@@ -74,7 +75,7 @@ export function ChatComposerSlot({
                 key={i}
                 aria-hidden
                 className="h-1.5 w-1.5 animate-pulse rounded-full bg-text-muted"
-                style={{ animationDelay: `${i * 150}ms` }}
+                style={{ animationDelay: `${i * TYPING_DOT_STAGGER_MS}ms` }}
               />
             ))}
             <span className="sr-only">{title} is typing</span>

@@ -6,7 +6,7 @@ import { AppSearchBar } from '../ui/AppSearchBar';
 import { AppIcon } from '../common/AppIcon';
 import { IconSize } from '../../theme/iconTokens';
 import { PressScale } from '../../theme/designTokens';
-import { createUnifiedDiscoveryStyles } from './unifiedDiscoveryStyles';
+import { createUnifiedDiscoveryStyles } from '../../presentation/unifiedDiscoveryStyles';
 // Side-effect import: initializes i18next so namespaced copy resolves even
 // when the header mounts outside the app shell (tests, previews).
 import '../../i18n/i18n';
@@ -65,7 +65,7 @@ export function DiscoverySearchHeader({
           placeholder={t('placeholderEverything')}
           value={query}
           onChangeText={onQueryChange}
-          onClear={() => { onQueryChange(''); onSearchFocusChange(false); }}
+          // AppSearchBar clears via onChangeText without dismissing focus.
           onCameraPress={onVisualSearch}
           containerStyle={styles.searchField}
           inputProps={{

@@ -55,6 +55,15 @@ export interface CommandNavigation {
   navigate: (route: string, params?: Record<string, unknown>) => void;
 }
 
+/**
+ * Translation function injected by the UI host. The registry stays free of
+ * React/i18n imports: the palette passes its `useAppTranslation` `t` bound to
+ * the `commandPalette` namespace, and keys resolve as
+ * `commands.<command-id>.label` / `.subtitle`. When omitted, commands keep the
+ * English copy authored below (also the fallback for missing keys).
+ */
+export type CommandTranslate = (key: string) => string;
+
 // ---------------------------------------------------------------------------
 // Fuzzy matching — subsequence + Levenshtein hybrid
 // ---------------------------------------------------------------------------
@@ -168,8 +177,16 @@ function scoreCommand(query: string, command: Command): CandidateScore {
  * is always current (e.g. after a navigator re-mount).
  *
  * Every route referenced here is registered in AppNavigator (AGENTS.md §11).
+ *
+ * `translate` localizes label/subtitle copy for the active locale. It is
+ * applied after the catalog is built so fuzzy search always scores the
+ * language the user actually sees. Command ids, categories, icons, keywords
+ * and actions are locale-independent and never translated.
  */
-export function getCommands(navigation: CommandNavigation): Command[] {
+export function getCommands(
+  navigation: CommandNavigation,
+  translate?: CommandTranslate,
+): Command[] {
   const nav = (route: string, params?: Record<string, unknown>) => () =>
     navigation.navigate(route, params);
 
@@ -650,13 +667,33 @@ export function getCommands(navigation: CommandNavigation): Command[] {
     },
   ];
 
-  return [
+  const catalog: Command[] = [
     ...navigationCommands,
     ...actionCommands,
     ...searchCommands,
     ...settingsCommands,
     ...helpCommands,
   ];
+
+  if (!translate) return catalog;
+
+  return catalog.map((command) => {
+    const label = translate(`commands.${command.id}.label`);
+    const subtitle = command.subtitle
+      ? translate(`commands.${command.id}.subtitle`)
+      : undefined;
+    return {
+      ...command,
+      // i18next returns the key itself for a missing lookup; keep the authored
+      // English copy as the fallback so a catalogue gap can never render a
+      // raw key to the user.
+      label: label && label !== `commands.${command.id}.label` ? label : command.label,
+      subtitle:
+        subtitle && subtitle !== `commands.${command.id}.subtitle`
+          ? subtitle
+          : command.subtitle,
+    };
+  });
 }
 
 // ---------------------------------------------------------------------------

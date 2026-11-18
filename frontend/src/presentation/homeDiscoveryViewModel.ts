@@ -23,7 +23,7 @@
 
 import type { Listing } from '../domain';
 import type { ListingMediaDerivative } from '../contracts/listingMedia';
-import { isVideoUri, getCategoryFocalPoint } from '../utils/media';
+import { findListingMediaRecord, isVideoUri, getCategoryFocalPoint } from '../utils/media';
 import { resolveListingMediaHeightRatio } from '../utils/listingMediaGeometry';
 import { namespaceT } from '../i18n/i18n';
 import { discoveryGallery, type DiscoveryPhoto } from './discoveryGallery';
@@ -288,20 +288,20 @@ export function toHomeDiscoveryItemVM(
   opts: ToVMOptions,
 ): HomeDiscoveryItemVM {
   const primaryMediaUri = listing.images?.[0] ?? '';
-  const coverRecord = listing.media?.find((record) => record.uri === primaryMediaUri || record.url === primaryMediaUri);
-  const isVideo = coverRecord?.kind === 'video' || isVideoUri(primaryMediaUri);
+  const coverRecord = findListingMediaRecord(listing.media, primaryMediaUri);
+  const isVideo = coverRecord ? coverRecord.kind === 'video' : isVideoUri(primaryMediaUri);
   const posterUri = isVideo
-    ? coverRecord?.poster ?? listing.images?.find((uri) => !isVideoUri(uri) && !listing.media?.some((record) => (record.uri === uri || record.url === uri) && record.kind === 'video'))
+    ? coverRecord?.poster ?? listing.images?.find((uri) => {
+      const record = findListingMediaRecord(listing.media, uri);
+      return record ? record.kind === 'image' : !isVideoUri(uri);
+    })
     : undefined;
 
   // Canonical media record for the rendered cover — supplies the pipeline
   // blurhash/LQIP placeholder, the authored focal point and the derivative
-  // ladder. Matched by delivery URI first (a video-first row resolves its
-  // own video record), then the first image record — the same resolution
-  // order ProductDiscoveryTile uses.
-  const primaryMedia = (listing.media ?? []).find(
-    (m) => m.uri === primaryMediaUri || m.url === primaryMediaUri,
-  ) ?? (listing.media ?? []).find((m) => m.kind === 'image') ?? null;
+  // ladder. Use only the record for this URI, including a video record when
+  // the cover is video; unrelated image metadata can show the wrong asset.
+  const primaryMedia = coverRecord;
 
   const identity = synthesizeListingIdentity(listing);
   const context = deriveContext(listing, opts);

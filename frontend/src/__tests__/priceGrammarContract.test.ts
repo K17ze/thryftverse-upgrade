@@ -20,8 +20,8 @@ import { fileURLToPath } from 'node:url';
 const read = (rel: string) =>
   readFileSync(fileURLToPath(new URL(rel, import.meta.url)), 'utf8');
 
-const COMPONENT = read('../components/price/PriceInput.tsx');
-const STYLES = read('../components/price/priceStyles.ts');
+const COMPONENT = read('../components/ui/PriceInput.tsx');
+const STYLES = read('../components/ui/priceStyles.ts');
 const FILTER = read('../components/filters/FilterPriceRange.tsx');
 const OFFER = read('../components/offers/MakeOfferPriceSection.tsx');
 const BUYOUT = read('../screens/BuyoutScreen.tsx');
@@ -57,7 +57,7 @@ const GBP_DENOMINATED = [
 describe('price grammar — one component, every money entry (VNT-043/044 + DEP-036)', () => {
   it('mounts the shared PriceInput in the filter pair, the offer composer and the buyout form', () => {
     for (const [name, source] of [['FilterPriceRange', FILTER], ['MakeOfferPriceSection', OFFER], ['BuyoutScreen', BUYOUT]] as const) {
-      expect(source, name).toMatch(/from '\.\.\/(\.\.\/)?(components\/)?price\/PriceInput'/);
+      expect(source, name).toMatch(/from '\.\.\/(\.\.\/)?(components\/)?ui\/PriceInput'/);
       expect(source, name).toMatch(/<PriceInput/);
     }
     // No surface keeps its own copy of the field any more (style-key form —
@@ -107,7 +107,7 @@ describe('price grammar — one component, every money entry (VNT-043/044 + DEP-
 describe('price grammar — sell / listing-creation surfaces', () => {
   it('routes every migrated money field through the shared PriceInput', () => {
     for (const [name, source, mounts] of SELL_SURFACES) {
-      expect(source, name).toMatch(/from '\.\.\/(\.\.\/)?(components\/)?price\/PriceInput'/);
+      expect(source, name).toMatch(/from '\.\.\/(\.\.\/)?(components\/)?ui\/PriceInput'/);
       expect(source.match(/<PriceInput/g) ?? [], name).toHaveLength(mounts);
     }
   });

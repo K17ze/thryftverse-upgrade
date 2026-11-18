@@ -51,11 +51,11 @@ export function isPhotoOverlayAllowed(primaryMediaType?: 'image' | 'video'): boo
 // actual smart albums (iOS Selfies album) requires platform-specific APIs
 // not reliably available through expo-media-library.
 export type MediaCategory = 'recent' | 'photos' | 'videos' | 'albums';
-export const MEDIA_CATEGORIES: { key: MediaCategory; label: string }[] = [
-  { key: 'recent', label: 'Recent' },
-  { key: 'photos', label: 'Photos' },
-  { key: 'videos', label: 'Videos' },
-  { key: 'albums', label: 'Albums' },
+export const MEDIA_CATEGORIES: { key: MediaCategory; labelKey: string }[] = [
+  { key: 'recent', labelKey: 'stickers.media.catRecent' },
+  { key: 'photos', labelKey: 'stickers.media.catPhotos' },
+  { key: 'videos', labelKey: 'stickers.media.catVideos' },
+  { key: 'albums', labelKey: 'stickers.media.catAlbums' },
 ];
 
 /**

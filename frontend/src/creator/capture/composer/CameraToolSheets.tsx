@@ -1,7 +1,8 @@
 import React from 'react';
-import { GreenScreenSheet, type GreenScreenSettings } from '../../camera/GreenScreenSheet';
-import { CaptureToolsSheet, type TimerOption as SheetTimerOption } from '../../camera/CaptureToolsSheet';
-import type { CameraEffectId } from '../../camera/CameraEffectBar';
+import { GreenScreenSheet } from './../camera/GreenScreenSheet';
+import { type GreenScreenRecipe } from '../../../../modules/thryft-media-export/src/chromaKey';
+import { CaptureToolsSheet, type TimerOption as SheetTimerOption } from './../camera/CaptureToolsSheet';
+import type { CameraEffectId } from '../../core/camera/cameraEffects';
 
 // ── Camera sheets ────────────────────────────────────────────────────
 // Green screen sheet — background image picker, key color, tolerance,
@@ -16,7 +17,7 @@ import type { CameraEffectId } from '../../camera/CameraEffectBar';
 
 export interface CameraToolSheetsProps {
   greenScreenSheetVisible: boolean;
-  onGreenScreenApply: (settings: GreenScreenSettings) => void;
+  onGreenScreenApply: (settings: GreenScreenRecipe) => void;
   onGreenScreenCancel: () => void;
   toolsSheetVisible: boolean;
   onToolsSheetClose: () => void;

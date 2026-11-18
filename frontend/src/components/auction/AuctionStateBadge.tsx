@@ -43,7 +43,7 @@ export function AuctionStateBadge({ state, compact }: Props) {
       accessibilityLabel={`Auction status: ${cfg.label}`}
     >
       {cfg.dot && <View style={[styles.dot, { width: compact ? 5 : 6, height: compact ? 5 : 6 }]} />}
-      {cfg.icon && <AppIcon name={cfg.icon} size={size} color={cfg.fg} />}
+      {cfg.icon && <AppIcon name={cfg.icon} size={size} color={cfg.fg} decorative />}
       <Text style={[styles.label, { color: cfg.fg, fontSize: TypographyV2.meta.size }]}>{cfg.label}</Text>
     </View>
   );

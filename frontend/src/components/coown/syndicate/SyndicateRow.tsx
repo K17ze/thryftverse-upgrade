@@ -11,6 +11,7 @@ import { memberByUserId, pooledGbp, poolProgressPct, sharePctOfPool, targetTotal
 import { PoolMeter } from './PoolMeter';
 import { SyndicateStatusTag } from './SyndicateStatusTag';
 import { formatRatePercent } from '../../../utils/currency';
+import { useAppTranslation } from '../../../i18n/useAppTranslation';
 
 /** One pool in a list — media thumb, name + state, the funding meter,
  * and the pooled/member facts. The whole row presses through to the
@@ -29,6 +30,7 @@ export function SyndicateRow({
   onPress: () => void;
 }) {
   const { colors } = useAppTheme();
+  const { t } = useAppTranslation('coOwn');
   const member = viewerId ? memberByUserId(syndicate, viewerId) : undefined;
   const target = targetTotalGbp(syndicate, asset);
   const pct = poolProgressPct(syndicate, asset);
@@ -38,7 +40,7 @@ export function SyndicateRow({
     <Pressable
       onPress={onPress}
       accessibilityRole="button"
-      accessibilityLabel={`View ${syndicate.name} pool`}
+      accessibilityLabel={t('pools.viewPoolA11y', { name: syndicate.name })}
       style={({ pressed }) => [styles.row, pressed && { opacity: 0.75 }]}
     >
       <CachedImage
@@ -61,15 +63,14 @@ export function SyndicateRow({
           />
         </View>
         <Text style={[styles.subtitle, { color: colors.textSecondary }]} numberOfLines={1}>
-          {asset.title} · {syndicate.unitsTarget} units at {formatGbp(asset.unitPriceGbp)}
+          {t('pools.row.subtitle', { asset: asset.title, units: syndicate.unitsTarget, price: formatGbp(asset.unitPriceGbp) })}
         </Text>
         <View style={styles.meterWrap}>
           <PoolMeter pct={pct} />
         </View>
         <Text style={[styles.facts, { color: colors.textMuted }]} numberOfLines={1}>
-          {formatGbp(pooledGbp(syndicate))} of {formatGbp(target)} · {syndicate.members.length}/
-          {syndicate.memberCap} members
-          {sharePct != null ? ` · Your share ${formatRatePercent(sharePct / 100, 1)}` : ''}
+          {t('pools.row.facts', { pooled: formatGbp(pooledGbp(syndicate)), target: formatGbp(target), count: syndicate.members.length, cap: syndicate.memberCap })}
+          {sharePct != null ? t('pools.row.yourShare', { pct: formatRatePercent(sharePct / 100, 1) }) : ''}
         </Text>
       </View>
       <AppIcon concept="forward" size="sm" color="textMuted" decorative />

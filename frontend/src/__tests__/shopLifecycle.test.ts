@@ -3,9 +3,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 import {
-  SHOP_STATUS_COPY,
   shopPublishBlock,
-  shopPublishBlockMessage,
   snapshotShopLifecycle,
   type ShopLifecycleSnapshot,
 } from '../hooks/myprofile/shopLifecycle';
@@ -28,6 +26,9 @@ const screenSource = readFileSync(
   path.join(SRC, 'screens', 'EditProfileScreen.tsx'),
   'utf8',
 );
+const en = JSON.parse(
+  readFileSync(path.join(SRC, 'i18n', 'locales', 'en.json'), 'utf8'),
+) as { profile: { edit: Record<string, any> } };
 
 const snap = (over: Partial<ShopLifecycleSnapshot> = {}): ShopLifecycleSnapshot => ({
   status: 'draft',
@@ -68,16 +69,14 @@ describe('shopLifecycle snapshot', () => {
 describe('shopPublishBlock', () => {
   it('blocks publish while shop copy has unsaved edits — web dirty gate', () => {
     expect(shopPublishBlock(snap(), true)).toBe('unsaved_changes');
-    expect(shopPublishBlockMessage('unsaved_changes')).toBe(
-      'Save your changes before publishing.',
-    );
+    expect(en.profile.edit.shop.block.unsaved_changes).toBeTruthy();
   });
 
   it('blocks publish only when emptiness is KNOWN (0 sections + 0 pins)', () => {
     expect(shopPublishBlock(snap({ sectionCount: 0, featuredCount: 0 }), false)).toBe(
       'empty_shop',
     );
-    expect(shopPublishBlockMessage('empty_shop')).toContain('Pin at least one listing');
+    expect(en.profile.edit.shop.block.empty_shop).toContain('Pin at least one listing');
   });
 
   it('never blocks on an unknown pin list — the backend stays the authority', () => {
@@ -89,9 +88,9 @@ describe('shopPublishBlock', () => {
 
 describe('shop status copy parity', () => {
   it('uses the web storefront banner vocabulary', () => {
-    expect(SHOP_STATUS_COPY.draft.label).toBe('Draft');
-    expect(SHOP_STATUS_COPY.published.label).toBe('Live');
-    expect(SHOP_STATUS_COPY.paused.label).toBe('Paused');
+    expect(en.profile.edit.shop.status.draft.label).toBe('Draft');
+    expect(en.profile.edit.shop.status.published.label).toBe('Live');
+    expect(en.profile.edit.shop.status.paused.label).toBe('Paused');
   });
 });
 
@@ -107,7 +106,8 @@ describe('EditProfileScreen storefront lifecycle wiring', () => {
   });
 
   it('renders status-driven actions and the publish gate', () => {
-    expect(screenSource).toContain('SHOP_STATUS_COPY');
+    expect(screenSource).toContain('edit.shop.status');
+    expect(screenSource).toContain('edit.shop.block');
     expect(screenSource).toContain('shopPublishBlock');
     expect(screenSource).toContain('snapshotShopLifecycle');
   });

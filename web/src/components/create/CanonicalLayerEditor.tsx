@@ -11,7 +11,34 @@ import { useToast } from "@/components/ui/Toast";
 import {
   CREATOR_FILTER_CATALOG,
 } from "../../../../packages/domain/creatorCatalogs";
+import {
+  IDENTITY_FILTER_ID,
+  isIdentityFilterId,
+} from "../../../../frontend/modules/thryft-media-export/src/namedFilters";
 import { CREATOR_CREATIVE_EFFECTS, buildCreatorCreativeEffect } from "@/lib/creator/creativeEffectRecipes";
+import {
+  CREATOR_KEYFRAME_EASINGS,
+  CREATOR_KEYFRAME_PROPERTIES,
+  CREATOR_LAYER_GEOMETRY_FIELDS,
+  CREATOR_LAYER_GEOMETRY_LIMITS,
+} from "../../../../packages/domain/creatorCompositionVocabulary";
+import {
+  SPEED_CURVE_EASINGS,
+  type SpeedCurveEasing,
+} from "../../../../frontend/modules/thryft-media-export/src/speedCurve";
+import type {
+  CreatorKeyframe,
+  CreatorKeyframeEasing,
+  CreatorKeyframeProperty,
+  CreatorLayerGeometryPatch,
+  CreatorLayerPatch,
+  CreatorLayerPayloadInputFor,
+  CreatorLayerPayloadPatch,
+  EffectNode,
+  LayerType,
+  MediaLayerPayload,
+  TextLayerPayload,
+} from "@/lib/creator/document";
 import { CanonicalDrawingControls } from "./CanonicalDrawingControls";
 import { CanonicalTextLayerControls } from "./CanonicalTextLayerControls";
 import { CanonicalStickerControls } from "./CanonicalStickerControls";
@@ -22,6 +49,11 @@ const CREATOR_ADJUSTMENT_OPTIONS = [
   { id: "highlights", label: "Highlights", min: -1, max: 1, initial: 0 },
   { id: "shadows", label: "Shadows", min: -1, max: 1, initial: 0 },
   { id: "saturation", label: "Saturation", min: -1, max: 1, initial: 0 },
+  // vibrance/grain are adjust-node fields the shared color contract and
+  // both renderers already evaluate — the options list just never exposed
+  // them (native adjust parity).
+  { id: "vibrance", label: "Vibrance", min: -1, max: 1, initial: 0 },
+  { id: "grain", label: "Grain", min: 0, max: 1, initial: 0 },
   { id: "temperature", label: "Temperature", min: -1, max: 1, initial: 0 },
   { id: "tint", label: "Tint", min: -1, max: 1, initial: 0 },
   { id: "fade", label: "Fade", min: 0, max: 1, initial: 0 },
@@ -29,10 +61,105 @@ const CREATOR_ADJUSTMENT_OPTIONS = [
   { id: "sharpness", label: "Sharpness", min: 0, max: 1, initial: 0 },
 ] as const;
 
+/**
+ * The filter control's options, built from the two vocabularies that own them: the shared filter
+ * catalog, which names every look the editor offers and what it is called, and the colour
+ * contract's declaration of which id means "no change". The unmodified option is the catalog's own
+ * entry — it used to be a literal written here, `value="normal"`, naming an id the catalog does
+ * not offer while the native editors highlight and write a different one.
+ */
+const IDENTITY_FILTER_OPTION = CREATOR_FILTER_CATALOG.find(
+  (preset) => preset.id === IDENTITY_FILTER_ID,
+);
+const NAMED_FILTER_OPTIONS = CREATOR_FILTER_CATALOG.filter(
+  (preset) => !isIdentityFilterId(preset.id),
+);
+
 type LayerAtPage = {
   pageIndex: number;
   layer: CreatorDocument["pages"][number]["layers"][number];
 };
+
+type AdjustEffectNode = Extract<EffectNode, { type: "adjust" }>;
+type AdjustEffectFields = Omit<AdjustEffectNode, "type">;
+type FilterEffectNode = Extract<EffectNode, { type: "filter" }>;
+type SpeedCurvePayload = NonNullable<MediaLayerPayload["speedCurve"]>;
+type SpeedPoint = SpeedCurvePayload["points"][number];
+
+// The defaults a brand-new adjust node is seeded with — kept identical to
+// the historical write so authored documents do not gain explicit zeroes.
+const DEFAULT_ADJUST_FIELDS: AdjustEffectFields = {
+  exposure: 0,
+  contrast: 0,
+  highlights: 0,
+  shadows: 0,
+  saturation: 0,
+  temperature: 0,
+  tint: 0,
+  fade: 0,
+  vignette: 0,
+  sharpness: 0,
+};
+
+const KEYFRAME_PROPERTY_LABELS: Record<CreatorKeyframeProperty, string> = {
+  positionX: "Horizontal position",
+  positionY: "Vertical position",
+  position: "Position",
+  scale: "Scale",
+  rotation: "Rotation",
+  opacity: "Opacity",
+};
+// UI order is deliberate (split-axis tracks first) — membership is enforced
+// by the CreatorKeyframeProperty type, which comes from the schema union.
+const KEYFRAME_PROPERTY_OPTIONS: readonly CreatorKeyframeProperty[] = [
+  "positionX",
+  "positionY",
+  "position",
+  "scale",
+  "rotation",
+  "opacity",
+];
+
+const KEYFRAME_EASING_LABELS: Record<CreatorKeyframeEasing, string> = {
+  linear: "Linear",
+  "ease-in": "Ease in",
+  "ease-out": "Ease out",
+  "ease-in-out": "Ease in and out",
+  spring: "Spring",
+};
+
+const SPEED_CURVE_EASING_LABELS: Record<SpeedCurveEasing, string> = {
+  linear: "Linear",
+  smooth: "Smooth",
+  hold: "Hold",
+};
+
+/**
+ * Geometry write bounds — read from CREATOR_LAYER_GEOMETRY_LIMITS in the
+ * shared composition vocabulary (the same table BaseLayerSchema in
+ * lib/creator/document.ts enforces, which the save route and the server
+ * renderer apply). The panel's number inputs are the authoring path for
+ * these fields and typing can produce values the schema rejects
+ * (e.g. width 500% → 5.0 > 2). Clamping inside updateLayer — the document
+ * write boundary — keeps an out-of-range keystroke from sitting in memory
+ * until save/publish rejects the whole document. Non-finite values (an
+ * empty or partial input) are dropped rather than written as NaN.
+ */
+function clampLayerPatch(patch: Record<string, unknown>): Record<string, unknown> {
+  const safe = { ...patch };
+  for (const field of CREATOR_LAYER_GEOMETRY_FIELDS) {
+    if (!(field in safe)) continue;
+    const value = safe[field];
+    const limits = CREATOR_LAYER_GEOMETRY_LIMITS[field];
+    if (typeof value !== "number") continue;
+    if (!Number.isFinite(value)) {
+      delete safe[field];
+    } else {
+      safe[field] = Math.min(limits.max, Math.max(limits.min, value));
+    }
+  }
+  return safe;
+}
 
 export function CanonicalLayerEditor({
   document,
@@ -62,12 +189,21 @@ export function CanonicalLayerEditor({
     page.layers.map((layer) => ({ pageIndex, layer })),
   );
 
+  // Typed write boundary (GAP-EDIT-03): updateLayer takes a CreatorLayerPatch
+  // derived from the schema union — id/type/payload are not patchable fields,
+  // so `{ type: ... }` or `{ payload: ... }` patches are unrepresentable.
+  // updatePayload takes the per-layer-type payload patch union, so a
+  // text-only field cannot be written onto a media payload. Types cannot see
+  // values arriving from HTML inputs or dynamic data, so clampLayerPatch
+  // remains the runtime guard at the same boundary.
   const updateLayer = (
     pageIndex: number,
     layerId: string,
-    patch: Record<string, unknown>,
-  ) =>
-    setDocument((doc) => ({
+    patch: CreatorLayerPatch,
+  ) => {
+    const safePatch = clampLayerPatch(patch);
+    if (Object.keys(safePatch).length === 0) return;
+    return setDocument((doc) => ({
       ...doc,
       pages: doc.pages.map((page, index) =>
         index !== pageIndex
@@ -75,15 +211,16 @@ export function CanonicalLayerEditor({
           : {
               ...page,
               layers: page.layers.map((layer) =>
-                layer.id !== layerId ? layer : { ...layer, ...patch },
+                layer.id !== layerId ? layer : { ...layer, ...safePatch },
               ),
             },
       ),
     }));
+  };
   const updatePayload = (
     pageIndex: number,
     layerId: string,
-    patch: Record<string, unknown>,
+    patch: CreatorLayerPayloadPatch,
   ) =>
     setDocument((doc) => ({
       ...doc,
@@ -103,11 +240,15 @@ export function CanonicalLayerEditor({
             },
       ),
     }));
-  const addLayer = (
+  // Generic over the layer type so `payload` is checked against that type's
+  // schema input — a vote payload cannot be passed where a draw payload is
+  // expected. The wire document type is intentionally loose (Record), so the
+  // constructed layer is validated by CreatorDocumentSchema on save.
+  const addLayer = <T extends LayerType>(
     pageIndex: number,
-    type: string,
-    payload: Record<string, unknown>,
-    geometry: Record<string, number> = {},
+    type: T,
+    payload: CreatorLayerPayloadInputFor<T>,
+    geometry: CreatorLayerGeometryPatch = {},
   ) => {
     const id = `${type}_${globalThis.crypto?.randomUUID?.() ?? Date.now()}`;
     setDocument((doc) => ({
@@ -167,7 +308,7 @@ export function CanonicalLayerEditor({
       updateLayer(entry.pageIndex, entry.layer.id, {
         maskRef: receipt.publicUrl,
         maskFinalizationId: receipt.finalizationId,
-        maskMediaAssetId: receipt.mediaAssetId,
+        maskMediaAssetId: receipt.mediaAssetId ?? undefined,
       });
       show("Mask attached", "success");
     } catch (error) {
@@ -258,73 +399,93 @@ export function CanonicalLayerEditor({
       <CanonicalDrawingControls pageIndex={targetPageIndex} layers={document.pages[targetPageIndex]?.layers ?? []} addLayer={addLayer} />
       <div className="mt-5 space-y-3">
         {layers.map(({ pageIndex, layer }) => {
-          const keyframes = Array.isArray(layer.keyframes)
-            ? (layer.keyframes as Array<Record<string, unknown>>)
+          // The wire document type is a loose Record — these reads narrow to
+          // the schema types the editor writes against. Malformed persisted
+          // values still fall back via the same guards as before.
+          const keyframes: CreatorKeyframe[] = Array.isArray(layer.keyframes)
+            ? (layer.keyframes as CreatorKeyframe[])
             : [];
           const isVideo =
             layer.type === "media" && layer.payload?.mediaType === "video";
           const speedCurve = layer.payload?.speedCurve as
-            | { easing?: string; points?: Array<Record<string, unknown>> }
+            | SpeedCurvePayload
             | undefined;
-          const points = speedCurve?.points?.length
+          const points: SpeedPoint[] = speedCurve?.points?.length
             ? speedCurve.points
             : [
                 { id: `${layer.id}_start`, position: 0, speed: 1 },
                 { id: `${layer.id}_end`, position: 1, speed: 1 },
               ];
-          const effects = Array.isArray(layer.payload?.effects)
-            ? (layer.payload.effects as Array<Record<string, unknown>>)
+          const effects: EffectNode[] = Array.isArray(layer.payload?.effects)
+            ? (layer.payload.effects as EffectNode[])
             : [];
           const adjustmentIndex = effects.findIndex(
             (effect) => effect.type === "adjust",
           );
-          const adjustment = (
-            adjustmentIndex >= 0 ? effects[adjustmentIndex] : {}
-          ) as Record<string, unknown>;
+          const adjustment =
+            adjustmentIndex >= 0
+              ? (effects[adjustmentIndex] as AdjustEffectNode)
+              : undefined;
           const filterIndex = effects.findIndex(
             (effect) => effect.type === "filter",
           );
-          const filter = (
-            filterIndex >= 0 ? effects[filterIndex] : {}
-          ) as Record<string, unknown>;
+          const filter =
+            filterIndex >= 0
+              ? (effects[filterIndex] as FilterEffectNode)
+              : undefined;
+          // Which option is selected is decided in the declared vocabulary: a layer whose filter
+          // node names "no change" — under the current id or the alias older documents carry —
+          // shows the catalog's unmodified option, which is what the native editor highlights.
+          const filterValue = isIdentityFilterId(filter?.id)
+            ? IDENTITY_FILTER_ID
+            : String(filter?.id ?? IDENTITY_FILTER_ID);
           const setFilter = (id: string, amount: number) => {
             const next = [...effects];
-            const creativeRecipe = buildCreatorCreativeEffect(id, amount);
-            const filterNode = creativeRecipe ?? { type: "filter", id, amount };
-            if (id === "normal") {
+            if (isIdentityFilterId(id)) {
+              // "No change" is not a look to store: the option that means it clears the layer's
+              // filter node.
               if (filterIndex >= 0) next.splice(filterIndex, 1);
-            } else if (filterIndex < 0) {
-              next.push(filterNode);
-            } else if (creativeRecipe) {
-              next[filterIndex] = creativeRecipe;
             } else {
-              const namedFilter: Record<string, unknown> = { ...filter, type: "filter", id, amount };
-              delete namedFilter["recipe"];
-              next[filterIndex] = namedFilter;
+              const creativeRecipe = buildCreatorCreativeEffect(id, amount);
+              const filterNode: EffectNode = creativeRecipe ?? {
+                type: "filter",
+                id,
+                amount,
+              };
+              if (filterIndex < 0) {
+                next.push(filterNode);
+              } else if (creativeRecipe) {
+                next[filterIndex] = creativeRecipe;
+              } else {
+                // Named preset — keep the node's other fields, swap the look,
+                // and drop any baked recipe a creative effect left behind.
+                const namedFilter = {
+                  ...(effects[filterIndex] as FilterEffectNode),
+                  id,
+                  amount,
+                };
+                delete namedFilter.recipe;
+                next[filterIndex] = namedFilter;
+              }
             }
             updatePayload(pageIndex, layer.id, { effects: next });
           };
           const setAdjustment = (
-            property: "exposure" | "contrast" | "highlights" | "shadows" | "saturation" | "temperature" | "tint" | "fade" | "vignette" | "sharpness",
+            property: (typeof CREATOR_ADJUSTMENT_OPTIONS)[number]["id"],
             value: number,
           ) => {
             const next = [...effects];
-            if (adjustmentIndex < 0)
-              next.push({
-                type: "adjust",
-                exposure: 0,
-                contrast: 0,
-                highlights: 0,
-                shadows: 0,
-                saturation: 0,
-                temperature: 0,
-                tint: 0,
-                fade: 0,
-                vignette: 0,
-                sharpness: 0,
-                [property]: value,
-              });
-            else next[adjustmentIndex] = { ...adjustment, [property]: value };
+            // An existing node keeps only its authored fields (absent fields
+            // stay absent — the renderer applies its own defaults); a new
+            // node is seeded with the historical zero set.
+            const fields: AdjustEffectFields =
+              adjustmentIndex >= 0
+                ? { ...adjustment }
+                : { ...DEFAULT_ADJUST_FIELDS };
+            fields[property] = value;
+            const node: EffectNode = { type: "adjust", ...fields };
+            if (adjustmentIndex < 0) next.push(node);
+            else next[adjustmentIndex] = node;
             updatePayload(pageIndex, layer.id, { effects: next });
           };
           return (
@@ -337,7 +498,7 @@ export function CanonicalLayerEditor({
               </summary>
               {layer.type === "text" ? (
                 <CanonicalTextLayerControls
-                  payload={(layer.payload ?? {}) as Record<string, unknown>}
+                  payload={(layer.payload ?? {}) as Partial<TextLayerPayload>}
                   update={(patch) => updatePayload(pageIndex, layer.id, patch)}
                 />
               ) : null}
@@ -383,24 +544,39 @@ export function CanonicalLayerEditor({
                               : property === "opacity"
                                 ? "Opacity (%)"
                                 : "Rotation (degrees)";
+                  // Displayed unit is percent for scalePercent fields —
+                  // the input bounds mirror the same contract range the
+                  // write boundary clamps to.
+                  const geoLimits = CREATOR_LAYER_GEOMETRY_LIMITS[property];
+                  const displayMin = scalePercent
+                    ? geoLimits.min * 100
+                    : geoLimits.min;
+                  const displayMax = scalePercent
+                    ? geoLimits.max * 100
+                    : geoLimits.max;
                   return (
                     <label key={property} className="text-meta">
                       {label}
                       <input
                         type="number"
+                        min={displayMin}
+                        max={displayMax}
                         step={property === "rotation" ? 1 : 1}
                         value={
                           Math.round(
                             (scalePercent ? rawValue * 100 : rawValue) * 100,
                           ) / 100
                         }
-                        onChange={(event) =>
-                          updateLayer(pageIndex, layer.id, {
-                            [property]: scalePercent
-                              ? Number(event.target.value) / 100
-                              : Number(event.target.value),
-                          })
-                        }
+                        onChange={(event) => {
+                          // Indexed write against the geometry-field union —
+                          // every target prop is number|undefined, so a
+                          // numeric value is always assignable.
+                          const patch: CreatorLayerPatch = {};
+                          patch[property] = scalePercent
+                            ? Number(event.target.value) / 100
+                            : Number(event.target.value);
+                          updateLayer(pageIndex, layer.id, patch);
+                        }}
                         className="mt-1 w-full rounded border border-border bg-input px-2 py-1"
                       />
                     </label>
@@ -439,23 +615,25 @@ export function CanonicalLayerEditor({
                   <label className="text-meta">
                     Property
                     <select
-                      value={String(keyframe.property ?? "positionX")}
+                      value={keyframe.property}
                       onChange={(event) => {
+                        // Narrow the DOM string back to the schema's
+                        // keyframe-property union before writing.
+                        const property = CREATOR_KEYFRAME_PROPERTIES.find(
+                          (id) => id === event.target.value,
+                        );
+                        if (!property) return;
                         const next = [...keyframes];
-                        next[index] = {
-                          ...keyframe,
-                          property: event.target.value,
-                        };
+                        next[index] = { ...keyframe, property };
                         updateLayer(pageIndex, layer.id, { keyframes: next });
                       }}
                       className="mt-1 w-full rounded border border-border bg-input px-1 py-1"
                     >
-                      <option value="positionX">Horizontal position</option>
-                      <option value="positionY">Vertical position</option>
-                      <option value="position">Position</option>
-                      <option value="scale">Scale</option>
-                      <option value="rotation">Rotation</option>
-                      <option value="opacity">Opacity</option>
+                      {KEYFRAME_PROPERTY_OPTIONS.map((propertyId) => (
+                        <option key={propertyId} value={propertyId}>
+                          {KEYFRAME_PROPERTY_LABELS[propertyId]}
+                        </option>
+                      ))}
                     </select>
                   </label>
                   <label className="text-meta">
@@ -499,22 +677,23 @@ export function CanonicalLayerEditor({
                   <label className="text-meta">
                     Motion
                     <select
-                      value={String(keyframe.easing ?? "linear")}
+                      value={keyframe.easing}
                       onChange={(event) => {
+                        const easing = CREATOR_KEYFRAME_EASINGS.find(
+                          (id) => id === event.target.value,
+                        );
+                        if (!easing) return;
                         const next = [...keyframes];
-                        next[index] = {
-                          ...keyframe,
-                          easing: event.target.value,
-                        };
+                        next[index] = { ...keyframe, easing };
                         updateLayer(pageIndex, layer.id, { keyframes: next });
                       }}
                       className="mt-1 w-full rounded border border-border bg-input px-1 py-1"
                     >
-                      <option value="linear">Linear</option>
-                      <option value="ease-in">Ease in</option>
-                      <option value="ease-out">Ease out</option>
-                      <option value="ease-in-out">Ease in and out</option>
-                      <option value="spring">Spring</option>
+                      {CREATOR_KEYFRAME_EASINGS.map((easingId) => (
+                        <option key={easingId} value={easingId}>
+                          {KEYFRAME_EASING_LABELS[easingId]}
+                        </option>
+                      ))}
                     </select>
                   </label>
                   <button
@@ -793,32 +972,42 @@ export function CanonicalLayerEditor({
                       Speed transition
                       <select
                         value={speedCurve?.easing ?? "linear"}
-                        onChange={(event) =>
+                        onChange={(event) => {
+                          const easing = SPEED_CURVE_EASINGS.find(
+                            (id) => id === event.target.value,
+                          );
+                          if (!easing) return;
                           updatePayload(pageIndex, layer.id, {
-                            speedCurve: { easing: event.target.value, points },
-                          })
-                        }
+                            speedCurve: { easing, points },
+                          });
+                        }}
                         className="mt-1 w-full rounded border border-border bg-input px-2 py-1"
                       >
-                        <option value="linear">Linear</option>
-                        <option value="smooth">Smooth</option>
-                        <option value="hold">Hold</option>
+                        {SPEED_CURVE_EASINGS.map((easingId) => (
+                          <option key={easingId} value={easingId}>
+                            {SPEED_CURVE_EASING_LABELS[easingId]}
+                          </option>
+                        ))}
                       </select>
                     </label>
                     <label className="text-meta">
                       Filter
                       <select
-                        value={String(filter.id ?? "normal")}
+                        value={filterValue}
                         onChange={(event) =>
                           setFilter(
                             event.target.value,
-                            Number(filter.amount ?? 1),
+                            Number(filter?.amount ?? 1),
                           )
                         }
                         className="mt-1 w-full rounded border border-border bg-input px-2 py-1"
                       >
-                        <option value="normal">Original</option>
-                        {CREATOR_FILTER_CATALOG.filter((preset) => preset.id !== "original").map((preset) => (
+                        {IDENTITY_FILTER_OPTION ? (
+                          <option value={IDENTITY_FILTER_OPTION.id}>
+                            {IDENTITY_FILTER_OPTION.name}
+                          </option>
+                        ) : null}
+                        {NAMED_FILTER_OPTIONS.map((preset) => (
                           <option key={preset.id} value={preset.id}>{preset.name}</option>
                         ))}
                         <optgroup label="Creative recipes · deterministic filters">
@@ -831,16 +1020,16 @@ export function CanonicalLayerEditor({
                     {filterIndex >= 0 ? (
                       <label className="text-meta">
                         Filter strength (
-                        {Math.round(Number(filter.amount ?? 1) * 100)}%)
+                        {Math.round(Number(filter?.amount ?? 1) * 100)}%)
                         <input
                           type="range"
                           min={0}
                           max={1}
                           step={0.01}
-                          value={Number(filter.amount ?? 1)}
+                          value={Number(filter?.amount ?? 1)}
                           onChange={(event) =>
                             setFilter(
-                              String(filter.id ?? "warm"),
+                              String(filter?.id ?? "warm"),
                               Number(event.target.value),
                             )
                           }
@@ -858,8 +1047,8 @@ export function CanonicalLayerEditor({
                             max={parameter.max}
                             step={0.05}
                             value={
-                              typeof adjustment[parameter.id] === "number"
-                                ? (adjustment[parameter.id] as number)
+                              typeof adjustment?.[parameter.id] === "number"
+                                ? Number(adjustment?.[parameter.id])
                                 : parameter.initial
                             }
                             onChange={(event) =>
@@ -883,17 +1072,21 @@ export function CanonicalLayerEditor({
                     <label className="text-meta">
                       Filter
                       <select
-                        value={String(filter.id ?? "normal")}
+                        value={filterValue}
                         onChange={(event) =>
                           setFilter(
                             event.target.value,
-                            Number(filter.amount ?? 1),
+                            Number(filter?.amount ?? 1),
                           )
                         }
                         className="mt-1 w-full rounded border border-border bg-input px-2 py-1"
                       >
-                        <option value="normal">Original</option>
-                        {CREATOR_FILTER_CATALOG.filter((preset) => preset.id !== "original").map((preset) => (
+                        {IDENTITY_FILTER_OPTION ? (
+                          <option value={IDENTITY_FILTER_OPTION.id}>
+                            {IDENTITY_FILTER_OPTION.name}
+                          </option>
+                        ) : null}
+                        {NAMED_FILTER_OPTIONS.map((preset) => (
                           <option key={preset.id} value={preset.id}>{preset.name}</option>
                         ))}
                         <optgroup label="Creative recipes · deterministic filters">
@@ -905,16 +1098,16 @@ export function CanonicalLayerEditor({
                     </label>
                     {filterIndex >= 0 ? (
                       <label className="text-meta">
-                        Strength ({Math.round(Number(filter.amount ?? 1) * 100)}%)
+                        Strength ({Math.round(Number(filter?.amount ?? 1) * 100)}%)
                         <input
                           type="range"
                           min={0}
                           max={1}
                           step={0.01}
-                          value={Number(filter.amount ?? 1)}
+                          value={Number(filter?.amount ?? 1)}
                           onChange={(event) =>
                             setFilter(
-                              String(filter.id ?? "warm"),
+                              String(filter?.id ?? "warm"),
                               Number(event.target.value),
                             )
                           }
@@ -932,8 +1125,8 @@ export function CanonicalLayerEditor({
                             max={parameter.max}
                             step={0.05}
                             value={
-                              typeof adjustment[parameter.id] === "number"
-                                ? (adjustment[parameter.id] as number)
+                              typeof adjustment?.[parameter.id] === "number"
+                                ? Number(adjustment?.[parameter.id])
                                 : parameter.initial
                             }
                             onChange={(event) =>

@@ -30,7 +30,7 @@ import {
   endBroadcastSession,
   fetchBroadcastSession,
   fetchBroadcastHostToken,
-  type BroadcastSession } from '../../components/live/liveBroadcastApi';
+  type BroadcastSession } from '../../services/liveBroadcastApi';
 import {
   scheduleLot,
   fetchSessionLots,

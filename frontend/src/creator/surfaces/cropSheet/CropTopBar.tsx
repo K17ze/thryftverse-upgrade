@@ -6,10 +6,11 @@
 import React from 'react';
 import { View, Text, ActivityIndicator } from 'react-native';
 import { AppIcon } from '../../../components/common/AppIcon';
+import { IconSize } from '../../../theme/iconTokens';
 import { CreatorGlyph, IONICONS_MATCH_STROKE } from '../../controls/CreatorGlyph';
 import { useAppTheme } from '../../../theme/ThemeContext';
 import { useAppTranslation } from '../../../i18n/useAppTranslation';
-import { PressScale } from '../../shared/CreatorAnimations';
+import { AnimatedPressable } from '../../../components/AnimatedPressable';
 import { cropSheetStyles as styles } from './cropSheetStyles';
 
 interface CropTopBarProps {
@@ -40,45 +41,45 @@ export function CropTopBar({
   return (
     <View style={styles.topBar}>
       <View style={{ flexDirection: 'row', alignItems: 'center' }}>
-        <PressScale
+        <AnimatedPressable
           onPress={onClose}
           style={styles.topBtn}
-          accessibilityLabel="Close crop"
-          accessibilityHint="Closes without cropping"
+          accessibilityLabel={t('crop.closeA11y')}
+          accessibilityHint={t('crop.closeHint')}
           accessibilityRole="button"
         >
-          <AppIcon name="close" size={22} color="textPrimary" opticalCenter={true} accessible={false} />
-        </PressScale>
-        <PressScale
+          <AppIcon name="close" size={IconSize.standard} color="textPrimary" opticalCenter={true} accessible={false} />
+        </AnimatedPressable>
+        <AnimatedPressable
           onPress={onUndo}
           disabled={!canUndo}
           style={[styles.topBtn, { opacity: canUndo ? 1 : 0.35 }]}
-          accessibilityLabel="Undo last edit"
-          accessibilityHint="Restores the previous crop, rotation, flip, straighten and framing"
+          accessibilityLabel={t('crop.undoA11y')}
+          accessibilityHint={t('crop.undoHint')}
           accessibilityRole="button"
           accessibilityState={{ disabled: !canUndo }}
         >
-          <CreatorGlyph name="undo" size={22} color={colors.textPrimary} strokeWidth={IONICONS_MATCH_STROKE} />
-        </PressScale>
+          <CreatorGlyph name="undo" size={IconSize.standard} color={colors.textPrimary} strokeWidth={IONICONS_MATCH_STROKE} />
+        </AnimatedPressable>
       </View>
 
       {isDirty ? (
-        <PressScale
+        <AnimatedPressable
           onPress={onResetAll}
           style={styles.resetBtn}
-          accessibilityLabel="Reset all edits"
-          accessibilityHint="Restores the original photo, ratio, angle, flips and focal point"
+          accessibilityLabel={t('crop.resetA11y')}
+          accessibilityHint={t('crop.resetHint')}
           accessibilityRole="button"
         >
           <Text style={[styles.resetText, { color: colors.textSecondary }]}>
             {t('crop.reset')}
           </Text>
-        </PressScale>
+        </AnimatedPressable>
       ) : (
         <View style={styles.resetBtn} />
       )}
 
-      <PressScale
+      <AnimatedPressable
         onPress={onDone}
         // One condition, three consequences. The button used to be disabled for
         // `imageLoadFailed` while still drawn at full opacity and announced as
@@ -86,10 +87,10 @@ export function CropTopBar({
         // explanation.
         disabled={blocked}
         style={[styles.doneBtn, { backgroundColor: colors.brand, opacity: blocked ? 0.5 : 1 }]}
-        accessibilityLabel="Apply crop"
+        accessibilityLabel={t('crop.applyA11y')}
         accessibilityHint={imageLoadFailed
-          ? 'Unavailable: the photo could not be loaded'
-          : 'Applies the crop'}
+          ? t('crop.applyUnavailableHint')
+          : t('crop.applyHint')}
         accessibilityRole="button"
         accessibilityState={{ disabled: blocked }}
       >
@@ -100,7 +101,7 @@ export function CropTopBar({
               {t('crop.done')}
             </Text>
           )}
-      </PressScale>
+      </AnimatedPressable>
     </View>
   );
 }

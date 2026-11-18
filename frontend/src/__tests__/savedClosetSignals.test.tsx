@@ -123,7 +123,13 @@ describe('savedItemSignals — resolveSavedSignalKind', () => {
 const harness = vi.hoisted(() => ({
   storeState: {
     wishlist: [] as string[],
+    wishlistIntents: [] as Array<{ id: string; listingId: string; present: boolean; conflict?: boolean }>,
     savedProducts: [] as string[],
+    currentUser: null as { id: string } | null,
+    isAuthenticated: false,
+    hydrateWishlist: vi.fn(async (): Promise<{ itemIds: string[]; items: Listing[] }> => ({ itemIds: [], items: [] })),
+    syncWishlistChanges: vi.fn(async (_includeConflicts?: boolean): Promise<void> => undefined),
+    dismissWishlistConflicts: vi.fn(),
     collections: [] as Array<{ id: string; name: string; itemIds: string[] }>,
     outfits: [] as Array<{ id: string; name: string; itemIds: string[] }>,
     loadCollectionsFromApi: vi.fn(async () => undefined),
@@ -161,9 +167,11 @@ vi.mock('../services/savedListsApi', () => ({
   setSavedListItem: vi.fn(),
 }));
 import { fetchSavedList } from '../services/savedListsApi';
+import { getAccountScope, setAccountScope } from '../lib/accountScope';
 import { useClosetData } from '../hooks/closet/useClosetData';
 
 const mockedFetchSavedList = vi.mocked(fetchSavedList);
+const mockedHydrateWishlist = vi.mocked(harness.storeState.hydrateWishlist);
 
 const makeListing = (id: string, extra: Partial<Listing> = {}): Listing =>
   ({
@@ -210,7 +218,11 @@ const mount = async (
 const resetHarness = () => {
   vi.clearAllMocks();
   harness.storeState.wishlist = [];
+  harness.storeState.wishlistIntents = [];
   harness.storeState.savedProducts = [];
+  harness.storeState.currentUser = null;
+  harness.storeState.isAuthenticated = false;
+  setAccountScope(null);
   harness.storeState.collections = [];
   harness.storeState.outfits = [];
   harness.backendData.listings = [];
@@ -232,11 +244,12 @@ describe('useClosetData — saved-list sync truthfulness', () => {
   });
 
   it('hydrates items and clears the error flag on success', async () => {
-    mockedFetchSavedList.mockImplementation(async (list) =>
-      list === 'saved'
-        ? savedListResult([makeListing('s1'), makeListing('s2')])
-        : savedListResult([makeListing('w1')]),
-    );
+    mockedFetchSavedList.mockResolvedValue(savedListResult([makeListing('s1'), makeListing('s2')]));
+    mockedHydrateWishlist.mockImplementationOnce(async () => {
+      const result = savedListResult([makeListing('w1')]);
+      harness.storeState.wishlist = result.itemIds;
+      return result;
+    });
 
     await mount();
 
@@ -245,6 +258,8 @@ describe('useClosetData — saved-list sync truthfulness', () => {
     expect(latest.wishlistItems.map((l) => l.id)).toEqual(['w1']);
     expect(harness.storeState.savedProducts).toEqual(['s1', 's2']);
     expect(harness.storeState.wishlist).toEqual(['w1']);
+    expect(mockedHydrateWishlist).toHaveBeenCalledOnce();
+    expect(mockedFetchSavedList).toHaveBeenCalledWith('saved', getAccountScope());
   });
 
   it('keeps the last-good hydrated copy visible when a refresh fails', async () => {
@@ -264,6 +279,52 @@ describe('useClosetData — saved-list sync truthfulness', () => {
 
     expect(latest.savedListsError).toBe(true);
     expect(latest.savedItems.map((l) => l.id)).toEqual(['s1']);
+  });
+
+  it('does not apply a saved-list response after the account scope changes', async () => {
+    setAccountScope('account-a');
+    harness.storeState.currentUser = { id: 'account-a' };
+    harness.storeState.isAuthenticated = true;
+    let resolveWishlist!: (value: ReturnType<typeof savedListResult>) => void;
+    const pendingWishlist = new Promise<ReturnType<typeof savedListResult>>((resolve) => { resolveWishlist = resolve; });
+    mockedHydrateWishlist.mockReturnValueOnce(pendingWishlist);
+    mockedFetchSavedList.mockResolvedValue(savedListResult([makeListing('saved-a')]));
+
+    await act(async () => { TestRenderer.create(<Probe {...defaultParams} />); });
+    setAccountScope('account-b');
+    resolveWishlist(savedListResult([makeListing('wishlist-a')]));
+    await act(async () => { await pendingWishlist; });
+
+    expect(latest.wishlistItems).toEqual([]);
+    expect(latest.savedItems).toEqual([]);
+    expect(harness.storeState.savedProducts).toEqual([]);
+  });
+
+  it('serializes wishlist retry actions and forwards the explicit conflict choice', async () => {
+    harness.storeState.wishlistIntents = [{ id: 'intent-1', listingId: 'w1', present: true, conflict: true }];
+    let resolveSync!: () => void;
+    const pendingSync = new Promise<void>((resolve) => { resolveSync = resolve; });
+    harness.storeState.syncWishlistChanges.mockReturnValueOnce(pendingSync);
+    await mount({ ...defaultParams, activeTab: 'WISHLIST' });
+
+    let first!: Promise<void>;
+    await act(async () => {
+      first = latest.syncWishlistChanges(true);
+      await Promise.resolve();
+    });
+    expect(latest.wishlistSyncing).toBe(true);
+    await latest.syncWishlistChanges(false);
+    expect(harness.storeState.syncWishlistChanges).toHaveBeenCalledTimes(1);
+    expect(harness.storeState.syncWishlistChanges).toHaveBeenCalledWith(true);
+    resolveSync();
+    await act(async () => { await first; });
+    expect(latest.wishlistSyncing).toBe(false);
+  });
+
+  it('exposes the explicit keep-current conflict resolution action', async () => {
+    await mount({ ...defaultParams, activeTab: 'WISHLIST' });
+    latest.dismissWishlistConflicts();
+    expect(harness.storeState.dismissWishlistConflicts).toHaveBeenCalledOnce();
   });
 });
 

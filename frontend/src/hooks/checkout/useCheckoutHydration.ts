@@ -16,13 +16,14 @@ import {
 } from '../../services/capabilitiesApi';
 import {
   type CheckoutPostageOption,
-  DEFAULT_POSTAGE_OPTION,
+  defaultPostageOption,
   unavailableRegionPostageOption,
   toEtaLabel,
   toPostageOptionFromQuote,
   selectRefreshedShippingQuote,
 } from '../../utils/checkoutFlow';
 import { useCheckoutCapabilities } from './useCheckoutCapabilities';
+import { namespaceT } from '../../i18n/i18n';
 import type { Listing } from '../../domain';
 
 // Store's SavedAddress/SavedPaymentMethod shapes are not exported — these
@@ -105,7 +106,7 @@ export function useCheckoutHydration({
   const [addressError, setAddressError] = useState<string | null>(null);
   const [paymentError, setPaymentError] = useState<string | null>(null);
   const [shippingError, setShippingError] = useState<string | null>(null);
-  const [postageOption, setPostageOption] = useState<CheckoutPostageOption>(DEFAULT_POSTAGE_OPTION);
+  const [postageOption, setPostageOption] = useState<CheckoutPostageOption>(defaultPostageOption());
   // Every persisted quote returned by /shipping/quote — each carries its own
   // quoteId and can be sent to POST /orders directly. The delivery selector
   // renders these; the recommended quote pre-selects postageOption.
@@ -133,7 +134,7 @@ export function useCheckoutHydration({
       setBackendAddresses([]);
       setBackendPaymentMethods([]);
       setShippingQuotes([]);
-      setPostageOption(DEFAULT_POSTAGE_OPTION);
+      setPostageOption(defaultPostageOption());
       setCheckoutCapabilities(null);
     }
     if (!userId || (!orderId && !item)) { setIsHydrating(false); return; }
@@ -221,7 +222,7 @@ export function useCheckoutHydration({
         }
       } else {
         // Address request failed — preserve existing local address
-        setAddressError('Delivery addresses could not be refreshed.');
+        setAddressError(namespaceT('commerce')('checkout.addressRefreshError'));
       }
 
       // --- Payment result ---
@@ -250,7 +251,7 @@ export function useCheckoutHydration({
         }
       } else {
         // Payment request failed — preserve existing selected payment method
-        setPaymentError('Payment methods could not be refreshed.');
+        setPaymentError(namespaceT('commerce')('checkout.paymentRefreshError'));
       }
 
       // --- Capability result ---
@@ -260,10 +261,10 @@ export function useCheckoutHydration({
         if (capabilities) {
           setCheckoutCapabilities(capabilities);
         } else {
-          setCapabilityError('Could not verify payment capabilities for your region.');
+          setCapabilityError(namespaceT('commerce')('checkout.capabilityVerifyError'));
         }
       } else {
-        setCapabilityError('Could not verify payment capabilities for your region.');
+        setCapabilityError(namespaceT('commerce')('checkout.capabilityVerifyError'));
       }
 
       // --- Shipping quote ---
@@ -315,7 +316,7 @@ export function useCheckoutHydration({
               if (!isCurrent()) return;
               setShippingQuotes([]);
               setPostageOption(fallbackOption);
-              setShippingError('A current shipping quote is unavailable. Refresh before paying.');
+              setShippingError(namespaceT('commerce')('checkout.shippingQuoteStale'));
             }
           } else {
             setShippingQuotes([]);
@@ -325,13 +326,13 @@ export function useCheckoutHydration({
       } else {
         setCheckoutCapabilities(null);
         setShippingQuotes([]);
-        setPostageOption(DEFAULT_POSTAGE_OPTION);
+        setPostageOption(defaultPostageOption());
       }
     } catch {
       if (!isCurrent()) return;
       setShippingQuotes([]);
-      setPostageOption(DEFAULT_POSTAGE_OPTION);
-      setShippingError('Checkout could not be refreshed. Try again before paying.');
+      setPostageOption(defaultPostageOption());
+      setShippingError(namespaceT('commerce')('checkout.checkoutRefreshError'));
     } finally {
       if (isCurrent()) setIsHydrating(false);
     }

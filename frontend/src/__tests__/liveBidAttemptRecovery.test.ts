@@ -50,7 +50,7 @@ vi.mock('../lib/apiClient', () => ({
   }),
 }));
 vi.mock('../platform/realtime', () => ({ getRealtimeClient: () => null }));
-vi.mock('../components/live/liveBroadcastApi', () => ({
+vi.mock('../services/liveBroadcastApi', () => ({
   loadLocalReminderIds: () => Promise.resolve(new Set<string>()),
 }));
 

@@ -7,8 +7,6 @@ import { fetchJson, parseApiError } from '../http';
 import {
   mapAuctionBidActivity,
   mapMarketAuctionToItem,
-  type AuctionBidActivityApi,
-  type MarketAuctionApi,
 } from '../mappers';
 import type {
   AuctionAntiSnipingPolicy,
@@ -16,79 +14,68 @@ import type {
   AuctionMarketItem,
   AuctionTerminalReason,
 } from '@/lib/contracts/auction';
+import type {
+  AuctionAwaitingPaymentEchoContract,
+  AuctionAwaitingPaymentAuctionContract,
+  AuctionBidLookupResponseContract,
+  AuctionBidPageContract,
+  AuctionBidRetractionReasonContract,
+  AuctionBidTermsContract,
+  AuctionBuyNowRequestContract,
+  AuctionBuyNowResponseContract,
+  AuctionCancelPreBidContract,
+  AuctionCancelResponseContract,
+  AuctionCardContract,
+  AuctionCategoryWorldContract,
+  AuctionCreateResponseContract,
+  AuctionDetailContract,
+  AuctionDetailResponseContract,
+  AuctionFacetsContract,
+  AuctionHomeAttentionReasonContract,
+  AuctionHomeContract,
+  AuctionListPageContract,
+  AuctionMyBidContract,
+  AuctionMyBidsPageContract,
+  AuctionOnezeRateEntryContract,
+  AuctionOnezeRatesContract,
+  AuctionPaymentIntentContract,
+  AuctionPaymentRequestContract,
+  AuctionPaymentResponseContract,
+  AuctionPreBidPlacedResponseContract,
+  AuctionPreBidStateContract,
+  AuctionRetractBidEchoContract,
+  AuctionRetractBidResponseContract,
+  AuctionSecondChanceDeclineContract,
+  AuctionWatchlistPageContract,
+  PlaceAuctionBidRequestContract,
+  PlaceAuctionPreBidRequestContract,
+} from '../../../../../packages/contracts/auctions.js';
 
-/**
- * The detail/board payloads carry the post-end fields the shared
- * MarketAuctionApi projection doesn't declare (terminalReason,
- * paymentDeadlineAt, secondChanceOfferedTo) — mirrors MarketAuction in
- * frontend/src/services/marketApi.ts.
- */
-interface MarketAuctionDetailApi extends MarketAuctionApi {
-  terminalReason?: string | null;
-  paymentDeadlineAt?: string | null;
-  secondChanceOfferedTo?: string | null;
-  cancelledAt?: string | null;
-  settledAt?: string | null;
-  paidAt?: string | null;
-  /** Sweep-written post-end state ('awaiting_payment', 'reserve_not_met',
-   *  'payment_expired', 'second_chance_offered') — richer than the
-   *  timestamp-derived `lifecycle`, which stays 'ended' through them. */
-  status?: string;
-  /** Server-computed viewer max bid — the detail read carries it so the
-   *  client stops re-deriving it from a 50-bid window. */
-  viewerHighestBid?: number | null;
-  /** The viewer's armed proxy ceiling — present only while they hold the
-   *  top row of a live run; a dead (outbid/ended) ceiling reads null. */
-  viewerMaxBidGbp?: number | null;
-  /** Monotonic per-auction event sequence — realtime gap detection. */
-  auctionSequence?: number | null;
-  /** Anti-sniping extension count applied so far. */
-  extensionCount?: number;
-  /** Watchers on the run — detail serve only; absent on board rows. */
-  watcherCount?: number;
-  /** Seller-configured bid-step floor — the create POST's minIncrementGbp
-   *  echoed back; a relist carries it forward. */
-  minIncrementGbp?: number | null;
-  /** True once ANY bid row ever existed (retracted included) — the
-   *  buy-now route 409s BUY_NOW_WITHDRAWN from then on, even when a
-   *  retraction returns bidCount to zero. */
-  buyNowWithdrawn?: boolean | null;
-  /** Pending absentee commitments on a scheduled lot — count only;
-   *  amounts never leave the wire. */
-  preBidCount?: number;
-  /** The caller's own pending pre-bid — projected to the bidder only. */
-  viewerPreBid?: {
-    id: number;
-    amountGbp: number;
-    maxBidGbp: number | null;
-    createdAt: string;
-  } | null;
-  /** Per-auction close policy — the detail serve emits it (index.ts
-   *  ~39114); the board list doesn't, so rows stay absent there and
-   *  surfaces resolve to the platform default. */
-  antiSniping?: {
-    enabled?: boolean;
-    windowSeconds?: number | null;
-    extensionSeconds?: number | null;
-    maxExtensions?: number | null;
-  } | null;
-}
+/** Any auction serve row — the universal card plus whichever richer
+ *  projection the route emitted (board list, home rail, watchlist,
+ *  detail). Detail-only keys stay optional because the lighter surfaces
+ *  genuinely omit them; every read below is already guarded. */
+type AuctionServeRow = AuctionCardContract & Partial<AuctionDetailContract>;
 
+/** Canonical terminal-reason vocabulary — mirrors
+ *  AuctionTerminalReasonContract (auctionClock.ts TerminalReason). The
+ *  post-end statuses double as reasons; the older client spellings
+ *  ('second_chance', 'seller_accepted_below_reserve', 'seller_cancelled')
+ *  are never emitted on the wire. */
 const TERMINAL_REASONS: ReadonlySet<string> = new Set([
   'cancelled',
-  'seller_cancelled',
   'settled',
   'buy_now',
   'scheduled_end',
+  'awaiting_payment',
   'reserve_not_met',
   'payment_expired',
-  'second_chance',
-  'seller_accepted_below_reserve',
+  'second_chance_offered',
 ]);
 
-/** Layered mapper — the shared projection plus the post-end fields the
- *  board and detail surfaces need for honest outcome grammar. */
-function mapAuction(a: MarketAuctionDetailApi): AuctionMarketItem {
+/** Layered mapper — the shared card projection plus the post-end fields
+ *  the board and detail surfaces need for honest outcome grammar. */
+function mapAuction(a: AuctionServeRow): AuctionMarketItem {
   return {
     ...mapMarketAuctionToItem(a),
     reservePrice: typeof a.reservePriceGbp === 'number' ? a.reservePriceGbp : undefined,
@@ -130,15 +117,6 @@ function mapAuction(a: MarketAuctionDetailApi): AuctionMarketItem {
   };
 }
 
-interface AuctionListResponse {
-  ok?: boolean;
-  items?: MarketAuctionDetailApi[];
-  auctions?: MarketAuctionDetailApi[];
-  nextCursor?: string | null;
-  /** Server clock at response time — stamped onto each mapped item. */
-  serverNow?: string;
-}
-
 function toQuery(params: Record<string, string | number | boolean | undefined | null>) {
   const usp = new URLSearchParams();
   for (const [k, v] of Object.entries(params)) {
@@ -158,6 +136,15 @@ function stampServerNow(
   if (!serverNow) return items;
   for (const item of items) item.serverNow = serverNow;
   return items;
+}
+
+/** Map any auction serve row (board/home/watchlist/detail projection)
+ *  and stamp the response clock. */
+function stampAuctionRows(
+  rows: readonly AuctionServeRow[],
+  serverNow: string | undefined,
+): AuctionMarketItem[] {
+  return stampServerNow(rows.map(mapAuction), serverNow);
 }
 
 export async function fetchAuctionBoard(
@@ -183,15 +170,12 @@ export async function fetchAuctionBoard(
   } = {},
   signal?: AbortSignal,
 ): Promise<{ items: AuctionMarketItem[]; nextCursor: string | null }> {
-  const payload = await fetchJson<AuctionListResponse>(`/auctions${toQuery(params)}`, undefined, {
+  const payload = await fetchJson<AuctionListPageContract>(`/auctions${toQuery(params)}`, undefined, {
     signal,
   });
   return {
-    items: stampServerNow(
-      (payload.items ?? payload.auctions ?? []).map(mapAuction),
-      payload.serverNow,
-    ),
-    nextCursor: payload.nextCursor ?? null,
+    items: stampAuctionRows(payload.items, payload.serverNow),
+    nextCursor: payload.nextCursor,
   };
 }
 
@@ -203,19 +187,9 @@ export async function fetchAuctionBoard(
  * recently closed, the viewer's seller rail and watchlist, plus per-viewer
  * activity counts computed over the whole inventory (not a bounded page).
  */
-export type AuctionHomeAttentionReason =
-  | 'won_action'
-  | 'outbid'
-  | 'leading_ending'
-  | 'leading'
-  | 'watching_ending';
+export type AuctionHomeAttentionReason = AuctionHomeAttentionReasonContract;
 
-export interface AuctionCategoryWorld {
-  categoryKey: string;
-  displayName: string;
-  representativeImageUrl: string | null;
-  availableCount?: number;
-}
+export type AuctionCategoryWorld = AuctionCategoryWorldContract;
 
 export interface AuctionHomeFeed {
   serverNow: string | null;
@@ -241,58 +215,22 @@ export interface AuctionHomeFeed {
 }
 
 export async function fetchAuctionHome(signal?: AbortSignal): Promise<AuctionHomeFeed> {
-  const payload = await fetchJson<{
-    ok?: boolean;
-    serverNow?: string;
-    attention?: { item?: MarketAuctionDetailApi | null; reason?: string | null } | null;
-    activity?: {
-      activeCount?: number;
-      needsAttentionCount?: number;
-      leadingCount?: number;
-      outbidCount?: number;
-      watchingCount?: number;
-      unresolvedWonCount?: number;
-    };
-    closingSoon?: MarketAuctionDetailApi[];
-    live?: MarketAuctionDetailApi[];
-    upcoming?: MarketAuctionDetailApi[];
-    categoryWorlds?: AuctionCategoryWorld[];
-    recentlyClosed?: MarketAuctionDetailApi[];
-    sellerSummary?: { liveCount?: number; scheduledCount?: number; completedCount?: number };
-    sellerAuctions?: MarketAuctionDetailApi[];
-    watchlist?: MarketAuctionDetailApi[];
-  }>('/auctions/home', undefined, { signal });
-  const stamp = (rows: MarketAuctionDetailApi[] | undefined) =>
-    stampServerNow((rows ?? []).map(mapAuction), payload.serverNow);
+  const payload = await fetchJson<AuctionHomeContract>('/auctions/home', undefined, { signal });
+  const stamp = (rows: readonly AuctionServeRow[]) =>
+    stampAuctionRows(rows, payload.serverNow);
   return {
-    serverNow: payload.serverNow ?? null,
+    serverNow: payload.serverNow,
     attention: {
-      item: payload.attention?.item ? mapAuction(payload.attention.item) : null,
-      reason:
-        typeof payload.attention?.reason === 'string'
-          ? (payload.attention.reason as AuctionHomeAttentionReason)
-          : null,
+      item: payload.attention.item ? mapAuction(payload.attention.item) : null,
+      reason: payload.attention.reason,
     },
-    activity: {
-      activeCount: payload.activity?.activeCount ?? 0,
-      needsAttentionCount: payload.activity?.needsAttentionCount ?? 0,
-      leadingCount: payload.activity?.leadingCount ?? 0,
-      outbidCount: payload.activity?.outbidCount ?? 0,
-      watchingCount: payload.activity?.watchingCount ?? 0,
-      unresolvedWonCount: payload.activity?.unresolvedWonCount ?? 0,
-    },
+    activity: payload.activity,
     closingSoon: stamp(payload.closingSoon),
     live: stamp(payload.live),
     upcoming: stamp(payload.upcoming),
-    categoryWorlds: payload.categoryWorlds ?? [],
+    categoryWorlds: payload.categoryWorlds,
     recentlyClosed: stamp(payload.recentlyClosed),
-    sellerSummary: payload.sellerSummary
-      ? {
-          liveCount: payload.sellerSummary.liveCount ?? 0,
-          scheduledCount: payload.sellerSummary.scheduledCount ?? 0,
-          completedCount: payload.sellerSummary.completedCount ?? 0,
-        }
-      : null,
+    sellerSummary: payload.sellerSummary ?? null,
     sellerAuctions: stamp(payload.sellerAuctions),
     watchlist: stamp(payload.watchlist),
   };
@@ -306,13 +244,7 @@ export async function fetchAuctionHome(signal?: AbortSignal): Promise<AuctionHom
  * category filter is selected. The `status` param is accepted by the route
  * schema but unused by the facet queries — it is not sent.
  */
-export interface AuctionFacets {
-  categories: { id: string; label: string; count: number }[];
-  /** Full selectable price spectrum for the current constraints. */
-  price: { min: number; max: number };
-  /** Per-scope totals — 'results' is the ended scope's wire name. */
-  statusCounts: { live: number; upcoming: number; results: number; watching: number };
-}
+export type AuctionFacets = AuctionFacetsContract['facets'];
 
 export async function fetchAuctionFacets(
   params: {
@@ -325,71 +257,42 @@ export async function fetchAuctionFacets(
   } = {},
   signal?: AbortSignal,
 ): Promise<AuctionFacets> {
-  const payload = await fetchJson<{
-    ok?: boolean;
-    facets?: {
-      categories?: { id?: string; label?: string; count?: number }[];
-      price?: { min?: number; max?: number };
-      statusCounts?: { live?: number; upcoming?: number; results?: number; watching?: number };
-    };
-    serverNow?: string;
-  }>(`/auctions/facets${toQuery(params)}`, undefined, { signal });
-  const facets = payload.facets;
-  return {
-    categories: (facets?.categories ?? []).map((c) => ({
-      id: c.id ?? '',
-      label: c.label ?? c.id ?? '',
-      count: c.count ?? 0,
-    })),
-    price: { min: facets?.price?.min ?? 0, max: facets?.price?.max ?? 0 },
-    statusCounts: {
-      live: facets?.statusCounts?.live ?? 0,
-      upcoming: facets?.statusCounts?.upcoming ?? 0,
-      results: facets?.statusCounts?.results ?? 0,
-      watching: facets?.statusCounts?.watching ?? 0,
-    },
-  };
+  const payload = await fetchJson<AuctionFacetsContract>(`/auctions/facets${toQuery(params)}`, undefined, { signal });
+  return payload.facets;
 }
 
 /** The detail serve's companion payload — its own bid ledger (a top-20
  *  activity window with usernames) and the server clock. The standalone
- *  /bids route stays the full-history read (server-capped at 200). */
+ *  /bids route stays the full-history read (server-capped at 200). The
+ *  serve always emits `bidActivity` (empty array when no bids yet), so
+ *  `bids` is never null — an empty ledger is a real answer. */
 export interface AuctionDetailBundle {
   auction: AuctionMarketItem;
-  /** Detail-echoed ledger, mapped — null when the serve carries no
-   *  bidActivity and the /bids read stays the fallback. */
-  bids: AuctionBid[] | null;
+  bids: AuctionBid[];
 }
 
 export async function fetchAuctionDetailBundle(
   id: string,
   signal?: AbortSignal,
-): Promise<AuctionDetailBundle | null> {
-  const payload = await fetchJson<{
-    ok: boolean;
-    auction?: MarketAuctionDetailApi;
-    bidActivity?: AuctionBidActivityApi[];
-    serverNow?: string;
-  }>(
+): Promise<AuctionDetailBundle> {
+  const payload = await fetchJson<AuctionDetailResponseContract>(
     `/auctions/${encodeURIComponent(id)}`,
     undefined,
     { signal },
   );
-  if (!payload.ok || !payload.auction) return null;
   const auction = mapAuction(payload.auction);
-  if (payload.serverNow) auction.serverNow = payload.serverNow;
-  const bids = Array.isArray(payload.bidActivity)
-    ? payload.bidActivity.map((b) => mapAuctionBidActivity(b, auction.id))
-    : null;
-  return { auction, bids };
+  auction.serverNow = payload.serverNow;
+  return {
+    auction,
+    bids: payload.bidActivity.map((b) => mapAuctionBidActivity(b, auction.id)),
+  };
 }
 
 export async function fetchAuctionDetail(
   id: string,
   signal?: AbortSignal,
-): Promise<AuctionMarketItem | null> {
-  const bundle = await fetchAuctionDetailBundle(id, signal);
-  return bundle ? bundle.auction : null;
+): Promise<AuctionMarketItem> {
+  return (await fetchAuctionDetailBundle(id, signal)).auction;
 }
 
 /**
@@ -404,12 +307,12 @@ export async function fetchAuctionBids(
   options: { limit?: number } = {},
   signal?: AbortSignal,
 ): Promise<AuctionBid[]> {
-  const payload = await fetchJson<{ ok?: boolean; items?: AuctionBidActivityApi[]; bids?: AuctionBidActivityApi[] }>(
+  const payload = await fetchJson<AuctionBidPageContract>(
     `/auctions/${encodeURIComponent(auctionId)}/bids${toQuery({ limit: options.limit })}`,
     undefined,
     { signal },
   );
-  return (payload.items ?? payload.bids ?? []).map((b) => mapAuctionBidActivity(b, auctionId));
+  return payload.items.map((b) => mapAuctionBidActivity(b, auctionId));
 }
 
 export class BidError extends Error {
@@ -478,12 +381,11 @@ export function newAuctionCreateAttemptKey(): string {
  * rows may move it beyond the submitted amount), and the ledger marks
  * those rows `isAuto`.
  */
-export interface PlaceAuctionBidInput {
-  amountGbp: number;
-  /** Optional proxy ceiling — the viewer's automatic-bid maximum. */
-  maxBidGbp?: number;
+export type PlaceAuctionBidInput = PlaceAuctionBidRequestContract & {
+  /** The wire makes the key optional; the client requires it — every
+   *  money attempt carries a stable idempotency key. */
   idempotencyKey: string;
-}
+};
 
 /** One lookup poll — GET /users/me/auction-bids/lookup-by-key/:key
  *  (backend/api/src/routes/auctions.ts:572). 200 → the bid committed;
@@ -497,7 +399,7 @@ export async function lookupAuctionBidByIdempotencyKey(
   idempotencyKey: string,
 ): Promise<BidLookupResult> {
   try {
-    await fetchJson<{ ok: true; status: 'acknowledged'; bid: unknown }>(
+    await fetchJson<AuctionBidLookupResponseContract>(
       `/users/me/auction-bids/lookup-by-key/${encodeURIComponent(idempotencyKey)}`,
       undefined,
       // Never let GET-dedup fold a poll into a stale in-flight response.
@@ -601,19 +503,11 @@ export async function placeAuctionBid(
 // standing price. Errors: 403 not yours, 404, 409 {code:'AUCTION_NOT_LIVE'},
 // 400 {code:'RETRACTION_WINDOW_CLOSED'|'REASON_REQUIRED'}.
 
-export type BidRetractionReason =
-  | 'wrong_amount'
-  | 'description_changed'
-  | 'seller_unreachable';
+export type BidRetractionReason = AuctionBidRetractionReasonContract;
 
-export interface AuctionBidTerms {
-  ok: true;
-  auction: { id: string; lifecycle: 'cancelled' | 'settled' | 'ended' | 'live' | 'upcoming'; status: string; startsAt: string; endsAt: string; currentBidGbp: number; minimumNextBidGbp: number; bidCount: number };
-  reserve: { priceGbp: number | null; met: boolean; status: 'not_set' | 'met' | 'not_met' };
-  antiSniping: { enabled: boolean; windowSeconds: number | null; extensionSeconds: number | null; maxExtensions: number | null; extensionsUsed: number };
-  retraction: { closeWindowHours: number; recentBidMinutes: number; allowedReasons: BidRetractionReason[]; viewer: { participant: boolean; canRetract: boolean; reason: 'allowed' | 'window_closed' | 'auction_not_live' | 'no_live_bids'; participationStartedAt: string | null; liveBidCount: number } | null };
-  viewerRole: 'anonymous' | 'seller' | 'bidder' | 'spectator';
-}
+/** Canonical bid-terms projection — packages/contracts/auctions
+ *  AuctionBidTermsContract (adds minIncrementGbp to the auction echo). */
+export type AuctionBidTerms = AuctionBidTermsContract;
 
 /** Server projection is advisory; the bid writes recheck terms under lock. */
 export async function fetchAuctionBidTerms(auctionId: string, signal?: AbortSignal): Promise<AuctionBidTerms | null> {
@@ -624,13 +518,9 @@ export async function fetchAuctionBidTerms(auctionId: string, signal?: AbortSign
 }
 
 /** The post-retraction auction echo — the price/count after the
- *  bidder's rows came out, so callers can patch before the refetch. */
-export interface RetractAuctionBidEcho {
-  id: string;
-  currentBidGbp: number;
-  bidCount: number;
-  minimumNextBidGbp?: number | null;
-}
+ *  bidder's rows came out, so callers can patch before the refetch.
+ *  Canonical: packages/contracts/auctions AuctionRetractBidEchoContract. */
+export type RetractAuctionBidEcho = AuctionRetractBidEchoContract;
 
 export interface RetractAuctionBidResult {
   ok: true;
@@ -649,7 +539,7 @@ export async function retractAuctionBid(
   reason: BidRetractionReason,
 ): Promise<RetractAuctionBidResult> {
   try {
-    const payload = await fetchJson<{ ok: boolean; auction?: RetractAuctionBidEcho }>(
+    const payload = await fetchJson<AuctionRetractBidResponseContract>(
       `/auctions/${encodeURIComponent(auctionId)}/bids/${encodeURIComponent(bidId)}/retract`,
       {
         method: 'POST',
@@ -657,7 +547,7 @@ export async function retractAuctionBid(
         body: JSON.stringify({ reason }),
       },
     );
-    return { ok: true, auction: payload.auction ?? null };
+    return { ok: true, auction: payload.auction };
   } catch (e) {
     throw toBidError(parseApiError(e), 'Your bid could not be retracted');
   }
@@ -674,14 +564,11 @@ export function newPreBidAttemptKey(): string {
   return newAttemptKey('web-prebid');
 }
 
-export interface PlaceAuctionPreBidInput {
-  amountGbp: number;
-  /** Optional proxy ceiling — arms when the pre-bid folds into the
-   *  book at go-live; private until then (the count is all the public
-   *  ever sees). */
-  maxBidGbp?: number;
+export type PlaceAuctionPreBidInput = PlaceAuctionPreBidRequestContract & {
+  /** The wire makes the key optional; the client requires it — every
+   *  money attempt carries a stable idempotency key. */
   idempotencyKey: string;
-}
+};
 
 export interface PlaceAuctionPreBidResult {
   ok: true;
@@ -699,15 +586,11 @@ export interface PlaceAuctionPreBidResult {
   replaced: boolean;
 }
 
-export interface AuctionPreBidState {
-  preBidCount: number;
-  viewerPreBid: {
-    id: number;
-    amountGbp: number;
-    maxBidGbp: number | null;
-    createdAt: string;
-  } | null;
-}
+/** The service's normalized pre-bid state read — the wire's
+ *  AuctionPreBidStateContract minus the envelope fields the caller
+ *  never consumes (ok, serverNow). viewerPreBid is the canonical
+ *  AuctionViewerPreBidContract shape. */
+export type AuctionPreBidState = Omit<AuctionPreBidStateContract, 'ok' | 'serverNow'>;
 
 /** The public count + the caller's own row — GET /auctions/:id/prebids.
  *  Doubles as the lost-response reconciler: a committed pre-bid reads
@@ -716,14 +599,10 @@ export async function fetchAuctionPreBids(
   auctionId: string,
   signal?: AbortSignal,
 ): Promise<AuctionPreBidState> {
-  const payload = await fetchJson<{
-    ok?: boolean;
-    preBidCount?: number;
-    viewerPreBid?: AuctionPreBidState['viewerPreBid'];
-  }>(`/auctions/${encodeURIComponent(auctionId)}/prebids`, undefined, { signal });
+  const payload = await fetchJson<AuctionPreBidStateContract>(`/auctions/${encodeURIComponent(auctionId)}/prebids`, undefined, { signal });
   return {
-    preBidCount: payload.preBidCount ?? 0,
-    viewerPreBid: payload.viewerPreBid ?? null,
+    preBidCount: payload.preBidCount,
+    viewerPreBid: payload.viewerPreBid,
   };
 }
 
@@ -773,12 +652,7 @@ export async function placeAuctionPreBid(
   input: PlaceAuctionPreBidInput,
 ): Promise<PlaceAuctionPreBidResult> {
   try {
-    const payload = await fetchJson<{
-      ok: boolean;
-      preBid?: PlaceAuctionPreBidResult['preBid'];
-      preBidCount?: number;
-      replaced?: boolean;
-    }>(`/auctions/${encodeURIComponent(auctionId)}/prebids`, {
+    const payload = await fetchJson<AuctionPreBidPlacedResponseContract>(`/auctions/${encodeURIComponent(auctionId)}/prebids`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
@@ -793,8 +667,8 @@ export async function placeAuctionPreBid(
     return {
       ok: true,
       preBid: payload.preBid,
-      preBidCount: payload.preBidCount ?? 0,
-      replaced: payload.replaced === true,
+      preBidCount: payload.preBidCount,
+      replaced: payload.replaced,
     };
   } catch (e) {
     if (e instanceof BidError) throw e;
@@ -844,24 +718,23 @@ export async function placeAuctionPreBid(
 export async function cancelAuctionPreBid(
   auctionId: string,
 ): Promise<{ ok: true; preBidCount: number }> {
-  const payload = await fetchJson<{ ok?: boolean; preBidCount?: number }>(
+  const payload = await fetchJson<AuctionCancelPreBidContract>(
     `/auctions/${encodeURIComponent(auctionId)}/prebids/mine`,
     { method: 'DELETE' },
   );
-  return { ok: true, preBidCount: payload.preBidCount ?? 0 };
+  return { ok: true, preBidCount: payload.preBidCount };
 }
 
 // ── Post-end actions — mirror mobile marketApi.ts ──────────────────────
 
-/** The lifecycle writes return a REDUCED auction echo — {id, status,
- *  paymentDeadlineAt} — not a market row. Mapping it through mapAuction
- *  would fabricate fields (and crash on the absent seller block), so the
- *  wire shape is returned verbatim and callers refresh the real reads. */
-export interface AuctionLifecycleEcho {
-  id: string;
-  status: string;
-  paymentDeadlineAt?: string | null;
-}
+/** The lifecycle writes return a REDUCED auction echo — {id, status:
+ *  'awaiting_payment', paymentDeadlineAt} — not a market row. Mapping
+ *  it through mapAuction would fabricate fields (and crash on the
+ *  absent seller block), so the wire shape is returned verbatim and
+ *  callers refresh the real reads. Canonical:
+ *  packages/contracts/auctions AuctionAwaitingPaymentAuctionContract
+ *  (end-early may add winnerBidderId/winningBidGbp). */
+export type AuctionLifecycleEcho = AuctionAwaitingPaymentAuctionContract;
 
 /** Second-chance recipient accepts the offer — POST
  *  /auctions/:auctionId/second-chance/accept
@@ -872,7 +745,7 @@ export async function acceptSecondChance(
   auctionId: string,
   idempotencyKey: string,
 ): Promise<{ ok: true; auction: AuctionLifecycleEcho }> {
-  const payload = await fetchJson<{ ok: boolean; auction: AuctionLifecycleEcho }>(
+  const payload = await fetchJson<AuctionAwaitingPaymentEchoContract>(
     `/auctions/${encodeURIComponent(auctionId)}/second-chance/accept`,
     {
       method: 'POST',
@@ -887,29 +760,10 @@ export async function acceptSecondChance(
  *  /auctions/:auctionId/second-chance/decline
  *  (routes/auctions.ts:1814). The wire reports where the chain advanced:
  *  `relisted` when no eligible bidder remained, else the next recipient. */
-export interface DeclineSecondChanceResult {
-  ok: true;
-  auctionId: string;
-  relisted: boolean;
-  secondChanceOfferedTo: string | null;
-  paymentDeadlineAt: string | null;
-}
+export type DeclineSecondChanceResult = AuctionSecondChanceDeclineContract;
 
 export async function declineSecondChance(auctionId: string): Promise<DeclineSecondChanceResult> {
-  const payload = await fetchJson<{
-    ok: boolean;
-    auctionId: string;
-    relisted?: boolean;
-    secondChanceOfferedTo?: string | null;
-    paymentDeadlineAt?: string | null;
-  }>(`/auctions/${encodeURIComponent(auctionId)}/second-chance/decline`, { method: 'POST' });
-  return {
-    ok: true,
-    auctionId: payload.auctionId,
-    relisted: payload.relisted === true,
-    secondChanceOfferedTo: payload.secondChanceOfferedTo ?? null,
-    paymentDeadlineAt: payload.paymentDeadlineAt ?? null,
-  };
+  return fetchJson<AuctionSecondChanceDeclineContract>(`/auctions/${encodeURIComponent(auctionId)}/second-chance/decline`, { method: 'POST' });
 }
 
 /** Seller accepts the standing highest bid below reserve — POST
@@ -919,7 +773,7 @@ export async function declineSecondChance(auctionId: string): Promise<DeclineSec
 export async function acceptHighestBid(
   auctionId: string,
 ): Promise<{ ok: true; auction: AuctionLifecycleEcho }> {
-  const payload = await fetchJson<{ ok: boolean; auction: AuctionLifecycleEcho }>(
+  const payload = await fetchJson<AuctionAwaitingPaymentEchoContract>(
     `/auctions/${encodeURIComponent(auctionId)}/accept-highest-bid`,
     { method: 'POST' },
   );
@@ -933,10 +787,7 @@ export async function acceptHighestBid(
  * the expected price guards drift — the server 409s with
  * BUY_NOW_PRICE_CHANGED + currentBuyNowPriceGbp when it moved.
  */
-export interface BuyNowInput {
-  idempotencyKey: string;
-  expectedPriceGbp: number;
-}
+export type BuyNowInput = AuctionBuyNowRequestContract;
 
 /** Backend success payload — buy-now provisions the order server-side
  *  (orders.auction_id partial unique index → exactly one order) and ends
@@ -951,7 +802,7 @@ export interface BuyNowResult {
 
 export async function buyAuctionNow(auctionId: string, input: BuyNowInput): Promise<BuyNowResult> {
   try {
-    const payload = await fetchJson<BuyNowResult>(
+    const payload = await fetchJson<AuctionBuyNowResponseContract>(
       `/auctions/${encodeURIComponent(auctionId)}/buy-now`,
       {
         method: 'POST',
@@ -991,16 +842,7 @@ export async function buyAuctionNow(auctionId: string, input: BuyNowInput): Prom
 /** The payment-intent handle the pay/status routes return. The backend
  *  reveals clientSecret/nextActionUrl only to the intent owner — other
  *  parties get nulls. */
-export interface AuctionPaymentIntentHandle {
-  id: string;
-  status: string;
-  gatewayId?: string | null;
-  clientSecret?: string | null;
-  nextActionUrl?: string | null;
-  providerStatus?: string | null;
-  failureCode?: string | null;
-  failureMessage?: string | null;
-}
+export type AuctionPaymentIntentHandle = AuctionPaymentIntentContract;
 
 /** Normalised winner-pay outcome. 'unpaid' is only reported by the
  *  payment-status poll — it proves no intent has been minted for the
@@ -1027,20 +869,12 @@ export class AuctionPaymentError extends Error {
   outcomeUnknown?: boolean;
 }
 
-interface AuctionPaymentWire {
-  ok?: boolean;
-  paymentStatus?: 'pending' | 'paid' | 'failed' | 'unpaid';
-  orderId?: string;
-  intent?: AuctionPaymentIntentHandle | null;
-  auction?: { id: string; status?: string; settledAt?: string | null; paidAt?: string | null };
-  settlementState?: string;
-  settlementReason?: string;
-}
-
-function toAuctionPaymentResult(payload: AuctionPaymentWire): AuctionPaymentResult {
+function toAuctionPaymentResult(payload: AuctionPaymentResponseContract): AuctionPaymentResult {
   return {
-    paymentStatus: payload.paymentStatus ?? 'pending',
+    paymentStatus: payload.paymentStatus,
     orderId: payload.orderId,
+    // `intent` is genuinely absent on the already-paid replay — the
+    // optional-chaining normalisation stays.
     intent: payload.intent ?? null,
     auctionStatus: payload.auction?.status,
     settlementState: payload.settlementState,
@@ -1057,7 +891,7 @@ export async function fetchAuctionPaymentStatus(
   auctionId: string,
   signal?: AbortSignal,
 ): Promise<AuctionPaymentResult> {
-  const payload = await fetchJson<AuctionPaymentWire>(
+  const payload = await fetchJson<AuctionPaymentResponseContract>(
     `/auctions/${encodeURIComponent(auctionId)}/payment-status`,
     undefined,
     // Never let GET-dedup fold a poll into a stale in-flight response.
@@ -1066,16 +900,7 @@ export async function fetchAuctionPaymentStatus(
   return toAuctionPaymentResult(payload);
 }
 
-export interface PayAuctionInput {
-  /** One stable key per user-initiated pay attempt — minted via
-   *  newAuctionPayAttemptKey and held across retries of the same attempt.
-   *  The backend namespaces it `auction-pay:<auctionId>:<key>` at the
-   *  canonical intent route, so the same key always replays this attempt. */
-  idempotencyKey: string;
-  /** A saved payment method id; omitted lets the server fall back to the
-   *  winner's default instrument. */
-  paymentMethodId?: number;
-}
+export type PayAuctionInput = AuctionPaymentRequestContract;
 
 /** Ambiguous-pay reconciliation: poll the authoritative status read. A
  *  committed attempt (live intent, settle replay, terminal failure)
@@ -1106,7 +931,7 @@ export async function payAuction(
   input: PayAuctionInput,
 ): Promise<AuctionPaymentResult> {
   try {
-    const payload = await fetchJson<AuctionPaymentWire>(
+    const payload = await fetchJson<AuctionPaymentResponseContract>(
       `/auctions/${encodeURIComponent(auctionId)}/payment`,
       {
         method: 'POST',
@@ -1189,11 +1014,7 @@ export async function setAuctionWatched(auctionId: string, watched: boolean): Pr
  * run with a bound winner. Success ends the auction, notifies every
  * bidder, and unpauses the listing.
  */
-export interface CancelAuctionResult {
-  ok: true;
-  auctionId: string;
-  cancelledAt?: string;
-}
+export type CancelAuctionResult = AuctionCancelResponseContract;
 
 export async function cancelAuction(
   auctionId: string,
@@ -1233,88 +1054,48 @@ export interface CreateAuctionServiceInput {
 }
 
 /**
- * The create POST's honest echo — a fresh create returns the full
- * market row, an idempotent replay answers the reduced {id, status}
- * shape. Only the identity is contracted either way: the caller
+ * The create POST's honest echo — the reduced auction row
+ * (packages/contracts/auctions AuctionCreateResponseContract): the
+ * route answers {id, listingId, sellerId, schedule, bid fields, status}
+ * on BOTH the fresh create and the idempotent replay (the replay adds
+ * idempotent:true). Only the identity is contracted: the caller
  * navigates on the id and the detail read (['auction', id]) resolves
- * the true row, so the reduced replay is never mapped through
- * mapAuction — that would fabricate the title and seller identity the
- * echo doesn't carry, and a committed auction would render 'Untitled'
- * by 'unknown' until the refetch landed.
+ * the true row, so the echo is never mapped through mapAuction — that
+ * would fabricate the title and seller identity it doesn't carry, and
+ * a committed auction would render 'Untitled' by 'unknown' until the
+ * refetch landed.
  */
 export interface CreateAuctionEcho {
   id: string;
-  /** Server lifecycle verbatim when the echo carries it ('live',
-   *  'scheduled', …); absent on the reduced replay. */
+  /** Server lifecycle verbatim — the raw auctions.status column. */
   status?: string;
 }
 
 export async function createAuction(
   input: CreateAuctionServiceInput,
 ): Promise<CreateAuctionEcho> {
-  const payload = await fetchJson<{
-    ok: true;
-    idempotent?: boolean;
-    /** A fresh create echoes the full market row; an idempotent replay
-     *  answers the reduced shape (sellerId not the seller block, status
-     *  not lifecycle, no title/image). */
-    auction: MarketAuctionDetailApi & {
-      seller?: MarketAuctionDetailApi['seller'];
-      lifecycle?: string;
-      title?: string;
-      imageUrl?: string | null;
-      sellerId?: string;
-      status?: string;
-    };
-  }>('/auctions', {
+  const payload = await fetchJson<AuctionCreateResponseContract>('/auctions', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify(input),
   });
-  const raw = payload.auction;
-  return { id: raw.id, status: raw.status ?? raw.lifecycle };
+  return { id: payload.auction.id, status: payload.auction.status };
 }
 
 export async function fetchAuctionWatchlist(signal?: AbortSignal): Promise<AuctionMarketItem[]> {
-  const payload = await fetchJson<AuctionListResponse>('/auctions/watchlist', undefined, { signal });
-  return (payload.items ?? payload.auctions ?? []).map(mapAuction);
+  const payload = await fetchJson<AuctionWatchlistPageContract>('/auctions/watchlist', undefined, { signal });
+  // The watchlist page carries no serverNow — rows stamp nothing.
+  return stampAuctionRows(payload.items, undefined);
 }
 
 // ── My bids — GET /users/me/auction-bids (MyAuctionBid in marketApi) ─────────
 
-export interface MyAuctionBidApi {
-  id: number;
-  auctionId: string;
-  amountGbp: number;
-  createdAt: string;
-  bidState: 'active' | 'leading' | 'outbid' | 'won' | 'lost';
-  auction: {
-    id: string;
-    title: string;
-    imageUrl: string | null;
-    currentBidGbp: number;
-    bidCount: number;
-    lifecycle: string;
-    /** Canonical end reason ('reserve_not_met', 'payment_expired', …) —
-     *  emitted by the wire (index.ts:39511); lets lost rows state the
-     *  real outcome instead of a flat "Ended". */
-    terminalReason?: string | null;
-    winnerBidderId: string | null;
-    sellerId: string;
-    sellerUsername: string;
-    /** The listing the run sells — the wire carries it (index.ts my-bids
-     *  SELECT), absent only on rows written before the column shipped. */
-    listingId?: string | null;
-    /** Raw auction status ('awaiting_payment', 'payment_expired',
-     *  'settled', …) — answers paid/unpaid without the per-row
-     *  payment-status round trip the board used to make. */
-    status?: string | null;
-    /** The bound order's capture instant — proof of payment on won rows. */
-    paidAt?: string | null;
-    endsAt: string;
-    startsAt?: string;
-  };
-}
+/** Canonical my-bids row — packages/contracts/auctions
+ *  AuctionMyBidContract. The nested auction card is slimmer than the
+ *  board row (no seller block/watch fields/startsAt); `status` is the
+ *  raw column (required), `listingId` the auction's own FK (required),
+ *  `paidAt` the bound order's capture instant (nullable). */
+export type MyAuctionBidApi = AuctionMyBidContract;
 
 export interface MyAuctionBidsPage {
   items: MyAuctionBidApi[];
@@ -1329,14 +1110,10 @@ export async function fetchMyAuctionBids(
   if (status && status !== 'all') params.set('status', status);
   params.set('limit', String(opts.limit ?? 60));
   if (opts.cursor) params.set('cursor', opts.cursor);
-  const payload = await fetchJson<{
-    ok: boolean;
-    items: MyAuctionBidApi[];
-    nextCursor?: string | null;
-  }>(`/users/me/auction-bids?${params.toString()}`, undefined, {
+  const payload = await fetchJson<AuctionMyBidsPageContract>(`/users/me/auction-bids?${params.toString()}`, undefined, {
     signal: opts.signal,
   });
-  return { items: payload.items ?? [], nextCursor: payload.nextCursor ?? null };
+  return { items: payload.items, nextCursor: payload.nextCursor };
 }
 
 // ── 1ZE display rates — GET /auctions/1ze-rates ────────────────────────────
@@ -1347,12 +1124,7 @@ export async function fetchMyAuctionBids(
 // not a display feed; the route 503s when the pricing tables are absent
 // and that failure propagates verbatim like every other read here.
 
-export interface AuctionOnezeRateEntry {
-  rate: number;
-  source: string;
-  updatedAt: string;
-  settlementSupported: boolean;
-}
+export type AuctionOnezeRateEntry = AuctionOnezeRateEntryContract;
 
 export interface AuctionOnezeRates {
   anchorCurrency: string;
@@ -1363,14 +1135,7 @@ export interface AuctionOnezeRates {
 }
 
 export async function fetchAuctionOnezeRates(signal?: AbortSignal): Promise<AuctionOnezeRates> {
-  const payload = await fetchJson<{
-    ok?: boolean;
-    anchorCurrency?: string;
-    anchorValue?: number;
-    rates?: Record<string, Partial<AuctionOnezeRateEntry>>;
-    source?: string;
-    updatedAt?: string;
-  }>('/auctions/1ze-rates', undefined, { signal });
+  const payload = await fetchJson<AuctionOnezeRatesContract>('/auctions/1ze-rates', undefined, { signal });
   const rates: Record<string, AuctionOnezeRateEntry> = {};
   for (const [currency, entry] of Object.entries(payload.rates ?? {})) {
     if (typeof entry.rate !== 'number' || !Number.isFinite(entry.rate) || entry.rate <= 0) {

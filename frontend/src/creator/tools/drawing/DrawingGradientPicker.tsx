@@ -32,6 +32,7 @@ import Reanimated, {
 import { Space, Radius, Stroke } from '../../../theme/designTokens';
 import { Motion, REDUCED_SPRING, REDUCED_TIMING } from '../../../theme/motionTokens';
 import { useAppTheme } from '../../../theme/ThemeContext';
+import { useAppTranslation } from '../../../i18n/useAppTranslation';
 import { useHaptic } from '../../../hooks/useHaptic';
 import { useReducedMotion } from '../../../hooks/useReducedMotion';
 import { toHexString } from '../../color/ColorMath';
@@ -57,13 +58,14 @@ const LOUPE_EDGE_CLAMP = 8;
 
 const ADJUST_STEP = 0.05;
 const ADJUST_ACTIONS = [
-  { name: 'increment', label: 'More' },
-  { name: 'decrement', label: 'Less' },
+  { name: 'increment', labelKey: 'drawing.gradientMore' },
+  { name: 'decrement', labelKey: 'drawing.gradientLess' },
 ] as const;
 
 interface GradientBarProps {
   mode: DrawingGradientMode;
-  label: string;
+  labelKey: string;
+  labelLowerKey: string;
   stops: string[];
   onPick: (mode: DrawingGradientMode, t: number, color: CreatorColor, commit: boolean) => void;
 }
@@ -122,8 +124,11 @@ function ColorLoupe({ x, layoutWidth, pickedHex, presence, reduceMotion }: Color
   );
 }
 
-function GradientBar({ mode, label, stops, onPick }: GradientBarProps) {
+function GradientBar({ mode, labelKey, labelLowerKey, stops, onPick }: GradientBarProps) {
   const { colors } = useAppTheme();
+  const { t } = useAppTranslation('creator');
+  const label = t(labelKey);
+  const labelLower = t(labelLowerKey);
   const haptic = useHaptic();
   const reduceMotion = useReducedMotion();
   // Shared value (not useRef) so the worklet can read the measured width
@@ -228,16 +233,16 @@ function GradientBar({ mode, label, stops, onPick }: GradientBarProps) {
         onLayout={handleLayout}
         style={styles.bar}
         accessibilityRole="adjustable"
-        accessibilityLabel={`${label} color bar`}
-        accessibilityHint={`Drag to pick a ${label.toLowerCase()} color`}
-        accessibilityActions={ADJUST_ACTIONS as unknown as { name: string; label: string }[]}
+        accessibilityLabel={t('drawing.gradientBarA11y', { name: label })}
+        accessibilityHint={t('drawing.gradientBarHint', { name: labelLower })}
+        accessibilityActions={ADJUST_ACTIONS.map((a) => ({ name: a.name, label: t(a.labelKey) })) as unknown as { name: string; label: string }[]}
         onAccessibilityAction={handleAccessibilityAction}
         accessibilityValue={{
           min: 0,
           max: 100,
           now: committedT == null ? undefined : Math.round(committedT * 100),
           text:
-            committedT == null ? label : `${label} ${Math.round(committedT * 100)} percent`,
+            committedT == null ? label : t('drawing.gradientValue', { name: label, percent: Math.round(committedT * 100) }),
         }}
       >
         <LinearGradient
@@ -280,6 +285,7 @@ export function DrawingGradientPicker({
   onPickCommit,
   style,
 }: DrawingGradientPickerProps) {
+  const { t } = useAppTranslation('creator');
   const haptic = useHaptic();
 
   const handlePick = useCallback(
@@ -296,12 +302,13 @@ export function DrawingGradientPicker({
   );
 
   return (
-    <View style={[styles.root, style]} accessibilityLabel="Gradient color bars">
+    <View style={[styles.root, style]} accessibilityLabel={t('drawing.gradientBarsA11y')}>
       {DRAWING_GRADIENT_BARS.map((bar) => (
         <GradientBar
           key={bar.mode}
           mode={bar.mode}
-          label={bar.label}
+          labelKey={bar.labelKey}
+          labelLowerKey={bar.labelLowerKey}
           stops={bar.stops}
           onPick={handlePick}
         />

@@ -1,25 +1,34 @@
 import React from 'react';
 import { View, Text, ScrollView, StyleSheet } from 'react-native';
+import Reanimated, { useSharedValue, useAnimatedStyle, withTiming, Easing } from 'react-native-reanimated';
 import { AppIcon } from '../common/AppIcon';
 import { AnimatedPressable } from '../AnimatedPressable';
 import { AppButton } from '../ui/AppButton';
 import { EmptyState } from '../EmptyState';
-import { PremiumSkeletonTile } from '../discover/PremiumSkeletonTile';
+import { PremiumSkeletonTile } from '../flagship/skeleton/PremiumSkeletonTile';
 import { OfflineBanner } from '../OfflineBanner';
 import { SyncRetryBanner } from '../SyncRetryBanner';
 import { useAppTheme, type ThemeColors } from '../../theme/ThemeContext';
-import { Space, Radius, FontFamily, Control, FeedLayout } from '../../theme/designTokens';
+import { Space, Radius, FontFamily, Control, FeedLayout, Stroke } from '../../theme/designTokens';
 import { TypographyV2, MAX_FONT_SCALE } from '../../theme/typography.v2';
 import { RadiusRoleValue } from '../../theme/surfaceRadiusRules';
+import { Motion } from '../../theme/motionTokens';
 import { useHaptic } from '../../hooks/useHaptic';
+import { useReducedMotion } from '../../hooks/useReducedMotion';
 import { useWindowGutter } from '../../hooks/useBreakpoint';
 import { pageStateNamesThisLoadFailure } from './feedStatusPolicy';
 import type { DynamicSignalChip } from '../../services/algorithmicSignalsService';
 
 export type FeedMode = 'foryou' | 'following';
 
-// Skeleton variation communicates loading without inventing media geometry.
-const SKELETON_HEIGHT_RATIOS = [1.25, 1.08, 1.32, 1.16] as const;
+const FEED_TABS: readonly FeedMode[] = ['foryou', 'following'];
+const FEED_TAB_LABELS: Record<FeedMode, string> = { foryou: 'For you', following: 'Following' };
+
+// Shared underline grammar — same as ProfileTabRail: 40% of the active tab's
+// measured width, brand stroke, tabSwitch timing, cubic-out; reduced motion
+// and first paint assign instantly so nothing travels on mount.
+const TAB_UNDERLINE_RATIO = 0.4;
+const TAB_TIMING = { duration: Motion.transitions.tabSwitch.duration, easing: Easing.out(Easing.cubic) };
 
 export interface HomeFeedHeaderProps {
   // Feed tabs
@@ -49,6 +58,11 @@ export interface HomeFeedHeaderProps {
   showFollowingLoading: boolean;
   showForYouLoading: boolean;
   feedDataLength: number;
+  // True only when an active signal filter yields zero rendered items while
+  // the unfiltered feed has content — the generic "no drops" empty state
+  // would otherwise lie about why the grid is blank.
+  feedFilteredEmpty: boolean;
+  onClearFilter: () => void;
 
   // Following feed state
   followingError: string | null;
@@ -87,6 +101,8 @@ export function HomeFeedHeader({
   showFollowingLoading,
   showForYouLoading,
   feedDataLength,
+  feedFilteredEmpty,
+  onClearFilter,
   followingError,
   followingHasFollowing,
   onFollowingRefresh,
@@ -103,7 +119,39 @@ export function HomeFeedHeader({
   const windowGutter = useWindowGutter();
   const styles = React.useMemo(() => createStyles(colors, windowGutter), [colors, windowGutter]);
   const haptic = useHaptic();
+  const reducedMotion = useReducedMotion();
 
+  // One shared animated underline for the feed-mode rail — mirrors the
+  // canonical profile tab rail: measured tab frames drive a single
+  // translateX + width pair, so label-width changes (the Following count)
+  // can never desync the indicator from its tab.
+  const tabLayouts = React.useRef<Partial<Record<FeedMode, { x: number; width: number }>>>({});
+  const underlineX = useSharedValue(0);
+  const underlineW = useSharedValue(0);
+  const underlineMeasured = React.useRef(false);
+
+  const positionTabUnderline = React.useCallback((mode: FeedMode) => {
+    const layout = tabLayouts.current[mode];
+    if (!layout || layout.width <= 0) return;
+    const w = layout.width * TAB_UNDERLINE_RATIO;
+    const x = layout.x + (layout.width - w) / 2;
+    if (!underlineMeasured.current || reducedMotion) {
+      underlineX.value = x;
+      underlineW.value = w;
+      underlineMeasured.current = true;
+    } else {
+      underlineX.value = withTiming(x, TAB_TIMING);
+      underlineW.value = withTiming(w, TAB_TIMING);
+    }
+  }, [reducedMotion, underlineX, underlineW]);
+
+  React.useEffect(() => {
+    positionTabUnderline(feedMode);
+  }, [feedMode, positionTabUnderline]);
+
+  const tabUnderlineStyle = useAnimatedStyle(() => ({
+    transform: [{ translateX: underlineX.value }],
+    width: underlineW.value }));
 
   // Per-mode feed error while content remains on screen. `hasSyncError`
   // only reports the backend-context listings sync — a failed For You /
@@ -139,8 +187,8 @@ export function HomeFeedHeader({
           style={styles.newListingsBanner}
           contentStyle={styles.newListingsBannerContent}
           titleStyle={styles.newListingsBannerText}
-          icon={<AppIcon name="arrowUp" size="xs" color="background" />}
-          trailingIcon={<AppIcon concept="chevron-up" size="xs" color="background" />}
+          icon={<AppIcon name="arrowUp" size="xs" color="background" decorative />}
+          trailingIcon={<AppIcon concept="chevron-up" size="xs" color="background" decorative />}
           iconContainerStyle={styles.newListingsBannerIconWrap}
           trailingIconContainerStyle={styles.newListingsBannerIconWrap}
           hapticFeedback="selection"
@@ -157,7 +205,7 @@ export function HomeFeedHeader({
     <View style={styles.exploreLoadingGrid}>
       <View style={styles.exploreLoadingColumn}>
         {Array.from({ length: 4 }).map((_, index) => {
-          const ratio = SKELETON_HEIGHT_RATIOS[index % SKELETON_HEIGHT_RATIOS.length];
+          const ratio = FeedLayout.skeletonHeightRatios[index % FeedLayout.skeletonHeightRatios.length];
           return (
             <View key={`feed_loading_left_${index}`} style={styles.skeletonTileWrap}>
               <PremiumSkeletonTile width="100%" height={Math.round(gridTileWidth * ratio)} borderRadius={Radius.xl} />
@@ -171,7 +219,7 @@ export function HomeFeedHeader({
       </View>
       <View style={styles.exploreLoadingColumn}>
         {Array.from({ length: 4 }).map((_, index) => {
-          const ratio = SKELETON_HEIGHT_RATIOS[(index + 2) % SKELETON_HEIGHT_RATIOS.length];
+          const ratio = FeedLayout.skeletonHeightRatios[(index + 2) % FeedLayout.skeletonHeightRatios.length];
           return (
             <View key={`feed_loading_right_${index}`} style={styles.skeletonTileWrap}>
               <PremiumSkeletonTile width="100%" height={Math.round(gridTileWidth * ratio)} borderRadius={Radius.xl} />
@@ -187,17 +235,20 @@ export function HomeFeedHeader({
   return (
     <View>
       <View style={styles.feedTabBar} accessibilityRole="tablist">
-        {(['foryou', 'following'] as const).map((option) => {
+        {FEED_TABS.map((option) => {
           const isSelected = feedMode === option;
-          const labels: Record<typeof option, string> = {
-            foryou: 'For you',
-            following: 'Following',
-          };
-          const label = labels[option];
+          const label = FEED_TAB_LABELS[option];
           return (
             <AnimatedPressable
               key={option}
               style={styles.feedTab}
+              onLayout={(event) => {
+                const { x, width } = event.nativeEvent.layout;
+                tabLayouts.current[option] = { x, width };
+                if (option === feedMode) {
+                  positionTabUnderline(option);
+                }
+              }}
               onPress={() => {
                 if (!isSelected) {
                   haptic.selection();
@@ -218,10 +269,12 @@ export function HomeFeedHeader({
                   {followingListingsCount}
                 </Text>
               ) : null}
-              {isSelected ? <View style={styles.feedTabIndicator} /> : null}
             </AnimatedPressable>
           );
         })}
+        {/* Shared animated selection underline — flat on the canvas, no
+            full-width rule; the brand stroke marks the active mode. */}
+        <Reanimated.View style={[styles.tabUnderline, tabUnderlineStyle]} pointerEvents="none" />
       </View>
 
       {/* G2: Dynamic quick signal chips driven by user algorithm topics & recommendation vectors.
@@ -312,6 +365,20 @@ export function HomeFeedHeader({
               onSecondaryCtaPress={onBrowse}
             />
           </View>
+        ) : feedFilteredEmpty ? (
+          // The signal filter excluded every loaded item — name the filter
+          // and offer the one-tap recovery instead of a generic "no drops".
+          <View style={{ flex: 1 }}>
+            <EmptyState
+              density="compact"
+              preset="filtered-no-results"
+              title={`No matches for “${selectedSignal.label}”`}
+              ctaLabel="Clear filter"
+              onCtaPress={onClearFilter}
+              secondaryCtaLabel="Browse all"
+              onSecondaryCtaPress={onBrowse}
+            />
+          </View>
         ) : feedMode === 'following' && followingError ? (
           <View style={{ flex: 1 }}>
             <EmptyState
@@ -391,9 +458,7 @@ const createStyles = (colors: ThemeColors, gutter: number) => StyleSheet.create(
     marginBottom: Space.sm,
     flexDirection: 'row',
     alignItems: 'stretch',
-    gap: Space.md,
-    borderBottomWidth: StyleSheet.hairlineWidth,
-    borderBottomColor: colors.border },
+    gap: Space.md },
   feedTab: {
     minWidth: 76,
     minHeight: Control.row,
@@ -401,8 +466,7 @@ const createStyles = (colors: ThemeColors, gutter: number) => StyleSheet.create(
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
-    gap: Space.xsSm,
-    position: 'relative' },
+    gap: Space.xsSm },
   feedTabLabel: {
     fontSize: TypographyV2.body.size,
     fontFamily: FontFamily.medium,
@@ -418,14 +482,15 @@ const createStyles = (colors: ThemeColors, gutter: number) => StyleSheet.create(
     fontVariant: ['tabular-nums'] },
   feedTabCountActive: {
     color: colors.textPrimary },
-  feedTabIndicator: {
+  // Shared animated underline — 40% of the active tab, centered; translateX
+  // and width are driven by the shared values above (ProfileTabRail grammar).
+  tabUnderline: {
     position: 'absolute',
     left: 0,
-    right: 0,
-    bottom: -1,
-    height: FeedLayout.tabIndicatorHeight,
-    borderRadius: RadiusRoleValue.pillAvatar,
-    backgroundColor: colors.textPrimary },
+    bottom: 0,
+    height: Stroke.emphasis,
+    borderRadius: Radius.sm,
+    backgroundColor: colors.brand },
   // G2: Quick signal chip styles
   signalRail: {
     marginBottom: Space.xs },

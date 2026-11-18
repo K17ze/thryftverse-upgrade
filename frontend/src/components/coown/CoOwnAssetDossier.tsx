@@ -19,6 +19,7 @@ import { formatCoOwnIze } from '../../utils/currency';
 import { CoOwnNumericText } from '../ui/CoOwnNumericText';
 import { formatFullCount } from '../../utils/numberFormat';
 import { IconSize } from '../../theme/iconTokens';
+import { useAppTranslation } from '../../i18n/useAppTranslation';
 
 export interface CoOwnDossierProvenanceEvent {
   event: string;
@@ -171,6 +172,7 @@ export function CoOwnAssetDossier({
   assetProtection,
   moneyProtection,
 }: CoOwnAssetDossierProps) {
+  const { t } = useAppTranslation('coOwn');
   const { colors } = useAppTheme();
   const hasAssetProtection = Boolean(
     assetProtection && (
@@ -202,7 +204,7 @@ export function CoOwnAssetDossier({
       {/* ── Provenance ── */}
       {provenance && provenance.length > 0 && (
         <View style={styles.section}>
-          <SectionHeader icon="time-outline" title="Provenance" colors={colors} />
+          <SectionHeader icon="time-outline" title={t('dossier.sections.provenance')} colors={colors} />
           <View style={styles.provenanceTimeline}>
             {provenance.map((event, i) => (
               <View key={i} style={styles.provenanceItem}>
@@ -229,15 +231,15 @@ export function CoOwnAssetDossier({
       {/* ── Condition ── */}
       {condition && (
         <View style={styles.section}>
-          <SectionHeader icon="checkmark-circle-outline" title="Condition" colors={colors} />
+          <SectionHeader icon="checkmark-circle-outline" title={t('dossier.sections.condition')} colors={colors} />
           <InfoRow
-            label="Grade"
+            label={t('dossier.fields.grade')}
             value={condition.grade}
             colors={colors}
             onPress={condition.reportUri ? () => Linking.openURL(condition.reportUri!) : undefined}
           />
           {condition.inspectedAt && (
-            <InfoRow label="Inspected" value={condition.inspectedAt} colors={colors} />
+            <InfoRow label={t('dossier.fields.inspected')} value={condition.inspectedAt} colors={colors} />
           )}
         </View>
       )}
@@ -245,17 +247,17 @@ export function CoOwnAssetDossier({
       {/* ── Storage ── */}
       {storage && (
         <View style={styles.section}>
-          <SectionHeader icon="lock-closed-outline" title="Storage" colors={colors} />
-          <InfoRow label="Location" value={storage.location} colors={colors} />
-          <InfoRow label="Custodian" value={storage.custodian} colors={colors} />
+          <SectionHeader icon="lock-closed-outline" title={t('dossier.sections.storage')} colors={colors} />
+          <InfoRow label={t('dossier.fields.location')} value={storage.location} colors={colors} />
+          <InfoRow label={t('dossier.fields.custodian')} value={storage.custodian} colors={colors} />
           <InfoRow
-            label="Insured"
-            value={storage.insured ? 'Yes' : 'Not insured'}
+            label={t('dossier.fields.insured')}
+            value={storage.insured ? t('dossier.values.yes') : t('dossier.values.notInsured')}
             colors={colors}
             valueColor={storage.insured ? colors.successText : colors.dangerText}
           />
           {storage.policyRef && (
-            <InfoRow label="Policy ref" value={storage.policyRef} colors={colors} />
+            <InfoRow label={t('dossier.fields.policyRef')} value={storage.policyRef} colors={colors} />
           )}
         </View>
       )}
@@ -265,9 +267,9 @@ export function CoOwnAssetDossier({
         <View style={styles.section}>
           <SectionHeader
             icon="analytics-outline"
-            title="Appraisal"
+            title={t('dossier.sections.appraisal')}
             colors={colors}
-            badge={isStaleAppraisal(appraisal.valuedAt) ? 'Stale appraisal' : undefined}
+            badge={isStaleAppraisal(appraisal.valuedAt) ? t('dossier.appraisal.staleBadge') : undefined}
           />
           <View style={styles.appraisalValueRow}>
             <CoOwnNumericText
@@ -280,20 +282,20 @@ export function CoOwnAssetDossier({
               {appraisal.valuedAt}
             </Text>
           </View>
-          {appraisal.method ? <InfoRow label="Method" value={appraisal.method} colors={colors} /> : null}
+          {appraisal.method ? <InfoRow label={t('dossier.fields.method')} value={appraisal.method} colors={colors} /> : null}
           {appraisal.valuer && (
-            <InfoRow label="Valuer" value={appraisal.valuer} colors={colors} />
+            <InfoRow label={t('dossier.fields.valuer')} value={appraisal.valuer} colors={colors} />
           )}
           {(appraisal.rangeLow != null && appraisal.rangeHigh != null) && (
             <View style={styles.infoRow}>
-              <Text style={[styles.infoLabel, { color: colors.textMuted }]}>Range</Text>
+              <Text style={[styles.infoLabel, { color: colors.textMuted }]}>{t('dossier.fields.range')}</Text>
               <Text style={[styles.infoValue, { color: colors.textSecondary, fontVariant: ['tabular-nums'] as ['tabular-nums'] }]}>
                 {formatFullCount(appraisal.rangeLow)} – {formatFullCount(appraisal.rangeHigh)} {appraisal.currency}
               </Text>
             </View>
           )}
           {appraisal.nextScheduled && (
-            <InfoRow label="Next appraisal" value={appraisal.nextScheduled} colors={colors} />
+            <InfoRow label={t('dossier.fields.nextAppraisal')} value={appraisal.nextScheduled} colors={colors} />
           )}
         </View>
       )}
@@ -304,29 +306,29 @@ export function CoOwnAssetDossier({
           only when the contract supplies data. */}
       {hasAssetProtection && assetProtection && (
         <View style={styles.section}>
-          <SectionHeader icon="lock-closed-outline" title="Asset protection" colors={colors} />
+          <SectionHeader icon="lock-closed-outline" title={t('dossier.sections.assetProtection')} colors={colors} />
           {assetProtection.custodian ? (
-            <InfoRow label="Custodian" value={assetProtection.custodian} colors={colors} />
+            <InfoRow label={t('dossier.fields.custodian')} value={assetProtection.custodian} colors={colors} />
           ) : null}
           {assetProtection.location ? (
-            <InfoRow label="Location" value={assetProtection.location} colors={colors} />
+            <InfoRow label={t('dossier.fields.location')} value={assetProtection.location} colors={colors} />
           ) : null}
           {assetProtection.insured != null && (
             <InfoRow
-              label="Insured"
-              value={assetProtection.insured ? 'Insured' : 'Not insured'}
+              label={t('dossier.fields.insured')}
+              value={assetProtection.insured ? t('dossier.values.insured') : t('dossier.values.notInsured')}
               colors={colors}
               valueColor={assetProtection.insured ? colors.successText : colors.dangerText}
             />
           )}
           {assetProtection.insurer ? (
-            <InfoRow label="Insurer" value={assetProtection.insurer} colors={colors} />
+            <InfoRow label={t('dossier.fields.insurer')} value={assetProtection.insurer} colors={colors} />
           ) : null}
           {assetProtection.policyRef ? (
-            <InfoRow label="Policy ref" value={assetProtection.policyRef} colors={colors} />
+            <InfoRow label={t('dossier.fields.policyRef')} value={assetProtection.policyRef} colors={colors} />
           ) : null}
           {assetProtection.coverageGbp != null && (
-            <InfoRow label="Coverage" value={formatCoOwnIze(assetProtection.coverageGbp)} colors={colors} />
+            <InfoRow label={t('dossier.fields.coverage')} value={formatCoOwnIze(assetProtection.coverageGbp)} colors={colors} />
           )}
         </View>
       )}
@@ -337,25 +339,25 @@ export function CoOwnAssetDossier({
           this component so they group under this heading. */}
       {hasMoneyProtection && moneyProtection && (
         <View style={styles.section}>
-          <SectionHeader icon="wallet-outline" title="Money protection" colors={colors} />
+          <SectionHeader icon="wallet-outline" title={t('dossier.sections.moneyProtection')} colors={colors} />
           {moneyProtection.safeguarded != null && (
             <InfoRow
-              label="Safeguarded"
-              value={moneyProtection.safeguarded ? 'Safeguarded' : 'Not safeguarded'}
+              label={t('dossier.fields.safeguarded')}
+              value={moneyProtection.safeguarded ? t('dossier.values.safeguarded') : t('dossier.values.notSafeguarded')}
               colors={colors}
               valueColor={moneyProtection.safeguarded ? colors.successText : colors.dangerText}
             />
           )}
           {moneyProtection.safeguardingPartner ? (
-            <InfoRow label="Safeguarding partner" value={moneyProtection.safeguardingPartner} colors={colors} />
+            <InfoRow label={t('dossier.fields.safeguardingPartner')} value={moneyProtection.safeguardingPartner} colors={colors} />
           ) : null}
           {moneyProtection.escrowPartner ? (
-            <InfoRow label="Escrow partner" value={moneyProtection.escrowPartner} colors={colors} />
+            <InfoRow label={t('dossier.fields.escrowPartner')} value={moneyProtection.escrowPartner} colors={colors} />
           ) : null}
           {moneyProtection.buyerProtection != null && (
             <InfoRow
-              label="Buyer protection"
-              value={moneyProtection.buyerProtection ? 'Included' : 'Not included'}
+              label={t('dossier.fields.buyerProtection')}
+              value={moneyProtection.buyerProtection ? t('dossier.values.included') : t('dossier.values.notIncluded')}
               colors={colors}
             />
           )}

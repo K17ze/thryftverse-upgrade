@@ -327,6 +327,8 @@
       "accessibilitySubtitle": "Metin boyutu, hareket, kontrast",
       "searchHistory": "Arama geçmişi",
       "searchHistorySubtitle": "Son aramaları temizle",
+      "searchCommands": "Arama ve komutlar",
+      "searchCommandsSubtitle": "Ekranlara, eylemlere ve ayarlara atla",
       "dataSharing": "Veri paylaşımı",
       "dataSharingSubtitle": "Analitik ve kişiselleştirme",
       "agents": "Ajanlar",
@@ -454,7 +456,11 @@
       "priceDropAlertsDisabled": "Fiyat düşüşü uyarıları devre dışı",
       "couldNotUpdatePriceAlert": "Fiyat uyarısı güncellenemedi. Tekrar deneyin.",
       "browseSimilar": "Benzerleri keşfet",
-      "manageListing": "İlanı yönet"
+      "manageListing": "İlanı yönet",
+      "sheets": {
+        "returnWindow_other": "{{count}} gün",
+        "returnWindow_one": "{{count}} gün"
+      }
     },
     "edit": {
       "couldNotLoad": "Bu ilan yüklenemedi",
@@ -835,6 +841,11 @@
       "subtotal": "Ara toplam",
       "shipping": "Kargo",
       "tax": "Vergi",
+      "postage": {
+        "sellerCovered": "Ücretsiz kargo — satıcı karşılar",
+        "sellerCoveredValue": "Satıcı karşılar",
+        "shippingAtCheckout": "Kargo bedeli ödeme adımında hesaplanır"
+      },
       "vatIncluded": "KDV dahil",
       "total": "Toplam",
       "payNow": "Şimdi öde",
@@ -1045,7 +1056,10 @@
           "dispatch": "Satıcı ürününüzü hazırlayıp gönderir",
           "deliver": "Kargo adresinize teslim eder",
           "confirm_review": "Teslim aldığınızı onaylar ve değerlendirme bırakabilirsiniz"
-        }
+        },
+        "etaDay_other": "{{count}} gün",
+        "etaDay_one": "{{count}} gün",
+        "etaDaysRange": "{{min}}–{{max}} gün"
       }
     },
     "auction": {
@@ -2112,6 +2126,10 @@
       "totalValue": "Toplam varlık değeri",
       "ownershipPercent": "Sahiplik payınız",
       "distributions": "Dağıtımlar"
+    },
+    "recurring": {
+      "runs_other": "{{count}} çalışma",
+      "runs_one": "{{count}} çalışma"
     }
   },
   "stateCopy": {
@@ -2688,6 +2706,13 @@
       "addHint": "Fotoğraf kitaplığını açar",
       "remove": "Doğrulama fotoğrafını kaldır",
       "photoA11y": "Doğrulama fotoğrafı {{index}}"
+    }
+  },
+  "orders": {
+    "hint": {
+      "etaDay_other": "{{count}} gün",
+      "etaDay_one": "{{count}} gün",
+      "etaDaysRange": "{{min}}–{{max}} gün"
     }
   }
 }

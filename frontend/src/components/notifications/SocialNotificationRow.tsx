@@ -126,7 +126,7 @@ export function SocialNotificationRow({
     />
   ) : (
     <View style={[styles.avatar, styles.avatarFallback]}>
-      <AppIcon name={fallbackIcon} size="md" color="textSecondary" />
+      <AppIcon name={fallbackIcon} size="md" color="textSecondary" decorative />
     </View>
   );
   const leading = onActorPress ? (

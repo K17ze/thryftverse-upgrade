@@ -31,6 +31,7 @@ import {
 import { useHaptic } from '../../hooks/useHaptic';
 import { useMotionConfig } from '../../hooks/useMotionConfig';
 import { useToast } from '../../context/ToastContext';
+import { useAppTranslation } from '../../i18n/useAppTranslation';
 import { Motion } from '../../theme/motionTokens';
 import type { UseCameraReviewResult } from './useCameraReview';
 import type { UseCameraRecordingResult } from './useCameraRecording';
@@ -114,6 +115,7 @@ export function useCaptureGestures({
   review,
   recording,
 }: UseCaptureGesturesOptions): UseCaptureGesturesResult {
+  const { t } = useAppTranslation('creator');
   const { multiCaptureMode, multiCaptures } = review;
   const {
     isRecording,
@@ -320,12 +322,12 @@ export function useCaptureGestures({
     // Tray is at the caller's cap — refuse honestly instead of
     // accumulating media the host cannot accept.
     if (multiCaptureMode && maxCaptures !== undefined && multiCaptures.length >= maxCaptures) {
-      show(`All ${maxCaptures} slots filled — tap Done to continue`, 'info');
+      show(t('capture.trayFull', { count: maxCaptures }), 'info');
       return;
     }
     // Quick tap — take photo
     takePhoto();
-  }, [takePhoto, isRecording, handsFreeMode, handsFreeCountdown, cancelHandsFreeCountdown, startHandsFreeCapture, photoboothMode, photoboothActive, startPhotobooth, cancelPhotobooth, boomerangMode, startBoomerang, stopRecording, countdown, multiCaptureMode, maxCaptures, multiCaptures.length, show, photoCountdownTokenRef, setCountdown]);
+  }, [takePhoto, isRecording, handsFreeMode, handsFreeCountdown, cancelHandsFreeCountdown, startHandsFreeCapture, photoboothMode, photoboothActive, startPhotobooth, cancelPhotobooth, boomerangMode, startBoomerang, stopRecording, countdown, multiCaptureMode, maxCaptures, multiCaptures.length, show, t, photoCountdownTokenRef, setCountdown]);
 
   const handleShutterLongPress = useCallback(() => {
     // Long-press disabled in hands-free mode
@@ -339,14 +341,14 @@ export function useCaptureGestures({
     if (countdown !== null || handsFreeCountdown !== null) return;
     // Same tray cap as the tap path — video captures accumulate too.
     if (multiCaptureMode && maxCaptures !== undefined && multiCaptures.length >= maxCaptures) {
-      show(`All ${maxCaptures} slots filled — tap Done to continue`, 'info');
+      show(t('capture.trayFull', { count: maxCaptures }), 'info');
       return;
     }
     // Press-and-hold — start video recording
     isLongPressRef.current = true;
     pressHeldRef.current = true;
     beginVideoRecording();
-  }, [beginVideoRecording, handsFreeMode, photoboothMode, boomerangMode, photoboothActive, countdown, handsFreeCountdown, multiCaptureMode, maxCaptures, multiCaptures.length, show, pressHeldRef]);
+  }, [beginVideoRecording, handsFreeMode, photoboothMode, boomerangMode, photoboothActive, countdown, handsFreeCountdown, multiCaptureMode, maxCaptures, multiCaptures.length, show, t, pressHeldRef]);
 
   // ── Hold-drag grammar (Snap/IG) ──────────────────────────────────
   // While the shutter is held and recording, the same finger can:
@@ -410,10 +412,10 @@ export function useCaptureGestures({
       if (inZone) {
         setRecordLocked(true);
         haptic.medium();
-        show('Recording locked — tap to stop', 'info');
+        show(t('capture.toastRecordingLocked'), 'info');
       }
     }
-  }, [isRecording, handsFreeMode, recordLocked, zoomValue, pinchZoomDeltaSV, lockHot, haptic, show]);
+  }, [isRecording, handsFreeMode, recordLocked, zoomValue, pinchZoomDeltaSV, lockHot, haptic, show, t]);
 
   const handleShutterPressOut = useCallback(() => {
     holdOriginRef.current = null;

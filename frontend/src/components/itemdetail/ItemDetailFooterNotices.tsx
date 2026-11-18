@@ -2,6 +2,7 @@ import React from 'react';
 import { View, StyleSheet } from 'react-native';
 import { SyncRetryBanner } from '../SyncRetryBanner';
 import { CommerceDetailUnavailableInline } from '../commerce/detail';
+import { useAppTranslation } from '../../i18n/useAppTranslation';
 import { Space } from '../../theme/designTokens';
 import { ItemDetailTrustBlock } from './ItemDetailTrustBlock';
 import type { ListingCommerceContext, SellerTrustSummary } from '../../platform/product';
@@ -49,6 +50,7 @@ export function ItemDetailFooterNotices({
   onShowPurchaseDetails,
   onViewSeller,
 }: ItemDetailFooterNoticesProps) {
+  const { t } = useAppTranslation('listing');
   return (
     <>
       <ItemDetailTrustBlock
@@ -61,8 +63,8 @@ export function ItemDetailFooterNotices({
       {showRecsError && (
         <View style={styles.recErrorRow}>
           <CommerceDetailUnavailableInline
-            title="Recommendations unavailable"
-            body="Recommendations are temporarily unavailable."
+            title={t('detail.footer.recommendationsUnavailableTitle')}
+            body={t('detail.footer.recommendationsUnavailableBody')}
             onRetry={onRecsRetry}
           />
         </View>
@@ -72,7 +74,7 @@ export function ItemDetailFooterNotices({
       {hasSyncError ? (
         <View style={styles.syncRetryWrap}>
           <SyncRetryBanner
-            message="Pull latest listing changes now."
+            message={t('detail.footer.syncRetryMessage')}
             onRetry={onSyncRetry}
             isRetrying={isSyncing}
             telemetryContext="item_detail_listing_sync"

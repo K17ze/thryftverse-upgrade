@@ -14,17 +14,19 @@ import {
   TextInput,
   View,
   Text,
-  Pressable,
-  ViewStyle } from 'react-native';
+  ViewStyle,
+} from 'react-native';
 import { AppIcon } from '../../components/common/AppIcon';
 import { Control, Radius, Space, Stroke, Typography, HitSlop } from '../../theme/designTokens';
 import { TypographyV2 } from '../../theme/typography.v2';
 import { useAppTheme, type ThemeColors } from '../../theme/ThemeContext';
+import { useAppTranslation } from '../../i18n/useAppTranslation';
 import {
   rgbToHsv,
   rgbToHsl,
   normalize } from './ColorMath';
 import type { CreatorColor, HSV, HSL } from './ColorTypes';
+import { AnimatedPressable } from '../../components/AnimatedPressable';
 
 // ── Props ────────────────────────────────────────────────────────────
 interface NumericColorFieldsProps {
@@ -50,6 +52,7 @@ function NumericInput({
   max,
   onCommit,
   colors }: NumericInputProps) {
+  const { t } = useAppTranslation('creator');
   const styles = useNumericStyles(colors);
   const inputRef = useRef<TextInput>(null);
   const [displayValue, setDisplayValue] = useState(String(value));
@@ -95,13 +98,13 @@ function NumericInput({
         }}
         keyboardType="number-pad"
         maxLength={3}
-        accessibilityLabel={`${label} value, ${value} of ${max}`}
-        accessibilityHint="Type the numeric value"
+        accessibilityLabel={t('color.numericLabel', { label, value, max })}
+        accessibilityHint={t('color.numericHint')}
         accessibilityValue={{
           min: 0,
           max,
           now: value,
-          text: `${label} ${value} of ${max}` }}
+          text: t('color.numericValue', { label, value, max }) }}
       />
     </View>
   );
@@ -112,6 +115,7 @@ export function NumericColorFields({
   color,
   onCommit,
   style }: NumericColorFieldsProps) {
+  const { t } = useAppTranslation('creator');
   const { colors } = useAppTheme();
   const styles = useNumericStyles(colors);
   const [showAdvanced, setShowAdvanced] = useState(false);
@@ -254,12 +258,12 @@ export function NumericColorFields({
       </View>
 
       {/* Advanced toggle */}
-      <Pressable
+      <AnimatedPressable
         onPress={() => setShowAdvanced((v) => !v)}
         style={styles.advancedToggle}
         accessibilityRole="button"
-        accessibilityLabel={showAdvanced ? 'Hide advanced color controls' : 'Show advanced color controls'}
-        accessibilityHint="Toggles the advanced color controls"
+        accessibilityLabel={showAdvanced ? t('color.hideAdvanced') : t('color.showAdvanced')}
+        accessibilityHint={t('color.advancedToggleHint')}
         accessibilityState={{ expanded: showAdvanced }}
         hitSlop={HitSlop.around(Control.hit)}
       >
@@ -269,8 +273,8 @@ export function NumericColorFields({
           color="textSecondary"
           decorative
         />
-        <Text style={styles.advancedLabel}>Advanced</Text>
-      </Pressable>
+        <Text style={styles.advancedLabel}>{t('color.advanced')}</Text>
+      </AnimatedPressable>
 
       {/* Advanced: HSV + HSL */}
       {showAdvanced && (

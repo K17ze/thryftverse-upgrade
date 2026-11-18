@@ -167,6 +167,7 @@ export default function AppealScreen({ navigation, route }: Props) {
             name="checkmark-circle-outline"
             size="xl"
             color="textPrimary"
+            decorative
           />
           <Text style={styles.completeTitle}>{t('submitted.title')}</Text>
           {appealId ? (
@@ -186,7 +187,7 @@ export default function AppealScreen({ navigation, route }: Props) {
                 <View key={file.id} style={styles.evidenceTileWrap}>
                   {file.kind === 'document' ? (
                     <View style={styles.submittedDocTile}>
-                      <AppIcon name="document-text-outline" size="md" color="textSecondary" />
+                      <AppIcon name="document-text-outline" size="md" color="textSecondary" decorative />
                       <Text style={styles.submittedDocName} numberOfLines={1}>
                         {file.fileName}
                       </Text>
@@ -199,7 +200,9 @@ export default function AppealScreen({ navigation, route }: Props) {
                     />
                   )}
                   <View style={styles.evidenceStateBadge}>
-                    <AppIcon name="checkmark" size="micro" color="textInverse" />
+                    {/* The badge carries the state on its own — no text accompanies it, so the
+                        glyph has to say what it means to a screen reader. */}
+                    <AppIcon name="checkmark" size="micro" color="textInverse" accessibilityLabel="Evidence uploaded" />
                   </View>
                 </View>
               ))}
@@ -291,6 +294,7 @@ export default function AppealScreen({ navigation, route }: Props) {
             name="time-outline"
             size="xl"
             color="textMuted"
+            decorative
           />
           <Text style={styles.completeTitle}>{t('windowClosed.title')}</Text>
           <Text style={styles.completeBody}>
@@ -376,6 +380,7 @@ export default function AppealScreen({ navigation, route }: Props) {
         <View style={styles.decisionSummaryHeader}>
           <View style={styles.decisionIcon}>
             <AppIcon
+              decorative
               name="lock-closed-outline"
               size="md"
               color="textPrimary"

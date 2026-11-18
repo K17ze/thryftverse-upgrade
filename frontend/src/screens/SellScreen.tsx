@@ -56,6 +56,7 @@ import { SellCoOwnAuthSection, SELL_AUTH_PHOTO_MAX } from '../components/sell/Se
 import { SellPublishMetaSection } from '../components/sell/SellPublishMetaSection';
 import {
   firstErrorSection,
+  resolveMissingFieldScrollTarget,
   type SellSectionKey,
   type SellSheetPickerRequest,
 } from '../components/sell/sellSectionTargets';
@@ -67,8 +68,8 @@ import type { ListingAttributeValue } from '../services/categoryAttributes';
  * SellScreen — the create-listing orchestrator. All domain logic lives in
  * the three hooks (data → form → actions) and all rendering in the
  * components/sell/ sections, mirroring EditListingScreen's grammar. Section
- * order follows the Depop listing scaffold: media → description →
- * attribute pills → price/shipping rows → publish CTA (E2 §5). The screen
+ * order keeps media first, then item identity and terms, with the publish
+ * action fixed at the bottom. The screen
  * itself owns the nav chrome, the sheet surfaces (picker/shipping/camera),
  * the scroll-to-first-error wiring, and the two apply/pick callbacks that
  * reach across many setters.
@@ -287,6 +288,16 @@ export default function SellScreen() {
     }
   }, [errors, reducedMotion]);
 
+  const handleJumpToFirstMissing = useCallback(() => {
+    const target = resolveMissingFieldScrollTarget(
+      completeness.missingRequired,
+      sectionYRef.current,
+      Space.lg,
+      reducedMotion,
+    );
+    if (target) scrollRef.current?.scrollTo(target);
+  }, [completeness.missingRequired, reducedMotion]);
+
   // ── Template apply ──
   // Stored template fields carry display names (normaliseNativeTemplateFields
   // validates against node.name); the form's category/subcategory slots hold
@@ -428,15 +439,13 @@ export default function SellScreen() {
             onSectionLayout={trackSectionY('media')}
           />
 
-          {/* -- 2a-i. PROGRESS BANNER (eBay's top-of-form completeness
-                      grammar — hidden on an empty form; "Improve your
-                      chances" while partial; "more buyers" when ready.
-                      The buried bottom bar becomes a header signal. -- */}
+          {/* -- 2a-i. Progress summary (hidden until the draft has content). -- */}
           <SellProgressBanner
             visible={hasDraftContent}
             ready={completeness.canActivate}
             missingLabel={completenessLabel}
             showSellerNudge={sellerTrust?.completedSales === 0}
+            onPressMissing={handleJumpToFirstMissing}
           />
 
           {/* -- 2a. TEMPLATES (collapsed, below media — must not own the

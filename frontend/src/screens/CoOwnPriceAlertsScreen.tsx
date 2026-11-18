@@ -28,13 +28,13 @@ import {
   StyleSheet,
   ScrollView,
   Pressable,
-  ActivityIndicator,
+  Switch,
 } from 'react-native';
 import { AppRefreshControl } from '../components/AppRefreshControl';
 import { NativeStackScreenProps } from '@react-navigation/native-stack';
 import { AppIcon } from '../components/common/AppIcon';
 import { useAppTheme, type ThemeColors } from '../theme/ThemeContext';
-import { ChromeGeometry, Space, Radius, Control, Stroke, HitSlop } from '../theme/designTokens';
+import { ChromeGeometry, Space, Control, HitSlop } from '../theme/designTokens';
 import { TypographyV2 } from '../theme/typography.v2';
 import { useHaptic } from '../hooks/useHaptic';
 import { useToast } from '../context/ToastContext';
@@ -53,6 +53,9 @@ import { useScreenCaptureProtection } from '../platform/screenCapture';
 import { useFormattedPrice } from '../hooks/useFormattedPrice';
 import { useConnectivity } from '../hooks/useConnectivity';
 import { CoOwnOfflineBanner } from '../components/coown';
+import { useAppTranslation } from '../i18n/useAppTranslation';
+import { namespaceT } from '../i18n/i18n';
+import { parseApiError } from '../lib/apiClient';
 import { readerLocale } from '../utils/readerLocale';
 import { formatFiatAmount } from '../utils/currency';
 import {
@@ -81,11 +84,14 @@ function formatDate(iso: string): string {
  * the notification went out, which is the fact the user is reading the list for.
  */
 function stateLine(alert: CoOwnPriceAlert, state: RowState): string {
-  if (state === 'paused') return 'Paused';
+  const copy = namespaceT('coOwn');
+  if (state === 'paused') return copy('priceAlerts.sections.paused');
   if (state === 'triggered') {
-    return alert.triggeredAt ? `Triggered ${formatDate(alert.triggeredAt)}` : 'Triggered';
+    return alert.triggeredAt
+      ? copy('priceAlerts.stateTriggered', { date: formatDate(alert.triggeredAt) })
+      : copy('priceAlerts.sections.triggered');
   }
-  return `Created ${formatDate(alert.createdAt)}`;
+  return copy('priceAlerts.stateCreated', { date: formatDate(alert.createdAt) });
 }
 
 /**
@@ -121,24 +127,10 @@ function AlertRow(props: {
     onReArm,
     onDelete,
   } = props;
+  const { t } = useAppTranslation('coOwn');
 
-  const isAbove = alert.condition === 'above';
   const isTriggered = state === 'triggered';
   const isPaused = state === 'paused';
-  const badgeColor = isTriggered
-    ? colors.warningText
-    : isPaused
-      ? colors.textMuted
-      : isAbove
-        ? colors.successText
-        : colors.dangerText;
-  const badgeBackground = isTriggered
-    ? colors.warningSubtle
-    : isPaused || !alert.active
-      ? colors.surfaceAlt
-      : isAbove
-        ? colors.successSubtle
-        : colors.dangerSubtle;
 
   return (
     <View>
@@ -149,21 +141,16 @@ function AlertRow(props: {
           accessibilityRole="button"
           accessibilityLabel={alertRowSummary(alert.condition, nativePriceText, stateLine(alert, state))}
           hitSlop={Control.glyphHitSlop}>
-          <View style={[styles.conditionBadge, { backgroundColor: badgeBackground }]}>
-            <AppIcon
-              name={isTriggered ? 'checkmark' : isAbove ? 'arrow-up' : 'arrow-down'}
-              size="sm"
-              color={badgeColor}
-              decorative
-            />
-          </View>
           <View style={styles.alertText}>
-            <Text style={styles.alertCondition}>
-              {alertDirectionPhrase(alert.condition)}
-            </Text>
-            <Text style={styles.alertPrice}>
-              {priceText}
-            </Text>
+            {/* What the alert does and the target it watches — one headline pair. */}
+            <View style={styles.alertHeadline}>
+              <Text style={styles.alertCondition} numberOfLines={1}>
+                {alertDirectionPhrase(alert.condition)}
+              </Text>
+              <Text style={styles.alertPrice} numberOfLines={1}>
+                {priceText}
+              </Text>
+            </View>
             {/* The alert is stored in one currency. When the reader's display settings put a
                 different unit on this row, the row says which currency the target is really in and
                 what it is in that currency - the same disclosure a typed Price carries in the
@@ -173,8 +160,7 @@ function AlertRow(props: {
                 {alertDenominationNote(nativePriceText)}
               </Text>
             )}
-            <Text style={styles.alertDate}>{stateLine(alert, state)}</Text>
-            <Text style={styles.alertBasis}>{alertBasisNote()}</Text>
+            <Text style={styles.alertStatus}>{stateLine(alert, state)}</Text>
           </View>
         </Pressable>
 
@@ -187,26 +173,20 @@ function AlertRow(props: {
             accessibilityRole="button"
             accessibilityLabel="Re-arm alert"
           >
-            <Text style={[styles.reArmLabel, { color: colors.brand }]}>Re-arm</Text>
+            <Text style={[styles.reArmLabel, { color: colors.brand }]}>{t('priceAlerts.reArm')}</Text>
           </Pressable>
         ) : (
-          /* Enable/disable toggle */
-          <Pressable
-            style={({ pressed }) => [styles.toggleTarget, pressed && { opacity: 0.7 }]}
-            onPress={onToggle}
+          /* Enable/disable toggle — the platform switch, not hand-rolled chrome. */
+          <Switch
+            value={alert.active}
+            onValueChange={onToggle}
             disabled={isToggling}
+            trackColor={{ false: colors.border, true: colors.brand }}
+            ios_backgroundColor={colors.border}
             accessibilityRole="switch"
+            accessibilityLabel={alert.active ? t('priceAlerts.pauseA11y') : t('priceAlerts.enableA11y')}
             accessibilityState={{ checked: alert.active, busy: isToggling }}
-            accessibilityLabel={alert.active ? 'Pause alert' : 'Enable alert'}
-          >
-            {isToggling ? (
-              <ActivityIndicator size="small" color={colors.brand} />
-            ) : (
-              <View style={[styles.toggleTrack, { borderColor: alert.active ? colors.brand : colors.border, backgroundColor: alert.active ? colors.brandSubtle : colors.surfaceAlt }]}>
-                <View style={[styles.toggleThumb, { backgroundColor: alert.active ? colors.brand : colors.textMuted, alignSelf: alert.active ? 'flex-end' : 'flex-start' }]} />
-              </View>
-            )}
-          </Pressable>
+          />
         )}
 
         {/* Delete */}
@@ -227,6 +207,7 @@ function AlertRow(props: {
 export default function CoOwnPriceAlertsScreen({ navigation }: Props) {
   useScreenCaptureProtection();
   const { colors } = useAppTheme();
+  const { t } = useAppTranslation('coOwn');
   const styles = React.useMemo(() => createStyles(colors), [colors]);
   const haptic = useHaptic();
   const { show } = useToast();
@@ -268,12 +249,12 @@ export default function CoOwnPriceAlertsScreen({ navigation }: Props) {
       const data = await fetchCoOwnPriceAlerts();
       setAlerts(data);
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Failed to load price alerts');
+      setError(parseApiError(err, t('priceAlerts.loadError')).message);
     } finally {
       setIsLoading(false);
       setIsRefreshing(false);
     }
-  }, []);
+  }, [t]);
 
   React.useEffect(() => {
     void load();
@@ -299,17 +280,17 @@ export default function CoOwnPriceAlertsScreen({ navigation }: Props) {
     markToggling(alert.id, true);
     try {
       await toggleCoOwnPriceAlert(alert.id, nextActive);
-      show(nextActive ? 'Alert enabled' : 'Alert paused', 'info');
-    } catch {
+      show(nextActive ? t('priceAlerts.toastEnabled') : t('priceAlerts.toastPaused'), 'info');
+    } catch (err) {
       // Rollback
       setAlerts((prev) =>
         prev.map((a) => (a.id === alert.id ? { ...a, active: !nextActive } : a))
       );
-      show('Failed to update alert. Try again.', 'error');
+      show(parseApiError(err, t('priceAlerts.toastUpdateError')).message, 'error');
     } finally {
       markToggling(alert.id, false);
     }
-  }, [togglingIds, haptic, show, markToggling]);
+  }, [togglingIds, haptic, show, markToggling, t]);
 
   const handleReArm = React.useCallback(async (alert: CoOwnPriceAlert) => {
     if (togglingIds.has(alert.id)) return;
@@ -324,35 +305,35 @@ export default function CoOwnPriceAlertsScreen({ navigation }: Props) {
     try {
       await toggleCoOwnPriceAlert(alert.id, true);
       haptic.success();
-      show('Alert re-armed. It will notify again when the target is met.', 'success');
-    } catch {
+      show(t('priceAlerts.toastRearmed'), 'success');
+    } catch (err) {
       setAlerts((prev) =>
-        prev.map((a) => (a.id === alert.id ? { ...a, active: false, triggeredAt: alert.triggeredAt } : a))
+        prev.map((a) => (a.id === alert.id ? { ...a, active: alert.active, triggeredAt: alert.triggeredAt } : a))
       );
-      show('Failed to re-arm alert. Try again.', 'error');
+      show(parseApiError(err, t('priceAlerts.toastRearmError')).message, 'error');
     } finally {
       markToggling(alert.id, false);
     }
-  }, [togglingIds, haptic, show, markToggling]);
+  }, [togglingIds, haptic, show, markToggling, t]);
 
   const handleDelete = (alert: CoOwnPriceAlert) => {
     haptic.heavy();
     setConfirmSheet({
       visible: true,
-      title: 'Delete alert?',
+      title: t('priceAlerts.deleteTitle'),
       // The amount the alert is stored in, in the currency it is stored in: a confirmation about a
       // deletion should quote the contract, not whichever unit the list rendered it in.
       message: alertDeleteCopy(alert.condition, formatAlertTarget(alert.targetPriceGbpMinor)),
-      confirmLabel: 'Delete',
-      cancelLabel: 'Cancel',
+      confirmLabel: t('common:buttons.delete'),
+      cancelLabel: t('common:buttons.cancel'),
       onConfirm: async () => {
         try {
           await deleteCoOwnPriceAlert(alert.id);
           haptic.success();
-          show('Alert deleted', 'success');
+          show(t('priceAlerts.toastDeleted'), 'success');
           await load();
-        } catch {
-          show('Failed to delete alert', 'error');
+        } catch (err) {
+          show(parseApiError(err, t('priceAlerts.toastDeleteError')).message, 'error');
         }
       },
       variant: 'danger',
@@ -362,7 +343,7 @@ export default function CoOwnPriceAlertsScreen({ navigation }: Props) {
   if (isLoading) {
     return (
       <FlagshipScreen
-        header={<FlagshipHeader title="Price Alerts" onBack={() => navigation.goBack()} />}
+        header={<FlagshipHeader title={t('priceAlerts.title')} onBack={() => navigation.goBack()} />}
         scrollEnabled={false}
       >
         <ScrollView contentContainerStyle={styles.scrollContent} showsVerticalScrollIndicator={false}>
@@ -402,7 +383,7 @@ export default function CoOwnPriceAlertsScreen({ navigation }: Props) {
 
   return (
     <FlagshipScreen
-      header={<FlagshipHeader title="Price Alerts" onBack={() => navigation.goBack()} />}
+      header={<FlagshipHeader title={t('priceAlerts.title')} onBack={() => navigation.goBack()} />}
       scrollEnabled={false}
     >
       <CoOwnOfflineBanner isOffline={isOffline} />
@@ -414,39 +395,43 @@ export default function CoOwnPriceAlertsScreen({ navigation }: Props) {
         {error ? (
           <EmptyState
             icon="cloud-offline-outline"
-            title="Couldn't load alerts"
+            title={t('priceAlerts.loadErrorTitle')}
             subtitle={error}
-            ctaLabel="Retry"
+            ctaLabel={t('common:buttons.retry')}
             onCtaPress={() => { setIsLoading(true); void load(); }}
           />
         ) : alerts.length === 0 ? (
           <EmptyState
             icon="notifications-outline"
-            title="No price alerts set"
-            subtitle="Create alerts from an asset's detail page to get notified when the price moves."
+            title={t('priceAlerts.emptyTitle')}
+            subtitle={t('priceAlerts.emptySubtitle')}
           />
         ) : (
           <>
             {active.length > 0 && (
               <View>
-                <Text style={styles.sectionTitle}>Active</Text>
+                <Text style={styles.sectionTitle}>{t('priceAlerts.sections.active')}</Text>
                 {renderRows(active, 'active')}
               </View>
             )}
 
             {paused.length > 0 && (
               <View>
-                <Text style={styles.sectionTitle}>Paused</Text>
+                <Text style={styles.sectionTitle}>{t('priceAlerts.sections.paused')}</Text>
                 {renderRows(paused, 'paused')}
               </View>
             )}
 
             {triggered.length > 0 && (
               <View>
-                <Text style={styles.sectionTitle}>Triggered</Text>
+                <Text style={styles.sectionTitle}>{t('priceAlerts.sections.triggered')}</Text>
                 {renderRows(triggered, 'triggered')}
               </View>
             )}
+
+            {/* The comparison basis is the same statement on every alert — say it once
+                under the list rather than repeating it on each row. */}
+            <Text style={styles.basisFooter}>{alertBasisNote()}</Text>
           </>
         )}
         <View style={{ height: Space.xxl }} />
@@ -470,14 +455,15 @@ function createStyles(colors: ThemeColors) {
   return StyleSheet.create({
     scrollContent: { paddingHorizontal: Space.md, paddingBottom: ChromeGeometry.screenBottomInset },
 
-    // What the alert is measured against — the evaluator's precedence, not one half of it.
-    alertBasis: {
-      fontSize: TypographyV2.meta.size - 1,
+    // What the alert is measured against — stated once under the list, not per row.
+    basisFooter: {
+      fontSize: TypographyV2.meta.size,
       fontFamily: TypographyV2.meta.fontFamily,
       color: colors.textMuted,
       letterSpacing: TypographyV2.meta.letterSpacing,
       lineHeight: TypographyV2.meta.lineHeight,
-      marginTop: Space.xxs,
+      marginTop: Space.lg,
+      paddingHorizontal: Space.xs,
     },
 
     // Currency attribution — quieter than the amount it explains, louder than the metadata beside it.
@@ -520,59 +506,36 @@ function createStyles(colors: ThemeColors) {
       gap: Space.md,
       flex: 1,
     },
-    conditionBadge: {
-      width: Space.xl + Space.xs,
-      height: Space.xl + Space.xs,
-      borderRadius: Radius.full,
-      justifyContent: 'center',
-      alignItems: 'center',
-    },
     alertText: { flex: 1 },
+    alertHeadline: {
+      flexDirection: 'row',
+      alignItems: 'baseline',
+      gap: Space.xs,
+    },
     alertCondition: {
       fontSize: TypographyV2.meta.size,
       fontFamily: TypographyV2.meta.fontFamily,
       color: colors.textSecondary,
-      textTransform: 'uppercase',
-      letterSpacing: TypographyV2.label.letterSpacing,
+      letterSpacing: TypographyV2.meta.letterSpacing,
       lineHeight: TypographyV2.meta.lineHeight,
+      flexShrink: 0,
     },
     alertPrice: {
       fontSize: TypographyV2.bodyStrong.size,
       fontFamily: TypographyV2.bodyStrong.fontFamily,
       color: colors.textPrimary,
-      marginTop: Space.xxs,
       fontVariant: ['tabular-nums'],
       letterSpacing: TypographyV2.bodyStrong.letterSpacing,
       lineHeight: TypographyV2.bodyStrong.lineHeight,
+      flexShrink: 1,
     },
-    alertDate: {
+    alertStatus: {
       fontSize: TypographyV2.meta.size,
       fontFamily: TypographyV2.meta.fontFamily,
       color: colors.textMuted,
       letterSpacing: TypographyV2.meta.letterSpacing,
       lineHeight: TypographyV2.meta.lineHeight,
       marginTop: Space.xxs,
-    },
-
-    // Toggle
-    toggleTarget: {
-      padding: Space.xs,
-      minHeight: Control.row,
-      justifyContent: 'center',
-      alignItems: 'center',
-    },
-    toggleTrack: {
-      width: Space.xxl + Space.xs,
-      height: Space.lg + Space.xs,
-      borderRadius: Radius.xl,
-      borderWidth: Stroke.standard,
-      justifyContent: 'center',
-      paddingHorizontal: Space.xxsXs,
-    },
-    toggleThumb: {
-      width: Space.mdLg,
-      height: Space.mdLg,
-      borderRadius: Radius.lg,
     },
 
     // Re-arm — the action a triggered row offers in the slot a live row uses for its toggle.

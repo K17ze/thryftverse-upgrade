@@ -3,34 +3,38 @@ import {
   View,
   Text,
   StyleSheet,
-  Pressable,
   ScrollView,
   TextInput,
-  Switch } from 'react-native';
+  Switch,
+} from 'react-native';
 import { AppIcon } from '../../components/common/AppIcon';
 import { LinearGradient } from 'expo-linear-gradient';
 import { Space, Radius, Typography, Control, Stroke } from '../../theme/designTokens';
 import { TypographyV2 } from '../../theme/typography.v2';
 import { useAppTheme, type ThemeColors } from '../../theme/ThemeContext';
-import { useCreator } from '../studio/CreatorContext';
-import { SheetContainer, PressScale } from '../shared/CreatorAnimations';
+import { useCreatorSelector, type CreatorContextValue } from '../core/session/CreatorContext';
+import { shallow } from 'zustand/shallow';
+import { SheetContainer } from '../shared/CreatorAnimations';
 import { useHaptic } from '../../hooks/useHaptic';
-import { withAlpha } from '../../components/poster/shared/colorUtils';
+import { withAlpha } from '../../utils/color';
+import { AnimatedPressable } from '../../components/AnimatedPressable';
+import { useAppTranslation } from '../../i18n/useAppTranslation';
 
 // Decorative palette — intentionally hardcoded.
 // These are user-facing canvas background swatches (solid colors and
 // gradients) that the creator picks from. They are persisted as canvas
 // background values and rendered over media, so they must remain stable
 // literal colors rather than theme tokens that shift with light/dark mode.
+// `label` holds a creator.settingsSheet.bg.* i18n key resolved at render.
 const BG_PRESETS = [
-  { label: 'Black', type: 'color' as const, value: '#000000' },
-  { label: 'Dark', type: 'color' as const, value: '#1a1a1a' },
-  { label: 'White', type: 'color' as const, value: '#ffffff' },
-  { label: 'Gold', type: 'color' as const, value: '#C9A46A' },
-  { label: 'Gold Fade', type: 'gradient' as const, value: '#1a1a1a', secondaryValue: '#C9A46A' },
-  { label: 'Sunset', type: 'gradient' as const, value: '#9b0202', secondaryValue: '#F5D547' },
-  { label: 'Ocean', type: 'gradient' as const, value: '#06489A', secondaryValue: '#215634' },
-  { label: 'Plum', type: 'gradient' as const, value: '#2d1b3d', secondaryValue: '#7B68EE' },
+  { label: 'settingsSheet.bg.black', type: 'color' as const, value: '#000000' },
+  { label: 'settingsSheet.bg.dark', type: 'color' as const, value: '#1a1a1a' },
+  { label: 'settingsSheet.bg.white', type: 'color' as const, value: '#ffffff' },
+  { label: 'settingsSheet.bg.gold', type: 'color' as const, value: '#C9A46A' },
+  { label: 'settingsSheet.bg.goldFade', type: 'gradient' as const, value: '#1a1a1a', secondaryValue: '#C9A46A' },
+  { label: 'settingsSheet.bg.sunset', type: 'gradient' as const, value: '#9b0202', secondaryValue: '#F5D547' },
+  { label: 'settingsSheet.bg.ocean', type: 'gradient' as const, value: '#06489A', secondaryValue: '#215634' },
+  { label: 'settingsSheet.bg.plum', type: 'gradient' as const, value: '#2d1b3d', secondaryValue: '#7B68EE' },
 ];
 
 export interface CreatorSettingsSheetProps {
@@ -38,9 +42,27 @@ export interface CreatorSettingsSheetProps {
   onClose: () => void;
 }
 
+// Selector slices — the sheet renders from document/isDirty/autosaveStatus
+// and calls the metadata/canvas/save operations; unrelated context churn
+// (selection, layer edits it doesn't display, publish progress) does not
+// re-render it.
+const selectSettingsSheetState = (v: CreatorContextValue) => ({
+  document: v.document,
+  isDirty: v.isDirty,
+  autosaveStatus: v.autosaveStatus,
+});
+const selectSettingsSheetOps = (v: CreatorContextValue) => ({
+  updateMetadata: v.updateMetadata,
+  updateCanvas: v.updateCanvas,
+  saveDraft: v.saveDraft,
+  retryAutosave: v.retryAutosave,
+});
+
 export function CreatorSettingsSheet({ visible, onClose }: CreatorSettingsSheetProps) {
-  const { document, updateMetadata, updateCanvas, saveDraft, isDirty, autosaveStatus, retryAutosave } = useCreator();
+  const { document, isDirty, autosaveStatus } = useCreatorSelector(selectSettingsSheetState, shallow);
+  const { updateMetadata, updateCanvas, saveDraft, retryAutosave } = useCreatorSelector(selectSettingsSheetOps, shallow);
   const { colors } = useAppTheme();
+  const { t } = useAppTranslation('creator');
   const haptic = useHaptic();
   const styles = React.useMemo(() => createStyles(colors), [colors]);
   const [title, setTitle] = useState(document.metadata.title || '');
@@ -105,31 +127,31 @@ export function CreatorSettingsSheet({ visible, onClose }: CreatorSettingsSheetP
   return (
     <SheetContainer visible={visible} onClose={handleClose} maxHeight={0.8}>
         <View style={styles.header}>
-          <Text style={[styles.title, { color: colors.textPrimary }]}>Settings</Text>
-          <PressScale onPress={handleClose} style={styles.closeBtn} accessibilityLabel="Close settings"
-          accessibilityHint="Closes the settings sheet">
+          <Text style={[styles.title, { color: colors.textPrimary }]}>{t('settingsSheet.title')}</Text>
+          <AnimatedPressable onPress={handleClose} style={styles.closeBtn} accessibilityLabel={t('settingsSheet.closeA11y')}
+          accessibilityHint={t('settingsSheet.closeHint')}>
             <AppIcon concept="close" size="standard" color="textSecondary" decorative />
-          </PressScale>
+          </AnimatedPressable>
         </View>
 
         <ScrollView keyboardShouldPersistTaps="handled" style={styles.scrollBody} contentContainerStyle={styles.scrollContent}>
           {/* Shared: Title */}
-          <Text style={styles.sectionLabel}>Title</Text>
+          <Text style={styles.sectionLabel}>{t('settingsSheet.sectionTitle')}</Text>
           <TextInput
             style={inputStyle('title')}
             value={title}
             onChangeText={(v) => { dirtyRef.current.title = true; setTitle(v); }}
             onFocus={() => setFocusedField('title')}
             onBlur={() => { setFocusedField(null); handleSaveTitle(); }}
-            placeholder="Untitled"
+            placeholder={t('settingsSheet.titlePlaceholder')}
             placeholderTextColor={colors.textMuted}
-            accessibilityLabel="Document title"
-            accessibilityHint="Type the document title"
+            accessibilityLabel={t('settingsSheet.titleA11y')}
+            accessibilityHint={t('settingsSheet.titleHint')}
           />
 
           {/* Shared: Caption */}
           <View style={styles.labelRow}>
-            <Text style={styles.sectionLabel}>Caption</Text>
+            <Text style={styles.sectionLabel}>{t('settingsSheet.sectionCaption')}</Text>
             <Text style={[styles.charCount, { color: caption.length > 2000 ? colors.dangerText : colors.textMuted }]}>
               {caption.length}/2200
             </Text>
@@ -140,27 +162,27 @@ export function CreatorSettingsSheet({ visible, onClose }: CreatorSettingsSheetP
             onChangeText={(v) => { dirtyRef.current.caption = true; setCaption(v); }}
             onFocus={() => setFocusedField('caption')}
             onBlur={() => { setFocusedField(null); handleSaveCaption(); }}
-            placeholder="Add a caption..."
+            placeholder={t('settingsSheet.captionPlaceholder')}
             placeholderTextColor={colors.textMuted}
             multiline
             maxLength={2200}
-            accessibilityLabel="Caption"
-            accessibilityHint="Type the caption"
+            accessibilityLabel={t('settingsSheet.captionA11y')}
+            accessibilityHint={t('settingsSheet.captionHint')}
           />
 
           {/* Shared: Accessibility description */}
-          <Text style={styles.sectionLabel}>Alt Text</Text>
+          <Text style={styles.sectionLabel}>{t('settingsSheet.sectionAltText')}</Text>
           <TextInput
             style={[inputStyle('accessibility'), styles.textArea]}
             value={accessibilityDesc}
             onChangeText={(v) => { dirtyRef.current.a11y = true; setAccessibilityDesc(v); }}
             onFocus={() => setFocusedField('accessibility')}
             onBlur={() => { setFocusedField(null); handleSaveAccessibility(); }}
-            placeholder="Describe for screen readers…"
+            placeholder={t('settingsSheet.altPlaceholder')}
             placeholderTextColor={colors.textMuted}
             multiline
-            accessibilityLabel="Accessibility description"
-            accessibilityHint="Type alt text for screen readers"
+            accessibilityLabel={t('settingsSheet.altA11y')}
+            accessibilityHint={t('settingsSheet.altHint')}
           />
 
           {/* Shared: Recreate attribution — shows the source composition this
@@ -168,15 +190,15 @@ export function CreatorSettingsSheet({ visible, onClose }: CreatorSettingsSheetP
               sourceDocumentId; the user-facing label is "Recreate Source". */}
           {document.metadata.sourceDocumentId && (
             <>
-              <Text style={styles.sectionLabel}>Recreate Source</Text>
+              <Text style={styles.sectionLabel}>{t('settingsSheet.recreateSource')}</Text>
               <View style={styles.attributionBox}>
                 <AppIcon name="git-branch-outline" size="sm" color="textSecondary" decorative />
                 <View style={styles.attributionContent}>
                   <Text style={styles.attributionText}>
-                    Recreated from a {document.type}
+                    {t('settingsSheet.recreatedFrom', { type: t(document.type === 'poster' ? 'draftList.typePoster' : 'draftList.typeLook') })}
                   </Text>
                   <Text style={styles.attributionDetail}>
-                    Source: {document.metadata.sourceDocumentId}
+                    {t('settingsSheet.sourceLabel', { id: document.metadata.sourceDocumentId })}
                   </Text>
                 </View>
               </View>
@@ -186,27 +208,27 @@ export function CreatorSettingsSheet({ visible, onClose }: CreatorSettingsSheetP
           {/* Look-specific settings */}
           {isLook && (
             <>
-              <Text style={styles.sectionLabel}>Visibility</Text>
+              <Text style={styles.sectionLabel}>{t('settingsSheet.visibility')}</Text>
               <View style={styles.row}>
-                <Text style={styles.rowLabel}>Public</Text>
+                <Text style={styles.rowLabel}>{t('settingsSheet.public')}</Text>
                 <Switch
                   value={document.metadata.visibility === 'public'}
                   onValueChange={(v) => updateMetadata({ visibility: v ? 'public' : 'private' })}
                   trackColor={{ false: colors.border, true: colors.brand }}
-                  accessibilityLabel="Public visibility"
-                  accessibilityHint="Makes the look visible to everyone"
+                  accessibilityLabel={t('settingsSheet.publicA11yLook')}
+                  accessibilityHint={t('settingsSheet.publicHintLook')}
                 />
               </View>
 
-              <Text style={styles.sectionLabel}>Recreate Permission</Text>
+              <Text style={styles.sectionLabel}>{t('settingsSheet.recreatePermission')}</Text>
               <View style={styles.row}>
-                <Text style={styles.rowLabel}>Allow recreate</Text>
+                <Text style={styles.rowLabel}>{t('settingsSheet.allowRecreate')}</Text>
                 <Switch
                   value={document.metadata.allowRemix ?? false}
                   onValueChange={(v) => updateMetadata({ allowRemix: v })}
                   trackColor={{ false: colors.border, true: colors.brand }}
-                  accessibilityLabel="Allow recreate"
-                  accessibilityHint="Lets others recreate from this look"
+                  accessibilityLabel={t('settingsSheet.allowRecreateA11y')}
+                  accessibilityHint={t('settingsSheet.allowRecreateHint')}
                 />
               </View>
             </>
@@ -215,43 +237,43 @@ export function CreatorSettingsSheet({ visible, onClose }: CreatorSettingsSheetP
           {/* Poster-specific settings */}
           {!isLook && (
             <>
-              <Text style={styles.sectionLabel}>Audience</Text>
+              <Text style={styles.sectionLabel}>{t('settingsSheet.audience')}</Text>
               <View style={styles.row}>
-                <Text style={styles.rowLabel}>Public</Text>
+                <Text style={styles.rowLabel}>{t('settingsSheet.public')}</Text>
                 <Switch
                   value={document.metadata.visibility === 'public'}
                   onValueChange={(v) => updateMetadata({ visibility: v ? 'public' : 'private' })}
                   trackColor={{ false: colors.border, true: colors.brand }}
-                  accessibilityLabel="Public audience"
-                  accessibilityHint="Makes the post visible to everyone"
+                  accessibilityLabel={t('settingsSheet.publicA11yPoster')}
+                  accessibilityHint={t('settingsSheet.publicHintPoster')}
                 />
               </View>
 
-              <Text style={styles.sectionLabel}>Allow Replies</Text>
+              <Text style={styles.sectionLabel}>{t('settingsSheet.allowReplies')}</Text>
               <View style={styles.row}>
-                <Text style={styles.rowLabel}>Replies</Text>
+                <Text style={styles.rowLabel}>{t('settingsSheet.replies')}</Text>
                 <Switch
                   value={document.metadata.allowReplies ?? true}
                   onValueChange={(v) => updateMetadata({ allowReplies: v })}
                   trackColor={{ false: colors.border, true: colors.brand }}
-                  accessibilityLabel="Allow replies"
-                  accessibilityHint="Lets viewers reply to this post"
+                  accessibilityLabel={t('settingsSheet.repliesA11y')}
+                  accessibilityHint={t('settingsSheet.repliesHint')}
                 />
               </View>
 
-              <Text style={styles.sectionLabel}>Allow Reactions</Text>
+              <Text style={styles.sectionLabel}>{t('settingsSheet.allowReactions')}</Text>
               <View style={styles.row}>
-                <Text style={styles.rowLabel}>Reactions</Text>
+                <Text style={styles.rowLabel}>{t('settingsSheet.reactions')}</Text>
                 <Switch
                   value={document.metadata.allowReactions ?? true}
                   onValueChange={(v) => updateMetadata({ allowReactions: v })}
                   trackColor={{ false: colors.border, true: colors.brand }}
-                  accessibilityLabel="Allow reactions"
-                  accessibilityHint="Lets viewers react to this post"
+                  accessibilityLabel={t('settingsSheet.reactionsA11y')}
+                  accessibilityHint={t('settingsSheet.reactionsHint')}
                 />
               </View>
 
-              <Text style={styles.sectionLabel}>Expiry (hours)</Text>
+              <Text style={styles.sectionLabel}>{t('settingsSheet.expiryHours')}</Text>
               <TextInput
                 style={inputStyle('expiry')}
                 value={String(document.metadata.expiresInHours ?? 24)}
@@ -262,14 +284,14 @@ export function CreatorSettingsSheet({ visible, onClose }: CreatorSettingsSheetP
                 onFocus={() => setFocusedField('expiry')}
                 onBlur={() => setFocusedField(null)}
                 keyboardType="numeric"
-                accessibilityLabel="Expiry in hours"
-                accessibilityHint="Type the number of hours before expiry"
+                accessibilityLabel={t('settingsSheet.expiryA11y')}
+                accessibilityHint={t('settingsSheet.expiryHint')}
               />
             </>
           )}
 
           {/* Shared: Canvas background */}
-          <Text style={styles.sectionLabel}>Background</Text>
+          <Text style={styles.sectionLabel}>{t('settingsSheet.background')}</Text>
           <ScrollView keyboardShouldPersistTaps="handled"
             horizontal
             showsHorizontalScrollIndicator={false}
@@ -282,15 +304,15 @@ export function CreatorSettingsSheet({ visible, onClose }: CreatorSettingsSheetP
                 document.canvas.background.value === bg.value &&
                 (bg.secondaryValue ? document.canvas.background.secondaryValue === bg.secondaryValue : true);
               return (
-                <Pressable
+                <AnimatedPressable
                   key={bg.label}
                   onPress={() => {
                     haptic.selection();
                     updateCanvas({ background: { type: bg.type, value: bg.value, secondaryValue: bg.secondaryValue } });
                   }}
                   style={styles.bgTileWrap}
-                  accessibilityLabel={`Background ${bg.label}${isActive ? ', selected' : ''}`}
-                  accessibilityHint="Applies this canvas background"
+                  accessibilityLabel={t(isActive ? 'settingsSheet.bgA11ySelected' : 'settingsSheet.bgA11y', { name: t(bg.label) })}
+                  accessibilityHint={t('settingsSheet.bgHint')}
                   accessibilityRole="button"
                 >
                   <View
@@ -322,15 +344,15 @@ export function CreatorSettingsSheet({ visible, onClose }: CreatorSettingsSheetP
                     ]}
                     numberOfLines={1}
                   >
-                    {bg.label}
+                    {t(bg.label)}
                   </Text>
-                </Pressable>
+                </AnimatedPressable>
               );
             })}
           </ScrollView>
 
           {/* Shared: Canvas ratio */}
-          <Text style={styles.sectionLabel}>Canvas Ratio</Text>
+          <Text style={styles.sectionLabel}>{t('settingsSheet.canvasRatio')}</Text>
           <View style={styles.ratioRow}>
             {isLook ? (
               <>
@@ -350,31 +372,31 @@ export function CreatorSettingsSheet({ visible, onClose }: CreatorSettingsSheetP
 
           {/* Draft save */}
           <View style={styles.draftSection}>
-            <Text style={styles.sectionLabel}>Draft</Text>
+            <Text style={styles.sectionLabel}>{t('settingsSheet.draft')}</Text>
             <View style={styles.autosaveRow}>
               <Text style={styles.autosaveLabel}>
-                {autosaveStatus === 'saving' ? 'Saving…' :
-                 autosaveStatus === 'saved' ? 'Saved' :
-                 autosaveStatus === 'failed' ? 'Save failed' : 'Idle'}
+                {autosaveStatus === 'saving' ? t('settingsSheet.autosaveSaving') :
+                 autosaveStatus === 'saved' ? t('settingsSheet.autosaveSaved') :
+                 autosaveStatus === 'failed' ? t('settingsSheet.autosaveFailed') : t('settingsSheet.autosaveIdle')}
               </Text>
               {autosaveStatus === 'failed' && (
-                <Pressable onPress={retryAutosave} style={styles.retryBtn} accessibilityLabel="Retry save"
-                accessibilityHint="Retries the failed autosave" accessibilityRole="button">
-                  <Text style={styles.retryText}>Retry</Text>
-                </Pressable>
+                <AnimatedPressable onPress={retryAutosave} style={styles.retryBtn} accessibilityLabel={t('settingsSheet.retrySaveA11y')}
+                accessibilityHint={t('settingsSheet.retrySaveHint')} accessibilityRole="button">
+                  <Text style={styles.retryText}>{t('settingsSheet.retry')}</Text>
+                </AnimatedPressable>
               )}
             </View>
-            <Pressable
+            <AnimatedPressable
               onPress={() => saveDraft()}
               style={[styles.saveBtn, !isDirty && styles.saveBtnDisabled]}
               disabled={!isDirty}
-              accessibilityLabel="Save draft manually"
-              accessibilityHint="Saves the draft now"
+              accessibilityLabel={t('settingsSheet.saveManualA11y')}
+              accessibilityHint={t('settingsSheet.saveManualHint')}
               accessibilityRole="button"
             >
               <AppIcon name="save-outline" size="sm" color="surface" decorative />
-              <Text style={styles.saveBtnText}>Save</Text>
-            </Pressable>
+              <Text style={styles.saveBtnText}>{t('settingsSheet.save')}</Text>
+            </AnimatedPressable>
           </View>
         </ScrollView>
     </SheetContainer>
@@ -383,6 +405,7 @@ export function CreatorSettingsSheet({ visible, onClose }: CreatorSettingsSheetP
 
 function RatioButton({ label, ratio, current, onSelect }: { label: string; ratio: number; current: number; onSelect: (r: number) => void }) {
   const { colors } = useAppTheme();
+  const { t } = useAppTranslation('creator');
   const styles = React.useMemo(() => createStyles(colors), [colors]);
   const isActive = Math.abs(current - ratio) < 0.01;
   // Visual preview: a rectangle showing the aspect ratio shape
@@ -390,14 +413,14 @@ function RatioButton({ label, ratio, current, onSelect }: { label: string; ratio
   const previewW = ratio <= 1 ? Math.floor(28 * ratio) : 28;
   const previewH = ratio <= 1 ? 28 : Math.floor(28 / ratio);
   return (
-    <Pressable
+    <AnimatedPressable
       onPress={() => onSelect(ratio)}
       style={[
         styles.ratioBtn,
         { borderColor: isActive ? colors.brand : colors.border, borderWidth: isActive ? Stroke.emphasis : Stroke.standard, backgroundColor: isActive ? withAlpha(colors.brand, 0.06) : 'transparent' },
       ]}
-      accessibilityLabel={`Canvas ratio ${label}${isActive ? ', current' : ''}`}
-      accessibilityHint="Sets the canvas aspect ratio"
+      accessibilityLabel={t(isActive ? 'settingsSheet.ratioA11yCurrent' : 'settingsSheet.ratioA11y', { label })}
+      accessibilityHint={t('settingsSheet.ratioHint')}
       accessibilityRole="button"
     >
       <View style={[
@@ -405,7 +428,7 @@ function RatioButton({ label, ratio, current, onSelect }: { label: string; ratio
         { width: previewW, height: previewH, backgroundColor: isActive ? colors.brand : colors.textMuted },
       ]} />
       <Text style={[styles.ratioBtnText, { color: isActive ? colors.brand : colors.textSecondary }]}>{label}</Text>
-    </Pressable>
+    </AnimatedPressable>
   );
 }
 

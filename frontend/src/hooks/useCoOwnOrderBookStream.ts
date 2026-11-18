@@ -1,4 +1,4 @@
-import { useState, useEffect, useRef, useCallback } from 'react';
+import { useState, useEffect, useLayoutEffect, useRef, useCallback } from 'react';
 import { AppState, AppStateStatus } from 'react-native';
 import {
   fetchCoOwnOrderBook,
@@ -76,7 +76,20 @@ function retainTopic(client: { subscribe: (topics: string[]) => void; unsubscrib
 export function useCoOwnOrderBookStream(assetId: string | null) {
   const realtime = useRealtimeSafe();
   const realtimeClient = realtime?.client ?? null;
+  // A navigation render can precede the effect that resets the old book.
+  // Give every committed instrument transition its own identity so no
+  // consumer can briefly use the previous instrument's prices.
+  const [scope, setScope] = useState(() => ({ assetId, key: {} }));
+  const currentScope = scope.assetId === assetId ? scope : { assetId, key: {} };
+  if (scope !== currentScope) setScope(currentScope);
+  const scopeKey = currentScope.key;
+  const activeScopeRef = useRef<object | null>(null);
+  useLayoutEffect(() => {
+    activeScopeRef.current = scopeKey;
+    return () => { activeScopeRef.current = null; };
+  }, [scopeKey]);
   const [orderBook, setOrderBook] = useState<CoOwnOrderBookSnapshot | null>(null);
+  const [bookScopeKey, setBookScopeKey] = useState<object | null>(null);
   const [isStreaming, setIsStreaming] = useState(false);
   const [hasGap, setHasGap] = useState(false);
   const [hasError, setHasError] = useState(false);
@@ -99,7 +112,7 @@ export function useCoOwnOrderBookStream(assetId: string | null) {
 
   // Fetch a fresh REST snapshot
   const fetchSnapshot = useCallback(async () => {
-    if (!assetId) return;
+    if (!assetId || activeScopeRef.current !== scopeKey) return;
     const requestId = ++snapshotRequestRef.current;
     try {
       const snapshot = await fetchCoOwnOrderBook(assetId);
@@ -110,6 +123,7 @@ export function useCoOwnOrderBookStream(assetId: string | null) {
       // still queued predates or gaps around the new sequence baseline.
       pendingDeltasRef.current = [];
       setOrderBook(snapshot);
+      setBookScopeKey(scopeKey);
       lastSequenceRef.current = snapshot.snapshotSequence;
       setLastSequence(snapshot.snapshotSequence);
       setHasGap(false);
@@ -118,10 +132,11 @@ export function useCoOwnOrderBookStream(assetId: string | null) {
     } catch {
       if (requestId !== snapshotRequestRef.current) return;
       // Network error — keep existing book, mark as not streaming
+      setBookScopeKey(scopeKey);
       setIsStreaming(false);
       setHasError(true);
     }
-  }, [assetId]);
+  }, [assetId, scopeKey]);
 
   // Flush buffered deltas in a single state update. Applies only the
   // contiguous prefix in sequence order; the first gap discards the rest
@@ -220,6 +235,7 @@ export function useCoOwnOrderBookStream(assetId: string | null) {
     if (!assetId) {
       snapshotRequestRef.current += 1;
       setOrderBook(null);
+      setBookScopeKey(null);
       setIsStreaming(false);
       setHasError(false);
       setHasGap(false);
@@ -232,6 +248,7 @@ export function useCoOwnOrderBookStream(assetId: string | null) {
     // An asset switch must never briefly display the previous instrument's
     // depth while the new snapshot is loading.
     setOrderBook(null);
+    setBookScopeKey(null);
     setHasError(false);
     setHasGap(false);
     setLastSequence(null);
@@ -247,7 +264,10 @@ export function useCoOwnOrderBookStream(assetId: string | null) {
     // replay overflow requests a fresh canonical snapshot below.
     if (!realtimeClient) {
       setIsStreaming(false);
-      return;
+      return () => {
+        snapshotRequestRef.current += 1;
+        clearPendingDeltas();
+      };
     }
     const topic = `co-own.asset:${assetId}`;
     let cancelled = false;
@@ -281,6 +301,7 @@ export function useCoOwnOrderBookStream(assetId: string | null) {
 
     return () => {
       cancelled = true;
+      snapshotRequestRef.current += 1;
       clearPendingDeltas();
       unsubscribe();
       unsubscribeState();
@@ -302,12 +323,12 @@ export function useCoOwnOrderBookStream(assetId: string | null) {
   }, [assetId, fetchSnapshot]);
 
   return {
-    orderBook,
-    isStreaming,
-    hasGap,
-    hasError,
-    lastSequence,
-    isForegroundStale,
+    orderBook: bookScopeKey === scopeKey ? orderBook : null,
+    isStreaming: bookScopeKey === scopeKey && isStreaming,
+    hasGap: bookScopeKey === scopeKey && hasGap,
+    hasError: bookScopeKey === scopeKey ? hasError : false,
+    lastSequence: bookScopeKey === scopeKey ? lastSequence : null,
+    isForegroundStale: bookScopeKey === scopeKey && isForegroundStale,
     refetch: fetchSnapshot,
   };
 }

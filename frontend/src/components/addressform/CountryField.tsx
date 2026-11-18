@@ -5,6 +5,7 @@ import { AppIcon } from '../common/AppIcon';
 import { IconSize } from '../../theme/iconTokens';
 import { createAddressFormStyles } from './addressFormStyles';
 import { FieldErrorRow } from './FieldErrorRow';
+import { useAppTranslation } from '../../i18n/useAppTranslation';
 
 export interface CountryFieldProps {
   country: string;
@@ -15,17 +16,18 @@ export interface CountryFieldProps {
 /** Country selector row — opens the bottom-sheet country picker. */
 export function CountryField({ country, error, onPress }: CountryFieldProps) {
   const { colors } = useAppTheme();
+  const { t } = useAppTranslation('addresses');
   const styles = useMemo(() => createAddressFormStyles(colors), [colors]);
-  const countryDisplayName = country || 'Select country';
+  const countryDisplayName = country || t('form.country.placeholder');
 
   return (
     <View style={styles.section}>
-      <Text style={styles.sectionLabel}>Country</Text>
+      <Text style={styles.sectionLabel}>{t('form.country.label')}</Text>
       <Pressable
         style={styles.countryRow}
         onPress={onPress}
         accessibilityRole="button"
-        accessibilityLabel={`Country. Current selection: ${countryDisplayName}`}
+        accessibilityLabel={t('form.country.a11y', { selection: countryDisplayName })}
       >
         <Text
           style={[

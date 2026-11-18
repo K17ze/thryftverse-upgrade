@@ -30,7 +30,9 @@ import {
   exportabilityBlockCopy,
   isExportRefusal,
 } from '../../export/exportability';
+import type { ExportQuality } from '../../export/ExportQualityPicker';
 import { useAppTheme } from '../../../theme/ThemeContext';
+import { useAppTranslation } from '../../../i18n/useAppTranslation';
 import type { CreatorDocument, CreatorPage } from '../../core/projectStore/composition';
 import { useToast } from '../../../context/ToastContext';
 import type { HapticApi } from './useLookMultiSelectActions';
@@ -41,10 +43,13 @@ export function useLookDraftExport({
   haptic,
   show,
   pausePlayback,
+  quality = 'feed',
 }: {
   document: CreatorDocument;
   page: CreatorPage | undefined;
   haptic: HapticApi;
+  /** Export tier (G7) — 'feed' default keeps prior callers unchanged. */
+  quality?: ExportQuality;
   show: ReturnType<typeof useToast>['show'];
   /**
    * Deterministic pause at export start (`playbackController.pause`
@@ -56,6 +61,7 @@ export function useLookDraftExport({
   // A sticker card's chrome is the theme's, so the export is given the same
   // colours the canvas is painted with rather than a palette the service invented.
   const { colors } = useAppTheme();
+  const { t } = useAppTranslation('creator');
   // ── Draft export (Edits parity: export without posting) ──────────────
   // The gate decides whether the control exists at all: exportability of
   // the composition AND a render path that can express it. An export that
@@ -83,16 +89,16 @@ export function useLookDraftExport({
       haptic.light();
       const perm = await MediaLibrary.requestPermissionsAsync(true);
       if (!perm.granted) {
-        show('Allow photo access to save', 'info');
+        show(t('look.export.allowPhotoAccess'), 'info');
         return;
       }
-      const exported = await exportDocumentImage(document, page.id, { palette: colors });
+      const exported = await exportDocumentImage(document, page.id, { palette: colors, quality });
       if (!exported) {
-        show('Export is not available for this look', 'info');
+        show(t('look.export.notAvailable'), 'info');
         return;
       }
       await MediaLibrary.saveToLibraryAsync(exported.uri);
-      show('Saved to camera roll', 'success');
+      show(t('look.export.savedToCameraRoll'), 'success');
       haptic.medium();
     } catch (err) {
       // A gate refusal that slipped past the offer is named, not generic.
@@ -106,11 +112,11 @@ export function useLookDraftExport({
         show(named, 'error');
         return;
       }
-      show('Could not export look', 'error');
+      show(t('look.export.failed'), 'error');
     } finally {
       isExportingRef.current = false;
     }
-  }, [document, page, haptic, show, pausePlayback]);
+  }, [document, page, haptic, show, pausePlayback, t, quality]);
 
   return { canExportDraft, handleExportDraftImage };
 }

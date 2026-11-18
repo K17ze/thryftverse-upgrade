@@ -59,6 +59,14 @@ const testFile = fileURLToPath(import.meta.url);
 const SRC = path.dirname(path.dirname(testFile));
 
 const PLACEHOLDER_MODULE = 'components/common/mediaPlaceholderGradients.ts';
+// 2026-11-10 (wave 17): the placeholder palette's values moved verbatim into the sanctioned theme colour
+// source, and `mediaPlaceholderGradients.ts` now keeps only the seed/selection logic and re-exports the
+// pairs. Read both files before recording this: the tones are defined in exactly one place, the consumers
+// still import the module, and no pixel changed. The contract is about a role having one definition and
+// its copies being registered, not about which directory a constant sits in — so the definition file is
+// what this gate excludes, and it is named here rather than assumed from the module's name. If a tone
+// appears anywhere else, this gate still fails.
+const PLACEHOLDER_DEFINITION = 'theme/gradients.ts';
 const CANVAS_INK_DEFINITION = 'creator/core/projectStore/composition/constants.ts';
 
 const walk = (dir: string, acc: string[] = []): string[] => {
@@ -120,8 +128,8 @@ const PLACEHOLDER_DARK_SHARED: Record<string, { ceiling: number; reason: string 
   '181818': { ceiling: 1, reason: "ThemeContext.tsx high-contrast variant override of surface" },
   '1C1C1C': { ceiling: 2, reason: 'constants/colors.ts surfaceAlt + generated mirror' },
   '222222': { ceiling: 1, reason: 'ThemeContext.tsx high-contrast variant override of surfaceAlt' },
-  '161616': { ceiling: 0, reason: 'unique to the module (avatar fallback + pair 3 endpoint)' },
-  '1B1B1B': { ceiling: 0, reason: 'unique to the module (pair 4 endpoint)' },
+  '161616': { ceiling: 0, reason: 'unique to the definition file (avatar fallback + pair 3 endpoint)' },
+  '1B1B1B': { ceiling: 0, reason: 'unique to the definition file (pair 4 endpoint)' },
 };
 
 /* ── canvas ink default ──────────────────────────────────────────────
@@ -136,7 +144,7 @@ const CANVAS_INK_REGISTER: Record<string, { ceiling: number; reason: string }> =
   // A placeholder tone that happens to start at the canvas ink: the dark
   // placeholder pair deliberately begins where the canvas does, so an empty
   // poster-frame placeholder is indistinguishable from the frame it fills.
-  [PLACEHOLDER_MODULE]: { ceiling: 1, reason: 'dark placeholder pair 1 start endpoint — artwork tone sharing the ink by design' },
+  [PLACEHOLDER_DEFINITION]: { ceiling: 1, reason: 'dark placeholder pair 1 start endpoint — artwork tone sharing the ink by design; the pair is defined in theme/gradients.ts and re-exported by the placeholder module' },
   // The live theme palette (ThemeContext builds its colors from this table) and
   // its generated-token mirror publish *other roles* — input, rowPressed, a
   // deep-charcoal ramp entry — that happen to equal this value. They are those
@@ -146,8 +154,8 @@ const CANVAS_INK_REGISTER: Record<string, { ceiling: number; reason: string }> =
   'theme/coreTokens.generated.ts': { ceiling: 2, reason: 'generated from packages/tokens/tokens.json — pipeline output' },
   // Authored template and option data: a template choosing an ink is a content
   // decision; changing these would change the templates, not the role.
-  'creator/studio/templates/posterTemplates.ts': { ceiling: 10, reason: 'authored poster template canvas/layer data' },
-  'creator/studio/templates/lookTemplates.ts': { ceiling: 9, reason: 'authored look template canvas/layer data' },
+  'creator/core/templates/posterTemplates.ts': { ceiling: 10, reason: 'authored poster template canvas/layer data' },
+  'creator/core/templates/lookTemplates.ts': { ceiling: 9, reason: 'authored look template canvas/layer data' },
   'creator/surfaces/CreatorSettingsSheet.tsx': { ceiling: 2, reason: 'background option presets (the "Dark" swatch, the "Gold Fade" gradient start) — user-facing choices, offered explicitly' },
   'creator/surfaces/pickers/QuestionPicker.tsx': { ceiling: 1, reason: 'question-card swatch palette — documented content data' },
   'creator/surfaces/pickers/CountdownPicker.tsx': { ceiling: 1, reason: 'countdown-card swatch palette — documented content data' },
@@ -201,17 +209,17 @@ describe('a color role is defined in one place and its uses are registered', () 
     expect(violations).toEqual([]);
   });
 
-  it('placeholder light tones are unique to the placeholder module', () => {
-    const strays = PLACEHOLDER_LIGHT.flatMap((v) => outside(v, PLACEHOLDER_MODULE).map((h) => `#${v} at ${h.file}:${h.line}`));
+  it('placeholder light tones are unique to the placeholder definition', () => {
+    const strays = PLACEHOLDER_LIGHT.flatMap((v) => outside(v, PLACEHOLDER_MODULE, PLACEHOLDER_DEFINITION).map((h) => `#${v} at ${h.file}:${h.line}`));
     expect(strays).toEqual([]);
   });
 
-  it('placeholder dark tones outside the module stay at the theme ramp and preset data', () => {
+  it('placeholder dark tones outside the definition stay at the theme ramp and preset data', () => {
     const strays: string[] = [];
     for (const [value, { ceiling, reason }] of Object.entries(PLACEHOLDER_DARK_SHARED)) {
-      const hits = outside(value, PLACEHOLDER_MODULE);
+      const hits = outside(value, PLACEHOLDER_MODULE, PLACEHOLDER_DEFINITION);
       if (hits.length > ceiling) {
-        strays.push(`#${value}: ${hits.length} outside the module, ceiling ${ceiling} (${reason}) — ${hits.map((h) => `${h.file}:${h.line}`).join(', ')}`);
+        strays.push(`#${value}: ${hits.length} outside the definition, ceiling ${ceiling} (${reason}) — ${hits.map((h) => `${h.file}:${h.line}`).join(', ')}`);
       }
     }
     expect(strays).toEqual([]);

@@ -19,9 +19,10 @@ vi.mock('./DrawingWorkspace', () => ({
     return null;
   },
 }));
-vi.mock('../../studio/CreatorContext', () => ({
-  useCreator: () => ({
-    beginDrawingEdit: (pageId: string, layer: DrawingLayer, existing: boolean) =>
+vi.mock('../../core/session/CreatorContext', () => ({
+  useCreatorSelector: (selector: (value: { beginDrawingEdit: unknown }) => unknown) =>
+    selector({
+      beginDrawingEdit: (pageId: string, layer: DrawingLayer, existing: boolean) =>
       new DrawingEditSession(
         {
           read: () => currentDocument,

@@ -19,10 +19,10 @@
  */
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
-  Pressable,
   StyleSheet,
   Text,
-  View } from 'react-native';
+  View,
+} from 'react-native';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import Reanimated, {
   useAnimatedStyle,
@@ -36,17 +36,18 @@ import { Space } from '../../../theme/designTokens';
 import { Motion } from '../../../theme/motionTokens';
 import { useAppTheme } from '../../../theme/ThemeContext';
 import { ConfirmationSheet } from '../../../components/ConfirmationSheet';
-import { PressScale } from '../../shared/CreatorAnimations';
+import { AnimatedPressable } from '../../../components/AnimatedPressable';
 import {
   useCreatorColorHistory,
   toHexString,
   fromHexString,
   normalize } from '../../color/';
 import type { CreatorColor } from '../../color/';
-import type { BrushType, DrawingDocument, EmojiBrushConfig } from './DrawingTypes';
-import { skiaAvailable, probeSkiaAvailability, StrokePath, DoodleStrokePath, LiveStrokePath } from './drawingSkia';
+import type { BrushType, DrawingDocument, EmojiBrushConfig } from '../../core/projectStore/composition/drawingTypes';
+import { brushSizeForType } from './DrawingBrushes';
+import { skiaAvailable, probeSkiaAvailability, StrokePath, DoodleStrokePath, LiveStrokePath } from '../../core/drawing/drawingSkia';
 import { BRUSH_LOOKS } from '../../../../modules/thryft-media-export/src/brushGraph';
-import { DoodleClockContext, useCanvasDoodleClock } from './useDoodleClock';
+import { DoodleClockContext, useCanvasDoodleClock } from '../../core/drawing/useDoodleClock';
 import { useDrawingStrokes } from './useDrawingStrokes';
 import { DrawingToolPanel } from './DrawingToolPanel';
 import { DrawingCompositionStage, type DrawingScene } from './DrawingCompositionStage';
@@ -268,46 +269,51 @@ export function DrawingWorkspace({
     if (strokes.length === 0) return;
     setConfirmSheet({
       visible: true,
-      title: 'Clear drawing?',
-      message: 'Clear all strokes? Undoable.',
-      confirmLabel: 'Clear',
+      title: t('drawing.clearTitle'),
+      message: t('drawing.clearMessage'),
+      confirmLabel: t('drawing.clear'),
       variant: 'danger',
       onConfirm: () => {
         metrics.increment('drawToolClearCount');
         clearStrokes();
       } });
-  }, [strokes, clearStrokes, metrics]);
+  }, [strokes, clearStrokes, metrics, t]);
+
+  const changeBrushType = useCallback((type: BrushType) => {
+    setBrushType(type);
+    setBrushSize((currentSize) => brushSizeForType(currentSize, type));
+  }, []);
 
   // ── Color selection (CreatorColorPicker) ──
   // Transient change — updates the live color without creating a history entry.
   const handleColorChange = useCallback((color: CreatorColor) => {
     setBrushColorObj(color);
-    if (brushType === 'eraser') setBrushType('pen');
-  }, [brushType]);
+    if (brushType === 'eraser') changeBrushType('pen');
+  }, [brushType, changeBrushType]);
 
   // Commit — updates color and adds to recent history.
   const handleColorCommit = useCallback((color: CreatorColor) => {
     const normalizedColor = normalize(color);
     setBrushColorObj(normalizedColor);
     commitRecentColor(normalizedColor);
-    if (brushType === 'eraser') setBrushType('pen');
-  }, [brushType, commitRecentColor]);
+    if (brushType === 'eraser') changeBrushType('pen');
+  }, [brushType, changeBrushType, commitRecentColor]);
 
   const handleSelectBrush = useCallback((t: BrushType) => {
-    setBrushType(t);
+    changeBrushType(t);
     metrics.increment('brushSwitchCount');
     if (t !== 'eraser' && t !== 'emoji') {
       lastDrawBrushRef.current = t;
     }
-  }, [metrics]);
+  }, [changeBrushType, metrics]);
 
   const handleBrushTool = useCallback(() => {
-    setBrushType(lastDrawBrushRef.current);
-  }, []);
+    changeBrushType(lastDrawBrushRef.current);
+  }, [changeBrushType]);
 
   const handleEraserTool = useCallback(() => {
-    setBrushType('eraser');
-  }, []);
+    changeBrushType('eraser');
+  }, [changeBrushType]);
 
   const handleColorTool = useCallback(() => {
     setShowColorPicker((v) => !v);
@@ -323,8 +329,8 @@ export function DrawingWorkspace({
   const paletteProps = useMemo(() => ({ color: brushColorObj, onColorChange: handleColorChange,
     onColorCommit: handleColorCommit, recents, onCommitRecent: commitRecentColor,
     onGradientPickCommit: handleGradientPickCommit,
-    accessibilityLabel: 'Drawing stroke color palette', accessibilityHint: 'Choose a stroke color' }),
-  [brushColorObj, handleColorChange, handleColorCommit, recents, commitRecentColor, handleGradientPickCommit]);
+    accessibilityLabel: t('drawing.paletteBarA11y'), accessibilityHint: t('drawing.paletteBarHint') }),
+  [brushColorObj, handleColorChange, handleColorCommit, recents, commitRecentColor, handleGradientPickCommit, t]);
 
   // ── Rendered strokes (committed) + live preview ──
   // One doodle clock per canvas drives every animated-doodle stroke via
@@ -378,10 +384,10 @@ export function DrawingWorkspace({
             : !skiaReady ? (
             <View style={styles.fallbackCanvas}>
               <Text style={styles.fallbackText} accessibilityRole="alert">{t('drawing.unavailable')}</Text>
-              <PressScale onPress={handleRetrySkia} style={[styles.fallbackRetryBtn, { backgroundColor: colors.brand }]}
+              <AnimatedPressable onPress={handleRetrySkia} style={[styles.fallbackRetryBtn, { backgroundColor: colors.brand }]}
                 accessibilityLabel={t('drawing.retry')} accessibilityHint={t('drawing.retryHint')} accessibilityRole="button">
                 <Text style={[styles.fallbackRetryText, { color: colors.textInverse }]}>{t('drawing.retry')}</Text>
-              </PressScale>
+              </AnimatedPressable>
             </View>
           ) : <Text style={styles.fallbackText} accessibilityLiveRegion="polite">{t('drawing.preparing')}</Text>}
         </Reanimated.View>
@@ -401,11 +407,11 @@ export function DrawingWorkspace({
 
         {/* ── Overflow menu — Clear ── */}
         {showOverflow && (
-          <Pressable
+          <AnimatedPressable
             style={styles.overflowBackdrop}
             onPress={() => setShowOverflow(false)}
-            accessibilityLabel="Dismiss menu"
-            accessibilityHint="Closes the overflow menu"
+            accessibilityLabel={t('drawing.dismissMenuA11y')}
+            accessibilityHint={t('drawing.dismissMenuHint')}
             accessibilityRole="button"
           >
             <View
@@ -417,20 +423,20 @@ export function DrawingWorkspace({
                   bottom: panelHeight + Space.xs },
               ]}
             >
-              <Pressable
+              <AnimatedPressable
                 onPress={handleClear}
                 disabled={strokes.length === 0}
-                style={[styles.overflowItem, { opacity: strokes.length === 0 ? 0.4 : 1 }]}
-                accessibilityLabel="Clear drawing"
-                accessibilityHint="Erases all strokes"
+                style={styles.overflowItem}
+                accessibilityLabel={t('drawing.clearA11y')}
+                accessibilityHint={t('drawing.clearHint')}
                 accessibilityRole="button"
                 accessibilityState={{ disabled: strokes.length === 0 }}
               >
                 <AppIcon concept="delete" size="md" color="textPrimary" decorative />
-                <Text style={styles.overflowItemText}>Clear</Text>
-              </Pressable>
+                <Text style={styles.overflowItemText}>{t('drawing.clear')}</Text>
+              </AnimatedPressable>
             </View>
-          </Pressable>
+          </AnimatedPressable>
         )}
       </View>
       <ConfirmationSheet

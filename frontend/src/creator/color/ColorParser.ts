@@ -67,6 +67,20 @@ export function parseHexToColor(input: string): CreatorColor | null {
 }
 
 /**
+ * Parse a value that may be absent or unparseable, resolving to the caller's
+ * fallback. The fallback decision belongs here, not at each call site: callers pass
+ * the colour they mean by default, and nobody re-writes `?? WHITE` or types an inline
+ * `{ space: 'srgb', r: 1, g: 1, b: 1, a: 1 }` to express it. Everything that turns a
+ * stored or legacy hex into canonical color state still goes through parseHexToColor above.
+ */
+export function parseHexToColorOrDefault(
+  input: string | undefined,
+  fallback: CreatorColor,
+): CreatorColor {
+  return parseHexToColor(input ?? '') ?? fallback;
+}
+
+/**
  * Convert a CreatorColor to a canonical hex string for display.
  * Uses toHexString from ColorMath (6 or 8 digits).
  */

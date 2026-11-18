@@ -6,7 +6,6 @@ import { AppIconButton } from '../components/common/AppIconButton';
 import {
   IconSize,
   IconHitTarget,
-  IconStroke,
   IconOpticalOffset,
   SemanticIconMap,
 } from '../theme/iconTokens';

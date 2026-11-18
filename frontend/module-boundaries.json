@@ -1,0 +1,804 @@
+{
+  "schema": "module-boundaries/v1",
+  "path_relative_to": "frontend/src",
+  "status": "draft — decided from measurement, not from directory names",
+  "decided_utc": "2026-11-10T22:20:00Z",
+  "why_this_file_exists": "Until now the boundary between 'shared layer' and 'feature' existed only as an argument string passed to two audit scripts. Measured consequence: the same tree reported 8 inverted dependency edges under one definition and 5 under another, and the definition the scripts defaulted to (11 directories) omitted most of what the tree actually treats as shared. Both instruments now read this file. A disagreement about a boundary is now a change to one file with a reason attached, not a re-derivation per run.",
+  "decision_rule": {
+    "shared": "A directory whose contents are consumed across departments and which owns no product noun of its own: primitives, theme, services, storage, navigation, contract and domain code, multi-state presentation.",
+    "capability": "A directory that is shared, but for one domain rather than the whole app: chart drawing, the editor engine, the keyboard layer. Shared does not mean global; it means one owner and no feature-specific surface inside it.",
+    "feature": "A directory that owns a product noun (coown, checkout, look, chat, auction) — even when other features import from inside it. Being imported a lot does not make a feature shared; it makes it a boundary problem, and it goes to review_queue instead of here.",
+    "measured_input": "consumer_feature_groups and consumer_files from .flagship/scripts/shared-layer-candidates.mjs over this working tree on 2026-11-10 (thresholds used: >=4 consumer feature groups and >=6 consumer files). Regenerate before changing an entry; do not carry these numbers forward as fact.",
+    "children_are_features": "Where true, the declared directory's own files are shared but its subdirectories are not: `hooks` root files are infrastructure, `hooks/sell` is the sell feature wearing a shared parent. This is the shape the measured tree actually has."
+  },
+  "shared_layers": [
+    {
+      "directory": "services",
+      "role": "api and transport layer",
+      "measured_consumer_groups": 115,
+      "measured_consumer_files": 634
+    },
+    {
+      "directory": "theme",
+      "role": "design tokens, theme context, icon tokens, typography",
+      "measured_consumer_groups": 110,
+      "measured_consumer_files": 1337
+    },
+    {
+      "directory": "i18n",
+      "role": "localisation runtime and catalogues",
+      "measured_consumer_groups": 103,
+      "measured_consumer_files": 666
+    },
+    {
+      "directory": "utils",
+      "role": "pure helpers with no product noun",
+      "measured_consumer_groups": 98,
+      "measured_consumer_files": 524,
+      "warning": "This is the weakest entry in the file: it is also where logic goes when nobody decides which feature owns it. Two files here still import feature internals (see inverted_edges_below) and the shared-in-the-wrong-place instrument exists because of it."
+    },
+    {
+      "directory": "components",
+      "role": "files sitting directly in components/ (shared primitives that predate the per-directory layout)",
+      "measured_consumer_groups": 82,
+      "measured_consumer_files": 713,
+      "children_are_features": true
+    },
+    {
+      "directory": "components/common",
+      "role": "AppIcon, AppGlyph, HouseGlyphs, AppIconButton, CachedImage and the shared glyph layer",
+      "measured_consumer_groups": 83,
+      "measured_consumer_files": 789
+    },
+    {
+      "directory": "components/primitives",
+      "role": "AppSwitch and the lowest control primitives",
+      "measured_consumer_groups": 7,
+      "measured_consumer_files": 7
+    },
+    {
+      "directory": "components/ui",
+      "role": "shared text, input, button and sheet chrome",
+      "measured_consumer_groups": 40,
+      "measured_consumer_files": 194,
+      "exception": "Named feature surfaces inside it are listed in feature_surfaces_in_shared_layers; they are known disagreements, not evidence that the directory is not shared."
+    },
+    {
+      "directory": "components/compat",
+      "role": "compatibility shims for platform media and rendering APIs",
+      "measured_consumer_groups": 8,
+      "measured_consumer_files": 14
+    },
+    {
+      "directory": "components/flagship",
+      "role": "multi-state presentation: loading, empty, error, offline, skeletons",
+      "measured_consumer_groups": 32,
+      "measured_consumer_files": 188
+    },
+    {
+      "directory": "components/sheets",
+      "role": "shared action-sheet chrome",
+      "measured_consumer_groups": 8,
+      "measured_consumer_files": 11
+    },
+    {
+      "directory": "components/skeletons",
+      "role": "shared loading geometry",
+      "measured_consumer_groups": 5,
+      "measured_consumer_files": 16
+    },
+    {
+      "directory": "context",
+      "role": "app-wide providers",
+      "measured_consumer_groups": 68,
+      "measured_consumer_files": 271,
+      "children_are_features": false,
+      "warning": "Provider fan-in is the highest in the tree. A provider with 68 consumers is a shared surface, and a 70-field context value (GAP-EDIT-05) is then a shared performance problem, not a creator one."
+    },
+    {
+      "directory": "store",
+      "role": "state stores",
+      "measured_consumer_groups": 63,
+      "measured_consumer_files": 256
+    },
+    {
+      "directory": "navigation",
+      "role": "router, deep links, navigation chrome contracts",
+      "measured_consumer_groups": 47,
+      "measured_consumer_files": 270,
+      "note": "Re-measured 2026-11-12 (wave 24): 271 -> 270 consumer files. The one file that stopped importing it is creator/core/projectStore/composition/mediaBuilders.ts, which now takes CreatorInitialMedia from the record layer it lives in instead of from the router's type file. navigation/types.ts still re-exports that record for the route parameter lists that name it - importing a record from its owner and handing it on is not the same as owning it."
+    },
+    {
+      "directory": "constants",
+      "role": "app-wide constants",
+      "measured_consumer_groups": 45,
+      "measured_consumer_files": 119
+    },
+    {
+      "directory": "lib",
+      "role": "client library glue",
+      "measured_consumer_groups": 43,
+      "measured_consumer_files": 198
+    },
+    {
+      "directory": "domain",
+      "role": "domain rules shared by clients",
+      "measured_consumer_groups": 40,
+      "measured_consumer_files": 124
+    },
+    {
+      "directory": "contracts",
+      "role": "request/response shapes",
+      "measured_consumer_groups": 22,
+      "measured_consumer_files": 55,
+      "warning": "Declared shared because it is the contract layer. The reference comparison (docs/audits/2026-11-10-full-reference-parity/09-module-architecture.md §2.1) measures that in eBay the equivalent is generated and is the largest package in the app; ours is hand-maintained. Declaring it shared is not the same as making it generated."
+    },
+    {
+      "directory": "analytics",
+      "role": "event and measurement layer",
+      "measured_consumer_groups": 21,
+      "measured_consumer_files": 42
+    },
+    {
+      "directory": "storage",
+      "role": "persistence",
+      "measured_consumer_groups": 9,
+      "measured_consumer_files": 13
+    },
+    {
+      "directory": "data",
+      "role": "static and seeded data",
+      "measured_consumer_groups": 7,
+      "measured_consumer_files": 11
+    },
+    {
+      "directory": "performance",
+      "role": "measurement and profiling helpers",
+      "measured_consumer_groups": 6,
+      "measured_consumer_files": 9
+    },
+    {
+      "directory": "preferences",
+      "role": "user preference access",
+      "measured_consumer_groups": 11,
+      "measured_consumer_files": 14
+    },
+    {
+      "directory": "hooks",
+      "role": "shared hooks living directly in hooks/ (query wrappers, app-wide hooks)",
+      "measured_consumer_groups": 107,
+      "measured_consumer_files": 665,
+      "children_are_features": true,
+      "note": "hooks/ contains 42 feature-named subdirectories (sell, chat, checkout, offers, …). Those are features. Only the root-level files of hooks are shared."
+    },
+    {
+      "directory": "platform",
+      "role": "native platform integration",
+      "measured_consumer_groups": 22,
+      "measured_consumer_files": 88,
+      "children_are_features": false,
+      "note": "Every child of platform/ measured as infrastructure is listed individually below so that the reason is auditable rather than inherited."
+    },
+    {
+      "directory": "platform/product",
+      "role": "product open/lookup integration",
+      "measured_consumer_groups": 24,
+      "measured_consumer_files": 78
+    },
+    {
+      "directory": "platform/server",
+      "role": "query client, query keys, transport policy",
+      "measured_consumer_groups": 16,
+      "measured_consumer_files": 36
+    },
+    {
+      "directory": "platform/keyboard",
+      "role": "keyboard provider and footer-safe-area layer",
+      "measured_consumer_groups": 11,
+      "measured_consumer_files": 37
+    },
+    {
+      "directory": "platform/monitoring",
+      "role": "error reporting and telemetry",
+      "measured_consumer_groups": 11,
+      "measured_consumer_files": 12
+    },
+    {
+      "directory": "platform/realtime",
+      "role": "socket and presence transport",
+      "measured_consumer_groups": 7,
+      "measured_consumer_files": 15
+    },
+    {
+      "directory": "platform/media",
+      "role": "media capture and processing integration",
+      "measured_consumer_groups": 5,
+      "measured_consumer_files": 10
+    }
+  ],
+  "capability_layers": [
+    {
+      "directory": "components/charts",
+      "domain": "charting",
+      "measured_consumer_groups": 5,
+      "measured_consumer_files": 7,
+      "reason": "Chart vocabulary (CandleData, ChartPoint, ChartTheme, ChartType) and chart marks. Every trading surface in the app draws these; none of them owns them. Confirmed in wave 16 when the co-own candle chart's switch marks were moved here instead of being re-authored in the house glyph registry."
+    },
+    {
+      "directory": "components/commerce/detail",
+      "domain": "commerce",
+      "measured_consumer_groups": 5,
+      "measured_consumer_files": 30,
+      "reason": "The product-detail surface: header, media rail/hero, trust dossier, seller row/card, spec table, shipping-returns, action dock, state dock, disclosure rows — consumed as a surface by itemdetail (10 files), screens (7), coown/asset-detail (6), auctiondetail (6) and checkout (1). Declared wave 81 after its three stray edges were re-owned: SellerStandardsBadges moved here beside its sole consumer SellerInfoCard, VerificationBadge moved to components/ui (consumed by this surface and PosterViewerScreen — trust noun, two groups), MakeOfferExplainerCard moved to components/ui with its three style keys colocated (consumed by this surface's MakeOfferSheet and offers/MakeOfferPriceSection). Boundary walk now reaches declared layers only — theme, components root primitives, components/common, components/ui, hooks, utils, i18n, services, platform, constants, domain, context — superseding the wave-37 deferral that blocked declaration on those three imports."
+    },
+    {
+      "directory": "creator/core",
+      "domain": "editor",
+      "measured_consumer_groups": 17,
+      "measured_consumer_files": 123,
+      "children_are_features": false,
+      "reason": "The editor engine: document model, project store, playback, upload. Shared inside the creator department and reachable from the surfaces that use it, which is what a capability layer is.",
+      "note": "Re-measured 2026-11-12 (wave 25): 14 groups / 94 files at decision time, 17 / 123 now. Part of that increase is this file's own contract-side move - creator/camera and creator/capture now import the camera grammar at creator/core/camera instead of a component file inside creator/camera - and part of it is the concurrent external process adding files inside this subtree (creator/core/playback/posterPlayback.ts, timecode.ts, transitionTiming.ts, KeyframeTypes.ts, creator/core/projectStore/composition/textAppearance.ts, textLayerFit.ts, layerCategories.ts, all untracked in git). The split is not separable from a single scan, and it is stated rather than smoothed over.",
+      "subdirectories_are_not_declared_separately": "creator/core/camera (2 consumer feature groups, 15 consumer files, 1 file in the directory) is a grammar directory inside this layer: its consumers are the two camera features, it is below this file's 4-group / 6-file shared-layer threshold, and it is labelled low_fan_in by the candidate instrument. It is not a feature - children_are_features is false - and declaring it would be a claim the measurement does not support. The same is true of creator/core/audio (2/2), creator/core/personalization (2/2) and creator/core/cutout (3/8): they are parts of this layer, reached through it."
+    },
+    {
+      "directory": "creator/core/projectStore",
+      "domain": "editor",
+      "measured_consumer_groups": 6,
+      "measured_consumer_files": 30
+    },
+    {
+      "directory": "creator/core/projectStore/composition",
+      "domain": "editor",
+      "measured_consumer_groups": 22,
+      "measured_consumer_files": 231,
+      "warning": "The single highest fan-in inside any capability layer in the tree. It is also the file whose field set the editor/creator audit marks as schema drift (GAP-EDIT-04a): a widely imported document composition object with no generated contract behind it. Re-measured 2026-11-11 (wave 23) after this directory took on the record-side modules that used to sit in three feature directories - textAppearance, textLayerFit and mediaBuilders - plus the layer-category table, baseLayer/baseLayerPose, replaceMediaLayer and duplicatePage: a consumer of a record now imports the record layer once, which is why the fan-in number is the honest way to read this entry rather than a reason to move the records back out. Re-measured again 2026-11-12 (wave 24) after entryMedia.ts moved here: 22 consumer feature groups and 231 consumer files, up one group and one file because navigation/types.ts now imports the record it has always transported. That increase is the measurement of a dependency being stated in the direction it runs, and it is the reason this entry is 25 files: the record layer is where the entry record, the layer records, their categories, their poses, their text appearance and fit rules, and the document builders now all live."
+    },
+    {
+      "directory": "creator/core/playback",
+      "domain": "editor",
+      "measured_consumer_groups": 7,
+      "measured_consumer_files": 31,
+      "reason": "Poster playback. Moved here from utils/ in wave 16 (7 specifiers) because it is editor behaviour that had been parked in the catch-all directory."
+    },
+    {
+      "directory": "creator/core/upload",
+      "domain": "editor",
+      "measured_consumer_groups": 4,
+      "measured_consumer_files": 10,
+      "measured_consumer_groups_now": 3,
+      "measured_consumer_files_now": 9,
+      "measured_now_utc": "2026-11-15 (wave 37)",
+      "warning": "Remeasured today this entry falls below this file's own threshold: 3 consumer feature groups (9 files) across creator, creator/publish, creator/surfaces, where it was declared at 4 groups / 10 files. The instrument now labels it declared_without_evidence — the only such row in the tree. No consumer of it moved in wave 37 and no import path into it changed, so this is not attributed to this wave; it is the measurement disagreeing with a number that was carried forward. The consumers that remain are the publish workflow and the surfaces' posting indicator, which is a real capability role, so the entry is kept and flagged rather than deleted. Deciding whether it stays declared is the named next step for the next module wave, with a fresh measurement, not this one."
+    },
+    {
+      "directory": "creator/shared",
+      "domain": "editor",
+      "measured_consumer_groups": 13,
+      "measured_consumer_files": 135,
+      "note": "Corrected 2026-11-12 (wave 25): this entry carried 125 consumer files from an older run. Re-measured in the same run as the wave-25 candidate table: 13 consumer feature groups, 135 consumer files, still matches_contract. The group count has not moved across waves 22-25; only the file count had drifted, and nothing in this wave changed what imports it."
+    },
+    {
+      "directory": "creator/controls",
+      "domain": "editor",
+      "measured_consumer_groups": 9,
+      "measured_consumer_files": 49,
+      "reason": "CreatorGlyph and the editor's own control primitives."
+    },
+    {
+      "directory": "creator/capabilities",
+      "domain": "editor",
+      "measured_consumer_groups": 5,
+      "measured_consumer_files": 6
+    },
+    {
+      "directory": "creator/engine",
+      "domain": "editor",
+      "measured_consumer_groups": 6,
+      "measured_consumer_files": 14
+    },
+    {
+      "directory": "creator/color",
+      "domain": "editor",
+      "measured_consumer_groups": 7,
+      "measured_consumer_files": 34,
+      "warning": "Colour maths is shared app-wide, not editor-only: ColorMath/ColorParser at 7 consumer groups is the same class of mistake the poster colour utils were (fixed by moving them to utils/color.ts). Splitting the pure maths out of creator/color into utils/color is the open half of this entry."
+    },
+    {
+      "directory": "creator/core/session",
+      "domain": "editor",
+      "measured_consumer_groups": 8,
+      "measured_consumer_files": 32,
+      "measured_utc": "2026-11-15 (wave 37)",
+      "reason": "The editing session: the document handle every creator surface works against, plus selection, the undo/redo stack, autosave, draft loading and the layer/page/clipboard/multi-select operations that mutate the document through history. Measured 8 consumer feature groups across 32 files — every one of them a creator surface or the department barrel (creator, creator/camera, creator/look, creator/poster, creator/publish, creator/studio, creator/surfaces, creator/tools); nothing inside creator/core imports it as a group, so this is fan-in from outside the capability layer, not a parent counting its own child. It was moved here from creator/studio/CreatorContext.tsx with the hook family it composes and its render-fan-out test, because a session imported by eight groups is not part of any one of them. The file imports only layers beneath it — projectStore, playback, shared analytics, utils, navigation — and after the move the boundary instrument reports no edge from it into any feature."
+    },
+    {
+      "directory": "creator/core/templates",
+      "domain": "editor",
+      "measured_consumer_groups": 6,
+      "measured_consumer_files": 6,
+      "measured_utc": "2026-11-15 (wave 37)",
+      "reason": "The document template registry: CreatorTemplate records and the layer helpers that author a document's initial pages. Consumed by the Look composer's sheet stack, the Poster template picker, the surfaces template browser, the studio screens, the department barrel and the session's own document bootstrap. Measured 6 groups / 6 files; one of those groups is creator/core itself — the session importing the registry it bootstraps documents with — so the fan-in from outside this capability layer is 5 groups, still above the file's own threshold. The module imports nothing at all: it is data over the record layer's own pose helper. It was moved from creator/studio/templates, and the transitional barrel creator/studio/templates.ts — whose own comment said it existed only to preserve an old import path — was deleted rather than moved, because after the relocation it preserved a path nothing needed."
+    },
+    {
+      "directory": "creator/canvas",
+      "domain": "editor canvas host",
+      "measured_consumer_groups": 9,
+      "measured_consumer_files": 19,
+      "reason": "Wave 73: the shared editor host cluster measured out of creator/studio — CreatorCanvas + layers/ renderer subsystem (32 files) + entry crossfade + overflow menu + layer pinning + freeze-frame preview + useCreatorFont. Transitive closure imports ONLY declared layers (core/engine/shared/controls/color) plus useCreatorFont which moved with it; 9 consumer groups (look, poster, publish, surfaces, tools, studio, components, screens, creator barrel). Previously these sat in creator/studio producing 17+ feature->feature edges; studio keeps only its private shell (entry screen, draft list, folder organize).",
+      "note": "Declared 2026-11-17. Cluster boundary measured by .tmp-cluster.cjs transitive walk; all intra-canvas specifiers normalized post-move."
+    },
+    {
+      "directory": "creator/tools",
+      "domain": "editor tool implementations",
+      "measured_consumer_groups": 6,
+      "measured_consumer_files": 17,
+      "reason": "Wave 74: re-measured after waves 61-73 consolidated the department. The 92 files (MediaBrowser, drawing, effects, text) import ONLY declared layers — verified by full-tree boundary walk (.tmp-tools-coverage.cjs): zero feature-internal imports. Feature-specific sheets already left: audio+stickers -> surfaces (wave 72), useCreatorFont -> canvas (wave 73). Consumers: surfaces, look, poster, studio, components, services — the shared editor tool belt.",
+      "note": "Supersedes the 2026-11-11 explicitly_not_declared entry for creator/tools: that measurement predated the canvas extraction and the audio/stickers/useCreatorFont relocations; the earlier refusal was correct then and is re-measured now."
+    },
+    {
+      "directory": "creator/surfaces",
+      "domain": "editor sheet host",
+      "measured_consumer_groups": 4,
+      "measured_consumer_files": 9,
+      "reason": "Wave 74: the shared sheet-host cluster measured capability-clean after the canvas/tools declarations and the look/layout + WaveformTrack extraction to canvas. All 80 files import ONLY declared layers (canvas, capabilities, color, controls, core, shared, tools). Consumers: look, poster, components, creator barrel — the orchestrator sheets both editors mount (asset picker, crop, layers, settings, template browser, accessibility, pickers/, audio/, stickers/).",
+      "note": "Supersedes the 2026-11-11 explicitly_not_declared entry for creator/surfaces. The wave-46 split already removed every single-consumer file; what remained is genuinely shared and now provably layer-clean."
+    },
+    {
+      "directory": "creator/export",
+      "domain": "media export pipeline",
+      "measured_consumer_groups": 5,
+      "measured_consumer_files": 7,
+      "reason": "Wave 74: export services/adapters — mediaExportService, exportability, viewerAdapters, videoExportAdapter, serverFrameExport, renderedViewDocument, frameMetrics. Boundary walk: imports only color/core/engine/shared (all declared). Consumers: look, poster, creator barrel, hooks, screens.",
+      "note": "Supersedes explicitly_not_declared entry for creator/export."
+    },
+    {
+      "directory": "creator/publish",
+      "domain": "publication pipeline",
+      "measured_consumer_groups": 4,
+      "measured_consumer_files": 8,
+      "reason": "Wave 74: publish workflow — useCreatorPublishWorkflow, publishExecution/Guards, posting indicator model+store, publish sheets/states. Boundary walk: imports only canvas/core/shared (all declared). Consumers: look, poster, navigation, screens.",
+      "note": "Supersedes explicitly_not_declared entry for creator/publish."
+    },
+    {
+      "directory": "presentation",
+      "domain": "feed/discovery view-model composition",
+      "measured_consumer_groups": 9,
+      "measured_consumer_files": 15,
+      "reason": "Wave 75: home feed view-model layer — homeFeedComposition, homeDiscoveryViewModel, discoveryGallery, feedRanking. Boundary walk: imports only declared shared layers (domain, contracts, utils, i18n). Consumers: components/ProductCard, components/discover, components/home, screens/HomeScreen, __tests__ suite.",
+      "note": "Declared after feature-depends-on-feature instrument correction (wave 75) exposed its two intra-layer file edges as the only non-creator defects."
+    }
+  ],
+  "feature_surfaces_in_shared_layers": [
+    {
+      "file": "components/ui/BidSheet.tsx",
+      "belongs_to": "auction",
+      "measured_note": "depends on components/flagship presentation state; imported by feature code, not by shared code"
+    },
+    {
+      "file": "components/ui/BuyNowSheet.tsx",
+      "belongs_to": "auction"
+    },
+    {
+      "file": "components/ui/PreBidSheet.tsx",
+      "belongs_to": "auction"
+    }
+  ],
+  "inverted_edges_at_decision_time": {
+    "measured_utc": "2026-11-10",
+    "definition": "frontend/module-boundaries.json as written in this file",
+    "count": 37,
+    "from_source_files": 29,
+    "from_test_files": 8,
+    "shared_files_involved": 24,
+    "largest_offenders": [
+      {
+        "from": "utils/sellScreenLogic.ts",
+        "into": "components/listing and hooks/sell",
+        "count": 4
+      },
+      {
+        "from": "creator/core/playback/TimelineProjector.ts",
+        "into": "creator/poster/*",
+        "count": 3
+      },
+      {
+        "from": "navigation/AppNavigator.tsx",
+        "into": "components/notifications, creator/surfaces",
+        "count": 2
+      },
+      {
+        "from": "components/ProductCard.tsx",
+        "into": "components/product, components/discover",
+        "count": 2
+      }
+    ],
+    "history": "Under the previous ad-hoc 10-directory definition the same instrument reported 8 edges across 5 files; with `components/flagship` added informally it reported 5 across 2. Those numbers were produced by three different definitions of the same word, and the instrument now prints which definition produced its number.",
+    "remeasurements": [
+      {
+        "measured_utc": "2026-11-15 (wave 37)",
+        "artifact": ".flagship/metrics/inverted-wave37b.json",
+        "what_changed": "Held at 18 edges across 12 files, with no offender added and none removed at the end of the wave. Mid-wave the count read 19 across 13 files, naming creator/core/session/usePageOps.ts importing creator/poster/timeline/TimelineDocOps. That edge was not created by this wave — the session hook has always imported that function — it became measurable only when the session moved into a declared capability layer, which is what the instrument is for. It was closed by moving TimelineDocOps to creator/core/projectStore/composition/timelineDocOps.ts: the module imports the record types, the playback capability's boundary maths and the export speed curve and no Poster type, its own header calls itself pure document-level page surgery, and duplicatePage.ts — the same class of surgery — already lives in that directory. Its test moved beside it, following the convention the composition directory already uses. The Poster feature kept its own timeline code: the clip operations, the gesture registry, the duration gate and the track views.",
+        "count": 18,
+        "from_source_files": 18,
+        "from_test_files": 0,
+        "shared_files_involved": 12,
+        "files_scanned": 2634,
+        "mid_wave": {
+          "artifact": ".flagship/metrics/inverted-wave37.json",
+          "count": 19,
+          "shared_files_involved": 13,
+          "named_offender": "creator/core/session/usePageOps.ts -> creator/poster/timeline/TimelineDocOps"
+        }
+      },
+      {
+        "measured_utc": "2026-11-10 (wave 18)",
+        "artifact": ".flagship/metrics/inverted-edges-wave18.json",
+        "count": 36,
+        "from_source_files": 28,
+        "from_test_files": 8,
+        "shared_files_involved": 23,
+        "what_changed": "The keyframe record is now declared once, in creator/core/projectStore/composition/layers.ts (KeyframeSchema), and the evaluator and the canvas renderer import it through creator/core/playback/KeyframeTypes instead of through creator/poster/keyframes/KeyframeTypes. Two edges and one shared-layer file left the measurement; no keyframe-related edge remains anywhere. creator/core/playback/TimelineProjector.ts stayed at 3 edges (SpeedCurveTypes, transitionTiming), which is the next named item."
+      },
+      {
+        "measured_utc": "2026-11-10 (wave 19)",
+        "artifact": ".flagship/metrics/inverted-edges-wave19.json",
+        "count": 33,
+        "from_source_files": 25,
+        "from_test_files": 8,
+        "shared_files_involved": 22,
+        "what_changed": "The page-transition contract left the Poster feature. The pure render table (zero imports, byte-identical copy vendored into backend/api/src/lib/media) moved to modules/thryft-media-export/src/transitionGraph.ts beside colorPipeline.ts, brushGraph.ts and chromaKey.ts, which are the same pattern; the window rule moved to creator/core/playback/transitionTiming.ts because TimelineProjector and posterPlayback fold those boundaries into the timeline. creator/core/playback/posterPlayback.ts is no longer an offender at all, TimelineProjector.ts dropped from 3 edges to 2 (only poster/speedcurves/SpeedCurveTypes remains), and the fan-in instrument dropped exactly two directories - creator/poster/transitions/engine and creator/poster/keyframes - with nothing added, which attributes both removals to the two moves rather than to noise."
+      },
+      {
+        "measured_utc": "2026-11-10 (wave 20)",
+        "artifact": ".flagship/metrics/inverted-edges-wave20.json",
+        "count": 31,
+        "from_source_files": 23,
+        "from_test_files": 8,
+        "shared_files_involved": 21,
+        "what_changed": "The speed-curve record stopped being a feature's property: named Zod record and named bounds in creator/core/projectStore/composition/layers.ts, sampling and duration maths in creator/core/playback/SpeedCurveMath.ts, and the Poster keeps only its authored presets in creator/poster/speedcurves/SpeedCurvePresets.ts (SpeedCurveTypes.ts deleted). creator/core/playback/TimelineProjector.ts left the offender list with its 2 edges; no offender was added and no other edge count changed (compare-inverted-edges.mjs). Cumulative for waves 18-20: 37 -> 31 edges across 24 -> 21 files. The last remaining creator-side offender of the kind this wave targeted is creator/core/a11y/CanvasAccessibilityLabels.ts -> creator/poster/timeline/TimelineTypes."
+      },
+      {
+        "measured_utc": "2026-11-11 (wave 21)",
+        "artifact": ".flagship/metrics/inverted-edges-wave21.json",
+        "count": 31,
+        "from_source_files": 23,
+        "from_test_files": 8,
+        "shared_files_involved": 21,
+        "what_changed": "Unchanged, and that is the correct result: this wave's only boundary change was a module-to-app edge (modules/thryft-video-export/src/VideoExportModule.nitro.ts -> src/creator/core/projectStore/composition), which these two frontend/src-rooted instruments structurally cannot see. compare-inverted-edges.mjs reports 0 offenders removed, 0 added, 0 edge-count changes; shared-layer-candidates reports 147 rows with 0 directories added, 0 dropped, 0 relabelled. The speed-curve record and its bounds moved to modules/thryft-media-export/src/speedCurve.ts (byte-identically mirrored in backend/api/src/lib/media/) with the validator kept in layers.ts and a compile-time conformance assertion added; creator/core/playback/SpeedCurveMath.ts, poster/speedcurves/index.ts and the ms-anchored TimelineTypes.SpeedCurvePoint were deleted, none of them directories the attribution instrument tracks. The wave also produced the second scan root: .flagship/scripts/modules-depend-on-app.mjs measured 40 module files with 0 edges into frontend/src after a control registered 1. Cumulative for waves 18-21 stays 37 -> 31 edges across 24 -> 21 files. The last remaining creator-side offender of this kind is still creator/core/a11y/CanvasAccessibilityLabels.ts -> creator/poster/timeline/TimelineTypes."
+      },
+      {
+        "measured_utc": "2026-11-11 (wave 22)",
+        "artifact": ".flagship/metrics/inverted-edges-wave22.json",
+        "count": 26,
+        "from_source_files": 18,
+        "from_test_files": 8,
+        "shared_files_involved": 17,
+        "from_source_files_involved": 12,
+        "what_changed": "Every remaining source-side creator edge is closed. Four offenders removed, none added, no edge-count changes: creator/core/a11y/CanvasAccessibilityLabels.ts (2 edges, into components/poster/shared/layerAccents and creator/poster/timeline/TimelineTypes), creator/core/projectStore/composition/migrations.ts (1, into components/look/LookMediaComposer), creator/core/projectStore/compositionContract.ts (1, into creator/publish/publishTypes), creator/shared/layerEditModes.ts (1, into creator/surfaces/CreatorAssetPicker). What each was hiding is recorded in docs/audits/2026-11-10-full-reference-parity/10-editor-creator-reference-anatomy.md section 12: a hand-written LAYER_TYPES list that claimed to mirror the layer union had 19 of its 20 members and the missing one - adjustment, a real persisted grading layer - was being drawn with the text accent by one default: branch and announced as 'Sticker' by another; OutfitTag duplicated services/looksApi.ts LookCreateTag field for field; creator/publish/publishTypes.ts was a 13-optional-field copy of PosterStoryCreateFrame that no producer ever filled; AssetPickerMode lived in creator/surfaces/CreatorAssetPicker.tsx and travelled to 13 files including creator/index.ts and this department's own declared shared layer. New locations: creator/core/projectStore/composition/layerCategories.ts (the classification, keyed by the record union), creator/core/playback/timecode.ts (the timecode formatter, beside the projector and clock), creator/shared/assetPickerModes.ts (the picker vocabulary). Cumulative for waves 18-22: 37 -> 26 edges across 24 -> 17 files, source-side 29 -> 18 across 20 -> 12. What remains is not creator model code: 8 edges from 5 test files whose targets are the modules listed in the review queue below (tools/text/inlineTextAppearance.ts, studio/layers/textLayerFit.ts, tools/text/{textStylePresets,FontRegistry}.ts, studio/context/mediaBuilders.ts, publish/publishWorkflowShared.ts), and 18 source edges across 12 non-creator files (utils/sellScreenLogic.ts 4, navigation/AppNavigator.tsx 3, components/ProductCard.tsx 2 and nine single-edge hook/service/platform files). modules-depend-on-app.mjs unchanged at 40 files and 0 edges (.flagship/metrics/modules-into-app-source-wave22.json)."
+      },
+      {
+        "measured_utc": "2026-11-11 (wave 23)",
+        "artifact": ".flagship/metrics/inverted-edges-wave23.json",
+        "count": 18,
+        "from_source_files": 18,
+        "from_test_files": 0,
+        "shared_files_involved": 12,
+        "from_source_files_involved": 12,
+        "diff_artifact": ".flagship/metrics/inverted-edges-diff-wave22-23.txt",
+        "what_changed": "All eight test-side inverted edges are closed; the test side of this instrument is now empty (26 -> 18 edges, 17 -> 12 files, source side unchanged at 18 across 12 files - the commerce backlog listed in the review queue). Five shared-layer test files were reading five feature modules. Three of those modules were themselves in the wrong place, which is why the test-side edges existed at all: creator/tools/text/inlineTextAppearance.ts - 114 lines of pure colour and highlight resolution over the colour contract, read by four sub-departments - is now creator/core/projectStore/composition/textAppearance.ts, named for what it resolves rather than for the feature that first asked for it; creator/studio/layers/textLayerFit.ts is now .../composition/textLayerFit.ts, because it holds the record's geometry bounds (TEXT_BOX_MIN_HIT_PX, TEXT_BOX_MAX_WIDTH), the preview/export parity rule, and a one-undo-step commit whose undo lives in projectStore/history.ts; creator/studio/context/mediaBuilders.ts is now .../composition/mediaBuilders.ts, and it builds documents from the record layer's own baseLayer(), baseLayerPose() and createEmptyDocument() instead of restating their field sets. Their two tests moved beside them. The other three edges were misplaced assertions in correctly-placed files: the font-rail/preset/resolver parity case left creator/core/projectStore/textTypography.test.ts for src/__tests__/textFaceParityContract.test.ts, which is the file that already owns the claim that what a picker offers, what a document stores and what the exporter draws are one set of faces; the buildPublishCommand expectedMedia case and the humanizeUploadError sentence left mediaReferences.test.ts for creator/publish/__tests__/publishCommandMedia.test.ts, beside the mapping they assert; and creator/shared/sheetBehaviour.test.tsx and creator/shared/SheetScrollView.test.tsx each re-established, through src/__tests__/harness/, a react-native-gesture-handler alias frontend/vitest.config.ts already supplies (lines 24-46) - the two vi.mock lines were deleted and both files pass on the alias alone, which is the measurement that closed those two edges. src/__tests__/harness is not declared here: its measured fan-in is 4 consumer feature groups across 5 files, below this file's own threshold, and declaring a layer below the threshold the file uses to decide would create exactly the declared-without-evidence row this file exists to avoid. Its contract is already policed by src/__tests__/dependencyResolution.test.ts.",
+        "same_run_measurements": "shared-in-the-wrong-place: 19 -> 16 files (creator/tools/text/inlineTextAppearance, creator/studio/layers/textLayerFit and creator/tools/text/textStylePresets left the queue - the last because the consumer group that reached it from the record layer was the misplaced assertion above). shared-layer-candidates at the same thresholds as wave 22 (>=4 groups, >=6 files): 146 -> 145 directories, 1 dropped (creator/studio/layers stopped being a cross-feature target once its text-fit module moved), 0 added, 1 relabelled (creator/studio/context 4 groups/6 files -> 3/4, undeclared_shared_layer -> low_fan_in); matches_contract unchanged at 42 (.flagship/metrics/candidates-wave23-comparable.json, .flagship/metrics/candidates-diff-wave22-23.txt). creator/core/projectStore/composition measured fan-in 21 groups / 230 files, up by one consumer file - the new publish-side test. modules-depend-on-app re-measured over frontend/modules: 40 files, 0 edges into frontend/src, 0 offender files (.flagship/metrics/modules-into-app-source-wave23.txt).",
+        "code_also_changed": "One layer-pose definition replaces two. creator/core/projectStore/composition/baseLayer.ts now defines baseLayerPose() (the pose with no size) and builds baseLayer() on top of it with the default box named as DEFAULT_LAYER_WIDTH/HEIGHT; creator/studio/templates/shared.ts re-exports that pose under the name its ~189 template call sites already use, so the department's second hand-written copy of the layer defaults is gone and the size-free intent - a template must author width and height - is preserved where it is honoured. Three production sites that restated the pose by hand now call the record layer's own: creator/core/cutout/cutoutSticker.ts, creator/poster/composer/buildPosterTextLayer.ts, and creator/look/composer/useLookEntryTransition.ts. The last one is the finding, not the tidy-up: its hand-built media layer carried speed, cameraEffect and greenScreen but dropped reversed and gridLayout, so a boomerang half or a grid collage arriving through the Look entry lost that intent while the identical seeding through creator/studio/context/useEntryMediaSeeding.ts kept it. It now calls createMediaLayer(asset, { preserveCaptureMeta: true }) like every other seeding path.",
+        "measurement_caveat": "This measurement ran while another process was editing the same working tree in scopes this wave did not touch - components/coown/asset-detail, components/sell/SellProgressBanner.tsx, screens/SellScreen.tsx, components/discovery/DiscoveryFeedView.tsx, creator/tools/drawing/*, creator/studio/CreatorCanvas.tsx and creator/core/a11y/, several within the same minutes as these edits; files_scanned moved 2594 -> 2603 and 741 paths are dirty in the tree. Counts outside creator/* are reported as measured and are not attributed to this wave. Two of them are visible in the suite: controlBoxContract's named-exception ceiling moved 22 -> 23 because of a new sub-48 minHeight at components/sell/SellProgressBanner.tsx:121 (minHeight: 44, unregistered), and one coown asset-detail chart case fails in the same area. Two failures in hitAreaDerivationContract are the recorded ceilings this campaign has kept open. One case in colorRoleContract timed out at 45000ms under the concurrent load; it passes on its own. Re-checked after these records were written, the same external file now trips a second gate of this campaign: components/sell/SellProgressBanner.tsx:122 declares missingAction minHeight: 44 as a literal, and controlGeometryContract refuses an un-tokenized restatement of a published Control value. The file does not exist at HEAD and was written by that other process at 23:30; the correct fix belongs to whoever authored it and is either minHeight: Control.hit or a register entry naming what the box is. It is not this wave's, and this wave did not touch it. creatorControlBoxGate and controlGeometryContract's own wave-23 assertions - the layout-floor register, the stale-entry half, the 16 registered creator sub-48 sites - pass. The suite was run a second time an hour later, after the external editing continued: 578 test files passed of 583 with 6 failing tests, the same six - two hit-area ceilings, controlBoxContract 23 against 22, the un-tokenized minHeight above, a CoOwn asset-detail chart case and a discoverySearchLandingRecents source-string case - and three test files more than the previous count, none of them opened by this wave."
+      },
+      {
+        "measured_utc": "2026-11-12 (wave 24)",
+        "artifact": ".flagship/metrics/inverted-edges-wave24.json",
+        "count": 18,
+        "from_source_files": 18,
+        "from_test_files": 0,
+        "shared_files_involved": 12,
+        "from_source_files_involved": 12,
+        "diff_artifact": "compare-inverted-edges.mjs over .flagship/metrics/inverted-edges-wave23b.json and .flagship/metrics/inverted-edges-wave24.json: offenders_removed [], offenders_added [], edge_count_changes []",
+        "what_changed": "Nothing, and that is the correct result for an ownership change. This wave moved a declaration, not a dependency: CreatorInitialMedia was already consumed by creator/capture, creator/studio, creator/look, creator/poster, this capability layer's own mediaBuilders.ts and components/listing/ListingCameraSheet.tsx; it was simply declared in navigation/types.ts, a file whose own documentation explained what the document layer does with the field ('Seeding writes it to mediaLayer.payload.reversed'). The record now lives at creator/core/projectStore/composition/entryMedia.ts, the layer that decides with three Pick<CreatorInitialMedia, ...> signatures which capture fields survive into a MediaLayer payload, and navigation imports it and re-exports it for the route parameter lists that name it. All 113 references resolve as before. An ownership move that changed no import direction cannot and did not move an edge; the one import that did change - mediaBuilders.ts taking the record locally instead of from the router - is invisible to this instrument because both endpoints classify as shared, and it shows up instead as navigation's consumer file count going 271 -> 270.",
+        "same_run_measurements": "shared-in-the-wrong-place: 16 files, unchanged. shared-layer-candidates at the same thresholds (>=4 consumer feature groups, >=6 consumer files): 145 directories, 42 matches_contract / 24 undeclared_shared_layer / 79 low_fan_in, with no directory added, no directory dropped and no label changed (compare-candidates.mjs reports empty dropped_directories, added_directories and label_changes) - .flagship/metrics/candidates-wave24.json. modules-depend-on-app over frontend/modules: 40 files, 0 edges into frontend/src, unchanged (.flagship/metrics/modules-into-app-source-wave24.txt). creator/core/projectStore/composition measured fan-in 21 groups / 230 files -> 22 / 231, which is this wave's own doing: navigation/types.ts is now counted as a consumer of the record layer. files_scanned for the src-rooted instruments rose 2603 -> 2606; three of those files belong to the concurrent external process.",
+        "code_also_changed": "Three hand-written spellings of the chroma-key record were collapsed onto the shared contract that declares it (chromaKey.ts:36-67, GreenScreenRecipe): the entry record's inline five-field object; creator/camera/GreenScreenSheet.tsx's exported interface GreenScreenSettings, imported as a type by six files in creator/camera and creator/capture, all re-pointed at the contract; and the anonymous z.object inside the media payload, which stays as a named GreenScreenRecipeSchema because a document validator bounds what a document accepts, now tied to the contract by the same two-way conformance assertion the speed curve uses (GREEN_SCREEN_CONTRACT_CONFORMANCE). The sheet's hand-mirrored DEFAULT_DESPILL became the import. Two capture-side literals that listed all five chroma fields (useCameraReview.ts, useCameraRecording.ts - the second two lines from a line already using a spread for gridLayout) became spreads. CreatorAcquisitionResult was deleted after two counts: nothing in frontend/src imported it (one match, its own declaration) and its three mode strings appear nowhere else in the source tree.",
+        "measurement_caveat": "The same external process is editing this working tree: 763 paths are dirty, src/__tests__/discoverySearchLandingRecents.test.tsx appeared as an untracked file at 00:04 and changed again between this wave's two full-suite runs, and it is the only source of type errors in the tree (three, in test code comparing React element types) - left to its author, not edited under it. Re-measuring the declared-layer table showed two entries carrying numbers from an older definition - creator/core measured 15 groups / 108 files against this file's 14 / 94, and creator/shared 13 / 135 against 13 / 125. They are left as they are: correcting them here would attach this wave to movement that happened in a run this wave did not perform, and the honest note is that they are stale. The full suite ran again after these measurements: 579 test files passed of 583 with 5 failing tests - the two recorded hit-area ceilings, controlBoxContract 23 against 22 and controlGeometryContract refusing components/sell/SellProgressBanner.tsx:122 minHeight: 44 (both introduced by the external process), and one CoOwn asset-detail chart case. Not one is in a file this wave opened. creatorControlBoxGate, the layout-floor register assertions and this wave's conformance assertion are green."
+      },
+      {
+        "measured_utc": "2026-11-12 (wave 25)",
+        "artifact": ".flagship/metrics/inverted-edges-wave25.json",
+        "count": 18,
+        "from_source_files": 18,
+        "from_test_files": 0,
+        "shared_files_involved": 12,
+        "what_changed": "Nothing moved, which is the result a correct ownership change produces here. The camera lens grammar moved from creator/camera/CameraEffectBar.tsx (a component inside a feature) to creator/core/camera/cameraEffects.ts (this capability layer), and the vocabulary its lens map points at moved from components/poster/filters/filterConfig.ts's 43-name ImageFilter union into the colour contract at modules/thryft-media-export/src/namedFilters.ts. Nine import type lines were re-pointed and creator/camera/cameraEffectMap.ts was deleted. No shared-layer file gained or lost an import from a feature into a feature, so compare-inverted-edges reports empty offenders_removed, offenders_added and edge_count_changes. What did move is visible in the other instrument: components/poster/filters/filterConfig.ts went from three importers - two in creator/camera (cameraEffectMap.ts, useCameraEffectProcessor.ts) and one test - to two test files and no source file. The camera stopped reaching into a Poster feature to resolve a colour value.",
+        "probe": "Before moving anything, a temporary creator/core/camera/__probe.ts containing only 'import type { ImageFilter } from components/poster/filters/filterConfig' was measured: 19 edges across 13 shared-layer files, the added edge being creator/core/camera -> components/poster. A capability layer may not import a feature's type, so the record field could not have been typed by the Poster union and the lens map could not have pointed at it from here. The probe was deleted. That measurement, not a preference, is why the vocabulary was created in the contract first.",
+        "same_run_measurements": "shared-in-the-wrong-place: 16 files and 36 correctly-shared files in declared layers, both unchanged. shared-layer-candidates at the same thresholds (>=4 consumer feature groups, >=6 consumer files): 145 -> 146 directories, 42 matches_contract unchanged, 24 undeclared_shared_layer unchanged, low_fan_in 79 -> 80. The single added row is creator/core/camera at 2 consumer feature groups / 15 consumer files with 1 file in the directory - labelled low_fan_in, so it is not declared, and its consumers are exactly the two camera features. modules-depend-on-app over frontend/modules: 40 -> 41 files, 0 edges into frontend/src, 0 offender files (the 41st file is the new contract leaf, namedFilters.ts). creator/core measured fan-in 15 groups / 108 files in the wave-24 run -> 17 / 123 now, attributed in the creator/core entry's note; creator/core/projectStore/composition unchanged at 22 groups / 231 files despite mediaBuilders.ts now importing the camera grammar, because that import is capability-to-capability and does not add a consumer of the composition records.",
+        "code_also_changed": "creator/core/camera/cameraEffects.ts declares CAMERA_EFFECT_IDS, CameraEffectId, EFFECT_TO_FILTER typed on both sides as Record<CameraEffectId, NamedFilterId>, cameraEffectNodes() as the only lens-to-persisted-node bridge, CameraEffectNode, and cameraFallbackMatrix(). composition/mediaBuilders.ts now builds the persisted effect stack by calling that bridge instead of writing the lens id verbatim, and writes no effect stack for a lens that resolves none. composition/entryMedia.ts types cameraEffect as CameraEffectId, which is the defect wave 24 recorded as open. modules/thryft-media-export/src/namedFilters.ts and its byte-identical backend copy declare the 68 ids NAMED_FILTER_RECIPES implements, asserted against the table's own keys and against the backend copy. useCameraEffectProcessor.ts no longer imports resolveColorMatrix from the Poster feature: its fallback reads the table the contract derives from the same recipe the LUT bakes.",
+        "measurement_caveat": "Measured while the same external process edits this tree: files_scanned for the src-rooted instruments is 2606 in both the wave-24 and wave-25 runs, and src/__tests__/discoverySearchLandingRecents.test.tsx remains the only source of type errors in the tree (three, in test code comparing React element types). The full-suite count moved 583 -> 585 test files and 8270 -> 8279 tests; two of those files are this wave's (namedFiltersContract.test.ts, namedFiltersMirror.test.ts) and the rest of the growth belongs to the concurrent process. The failing files are the same four as wave 24."
+      },
+      {
+        "measured_utc": "2026-11-12 (wave 26)",
+        "artifact": ".flagship/metrics/inverted-edges-wave26.json",
+        "count": 18,
+        "from_source_files": 18,
+        "from_test_files": 0,
+        "shared_files_involved": 12,
+        "what_changed": "No shared-layer file gained or lost an edge, and compare-inverted-edges reports empty offenders_removed, offenders_added and edge_count_changes with the same 12 files and the same 18 edges as wave 25 - all twelve are commerce-side and are in the review queue, none is creator model code. What this wave changed is one direction that the src-rooted instruments structurally cannot see and one deletion. The new import is web/src/components/create/CanonicalLayerEditor.tsx -> frontend/modules/thryft-media-export/src/namedFilters.ts: a third client tree reaching into the contract leaf that declares which filter ids exist and which one means no change. It joins five web files that already import that module tree - textTreatments and textTypography in CanonicalTextLayerControls, drawingEmojiArtworkMeta in CanonicalDrawingControls, brushGraph, drawingGeometry, drawingEmojiArtwork and emojiStampLayout in lib/creator/drawingPreview, textTreatments in lib/creator/textAnimationPreview and in its parity test - so the direction is the tree's existing one, measured at 6 web files importing frontend/modules after this wave. The deletion is components/poster/filters/filterConfig.ts and its directory: a Poster feature's UI configuration that no source file imported any more after wave 25 re-pointed the camera. It was not a row in the fan-in instrument, which is why the comparator reports no directory dropped.",
+        "same_run_measurements": "shared-in-the-wrong-place: 16 files consumed by >=4 other features, and 36 correctly-shared files in declared layers - both unchanged. shared-layer-candidates at the standing thresholds (>=4 consumer feature groups, >=6 consumer files): 146 directories, 42 matches_contract, 24 undeclared_shared_layer, 80 low_fan_in - compare-candidates reports empty dropped_directories, added_directories and label_changes (.flagship/metrics/candidates-wave26.json). modules-depend-on-app over frontend/modules: 41 files, 0 edges into frontend/src, 0 offender files, unchanged - namedFilters.ts was rewritten in place, not added. files_scanned for the src-rooted instruments went 2606 -> 2605, and the single removed file is this wave's deletion of components/poster/filters/filterConfig.ts. The vocabulary instrument (.flagship/scripts/wave26-filter-vocabulary.cjs, .flagship/metrics/wave26-filter-vocabulary.txt) reports the point of the wave: 68 declared ids, the recipe table declaring each exactly once, the two ids whose recipe is empty being exactly the identity and its legacy alias, 65 catalog entries with none undeclared, and zero identity-id literals in the code of the seven files that render or persist a filter - down from 5 `\"normal\"` and 2 `'original'` literals in the web control alone at the start of the wave. 21 files across the two client trees and the backend now reference the declared vocabulary or the shared catalog, the byte-identical backend copy among them.",
+        "code_also_changed": "modules/thryft-media-export/src/namedFilters.ts (and its byte-identical backend copy, both 4445 bytes) declares IDENTITY_FILTER_ID, LEGACY_IDENTITY_FILTER_IDS and isIdentityFilterId, so 'no filter' has one answer in both trees. creator/tools/effects/filterNode.ts gains resolveFilterSelection, the read direction of the bridge that already writes filter nodes: a layer's effect stack to the preset the rail highlights, mapping an unfiltered layer and either spelling of 'no change' onto the catalog's identity entry and leaving an id the rail does not offer unhighlighted. creator/poster/usePosterEffects.ts and creator/look/useLookEffects.ts read their selected filter through it, the poster's sheet-close revert guard compares both sides in that vocabulary, and its cycle starts from the identity preset. creator/tools/effects/EffectPreviewRail.tsx and EffectPreviewThumb.tsx ask isIdentityFilterId instead of comparing a literal, and the unmodified tile now renders its name from t('effects.none') - the key that was already translated into all 13 locales while the visible text was hardcoded English. creator/core/camera/cameraEffects.ts maps its no-lens value to IDENTITY_FILTER_ID instead of the alias. web/src/components/create/CanonicalLayerEditor.tsx builds its filter select from CREATOR_FILTER_CATALOG and the contract's identity id instead of a hardcoded `value=\"normal\"` option and a `preset.id !== \"original\"` filter. components/poster/filters/filterConfig.ts - 293 lines, a 43-name union whose own registry implemented 10, with a hand-copied IDENTITY_MATRIX and interpolateColorMatrix duplicating filterMatrices.ts and two hardcoded warmth hexes - is deleted, with /filterConfig/ removed from the exempt lists in frontend/scripts/check-visual-release-gates.mjs and frontend/scripts/dump-all-violations.mjs.",
+        "measurement_caveat": "Measured while the same external process edits this tree. The full suite ran 579 test files passing of 583 with 5 failing tests (.flagship/metrics/vitest-wave26a.txt): the two recorded hit-area ceilings, controlBoxContract at 23 against 22, controlGeometryContract refusing the external minHeight: 44 site, and one CoOwn asset-detail chart case - the same four files as waves 23 to 25, none in a file this wave opened. Test-file count went 585 -> 583; this wave deleted no test file, so the difference belongs to the concurrent process. The web tree could not be typechecked: web/node_modules does not exist, so `npm --prefix web run typecheck` has no compiler and web/scripts/parity-standalone-typecheck.mjs cannot resolve the typescript module either. The edited web file and every frontend file this wave touched were parse-checked with the frontend's TypeScript 6.0.3 through .flagship/scripts/tsx-parse-check.cjs (0 parse diagnostics), and the frontend typecheck reports only the three errors in the external untracked test file."
+      }
+    ],
+    "instrument_limits": "Both shared-depends-on-feature.mjs and shared-layer-candidates.mjs scan frontend/src. frontend/modules/** is outside their classification, so an import from a module tree into the app tree is invisible to both: the one such import in the repository (modules/thryft-video-export/src/VideoExportModule.nitro.ts -> src/creator/... before wave 20) was found by reading imports, not by the instruments. That gap now has its own instrument: .flagship/scripts/modules-depend-on-app.mjs (modules-depend-on-app/v1) walks frontend/modules/** and reports every import that resolves into frontend/src/**, keeping nitrogen/generated/** edges separate because an upward edge there is a codegen problem rather than a source problem. Measured 2026-11-11 after wave 21: 40 files scanned, 0 edges into the app tree, 0 offender files (.flagship/metrics/modules-into-app-source-wave21.json), after a control in which a synthetic file placed at the depth the removed import used registered 1 edge. Consequence for reading the counts in this file: a change to a module-to-app edge does not move them, so an unchanged count is not evidence that nothing changed. Separately, shared-layer-candidates.mjs labels its rows only when --boundaries is supplied; a run without it reports every row as unlabelled and is a different measurement, not a clean one.",
+    "rule": "A ceiling in this file is re-measured, never re-baselined by whoever exceeded it. A contract that a second tree (the backend, the web surface) also consumes is not owned by a feature: it lives in modules/thryft-media-export/src or, if it depends on creator document types, in the creator capability layer that uses it. A persisted record's numeric bounds are declared with the record and used by the validator, not re-typed by the consumers that clamp against them, and a floor may only be moved where the media pipeline can express it - the speed-curve floor moved in wave 21 because the backend route, both native request validators and buildAtempoChain already treated 0.01 as legal, not because a lower number looked better. A contract vendored into a second tree as identical bytes must have no imports of its own: the backend resolves ./sibling.js and this tree resolves ./sibling, so a sibling import makes byte identity impossible; that is why every file in that pattern is a leaf, and why a mirrored file that re-derives a bound by hand is a pattern decision, not a lint. When app code consumes such a contract: record types come from the document owner (creator/core/projectStore/composition), bounds and maths from the shared contract module. A shared record and the validator that accepts it need a compile-time parity assertion rather than a comment, so that a field added on one side fails typecheck instead of surfacing in a produced file. A record is owned by the layer that decides which of its fields survive into the document, not by the layer that transports it or by the first feature that asked for it, and a declaration's own documentation is evidence on that question: a field explained as 'seeding writes it to mediaLayer.payload.reversed' belongs with the layer that seeds and renders. A router may name a record it carries - importing it from its owner and re-exporting it keeps every consumer's import working - and may not define it. Where a duplicate does work, keep it and tie it to the contract it must agree with; where a duplicate only restates fields, delete it. A value set written out in prose (a list of ids, a list of speeds, a list of defaults 'mirroring' a union) is a mirror with nothing watching it and is replaced by an import of, or a pointer to, the file that authors the set. A list that documents itself as mirroring a record union is a drift generator and is replaced by a table keyed by that union: the wave-22 classification in creator/core/projectStore/composition/layerCategories.ts failed typecheck on the day it was written because the hand-written list it replaced had 19 of the union's 20 members, which is the compiler doing the remembering a reviewer would have had to do. A classification of a record type lives with the record it classifies, never with the surface that renders it; the feature keeps its colours, icons and copy. A vocabulary that four feature groups and a shared file import is not a component's private type, whatever component happens to open the screens it names. Where two maps look identical but route different actions (editing a layer versus adding a sticker over it), keep both and say why they differ; the merge that looks like cleanup changes behaviour. And a duplicate record is judged by what fills it: 44 lines of optional fields that no producer ever populated, with one importer, is a shadow of its transport record, not a contract."
+  },
+  "review_queue": {
+    "definition": "Directories that own a product noun and are imported from inside >=4 other feature groups. They are features; the finding is that other features reach into their internals instead of through their public surface.",
+    "produced_by": ".flagship/scripts/shared-layer-candidates.mjs (label undeclared_shared_layer) and .flagship/scripts/shared-in-the-wrong-place.mjs",
+    "measured_utc": "2026-11-15 (wave 37). Re-measured at the standing thresholds (>=4 consumer feature groups, >=6 consumer files): 146 directories at >=2 groups, labels 43 matches_contract / 24 undeclared_shared_layer / 78 low_fan_in / 1 declared_without_evidence, with no directory added to the queue and none dropped from it. The misplaced-file queue moved 16 -> 14 for the first time since wave 23, and correctly-shared files inside declared layers moved 36 -> 39; both changes are this wave's two moves and nothing else. Two capability layers were declared from measurement (creator/core/session at 8 groups / 32 files, creator/core/templates at 6 / 6) and both now label matches_contract. One declared layer fell below the threshold under a fresh measurement — creator/core/upload at 3 groups / 9 files, labelled declared_without_evidence; no consumer of it moved in this wave and no path into it changed, so it is recorded as a measurement disagreeing with a carried-forward number rather than attributed to this wave, and its entry now says so. Inverted edges held at 18 across 12 files: this wave opened one (creator/core/session/usePageOps.ts -> creator/poster/timeline/TimelineDocOps, which the move exposed rather than created — the dependency was already there, unmeasured, because the importer sat inside an undeclared feature directory) and closed it the same wave by moving that module into the record layer beside duplicatePage.ts, which performs the same class of page surgery. Full measurements: .flagship/metrics/candidates-wave37.json, candidates-wave37-labelled-before.json, candidates-wave37-labelled-after.json, misplaced-wave37.json, misplaced-wave37c.json, misplaced-wave37d.json, inverted-wave37.json, inverted-wave37b.json, misplaced-direction-wave37.txt. Previous (wave 26): 146 directories, labels {\"matches_contract\":42,\"undeclared_shared_layer\":24,\"low_fan_in\":80,\"declared_without_evidence\":0}, misplaced queue 16 files, correctly shared 36. 2026-11-12 (wave 26). Re-measured at the standing thresholds (>=4 consumer feature groups, >=6 consumer files): 146 directories, 42 matches_contract / 24 undeclared_shared_layer / 80 low_fan_in, with no directory added, none dropped and no label changed. The misplaced-file queue held at 16 files and correctly-shared files in declared layers held at 36. Inverted edges held at 18 across 12 files, all twelve commerce-side and all in the queue below. modules-depend-on-app held at 41 module files with 0 edges into frontend/src. files_scanned for the src-rooted instruments went 2606 -> 2605, and the one file removed is this wave's deletion of components/poster/filters/filterConfig.ts - a Poster feature's UI configuration that no source file imported after wave 25; it was never a row of this instrument, which is why nothing dropped here. Full measurements and attribution: .flagship/metrics/candidates-wave26.json, .flagship/metrics/misplaced-wave26.json, .flagship/metrics/modules-into-app-source-wave26.json, .flagship/metrics/wave26-instrument-run.txt. Previous (wave 25): 146 directories at >=4 consumer feature groups and >=6 consumer files, 42/24/80 labels. The single added directory is creator/core/camera at 2 consumer feature groups / 15 consumer files, labelled low_fan_in and therefore not declared - see the creator/core entry. matches_contract held at 42, undeclared_shared_layer at 24. The misplaced-file queue held at 16 files and correctly-shared files in declared layers held at 36. Inverted edges held at 18 across 12 files. Two declared-layer entries whose numbers wave 24 recorded as stale were corrected in this run and attributed in their own notes: creator/core 14 groups / 94 files as written, 15 / 108 in the wave-24 run, 17 / 123 now - part of the increase is this wave moving the camera grammar into that capability layer and part is the concurrent process adding files inside it, and the two are not separable from one scan. Previous (wave 24): 145 directories at >=4 consumer feature groups and >=6 consumer files, 42/24/79 labels, no directory added, none dropped, no label changed; the misplaced-file queue held at 16 and correctly-shared files in declared layers held at 36. The only numbers that moved are this wave's own and are attributed in the wave-24 remeasurement entry below: creator/core/projectStore/composition 21 groups / 230 files -> 22 / 231 (navigation/types.ts now imports the entry record it has always transported) and navigation 47 / 271 -> 47 / 270 (mediaBuilders.ts stopped importing it from the router). Read with the wave-24 measurement_caveat: the tree is being edited concurrently outside the creator scopes this campaign works in, files_scanned rose 2603 -> 2606, and two declared-layer entries (creator/core, creator/shared) were found to carry numbers from an older definition and were left uncorrected rather than attributed to a run this wave did not do (.flagship/metrics/candidates-wave24.json, .flagship/metrics/misplaced-wave24.json). Previous (wave 23): 145 directories at the >=4-groups/>=6-files threshold, 42/24/79 labels, 1 dropped (creator/studio/layers), 0 added, 1 relabelled (creator/studio/context: undeclared_shared_layer -> low_fan_in after mediaBuilders moved to the record layer); the misplaced-file queue 19 -> 16 (creator/tools/text/inlineTextAppearance, creator/studio/layers/textLayerFit, creator/tools/text/textStylePresets) and correctly-shared files in declared layers held at 36 (.flagship/metrics/candidates-wave23-comparable.json, .flagship/metrics/misplaced-wave23.json, .flagship/metrics/candidates-diff-wave22-23.txt). Read with the wave-23 measurement_caveat in remeasurements below: the tree was being edited concurrently outside creator/* during this run, so the one directory drop and the one relabel are attributed to this wave and the counts outside it are not. Previous (wave 22): 146 directories, 42/25/79 labels, 1 dropped, 0 added, 3 relabelled; misplaced queue 20 -> 19, correctly-shared 35 -> 36 (.flagship/metrics/shared-layer-candidates-wave22.json, .flagship/metrics/misplaced-files-wave22.json, .flagship/metrics/candidates-diff-wave21-22.txt).",
+    "measured_total": 145,
+    "measured_labels": {
+      "matches_contract": 43,
+      "undeclared_shared_layer": 24,
+      "low_fan_in": 77,
+      "declared_without_evidence": 1
+    },
+    "measured_files_inside_features_consumed_by_4_or_more_features": 12,
+    "measured_files_in_declared_shared_layers_correctly_shared": 39,
+    "top_entries": [
+      {
+        "directory": "creator/studio",
+        "consumer_groups": 10,
+        "consumer_files": 22,
+        "measured_files_inside_it": [
+          "CreatorCanvas (9 groups / 12 files)"
+        ],
+        "left_the_queue_in_wave_23": "layers/textLayerFit (was 4 groups / 4 files) and context/mediaBuilders (was 4 / 6). Both are pure record-building code that four sub-departments consumed: the text box bounds, the preview/export fit rule and the media/document builders now live in the declared capability layer creator/core/projectStore/composition as textLayerFit.ts and mediaBuilders.ts. What is left in this directory is genuinely the studio surface: the canvas, the context that wires a session together, and the template browser's own sheet stack.",
+        "measured_utc": "2026-11-15 (wave 37)",
+        "left_the_queue_in_wave_37": "CreatorContext (was 6 groups / 28 files) and templates (was 4 / 4). Both were capability code inside the studio feature, and both were measured above this file's own declaration threshold, so they were declared where they now live: the editing session is creator/core/session with the hook family it composes and its render-fan-out test, and the document template registry is creator/core/templates. The transitional barrel creator/studio/templates.ts — its own comment said it existed only to preserve an old import path — was deleted rather than relocated. What remains in this directory is the studio surface: the canvas, the screens, the frame tray and the menus. CreatorCanvas is still a row of this queue and stays one: it is imported by 9 groups, but it imports creator/surfaces itself, so promoting it would create an inverted edge before it removed one — the named next step is that import, not the move."
+      },
+      {
+        "directory": "creator/surfaces",
+        "consumer_groups": 7,
+        "consumer_files": 21,
+        "measured_files_inside_it": [],
+        "left_the_queue_in_wave_22": "CreatorAssetPicker (was 4 groups / 13 files). All 13 of those imports wanted its AssetPickerMode vocabulary, which now lives in the declared shared layer creator/shared/assetPickerModes.ts; the component is still imported by the two sheets that render it.",
+        "numbers_corrected_in_wave_24": "This row still carried 8 groups / 30 files - the numbers from before wave 22 removed CreatorAssetPicker - while this file's own text described the removal. Re-measured 2026-11-12 at the standing thresholds: 7 consumer feature groups and 21 consumer files. The correction is bookkeeping, not a finding: the finding in this row is the reach-into-internals, and it is unchanged.",
+        "measured_utc": "2026-11-15 (wave 37)"
+      },
+      {
+        "directory": "creator/tools",
+        "consumer_groups": 6,
+        "consumer_files": 19,
+        "measured_files_inside_it": [],
+        "left_the_queue_in_wave_23": "text/inlineTextAppearance (was 4 groups / 4 files): pure colour and highlight resolution over the colour contract, used by four sub-departments, now creator/core/projectStore/composition/textAppearance.ts. text/textStylePresets (was 4 / 4): it now has three consumer feature groups (creator/look, creator/poster, creator/surfaces) because the fourth was the record-layer test that read it from creator/core/projectStore - the catalogue-parity case it was there to prove now lives in src/__tests__/textFaceParityContract.test.ts with the rest of that contract. The preset table is still a feature-owned file and is still reached into from three features; that finding is unchanged, only its count is honest.",
+        "measured_utc": "2026-11-15 (wave 37)"
+      },
+      {
+        "directory": "components/commerce",
+        "consumer_groups": 5,
+        "consumer_files": 15,
+        "public_surface_candidate": "RESOLVED wave 81: components/commerce/detail declared as a capability_layer (see capability_layers) after its three stray edges were re-owned — SellerStandardsBadges -> detail (sole consumer), VerificationBadge -> components/ui, MakeOfferExplainerCard -> components/ui with colocated styles. Boundary walk clean: declared layers only. Re-measured fan-in 5 groups / 30 non-test consumer files (itemdetail 10, screens 7, coown/asset-detail 6, auctiondetail 6, checkout 1) plus 28 test files as composition.",
+        "measured_utc": "2026-11-17 (wave 81; supersedes 2026-11-15 wave 37 reading)",
+        "measured_files_inside_it": [
+          "detail — now a declared capability_layer, not a queue row"
+        ]
+      },
+      {
+        "directory": "components/chat",
+        "consumer_groups": 9,
+        "consumer_files": 24,
+        "measured_utc": "2026-11-15 (wave 37)",
+        "measured_files_inside_it": [
+          "GroupMediaSourceSheet (4 groups / 6 files)"
+        ]
+      },
+      {
+        "directory": "components/orders",
+        "consumer_groups": 8,
+        "consumer_files": 19,
+        "measured_utc": "2026-11-15 (wave 37)",
+        "measured_files_inside_it": [
+          "orderCapabilities (6 groups / 14 files)"
+        ]
+      },
+      {
+        "directory": "components/discover",
+        "consumer_groups": 8,
+        "consumer_files": 17,
+        "measured_utc": "2026-11-15 (wave 37)",
+        "measured_files_inside_it": [
+          "PremiumSkeletonTile (5 groups / 9 files)",
+          "PinterestMasonryGrid (4 groups / 6 files)"
+        ]
+      },
+      {
+        "directory": "components/auction",
+        "consumer_groups": 5,
+        "consumer_files": 16,
+        "measured_utc": "2026-11-15 (wave 37)"
+      },
+      {
+        "directory": "components/profile",
+        "consumer_groups": 7,
+        "consumer_files": 18,
+        "measured_utc": "2026-11-15 (wave 37)",
+        "measured_files_inside_it": [
+          "ShopRail (5 groups / 5 files)",
+          "boardItems (4 groups / 6 files)"
+        ]
+      },
+      {
+        "directory": "components/listing",
+        "consumer_groups": 5,
+        "consumer_files": 21,
+        "measured_utc": "2026-11-15 (wave 37)",
+        "measured_files_inside_it": [
+          "ListingModeSelector (4 groups / 12 files)"
+        ]
+      },
+      {
+        "directory": "components/coown",
+        "consumer_groups": 6,
+        "consumer_files": 33,
+        "measured_utc": "2026-11-15 (wave 37)"
+      },
+      {
+        "directory": "components/closet",
+        "consumer_groups": 6,
+        "consumer_files": 12,
+        "measured_utc": "2026-11-15 (wave 37)",
+        "measured_files_inside_it": [
+          "SaveToCollectionModal (5 groups / 10 files)"
+        ]
+      },
+      {
+        "directory": "components/price",
+        "consumer_groups": 5,
+        "consumer_files": 12,
+        "measured_utc": "2026-11-15 (wave 37)",
+        "measured_files_inside_it": [
+          "PriceInput (5 groups / 12 files)"
+        ]
+      },
+      {
+        "directory": "components/checkout",
+        "consumer_groups": 5,
+        "consumer_files": 9,
+        "measured_utc": "2026-11-15 (wave 37)",
+        "measured_files_inside_it": [
+          "checkoutViewModels (5 groups / 7 files)"
+        ]
+      }
+    ],
+    "note_on_the_numbers": "149 directories have fan-in across at least two feature groups; 42 of them are declared here and the instrument confirms each one is actually imported that way (0 declared entries failed that check); 28 are features that other features reach inside, and 79 fall below the threshold. The same tree measured 70 at the >=4-groups threshold on 2026-11-10 under an undeclared definition, and 29 misplaced files under the earlier ad-hoc shared list, versus 20 under this one. A number from one definition is not comparable to a number from another, so both instruments now write the definition they used into their artifact. The 149/79 figure was measured earlier on 2026-11-10; the drop to 147/77 is attributable, not drift: comparing the two artifacts directory by directory shows exactly two removals, creator/poster/transitions/engine and creator/poster/keyframes, and nothing added - the two module moves of waves 18 and 19 stopped those directories being cross-feature targets. The 20-file misplaced queue and the 35 correctly-shared files are unchanged. Wave 22 (2026-11-11) is the first wave that moved these numbers downward, and the movement is attributed, not drift: shared-layer-candidates went 147 -> 146 with one directory dropped (components/poster/shared, which stopped being a cross-feature target once the layer classification and its label left it) and three relabelled from undeclared_shared_layer to low_fan_in (components/look, components/poster, creator/poster/timeline) because the imports that made them look shared were imports of vocabulary that now lives in a declared layer - creator/core/projectStore/composition, creator/core/playback and creator/shared. matches_contract stayed at 42, and creator/shared - the layer this wave added a file to - is still matches_contract at 13 consumer feature groups and 134 consumer files. The misplaced queue went 20 -> 19 for the same reason: creator/surfaces/CreatorAssetPicker's 13 consumers all wanted its AssetPickerMode type. Correctly-shared files in declared layers went 35 -> 36, the new file being creator/shared/assetPickerModes.ts; the two capability-layer files this wave added (composition/layerCategories.ts with 3 importing features, core/playback/timecode.ts with 2) sit below the instrument's 4-consumer-feature threshold and are not counted by it. Wave 23 (2026-11-11) is the second wave that moved these numbers, and it moved them by placing modules with the records they build rather than by adding entries: shared-layer-candidates went 146 -> 145 with one directory dropped (creator/studio/layers, which stopped being a cross-feature target once its text-fit module moved into the record layer) and one relabelled (creator/studio/context, 4 groups/6 files -> 3/4, undeclared_shared_layer -> low_fan_in, for the same reason - mediaBuilders was what made that directory look shared), so the undeclared_shared_layer count moved 25 -> 24 while matches_contract stayed at 42. The misplaced queue went 19 -> 16: creator/tools/text/inlineTextAppearance.ts and creator/studio/layers/textLayerFit.ts are now creator/core/projectStore/composition/textAppearance.ts and .../composition/textLayerFit.ts, and creator/tools/text/textStylePresets left the queue because the consumer group that reached it from outside the text feature was the record-layer test whose catalogue case now sits in src/__tests__/textFaceParityContract.test.ts. Correctly-shared files in declared layers held at 36 - three modules joined a directory this instrument already counts as one entry instead of adding countable files. Read every wave-23 figure in this file alongside the measurement_caveat recorded in remeasurements: the tree was being edited by another process outside creator/* during the run.",
+    "measurement_gap_closed_2026_11_15": {
+      "instrument": ".flagship/scripts/feature-depends-on-feature.mjs",
+      "artifact": ".flagship/metrics/feature-edges-wave44.json",
+      "measured_utc": "2026-11-15 (wave 39)",
+      "files_scanned": 3110,
+      "internal_feature_to_feature_edges": 166,
+      "feature_groups_involved": 44,
+      "composition_edges_excluded": 17,
+      "why_this_was_missing": "The three boundary instruments measure declared layers reaching up into features, files inside features consumed by many features, and directories shared enough to declare. None measured one feature reaching into another feature's internals, so wave 38 removed four such edges and every count in this file stayed identical. The reference class forbids that reach: eBay com.ebay.mobile.<feature>.<layer> and Depop com.depop.<feature>.<layer> keep the layer inside the feature and publish what other features may use.",
+      "what_it_found": [
+        "creator/studio — reached into from creator/look (10), creator/poster (8), creator/tools (3), creator/publish (1) while reaching out 9 times. The act for it is a published surface, not a promotion.",
+        "creator/poster -> creator/surfaces (19) and creator/look -> creator/surfaces (17) are the two largest edges in the app, and the top of this list is one repeated pattern: creator features reaching into each other's internals instead of through what each publishes."
+      ],
+      "heaviest_pairs": [
+        "creator/poster -> creator/surfaces 19",
+        "creator/look -> creator/surfaces 17",
+        "creator/capture -> creator/camera 16",
+        "creator/poster -> creator/tools 13",
+        "creator/look -> creator/studio 10",
+        "creator/surfaces -> creator/tools 9",
+        "creator/poster -> creator/studio 8",
+        "creator/look -> creator/tools 7"
+      ],
+      "correction_2026_11_15_wave_40": "The first version of this instrument reported 293 edges across 110 groups. Its directory-import branch returned base + extension instead of the index file it had found, so imports through a declared layer's own barrel (../color -> creator/color/index.ts) were invented as creator/color.ts, a path no declared layer matches, and counted as feature-to-feature edges. Corrected and re-measured: 189 edges across 45 groups. The claim about creator/color.ts being a stray file outside the declared creator/color layer is retracted: it was the defect, not the tree. The creator/studio finding stands, and its numbers are unchanged.",
+      "first_change_visible_to_this_instrument": "Wave 42 moved creator/surfaces/LayerFloatingMenu.tsx into the declared creator/controls layer. It imported nothing from any feature and was consumed by four feature groups and nine files, which is this file's own move threshold. 189 edges became 183: creator/poster -> creator/surfaces 19 to 16, creator/look -> creator/surfaces 17 to 15, and the creator/plugins reach is gone.",
+      "not_declared_after_measurement": "creator/camera - 11 files, measured at one consumer feature group and nine consumer files, all inside creator/capture. Declaring it would be the declared_without_evidence defect this contract names. It was moved inside creator/capture/camera instead, where its owning feature keeps it; creator/core/camera/cameraEffects.ts remains the declared capability file that chrome imports. If a second feature group appears the instrument will show it and the promotion becomes correct then."
+    },
+    "creator_surfaces_split_2026_11_15": {
+      "measured_by": "file-level import scan (wave 46), re-confirmed by .flagship/scripts/feature-depends-on-feature.mjs",
+      "files_imported_from_outside": 22,
+      "reached_by_two_or_more_feature_groups": [
+        "CreatorAssetPicker (3)",
+        "CreatorCropSheet (3)",
+        "CreatorSettingsSheet (3)",
+        "CreatorTemplateBrowser (3)",
+        "cropSheet/cropSheetShared (3)",
+        "CreatorLayersSheet (2)",
+        "CreatorPreviewOverlay (2)",
+        "CutoutPreviewSheet (2)",
+        "HelpShortcutsSheet (2)",
+        "AccessibilityMoveSheet (2)",
+        "AccessibilityTransformSheet (2)",
+        "AccessibilityZOrderSheet (2)",
+        "TrashZone"
+      ],
+      "reached_by_exactly_one_feature_group_and_acted_on": [
+        "GestureBadge -> creator/studio (moved 2026-11-15, wave 47)"
+      ],
+      "reached_by_exactly_one_feature_group_and_queued": [
+        "ContextToolRail (creator/poster)",
+        "GlassSheet (creator/poster)",
+        "InstantCutSheet (creator/look)",
+        "CreatorCutoutSheet (creator/look)",
+        "CreatorFolderOrganizeSheet (creator/studio)",
+        "pickers/stickerInk (creator/export)",
+        "PostingIndicator (screens/HomeScreen)"
+      ],
+      "decision": "creator/surfaces is not declared. It is a mixed directory: 13 files with several consumers and 9 with one. A capability may not contain feature-specific surfaces, so the directory is split file by file - single-owner files move into the owning feature, multi-consumer files may become a declared layer only with their consumer numbers recorded beside the entry. Reference basis: eBay feature-owned screens and feature-namespaced resources over a shared uir_ system; Depop com.depop.<feature>.<layer> for feature-owned sheets and com.depop.ui.* for genuinely shared UI.",
+      "effect_measured": "internal feature-to-feature edges 167 -> 166; creator/studio -> creator/surfaces 3 -> 2"
+    },
+    "price_input_moved_2026_11_17": "components/price/{PriceInput,priceStyles} moved to components/ui/ — a form-input primitive consumed by 13 files across filters/listing/offers/sell/screens, imports only shared layers (theme/hooks/constants). Queue 14 -> 13. priceGrammarContract.test.ts paths+regexes updated; 8/8 pass. Evidence: .flagship/metrics/candidates-wave60.json, misplaced re-run 13 rows.",
+    "listing_mode_split_2026_11_17": "components/listing/ListingModeSelector.tsx split: type+MODES+helpers -> constants/listingModes.ts (14 consumers across sell hooks/utils/screens/tests); component -> components/sell/ListingModeSelector.tsx (sole consumer SellPricingSection). Component now resolves display fields via shared helpers — identical outputs. Queue 13 -> 12. Sell suites 105 tests pass.",
+    "surfaces_single_consumer_moves_2026_11_17": {
+      "measured_by": ".tmp-surface-consumers.cjs file-level resolved-import census + feature-depends-on-feature.mjs",
+      "moved": "GlassSheet + ContextToolRail -> creator/poster/; CreatorFolderOrganizeSheet + FolderOrganizeSheet + folderOrganize/ (7 files) -> creator/studio/; CreatorCutoutSheet + cutoutSheet/ (9 files) -> creator/look/. All depth-preserving: zero internal import rebases.",
+      "feature_edges": "167 -> 162 internals (poster->surfaces 16->13, look->surfaces 15->14, studio->surfaces -1)",
+      "still_shared": "12 surfaces files reached by look+poster (TrashZone, CreatorPreviewOverlay, InstantCutSheet, HelpShortcutsSheet, Accessibility{Move,Transform,ZOrder}Sheet, CreatorCropSheet, CutoutPreviewSheet, CreatorLayersSheet, cropSheetShared, CreatorAssetPicker, CreatorSettingsSheet, CreatorTemplateBrowser) + stickerInk (export+surfaces). Several drag private clusters (cropSheet/, cutoutPreview/, layersSheet/, pickers/) — moving an orchestrator without its cluster creates shared->surfaces edges. The declared-layer decision needs the whole cluster moved together or a creator/surfaces capability declaration; numbers are in .flagship/metrics/feature-edges-wave71-after.json + the wave-46 census entry above",
+      "verification": "7 test files / 22 tests pass incl sheetHeaderContract + controlBoxContract + creatorControlBoxGate; tsc --noEmit exit 0"
+    },
+    "generalized_creator_census_2026_11_17": {
+      "measured_by": ".tmp-creator-census.cjs + .tmp-reverse-imports.cjs resolved-import census over all creator feature dirs, applied file-by-file with per-file consumer verification",
+      "moved": "PostingIndicator+UploadFailureNotifier surfaces->publish; tools/audio+tools/stickers -> surfaces/ (sole consumer CreatorAssetPicker); CreatorModeSwitch capture->studio; finishPalette palette->look; PreviewGhostLoading+test preview->surfaces; useFreezeFramePreview poster->studio; FrameTray+test+PageMenu studio->poster; plugins/ -> poster/plugins/; CaptureViewport+Rect types -> shared/captureViewport.ts",
+      "feature_edges": "162 -> 143 internals (resolved-import truth; mid-wave 142-145 counts undercounted on unresolvable .ts specifiers, fixed same wave)",
+      "still_shared": "tools/effects+text+drawing clusters (look+poster+studio+surfaces consumers; creator/tools is explicitly_not_declared — declaration vs per-tool split undecided); poster/timeline/WaveformTrack (poster+surfaces/audio); poster/composer/buildPosterTextLayer (look+poster); export/src mirrored modules (parity infra, GAP-EDIT-06); CreatorCanvas+entry-shell cluster consumed by look+poster+publish (the shared editor host — dedicated audit queued)",
+      "verification": "854 tests pass across touched dirs; tsc --noEmit exit 0; see .flagship/campaign.json wave72"
+    },
+    "creator_canvas_cluster_2026_11_17": {
+      "measured_by": ".tmp-cluster.cjs transitive intra-feature walk + .tmp-reverse-imports.cjs consumer census",
+      "decision": "EXTRACTED to creator/canvas (new capability_layers entry): the 39-file shared editor host — CreatorCanvas + layers/ renderer + entry crossfade + overflow + pinning + freeze-frame — consumed by 9 groups; boundary imports were capability-clean except useCreatorFont which moved with it. studio retains only private shell (entry screen composing capture+tools, draft list, folder organize).",
+      "effect": "feature->feature edges 143->121; look->studio 10->1, poster->studio 6->1, publish/surfaces/tools->studio ->0",
+      "remaining": "look->studio 1 + poster->studio 1 = CreatorEntryScreen composition (imports capture camera + tools MediaBrowser — correctly feature-owned); studio->capture 1 = CreatorCamera embed; studio->tools 1 = MediaBrowserSheet. These are composition-host edges, candidates for the same treatment only if the entry screen itself proves shareable."
+    },
+    "creator_tools_declaration_2026_11_17": {
+      "measured_by": "full-tree boundary walk of all 92 tools files + consumer census (6 groups / 17 files)",
+      "decision": "DECLARED capability_layers: every file imports only declared layers; the earlier explicitly_not_declared entry (2026-11-11, wave 23) is superseded — it predated waves 61-73 which removed the feature-specific sheets (audio/stickers->surfaces, useCreatorFont->canvas).",
+      "effect": "look->tools 7, poster->tools 13, surfaces->tools 4, studio->tools 1 edges become legal capability consumption"
+    },
+    "creator_surfaces_declaration_2026_11_17": {
+      "measured_by": "full-tree boundary walk of all 80 surfaces files + consumer census (4 groups / 9 files non-test)",
+      "decision": "DECLARED capability_layers: every file imports only declared layers after look/layout/* + poster/timeline/WaveformTrack moved to creator/canvas. The last feature-internal imports (autoCompose, LayoutPreviewRenderer, WaveformTrack) were shared render/preview modules relocated to the canvas capability.",
+      "effect": "look->surfaces 14 + poster->surfaces 13 + surfaces->look 2 + surfaces->poster 1 edges become legal capability consumption"
+    },
+    "creator_export_publish_declaration_2026_11_17": {
+      "measured_by": "boundary walk of export(9 files)+publish(21 files) clusters; consumer census export 5 groups/7 files, publish 4 groups/8 files",
+      "decision": "DECLARED both as capability_layers: export boundary = color/core/engine/shared only; publish boundary = canvas/core/shared only. Both were explicitly_not_declared on 2026-11-11 — superseded after the department consolidated into declared canvas/tools/surfaces."
+    },
+    "presentation_declaration_2026_11_17": {
+      "measured_by": "resolved-import census: 9 consumer groups / 15 consumer files; boundary walk clean (domain/contracts/utils/i18n only)",
+      "decision": "DECLARED capability_layer. The two intra-presentation edges (homeFeedComposition->homeDiscoveryViewModel, homeDiscoveryViewModel->discoveryGallery) are designed-direction layering (composition -> view model -> gallery data), not defects."
+    },
+    "misplaced_rows_remeasure_2026_11_18": {
+      "measured_by": ".flagship/scripts/shared-in-the-wrong-place.mjs frontend/src --min-features 4 (.flagship/metrics/misplaced-wave118{,b}.json)",
+      "moved": "components/discovery/unifiedDiscoveryStyles.ts -> src/presentation/unifiedDiscoveryStyles.ts (git mv). 15 import specifiers + 1 controlBoxContract registry path rewritten; internal theme imports re-based one level. Queue 7 -> 6.",
+      "deferred_with_reasons": {
+        "components/orders/orderCapabilities": "wave63b: 737-line module mixes capability rules with i18n display derivation; needs split not move",
+        "components/profile/ShopRail + components/profile/boardItems": "profile-surface fragmentation: consumers are components/{myprofile,userprofile,profile} + hooks/userprofile + screens — sibling surfaces of ONE product noun (profile), same class as the deferred discover/discovery ownership question. Moving boardItems to presentation would falsify its declared domain (feed/discovery); utils violates no-product-noun; no profile capability exists. The defect is the directory trichotomy, not the file location.",
+        "components/commerce/detail": "prior record: 3 stray edges into components/profile + components/offers must be re-owned before declaration/move",
+        "components/discover/PinterestMasonryGrid": "imports components/discovery/DiscoveryCollectionRailCard (discover->discovery inverted edge) — resolve that edge first per wave-38 rule; 51KB component, consumers browse/discovery/visualsearch/screens",
+        "components/chat/GroupMediaSourceSheet": "group-domain sheet consumed by groupchat/groupchatinfo/hooks/groupchat* — same fragmentation class as profile rows (group noun split across chat/groupchat/groupchatinfo/groupmembers). Ionicons runtime import already reduced to import type this wave."
+      },
+      "queue_remaining": 6,
+      "verification": "tsc --noEmit exit 0; vitest discovery suites 82/82 + controlBox/gridColumns/listPrefetch 30/30; shared-in-the-wrong-place re-run 6 candidates"
+    }
+  },
+  "explicitly_not_declared": [
+    "creator/studio, creator/poster, — surfaces and tools of the creator department, not shared infrastructure, even though each is imported across several groups (measured 8, 11, 7, 6, 5, 5 consumer groups at the decision; re-measured 2026-11-11 (wave 23) at 7, 11, 6, 5, 4, 5 — the department got smaller in this instrument because the record-side modules that made three of those directories look shared now sit in creator/core/projectStore/composition). (creator/tools re-declared as capability 2026-11-17 wave 74 — see capability_layers) (creator/surfaces + creator/tools re-declared as capabilities 2026-11-17 waves 73-74) (surfaces/tools/export/publish re-declared as capabilities 2026-11-17 waves 73-74; studio+poster remain features — they own private shells and compose the declared layers)",
+    "components/* feature directories (coown, chat, orders, discover, auction, look, groupchat, live, listing, checkout, closet, product, profile, commerce, poster, discovery): they own product nouns. Their fan-in goes to review_queue.",
+    "hooks/<feature> subdirectories: 42 of them, named after features.",
+    "screens/: 181 screen files. Screens are consumers, not a layer others import; the instrument reports 2 consumer groups against it, which is consistent with that.",
+    "creator/core/camera — measured 2026-11-12 (wave 25) at 2 consumer feature groups and 15 consumer files, with 1 file in the directory. It is below this file's 4-groups / 6-files shared-layer threshold and the candidate instrument labels it low_fan_in, so it gets no entry of its own: it is a grammar directory inside the declared capability layer creator/core, whose consumers are exactly the two camera features that use the lens vocabulary. Declaring it would be a claim the measurement does not support, and it would also imply it is a feature, which children_are_features: false already denies. The same reasoning covers creator/core/audio (2 groups / 2 files), creator/core/personalization (2 / 2) and creator/core/cutout (3 / 8). The same reasoning covers creator/core/drawing — measured 2026-11-15 (wave 38) at 3 consumer feature groups (creator/studio layer renderers, /cutoutSheet, render test) and 5 consumer files outside its own directory, below the 4-groups / 6-files threshold. It exists because the stroke vocabulary the canvas, the cutout sheet and the drawing tool draw with had no owner and three features were each reaching into another feature for it; declaring it as a layer of its own would be a claim the measurement does not support. (creator/surfaces + creator/tools re-declared as capabilities 2026-11-17 waves 73-74) (surfaces/tools/export/publish re-declared as capabilities 2026-11-17 waves 73-74; studio+poster remain features — they own private shells and compose the declared layers)"
+  ],
+  "what_this_file_does_not_claim": [
+    "It does not claim these directories are correctly organised inside. It says what they are allowed to be imported by, which is the precondition for measuring whether that rule is followed.",
+    "It does not claim a boundary violation is a defect by itself: a feature importing another feature's public surface is normal. The finding the queue measures is import into internals.",
+    "It does not carry the reference-app comparison. That argument is in docs/audits/2026-11-10-full-reference-parity/09-module-architecture.md; this file is the boundary the next measurement uses."
+  ],
+  "last_updated_utc": "2026-11-18T00:03:07.225Z"
+}

@@ -10,12 +10,30 @@ import { CategoryEvidence } from '../commerce';
 import { CommerceDetailSection } from '../commerce/detail';
 import { CommerceSpecTable } from '../commerce/detail/CommerceSpecTable';
 import { resolveEvidenceGroups } from '../../platform/commerce/categoryEvidence';
-import { Space, FontFamily, Control, Radius, Stroke } from '../../theme/designTokens';
+import { Space, FontFamily, Control, Radius } from '../../theme/designTokens';
 import { TypographyV2, MAX_FONT_SCALE } from '../../theme/typography.v2';
 import type { ItemDetailConditionMeta } from '../../hooks/itemDetail/itemDetailDerived';
 import { projectItemSpecifics } from './itemSpecifics';
-import { withAlpha } from '../poster/shared/colorUtils';
+import { withAlpha } from '../../utils/color';
 import { SELLER_SUSTAINABILITY_TAGS } from '../../../../packages/contracts/sustainabilityTags';
+import { useAppTranslation } from '../../i18n/useAppTranslation';
+import { getI18nLocale } from '../../i18n/i18n';
+
+/**
+ * Seller-declared sustainability tag ids → their
+ * `detail.itemDetails.sustainabilityTags.*` catalogue keys. The contract
+ * package carries English labels only; the PDP renders the maintained
+ * listing catalogue so the line translates with the rest of the surface.
+ * An id missing here renders nothing — the same contract the previous
+ * label lookup enforced.
+ */
+const SUSTAINABILITY_TAG_KEYS: Record<string, string> = {
+  'pre-loved': 'preLoved',
+  'vintage': 'vintage',
+  'sustainable-brand': 'sustainableBrand',
+  'upcycled': 'upcycled',
+  'plastic-free-packaging': 'plasticFreePackaging',
+};
 
 export interface ItemDetailItemDetailsProps {
   /** The resolved listing. */
@@ -44,6 +62,7 @@ export function ItemDetailItemDetails({
   onOpenViewer,
 }: ItemDetailItemDetailsProps) {
   const { colors } = useAppTheme();
+  const { t } = useAppTranslation('listing');
 
   // Real rendered overflow (F13): collapse is by LINES (numberOfLines=3),
   // so expansion must be offered by lines too — a short description with
@@ -57,8 +76,21 @@ export function ItemDetailItemDetails({
     ? measuredDescLines > DESCRIPTION_COLLAPSED_LINES
     : (item.description?.length ?? 0) > 120;
 
+  // Seller-declared sustainability tags as a comma-separated metadata
+  // line — plain text, not pills: pills are reserved for interactive
+  // chips and these tags are inert facts. The contract id list stays the
+  // source of truth for which tags exist; the maintained catalogue owns
+  // their words.
+  const sustainabilityLabels = (item.sustainabilityTags ?? [])
+    .map((tag) => {
+      if (!SELLER_SUSTAINABILITY_TAGS.some((entry) => entry.id === tag)) return null;
+      const suffix = SUSTAINABILITY_TAG_KEYS[tag];
+      return suffix ? t(`detail.itemDetails.sustainabilityTags.${suffix}`) : null;
+    })
+    .filter((label): label is string => label != null);
+
   return (
-    <CommerceDetailSection label="Item details" divider variant="editorial">
+    <CommerceDetailSection label={t('detail.itemDetails.sectionLabel')} divider variant="editorial">
       {/* ── Condition evidence ──
           Condition is the primary judgment fact on a second-hand
           listing. Render the grade plus what the grade means inline —
@@ -71,7 +103,9 @@ export function ItemDetailItemDetails({
       {item.condition ? (
         <View
           style={styles.conditionEvidence}
-          accessibilityLabel={`Condition: ${item.condition}${conditionMeta ? `. ${conditionMeta.definition}` : ''}`}
+          accessibilityLabel={conditionMeta
+            ? t('detail.itemDetails.conditionA11yDefinition', { condition: item.condition, definition: conditionMeta.definition })
+            : t('detail.itemDetails.conditionA11y', { condition: item.condition })}
         >
           <View style={styles.conditionEvidenceHeader}>
             <View style={[styles.conditionDot, { backgroundColor: conditionMeta?.color ?? colors.textMuted }]} />
@@ -94,7 +128,7 @@ export function ItemDetailItemDetails({
                 // evidence, so the viewer opens at the start of the set.
                 onOpenViewer(0);
               }}
-              accessibilityLabel="View all item photos"
+              accessibilityLabel={t('detail.itemDetails.viewAllPhotosA11y')}
               accessibilityRole="button"
             >
               {/* Both glyphs sit inside a labelled control — decorative keeps
@@ -103,7 +137,7 @@ export function ItemDetailItemDetails({
                   (IconSize.compact), matching the leading glyph's weight. */}
               <AppIcon name="images-outline" size={Control.iconCompact} color="brand" decorative />
               <Text style={[styles.conditionEvidenceJumpText, { color: colors.brand }]} maxFontSizeMultiplier={MAX_FONT_SCALE.utility}>
-                View all photos
+                {t('detail.itemDetails.viewAllPhotos')}
               </Text>
               <AppIcon name="chevron-forward" size={IconSize.compact} color="brand" decorative />
             </AnimatedPressable>
@@ -136,7 +170,7 @@ export function ItemDetailItemDetails({
                 setDescriptionExpanded((prev) => !prev);
               }
             }}
-            accessibilityLabel={descriptionExpanded ? 'Show less' : 'Read more'}
+            accessibilityLabel={descriptionExpanded ? t('detail.itemDetails.showLess') : t('detail.itemDetails.readMore')}
             accessibilityRole="button"
             accessibilityState={{ expanded: descriptionExpanded }}
             disabled={descriptionExpanded || !descriptionOverflows}
@@ -168,33 +202,29 @@ export function ItemDetailItemDetails({
               style={styles.quietTextTarget}
               scaleValue={0.98}
               hapticFeedback="light"
-              accessibilityLabel={descriptionExpanded ? 'Show less' : 'Read more'}
+              accessibilityLabel={descriptionExpanded ? t('detail.itemDetails.showLess') : t('detail.itemDetails.readMore')}
               accessibilityRole="button"
               accessibilityState={{ expanded: descriptionExpanded }}
             >
               <Text style={[styles.descriptionToggle, { color: colors.textSecondary }]} maxFontSizeMultiplier={MAX_FONT_SCALE.utility}>
-                {descriptionExpanded ? 'Show less' : 'Read more'}
+                {descriptionExpanded ? t('detail.itemDetails.showLess') : t('detail.itemDetails.readMore')}
               </Text>
             </AnimatedPressable>
           )}
         </View>
       ) : null}
 
-      {item.sustainabilityTags?.length ? (
-        <View accessibilityLabel="Seller-declared sustainability information" style={styles.sustainabilityBlock}>
+      {sustainabilityLabels.length > 0 ? (
+        <View
+          accessibilityLabel={t('detail.itemDetails.sustainabilityA11y', { tags: sustainabilityLabels.join(', ') })}
+          style={styles.sustainabilityBlock}
+        >
           <Text style={[styles.sustainabilityHeading, { color: colors.textSecondary }]} maxFontSizeMultiplier={MAX_FONT_SCALE.utility}>
-            Seller-declared · not verified
+            {t('detail.itemDetails.sellerDeclaredUnverified')}
           </Text>
-          <View style={styles.sustainabilityTags}>
-            {item.sustainabilityTags.map((tag) => {
-              const label = SELLER_SUSTAINABILITY_TAGS.find((entry) => entry.id === tag)?.label;
-              return label ? (
-                <View key={tag} style={[styles.sustainabilityTag, { borderColor: colors.borderSubtle }]}>
-                  <Text style={[styles.sustainabilityTagText, { color: colors.textPrimary }]} maxFontSizeMultiplier={MAX_FONT_SCALE.content}>{label}</Text>
-                </View>
-              ) : null;
-            })}
-          </View>
+          <Text style={[styles.sustainabilityTagsText, { color: colors.textSecondary }]} maxFontSizeMultiplier={MAX_FONT_SCALE.content}>
+            {sustainabilityLabels.join(', ')}
+          </Text>
         </View>
       ) : null}
 
@@ -312,7 +342,9 @@ export function ItemDetailItemDetails({
 
       {item.createdAt ? (
         <Text style={[styles.postedDate, { color: colors.textMuted }]} numberOfLines={1} maxFontSizeMultiplier={MAX_FONT_SCALE.utility}>
-          Posted {new Date(item.createdAt).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' })}
+          {t('detail.itemDetails.postedOn', {
+            date: new Date(item.createdAt).toLocaleDateString(getI18nLocale(), { day: 'numeric', month: 'short', year: 'numeric' }),
+          })}
         </Text>
       ) : null}
     </CommerceDetailSection>
@@ -380,12 +412,10 @@ const styles = StyleSheet.create({
   },
   sustainabilityBlock: { gap: Space.xs, paddingVertical: Space.sm },
   sustainabilityHeading: { fontSize: TypographyV2.meta.size, fontFamily: FontFamily.semibold },
-  sustainabilityTags: { flexDirection: 'row', flexWrap: 'wrap', gap: Space.xs },
-  // Attribute-chip grammar: outlined pill (Depop `item_pill_text_rounded`),
-  // 1pt stroke, uniform Space padding — the same pill radius the tag and
-  // avatar roles publish.
-  sustainabilityTag: { borderWidth: Stroke.standard, borderRadius: Radius.full, paddingHorizontal: Space.sm, paddingVertical: Space.xs },
-  sustainabilityTagText: { fontSize: TypographyV2.meta.size, fontFamily: FontFamily.medium },
+  // Comma-separated metadata line — plain text at the meta role, matching
+  // the other seller-declared facts in this block. No pill chrome: these
+  // tags are inert facts, not interactive chips.
+  sustainabilityTagsText: { fontSize: TypographyV2.meta.size, fontFamily: FontFamily.regular },
   // Gradient fade overlay at the bottom of collapsed description text.
   // Visual signal that there's more content below — replaces the bare
   // text link that buyers often miss.

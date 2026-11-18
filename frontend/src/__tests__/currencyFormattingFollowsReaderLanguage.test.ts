@@ -20,6 +20,7 @@ import { alertBasisExplanation, alertBasisNote, alertDeleteCopy, alertDenominati
 import { formatContractRatePercent, formatFeeTableAmount, formatTableRatePercent, UNPUBLISHED_FEE } from '../components/coown/assetFeeDisclosure';
 import { formatWalletBalance } from '../components/wallet/walletViewModels';
 import { setI18nLocale } from '../i18n/i18n';
+import { formatCoOwnQuoteGbp } from '../utils/currency';
 
 describe('1ZE amounts group the way the reader reads them', () => {
   it('groups an auction amount under English conventions', () => {
@@ -76,6 +77,13 @@ describe('1ZE amounts group the way the reader reads them', () => {
 describe('currency formatting stays with the currency', () => {
   it('a USD amount is still written the way USD is written', () => {
     expect(formatUsd(1234.5)).toBe('$1,234.50');
+  });
+
+  it('shows the extra precision of Co-Own quotes without turning a nonzero fee into zero', () => {
+    expect(formatCoOwnQuoteGbp(1.0099)).toBe('£1.0099');
+    expect(formatCoOwnQuoteGbp(0.0001)).toBe('£0.0001');
+    expect(formatCoOwnQuoteGbp(1.02)).toBe('£1.02');
+    expect(formatCoOwnQuoteGbp(0)).toBe('£0.00');
   });
 });
 
@@ -355,7 +363,7 @@ describe('a chart says the same numbers it draws', () => {
     // A change is a rate, not a quote: it keeps its own decimals, its own marker, and a word for
     // direction. The summary is the money module's rate string with the unit said out loud, because the
     // sentence already names direction in words and a symbol read aloud is heard as a sign.
-    expect(candleChart).toContain('ratePercentSpoken(formatRatePercent(changePct / 100, 1))');
+    expect(candleChart).toContain('speakFormattedPercent(formatRatePercent(ratio, 1)');
     expect(candleChart).not.toMatch(/changePct\.toFixed\(/);
   });
 
@@ -1208,7 +1216,7 @@ describe('the wallet writes its own unit the way the reader reads numbers', () =
     const confirm = readSurface('../screens/TradeConfirmScreen.tsx');
     expect(confirm).toContain('formatCoOwnIze(maxReserved1ze, 3)');
     expect(confirm).toContain('formatRatePercent(feeRate as number, FEE_RATE_PERCENT_DIGITS)');
-    expect(confirm).toContain('totalLabel={formatCoOwnGbp(netValue)}');
+    expect(confirm).toContain('totalLabel={formatCoOwnQuoteGbp(netValue)}');
     expect(confirm).not.toContain(stripTrailingZeros);
     expect(confirm).not.toMatch(/toLocaleString\(['"]en-GB['"]/);
     expect(confirm).not.toMatch(/toLocaleString\(readerLocale\(\), \{ minimumFractionDigits/);

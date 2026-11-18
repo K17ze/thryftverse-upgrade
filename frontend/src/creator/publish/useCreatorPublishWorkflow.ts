@@ -8,7 +8,7 @@ import {
 import { useReducedMotion } from '../../hooks/useReducedMotion';
 import { useAppTheme } from '../../theme/ThemeContext';
 import { useToast } from '../../context/ToastContext';
-import { useCreator } from '../studio/CreatorContext';
+import { useCreator } from '../core/session/CreatorContext';
 import { useHaptic } from '../../hooks/useHaptic';
 import { useMotionConfig } from '../../hooks/useMotionConfig';
 
@@ -296,7 +296,13 @@ export function useCreatorPublishWorkflow({ visible, onClose }: CreatorPublishSh
         await saveWorkingDocumentToServer(workingDoc, serverDocMetaRef);
       } catch (err) {
         if (err instanceof CreatorDocumentConflictError) {
-          setPublishState({ tag: 'conflict', reason: 'document_conflict', message: err.message });
+          // The service falls back to this literal when the server sent
+          // no `error` field — that fallback is ours, so it goes through
+          // i18n; a real server message passes through verbatim.
+          const conflictMessage = err.message === 'Document was edited elsewhere'
+            ? t('publish.conflictFallback')
+            : err.message;
+          setPublishState({ tag: 'conflict', reason: 'document_conflict', message: conflictMessage });
           publishGuardRef.current.fail();
           return;
         }
@@ -441,9 +447,10 @@ export function useCreatorPublishWorkflow({ visible, onClose }: CreatorPublishSh
         schedAttemptId,
         setPublishState,
         serverDocMetaRef,
+        t: (key: string) => t(key),
       });
     }
-  }, [document, reduceMotion, spring, uploadManager, currentUser, haptic, showToast, vetoMessage, progressWidth, updateMetadataLive, resolvedTheme]);
+  }, [document, reduceMotion, spring, uploadManager, currentUser, haptic, showToast, vetoMessage, progressWidth, updateMetadataLive, resolvedTheme, t]);
 
   const handleRetry = useCallback(() => {
     haptic.medium();

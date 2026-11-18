@@ -20,6 +20,7 @@
  */
 import { projectTimeline } from '../core/playback';
 import type { CreatorDocument } from '../core/projectStore/composition';
+import { namespaceT } from '../../i18n/i18n';
 
 /**
  * The per-clip ceiling an export may render. The app's own input grammar
@@ -168,18 +169,21 @@ export function isExportRefusal(error: unknown): error is ExportRefusal {
  * about the composition; none is "something went wrong".
  */
 export function exportabilityBlockCopy(block: ExportabilityBlock): string {
+  // Resolved at call time — a module-level translator would freeze the
+  // language at import (see namespaceT's contract in i18n/i18n.ts).
+  const t = namespaceT('creator');
   switch (block.reason) {
     case 'no_pages':
-      return 'There is nothing to export yet.';
+      return t('export.exportability.noPages');
     case 'page_not_found':
-      return 'This frame is no longer part of the composition.';
+      return t('export.exportability.pageNotFound');
     case 'no_media':
-      return 'There is no clip to export as a video.';
+      return t('export.exportability.noMedia');
     case 'duration_too_short':
-      return 'This clip is too short to export.';
+      return t('export.exportability.durationTooShort');
     case 'duration_too_long': {
       const limitS = Math.round((block.limitMs ?? MAX_EXPORT_CLIP_DURATION_MS) / 1000);
-      return `Clips can be at most ${limitS} seconds — trim this clip to export it.`;
+      return t('export.exportability.durationTooLong', { seconds: limitS });
     }
   }
 }

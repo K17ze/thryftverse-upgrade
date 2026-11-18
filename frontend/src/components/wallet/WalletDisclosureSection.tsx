@@ -26,7 +26,7 @@ export function WalletDisclosureSection({ balance, currencyCode }: WalletDisclos
   return (
     <View style={styles.disclosureSection}>
       <View style={styles.infoHeader}>
-        <AppIcon name="shieldCheck" size="sm" color="brand" decorative />
+        <AppIcon name="protection" variant="filled" size="sm" color="brand" decorative />
         <Text style={[styles.infoTitle, { color: colors.textPrimary }]} maxFontSizeMultiplier={MAX_FONT_SCALE.content}>
           {balance.safeguarded
             ? balance.safeguardingPartner

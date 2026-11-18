@@ -1,8 +1,20 @@
+/**
+ * Authored text coordinates in the document.
+ *
+ * What belongs here: a legacy layer keeps rendering at the size it was made for,
+ * a document only opts into explicit typography when it is edited, and bold,
+ * italic, spacing and line height survive validation as the fields they are.
+ *
+ * What used to be here and moved: the case that holds the creator font rail, the
+ * preset it writes and the resolver the canvas and exporter run to one face. That
+ * is a claim about the catalogue the text feature authors, so it lives in
+ * src/__tests__/textFaceParityContract.test.ts, beside the rest of that contract.
+ * Keeping it here meant the record layer importing `tools/text/FontRegistry` and
+ * `tools/text/textStylePresets` — an edge pointing the wrong way.
+ */
 import { describe, expect, it } from 'vitest';
 import { authorTextTypography, resolveTextTypography } from '../../../../modules/thryft-media-export/src/textTypography';
 import { addLayerToPage, createEmptyDocument, updateLayerInPage, CreatorDocumentSchema, type CreatorLayer } from './composition';
-import { CURATED_FONTS } from '../../tools/text/FontRegistry';
-import { TEXT_STYLE_PRESETS } from '../../tools/text/textStylePresets';
 
 const textLayer = (): Extract<CreatorLayer, { type: 'text' }> => ({ id: 'text', type: 'text', x: 0.5, y: 0.5,
   width: 0.8, height: 0.2, scale: 1, rotation: 0, zIndex: 1, locked: false, hidden: false, opacity: 1,
@@ -37,13 +49,4 @@ describe('authored text coordinates', () => {
     expect(typography).toMatchObject({ fontId: 'Inter_700Bold_Italic', fontSize: 44, letterSpacing: 3, lineHeight: 1.6 });
   });
 
-  it('uses the same selected face in the chooser, inline editor and canvas/export resolver', () => {
-    for (const font of CURATED_FONTS) {
-      const preset = TEXT_STYLE_PRESETS.find(p => p.id === font.id)!;
-      const resolved = resolveTextTypography(authorTextTypography({ textStyle: font.id }), 360);
-      expect(font.family).toBe(resolved.fontId);
-      expect(preset.fontFamily).toBe(resolved.fontId);
-      expect(font.lineHeightMultiplier).toBe(resolved.lineHeight);
-    }
-  });
 });

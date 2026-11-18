@@ -12,28 +12,25 @@
 // pages/layers with inconsistent timing semantics.
 // ───────────────────────────────────────────────────────────────────────────
 
-import type { CreatorDocument, CreatorLayer } from '../../core/projectStore/composition';
-import type { SpeedCurve } from '../speedcurves/SpeedCurveTypes';
-import { resolveTransitionDurationMs } from '../transitions/engine/transitionGraph';
+import type { CreatorDocument, CreatorLayer, SpeedCurve } from '../../core/projectStore/composition';
+import { resolveTransitionDurationMs } from '../../../../modules/thryft-media-export/src/transitionGraph';
 
 export interface TimeRange {
   startMs: number;
   endMs: number;
 }
 
-/**
- * A single control point on a timeline-native speed curve. Unlike the
- * richer {@link SpeedCurve} model (which uses normalized 0..1 positions),
- * a {@link SpeedCurvePoint} anchors speed to an absolute source-media time
- * in milliseconds. This is the canonical representation used by the
- * timeline operations and the {@link SpeedCurveEvaluator}.
- */
-export interface SpeedCurvePoint {
-  /** Source-media time in milliseconds. */
-  timeMs: number;
-  /** Playback speed multiplier at this point (0.25 to 4.0). */
-  speed: number;
-}
+// A speed curve on the timeline is the document's own record — `SpeedCurve`,
+// control points anchored to normalized 0..1 clip positions — and the maths that
+// turns it into a duration is `averageSpeed` / `sampleSpeedAtPosition` in
+// `modules/thryft-media-export/src/speedCurve.ts`. Until 2026-11-11 this file
+// also declared a `SpeedCurvePoint` anchored to absolute source-media
+// milliseconds. Nothing ever used it: every operation that needed a curve read
+// the payload's record, and the projector is what converts normalized positions
+// into media time. A second, unused unit for the same object is how two
+// definitions start disagreeing, so it is gone; there is no
+// `SpeedCurveEvaluator` either — that name lived only in these comments, which
+// is how a model outlives its implementation.
 
 /**
  * The set of transition styles supported by the timeline operations and the
@@ -128,6 +125,33 @@ export interface OverlayLayer {
   color?: string;
 }
 
+/**
+ * An analyzed beat grid bound to one media source (GAP-EDT-07, wave 33).
+ *
+ * NOT document state: the beat grid is derived edit-time analysis produced
+ * by `creator/core/audio` (`useBeatGrid` over the document's derived audio
+ * source), never authored and never persisted — same standing as waveform
+ * lane data, and for the same reason (the analysis is a function of the
+ * media, and the media is the source of truth). Nothing in a document can
+ * disagree with it, because nothing stores it.
+ *
+ * The `sourceUri` binding is what keeps snapping truthful: markers are
+ * instants in THAT source's time, so only clips whose `sourceUri` matches
+ * may snap to them — the same same-source rule the neighbour-boundary snap
+ * already enforces. Timeline-space snapping (a music layer's beats moving
+ * video trims) needs the layer's `startOffsetMs` mapped into OverlayLayer
+ * semantics first; that is a separate contract act, not this type.
+ */
+export interface PosterBeatMarkers {
+  /** The analyzed audio source these instants belong to. */
+  sourceUri: string;
+  /** Length of the analyzed window (ms) — normalizes instants for drawing. */
+  durationMs: number;
+  /** Beat instants in source time (ms, ascending). Empty when the analysis
+   *  declined to produce a grid — presence here means presence of a grid. */
+  markersMs: readonly number[];
+}
+
 export interface TimelineState {
   clips: PosterClip[];
   overlays: OverlayLayer[];
@@ -161,18 +185,9 @@ export function computeTotalDuration(clips: PosterClip[]): number {
   return clips.reduce((sum, c) => sum + c.durationMs, 0);
 }
 
-/**
- * Formats a millisecond offset as `m:ss.t` (tenths). Used for timecode
- * readouts in the timeline toolbar and playhead label.
- */
-export function formatTimecode(ms: number): string {
-  const totalSeconds = ms / 1000;
-  const seconds = Math.floor(totalSeconds);
-  const tenths = Math.floor((totalSeconds - seconds) * 10);
-  const minutes = Math.floor(seconds / 60);
-  const secs = seconds % 60;
-  return `${minutes}:${String(secs).padStart(2, '0')}.${tenths}`;
-}
+// formatTimecode moved to creator/core/playback/timecode.ts: the a11y label builder in the
+// capability layer speaks the same time to a screen reader, and a capability file may not import
+// a feature to describe a duration.
 
 // ── Canonical sequence schema (Zero-Gap audit §1) ───────────────────
 // The PosterSequence is the authoritative temporal schema that replaces

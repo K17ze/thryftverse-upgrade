@@ -7,9 +7,10 @@ import React from 'react';
 import { View, Text, type StyleProp, type ViewStyle } from 'react-native';
 import Reanimated, { type SharedValue, type AnimatedStyle } from 'react-native-reanimated';
 import type { ThemeColors } from '../../../theme/ThemeContext';
-import { PressScale } from '../../shared/CreatorAnimations';
+import { AnimatedPressable } from '../../../components/AnimatedPressable';
 import type { CreatorBackground } from '../../core/projectStore/composition';
-import { TYPE_CHIPS, type BgType } from './backgroundSheetShared';
+import { useAppTranslation } from '../../../i18n/useAppTranslation';
+import { typeChips, type BgType } from './backgroundSheetShared';
 import type { createStyles } from './backgroundSheetStyles';
 
 interface BackgroundTypeTabsProps {
@@ -32,13 +33,15 @@ export function BackgroundTypeTabs({
   typeUnderlineWSV,
   typeUnderlineStyle,
   onTypeSelect }: BackgroundTypeTabsProps) {
+  const { t } = useAppTranslation('creator');
+  const chips = typeChips((key) => t(key as never));
   return (
     /* Type tabs — text-only with spring-animated underline */
     <View style={styles.typeTabRow}>
-      {TYPE_CHIPS.map((chip) => {
+      {chips.map((chip) => {
         const isActive = activeType === chip.id;
         return (
-          <PressScale
+          <AnimatedPressable
             key={chip.id}
             onPress={() => onTypeSelect(chip.id)}
             onLayout={(e) => {
@@ -51,8 +54,10 @@ export function BackgroundTypeTabs({
               }
             }}
             style={styles.typeTab}
-            accessibilityLabel={`${chip.label} background type${isActive ? ', selected' : ''}`}
-            accessibilityHint="Switches the background type"
+            accessibilityLabel={isActive
+              ? t('look.background.typeTabSelectedA11y', { label: chip.label })
+              : t('look.background.typeTabA11y', { label: chip.label })}
+            accessibilityHint={t('look.background.typeTabHint')}
             accessibilityRole="button"
             accessibilityState={{ selected: isActive }}
           >
@@ -64,7 +69,7 @@ export function BackgroundTypeTabs({
             >
               {chip.label}
             </Text>
-          </PressScale>
+          </AnimatedPressable>
         );
       })}
       {/* Spring-animated underline indicator (brand color, 2pt) */}

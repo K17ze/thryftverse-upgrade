@@ -5,13 +5,312 @@
     "commit": "3f585da1f84b569a101a5dbd3664cd024724f1a6",
     "date": "2026-10-29"
   },
+  "registerIntegrity": {
+    "purpose": "Holds the evidence the register cites but this repository does not contain, so a reader is never misled by a dangling reference and a checker can prove the difference.",
+    "rule": "assessmentReports, nativeEntrypoints, browserEntrypoints, canonicalContracts, backendHandlers and backendRoutes name only files present in the working tree. Anything the register has ever cited but cannot present lives here, with the proof.",
+    "headCommit": "3e6da4b755f2c9469397d10f10daea75653511e2",
+    "checkedAt": "2026-11-10",
+    "recheckCommand": "node scripts/verify-product-capabilities.mjs",
+    "absenceMethod": "git log --all --diff-filter=A --name-only -- <path> (empty output means the path was never added on any ref) plus a working-tree existence check",
+    "citedReportsAbsentFromRepository": [
+      {
+        "file": "docs/audits/2026-10-29-feature-parity/implementation/FOLLOWUP-2026-11-01.md",
+        "presentInWorktree": false,
+        "everAddedAtAnyCommit": false,
+        "commitsTouchingPath": 0,
+        "verifiedBy": "git log --all --diff-filter=A --name-only -- \"docs/audits/2026-10-29-feature-parity/implementation/FOLLOWUP-2026-11-01.md\"",
+        "verifiedAt": "2026-11-10",
+        "headCommit": "3e6da4b755f2c9469397d10f10daea75653511e2",
+        "citedBy": [
+          "QA-01"
+        ],
+        "citations": 1,
+        "status": "absent_from_worktree_and_never_added_at_any_commit"
+      },
+      {
+        "file": "docs/audits/2026-10-29-feature-parity/implementation/INTEGRATION-STATUS.md",
+        "presentInWorktree": false,
+        "everAddedAtAnyCommit": false,
+        "commitsTouchingPath": 0,
+        "verifiedBy": "git log --all --diff-filter=A --name-only -- \"docs/audits/2026-10-29-feature-parity/implementation/INTEGRATION-STATUS.md\"",
+        "verifiedAt": "2026-11-10",
+        "headCommit": "3e6da4b755f2c9469397d10f10daea75653511e2",
+        "citedBy": [
+          "SEARCH-01"
+        ],
+        "citations": 1,
+        "status": "absent_from_worktree_and_never_added_at_any_commit"
+      },
+      {
+        "file": "docs/audits/2026-10-29-feature-parity/implementation/checkout.md",
+        "presentInWorktree": false,
+        "everAddedAtAnyCommit": false,
+        "commitsTouchingPath": 0,
+        "verifiedBy": "git log --all --diff-filter=A --name-only -- \"docs/audits/2026-10-29-feature-parity/implementation/checkout.md\"",
+        "verifiedAt": "2026-11-10",
+        "headCommit": "3e6da4b755f2c9469397d10f10daea75653511e2",
+        "citedBy": [
+          "CHECKOUT-01"
+        ],
+        "citations": 1,
+        "status": "absent_from_worktree_and_never_added_at_any_commit"
+      },
+      {
+        "file": "docs/audits/2026-10-29-feature-parity/implementation/coown-read-contracts.md",
+        "presentInWorktree": false,
+        "everAddedAtAnyCommit": false,
+        "commitsTouchingPath": 0,
+        "verifiedBy": "git log --all --diff-filter=A --name-only -- \"docs/audits/2026-10-29-feature-parity/implementation/coown-read-contracts.md\"",
+        "verifiedAt": "2026-11-10",
+        "headCommit": "3e6da4b755f2c9469397d10f10daea75653511e2",
+        "citedBy": [
+          "QA-02"
+        ],
+        "citations": 1,
+        "status": "absent_from_worktree_and_never_added_at_any_commit"
+      },
+      {
+        "file": "docs/audits/2026-10-29-feature-parity/implementation/coown.md",
+        "presentInWorktree": false,
+        "everAddedAtAnyCommit": false,
+        "commitsTouchingPath": 0,
+        "verifiedBy": "git log --all --diff-filter=A --name-only -- \"docs/audits/2026-10-29-feature-parity/implementation/coown.md\"",
+        "verifiedAt": "2026-11-10",
+        "headCommit": "3e6da4b755f2c9469397d10f10daea75653511e2",
+        "citedBy": [
+          "AUCTION-01",
+          "CO-01",
+          "CO-02",
+          "CO-03",
+          "CO-04",
+          "CO-05",
+          "CO-06",
+          "CO-07",
+          "CO-08",
+          "CO-09",
+          "CO-10",
+          "CO-11",
+          "CO-12",
+          "CO-13",
+          "CO-14",
+          "CO-15",
+          "CO-16",
+          "CO-17",
+          "CO-18",
+          "CO-19",
+          "CO-20",
+          "CO-21",
+          "CO-22"
+        ],
+        "citations": 23,
+        "status": "absent_from_worktree_and_never_added_at_any_commit"
+      },
+      {
+        "file": "docs/audits/2026-10-29-feature-parity/implementation/creator-agent.md",
+        "presentInWorktree": false,
+        "everAddedAtAnyCommit": false,
+        "commitsTouchingPath": 0,
+        "verifiedBy": "git log --all --diff-filter=A --name-only -- \"docs/audits/2026-10-29-feature-parity/implementation/creator-agent.md\"",
+        "verifiedAt": "2026-11-10",
+        "headCommit": "3e6da4b755f2c9469397d10f10daea75653511e2",
+        "citedBy": [
+          "AGENT-01",
+          "AGENT-02",
+          "AGENT-03",
+          "AGENT-04",
+          "CRE-01",
+          "CRE-02",
+          "CRE-03",
+          "CRE-04",
+          "CRE-05",
+          "CRE-06",
+          "CRE-07",
+          "LIVE-01",
+          "LIVE-02",
+          "SELL-02",
+          "UPLOAD-01"
+        ],
+        "citations": 15,
+        "status": "absent_from_worktree_and_never_added_at_any_commit"
+      },
+      {
+        "file": "docs/audits/2026-10-29-feature-parity/implementation/native-account-ownership.md",
+        "presentInWorktree": false,
+        "everAddedAtAnyCommit": false,
+        "commitsTouchingPath": 0,
+        "verifiedBy": "git log --all --diff-filter=A --name-only -- \"docs/audits/2026-10-29-feature-parity/implementation/native-account-ownership.md\"",
+        "verifiedAt": "2026-11-10",
+        "headCommit": "3e6da4b755f2c9469397d10f10daea75653511e2",
+        "citedBy": [
+          "QA-01"
+        ],
+        "citations": 1,
+        "status": "absent_from_worktree_and_never_added_at_any_commit"
+      },
+      {
+        "file": "docs/audits/2026-10-29-feature-parity/implementation/native-mode-boundary.md",
+        "presentInWorktree": false,
+        "everAddedAtAnyCommit": false,
+        "commitsTouchingPath": 0,
+        "verifiedBy": "git log --all --diff-filter=A --name-only -- \"docs/audits/2026-10-29-feature-parity/implementation/native-mode-boundary.md\"",
+        "verifiedAt": "2026-11-10",
+        "headCommit": "3e6da4b755f2c9469397d10f10daea75653511e2",
+        "citedBy": [
+          "MODE-01",
+          "QA-01"
+        ],
+        "citations": 2,
+        "status": "absent_from_worktree_and_never_added_at_any_commit"
+      },
+      {
+        "file": "docs/audits/2026-10-29-feature-parity/implementation/native-offline-ownership.md",
+        "presentInWorktree": false,
+        "everAddedAtAnyCommit": false,
+        "commitsTouchingPath": 0,
+        "verifiedBy": "git log --all --diff-filter=A --name-only -- \"docs/audits/2026-10-29-feature-parity/implementation/native-offline-ownership.md\"",
+        "verifiedAt": "2026-11-10",
+        "headCommit": "3e6da4b755f2c9469397d10f10daea75653511e2",
+        "citedBy": [
+          "QA-01"
+        ],
+        "citations": 1,
+        "status": "absent_from_worktree_and_never_added_at_any_commit"
+      },
+      {
+        "file": "docs/audits/2026-10-29-feature-parity/implementation/native-settings-ownership.md",
+        "presentInWorktree": false,
+        "everAddedAtAnyCommit": false,
+        "commitsTouchingPath": 0,
+        "verifiedBy": "git log --all --diff-filter=A --name-only -- \"docs/audits/2026-10-29-feature-parity/implementation/native-settings-ownership.md\"",
+        "verifiedAt": "2026-11-10",
+        "headCommit": "3e6da4b755f2c9469397d10f10daea75653511e2",
+        "citedBy": [
+          "QA-01"
+        ],
+        "citations": 1,
+        "status": "absent_from_worktree_and_never_added_at_any_commit"
+      },
+      {
+        "file": "docs/audits/2026-10-29-feature-parity/implementation/native-web-state-parity.md",
+        "presentInWorktree": false,
+        "everAddedAtAnyCommit": false,
+        "commitsTouchingPath": 0,
+        "verifiedBy": "git log --all --diff-filter=A --name-only -- \"docs/audits/2026-10-29-feature-parity/implementation/native-web-state-parity.md\"",
+        "verifiedAt": "2026-11-10",
+        "headCommit": "3e6da4b755f2c9469397d10f10daea75653511e2",
+        "citedBy": [
+          "COLL-01",
+          "COLL-02",
+          "MOOD-01",
+          "MOOD-02",
+          "PAY-05",
+          "SELL-01"
+        ],
+        "citations": 6,
+        "status": "absent_from_worktree_and_never_added_at_any_commit"
+      },
+      {
+        "file": "docs/audits/2026-10-29-feature-parity/implementation/web-core.md",
+        "presentInWorktree": false,
+        "everAddedAtAnyCommit": false,
+        "commitsTouchingPath": 0,
+        "verifiedBy": "git log --all --diff-filter=A --name-only -- \"docs/audits/2026-10-29-feature-parity/implementation/web-core.md\"",
+        "verifiedAt": "2026-11-10",
+        "headCommit": "3e6da4b755f2c9469397d10f10daea75653511e2",
+        "citedBy": [
+          "CHAT-01",
+          "CHAT-02",
+          "CHAT-03",
+          "NOTIFY-01",
+          "PAY-01",
+          "PAY-02",
+          "PAY-03",
+          "PAY-04",
+          "PAY-05",
+          "PAY-06",
+          "SEC-01",
+          "SEC-02",
+          "SEC-03",
+          "SUP-01",
+          "SUP-02",
+          "SUP-03",
+          "SUP-04",
+          "SUP-05",
+          "SUP-06",
+          "SUP-07",
+          "SUP-08"
+        ],
+        "citations": 21,
+        "status": "absent_from_worktree_and_never_added_at_any_commit"
+      },
+      {
+        "file": "docs/audits/2026-10-29-feature-parity/implementation/web-final.md",
+        "presentInWorktree": false,
+        "everAddedAtAnyCommit": false,
+        "commitsTouchingPath": 0,
+        "verifiedBy": "git log --all --diff-filter=A --name-only -- \"docs/audits/2026-10-29-feature-parity/implementation/web-final.md\"",
+        "verifiedAt": "2026-11-10",
+        "headCommit": "3e6da4b755f2c9469397d10f10daea75653511e2",
+        "citedBy": [
+          "CRE-02"
+        ],
+        "citations": 1,
+        "status": "absent_from_worktree_and_never_added_at_any_commit"
+      },
+      {
+        "file": "docs/audits/2026-10-29-feature-parity/implementation/web-session-boundary.md",
+        "presentInWorktree": false,
+        "everAddedAtAnyCommit": false,
+        "commitsTouchingPath": 0,
+        "verifiedBy": "git log --all --diff-filter=A --name-only -- \"docs/audits/2026-10-29-feature-parity/implementation/web-session-boundary.md\"",
+        "verifiedAt": "2026-11-10",
+        "headCommit": "3e6da4b755f2c9469397d10f10daea75653511e2",
+        "citedBy": [
+          "QA-01"
+        ],
+        "citations": 1,
+        "status": "absent_from_worktree_and_never_added_at_any_commit"
+      },
+      {
+        "file": "docs/audits/2026-10-29-feature-parity/implementation/web-timeline.md",
+        "presentInWorktree": false,
+        "everAddedAtAnyCommit": false,
+        "commitsTouchingPath": 0,
+        "verifiedBy": "git log --all --diff-filter=A --name-only -- \"docs/audits/2026-10-29-feature-parity/implementation/web-timeline.md\"",
+        "verifiedAt": "2026-11-10",
+        "headCommit": "3e6da4b755f2c9469397d10f10daea75653511e2",
+        "citedBy": [
+          "CRE-03"
+        ],
+        "citations": 1,
+        "status": "absent_from_worktree_and_never_added_at_any_commit"
+      }
+    ],
+    "removedClaims": [
+      {
+        "capability": "QA-01",
+        "field": "browserEntrypoints",
+        "file": "web/scripts/_ux-parity-probe.mjs",
+        "action": "removed_from_register",
+        "reason": "The register named this file as a browserEntrypoints anchor; it is not in the working tree and has never been added at any commit reachable from any ref. The claim is removed rather than left dangling.",
+        "presentInWorktree": false,
+        "everAddedAtAnyCommit": false,
+        "commitsTouchingPath": 0,
+        "verifiedBy": "git log --all --diff-filter=A --name-only -- \"web/scripts/_ux-parity-probe.mjs\"",
+        "verifiedAt": "2026-11-10",
+        "headCommit": "3e6da4b755f2c9469397d10f10daea75653511e2"
+      }
+    ],
+    "note": "Recording an absent report does not evaluate the capability it described. A capability labelled report_cited_but_absent may be fully working; the register simply cannot cite the report that claimed it."
+  },
   "assessmentSemantics": {
     "reported_implemented": "A dated implementation report and linked semantic test command exist; this does not imply production runtime/provider availability.",
     "reported_partial": "A report records an intentionally incomplete or limited implementation.",
     "platform_scoped": "A client/runtime limitation is explicitly documented.",
     "audit_corrected": "A follow-up report corrects the audit claim and records actual behavior.",
     "documented": "Mode/deployment semantics are described, but this is not runtime proof.",
-    "audit_snapshot_unverified": "No current implementation report plus semantic verification is indexed for this finding."
+    "audit_snapshot_unverified": "No current implementation report plus semantic verification is indexed for this finding.",
+    "report_cited_but_absent": "The implementation report this register cites is not in the working tree and has never been added at any commit reachable from any ref; the ledger in registerIntegrity names it and the capabilities that cited it. The linked semantic test commands still resolve to real scripts and real test files. This label describes a gap in the register’s evidence chain — it is not a claim that the capability is absent, incomplete, or working."
   },
   "checks": {
     "capability-governance": {
@@ -183,8 +482,7 @@
       "title": "Production selects data mode differently",
       "assessment": "documented",
       "assessmentReports": [
-        "docs/product/README.md",
-        "docs/audits/2026-10-29-feature-parity/implementation/native-mode-boundary.md"
+        "docs/product/README.md"
       ],
       "nativeEntrypoints": [
         {
@@ -299,10 +597,8 @@
       "domain": "Co-own",
       "priority": "P1",
       "title": "Mobile issuance loses the newly created asset ID",
-      "assessment": "reported_implemented",
-      "assessmentReports": [
-        "docs/audits/2026-10-29-feature-parity/implementation/coown.md"
-      ],
+      "assessment": "report_cited_but_absent",
+      "assessmentReports": [],
       "nativeEntrypoints": [
         {
           "file": "frontend/src/services/marketApi.ts",
@@ -369,10 +665,8 @@
       "domain": "Co-own",
       "priority": "P1",
       "title": "Issuance has no authoritative retry/replay flow",
-      "assessment": "reported_implemented",
-      "assessmentReports": [
-        "docs/audits/2026-10-29-feature-parity/implementation/coown.md"
-      ],
+      "assessment": "report_cited_but_absent",
+      "assessmentReports": [],
       "nativeEntrypoints": [
         {
           "file": "frontend/src/screens/CreateSyndicateScreen.tsx",
@@ -419,10 +713,8 @@
       "domain": "Co-own",
       "priority": "P1",
       "title": "Mobile cannot resume recourse signing after leaving issuance",
-      "assessment": "reported_implemented",
-      "assessmentReports": [
-        "docs/audits/2026-10-29-feature-parity/implementation/coown.md"
-      ],
+      "assessment": "report_cited_but_absent",
+      "assessmentReports": [],
       "nativeEntrypoints": [
         {
           "file": "frontend/src/screens/CreateSyndicateScreen.tsx",
@@ -471,10 +763,8 @@
       "domain": "Co-own",
       "priority": "P2",
       "title": "Mobile issuance omits much of the trust dossier",
-      "assessment": "reported_implemented",
-      "assessmentReports": [
-        "docs/audits/2026-10-29-feature-parity/implementation/coown.md"
-      ],
+      "assessment": "report_cited_but_absent",
+      "assessmentReports": [],
       "nativeEntrypoints": [
         {
           "file": "frontend/src/screens/CreateSyndicateScreen.tsx",
@@ -521,10 +811,8 @@
       "domain": "Co-own",
       "priority": "P3",
       "title": "Mobile duplicates limits instead of reading co-own policy",
-      "assessment": "reported_implemented",
-      "assessmentReports": [
-        "docs/audits/2026-10-29-feature-parity/implementation/coown.md"
-      ],
+      "assessment": "report_cited_but_absent",
+      "assessmentReports": [],
       "nativeEntrypoints": [
         {
           "file": "frontend/src/screens/CreateSyndicateScreen.tsx",
@@ -575,10 +863,8 @@
       "domain": "Co-own",
       "priority": "P2",
       "title": "Default limit-order duration differs",
-      "assessment": "reported_implemented",
-      "assessmentReports": [
-        "docs/audits/2026-10-29-feature-parity/implementation/coown.md"
-      ],
+      "assessment": "report_cited_but_absent",
+      "assessmentReports": [],
       "nativeEntrypoints": [
         {
           "file": "frontend/src/screens/TradeScreen.tsx",
@@ -627,10 +913,8 @@
       "domain": "Co-own",
       "priority": "P2",
       "title": "Web market screener is deeper than mobile leaderboard",
-      "assessment": "reported_implemented",
-      "assessmentReports": [
-        "docs/audits/2026-10-29-feature-parity/implementation/coown.md"
-      ],
+      "assessment": "report_cited_but_absent",
+      "assessmentReports": [],
       "nativeEntrypoints": [
         {
           "file": "frontend/src/screens/AssetLeaderboardScreen.tsx",
@@ -679,10 +963,8 @@
       "domain": "Co-own",
       "priority": "P2",
       "title": "Leaderboard rankings use different incomplete universes",
-      "assessment": "reported_implemented",
-      "assessmentReports": [
-        "docs/audits/2026-10-29-feature-parity/implementation/coown.md"
-      ],
+      "assessment": "report_cited_but_absent",
+      "assessmentReports": [],
       "nativeEntrypoints": [
         {
           "file": "frontend/src/screens/AssetLeaderboardScreen.tsx",
@@ -735,10 +1017,8 @@
       "domain": "Co-own",
       "priority": "P2",
       "title": "Portfolio analysis differs in both directions",
-      "assessment": "reported_implemented",
-      "assessmentReports": [
-        "docs/audits/2026-10-29-feature-parity/implementation/coown.md"
-      ],
+      "assessment": "report_cited_but_absent",
+      "assessmentReports": [],
       "nativeEntrypoints": [
         {
           "file": "frontend/src/components/portfolio/PortfolioInsightsTab.tsx",
@@ -778,10 +1058,8 @@
       "domain": "Co-own",
       "priority": "P3",
       "title": "Only mobile marks the viewer's own order-book levels",
-      "assessment": "reported_implemented",
-      "assessmentReports": [
-        "docs/audits/2026-10-29-feature-parity/implementation/coown.md"
-      ],
+      "assessment": "report_cited_but_absent",
+      "assessmentReports": [],
       "nativeEntrypoints": [
         {
           "file": "frontend/src/components/coown/CoOwnOrderBook.tsx",
@@ -821,10 +1099,8 @@
       "domain": "Co-own",
       "priority": "P2",
       "title": "Mobile pool directory pagination — surface retired",
-      "assessment": "audit_corrected",
-      "assessmentReports": [
-        "docs/audits/2026-10-29-feature-parity/implementation/coown.md"
-      ],
+      "assessment": "report_cited_but_absent",
+      "assessmentReports": [],
       "nativeEntrypoints": [
         {
           "file": "frontend/src/services/marketApi.ts",
@@ -865,10 +1141,8 @@
       "domain": "Co-own",
       "priority": "P2",
       "title": "Web drops distribution-history continuation",
-      "assessment": "reported_implemented",
-      "assessmentReports": [
-        "docs/audits/2026-10-29-feature-parity/implementation/coown.md"
-      ],
+      "assessment": "report_cited_but_absent",
+      "assessmentReports": [],
       "nativeEntrypoints": [
         {
           "file": "frontend/src/screens/DistributionHistoryScreen.tsx",
@@ -910,10 +1184,8 @@
       "domain": "Co-own",
       "priority": "P2",
       "title": "Mobile drops anonymous distribution aggregates",
-      "assessment": "reported_implemented",
-      "assessmentReports": [
-        "docs/audits/2026-10-29-feature-parity/implementation/coown.md"
-      ],
+      "assessment": "report_cited_but_absent",
+      "assessmentReports": [],
       "nativeEntrypoints": [
         {
           "file": "frontend/src/services/marketApi.ts",
@@ -957,10 +1229,8 @@
       "domain": "Co-own",
       "priority": "P2",
       "title": "Recurring orders have backend CRUD but no consumer UI",
-      "assessment": "reported_implemented",
-      "assessmentReports": [
-        "docs/audits/2026-10-29-feature-parity/implementation/coown.md"
-      ],
+      "assessment": "report_cited_but_absent",
+      "assessmentReports": [],
       "nativeEntrypoints": [],
       "browserEntrypoints": [],
       "canonicalContracts": [],
@@ -998,10 +1268,8 @@
       "domain": "Co-own",
       "priority": "P1",
       "title": "Recurring orders are stored but never executed by repository code",
-      "assessment": "reported_implemented",
-      "assessmentReports": [
-        "docs/audits/2026-10-29-feature-parity/implementation/coown.md"
-      ],
+      "assessment": "report_cited_but_absent",
+      "assessmentReports": [],
       "nativeEntrypoints": [],
       "browserEntrypoints": [],
       "canonicalContracts": [],
@@ -1035,10 +1303,8 @@
       "domain": "Co-own",
       "priority": "P2",
       "title": "Annual co-own statement has no mobile or web entry point",
-      "assessment": "reported_implemented",
-      "assessmentReports": [
-        "docs/audits/2026-10-29-feature-parity/implementation/coown.md"
-      ],
+      "assessment": "report_cited_but_absent",
+      "assessmentReports": [],
       "nativeEntrypoints": [],
       "browserEntrypoints": [],
       "canonicalContracts": [],
@@ -1070,10 +1336,8 @@
       "domain": "Co-own",
       "priority": "P1",
       "title": "Statement queries a table absent from the migration schema",
-      "assessment": "reported_implemented",
-      "assessmentReports": [
-        "docs/audits/2026-10-29-feature-parity/implementation/coown.md"
-      ],
+      "assessment": "report_cited_but_absent",
+      "assessmentReports": [],
       "nativeEntrypoints": [],
       "browserEntrypoints": [],
       "canonicalContracts": [],
@@ -1106,10 +1370,8 @@
       "domain": "Co-own",
       "priority": "P2",
       "title": "Statement excludes the final day of its declared year",
-      "assessment": "reported_implemented",
-      "assessmentReports": [
-        "docs/audits/2026-10-29-feature-parity/implementation/coown.md"
-      ],
+      "assessment": "report_cited_but_absent",
+      "assessmentReports": [],
       "nativeEntrypoints": [],
       "browserEntrypoints": [],
       "canonicalContracts": [],
@@ -1141,10 +1403,8 @@
       "domain": "Co-own",
       "priority": "P2",
       "title": "Statement labels net purchases/sales as realised P&L",
-      "assessment": "reported_implemented",
-      "assessmentReports": [
-        "docs/audits/2026-10-29-feature-parity/implementation/coown.md"
-      ],
+      "assessment": "report_cited_but_absent",
+      "assessmentReports": [],
       "nativeEntrypoints": [
         {
           "file": "frontend/src/services/coOwnPortfolio.ts",
@@ -1181,10 +1441,8 @@
       "domain": "Co-own",
       "priority": "P3",
       "title": "Fixture pools debit GBP while live pools escrow 1ZE",
-      "assessment": "reported_implemented",
-      "assessmentReports": [
-        "docs/audits/2026-10-29-feature-parity/implementation/coown.md"
-      ],
+      "assessment": "report_cited_but_absent",
+      "assessmentReports": [],
       "nativeEntrypoints": [],
       "browserEntrypoints": [
         {
@@ -1223,10 +1481,8 @@
       "domain": "Wallet and checkout",
       "priority": "P1",
       "title": "Web cannot add a new tokenised payment card",
-      "assessment": "reported_implemented",
-      "assessmentReports": [
-        "docs/audits/2026-10-29-feature-parity/implementation/web-core.md"
-      ],
+      "assessment": "report_cited_but_absent",
+      "assessmentReports": [],
       "nativeEntrypoints": [
         {
           "file": "frontend/src/services/paymentSheetFlow.ts",
@@ -1276,10 +1532,8 @@
       "domain": "Wallet and checkout",
       "priority": "P1",
       "title": "Web cannot complete native card-authentication handoffs",
-      "assessment": "reported_implemented",
-      "assessmentReports": [
-        "docs/audits/2026-10-29-feature-parity/implementation/web-core.md"
-      ],
+      "assessment": "report_cited_but_absent",
+      "assessmentReports": [],
       "nativeEntrypoints": [
         {
           "file": "frontend/src/services/paymentSheetFlow.ts",
@@ -1329,10 +1583,8 @@
       "domain": "Wallet and checkout",
       "priority": "P1",
       "title": "Web conversion loses unresolved attempt identity on remount",
-      "assessment": "reported_implemented",
-      "assessmentReports": [
-        "docs/audits/2026-10-29-feature-parity/implementation/web-core.md"
-      ],
+      "assessment": "report_cited_but_absent",
+      "assessmentReports": [],
       "nativeEntrypoints": [
         {
           "file": "frontend/src/services/convertSubmissionSession.ts",
@@ -1372,10 +1624,8 @@
       "domain": "Wallet and checkout",
       "priority": "P1",
       "title": "Web conversion status check does not identify the operation",
-      "assessment": "reported_implemented",
-      "assessmentReports": [
-        "docs/audits/2026-10-29-feature-parity/implementation/web-core.md"
-      ],
+      "assessment": "report_cited_but_absent",
+      "assessmentReports": [],
       "nativeEntrypoints": [
         {
           "file": "frontend/src/hooks/wallet/useConvertSubmission.ts",
@@ -1421,11 +1671,8 @@
       "domain": "Wallet and checkout",
       "priority": "P2",
       "title": "Recipient transfers are web-only",
-      "assessment": "reported_implemented",
-      "assessmentReports": [
-        "docs/audits/2026-10-29-feature-parity/implementation/web-core.md",
-        "docs/audits/2026-10-29-feature-parity/implementation/native-web-state-parity.md"
-      ],
+      "assessment": "report_cited_but_absent",
+      "assessmentReports": [],
       "nativeEntrypoints": [
         {
           "file": "frontend/src/screens/WalletSendScreen.tsx",
@@ -1525,10 +1772,8 @@
       "domain": "Wallet and checkout",
       "priority": "P2",
       "title": "Web top-up can reach a native-checkout dead end",
-      "assessment": "reported_implemented",
-      "assessmentReports": [
-        "docs/audits/2026-10-29-feature-parity/implementation/web-core.md"
-      ],
+      "assessment": "report_cited_but_absent",
+      "assessmentReports": [],
       "nativeEntrypoints": [
         {
           "file": "frontend/src/services/paymentSheetFlow.ts",
@@ -1572,10 +1817,8 @@
       "domain": "Creator",
       "priority": "P2",
       "title": "Web poster authoring supports a single frame",
-      "assessment": "reported_implemented",
-      "assessmentReports": [
-        "docs/audits/2026-10-29-feature-parity/implementation/creator-agent.md"
-      ],
+      "assessment": "report_cited_but_absent",
+      "assessmentReports": [],
       "nativeEntrypoints": [
         {
           "file": "frontend/src/creator/studio/context/usePosterFrames.ts",
@@ -1618,11 +1861,8 @@
       "domain": "Creator",
       "priority": "P2",
       "title": "Web composer lacks native layered creative tools",
-      "assessment": "reported_partial",
-      "assessmentReports": [
-        "docs/audits/2026-10-29-feature-parity/implementation/creator-agent.md",
-        "docs/audits/2026-10-29-feature-parity/implementation/web-final.md"
-      ],
+      "assessment": "report_cited_but_absent",
+      "assessmentReports": [],
       "nativeEntrypoints": [
         {
           "file": "frontend/src/creator/tools/text/TextEditorSheet.tsx",
@@ -1669,11 +1909,8 @@
       "domain": "Creator",
       "priority": "P2",
       "title": "Native video editing has no web composer equivalent",
-      "assessment": "reported_partial",
-      "assessmentReports": [
-        "docs/audits/2026-10-29-feature-parity/implementation/creator-agent.md",
-        "docs/audits/2026-10-29-feature-parity/implementation/web-timeline.md"
-      ],
+      "assessment": "report_cited_but_absent",
+      "assessmentReports": [],
       "nativeEntrypoints": [
         {
           "file": "frontend/src/creator/poster/keyframes/KeyframeEditor.tsx",
@@ -1726,10 +1963,8 @@
       "domain": "Creator",
       "priority": "P2",
       "title": "Drafts use separate native and web entity models",
-      "assessment": "reported_implemented",
-      "assessmentReports": [
-        "docs/audits/2026-10-29-feature-parity/implementation/creator-agent.md"
-      ],
+      "assessment": "report_cited_but_absent",
+      "assessmentReports": [],
       "nativeEntrypoints": [
         {
           "file": "frontend/src/services/creatorDocumentsApi.ts",
@@ -1785,10 +2020,8 @@
       "domain": "Creator",
       "priority": "P2",
       "title": "Scheduled creator publication is native-only",
-      "assessment": "reported_implemented",
-      "assessmentReports": [
-        "docs/audits/2026-10-29-feature-parity/implementation/creator-agent.md"
-      ],
+      "assessment": "report_cited_but_absent",
+      "assessmentReports": [],
       "nativeEntrypoints": [
         {
           "file": "frontend/src/creator/publish/useCreatorPublishWorkflow.ts",
@@ -1831,10 +2064,8 @@
       "domain": "Creator",
       "priority": "P3",
       "title": "Creator collaboration/presence is not a completed consumer feature",
-      "assessment": "reported_implemented",
-      "assessmentReports": [
-        "docs/audits/2026-10-29-feature-parity/implementation/creator-agent.md"
-      ],
+      "assessment": "report_cited_but_absent",
+      "assessmentReports": [],
       "nativeEntrypoints": [
         {
           "file": "frontend/src/services/creatorPublicationsApi.ts",
@@ -1870,10 +2101,8 @@
       "domain": "Creator",
       "priority": "P3",
       "title": "Content credentials exist below the user interface",
-      "assessment": "reported_implemented",
-      "assessmentReports": [
-        "docs/audits/2026-10-29-feature-parity/implementation/creator-agent.md"
-      ],
+      "assessment": "report_cited_but_absent",
+      "assessmentReports": [],
       "nativeEntrypoints": [
         {
           "file": "frontend/src/services/creatorPublicationsApi.ts",
@@ -1909,10 +2138,8 @@
       "domain": "Support and returns",
       "priority": "P2",
       "title": "Web help does not use the live knowledge search",
-      "assessment": "reported_implemented",
-      "assessmentReports": [
-        "docs/audits/2026-10-29-feature-parity/implementation/web-core.md"
-      ],
+      "assessment": "report_cited_but_absent",
+      "assessmentReports": [],
       "nativeEntrypoints": [
         {
           "file": "frontend/src/screens/HelpSupportScreen.tsx",
@@ -1954,10 +2181,8 @@
       "domain": "Support and returns",
       "priority": "P2",
       "title": "Web cannot resume the same support-conversation surface",
-      "assessment": "reported_implemented",
-      "assessmentReports": [
-        "docs/audits/2026-10-29-feature-parity/implementation/web-core.md"
-      ],
+      "assessment": "report_cited_but_absent",
+      "assessmentReports": [],
       "nativeEntrypoints": [
         {
           "file": "frontend/src/screens/HelpSupportScreen.tsx",
@@ -2003,10 +2228,8 @@
       "domain": "Support and returns",
       "priority": "P1",
       "title": "Web request-a-person sends text instead of a handoff command",
-      "assessment": "reported_implemented",
-      "assessmentReports": [
-        "docs/audits/2026-10-29-feature-parity/implementation/web-core.md"
-      ],
+      "assessment": "report_cited_but_absent",
+      "assessmentReports": [],
       "nativeEntrypoints": [
         {
           "file": "frontend/src/services/supportConversationApi.ts",
@@ -2050,10 +2273,8 @@
       "domain": "Support and returns",
       "priority": "P3",
       "title": "Support action approval has adapters but no completed client flow",
-      "assessment": "reported_implemented",
-      "assessmentReports": [
-        "docs/audits/2026-10-29-feature-parity/implementation/web-core.md"
-      ],
+      "assessment": "report_cited_but_absent",
+      "assessmentReports": [],
       "nativeEntrypoints": [
         {
           "file": "frontend/src/services/supportConversationApi.ts",
@@ -2098,10 +2319,8 @@
       "domain": "Support and returns",
       "priority": "P2",
       "title": "Dedicated returns inventory is mobile-only",
-      "assessment": "reported_implemented",
-      "assessmentReports": [
-        "docs/audits/2026-10-29-feature-parity/implementation/web-core.md"
-      ],
+      "assessment": "report_cited_but_absent",
+      "assessmentReports": [],
       "nativeEntrypoints": [
         {
           "file": "frontend/src/screens/MyReturnsScreen.tsx",
@@ -2143,10 +2362,8 @@
       "domain": "Support and returns",
       "priority": "P2",
       "title": "Web cannot remove an uploaded return-case attachment",
-      "assessment": "reported_implemented",
-      "assessmentReports": [
-        "docs/audits/2026-10-29-feature-parity/implementation/web-core.md"
-      ],
+      "assessment": "report_cited_but_absent",
+      "assessmentReports": [],
       "nativeEntrypoints": [
         {
           "file": "frontend/src/hooks/useReturnCaseActions.ts",
@@ -2186,10 +2403,8 @@
       "domain": "Support and returns",
       "priority": "P2",
       "title": "Seller evidence-request action is absent on web",
-      "assessment": "reported_implemented",
-      "assessmentReports": [
-        "docs/audits/2026-10-29-feature-parity/implementation/web-core.md"
-      ],
+      "assessment": "report_cited_but_absent",
+      "assessmentReports": [],
       "nativeEntrypoints": [
         {
           "file": "frontend/src/hooks/useReturnCaseActions.ts",
@@ -2229,10 +2444,8 @@
       "domain": "Support and returns",
       "priority": "P2",
       "title": "Buyer withdrawal of a return is absent on web",
-      "assessment": "reported_implemented",
-      "assessmentReports": [
-        "docs/audits/2026-10-29-feature-parity/implementation/web-core.md"
-      ],
+      "assessment": "report_cited_but_absent",
+      "assessmentReports": [],
       "nativeEntrypoints": [
         {
           "file": "frontend/src/hooks/useReturnCaseActions.ts",
@@ -2272,10 +2485,8 @@
       "domain": "Account and privacy",
       "priority": "P1",
       "title": "Account-compromise response and restoration are native-only",
-      "assessment": "reported_implemented",
-      "assessmentReports": [
-        "docs/audits/2026-10-29-feature-parity/implementation/web-core.md"
-      ],
+      "assessment": "report_cited_but_absent",
+      "assessmentReports": [],
       "nativeEntrypoints": [
         {
           "file": "frontend/src/screens/AccountSecurityScreen.tsx",
@@ -2317,10 +2528,8 @@
       "domain": "Account and privacy",
       "priority": "P1",
       "title": "OAuth-only users cannot complete web account deletion re-authentication",
-      "assessment": "reported_implemented",
-      "assessmentReports": [
-        "docs/audits/2026-10-29-feature-parity/implementation/web-core.md"
-      ],
+      "assessment": "report_cited_but_absent",
+      "assessmentReports": [],
       "nativeEntrypoints": [
         {
           "file": "frontend/src/screens/DeleteAccountScreen.tsx",
@@ -2358,10 +2567,8 @@
       "domain": "Account and privacy",
       "priority": "P2",
       "title": "Web export omits queued export/status/download recovery",
-      "assessment": "reported_implemented",
-      "assessmentReports": [
-        "docs/audits/2026-10-29-feature-parity/implementation/web-core.md"
-      ],
+      "assessment": "report_cited_but_absent",
+      "assessmentReports": [],
       "nativeEntrypoints": [
         {
           "file": "frontend/src/screens/DataExportScreen.tsx",
@@ -2399,10 +2606,8 @@
       "domain": "Messaging",
       "priority": "P2",
       "title": "Web drops server conversation pin state",
-      "assessment": "reported_implemented",
-      "assessmentReports": [
-        "docs/audits/2026-10-29-feature-parity/implementation/web-core.md"
-      ],
+      "assessment": "report_cited_but_absent",
+      "assessmentReports": [],
       "nativeEntrypoints": [
         {
           "file": "frontend/src/services/chatApi.ts",
@@ -2444,10 +2649,8 @@
       "domain": "Messaging",
       "priority": "P2",
       "title": "Per-conversation chat themes do not follow the user to web",
-      "assessment": "reported_implemented",
-      "assessmentReports": [
-        "docs/audits/2026-10-29-feature-parity/implementation/web-core.md"
-      ],
+      "assessment": "report_cited_but_absent",
+      "assessmentReports": [],
       "nativeEntrypoints": [
         {
           "file": "frontend/src/services/chatPreferencesApi.ts",
@@ -2487,10 +2690,8 @@
       "domain": "Messaging",
       "priority": "P1",
       "title": "Web pending/failed sends are not a durable outbox",
-      "assessment": "reported_implemented",
-      "assessmentReports": [
-        "docs/audits/2026-10-29-feature-parity/implementation/web-core.md"
-      ],
+      "assessment": "report_cited_but_absent",
+      "assessmentReports": [],
       "nativeEntrypoints": [
         {
           "file": "frontend/src/services/chatOutbox.ts",
@@ -2528,10 +2729,8 @@
       "domain": "Selling",
       "priority": "P2",
       "title": "Saved listing templates are web-only",
-      "assessment": "reported_implemented",
-      "assessmentReports": [
-        "docs/audits/2026-10-29-feature-parity/implementation/native-web-state-parity.md"
-      ],
+      "assessment": "report_cited_but_absent",
+      "assessmentReports": [],
       "nativeEntrypoints": [
         {
           "file": "frontend/src/components/sell/ListingTemplates.tsx",
@@ -2589,10 +2788,8 @@
       "domain": "Selling",
       "priority": "P2",
       "title": "Web enhancement cannot cancel a backend enhancement job",
-      "assessment": "reported_implemented",
-      "assessmentReports": [
-        "docs/audits/2026-10-29-feature-parity/implementation/creator-agent.md"
-      ],
+      "assessment": "report_cited_but_absent",
+      "assessmentReports": [],
       "nativeEntrypoints": [
         {
           "file": "frontend/src/screens/AIPhotoEnhancementScreen.tsx",
@@ -2640,10 +2837,8 @@
       "domain": "Collections and moodboards",
       "priority": "P2",
       "title": "Persisted collection reordering is web-only",
-      "assessment": "reported_implemented",
-      "assessmentReports": [
-        "docs/audits/2026-10-29-feature-parity/implementation/native-web-state-parity.md"
-      ],
+      "assessment": "report_cited_but_absent",
+      "assessmentReports": [],
       "nativeEntrypoints": [
         {
           "file": "frontend/src/services/collectionsApi.ts",
@@ -2691,10 +2886,8 @@
       "domain": "Collections and moodboards",
       "priority": "P2",
       "title": "Mobile collection detail uses resident feed rows instead of collection order",
-      "assessment": "reported_implemented",
-      "assessmentReports": [
-        "docs/audits/2026-10-29-feature-parity/implementation/native-web-state-parity.md"
-      ],
+      "assessment": "report_cited_but_absent",
+      "assessmentReports": [],
       "nativeEntrypoints": [
         {
           "file": "frontend/src/screens/CollectionDetailScreen.tsx",
@@ -2743,10 +2936,8 @@
       "domain": "Collections and moodboards",
       "priority": "P2",
       "title": "Web board creation lacks mobile creation-key recovery",
-      "assessment": "reported_implemented",
-      "assessmentReports": [
-        "docs/audits/2026-10-29-feature-parity/implementation/native-web-state-parity.md"
-      ],
+      "assessment": "report_cited_but_absent",
+      "assessmentReports": [],
       "nativeEntrypoints": [
         {
           "file": "frontend/src/components/moodboard/useMoodboardBoard.ts",
@@ -2793,10 +2984,8 @@
       "domain": "Collections and moodboards",
       "priority": "P2",
       "title": "Web board edits bypass native revisioned operation protocol",
-      "assessment": "reported_implemented",
-      "assessmentReports": [
-        "docs/audits/2026-10-29-feature-parity/implementation/native-web-state-parity.md"
-      ],
+      "assessment": "report_cited_but_absent",
+      "assessmentReports": [],
       "nativeEntrypoints": [
         {
           "file": "frontend/src/components/moodboard/useMoodboardBoard.ts",
@@ -2843,10 +3032,8 @@
       "domain": "Live shopping",
       "priority": "P2",
       "title": "Live chat pinning exists in backend/mobile but web keeps only demo pins",
-      "assessment": "reported_implemented",
-      "assessmentReports": [
-        "docs/audits/2026-10-29-feature-parity/implementation/creator-agent.md"
-      ],
+      "assessment": "report_cited_but_absent",
+      "assessmentReports": [],
       "nativeEntrypoints": [
         {
           "file": "frontend/src/services/liveShoppingApi.ts",
@@ -2895,10 +3082,8 @@
       "domain": "Live shopping",
       "priority": "P2",
       "title": "Web drops held-message moderation state when rendering live chat",
-      "assessment": "reported_implemented",
-      "assessmentReports": [
-        "docs/audits/2026-10-29-feature-parity/implementation/creator-agent.md"
-      ],
+      "assessment": "report_cited_but_absent",
+      "assessmentReports": [],
       "nativeEntrypoints": [
         {
           "file": "frontend/src/services/liveShoppingApi.ts",
@@ -3111,13 +3296,7 @@
       "title": "Existing parity probes measure layout rather than feature equivalence",
       "assessment": "reported_partial",
       "assessmentReports": [
-        "docs/product/README.md",
-        "docs/audits/2026-10-29-feature-parity/implementation/web-session-boundary.md",
-        "docs/audits/2026-10-29-feature-parity/implementation/native-mode-boundary.md",
-        "docs/audits/2026-10-29-feature-parity/implementation/native-account-ownership.md",
-        "docs/audits/2026-10-29-feature-parity/implementation/native-offline-ownership.md",
-        "docs/audits/2026-10-29-feature-parity/implementation/native-settings-ownership.md",
-        "docs/audits/2026-10-29-feature-parity/implementation/FOLLOWUP-2026-11-01.md"
+        "docs/product/README.md"
       ],
       "nativeEntrypoints": [
         {
@@ -3126,10 +3305,6 @@
         }
       ],
       "browserEntrypoints": [
-        {
-          "file": "web/scripts/_ux-parity-probe.mjs",
-          "relation": "audit_source_anchor"
-        },
         {
           "file": "web/src/lib/api/services/coown.test.ts",
           "relation": "audit_source_anchor"
@@ -3168,8 +3343,7 @@
       "title": "Client DTOs and capabilities are independently maintained",
       "assessment": "reported_partial",
       "assessmentReports": [
-        "docs/product/README.md",
-        "docs/audits/2026-10-29-feature-parity/implementation/coown-read-contracts.md"
+        "docs/product/README.md"
       ],
       "nativeEntrypoints": [
         {
@@ -3208,10 +3382,8 @@
       "domain": "Co-own",
       "priority": "P2",
       "title": "Web order-book prefill rounds away supported price precision",
-      "assessment": "reported_implemented",
-      "assessmentReports": [
-        "docs/audits/2026-10-29-feature-parity/implementation/coown.md"
-      ],
+      "assessment": "report_cited_but_absent",
+      "assessmentReports": [],
       "nativeEntrypoints": [
         {
           "file": "frontend/src/screens/TradeScreen.tsx",
@@ -3253,10 +3425,8 @@
       "domain": "Co-own",
       "priority": "P1",
       "title": "Mobile distribution totals relabel GBP as 1ZE without conversion",
-      "assessment": "reported_implemented",
-      "assessmentReports": [
-        "docs/audits/2026-10-29-feature-parity/implementation/coown.md"
-      ],
+      "assessment": "report_cited_but_absent",
+      "assessmentReports": [],
       "nativeEntrypoints": [
         {
           "file": "frontend/src/screens/DistributionHistoryScreen.tsx",
@@ -3300,10 +3470,8 @@
       "domain": "Agents",
       "priority": "P1",
       "title": "Web creates draft bots but cannot publish them for deployment",
-      "assessment": "reported_implemented",
-      "assessmentReports": [
-        "docs/audits/2026-10-29-feature-parity/implementation/creator-agent.md"
-      ],
+      "assessment": "report_cited_but_absent",
+      "assessmentReports": [],
       "nativeEntrypoints": [
         {
           "file": "frontend/src/hooks/botbuilder/useBotBuilderForm.ts",
@@ -3350,10 +3518,8 @@
       "domain": "Agents",
       "priority": "P2",
       "title": "Agent version history and rollback are native-only",
-      "assessment": "reported_implemented",
-      "assessmentReports": [
-        "docs/audits/2026-10-29-feature-parity/implementation/creator-agent.md"
-      ],
+      "assessment": "report_cited_but_absent",
+      "assessmentReports": [],
       "nativeEntrypoints": [
         {
           "file": "frontend/src/hooks/agents/useBotVersionPrefetch.ts",
@@ -3400,10 +3566,8 @@
       "domain": "Agents",
       "priority": "P2",
       "title": "Agent playground testing is native-only",
-      "assessment": "reported_implemented",
-      "assessmentReports": [
-        "docs/audits/2026-10-29-feature-parity/implementation/creator-agent.md"
-      ],
+      "assessment": "report_cited_but_absent",
+      "assessmentReports": [],
       "nativeEntrypoints": [
         {
           "file": "frontend/src/screens/BotDetailScreen.tsx",
@@ -3448,10 +3612,8 @@
       "domain": "Agents",
       "priority": "P2",
       "title": "Web run ledger lacks native trace inspection and cancellation",
-      "assessment": "reported_implemented",
-      "assessmentReports": [
-        "docs/audits/2026-10-29-feature-parity/implementation/creator-agent.md"
-      ],
+      "assessment": "report_cited_but_absent",
+      "assessmentReports": [],
       "nativeEntrypoints": [
         {
           "file": "frontend/src/screens/AgentLedgerScreen.tsx",
@@ -3496,10 +3658,8 @@
       "domain": "Discovery and search",
       "priority": "P3",
       "title": "Conversational-search starters use different sources",
-      "assessment": "reported_implemented",
-      "assessmentReports": [
-        "docs/audits/2026-10-29-feature-parity/implementation/INTEGRATION-STATUS.md"
-      ],
+      "assessment": "report_cited_but_absent",
+      "assessmentReports": [],
       "nativeEntrypoints": [
         {
           "file": "frontend/src/screens/ConversationalSearchScreen.tsx",
@@ -3548,10 +3708,8 @@
       "domain": "Notifications",
       "priority": "P2",
       "title": "Web has no background push-notification delivery rail",
-      "assessment": "reported_implemented",
-      "assessmentReports": [
-        "docs/audits/2026-10-29-feature-parity/implementation/web-core.md"
-      ],
+      "assessment": "report_cited_but_absent",
+      "assessmentReports": [],
       "nativeEntrypoints": [
         {
           "file": "frontend/src/services/notificationsApi.ts",
@@ -3605,10 +3763,8 @@
       "domain": "Media and uploads",
       "priority": "P2",
       "title": "Web uploads lack native resumable multipart recovery",
-      "assessment": "reported_implemented",
-      "assessmentReports": [
-        "docs/audits/2026-10-29-feature-parity/implementation/creator-agent.md"
-      ],
+      "assessment": "report_cited_but_absent",
+      "assessmentReports": [],
       "nativeEntrypoints": [
         {
           "file": "frontend/src/creator/core/upload/MultipartUploader.ts",
@@ -3657,10 +3813,8 @@
       "domain": "Wallet and checkout",
       "priority": "P2",
       "title": "Standalone combined-shipping presentation is not the live checkout contract",
-      "assessment": "audit_corrected",
-      "assessmentReports": [
-        "docs/audits/2026-10-29-feature-parity/implementation/checkout.md"
-      ],
+      "assessment": "report_cited_but_absent",
+      "assessmentReports": [],
       "nativeEntrypoints": [],
       "browserEntrypoints": [
         {
@@ -3701,10 +3855,8 @@
       "domain": "Auctions",
       "priority": "P3",
       "title": "Only mobile consumes server-projected bid terms",
-      "assessment": "reported_implemented",
-      "assessmentReports": [
-        "docs/audits/2026-10-29-feature-parity/implementation/coown.md"
-      ],
+      "assessment": "report_cited_but_absent",
+      "assessmentReports": [],
       "nativeEntrypoints": [
         {
           "file": "frontend/src/screens/AuctionDetailScreen.tsx",

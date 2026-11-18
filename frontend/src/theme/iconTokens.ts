@@ -125,11 +125,18 @@ export const ICON_COLOR_ROLES = Object.freeze(Object.keys(IconColorRoleMap) as I
  * the same primitive at two sizes, not two primitives).
  */
 export const IconSize = {
-  /** 12pt - Micro inline tags, subtle timestamps, tiny indicators */
+  /** 12pt - Micro inline tags, subtle timestamps, tiny indicators. Not a status
+   *  glyph size: see ICON_STATUS_MIN_SIZE. */
   micro: 12,
-  /** 14pt - Compact chip icons, table metadata, item counters */
+  /** 14pt - Compact chip icons, table metadata, item counters. Not a status glyph
+   *  size, and barely a size the references author at all: 43 of the 7 236 vector
+   *  drawables whose size this instrument could read — 7 294 vectors found across
+   *  eight extracted APKs — and one of 156 status nouns
+   *  (.flagship/scripts/reference-vector-weights.mjs, measured 2026-11-15). Their
+   *  small steps are 12, 16, 20 and 24; this rung is ours, not theirs. */
   xs: 14,
-  /** 16pt - Form helper icons, compact list badges, input prefixes */
+  /** 16pt - Form helper icons, compact list badges, input prefixes. Also the first
+   *  size a status glyph may be drawn at — see ICON_STATUS_MIN_SIZE. */
   sm: 16,
   /** 18pt - The glyph inside a compact control, and the affordance glyph on a
    *  detail row (chevron, disclosure, open). Named here so the row grammar has
@@ -156,6 +163,65 @@ export const IconSize = {
   /** 48pt - Feature banners, success celebration states */
   display: 48,
 } as const;
+
+/**
+ * The smallest size a status glyph may be drawn at: a mark whose whole meaning is a
+ * claim — verified, protected, covered — rather than a picture of a thing. The
+ * evidence is measured, in this product's units (points = dp):
+ *
+ *   - The eight reference apps, read out of their own compiled vector drawables
+ *     (.flagship/scripts/reference-vector-weights.mjs, 7 294 vector drawables found,
+ *     7 236 with a readable size, 156 status nouns, 2026-11-15): 21–24dp 77,
+ *     above 24dp 38, 16dp 25, 18–20dp 7,
+ *     12dp 4, 14dp 1, under 12dp 4. Status marks are not drawn small.
+ *   - This product's three authored glyph families agree to 0.02pt only from 16pt
+ *     upward; at 12pt they draw 1.00pt, 1.05pt and 1.25pt — a 25% spread.
+ *   - The house layer cannot honour its own 1.35pt floor below ~15.4pt, because its
+ *     2.1-unit ceiling binds first (components/common/HouseGlyphs.tsx). At 16pt it
+ *     draws 2.03 units = 8.45% of the box — and 8.33% of a glyph's own grid is the
+ *     most common weight the references stroke with where a weight is readable at all
+ *     (155 occurrences, and the most common among their status nouns). Whether they
+ *     draw trust marks filled or outlined is not settled by that instrument; see the
+ *     limit stated in components/common/HouseGlyphs.tsx.
+ *
+ * Enforced by AppIcon for the nouns HOUSE_STATUS_NOUNS names and for the status requests
+ * STATUS_REQUEST_NAMES names below: a claim is held to the floor whether the drawing is ours or
+ * borrowed. It is not a floor for
+ * metadata glyphs — micro and xs remain legitimate for timestamps, counters and
+ * chips, which is what the charter's 14–18pt band is about.
+ */
+export const ICON_STATUS_MIN_SIZE = IconSize.sm;
+
+/**
+ * Which requests carry a status claim, whether or not this product drew the glyph.
+ *
+ * `HOUSE_STATUS_NOUNS` (components/common/HouseGlyphs.tsx) names nouns this product *draws*.
+ * The house layer deliberately draws no universal idea — `__tests__/houseNounGlyphs.test.tsx`
+ * asserts it: forward, back, info, warning, alert, close, lock, check must not be drawn there,
+ * because "drawing any of them here would be the same mistake as borrowing them".
+ *
+ * That is right about drawing and it was wrong about the standard. Measured across 3 121 source
+ * files (.flagship/scripts/house-noun-gaps.mjs), 269 usages of state-bearing chrome — the offline
+ * cloud, the alert circle, the confirm check — are asked for as raw platform names, and AppIcon
+ * resolved `askedFor` only from a concept or a house noun, so `isStatusNoun` was false for every
+ * one of them by construction: the size floor could not reach a state claim it did not draw.
+ *
+ * This list names the *requests*. Their drawing stays with the shared family; the app's own legibility
+ * rule reaches them anyway. It is not a general metadata list: timestamps, counters and chips keep
+ * their micro and xs sizes.
+ */
+export const STATUS_REQUEST_NAMES: readonly string[] = Object.freeze([
+  'offline', 'cloud-offline', 'cloud-offline-outline',
+  'alert', 'alert-circle', 'alert-circle-outline', 'warning', 'warning-outline',
+  'info', 'information', 'information-outline',
+  'success', 'check', 'checkmark', 'checkmark-circle', 'checkmark-circle-outline',
+  'checkmark-done', 'checkmark-done-outline',
+] as const);
+
+/** Is this requested glyph name a status claim? Names only; a name built from a variable is not a claim this can read. */
+export function isStatusRequestName(value: unknown): boolean {
+  return typeof value === 'string' && (STATUS_REQUEST_NAMES as readonly string[]).includes(value);
+}
 
 export type IconSizeKey =
   | 'micro'
@@ -225,7 +291,12 @@ export const IconHitTarget = {
  */
 export const ICON_STROKE_UNIT = 2 / 24;
 
-/** Floor for `strokeFor`: below 1.25pt a stroke aliases rather than reads. */
+/** Floor for `strokeFor`: below 1.25pt a stroke aliases rather than reads.
+ *  Points — the same unit IconSize is stated in. The house layer states 1.35 for its
+ *  own geometry, and the two numbers are not the same claim: 1.25 keeps the borrowed
+ *  family from aliasing at small sizes, 1.35 is what the house knockout paths need.
+ *  The divergence stops mattering at 16pt and above, where both families land on
+ *  8.33% of the box; below it, see ICON_STATUS_MIN_SIZE. */
 export const ICON_STROKE_MIN = 1.25;
 
 /** Ceiling for `strokeFor`: above 4.5pt a 48pt glyph reads chunky, not bold. */
@@ -236,33 +307,37 @@ export const ICON_STROKE_MAX = 4.5;
  * 8.33% of nominal (Instagram's 2/24), clamped so hairline sizes do not vanish
  * and display sizes do not go chunky.
  *
- * This is the default read. `AppIcon.tsx` does not consume it yet — the
- * consumer migration is a separate change; until then the deprecated
- * `IconStroke` aliases below keep the old import surface compiling.
+ * Who actually draws by this rule, measured across the tree on 2026-11-13;
+ * `.flagship/scripts/glyph-family-grammar.cjs` reproduces the table.
+ *
+ *   - `AppGlyph.tsx` is the only consumer. Its one product caller is
+ *     `SettingsRow.tsx`, reached by 20 row call sites across four files.
+ *   - `creator/controls/glyphs/glyphShared.ts` paints a fixed 2.0 units, with
+ *     no floor and no ceiling, at 49 resolvable call sites.
+ *   - `components/common/HouseGlyphs.tsx` runs a private `houseStrokeFor`
+ *     with its own 1.35pt floor and 2.1-unit ceiling, 55 resolvable sites.
+ *   - `AppIcon.tsx` cannot consume a stroke rule at all: it renders the
+ *     Ionicons *font*, whose weight is baked into the outlines and is not a
+ *     prop anyone can set.
+ *
+ * All three authored families land on this 8.33% line from 16pt upward. Below
+ * 16pt they disagree — at 12pt they draw 1.00pt, 1.05pt and 1.25pt — and the
+ * house layer's own floor is unreachable there, because its ceiling binds first.
+ *
+ * That divergence is now answered the way the references answer it: by size, not by
+ * arguing about weights. In their own vector drawables, 8.33% of the box is the
+ * weight they stroke with (the most common weight among their status nouns, and
+ * 2.0 units on a 24 grid — the weight this rule already carries), and those status
+ * nouns are authored at 21–24dp and 16dp, with 12dp used 4 times and 14dp once out
+ * of 156. They do not pick a small-size stroke; they do not draw status marks small.
+ * ICON_STATUS_MIN_SIZE is that decision written into this layer, enforced in
+ * AppIcon. What the right stroke is *below* 16pt for glyphs that are not status
+ * marks remains a device question and stays open (AGENTS.md §29); nothing here
+ * claims it was answered on a screen.
  */
 export function strokeFor(size: number): number {
   return Math.min(ICON_STROKE_MAX, Math.max(ICON_STROKE_MIN, size * ICON_STROKE_UNIT));
 }
-
-/**
- * @deprecated Absolute stroke constants — use `strokeFor(size)`.
- *
- * These are kept only so existing imports keep compiling. They are now
- * *derived from* the optical function rather than being independent numbers:
- *
- *   hairline = strokeFor(12) = 1.25  (was 1.0 — the old value was 14.58% of a
- *                                     12pt glyph, 4× heavier than display)
- *   standard = strokeFor(21) = 1.75  (same value, now derived)
- *   bold     = strokeFor(27) = 2.25  (same value, now derived)
- *
- * A caller that has a size must pass it: the whole point is that one weight
- * cannot be right at 12pt and at 48pt.
- */
-export const IconStroke = {
-  hairline: strokeFor(12),
-  standard: strokeFor(21),
-  bold: strokeFor(27),
-} as const;
 
 // ============================================================================
 // OPTICAL CENTROID OFFSETS
@@ -345,7 +420,12 @@ export const SemanticIconMap = {
   scan: { outline: 'scan-outline', filled: 'scan', description: 'QR / Barcode scanner' },
 
   // Trust, Security & Verification
-  shieldCheck: { outline: 'checkmark-circle-outline', filled: 'checkmark-circle', description: 'Verified & protected' },
+  // 'shieldCheck' was removed from this registry (2026-11-09). It mapped to
+  // 'checkmark-circle[-outline]' — so every call site that asked for the trust mark by
+  // name got the identical picture `check` prints, on surfaces where the claim was
+  // "this purchase is covered", not "this field passed". The claim is drawn instead:
+  // HouseGlyphs.tsx `protection`. The generic `shield` entry below stays, because
+  // account security and privacy are a different noun from a covered purchase.
   lock: { outline: 'lock-closed-outline', filled: 'lock-closed', description: 'Encrypted / Secure' },
   lockOpen: { outline: 'lock-open-outline', filled: 'lock-open', description: 'Unlocked' },
   warning: { outline: 'warning-outline', filled: 'warning', description: 'Warning alert' },
@@ -467,7 +547,6 @@ export type SemanticIconName =
   | 'videocam'
   | 'layers'
   | 'scan'
-  | 'shieldCheck'
   | 'lock'
   | 'lockOpen'
   | 'verified'

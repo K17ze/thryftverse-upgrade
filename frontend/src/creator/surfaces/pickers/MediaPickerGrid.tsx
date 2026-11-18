@@ -8,14 +8,15 @@
  * Extracted from MediaPicker.tsx (pure move — no behavior change).
  */
 import React from 'react';
-import { ListPrefetch } from '../../../constants/listPrefetch';
+import {
+  ListPrefetch } from '../../../constants/listPrefetch';
 import {
   View,
   Text,
-  Pressable,
   ScrollView,
   ActivityIndicator,
-  type ImageStyle } from 'react-native';
+  type ImageStyle,
+} from 'react-native';
 import { Image } from 'expo-image';
 import {
   FlashList,
@@ -26,10 +27,12 @@ import {
   Control, HitSlop } from '../../../theme/designTokens';
 import {
   type ThemeColors } from '../../../theme/ThemeContext';
+import { useAppTranslation } from '../../../i18n/useAppTranslation';
 import { GRID_COLUMNS, createStyles } from './pickerShared';
 import { MediaPickerSkeleton } from './MediaPickerStates';
 import type { MediaAsset } from './mediaPickerTypes';
 import { IconSize } from '../../../theme/iconTokens';
+import { AnimatedPressable } from '../../../components/AnimatedPressable';
 
 export function MediaPickerGrid({
   isLoading,
@@ -71,6 +74,7 @@ export function MediaPickerGrid({
   colors: ThemeColors;
   styles: ReturnType<typeof createStyles>;
 }) {
+  const { t } = useAppTranslation('creator');
   if (isLoading) {
     return <MediaPickerSkeleton colors={colors} styles={styles} />;
   }
@@ -79,22 +83,22 @@ export function MediaPickerGrid({
     return (
       <View style={styles.mediaEmptyState}>
         <Text style={[styles.mediaEmptyTitle, { color: colors.textPrimary }]}>
-          Camera access needed
+          {t('stickers.media.cameraAccessTitle')}
         </Text>
         <Text style={[styles.mediaEmptySubtitle, { color: colors.textSecondary }]}>
-          Enable the camera to capture items directly.
+          {t('stickers.media.cameraAccessMessage')}
         </Text>
-        <Pressable
+        <AnimatedPressable
           onPress={onTakePhoto}
           
-          accessibilityLabel="Open camera"
-          accessibilityHint="Opens the camera to capture a new photo"
+          accessibilityLabel={t('stickers.media.openCameraA11y')}
+          accessibilityHint={t('stickers.media.cameraHint')}
           accessibilityRole="button"
         >
           <Text style={[styles.mediaEmptyLink, { color: colors.brand }]}>
-            Open camera
+            {t('stickers.media.openCamera')}
           </Text>
-        </Pressable>
+        </AnimatedPressable>
       </View>
     );
   }
@@ -103,19 +107,19 @@ export function MediaPickerGrid({
     <>
       {/* Limited-access banner (iOS 14+ / Android 14+) */}
       {isLimitedAccess && (
-        <Pressable
+        <AnimatedPressable
           style={[styles.limitedAccessBanner, { borderColor: colors.border }]}
           onPress={onManageLimitedAccess}
-          accessibilityLabel="Limited photo access — tap to select more photos"
-          accessibilityHint="Opens the photo-access picker"
+          accessibilityLabel={t('stickers.media.limitedAccessA11y')}
+          accessibilityHint={t('stickers.media.limitedAccessHint')}
           accessibilityRole="button"
         >
           <AppIcon name="image-outline" size={IconGrammar.metadata} color="textSecondary" opticalCenter={true} accessible={false} />
           <Text style={[styles.limitedAccessText, { color: colors.textSecondary }]}>
-            Limited access — tap to add more photos
+            {t('stickers.media.limitedAccessText')}
           </Text>
           <AppIcon concept="chevron-right" size="sm" color="textMuted" decorative />
-        </Pressable>
+        </AnimatedPressable>
       )}
 
       {/* Selection preview rail — ordered thumbnails with order badge + remove */}
@@ -145,16 +149,16 @@ export function MediaPickerGrid({
                       {index + 1}
                     </Text>
                   </View>
-                  <Pressable
+                  <AnimatedPressable
                     style={[styles.selectionPreviewRemove, { backgroundColor: colors.dangerSubtle }]}
                     onPress={() => onToggleSelect(asset)}
                     hitSlop={HitSlop.around(IconSize.micro)}
-                    accessibilityLabel={`Remove ${asset.mediaType} ${index + 1} from selection`}
-                    accessibilityHint="Deselects this item"
+                    accessibilityLabel={t('stickers.media.removeSelectionA11y', { type: asset.mediaType, index: index + 1 })}
+                    accessibilityHint={t('stickers.media.removeSelectionHint')}
                     accessibilityRole="button"
                   >
                     <AppIcon concept="close" size="micro" color="dangerText" decorative />
-                  </Pressable>
+                  </AnimatedPressable>
                 </View>
               );
             })}

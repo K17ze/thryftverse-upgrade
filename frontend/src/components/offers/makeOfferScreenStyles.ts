@@ -90,7 +90,7 @@ export const makeOfferScreenStyles = StyleSheet.create({
     letterSpacing: TypographyV2.label.letterSpacing,
     textTransform: 'uppercase',
     marginBottom: Space.md },
-  // The amount entry itself is the shared `PriceInput` (`components/price`) —
+  // The amount entry itself is the shared `PriceInput` (`components/ui`) —
   // its geometry lives with the component, not here.
   discountRow: {
     flexDirection: 'row',
@@ -403,21 +403,4 @@ export const makeOfferScreenStyles = StyleSheet.create({
     fontSize: TypographyV2.bodyStrong.size,
     fontFamily: TypographyV2.bodyStrong.fontFamily },
   reviewConfirmBtn: {
-    flex: 1 },
-  // ── Make-offer explainer (DEP-035/038) ──
-  // The stable info row between the item summary and the price entry. Its
-  // top hairline is the 1dp rule the reference sheet draws before its
-  // explainer `CardView` (marginVertical 16 → `marginTop: Space.md`); the
-  // declared floor is that CardView's 54dp minHeight (`Control.explainerRow`).
-  explainerCard: {
-    minHeight: Control.explainerRow,
-    marginTop: Space.md,
-    paddingVertical: Space.smPlus,
-    paddingHorizontal: Space.md,
-    borderRadius: Radius.md,
-    borderTopWidth: Stroke.hairline,
-    gap: Space.sm },
-  explainerLine: {
-    flexDirection: 'row',
-    alignItems: 'flex-start',
-    gap: Space.xsSm } });
+    flex: 1 } });

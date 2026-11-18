@@ -34,7 +34,7 @@ vi.mock('../shared/sheetChrome', async () => {
   const actual = await vi.importActual<typeof import('../shared/sheetChrome')>('../shared/sheetChrome');
   return { ...actual, useSheetContentWidth: () => 640 };
 });
-vi.mock('../look/layout/autoCompose', () => ({
+vi.mock('../canvas/layout/autoCompose', () => ({
   autoCompose: (...args: unknown[]) => {
     harness.autoCompose(...args);
     return {
@@ -43,26 +43,44 @@ vi.mock('../look/layout/autoCompose', () => ({
     };
   },
 }));
-vi.mock('../look/layout/LayoutPreviewRenderer', () => ({
+vi.mock('../canvas/layout/LayoutPreviewRenderer', () => ({
   LayoutPreviewRenderer: (props: Record<string, unknown>) => React.createElement('LayoutPreviewRenderer', props),
 }));
 vi.mock('../../components/common/AppIcon', () => ({
   AppIcon: (props: Record<string, unknown>) => React.createElement('AppIcon', props),
 }));
 import { InstantCutSheet } from './InstantCutSheet';
+import { AccessibilityPreferencesProvider } from '../../context/AccessibilityPreferencesContext';
+import '../../i18n/i18n'; // module-level initI18n() resolves real English under the RN test surface
+
+/**
+ * The sheet's controls are AnimatedPressable rows, whose press primitive reads the app
+ * accessibility preferences that `App.tsx` supplies to every screen. `tree.update()`
+ * replaces the root element, so every root in this file — first mount and every update —
+ * must carry that provider, or the primitive throws part-way through the behaviour it is
+ * measuring. Same treatment `creator/look/composer/__tests__/LookOverflowMenu.test.tsx`
+ * gives its rows.
+ */
+function withPreferences(element: React.ReactElement) {
+  return <AccessibilityPreferencesProvider>{element}</AccessibilityPreferencesProvider>;
+}
+
+function sheet(props: { visible: boolean; onClose: () => void; onPublish: (layout: string) => void; onOpenEditor: (layout: string) => void }) {
+  return (
+    <InstantCutSheet
+      visible={props.visible}
+      assetUris={['one.jpg', 'two.jpg']}
+      onClose={props.onClose}
+      onPublish={props.onPublish}
+      onOpenEditor={props.onOpenEditor}
+    />
+  );
+}
 
 function mount({ visible = true, onClose = vi.fn(), onPublish = vi.fn(), onOpenEditor = vi.fn() } = {}) {
   let tree!: TestRenderer.ReactTestRenderer;
   act(() => {
-    tree = TestRenderer.create(
-      <InstantCutSheet
-        visible={visible}
-        assetUris={['one.jpg', 'two.jpg']}
-        onClose={onClose}
-        onPublish={onPublish}
-        onOpenEditor={onOpenEditor}
-      />,
-    );
+    tree = TestRenderer.create(withPreferences(sheet({ visible, onClose, onPublish, onOpenEditor })));
   });
   return { tree, onClose, onPublish, onOpenEditor };
 }
@@ -105,22 +123,10 @@ describe('InstantCutSheet host migration', () => {
     expect(onClose).toHaveBeenCalledTimes(1);
 
     act(() => tree.update(
-      <InstantCutSheet
-        visible={false}
-        assetUris={['one.jpg', 'two.jpg']}
-        onClose={onClose}
-        onPublish={onPublish}
-        onOpenEditor={onOpenEditor}
-      />,
+      withPreferences(sheet({ visible: false, onClose, onPublish, onOpenEditor })),
     ));
     act(() => tree.update(
-      <InstantCutSheet
-        visible
-        assetUris={['one.jpg', 'two.jpg']}
-        onClose={onClose}
-        onPublish={onPublish}
-        onOpenEditor={onOpenEditor}
-      />,
+      withPreferences(sheet({ visible: true, onClose, onPublish, onOpenEditor })),
     ));
     act(() => tree.root.findByProps({ accessibilityLabel: 'Publish instant cut' }).props.onPress());
     expect(onPublish).toHaveBeenLastCalledWith('hero');

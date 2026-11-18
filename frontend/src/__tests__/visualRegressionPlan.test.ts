@@ -248,11 +248,25 @@ describe('Visual regression infrastructure', () => {
 
   // ── Baseline directories ──
 
-  it('screenshot directory structure exists (actual, expected, diff)', () => {
+  it('the committed side of the baseline layout is committed, the ephemeral side is ignored', () => {
+    // What a repository can own is the `expected/` side of the layout. `actual/`
+    // and `diff/` are written by a capture run and are ignored on purpose
+    // (.gitignore:98-99), and git cannot store an empty directory at all — so an
+    // existsSync on those two is a claim that is false in every clean checkout and
+    // true only on a machine that has already run a capture. It asserted nothing
+    // about the product; it failed forever. Measured 2026-11-10: this test was one
+    // of the two red files in `npx vitest run --dir src`.
+    //
+    // What is checkable without a device is the agreement between the readers of
+    // this layout: the ignore file, regconfig.json (checked in the test above), and
+    // this file. `expected/` must survive a checkout; the capture output must not.
     expect(existsSync(SCREENSHOTS_DIR)).toBe(true);
-    expect(existsSync(ACTUAL_DIR)).toBe(true);
     expect(existsSync(EXPECTED_DIR)).toBe(true);
-    expect(existsSync(DIFF_DIR)).toBe(true);
+
+    const gitignore = readFileSync(resolve(FRONTEND_ROOT, '..', '.gitignore'), 'utf-8');
+    expect(gitignore).toContain('frontend/src/__tests__/__screenshots__/actual/');
+    expect(gitignore).toContain('frontend/src/__tests__/__screenshots__/diff/');
+    expect(gitignore).not.toContain('frontend/src/__tests__/__screenshots__/expected/');
   });
 
   // HARD gate — fails when no approved baseline is committed. This closes

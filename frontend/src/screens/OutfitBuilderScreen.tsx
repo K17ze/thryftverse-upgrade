@@ -76,6 +76,7 @@ export default function OutfitBuilderScreen() {
   const {
     confirmSheet,
     setConfirmSheet,
+    isSaving,
     handleSave,
     handleShare,
     handleClear } = useOutfitBuilderActions({
@@ -160,6 +161,7 @@ export default function OutfitBuilderScreen() {
         filledCount={filledCount}
         onSave={handleSave}
         onShare={handleShare}
+        isSaving={isSaving}
       />
       )}
 
@@ -171,6 +173,7 @@ export default function OutfitBuilderScreen() {
         confirmLabel={confirmSheet.confirmLabel ?? 'Confirm'}
         variant={confirmSheet.variant ?? 'default'}
         onConfirm={confirmSheet.onConfirm}
+        busy={isSaving}
       />
     </SafeAreaView>
   );

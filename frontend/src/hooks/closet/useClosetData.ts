@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useStore } from '../../store/useStore';
+import { getAccountScope, isAccountScopeCurrent } from '../../lib/accountScope';
 import { useBackendData } from '../../context/BackendDataContext';
 import { fetchSavedList } from '../../services/savedListsApi';
 import type { Listing } from '../../domain';
@@ -50,6 +51,12 @@ export function useClosetData({
   activeBrand,
 }: UseClosetDataParams) {
   const wishlistIds = useStore((state) => state.wishlist);
+  const wishlistIntents = useStore((state) => state.wishlistIntents);
+  const currentUserId = useStore((state) => state.currentUser?.id ?? null);
+  const isAuthenticated = useStore((state) => state.isAuthenticated);
+  const hydrateWishlist = useStore((state) => state.hydrateWishlist);
+  const syncWishlistStoreChanges = useStore((state) => state.syncWishlistChanges);
+  const dismissWishlistConflicts = useStore((state) => state.dismissWishlistConflicts);
   const savedProductIds = useStore((state) => state.savedProducts);
   const collections = useStore((state) => state.collections);
   const outfits = useStore((state) => state.outfits);
@@ -65,6 +72,8 @@ export function useClosetData({
   // saved listing not in a loaded page invisible).
   const [hydratedSavedItems, setHydratedSavedItems] = useState<Listing[]>([]);
   const [hydratedWishlistItems, setHydratedWishlistItems] = useState<Listing[]>([]);
+  const [hydratedOwnerId, setHydratedOwnerId] = useState<string | null | undefined>(undefined);
+  const hydratedOwnerRef = useRef<string | null | undefined>(undefined);
   // Saved-list fetch truthfulness: `savedListsError` distinguishes a failed
   // sync from an empty list — previously a failed hydrate silently fell
   // through to the "No saved products yet" empty state, which lied about
@@ -72,32 +81,71 @@ export function useClosetData({
   // state so the first fetch renders the skeleton, not a false "empty".
   const [savedListsError, setSavedListsError] = useState(false);
   const [savedListsLoaded, setSavedListsLoaded] = useState(false);
+  const [wishlistSyncing, setWishlistSyncing] = useState(false);
+  const [wishlistSyncIncludesConflicts, setWishlistSyncIncludesConflicts] = useState(false);
+  const wishlistSyncInFlight = useRef(false);
+  const savedListRequestRef = useRef(0);
 
   const loadSavedLists = useCallback(async () => {
+    const scope = getAccountScope();
+    const requestId = ++savedListRequestRef.current;
+    const isCurrentRequest = () => requestId === savedListRequestRef.current
+      && isAccountScopeCurrent(scope)
+      && scope.ownerId === (isAuthenticated ? currentUserId : null);
+    if (!isCurrentRequest()) return;
     try {
       const [wishlistRes, savedRes] = await Promise.all([
-        fetchSavedList('wishlist'),
-        fetchSavedList('saved'),
+        hydrateWishlist(),
+        fetchSavedList('saved', scope),
       ]);
+      if (!isCurrentRequest()) return;
       setHydratedWishlistItems(wishlistRes.items);
       setHydratedSavedItems(savedRes.items);
-      // Keep the id lists (heart/bookmark state) in sync with the server.
-      useStore.setState({
-        wishlist: wishlistRes.itemIds,
-        savedProducts: savedRes.itemIds,
-      });
+      setHydratedOwnerId(scope.ownerId);
+      hydratedOwnerRef.current = scope.ownerId;
+      // Wishlist IDs and local intent overlays are committed atomically by
+      // hydrateWishlist. The saved list remains owned by this hook.
+      useStore.setState({ savedProducts: savedRes.itemIds });
       setSavedListsError(false);
     } catch {
+      if (!isCurrentRequest()) return;
       // Keep the last-good hydrated items — the banner tells the user the
       // grid is a stale copy instead of pretending the sync succeeded.
       setSavedListsError(true);
     } finally {
-      setSavedListsLoaded(true);
+      if (isCurrentRequest()) setSavedListsLoaded(true);
     }
-  }, []);
+  }, [currentUserId, hydrateWishlist, isAuthenticated]);
+
+  const syncWishlistChanges = useCallback(async (includeConflicts = false) => {
+    if (wishlistSyncInFlight.current || wishlistIntents.length === 0) return;
+    const scope = getAccountScope();
+    if (!isAccountScopeCurrent(scope) || scope.ownerId !== currentUserId) return;
+    wishlistSyncInFlight.current = true;
+    setWishlistSyncing(true);
+    setWishlistSyncIncludesConflicts(includeConflicts);
+    try {
+      await syncWishlistStoreChanges(includeConflicts);
+    } catch {
+      // The durable intents remain visible and can be retried from this banner.
+    } finally {
+      wishlistSyncInFlight.current = false;
+      setWishlistSyncing(false);
+      setWishlistSyncIncludesConflicts(false);
+    }
+  }, [currentUserId, syncWishlistStoreChanges, wishlistIntents.length]);
 
   useEffect(() => {
     let mounted = true;
+    const ownerId = isAuthenticated ? currentUserId : null;
+    if (hydratedOwnerRef.current !== ownerId) {
+      hydratedOwnerRef.current = ownerId;
+      setHydratedOwnerId(ownerId);
+      setHydratedSavedItems([]);
+      setHydratedWishlistItems([]);
+      setSavedListsError(false);
+      setSavedListsLoaded(false);
+    }
     setCollectionsLoading(true);
     void loadCollectionsFromApi()
       .then(() => { if (mounted) { setCollectionsSyncError(false); setCollectionsLoading(false); } })
@@ -105,11 +153,12 @@ export function useClosetData({
     void loadSavedLists();
     return () => {
       mounted = false;
+      savedListRequestRef.current += 1;
       if (refreshTimerRef.current) {
         clearTimeout(refreshTimerRef.current);
       }
     };
-  }, [loadCollectionsFromApi, loadSavedLists]);
+  }, [currentUserId, isAuthenticated, loadCollectionsFromApi, loadSavedLists]);
 
   const handleRefresh = useCallback(async () => {
     setRefreshing(true);
@@ -133,22 +182,26 @@ export function useClosetData({
   // instantly) plus any feed-resident listing for a just-added id the
   // hydrate predates.
   const savedItems = useMemo(() => {
+    const ownerMatches = hydratedOwnerId === (isAuthenticated ? currentUserId : null);
+    const hydrated = ownerMatches ? hydratedSavedItems : [];
     const ids = new Set(savedProductIds ?? []);
-    const hydratedIds = new Set(hydratedSavedItems.map((l) => l.id));
+    const hydratedIds = new Set(hydrated.map((l) => l.id));
     return [
-      ...hydratedSavedItems.filter((l) => ids.has(l.id)),
+      ...hydrated.filter((l) => ids.has(l.id)),
       ...listings.filter((l) => ids.has(l.id) && !hydratedIds.has(l.id)),
     ];
-  }, [hydratedSavedItems, listings, savedProductIds]);
+  }, [currentUserId, hydratedOwnerId, hydratedSavedItems, isAuthenticated, listings, savedProductIds]);
 
   const wishlistItems = useMemo(() => {
+    const ownerMatches = hydratedOwnerId === (isAuthenticated ? currentUserId : null);
+    const hydrated = ownerMatches ? hydratedWishlistItems : [];
     const ids = new Set(wishlistIds ?? []);
-    const hydratedIds = new Set(hydratedWishlistItems.map((l) => l.id));
+    const hydratedIds = new Set(hydrated.map((l) => l.id));
     return [
-      ...hydratedWishlistItems.filter((l) => ids.has(l.id)),
+      ...hydrated.filter((l) => ids.has(l.id)),
       ...listings.filter((l) => ids.has(l.id) && !hydratedIds.has(l.id)),
     ];
-  }, [hydratedWishlistItems, listings, wishlistIds]);
+  }, [currentUserId, hydratedOwnerId, hydratedWishlistItems, isAuthenticated, listings, wishlistIds]);
 
   const sortItems = useCallback(
     (items: Listing[]) =>
@@ -259,6 +312,9 @@ export function useClosetData({
     collectionsSyncError,
     savedListsError,
     savedListsLoaded,
+    wishlistIntents,
+    wishlistSyncing,
+    wishlistSyncIncludesConflicts,
     // derived projections
     filteredSaved,
     filteredWishlist,
@@ -274,5 +330,7 @@ export function useClosetData({
     searchPlaceholder,
     // actions
     handleRefresh,
+    syncWishlistChanges,
+    dismissWishlistConflicts,
   };
 }

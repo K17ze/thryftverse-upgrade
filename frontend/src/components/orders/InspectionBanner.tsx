@@ -70,8 +70,13 @@ export function InspectionBanner({
       <View style={styles.inspectionHeader}>
         {/* Protection-window status disc — was a one-off 36pt brandSubtle
             circle; now the shared chip so the disc grammar matches the
-            other status surfaces (40pt, accent-tinted). */}
-        <StatusIconChip icon="shieldCheck" accentColor={colors.brand} size="sm" />
+            other status surfaces (40pt, accent-tinted).
+            The glyph asks for `protection`, the drawn house shield. It used to ask
+            for `shieldCheck`, which resolves through iconTokens.ts:348 to
+            'checkmark-circle' — so the buyer-protection window banner printed a plain
+            checkmark, the identical picture a successful field prints. Design.md:978
+            specifies a shield here; HouseGlyphs.tsx now draws one. */}
+        <StatusIconChip icon="protection" accentColor={colors.brand} size="sm" />
         <View style={styles.inspectionHeaderText}>
           <Text style={[styles.inspectionTitle, { color: colors.textPrimary }]}>
             {t('orderDetail.inspection.title')}
@@ -100,7 +105,7 @@ export function InspectionBanner({
           accessibilityRole="button"
           accessibilityLabel={t('orderDetail.inspection.confirmA11yLabel')}
         >
-          <AppIcon name="shieldCheck" size="standard" color="textInverse" decorative />
+          <AppIcon name="protection" variant="filled" size="standard" color="textInverse" decorative />
           <Text style={[styles.inspectionPrimaryBtnText, { color: colors.textInverse }]}>
             {t('orderDetail.inspection.everythingOk')}
           </Text>

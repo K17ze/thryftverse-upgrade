@@ -13,7 +13,7 @@ import { makeStableId } from '../../../utils/createStableId';
 import { fetchLookByIdFromApi } from '../../../services/looksApi';
 import { lookToDocument } from '../../export/viewerAdapters';
 import { safeValidateDocument } from '../../core/projectStore/composition';
-import type { CreatorContextValue } from '../../studio/CreatorContext';
+import type { CreatorContextValue } from '../../core/session/CreatorContext';
 
 export function useLookSourceLoader({
   sourceDocumentId,

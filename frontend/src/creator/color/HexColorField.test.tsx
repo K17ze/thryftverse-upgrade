@@ -8,10 +8,15 @@ import { HexColorField } from './HexColorField';
 vi.mock('react-native', () => ({
   StyleSheet: { create: (styles: unknown) => styles },
   Appearance: { getColorScheme: () => 'light' },
+  Platform: { OS: 'ios', select: (o: Record<string, unknown>) => o.ios ?? o.default },
+  I18nManager: { isRTL: false, forceRTL: () => {} },
   TextInput: 'TextInput',
   View: 'View',
   Text: 'Text',
 }));
+// Importing i18n runs its module-level initI18n(), so t() resolves real
+// English strings under the mocked react-native surface.
+import '../../i18n/i18n';
 vi.mock('../../theme/ThemeContext', () => ({ useAppTheme: () => ({ colors: LIGHT_COLORS }) }));
 
 function mount() {

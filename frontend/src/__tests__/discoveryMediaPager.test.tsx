@@ -16,7 +16,7 @@ vi.mock('../services/promotionsApi', () => ({ recordPromotionClick: vi.fn() }));
 vi.mock('../components/AnimatedPressable', () => ({ AnimatedPressable: (props: Record<string, unknown>) => React.createElement('tile-pressable', props) }));
 vi.mock('../components/SharedTransitionView', () => ({ SharedTransitionView: (props: Record<string, unknown>) => React.createElement('shared-media', props) }));
 vi.mock('../components/DoubleTapHeart', () => ({ DoubleTapHeart: (props: Record<string, unknown>) => React.createElement('double-tap', props) }));
-vi.mock('../components/closet/SaveToCollectionModal', () => ({ SaveToCollectionModal: () => null }));
+vi.mock('../components/ui/SaveToCollectionModal', () => ({ SaveToCollectionModal: () => null }));
 vi.mock('../theme/ThemeContext', () => ({ useAppTheme: () => ({ colors: LIGHT_COLORS }) }));
 vi.mock('../hooks/useReducedMotion', () => ({ useReducedMotion: () => true }));
 vi.mock('../components/MediaPreview', () => ({ MediaPreview: (props: Record<string, unknown>) => React.createElement('media-preview', props) }));
@@ -76,7 +76,7 @@ describe('discovery photo inspection', () => {
     const photo = pager().props.renderItem({ item: media[1], index: 1 });
     let pageTree!: TestRenderer.ReactTestRenderer;
     await act(async () => { pageTree = TestRenderer.create(photo); });
-    expect(pageTree.root.findByType('media-preview' as never).props).toMatchObject({ uri: 'detail.jpg', contentFit: 'contain', blurhash: 'detail-hash', shouldPlay: false });
+    expect(pageTree.root.findByType('media-preview' as never).props).toMatchObject({ uri: 'detail.jpg', mediaKind: 'image', contentFit: 'contain', blurhash: 'detail-hash', shouldPlay: false });
     // A tap can arrive before viewability settles. Open the tapped photo,
     // not the previous page retained by the viewability callback.
     await act(async () => pageTree.root.findByType('Pressable' as never).props.onPress({ stopPropagation: vi.fn() }));

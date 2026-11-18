@@ -48,7 +48,6 @@ import {
   type WalletCurrencyPocket } from '../services/fxApi';
 import { CURRENCIES, type SupportedCurrencyCode } from '../constants/currencies';
 import { sanitizeDecimalInput } from '../utils/currencyAuthoringFlows';
-import { COPY } from '../constants/copy';
 import { readerLocale } from '../utils/readerLocale';
 import { IconSize } from '../theme/iconTokens';
 
@@ -71,7 +70,11 @@ interface FxReceipt {
   rate: string;
   sourceCurrency: string;
   targetCurrency: string;
-  timestamp: string;
+  /** Server execution time (fx_quotes.executed_at, set by NOW() inside the
+   *  execute transaction). null when the server row carries no time — the
+   *  receipt then omits the row entirely; the device clock never stands in
+   *  for a backend timestamp on a money receipt. */
+  timestamp: string | null;
 }
 
 function toSupported(code: string): SupportedCurrencyCode | null {
@@ -389,7 +392,10 @@ export default function WalletExchangeScreen() {
         rate: activeQuote.customerRate,
         sourceCurrency: activeQuote.sourceCurrency,
         targetCurrency: activeQuote.targetCurrency,
-        timestamp: new Date().toISOString() });
+        // The execute response carries the just-updated quote row, whose
+        // executedAt the backend set with NOW() inside the transaction —
+        // the receipt reads that server truth, never the device clock.
+        timestamp: response.quote.executedAt ?? null });
       // Refresh pockets so the wallets screen and this screen agree.
       setBalanceNonce((n) => n + 1);
       haptic.success();
@@ -403,7 +409,6 @@ export default function WalletExchangeScreen() {
         try {
           const stored = (await getFxQuote(activeQuote.id)).quote;
           if (stored.status === 'executed') {
-            const executedMs = parseServerTimestamp(stored.executedAt);
             setResult({
               txId: stored.txId ?? stored.id,
               sentMinor: stored.sourceAmountMinor,
@@ -413,9 +418,9 @@ export default function WalletExchangeScreen() {
               rate: stored.customerRate,
               sourceCurrency: stored.sourceCurrency,
               targetCurrency: stored.targetCurrency,
-              timestamp: Number.isFinite(executedMs)
-                ? new Date(executedMs).toISOString()
-                : new Date().toISOString() });
+              // Fail-closed: an executed row without a time omits the
+              // timestamp row — no device-clock fallback on a receipt.
+              timestamp: stored.executedAt ?? null });
             setBalanceNonce((n) => n + 1);
             haptic.success();
             setStep('receipt');
@@ -533,6 +538,16 @@ export default function WalletExchangeScreen() {
 
   const sendValueLabel = formatMinorAmount(amountMinorStr, sourceCurrency);
   const rateValueLabel = `1 ${sourceCurrency} = ${quote ? formatRateValue(quote.customerRate) : '—'} ${targetCurrency}`;
+  // Receipt time is server truth only: null or unparseable → '' → the row
+  // is omitted (fail-closed, same grammar as ConvertReceiptStep). The
+  // normaliser also handles legacy PG-text timestamps Hermes' ISO-only
+  // Date parser would otherwise render as "Invalid Date".
+  const receiptTimestampMs = result?.timestamp ? parseServerTimestamp(result.timestamp) : NaN;
+  const receiptTimestampLabel = Number.isFinite(receiptTimestampMs)
+    ? new Date(receiptTimestampMs).toLocaleString(readerLocale(), {
+      dateStyle: 'medium',
+      timeStyle: 'short' })
+    : '';
 
   // ── Loading skeleton ──
   if (isHydratingBalance && pockets === null) {
@@ -593,7 +608,7 @@ export default function WalletExchangeScreen() {
         >
           <AppIcon name="cloud-offline-outline" size="sm" color="dangerText" decorative />
           <Text style={[styles.offlineBannerText, { color: colors.textPrimary }]}>
-            {COPY.offline}
+            {t('offlineBanner')}
           </Text>
         </View>
       )}
@@ -852,14 +867,18 @@ export default function WalletExchangeScreen() {
                 label={t('receiptFee')}
                 value={formatMinorAmount(result.feeMinor, result.feeCurrency)}
               />
-              <ConvertSummaryRow label={t('receiptTx')} value={result.txId} />
               <ConvertSummaryRow
-                label={t('receiptTimestamp')}
-                value={new Date(result.timestamp).toLocaleString(readerLocale(), {
-                  dateStyle: 'medium',
-                  timeStyle: 'short' })}
-                total
+                label={t('receiptTx')}
+                value={result.txId}
+                total={receiptTimestampLabel === ''}
               />
+              {receiptTimestampLabel !== '' && (
+                <ConvertSummaryRow
+                  label={t('receiptTimestamp')}
+                  value={receiptTimestampLabel}
+                  total
+                />
+              )}
             </View>
           </View>
         )}

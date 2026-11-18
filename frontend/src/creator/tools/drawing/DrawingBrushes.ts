@@ -11,14 +11,14 @@
  *
  * Pure module — no RN imports.
  */
-import type { BrushType } from './DrawingTypes';
+import type { BrushType } from '../../core/projectStore/composition/drawingTypes';
 import { CREATOR_DRAWING_TOOL_CATALOG } from '../../../../../packages/domain/creatorCatalogs';
 
 export interface BrushSpec {
   /** Brush identity — matches `Stroke.brushType` and the draw-layer `tool`. */
   type: BrushType;
-  /** Short label for the brush pill (animated pills also carry a live swatch). */
-  label: string;
+  /** i18n key for the brush pill label (animated pills also carry a live swatch). */
+  labelKey: string;
   /** Animated-doodle brushes show a live stroke swatch in the picker
    * instead of a static text label. */
   animated?: boolean;
@@ -46,7 +46,7 @@ export interface BrushSpec {
 export const BRUSH_SPECS: Record<BrushType, BrushSpec> = {
   pen: {
     type: 'pen',
-    label: 'Pen',
+    labelKey: 'drawing.brushPen',
     minSize: 1,
     maxSize: 50,
     defaultSize: 8,
@@ -57,7 +57,7 @@ export const BRUSH_SPECS: Record<BrushType, BrushSpec> = {
   },
   marker: {
     type: 'marker',
-    label: 'Marker',
+    labelKey: 'drawing.brushMarker',
     minSize: 1,
     maxSize: 50,
     defaultSize: 8,
@@ -68,7 +68,7 @@ export const BRUSH_SPECS: Record<BrushType, BrushSpec> = {
   },
   highlighter: {
     type: 'highlighter',
-    label: 'Highlighter',
+    labelKey: 'drawing.brushHighlighter',
     minSize: 1,
     maxSize: 50,
     defaultSize: 8,
@@ -79,7 +79,7 @@ export const BRUSH_SPECS: Record<BrushType, BrushSpec> = {
   },
   neon: {
     type: 'neon',
-    label: 'Neon',
+    labelKey: 'drawing.brushNeon',
     minSize: 1,
     maxSize: 50,
     defaultSize: 8,
@@ -90,7 +90,7 @@ export const BRUSH_SPECS: Record<BrushType, BrushSpec> = {
   },
   glow: {
     type: 'glow',
-    label: 'Glow',
+    labelKey: 'drawing.brushGlow',
     minSize: 1,
     maxSize: 50,
     defaultSize: 8,
@@ -101,7 +101,7 @@ export const BRUSH_SPECS: Record<BrushType, BrushSpec> = {
   },
   chalk: {
     type: 'chalk',
-    label: 'Chalk',
+    labelKey: 'drawing.brushChalk',
     minSize: 1,
     maxSize: 50,
     defaultSize: 8,
@@ -115,7 +115,7 @@ export const BRUSH_SPECS: Record<BrushType, BrushSpec> = {
   // preview swatch per brush, not a static icon.
   wiggle: {
     type: 'wiggle',
-    label: 'Wiggle',
+    labelKey: 'drawing.brushWiggle',
     animated: true,
     minSize: 1,
     maxSize: 50,
@@ -127,7 +127,7 @@ export const BRUSH_SPECS: Record<BrushType, BrushSpec> = {
   },
   electricity: {
     type: 'electricity',
-    label: 'Electric',
+    labelKey: 'drawing.brushElectric',
     animated: true,
     minSize: 1,
     maxSize: 50,
@@ -139,7 +139,7 @@ export const BRUSH_SPECS: Record<BrushType, BrushSpec> = {
   },
   glitter: {
     type: 'glitter',
-    label: 'Glitter',
+    labelKey: 'drawing.brushGlitter',
     animated: true,
     minSize: 1,
     maxSize: 50,
@@ -151,7 +151,7 @@ export const BRUSH_SPECS: Record<BrushType, BrushSpec> = {
   },
   water: {
     type: 'water',
-    label: 'Water',
+    labelKey: 'drawing.brushWater',
     animated: true,
     minSize: 1,
     maxSize: 50,
@@ -163,7 +163,7 @@ export const BRUSH_SPECS: Record<BrushType, BrushSpec> = {
   },
   pixelate: {
     type: 'pixelate',
-    label: 'Pixel',
+    labelKey: 'drawing.brushPixel',
     animated: true,
     minSize: 4,
     maxSize: 60,
@@ -175,7 +175,7 @@ export const BRUSH_SPECS: Record<BrushType, BrushSpec> = {
   },
   eraser: {
     type: 'eraser',
-    label: 'Eraser',
+    labelKey: 'drawing.brushEraser',
     minSize: 1,
     maxSize: 50,
     defaultSize: 8,
@@ -186,7 +186,7 @@ export const BRUSH_SPECS: Record<BrushType, BrushSpec> = {
   },
   emoji: {
     type: 'emoji',
-    label: 'Emoji',
+    labelKey: 'drawing.brushEmoji',
     // Emoji stamps are sized by the emoji panel's own sliders — the shared
     // size/opacity rows are replaced, so these bounds are never surfaced.
     minSize: 1,
@@ -207,4 +207,10 @@ export const SELECTABLE_BRUSHES: readonly BrushSpec[] = [
 /** Look up the parametric spec for a brush type. */
 export function brushSpec(type: BrushType): BrushSpec {
   return BRUSH_SPECS[type];
+}
+
+/** Keep the shared screen-point brush size valid when changing brush ranges. */
+export function brushSizeForType(size: number, type: BrushType): number {
+  const { minSize, maxSize } = brushSpec(type);
+  return Math.max(minSize, Math.min(maxSize, size));
 }

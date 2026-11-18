@@ -114,6 +114,7 @@ function AuctionRunwayCardBase({
                 accessibilityLabel={isWatching ? 'Stop watching' : 'Watch this auction'}
               >
                 <AppIcon
+                  decorative
                   name="eye"
                   focused={isWatching}
                   size={IconSize.sm}
@@ -194,6 +195,7 @@ function AuctionRunwayCardBase({
               accessibilityLabel={isWatching ? 'Stop watching' : 'Watch this auction'}
             >
               <AppIcon
+                decorative
                 name="eye"
                 focused={isWatching}
                 size={IconSize.sm}

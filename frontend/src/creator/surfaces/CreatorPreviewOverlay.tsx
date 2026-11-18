@@ -4,8 +4,8 @@ import {
   Text,
   StyleSheet,
   useWindowDimensions,
-  StatusBar,
-  Pressable } from 'react-native';
+  StatusBar } from 'react-native';
+import { AnimatedPressable } from '../../components/AnimatedPressable';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { AppIcon } from '../../components/common/AppIcon';
 import { Gesture, GestureDetector } from 'react-native-gesture-handler';
@@ -21,10 +21,9 @@ import { Space, Radius, Typography, Control } from '../../theme/designTokens';
 import { TypographyV2 } from '../../theme/typography.v2';
 import { EditorCanvas } from '../../theme/designTokens';
 import { useAppTranslation } from '../../i18n/useAppTranslation';
-import { useCreator } from '../studio/CreatorContext';
-import { CreatorCanvas } from '../studio/CreatorCanvas';
-import { PreviewGhostLoading } from '../preview/PreviewGhostLoading';
-import { PressScale } from '../shared/CreatorAnimations';
+import { useCreatorSelector, type CreatorContextValue } from '../core/session/CreatorContext';
+import { CreatorCanvas } from '../canvas/CreatorCanvas';
+import { PreviewGhostLoading } from './PreviewGhostLoading';
 import { ScrimChrome } from '../shared/scrimChrome';
 import { useHaptic } from '../../hooks/useHaptic';
 import { useMotionConfig } from '../../hooks/useMotionConfig';
@@ -105,12 +104,9 @@ class PreviewCanvasBoundary extends Component<BoundaryProps, BoundaryState> {
           <Text style={[styles.stateTitle, { color: colors.scrimTextPrimary }]}>
             {errorTitle}
           </Text>
-          <Pressable
+          <AnimatedPressable
             onPress={this.handleGoBack}
-            style={({ pressed }) => [
-              styles.stateAction,
-              { backgroundColor: colors.brand, opacity: pressed ? 0.85 : 1 },
-            ]}
+            style={[styles.stateAction, { backgroundColor: colors.brand }]}
             accessibilityRole="button"
             accessibilityLabel={goBackLabel}
             accessibilityHint={goBackHint}
@@ -118,7 +114,7 @@ class PreviewCanvasBoundary extends Component<BoundaryProps, BoundaryState> {
             <Text style={[styles.stateActionText, { color: colors.textInverse }]}>
               {goBackLabel}
             </Text>
-          </Pressable>
+          </AnimatedPressable>
         </View>
       );
     }
@@ -126,8 +122,13 @@ class PreviewCanvasBoundary extends Component<BoundaryProps, BoundaryState> {
   }
 }
 
+// The overlay renders the document and nothing else — subscribing to the
+// document slice keeps selection taps and publish/autosave churn from
+// re-rendering the full-screen canvas.
+const selectPreviewDocument = (v: CreatorContextValue) => v.document;
+
 export function CreatorPreviewOverlay({ visible, onClose, onPublish }: CreatorPreviewOverlayProps) {
-  const { document } = useCreator();
+  const document = useCreatorSelector(selectPreviewDocument);
   const { colors } = useAppTheme();
   const { t } = useAppTranslation('creator');
   const haptic = useHaptic();
@@ -349,14 +350,14 @@ export function CreatorPreviewOverlay({ visible, onClose, onPublish }: CreatorPr
 
       {/* Top bar — minimal, transparent floating chrome over media */}
       <SafeAreaView style={styles.topBar} edges={['top']}>
-        <PressScale
+        <AnimatedPressable
           onPress={onClose}
           style={styles.topBtn}
           accessibilityLabel={t('composer.closePreview')}
           accessibilityHint={t('composer.goBackHint')}
         >
           <AppIcon concept="close" size="standard" color="scrimTextPrimary" decorative />
-        </PressScale>
+        </AnimatedPressable>
 
         <View style={styles.topCenter}>
           {!isPreparing && pageCount > 1 && (
@@ -385,7 +386,7 @@ export function CreatorPreviewOverlay({ visible, onClose, onPublish }: CreatorPr
         {/* Publish — solid brand fill, scale feedback, no gradient chrome.
             Gated while offline and while the composition is still
             hydrating; reduced opacity communicates the gated state. */}
-        <PressScale
+        <AnimatedPressable
           onPress={handlePublish}
           style={[
             styles.publishBtnWrap,
@@ -395,13 +396,13 @@ export function CreatorPreviewOverlay({ visible, onClose, onPublish }: CreatorPr
           accessibilityLabel={t('composer.publish')}
           accessibilityHint={t('composer.publishHint')}
           accessibilityState={{ disabled: isOffline || isPreparing }}
-          scale={0.95}
+          scaleValue={0.95}
           disabled={isOffline || isPreparing}
         >
           <Text style={[styles.publishBtnText, { color: colors.textInverse }]}>
             {t('composer.publish')}
           </Text>
-        </PressScale>
+        </AnimatedPressable>
       </SafeAreaView>
 
       {/* Empty composition hint — pages exist but nothing on them yet. */}

@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { Routes, Route, Navigate, useNavigate, useLocation, Link } from 'react-router-dom';
 import { api, clearToken, getToken, type EffectivePermissions } from './api.js';
 import { LoginView } from './views/LoginView.js';
@@ -10,6 +10,7 @@ import { AppealsView } from './views/AppealsView.js';
 import { DsaTransparencyView } from './views/DsaTransparencyView.js';
 import { OfcomRiskAssessmentView } from './views/OfcomRiskAssessmentView.js';
 import { CommandPalette } from './components/CommandPalette.js';
+import { Icon, isIconName } from './components/Icon.js';
 
 // ── Auth context ────────────────────────────────────────────────────────
 
@@ -191,61 +192,9 @@ function NavItem({
   );
 }
 
-// ── Icon set (one family, 20px nav glyphs, 16px metadata) ───────────────
-// Simple inline SVGs — no decorative chrome, transparent backgrounds.
-
+// Nav glyphs resolve through the shared Icon primitive (react-icons/io5) —
+// the same family web/src draws. Hand-drawn inline SVGs were a private
+// icon grammar; see src/components/Icon.tsx.
 function NavIcon({ name }: { name: string }) {
-  const icons: Record<string, React.ReactElement> = {
-    queue: (
-      <svg className="nav-item__icon" viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="1.5">
-        <rect x="2" y="3" width="16" height="3" rx="1" />
-        <rect x="2" y="8.5" width="16" height="3" rx="1" />
-        <rect x="2" y="14" width="16" height="3" rx="1" />
-      </svg>
-    ),
-    team: (
-      <svg className="nav-item__icon" viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="1.5">
-        <circle cx="7" cy="7" r="2.5" />
-        <circle cx="13" cy="7" r="2.5" />
-        <path d="M2 17c0-2.5 2-4 5-4s5 1.5 5 4" />
-        <path d="M10 17c0-2.5 2-4 5-4s3 1 3 2" />
-      </svg>
-    ),
-    all: (
-      <svg className="nav-item__icon" viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="1.5">
-        <circle cx="10" cy="10" r="7" />
-        <path d="M10 6v4l3 2" />
-      </svg>
-    ),
-    command: (
-      <svg className="nav-item__icon" viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="1.5">
-        <path d="M7 4v12M13 4v12M4 7h12M4 13h12" />
-      </svg>
-    ),
-    audit: (
-      <svg className="nav-item__icon" viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="1.5">
-        <path d="M4 4h9l3 3v9a1 1 0 01-1 1H4a1 1 0 01-1-1V5a1 1 0 011-1z" />
-        <path d="M7 10h6M7 13h4" />
-      </svg>
-    ),
-    appeal: (
-      <svg className="nav-item__icon" viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="1.5">
-        <path d="M10 3l2 5 5 .5-3.5 3.5 1 5L10 14.5 5.5 17l1-5L3 8.5l5-.5z" />
-      </svg>
-    ),
-    dsa: (
-      <svg className="nav-item__icon" viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="1.5">
-        <path d="M4 4h12v12H4z" />
-        <path d="M7 8h6M7 11h6M7 14h3" />
-      </svg>
-    ),
-    ofcom: (
-      <svg className="nav-item__icon" viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="1.5">
-        <path d="M10 2L3 6v8l7 4 7-4V6z" />
-        <path d="M10 2v16M3 6l7 4 7-4" />
-      </svg>
-    ),
-  };
-
-  return icons[name] ?? icons.queue;
+  return <Icon name={isIconName(name) ? name : 'queue'} size={20} className="nav-item__icon" />;
 }

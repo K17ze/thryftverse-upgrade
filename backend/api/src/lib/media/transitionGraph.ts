@@ -11,10 +11,15 @@
  * frame, and overlay/edge-band layers) that the React Native compositor
  * can realize with plain views.
  *
- * This module is intentionally PURE TypeScript with ZERO imports — the same
- * file is vendored verbatim into `backend/api/src/lib/media/transitionGraph.ts`
- * and a mirror test asserts the two copies never drift (the
- * colorPipeline.ts/brushGraph.ts pattern). Do not add imports.
+ * This module is intentionally PURE TypeScript with ZERO imports. The native
+ * authoring copy lives at `frontend/modules/thryft-media-export/src/transitionGraph.ts`,
+ * beside the other contracts the backend vendors verbatim — `colorPipeline.ts`,
+ * `brushGraph.ts` and `chromaKey.ts` — and
+ * `backend/api/src/lib/media/transitionGraph.ts` is a byte-identical copy of
+ * it, enforced by `creator/__tests__/transitionGraphMirror.test.ts` and by the
+ * timing parity test in `packages/domain/creatorTransitionTiming.test.cjs`.
+ * It is a contract shared by the editor preview, the export chain and the web
+ * timeline model, so no feature owns it. Do not add imports.
  */
 
 // ── Types ────────────────────────────────────────────────────────────

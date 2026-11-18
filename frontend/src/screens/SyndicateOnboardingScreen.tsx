@@ -163,7 +163,7 @@ export default function CoOwnOnboardingScreen() {
                 'Trust, protection, and risk disclosure',
               ].map((item, i) => (
                 <View key={i} style={styles.checklistItem}>
-                  <AppIcon name="shieldCheck" size="xs" color="brand" decorative />
+                  <AppIcon name="protection" variant="filled" size="sm" color="brand" decorative />
                   <Text style={[styles.checklistText, { color: colors.textSecondary }]}>{item}</Text>
                 </View>
               ))}

@@ -21,7 +21,7 @@ import { HitSlop, IconGrammar } from '../../../theme/designTokens';
 import { AppIcon } from '../../../components/common/AppIcon';
 import { CreatorGlyph, IONICONS_MATCH_STROKE } from '../../controls/CreatorGlyph';
 import type { ThemeColors } from '../../../theme/ThemeContext';
-import { PressScale } from '../../shared/CreatorAnimations';
+import { AnimatedPressable } from '../../../components/AnimatedPressable';
 import { SwipeableRow } from '../../../components/SwipeableRow';
 import { Motion } from '../../../theme/motionTokens';
 import type { CreatorLayer } from '../../core/projectStore/composition';
@@ -29,6 +29,7 @@ import { getLayerAccentColor } from '../../../components/poster/shared/layerAcce
 import { LAYER_GLYPHS, LAYER_ICONS, getLayerColor, getLayerDisplayName } from './layersSheetShared';
 import { styles } from './layersSheetStyles';
 import { IconSize } from '../../../theme/iconTokens';
+import { useAppTranslation } from '../../../i18n/useAppTranslation';
 
 export interface LayerRowLayout { id: string; pageId: string; index: number; y: number; height: number }
 export interface LayerStackDrag { id: string; fromIndex: number; toIndex: number; height: number }
@@ -91,6 +92,7 @@ export function LayerRow({
   onDragStart,
   onDragFinish,
   onDrop }: LayerRowProps) {
+  const { t } = useAppTranslation('creator');
   const dragY = useSharedValue(0);
   const dragRows = useSharedValue<LayerRowLayout[]>([]);
   const dragCenter = useSharedValue(0);
@@ -135,6 +137,14 @@ export function LayerRow({
   const layerId = layer.id;
   const layoutKey = `${pageId}:${layerId}`;
   const canMove = dragEnabled && !layer.locked && total > 1;
+  const layerName = getLayerDisplayName(layer);
+  const rowA11y = t('layersSheet.rowA11y', {
+    name: layerName,
+    index: index + 1,
+    total,
+    locked: layer.locked ? `, ${t('layers.stateLocked')}` : '',
+    hidden: layer.hidden ? `, ${t('layers.stateHidden')}` : '',
+    selected: isSelected ? `, ${t('layers.stateSelected')}` : '' });
   useEffect(() => () => {
     const next = { ...rowLayouts.value };
     delete next[layoutKey];
@@ -209,12 +219,12 @@ export function LayerRow({
         isDragging && { backgroundColor: colors.surface },
       ]}
     >
-      <PressScale
+      <AnimatedPressable
         onPress={() => { if (!reorderMode) onSelect(layer.id); }}
         onLongPress={() => onLongPressRow(layer.id)}
         style={styles.rowMain}
-        accessibilityLabel={`Layer ${getLayerDisplayName(layer)}, ${index + 1} of ${total}${layer.locked ? ', locked' : ''}${layer.hidden ? ', hidden' : ''}${isSelected ? ', selected' : ''}`}
-        accessibilityHint={reorderMode ? 'Use arrows to reorder this layer' : 'Double tap to select, long press to reorder'}
+        accessibilityLabel={rowA11y}
+        accessibilityHint={reorderMode ? t('layersSheet.rowHintReorder') : t('layersSheet.rowHint')}
         accessibilityRole="button"
         
       >
@@ -248,69 +258,69 @@ export function LayerRow({
         >
           {getLayerDisplayName(layer)}
         </Text>
-      </PressScale>
+      </AnimatedPressable>
 
       <View style={styles.rowActions}>
         {reorderMode ? (
           <>
-            <PressScale
+            <AnimatedPressable
               onPress={() => onReorder(layer.id, 'forward')}
               disabled={layer.locked || index === 0}
               accessibilityState={{ disabled: layer.locked || index === 0 }}
               style={styles.actionBtnLarge}
-              accessibilityLabel="Move layer up"
-              accessibilityHint="Raises the layer one step"
+              accessibilityLabel={t('layersSheet.moveUpA11y')}
+              accessibilityHint={t('layersSheet.moveUpHint')}
               accessibilityRole="button"
               
             >
               <AppIcon concept="chevron-up" size="standard" color={layer.locked || index === 0 ? 'textMuted' : 'brand'} decorative />
-            </PressScale>
-            <PressScale
+            </AnimatedPressable>
+            <AnimatedPressable
               onPress={() => onReorder(layer.id, 'backward')}
               disabled={layer.locked || index === total - 1}
               accessibilityState={{ disabled: layer.locked || index === total - 1 }}
               style={styles.actionBtnLarge}
-              accessibilityLabel="Move layer down"
-              accessibilityHint="Lowers the layer one step"
+              accessibilityLabel={t('layersSheet.moveDownA11y')}
+              accessibilityHint={t('layersSheet.moveDownHint')}
               accessibilityRole="button"
               
             >
               <AppIcon concept="chevron-down" size="standard" color={layer.locked || index === total - 1 ? 'textMuted' : 'brand'} decorative />
-            </PressScale>
+            </AnimatedPressable>
           </>
         ) : (
           <>
-            <PressScale
+            <AnimatedPressable
               onPress={() => onVisibility(layer.id)}
               style={styles.actionBtn}
-              accessibilityLabel={layer.hidden ? 'Show layer' : 'Hide layer'}
-              accessibilityHint="Toggles layer visibility"
+              accessibilityLabel={layer.hidden ? t('layersSheet.showA11y') : t('layersSheet.hideA11y')}
+              accessibilityHint={t('layersSheet.visibilityHint')}
               accessibilityRole="button"
               hitSlop={HitSlop.around(IconSize.lg)}
             >
               <AppIcon name={layer.hidden ? 'eye-off-outline' : 'eye-outline'} size="lg" color="textSecondary" decorative />
-            </PressScale>
-            <PressScale
+            </AnimatedPressable>
+            <AnimatedPressable
               onPress={() => onOverflow(layer)}
               style={styles.actionBtn}
-              accessibilityLabel="More layer actions"
-              accessibilityHint="Opens duplicate, delete and reorder options"
+              accessibilityLabel={t('layersSheet.moreA11y')}
+              accessibilityHint={t('layersSheet.moreHint')}
               accessibilityRole="button"
               hitSlop={HitSlop.around(IconSize.md)}
             >
               <AppIcon name="ellipsis-horizontal" size="md" color="textMuted" decorative />
-            </PressScale>
+            </AnimatedPressable>
           </>
         )}
         <GestureDetector gesture={panGesture}>
           <Reanimated.View>
-            <PressScale onPress={() => onLongPressRow(layer.id)} disabled={!canMove}
+            <AnimatedPressable onPress={() => onLongPressRow(layer.id)} disabled={!canMove}
               style={styles.actionBtn} accessibilityRole="button"
               accessibilityState={{ disabled: !canMove }}
-              accessibilityLabel={`Reorder ${getLayerDisplayName(layer)}`}
-              accessibilityHint="Hold and drag, or activate to show move controls">
+              accessibilityLabel={t('layersSheet.reorderA11y', { name: layerName })}
+              accessibilityHint={t('layersSheet.dragHandleHint')}>
               <AppIcon name="reorder-three-outline" size="standard" color="textMuted" decorative />
-            </PressScale>
+            </AnimatedPressable>
           </Reanimated.View>
         </GestureDetector>
       </View>
@@ -323,31 +333,31 @@ export function LayerRow({
       rowLayouts.value = { ...rowLayouts.value, [layoutKey]: { id: layer.id, pageId, index, y, height } };
     }}>
       <SwipeableRow
-        accessibilityLabel={`Layer ${getLayerDisplayName(layer)}, ${index + 1} of ${total}${layer.locked ? ', locked' : ''}${layer.hidden ? ', hidden' : ''}${isSelected ? ', selected' : ''}`}
+        accessibilityLabel={rowA11y}
         accessibilityHint={reorderMode
-          ? 'Use actions to move this layer.'
-          : 'Double tap to select. Use actions to arrange, hide or edit this layer.'}
+          ? t('layersSheet.swipeHintReorder')
+          : t('layersSheet.swipeHint')}
         extraAccessibilityActions={[
-          ...(!layer.locked && index > 0 ? [{ name: 'moveUp', label: 'Move layer up', onPress: () => onReorder(layer.id, 'forward') }] : []),
-          ...(!layer.locked && index < total - 1 ? [{ name: 'moveDown', label: 'Move layer down', onPress: () => onReorder(layer.id, 'backward') }] : []),
-          { name: 'visibility', label: layer.hidden ? 'Show layer' : 'Hide layer', onPress: () => onVisibility(layer.id) },
-          { name: 'more', label: 'More layer actions', onPress: () => onOverflow(layer) },
+          ...(!layer.locked && index > 0 ? [{ name: 'moveUp', label: t('layersSheet.moveUpA11y'), onPress: () => onReorder(layer.id, 'forward') }] : []),
+          ...(!layer.locked && index < total - 1 ? [{ name: 'moveDown', label: t('layersSheet.moveDownA11y'), onPress: () => onReorder(layer.id, 'backward') }] : []),
+          { name: 'visibility', label: layer.hidden ? t('layersSheet.showA11y') : t('layersSheet.hideA11y'), onPress: () => onVisibility(layer.id) },
+          { name: 'more', label: t('layersSheet.moreA11y'), onPress: () => onOverflow(layer) },
         ]}
-        // Mirror the inner PressScale handlers so the accessible row exposes
+        // Mirror the inner AnimatedPressable handlers so the accessible row exposes
         // truthful activate/longpress actions — touches still resolve to the
         // inner pressable first via responder negotiation (same pattern as
         // InboxScreen's conversation rows).
         onPress={reorderMode ? undefined : () => onSelect(layer.id)}
         onLongPress={() => onLongPressRow(layer.id)}
-        longPressActionLabel="Reorder layer"
+        longPressActionLabel={t('layersSheet.reorderLayerA11y')}
         leftAction={reorderMode ? undefined : {
           icon: layer.locked ? 'lock-open-outline' : 'lock-closed',
-          label: layer.locked ? 'Unlock' : 'Lock',
+          label: layer.locked ? t('layersSheet.unlock') : t('layersSheet.lock'),
           onPress: () => onQuickLock(layer.id),
           color: colors.commerceTrust }}
-        rightAction={reorderMode ? undefined : {
+        rightAction={reorderMode || layer.locked ? undefined : {
           icon: 'trash-outline',
-          label: 'Delete',
+          label: t('layersSheet.delete'),
           onPress: () => onQuickDelete(layer.id),
           color: colors.dangerText }}
         swipeThreshold={80}

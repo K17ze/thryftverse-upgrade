@@ -168,6 +168,7 @@ export function AuctionBidHistorySheet({
                       <Text
                         testID={`bid-history-row-${bid.id}-handle`}
                         style={[styles.bidderName, { color: colors.textSecondary }]}
+                        numberOfLines={1}
                       >
                         {row.bidderLabel}
                       </Text>
@@ -286,6 +287,11 @@ const styles = StyleSheet.create({
     fontSize: TypographyV2.bodyStrong.size,
     lineHeight: TypographyV2.bodyStrong.lineHeight,
     fontFamily: FontFamily.semibold,
+    // The masked handle is the least critical datum on the name line, so it
+    // absorbs the shrink at large text / long handles instead of pushing the
+    // YOU, Top bid and Automatic state badges off the row.
+    flexShrink: 1,
+    minWidth: 0,
   },
   bidRowNameLine: {
     flexDirection: 'row',

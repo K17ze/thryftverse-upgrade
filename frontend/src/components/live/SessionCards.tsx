@@ -92,7 +92,7 @@ export const LiveSessionCard = React.memo(function LiveSessionCard({
           />
         ) : (
           <View style={styles.mediaFallback} accessible={false}>
-            <AppIcon name="videocam" size={IconSize.hero} color="textMuted" />
+            <AppIcon name="videocam" size={IconSize.hero} color="textMuted" decorative />
           </View>
         )}
         <View style={styles.liveMediaTopRow}>
@@ -116,7 +116,7 @@ export const LiveSessionCard = React.memo(function LiveSessionCard({
               {session.sellerName}
             </Text>
             {session.sellerVerified ? (
-              <AppIcon name="verified" size={IconSize.xs} color="commerceTrust" accessible={false} />
+              <AppIcon name="verified" size={IconSize.sm} color="commerceTrust" accessible={false} />
             ) : null}
           </View>
         ) : null}
@@ -181,7 +181,7 @@ export const UpcomingSessionRow = React.memo(function UpcomingSessionRow({
             accessible={false}
           />
         ) : (
-          <AppIcon name="clock" size={IconSize.md} color="textMuted" style={styles.upcomingThumbIcon} />
+          <AppIcon name="clock" size={IconSize.md} color="textMuted" style={styles.upcomingThumbIcon} decorative />
         )}
       </View>
       <View style={styles.upcomingBody}>
@@ -194,7 +194,7 @@ export const UpcomingSessionRow = React.memo(function UpcomingSessionRow({
               {session.sellerName}
             </Text>
             {session.sellerVerified ? (
-              <AppIcon name="verified" size={IconSize.micro} color="commerceTrust" accessible={false} />
+              <AppIcon name="verified" size={IconSize.sm} color="commerceTrust" accessible={false} />
             ) : null}
           </View>
         ) : null}
@@ -306,6 +306,7 @@ export const ReplaySessionCard = React.memo(function ReplaySessionCard({
         ) : (
           <View style={styles.mediaFallback} accessible={false}>
             <AppIcon
+              decorative
               name={hasRecording ? 'play' : 'videocam'}
               size={IconSize.xl}
               color="textMuted"
@@ -314,7 +315,7 @@ export const ReplaySessionCard = React.memo(function ReplaySessionCard({
         )}
         {session.thumbnail && hasRecording ? (
           <View style={styles.replayPlayIcon} accessible={false}>
-            <AppIcon name="play" size={IconSize.md} color="scrimTextPrimary" />
+            <AppIcon name="play" size={IconSize.md} color="scrimTextPrimary" decorative />
           </View>
         ) : null}
         {durationLabel ? (
@@ -332,7 +333,7 @@ export const ReplaySessionCard = React.memo(function ReplaySessionCard({
               {session.sellerName}
             </Text>
             {session.sellerVerified ? (
-              <AppIcon name="verified" size={IconSize.micro} color="commerceTrust" accessible={false} />
+              <AppIcon name="verified" size={IconSize.sm} color="commerceTrust" accessible={false} />
             ) : null}
           </View>
         ) : null}

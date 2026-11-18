@@ -37,7 +37,7 @@
  * ```
  */
 
-import { useCallback, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 
 /** Maximum number of poll attempts before giving up. */
 const MAX_POLL_ATTEMPTS = 8;
@@ -62,16 +62,20 @@ export type ReconciliationOutcome<T> =
 
 function wait(ms: number, shouldContinue: () => boolean): Promise<boolean> {
   return new Promise((resolve) => {
-    const timer = setTimeout(() => {
-      resolve(true);
-    }, ms);
+    let settled = false;
+    const finish = (continued: boolean) => {
+      if (settled) return;
+      settled = true;
+      clearTimeout(timer);
+      clearInterval(interval);
+      resolve(continued);
+    };
+    const timer = setTimeout(() => finish(true), ms);
     // If the caller signals stop, resolve early with false so the loop
     // can break without waiting.
     const interval = setInterval(() => {
       if (!shouldContinue()) {
-        clearTimeout(timer);
-        clearInterval(interval);
-        resolve(false);
+        finish(false);
       }
     }, 200);
   });
@@ -86,13 +90,23 @@ function wait(ms: number, shouldContinue: () => boolean): Promise<boolean> {
 export function useUnknownOutcomeReconciliation() {
   const [isReconciling, setIsReconciling] = useState(false);
   const activeReconciliationRef = useRef(false);
+  const mountedRef = useRef(false);
+
+  // Effect setup/cleanup may replay in StrictMode. Set ownership in both
+  // directions so a replayed setup restores it before user work can begin.
+  useEffect(() => {
+    mountedRef.current = true;
+    return () => { mountedRef.current = false; };
+  }, []);
 
   const reconcile = useCallback(async <T,>(
     options: {
       /** The lookup function to call on each poll. */
       lookup: () => Promise<LookupResult<T>>;
       /** Called when the mutation is confirmed to exist. */
-      onAcknowledged?: (value: T) => void;
+      onAcknowledged?: (value: T) => void | Promise<void>;
+      /** Handles a local acknowledgement side-effect failure without changing the confirmed mutation outcome. */
+      onAcknowledgedError?: (error: unknown, value: T) => void;
       /** Called when the mutation is confirmed to not exist (safe to retry). */
       onSafeToRetry?: () => void;
       /** Called when the grace period expires without resolution. */
@@ -101,8 +115,9 @@ export function useUnknownOutcomeReconciliation() {
       shouldContinue: () => boolean;
     },
   ): Promise<ReconciliationOutcome<T>> => {
+    const shouldContinue = () => mountedRef.current && options.shouldContinue();
     // Prevent concurrent reconciliation loops for the same screen.
-    if (activeReconciliationRef.current) {
+    if (!shouldContinue() || activeReconciliationRef.current) {
       return { outcome: 'unresolved' };
     }
     activeReconciliationRef.current = true;
@@ -112,20 +127,20 @@ export function useUnknownOutcomeReconciliation() {
       let delayMs = BASE_POLL_INTERVAL_MS;
 
       for (let attempt = 0; attempt < MAX_POLL_ATTEMPTS; attempt++) {
-        if (!options.shouldContinue()) {
+        if (!shouldContinue()) {
           return { outcome: 'unresolved' };
         }
 
         // Wait before polling (skip on first attempt for immediate check).
         if (attempt > 0) {
-          const waited = await wait(delayMs, options.shouldContinue);
+          const waited = await wait(delayMs, shouldContinue);
           if (!waited) {
             return { outcome: 'unresolved' };
           }
           delayMs = Math.min(delayMs * 2, MAX_POLL_INTERVAL_MS);
         }
 
-        if (!options.shouldContinue()) {
+        if (!shouldContinue()) {
           return { outcome: 'unresolved' };
         }
 
@@ -134,11 +149,31 @@ export function useUnknownOutcomeReconciliation() {
           result = await options.lookup();
         } catch {
           // Network error during lookup — treat as 'processing' and retry.
+          if (!shouldContinue()) {
+            return { outcome: 'unresolved' };
+          }
           continue;
         }
 
+        // The screen may have unmounted while the lookup was in flight.
+        // Do not run UI callbacks against a screen that no longer owns it.
+        if (!shouldContinue()) {
+          return { outcome: 'unresolved' };
+        }
+
         if (result.status === 'acknowledged') {
-          options.onAcknowledged?.(result.value);
+          try {
+            await options.onAcknowledged?.(result.value);
+          } catch (error) {
+            // The lookup has already proved the mutation committed. A local
+            // follow-up (for example opening its conversation) cannot turn
+            // that into an unknown or failed mutation.
+            if (options.onAcknowledgedError) {
+              options.onAcknowledgedError(error, result.value);
+            } else {
+              console.error('Acknowledged mutation follow-up failed:', error);
+            }
+          }
           return { outcome: 'acknowledged', value: result.value };
         }
 
@@ -155,11 +190,14 @@ export function useUnknownOutcomeReconciliation() {
       }
 
       // Exhausted all attempts without resolution.
+      if (!shouldContinue()) {
+        return { outcome: 'unresolved' };
+      }
       options.onUnresolved?.();
       return { outcome: 'unresolved' };
     } finally {
       activeReconciliationRef.current = false;
-      setIsReconciling(false);
+      if (mountedRef.current) setIsReconciling(false);
     }
   }, []);
 

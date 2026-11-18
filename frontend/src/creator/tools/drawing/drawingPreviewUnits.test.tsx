@@ -1,12 +1,12 @@
 import React from 'react';
 import TestRenderer, { act } from 'react-test-renderer';
 import { expect, it, vi } from 'vitest';
-import { DrawLayerContent } from '../../studio/layers/DrawLayerContent';
+import { DrawLayerContent } from '../../canvas/layers/DrawLayerContent';
 import { CreatorLayerSchema } from '../../core/projectStore/composition';
-import type { EmojiStroke } from './EmojiStroke';
+import type { EmojiStroke } from '../../core/drawing/EmojiStroke';
 
 let preview: React.ComponentProps<typeof EmojiStroke>;
-vi.mock('./EmojiStroke', () => ({ EmojiStroke: (props: typeof preview) => { preview = props; return null; } }));
+vi.mock('../../core/drawing/EmojiStroke', () => ({ EmojiStroke: (props: typeof preview) => { preview = props; return null; } }));
 vi.mock('../../../hooks/useReducedMotion', () => ({ useReducedMotion: () => false }));
 vi.mock('@shopify/react-native-skia', () => ({ Canvas: (props: { children: React.ReactNode }) =>
   React.createElement('canvas', {}, props.children), Path: () => null, Skia: {} }));

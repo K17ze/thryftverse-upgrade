@@ -27,10 +27,12 @@ import { Space, Radius, Typography, FontFamily, Stroke, HitSlop, Control } from 
 import { TypographyV2 } from '../../theme/typography.v2';
 import { useAppTheme } from '../../theme/ThemeContext';
 import { useHaptic } from '../../hooks/useHaptic';
-import { PressScale, SheetContainer } from '../shared/CreatorAnimations';
+import { SheetContainer } from '../shared/CreatorAnimations';
+import { AnimatedPressable } from '../../components/AnimatedPressable';
 import { AppIcon } from '../../components/common/AppIcon';
 import { CreatorGlyph, IONICONS_MATCH_STROKE } from '../controls/CreatorGlyph';
 import { IconSize } from '../../theme/iconTokens';
+import { useAppTranslation } from '../../i18n/useAppTranslation';
 
 const TOUCH = Control.hit;
 
@@ -78,6 +80,7 @@ export function AccessibilityZOrderSheet({
   const insets = useSafeAreaInsets();
   const { colors } = useAppTheme();
   const haptic = useHaptic();
+  const { t } = useAppTranslation('creator');
 
   const sortedLayers = useMemo(
     () => [...layers].sort((a, b) => b.zIndex - a.zIndex),
@@ -103,28 +106,28 @@ export function AccessibilityZOrderSheet({
   const reorderActions: ReorderAction[] = [
     {
       direction: 'front',
-      label: 'Bring to Front',
+      label: t('a11yZOrder.bringToFront'),
       icon: 'arrow-up-circle-outline',
       disabled: !canEdit || isFront,
-      hint: 'Moves the selected object to the very front of the stack' },
+      hint: t('a11yZOrder.bringToFrontHint') },
     {
       direction: 'forward',
-      label: 'Bring Forward',
+      label: t('a11yZOrder.bringForward'),
       icon: 'chevron-up-circle-outline',
       disabled: !canEdit || isFront,
-      hint: 'Moves the selected object one step closer to the front' },
+      hint: t('a11yZOrder.bringForwardHint') },
     {
       direction: 'backward',
-      label: 'Send Backward',
+      label: t('a11yZOrder.sendBackward'),
       icon: 'chevron-down-circle-outline',
       disabled: !canEdit || isBack,
-      hint: 'Moves the selected object one step closer to the back' },
+      hint: t('a11yZOrder.sendBackwardHint') },
     {
       direction: 'back',
-      label: 'Send to Back',
+      label: t('a11yZOrder.sendToBack'),
       icon: 'arrow-down-circle-outline',
       disabled: !canEdit || isBack,
-      hint: 'Moves the selected object to the very back of the stack' },
+      hint: t('a11yZOrder.sendToBackHint') },
   ];
 
   return (
@@ -132,18 +135,18 @@ export function AccessibilityZOrderSheet({
       <View style={{ paddingBottom: Math.max(insets.bottom, Space.md) }}>
         {/* ── Header ── */}
         <View style={styles.header}>
-          <PressScale
+          <AnimatedPressable
             onPress={onClose}
             style={styles.closeBtn}
-            accessibilityLabel="Close z-order sheet"
-            accessibilityHint="Closes the accessibility z-order sheet"
+            accessibilityLabel={t('a11yZOrder.closeA11y')}
+            accessibilityHint={t('a11yZOrder.closeHint')}
             accessibilityRole="button"
             hitSlop={HitSlop.around(Control.hit)}
           >
             <AppIcon name="close" size={IconSize.lg} color="textSecondary" opticalCenter={true} accessible={false} />
-          </PressScale>
+          </AnimatedPressable>
           <Text style={[styles.title, { color: colors.textPrimary }]}>
-            Arrange
+            {t('a11yZOrder.title')}
           </Text>
           <View style={styles.closeBtnPlaceholder} />
         </View>
@@ -151,10 +154,10 @@ export function AccessibilityZOrderSheet({
         {!selected ? (
           <View style={styles.emptyState}>
             <Text style={[styles.emptyText, { color: colors.textSecondary }]}>
-              Select an object to arrange it
+              {t('a11yZOrder.emptyTitle')}
             </Text>
             <Text style={[styles.emptySubtext, { color: colors.textMuted }]}>
-              Tap an object on the canvas, then reopen this sheet
+              {t('a11yZOrder.emptyHint')}
             </Text>
           </View>
         ) : (
@@ -166,14 +169,16 @@ export function AccessibilityZOrderSheet({
             >
               <CreatorGlyph name="layers" size={IconSize.md} color={colors.textMuted} strokeWidth={IONICONS_MATCH_STROKE} />
               <Text style={[styles.readoutText, { color: colors.textPrimary }]}>
-                {selected.locked ? 'Unlock this layer to arrange it' : `Position ${selectedIndex + 1} of ${sortedLayers.length} · front first`}
+                {selected.locked
+                  ? t('a11yZOrder.lockedReadout')
+                  : t('a11yZOrder.positionReadout', { index: selectedIndex + 1, total: sortedLayers.length })}
               </Text>
             </View>
 
             {/* ── Reorder action buttons — flat with hairline borders ── */}
             <View style={styles.actionGrid}>
               {reorderActions.map((action) => (
-                <PressScale
+                <AnimatedPressable
                   key={action.direction}
                   onPress={() => handleReorder(action.direction)}
                   disabled={action.disabled}
@@ -194,13 +199,13 @@ export function AccessibilityZOrderSheet({
                   >
                     {action.label}
                   </Text>
-                </PressScale>
+                </AnimatedPressable>
               ))}
             </View>
 
             {/* ── Mini layer stack — flat with hairline separators ── */}
             <Text style={[styles.sectionLabel, { color: colors.textMuted }]}>
-              Layer stack
+              {t('a11yZOrder.layerStack')}
             </Text>
             <View style={[styles.stackContainer, { borderTopColor: colors.borderSubtle }]}>
               <ScrollView
@@ -240,7 +245,7 @@ export function AccessibilityZOrderSheet({
                       </Text>
                       {isSelected && (
                         <Text style={[styles.stackSelectedText, { color: colors.brand }]}>
-                          Selected
+                          {t('a11yZOrder.selected')}
                         </Text>
                       )}
                     </View>

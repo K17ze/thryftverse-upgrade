@@ -18,7 +18,7 @@ import { MediaPreview as CanonicalMediaPreview } from '../MediaPreview';
 import { useStore } from '../../store/useStore';
 import { useHaptic } from '../../hooks/useHaptic';
 import { useProductSave } from '../../hooks/useProductSave';
-import { SaveToCollectionModal } from '../closet/SaveToCollectionModal';
+import { SaveToCollectionModal } from '../ui/SaveToCollectionModal';
 import { recordPromotionClick } from '../../services/promotionsApi';
 import { Space, FontFamily, GlyphShadow, Radius } from '../../theme/designTokens';
 import { IconHitTarget } from '../../theme/iconTokens';
@@ -47,7 +47,7 @@ export const HomeDiscoveryCard = React.memo(function HomeDiscoveryCard({
   shouldPlay = false }: HomeDiscoveryCardProps) {
   const { colors } = useAppTheme();
   const styles = React.useMemo(() => createStyles(colors), [colors]);
-  const toggleWishlist = useStore((state) => state.toggleWishlist);
+  const setWishlisted = useStore((state) => state.setWishlisted);
   const isWishlisted = useStore((state) =>
     item.routeId ? state.isWishlisted(item.routeId) : false
   );
@@ -67,10 +67,10 @@ export const HomeDiscoveryCard = React.memo(function HomeDiscoveryCard({
   const handleDoubleTapLike = React.useCallback(() => {
     if (item.routeId && !isWishlisted) {
       // Double-tap adds a like; the bookmark owns collection saves.
-      toggleWishlist(item.routeId);
+      void setWishlisted(item.routeId, true).catch(() => undefined);
       haptic.patterns.like();
     }
-  }, [item.routeId, isWishlisted, toggleWishlist, haptic]);
+  }, [item.routeId, isWishlisted, setWishlisted, haptic]);
 
   const handleSavePress = (event?: { stopPropagation: () => void }) => {
     event?.stopPropagation();
@@ -148,6 +148,7 @@ export const HomeDiscoveryCard = React.memo(function HomeDiscoveryCard({
               ) : item.media.uri ? (
                 <CanonicalMediaPreview
                   uri={item.media.uri}
+                  mediaKind={item.media.kind}
                   // BlurHash wins when the pipeline produced one; the 20px
                   // LQIP is the placeholder fallback, matching the
                   // ProductDiscoveryTile contract. Video tiles keep their

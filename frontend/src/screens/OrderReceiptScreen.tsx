@@ -25,7 +25,7 @@ import { CachedImage } from '../components/CachedImage';
 import { SkeletonLoader } from '../components/SkeletonLoader';
 import { normaliseOrderStatus, humaniseStatus, isTerminalStatus, getStatusBadgeColors } from '../components/orders/orderCapabilities';
 import { resolveOrderHoldNotice, resolveReceiptNextSteps, type ReceiptNextStep } from '../utils/orderDetailLogic';
-import { getReservationNoticeState } from '../components/checkout/checkoutViewModels';
+import { getReservationNoticeState } from '../utils/reservationNotice';
 import { useAppTranslation } from '../i18n/useAppTranslation';
 import { ScreenHeader } from '../components/ui/ScreenHeader';
 import { haptics } from '../utils/haptics';
@@ -118,14 +118,14 @@ export default function OrderReceiptScreen() {
       // A failed refresh must not destroy a receipt already on screen —
       // keep the document and surface the failure as a toast instead.
       if (hasLoadedOrderRef.current) {
-        show('Could not refresh receipt', 'error');
+        show(t('order.receipt.refreshFailed'), 'error');
       } else {
-        setLoadError('Receipt could not be loaded. Check your connection and try again.');
+        setLoadError(t('order.receipt.loadFailed'));
       }
     } finally {
       if (isMountedRef.current) setIsLoading(false);
     }
-  }, [orderId, show]);
+  }, [orderId, show, t]);
 
   useEffect(() => {
     void fetchOrder();
@@ -154,22 +154,26 @@ export default function OrderReceiptScreen() {
     const date = formatReceiptDate(order.createdAt);
     try {
       await Share.share({
-        message: `Thryftverse Order #${shortId}\n${status}\n${date}\nTotal: ${total}` });
+        message: t('order.receipt.shareMessage', {
+          id: shortId,
+          status,
+          date,
+          total }) });
     } catch {
-      show('Could not share receipt', 'error');
+      show(t('order.receipt.shareFailed'), 'error');
     }
-  }, [order, formatFromFiat, show]);
+  }, [order, formatFromFiat, show, t]);
 
   const handleCopyOrderId = useCallback(async () => {
     if (!order) return;
     haptics.tap();
     try {
       await Clipboard.setString(order.id);
-      show('Order ID copied', 'success');
+      show(t('order.receipt.idCopied'), 'success');
     } catch {
-      show('Could not copy order ID', 'error');
+      show(t('order.receipt.idCopyFailed'), 'error');
     }
-  }, [order, show]);
+  }, [order, show, t]);
 
   // Print is only available on web platforms where window.print() exists.
   // On native platforms this button is not rendered (no inert affordance).
@@ -185,7 +189,7 @@ export default function OrderReceiptScreen() {
       <View style={[styles.container, themed.container]}>
         <StatusBar barStyle={!isDark ? 'dark-content' : 'light-content'} backgroundColor={colors.background} />
         <ScreenHeader
-          title="Receipt"
+          title={t('order.receipt.title')}
           onBack={() => navigation.goBack()}
           style={{ paddingTop: insets.top, borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: colors.border }}
         />
@@ -219,16 +223,16 @@ export default function OrderReceiptScreen() {
       <View style={[styles.container, themed.container]}>
         <StatusBar barStyle={!isDark ? 'dark-content' : 'light-content'} backgroundColor={colors.background} />
         <ScreenHeader
-          title="Receipt"
+          title={t('order.receipt.title')}
           onBack={() => navigation.goBack()}
           style={{ paddingTop: insets.top, borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: colors.border }}
         />
         <View style={styles.errorContainer}>
-          <AppIcon name={isOffline ? 'cloud-offline-outline' : 'alert-circle-outline'} size={IconSize.hero} color="textMuted" />
-          <Text style={[styles.errorTitle, themed.errorTitle]} maxFontSizeMultiplier={MAX_FONT_SCALE.content}>{isOffline ? 'You are offline' : 'Receipt could not be loaded'}</Text>
-          {!isOffline && <Text style={[themed.pendingText, { color: colors.textMuted, marginTop: Space.xs }]} maxFontSizeMultiplier={MAX_FONT_SCALE.content}>Check your connection and try again.</Text>}
-          <Pressable style={({ pressed }) => [styles.retryBtn, themed.retryBtn, pressed && styles.retryBtnPressed]} onPress={() => { setLoadError(null); setIsLoading(true); void fetchOrder(); }} accessibilityRole="button" accessibilityLabel="Retry">
-            <Text style={[styles.retryBtnText, themed.retryBtnText]} maxFontSizeMultiplier={MAX_FONT_SCALE.content}>Retry</Text>
+          <AppIcon name={isOffline ? 'cloud-offline-outline' : 'alert-circle-outline'} size={IconSize.hero} color="textMuted" decorative />
+          <Text style={[styles.errorTitle, themed.errorTitle]} maxFontSizeMultiplier={MAX_FONT_SCALE.content}>{isOffline ? t('order.receipt.offlineTitle') : t('order.receipt.loadErrorTitle')}</Text>
+          {!isOffline && <Text style={[themed.pendingText, { color: colors.textMuted, marginTop: Space.xs }]} maxFontSizeMultiplier={MAX_FONT_SCALE.content}>{t('order.receipt.loadErrorSubtitle')}</Text>}
+          <Pressable style={({ pressed }) => [styles.retryBtn, themed.retryBtn, pressed && styles.retryBtnPressed]} onPress={() => { setLoadError(null); setIsLoading(true); void fetchOrder(); }} accessibilityRole="button" accessibilityLabel={t('common:buttons.retry')}>
+            <Text style={[styles.retryBtnText, themed.retryBtnText]} maxFontSizeMultiplier={MAX_FONT_SCALE.content}>{t('common:buttons.retry')}</Text>
           </Pressable>
         </View>
       </View>
@@ -240,14 +244,14 @@ export default function OrderReceiptScreen() {
       <View style={[styles.container, themed.container]}>
         <StatusBar barStyle={!isDark ? 'dark-content' : 'light-content'} backgroundColor={colors.background} />
         <ScreenHeader
-          title="Receipt"
+          title={t('order.receipt.title')}
           onBack={() => navigation.goBack()}
           style={{ paddingTop: insets.top, borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: colors.border }}
         />
         <View style={styles.errorContainer}>
-          <AppIcon name="document-text-outline" size={IconSize.hero} color="textMuted" />
-          <Text style={[styles.errorTitle, themed.errorTitle]} maxFontSizeMultiplier={MAX_FONT_SCALE.content}>Order not found</Text>
-          <Text style={[themed.pendingText, { color: colors.textMuted, marginTop: Space.xs }]} maxFontSizeMultiplier={MAX_FONT_SCALE.content}>This order may have been removed or is no longer available.</Text>
+          <AppIcon name="document-text-outline" size={IconSize.hero} color="textMuted" decorative />
+          <Text style={[styles.errorTitle, themed.errorTitle]} maxFontSizeMultiplier={MAX_FONT_SCALE.content}>{t('order.receipt.notFoundTitle')}</Text>
+          <Text style={[themed.pendingText, { color: colors.textMuted, marginTop: Space.xs }]} maxFontSizeMultiplier={MAX_FONT_SCALE.content}>{t('order.receipt.notFoundSubtitle')}</Text>
         </View>
       </View>
     );
@@ -258,13 +262,13 @@ export default function OrderReceiptScreen() {
       <View style={[styles.container, themed.container]}>
         <StatusBar barStyle={!isDark ? 'dark-content' : 'light-content'} backgroundColor={colors.background} />
         <ScreenHeader
-          title="Receipt"
+          title={t('order.receipt.title')}
           onBack={() => navigation.goBack()}
           style={{ paddingTop: insets.top, borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: colors.border }}
         />
         <View style={styles.errorContainer}>
-          <AppIcon name="lock-closed-outline" size={IconSize.hero} color="textMuted" />
-          <Text style={[styles.errorTitle, themed.errorTitle]}>You do not have access to this receipt</Text>
+          <AppIcon name="lock-closed-outline" size={IconSize.hero} color="textMuted" decorative />
+          <Text style={[styles.errorTitle, themed.errorTitle]}>{t('order.receipt.noAccess')}</Text>
         </View>
       </View>
     );
@@ -290,15 +294,15 @@ export default function OrderReceiptScreen() {
     || order.deliveredAt);
   const etaLabel = fulfilment?.etaMinDays != null && fulfilment?.etaMaxDays != null
     ? fulfilment.etaMinDays === fulfilment.etaMaxDays
-      ? `${fulfilment.etaMinDays} day${fulfilment.etaMinDays === 1 ? '' : 's'}`
-      : `${fulfilment.etaMinDays}–${fulfilment.etaMaxDays} days`
+      ? t('order.receipt.etaDay', { count: fulfilment.etaMinDays })
+      : t('order.receipt.etaDaysRange', { min: fulfilment.etaMinDays, max: fulfilment.etaMaxDays })
     : null;
   // Escrow projection — the seller's most-asked question on a receipt.
   const releaseLabel = isSeller
     ? order.moneyProjection?.releasedAt
-      ? `Released ${formatReceiptDate(order.moneyProjection.releasedAt)}`
+      ? t('order.receipt.releasedAt', { date: formatReceiptDate(order.moneyProjection.releasedAt) })
       : order.moneyProjection?.estimatedReleaseAt
-        ? `Estimated ${formatReceiptDate(order.moneyProjection.estimatedReleaseAt)}`
+        ? t('order.receipt.estimatedRelease', { date: formatReceiptDate(order.moneyProjection.estimatedReleaseAt) })
         : null
     : null;
 
@@ -316,9 +320,9 @@ export default function OrderReceiptScreen() {
   // genuinely carries a different figure (mirrors TransactionBreakdown).
   const feesAreDuplicate = hasBuyerProtection && buyerProtectionFee === order.platformChargeGbp;
 
-  const counterpartyRole = isBuyer ? 'Seller' : 'Buyer';
+  const counterpartyRole = isBuyer ? t('order.receipt.roleSeller') : t('order.receipt.roleBuyer');
   const counterparty = isBuyer ? order.seller : order.buyer;
-  const counterpartyName = counterparty?.username ?? 'Unknown';
+  const counterpartyName = counterparty?.username ?? t('order.receipt.unknownUser');
 
   // ── Order-confirmation hero (eBay xo_success_order_confimation) ──
   // "Thanks for your order!" is the post-purchase beat — truthful only in
@@ -338,7 +342,7 @@ export default function OrderReceiptScreen() {
       <StatusBar barStyle={!isDark ? 'dark-content' : 'light-content'} backgroundColor={colors.background} />
 
       <ScreenHeader
-        title="Receipt"
+        title={t('order.receipt.title')}
         onBack={() => navigation.goBack()}
         rightAction={
           <View style={styles.headerRight}>
@@ -347,13 +351,13 @@ export default function OrderReceiptScreen() {
                 style={({ pressed }) => [styles.headerBtn, pressed && styles.headerBtnPressed]}
                 onPress={handlePrint}
                 accessibilityRole="button"
-                accessibilityLabel="Print receipt"
+                accessibilityLabel={t('order.receipt.printA11y')}
               >
-                <AppIcon name="print-outline" size={IconGrammar.standard} color="textPrimary" />
+                <AppIcon name="print-outline" size={IconGrammar.standard} color="textPrimary" decorative />
               </Pressable>
             )}
-            <Pressable style={({ pressed }) => [styles.headerBtn, pressed && styles.headerBtnPressed]} onPress={handleShare} accessibilityRole="button" accessibilityLabel="Share receipt">
-              <AppIcon name="share-outline" size={IconGrammar.standard} color="textPrimary" />
+            <Pressable style={({ pressed }) => [styles.headerBtn, pressed && styles.headerBtnPressed]} onPress={handleShare} accessibilityRole="button" accessibilityLabel={t('order.receipt.shareCta')}>
+              <AppIcon name="share-outline" size={IconGrammar.standard} color="textPrimary" decorative />
             </Pressable>
           </View>
         }
@@ -378,7 +382,7 @@ export default function OrderReceiptScreen() {
         {showConfirmationHero ? (
           <View style={styles.successHeader}>
             <View style={[styles.successIconWrap, themed.successIconWrap]}>
-              <AppIcon name="checkmark" size={IconSize.xl} color="successText" />
+              <AppIcon name="checkmark" size={IconSize.xl} color="successText" decorative />
             </View>
             <Text style={[styles.successTitle, themed.successTitle]}>
               {tOrders('confirmation.title')}
@@ -398,12 +402,12 @@ export default function OrderReceiptScreen() {
         {!showConfirmationHero && isReceiptFinal && normalisedStatus !== 'cancelled' && normalisedStatus !== 'refunded' ? (
           <View style={styles.successHeader}>
             <View style={[styles.successIconWrap, themed.successIconWrap]}>
-              <AppIcon name="checkmark" size={IconSize.xl} color="successText" />
+              <AppIcon name="checkmark" size={IconSize.xl} color="successText" decorative />
             </View>
             <Text style={[styles.successTitle, themed.successTitle]}>
-              {isBuyer ? 'Order complete' : 'Payment received'}
+              {isBuyer ? t('order.receipt.completeTitle') : t('order.receipt.receivedTitle')}
             </Text>
-            <Text style={[styles.successSubtitle, themed.successSubtitle]}>Receipt #{shortOrderId}</Text>
+            <Text style={[styles.successSubtitle, themed.successSubtitle]}>{t('order.receipt.receiptNumber', { id: shortOrderId })}</Text>
           </View>
         ) : null}
 
@@ -417,11 +421,11 @@ export default function OrderReceiptScreen() {
               onPress={handleCopyOrderId}
               hitSlop={HitSlop.around(IconSize.md)}
               accessibilityRole="button"
-              accessibilityLabel={`Copy order ID ${shortOrderId}`}
+              accessibilityLabel={t('order.receipt.copyIdA11y', { id: shortOrderId })}
             >
               <View style={styles.orderIdRow}>
                 <Text style={[styles.orderIdLabel, themed.orderIdLabel]}>#{shortOrderId}</Text>
-                <AppIcon name="copy-outline" size={IconSize.xs} color="textMuted" />
+                <AppIcon name="copy-outline" size={IconSize.xs} color="textMuted" decorative />
               </View>
             </Pressable>
             <View style={[styles.statusStamp, { backgroundColor: statusBadge.background }]}>
@@ -433,9 +437,9 @@ export default function OrderReceiptScreen() {
           </View>
 
           <View style={styles.receiptSection}>
-            <ReceiptRow label="Date" value={formatReceiptDate(order.createdAt)} />
+            <ReceiptRow label={t('order.receipt.rowDate')} value={formatReceiptDate(order.createdAt)} />
             {order.paidAt ? (
-              <ReceiptRow label="Paid" value={formatReceiptDate(order.paidAt)} />
+              <ReceiptRow label={t('order.receipt.rowPaid')} value={formatReceiptDate(order.paidAt)} />
             ) : null}
             {/* The checkout-hold deadline is a fact of an unpaid order —
                 shown only while the hold is live. Whether it is live is the
@@ -455,10 +459,10 @@ export default function OrderReceiptScreen() {
               ) : null}
             <ReceiptRow label={counterpartyRole} value={`@${counterpartyName}`} />
             {releaseLabel ? (
-              <ReceiptRow label="Funds" value={releaseLabel} />
+              <ReceiptRow label={t('order.receipt.rowFunds')} value={releaseLabel} />
             ) : null}
             {order.inspectionDeadlineAt ? (
-              <ReceiptRow label="Inspection ends" value={formatReceiptDate(order.inspectionDeadlineAt)} />
+              <ReceiptRow label={t('order.receipt.rowInspectionEnds')} value={formatReceiptDate(order.inspectionDeadlineAt)} />
             ) : null}
           </View>
 
@@ -466,7 +470,7 @@ export default function OrderReceiptScreen() {
 
           {/* Itemized item — image + title + price for visual verification */}
           <View style={styles.receiptSection}>
-            <Text style={[styles.sectionLabel, themed.sectionLabel]}>Item</Text>
+            <Text style={[styles.sectionLabel, themed.sectionLabel]}>{t('checkout.item')}</Text>
             <View style={styles.itemizedRow}>
               {order.listingImageUrl ? (
                 <CachedImage
@@ -476,7 +480,7 @@ export default function OrderReceiptScreen() {
                 />
               ) : (
                 <View style={[styles.itemThumb, styles.itemThumbPlaceholder]}>
-                  <AppIcon name="image-outline" size={IconSize.md} color="textMuted" />
+                  <AppIcon name="image-outline" size={IconSize.md} color="textMuted" decorative />
                 </View>
               )}
               <View style={styles.itemizedInfo}>
@@ -493,13 +497,13 @@ export default function OrderReceiptScreen() {
           <View style={[styles.receiptDivider, themed.receiptDivider]} />
 
           <View style={styles.receiptSection}>
-            <Text style={[styles.sectionLabel, themed.sectionLabel]}>Order breakdown</Text>
-            <ReceiptRow label="Item" value={subtotal} />
+            <Text style={[styles.sectionLabel, themed.sectionLabel]}>{t('order.receipt.breakdownTitle')}</Text>
+            <ReceiptRow label={t('checkout.item')} value={subtotal} />
             {hasBuyerProtection && (
-              <ReceiptRow label="Buyer protection" value={formatFromFiat(buyerProtectionFee!, 'GBP', fiatOpts)} />
+              <ReceiptRow label={t('checkout.buyerProtection')} value={formatFromFiat(buyerProtectionFee!, 'GBP', fiatOpts)} />
             )}
             {!feesAreDuplicate && (
-              <ReceiptRow label="Platform charge" value={platformCharge} />
+              <ReceiptRow label={t('order.receipt.platformCharge')} value={platformCharge} />
             )}
             {/* W30-A: the postage line names its pricing model — the exact
                 covered-by-seller wording on seller-paid lines, "Combined
@@ -508,17 +512,17 @@ export default function OrderReceiptScreen() {
               label={
                 order.postageModel === 'combined_payer' ||
                 order.postageModel === 'combined_member'
-                  ? 'Combined postage'
-                  : 'Delivery'
+                  ? t('order.receipt.combinedPostage')
+                  : t('checkout.delivery')
               }
               value={
                 order.postageModel === 'seller_covered'
-                  ? 'Free delivery — covered by seller'
+                  ? t('order.receipt.sellerCoveredDelivery')
                   : postage
               }
             />
             <View style={[styles.totalRow, { borderTopColor: colors.border }]}>
-              <Text style={[styles.totalLabel, themed.totalLabel]}>Total</Text>
+              <Text style={[styles.totalLabel, themed.totalLabel]}>{t('checkout.total')}</Text>
               <Text style={[styles.totalValue, themed.totalValue]}>{total}</Text>
             </View>
           </View>
@@ -527,30 +531,30 @@ export default function OrderReceiptScreen() {
             <>
               <View style={[styles.receiptDivider, themed.receiptDivider]} />
               <View style={styles.receiptSection}>
-                <Text style={[styles.sectionLabel, themed.sectionLabel]}>Delivery</Text>
+                <Text style={[styles.sectionLabel, themed.sectionLabel]}>{t('checkout.delivery')}</Text>
                 {fulfilment?.destinationSummary ? (
-                  <ReceiptRow label="Deliver to" value={fulfilment.destinationSummary} />
+                  <ReceiptRow label={t('order.receipt.rowDeliverTo')} value={fulfilment.destinationSummary} />
                 ) : null}
                 {fulfilment?.serviceName ? (
-                  <ReceiptRow label="Service" value={fulfilment.serviceName} />
+                  <ReceiptRow label={t('order.receipt.rowService')} value={fulfilment.serviceName} />
                 ) : null}
                 {order.shippingProvider ? (
-                  <ReceiptRow label="Carrier" value={order.shippingProvider} />
+                  <ReceiptRow label={t('order.receipt.rowCarrier')} value={order.shippingProvider} />
                 ) : null}
                 {etaLabel ? (
-                  <ReceiptRow label="ETA" value={etaLabel} />
+                  <ReceiptRow label={t('order.receipt.rowEta')} value={etaLabel} />
                 ) : null}
                 {!isReceiptFinal && order.shipByDate && !order.shippedAt ? (
-                  <ReceiptRow label="Ship by" value={formatReceiptDate(order.shipByDate)} />
+                  <ReceiptRow label={t('order.receipt.rowShipBy')} value={formatReceiptDate(order.shipByDate)} />
                 ) : null}
                 {order.trackingNumber ? (
-                  <ReceiptRow label="Tracking" value={order.trackingNumber} />
+                  <ReceiptRow label={t('checkout.tracking')} value={order.trackingNumber} />
                 ) : null}
                 {order.shippedAt ? (
-                  <ReceiptRow label="Shipped" value={formatReceiptDate(order.shippedAt)} />
+                  <ReceiptRow label={t('order.receipt.rowShipped')} value={formatReceiptDate(order.shippedAt)} />
                 ) : null}
                 {order.deliveredAt ? (
-                  <ReceiptRow label="Delivered" value={formatReceiptDate(order.deliveredAt)} />
+                  <ReceiptRow label={t('order.receipt.rowDelivered')} value={formatReceiptDate(order.deliveredAt)} />
                 ) : null}
               </View>
             </>
@@ -559,17 +563,17 @@ export default function OrderReceiptScreen() {
           <View style={[styles.receiptDivider, themed.receiptDivider]} />
 
           <View style={styles.immutableNotice}>
-            <AppIcon name="lock-closed-outline" size={IconSize.micro} color="textMuted" />
+            <AppIcon name="lock-closed-outline" size={IconSize.micro} color="textMuted" decorative />
             <Text style={[styles.immutableText, themed.immutableText]}>
-              This receipt is an immutable record of the order.
+              {t('order.receipt.immutableNotice')}
             </Text>
           </View>
 
           {!isReceiptFinal && (
             <View style={styles.pendingNotice}>
-              <AppIcon name="time-outline" size={IconSize.micro} color="textMuted" />
+              <AppIcon name="time-outline" size={IconSize.micro} color="textMuted" decorative />
               <Text style={[styles.pendingText, themed.pendingText]}>
-                This order is still in progress. The receipt will update as the order progresses.
+                {t('order.receipt.pendingNotice')}
               </Text>
             </View>
           )}
@@ -606,10 +610,10 @@ export default function OrderReceiptScreen() {
           style={({ pressed }) => [styles.viewDetailBtn, pressed && styles.viewDetailBtnPressed]}
           onPress={() => navigation.replace('OrderDetail', { orderId })}
           accessibilityRole="button"
-          accessibilityLabel="View order details"
+          accessibilityLabel={t('order.receipt.viewDetails')}
         >
-          <Text style={[styles.viewDetailBtnText, themed.viewDetailBtnText]}>View order details</Text>
-          <AppIcon name="chevron-forward" size={IconSize.sm} color="brand" />
+          <Text style={[styles.viewDetailBtnText, themed.viewDetailBtnText]}>{t('order.receipt.viewDetails')}</Text>
+          <AppIcon name="chevron-forward" size={IconSize.sm} color="brand" decorative />
         </Pressable>
 
         <Pressable
@@ -617,10 +621,10 @@ export default function OrderReceiptScreen() {
           onPress={handleShare}
           hitSlop={{ top: 8, bottom: 8 }}
           accessibilityRole="button"
-          accessibilityLabel="Save or share receipt"
+          accessibilityLabel={t('order.receipt.shareA11y')}
         >
-          <AppIcon name="share-social-outline" size={IconSize.compact} color="brand" />
-          <Text style={[styles.saveBtnText, themed.viewDetailBtnText]}>Share receipt</Text>
+          <AppIcon name="share-social-outline" size={IconSize.compact} color="brand" decorative />
+          <Text style={[styles.saveBtnText, themed.viewDetailBtnText]}>{t('order.receipt.shareCta')}</Text>
         </Pressable>
       </ScrollView>
     </View>
@@ -734,7 +738,7 @@ const styles = StyleSheet.create({
     fontSize: TypographyV2.bodyStrong.size,
     fontFamily: TypographyV2.bodyStrong.fontFamily,
     letterSpacing: TypographyV2.bodyStrong.letterSpacing },
-  // Status stamp — canonical dot+label pill in getStatusColor tone, the
+  // Status stamp — canonical dot+label pill in getStatusBadgeColors' tone, the
   // same grammar as the orders ledger badge.
   statusStamp: {
     flexDirection: 'row',

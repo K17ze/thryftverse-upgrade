@@ -24,9 +24,9 @@ import React, { useCallback, useMemo, useState } from 'react';
 import {
   View,
   StyleSheet,
-  Pressable,
   Text,
-  LayoutChangeEvent } from 'react-native';
+  LayoutChangeEvent,
+} from 'react-native';
 import { AppIcon } from '../../../components/common/AppIcon';
 import { Gesture, GestureDetector } from 'react-native-gesture-handler';
 import Reanimated, {
@@ -36,10 +36,11 @@ import Reanimated, {
 } from 'react-native-reanimated';
 import type { Keyframe, KeyframeProperty, KeyframeEasing } from './KeyframeTypes';
 import {
-  KEYFRAME_PROPERTY_LABELS,
-  KEYFRAME_EASING_LABELS,
+  KEYFRAME_PROPERTY_LABEL_KEYS,
+  KEYFRAME_EASING_LABEL_KEYS,
   DEFAULT_KEYFRAME_EASING } from './KeyframeTypes';
 import { useAppTheme } from '../../../theme/ThemeContext';
+import { useAppTranslation } from '../../../i18n/useAppTranslation';
 import { useHaptic } from '../../../hooks/useHaptic';
 import {
   Space,
@@ -50,7 +51,8 @@ import {
   FontFamily,
   LetterSpacing } from '../../../theme/designTokens';
 import { TypographyV2 } from '../../../theme/typography.v2';
-import { formatTimecode } from '../timeline/TimelineTypes';
+import { formatTimecode } from '../../core/playback/timecode';
+import { AnimatedPressable } from '../../../components/AnimatedPressable';
 
 export interface KeyframeEditorProps {
   layerId: string;
@@ -83,6 +85,7 @@ export function KeyframeEditor({
   onUpdateKeyframe,
   onRemoveKeyframe }: KeyframeEditorProps) {
   const { colors } = useAppTheme();
+  const { t } = useAppTranslation('creator');
   const haptic = useHaptic();
 
   const [activeProperty, setActiveProperty] = useState<KeyframeProperty>('position');
@@ -230,13 +233,13 @@ export function KeyframeEditor({
         {PROPERTIES.map((prop) => {
           const active = prop === activeProperty;
           return (
-            <Pressable
+            <AnimatedPressable
               key={prop}
               onPress={() => selectProperty(prop)}
               accessibilityRole="tab"
               accessibilityState={{ selected: active }}
-              accessibilityLabel={`${KEYFRAME_PROPERTY_LABELS[prop]} property`}
-              accessibilityHint="Shows keyframes for this property"
+              accessibilityLabel={t('keyframe.propertyA11y', { name: t(KEYFRAME_PROPERTY_LABEL_KEYS[prop]) })}
+              accessibilityHint={t('keyframe.propertyHint')}
               style={[
                 styles.propertyButton,
                 { backgroundColor: active ? colors.surfaceElevated : 'transparent' },
@@ -249,9 +252,9 @@ export function KeyframeEditor({
                     color: active ? colors.brand : colors.textSecondary },
                 ]}
               >
-                {KEYFRAME_PROPERTY_LABELS[prop]}
+                {t(KEYFRAME_PROPERTY_LABEL_KEYS[prop])}
               </Text>
-            </Pressable>
+            </AnimatedPressable>
           );
         })}
       </View>
@@ -260,13 +263,13 @@ export function KeyframeEditor({
       <View
         style={[styles.timelineWrap, { borderTopColor: colors.borderSubtle, borderBottomColor: colors.borderSubtle }]}
       >
-        <Pressable
+        <AnimatedPressable
           onPress={handleTrackPress}
           onLayout={handleTrackLayout}
           style={styles.timelineTrack}
           accessibilityRole="button"
-          accessibilityLabel="Keyframe timeline"
-          accessibilityHint="Tap to add a keyframe at this time"
+          accessibilityLabel={t('keyframe.timelineA11y')}
+          accessibilityHint={t('keyframe.timelineHint')}
         >
           {/* Center line */}
           <View style={[styles.timelineLine, { backgroundColor: colors.border }]} />
@@ -279,8 +282,8 @@ export function KeyframeEditor({
                   <Reanimated.View
                     onLayout={() => {}}
                     accessibilityRole="button"
-                    accessibilityLabel={`Keyframe at ${kf.timeMs} milliseconds, value ${kf.value}`}
-                    accessibilityHint="Drag to move this keyframe in time"
+                    accessibilityLabel={t('keyframe.diamondA11y', { time: kf.timeMs, value: kf.value })}
+                    accessibilityHint={t('keyframe.dragHint')}
                     style={[
                       styles.diamond,
                       diamondAnimStyle,
@@ -294,13 +297,13 @@ export function KeyframeEditor({
               );
             }
             return (
-              <Pressable
+              <AnimatedPressable
                 key={kf.id}
                 onPress={() => selectKeyframe(kf.id)}
                 hitSlop={DIAMOND_HIT_SLOP}
                 accessibilityRole="button"
-                accessibilityLabel={`Keyframe at ${kf.timeMs} milliseconds, value ${kf.value}`}
-                accessibilityHint="Selects this keyframe"
+                accessibilityLabel={t('keyframe.diamondA11y', { time: kf.timeMs, value: kf.value })}
+                accessibilityHint={t('keyframe.selectHint')}
                 style={[
                   styles.diamond,
                   {
@@ -311,7 +314,7 @@ export function KeyframeEditor({
               />
             );
           })}
-        </Pressable>
+        </AnimatedPressable>
       </View>
 
       {/* Inspector for the selected keyframe — flat with hairline separator */}
@@ -320,45 +323,45 @@ export function KeyframeEditor({
           style={[styles.inspector, { borderTopColor: colors.borderSubtle }]}
         >
           <View style={styles.inspectorRow}>
-            <Text style={[styles.inspectorLabel, { color: colors.textSecondary }]}>Value</Text>
+            <Text style={[styles.inspectorLabel, { color: colors.textSecondary }]}>{t('keyframe.valueLabel')}</Text>
             <View style={styles.valueControls}>
-              <Pressable
+              <AnimatedPressable
                 onPress={() =>
                   onUpdateKeyframe(selected.id, { value: roundToStep(selected.value - stepFor(activeProperty), activeProperty) })
                 }
                 style={styles.stepButton}
                 accessibilityRole="button"
-                accessibilityLabel="Decrease value"
-                accessibilityHint="Lowers the keyframe value by one step"
+                accessibilityLabel={t('keyframe.valueDownA11y')}
+                accessibilityHint={t('keyframe.valueDownHint')}
                 hitSlop={Control.hit / 2}
               >
                 <AppIcon name="remove" variant="filled" size="sm" color="textPrimary" decorative />
-              </Pressable>
+              </AnimatedPressable>
               <Text style={[styles.valueText, { color: colors.textPrimary }]}>
                 {formatValue(selected.value, activeProperty)}
               </Text>
-              <Pressable
+              <AnimatedPressable
                 onPress={() =>
                   onUpdateKeyframe(selected.id, { value: roundToStep(selected.value + stepFor(activeProperty), activeProperty) })
                 }
                 style={styles.stepButton}
                 accessibilityRole="button"
-                accessibilityLabel="Increase value"
-                accessibilityHint="Raises the keyframe value by one step"
+                accessibilityLabel={t('keyframe.valueUpA11y')}
+                accessibilityHint={t('keyframe.valueUpHint')}
                 hitSlop={Control.hit / 2}
               >
                 <AppIcon concept="add" size="sm" color="textPrimary" decorative />
-              </Pressable>
+              </AnimatedPressable>
             </View>
           </View>
 
           <View style={styles.inspectorRow}>
-            <Text style={[styles.inspectorLabel, { color: colors.textSecondary }]}>Easing</Text>
+            <Text style={[styles.inspectorLabel, { color: colors.textSecondary }]}>{t('keyframe.easingLabel')}</Text>
             <View style={styles.easingRow} accessibilityRole="radiogroup">
               {EASINGS.map((ease) => {
                 const active = selected.easing === ease;
                 return (
-                  <Pressable
+                  <AnimatedPressable
                     key={ease}
                     onPress={() => {
                       haptic.selection();
@@ -366,8 +369,8 @@ export function KeyframeEditor({
                     }}
                     accessibilityRole="radio"
                     accessibilityState={{ checked: active }}
-                    accessibilityLabel={KEYFRAME_EASING_LABELS[ease]}
-                    accessibilityHint="Sets this easing for the keyframe"
+                    accessibilityLabel={t(KEYFRAME_EASING_LABEL_KEYS[ease])}
+                    accessibilityHint={t('keyframe.easingHint')}
                     style={[
                       styles.easingButton,
                       { backgroundColor: active ? colors.surfaceElevated : 'transparent' },
@@ -380,31 +383,31 @@ export function KeyframeEditor({
                           color: active ? colors.brand : colors.textSecondary },
                       ]}
                     >
-                      {KEYFRAME_EASING_LABELS[ease]}
+                      {t(KEYFRAME_EASING_LABEL_KEYS[ease])}
                     </Text>
-                  </Pressable>
+                  </AnimatedPressable>
                 );
               })}
             </View>
           </View>
 
           <View style={styles.inspectorRow}>
-            <Text style={[styles.inspectorLabel, { color: colors.textSecondary }]}>Time</Text>
+            <Text style={[styles.inspectorLabel, { color: colors.textSecondary }]}>{t('keyframe.timeLabel')}</Text>
             <Text style={[styles.valueText, { color: colors.textPrimary }]}>
               {formatTimecode(selected.timeMs)}
             </Text>
           </View>
 
-          <Pressable
+          <AnimatedPressable
             onPress={handleDelete}
             accessibilityRole="button"
-            accessibilityLabel="Delete keyframe"
-            accessibilityHint="Removes this keyframe"
+            accessibilityLabel={t('keyframe.deleteA11y')}
+            accessibilityHint={t('keyframe.deleteHint')}
             style={styles.deleteButton}
             hitSlop={Control.hit / 2}
           >
             <AppIcon concept="delete" size="sm" color="dangerText" decorative />
-          </Pressable>
+          </AnimatedPressable>
         </View>
       )}
     </View>

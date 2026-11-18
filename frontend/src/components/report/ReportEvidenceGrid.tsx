@@ -32,15 +32,18 @@ export function ReportEvidenceGrid({ items, mode, styles, onRemove }: ReportEvid
   if (mode === 'submitted') {
     return (
       <View style={styles.submittedEvidence}>
-        {items.map((item) => (
+        {items.map((item, i) => (
           <View key={item.id} style={styles.evidenceTileWrap}>
             <RNImage
               source={{ uri: item.uri }}
               style={styles.evidenceTile}
               resizeMode="cover"
+              accessibilityLabel={t('accessibility.evidencePhoto', { index: i + 1 })}
             />
             <View style={styles.evidenceStateBadge}>
-              <AppIcon name="checkmark" size="micro" color="textInverse" />
+              {/* Same badge the editable grid draws at :75, which declares the glyph decorative:
+                  the photo tile itself is the content, the check only marks its state. */}
+              <AppIcon name="checkmark" size="micro" color="textInverse" decorative />
             </View>
           </View>
         ))}
@@ -69,7 +72,7 @@ export function ReportEvidenceGrid({ items, mode, styles, onRemove }: ReportEvid
           ) : null}
           {item.state === 'attached' ? (
             <View style={styles.evidenceStateBadge}>
-              <AppIcon name="checkmark" size="micro" color="textInverse" />
+              <AppIcon name="checkmark" size="micro" color="textInverse" decorative />
             </View>
           ) : null}
           {item.state === 'attached' ? (
@@ -80,7 +83,7 @@ export function ReportEvidenceGrid({ items, mode, styles, onRemove }: ReportEvid
               accessibilityRole="button"
               accessibilityLabel={t('accessibility.removeEvidencePhoto', { index: i + 1 })}
             >
-              <AppIcon name="close-circle" size="lg" color="dangerText" />
+              <AppIcon name="close-circle" size="lg" color="dangerText" decorative />
             </Pressable>
           ) : null}
         </View>

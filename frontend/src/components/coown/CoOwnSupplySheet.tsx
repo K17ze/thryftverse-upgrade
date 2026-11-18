@@ -33,7 +33,7 @@ export interface CoOwnSupplySheetProps {
   viewerUnits: number | null;
   viewerPct: number | null;
   settlementMode: CoOwnSettlementMode;
-  feePct: number;
+  feePct: string;
   holderCount: number;
   status: 'open' | 'closed' | 'paused';
   supply?: CoOwnSupplyBuckets;

@@ -1,7 +1,6 @@
 /**
  * CreatorAnimations — shared animated primitives for the creator studio.
  *
- * PressScale: wraps any Pressable with spring-based press feedback (scale 0.97–0.98).
  * SheetContainer: animated bottom-sheet wrapper with slide-up timing entrance,
  *   velocity-aware swipe-to-dismiss, backdrop fade, 24px top corner radius,
  *   solid elevated surface + 1pt hairline, and an optional title + Done header.
@@ -13,13 +12,12 @@
  *   - reduced-motion fallback: instant
  */
 import React, { useCallback, useEffect, useMemo, useRef } from 'react';
-import { BackHandler, View, StyleSheet, Pressable, PressableProps, ViewStyle, type StyleProp, useWindowDimensions, Text } from 'react-native';
+import { BackHandler, View, StyleSheet, useWindowDimensions, Text } from 'react-native';
 import { Gesture, GestureDetector } from 'react-native-gesture-handler';
 import Reanimated, {
   useSharedValue,
   useAnimatedStyle,
   withTiming,
-  withSpring,
   Easing,
   runOnJS,
 } from 'react-native-reanimated';
@@ -31,69 +29,9 @@ import { Space } from '../../theme/designTokens';
 import { TypographyV2 } from '../../theme/typography.v2';
 import { Motion } from '../../theme/motionTokens';
 import { useAppTheme } from '../../theme/ThemeContext';
+import { useAppTranslation } from '../../i18n/useAppTranslation';
 import { SheetChrome, sheetFrameFor } from './sheetChrome';
-
-// ── PressScale ─────────────────────────────────────────────────────
-// Wraps a Pressable with spring-based scale-on-press feedback.
-// iconOnly → scale 0.97, text → scale 0.98, opacity 0.7
-
-interface PressScaleProps extends Omit<PressableProps, 'style'> {
-  children: React.ReactNode;
-  style?: StyleProp<ViewStyle>;
-  scale?: number; // override default scale
-  accessibilityLabel: string;
-  accessibilityHint?: string;
-  accessibilityRole?: 'button' | 'image' | 'link' | 'menuitem';
-  disabled?: boolean;
-}
-
-export function PressScale({
-  children,
-  style,
-  scale,
-  accessibilityLabel,
-  accessibilityHint,
-  accessibilityRole = 'button',
-  disabled,
-  onPressIn,
-  onPressOut,
-  ...rest
-}: PressScaleProps) {
-  const reduceMotion = useReducedMotion();
-  const pressedSV = useSharedValue(0);
-  const defaultScale = scale ?? 0.97;
-
-  const animatedStyle = useAnimatedStyle(() => {
-    if (reduceMotion) {
-      return { transform: [{ scale: 1 }] };
-    }
-    return {
-      transform: [{ scale: 1 - (1 - defaultScale) * pressedSV.value }],
-    };
-  });
-
-  return (
-    <Pressable
-      {...rest}
-      disabled={disabled}
-      accessibilityLabel={accessibilityLabel}
-      accessibilityHint={accessibilityHint}
-      accessibilityRole={accessibilityRole}
-      onPressIn={(e) => {
-        pressedSV.value = withSpring(1, Motion.spring.tap);
-        onPressIn?.(e);
-      }}
-      onPressOut={(e) => {
-        pressedSV.value = withSpring(0, Motion.spring.tap);
-        onPressOut?.(e);
-      }}
-    >
-      <Reanimated.View style={[animatedStyle, style]}>
-        {children}
-      </Reanimated.View>
-    </Pressable>
-  );
-}
+import { AnimatedPressable } from '../../components/AnimatedPressable';
 
 // ── SheetContainer ─────────────────────────────────────────────────
 // Animated bottom sheet with:
@@ -127,7 +65,7 @@ interface SheetContainerProps {
   /** Optional title shown in a header row with a Done button. When omitted,
    *  no header is rendered (the caller provides its own header/content). */
   title?: string;
-  /** Accessibility hint for the Done button. Defaults to "Closes this panel". */
+  /** Accessibility hint for the Done button. Defaults to a translated "Closes this panel". */
   doneHint?: string;
   /**
    * The control that opened this sheet. Supplying it restores screen-reader
@@ -144,9 +82,11 @@ export function SheetContainer({
   maxHeight,
   compact = false,
   title,
-  doneHint = 'Closes this panel',
+  doneHint,
   triggerRef,
 }: SheetContainerProps) {
+  const { t } = useAppTranslation('creator');
+  const resolvedDoneHint = doneHint ?? t('shared.sheetDoneHint');
   const effectiveMaxHeight = maxHeight ?? (compact ? 0.42 : 0.85);
   // Focus management used to live only in components/BottomSheet.tsx; the Creator's
   // ~28 sheets had none, so VoiceOver stayed on the control behind the sheet and
@@ -316,7 +256,7 @@ export function SheetContainer({
           stays visible and interactive while browsing). */}
       {!compact && (
         <Reanimated.View accessibilityElementsHidden={!visible} style={[StyleSheet.absoluteFill, backdropStyle, { backgroundColor: colors.overlay }]}>
-          <Pressable style={StyleSheet.absoluteFill} onPress={dismissSheet}  accessibilityLabel="Close sheet" accessibilityHint="Dismisses the sheet" accessibilityRole="button" />
+          <AnimatedPressable style={StyleSheet.absoluteFill} onPress={dismissSheet}  accessibilityLabel={t('shared.closeSheet')} accessibilityHint={t('shared.dismissSheetHint')} accessibilityRole="button" />
         </Reanimated.View>
       )}
 
@@ -377,15 +317,14 @@ export function SheetContainer({
                   focus enters the sheet — with accessibilityViewIsModal above,
                   that becomes the first thing a screen reader says. */}
               <Text accessibilityRole="header" style={[sheetStyles.title, { color: colors.textPrimary }]}>{title}</Text>
-              <PressScale
+              <AnimatedPressable
                 onPress={dismissSheet}
                 style={sheetStyles.doneBtn}
-                accessibilityLabel="Done"
-                accessibilityHint={doneHint}
-                
+                accessibilityLabel={t('shared.done')}
+                accessibilityHint={resolvedDoneHint}
               >
-                <Text style={[sheetStyles.doneText, { color: colors.brand }]}>Done</Text>
-              </PressScale>
+                <Text style={[sheetStyles.doneText, { color: colors.brand }]}>{t('shared.done')}</Text>
+              </AnimatedPressable>
             </View>
           )}
           <SheetGestureContext.Provider value={nativeScrollGesture}>

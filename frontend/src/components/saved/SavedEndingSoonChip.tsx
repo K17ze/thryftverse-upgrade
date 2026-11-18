@@ -42,6 +42,7 @@ export function SavedEndingSoonChip({ count, active, onToggle }: SavedEndingSoon
       accessibilityLabel={translate('filters.endingSoonA11y', { count })}
     >
       <AppIcon
+        decorative
         name="clock"
         size={IconSize.xs}
         color={active ? colors.background : colors.brand}

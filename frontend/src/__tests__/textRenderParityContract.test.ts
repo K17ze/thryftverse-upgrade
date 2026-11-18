@@ -2,7 +2,7 @@
  * Text-render parity contract: a document feature is read from the document.
  *
  * Four renderers draw one text layer in this repository:
- *   - the canvas the user composes on     frontend/src/creator/studio/layers/TextLayerContent.tsx
+ *   - the canvas the user composes on     frontend/src/creator/canvas/layers/TextLayerContent.tsx
  *   - the sheet the user edits in         frontend/src/creator/tools/text/InlineTextEditor.tsx
  *   - the on-device export                frontend/modules/thryft-media-export/src/textRenderer.ts
  *   - the server render on publish        backend/api/src/lib/media/creatorTextRenderer.ts
@@ -39,7 +39,7 @@ const read = (relative: string) => readFileSync(path.join(repoRoot, relative), '
 
 /** Every place in this repository that draws a document's text. */
 const TEXT_RENDERER_FILES = [
-  'frontend/src/creator/studio/layers/TextLayerContent.tsx',
+  'frontend/src/creator/canvas/layers/TextLayerContent.tsx',
   'frontend/src/creator/tools/text/InlineTextEditor.tsx',
   'frontend/modules/thryft-media-export/src/textRenderer.ts',
   'backend/api/src/lib/media/creatorTextRenderer.ts',
@@ -78,7 +78,7 @@ describe('a text renderer may not gate a document feature on authorship', () => 
   });
 
   it('the underline the schema publishes is read from the payload by all four', () => {
-    const canvas = read('frontend/src/creator/studio/layers/TextLayerContent.tsx');
+    const canvas = read('frontend/src/creator/canvas/layers/TextLayerContent.tsx');
     const editor = read('frontend/src/creator/tools/text/InlineTextEditor.tsx');
     const device = read('frontend/modules/thryft-media-export/src/textRenderer.ts');
     const server = read('backend/api/src/lib/media/creatorTextRenderer.ts');
@@ -108,8 +108,8 @@ describe('a text renderer may not gate a document feature on authorship', () => 
 describe('the inset a text box reserves is published once', () => {
   const shared = read('frontend/modules/thryft-media-export/src/textTypography.ts');
   const device = read('frontend/modules/thryft-media-export/src/textRenderer.ts');
-  const fit = read('frontend/src/creator/studio/layers/textLayerFit.ts');
-  const canvas = read('frontend/src/creator/studio/layers/TextLayerContent.tsx');
+  const fit = read('frontend/src/creator/core/projectStore/composition/textLayerFit.ts');
+  const canvas = read('frontend/src/creator/canvas/layers/TextLayerContent.tsx');
 
   it('publishes one inset, at the value the document schema itself defaults to', () => {
     expect(shared).toMatch(/export const TEXT_BOX_DEFAULTS = \{ paddingX: 8, paddingY: 4, radius: 4 \} as const;/);

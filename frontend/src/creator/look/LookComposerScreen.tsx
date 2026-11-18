@@ -72,7 +72,7 @@ export function LookComposerScreen(props: {
   onEntryTypeChange: (type: 'look' | 'poster' | 'moodboard') => void;
 }) {
   // Lazy import to avoid circular dependency at module load time
-  const { CreatorProvider } = require('../studio/CreatorContext');
+  const { CreatorProvider } = require('../core/session/CreatorContext');
   return (
     <CreatorProvider
       initialType="look"

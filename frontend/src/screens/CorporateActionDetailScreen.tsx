@@ -45,72 +45,89 @@ import { useConnectivity } from '../hooks/useConnectivity';
 import { useSafeOpenURL } from '../hooks/useSafeOpenURL';
 import { useScreenCaptureProtection } from '../platform/screenCapture';
 import { groupedNumber } from '../utils/currency';
+import { useAppTranslation } from '../i18n/useAppTranslation';
+import { readerLocale } from '../utils/readerLocale';
 
 type RouteT = RouteProp<RootStackParamList, 'CorporateActionDetail'>;
 type NavT = NativeStackNavigationProp<RootStackParamList>;
 
-const ACTION_TYPE_LABELS: Record<string, string> = {
-  distribution: 'Distribution',
-  operating_cost: 'Operating cost',
-  new_issuance: 'New issuance',
-  split: 'Unit split',
-  consolidation: 'Consolidation',
-  buyback: 'Buyback',
-  compulsory_buyout: 'Compulsory buyout',
-  revaluation: 'Revaluation',
-  insurance_proceeds: 'Insurance proceeds',
-  liquidation: 'Liquidation',
-  vote: 'Governance vote',
-  governance: 'Governance vote' };
+type CorporateActionTranslate = (key: string, options?: Record<string, unknown>) => string;
 
-const ACTION_DESCRIPTIONS: Record<string, string> = {
-  distribution: 'A cash distribution to unit-holders, proportional to settled units on the record date.',
-  operating_cost: 'Operating costs deducted from the asset vehicle, reducing net asset value.',
-  new_issuance: 'Additional units issued by the vehicle, increasing authorised or issued supply.',
-  split: 'A unit split — existing units divided into more units at a fixed ratio.',
-  consolidation: 'A unit consolidation — existing units merged into fewer units at a fixed ratio.',
-  buyback: 'The vehicle operator repurchases units from holders at a stated price.',
-  compulsory_buyout: 'A compulsory acquisition of remaining units by a majority holder.',
-  revaluation: 'An independent revaluation of the underlying asset.',
-  insurance_proceeds: 'Insurance proceeds distributed to unit-holders.',
-  liquidation: 'Wind-down of the asset vehicle and distribution of remaining proceeds.',
-  vote: 'A holder vote on a specified resolution.',
-  governance: 'A holder vote on a specified resolution.' };
+const ACTION_TYPE_KEYS: Record<string, string> = {
+  distribution: 'types.distribution',
+  operating_cost: 'types.operating_cost',
+  new_issuance: 'types.new_issuance',
+  split: 'types.split',
+  consolidation: 'types.consolidation',
+  buyback: 'types.buyback',
+  compulsory_buyout: 'types.compulsory_buyout',
+  revaluation: 'types.revaluation',
+  insurance_proceeds: 'types.insurance_proceeds',
+  liquidation: 'types.liquidation',
+  vote: 'types.vote',
+  governance: 'types.governance' };
 
-const STATUS_LABELS: Record<string, string> = {
-  pending: 'Pending',
-  announced: 'Announced',
-  open: 'Open',
-  effective: 'Effective',
-  completed: 'Completed',
-  cancelled: 'Cancelled' };
+const ACTION_DESCRIPTION_KEYS: Record<string, string> = {
+  distribution: 'descriptions.distribution',
+  operating_cost: 'descriptions.operating_cost',
+  new_issuance: 'descriptions.new_issuance',
+  split: 'descriptions.split',
+  consolidation: 'descriptions.consolidation',
+  buyback: 'descriptions.buyback',
+  compulsory_buyout: 'descriptions.compulsory_buyout',
+  revaluation: 'descriptions.revaluation',
+  insurance_proceeds: 'descriptions.insurance_proceeds',
+  liquidation: 'descriptions.liquidation',
+  vote: 'descriptions.vote',
+  governance: 'descriptions.governance' };
+
+const STATUS_KEYS: Record<string, string> = {
+  pending: 'statuses.pending',
+  announced: 'statuses.announced',
+  open: 'statuses.open',
+  effective: 'statuses.effective',
+  completed: 'statuses.completed',
+  cancelled: 'statuses.cancelled',
+  closed: 'statuses.closed' };
 
 function formatDate(iso: string | null | undefined): string {
   if (!iso) return '—';
   const d = new Date(iso);
   if (!Number.isFinite(d.getTime())) return '—';
-  return d.toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' });
+  return d.toLocaleDateString(readerLocale(), { day: 'numeric', month: 'short', year: 'numeric' });
 }
 
 /** Formats a voting deadline ISO string, appending a relative "closes in"
  *  suffix when the deadline is within 7 days. Returns "—" for null. */
-function formatDeadline(iso: string | null | undefined): string {
+function formatDeadline(iso: string | null | undefined, t: CorporateActionTranslate): string {
   if (!iso) return '—';
   const d = new Date(iso);
   const diffDays = Math.ceil((d.getTime() - Date.now()) / (1000 * 60 * 60 * 24));
-  const formatted = d.toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' });
-  if (diffDays <= 0) return `${formatted} · closed`;
-  if (diffDays === 1) return `${formatted} · closes in 1 day`;
-  if (diffDays <= 7) return `${formatted} · closes in ${diffDays} days`;
+  const formatted = d.toLocaleDateString(readerLocale(), { day: 'numeric', month: 'short', year: 'numeric' });
+  if (diffDays <= 0) return t('corporateAction.deadline.closed', { date: formatted });
+  if (diffDays <= 7) return t('corporateAction.deadline.closesIn', { date: formatted, count: diffDays });
   return formatted;
 }
 
-function statusLabel(status: string): string {
-  return STATUS_LABELS[status] ?? status.charAt(0).toUpperCase() + status.slice(1);
+function statusLabel(status: string, t: CorporateActionTranslate): string {
+  const key = STATUS_KEYS[status];
+  return key ? t(`corporateAction.${key}`) : status.charAt(0).toUpperCase() + status.slice(1);
 }
 
-function voteLabel(vote: string): string {
-  return vote === 'for' ? 'For' : vote === 'against' ? 'Against' : 'Abstain';
+function voteLabel(vote: string, t: CorporateActionTranslate): string {
+  if (vote === 'for') return t('corporateAction.voting.votes.for');
+  if (vote === 'against') return t('corporateAction.voting.votes.against');
+  return t('corporateAction.voting.votes.abstain');
+}
+
+function actionTypeLabel(type: string, t: CorporateActionTranslate): string {
+  const key = ACTION_TYPE_KEYS[type];
+  return key ? t(`corporateAction.${key}`) : type;
+}
+
+function actionDescription(type: string, t: CorporateActionTranslate): string | null {
+  const key = ACTION_DESCRIPTION_KEYS[type];
+  return key ? t(`corporateAction.${key}`) : null;
 }
 
 interface ProposalDocument {
@@ -155,6 +172,7 @@ export default function CorporateActionDetailScreen() {
   const insets = useSafeAreaInsets();
   const styles = React.useMemo(() => createStyles(colors), [colors]);
   const { formatFromFiat } = useFormattedPrice();
+  const { t } = useAppTranslation('coOwn');
   const { isOffline } = useConnectivity();
   const openURL = useSafeOpenURL();
   const currentUser = useStore((state) => state.currentUser);
@@ -197,11 +215,11 @@ export default function CorporateActionDetailScreen() {
     try {
       setVotes(await fetchGovernanceVotes(actionId));
     } catch (err) {
-      setVoteError(err instanceof Error ? err.message : 'Failed to load votes');
+      setVoteError(err instanceof Error ? err.message : t('corporateAction.errors.loadVotes'));
     } finally {
       setVoteLoading(false);
     }
-  }, [actionId, isGovernanceAction]);
+  }, [actionId, isGovernanceAction, t]);
 
   const loadAction = React.useCallback(async () => {
     if (!actionId) return;
@@ -213,12 +231,12 @@ export default function CorporateActionDetailScreen() {
       setFetchedAction(found);
       if (!found) setNotFound(true);
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Failed to load corporate action');
+      setError(err instanceof Error ? err.message : t('corporateAction.errors.loadAction'));
     } finally {
       setLoading(false);
       setRefreshing(false);
     }
-  }, [actionId, assetId]);
+  }, [actionId, assetId, t]);
 
   React.useEffect(() => {
     void loadAction();
@@ -261,7 +279,7 @@ export default function CorporateActionDetailScreen() {
   const displayActionType = fetchedAction?.actionType ?? actionType;
   const displayStatus = fetchedAction?.status ?? status;
   const displayDateLabel = fetchedAction ? formatDate(fetchedAction.createdAt) : dateLabel;
-  const displayTitle = fetchedAction?.title ?? ACTION_TYPE_LABELS[displayActionType] ?? actionType;
+  const displayTitle = fetchedAction?.title ?? actionTypeLabel(displayActionType, t);
 
   // Proposal metadata — quorum, pass threshold, and voting deadline prefer
   // the Wave 10/11 top-level contract fields and fall back to the metadata
@@ -313,20 +331,20 @@ export default function CorporateActionDetailScreen() {
         styles.statusChip,
         { backgroundColor: chipStatus === 'open' ? colors.successSubtle : colors.surfaceAlt },
       ]}
-      accessibilityLabel={`Status: ${statusLabel(chipStatus)}`}
+      accessibilityLabel={t('corporateAction.statusA11y', { status: statusLabel(chipStatus, t) })}
     >
       <Text
         maxFontSizeMultiplier={1.4}
         style={[styles.statusChipText, { color: chipStatus === 'open' ? colors.successText : colors.textSecondary }]}
       >
-        {statusLabel(chipStatus)}
+        {statusLabel(chipStatus, t)}
       </Text>
     </View>
   );
 
   const header = (
     <FlagshipHeader
-      title="Corporate action"
+      title={t('corporateAction.title')}
       subtitle={displayDateLabel}
       onBack={handleBack}
       rightAction={statusChip}
@@ -337,7 +355,7 @@ export default function CorporateActionDetailScreen() {
   if (loading) {
     return (
       <FlagshipScreen header={header} scrollEnabled={false}>
-        <CoOwnStateCanvas variant="loading" title="Loading event" />
+        <CoOwnStateCanvas variant="loading" title={t('corporateAction.loading')} />
       </FlagshipScreen>
     );
   }
@@ -348,7 +366,7 @@ export default function CorporateActionDetailScreen() {
       <FlagshipScreen header={header} scrollEnabled={false}>
         <CoOwnStateCanvas
           variant="offline"
-          actionLabel="Retry"
+          actionLabel={t('corporateAction.retry')}
           onAction={() => { haptics.tap(); setLoading(true); void loadAction(); }}
         />
       </FlagshipScreen>
@@ -361,9 +379,9 @@ export default function CorporateActionDetailScreen() {
       <FlagshipScreen header={header} scrollEnabled={false}>
         <CoOwnStateCanvas
           variant="error"
-          title="Couldn't load corporate action"
+          title={t('corporateAction.loadError')}
           subtitle={error}
-          actionLabel="Retry"
+          actionLabel={t('corporateAction.retry')}
           onAction={() => { haptics.tap(); setLoading(true); void loadAction(); }}
         />
       </FlagshipScreen>
@@ -376,17 +394,17 @@ export default function CorporateActionDetailScreen() {
       <FlagshipScreen header={header} scrollEnabled={false}>
         <CoOwnStateCanvas
           variant="unavailable"
-          title="Event not found"
-          subtitle="This corporate action no longer exists or isn't available for this asset."
-          actionLabel="Back to asset"
+          title={t('corporateAction.notFound.title')}
+          subtitle={t('corporateAction.notFound.subtitle')}
+          actionLabel={t('corporateAction.notFound.action')}
           onAction={() => { haptics.tap(); handleBack(); }}
         />
       </FlagshipScreen>
     );
   }
 
-  const renderRow = (label: string, value: string, opts?: { danger?: boolean }) => (
-    <View style={styles.row} key={label}>
+  const renderRow = (id: string, label: string, value: string, opts?: { danger?: boolean }) => (
+    <View style={styles.row} key={id}>
       <Text maxFontSizeMultiplier={MAX_FONT_SCALE.heading} style={[styles.rowLabel, { color: colors.textMuted }]}>{label}</Text>
       <Text maxFontSizeMultiplier={MAX_FONT_SCALE.heading} style={[styles.rowValue, { color: opts?.danger ? colors.dangerText : colors.textPrimary }]}>
         {value}
@@ -413,9 +431,9 @@ export default function CorporateActionDetailScreen() {
         {/* Event identity — type eyebrow + record title. The eyebrow is
             suppressed when the title itself is just the type label. */}
         <View style={styles.identity}>
-          {displayTitle !== (ACTION_TYPE_LABELS[displayActionType] ?? displayActionType) && (
+          {displayTitle !== actionTypeLabel(displayActionType, t) && (
             <Text maxFontSizeMultiplier={1.4} style={[styles.typeEyebrow, { color: colors.textMuted }]}>
-              {ACTION_TYPE_LABELS[displayActionType] ?? displayActionType}
+              {actionTypeLabel(displayActionType, t)}
             </Text>
           )}
           <Text maxFontSizeMultiplier={MAX_FONT_SCALE.utility} style={[styles.eventTitle, { color: colors.textPrimary }]}>
@@ -425,41 +443,41 @@ export default function CorporateActionDetailScreen() {
 
         {/* About — the record's own description first; the generic type
             explainer fills in when the record carries none. */}
-        {(fetchedAction?.description ?? effectLabel ?? ACTION_DESCRIPTIONS[displayActionType]) && (
+        {(fetchedAction?.description ?? effectLabel ?? actionDescription(displayActionType, t)) && (
           <View style={styles.section}>
-            <Text maxFontSizeMultiplier={MAX_FONT_SCALE.heading} style={[styles.sectionTitle, { color: colors.textPrimary }]}>About this event</Text>
+            <Text maxFontSizeMultiplier={MAX_FONT_SCALE.heading} style={[styles.sectionTitle, { color: colors.textPrimary }]}>{t('corporateAction.about')}</Text>
             <Text maxFontSizeMultiplier={1.6} style={[styles.body, { color: colors.textSecondary }]}>
-              {fetchedAction?.description ?? effectLabel ?? ACTION_DESCRIPTIONS[displayActionType]}
+              {fetchedAction?.description ?? effectLabel ?? actionDescription(displayActionType, t)}
             </Text>
           </View>
         )}
 
         {/* Key facts — only rows backed by real data render */}
         <View style={styles.section}>
-          <Text maxFontSizeMultiplier={MAX_FONT_SCALE.heading} style={[styles.sectionTitle, { color: colors.textPrimary }]}>Details</Text>
-          {renderRow('Event date', displayDateLabel)}
-          {perUnitMajor != null && renderRow('Per-unit value', formatFromFiat(perUnitMajor))}
-          {totalMajor != null && renderRow('Total value', formatFromFiat(totalMajor))}
-          {fetchedAction?.recordDate != null && renderRow('Record date', formatDate(fetchedAction.recordDate))}
-          {fetchedAction?.exDate != null && renderRow('Ex-date', formatDate(fetchedAction.exDate))}
-          {fetchedAction?.payableDate != null && renderRow('Payable date', formatDate(fetchedAction.payableDate))}
-          {!fetchedAction && recordDateLabel ? renderRow('Record date', recordDateLabel) : null}
-          {!fetchedAction && paymentDateLabel ? renderRow('Payable date', paymentDateLabel) : null}
-          {!fetchedAction && amountLabel ? renderRow('Amount', amountLabel) : null}
-          {votingDeadline != null && renderRow('Voting deadline', formatDeadline(votingDeadline), { danger: deadlinePassed })}
+          <Text maxFontSizeMultiplier={MAX_FONT_SCALE.heading} style={[styles.sectionTitle, { color: colors.textPrimary }]}>{t('corporateAction.details')}</Text>
+          {renderRow('eventDate', t('corporateAction.rows.eventDate'), displayDateLabel)}
+          {perUnitMajor != null && renderRow('perUnitValue', t('corporateAction.rows.perUnitValue'), formatFromFiat(perUnitMajor))}
+          {totalMajor != null && renderRow('totalValue', t('corporateAction.rows.totalValue'), formatFromFiat(totalMajor))}
+          {fetchedAction?.recordDate != null && renderRow('recordDate', t('corporateAction.rows.recordDate'), formatDate(fetchedAction.recordDate))}
+          {fetchedAction?.exDate != null && renderRow('exDate', t('corporateAction.rows.exDate'), formatDate(fetchedAction.exDate))}
+          {fetchedAction?.payableDate != null && renderRow('payableDate', t('corporateAction.rows.payableDate'), formatDate(fetchedAction.payableDate))}
+          {!fetchedAction && recordDateLabel ? renderRow('recordDate', t('corporateAction.rows.recordDate'), recordDateLabel) : null}
+          {!fetchedAction && paymentDateLabel ? renderRow('payableDate', t('corporateAction.rows.payableDate'), paymentDateLabel) : null}
+          {!fetchedAction && amountLabel ? renderRow('amount', t('corporateAction.rows.amount'), amountLabel) : null}
+          {votingDeadline != null && renderRow('votingDeadline', t('corporateAction.rows.votingDeadline'), formatDeadline(votingDeadline, t), { danger: deadlinePassed })}
         </View>
 
         {/* Effect on your holding — per-unit × units explainer, rendered
             only when both the contract value and the position are known. */}
         {(estimatedEffect != null || (myUnits != null && perUnitMajor != null)) && (
           <View style={styles.section}>
-            <Text maxFontSizeMultiplier={MAX_FONT_SCALE.heading} style={[styles.sectionTitle, { color: colors.textPrimary }]}>Effect on your holding</Text>
-            {renderRow('Your units', `${groupedNumber(myUnits ?? 0, 0)} units`)}
-            {perUnitMajor != null && renderRow('Per-unit value', formatFromFiat(perUnitMajor))}
-            {estimatedEffect != null && renderRow('Estimated effect', `≈ ${formatFromFiat(estimatedEffect)}`)}
+            <Text maxFontSizeMultiplier={MAX_FONT_SCALE.heading} style={[styles.sectionTitle, { color: colors.textPrimary }]}>{t('corporateAction.effect.title')}</Text>
+            {renderRow('yourUnits', t('corporateAction.rows.yourUnits'), t('corporateAction.rows.unitsValue', { count: groupedNumber(myUnits ?? 0, 0) }))}
+            {perUnitMajor != null && renderRow('perUnitValue', t('corporateAction.rows.perUnitValue'), formatFromFiat(perUnitMajor))}
+            {estimatedEffect != null && renderRow('estimatedEffect', t('corporateAction.rows.estimatedEffect'), t('corporateAction.rows.estimatedEffectValue', { value: formatFromFiat(estimatedEffect) }))}
             {estimatedEffect != null && (
               <Text maxFontSizeMultiplier={MAX_FONT_SCALE.heading} style={[styles.explainerNote, { color: colors.textMuted }]}>
-                Per-unit value × your units at the record date.
+                {t('corporateAction.rows.explainerNote')}
               </Text>
             )}
           </View>
@@ -468,7 +486,7 @@ export default function CorporateActionDetailScreen() {
         {/* Proposal documents — attachments / rationale docs from metadata */}
         {proposalDocuments.length > 0 && (
           <View style={styles.section}>
-            <Text maxFontSizeMultiplier={MAX_FONT_SCALE.heading} style={[styles.sectionTitle, { color: colors.textPrimary }]}>Proposal documents</Text>
+            <Text maxFontSizeMultiplier={MAX_FONT_SCALE.heading} style={[styles.sectionTitle, { color: colors.textPrimary }]}>{t('corporateAction.documents.title')}</Text>
             {proposalDocuments.map((doc, index) => (
               <Pressable
                 key={`${doc.title}-${index}`}
@@ -478,13 +496,13 @@ export default function CorporateActionDetailScreen() {
                   { borderColor: colors.borderSubtle, opacity: pressed ? 0.7 : 1 },
                 ]}
                 accessibilityRole="link"
-                accessibilityLabel={`Open document: ${doc.title}`}
+                accessibilityLabel={t('corporateAction.documents.openA11y', { title: doc.title })}
               >
-                <AppIcon name="document-text-outline" size="md" color="textSecondary" />
+                <AppIcon name="document-text-outline" size="md" color="textSecondary" decorative />
                 <Text maxFontSizeMultiplier={MAX_FONT_SCALE.heading} style={[styles.docTitle, { color: colors.textPrimary }]} numberOfLines={1}>
                   {doc.title}
                 </Text>
-                <AppIcon name="chevron-forward" size="sm" color="textMuted" />
+                <AppIcon name="chevron-forward" size="sm" color="textMuted" decorative />
               </Pressable>
             ))}
           </View>
@@ -495,7 +513,7 @@ export default function CorporateActionDetailScreen() {
         {isGovernanceAction && actionId && (
           <View style={styles.section}>
             <Text maxFontSizeMultiplier={MAX_FONT_SCALE.heading} style={[styles.sectionTitle, { color: colors.textPrimary }]}>
-              Voting
+              {t('corporateAction.voting.title')}
             </Text>
 
             {/* Votes needed to pass — quorum/threshold/deadline from the
@@ -503,21 +521,25 @@ export default function CorporateActionDetailScreen() {
             {quorumUnits != null && (
               <>
                 {renderRow(
-                  'Quorum',
-                  `${groupedNumber(totalVotingPower, 0)} of ${groupedNumber(quorumUnits, 0)} units voted${quorumPct != null ? ` (${quorumPct.toFixed(1)}%)` : ''}`,
+                  'quorum',
+                  t('corporateAction.voting.quorum'),
+                  t('corporateAction.voting.quorumValue', {
+                    voted: groupedNumber(totalVotingPower, 0),
+                    required: groupedNumber(quorumUnits, 0),
+                    pct: quorumPct != null ? ` (${quorumPct.toFixed(1)}%)` : '' }),
                 )}
                 <View
                   style={[styles.meterTrack, { backgroundColor: colors.surfaceAlt }]}
                   accessibilityRole="progressbar"
                   accessibilityValue={{ min: 0, max: 100, now: Math.round(quorumPct ?? 0) }}
-                  accessibilityLabel="Quorum progress"
+                  accessibilityLabel={t('corporateAction.voting.quorumProgressA11y')}
                 >
                   <View style={[styles.meterFill, { width: `${quorumPct ?? 0}%`, backgroundColor: colors.brand }]} />
                 </View>
               </>
             )}
-            {passThresholdPct != null && renderRow('Pass threshold', `${passThresholdPct.toFixed(0)}% of votes cast`)}
-            {eligibility && renderRow('Your voting power', `${groupedNumber(eligibility.votingPowerUnits, 0)} units`)}
+            {passThresholdPct != null && renderRow('passThreshold', t('corporateAction.voting.passThreshold'), t('corporateAction.voting.passThresholdValue', { pct: passThresholdPct.toFixed(0) }))}
+            {eligibility && renderRow('yourVotingPower', t('corporateAction.voting.yourVotingPower'), t('corporateAction.rows.unitsValue', { count: groupedNumber(eligibility.votingPowerUnits, 0) }))}
 
             {/* Current tally — live region so updates announce. */}
             {votes && votes.summary.length > 0 && totalVotingPower > 0 && (
@@ -530,7 +552,7 @@ export default function CorporateActionDetailScreen() {
                   return (
                     <View key={v} style={styles.tallyRow}>
                       <Text maxFontSizeMultiplier={MAX_FONT_SCALE.heading} style={[styles.tallyLabel, { color: colors.textSecondary }]}>
-                        {voteLabel(v)}
+                        {voteLabel(v, t)}
                       </Text>
                       <View style={[styles.tallyBar, { backgroundColor: colors.surfaceAlt }]}>
                         <View style={[styles.tallyFill, { width: `${pct}%`, backgroundColor: color }]} />
@@ -542,7 +564,7 @@ export default function CorporateActionDetailScreen() {
                   );
                 })}
                 <Text maxFontSizeMultiplier={MAX_FONT_SCALE.heading} style={[styles.tallyTotal, { color: colors.textMuted }]}>
-                  {groupedNumber(totalVotingPower, 0)} units voted
+                  {t('corporateAction.voting.unitsVoted', { count: groupedNumber(totalVotingPower, 0) })}
                 </Text>
               </View>
             )}
@@ -552,7 +574,7 @@ export default function CorporateActionDetailScreen() {
               <View style={[styles.note, { backgroundColor: colors.successSubtle }]} accessibilityLiveRegion="polite">
                 <AppIcon name="checkmark-circle" size="sm" color="successText" accessible={false} />
                 <Text maxFontSizeMultiplier={MAX_FONT_SCALE.heading} style={[styles.noteText, { color: colors.textPrimary }]}>
-                  {`You voted ${voteLabel(myVote)}${eligibility ? ` · ${groupedNumber(eligibility.votingPowerUnits, 0)} units voting power` : ''}`}
+                  {t('corporateAction.voting.youVoted', { vote: voteLabel(myVote, t), power: eligibility ? t('corporateAction.voting.youVotedPower', { units: groupedNumber(eligibility.votingPowerUnits, 0) }) : '' })}
                 </Text>
               </View>
             )}
@@ -560,7 +582,7 @@ export default function CorporateActionDetailScreen() {
               <View style={[styles.note, { backgroundColor: colors.surfaceAlt }]}>
                 <AppIcon name="lock-closed-outline" size="sm" color="textMuted" accessible={false} />
                 <Text maxFontSizeMultiplier={MAX_FONT_SCALE.heading} style={[styles.noteText, { color: colors.textPrimary }]}>
-                  Voting closed
+                  {t('corporateAction.voting.closed')}
                 </Text>
               </View>
             )}
@@ -568,7 +590,7 @@ export default function CorporateActionDetailScreen() {
               <View style={[styles.note, { backgroundColor: colors.warningSubtle }]}>
                 <AppIcon name="lock-closed-outline" size="sm" color="warningText" accessible={false} />
                 <Text maxFontSizeMultiplier={MAX_FONT_SCALE.heading} style={[styles.noteText, { color: colors.textPrimary }]}>
-                  {eligibility.reason || 'You are not eligible to vote on this action'}
+                  {eligibility.reason || t('corporateAction.voting.notEligible')}
                 </Text>
               </View>
             )}
@@ -578,12 +600,12 @@ export default function CorporateActionDetailScreen() {
               <View style={styles.voteError}>
                 <Text maxFontSizeMultiplier={MAX_FONT_SCALE.heading} style={[styles.errorText, { color: colors.dangerText }]}>{voteError}</Text>
                 <AppButton
-                  title="Retry"
+                  title={t('corporateAction.retry')}
                   onPress={() => { haptics.tap(); void loadVotes(); }}
                   variant="secondary"
                   size="sm"
                   disabled={voteLoading}
-                  accessibilityLabel="Retry loading votes"
+                  accessibilityLabel={t('corporateAction.voting.retryVotesA11y')}
                 />
               </View>
             )}
@@ -595,35 +617,35 @@ export default function CorporateActionDetailScreen() {
         {canVote ? (
           <View style={styles.dockRow}>
             <AppButton
-              title="Back"
+              title={t('corporateAction.dock.back')}
               onPress={() => { haptics.tap(); handleBack(); }}
               variant="secondary"
               size="lg"
-              accessibilityLabel="Go back"
+              accessibilityLabel={t('corporateAction.dock.backA11y')}
               style={{ flex: 1 }}
             />
             <AppButton
-              title={myVote ? 'Change vote' : 'Vote'}
+              title={myVote ? t('corporateAction.dock.changeVote') : t('corporateAction.dock.vote')}
               onPress={() => {
                 haptics.press();
                 navigation.navigate('CorporateActionVote', { actionId, assetId });
               }}
               variant="primary"
               size="lg"
-              icon={<AppIcon name="podium-outline" size="sm" color="textInverse" />}
-              accessibilityLabel={myVote ? 'Change your vote' : 'Vote on this action'}
-              accessibilityHint="Opens the ballot"
+              icon={<AppIcon name="podium-outline" size="sm" color="textInverse" decorative />}
+              accessibilityLabel={myVote ? t('corporateAction.dock.changeVoteA11y') : t('corporateAction.dock.voteA11y')}
+              accessibilityHint={t('corporateAction.dock.ballotHint')}
               style={{ flex: 2 }}
             />
           </View>
         ) : (
           <AppButton
-            title="Back to asset"
+            title={t('corporateAction.dock.backToAsset')}
             onPress={() => { haptics.tap(); handleBack(); }}
             variant="secondary"
             size="lg"
-            icon={<AppIcon name="arrow-back" size="sm" color="textPrimary" />}
-            accessibilityLabel="Go back to asset detail"
+            icon={<AppIcon name="arrow-back" size="sm" color="textPrimary" decorative />}
+            accessibilityLabel={t('corporateAction.dock.backToAssetA11y')}
             style={{ flex: 1 }}
           />
         )}

@@ -327,6 +327,8 @@
       "accessibilitySubtitle": "टेक्स्ट आकार, गति, कंट्रास्ट",
       "searchHistory": "खोज इतिहास",
       "searchHistorySubtitle": "हाल की खोजें साफ़ करें",
+      "searchCommands": "खोज और कमांड",
+      "searchCommandsSubtitle": "स्क्रीन, क्रियाएँ और सेटिंग्स पर जाएँ",
       "dataSharing": "डेटा साझा करना",
       "dataSharingSubtitle": "एनालिटिक्स और वैयक्तिकरण",
       "agents": "एजेंट",
@@ -454,7 +456,11 @@
       "priceDropAlertsDisabled": "मूल्य गिरावट अलर्ट अक्षम",
       "couldNotUpdatePriceAlert": "मूल्य अलर्ट अपडेट नहीं कर सके। पुनः प्रयास करें।",
       "browseSimilar": "समान ब्राउज़ करें",
-      "manageListing": "लिस्टिंग प्रबंधित करें"
+      "manageListing": "लिस्टिंग प्रबंधित करें",
+      "sheets": {
+        "returnWindow_one": "{{count}} दिन",
+        "returnWindow_other": "{{count}} दिन"
+      }
     },
     "edit": {
       "couldNotLoad": "यह लिस्टिंग लोड नहीं हो सकी",
@@ -835,6 +841,11 @@
       "subtotal": "उप-योग",
       "shipping": "शिपिंग",
       "tax": "कर",
+      "postage": {
+        "sellerCovered": "मुफ़्त डिलीवरी — विक्रेता वहन करेंगे",
+        "sellerCoveredValue": "विक्रेता वहन करेंगे",
+        "shippingAtCheckout": "डिलीवरी शुल्क चेकआउट पर निर्धारित होगा"
+      },
       "vatIncluded": "वैट शामिल है",
       "total": "कुल",
       "payNow": "अभी भुगतान करें",
@@ -1045,7 +1056,10 @@
           "dispatch": "विक्रेता आपका आइटम तैयार करके भेजेगा",
           "deliver": "कैरियर आपके पते पर डिलीवर करेगा",
           "confirm_review": "आप प्राप्ति की पुष्टि करते हैं और समीक्षा छोड़ सकते हैं"
-        }
+        },
+        "etaDay_one": "{{count}} दिन",
+        "etaDay_other": "{{count}} दिन",
+        "etaDaysRange": "{{min}}–{{max}} दिन"
       }
     },
     "auction": {
@@ -2112,6 +2126,10 @@
       "totalValue": "कुल संपत्ति मूल्य",
       "ownershipPercent": "आपकी स्वामित्व हिस्सेदारी",
       "distributions": "वितरण"
+    },
+    "recurring": {
+      "runs_one": "{{count}} बार",
+      "runs_other": "{{count}} बार"
     }
   },
   "stateCopy": {
@@ -2688,6 +2706,13 @@
       "addHint": "फ़ोटो लाइब्रेरी खोलता है",
       "remove": "प्रमाणीकरण फ़ोटो हटाएँ",
       "photoA11y": "प्रमाणीकरण फ़ोटो {{index}}"
+    }
+  },
+  "orders": {
+    "hint": {
+      "etaDay_one": "{{count}} दिन",
+      "etaDay_other": "{{count}} दिन",
+      "etaDaysRange": "{{min}}–{{max}} दिन"
     }
   }
 }

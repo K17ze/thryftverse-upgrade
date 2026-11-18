@@ -301,7 +301,7 @@ export function CoOwnPriceChart({
           transaction surface above (spec 02 §C: one dominant price). */}
       <View style={styles.headerRow}>
         <View style={styles.headerLeft}>
-          <AppIcon name="analytics-outline" size="sm" color="textMuted" decorative />
+          <AppIcon concept="analytics" size="sm" color="textMuted" decorative />
           <Text style={[styles.headerTitle, { color: colors.textPrimary }]}>Price</Text>
           {/* Phase 2: last-age badge */}
           {lastAgeLabel && (

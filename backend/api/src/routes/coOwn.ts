@@ -9,6 +9,8 @@ import { COOWN_POLICY, COMMERCE_POLICY_VERSION } from '../lib/commercePolicies.j
 import { formatGbp } from '../lib/moneyFormat.js';
 import { startCoOwnRecurringOrderScheduler } from '../lib/coOwnRecurringScheduler.js';
 import { loadCoOwnWindowMetricsPage } from '../lib/coOwnWindowMetrics.js';
+import { evaluateProtectionCap } from '../lib/coOwnProtection.js';
+import { estimateCoOwnFills, isValidCoOwnReferencePrice } from '../lib/coOwnPreviewEstimate.js';
 import { publishRealtimeEvent } from '../lib/realtime.js';
 import { appendDomainEvent } from '../lib/domainOutbox.js';
 import { evaluateRisk } from '../lib/riskDecision.js';
@@ -3801,6 +3803,15 @@ app.post('/co-own/assets/:assetId/orders/preview', async (request, reply) => {
 
   const { assetId } = paramsSchema.parse(request.params);
   const payload = bodySchema.parse(request.body);
+  const authenticatedUserId = request.authUser?.userId;
+  if (!authenticatedUserId) {
+    reply.code(401);
+    return { ok: false, error: 'Authentication required' };
+  }
+  if (payload.userId !== authenticatedUserId) {
+    reply.code(403);
+    return { ok: false, error: 'Only the authenticated user can preview orders for their account' };
+  }
 
   const assetResult = await db.query<{
     id: string;
@@ -3844,6 +3855,10 @@ app.post('/co-own/assets/:assetId/orders/preview', async (request, reply) => {
   }
 
   const referencePriceGbp = Number(asset.unit_price_gbp);
+  if (!isValidCoOwnReferencePrice(referencePriceGbp)) {
+    reply.code(409);
+    return { ok: false, code: 'ASSET_PRICE_UNAVAILABLE', error: 'This item has no current reference price. Try reviewing your order again later.' };
+  }
   const protectionCapGbp =
     payload.orderType === 'protected_market'
       ? payload.side === 'buy'
@@ -3887,52 +3902,56 @@ app.post('/co-own/assets/:assetId/orders/preview', async (request, reply) => {
     [assetId, oppositeSide, priceFilter, payload.side]
   );
 
-  let remainingUnits = payload.units;
-  let filledUnits = 0;
-  let grossNotional = 0;
-  let worstPrice = 0;
-  let avgFillPrice = 0;
-  let slippageBeyondDepth = false;
-
-  for (const resting of restingOrders.rows) {
-    if (remainingUnits <= 0) break;
-    const restingRemaining = resting.remaining_units;
-    if (restingRemaining <= 0) continue;
-
-    const fillUnits = Math.min(remainingUnits, restingRemaining);
-    const tradePrice = Number(resting.unit_price_gbp);
-    grossNotional = roundTo(grossNotional + fillUnits * tradePrice, 4);
-    worstPrice = tradePrice;
-    remainingUnits -= fillUnits;
-    filledUnits += fillUnits;
+  // A protected order's bound is only a promise if the market can honour it. The first row the
+  // query above returns is the cheapest ask this buy could lift — or the highest bid this sell
+  // could hit — which is the price the bound must be measured from. A bound wider than the
+  // product's band over that price is a number a client invented, so it is refused here, before
+  // the reserve endpoint freezes the buyer's balance against it and before the order is placed.
+  const protectionCapViolation = evaluateProtectionCap({
+    side: payload.side,
+    capGbp: protectionCapGbp,
+    restingRows: restingOrders.rows,
+  });
+  if (protectionCapViolation) {
+    reply.code(400);
+    return {
+      ok: false,
+      error: protectionCapViolation.code,
+      code: protectionCapViolation.code,
+      message: protectionCapViolation.message,
+      requestedBoundGbp: protectionCapViolation.rejectedBoundGbp,
+      allowedBoundGbp: protectionCapViolation.allowedBoundGbp,
+      allowedBoundGbpStr: formatGbp(protectionCapViolation.allowedBoundGbp),
+    };
   }
 
-  if (
+  const canFillPrimary =
     payload.side === 'buy'
-    && remainingUnits > 0
     && asset.available_units > 0
     && ((payload.orderType === 'protected_market' && (protectionCapGbp ?? 0) >= referencePriceGbp)
-      || (payload.orderType === 'limit' && (payload.limitPriceGbp ?? 0) >= referencePriceGbp))
-  ) {
-    const primaryFillUnits = Math.min(remainingUnits, asset.available_units);
-    grossNotional = roundTo(grossNotional + primaryFillUnits * referencePriceGbp, 4);
-    if (worstPrice === 0) worstPrice = referencePriceGbp;
-    remainingUnits -= primaryFillUnits;
-    filledUnits += primaryFillUnits;
+      || (payload.orderType === 'limit' && (payload.limitPriceGbp ?? 0) >= referencePriceGbp));
+  const fillEstimate = estimateCoOwnFills({
+    side: payload.side,
+    units: payload.units,
+    restingRows: restingOrders.rows,
+    primaryUnits: canFillPrimary ? asset.available_units : 0,
+    primaryPriceGbp: referencePriceGbp,
+  });
+  if (!fillEstimate) {
+    reply.code(409);
+    return { ok: false, code: 'MARKET_PRICE_UNAVAILABLE', error: 'The market price could not be verified. Try reviewing your order again.' };
   }
-
-  if (filledUnits > 0) {
-    avgFillPrice = roundTo(grossNotional / filledUnits, 4);
-  }
-  if (remainingUnits > 0) {
-    slippageBeyondDepth = true;
-  }
+  const { filledUnits, remainingUnits, grossNotional, avgFillPrice, worstPrice, slippageBeyondDepth } = fillEstimate;
 
   const fee = roundTo(grossNotional * CO_OWN_TRADE_FEE_RATE, 4);
   const total =
     payload.side === 'buy'
       ? roundTo(grossNotional + fee, 4)
       : roundTo(Math.max(0, grossNotional - fee), 4);
+  if (!Number.isFinite(fee) || !Number.isFinite(total)) {
+    reply.code(409);
+    return { ok: false, code: 'MARKET_PRICE_UNAVAILABLE', error: 'The order total could not be verified. Try reviewing your order again.' };
+  }
 
   const eligibility = await evaluateMarketEligibility(db, {
     userId: payload.userId,

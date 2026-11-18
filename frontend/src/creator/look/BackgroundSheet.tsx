@@ -28,10 +28,11 @@ import {
 import * as ImagePicker from 'expo-image-picker';
 import { AppIcon } from '../../components/common/AppIcon';
 import { useAppTheme } from '../../theme/ThemeContext';
-import { SheetContainer, PressScale } from '../shared/CreatorAnimations';
+import { SheetContainer } from '../shared/CreatorAnimations';
+import { AnimatedPressable } from '../../components/AnimatedPressable';
 import { useHaptic } from '../../hooks/useHaptic';
 import { useReducedMotion } from '../../hooks/useReducedMotion';
-import { localizeEntryMedia } from '../studio/context/entryMediaLocalize';
+import { localizeEntryMedia } from '../core/session/entryMediaLocalize';
 import { POSTER_DEFAULT_BACKGROUND } from '../core/projectStore/composition/constants';
 import {
   useCreatorColorHistory,
@@ -41,6 +42,7 @@ import {
 import type { CreatorColor, GradientDefinition } from '../color/';
 import { makeStableId } from '../../utils/createStableId';
 import { ConfirmationSheet } from '../../components/ConfirmationSheet';
+import { useAppTranslation } from '../../i18n/useAppTranslation';
 import {
   useSharedValue,
   useAnimatedStyle,
@@ -76,6 +78,7 @@ export function BackgroundSheet({
   onConfirm,
   onClose }: BackgroundSheetProps) {
   const { colors } = useAppTheme();
+  const { t } = useAppTranslation('creator');
   const haptic = useHaptic();
   const reducedMotion = useReducedMotion();
   const styles = React.useMemo(() => createStyles(colors), [colors]);
@@ -253,9 +256,9 @@ export function BackgroundSheet({
       if (!permission.granted) {
         setConfirmSheet({
           visible: true,
-          title: 'Photo access needed',
-          message: 'Allow photo library access to pick a background image.',
-          confirmLabel: 'Open Settings',
+          title: t('look.background.photoAccessTitle'),
+          message: t('look.background.photoAccessMessage'),
+          confirmLabel: t('look.background.openSettings'),
           variant: 'default',
           onConfirm: () => { void ImagePicker.requestMediaLibraryPermissionsAsync(); } });
         return;
@@ -283,15 +286,15 @@ export function BackgroundSheet({
     } catch {
       setConfirmSheet({
         visible: true,
-        title: 'Could not open photo library',
-        message: 'Please try again.',
-        confirmLabel: 'OK',
+        title: t('look.background.libraryErrorTitle'),
+        message: t('look.background.libraryErrorMessage'),
+        confirmLabel: t('common:buttons.ok'),
         variant: 'default',
         onConfirm: () => {} });
     } finally {
       setIsPickingImage(false);
     }
-  }, [isPickingImage, haptic]);
+  }, [isPickingImage, haptic, t]);
 
   // ── Image blur slider (0–20) ──────────────────────────────────────
   const handleImageBlurChange = useCallback((blur: number) => {
@@ -325,15 +328,15 @@ export function BackgroundSheet({
     <SheetContainer visible={visible} onClose={handleCancel} maxHeight={0.8}>
       {/* Header */}
       <View style={styles.header}>
-        <Text style={[styles.title, { color: colors.textPrimary }]}>Background</Text>
-        <PressScale
+        <Text style={[styles.title, { color: colors.textPrimary }]}>{t('look.background.title')}</Text>
+        <AnimatedPressable
           onPress={handleCancel}
           style={styles.closeBtn}
-          accessibilityLabel="Close background picker"
-          accessibilityHint="Discards changes and closes the background picker"
+          accessibilityLabel={t('look.background.closeA11y')}
+          accessibilityHint={t('look.background.closeHint')}
         >
           <AppIcon concept="close" size="standard" color="textPrimary" decorative />
-        </PressScale>
+        </AnimatedPressable>
       </View>
 
       <BackgroundTypeTabs
@@ -407,33 +410,33 @@ export function BackgroundSheet({
 
       {/* Footer — Confirm / Cancel */}
       <View style={[styles.footer, { borderTopColor: colors.border }]}>
-        <PressScale
+        <AnimatedPressable
           onPress={handleCancel}
           style={[styles.footerBtn, styles.footerCancel]}
-          accessibilityLabel="Cancel"
-          accessibilityHint="Discards background changes and closes the sheet"
+          accessibilityLabel={t('common:buttons.cancel')}
+          accessibilityHint={t('look.background.cancelHint')}
         >
           <Text style={[styles.footerCancelText, { color: colors.textSecondary }]}>
-            Cancel
+            {t('common:buttons.cancel')}
           </Text>
-        </PressScale>
-        <PressScale
+        </AnimatedPressable>
+        <AnimatedPressable
           onPress={handleConfirm}
           style={[styles.footerBtn, styles.footerConfirm, { backgroundColor: colors.brand }]}
-          accessibilityLabel="Confirm background"
-          accessibilityHint="Applies the selected background to the canvas"
+          accessibilityLabel={t('look.background.confirmA11y')}
+          accessibilityHint={t('look.background.confirmHint')}
         >
           <Text style={[styles.footerConfirmText, { color: colors.textInverse }]}>
-            Done
+            {t('common:buttons.done')}
           </Text>
-        </PressScale>
+        </AnimatedPressable>
       </View>
       <ConfirmationSheet
         visible={confirmSheet.visible}
         onDismiss={() => setConfirmSheet((s) => ({ ...s, visible: false }))}
         title={confirmSheet.title}
         message={confirmSheet.message}
-        confirmLabel={confirmSheet.confirmLabel ?? 'Confirm'}
+        confirmLabel={confirmSheet.confirmLabel ?? t('common:buttons.confirm')}
         variant={confirmSheet.variant ?? 'default'}
         onConfirm={() => { confirmSheet.onConfirm(); setConfirmSheet((s) => ({ ...s, visible: false })); }}
       />

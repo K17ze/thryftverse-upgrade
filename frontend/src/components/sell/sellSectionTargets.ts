@@ -1,3 +1,5 @@
+import type { ListingFieldKey } from '../../contracts/listingCategoryPolicy';
+
 /**
  * sellSectionTargets.ts — the scroll-to-first-error contract for the sell
  * form (Depop: typed validation → targeted scroll, not a generic toast).
@@ -54,6 +56,42 @@ export const SELL_ERROR_FIELD_SECTION: Record<string, SellSectionKey> = {
   authPhotos: 'auth',
 };
 
+/** Completeness field → section that owns its editable control. */
+export const SELL_MISSING_FIELD_SECTION: Record<ListingFieldKey, SellSectionKey> = {
+  title: 'title',
+  description: 'description',
+  price: 'price',
+  category: 'details',
+  subcategory: 'details',
+  brand: 'details',
+  size: 'details',
+  condition: 'price',
+  images: 'media',
+  shippingMethod: 'shipping',
+  shippingPayer: 'shipping',
+};
+
+/**
+ * Resolve the first missing required field to a scroll command. Coordinates
+ * are measured by the owning section's onLayout callback in scroll-content
+ * space, so the result is directly consumable by the parent ScrollView.
+ */
+export function resolveMissingFieldScrollTarget(
+  missingRequired: readonly ListingFieldKey[],
+  sectionY: Partial<Record<SellSectionKey, number>>,
+  leadIn: number,
+  reducedMotion: boolean,
+): { y: number; animated: boolean } | null {
+  const firstMissing = missingRequired[0];
+  if (!firstMissing) return null;
+  const measuredY = sectionY[SELL_MISSING_FIELD_SECTION[firstMissing]];
+  if (measuredY == null) return null;
+  return {
+    y: Math.max(0, measuredY - leadIn),
+    animated: !reducedMotion,
+  };
+}
+
 /**
  * A one-shot bottom-sheet picker request raised by a section that cannot
  * host its own sheet — RN absolute positioning confines a sheet rendered
@@ -88,3 +126,4 @@ export function firstErrorSection(errors: Record<string, string>): SellSectionKe
   }
   return null;
 }
+

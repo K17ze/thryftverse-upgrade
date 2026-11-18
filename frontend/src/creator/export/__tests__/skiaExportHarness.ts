@@ -244,7 +244,7 @@ export function createExportHarness(): ExportHarness {
       state.paths.length = 0;
       state.saveLayerPaints.length = 0;
     },
-    reactNative: () => ({ Image: { resolveAssetSource: (id: number) => ({ uri: `font://${id}` }) } }),
+    reactNative: () => ({ Image: { resolveAssetSource: (id: number) => ({ uri: `font://${id}` }) }, I18nManager: { isRTL: false, forceRTL: () => {} }, Platform: { OS: 'ios', select: (o: Record<string, unknown>) => o.ios ?? o.default }, }),
     textFonts: () => ({
       TEXT_FONT_MODULES: { Inter_500Medium: () => 11, Inter_400Regular: () => 10, Inter_600SemiBold: () => 12, BebasNeue_400Regular: () => 13, Anton_400Regular: () => 14 },
     }),

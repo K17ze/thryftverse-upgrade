@@ -15,12 +15,12 @@
  *     keeping the authored window.
  */
 import { describe, expect, it } from 'vitest';
-import { computeViewerActiveTransition } from '../utils/posterPlayback';
+import { computeViewerActiveTransition } from '../creator/core/playback/posterPlayback';
 import type {
   CreatorDocument,
   CreatorPage,
 } from '../creator/core/projectStore/composition';
-import { evaluateTransition } from '../creator/poster/transitions/engine/transitionGraph';
+import { evaluateTransition } from '../../modules/thryft-media-export/src/transitionGraph';
 
 // ── Factories (structural — the derivation reads pages, not schema) ──
 

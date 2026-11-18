@@ -327,6 +327,8 @@
       "accessibilitySubtitle": "Taille du texte, animation, contraste",
       "searchHistory": "Historique de recherche",
       "searchHistorySubtitle": "Effacer les recherches récentes",
+      "searchCommands": "Recherche et commandes",
+      "searchCommandsSubtitle": "Accéder aux écrans, actions et réglages",
       "dataSharing": "Partage des données",
       "dataSharingSubtitle": "Analyse et personnalisation",
       "agents": "Agents",
@@ -454,7 +456,11 @@
       "priceDropAlertsDisabled": "Alertes de baisse de prix désactivées",
       "couldNotUpdatePriceAlert": "Impossible de mettre à jour l'alerte de prix. Réessayez.",
       "browseSimilar": "Voir les similaires",
-      "manageListing": "Gérer l'annonce"
+      "manageListing": "Gérer l'annonce",
+      "sheets": {
+        "returnWindow_one": "{{count}} jour",
+        "returnWindow_other": "{{count}} jours"
+      }
     },
     "edit": {
       "couldNotLoad": "Impossible de charger cette annonce",
@@ -885,7 +891,158 @@
       "paymentInProgress": "Paiement en cours",
       "paymentInProgressBody": "La confirmation du paiement peut se compléter après votre départ. Vérifiez vos commandes avant de réessayer.",
       "stay": "Rester",
-      "leave": "Quitter"
+      "leave": "Quitter",
+      "a11y": {
+        "addDeliveryAddress": "Ajouter une adresse de livraison",
+        "addPaymentMethod": "Ajouter un moyen de paiement",
+        "addressHint": "Ouvre le formulaire d’adresse pour ajouter ou modifier votre adresse de livraison",
+        "changeDelivery": "Changer le mode et le transporteur de livraison",
+        "deliveryAddressFull": "Adresse de livraison : {{name}}, {{street}}, {{city}}, {{postcode}}, {{country}}",
+        "deliveryOption": "Livraison : {{label}}, {{eta}}, {{quote}}, {{price}}",
+        "onezePayment": "Paiement avec le portefeuille 1ZE, {{balance}} 1ZE disponibles. Passer au paiement par carte.",
+        "partialDataRetry": "Réessayer de charger les informations de paiement manquantes",
+        "paymentHint": "Ajoutez ou modifiez votre moyen de paiement",
+        "paymentMethodRow": "Moyen de paiement : {{label}}{{details}}. Changer de moyen de paiement.",
+        "retryDetails": "Réessayer de charger les informations du paiement"
+      },
+      "addCard": {
+        "action": "Ajouter une carte",
+        "actionA11y": "Ajouter une carte",
+        "blockedBody": "Les paiements par carte ne sont pas disponibles dans votre région.",
+        "blockedTitle": "Paiements par carte indisponibles",
+        "limitedBody": "Thryft reçoit un jeton de paiement sécurisé de Stripe, jamais le numéro complet de votre carte.",
+        "limitedTitle": "Les données de votre carte restent privées",
+        "openError": "Impossible d’ouvrir la saisie de carte pour le moment. Réessayez.",
+        "opening": "Ouverture de la saisie sécurisée de la carte…",
+        "policyBlocked": "Les paiements par carte ne sont pas disponibles selon la politique de votre pays.",
+        "policyLine": "Les paiements sont soumis à {{policy}}.",
+        "secureEntryBody": "Votre carte est saisie dans le formulaire de paiement sécurisé de Stripe.",
+        "secureEntryTitle": "Données de carte saisies en toute sécurité",
+        "signInRequired": "Connectez-vous pour ajouter un moyen de paiement.",
+        "subtitle": "Ajoutez une carte pour finaliser votre achat en toute sécurité.",
+        "successToast": "Moyen de paiement ajouté",
+        "title": "Ajouter une carte"
+      },
+      "addressRefreshError": "Les adresses de livraison n’ont pas pu être actualisées.",
+      "balance": {
+        "available": "{{amount}} disponibles",
+        "hint": "Appliquez le crédit du portefeuille pour réduire le total"
+      },
+      "balanceLoadError": "Nous n’avons pas pu charger le solde de votre portefeuille.",
+      "breakdown": {
+        "buyerProtectionFee": "Frais de protection de l’acheteur",
+        "protectionNote": "Inclut la protection de l’acheteur — les fonds sont conservés jusqu’à réception de votre commande",
+        "toPay": "À payer",
+        "walletBalanceApplied": "Solde du portefeuille appliqué"
+      },
+      "capabilityVerifyError": "Impossible de vérifier les capacités de paiement de votre région.",
+      "cardTender": "Carte",
+      "checkoutRefreshError": "Le paiement n’a pas pu être actualisé. Réessayez avant de payer.",
+      "free": "Gratuit",
+      "itemSummary": {
+        "fromSeller": "de {{seller}}",
+        "messageSellerA11y": "Envoyer un message au vendeur",
+        "sellerFallback": "Vendeur",
+        "viewProfileA11y": "Voir le profil de {{name}}"
+      },
+      "messageSellerError": "Impossible de démarrer la conversation. Réessayez.",
+      "onezeAvailable": "{{amount}} 1ZE disponibles",
+      "onezeOption": {
+        "a11y": "Payer avec le portefeuille 1ZE. {{balance}} 1ZE disponibles. {{needed}} 1ZE nécessaires.",
+        "hint": "Passer au paiement avec le solde de votre portefeuille 1ZE",
+        "subtitle": "{{balance}} 1ZE · {{needed}} 1ZE nécessaires"
+      },
+      "onezeWallet": "Portefeuille 1ZE",
+      "orderItemFallback": "Article commandé",
+      "orderedItem": "Article commandé",
+      "paymentRefreshAfterAddError": "Les moyens de paiement n’ont pas pu être actualisés après l’ajout de la carte.",
+      "paymentRefreshError": "Les moyens de paiement n’ont pas pu être actualisés.",
+      "paymentSelector": {
+        "addCard": "Ajouter une nouvelle carte",
+        "addCardA11y": "Ajouter une nouvelle carte",
+        "defaultBadge": "Par défaut",
+        "selected": "sélectionnée",
+        "title": "Sélectionner un moyen de paiement",
+        "trustFooter": "Les données de la carte sont collectées en toute sécurité"
+      },
+      "postage": {
+        "defaultLabel": "Livraison standard",
+        "sellerCovered": "Livraison offerte — payée par le vendeur",
+        "sellerCoveredValue": "Payée par le vendeur",
+        "shippingAtCheckout": "Frais de livraison calculés au paiement"
+      },
+      "progress": {
+        "a11y": "Progression du paiement : Livraison {{delivery}}, Paiement {{payment}}, Récapitulatif {{review}}",
+        "payment": "Paiement",
+        "review": "Récapitulatif",
+        "stateComplete": "terminée",
+        "statePending": "en attente",
+        "stateReady": "prête"
+      },
+      "sellerAwayShipsAfter": "Vendeur absent jusqu’au {{date}} — expédition à son retour",
+      "sellerAwayShipsAfterNoDate": "Vendeur absent — expédition à son retour",
+      "shippingQuoteStale": "Aucun tarif de livraison actuel disponible. Actualisez avant de payer.",
+      "terms": "En appuyant sur « Payer », vous acceptez nos Conditions de vente et notre Politique de confidentialité.",
+      "verification": {
+        "a11yHint": "Demandez à Thryft de vérifier les photos et les détails de cet article pour détecter toute contrefaçon",
+        "enabled": "Vérification demandée — un enregistrement est ajouté à votre commande",
+        "label": "Vérification de l’article",
+        "subtitle": "Thryft vérifie les photos et les détails de cet article pour détecter toute contrefaçon"
+      },
+      "footer": {
+        "buyerProtectionShort": "Protection de l’acheteur",
+        "completePurchaseHint": "Finalisez votre achat",
+        "payA11y": "Payer {{amount}}",
+        "payApplePayA11y": "Payer {{amount}} avec Apple Pay",
+        "payApplePayHint": "Finalisez le paiement avec Apple Pay",
+        "payCardA11y": "Payer {{amount}} par carte",
+        "payGooglePayA11y": "Payer {{amount}} avec Google Pay",
+        "payGooglePayHint": "Finalisez le paiement avec Google Pay",
+        "summaryA11y": "Récapitulatif de la commande. Article {{item}}, Livraison {{delivery}}, {{vatLabel}} {{vatValue}}, Protection de l’acheteur {{protection}}. Total {{total}}. Voir le détail complet.",
+        "summaryA11yWithVerification": "Récapitulatif de la commande. Article {{item}}, Livraison {{delivery}}, {{vatLabel}} {{vatValue}}, Protection de l’acheteur {{protection}}, Vérification {{verification}}. Total {{total}}. Voir le détail complet.",
+        "summaryHint": "Ouvrir le détail complet des coûts et la politique de retour",
+        "totalA11y": "Total {{total}}",
+        "verification": "Vérification"
+      },
+      "error": {
+        "cannotChangeSelectionBody": "La commande existante est toujours active.",
+        "cannotChangeSelectionTitle": "Impossible de modifier la sélection",
+        "cannotPayBody": "Complétez l’adresse et le paiement avant de payer.",
+        "cannotPayTitle": "Paiement impossible pour le moment",
+        "cardsUnavailableBody": "Les cartes ne sont pas disponibles dans votre région.",
+        "cardsUnavailableTitle": "Cartes indisponibles",
+        "checkingPayment": "Nous vérifions votre paiement. Ne réessayez pas encore.",
+        "checkingPaymentBody": "Nous confirmons le statut de votre paiement. Ne passez pas une nouvelle commande.",
+        "checkingPaymentTitle": "Vérification du paiement",
+        "deliveryChangeFailedBody": "Votre choix actuel a été conservé. Réessayez.",
+        "deliveryChangeFailedTitle": "Impossible de modifier la livraison",
+        "deliveryChangedBody": "Choisissez l’une des options actualisées.",
+        "deliveryChangedTitle": "Les options de livraison ont changé",
+        "detailsChanged": "Les informations de votre paiement ont changé — appuyez sur Payer pour réessayer.",
+        "detailsUpdateFailed": "Nous n’avons pas pu mettre à jour vos informations de paiement. Réessayez.",
+        "insufficientOneze": "Pas assez de 1ZE pour cette commande. Payez par carte ou rechargez votre portefeuille 1ZE.",
+        "insufficientOnezeDetailed": "Pas assez de 1ZE — cette commande nécessite {{required}} et vous avez {{available}}. Payez par carte ou rechargez votre portefeuille 1ZE.",
+        "itemUnavailableToBuy": "Cet article n’est plus disponible à l’achat.",
+        "listingReserved": "Cet article est en cours d’achat par un autre acheteur. Réessayez dans un instant.",
+        "offline": "Vous semblez hors ligne. Vérifiez votre connexion et réessayez.",
+        "orderCancelFailed": "Votre commande existante n’a pas pu être annulée. Les informations du paiement n’ont pas changé.",
+        "orderNotPayableRetry": "Cette commande n’est plus payable. Appuyez sur « Acheter à nouveau » pour réessayer.",
+        "orderProgressed": "Cette commande a progressé. Vérifiez son statut avant de modifier les informations du paiement.",
+        "orderReleasedRetry": "Cette commande n’est plus payable — l’article a été libéré. Appuyez sur « Acheter à nouveau » pour réessayer.",
+        "paymentFailed": "Le paiement n’a pas pu aboutir. Réessayez.",
+        "paymentFailedTitle": "Paiement échoué",
+        "paymentInProgressChange": "Le paiement est déjà en cours. Attendez la confirmation avant de modifier les informations du paiement.",
+        "paymentReleased": "Le paiement n’a pas abouti — la commande a été libérée. Appuyez sur « Acheter à nouveau » pour réessayer.",
+        "reservationExpiredRetry": "Votre réservation de paiement a expiré. Appuyez sur « Acheter à nouveau » pour réserver l’article une nouvelle fois.",
+        "sellerAwayPause": "Ce vendeur est absent — le paiement est en pause jusqu’à son retour.",
+        "sellerRestricted": "Ce vendeur est actuellement restreint — cette commande ne peut pas être payée.",
+        "stillCheckingBank": "Votre banque n’a pas encore confirmé le paiement. Ne réessayez pas.",
+        "stillCheckingTitle": "Vérification en cours",
+        "stillCheckingUnknown": "Nous n’avons pas encore pu confirmer le paiement. Nous continuerons à vérifier.",
+        "totalChangedLock": "Le total a changé lors du verrouillage de la commande — vérifiez le nouveau montant puis appuyez sur Payer pour confirmer.",
+        "totalChangedPrepare": "Le total a changé pendant la préparation du paiement — vérifiez le nouveau montant puis appuyez sur Payer pour confirmer.",
+        "totalChangedReprice": "Le total a changé pendant l’actualisation de la commande — vérifiez le nouveau montant puis appuyez sur Payer pour confirmer."
+      }
     },
     "offer": {
       "makeOffer": "Faire une offre",
@@ -1045,7 +1202,53 @@
           "dispatch": "Le vendeur prépare et expédie votre article",
           "deliver": "Le transporteur livre à votre adresse",
           "confirm_review": "Vous confirmez la réception et pouvez laisser un avis"
-        }
+        },
+        "title": "Reçu",
+        "refreshFailed": "Impossible d’actualiser le reçu",
+        "loadFailed": "Le reçu n’a pas pu être chargé. Vérifiez votre connexion et réessayez.",
+        "shareFailed": "Impossible de partager le reçu",
+        "idCopied": "ID de commande copié",
+        "idCopyFailed": "Impossible de copier l’ID de la commande",
+        "shareMessage": "Commande Thryftverse n° {{id}}\n{{status}}\n{{date}}\nTotal : {{total}}",
+        "offlineTitle": "Vous êtes hors ligne",
+        "loadErrorTitle": "Le reçu n’a pas pu être chargé",
+        "loadErrorSubtitle": "Vérifiez votre connexion et réessayez.",
+        "notFoundTitle": "Commande introuvable",
+        "notFoundSubtitle": "Cette commande a peut-être été supprimée ou n’est plus disponible.",
+        "noAccess": "Vous n’avez pas accès à ce reçu",
+        "etaDay_one": "{{count}} jour",
+        "etaDay_other": "{{count}} jours",
+        "etaDaysRange": "{{min}}–{{max}} jours",
+        "releasedAt": "Libéré le {{date}}",
+        "estimatedRelease": "Prévu le {{date}}",
+        "roleSeller": "Vendeur",
+        "roleBuyer": "Acheteur",
+        "unknownUser": "Inconnu",
+        "completeTitle": "Commande terminée",
+        "receivedTitle": "Paiement reçu",
+        "receiptNumber": "Reçu n° {{id}}",
+        "copyIdA11y": "Copier l’ID de commande {{id}}",
+        "rowDate": "Date",
+        "rowPaid": "Payé",
+        "rowFunds": "Fonds",
+        "rowInspectionEnds": "Fin de l’inspection",
+        "breakdownTitle": "Détail de la commande",
+        "platformCharge": "Frais de plateforme",
+        "combinedPostage": "Livraison combinée",
+        "sellerCoveredDelivery": "Livraison offerte — prise en charge par le vendeur",
+        "rowDeliverTo": "Livrer à",
+        "rowService": "Service",
+        "rowCarrier": "Transporteur",
+        "rowEta": "Délai",
+        "rowShipBy": "Expédier avant le",
+        "rowShipped": "Expédié",
+        "rowDelivered": "Livré",
+        "immutableNotice": "Ce reçu est un enregistrement immuable de la commande.",
+        "pendingNotice": "Cette commande est encore en cours. Le reçu sera mis à jour à mesure que la commande progresse.",
+        "viewDetails": "Voir les détails de la commande",
+        "shareA11y": "Enregistrer ou partager le reçu",
+        "shareCta": "Partager le reçu",
+        "printA11y": "Imprimer le reçu"
       }
     },
     "auction": {
@@ -2101,6 +2304,53 @@
     }
   },
   "coOwn": {
+    "chart": {
+      "summary": {
+        "template_one": "Graphique GBP {{range}} : {{count}} bougie, ouverture {{opened}}, plus haut {{high}}, plus bas {{low}}, dernière clôture {{close}}, {{change}}, volume {{volume}}{{age}}.",
+        "template_other": "Graphique GBP {{range}} : {{count}} bougies, ouverture {{opened}}, plus haut {{high}}, plus bas {{low}}, dernière clôture {{close}}, {{change}}, volume {{volume}}{{age}}.",
+        "noData": "Aucune donnée de bougie pour cette période.",
+        "lastTrade": ", dernière transaction {{age}}",
+        "changeUnavailable": "variation en pourcentage indisponible",
+        "change": "{{direction}} {{percent}}",
+        "percentWord": "pour cent",
+        "direction": { "up": "en hausse", "down": "en baisse", "unchanged": "sans changement" }
+      },
+      "range": {
+        "1D": "un jour", "1W": "une semaine", "1M": "un mois",
+        "3M": "trois mois", "1Y": "un an", "ALL": "depuis le début"
+      },
+      "rangeA11y": "Période du graphique en bougies : {{range}}",
+      "unknownTime": "Heure inconnue",
+      "typeLabel": "Type de graphique", "typeA11y": "Type de graphique : {{type}}",
+      "type": { "line": "Ligne", "candle": "Bougies", "area": "Aire" },
+      "crosshair": {
+        "selected": "Graphique des prix. Bougie {{stamp}}. Ouverture {{open}}, plus haut {{high}}, plus bas {{low}}, clôture {{close}}{{volume}}.",
+        "volume": ", volume {{volume}}", "unselected": "Graphique des prix. Touchez ou faites glisser pour consulter les valeurs des bougies.",
+        "hint": "Touchez ou faites glisser votre doigt sur le graphique pour consulter une bougie, ou utilisez les actions d’accessibilité pour passer à la bougie précédente ou suivante.",
+        "previous": "Bougie précédente", "next": "Bougie suivante",
+        "noneAvailable": "Aucune bougie sélectionnée ; {{count}} bougies disponibles",
+        "position": "Bougie {{current}} sur {{count}}"
+      },
+      "empty": { "title": "Aucune transaction sur cette période", "body": "Aucune transaction réglée n’est disponible. Essayez une autre période." },
+      "lastPrice": "Dernier",
+      "age": { "now": "à l’instant", "minutes_one": "il y a {{count}} minute", "minutes_other": "il y a {{count}} minutes", "hours_one": "il y a {{count}} heure", "hours_other": "il y a {{count}} heures", "days_one": "il y a {{count}} jour", "days_other": "il y a {{count}} jours" }
+    },
+    "assetOverview": {
+      "history": {
+        "loadingTitle": "Chargement de l’historique des prix…",
+        "loadingBody": "Chargement de l’historique des prix pour cette période…",
+        "failedTitle": "Historique des prix indisponible",
+        "failedBody": "Impossible de charger l’historique des prix pour cette période.",
+        "offeringTitle": "Offre primaire — aucun historique de transaction",
+        "offeringBody": "Prix de l’offre {{price}}, comparé à l’estimation de {{appraisal}}.",
+        "emptyTitle": "Aucun historique de transaction pour le moment",
+        "referenceBody": "Prix de référence {{price}}. Aucune transaction réglée pour cette période.",
+        "savedLabel": "Historique enregistré",
+        "retry": "Réessayer",
+        "retryPrice": "Réessayer l’historique des prix",
+        "retryA11y": "Réessayer le chargement de l’historique des prix"
+      }
+    },
     "tradeComposer": {
       "riskDisclosure": "La propriété fractionnée est irrévocable. Les parts sont soumises aux actions corporate et à la volatilité du marché. Les performances passées ne garantissent pas les rendements futurs. Vous pouvez perdre une partie ou la totalité de votre investissement.",
       "noGuarantee": "Aucun rendement garanti",
@@ -2112,6 +2362,10 @@
       "totalValue": "Valeur totale de l'actif",
       "ownershipPercent": "Votre part de propriété",
       "distributions": "Distributions"
+    },
+    "recurring": {
+      "runs_one": "{{count}} exécution",
+      "runs_other": "{{count}} exécutions"
     }
   },
   "stateCopy": {
@@ -2694,6 +2948,13 @@
       "addHint": "Ouvre la photothèque",
       "remove": "Supprimer la photo d'authentification",
       "photoA11y": "Photo d'authentification {{index}}"
+    }
+  },
+  "orders": {
+    "hint": {
+      "etaDay_one": "{{count}} jour",
+      "etaDay_other": "{{count}} jours",
+      "etaDaysRange": "{{min}}–{{max}} jours"
     }
   }
 }

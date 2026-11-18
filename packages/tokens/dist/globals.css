@@ -489,6 +489,30 @@
   /* @thryft-tokens:end ease-standard */
 }
 
+/* Motion defaults — repoint Tailwind's transition utilities at the
+   canonical motion scale so a bare `transition-*` class resolves to the
+   frame-locked rung + shared app curve instead of the framework's own
+   150ms / cubic-bezier(0.4, 0, 0.2, 1) pair. This is the third duration
+   vocabulary the flagship audit flagged: ~200 transition-* call sites
+   were silently inheriting Tailwind's defaults. `duration-*` and `ease-*`
+   overrides still win per element; the named `duration-<rung>` utilities
+   below expose the same --motion-duration-* scale (UPX-1, generated
+   region further down) as classes. JS-side consumers use MOTION.* in
+   src/lib/motion — the documented map: touch/fast → short-2,
+   normal → short-3, slow → medium-1. */
+@theme inline {
+  --default-transition-duration: var(--motion-duration-short-3);
+  --default-transition-timing-function: var(--ease-standard);
+  --transition-duration-instant: var(--motion-duration-instant);
+  --transition-duration-short-1: var(--motion-duration-short-1);
+  --transition-duration-short-2: var(--motion-duration-short-2);
+  --transition-duration-short-3: var(--motion-duration-short-3);
+  --transition-duration-medium-1: var(--motion-duration-medium-1);
+  --transition-duration-medium-2: var(--motion-duration-medium-2);
+  --transition-duration-medium-3: var(--motion-duration-medium-3);
+  --transition-duration-long-1: var(--motion-duration-long-1);
+}
+
 /* UPX-1 — frame-locked motion scale, non-utility easings, opacity states and
    unitless tracking ratios (web-only; mobile twins live in Motion/
    LetterSpacing). Compiled region — regenerate via packages/tokens. */
@@ -679,11 +703,13 @@ body {
 
 
 /* Press feedback — charter range 0.97–0.985, transform only (no layout shift).
-   `filter` is in the property list for hover dim/brighten on media. */
+   `filter` is in the property list for hover dim/brighten on media.
+   Duration is the short-2 rung — the "snappy interaction (press, hover
+   tint)" step on the frame-locked scale (UPX-1). */
 .pressable {
-  transition: transform 120ms var(--ease-standard), opacity 120ms var(--ease-standard),
-    background-color 120ms var(--ease-standard), color 120ms var(--ease-standard),
-    border-color 120ms var(--ease-standard), filter 120ms var(--ease-standard);
+  transition: transform var(--motion-duration-short-2) var(--ease-standard), opacity var(--motion-duration-short-2) var(--ease-standard),
+    background-color var(--motion-duration-short-2) var(--ease-standard), color var(--motion-duration-short-2) var(--ease-standard),
+    border-color var(--motion-duration-short-2) var(--ease-standard), filter var(--motion-duration-short-2) var(--ease-standard);
 }
 .pressable:active {
   transform: scale(0.975);
@@ -771,9 +797,9 @@ body {
   }
 }
 
-/* Image fade-in on load (CachedImage transition=300 equivalent) */
+/* Image fade-in on load — the mediaLoad preset's 250ms rung (medium-1). */
 .img-fade {
-  transition: opacity 300ms var(--ease-standard);
+  transition: opacity var(--motion-duration-medium-1) var(--ease-standard);
 }
 
 /* AnimatedCheck — success marker draw-in. Circle strokes in, tick follows,
@@ -1052,7 +1078,7 @@ h2 {
   }
 }
 @utility fade-in {
-  animation: fade-in 200ms var(--ease-standard) both;
+  animation: fade-in var(--motion-duration-short-3) var(--ease-standard) both;
 }
 
 /* sheet-enter — 8px rise + fade, deliberate tier. Applied to the sheet
@@ -1068,10 +1094,12 @@ h2 {
   }
 }
 @utility sheet-enter {
-  animation: sheet-enter 200ms var(--ease-standard) both;
+  animation: sheet-enter var(--motion-duration-medium-1) var(--ease-standard) both;
 }
 
-/* Toast — enter rises into place (200ms); exit settles out, ease-in (160ms). */
+/* Toast — enter rises into place and exit settles out, both on the
+   short-3 rung (the standard state-change step); the exit's ease-in curve
+   and shorter travel carry the asymmetry. */
 @keyframes toast-enter {
   from {
     opacity: 0;
@@ -1093,10 +1121,10 @@ h2 {
   }
 }
 @utility toast-enter {
-  animation: toast-enter 200ms var(--ease-standard) both;
+  animation: toast-enter var(--motion-duration-short-3) var(--ease-standard) both;
 }
 @utility toast-exit {
-  animation: toast-exit 160ms cubic-bezier(0.4, 0, 1, 1) both;
+  animation: toast-exit var(--motion-duration-short-3) cubic-bezier(0.4, 0, 1, 1) both;
 }
 
 /* Rotating search hint — the idle placeholder cycles on a ~4s beat
@@ -1124,10 +1152,10 @@ h2 {
   }
 }
 @utility hint-in {
-  animation: hint-in 280ms var(--ease-standard) both;
+  animation: hint-in var(--motion-duration-medium-1) var(--ease-standard) both;
 }
 @utility hint-out {
-  animation: hint-out 180ms cubic-bezier(0.4, 0, 1, 1) both;
+  animation: hint-out var(--motion-duration-short-3) cubic-bezier(0.4, 0, 1, 1) both;
 }
 
 /* Poster heart burst — the web port of the mobile double-tap HeartBurst.
@@ -1158,10 +1186,11 @@ h2 {
 }
 
 /* Interactive media — opt-in hover zoom inside a `group` container.
-   3% scale over 300ms: perceptible, never playful. Apply to the media
-   element; the parent carries `group` + overflow-hidden. */
+   3% scale over the medium-2 rung (deliberate emphasis): perceptible,
+   never playful. Apply to the media element; the parent carries `group`
+   + overflow-hidden. */
 @utility media-zoom {
-  transition: transform 300ms var(--ease-standard);
+  transition: transform var(--motion-duration-medium-2) var(--ease-standard);
 }
 .group:hover .media-zoom {
   transform: scale(1.03);

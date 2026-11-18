@@ -6,23 +6,22 @@
  * Extracted from MediaBrowserSheet — pure extraction, no behavior change.
  */
 import React, { useEffect } from 'react';
-import { View, Text, Pressable } from 'react-native';
+import { View, Text } from 'react-native';
 import { Image } from 'expo-image';
 import Reanimated, {
   useSharedValue,
   useAnimatedStyle,
-  withSpring,
-  interpolate,
-  Extrapolation } from 'react-native-reanimated';
+  withSpring } from 'react-native-reanimated';
 import { Stroke, HitSlop } from '../../../theme/designTokens';
 import type { ThemeColors } from '../../../theme/ThemeContext';
-import { PressScale } from '../../shared/CreatorAnimations';
+import { AnimatedPressable } from '../../../components/AnimatedPressable';
 import { useMotionConfig } from '../../../hooks/useMotionConfig';
 import { useReducedMotion } from '../../../hooks/useReducedMotion';
 import { AppIcon } from '../../../components/common/AppIcon';
 import { IconSize } from '../../../theme/iconTokens';
 import { Motion } from '../../../theme/motionTokens';
 import { formatDuration, type MediaAsset } from './mediaBrowserTypes';
+import { useAppTranslation } from '../../../i18n/useAppTranslation';
 import type { MediaBrowserStyles } from './mediaBrowserStyles';
 
 // ── MediaGridItem — spring press feedback + selection badge ─────────
@@ -45,9 +44,9 @@ export function MediaGridItem({
   onLongPress,
   colors,
   styles }: MediaGridItemProps) {
+  const { t } = useAppTranslation('creator');
   const reduceMotion = useReducedMotion();
   const { spring } = useMotionConfig();
-  const pressedSV = useSharedValue(0);
   const badgeScaleSV = useSharedValue(isSelected ? 1 : 0);
 
   useEffect(() => {
@@ -58,23 +57,23 @@ export function MediaGridItem({
     }
   }, [isSelected, reduceMotion, spring, badgeScaleSV]);
 
-  const pressStyle = useAnimatedStyle(() => ({
-    transform: [
-      { scale: interpolate(pressedSV.value, [0, 1], [1, 0.95], Extrapolation.CLAMP) },
-    ] }));
-
   const badgeStyle = useAnimatedStyle(() => ({
     transform: [{ scale: badgeScaleSV.value }],
     opacity: badgeScaleSV.value }));
 
   return (
-    <Pressable
+    <AnimatedPressable
       onPress={onPress}
       onLongPress={onLongPress}
-      onPressIn={() => { pressedSV.value = withSpring(1, spring.tap); }}
-      onPressOut={() => { pressedSV.value = withSpring(0, spring.tap); }}
-      accessibilityLabel={`Select ${asset.mediaType}${isSelected ? `, selected ${selectionOrder}` : ''}`}
-      accessibilityHint="Selects this item; long-press to preview"
+      accessibilityLabel={
+        isSelected
+          ? t('mediaBrowser.itemA11ySelected', {
+              type: t(`mediaBrowser.type.${asset.mediaType}`),
+              order: selectionOrder,
+            })
+          : t('mediaBrowser.itemA11y', { type: t(`mediaBrowser.type.${asset.mediaType}`) })
+      }
+      accessibilityHint={t('mediaBrowser.itemHint')}
       accessibilityRole="button"
       accessibilityState={{ selected: isSelected }}
       hitSlop={HitSlop.around(IconSize.xs)}
@@ -83,7 +82,6 @@ export function MediaGridItem({
         style={[
           styles.mediaGridCell,
           isSelected && { borderColor: colors.brand, borderWidth: Stroke.emphasis },
-          pressStyle,
         ]}
       >
         <Image
@@ -113,7 +111,7 @@ export function MediaGridItem({
           </Reanimated.View>
         )}
       </Reanimated.View>
-    </Pressable>
+    </AnimatedPressable>
   );
 }
 
@@ -126,15 +124,16 @@ interface CameraTileProps {
 }
 
 export function CameraTile({ onPress, colors, styles }: CameraTileProps) {
+  const { t } = useAppTranslation('creator');
   return (
-    <PressScale
+    <AnimatedPressable
       onPress={onPress}
       style={[styles.mediaGridCell, styles.cameraTile, { backgroundColor: colors.brandSubtle }]}
-      accessibilityLabel="Take photo with camera"
-      accessibilityHint="Opens the camera to capture a new photo"
+      accessibilityLabel={t('mediaBrowser.cameraA11y')}
+      accessibilityHint={t('mediaBrowser.cameraHint')}
       hitSlop={HitSlop.around(IconSize.hero)}
     >
       <AppIcon name="camera-outline" size={IconSize.hero} color="brand" opticalCenter={true} accessible={false} />
-    </PressScale>
+    </AnimatedPressable>
   );
 }

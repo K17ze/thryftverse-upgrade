@@ -195,6 +195,30 @@ export function useConversationMessages({
   // confirmed 'sent' message 'failed'). Mirrors the searchEpochRef /
   // peopleReqIdRef staleness pattern in useDiscoverySearch.
   const syncRequestIdRef = useRef(0);
+  // Conversation-switch epoch. The same screen instance can be re-paramed
+  // with a different conversationId (navigate/deep-link), so request ids
+  // alone cannot tell a response for the PREVIOUS thread apart from one for
+  // the current one. Bumping this on every conversationId change invalidates
+  // every in-flight sync/pagination response for the old thread — its writes
+  // (message merge AND `before` cursors) must never land in the new one.
+  const conversationEpochRef = useRef(0);
+  // Monotonic request id for older-page ordering — same-tick double scroll
+  // events can both pass the isLoadingOlder state gate before it commits,
+  // and only the newest page fetch may write state.
+  const olderPageRequestIdRef = useRef(0);
+  useEffect(() => {
+    conversationEpochRef.current += 1;
+    // Pagination cursors and sync flags are per-conversation — carrying them
+    // across a switch would fetch the new thread's history `before` the old
+    // thread's cursor, and a dropped in-flight sync must not leave the new
+    // thread's spinner/error state stuck on the old thread's request.
+    setOldestCursor(undefined);
+    setNewestCursor(undefined);
+    setHasMoreOlder(true);
+    setIsLoadingOlder(false);
+    setIsSyncing(false);
+    setSyncError(false);
+  }, [conversationId]);
 
   // Tracks how many messages the user has seen when last at the bottom.
   // When the user scrolls up, new messages arriving increment the unread
@@ -209,12 +233,17 @@ export function useConversationMessages({
   // NetInfo listener — offline state + reconcile on reconnect
   const syncMessagesFromApi = useCallback(async () => {
     if (!conversationId) return;
-    // Request-ordering guard: capture the newest sync id. A response that
-    // resolves after a newer sync started is stale — it is dropped entirely
-    // (state writes AND loading/error bookkeeping) so last-writer-wins can
-    // no longer regress fresher state.
+    // Request-ordering guard: capture the newest sync id AND the
+    // conversation epoch. A response that resolves after a newer sync
+    // started — or after the conversation switched — is stale and dropped
+    // entirely (state writes AND loading/error bookkeeping) so
+    // last-writer-wins can no longer regress fresher state or leak one
+    // thread's cursors into another.
     const requestId = ++syncRequestIdRef.current;
-    const isLatestSync = () => requestId === syncRequestIdRef.current;
+    const epoch = conversationEpochRef.current;
+    const isLatestSync = () =>
+      requestId === syncRequestIdRef.current &&
+      epoch === conversationEpochRef.current;
     setIsSyncing(true);
     setSyncError(false);
     try {
@@ -330,6 +359,21 @@ export function useConversationMessages({
     }
   }, [conversationId, currentUser?.id, replaceConversationMessages]);
 
+  // Head-sync on open and on conversation switch — the initial fetch the
+  // open flow depends on. The inbox maps API conversations with an EMPTY
+  // message list ("the thread fetches real history on open" — chatApi.ts),
+  // so without this trigger a cold open with connectivity renders the
+  // empty state forever, oldestCursor is never seeded (scroll-up
+  // pagination is dead) and syncError's retry state is unreachable.
+  // NetInfo reconnect / AppState foreground / realtime resnapshot only
+  // cover later refreshes. The epoch + request-id guards inside
+  // syncMessagesFromApi make this safe to overlap with those triggers, a
+  // manual retry, or a conversation switch mid-flight; the epoch-reset
+  // effect above runs first on a switch, clearing stale cursors/flags.
+  useEffect(() => {
+    void syncMessagesFromApi();
+  }, [conversationId, syncMessagesFromApi]);
+
   useEffect(() => {
     const unsubscribe = NetInfo.addEventListener(
       (state: { isConnected: boolean | null }) => {
@@ -349,12 +393,22 @@ export function useConversationMessages({
   // (onScroll handler) is responsible for preserving the visual anchor.
   const loadOlderMessages = useCallback(async () => {
     if (!conversationId || !oldestCursor || !hasMoreOlder || isLoadingOlder) return;
+    // Same ordering contract as syncMessagesFromApi: capture the page id and
+    // the conversation epoch — a response that resolves after a newer page
+    // fetch started, or after the conversation switched, is dropped so it
+    // can never prepend the wrong thread's history or regress the cursor.
+    const requestId = ++olderPageRequestIdRef.current;
+    const epoch = conversationEpochRef.current;
+    const isLatestPage = () =>
+      requestId === olderPageRequestIdRef.current &&
+      epoch === conversationEpochRef.current;
     setIsLoadingOlder(true);
     try {
       const { messages: olderMessages, oldestCursor: oc, hasMore } = await fetchConversationMessagesFromApi(
         conversationId,
         { before: oldestCursor },
       );
+      if (!isLatestPage()) return;
       if (!olderMessages.length) {
         setHasMoreOlder(hasMore ?? false);
         return;
@@ -373,7 +427,11 @@ export function useConversationMessages({
     } catch {
       // Silently fail — the user can retry by scrolling up again.
     } finally {
-      setIsLoadingOlder(false);
+      // Only the newest page fetch owns the loading flag — a stale
+      // completion must not clear it while a newer fetch is in flight.
+      if (isLatestPage()) {
+        setIsLoadingOlder(false);
+      }
     }
   }, [conversationId, oldestCursor, hasMoreOlder, isLoadingOlder, currentUser?.id]);
 
@@ -1280,9 +1338,17 @@ export function useConversationMessages({
           );
         })
         .catch((err: unknown) => {
-          if (err instanceof ApiRequestError && err.status === 400) {
+          // Terminal rejections mirror the text/document paths — a scam
+          // block (400) or a recipient-block/membership loss (403) can
+          // never succeed on retry. Queueing it to the outbox would
+          // promise an impossible delivery: the drain drops 400s but
+          // retries 403s five times and then stops, leaving the bubble
+          // 'reconciling' forever. Fail visibly instead.
+          if (err instanceof ApiRequestError && (err.status === 400 || err.status === 403)) {
             show(
-              "This message was blocked to protect you from potential scams. Keep payments on the platform.",
+              err.status === 400
+                ? "This message was blocked to protect you from potential scams. Keep payments on the platform."
+                : "You can't send messages in this conversation.",
               "error",
             );
             setMessages((prev) =>
@@ -1499,7 +1565,31 @@ export function useConversationMessages({
             { id: serverMsg.id, status: "sent", uploadStatus: "sent", voiceUri: canonicalUrl, moderationState: serverMsg.moderationState },
           );
         })
-        .catch(() => {
+        .catch((err: unknown) => {
+          // Terminal rejections mirror the text/media/document paths — a
+          // scam block (400) or a recipient-block/membership loss (403)
+          // can never succeed on retry, so the bubble must fail visibly
+          // instead of entering 'reconciling' + the outbox and promising
+          // a delivery that is impossible.
+          if (err instanceof ApiRequestError && (err.status === 400 || err.status === 403)) {
+            show(
+              err.status === 400
+                ? "This message was blocked to protect you from potential scams. Keep payments on the platform."
+                : "You can't send messages in this conversation.",
+              "error",
+            );
+            setMessages((prev) =>
+              prev.map((m) =>
+                m.id === msgId ? { ...m, status: "failed" as const, uploadStatus: "sent" as const, voiceUri: canonicalUrl } : m,
+              ),
+            );
+            patchStoreMessage(
+              { id: msgId, clientMessageId },
+              { status: "failed", uploadStatus: "sent", voiceUri: canonicalUrl },
+            );
+            return;
+          }
+          // Upload succeeded, send outcome unknown — reconcile, don't fail.
           setMessages((prev) =>
             prev.map((m) =>
               m.id === msgId ? { ...m, status: "reconciling" as const, uploadStatus: "sent" as const, voiceUri: canonicalUrl } : m,

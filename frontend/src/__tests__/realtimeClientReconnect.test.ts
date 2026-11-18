@@ -220,6 +220,128 @@ describe('RealtimeClient reconnect', () => {
     client.disconnect();
   });
 
+  it('keeps retrying when the token read comes back empty — never parks in disconnected', async () => {
+    // A transiently unavailable token (session mid-refresh, secure-store
+    // read in flight) must not kill the retry loop: the client drops onto
+    // the same backoff schedule and recovers on its own.
+    const getAccessToken = vi
+      .fn<() => Promise<string | null>>()
+      .mockResolvedValueOnce(null)
+      .mockResolvedValue('token');
+    const client = makeClient({ getAccessToken, enableGapReplay: false });
+    const states: string[] = [];
+    client.onStateChange((s) => states.push(s));
+
+    await client.connect();
+    await flushMicrotasks();
+    // First attempt found no token — a retry is scheduled, not abandoned.
+    expect(getAccessToken).toHaveBeenCalledTimes(1);
+    expect(client.getState()).toBe('reconnecting');
+    expect(MockWebSocket.instances).toHaveLength(0);
+
+    // Attempt-0 backoff fires → second token read succeeds → socket opens.
+    await vi.advanceTimersByTimeAsync(backoffDelay(0));
+    await flushMicrotasks();
+    expect(getAccessToken).toHaveBeenCalledTimes(2);
+    expect(MockWebSocket.instances).toHaveLength(1);
+
+    const s0 = MockWebSocket.instances[0];
+    s0.onopen?.();
+    expect(client.getState()).toBe('connected');
+    expect(states).not.toContain('disconnected');
+    client.disconnect();
+  });
+
+  it('retries when the token read rejects instead of dying on the rejection', async () => {
+    const getAccessToken = vi
+      .fn<() => Promise<string | null>>()
+      .mockRejectedValueOnce(new Error('keystore locked'))
+      .mockResolvedValue('token');
+    const client = makeClient({ getAccessToken, enableGapReplay: false });
+
+    await client.connect();
+    await flushMicrotasks();
+    expect(client.getState()).toBe('reconnecting');
+
+    await vi.advanceTimersByTimeAsync(backoffDelay(0));
+    await flushMicrotasks();
+    expect(MockWebSocket.instances).toHaveLength(1);
+    client.disconnect();
+  });
+
+  it('does not open a socket when disconnect() lands during the token read', async () => {
+    // Logout/unmount while getAccessToken is in flight: the resolved token
+    // must not produce a live connection the caller already tore down.
+    let resolveToken: (value: string | null) => void = () => undefined;
+    const getAccessToken = vi.fn(
+      () => new Promise<string | null>((resolve) => { resolveToken = resolve; }),
+    );
+    const client = makeClient({ getAccessToken, enableGapReplay: false });
+
+    const connectPromise = client.connect();
+    await flushMicrotasks();
+    expect(client.getState()).toBe('connecting');
+
+    client.disconnect();
+    expect(client.getState()).toBe('disconnected');
+
+    resolveToken('token');
+    await connectPromise;
+    await flushMicrotasks();
+    await vi.advanceTimersByTimeAsync(120_000);
+    await flushMicrotasks();
+
+    expect(MockWebSocket.instances).toHaveLength(0);
+    expect(client.getState()).toBe('disconnected');
+  });
+
+  it('ignores events from a socket superseded by a newer connect()', async () => {
+    // disconnect() → connect() while the first token read was still in
+    // flight leaves two sockets alive briefly; the superseded one must stay
+    // inert so its events cannot double-dispatch or flip state.
+    const resolvers: Array<(value: string | null) => void> = [];
+    const getAccessToken = vi.fn(
+      () => new Promise<string | null>((resolve) => { resolvers.push(resolve); }),
+    );
+    const client = makeClient({ getAccessToken, enableGapReplay: false });
+
+    const firstConnect = client.connect();
+    await flushMicrotasks();
+    client.disconnect();
+    const secondConnect = client.connect();
+    await flushMicrotasks();
+
+    // Resolve both token reads — two sockets get created; the second is
+    // the tracked one.
+    resolvers.forEach((resolve) => resolve('token'));
+    await Promise.all([firstConnect, secondConnect]);
+    await flushMicrotasks();
+    expect(MockWebSocket.instances).toHaveLength(2);
+
+    const [stale, live] = MockWebSocket.instances;
+    // The stale socket opens late — it must not mark the client connected
+    // or arm its heartbeat while the live socket is still CONNECTING.
+    stale.onopen?.();
+    expect(client.getState()).not.toBe('connected');
+
+    live.onopen?.();
+    expect(client.getState()).toBe('connected');
+
+    // Events on the superseded socket are dropped; the live one dispatches.
+    const received: unknown[] = [];
+    client.on('chat.conversation:c1', (envelope) => received.push(envelope));
+    const envelope = JSON.stringify({
+      id: 'e1', topic: 'chat.conversation:c1', type: 'chat.message.created',
+      payload: {}, timestamp: new Date(0).toISOString(),
+    });
+    stale.onmessage?.({ data: envelope });
+    expect(received).toHaveLength(0);
+    live.onmessage?.({ data: envelope });
+    expect(received).toHaveLength(1);
+
+    client.disconnect();
+  });
+
   it('does not let a stale socket close schedule a second reconnect', async () => {
     const client = makeClient({ enableGapReplay: false });
     await client.connect();

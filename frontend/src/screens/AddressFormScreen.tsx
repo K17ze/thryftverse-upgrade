@@ -12,6 +12,7 @@ import { BottomSheetPicker } from '../components/BottomSheetPicker';
 import { useStore } from '../store/useStore';
 import { useHaptic } from '../hooks/useHaptic';
 import { useA11yAudit } from '../hooks/useA11yAudit';
+import { useAppTranslation } from '../i18n/useAppTranslation';
 import { RootStackParamList } from '../navigation/types';
 import { FlagshipScreen, FlagshipHeader } from '../components/flagship';
 import { KeyboardAwareScrollView } from '../platform/keyboard/KeyboardProvider';
@@ -44,6 +45,7 @@ export default function AddressFormScreen({ navigation, route }: Props) {
   const a11yRef = useRef<any>(null);
   useA11yAudit(a11yRef, 'AddressFormScreen');
   const { colors } = useAppTheme();
+  const { t } = useAppTranslation('addresses');
   const styles = useMemo(() => createAddressFormStyles(colors), [colors]);
   const insets = useSafeAreaInsets();
   const savedAddress = useStore((state) => state.savedAddress);
@@ -124,10 +126,10 @@ export default function AddressFormScreen({ navigation, route }: Props) {
       pendingNavActionRef.current = event.data.action;
       setConfirmSheet({
         visible: true,
-        title: 'Discard changes?',
-        message: 'Your address changes have not been saved.',
-        confirmLabel: 'Discard',
-        cancelLabel: 'Keep editing',
+        title: t('form.discard.title'),
+        message: t('form.discard.message'),
+        confirmLabel: t('form.discard.confirm'),
+        cancelLabel: t('form.discard.cancel'),
         variant: 'danger',
         onConfirm: () => {
           const action = pendingNavActionRef.current;
@@ -138,12 +140,12 @@ export default function AddressFormScreen({ navigation, route }: Props) {
     });
 
     return unsubscribe;
-  }, [navigation, isDirty, proceedWithNavigation]);
+  }, [navigation, isDirty, proceedWithNavigation, t]);
 
   if (!currentUser) {
     return (
       <FlagshipScreen
-        header={<FlagshipHeader title={isEditing ? 'Edit address' : 'Add address'} onBack={() => navigation.goBack()} />}
+        header={<FlagshipHeader title={t(isEditing ? 'form.title.edit' : 'form.title.add')} onBack={() => navigation.goBack()} />}
         scrollEnabled={false}
       >
         <AddressFormSignedOut onSignIn={() => navigation.navigate('Login')} />
@@ -154,7 +156,7 @@ export default function AddressFormScreen({ navigation, route }: Props) {
   return (
     <FlagshipScreen
       ref={a11yRef}
-      header={<FlagshipHeader title={isEditing ? 'Edit address' : 'Add address'} onBack={handleCancel} />}
+      header={<FlagshipHeader title={t(isEditing ? 'form.title.edit' : 'form.title.add')} onBack={handleCancel} />}
       scrollEnabled={false}
       contentStyle={{ paddingHorizontal: 0, paddingTop: 0 }}
     >
@@ -173,7 +175,7 @@ export default function AddressFormScreen({ navigation, route }: Props) {
 
           {/* 3. Recipient section */}
           <AddressField
-            label="Full name"
+            label={t('form.fields.name.label')}
             inputRef={nameRef}
             value={form.name}
             onChangeText={(v) => updateField('name', v)}
@@ -183,8 +185,8 @@ export default function AddressFormScreen({ navigation, route }: Props) {
             autoComplete="name"
             returnKeyType="next"
             onSubmitEditing={() => streetRef.current?.focus()}
-            placeholder="Recipient name"
-            accessibilityLabel="Full name"
+            placeholder={t('form.fields.name.placeholder')}
+            accessibilityLabel={t('form.fields.name.a11y')}
             error={errors.name}
           />
 
@@ -192,7 +194,7 @@ export default function AddressFormScreen({ navigation, route }: Props) {
 
           {/* 4. Address section */}
           <AddressField
-            label="Address line 1"
+            label={t('form.fields.line1.label')}
             inputRef={streetRef}
             value={form.streetAddress}
             onChangeText={(v) => updateField('streetAddress', v)}
@@ -202,13 +204,13 @@ export default function AddressFormScreen({ navigation, route }: Props) {
             autoComplete="street-address"
             returnKeyType="next"
             onSubmitEditing={() => apartmentRef.current?.focus()}
-            placeholder="Street address"
-            accessibilityLabel="Address line 1"
+            placeholder={t('form.fields.line1.placeholder')}
+            accessibilityLabel={t('form.fields.line1.a11y')}
             error={errors.streetAddress}
           />
 
           <AddressField
-            label="Address line 2 (optional)"
+            label={t('form.fields.line2.label')}
             inputRef={apartmentRef}
             value={form.apartment}
             onChangeText={(v) => updateField('apartment', v)}
@@ -216,15 +218,15 @@ export default function AddressFormScreen({ navigation, route }: Props) {
             textContentType="streetAddressLine2"
             returnKeyType="next"
             onSubmitEditing={() => cityRef.current?.focus()}
-            placeholder="Apartment, suite, unit"
-            accessibilityLabel="Address line 2"
+            placeholder={t('form.fields.line2.placeholder')}
+            accessibilityLabel={t('form.fields.line2.a11y')}
           />
 
           <View style={styles.separator} />
 
           {/* 5. Location section */}
           <AddressField
-            label="City / town"
+            label={t('form.fields.city.label')}
             inputRef={cityRef}
             value={form.city}
             onChangeText={(v) => updateField('city', v)}
@@ -233,13 +235,13 @@ export default function AddressFormScreen({ navigation, route }: Props) {
             textContentType="addressCity"
             returnKeyType="next"
             onSubmitEditing={() => regionRef.current?.focus()}
-            placeholder="City or town"
-            accessibilityLabel="City"
+            placeholder={t('form.fields.city.placeholder')}
+            accessibilityLabel={t('form.fields.city.a11y')}
             error={errors.city}
           />
 
           <AddressField
-            label="State / county / region (optional)"
+            label={t('form.fields.region.label')}
             inputRef={regionRef}
             value={form.region}
             onChangeText={(v) => updateField('region', v)}
@@ -247,12 +249,12 @@ export default function AddressFormScreen({ navigation, route }: Props) {
             textContentType="addressState"
             returnKeyType="next"
             onSubmitEditing={() => postalRef.current?.focus()}
-            placeholder="State, county or region"
-            accessibilityLabel="Region"
+            placeholder={t('form.fields.region.placeholder')}
+            accessibilityLabel={t('form.fields.region.a11y')}
           />
 
           <AddressField
-            label="Postal code"
+            label={t('form.fields.postal.label')}
             inputRef={postalRef}
             value={form.postalCode}
             onChangeText={(v) => updateField('postalCode', v)}
@@ -262,8 +264,8 @@ export default function AddressFormScreen({ navigation, route }: Props) {
             autoComplete="postal-code"
             returnKeyType="done"
             onSubmitEditing={handleSave}
-            placeholder="Postal code"
-            accessibilityLabel="Postcode"
+            placeholder={t('form.fields.postal.placeholder')}
+            accessibilityLabel={t('form.fields.postal.a11y')}
             error={errors.postalCode}
           >
             {postcodeSuggestion && (
@@ -317,14 +319,14 @@ export default function AddressFormScreen({ navigation, route }: Props) {
           onPress={handleSave}
           disabled={isSaving}
           accessibilityRole="button"
-          accessibilityLabel={isEditing ? 'Save changes' : 'Save address'}
+          accessibilityLabel={t(isEditing ? 'form.save.a11y.edit' : 'form.save.a11y.add')}
           accessibilityState={{ disabled: isSaving }}
         >
           {isSaving ? (
-            <Text style={styles.saveBtnText}>Saving…</Text>
+            <Text style={styles.saveBtnText}>{t('form.save.saving')}</Text>
           ) : (
             <Text style={styles.saveBtnText}>
-              {isEditing ? 'Save changes' : 'Save address'}
+              {t(isEditing ? 'form.save.label.edit' : 'form.save.label.add')}
             </Text>
           )}
         </Pressable>
@@ -334,7 +336,7 @@ export default function AddressFormScreen({ navigation, route }: Props) {
       <BottomSheetPicker
         visible={showCountryPicker}
         onClose={() => setShowCountryPicker(false)}
-        title="Country"
+        title={t('form.country.pickerTitle')}
         options={COUNTRY_NAMES}
         selectedValue={countryPickerSelectedValue(form.country)}
         onSelect={handleCountrySelect}

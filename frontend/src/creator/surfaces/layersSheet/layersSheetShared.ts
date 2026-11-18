@@ -11,6 +11,7 @@ import { Space } from '../../../theme/designTokens';
 import type { ThemeColors } from '../../../theme/ThemeContext';
 import type { CreatorLayer } from '../../core/projectStore/composition';
 import type { CreatorGlyphName } from '../../controls/CreatorGlyph';
+import { namespaceT } from '../../../i18n/i18n';
 
 export const LAYER_ICONS: Record<CreatorLayer['type'], React.ComponentProps<typeof Ionicons>['name']> = {
   media: 'images-outline',
@@ -59,47 +60,52 @@ export const ROW_GAP = Space.sm;
 export type OverflowAction = 'front' | 'back' | 'duplicate' | 'delete';
 
 export function getLayerDisplayName(layer: CreatorLayer): string {
+  // Resolved at call time — a module-level translator would freeze the
+  // language at import (see namespaceT's contract in i18n/i18n.ts).
+  // Fallback names come from layerLabel — the layer-type vocabulary the
+  // composers already share — not a second table under layersSheet.
+  const t = namespaceT('creator');
   switch (layer.type) {
     case 'media':
-      return layer.payload.mediaType === 'video' ? 'Video' : 'Photo';
+      return layer.payload.mediaType === 'video' ? t('layerLabel.mediaVideo') : t('layerLabel.mediaPhoto');
     case 'text':
-      return layer.payload.text.slice(0, 30) || 'Text';
+      return layer.payload.text.slice(0, 30) || t('layerLabel.text');
     case 'product':
-      return layer.payload.snapshotTitle || 'Listing';
+      return layer.payload.snapshotTitle || t('layerLabel.product');
     case 'mention':
       return `@${layer.payload.username}`;
     case 'look':
-      return layer.payload.snapshotCaption?.slice(0, 30) || 'Look';
+      return layer.payload.snapshotCaption?.slice(0, 30) || t('layerLabel.lookType');
     case 'vote':
-      return layer.payload.question.slice(0, 30) || 'Poll';
+      return layer.payload.question.slice(0, 30) || t('layerLabel.vote');
     case 'quiz':
-      return layer.payload.question.slice(0, 30) || 'Quiz';
+      return layer.payload.question.slice(0, 30) || t('layerLabel.quiz');
     case 'question':
-      return layer.payload.prompt.slice(0, 30) || 'Question';
+      return layer.payload.prompt.slice(0, 30) || t('layerLabel.question');
     case 'emojiSlider':
-      return layer.payload.question.slice(0, 30) || 'Slider';
+      return layer.payload.question.slice(0, 30) || t('layerLabel.emojiSlider');
     case 'countdown':
-      return layer.payload.label.slice(0, 30) || 'Countdown';
+      return layer.payload.label.slice(0, 30) || t('layerLabel.countdown');
     case 'decorative':
       return layer.payload.shape;
     case 'draw':
-      return `Drawing (${layer.payload.strokes.length})`;
+      return t('layerLabel.draw');
     case 'gif':
-      return layer.payload.altText || 'GIF';
+      return layer.payload.altText || t('layerLabel.gif');
     case 'music':
       return `${layer.payload.trackName}${layer.payload.artistName ? ' — ' + layer.payload.artistName : ''}`;
     case 'link':
-      return layer.payload.ctaText || 'Link';
+      return layer.payload.ctaText || t('layerLabel.link');
     case 'location':
-      return layer.payload.placeName || 'Location';
+      return layer.payload.placeName || t('layerLabel.location');
     case 'hashtag':
       return `#${layer.payload.tag}`;
     case 'time':
-      return 'Time';
+      return t('layerLabel.time');
     case 'weather':
       return `${layer.payload.emoji} ${layer.payload.condition}`;
     default:
-      return 'Layer';
+      return t('layerLabel.default');
   }
 }
 

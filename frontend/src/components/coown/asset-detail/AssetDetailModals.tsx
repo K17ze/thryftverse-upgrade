@@ -7,7 +7,7 @@ import { Space, PressScale, Control, HitSlop } from '../../../theme/designTokens
 import { TypographyV2 } from '../../../theme/typography.v2';
 import { BottomSheet } from '../../BottomSheet';
 import { FullscreenMediaViewer } from '../../product';
-import { SaveToCollectionModal } from '../../closet/SaveToCollectionModal';
+import { SaveToCollectionModal } from '../../ui/SaveToCollectionModal';
 import { ShareSheet } from '../../ShareSheet';
 import {
   CoOwnFirstTradeGuide,
@@ -56,7 +56,7 @@ export interface AssetDetailModalsProps {
   availableUnits: number;
   allocatedPct: number;
   viewerPct: number | null;
-  feePct: number;
+  feePct: string;
   rightsRows: CoOwnRightsRow[];
   isWatched: boolean;
   social: {

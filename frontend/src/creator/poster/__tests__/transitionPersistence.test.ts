@@ -8,7 +8,7 @@ import { describe, it, expect } from 'vitest';
 import { CreatorPageSchema } from '../../core/projectStore/composition/pages';
 import { CreatorDocumentSchema } from '../../core/projectStore/composition/document';
 import { parseCreatorDocument } from '../../core/projectStore/composition/salvage';
-import { splitPageClip, duplicateClipPage } from '../timeline/TimelineDocOps';
+import { splitPageClip, duplicateClipPage } from '../../core/projectStore/composition/timelineDocOps';
 import type {
   CreatorDocument,
   CreatorLayer,

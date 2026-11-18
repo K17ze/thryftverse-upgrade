@@ -5,6 +5,7 @@ import { useAppTheme } from '../../theme/ThemeContext';
 import { Space, Control, Stroke, Radius } from '../../theme/designTokens';
 import { TypographyV2 } from '../../theme/typography.v2';
 import { AppIcon } from '../common/AppIcon';
+import type { HouseGlyphName } from '../common/HouseGlyphs';
 import { AppInput } from '../ui/AppInput';
 import { haptics } from '../../utils/haptics';
 import type { ReturnCase, ReturnCaseStatus, ReturnRemedy } from '../../services/returnsApi';
@@ -27,6 +28,7 @@ import { useSupportEvidenceFiles } from '../../hooks/support/useSupportEvidenceF
 import { SupportEvidenceFileList } from '../support/SupportEvidenceFileList';
 import { SUPPORT_EVIDENCE_MAX_FILES } from '../../services/supportEvidence';
 import { useToast } from '../../context/ToastContext';
+import { useAppTranslation } from '../../i18n/useAppTranslation';
 
 /**
  * Legal state-machine transitions for a return case — mirrors
@@ -80,28 +82,20 @@ type FormKind =
   | 'evidence'
   | 'evidence-ask';
 
-const REMEDY_OPTIONS: { remedy: ReturnRemedy; label: string }[] = [
-  { remedy: 'full_refund', label: 'Full refund' },
-  { remedy: 'partial_refund', label: 'Partial refund' },
-  { remedy: 'replacement', label: 'Replacement' },
-  { remedy: 'repair', label: 'Repair' },
-  { remedy: 'reject', label: 'No refund' },
+const REMEDY_OPTIONS: { remedy: ReturnRemedy }[] = [
+  { remedy: 'full_refund' },
+  { remedy: 'partial_refund' },
+  { remedy: 'replacement' },
+  { remedy: 'repair' },
+  { remedy: 'reject' },
 ];
-
-function remedyLabel(remedy: ReturnRemedy | null): string {
-  switch (remedy) {
-    case 'full_refund': return 'Full refund';
-    case 'partial_refund': return 'Partial refund';
-    case 'replacement': return 'Replacement';
-    case 'repair': return 'Repair';
-    case 'reject': return 'No refund offered';
-    default: return 'Remedy pending';
-  }
-}
 
 interface ActionRowProps {
   label: string;
-  icon: React.ComponentProps<typeof Ionicons>['name'];
+  /** The row renders through AppIcon, so the mark may be one of this app's drawn
+   *  nouns or a real Ionicons key. It used to be typed to the Ionicons library alone,
+   *  which made the house vocabulary unreachable here by type. */
+  icon: HouseGlyphName | React.ComponentProps<typeof Ionicons>['name'];
   onPress: () => void;
   disabled?: boolean;
   danger?: boolean;
@@ -142,6 +136,7 @@ function ReturnEvidenceForm({
   onSubmit: (urls: string[]) => void;
 }) {
   const { colors } = useAppTheme();
+  const { t } = useAppTranslation('orders');
   const { show } = useToast();
   const styles = useMemo(() => createStyles(), []);
   const maxFiles = Math.min(SUPPORT_EVIDENCE_MAX_FILES, Math.max(1, room));
@@ -172,16 +167,16 @@ function ReturnEvidenceForm({
           onPress={onCancel}
           disabled={isSubmitting}
           accessibilityRole="button"
-          accessibilityLabel="Cancel"
+          accessibilityLabel={t('common:buttons.cancel')}
           style={({ pressed }) => [styles.formCancel, pressed && styles.pressed]}
         >
-          <Text style={[styles.formCancelText, { color: colors.textMuted }]}>Cancel</Text>
+          <Text style={[styles.formCancelText, { color: colors.textMuted }]}>{t('common:buttons.cancel')}</Text>
         </Pressable>
         <Pressable
           onPress={() => onSubmit(evidence.uploadedUrls)}
           disabled={isSubmitting || !canAttach}
           accessibilityRole="button"
-          accessibilityLabel="Attach evidence"
+          accessibilityLabel={t('returnCase.attachEvidence')}
           accessibilityState={{ busy: isSubmitting, disabled: isSubmitting || !canAttach }}
           style={({ pressed }) => [
             styles.formSubmit,
@@ -190,7 +185,7 @@ function ReturnEvidenceForm({
           ]}
         >
           <Text style={[styles.formSubmitText, { color: colors.textInverse }]}>
-            {isSubmitting ? 'Submitting…' : 'Attach evidence'}
+            {isSubmitting ? t('returnCase.submitting') : t('returnCase.attachEvidence')}
           </Text>
         </Pressable>
       </View>
@@ -206,6 +201,7 @@ function ReturnEvidenceForm({
  */
 export function ReturnCaseActions({ returnCase, role, isSubmitting, onAction, formatPrice }: Props) {
   const { colors } = useAppTheme();
+  const { t } = useAppTranslation('orders');
   const [activeForm, setActiveForm] = useState<FormKind | null>(null);
   const [reasonText, setReasonText] = useState('');
   const [carrierText, setCarrierText] = useState('');
@@ -221,6 +217,12 @@ export function ReturnCaseActions({ returnCase, role, isSubmitting, onAction, fo
   const styles = useMemo(() => createStyles(), []);
   const status: ReturnCaseStatus = returnCase.status;
   const isBuyer = role === 'buyer';
+
+  const remedyText = (remedy: ReturnRemedy | null): string => {
+    if (remedy === 'reject') return t('returnCase.remedy.no_refund_offered');
+    if (remedy === null) return t('returnCase.remedy.pending');
+    return t(`returnCase.remedy.${remedy}`);
+  };
   // Whether this case can take more attachments, and how many, is answered by the
   // owner that mirrors the append route's own rules — the states it accepts, the
   // reader it accepts, and the room its contracts leave. Nothing here decides a
@@ -282,10 +284,10 @@ export function ReturnCaseActions({ returnCase, role, isSubmitting, onAction, fo
           onPress={() => setActiveForm(null)}
           disabled={isSubmitting}
           accessibilityRole="button"
-          accessibilityLabel="Cancel"
+          accessibilityLabel={t('common:buttons.cancel')}
           style={({ pressed }) => [styles.formCancel, pressed && styles.pressed]}
         >
-          <Text style={[styles.formCancelText, { color: colors.textMuted }]}>Cancel</Text>
+          <Text style={[styles.formCancelText, { color: colors.textMuted }]}>{t('common:buttons.cancel')}</Text>
         </Pressable>
         <Pressable
           onPress={onSubmit}
@@ -300,7 +302,7 @@ export function ReturnCaseActions({ returnCase, role, isSubmitting, onAction, fo
           ]}
         >
           <Text style={[styles.formSubmitText, { color: colors.textInverse }]}>
-            {isSubmitting ? 'Submitting…' : submitLabel}
+            {isSubmitting ? t('returnCase.submitting') : submitLabel}
           </Text>
         </Pressable>
       </View>
@@ -320,7 +322,7 @@ export function ReturnCaseActions({ returnCase, role, isSubmitting, onAction, fo
   // may instead supply the tracking for a label they issued.
   const shipmentForm = activeForm === 'shipment' ? (
     <FormShell
-      submitLabel={shipmentCorrection ? 'Save the corrected tracking' : 'Save tracking'}
+      submitLabel={shipmentCorrection ? t('returnCase.saveTrackingCorrected') : t('returnCase.saveTracking')}
       submitDisabled={!carrierText.trim() || !trackingText.trim()}
       onSubmit={() =>
         submit({
@@ -331,10 +333,10 @@ export function ReturnCaseActions({ returnCase, role, isSubmitting, onAction, fo
         })
       }
     >
-      <AppInput appearance="outline" placeholder="Carrier (e.g. Royal Mail)" value={carrierText} onChangeText={setCarrierText} maxLength={100} />
-      <AppInput appearance="outline" placeholder="Tracking number" value={trackingText} onChangeText={setTrackingText} maxLength={200} autoCapitalize="characters" />
+      <AppInput appearance="outline" placeholder={t('returnCase.carrierPlaceholder')} value={carrierText} onChangeText={setCarrierText} maxLength={100} />
+      <AppInput appearance="outline" placeholder={t('shipment.trackingNumber')} value={trackingText} onChangeText={setTrackingText} maxLength={200} autoCapitalize="characters" />
       {isBuyer ? null : (
-        <AppInput appearance="outline" placeholder="Return label URL (optional)" value={labelUrlText} onChangeText={setLabelUrlText} keyboardType="url" autoCapitalize="none" />
+        <AppInput appearance="outline" placeholder={t('returnCase.labelUrlPlaceholder')} value={labelUrlText} onChangeText={setLabelUrlText} keyboardType="url" autoCapitalize="none" />
       )}
     </FormShell>
   ) : null;
@@ -345,10 +347,10 @@ export function ReturnCaseActions({ returnCase, role, isSubmitting, onAction, fo
   // actually has a parcel recorded.
   const shipmentRow = shipmentCorrection && activeForm !== 'shipment' ? (
     <ActionRow
-      label={shipmentCorrection.label}
+      label={t('returnCase.correctTracking')}
       icon="cube-outline"
       onPress={openShipmentForm}
-      hint="Opens the tracking this return records, already filled in so it can be changed"
+      hint={t('returnCase.shipmentHint')}
     />
   ) : null;
 
@@ -364,12 +366,12 @@ export function ReturnCaseActions({ returnCase, role, isSubmitting, onAction, fo
     const decisionRows = awaitingDecision ? (
       <>
         <ActionRow
-          label="Approve return"
+          label={t('returnCase.approveReturn')}
           icon="checkmark-circle-outline"
-          onPress={() => openForm('decision_approved', 'Return approved')}
+          onPress={() => openForm('decision_approved', t('returnCase.approveReturnReason'))}
         />
         <ActionRow
-          label="Decline return"
+          label={t('returnCase.declineReturn')}
           icon="close-circle-outline"
           danger
           onPress={() => openForm('decision_rejected')}
@@ -386,10 +388,10 @@ export function ReturnCaseActions({ returnCase, role, isSubmitting, onAction, fo
     // above it. Both orderings are the record's, not a preference about what sellers usually do.
     const askRow = awaitingDecision ? (
       <ActionRow
-        label="Ask for more evidence"
+        label={t('returnCase.askEvidence')}
         icon="chatbubble-ellipses-outline"
         onPress={() => openForm('evidence-ask')}
-        hint="Opens a note saying what the buyer needs to attach before this return is decided"
+        hint={t('returnCase.askEvidenceHint')}
       />
     ) : null;
 
@@ -408,7 +410,7 @@ export function ReturnCaseActions({ returnCase, role, isSubmitting, onAction, fo
         )}
         {status === 'approved' && (
           <ActionRow
-            label="Add return tracking"
+            label={t('returnCase.addReturnTracking')}
             icon="cube-outline"
             onPress={openShipmentForm}
           />
@@ -416,7 +418,7 @@ export function ReturnCaseActions({ returnCase, role, isSubmitting, onAction, fo
         {status === 'reverse_shipped' && (
           <>
             <ActionRow
-              label="Item received"
+              label={t('returnCase.itemReceived')}
               icon="archive-outline"
               onPress={() => submit({ type: 'receipt' })}
             />
@@ -425,14 +427,14 @@ export function ReturnCaseActions({ returnCase, role, isSubmitting, onAction, fo
         )}
         {status === 'received' && (
           <ActionRow
-            label="Record inspection"
+            label={t('returnCase.recordInspection')}
             icon="search-outline"
             onPress={() => openForm('inspection')}
           />
         )}
         {status === 'inspected' && (
           <ActionRow
-            label="Propose remedy"
+            label={t('returnCase.proposeRemedy')}
             icon="cash-outline"
             onPress={() => openForm('remedy')}
           />
@@ -440,7 +442,7 @@ export function ReturnCaseActions({ returnCase, role, isSubmitting, onAction, fo
 
         {activeForm === 'decision_approved' || activeForm === 'decision_rejected' ? (
           <FormShell
-            submitLabel={activeForm === 'decision_approved' ? 'Approve' : 'Decline'}
+            submitLabel={activeForm === 'decision_approved' ? t('returnCase.approve') : t('returnCase.decline')}
             submitDisabled={!reasonText.trim()}
             onSubmit={() =>
               submit({
@@ -452,7 +454,7 @@ export function ReturnCaseActions({ returnCase, role, isSubmitting, onAction, fo
           >
             <AppInput
               appearance="outline"
-              placeholder={activeForm === 'decision_approved' ? 'Note for the buyer' : 'Reason for declining'}
+              placeholder={activeForm === 'decision_approved' ? t('returnCase.noteForBuyerPlaceholder') : t('returnCase.declineReasonPlaceholder')}
               value={reasonText}
               onChangeText={setReasonText}
               maxLength={1000}
@@ -469,13 +471,13 @@ export function ReturnCaseActions({ returnCase, role, isSubmitting, onAction, fo
           // that. The 500 characters is the bound the route carries, which is deliberately shorter
           // than a decision's: this is a request, not a ruling.
           <FormShell
-            submitLabel="Ask the buyer"
+            submitLabel={t('returnCase.askBuyer')}
             submitDisabled={!reasonText.trim()}
             onSubmit={() => submit({ type: 'evidence-request', note: reasonText.trim() })}
           >
             <AppInput
               appearance="outline"
-              placeholder="What you need to see, and why"
+              placeholder={t('returnCase.evidenceAskPlaceholder')}
               value={reasonText}
               onChangeText={setReasonText}
               maxLength={500}
@@ -488,20 +490,20 @@ export function ReturnCaseActions({ returnCase, role, isSubmitting, onAction, fo
 
         {activeForm === 'inspection' ? (
           <FormShell
-            submitLabel="Record inspection"
+            submitLabel={t('returnCase.recordInspection')}
             submitDisabled={!notesText.trim() || !conditionText.trim()}
             onSubmit={() =>
               submit({ type: 'inspection', notes: notesText.trim(), condition: conditionText.trim() })
             }
           >
-            <AppInput appearance="outline" placeholder="Condition (e.g. as described, damaged)" value={conditionText} onChangeText={setConditionText} maxLength={100} />
-            <AppInput appearance="outline" placeholder="Inspection notes" value={notesText} onChangeText={setNotesText} maxLength={2000} multiline />
+            <AppInput appearance="outline" placeholder={t('returnCase.conditionPlaceholder')} value={conditionText} onChangeText={setConditionText} maxLength={100} />
+            <AppInput appearance="outline" placeholder={t('returnCase.inspectionNotesPlaceholder')} value={notesText} onChangeText={setNotesText} maxLength={2000} multiline />
           </FormShell>
         ) : null}
 
         {activeForm === 'remedy' ? (
           <FormShell
-            submitLabel="Propose remedy"
+            submitLabel={t('returnCase.proposeRemedy')}
             submitDisabled={
               remedyChoice === 'partial_refund' &&
               (!remedyAmountText.trim() || !Number.isFinite(Number(remedyAmountText)) || Number(remedyAmountText) <= 0)
@@ -524,7 +526,7 @@ export function ReturnCaseActions({ returnCase, role, isSubmitting, onAction, fo
                     key={option.remedy}
                     onPress={() => { haptics.tap(); setRemedyChoice(option.remedy); }}
                     accessibilityRole="button"
-                    accessibilityLabel={option.label}
+                    accessibilityLabel={remedyText(option.remedy)}
                     accessibilityState={{ selected }}
                     style={({ pressed }) => [
                       styles.remedyChip,
@@ -533,7 +535,7 @@ export function ReturnCaseActions({ returnCase, role, isSubmitting, onAction, fo
                     ]}
                   >
                     <Text style={[styles.remedyChipText, { color: selected ? colors.brand : colors.textSecondary }]}>
-                      {option.label}
+                      {remedyText(option.remedy)}
                     </Text>
                   </Pressable>
                 );
@@ -542,13 +544,13 @@ export function ReturnCaseActions({ returnCase, role, isSubmitting, onAction, fo
             {remedyChoice === 'partial_refund' ? (
               <AppInput
                 appearance="outline"
-                placeholder="Refund amount (£)"
+                placeholder={t('returnCase.refundAmountPlaceholder')}
                 value={remedyAmountText}
                 onChangeText={setRemedyAmountText}
                 keyboardType="decimal-pad"
               />
             ) : null}
-            <AppInput appearance="outline" placeholder="Notes for the buyer (optional)" value={notesText} onChangeText={setNotesText} maxLength={2000} multiline />
+            <AppInput appearance="outline" placeholder={t('returnCase.notesOptionalPlaceholder')} value={notesText} onChangeText={setNotesText} maxLength={2000} multiline />
           </FormShell>
         ) : null}
       </View>
@@ -570,15 +572,15 @@ export function ReturnCaseActions({ returnCase, role, isSubmitting, onAction, fo
           cell (PhotoCellUxState's remove state, ev_33746e008c6dc907fc880fc59edc038eac5c7281013418bbaa8ddfb6417ac4e5). */}
       {evidenceRoom?.canAdd === true && activeForm !== 'evidence' && (
         <ActionRow
-          label="Add evidence"
+          label={t('returnCase.addEvidence')}
           icon="camera-outline"
           onPress={() => openForm('evidence')}
-          hint="Opens a picker for photographs or documents to attach to this return"
+          hint={t('returnCase.addEvidenceHint')}
         />
       )}
       {status === 'approved' && activeForm !== 'shipment' && (
         <ActionRow
-          label="I've sent it back — add tracking"
+          label={t('returnCase.sentBackAddTracking')}
           icon="cube-outline"
           onPress={openShipmentForm}
         />
@@ -588,25 +590,25 @@ export function ReturnCaseActions({ returnCase, role, isSubmitting, onAction, fo
       {status === 'remedy_proposed' && (
         <View style={styles.remedySummary}>
           <Text style={[styles.remedySummaryTitle, { color: colors.textPrimary }]}>
-            {remedyLabel(returnCase.proposedRemedy)}
+            {remedyText(returnCase.proposedRemedy)}
             {returnCase.remedyAmountGbp != null ? ` · ${formatPrice(returnCase.remedyAmountGbp)}` : ''}
           </Text>
           <ActionRow
-            label="Accept remedy"
+            label={t('returnCase.acceptRemedy')}
             icon="checkmark-circle-outline"
             onPress={() => submit({ type: 'remedy_accept' })}
           />
           <ActionRow
-            label="Decline — ask Thryft to review"
-            icon="shield-half-outline"
+            label={t('returnCase.declineRemedyEscalate')}
+            icon="protection"
             onPress={() => openForm('remedy_reject')}
           />
         </View>
       )}
       {status === 'rejected' && (
         <ActionRow
-          label="Appeal this decision"
-          icon="shield-half-outline"
+          label={t('returnCase.appealDecision')}
+          icon="protection"
           onPress={() => openForm('appeal')}
         />
       )}
@@ -619,7 +621,7 @@ export function ReturnCaseActions({ returnCase, role, isSubmitting, onAction, fo
           this one steps out of it. */}
       {RETURN_CASE_WITHDRAWABLE_STATUSES.has(status) && activeForm !== 'withdraw' && (
         <ActionRow
-          label="Withdraw this request"
+          label={t('returnCase.withdrawRequest')}
           icon="close-circle-outline"
           danger
           onPress={() => openForm('withdraw')}
@@ -627,7 +629,7 @@ export function ReturnCaseActions({ returnCase, role, isSubmitting, onAction, fo
       )}
       {activeForm === 'withdraw' ? (
         <FormShell
-          submitLabel="Withdraw request"
+          submitLabel={t('returnCase.withdrawSubmit')}
           submitDisabled={withdrawReason === 'other' && withdrawNote.trim().length === 0}
           onSubmit={() =>
             submit({
@@ -638,12 +640,12 @@ export function ReturnCaseActions({ returnCase, role, isSubmitting, onAction, fo
           }
         >
           <Text style={[styles.formNote, { color: colors.textSecondary }]}>
-            The return ends and the seller is told. If your return window is still open you can open another request.
+            {t('returnCase.withdrawNote')}
           </Text>
           <View
             style={styles.remedyChips}
             accessibilityRole="radiogroup"
-            accessibilityLabel="Why are you withdrawing the request?"
+            accessibilityLabel={t('returnCase.withdrawReasonA11y')}
           >
             {RETURN_WITHDRAWAL_OPTIONS.map((option) => {
               const selected = withdrawReason === option.code;
@@ -652,7 +654,7 @@ export function ReturnCaseActions({ returnCase, role, isSubmitting, onAction, fo
                   key={option.code}
                   onPress={() => { haptics.tap(); setWithdrawReason(option.code); }}
                   accessibilityRole="button"
-                  accessibilityLabel={option.label}
+                  accessibilityLabel={t(`returnCase.withdrawReason.${option.code}`)}
                   accessibilityState={{ selected }}
                   style={({ pressed }) => [
                     styles.remedyChip,
@@ -661,7 +663,7 @@ export function ReturnCaseActions({ returnCase, role, isSubmitting, onAction, fo
                   ]}
                 >
                   <Text style={[styles.remedyChipText, { color: selected ? colors.brand : colors.textSecondary }]}>
-                    {option.label}
+                    {t(`returnCase.withdrawReason.${option.code}`)}
                   </Text>
                 </Pressable>
               );
@@ -669,7 +671,7 @@ export function ReturnCaseActions({ returnCase, role, isSubmitting, onAction, fo
           </View>
           <AppInput
             appearance="outline"
-            placeholder={withdrawReason === 'other' ? 'What happened? (required)' : 'Add a note (optional)'}
+            placeholder={withdrawReason === 'other' ? t('returnCase.withdrawNoteRequiredPlaceholder') : t('returnCase.withdrawNoteOptionalPlaceholder')}
             value={withdrawNote}
             onChangeText={setWithdrawNote}
             maxLength={1000}
@@ -689,7 +691,7 @@ export function ReturnCaseActions({ returnCase, role, isSubmitting, onAction, fo
 
       {activeForm === 'appeal' || activeForm === 'remedy_reject' ? (
         <FormShell
-          submitLabel={activeForm === 'appeal' ? 'Submit appeal' : 'Decline remedy'}
+          submitLabel={activeForm === 'appeal' ? t('returnCase.submitAppeal') : t('returnCase.declineRemedySubmit')}
           submitDisabled={!reasonText.trim()}
           onSubmit={() =>
             submit(
@@ -701,7 +703,7 @@ export function ReturnCaseActions({ returnCase, role, isSubmitting, onAction, fo
         >
           <AppInput
             appearance="outline"
-            placeholder={activeForm === 'appeal' ? 'Why are you appealing?' : 'Why is this remedy not acceptable?'}
+            placeholder={activeForm === 'appeal' ? t('returnCase.appealPlaceholder') : t('returnCase.remedyRejectPlaceholder')}
             value={reasonText}
             onChangeText={setReasonText}
             maxLength={1000}

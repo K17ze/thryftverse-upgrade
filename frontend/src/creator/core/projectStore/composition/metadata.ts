@@ -1,11 +1,12 @@
 import { z } from 'zod';
+import { CREATOR_VISIBILITIES } from '../../../../../../packages/domain/creatorCompositionVocabulary';
 
 // ── Metadata schema ────────────────────────────────────────────────
 
 export const CreatorMetadataSchema = z.object({
   caption: z.string().max(2200).default(''),
   title: z.string().max(120).default(''),
-  visibility: z.enum(['public', 'closeFriends', 'private']).default('public'),
+  visibility: z.enum(CREATOR_VISIBILITIES).default('public'),
   allowReplies: z.boolean().default(true),
   allowReactions: z.boolean().default(true),
   expiresInHours: z.number().int().min(1).max(168).optional(),

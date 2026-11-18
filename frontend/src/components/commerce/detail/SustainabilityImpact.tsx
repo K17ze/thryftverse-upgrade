@@ -12,10 +12,11 @@
 import React, { useState, useEffect, useCallback } from 'react';
 import { AppIcon } from '../../common/AppIcon';
 import { IconSize } from '../../../theme/iconTokens';
-import { View, StyleSheet, Text, Pressable, ActivityIndicator } from 'react-native';
+import { View, StyleSheet, Text, ActivityIndicator } from 'react-native';
 import { useAppTheme, type ThemeColors } from '../../../theme/ThemeContext';
-import { Control, Radius, Space, Stroke } from '../../../theme/designTokens';
+import { Control, Radius, Space, Stroke, PressScale } from '../../../theme/designTokens';
 import { TypographyV2 } from '../../../theme/typography.v2';
+import { AnimatedPressable } from '../../AnimatedPressable';
 import { fetchListingImpact, type ListingImpactResponse } from '../../../services/impactApi';
 
 export interface SustainabilityImpactProps {
@@ -93,12 +94,11 @@ export function SustainabilityImpact({ listingId }: SustainabilityImpactProps) {
       </Text>
 
       {/* Methodology disclosure — expandable */}
-      <Pressable
+      <AnimatedPressable
         onPress={toggleExpanded}
-        style={({ pressed }) => [
-          styles.disclosureTrigger,
-          pressed && styles.disclosurePressed,
-        ]}
+        scaleValue={PressScale.tap}
+        activeOpacity={0.85}
+        style={styles.disclosureTrigger}
         accessibilityRole="button"
         accessibilityLabel={expanded ? 'Hide methodology' : 'Show methodology'}
         accessibilityState={{ expanded }}
@@ -114,7 +114,7 @@ export function SustainabilityImpact({ listingId }: SustainabilityImpactProps) {
           color={colors.textSecondary}
           decorative
         />
-      </Pressable>
+      </AnimatedPressable>
 
       {expanded ? (
         <View

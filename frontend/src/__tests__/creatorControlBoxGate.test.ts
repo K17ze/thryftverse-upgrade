@@ -69,10 +69,10 @@ const FLOOR_REGISTER = [
   // Existing compact chips/controls: each has a 44pt box from Control.hit;
   // this is the compact reference behaviour named by Pinterest's
   // `closeup_action_button_size` = 44dp and `anket_inline_survey_btn_height` = 44dp.
-  { file: 'creator/camera/CaptureToolsSheet.tsx', styleKey: 'chip', reason: 'compact timer chip; minHeight: Control.hit is the complete 44pt box' },
-  { file: 'creator/camera/GreenScreenSheet.tsx', styleKey: 'chip', reason: 'compact chroma-key chip; minHeight: Control.hit is the complete 44pt box' },
+  { file: 'creator/capture/camera/CaptureToolsSheet.tsx', styleKey: 'chip', reason: 'compact timer chip; minHeight: Control.hit is the complete 44pt box' },
+  { file: 'creator/capture/camera/GreenScreenSheet.tsx', styleKey: 'chip', reason: 'compact chroma-key chip; minHeight: Control.hit is the complete 44pt box' },
   { file: 'creator/capture/CreatorCameraStyles.ts', styleKey: 'reviewSaveBtn', reason: 'compact camera review action; its 44pt Control.hit box is the reference compact-control floor' },
-  { file: 'creator/surfaces/folderOrganize/folderOrganizeStyles.ts', styleKey: 'quickChip', reason: 'compact folder chip; minHeight: Control.hit is the complete 44pt box' },
+  { file: 'creator/studio/folderOrganize/folderOrganizeStyles.ts', styleKey: 'quickChip', reason: 'compact folder chip; minHeight: Control.hit is the complete 44pt box' },
   { file: 'creator/tools/effects/AutoAdjustButton.tsx', styleKey: 'touch', reason: 'glyph/chip touch wrapper; minWidth and minHeight are both 44pt, with 4pt hitSlop' },
   { file: 'creator/tools/effects/EffectPreviewThumb.tsx', styleKey: 'touch', reason: 'glyph/chip touch wrapper; minWidth and minHeight are both 44pt' },
   // These creator controls are deliberately compact. Each reaches 44pt through
@@ -91,6 +91,13 @@ const FLOOR_REGISTER = [
   { file: 'creator/publish/CreatorPublishStyles.ts', styleKey: 'cancelUploadBtn', reason: 'upload-cancel pill in the publish sheet; minHeight: Control.hit is the complete 44pt box' },
   { file: 'creator/publish/CreatorPublishStyles.ts', styleKey: 'saveDraftLink', reason: 'draft-save inline text action; 44pt box, the sheet rows own the line height' },
   { file: 'creator/publish/CreatorPublishStyles.ts', styleKey: 'viewLink', reason: 'link-view inline text action; same 44pt inline family as saveDraftLink' },
+  // Not a control, and the only entry here that is not one. `minHeight: 0` on a
+  // flex child is the overflow guard that lets that child shrink below its own
+  // content instead of pushing the sheet open; it claims no touch target and
+  // never claimed one. It is named here rather than excluded from the scan so a
+  // second one cannot appear in a creator style file without being read first.
+  // The same site is named in controlGeometryContract.test.ts's LAYOUT_FLOOR_REGISTER.
+  { file: 'creator/tools/text/textEditorStyles.ts', styleKey: 'sheetContent', reason: 'flex content child of the text editor sheet; minHeight: 0 is the overflow guard, not a control box — the sheet controls name their own boxes elsewhere in this file' },
 ];
 
 const registeredEntry = (decl: Decl) =>

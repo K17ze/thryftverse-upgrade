@@ -18,13 +18,13 @@
  *
  * Design references:
  *   - composition.ts: CreatorDocument, CreatorPage, CreatorLayer
- *   - SpeedCurveTypes.ts: SpeedCurve, averageSpeed
+ *   - modules/thryft-media-export/src/speedCurve.ts: the speed bounds and averageSpeed
+ *     (the contract the backend mirrors; see `projectTimeline`'s clip-duration note)
  *   - TimelineTypes.ts: PosterClip, OverlayLayer
  */
 import type { CreatorDocument, CreatorPage, CreatorLayer } from '../projectStore/composition';
-import type { SpeedCurve } from '../../poster/speedcurves/SpeedCurveTypes';
-import { averageSpeed } from '../../poster/speedcurves/SpeedCurveTypes';
-import { effectiveBoundaryWindowMs } from '../../poster/transitions/engine/transitionTiming';
+import { averageSpeed, type SpeedCurve } from '../../../../modules/thryft-media-export/src/speedCurve';
+import { effectiveBoundaryWindowMs } from './transitionTiming';
 
 // ── Projected types ─────────────────────────────────────────────────
 
@@ -229,7 +229,10 @@ function projectClip(
   let speedCurve: SpeedCurve | undefined;
 
   if (payload.speedCurve) {
-    speedCurve = payload.speedCurve as SpeedCurve;
+    // No cast. The document field and the curve this module samples are the same
+    // declaration now, so a renamed or narrowed field in the schema is a type
+    // error here rather than something the projector papers over.
+    speedCurve = payload.speedCurve;
     speed = averageSpeed(speedCurve);
   }
 

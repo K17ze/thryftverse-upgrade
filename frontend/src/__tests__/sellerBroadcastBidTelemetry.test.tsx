@@ -103,7 +103,7 @@ vi.mock('../services/liveShoppingApi', () => ({
 }));
 
 // ── Service boundary — broadcast session api ────────────────────────────
-vi.mock('../components/live/liveBroadcastApi', () => ({
+vi.mock('../services/liveBroadcastApi', () => ({
   createBroadcastSession: () =>
     Promise.resolve({ roomId: 's1', title: 'Show', status: 'created' }),
   startBroadcastSession: () =>

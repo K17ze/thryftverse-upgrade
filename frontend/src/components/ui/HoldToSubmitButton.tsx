@@ -18,7 +18,7 @@ import Reanimated, {
   Easing,
   cancelAnimation } from 'react-native-reanimated';
 import { useAppTheme } from '../../theme/ThemeContext';
-import { ButtonGeometry, Stroke } from '../../theme/designTokens';
+import { ButtonGeometry, Control, Stroke } from '../../theme/designTokens';
 import { TypographyV2 } from '../../theme/typography.v2';
 import { useReducedMotion } from '../../hooks/useReducedMotion';
 import { Motion } from '../../theme/motionTokens';
@@ -158,6 +158,10 @@ const styles = StyleSheet.create({
     paddingHorizontal: ButtonGeometry.lg.paddingHorizontal,
     alignItems: 'center',
     justifyContent: 'center',
+    // Labelled 48pt commit action: the drawn box already clears the floor.
+    // Naming Control.hit declares the >=44pt target without padding that
+    // would steal touch area from neighbouring ticket rows.
+    minWidth: Control.hit,
     minHeight: ButtonGeometry.lg.minHeight,
     overflow: 'hidden' },
   ring: {

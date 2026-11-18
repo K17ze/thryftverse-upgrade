@@ -7,7 +7,7 @@
  * taps Apply — which calls `onApply(effectId, intensity)`.
  *
  * Per AGENTS.md §11 (truthful UI): effects are labelled honestly by their
- * `capabilityClass` via `getEffectCapabilityLabel` — deterministic filters
+ * `capabilityClass` via `effectCapabilityLabelKey` — deterministic filters
  * are never labelled "AI". When ML is unavailable, no ML-specific badges
  * are shown. The Apply button is disabled until an effect is selected —
  * no fake "applied" state. The intensity slider is likewise disabled
@@ -19,7 +19,7 @@
  * Per AGENTS.md §13: 44pt touch targets, haptics on apply.
  */
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
-import { View, Text, StyleSheet, Pressable, type ViewStyle } from 'react-native';
+import { View, Text, StyleSheet, type ViewStyle } from 'react-native';
 import {
   Space,
   Radius,
@@ -30,7 +30,7 @@ import {
 } from '../../../theme/designTokens';
 import { TypographyV2 } from '../../../theme/typography.v2';
 import { useAppTheme, type ThemeColors } from '../../../theme/ThemeContext';
-import { SheetContainer, PressScale } from '../../shared/CreatorAnimations';
+import { SheetContainer } from '../../shared/CreatorAnimations';
 import { CreatorSlider } from '../../controls/CreatorSlider';
 import { useHaptic } from '../../../hooks/useHaptic';
 import { useReducedMotion } from '../../../hooks/useReducedMotion';
@@ -41,8 +41,14 @@ import {
   type EffectDefinition,
   getAllEffects,
   getEffect,
-  getEffectCapabilityLabel,
-  isMLAvailable } from './AIEffectRegistry';
+  isMLAvailable } from '../../../../../packages/domain/creatorEffectRegistry';
+import { AnimatedPressable } from '../../../components/AnimatedPressable';
+import { useAppTranslation } from '../../../i18n/useAppTranslation';
+import {
+  effectCapabilityLabelKey,
+  effectDisplayDescription,
+  effectDisplayName,
+} from './effectI18n';
 
 // ── Types ──────────────────────────────────────────────────────────────
 
@@ -89,6 +95,7 @@ export function AIEffectBrowserSheet({
   initialIntensity = DEFAULT_INTENSITY,
   onRemove }: AIEffectBrowserSheetProps): React.ReactElement {
   const { colors } = useAppTheme();
+  const { t } = useAppTranslation('creator');
   const haptic = useHaptic();
   const reducedMotion = useReducedMotion();
   const styles = useSheetStyles(colors);
@@ -143,17 +150,17 @@ export function AIEffectBrowserSheet({
         {/* ── Header ──────────────────────────────────────────────── */}
         <View style={styles.header}>
           <Text style={[styles.title, { color: colors.textPrimary }]}>
-            Effects
+            {t('effects.title')}
           </Text>
-          <PressScale
+          <AnimatedPressable
             onPress={handleClose}
             style={styles.closeBtn}
-            accessibilityLabel="Close effects browser"
-            accessibilityHint="Closes the effect browser sheet"
+            accessibilityLabel={t('effects.browser.closeA11y')}
+            accessibilityHint={t('effects.browser.closeHint')}
             hitSlop={{ top: HitSlop.around(IconSize.lg), bottom: HitSlop.around(IconSize.lg), left: 12, right: 12 }}
           >
             <AppIcon name="close" size={IconSize.lg} color="textSecondary" opticalCenter={true} accessible={false} />
-          </PressScale>
+          </AnimatedPressable>
         </View>
 
         {/* ── Selected effect name ────────────────────────────────── */}
@@ -161,7 +168,7 @@ export function AIEffectBrowserSheet({
           <View style={styles.selectionMeta}>
             <View style={styles.selectionHeading}>
               <Text style={[styles.selectionName, { color: colors.textPrimary }]}>
-                {selectedEffect.name}
+                {effectDisplayName(t, selectedEffect)}
               </Text>
               {/* Honest capability badge. ML/generative classes are only
                   shown when ML is actually available; otherwise they read
@@ -178,7 +185,7 @@ export function AIEffectBrowserSheet({
                     { color: colors.textSecondary },
                   ]}
                 >
-                  {getEffectCapabilityLabel(selectedEffect)}
+                  {t(effectCapabilityLabelKey(selectedEffect, mlAvailable))}
                 </Text>
               </View>
             </View>
@@ -186,7 +193,7 @@ export function AIEffectBrowserSheet({
               style={[styles.selectionDesc, { color: colors.textMuted }]}
               numberOfLines={2}
             >
-              {selectedEffect.description}
+              {effectDisplayDescription(t, selectedEffect)}
             </Text>
             {/* Only surface the ML note when ML is genuinely available. */}
             {mlAvailable && selectedEffect.requiresML ? (
@@ -194,7 +201,7 @@ export function AIEffectBrowserSheet({
                 style={[styles.selectionNote, { color: colors.textMuted }]}
                 numberOfLines={1}
               >
-                AI-assisted
+                {t('effects.browser.aiNote')}
               </Text>
             ) : null}
           </View>
@@ -219,37 +226,42 @@ export function AIEffectBrowserSheet({
             step={0.01}
             onValueChange={handleIntensityChange}
             onCommit={handleIntensityChange}
-            label="Intensity"
-            accessibilityLabel="Effect intensity"
-            accessibilityHint="Adjusts the effect strength"
+            label={t('effects.browser.sliderLabel')}
+            accessibilityLabel={t('effects.browser.sliderA11y')}
+            accessibilityHint={t('effects.browser.sliderHint')}
             disabled={!hasSelection}
           />
 
           <View style={styles.actionRow}>
             {/* Remove button — only when removal is supported + a selection exists */}
             {onRemove && hasSelection ? (
-              <Pressable
+              <AnimatedPressable
                 onPress={handleRemove}
-                accessibilityLabel="Remove effect"
+                accessibilityLabel={t('effects.browser.removeA11y')}
                 accessibilityRole="button"
-                accessibilityHint="Removes the selected effect"
+                accessibilityHint={t('effects.browser.removeHint')}
                 style={[styles.removeBtn, { borderColor: colors.border }]}
               >
                 <Text style={[styles.removeBtnText, { color: colors.textSecondary }]}>
-                  Remove
+                  {t('effects.browser.remove')}
                 </Text>
-              </Pressable>
+              </AnimatedPressable>
             ) : null}
 
-            <Pressable
+            <AnimatedPressable
               onPress={handleApply}
               disabled={!hasSelection}
-              accessibilityLabel="Apply effect"
+              accessibilityLabel={t('effects.browser.applyA11y')}
               accessibilityRole="button"
               accessibilityHint={
                 hasSelection
-                  ? `Applies ${selectedEffect?.name ?? 'the effect'} at ${Math.round(intensity * 100)}% intensity`
-                  : 'Select an effect first'
+                  ? t('effects.browser.applyHint', {
+                      name: selectedEffect
+                        ? effectDisplayName(t, selectedEffect)
+                        : t('effects.browser.theEffect'),
+                      percent: Math.round(intensity * 100),
+                    })
+                  : t('effects.browser.applyHintEmpty')
               }
               accessibilityState={{ disabled: !hasSelection }}
               style={[
@@ -264,9 +276,9 @@ export function AIEffectBrowserSheet({
                   { color: hasSelection ? colors.textInverse : colors.textMuted },
                 ]}
               >
-                Apply
+                {t('effects.browser.apply')}
               </Text>
-            </Pressable>
+            </AnimatedPressable>
           </View>
         </View>
       </View>

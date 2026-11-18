@@ -85,6 +85,11 @@ export function createDrawingWorkspaceStyles(colors: ReturnType<typeof useAppThe
       alignItems: 'center',
       justifyContent: 'space-between',
     },
+    sizeControlGroup: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: Space.xxs,
+    },
     sliderLabel: {
       fontFamily: FontFamily.regular,
       fontSize: TypographyV2.captionElevated.size,

@@ -244,7 +244,7 @@ export function PulseFeed({ cards }: { cards: PulseCardModel[] }) {
               // stage envelope; the rail offset comes back with it so the
               // chrome stays where the stage put it.
               style={pulseSubjectVars(card.mediaAspect) as CSSProperties}
-              className={`${PULSE_MEDIA_FRAME} transition-[opacity,transform] duration-500 ease-standard lg:transition-none ${
+              className={`${PULSE_MEDIA_FRAME} transition-[opacity,transform] duration-medium-3 ease-standard lg:transition-none ${
                 i === active ? '' : 'md:scale-[0.97] md:opacity-70'
               } lg:scale-100 lg:opacity-100`}
             >

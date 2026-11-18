@@ -110,25 +110,27 @@ export interface AddressFieldErrors {
   country?: string;
 }
 
-export function validateAddressForm(f: AddressFormState): AddressFieldErrors {
+export type AddressFormTranslate = (key: string, options?: Record<string, unknown>) => string;
+
+export function validateAddressForm(f: AddressFormState, t: AddressFormTranslate): AddressFieldErrors {
   const errors: AddressFieldErrors = {};
   if (f.name.trim().length < 2) {
-    errors.name = 'Enter a full name (at least 2 characters).';
+    errors.name = t('form.validation.name');
   }
   if (f.streetAddress.trim().length < 3) {
-    errors.streetAddress = 'Enter a street address (at least 3 characters).';
+    errors.streetAddress = t('form.validation.street');
   }
   if (f.city.trim().length < 2) {
-    errors.city = 'Enter a city or town (at least 2 characters).';
+    errors.city = t('form.validation.city');
   }
   if (f.postalCode.trim().length < 2) {
-    errors.postalCode = 'Enter a valid postal code (at least 2 characters).';
+    errors.postalCode = t('form.validation.postalShort');
   }
   if (f.postalCode.trim().length > 12) {
-    errors.postalCode = 'Postal code seems too long.';
+    errors.postalCode = t('form.validation.postalLong');
   }
   if (!f.countryCode || !f.country) {
-    errors.country = 'Select a country.';
+    errors.country = t('form.validation.country');
   }
   return errors;
 }

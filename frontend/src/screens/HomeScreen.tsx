@@ -57,7 +57,7 @@ import { useVisuallyComplete } from '../performance/visuallyComplete';
 import { useDynamicAlgorithmSignals } from '../hooks/useDynamicAlgorithmSignals';
 import { matchesSignal, type DynamicSignalChip } from '../services/algorithmicSignalsService';
 import { HomeHeader } from '../components/home/HomeHeader';
-import { PostingIndicator } from '../creator/surfaces/PostingIndicator';
+import { PostingIndicator } from '../creator/publish/PostingIndicator';
 import { HomeMasonryFeed, type FeedDataItem, type LookFeedMarker, extractFeedImageUri } from '../components/home/HomeMasonryFeed';
 import { composeHomeFeed } from '../presentation/homeFeedComposition';
 import { HomeSupportingRails, NO_RECENT_ENTRIES } from '../components/home/HomeSupportingRails';
@@ -74,6 +74,7 @@ import {
   type FeedHideTarget } from '../services/hideFeedbackApi';
 import type { FeedbackActor, FeedbackAttribution } from '../services/recommendationFeedbackApi';
 import { useAppTranslation } from '../i18n/useAppTranslation';
+import { useCommandPaletteStore } from '../hooks/useCommandPalette';
 
 // Lazy-load the monitoring module at call time to avoid circular import
 // issues where the static binding may be undefined during initial module
@@ -112,6 +113,10 @@ export default function HomeScreen() {
   const currentUser = useStore((state) => state.currentUser);
   const { formatFromFiat, currencyCode } = useFormattedPrice();
   const { t } = useAppTranslation('feed');
+  // Second namespace for the one piece of palette chrome this screen owns:
+  // the localized name of the long-press action on the search button.
+  const { t: tp } = useAppTranslation('commandPalette');
+  const openCommandPalette = useCommandPaletteStore((s) => s.open);
   const haptic = useHaptic();
   const reducedMotionEnabled = useReducedMotion();
   const { spring } = useMotionConfig();
@@ -125,7 +130,6 @@ export default function HomeScreen() {
 
   // Feature flags — additive enhancements gated by PostHog. Both default to
   // false (current behaviour) when PostHog is not configured.
-  // - new_home_feed: shows an editorial section header introducing the feed.
   // - live_shopping_enabled: shows a Live shopping badge in the header.
   const liveShoppingEnabled = useFeatureFlag('live_shopping_enabled');
 
@@ -595,6 +599,26 @@ export default function HomeScreen() {
     return composeHomeFeed(applyHiddenFilter([...activeFeedData], hiddenIds), feedLooks, hasSupportingContent);
   }, [hasSupportingContent, activeFeedData, feedLooks, hiddenIds, showFeedLoadingSkeleton, showFollowingLoading, showForYouLoading]);
 
+  // An active signal chip that filters the loaded feed to zero is a filter
+  // outcome, not an empty feed — the header names the chip and offers the
+  // one-tap recovery instead of the generic "no drops" state.
+  const allFeedSignal = React.useMemo(
+    () => dynamicSignals.find((signal) => signal.filterKey === 'all'),
+    [dynamicSignals],
+  );
+  const feedFilteredEmpty = React.useMemo(
+    () => selectedSignalChip.filterKey !== 'all'
+      && baseFeedData.length > 0
+      && feedGridData.length === 0
+      && !showFeedLoadingSkeleton
+      && !showFollowingLoading
+      && !showForYouLoading,
+    [selectedSignalChip.filterKey, baseFeedData.length, feedGridData.length, showFeedLoadingSkeleton, showFollowingLoading, showForYouLoading],
+  );
+  const handleClearFeedFilter = React.useCallback(() => {
+    if (allFeedSignal) handleSelectSignal(allFeedSignal);
+  }, [allFeedSignal, handleSelectSignal]);
+
   // EAS Observe: record TTI once the home feed has real content rendered for
   // the first time. Only the first markInteractive() call across the whole app
   // records the metric, so this is safe to fire on every transition into a
@@ -750,6 +774,8 @@ export default function HomeScreen() {
         isGuest={isGuest}
         notificationCount={notificationCount}
         liveShoppingEnabled={liveShoppingEnabled}
+        onSearchLongPress={openCommandPalette}
+        searchCommandsA11yLabel={tp('chrome.openLabel')}
       />
 
       {/* IG background-posting grammar: while a creator publish runs
@@ -796,6 +822,8 @@ export default function HomeScreen() {
             showFollowingLoading={showFollowingLoading}
             showForYouLoading={showForYouLoading}
             feedDataLength={feedGridData.length}
+            feedFilteredEmpty={feedFilteredEmpty}
+            onClearFilter={handleClearFeedFilter}
             followingError={followingFeed.error}
             followingHasFollowing={followingFeed.hasFollowing}
             onFollowingRefresh={() => void followingFeed.refresh()}
@@ -816,7 +844,7 @@ export default function HomeScreen() {
             <View style={{ alignItems: 'center', paddingVertical: Space.lg, gap: Space.sm }}>
               <View style={{ width: 40, height: StyleSheet.hairlineWidth, backgroundColor: colors.border }} />
               <Text style={{ color: colors.textMuted, fontSize: TypographyV2.meta.size, fontFamily: TypographyV2.meta.fontFamily }} maxFontSizeMultiplier={1.8}>
-                You've reached the end
+                {t('grid.endOfList')}
               </Text>
             </View>
           ) : null
@@ -893,6 +921,7 @@ export default function HomeScreen() {
               <View style={styles.peekMediaWrap}>
                 <CanonicalMediaPreview
                   uri={peekItem.media.uri}
+                  mediaKind={peekItem.media.kind}
                   posterUri={peekItem.media.posterUri}
                   style={styles.peekMedia}
                   shouldPlay
@@ -925,7 +954,7 @@ export default function HomeScreen() {
                     align="center"
                     style={styles.peekPrimaryBtn}
                     titleStyle={styles.peekPrimaryText}
-                    icon={<AppIcon name="arrow-forward" size="xs" color="background" />}
+                    icon={<AppIcon name="arrow-forward" size="xs" color="background" decorative />}
                     iconContainerStyle={styles.peekPrimaryIconWrap}
                     onPress={() => {
                       if (peekItem.routeId) {
@@ -954,7 +983,7 @@ export default function HomeScreen() {
                     accessibilityLabel={`Search image for ${peekItem.identity.primary}`}
                     accessibilityHint="Opens visual search seeded with this item's photo"
                   >
-                    <AppIcon name="images" size="sm" color="textPrimary" />
+                    <AppIcon name="images" size="sm" color="textPrimary" decorative />
                     <Text style={styles.peekSearchText} numberOfLines={1} maxFontSizeMultiplier={1.8}>
                       Search image
                     </Text>

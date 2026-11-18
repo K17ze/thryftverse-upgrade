@@ -9,6 +9,7 @@ import type { useHaptic } from '../../hooks/useHaptic';
 import type { UseUploadManagerResult } from '../core/upload/useUploadManager';
 import type { PublishGuard } from '../core/projectStore/compositionContract';
 import { REVIEW_STATE, type PublishState } from './publishWorkflowShared';
+import { useAppTranslation } from '../../i18n/useAppTranslation';
 
 export interface PublishDraftActionsParams {
   haptic: ReturnType<typeof useHaptic>;
@@ -34,6 +35,8 @@ export function usePublishDraftActions({
   setPublishState,
   setPublicationAttemptId,
   setScheduleAttemptId }: PublishDraftActionsParams) {
+  const { t } = useAppTranslation('creator');
+
   // Save draft with a visible "Saving draft…" state so the user knows
   // their work is being persisted, not silently swallowed.
   const handleSaveDraftWithState = useCallback(async () => {
@@ -43,9 +46,9 @@ export function usePublishDraftActions({
       await saveDraft();
       setPublishState(REVIEW_STATE);
     } catch {
-      setPublishState({ tag: 'error', reason: 'draft_save', message: "Couldn't save draft. Try again.", canRetry: false, canSaveDraft: false });
+      setPublishState({ tag: 'error', reason: 'draft_save', message: t('publish.draftSaveFailed'), canRetry: false, canSaveDraft: false });
     }
-  }, [haptic, saveDraft, setPublishState]);
+  }, [haptic, saveDraft, setPublishState, t]);
 
   // Save as draft from the error state — persists the document and closes
   // the sheet so the user can return to it later.
@@ -60,9 +63,9 @@ export function usePublishDraftActions({
       setPublishState(REVIEW_STATE);
       onClose();
     } catch {
-      setPublishState({ tag: 'error', reason: 'draft_save', message: "Couldn't save draft. Try again.", canRetry: false, canSaveDraft: false });
+      setPublishState({ tag: 'error', reason: 'draft_save', message: t('publish.draftSaveFailed'), canRetry: false, canSaveDraft: false });
     }
-  }, [haptic, saveDraft, onClose, progressWidth, publishGuardRef, setPublishState, setPublicationAttemptId, setScheduleAttemptId]);
+  }, [haptic, saveDraft, onClose, progressWidth, publishGuardRef, setPublishState, setPublicationAttemptId, setScheduleAttemptId, t]);
 
   // Cancel an in-progress upload: abort all active jobs for this document
   // and return to the review stage so the user can adjust and retry.
@@ -70,12 +73,12 @@ export function usePublishDraftActions({
   const handleCancelUpload = useCallback(() => {
     haptic.light();
     Alert.alert(
-      'Cancel upload?',
-      'Your upload progress will be lost.',
+      t('publish.cancelUploadTitle'),
+      t('publish.cancelUploadBody'),
       [
-        { text: 'Keep uploading', style: 'cancel' },
+        { text: t('publish.keepUploading'), style: 'cancel' },
         {
-          text: 'Cancel upload',
+          text: t('publish.cancelUploadAction'),
           style: 'destructive',
           onPress: () => {
             haptic.medium();
@@ -96,7 +99,7 @@ export function usePublishDraftActions({
         },
       ],
     );
-  }, [haptic, uploadManager, progressWidth, publishGuardRef, publishAbortRef, setPublishState, setPublicationAttemptId, setScheduleAttemptId]);
+  }, [haptic, uploadManager, progressWidth, publishGuardRef, publishAbortRef, setPublishState, setPublicationAttemptId, setScheduleAttemptId, t]);
 
   return { handleSaveDraftWithState, handleSaveDraftFromError, handleCancelUpload };
 }

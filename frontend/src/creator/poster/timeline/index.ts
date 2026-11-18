@@ -4,6 +4,7 @@
 export type {
   TimeRange,
   PosterClip,
+  PosterBeatMarkers,
   OverlayLayer,
   TimelineState,
   TimelineOperation,
@@ -11,7 +12,6 @@ export type {
 
 export {
   computeTotalDuration,
-  formatTimecode,
 } from './TimelineTypes';
 
 export { TimelineTrack } from './TimelineTrack';
@@ -32,8 +32,8 @@ export type { TimelineToolbarProps } from './TimelineToolbar';
 export { TimelineRuler } from './TimelineRuler';
 export type { TimelineRulerProps } from './TimelineRuler';
 
-export { WaveformTrack } from './WaveformTrack';
-export type { WaveformTrackProps } from './WaveformTrack';
+export { WaveformTrack } from '../../canvas/timeline/WaveformTrack';
+export type { WaveformTrackProps } from '../../canvas/timeline/WaveformTrack';
 
 // Mid-gesture flag (Snap's "mid-dragging" veto) + send-validity duration
 // gate (Snap's isDurationValidForSend / showInvalidDurationAlertIfNeeded).

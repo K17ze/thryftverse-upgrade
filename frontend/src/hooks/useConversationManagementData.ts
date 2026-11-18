@@ -1,4 +1,4 @@
-import { useCallback, useState } from 'react';
+import { useCallback, useRef, useState } from 'react';
 import { useFocusEffect } from '@react-navigation/native';
 import { useStore } from '../store/useStore';
 import { fetchConversationsFromApi } from '../services/chatApi';
@@ -33,19 +33,31 @@ export function useConversationManagementData() {
   // prior failure elsewhere (or is flipped by markConversationsLoaded in the
   // same tick). Either source resolving is enough to leave the skeleton.
   const [settled, setSettled] = useState(conversationsLoaded);
+  // Request-ordering guard: focus refetches and manual retries can overlap;
+  // only the newest response may upsert rows or move the error flag, so a
+  // slower, staler fetch can't regress fresher conversation state. Mirrors
+  // the syncRequestIdRef idiom in useInboxData/useConversationMessages.
+  const syncRequestIdRef = useRef(0);
 
   const load = useCallback(async () => {
+    const requestId = ++syncRequestIdRef.current;
+    const isLatestSync = () => requestId === syncRequestIdRef.current;
     try {
       const remoteConversations = await fetchConversationsFromApi();
+      if (!isLatestSync()) return;
       for (const conversation of remoteConversations) {
         upsertConversation(conversation);
       }
       setLoadError(false);
     } catch {
-      setLoadError(true);
+      if (isLatestSync()) {
+        setLoadError(true);
+      }
     } finally {
       // The inbox pattern resolves the gate on failure too — skeletons
       // settle into an error/empty surface rather than spinning forever.
+      // These flags are monotonic (once true they stay true), so a stale
+      // completion settling them early is harmless.
       markConversationsLoaded();
       setSettled(true);
     }

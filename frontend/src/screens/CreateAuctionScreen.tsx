@@ -24,7 +24,7 @@ import type { Listing } from '../domain';
 import { CachedImage } from '../components/CachedImage';
 import { getListingCoverUri } from '../utils/media';
 import { AppButton } from '../components/ui/AppButton';
-import { PriceInput } from '../components/price/PriceInput';
+import { PriceInput } from '../components/ui/PriceInput';
 import { AnimatedPressable } from '../components/AnimatedPressable';
 import { Control, Elevation, HitSlop, LetterSpacing, Radius, Space, Stroke, Typography, ZIndex } from '../theme/designTokens';
 import { IconSize } from '../theme/iconTokens';
@@ -56,17 +56,17 @@ type RouteT = RouteProp<RootStackParamList, 'CreateAuction'>;
 // The literal label stays the English source and is passed to t() as
 // defaultValue; labelKey is what the other twelve catalogues translate.
 const DURATION_OPTIONS = [
-  { label: '3h Blitz', labelKey: 'auction.create.duration.h3', hours: 3, subtitle: 'High intensity', subtitleKey: 'auction.create.durationSub.h3' },
-  { label: '6h Prime', labelKey: 'auction.create.duration.h6', hours: 6, subtitle: 'Standard window', subtitleKey: 'auction.create.durationSub.h6' },
-  { label: '12h Evening', labelKey: 'auction.create.duration.h12', hours: 12, subtitle: 'Cross-timezone', subtitleKey: 'auction.create.durationSub.h12' },
-  { label: '24h Full Day', labelKey: 'auction.create.duration.h24', hours: 24, subtitle: 'Maximum reach', subtitleKey: 'auction.create.durationSub.h24' },
-  { label: '3d Archive', labelKey: 'auction.create.duration.h72', hours: 72, subtitle: 'Collector piece', subtitleKey: 'auction.create.durationSub.h72' },
+  { label: '3 hours', labelKey: 'auction.create.duration.h3', hours: 3, subtitle: 'Quick sale', subtitleKey: 'auction.create.durationSub.h3' },
+  { label: '6 hours', labelKey: 'auction.create.duration.h6', hours: 6, subtitle: 'Good default', subtitleKey: 'auction.create.durationSub.h6' },
+  { label: '12 hours', labelKey: 'auction.create.duration.h12', hours: 12, subtitle: 'Catches evening browsers', subtitleKey: 'auction.create.durationSub.h12' },
+  { label: '24 hours', labelKey: 'auction.create.duration.h24', hours: 24, subtitle: 'A full day to bid', subtitleKey: 'auction.create.durationSub.h24' },
+  { label: '3 days', labelKey: 'auction.create.duration.h72', hours: 72, subtitle: 'Better for higher-value pieces', subtitleKey: 'auction.create.durationSub.h72' },
   // G-08: eBay's longer arc — the API always accepted arbitrary
   // endsAt > startsAt, so the 72h ceiling was a UI fiction, not a rule.
   // 5/7/10 days match the marketplace grammar for slower-burn lots.
-  { label: '5d Showcase', labelKey: 'auction.create.duration.h120', hours: 120, subtitle: 'Slow burn', subtitleKey: 'auction.create.durationSub.h120' },
-  { label: '7d Weeklong', labelKey: 'auction.create.duration.h168', hours: 168, subtitle: 'Full week', subtitleKey: 'auction.create.durationSub.h168' },
-  { label: '10d Marathon', labelKey: 'auction.create.duration.h240', hours: 240, subtitle: 'Maximum window', subtitleKey: 'auction.create.durationSub.h240' },
+  { label: '5 days', labelKey: 'auction.create.duration.h120', hours: 120, subtitle: 'Slow and steady', subtitleKey: 'auction.create.durationSub.h120' },
+  { label: '7 days', labelKey: 'auction.create.duration.h168', hours: 168, subtitle: 'Maximum exposure', subtitleKey: 'auction.create.durationSub.h168' },
+  { label: '10 days', labelKey: 'auction.create.duration.h240', hours: 240, subtitle: 'For rare, high-value pieces', subtitleKey: 'auction.create.durationSub.h240' },
 ];
 
 // G-13: anti-sniping presets mapped verbatim onto the wire contract
@@ -82,16 +82,16 @@ const ANTI_SNIPING_PRESETS = {
 } as const;
 
 const ANTI_SNIPING_MODES = [
-  { mode: 'standard' as const, label: 'Standard shield', labelKey: 'auction.create.antiSnipingMode.standard', subtitle: 'Extends +5m in the final 5m, up to 10×', subtitleKey: 'auction.create.antiSnipingModeSub.standard' },
-  { mode: 'tight' as const, label: 'Tight window', labelKey: 'auction.create.antiSnipingMode.tight', subtitle: 'Extends +2m in the final 2m, up to 3×', subtitleKey: 'auction.create.antiSnipingModeSub.tight' },
-  { mode: 'off' as const, label: 'Sudden death', labelKey: 'auction.create.antiSnipingMode.off', subtitle: 'No extensions — close is final', subtitleKey: 'auction.create.antiSnipingModeSub.off' },
+  { mode: 'standard' as const, label: 'Standard', labelKey: 'auction.create.antiSnipingMode.standard', subtitle: 'Adds 5 min for late bids, up to 10×', subtitleKey: 'auction.create.antiSnipingModeSub.standard' },
+  { mode: 'tight' as const, label: 'Short window', labelKey: 'auction.create.antiSnipingMode.tight', subtitle: 'Adds 2 min for late bids, up to 3×', subtitleKey: 'auction.create.antiSnipingModeSub.tight' },
+  { mode: 'off' as const, label: 'Off', labelKey: 'auction.create.antiSnipingMode.off', subtitle: 'Closes on time — no extensions', subtitleKey: 'auction.create.antiSnipingModeSub.off' },
 ];
 
 const START_WINDOWS = [
-  { label: 'Live Drop Now', labelKey: 'auction.create.window.m0', minutes: 0, icon: 'flash' as const, badge: 'Instant', badgeKey: 'auction.create.windowBadge.m0' },
-  { label: 'In 30 Minutes', labelKey: 'auction.create.window.m30', minutes: 30, icon: 'time-outline' as const, badge: 'Teaser', badgeKey: 'auction.create.windowBadge.m30' },
-  { label: 'In 1 Hour', labelKey: 'auction.create.window.m60', minutes: 60, icon: 'time-outline' as const, badge: 'Primetime', badgeKey: 'auction.create.windowBadge.m60' },
-  { label: 'In 3 Hours', labelKey: 'auction.create.window.m180', minutes: 180, icon: 'flame-outline' as const, badge: 'Peak Traffic', badgeKey: 'auction.create.windowBadge.m180' },
+  { label: 'Start now', labelKey: 'auction.create.window.m0', minutes: 0, icon: 'flash' as const, badge: 'Goes live now', badgeKey: 'auction.create.windowBadge.m0' },
+  { label: 'In 30 minutes', labelKey: 'auction.create.window.m30', minutes: 30, icon: 'time-outline' as const, badge: 'Scheduled', badgeKey: 'auction.create.windowBadge.m30' },
+  { label: 'In 1 hour', labelKey: 'auction.create.window.m60', minutes: 60, icon: 'time-outline' as const, badge: 'Scheduled', badgeKey: 'auction.create.windowBadge.m60' },
+  { label: 'In 3 hours', labelKey: 'auction.create.window.m180', minutes: 180, icon: 'flame-outline' as const, badge: 'Scheduled', badgeKey: 'auction.create.windowBadge.m180' },
 ];
 
 export default function CreateAuctionScreen() {
@@ -443,7 +443,7 @@ export default function CreateAuctionScreen() {
           accessibilityRole="button"
           accessibilityLabel="Go back"
         >
-          <AppIcon name="arrow-back" size={IconSize.md} color="textPrimary" />
+          <AppIcon name="arrow-back" size={IconSize.md} color="textPrimary" decorative />
         </Pressable>
         <View style={styles.headerTitleWrap}>
           <Text style={styles.headerTitle}>{t('auction.create.headerTitle')}</Text>
@@ -505,11 +505,11 @@ export default function CreateAuctionScreen() {
         ) : (
           <>
             {/* ══════════════════════════════════════════════
-                STAGE 0: DROP SELECTION & TIMING
+                PIECE SELECTION & TIMING
                ══════════════════════════════════════════════ */}
             {stage === 0 && (
               <View style={styles.stageContent}>
-                {/* Active Piece Hero Showcase */}
+                {/* Selected piece summary */}
                 <View style={styles.sectionHeader}>
                   <Text style={styles.sectionEyebrow}>{t('auction.create.selectionEyebrow')}</Text>
                   <Text style={styles.sectionHeading}>{t('auction.create.selectionHeading')}</Text>
@@ -543,7 +543,7 @@ export default function CreateAuctionScreen() {
                           setShowItemPicker((v) => !v);
                         }}
                       >
-                        <AppIcon name="swap-horizontal" size={IconSize.xs} color="brand" />
+                        <AppIcon name="swap-horizontal" size={IconSize.xs} color="brand" decorative />
                         <Text style={styles.switchPieceText}>
                           {selectedListing
                             ? t('auction.create.switchPiece', { count: sellerListings.length })
@@ -554,7 +554,7 @@ export default function CreateAuctionScreen() {
                   </View>
                 </View>
 
-                {/* Drop Timing & Primetime Window */}
+                {/* Start time options */}
                 <View style={styles.sectionHeader}>
                   <Text style={styles.sectionEyebrow}>{t('auction.create.scheduleEyebrow')}</Text>
                   <Text style={styles.sectionHeading}>{t('auction.create.scheduleHeading')}</Text>
@@ -578,6 +578,7 @@ export default function CreateAuctionScreen() {
                               name={win.icon}
                               size={IconSize.sm}
                               color={isSelected ? 'brand' : 'textMuted'}
+                              decorative
                             />
                           </View>
                           <Text style={[styles.windowBadge, isSelected && styles.windowBadgeSelected]}>
@@ -595,7 +596,7 @@ export default function CreateAuctionScreen() {
                 {/* Timing consequence line — states what the choice does,
                     no decorative emoji (icon grammar is the symbol layer) */}
                 <View style={styles.trafficInsightBar}>
-                  <AppIcon concept="analytics" size={IconSize.sm} color="brand" />
+                  <AppIcon concept="analytics" size={IconSize.sm} color="brand" decorative />
                   <Text style={styles.trafficInsightText}>
                     {startInMinutes === 0
                       ? t('auction.create.instantDropInsight')
@@ -653,7 +654,7 @@ export default function CreateAuctionScreen() {
                     <Text style={styles.recapSchedule}>
                       {startInMinutes === 0 ? t('auction.create.liveNow') : scheduledStartLabel} ·{' '}
                       {durationHours >= 48 && durationHours % 24 === 0
-                        ? t('auction.create.durationDays', { defaultValue: '{{days}}d', days: durationHours / 24 })
+                        ? t('auction.create.durationDays', { defaultValue: '{{days}} days', days: durationHours / 24 })
                         : t('auction.create.durationFallback', { hours: durationHours })}
                     </Text>
                   </View>
@@ -695,7 +696,7 @@ export default function CreateAuctionScreen() {
 
                   {startingBidNum > 0 && (
                     <View style={styles.izeConversionPill}>
-                      <AppIcon name="cube-outline" size={IconSize.xs} color="brand" />
+                      <AppIcon name="cube-outline" size={IconSize.xs} color="brand" decorative />
                       <Text style={styles.izeConversionText}>
                         {t('auction.create.equivalentTo', { amount: formatIzeAmount(toIze(startingBidNum, currencyCode, fxRates)) })}
                       </Text>
@@ -760,7 +761,7 @@ export default function CreateAuctionScreen() {
                   <View style={styles.headingWithBadge}>
                     <Text style={styles.sectionEyebrow}>{t('auction.create.reserveEyebrow')}</Text>
                     <View style={styles.confidentialPill}>
-                      <AppIcon name="lock-closed" size={IconSize.micro} color="brand" />
+                      <AppIcon name="lock-closed" size={IconSize.micro} color="brand" decorative />
                       <Text style={styles.confidentialPillText}>{t('auction.create.confidentialPill')}</Text>
                     </View>
                   </View>
@@ -787,7 +788,7 @@ export default function CreateAuctionScreen() {
 
                   {reservePriceNum ? (
                     <View style={styles.izeConversionPill}>
-                      <AppIcon name="shield-checkmark" size={IconSize.xs} color="brand" />
+                      <AppIcon name="protection" variant="filled" size={IconSize.sm} color="brand" decorative />
                       <Text style={styles.izeConversionText}>
                         {t('auction.create.protectedAt', { amount: formatIzeAmount(toIze(reservePriceNum, currencyCode, fxRates)) })}
                       </Text>
@@ -844,6 +845,10 @@ export default function CreateAuctionScreen() {
                         setBuyNowEnabled((v) => !v);
                       }}
                       accessibilityRole="switch"
+                      // The title sits in a sibling View, so a reader announcing this
+                      // switch has no name to read. It is the same control the title
+                      // names, so it takes the same words.
+                      accessibilityLabel={t('auction.create.buyNowTitle')}
                       accessibilityState={{ checked: buyNowEnabled }}
                     >
                       <View style={[styles.switchThumb, buyNowEnabled && styles.switchThumbActive]} />
@@ -867,7 +872,7 @@ export default function CreateAuctionScreen() {
                       ) : null}
                       {buyNowPriceNum ? (
                         <View style={styles.izeConversionPill}>
-                          <AppIcon name="flash" size={IconSize.xs} color="warningText" />
+                          <AppIcon name="flash" size={IconSize.xs} color="warningText" decorative />
                           <Text style={styles.izeConversionText}>
                             {t('auction.create.instantBuyoutAt', { amount: formatIzeAmount(toIze(buyNowPriceNum, currencyCode, fxRates)) })}
                           </Text>
@@ -891,7 +896,7 @@ export default function CreateAuctionScreen() {
                     constant — the wire always accepted the block; the UI
                     now sends it. */}
                 <View style={styles.sectionHeader}>
-                  <Text style={styles.sectionEyebrow}>{t('auction.create.antiSnipingEyebrow', { defaultValue: 'CLOSE PROTECTION' })}</Text>
+                  <Text style={styles.sectionEyebrow}>{t('auction.create.antiSnipingEyebrow', { defaultValue: 'Last-minute bids' })}</Text>
                   <Text style={styles.sectionHeading}>{t('auction.create.antiSnipingHeading', { defaultValue: 'Anti-sniping' })}</Text>
                 </View>
                 <View style={styles.durationRow}>
@@ -924,24 +929,24 @@ export default function CreateAuctionScreen() {
                 <View style={styles.settlementCard}>
                   <Text style={styles.settlementHeading}>{t('auction.create.settlementHeading')}</Text>
                   <View style={styles.settlementRow}>
-                    <AppIcon name="cube-outline" size={IconSize.xs} color="textSecondary" />
+                    <AppIcon name="cube-outline" size={IconSize.xs} color="textSecondary" decorative />
                     <Text style={styles.settlementLabel}>{t('auction.create.protocolFeeLabel')}</Text>
                     <Text style={styles.settlementValue}>{t('auction.create.protocolFeeValue')}</Text>
                   </View>
                   <View style={styles.settlementRow}>
-                    <AppIcon name="lock-closed-outline" size={IconSize.xs} color="textSecondary" />
+                    <AppIcon name="lock-closed-outline" size={IconSize.xs} color="textSecondary" decorative />
                     <Text style={styles.settlementLabel}>{t('auction.create.escrowLabel')}</Text>
                     <Text style={styles.settlementValue}>{t('auction.create.escrowValue')}</Text>
                   </View>
                   <View style={styles.settlementRow}>
-                    <AppIcon name="shield-outline" size={IconSize.xs} color="textSecondary" />
+                    <AppIcon name="protection" size={IconSize.sm} color="textSecondary" decorative />
                     <Text style={styles.settlementLabel}>{t('auction.create.antiSnipingLabel')}</Text>
                     <Text style={styles.settlementValue}>
                       {antiSnipingMode === 'off'
-                        ? t('auction.create.antiSnipingValueOff', { defaultValue: 'Off — close is final' })
+                        ? t('auction.create.antiSnipingValueOff', { defaultValue: 'Off — closes on time' })
                         : antiSnipingMode === 'tight'
-                          ? t('auction.create.antiSnipingValueTight', { defaultValue: '+2 min on bids in the final 2 minutes' })
-                          : t('auction.create.antiSnipingValue', { defaultValue: '+5 min on bids in the final 5 minutes' })}
+                          ? t('auction.create.antiSnipingValueTight', { defaultValue: 'Adds 2 minutes for bids in the last 2' })
+                          : t('auction.create.antiSnipingValue', { defaultValue: 'Adds 5 minutes for bids in the last 5' })}
                     </Text>
                   </View>
                 </View>
@@ -991,7 +996,7 @@ export default function CreateAuctionScreen() {
                   }}
                 
                   accessibilityRole="button">
-                  <AppIcon name="arrow-back" size={IconSize.compact} color="textPrimary" />
+                  <AppIcon name="arrow-back" size={IconSize.compact} color="textPrimary" decorative />
                   <Text style={styles.dockBackText}>{t('auction.create.backToTiming')}</Text>
                 </Pressable>
 
@@ -1037,7 +1042,7 @@ export default function CreateAuctionScreen() {
         <View style={styles.resultOverlay}>
           <View style={styles.resultCard}>
             <View style={styles.resultBadgeWrap}>
-              <AppIcon name={resultData.scheduled ? 'time-outline' : 'flame'} size={IconSize.hero} color="warningText" />
+              <AppIcon name={resultData.scheduled ? 'time-outline' : 'flame'} size={IconSize.hero} color="warningText" decorative />
             </View>
 
             <Text style={styles.resultTitle}>

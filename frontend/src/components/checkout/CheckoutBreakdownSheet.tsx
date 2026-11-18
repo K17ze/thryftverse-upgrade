@@ -3,7 +3,7 @@ import { View, Text, StyleSheet } from 'react-native';
 import { AppIcon } from '../common/AppIcon';
 import { useAppTheme, type ThemeColors } from '../../theme/ThemeContext';
 import { Space, FontFamily } from '../../theme/designTokens';
-import { TypographyV2 } from '../../theme/typography.v2';
+import { TypographyV2, MAX_FONT_SCALE } from '../../theme/typography.v2';
 import { BottomSheet } from '../BottomSheet';
 import { PriceRow } from './PriceRow';
 import { useAppTranslation } from '../../i18n/useAppTranslation';
@@ -12,6 +12,9 @@ import { UK_VAT_STANDARD_RATE } from './vatDisclosure';
 interface Props {
   visible: boolean;
   onDismiss: () => void;
+  /** Optional item name shown under the sheet title so the buyer knows which
+   *  purchase the breakdown belongs to. */
+  itemTitle?: string;
   itemLabel: string;
   protectionLabel: string;
   /** Delivery price label; the " (Estimated)" suffix is applied by the
@@ -23,20 +26,32 @@ interface Props {
    *  only; the total and every charge stay unchanged. */
   vatIncludedLabel?: string;
   /** Item verification add-on price label (e.g. "Free") — when set, the
-   *  verification row renders between delivery and the protection note. */
+   *  verification row renders after the protection-fee row. */
   verificationLabel?: string;
-  /** Formatted wallet credit — when set, the applied row and the
-   *  "To pay" row render. */
+  /** Formatted wallet credit — when set, the applied row renders as a
+   *  negative deduction directly above the total. */
   walletAppliedLabel?: string;
-  /** Mirrors the screen's useBalance flag — the standalone divider renders
-   *  only when no wallet credit is in play. */
+  /** Retained for caller compatibility — the wallet-credit row is driven by
+   *  `walletAppliedLabel`, and the total divider is unconditional now that the
+   *  duplicate "To pay" row is gone. */
   useBalance: boolean;
   totalLabel: string;
+  /** Server-authored return-policy summary resolved from the order's frozen
+   *  quote snapshot or the selected shipping quote. Null/undefined hides the
+   *  policy row — the sheet never prints a return window or refund promise it
+   *  cannot evidence (a seller can refuse returns or set a non-14-day window). */
+  returnsDisclosure?: string | null;
+  /** Gates the "Includes buyer protection" note. The note asserts coverage,
+   *  so the caller must pass true only when protection evidence exists on the
+   *  order (CheckoutScreen passes `protectionTrust != null`). Defaults false —
+   *  the sheet fails closed rather than printing an unevidenced claim. */
+  showProtectionNote?: boolean;
 }
 
 export function CheckoutBreakdownSheet({
   visible,
   onDismiss,
+  itemTitle,
   itemLabel,
   protectionLabel,
   deliveryRowLabel,
@@ -44,8 +59,9 @@ export function CheckoutBreakdownSheet({
   vatIncludedLabel,
   verificationLabel,
   walletAppliedLabel,
-  useBalance,
   totalLabel,
+  returnsDisclosure,
+  showProtectionNote = false,
 }: Props) {
   const { colors } = useAppTheme();
   const { t } = useAppTranslation('commerce');
@@ -62,52 +78,63 @@ export function CheckoutBreakdownSheet({
       snapPoint={0.6}
     >
       <View style={styles.content}>
-        <Text style={styles.title}>Full breakdown</Text>
-        <PriceRow label="Item" value={itemLabel} />
-        <PriceRow label="Buyer protection fee" value={protectionLabel} />
+        <View style={styles.header}>
+          <Text style={styles.title} maxFontSizeMultiplier={MAX_FONT_SCALE.content}>{t('checkout.fullBreakdown')}</Text>
+          {itemTitle ? (
+            <Text style={styles.itemTitle} numberOfLines={2} maxFontSizeMultiplier={MAX_FONT_SCALE.content}>
+              {itemTitle}
+            </Text>
+          ) : null}
+        </View>
+        {/* eBay order-summary taxonomy: item → delivery → sales-tax
+            disclosure → protection fee → add-ons → wallet deduction → total.
+            The footer compact summary renders the same sequence, so the two
+            cost surfaces never disagree about what a charge is called. */}
+        <PriceRow label={t('checkout.item')} value={itemLabel} />
         <PriceRow
           label={deliveryRowLabel}
           value={deliveryLabel}
         />
-        {/* eBay order-summary taxonomy: VAT/sales tax is a first-class row
-            directly after shipping and before any discount/total row. The
-            amount is a disclosure of VAT already inside the price. */}
+        {/* VAT/sales tax is a first-class row directly after shipping. The
+            amount is a disclosure of VAT already inside the price — never a
+            charge and never part of the total arithmetic. */}
         <PriceRow label={vatIncludedRowLabel} value={vatIncludedValue} />
+        <PriceRow label={t('checkout.breakdown.buyerProtectionFee')} value={protectionLabel} />
         {verificationLabel ? (
-          <PriceRow label="Item verification" value={verificationLabel} />
+          <PriceRow label={t('checkout.verification.label')} value={verificationLabel} />
         ) : null}
-        <View style={styles.protectionIncludedRow}>
-          <AppIcon name="checkmark-circle" size="micro" color="successText" decorative />
-          <Text style={styles.protectionIncludedText}>
-            Includes buyer protection — funds held until you receive your order
-          </Text>
-        </View>
+        {showProtectionNote ? (
+          <View style={styles.protectionIncludedRow}>
+            <AppIcon name="checkmark-circle" size="micro" color="successText" decorative />
+            <Text style={styles.protectionIncludedText} maxFontSizeMultiplier={MAX_FONT_SCALE.content}>
+              {t('checkout.breakdown.protectionNote')}
+            </Text>
+          </View>
+        ) : null}
         {walletAppliedLabel ? (
-          <>
-            <PriceRow
-              label="Wallet balance applied"
-              value={`-${walletAppliedLabel}`}
-            />
-            <View style={styles.divider} />
-            <PriceRow label="To pay" value={totalLabel} bold />
-          </>
+          <PriceRow
+            label={t('checkout.breakdown.walletBalanceApplied')}
+            value={`-${walletAppliedLabel}`}
+          />
         ) : null}
-        {!useBalance && (
-          <View style={styles.divider} />
-        )}
+        <View style={styles.divider} />
         <View style={styles.totalRow}>
-          <Text style={styles.totalLabel}>Total</Text>
-          <Text style={styles.totalValue}>
+          <Text style={styles.totalLabel} maxFontSizeMultiplier={MAX_FONT_SCALE.financial}>{t('checkout.total')}</Text>
+          <Text style={styles.totalValue} maxFontSizeMultiplier={MAX_FONT_SCALE.financial}>
             {totalLabel}
           </Text>
         </View>
-        <View style={styles.divider} />
-        <View style={styles.policyRow}>
-          <AppIcon name="return-down-back-outline" size="sm" color="textMuted" decorative />
-          <Text style={styles.policyText}>
-            Returns accepted within 14 days. Refunds issued to your original payment method.
-          </Text>
-        </View>
+        {returnsDisclosure != null && returnsDisclosure.length > 0 ? (
+          <>
+            <View style={styles.divider} />
+            <View style={styles.policyRow}>
+              <AppIcon name="return-down-back-outline" size="sm" color="textMuted" decorative />
+              <Text style={styles.policyText} maxFontSizeMultiplier={MAX_FONT_SCALE.content}>
+                {returnsDisclosure}
+              </Text>
+            </View>
+          </>
+        ) : null}
       </View>
     </BottomSheet>
   );
@@ -118,11 +145,20 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
     paddingHorizontal: Space.md,
     paddingBottom: Space.lg,
   },
+  header: {
+    marginBottom: Space.md,
+    gap: Space.xxs,
+  },
   title: {
     fontSize: TypographyV2.sectionTitle.size,
     fontFamily: FontFamily.semibold,
-    marginBottom: Space.md,
     color: colors.textPrimary,
+  },
+  itemTitle: {
+    fontSize: TypographyV2.body.size,
+    fontFamily: FontFamily.regular,
+    lineHeight: TypographyV2.body.lineHeight,
+    color: colors.textSecondary,
   },
   protectionIncludedRow: {
     flexDirection: 'row',
@@ -145,20 +181,28 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
   totalRow: {
     flexDirection: 'row',
     justifyContent: 'space-between',
-    alignItems: 'center',
+    alignItems: 'baseline',
+    gap: Space.sm,
     paddingVertical: Space.xs,
   },
   totalLabel: {
-    fontSize: TypographyV2.priceList.size,
+    // Same weight the footer's total carries — the sheet total is the same
+    // money datum at full size, not a third, quieter spelling of it.
+    fontSize: TypographyV2.bodyStrong.size,
+    lineHeight: TypographyV2.bodyStrong.lineHeight,
     fontFamily: FontFamily.semibold,
     fontVariant: ['tabular-nums'],
     color: colors.textPrimary,
   },
   totalValue: {
-    fontSize: TypographyV2.screenTitle.size,
+    flexShrink: 1,
+    fontSize: TypographyV2.priceHero.size,
+    lineHeight: TypographyV2.priceHero.lineHeight,
     fontFamily: FontFamily.bold,
+    letterSpacing: TypographyV2.priceHero.letterSpacing,
     fontVariant: ['tabular-nums'],
     color: colors.textPrimary,
+    textAlign: 'right',
   },
   policyRow: {
     flexDirection: 'row',

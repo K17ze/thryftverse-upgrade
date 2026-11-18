@@ -12,6 +12,7 @@ import type {
   TradeQuote,
   TradeSide,
 } from '@/lib/contracts/coown';
+import { protectionPriceFor } from '../../../../packages/domain/coownProtectedBand';
 
 export const CO_OWN_FEE_RATE = 0.01;
 export const CO_OWN_MAX_UNITS = 20;
@@ -107,10 +108,12 @@ export interface TradeQuoteInput {
 }
 
 /**
- * The single authoritative quote calculation. For protected_market the
- * order price is the reference (mid) plus a 1.5% protection band; the
- * estimate walks the book but the obligation is capped at the protection
- * price — mirroring the mobile's protected market semantics.
+ * The single authoritative quote calculation. For protected_market the order price is the
+ * shared protection bound — the touch of the side this order trades with, widened by the
+ * product's protection band (packages/domain/coownProtectedBand.js), the same rule the native
+ * app applies and the API refuses to exceed. The estimate walks the book but the obligation is
+ * capped at that bound, mirroring the mobile's protected market semantics. The book mid stays
+ * the informational reference for plain market quotes.
  */
 export function buildTradeQuote(input: TradeQuoteInput): TradeQuote {
   const schedule = input.feeSchedule ?? DEFAULT_FEE_SCHEDULE;
@@ -121,6 +124,8 @@ export function buildTradeQuote(input: TradeQuoteInput): TradeQuote {
   const referencePriceGbp =
     bestBid > 0 && bestAsk > 0 ? (bestBid + bestAsk) / 2 : bestAsk > 0 ? bestAsk : bestBid;
 
+  const protection = protectionPriceFor({ side, bestBidGbp: bestBid, bestAskGbp: bestAsk });
+
   const estimate =
     orderType === 'limit' && input.limitPriceGbp
       ? estimateFillAtPrice(side, units, input.limitPriceGbp, bids, asks)
@@ -129,7 +134,9 @@ export function buildTradeQuote(input: TradeQuoteInput): TradeQuote {
   let orderPriceGbp: number;
   if (orderType === 'limit') orderPriceGbp = input.limitPriceGbp ?? 0;
   else if (orderType === 'protected_market')
-    orderPriceGbp = side === 'buy' ? referencePriceGbp * 1.015 : referencePriceGbp * 0.985;
+    // With no level on the side this order trades with there is no bound to promise: the walk
+    // below returns no fill and the submit gate blocks the order instead.
+    orderPriceGbp = protection.boundGbp ?? referencePriceGbp;
   else orderPriceGbp = referencePriceGbp;
 
   const grossNotionalGbp = orderPriceGbp * units;

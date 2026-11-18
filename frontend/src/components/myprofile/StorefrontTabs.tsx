@@ -100,6 +100,10 @@ export interface StorefrontTabsProps {
   onRefetchReviews: () => void;
   onOpenReviewer: (uid: string) => void;
   onOpenListing: (lid: string) => void;
+  /** Owner-only — opens the response composer for a buyer-authored review.
+   *  ProfileReviewRow hides the Respond affordance when this is absent, so
+   *  public surfaces never offer a reply they cannot submit. */
+  onRespond?: (reviewId: string, reviewerName: string, rating: number) => void;
 }
 
 /**
@@ -153,7 +157,8 @@ export function StorefrontTabs(props: StorefrontTabsProps) {
     reviews,
     onRefetchReviews,
     onOpenReviewer,
-    onOpenListing } = props;
+    onOpenListing,
+    onRespond } = props;
 
   const { colors } = useAppTheme();
   const { t: tt } = useAppTranslation('myProfile');
@@ -338,6 +343,7 @@ export function StorefrontTabs(props: StorefrontTabsProps) {
                     item={review}
                     onOpenReviewer={onOpenReviewer}
                     onOpenListing={onOpenListing}
+                    onRespond={onRespond}
                   />
                 ))}
               </View>

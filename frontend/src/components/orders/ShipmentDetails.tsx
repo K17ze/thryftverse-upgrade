@@ -5,6 +5,7 @@ import { useAppTheme } from '../../theme/ThemeContext';
 import { Space, Radius, Control } from '../../theme/designTokens';
 import { TypographyV2 } from '../../theme/typography.v2';
 import { DetailRow } from './OrderDetailRows';
+import { useAppTranslation } from '../../i18n/useAppTranslation';
 import type { CommerceOrder } from '../../services/commerceApi';
 
 interface Props {
@@ -33,6 +34,7 @@ export function ShipmentDetails({
   onTrackOnCarrierSite,
   onOpenShippingLabel }: Props) {
   const { colors } = useAppTheme();
+  const { t } = useAppTranslation('orders');
 
   const themed = useMemo(() => ({
     sectionLabel: { color: colors.textMuted },
@@ -42,18 +44,18 @@ export function ShipmentDetails({
 
   return (
     <View style={styles.shipmentSection}>
-      <Text style={[styles.sectionLabel, themed.sectionLabel]}>Shipment details</Text>
+      <Text style={[styles.sectionLabel, themed.sectionLabel]}>{t('shipment.title')}</Text>
       {order.shippingProvider ? (
-        <DetailRow label="Carrier" value={order.shippingProvider} />
+        <DetailRow label={t('commerce:order.receipt.rowCarrier')} value={order.shippingProvider} />
       ) : null}
       {order.trackingNumber ? (
         <View style={styles.detailRow}>
-          <Text style={[styles.detailLabel, themed.detailLabel]}>Tracking number</Text>
+          <Text style={[styles.detailLabel, themed.detailLabel]}>{t('shipment.trackingNumber')}</Text>
           <Pressable
             onPress={() => onCopyTracking(order.trackingNumber!)}
             style={styles.copyRow}
             accessibilityRole="button"
-            accessibilityLabel={`Copy tracking number ${order.trackingNumber}`}
+            accessibilityLabel={t('shipment.copyTrackingA11y', { number: order.trackingNumber })}
           >
             <Text style={[styles.detailValueLink, themed.detailValueLink]}>{order.trackingNumber}</Text>
             <AppIcon name="copy-outline" size="sm" color="brand" decorative />
@@ -65,30 +67,30 @@ export function ShipmentDetails({
           onPress={onTrackOnCarrierSite}
           style={styles.textLinkRow}
           accessibilityRole="link"
-          accessibilityLabel="Track on carrier website"
+          accessibilityLabel={t('shipment.trackOnCarrierA11y')}
         >
-          <Text style={[styles.textLink, themed.detailValueLink]}>Track on carrier site</Text>
+          <Text style={[styles.textLink, themed.detailValueLink]}>{t('shipment.trackOnCarrier')}</Text>
           <AppIcon name="open-outline" size="xs" color="brand" decorative />
         </Pressable>
       ) : null}
       {shipmentLastUpdated ? (
-        <DetailRow label="Last carrier update" value={shipmentLastUpdated} />
+        <DetailRow label={t('shipment.lastUpdate')} value={shipmentLastUpdated} />
       ) : null}
       {packageSummary ? (
-        <DetailRow label="Package" value={packageSummary} />
+        <DetailRow label={t('shipment.package')} value={packageSummary} />
       ) : null}
       {destinationSummary ? (
-        <DetailRow label="Destination" value={destinationSummary} />
+        <DetailRow label={t('shipment.destination')} value={destinationSummary} />
       ) : null}
       {isSeller && order.shippingLabelUrl ? (
         <Pressable
           style={styles.shippingLabelBtn}
           onPress={() => onOpenShippingLabel(order.shippingLabelUrl!)}
           accessibilityRole="button"
-          accessibilityLabel="Open shipping label"
+          accessibilityLabel={t('shipment.openLabel')}
         >
           <AppIcon name="open-outline" size="sm" color="brand" decorative />
-          <Text style={[styles.shippingLabelBtnText, themed.shippingLabelBtnText]}>Open shipping label</Text>
+          <Text style={[styles.shippingLabelBtnText, themed.shippingLabelBtnText]}>{t('shipment.openLabel')}</Text>
         </Pressable>
       ) : null}
     </View>

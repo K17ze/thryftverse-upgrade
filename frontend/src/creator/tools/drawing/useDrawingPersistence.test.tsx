@@ -4,7 +4,7 @@ import { describe, expect, it, vi } from 'vitest';
 import { createEmptyDocument, CreatorLayerSchema } from '../../core/projectStore/composition';
 import { DrawingEditSession } from '../../core/projectStore/DrawingEditSession';
 import { useDrawingPersistence } from './useDrawingPersistence';
-import type { DrawingDocument } from './DrawingTypes';
+import type { DrawingDocument } from '../../core/projectStore/composition/drawingTypes';
 
 function harness() {
   let document = createEmptyDocument('look');

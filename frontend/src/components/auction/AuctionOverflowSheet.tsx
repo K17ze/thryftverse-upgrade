@@ -59,6 +59,7 @@ export function AuctionOverflowSheet({
         accessibilityState={{ selected: isWatched }}
       >
         <AppIcon
+          decorative
           name="eye"
           focused={isWatched}
           size={IconSize.md}
@@ -77,7 +78,7 @@ export function AuctionOverflowSheet({
         accessibilityRole="button"
         accessibilityLabel="Share auction"
       >
-        <AppIcon name="share-outline" size={IconSize.md} color="textPrimary" />
+        <AppIcon name="share-outline" size={IconSize.md} color="textPrimary" decorative />
         <Text style={[styles.overflowRowText, { color: colors.textPrimary }]}>Share auction</Text>
       </Pressable>
       <Pressable
@@ -91,6 +92,7 @@ export function AuctionOverflowSheet({
         accessibilityState={{ selected: isSavedToCollection }}
       >
         <AppIcon
+          decorative
           name="bookmark"
           focused={isSavedToCollection}
           size={IconSize.md}
@@ -111,6 +113,7 @@ export function AuctionOverflowSheet({
         accessibilityState={{ selected: isLiked }}
       >
         <AppIcon
+          decorative
           name="heart"
           focused={isLiked}
           size={IconSize.md}

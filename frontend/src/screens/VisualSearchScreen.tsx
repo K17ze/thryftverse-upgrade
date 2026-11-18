@@ -25,7 +25,7 @@ import { VisualSearchRefinementBar } from '../components/visualsearch/VisualSear
 import { VisualSearchResults } from '../components/visualsearch/VisualSearchResults';
 import { useStore } from '../store/useStore';
 import { useSaveToCollectionPicker } from '../hooks/useSaveToCollectionPicker';
-import { SaveToCollectionModal } from '../components/closet/SaveToCollectionModal';
+import { SaveToCollectionModal } from '../components/ui/SaveToCollectionModal';
 
 type Props = NativeStackScreenProps<RootStackParamList, 'VisualSearch'>;
 

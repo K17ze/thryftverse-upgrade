@@ -23,6 +23,11 @@ import { Radius, Stroke} from '../theme/designTokens';
 
 interface CachedImageProps {
   uri: string;
+  /**
+   * Authoritative media contract kind when available. Overrides URI-based
+   * video detection, which cannot identify opaque video delivery URLs.
+   */
+  mediaKind?: 'image' | 'video';
   previewUri?: string;
   style?: StyleProp<ImageStyle>;
   containerStyle?: StyleProp<ViewStyle>;
@@ -145,13 +150,15 @@ export function resolveCachedImageSourceUri(
     downscaleWidth?: number;
     derivatives?: ListingMediaDerivative[];
     cacheBuster?: string;
+    mediaKind?: 'image' | 'video';
   } = {},
 ): string {
-  const { downscaleWidth, derivatives, cacheBuster } = options;
+  const { downscaleWidth, derivatives, cacheBuster, mediaKind } = options;
   if (!uri) return uri;
   let result = uri;
 
-  if (downscaleWidth && downscaleWidth > 0) {
+  const isVideoSource = mediaKind === 'video' || (mediaKind == null && isVideoUri(uri));
+  if (!isVideoSource && downscaleWidth && downscaleWidth > 0) {
     // Convert logical dp → physical pixels with a small overscan factor
     // (1.1×) to handle minor scale changes without a re-request.
     const physicalWidth = Math.ceil(downscaleWidth * PixelRatio.get() * 1.1);
@@ -217,6 +224,7 @@ export function resolveCachedImageSourceUri(
 
 function CachedImageComponent({
   uri,
+  mediaKind,
   previewUri,
   style,
   containerStyle,
@@ -290,7 +298,7 @@ function CachedImageComponent({
 
   const effectivePriority = isVisible ? priority : 'low';
   const effectiveTransition = reducedMotionEnabled ? 0 : transition;
-  const isVideoSource = isVideoUri(uri);
+  const isVideoSource = mediaKind == null ? isVideoUri(uri) : mediaKind === 'video';
   const useNativeImage = !isVideoSource && /^content:\/\//i.test(uri);
 
   // Phase 6: focal point → contentPosition for Expo Image
@@ -304,8 +312,8 @@ function CachedImageComponent({
   // is logical dp; the resolver handles dp → physical px conversion, the
   // `media[].derivatives` ladder, and CDN-param fallback.
   const sourceUri = React.useMemo(
-    () => resolveCachedImageSourceUri(uri, { downscaleWidth, derivatives, cacheBuster }),
-    [uri, cacheBuster, downscaleWidth, derivatives],
+    () => resolveCachedImageSourceUri(uri, { downscaleWidth, derivatives, cacheBuster, mediaKind }),
+    [uri, cacheBuster, downscaleWidth, derivatives, mediaKind],
   );
 
   // Video resize follows the media contract's `fit`, forwarded by callers
@@ -505,6 +513,7 @@ function CachedImageComponent({
 function cachedImagePropsEqual(prev: CachedImageProps, next: CachedImageProps): boolean {
   if (
     prev.uri !== next.uri ||
+    prev.mediaKind !== next.mediaKind ||
     prev.previewUri !== next.previewUri ||
     prev.contentFit !== next.contentFit ||
     prev.transition !== next.transition ||

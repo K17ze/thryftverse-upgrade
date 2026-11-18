@@ -4,6 +4,7 @@ import { useRef, useState } from "react";
 import type { Dispatch, SetStateAction } from "react";
 import Image from "next/image";
 import type { CreatorDocument } from "@/lib/api/services/creator";
+import type { MusicLayerPayload } from "@/lib/creator/document";
 import { uploadMediaFile } from "@/lib/api/services/uploads";
 import { parseApiError } from "@/lib/api/http";
 import { useToast } from "@/components/ui/Toast";
@@ -14,6 +15,20 @@ import {
 } from "../../../../packages/domain/creatorAudioContract.js";
 
 const MAX_AUDIO_UPLOAD_MIB = MAX_CREATOR_AUDIO_UPLOAD_BYTES / (1024 * 1024);
+
+// Numeric payload fields the per-track sliders write — const arrays so the
+// update helper can build a typed Partial<MusicLayerPayload> patch.
+const MUSIC_VOLUME_FIELDS = ["volume"] as const;
+const MUSIC_TIMING_FIELDS = [
+  "fadeInMs",
+  "fadeOutMs",
+  "trimStartMs",
+  "trimEndMs",
+] as const;
+type MusicNumericField =
+  | (typeof MUSIC_VOLUME_FIELDS)[number]
+  | (typeof MUSIC_TIMING_FIELDS)[number];
+type AudioMixGainField = "masterVolume" | "originalVolume";
 
 export function CanonicalAudioTracksEditor({
   document,
@@ -47,7 +62,7 @@ export function CanonicalAudioTracksEditor({
     typeof audioMix.originalVolume === "number"
       ? audioMix.originalVolume
       : legacySourceVolume ?? 1;
-  const updateAudioMix = (field: string, value: number) =>
+  const updateAudioMix = (field: AudioMixGainField, value: number) =>
     setDocument((doc) => ({
       ...doc,
       audioMix: {
@@ -57,10 +72,15 @@ export function CanonicalAudioTracksEditor({
         [field]: value,
       },
     }));
+  // Despite the name this patches layer.payload (music-card fields), not
+  // layer geometry — typed to the music payload so a text/media field cannot
+  // be written here, and guarded to music layers like the composer's media
+  // guard. clampLayerPatch is unnecessary: payload fields carry their own
+  // schema bounds enforced on save.
   const updateLayer = (
     pageIndex: number,
     layerId: string,
-    patch: Record<string, unknown>,
+    patch: Partial<MusicLayerPayload>,
   ) =>
     setDocument((doc) => ({
       ...doc,
@@ -70,7 +90,7 @@ export function CanonicalAudioTracksEditor({
           : {
               ...page,
               layers: page.layers.map((layer) =>
-                layer.id !== layerId
+                layer.id !== layerId || layer.type !== "music"
                   ? layer
                   : {
                       ...layer,
@@ -282,8 +302,11 @@ export function CanonicalAudioTracksEditor({
         .filter(({ layer }) => layer.type === "music")
         .map(({ pageIndex, layer }) => {
           const payload = layer.payload ?? {};
-          const update = (field: string, value: number) =>
-            updateLayer(pageIndex, layer.id, { [field]: value });
+          const update = (field: MusicNumericField, value: number) => {
+            const patch: Partial<MusicLayerPayload> = {};
+            patch[field] = value;
+            updateLayer(pageIndex, layer.id, patch);
+          };
           return (
             <article
               key={`${document.pages[pageIndex]?.id}:${layer.id}`}
@@ -334,7 +357,7 @@ export function CanonicalAudioTracksEditor({
               ) : (
                 <p className="mt-2 text-meta">No preview audio is attached.</p>
               )}
-              {(["volume"] as const).map((field) => (
+              {MUSIC_VOLUME_FIELDS.map((field) => (
                 <label key={field} className="mt-2 block text-meta">
                   Track volume{" "}
                   ({Math.round(Number(payload[field] ?? 1) * 100)}%)
@@ -351,9 +374,7 @@ export function CanonicalAudioTracksEditor({
                   />
                 </label>
               ))}
-              {(
-                ["fadeInMs", "fadeOutMs", "trimStartMs", "trimEndMs"] as const
-              ).map((field) => (
+              {MUSIC_TIMING_FIELDS.map((field) => (
                 <label
                   key={field}
                   className="mt-2 inline-block w-1/2 pr-2 text-meta"

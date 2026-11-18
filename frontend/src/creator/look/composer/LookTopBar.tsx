@@ -22,7 +22,7 @@ import type { useAnimatedStyle } from 'react-native-reanimated';
 import { AppIcon } from '../../../components/common/AppIcon';
 import { useAppTheme } from '../../../theme/ThemeContext';
 import { useAppTranslation } from '../../../i18n/useAppTranslation';
-import type { CreatorContextValue } from '../../studio/CreatorContext';
+import type { CreatorContextValue } from '../../core/session/CreatorContext';
 import type { CreatorLayer, CreatorPage } from '../../core/projectStore/composition';
 import {
   ComposerAutosaveAffordance,

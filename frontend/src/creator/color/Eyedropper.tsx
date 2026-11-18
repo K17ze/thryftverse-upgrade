@@ -63,10 +63,10 @@ import {
   StyleSheet,
   View,
   Text,
-  Pressable,
   ScrollView,
   ActivityIndicator,
-  ViewStyle } from 'react-native';
+  ViewStyle,
+} from 'react-native';
 import { AppIcon } from '../../components/common/AppIcon';
 import { CreatorGlyph, IONICONS_MATCH_STROKE } from '../controls/CreatorGlyph';
 import { Space, Radius, Typography, Stroke, Control, HitSlop } from '../../theme/designTokens';
@@ -74,10 +74,11 @@ import { TypographyV2 } from '../../theme/typography.v2';
 import { IconGrammar } from '../../theme/designTokens';
 import { useAppTheme, type ThemeColors } from '../../theme/ThemeContext';
 import { useHaptic } from '../../hooks/useHaptic';
-import { PressScale } from '../shared/CreatorAnimations';
+import { useAppTranslation } from '../../i18n/useAppTranslation';
 import { extractMediaPalette, fallbackPalette } from './MediaPalette';
 import { toHexString } from './ColorMath';
 import type { CreatorColor, MediaPaletteEntry } from './ColorTypes';
+import { AnimatedPressable } from '../../components/AnimatedPressable';
 
 // ── Props ────────────────────────────────────────────────────────────
 interface EyedropperProps {
@@ -94,6 +95,7 @@ export function Eyedropper({
   mediaUris,
   onPick,
   style }: EyedropperProps) {
+  const { t } = useAppTranslation('creator');
   const { colors } = useAppTheme();
   const haptic = useHaptic();
   const styles = useEyedropperStyles(colors);
@@ -137,37 +139,37 @@ export function Eyedropper({
 
   if (!active) {
     return (
-      <PressScale
+      <AnimatedPressable
         onPress={handleActivate}
         style={StyleSheet.flatten([styles.trigger, style])}
-        accessibilityLabel="Eyedropper — pick color from media"
-        accessibilityHint="Extracts dominant colors from your media to pick from"
+        accessibilityLabel={t('color.eyedropper')}
+        accessibilityHint={t('color.eyedropperHint')}
         accessibilityRole="button"
       >
         <CreatorGlyph name="eyedropper" size={IconGrammar.standard} color={colors.textSecondary} strokeWidth={IONICONS_MATCH_STROKE} />
-      </PressScale>
+      </AnimatedPressable>
     );
   }
 
   return (
     <View style={[styles.panel, style]}>
       <View style={styles.panelHeader}>
-        <Text style={styles.panelTitle}>Pick from media</Text>
-        <Pressable
+        <Text style={styles.panelTitle}>{t('color.pickFromMedia')}</Text>
+        <AnimatedPressable
           onPress={handleCancel}
           hitSlop={HitSlop.around(IconGrammar.metadata)}
-          accessibilityLabel="Close eyedropper"
-          accessibilityHint="Closes without picking a color"
+          accessibilityLabel={t('color.closeEyedropper')}
+          accessibilityHint={t('color.closeEyedropperHint')}
           accessibilityRole="button"
         >
           <AppIcon concept="close" size="sm" color="textSecondary" decorative />
-        </Pressable>
+        </AnimatedPressable>
       </View>
 
       {loading ? (
         <View style={styles.loadingContainer}>
           <ActivityIndicator size="small" color={colors.brand} />
-          <Text style={styles.loadingText}>Extracting colors…</Text>
+          <Text style={styles.loadingText}>{t('color.extractingColors')}</Text>
         </View>
       ) : (
         <ScrollView
@@ -176,21 +178,21 @@ export function Eyedropper({
           contentContainerStyle={styles.swatchRow}
         >
           {palette.map((entry, index) => (
-            <Pressable
+            <AnimatedPressable
               key={`eyedropper-${index}`}
               onPress={() => handlePick(entry.color)}
               style={[
                 styles.swatch,
                 { backgroundColor: toHexString(entry.color) },
               ]}
-              accessibilityLabel={`Pick color ${toHexString(entry.color).toUpperCase()}`}
-              accessibilityHint="Picks this color"
+              accessibilityLabel={t('color.pickColor', { hex: toHexString(entry.color).toUpperCase() })}
+              accessibilityHint={t('color.pickThisColorHint')}
               accessibilityRole="button"
               hitSlop={HitSlop.around(Control.chrome)}
             />
           ))}
           {palette.length === 0 && (
-            <Text style={styles.emptyText}>No colors could be extracted</Text>
+            <Text style={styles.emptyText}>{t('color.noColorsExtracted')}</Text>
           )}
         </ScrollView>
       )}

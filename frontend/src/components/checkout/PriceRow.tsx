@@ -2,7 +2,7 @@ import React, { useMemo } from 'react';
 import { View, Text, StyleSheet } from 'react-native';
 import { useAppTheme } from '../../theme/ThemeContext';
 import { Space, FontFamily } from '../../theme/designTokens';
-import { TypographyV2 } from '../../theme/typography.v2';
+import { TypographyV2, MAX_FONT_SCALE } from '../../theme/typography.v2';
 
 export function PriceRow({ label, value, bold }: { label: string; value: string; bold?: boolean }) {
   const { colors } = useAppTheme();
@@ -38,8 +38,8 @@ export function PriceRow({ label, value, bold }: { label: string; value: string;
 
   return (
     <View style={priceStyles.row}>
-      <Text style={[priceStyles.label, bold && priceStyles.labelBold]}>{label}</Text>
-      <Text style={[priceStyles.value, bold && priceStyles.valueBold]}>{value}</Text>
+      <Text style={[priceStyles.label, bold && priceStyles.labelBold]} maxFontSizeMultiplier={MAX_FONT_SCALE.content}>{label}</Text>
+      <Text style={[priceStyles.value, bold && priceStyles.valueBold]} maxFontSizeMultiplier={MAX_FONT_SCALE.financial}>{value}</Text>
     </View>
   );
 }

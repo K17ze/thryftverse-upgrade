@@ -185,7 +185,7 @@ export default function ResetPasswordScreen({ navigation, route }: Props) {
         }
       >
         <View style={styles.stateContainer}>
-          <AppIcon name="shieldCheck" size={IconSize.display} color="successText" accessible={false} />
+          <AppIcon name="protection" variant="filled" size={IconSize.display} color="successText" accessible={false} />
           <Text style={styles.stateTitle}>{t('resetPassword.successTitle')}</Text>
           <Text style={styles.stateBody} maxFontSizeMultiplier={MAX_FONT_SCALE.utility}>
             {passkeysEnrolled

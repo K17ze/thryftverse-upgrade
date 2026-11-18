@@ -17,7 +17,7 @@
  *   - AGENTS.md §27.9 (toggle: spring animation + selection haptic)
  */
 import React, { useCallback } from 'react';
-import { StyleSheet, Pressable } from 'react-native';
+import { StyleSheet } from 'react-native';
 import { Control, HitSlop, Radius, Space, Stroke } from '../../theme/designTokens';
 import Reanimated, {
   useSharedValue,
@@ -29,6 +29,8 @@ import { useReducedMotion } from '../../hooks/useReducedMotion';
 import { Motion, REDUCED_SPRING } from '../../theme/motionTokens';
 import { useAppTheme } from '../../theme/ThemeContext';
 import { useHaptic } from '../../hooks/useHaptic';
+import { useAppTranslation } from '../../i18n/useAppTranslation';
+import { AnimatedPressable } from '../../components/AnimatedPressable';
 
 // ── Constants ────────────────────────────────────────────────────────
 
@@ -66,6 +68,7 @@ export function CreatorToggle({
   disabled = false,
   testID,
 }: CreatorToggleProps): React.ReactElement {
+  const { t } = useAppTranslation('creator');
   const { colors } = useAppTheme();
   const haptic = useHaptic();
   const reduceMotion = useReducedMotion();
@@ -108,15 +111,15 @@ export function CreatorToggle({
   });
 
   return (
-    <Pressable
+    <AnimatedPressable
       onPress={handlePress}
       onFocus={() => setFocused(true)}
       onBlur={() => setFocused(false)}
       disabled={disabled}
       accessibilityRole="switch"
       accessibilityLabel={accessibilityLabel ?? label}
-      accessibilityHint="Toggles this setting"
-      accessibilityValue={{ text: value ? 'On' : 'Off' }}
+      accessibilityHint={t('controls.toggleHint')}
+      accessibilityValue={{ text: value ? t('controls.on') : t('controls.off') }}
       accessibilityState={{
         disabled: disabled || undefined,
         checked: value,
@@ -163,7 +166,7 @@ export function CreatorToggle({
           ]}
         />
       </Reanimated.View>
-    </Pressable>
+    </AnimatedPressable>
   );
 }
 

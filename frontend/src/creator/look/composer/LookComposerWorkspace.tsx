@@ -13,8 +13,9 @@ import { View } from 'react-native';
 // in both app themes so scrim chrome and letterboxing read consistently.
 import { EditorCanvas } from '../../../theme/designTokens';
 import { useToast } from '../../../context/ToastContext';
+import { useAppTranslation } from '../../../i18n/useAppTranslation';
 import { CreatorEntryScreen } from '../../studio/CreatorEntryScreen';
-import { CreatorEntryEditorCrossfade } from '../../studio/CreatorEntryEditorCrossfade';
+import { CreatorEntryEditorCrossfade } from '../../canvas/CreatorEntryEditorCrossfade';
 import { lookComposerStyles as styles } from '../LookComposerStyles';
 import { LookRecoveryBanner } from './LookRecoveryBanner';
 import { LookCanvasStage } from './LookCanvasStage';
@@ -55,6 +56,7 @@ export function LookComposerWorkspace({
     commitLayerTransform,
     removeLayer,
     updateLayer,
+    updateLayerLive,
     updateCanvas,
     setDocument,
     isLoadingDraft,
@@ -159,6 +161,9 @@ export function LookComposerWorkspace({
     handleEffectAdjustChange,
     handleEffectAdjustCommit,
     handleEffectReset,
+    currentToneChannels,
+    handleToneChannelsPreview,
+    handleToneChannelsCommit,
     autoAdjustActive,
     handleAutoAdjust,
     handleAIEffectApply,
@@ -171,6 +176,10 @@ export function LookComposerWorkspace({
     toolGroups,
     overflowContextTools,
     globalOverflowGroups,
+    exportQuality,
+    setExportQuality,
+    canExportDraft,
+    canSaveVideo,
     mediaLayers,
     onCanvasListingIds,
     sourcePeekThumbs,
@@ -191,6 +200,7 @@ export function LookComposerWorkspace({
   // in its top bar. One persistence path (creator.saveDraft) and the
   // same haptic + toast grammar as usePosterTopBarActions. ─────────────
   const { show } = useToast();
+  const { t } = useAppTranslation('creator');
   const [isQuickSaving, setIsQuickSaving] = React.useState(false);
   const handleQuickSaveDraft = React.useCallback(async () => {
     if (isQuickSaving) return;
@@ -198,13 +208,13 @@ export function LookComposerWorkspace({
       setIsQuickSaving(true);
       haptic.medium();
       await saveDraft();
-      show('Saved to drafts', 'info');
+      show(t('look.topBar.savedToDrafts'), 'info');
     } catch {
-      show('Could not save draft', 'error');
+      show(t('composer.backGuard.errorTitle'), 'error');
     } finally {
       setIsQuickSaving(false);
     }
-  }, [isQuickSaving, haptic, saveDraft, show]);
+  }, [isQuickSaving, haptic, saveDraft, show, t]);
 
   // ── Camera → Editor crossfade ────────────────────────────────────────
   // Per the human-flow reconstruction spec, the captured/selected media
@@ -361,6 +371,9 @@ export function LookComposerWorkspace({
         handleEffectAdjustChange={handleEffectAdjustChange}
         handleEffectAdjustCommit={handleEffectAdjustCommit}
         handleEffectReset={handleEffectReset}
+        currentToneChannels={currentToneChannels}
+        handleToneChannelsPreview={handleToneChannelsPreview}
+        handleToneChannelsCommit={handleToneChannelsCommit}
       />
 
       {/* ── Overflow menu (context tools, then grouped global tools) ── */}
@@ -370,6 +383,9 @@ export function LookComposerWorkspace({
         screenHeight={screenHeight}
         overflowContextTools={overflowContextTools}
         globalOverflowGroups={globalOverflowGroups}
+        exportQuality={exportQuality}
+        onExportQualityChange={setExportQuality}
+        showExportQuality={canExportDraft || canSaveVideo}
         setShowOverflow={setShowOverflow}
         colors={colors}
       />
@@ -404,6 +420,7 @@ export function LookComposerWorkspace({
         selectedLayerId={selectedLayerId}
         selectedLayer={selectedLayer}
         updateLayer={updateLayer}
+        updateLayerLive={updateLayerLive}
         page={page}
         reorderLayer={reorderLayer}
         cropTarget={cropTarget}

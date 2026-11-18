@@ -2,7 +2,7 @@ import React from 'react';
 import { View, Text, StyleSheet } from 'react-native';
 import { AppIcon } from '../common/AppIcon';
 import { HorizontalRail } from '../HorizontalRail';
-import { PremiumSkeletonTile } from '../discover/PremiumSkeletonTile';
+import { PremiumSkeletonTile } from '../flagship/skeleton/PremiumSkeletonTile';
 import { AnimatedPressable } from '../AnimatedPressable';
 import { useAppTheme, type ThemeColors } from '../../theme/ThemeContext';
 import { Space, Radius, FontFamily, Stroke } from '../../theme/designTokens';
@@ -85,7 +85,7 @@ export function HomeStoryRail({ postersLoading, posters }: HomeStoryRailProps) {
 
               {story.totalFrameCount > 1 && (
                 <View style={styles.frameCountBadge} accessible={false}>
-                  <AppIcon name="layers" variant="filled" size="micro" color="scrimTextPrimary" />
+                  <AppIcon name="layers" variant="filled" size="micro" color="scrimTextPrimary" decorative />
                   <Text style={styles.frameCountBadgeText}>{story.totalFrameCount}</Text>
                 </View>
               )}

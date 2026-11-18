@@ -29,8 +29,41 @@ export function getFirstImageUri(uris: string[]): string | undefined {
   return uris.find((uri) => !isVideoUri(uri));
 }
 
-export function getListingCoverUri(uris: string[], fallback: string): string {
+export function getListingCoverUri(
+  uris: string[],
+  fallback: string,
+  records?: readonly { uri?: string | null; url?: string | null; kind?: string | null }[] | null,
+): string {
+  if (records) {
+    // Some video URLs have no recognizable extension. A canonical kind is
+    // stronger evidence than URI spelling when choosing a still image.
+    return uris.find((uri) => {
+      if (typeof uri !== 'string' || uri.trim().length === 0) return false;
+      const kind = findListingMediaRecord(records, uri)?.kind;
+      return kind === 'image' || (kind !== 'video' && !isVideoUri(uri));
+    }) ?? fallback;
+  }
   return getFirstImageUri(uris) ?? uris[0] ?? fallback;
+}
+
+/** Match a delivery URL or its explicit alias to the same media record. */
+export function findListingMediaRecord<T extends { uri?: string | null; url?: string | null }>(
+  records: readonly T[] | null | undefined,
+  mediaUri: string,
+): T | undefined {
+  if (!mediaUri) return undefined;
+  // Canonical identity is stronger than an alias on another record.
+  return records?.find((record) => record.uri === mediaUri)
+    ?? records?.find((record) => record.url === mediaUri);
+}
+
+/** Image metadata is useful only when it belongs to the displayed cover. */
+export function findListingCoverMedia<T extends { uri?: string | null; url?: string | null; kind?: string | null }>(
+  records: readonly T[] | null | undefined,
+  coverUri: string,
+): T | undefined {
+  const record = findListingMediaRecord(records, coverUri);
+  return record?.kind === 'video' ? undefined : record;
 }
 
 export function filterImageUris(uris: string[], limit?: number): string[] {

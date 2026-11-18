@@ -142,8 +142,12 @@ describe('Route ledger — delete account', () => {
   const src = readSrc('screens/DeleteAccountScreen.tsx');
 
   it('reports the completed erasure honestly — backend deletes synchronously', () => {
-    expect(src).toContain('Account deleted');
+    // Copy is localized — assert the i18n wiring and the en.json value.
+    const en = JSON.parse(readSrc('i18n/locales/en.json'));
+    expect(src).toContain("t('accountDeletion.success.deleted'");
+    expect(en.settings.accountDeletion.success.deleted).toContain('Account deleted');
     expect(src).not.toContain('Account deletion submitted');
+    expect(en.settings.accountDeletion.success.deleted).not.toContain('submitted');
   });
 
   it('requires typed confirmation, credential/OAuth proof and TOTP gate', () => {

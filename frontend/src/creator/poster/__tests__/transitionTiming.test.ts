@@ -10,7 +10,7 @@ import { describe, it, expect } from 'vitest';
 import {
   computeActiveTransition,
   computePageSpans,
-} from '../transitions/engine/transitionTiming';
+} from '../../core/playback/transitionTiming';
 import { projectTimeline, type ProjectedTimeline } from '../../core/playback/TimelineProjector';
 import type {
   CreatorDocument,

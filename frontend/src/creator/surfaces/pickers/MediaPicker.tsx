@@ -16,10 +16,10 @@ import {
   Control, HitSlop } from '../../../theme/designTokens';
 import {
   useAppTheme } from '../../../theme/ThemeContext';
+import { useAppTranslation } from '../../../i18n/useAppTranslation';
 import { createStableId } from '../../../utils/createStableId';
-import {
-  SheetContainer,
-  PressScale } from '../../shared/CreatorAnimations';
+import { SheetContainer } from '../../shared/CreatorAnimations';
+import { AnimatedPressable } from '../../../components/AnimatedPressable';
 import { useSheetContentWidth } from '../../shared/sheetChrome';
 import { useHaptic } from '../../../hooks/useHaptic';
 import { useToast } from '../../../context/ToastContext';
@@ -69,6 +69,7 @@ export const MediaPicker = React.memo(function MediaPicker({ onClose, onAddLayer
   canvasAspect?: number;
 }) {
   const { colors } = useAppTheme();
+  const { t } = useAppTranslation('creator');
   const haptic = useHaptic();
   const { show: showToast } = useToast();
   const sheetContentWidth = useSheetContentWidth();
@@ -370,20 +371,20 @@ export const MediaPicker = React.memo(function MediaPicker({ onClose, onAddLayer
 
   // ── Camera hero header — full-width primary action above the grid ──
   const cameraHero = useMemo(() => (
-    <PressScale
+    <AnimatedPressable
       onPress={handleTakePhoto}
       style={styles.mediaCameraHero}
-      accessibilityLabel="Take photo with camera"
-      accessibilityHint="Opens the camera to capture a new photo"
+      accessibilityLabel={t('stickers.media.takePhotoA11y')}
+      accessibilityHint={t('stickers.media.cameraHint')}
       accessibilityRole="button"
       
     >
       <AppIcon name="camera-outline" size={IconGrammar.hero} color="textPrimary" opticalCenter={true} accessible={false} />
       <Text style={[styles.mediaCameraHeroLabel, { color: colors.textPrimary }]}>
-        Camera
+        {t('stickers.media.cameraLabel')}
       </Text>
-    </PressScale>
-  ), [handleTakePhoto, styles, colors]);
+    </AnimatedPressable>
+  ), [handleTakePhoto, styles, colors, t]);
 
   // ── Media grid with multi-select ──
 
@@ -398,23 +399,23 @@ export const MediaPicker = React.memo(function MediaPicker({ onClose, onAddLayer
     >
       <SheetContainer visible={true} onClose={selectedCount > 0 ? () => { setSelectedIds([]); } : onClose} maxHeight={0.9}>
         <View style={styles.header}>
-          <PressScale onPress={onClose} style={styles.closeBtn} accessibilityLabel="Close picker" accessibilityHint="Closes the picker sheet" hitSlop={HitSlop.around(IconSize.standard)}>
+          <AnimatedPressable onPress={onClose} style={styles.closeBtn} accessibilityLabel={t('stickers.shared.closeA11y')} accessibilityHint={t('stickers.shared.closeHint')} hitSlop={HitSlop.around(IconSize.standard)}>
             <AppIcon concept="close" size="standard" color="textSecondary" decorative />
-          </PressScale>
+          </AnimatedPressable>
           <Text style={[styles.title, { color: colors.textPrimary }]}>
-            Select
+            {t('stickers.media.selectTitle')}
           </Text>
-          <PressScale
+          <AnimatedPressable
             onPress={selectedCount > 0 ? handleAddSelected : onClose}
             style={styles.doneBtn} hitSlop={HitSlop.around(Control.hit)}
-            accessibilityLabel={selectedCount > 0 ? `Add ${selectedCount} selected media` : 'Done'}
-            accessibilityHint={selectedCount > 0 ? 'Adds the selected media to the canvas' : 'Closes the picker'}
+            accessibilityLabel={selectedCount > 0 ? t('stickers.media.addSelectedA11y', { count: selectedCount }) : t('common:buttons.done')}
+            accessibilityHint={selectedCount > 0 ? t('stickers.media.addSelectedHint') : t('stickers.media.pickerCloseHint')}
             
           >
             <Text style={[styles.doneBtnText, { color: selectedCount > 0 ? colors.brand : colors.textMuted }]}>
-              Done
+              {t('common:buttons.done')}
             </Text>
-          </PressScale>
+          </AnimatedPressable>
         </View>
 
         {/* Album picker dropdown — triggered from the "Albums" tab.

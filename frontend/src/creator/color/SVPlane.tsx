@@ -28,6 +28,7 @@ import { useReducedMotion } from '../../hooks/useReducedMotion';
 import { Radius } from '../../theme/designTokens';
 import { Motion } from '../../theme/motionTokens';
 import { useAppTheme } from '../../theme/ThemeContext';
+import { useAppTranslation } from '../../i18n/useAppTranslation';
 import { hsvToRgb, toHexString } from './ColorMath';
 import type { HSV } from './ColorTypes';
 
@@ -54,8 +55,10 @@ export function SVPlane({
   size,
   onChange,
   onCommit,
-  accessibilityLabel = 'Saturation and value color plane',
+  accessibilityLabel,
 }: SVPlaneProps) {
+  const { t } = useAppTranslation('creator');
+  const resolvedLabel = accessibilityLabel ?? t('color.svPlane');
   const { colors } = useAppTheme();
   const reduceMotion = useReducedMotion();
   // Shared values (not useRef) so the worklet can read the measured
@@ -164,10 +167,13 @@ export function SVPlane({
           { width: size, height: size, borderRadius: Radius.md },
         ]}
         accessibilityRole="adjustable"
-        accessibilityLabel={accessibilityLabel}
-        accessibilityHint="Drag to adjust saturation and brightness"
+        accessibilityLabel={resolvedLabel}
+        accessibilityHint={t('color.svHint')}
         accessibilityValue={{
-          text: `Saturation ${Math.round(hsv.s * 100)} percent, Value ${Math.round(hsv.v * 100)} percent`,
+          text: t('color.svValue', {
+            saturation: Math.round(hsv.s * 100),
+            value: Math.round(hsv.v * 100),
+          }),
         }}
       >
         {/* Base hue color */}

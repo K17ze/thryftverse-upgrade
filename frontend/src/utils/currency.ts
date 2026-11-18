@@ -247,6 +247,14 @@ export function formatCoOwnGbp(amount: number | null | undefined): string {
   return amount == null || !Number.isFinite(amount) ? '—' : formatFiatAmount(amount, 'GBP', 2);
 }
 
+/** Preserve sub-penny precision when a Co-Own order quote supplies it. */
+export function formatCoOwnQuoteGbp(amount: number | null | undefined): string {
+  if (amount == null || !Number.isFinite(amount)) return '—';
+  const tenThousandths = Math.round(amount * 10_000);
+  const needsExtraPrecision = Number.isSafeInteger(tenThousandths) && tenThousandths % 100 !== 0;
+  return formatFiatAmount(amount, 'GBP', needsExtraPrecision ? 4 : 2);
+}
+
 export function formatCoOwnIze(
   izeAmount: number,
   fractionDigits: number = 2,

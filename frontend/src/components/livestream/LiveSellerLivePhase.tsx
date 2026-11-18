@@ -22,7 +22,7 @@ import { IconSize } from '../../theme/iconTokens';
 import { FlagshipScreen, FlagshipHeader } from '../flagship';
 import { BroadcastPreview } from '../live/BroadcastPreview';
 import { LiveBadge } from '../live/LiveBadge';
-import type { BroadcastSession } from '../live/liveBroadcastApi';
+import type { BroadcastSession } from '../../services/liveBroadcastApi';
 import type { LiveKitConnectionState, LiveKitVideoTrack } from '../../platform/streaming/useLiveKitRoom';
 import type { BroadcastPublishState } from '../../hooks/livestream/useSellerBroadcast';
 import { useLiveChatComposer } from '../../hooks/livestream';

@@ -3,6 +3,41 @@ import { MAX_TEXT_COLOR_RANGES } from '../../../../../modules/thryft-media-expor
 import { TEXT_ANIMATION_IDS, TEXT_TREATMENT_IDS } from '../../../../../modules/thryft-media-export/src/textTreatments';
 import { MOTION_EFFECT_IDS } from '../../../../../modules/thryft-media-export/src/motionEffects';
 import { GRID_LAYOUT_MAX_INTRO_MS, GRID_LAYOUT_MAX_SIZE, GRID_LAYOUT_MIN_SIZE } from '../../../../../modules/thryft-media-export/src/gridLayout';
+import type { GreenScreenRecipe } from '../../../../../modules/thryft-media-export/src/chromaKey';
+// The speed bounds, easing set and curve record come from the same vendored
+// contract the backend mirrors (`backend/api/src/lib/media/speedCurve.ts`) and
+// both native export paths read the same numbers
+// (`VideoExportRequestAnalysis.swift` / `.kt`). This file keeps the validator.
+import {
+  FREEZE_SPEED,
+  SPEED_CURVE_EASINGS,
+  SPEED_MAX,
+  SPEED_MIN,
+  type SpeedCurve,
+  type SpeedCurveEasing,
+  type SpeedPoint,
+} from '../../../../../modules/thryft-media-export/src/speedCurve';
+// Composition-local vocabularies — the same zero-import domain module the web
+// port (web/src/lib/creator/document.ts) reads, so an enum member or geometry
+// bound added on one surface cannot drift on the other. The drift gate
+// packages/domain/creatorCompositionSchema.test.cjs asserts both schemas
+// consume these and that the z.literal discriminants still match.
+import {
+  CREATOR_CONTENT_FITS,
+  CREATOR_DECORATIVE_SHAPES,
+  CREATOR_DRAW_TOOL_IDS,
+  CREATOR_KEYFRAME_EASINGS,
+  CREATOR_KEYFRAME_PROPERTIES,
+  CREATOR_LAYER_GEOMETRY_LIMITS,
+  CREATOR_MEDIA_TYPES,
+  CREATOR_PRODUCT_AVAILABILITIES,
+  CREATOR_TEXT_ALIGNMENTS,
+  CREATOR_TEXT_BACKGROUND_STYLES,
+  CREATOR_TEXT_EFFECT_IDS,
+  CREATOR_TEXT_ENTRANCE_ANIMATIONS,
+  CREATOR_TEXT_STYLE_IDS,
+  CREATOR_TIME_FORMATS,
+} from '../../../../../../packages/domain/creatorCompositionVocabulary';
 
 // ── Layer payload schemas ──────────────────────────────────────────
 
@@ -10,7 +45,7 @@ import { GRID_LAYOUT_MAX_INTRO_MS, GRID_LAYOUT_MAX_SIZE, GRID_LAYOUT_MIN_SIZE } 
 // Used by the media layer `effects` field (Phase 8 render pipeline).
 /**
  * Recipe nodes — the render-graph subset that registry effects
- * (`tools/effects/AIEffectRegistry`) emit from `render(intensity)`. A
+ * (`packages/domain/creatorEffectRegistry`) emit from `render(intensity)`. A
  * `filter` node persists its recipe so registry/composed effects survive
  * export and backend rendering even when the `id` is not one of the 10
  * named `FILTER_PRESET_MATRICES` presets. Without it, an unknown filter
@@ -139,6 +174,102 @@ export type MaskRef = {
   strokeCount?: number;   // number of manual refinement strokes applied
 };
 
+// ── Per-layer animation keyframe model ───────────────────────────────
+// The keyframe model is declared here and nowhere else. It is the same object
+// that every layer payload accepts below, the same one the playback evaluator
+// reads, and the same one the Poster keyframe panel authors.
+//
+// Before 2026-11-10 (wave 18) the model existed twice: here as inline enum
+// literals inside each layer payload schema, and again as hand-written
+// interfaces in `creator/poster/keyframes/KeyframeTypes.ts`. Two definitions
+// of one persisted record is how field drift starts, and the second copy was
+// the one the engine imported — a capability layer depending on a feature. The
+// reference apps do not have this shape: eBay generates its contract types from
+// one definition (10,718 classes under `fgql`), and Instagram's editor keeps
+// the document model in `creation.base`/persistence rather than in one feature.
+// The enums are named consts so the schema, the inferred types, and the editor
+// cannot disagree without TypeScript saying so.
+export const KEYFRAME_PROPERTIES = CREATOR_KEYFRAME_PROPERTIES;
+export const KEYFRAME_EASINGS = CREATOR_KEYFRAME_EASINGS;
+
+// `position` is the legacy X-axis track; `positionX`/`positionY` are the
+// split-axis tracks the renderer and evaluator already apply (positionX wins
+// over position for X). Both must persist or authored tracks are stripped.
+export const KeyframePropertySchema = z.enum(KEYFRAME_PROPERTIES);
+export const KeyframeEasingSchema = z.enum(KEYFRAME_EASINGS);
+
+/** One keyed value on one animatable property of one layer. */
+export const KeyframeSchema = z.object({
+  id: z.string(),
+  layerId: z.string(),
+  property: KeyframePropertySchema,
+  timeMs: z.number().min(0),
+  value: z.number(),
+  easing: KeyframeEasingSchema,
+});
+
+export type Keyframe = z.infer<typeof KeyframeSchema>;
+export type KeyframeProperty = z.infer<typeof KeyframePropertySchema>;
+export type KeyframeEasing = z.infer<typeof KeyframeEasingSchema>;
+
+// ── Variable speed ramping model ─────────────────────────────────────
+// The numbers, the easing set, the record and the sampling maths are declared once,
+// in the shared media contract `modules/thryft-media-export/src/speedCurve.ts` —
+// byte-identical at `backend/api/src/lib/media/speedCurve.ts` — because the preview,
+// the server render and both native export paths all have to agree about them. What
+// lives here is the validator a persisted document is checked against, built from
+// those constants so the document and the engines cannot disagree about what a legal
+// speed is. It is the arrangement the keyframe record, the grid-layout bounds and the
+// text-recipe limits above already use.
+//
+// Two floors exist on purpose, and they are named:
+//   - SPEED_MIN (0.25) is the lowest speed a control may author or clamp to;
+//     SPEED_MAX (4.0) is the ceiling for both.
+//   - FREEZE_SPEED (0.01) is the value a persisted curve *point* may hold so a
+//     near-still authored on the curve survives the document. Curve points are
+//     validated against FREEZE_SPEED, not SPEED_MIN; the scalar `speed` field is
+//     validated against SPEED_MIN.
+//
+// The same two floors are what the backend accepts on the way in — that route
+// imports these constants (`backend/api/src/routes/creatorDocuments.ts`) — and what
+// both native paths validate on the way out: 0.01–4.0 in
+// `frontend/modules/thryft-video-export/ios/VideoExportRequestAnalysis.swift` and
+// `android/.../VideoExportRequestAnalysis.kt`. Until 2026-11-11 the server's renderer
+// was the one place that clamped curve points up to SPEED_MIN, which silently
+// reinterpreted a value it had just accepted: a hold authored at 0.01 sampled as 0.01
+// in the preview and 0.25 in the export, and the FFmpeg segment boundaries were built
+// from the reinterpreted numbers. That clamp now reads FREEZE_SPEED; the audio graph
+// can express it (`buildAtempoChain` decomposes any speed below 0.5 into chained 0.5
+// factors plus a residual), and the export itself has not been exercised here.
+export { FREEZE_SPEED, SPEED_CURVE_EASINGS, SPEED_MAX, SPEED_MIN };
+export type { SpeedCurve, SpeedCurveEasing, SpeedPoint };
+
+export const SpeedCurveEasingSchema = z.enum(SPEED_CURVE_EASINGS);
+
+/** One control point on a speed curve: a normalized clip position and a speed. */
+export const SpeedCurvePointSchema = z.object({
+  id: z.string(),
+  position: z.number().min(0).max(1),
+  speed: z.number().min(FREEZE_SPEED).max(SPEED_MAX),
+});
+
+/** An ordered list of control points plus the interpolation between them. */
+export const SpeedCurveSchema = z.object({
+  points: z.array(SpeedCurvePointSchema),
+  easing: SpeedCurveEasingSchema,
+});
+
+/**
+ * Resolves to `true` only while the record this schema validates and the record the
+ * shared contract declares describe the same fields, in both directions. The
+ * assignment below is the gate: add a field on one side only and `tsc` fails there
+ * instead of the document validating and then rendering as something else.
+ */
+export type SpeedCurveContractConformance = [z.infer<typeof SpeedCurveSchema>] extends [SpeedCurve]
+  ? [SpeedCurve] extends [z.infer<typeof SpeedCurveSchema>] ? true : never
+  : never;
+export const SPEED_CURVE_CONTRACT_CONFORMANCE: SpeedCurveContractConformance = true;
+
 const TextFillSchema = z.object({
   space: z.literal('srgb'),
   r: z.number().min(0).max(1),
@@ -147,9 +278,21 @@ const TextFillSchema = z.object({
   a: z.number().min(0).max(1).default(1),
 });
 
+// Unbounded sRGB colour — the nested colour objects on text
+// background/stroke/shadow. Factored to one declaration so the web port
+// (web document.ts CreatorColorSchema — the identical shape) cannot drift;
+// the composition drift gate asserts the two files declare it the same way.
+const CreatorColorSchema = z.object({
+  space: z.literal('srgb'),
+  r: z.number(),
+  g: z.number(),
+  b: z.number(),
+  a: z.number(),
+});
+
 const TextLayerPayloadSchema = z.object({
   text: z.string().min(1).max(500),
-  textStyle: z.enum(['headline', 'editorial', 'clean', 'compact', 'handwritten', 'bubble', 'deco', 'poster', 'squeeze', 'signature']).default('clean'),
+  textStyle: z.enum(CREATOR_TEXT_STYLE_IDS).default('clean'),
   // Canonical fill as structured RGBA (CreatorColor). Source of truth for
   // text color (spec 06_TEXT_TYPOGRAPHY §1). Optional — the migration
   // function and renderer default to white when absent, preserving
@@ -167,50 +310,32 @@ const TextLayerPayloadSchema = z.object({
   textColor: z.string().optional(),
   // Background/pill with real color + padding + radius (spec §1).
   background: z.object({
-    color: z.object({
-      space: z.literal('srgb'),
-      r: z.number(),
-      g: z.number(),
-      b: z.number(),
-      a: z.number(),
-    }),
+    color: CreatorColorSchema,
     radius: z.number().min(0).default(4),
     paddingX: z.number().min(0).default(8),
     paddingY: z.number().min(0).default(4),
     // Silhouette: absent/'block' = one rounded rect around the text box
     // (what every historical layer drew), 'highlight' = per-line joined
     // shape with rounded step corners (Snap-style caption highlight).
-    style: z.enum(['block', 'highlight']).optional(),
+    style: z.enum(CREATOR_TEXT_BACKGROUND_STYLES).optional(),
   }).optional(),
   // Backward compat: legacy backgroundColor string.
   backgroundColor: z.string().optional(),
   // Stroke (outline) with real width + color (spec §1).
   stroke: z.object({
-    color: z.object({
-      space: z.literal('srgb'),
-      r: z.number(),
-      g: z.number(),
-      b: z.number(),
-      a: z.number(),
-    }),
+    color: CreatorColorSchema,
     width: z.number().min(0).max(20).default(2),
   }).optional(),
   // Shadow with real blur + offset + color (spec §1).
   shadow: z.object({
-    color: z.object({
-      space: z.literal('srgb'),
-      r: z.number(),
-      g: z.number(),
-      b: z.number(),
-      a: z.number(),
-    }),
+    color: CreatorColorSchema,
     blur: z.number().min(0).max(30).default(4),
     offsetX: z.number().default(0),
     offsetY: z.number().default(2),
   }).optional(),
   // Backward compat: legacy textEffect enum. Migrated to stroke/shadow
   // on load by migrateTextLayerPayload.
-  textEffect: z.enum(['none', 'shadow', 'neon', 'outline', 'glow']).optional(),
+  textEffect: z.enum(CREATOR_TEXT_EFFECT_IDS).optional(),
   // Composed glyph treatment (IG text_* technique family — extrusion,
   // colour offset, hard offset, lift shadow). Rendered by stacking tinted
   // copies of the glyph silhouette behind the fill via the shared
@@ -233,7 +358,7 @@ const TextLayerPayloadSchema = z.object({
   underline: z.boolean().optional(),
   letterSpacing: z.number().optional(),
   lineHeight: z.number().min(0.8).max(3).optional(),
-  alignment: z.enum(['left', 'center', 'right', 'justify']).default('center'),
+  alignment: z.enum(CREATOR_TEXT_ALIGNMENTS).default('center'),
   opacity: z.number().min(0).max(1).default(1),
   // Entrance/loop animation. The id list is published once in
   // thryft-media-export/src/textTreatments.ts so this schema and the
@@ -243,7 +368,7 @@ const TextLayerPayloadSchema = z.object({
   textAnimation: z.enum(TEXT_ANIMATION_IDS).optional().catch(undefined),
   // Animation timing for text layer entrance (Phase 8 motion)
   animation: z.object({
-    type: z.enum(['fade', 'rise', 'type', 'pop', 'slide']),
+    type: z.enum(CREATOR_TEXT_ENTRANCE_ANIMATIONS),
     durationMs: z.number().min(0),
     delayMs: z.number().min(0).optional(),
   }).optional(),
@@ -255,13 +380,42 @@ const TextLayerPayloadSchema = z.object({
   isEmojiSticker: z.boolean().optional(),
 });
 
+/**
+ * The green-screen recipe as a persisted record. Named so it can be asserted against the contract it
+ * persists: the keying maths, the defaults and the field meanings live in the shared chroma-key module,
+ * and this is the document-side validator for the same record. Three hand-written copies of the shape
+ * existed — here, in `creator/camera/GreenScreenSheet.tsx` (which authors it) and in the entry record
+ * (which carries it from a camera session). The sheet and the entry record now use the contract; this
+ * validator stays, because a document schema must bound what it accepts, and it is now tied to the
+ * contract it bounds instead of being a fourth opinion about the same fields.
+ */
+export const GreenScreenRecipeSchema = z.object({
+  backgroundUri: z.string(),
+  keyColor: z.string(),
+  tolerance: z.number().min(0).max(1),
+  feather: z.number().min(0),
+  // Spill suppression 0–1 (dominant-channel clamp). Optional — documents authored before the field
+  // existed resolve DEFAULT_DESPILL in the shared contract, so the field round-trips without a migration.
+  despill: z.number().min(0).max(1).optional(),
+});
+
+/** Same conformance gate as the speed curve above: a field added on either side fails `tsc` here rather
+ *  than validating a document that then renders as something else. */
+export type GreenScreenContractConformance = [z.infer<typeof GreenScreenRecipeSchema>] extends [GreenScreenRecipe]
+  ? [GreenScreenRecipe] extends [z.infer<typeof GreenScreenRecipeSchema>] ? true : never
+  : never;
+export const GREEN_SCREEN_CONTRACT_CONFORMANCE: GreenScreenContractConformance = true;
+
 const MediaLayerPayloadSchema = z.object({
   mediaUri: z.string(),
   /** Durable upload evidence for the primary media object. */
   mediaFinalizationId: z.string().optional(),
   mediaAssetId: z.string().optional(),
-  mediaType: z.enum(['image', 'video']).default('image'),
-  contentFit: z.enum(['cover', 'contain', 'fill']).default('cover'),
+  // Set by web legacy-draft migration when the stored media URL still needs
+  // a real upload receipt; declared so every authoring parse preserves it.
+  legacyDraftNeedsReupload: z.boolean().optional(),
+  mediaType: z.enum(CREATOR_MEDIA_TYPES).default('image'),
+  contentFit: z.enum(CREATOR_CONTENT_FITS).default('cover'),
   thumbnailUri: z.string().optional(),
   thumbnailFinalizationId: z.string().optional(),
   thumbnailMediaAssetId: z.string().optional(),
@@ -271,20 +425,15 @@ const MediaLayerPayloadSchema = z.object({
   trimEndMs: z.number().min(0).optional(),
   opacity: z.number().min(0).max(1).default(1),
   // Timeline operations (speed/volume) — Phase 8 timeline foundation
-  speed: z.number().min(0.25).max(4).optional(),      // playback speed 0.25-4.0, default 1.0
+  speed: z.number().min(SPEED_MIN).max(SPEED_MAX).optional(),      // playback speed 0.25-4.0, default 1.0
   volume: z.number().min(0).max(1).optional(),         // audio volume 0.0-1.0, default 1.0
   // Variable speed curve — precise, dynamic speed ramping along a
   // customizable curve (Instagram Edits parity, August 2026). When present,
   // the renderer samples the curve to compute instantaneous speed at each
   // timeline position. Optional — absent on clips with a single constant speed.
-  speedCurve: z.object({
-    points: z.array(z.object({
-      id: z.string(),
-      position: z.number().min(0).max(1),
-      speed: z.number().min(0.01).max(4),
-    })),
-    easing: z.enum(['linear', 'smooth', 'hold']),
-  }).optional(),
+  // The record itself is `SpeedCurveSchema` above: one definition, imported by
+  // the projector, the timeline operations and the curve editor alike.
+  speedCurve: SpeedCurveSchema.optional(),
   // Reverse playback (P1). When true, the clip plays from end to start.
   reversed: z.boolean().optional(),
   // Freeze frame (P1). When set, the clip holds on this timestamp (ms from
@@ -306,22 +455,12 @@ const MediaLayerPayloadSchema = z.object({
     x: z.number().min(0).max(1),
     y: z.number().min(0).max(1),
   }).optional(),
-  // Green-screen (chroma key) capture metadata — the backdrop image chosen
-  // in GreenScreenSheet plus the keying recipe, preserved from capture
-  // (CreatorInitialMedia.greenScreen) so the composite can be re-rendered
-  // by any engine that supports it. `backgroundUri` is a media-bearing
-  // field: mediaReferenceWalker emits it with role 'green-screen-background'
-  // so it uploads + binds a receipt like every other layer media path.
-  greenScreen: z.object({
-    backgroundUri: z.string(),
-    keyColor: z.string(),
-    tolerance: z.number().min(0).max(1),
-    feather: z.number().min(0),
-    // Spill suppression 0–1 (dominant-channel clamp). Optional — documents
-    // authored before the field existed resolve DEFAULT_DESPILL in
-    // chromaKey.ts, so the field round-trips without a migration.
-    despill: z.number().min(0).max(1).optional(),
-  }).optional(),
+  // Green-screen (chroma key) capture metadata — the backdrop chosen in the green-screen sheet plus the
+  // keying recipe, carried from capture through `CreatorInitialMedia.greenScreen` (owned by
+  // `composition/entryMedia.ts`) so the composite re-renders identically in any engine that supports it.
+  // `backgroundUri` is a media-bearing field: mediaReferenceWalker emits it with role
+  // 'green-screen-background' so it uploads + binds a receipt like every other layer media path.
+  greenScreen: GreenScreenRecipeSchema.optional(),
   /** Durable upload evidence for the green-screen background image. */
   greenScreenBackgroundFinalizationId: z.string().optional(),
   greenScreenBackgroundMediaAssetId: z.string().optional(),
@@ -360,7 +499,7 @@ const ProductLayerPayloadSchema = z.object({
   snapshotMediaFinalizationId: z.string().optional(),
   snapshotMediaAssetId: z.string().optional(),
   snapshotPriceGbp: z.number().optional(),
-  availability: z.enum(['active', 'sold', 'deleted']).default('active'),
+  availability: z.enum(CREATOR_PRODUCT_AVAILABILITIES).default('active'),
   hotspotLabel: z.string().optional(),
 });
 
@@ -451,7 +590,7 @@ const HashtagLayerPayloadSchema = z.object({
 // Time sticker — current timestamp, live-updating (Instagram/Snapchat parity)
 const TimeLayerPayloadSchema = z.object({
   displayTime: z.string().default(() => new Date().toISOString()),
-  format: z.enum(['time', 'date', 'datetime']).default('time'),
+  format: z.enum(CREATOR_TIME_FORMATS).default('time'),
   // The clock string the author saw when the sticker was placed. Stored so all
   // three renderers draw the same words regardless of the host locale that
   // happens to run them; documents without it fall back to formatting
@@ -472,7 +611,7 @@ const WeatherLayerPayloadSchema = z.object({
 });
 
 const DecorativeLayerPayloadSchema = z.object({
-  shape: z.enum(['circle', 'square', 'line', 'arrow', 'star', 'heart', 'triangle', 'hexagon']),
+  shape: z.enum(CREATOR_DECORATIVE_SHAPES),
   color: z.string().default('#ffffff'),
   fillColor: z.string().optional(),
   /** Ionicons glyph name when the sticker is icon-based (arrows, symbols,
@@ -489,8 +628,7 @@ const DrawStrokeSchema = z.object({
   color: z.string().default('#ffffff'),
   width: z.number().min(0.05).max(10000).default(4),
   opacity: z.number().min(0).max(1).optional(),
-  tool: z.enum(['pen', 'marker', 'highlighter', 'neon', 'glow', 'chalk', 'eraser', 'emoji',
-    'wiggle', 'electricity', 'glitter', 'water', 'pixelate']).default('pen'),
+  tool: z.enum(CREATOR_DRAW_TOOL_IDS).default('pen'),
   // Emoji brush config — present only when tool === 'emoji'.
   emoji: z.string().optional(),
   // These are authored units, not the physical slider range. Transformed
@@ -576,16 +714,19 @@ const MusicLayerPayloadSchema = z.object({
 
 const BaseLayerSchema = z.object({
   id: z.string().min(1),
-  x: z.number().min(-0.5).max(1.5).default(0.5),
-  y: z.number().min(-0.5).max(1.5).default(0.5),
-  width: z.number().min(0.05).max(2).default(0.4),
-  height: z.number().min(0.05).max(2).default(0.4),
-  scale: z.number().min(0.2).max(5).default(1),
-  rotation: z.number().min(-360).max(360).default(0),
+  // Geometry bounds come from the shared composition vocabulary — the same
+  // table the web port's BaseLayerSchema and the editor's clampLayerPatch
+  // read, so the write contract cannot drift between surfaces.
+  x: z.number().min(CREATOR_LAYER_GEOMETRY_LIMITS.x.min).max(CREATOR_LAYER_GEOMETRY_LIMITS.x.max).default(0.5),
+  y: z.number().min(CREATOR_LAYER_GEOMETRY_LIMITS.y.min).max(CREATOR_LAYER_GEOMETRY_LIMITS.y.max).default(0.5),
+  width: z.number().min(CREATOR_LAYER_GEOMETRY_LIMITS.width.min).max(CREATOR_LAYER_GEOMETRY_LIMITS.width.max).default(0.4),
+  height: z.number().min(CREATOR_LAYER_GEOMETRY_LIMITS.height.min).max(CREATOR_LAYER_GEOMETRY_LIMITS.height.max).default(0.4),
+  scale: z.number().min(CREATOR_LAYER_GEOMETRY_LIMITS.scale.min).max(CREATOR_LAYER_GEOMETRY_LIMITS.scale.max).default(1),
+  rotation: z.number().min(CREATOR_LAYER_GEOMETRY_LIMITS.rotation.min).max(CREATOR_LAYER_GEOMETRY_LIMITS.rotation.max).default(0),
   zIndex: z.number().int().default(0),
   locked: z.boolean().default(false),
   hidden: z.boolean().default(false),
-  opacity: z.number().min(0).max(1).default(1),
+  opacity: z.number().min(CREATOR_LAYER_GEOMETRY_LIMITS.opacity.min).max(CREATOR_LAYER_GEOMETRY_LIMITS.opacity.max).default(1),
   // Per §8.3: auto-layout NEVER silently moves a manually positioned
   // object after the creator has edited. This flag is set to true when
   // the user manually drags, scales, or rotates a layer. Auto-layout
@@ -609,17 +750,7 @@ const BaseLayerSchema = z.object({
   // Per-layer animation keyframes (Phase 9). When present, the composer
   // interpolates the keyed properties between keyframes over the layer's
   // timeline. Optional — absent on layers without keyframe animation.
-  keyframes: z.array(z.object({
-    id: z.string(),
-    layerId: z.string(),
-    // `position` is the legacy X-axis track; `positionX`/`positionY` are the
-    // split-axis tracks the renderer/evaluator already apply (positionX wins
-    // over position for X). Both must persist or authored tracks are stripped.
-    property: z.enum(['position', 'positionX', 'positionY', 'scale', 'rotation', 'opacity']),
-    timeMs: z.number().min(0),
-    value: z.number(),
-    easing: z.enum(['linear', 'ease-in', 'ease-out', 'ease-in-out', 'spring']),
-  })).optional(),
+  keyframes: z.array(KeyframeSchema).optional(),
   // Object pin — binds this layer to a normalized anchor point on another
   // (typically media) layer so it follows that point as the target layer
   // moves/scales/rotates over time via keyframes. Optional — absent on
@@ -698,3 +829,14 @@ export type LayerType = CreatorLayer['type'];
 // Convenience type for the adjustment layer payload and the layer itself.
 export type AdjustmentLayerPayload = z.infer<typeof AdjustmentLayerPayloadSchema>;
 export type AdjustmentLayer = Extract<CreatorLayer, { type: 'adjustment' }>;
+
+// ── Named single-type layer aliases ──────────────────────────────────
+// Derived from the union so a picker, a canvas renderer, an export adapter and a
+// migration all narrow the same record the schema validates. Before this block,
+// `textAppearance.ts` and `textLayerFit.ts` each carried their own
+// `Extract<CreatorLayer, { type: 'text' }>` and `replaceMediaLayer.ts` its own
+// media one — three private ideas of the same document object, and the text
+// layer was re-exported from a feature so the record layer could name it.
+export type TextLayerPayload = z.infer<typeof TextLayerPayloadSchema>;
+export type TextLayer = Extract<CreatorLayer, { type: 'text' }>;
+export type MediaLayer = Extract<CreatorLayer, { type: 'media' }>;

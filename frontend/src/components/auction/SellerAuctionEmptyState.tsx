@@ -91,7 +91,7 @@ export function SellerAuctionEmptyState({
           accessibilityLabel={cfg.cta}
         >
           <Text style={styles.inlineCtaText}>{cfg.cta}</Text>
-          <AppIcon name="add" size={IconSize.sm} color="brand" style={styles.inlineCtaIcon} />
+          <AppIcon name="add" size={IconSize.sm} color="brand" style={styles.inlineCtaIcon} decorative />
         </AnimatedPressable>
       )}
     </View>

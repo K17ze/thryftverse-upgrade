@@ -17,7 +17,7 @@ import { TypographyV2, MAX_FONT_SCALE } from '../../theme/typography.v2';
 import { haptics } from '../../utils/haptics';
 import { AnimatedPressable } from '../AnimatedPressable';
 import { CachedImage } from '../CachedImage';
-import { withAlpha } from '../poster/shared/colorUtils';
+import { withAlpha } from '../../utils/color';
 
 export interface CoOwnMarketHighlight {
   id: string;

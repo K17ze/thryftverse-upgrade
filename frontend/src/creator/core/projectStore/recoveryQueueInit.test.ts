@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 
-vi.mock('react-native', () => ({ Platform: { OS: 'android' } }));
+vi.mock('react-native', () => ({ Platform: { OS: 'android' }, I18nManager: { isRTL: false, forceRTL: () => {} } }));
 vi.mock('expo-file-system/legacy', () => ({}));
 
 describe('recovery queue initialization', () => {

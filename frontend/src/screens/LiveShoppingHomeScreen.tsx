@@ -63,7 +63,7 @@ import {
   remindBroadcastSession,
   unremindBroadcastSession,
   persistLocalReminder,
-  LiveRemindersUnavailableError } from '../components/live/liveBroadcastApi';
+  LiveRemindersUnavailableError } from '../services/liveBroadcastApi';
 import { useAppTranslation } from '../i18n/useAppTranslation';
 import { ListPrefetch } from '../constants/listPrefetch';
 
@@ -483,6 +483,29 @@ export default function LiveShoppingHomeScreen() {
     return rows;
   }, [showRefreshError, categories.length, upcomingSessions, endedSessions]);
 
+  // Rail cells are stable callbacks so the horizontal FlashLists keep their
+  // recycled cells across directory re-renders (LIST_RENDERING_POLICY.md §3.1).
+  const renderLiveSession: ListRenderItem<LiveSession> = useCallback(
+    ({ item: session }) => (
+      <LiveSessionCard
+        session={session}
+        formatBid={formatBid}
+        onPress={() => openSession(session.id)}
+      />
+    ),
+    [formatBid, openSession],
+  );
+
+  const renderReplaySession: ListRenderItem<LiveSession> = useCallback(
+    ({ item: session }) => (
+      <ReplaySessionCard
+        session={session}
+        onPress={() => openReplay(session.id)}
+      />
+    ),
+    [openReplay],
+  );
+
   const renderDirectoryRow: ListRenderItem<LiveDirectoryRow> = useCallback(
     ({ item }) => {
       switch (item.kind) {
@@ -528,13 +551,7 @@ export default function LiveShoppingHomeScreen() {
                     horizontal
                     data={liveSessions}
                     keyExtractor={(session) => session.id}
-                    renderItem={({ item: session }) => (
-                      <LiveSessionCard
-                        session={session}
-                        formatBid={formatBid}
-                        onPress={() => openSession(session.id)}
-                      />
-                    )}
+                    renderItem={renderLiveSession}
                     contentContainerStyle={styles.railContent}
                     showsHorizontalScrollIndicator={false}
                     decelerationRate="fast"
@@ -581,12 +598,7 @@ export default function LiveShoppingHomeScreen() {
               horizontal
               data={endedSessions}
               keyExtractor={(session) => session.id}
-              renderItem={({ item: session }) => (
-                <ReplaySessionCard
-                  session={session}
-                  onPress={() => openReplay(session.id)}
-                />
-              )}
+              renderItem={renderReplaySession}
               contentContainerStyle={styles.railContent}
               showsHorizontalScrollIndicator={false}
               decelerationRate="fast"
@@ -601,17 +613,16 @@ export default function LiveShoppingHomeScreen() {
       categories,
       colors.border,
       endedSessions,
-      formatBid,
       formatScheduled,
       handleCategoryPress,
       handleRetry,
       handleToggleReminder,
       liveSessions,
-      openReplay,
-      openSession,
       remindAvailable,
       remindErrors,
       remindPendingIds,
+      renderLiveSession,
+      renderReplaySession,
       selectedCategory,
       styles,
       t,

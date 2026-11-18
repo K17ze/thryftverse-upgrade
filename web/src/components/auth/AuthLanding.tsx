@@ -231,7 +231,7 @@ function AuthLandingInner() {
         </>
       ) : (
         <p className="mt-6 text-caption text-text-muted">
-          Google and Apple sign-in aren&rsquo;t set up on this deployment —
+          Google and Apple sign-in aren&rsquo;t available —
           continue with email, a sign-in link, or a passkey.
         </p>
       )}

@@ -5,6 +5,7 @@ import { useToast } from '../../context/ToastContext';
 // Side-effect import: initializes i18next for namespaced copy in the toast.
 import '../../i18n/i18n';
 import { useAppTranslation } from '../../i18n/useAppTranslation';
+import { browseFilterSignature, savedSearchFilterSignature, savedSearchQueryKey } from '../../utils/savedSearchIdentity';
 
 interface UseBrowseSavedSearchOptions {
   searchQuery?: string;
@@ -33,28 +34,20 @@ export function useBrowseSavedSearch({
   const saveSearchLabel = searchQuery || title;
   const savedCategory = categoryId !== 'search' && categoryId !== 'all' ? categoryId : undefined;
   // Truthful saved-state: the pill only reports "Saved" when a stored search
-  // matches the FULL live selection — query + every filter dimension +
-  // sort + category. Comparing a subset would tell the user a search is
-  // saved while silently dropping their price bounds or sort choice.
+  // matches the FULL live selection — the same query+filters identity the
+  // store dedupes on and the server matcher keys on. Comparing a subset
+  // would tell the user a search is saved while silently dropping their
+  // price bounds, sort choice, or category.
+  const liveFilterSignature = browseFilterSignature({ ...browseFilters, category: savedCategory ?? null });
+  const liveQueryKey = savedSearchQueryKey(saveSearchLabel);
   const isCurrentSaved = savedSearches.some(
-    (s) => s.query === saveSearchLabel &&
-    s.filters.brands.join(',') === browseFilters.brands.join(',') &&
-    s.filters.sizes.join(',') === browseFilters.sizes.join(',') &&
-    s.filters.condition === browseFilters.condition &&
-    s.filters.sort === browseFilters.sort &&
-    (s.filters.minPrice ?? null) === browseFilters.priceMin &&
-    (s.filters.maxPrice ?? null) === browseFilters.priceMax &&
-    (s.filters.category ?? undefined) === savedCategory &&
-    // The offers/rating facets count too — the replay (SavedSearchesScreen)
-    // and the server alert matcher both honour them, so a stored search
-    // carrying either constraint is not "saved" once it is cleared here.
-    Boolean(s.filters.openToOffers) === Boolean(browseFilters.openToOffers) &&
-    (s.filters.minSellerRating ?? null) === (browseFilters.minSellerRating ?? null)
+    (s) => s.syncStatus === 'confirmed' && savedSearchQueryKey(s.query) === liveQueryKey &&
+    savedSearchFilterSignature(s.filters) === liveFilterSignature
   );
 
-  const handleSaveSearch = useCallback(() => {
+  const handleSaveSearch = useCallback(async function saveSearch() {
     if (!saveSearchLabel || saveSearchLabel === 'Browse All') return;
-    addSavedSearch({
+    const result = await addSavedSearch({
       query: saveSearchLabel,
       filters: {
         brands: browseFilters.brands,
@@ -70,7 +63,14 @@ export function useBrowseSavedSearch({
         minSellerRating: browseFilters.minSellerRating ?? undefined,
         category: savedCategory },
       alertsEnabled: true });
-    show(t('filterBar.savedToast'), 'success');
+    if (result.status === 'confirmed') show(t('filterBar.savedToast'), 'success');
+    else if (result.status === 'queued') show(t('filterBar.queuedToast', { defaultValue: 'Saved on this device. Sync is pending.' }), 'info');
+    else if (result.status === 'unknown') show(t('filterBar.unknownToast', { defaultValue: 'Could not confirm the save. Check your saved searches, then retry if it is missing.' }), 'info', {
+      action: { label: t('filterBar.retryToast', { defaultValue: 'Retry' }), onPress: () => { void saveSearch(); } },
+    });
+    else show(t('filterBar.failedToast', { defaultValue: 'Saved on this device, but could not sync.' }), 'error', {
+      action: { label: t('filterBar.retryToast', { defaultValue: 'Retry' }), onPress: () => { void saveSearch(); } },
+    });
   }, [saveSearchLabel, browseFilters, savedCategory, addSavedSearch, show, t]);
 
   return { saveSearchLabel, isCurrentSaved, handleSaveSearch };

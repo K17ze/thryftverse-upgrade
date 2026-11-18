@@ -1,7 +1,7 @@
 import React from 'react';
 import { View, Text, StyleSheet } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
-import { LetterSpacing, Radius, Space, Stroke, Typography } from '../../theme/designTokens';
+import { Control, LetterSpacing, Radius, Space, Stroke, Typography } from '../../theme/designTokens';
 import { TypographyV2 } from '../../theme/typography.v2';
 import { CachedImage } from '../CachedImage';
 import { AnimatedPressable } from '../AnimatedPressable';
@@ -109,8 +109,7 @@ const styles = StyleSheet.create({
     paddingVertical: Space.smPlus,
     borderRadius: Radius.md,
     borderWidth: StyleSheet.hairlineWidth,
-    borderLeftWidth: Stroke.emphasis,
-    maxHeight: 76 },
+    borderLeftWidth: Stroke.emphasis },
   body: {
     flex: 1,
     flexDirection: 'row',
@@ -146,6 +145,11 @@ const styles = StyleSheet.create({
   actionBtn: {
     paddingHorizontal: Space.smMd,
     paddingVertical: Space.sm,
+    // The action is a commit button (Bid again / Pay now / View), not a dense
+    // chip, so it names the reference button box (Control.row = 48, eBay
+    // ui_ebaybutton_height) rather than borrowing the 44 floor. It also
+    // balances the 48pt thumbnail and grows with large text.
+    minHeight: Control.row,
     borderRadius: Radius.full,
     justifyContent: 'center',
     alignItems: 'center' },

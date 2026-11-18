@@ -41,7 +41,14 @@ import {
 import type { OnDeviceVideoSaveCause } from '../../export/videoExportAdapter';
 import type { VideoExportUnsupportedReason } from '../../../../modules/thryft-video-export/src';
 import type { CreatorDocument, CreatorPage } from '../../core/projectStore/composition';
+import type { ExportQuality } from '../../export/ExportQualityPicker';
 import { useToast } from '../../../context/ToastContext';
+import { useAppTranslation } from '../../../i18n/useAppTranslation';
+
+/** The translator shape this module's copy functions accept — the same
+ *  `t` `useAppTranslation('creator')` returns. Declared structurally so the
+ *  exported copy helpers stay callable outside React (tests pass a stub). */
+export type VideoSaveTranslate = ReturnType<typeof useAppTranslation>['t'];
 
 /** The haptics a save actually uses. Declared as the shape needed rather than
  *  the whole haptic API, as `useConversationCommerce` and the support hooks
@@ -83,12 +90,13 @@ export interface LookVideoSaveResult {
  */
 export function videoSaveFailureCopy(
   error: VideoSaveError,
+  t: VideoSaveTranslate,
 ): { message: string; tone: 'info' | 'error' } {
   if (error.type === 'cancelled') {
-    return { message: 'Video save stopped', tone: 'info' };
+    return { message: t('look.videoSave.cancelled', { defaultValue: 'Video save stopped' }), tone: 'info' };
   }
   if (error.type === 'not_supported') {
-    return { message: compositionRefusalCopy(error.cause), tone: 'info' };
+    return { message: compositionRefusalCopy(error.cause, t), tone: 'info' };
   }
   if (error.type === 'not_exportable') {
     // The exportability gate's own vocabulary — the composition itself is
@@ -96,49 +104,49 @@ export function videoSaveFailureCopy(
     return { message: exportabilityBlockCopy(error.block), tone: 'info' };
   }
   if (error.type === 'unsupported') {
-    return { message: deviceRefusalCopy(error.reason), tone: 'info' };
+    return { message: deviceRefusalCopy(error.reason, t), tone: 'info' };
   }
-  return { message: 'Could not save this video', tone: 'error' };
+  return { message: t('look.videoSave.failed', { defaultValue: 'Could not save this video' }), tone: 'error' };
 }
 
-function compositionRefusalCopy(cause: OnDeviceVideoSaveCause): string {
+function compositionRefusalCopy(cause: OnDeviceVideoSaveCause, t: VideoSaveTranslate): string {
   switch (cause) {
     case 'audio_edit_unsupported':
-      return 'Audio fades and volume edits need the full render — publish this Look to get the video with them.';
+      return t('look.videoSave.causeAudioEdit', { defaultValue: 'Audio fades and volume edits need the full render — publish this Look to get the video with them.' });
     case 'video_edit_unsupported':
-      return 'Filters and effects need the full render — publish this Look to get the video with them.';
+      return t('look.videoSave.causeVideoEdit', { defaultValue: 'Filters and effects need the full render — publish this Look to get the video with them.' });
     case 'media_source_remote':
-      return 'This clip is not stored on this device yet, so it cannot be saved from here.';
+      return t('look.videoSave.causeMediaRemote', { defaultValue: 'This clip is not stored on this device yet, so it cannot be saved from here.' });
     case 'overlay_animated':
-      return 'Animated layers need the full render — publish this Look to get the video with them.';
+      return t('look.videoSave.causeOverlayAnimated', { defaultValue: 'Animated layers need the full render — publish this Look to get the video with them.' });
     case 'gif_overlay':
     case 'overlay_unsupported':
     case 'overlay_render_failed':
-      return 'This frame has layers the on-device save cannot burn in — publishing renders them.';
+      return t('look.videoSave.causeOverlayUnsupported', { defaultValue: 'This frame has layers the on-device save cannot burn in — publishing renders them.' });
     case 'media_masked':
-      return 'A masked clip cannot be saved as video from here.';
+      return t('look.videoSave.causeMediaMasked', { defaultValue: 'A masked clip cannot be saved as video from here.' });
     case 'background_not_supported':
-      return 'This background is not supported for a video save.';
+      return t('look.videoSave.causeBackground', { defaultValue: 'This background is not supported for a video save.' });
     case 'multi_page':
     case 'media_layer_count':
     case 'media_not_video':
     case 'no_page':
-      return 'This frame is not a single video clip.';
+      return t('look.videoSave.causeNotSingleClip', { defaultValue: 'This frame is not a single video clip.' });
   }
 }
 
-function deviceRefusalCopy(reason: VideoExportUnsupportedReason | undefined): string {
+function deviceRefusalCopy(reason: VideoExportUnsupportedReason | undefined, t: VideoSaveTranslate): string {
   switch (reason) {
     case 'codec_unavailable':
-      return 'This device has no decoder for that video format.';
+      return t('look.videoSave.deviceCodec', { defaultValue: 'This device has no decoder for that video format.' });
     case 'decoder_resolution_unavailable':
-      return 'This device cannot decode a clip at that size.';
+      return t('look.videoSave.deviceDecoderResolution', { defaultValue: 'This device cannot decode a clip at that size.' });
     case 'encoder_unavailable':
-      return 'This device has no encoder for that video format.';
+      return t('look.videoSave.deviceEncoder', { defaultValue: 'This device has no encoder for that video format.' });
     default:
       // No reason means the on-device pipeline is not linked in this build.
       // The composed video still exists — publishing renders it server-side.
-      return 'Video saving is not available in this build yet.';
+      return t('look.videoSave.deviceUnavailable', { defaultValue: 'Video saving is not available in this build yet.' });
   }
 }
 
@@ -149,10 +157,13 @@ export function useLookVideoSave({
   show,
   onSettled,
   pausePlayback,
+  quality = 'feed',
 }: {
   document: CreatorDocument;
   page: CreatorPage | undefined;
   haptic: VideoSaveHaptics;
+  /** Export tier (G7) — 'feed' default keeps prior callers unchanged. */
+  quality?: ExportQuality;
   show: ReturnType<typeof useToast>['show'];
   /** Called once when a save reaches its end — saved, refused, stopped or
    *  failed. The surface that hosts the progress uses it to get out of the
@@ -168,6 +179,7 @@ export function useLookVideoSave({
    */
   pausePlayback?: () => void;
 }): LookVideoSaveResult {
+  const { t } = useAppTranslation('creator');
   const [state, setState] = useState<VideoSaveState>({ status: 'idle', progress: 0 });
 
   const canSaveVideo = page
@@ -184,11 +196,13 @@ export function useLookVideoSave({
   const preparedRef = useRef<{
     document: CreatorDocument;
     pageId: string;
+    quality: ExportQuality;
     result: PrepareVideoSaveResult;
   } | null>(null);
   const preparingRef = useRef<{
     document: CreatorDocument;
     pageId: string;
+    quality: ExportQuality;
     promise: Promise<PrepareVideoSaveResult>;
   } | null>(null);
 
@@ -210,14 +224,15 @@ export function useLookVideoSave({
   const warmUp = useCallback(() => {
     if (!page || runningRef.current) return;
     if (!describeOnDeviceVideoSave(document, page.id).supported) return;
-    if (preparedRef.current?.document === document) return;
-    if (preparingRef.current?.document === document) return;
+    if (preparedRef.current?.document === document && preparedRef.current.quality === quality) return;
+    if (preparingRef.current?.document === document && preparingRef.current.quality === quality) return;
 
     const entry = {
       document,
       pageId: page.id,
+      quality,
       promise: prepareOnDeviceVideoSave(document, page.id, {
-        quality: 'feed',
+        quality,
         jobId: `look-save-${document.id}-${page.id}`,
       }),
     };
@@ -229,6 +244,7 @@ export function useLookVideoSave({
           preparedRef.current = {
             document: entry.document,
             pageId: entry.pageId,
+            quality: entry.quality,
             result,
           };
         }
@@ -239,7 +255,7 @@ export function useLookVideoSave({
         // surfaces whatever it says.
         if (preparingRef.current === entry) preparingRef.current = null;
       });
-  }, [document, page]);
+  }, [document, page, quality]);
 
   const start = useCallback(async () => {
     if (!page || runningRef.current) return;
@@ -267,7 +283,7 @@ export function useLookVideoSave({
       // was stuck on 'saving' with a dead Stop.
       const permission = await MediaLibrary.requestPermissionsAsync(true);
       if (!permission.granted) {
-        show('Allow photo access to save', 'info');
+        show(t('look.export.allowPhotoAccess'), 'info');
         return;
       }
 
@@ -275,10 +291,10 @@ export function useLookVideoSave({
       // the tap is then only the encode stage. Anything stale or absent
       // falls back to the composed prepare+start, so the save is honest
       // about what it rendered either way.
-      let warmed = preparedRef.current?.document === document && preparedRef.current.pageId === page.id
+      let warmed = preparedRef.current?.document === document && preparedRef.current.pageId === page.id && preparedRef.current.quality === quality
         ? preparedRef.current.result
         : null;
-      if (!warmed && preparingRef.current?.document === document && preparingRef.current.pageId === page.id) {
+      if (!warmed && preparingRef.current?.document === document && preparingRef.current.pageId === page.id && preparingRef.current.quality === quality) {
         warmed = await preparingRef.current.promise;
       }
       preparedRef.current = null;
@@ -296,7 +312,7 @@ export function useLookVideoSave({
         started = startPreparedVideoSave(warmed.prepared, { onProgress });
       } else {
         started = startOnDeviceVideoSave(document, page.id, {
-          quality: 'feed',
+          quality,
           jobId,
           onProgress,
         });
@@ -309,9 +325,9 @@ export function useLookVideoSave({
       const result = await started.promise;
       await MediaLibrary.saveToLibraryAsync(result.uri);
       haptic.medium();
-      show('Saved to camera roll', 'success');
+      show(t('look.export.savedToCameraRoll'), 'success');
     } catch (error) {
-      const copy = videoSaveFailureCopy(error as VideoSaveError);
+      const copy = videoSaveFailureCopy(error as VideoSaveError, t);
       if (copy.tone === 'error') {
         console.warn('[LookVideoSave] export failed', error);
       }
@@ -323,7 +339,7 @@ export function useLookVideoSave({
       // Every path that ends a save ends the surface that was showing it.
       onSettled?.();
     }
-  }, [document, page, haptic, show, onSettled, pausePlayback]);
+  }, [document, page, haptic, show, onSettled, pausePlayback, t, quality]);
 
   // Leaving the composer leaves the save with it. An encode that outlives the
   // screen would finish into a file no one asked for any more.

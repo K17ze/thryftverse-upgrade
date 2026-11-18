@@ -8,7 +8,8 @@
 
 import { useCallback } from 'react';
 import type { NativeStackNavigationProp, RootStackParamList } from '../../../navigation/types';
-import type { CreatorContextValue } from '../../studio/CreatorContext';
+import type { CreatorContextValue } from '../../core/session/CreatorContext';
+import { useAppTranslation } from '../../../i18n/useAppTranslation';
 import type { LookComposerStateResult } from './useLookComposerState';
 
 export function useLookBackGuard({
@@ -22,6 +23,7 @@ export function useLookBackGuard({
 }) {
   const { setConfirmSheet } = cs;
   const { isDirty, saveDraft } = creator;
+  const { t } = useAppTranslation('creator');
 
   // ── Truthful back — offers Save Draft / Discard / Keep Editing ──────
   const handleBack = useCallback(() => {
@@ -31,9 +33,11 @@ export function useLookBackGuard({
     }
     setConfirmSheet({
       visible: true,
-      title: 'Save draft?',
-      message: 'Your changes haven\'t been published yet.',
-      confirmLabel: 'Save draft',
+      title: t('composer.backGuard.title'),
+      // One sheet, one namespace: title and confirm already resolve under composer.backGuard,
+      // and composer.backGuard.message is the copy this sheet is meant to show.
+      message: t('composer.backGuard.message'),
+      confirmLabel: t('composer.backGuard.confirm'),
       variant: 'default',
       onConfirm: async () => {
         try {
@@ -42,14 +46,14 @@ export function useLookBackGuard({
         } catch {
           setConfirmSheet({
             visible: true,
-            title: 'Could not save draft',
-            message: 'Try again.',
-            confirmLabel: 'OK',
+            title: t('composer.backGuard.errorTitle'),
+            message: t('composer.backGuard.errorMessage'),
+            confirmLabel: t('common:buttons.ok'),
             variant: 'default',
             onConfirm: () => {} });
         }
       } });
-  }, [isDirty, navigation, saveDraft, setConfirmSheet]);
+  }, [isDirty, navigation, saveDraft, setConfirmSheet, t]);
 
   return { handleBack };
 }

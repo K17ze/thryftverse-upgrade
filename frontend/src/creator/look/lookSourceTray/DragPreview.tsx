@@ -4,10 +4,12 @@
  * from LookSourceTray.tsx.
  */
 import React from 'react';
-import { View, Text, Image, type StyleProp, type ViewStyle } from 'react-native';
+import { View, Text, type StyleProp, type ViewStyle } from 'react-native';
+import { CachedImage } from '../../../components/CachedImage';
 import { AppIcon } from '../../../components/common/AppIcon';
 import Reanimated, { type AnimatedStyle } from 'react-native-reanimated';
 import type { ThemeColors } from '../../../theme/ThemeContext';
+import { useFormattedPrice } from '../../../hooks/useFormattedPrice';
 import type { TrayItem } from './lookSourceTrayShared';
 import { styles } from './lookSourceTrayStyles';
 
@@ -15,14 +17,13 @@ interface DragPreviewProps {
   draggingItem: TrayItem | null;
   previewAnimStyle: StyleProp<AnimatedStyle<ViewStyle>>;
   colors: ThemeColors;
-  currencySymbol: string;
 }
 
 export function DragPreview({
   draggingItem,
   previewAnimStyle,
-  colors,
-  currencySymbol }: DragPreviewProps) {
+  colors }: DragPreviewProps) {
+  const { formatFromFiat } = useFormattedPrice();
   return (
     /* ── Floating drag preview — follows the finger during pan ── */
     <Reanimated.View
@@ -30,10 +31,10 @@ export function DragPreview({
       pointerEvents="none"
     >
       {draggingItem?.imageUrl ? (
-        <Image
-          source={{ uri: draggingItem.imageUrl }}
+        <CachedImage
+          uri={draggingItem.imageUrl}
           style={styles.previewImage}
-          resizeMode="cover"
+          contentFit="cover"
         />
       ) : (
         <View style={[styles.previewImage, { backgroundColor: colors.surfaceAlt }]}>
@@ -44,8 +45,8 @@ export function DragPreview({
         {draggingItem?.title ?? ''}
       </Text>
       {draggingItem?.priceGbp !== undefined && (
-        <Text style={[styles.previewPrice, { color: colors.brand }]}>
-          {currencySymbol}{draggingItem.priceGbp.toFixed(0)}
+        <Text style={[styles.previewPrice, { color: colors.brand }]} numberOfLines={1}>
+          {formatFromFiat(draggingItem.priceGbp, 'GBP')}
         </Text>
       )}
     </Reanimated.View>

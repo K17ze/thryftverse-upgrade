@@ -4,6 +4,7 @@ import { StatusIconChip } from '../common/StatusIconChip';
 import { useAppTheme } from '../../theme/ThemeContext';
 import { Space, Radius } from '../../theme/designTokens';
 import { TypographyV2 } from '../../theme/typography.v2';
+import { useAppTranslation } from '../../i18n/useAppTranslation';
 
 interface Props {
   etaWindow: string;
@@ -16,6 +17,7 @@ interface Props {
 // delivery promise. The stale tracking warning covers the overdue case.
 export function EtaBanner({ etaWindow, estimatedDeliveryLabel, serviceName }: Props) {
   const { colors } = useAppTheme();
+  const { t } = useAppTranslation('orders');
 
   const themed = useMemo(() => ({
     etaBanner: { backgroundColor: colors.brandSubtle, borderColor: colors.brandBorder },
@@ -29,9 +31,9 @@ export function EtaBanner({ etaWindow, estimatedDeliveryLabel, serviceName }: Pr
           wrap that declared disc geometry but never painted it. */}
       <StatusIconChip icon="car-outline" accentColor={colors.brand} size="sm" />
       <View style={styles.etaContent}>
-        <Text style={[styles.etaLabel, themed.etaLabel]}>ESTIMATED DELIVERY</Text>
+        <Text style={[styles.etaLabel, themed.etaLabel]}>{t('eta.label')}</Text>
         <Text style={[styles.etaValue, themed.etaValue]}>
-          {estimatedDeliveryLabel ? `By ${estimatedDeliveryLabel}` : etaWindow}
+          {estimatedDeliveryLabel ? t('eta.byDate', { date: estimatedDeliveryLabel }) : etaWindow}
         </Text>
         {serviceName ? (
           <Text style={[styles.etaService, themed.etaService]}>{serviceName}</Text>

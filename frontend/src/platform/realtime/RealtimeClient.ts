@@ -289,10 +289,27 @@ export class RealtimeClient {
   private async openSocket(): Promise<void> {
     this.setState(this.reconnectAttempt === 0 ? 'connecting' : 'reconnecting');
 
-    const token = await this.config.getAccessToken();
+    // A rejecting token read is treated like a missing token — it routes
+    // into the persistent retry below instead of killing the reconnect
+    // chain with an unhandled rejection.
+    let token: string | null;
+    try {
+      token = await this.config.getAccessToken();
+    } catch {
+      token = null;
+    }
+    // disconnect() may have landed while the token read was in flight —
+    // honour it instead of opening a socket the caller already tore down
+    // (logout/unmount must not leak a live connection).
+    if (this.isIntentionallyClosed) {
+      return;
+    }
     if (!token) {
-      // No auth token — can't connect. Will retry on next connect() call.
-      this.setState('disconnected');
+      // No auth token right now (e.g. the session is mid-refresh). Keep
+      // retrying on the normal backoff → floor cadence instead of parking
+      // in 'disconnected': the retry loop must not depend on an unrelated
+      // auth poll to notice the failure. disconnect() still stops it.
+      this.scheduleReconnect();
       return;
     }
 
@@ -329,6 +346,10 @@ export class RealtimeClient {
     this.ws = socket;
 
     socket.onopen = () => {
+      // A socket superseded by a newer openSocket (disconnect→connect while
+      // the token read was in flight) must stay inert — it is no longer the
+      // tracked connection and must not flip state or arm the heartbeat.
+      if (this.ws !== socket) return;
       this.reconnectAttempt = 0;
       this.clearConnectTimer();
       this.setState('connected');
@@ -338,6 +359,7 @@ export class RealtimeClient {
     };
 
     socket.onmessage = (event: WebSocketMessageEvent) => {
+      if (this.ws !== socket) return;
       this.resetHeartbeatTimer();
       this.handleMessage(event.data);
     };

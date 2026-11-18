@@ -186,6 +186,7 @@ interface CoOwnPortfolioProjectionHolding {
   marketValueGbp: number | null;
   costBasisGbp: number;
   unrealisedPnlGbp: number | null;
+  unpriced: boolean;
   /** Realised P&L for this holding — camelCase contract field.
    *  number | null: null means the backend does not know it (never 0). */
   realizedPnlGbp?: number | null;
@@ -206,6 +207,80 @@ interface CoOwnPortfolioProjectionResponse {
   holdings: CoOwnPortfolioProjectionHolding[];
   partial: boolean;
   error?: string;
+}
+
+function isFiniteMoney(value: unknown): value is number {
+  return typeof value === 'number' && Number.isFinite(value);
+}
+
+/** Validate the wire payload before it becomes money shown as a position.
+ * fetchJson's generic only describes the expected shape; it does not validate
+ * the server response at runtime. A malformed/null mark must never turn into a
+ * plausible portfolio value through arithmetic. */
+function assertCoOwnPortfolioProjection(value: unknown): asserts value is CoOwnPortfolioProjectionResponse {
+  if (!value || typeof value !== 'object' || Array.isArray(value)) {
+    throw new TypeError('Portfolio projection returned an invalid response');
+  }
+  const response = value as Record<string, unknown>;
+  if (response.ok !== true || typeof response.partial !== 'boolean' || !Array.isArray(response.holdings)) {
+    throw new TypeError('Portfolio projection returned an invalid response');
+  }
+
+  for (const entry of response.holdings) {
+    if (!entry || typeof entry !== 'object' || Array.isArray(entry)) {
+      throw new TypeError('Portfolio projection returned an invalid holding');
+    }
+    const holding = entry as Record<string, unknown>;
+    const nullableMoney = ['unitPriceGbp', 'marketValueGbp', 'unrealisedPnlGbp', 'realizedPnlGbp', 'bestBidGbp', 'bestAskGbp'];
+    if (typeof holding.assetId !== 'string' || !holding.assetId || typeof holding.title !== 'string'
+      || !(holding.imageUrl === null || typeof holding.imageUrl === 'string')
+      || !['last_trade', 'reference', 'offering', 'none'].includes(String(holding.markBasis))
+      || typeof holding.marketStatus !== 'string' || typeof holding.offeringStatus !== 'string'
+      || typeof holding.partialLiquidity !== 'boolean') {
+      throw new TypeError('Portfolio projection returned an invalid holding');
+    }
+    if (holding.unpriced !== (holding.markBasis === 'none')) {
+      throw new TypeError('Portfolio projection returned inconsistent unpriced state');
+    }
+    for (const key of ['totalUnits', 'sellableUnits', 'costBasisGbp', 'bidDepthUnits', 'askDepthUnits']) {
+      if (!isFiniteMoney(holding[key]) || (holding[key] as number) < 0) {
+        throw new TypeError(`Portfolio projection returned an invalid ${key}`);
+      }
+    }
+    for (const key of nullableMoney) {
+      const amount = holding[key];
+      if (key === 'realizedPnlGbp' && amount === undefined) continue;
+      if (!(amount === null || isFiniteMoney(amount))) {
+        throw new TypeError(`Portfolio projection returned an invalid ${key}`);
+      }
+    }
+    // Prices and marked values cannot be negative in the backend's money
+    // schema. P&L fields intentionally remain signed: a genuine loss is
+    // negative and must survive to the portfolio summary.
+    for (const key of ['unitPriceGbp', 'marketValueGbp', 'bestBidGbp', 'bestAskGbp']) {
+      const amount = holding[key];
+      if (amount !== null && (amount as number) < 0) {
+        throw new TypeError(`Portfolio projection returned an invalid ${key}`);
+      }
+    }
+    if (holding.markTimestamp !== null && typeof holding.markTimestamp !== 'string') {
+      throw new TypeError('Portfolio projection returned an invalid mark timestamp');
+    }
+    if (holding.markAgeSeconds !== null && (!isFiniteMoney(holding.markAgeSeconds) || holding.markAgeSeconds < 0)) {
+      throw new TypeError('Portfolio projection returned an invalid mark age');
+    }
+    if (holding.markBasis === 'none'
+      && (holding.unitPriceGbp !== null || holding.marketValueGbp !== null || holding.unrealisedPnlGbp !== null)) {
+      throw new TypeError('Unpriced portfolio holding contains a fabricated mark');
+    }
+    if (holding.markBasis !== 'none' && !isFiniteMoney(holding.unitPriceGbp)) {
+      throw new TypeError('Priced portfolio holding is missing its mark');
+    }
+    if (holding.markBasis !== 'none'
+      && (holding.marketValueGbp === null || holding.unrealisedPnlGbp === null)) {
+      throw new TypeError('Priced portfolio holding is missing marked value or P&L');
+    }
+  }
 }
 
 /** Maps the backend projection mark-basis onto the VM's mark source.
@@ -240,11 +315,8 @@ export async function fetchCoOwnPortfolioProjection(userId: string): Promise<CoO
   // is not sent in the URL — the backend resolves the caller from the token.
   void userId;
 
-  const payload = await fetchJson<CoOwnPortfolioProjectionResponse>('/co-own/portfolio');
-
-  if (!payload || !payload.ok || !Array.isArray(payload.holdings)) {
-    throw new Error('Portfolio projection returned an unexpected payload');
-  }
+  const payload: unknown = await fetchJson<unknown>('/co-own/portfolio');
+  assertCoOwnPortfolioProjection(payload);
 
   const positions: CoOwnPositionVM[] = [];
   for (const h of payload.holdings) {

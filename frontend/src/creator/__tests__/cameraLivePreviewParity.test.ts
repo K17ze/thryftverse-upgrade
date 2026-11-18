@@ -1,108 +1,113 @@
 /**
- * Camera live-preview ↔ editor parity.
+ * Camera lens ↔ document parity.
  *
- * Before this existed, the live viewfinder rendered a derived 4×5 affine
- * approximation of each lens while the editor baked the real recipe to a
- * LUT — the look picked at capture drifted from the look that landed in
- * the composer. The viewfinder now runs the same develop pipeline
- * (compileEffectStack → baked 3D LUT → DEVELOP_SKSL) as the editor,
- * thumbnails and export, so the only remaining parity question is the
- * recipe: does the lens registry compile the same node the editor
- * persists from capture metadata?
+ * A lens is a capture intent, and it is honoured in three places at once: the live
+ * viewfinder and the lens tiles bake a LUT from it, the review image grades with it, and
+ * `mediaBuilders` writes it into a saved document as an effect node. If those three resolve
+ * different looks, the user picks one look and gets another.
  *
- * Editor side (mediaBuilders.createMediaLayer /
- * useLookEntryTransition): `media.cameraEffect` — the CameraEffectId
- * verbatim — becomes `effects: [{type:'filter', id, amount:1}]`.
- * Live side (useCameraEffectProcessor / CameraLensPreview):
- * `cameraEffectNodes(effectId)` — the EFFECT_TO_FILTER map.
+ * Both sides of this test call the real code:
  *
- * These tests compare the compiled pipelines (pure — no rendering), so a
- * lens that ever maps to a different recipe fails here, not on-device.
+ *   live side      — `cameraEffectNodes(lens)` from the camera grammar, which is what
+ *                    `useCameraEffectProcessor` and `CameraLensPreview` compile
+ *   document side  — `payload.effects` produced by `createMediaLayer` with
+ *                    `preserveCaptureMeta`, i.e. the bytes a capture actually writes
+ *
+ * Before this wave the document side was written here by hand (`{ type:'filter', id: lens }`)
+ * while `mediaBuilders` wrote the lens id verbatim and the preview path went through a map.
+ * A test asserting that three spellings coincided is not the same as one bridge; now there is
+ * one, and this file checks that the two paths that consume it still compile identically.
+ *
+ * The last group covers the camera-only fallback: the 4×5 affine approximation a surface uses
+ * when it cannot build the LUT develop shader. It is derived from the same recipe, and that
+ * was the defect this wave fixed — the approximation was looked up in the poster filter
+ * strip's UI registry of ten names, so three of the camera's ten lenses (clarendon, moon,
+ * gingham) fell back to no change at all while their tiles showed the look. Measured before
+ * and after: identity → a real matrix for those three, and byte-equal to the contract's own
+ * derivation for the others (the old path re-interpolated a matrix already at full intensity,
+ * which drifted in the last few digits — for `noir` the two paths differed by 4e-17).
+ *
+ * One measurement this wave recorded and deliberately did not change: `vivid`'s derived
+ * approximation is the identity matrix on both paths. `FILTER_PRESET_MATRICES` can only carry
+ * affine colour ops, and vivid's look is `vibrance` plus a master curve, which the pipeline
+ * reports as a real grade (`isColorIdentity: false`) while the approximation cannot express.
+ * On a surface that cannot build the develop shader, vivid therefore shows no grade. That is a
+ * limitation of the derivation, not of the lens registry, and it is recorded as a finding.
  */
-import { describe, it, expect, vi } from 'vitest';
-
-// CAMERA_EFFECTS lives in a UI module whose import chain reaches Skia and
-// expo-haptics — neither exists under vitest. The registry itself is a
-// plain data table; these stand-ins satisfy the module bindings without
-// exercising a render path.
-vi.mock('@shopify/react-native-skia', () => ({
-  Canvas: 'SkiaCanvas',
-  Rect: 'SkiaRect',
-  Shader: 'SkiaShader',
-  ImageShader: 'SkiaImageShader',
-  Circle: 'SkiaCircle',
-  Line: 'SkiaLine',
-  FilterMode: { Linear: 'linear' },
-  TileMode: { Clamp: 'clamp' },
-  AlphaType: { Unpremul: 'unpremul' },
-  ColorType: { RGBA_8888: 'rgba8888' },
-  Skia: {
-    RuntimeEffect: { Make: () => null },
-    Data: { fromBytes: () => ({}) },
-    Image: { MakeImage: () => null },
-  },
-}));
-vi.mock('../../theme/ThemeContext', () => ({
-  useAppTheme: () => ({ colors: {}, isDark: false }),
-}));
-vi.mock('../../hooks/useHaptic', () => ({
-  useHaptic: () => ({ selection: vi.fn(), light: vi.fn(), medium: vi.fn() }),
-}));
-
-import { CAMERA_EFFECTS } from '../camera/CameraEffectBar';
-import type { CameraEffectId } from '../camera/CameraEffectBar';
-import { EFFECT_TO_FILTER, cameraEffectNodes } from '../camera/cameraEffectMap';
+import { describe, it, expect } from 'vitest';
+import {
+  CAMERA_EFFECT_IDS,
+  EFFECT_TO_FILTER,
+  cameraEffectNodes,
+  cameraFallbackMatrix,
+  type CameraEffectId,
+} from '../core/camera/cameraEffects';
+import { createMediaLayer } from '../core/projectStore/composition/mediaBuilders';
 import {
   bakeLut,
   compileEffectStack,
   NAMED_FILTER_RECIPES,
-  type EffectNodeLike,
 } from '../../../modules/thryft-media-export/src/colorPipeline';
+import {
+  FILTER_PRESET_MATRICES,
+  isIdentityMatrix,
+} from '../../../modules/thryft-media-export/src/filterMatrices';
 
-/** The effect stack the editor persists for a captured lens id — mirrors
- *  mediaBuilders.createMediaLayer (`effects: [{type:'filter', id:
- *  media.cameraEffect, amount:1}]`; 'none' writes no node at all). */
-function editorNodes(effectId: CameraEffectId): EffectNodeLike[] {
-  if (effectId === 'none') return [];
-  return [{ type: 'filter', id: effectId, amount: 1 }];
+const LENSES: CameraEffectId[] = [...CAMERA_EFFECT_IDS];
+const GRADED_LENSES = LENSES.filter((id) => id !== 'none');
+
+/**
+ * The effect stack a capture actually writes into a document, taken from the builder every
+ * entry path uses rather than from a description of it.
+ */
+function documentNodes(effectId: CameraEffectId) {
+  const layer = createMediaLayer(
+    { uri: 'file://captured-frame.jpg', kind: 'image', cameraEffect: effectId },
+    { preserveCaptureMeta: true },
+  );
+  return layer.payload.effects ?? [];
 }
 
-describe('live preview ↔ editor recipe parity', () => {
-  it('every CAMERA_EFFECTS id resolves a canonical recipe', () => {
-    for (const def of CAMERA_EFFECTS) {
+describe('lens ↔ document effect parity', () => {
+  it('every lens resolves a canonical recipe', () => {
+    for (const id of LENSES) {
       expect(
-        NAMED_FILTER_RECIPES[EFFECT_TO_FILTER[def.id]],
-        `no NAMED_FILTER_RECIPES entry for lens "${def.id}"`,
+        NAMED_FILTER_RECIPES[EFFECT_TO_FILTER[id]],
+        `no NAMED_FILTER_RECIPES entry for lens "${id}"`,
       ).toBeDefined();
     }
   });
 
-  it.each(CAMERA_EFFECTS.map((d) => d.id))(
-    'lens "%s" compiles the same stack the editor applies post-capture',
+  it.each(LENSES)(
+    'lens "%s" compiles the same stack the capture writes into a document',
     (id) => {
       const live = compileEffectStack(cameraEffectNodes(id));
-      const editor = compileEffectStack(editorNodes(id));
-      // Full CompiledEffects equality — colour ops, blur, sharpness,
-      // vignette, grain and the LUT cache key.
-      expect(live).toEqual(editor);
+      const document = compileEffectStack(documentNodes(id));
+      // Full CompiledEffects equality — colour ops, blur, sharpness, vignette, grain and the
+      // LUT cache key.
+      expect(live).toEqual(document);
       // And the bakes themselves are byte-identical.
-      expect(bakeLut(live.colorOps)).toEqual(bakeLut(editor.colorOps));
+      expect(bakeLut(live.colorOps)).toEqual(bakeLut(document.colorOps));
     },
   );
 
-  it.each(CAMERA_EFFECTS.map((d) => d.id))(
-    'lens "%s" keeps the EFFECT_TO_FILTER map identical to the persisted id',
+  it.each(LENSES)(
+    'lens "%s" writes the node the grammar resolves, not its own name',
     (id) => {
-      // The editor persists the CameraEffectId verbatim; the map may only
-      // rename 'none' → 'normal'. Any other divergence silently changes
-      // the look between viewfinder and composer.
-      if (id !== 'none') {
-        expect(EFFECT_TO_FILTER[id]).toBe(id);
+      // The document may not carry a lens id that the colour pipeline does not implement.
+      const nodes = documentNodes(id);
+      // The document's nodes are the grammar's nodes, field for field.
+      expect(nodes).toEqual(cameraEffectNodes(id));
+      for (const node of nodes) {
+        expect(node.type, `lens "${id}" wrote a ${node.type} node`).toBe('filter');
+        if (node.type !== 'filter') continue;
+        expect(EFFECT_TO_FILTER[id]).toBe(node.id);
+        expect(NAMED_FILTER_RECIPES[node.id], `no recipe for "${node.id}"`).toBeDefined();
       }
     },
   );
 
-  it.each(CAMERA_EFFECTS.filter((d) => d.id !== 'none').map((d) => d.id))(
+  it.each(GRADED_LENSES)(
     'lens "%s" produces a real (non-identity) grade',
     (id) => {
       const live = compileEffectStack(cameraEffectNodes(id));
@@ -112,14 +117,40 @@ describe('live preview ↔ editor recipe parity', () => {
           live.grain > 0 ||
           live.sharpness > 0 ||
           live.blurRadius > 0,
-        `lens "${id}" compiled to a no-op — the registry entry is a stub`,
+        `lens "${id}" compiled to a no-op — the lens entry is a stub`,
       ).toBe(true);
     },
   );
 
-  it('"none" is the identity on both surfaces', () => {
+  it('every lens has an entry in the contract approximation table', () => {
+    // The defect this wave fixed: the fallback matrix was looked up in the poster filter
+    // strip's UI registry (`resolveColorMatrix` → `FILTERS.find`), which names ten looks and
+    // none of the camera's three Instagram-port lenses. clarendon, moon and gingham — three of
+    // the camera's ten lenses — were not in it, so a surface that cannot build the develop
+    // shader showed them with no colour change at all while their tiles showed the look.
+    // Reading the table the contract derives from the recipes is what closes that gap.
+    for (const id of LENSES) {
+      const filterId = EFFECT_TO_FILTER[id];
+      expect(FILTER_PRESET_MATRICES[filterId], `"${filterId}" has no derived matrix`).toBeDefined();
+      expect(cameraFallbackMatrix(id)).toEqual(FILTER_PRESET_MATRICES[filterId]);
+    }
+  });
+
+  it('the three lenses the old lookup missed now resolve a real approximation', () => {
+    // Measured before the change: all three resolved to IDENTITY_MATRIX through the poster
+    // registry while their recipes carry adjust/curve/vignette nodes that the LUT path bakes.
+    for (const id of ['clarendon', 'moon', 'gingham'] as const) {
+      expect(isIdentityMatrix(cameraFallbackMatrix(id)), `lens "${id}" still falls back to no change`)
+        .toBe(false);
+    }
+  });
+
+  it('"none" is the identity everywhere, and writes no node', () => {
     const live = compileEffectStack(cameraEffectNodes('none'));
     expect(live.isColorIdentity).toBe(true);
     expect(live.lutKey).toBe('identity');
+    expect(documentNodes('none')).toEqual([]);
+    expect(cameraEffectNodes('none')).toEqual([]);
+    expect(isIdentityMatrix(cameraFallbackMatrix('none'))).toBe(true);
   });
 });

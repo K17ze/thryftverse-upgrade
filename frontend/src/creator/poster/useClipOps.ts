@@ -23,10 +23,11 @@ import { updateLayerInPage } from '../core/projectStore/composition';
 import type { useHaptic } from '../../hooks/useHaptic';
 import type { ToastType } from '../../context/ToastContext';
 import type { PlaybackState } from '../core/playback';
-import type { AssetPickerMode } from '../surfaces/CreatorAssetPicker';
-import type { PosterClip, TimelineOperation } from './timeline';
-import type { SpeedCurve } from './speedcurves/SpeedCurveTypes';
-import { averageSpeed } from './speedcurves/SpeedCurveTypes';
+import { useAppTranslation } from '../../i18n/useAppTranslation';
+import type { AssetPickerMode } from '../shared/assetPickerModes';
+import type { PosterBeatMarkers, PosterClip, TimelineOperation } from './timeline';
+import { averageSpeed } from '../../../modules/thryft-media-export/src/speedCurve';
+import type { SpeedCurve } from '../core/projectStore/composition';
 import {
   trimClipStart,
   trimClipEnd,
@@ -40,7 +41,9 @@ import {
   deleteClipPage,
   reflowOverlayTimeRanges,
   retimePageOverlays,
-} from './timeline/TimelineDocOps';
+} from '../core/projectStore/composition/timelineDocOps';
+import { nearestBeatSourceMs } from './timeline/trimSnap';
+import { planBeatAutoCuts } from './timeline/beatAutoCut';
 
 // ── Types ────────────────────────────────────────────────────────────
 
@@ -102,6 +105,15 @@ export interface UseClipOpsInput {
   setPickerMode: (mode: AssetPickerMode | null) => void;
   /** The currently selected layer (for speed curve editing). */
   selectedLayer: CreatorLayer | null;
+  /**
+   * Analyzed beat markers for one media source (GAP-EDT-07). A trim edge
+   * of a clip sharing that `sourceUri` joins the existing snap family
+   * (playhead → same-source neighbour → beat) within the same SNAP_MS
+   * radius before the commit. Absent/null = today's snap behaviour exactly.
+   */
+  beatMarkers?: PosterBeatMarkers | null;
+  /** Active inline text edits block clip deletion because it can change pages. */
+  editingTextLayerId?: string | null;
 }
 
 export interface UseClipOpsResult {
@@ -117,6 +129,8 @@ export interface UseClipOpsResult {
   handleSpeedCurveChange: (nextCurve: SpeedCurve) => void;
   /** Toggles `locked` on the media layer owning a clip (any page). */
   toggleClipLock: (clipId: string) => void;
+  /** Splits every eligible clip on the analyzed beat grid — one history entry. */
+  handleAutoCutBeats: () => void;
 }
 
 // ── Hook ─────────────────────────────────────────────────────────────
@@ -136,7 +150,10 @@ export function useClipOps({
   setEditingLayer,
   setPickerMode,
   selectedLayer,
+  beatMarkers,
+  editingTextLayerId = null,
 }: UseClipOpsInput): UseClipOpsResult {
+  const { t } = useAppTranslation('creator');
   const handleTrim = useCallback((op: TrimOp) => {
     const clip = timelineClips.find((c) => c.id === op.clipId);
     if (!clip) return;
@@ -189,6 +206,26 @@ export function useClipOps({
         sourceDeltaMs = nextClip.trimStartMs - clip.trimEndMs;
       }
     }
+    // Snap the edge's SOURCE position to the analyzed beat grid
+    // (GAP-EDT-07) — same SNAP_MS radius, same strict comparison, and the
+    // same same-source rule as the neighbour snap just above: markers are
+    // instants in the analyzed audio's own time, so only a clip carrying
+    // that audio may land on them. It runs last in the snap family: cut
+    // continuity (playhead / split-sibling seams) is the structural snap
+    // and outranks the musical one when both are in range.
+    if (
+      beatMarkers
+      && beatMarkers.sourceUri === clip.sourceUri
+      && beatMarkers.markersMs.length > 0
+    ) {
+      const edgeSourceBaseMs = op.edge === 'start' ? clip.trimStartMs : clip.trimEndMs;
+      const beatMs = nearestBeatSourceMs(
+        beatMarkers.markersMs, edgeSourceBaseMs + sourceDeltaMs, SNAP_MS,
+      );
+      if (beatMs != null) {
+        sourceDeltaMs = beatMs - edgeSourceBaseMs;
+      }
+    }
     // Route through the pure timeline operation so bounds are
     // validated (MIN_TRIM floor, no negative duration) and
     // durationMs is recomputed consistently.
@@ -223,9 +260,9 @@ export function useClipOps({
         ),
         updatedAt: new Date().toISOString(),
       },
-      'Trim clip',
+      t('composer.history.trimClip'),
     );
-  }, [timelineClips, document, clipPageIndices, playbackState.currentTimeMs, commitDocument]);
+  }, [timelineClips, document, clipPageIndices, playbackState.currentTimeMs, beatMarkers, commitDocument, t]);
 
   const handleSlip = useCallback((op: SlipOp) => {
     // Slip: shift the source window without changing the clip's
@@ -255,9 +292,9 @@ export function useClipOps({
         trimEndMs: slippedClip.trimEndMs,
       },
     });
-    commitDocument({ ...doc, updatedAt: new Date().toISOString() }, 'Slip clip');
+    commitDocument({ ...doc, updatedAt: new Date().toISOString() }, t('composer.history.slipClip'));
     haptic.light();
-  }, [timelineClips, document, clipPageIndices, commitDocument, haptic]);
+  }, [timelineClips, document, clipPageIndices, commitDocument, haptic, t]);
 
   const handleSpeed = useCallback((op: SpeedOp) => {
     const layer = document.pages
@@ -295,10 +332,10 @@ export function useClipOps({
         ),
         updatedAt: new Date().toISOString(),
       },
-      'Change speed',
+      t('composer.history.changeSpeed'),
     );
     haptic.light();
-  }, [document, timelineClips, clipPageIndices, commitDocument, haptic]);
+  }, [document, timelineClips, clipPageIndices, commitDocument, haptic, t]);
 
   const handleVolume = useCallback((op: VolumeOp) => {
     const layer = document.pages
@@ -318,11 +355,15 @@ export function useClipOps({
       type: 'media',
       payload: { ...layer.payload, volume: volumeClip.volume },
     });
-    commitDocument({ ...volDoc, updatedAt: new Date().toISOString() }, 'Change volume');
+    commitDocument({ ...volDoc, updatedAt: new Date().toISOString() }, t('composer.history.changeVolume'));
     haptic.light();
-  }, [document, timelineClips, clipPageIndices, commitDocument, haptic]);
+  }, [document, timelineClips, clipPageIndices, commitDocument, haptic, t]);
 
   const handleSplit = useCallback((op: SplitOp) => {
+    if (editingTextLayerId) {
+      show(t('poster.timeline.finishEditingTextSplit'), 'info');
+      return;
+    }
     // Split the clip under the playhead — CapCut grammar resolves
     // the target from the split position, not the selection. Fall
     // back to the selected clip when the playhead sits in a gap.
@@ -332,7 +373,7 @@ export function useClipOps({
     if (!clip) return;
     // Only video clips carry a source window that can split.
     if (clip.mediaType === 'image') {
-      show('Still images cannot be split', 'info');
+      show(t('poster.timeline.cannotSplitStill'), 'info');
       return;
     }
 
@@ -356,7 +397,7 @@ export function useClipOps({
     const maxSplit = clip.trimEndMs - MIN_SPLIT_EDGE_MS;
     if (splitPoint <= minSplit || splitPoint >= maxSplit) {
       haptic.error();
-      show("Can't split here", 'info');
+      show(t('poster.timeline.cannotSplitHere'), 'info');
       return;
     }
 
@@ -374,7 +415,7 @@ export function useClipOps({
     // insert is skipped but the trim already committed).
     if (document.pages.length >= 10) {
       haptic.error();
-      show('Clip limit reached — delete a clip before splitting', 'info');
+      show(t('poster.timeline.clipLimitSplit'), 'info');
       return;
     }
 
@@ -391,12 +432,12 @@ export function useClipOps({
     );
     if (!splitResult) {
       haptic.error();
-      show("Can't split here", 'info');
+      show(t('poster.timeline.cannotSplitHere'), 'info');
       return;
     }
     commitDocument(
       { ...splitResult.document, updatedAt: new Date().toISOString() },
-      'Split clip',
+      t('composer.history.splitClip'),
     );
 
     // Select the new second clip so the user can immediately edit
@@ -404,9 +445,13 @@ export function useClipOps({
     setSelectedClipId(splitResult.secondClipLayerId);
 
     haptic.medium();
-  }, [timelineClips, document, clipPageIndices, haptic, show, commitDocument, setSelectedClipId]);
+  }, [timelineClips, document, clipPageIndices, haptic, show, commitDocument, setSelectedClipId, t, editingTextLayerId]);
 
   const handleDuplicate = useCallback((op: DuplicateOp) => {
+    if (editingTextLayerId) {
+      show(t('poster.timeline.finishEditingTextDuplicate'), 'info');
+      return;
+    }
     if (!op.clipId) return;
     // One media layer per page — duplicating a clip means cloning
     // its owning PAGE (pure duplicateClipPage). Adding a second
@@ -417,20 +462,24 @@ export function useClipOps({
     if (dupClipIdx < 0 || owningPageIndex == null) return;
     if (document.pages.length >= 10) {
       haptic.error();
-      show('Clip limit reached — cannot duplicate', 'info');
+      show(t('poster.timeline.clipLimitDuplicate'), 'info');
       return;
     }
     const dupResult = duplicateClipPage(document, owningPageIndex, op.clipId);
     if (!dupResult) return;
     commitDocument(
       { ...reflowOverlayTimeRanges(document, dupResult.document), updatedAt: new Date().toISOString() },
-      'Duplicate clip',
+      t('composer.history.duplicateClip'),
     );
     setSelectedClipId(dupResult.duplicateClipLayerId);
     haptic.light();
-  }, [timelineClips, clipPageIndices, document, haptic, show, commitDocument, setSelectedClipId]);
+  }, [timelineClips, clipPageIndices, document, haptic, show, commitDocument, setSelectedClipId, t, editingTextLayerId]);
 
   const handleDelete = useCallback((op: DeleteOp) => {
+    if (editingTextLayerId) {
+      show(t('poster.timeline.finishEditingTextDelete'), 'info');
+      return;
+    }
     if (!op.clipId) return;
     const delClipIdx = timelineClips.findIndex((c) => c.id === op.clipId);
     const owningPageIndex = clipPageIndices[delClipIdx];
@@ -443,7 +492,7 @@ export function useClipOps({
     if (owningPage && layer?.type === 'media' && deletedDoc) {
       commitDocument(
         { ...reflowOverlayTimeRanges(document, deletedDoc), updatedAt: new Date().toISOString() },
-        'Delete clip',
+        t('composer.history.deleteClip'),
       );
       // Keep the active page index inside bounds after removal.
       if (activePageIndex >= deletedDoc.pages.length) {
@@ -453,7 +502,7 @@ export function useClipOps({
       removeLayer(op.clipId);
     }
     setSelectedClipId(null);
-  }, [timelineClips, clipPageIndices, document, commitDocument, activePageIndex, setActivePageIndex, removeLayer, setSelectedClipId]);
+  }, [timelineClips, clipPageIndices, document, commitDocument, activePageIndex, setActivePageIndex, removeLayer, setSelectedClipId, editingTextLayerId, show, t]);
 
   const handleReplace = useCallback((op: ReplaceOp) => {
     setEditingLayer(
@@ -495,9 +544,9 @@ export function useClipOps({
         ),
         updatedAt: new Date().toISOString(),
       },
-      'Edit speed curve',
+      t('composer.history.editSpeedCurve'),
     );
-  }, [selectedLayer, timelineClips, clipPageIndices, document, commitDocument]);
+  }, [selectedLayer, timelineClips, clipPageIndices, document, commitDocument, t]);
 
   // ── Clip lock toggle ────────────────────────────────────────────────
   // `toggleLayerLock` in the context only targets the active page; a
@@ -512,11 +561,45 @@ export function useClipOps({
       const layer = document.pages[pageIndex]?.layers.find((l) => l.id === clipId);
       if (!layer) return;
       const doc = updateLayerInPage(document, pageIndex, clipId, { locked: !layer.locked });
-      commitDocument({ ...doc, updatedAt: new Date().toISOString() }, layer.locked ? 'Unlock clip' : 'Lock clip');
+      commitDocument({ ...doc, updatedAt: new Date().toISOString() }, layer.locked ? t('composer.history.unlockClip') : t('composer.history.lockClip'));
       haptic.medium();
     },
-    [timelineClips, clipPageIndices, document, commitDocument, haptic],
+    [timelineClips, clipPageIndices, document, commitDocument, haptic, t],
   );
+
+  // ── Auto cut on beat (G4 residual) ─────────────────────────────────
+  // planBeatAutoCuts resolves every eligible split up front; applying
+  // them through splitPageClip in the plan's order (descending page,
+  // descending source point) keeps every target page/layer id stable,
+  // so the batch commits as ONE history entry — a single undo restores
+  // the pre-cut edit.
+  const handleAutoCutBeats = useCallback(() => {
+    if (editingTextLayerId) {
+      show(t('poster.timeline.finishEditingTextClipControls'), 'info');
+      return;
+    }
+    const plan = planBeatAutoCuts(document, beatMarkers);
+    if (plan.cuts.length === 0) {
+      show(t('composer.autoCutNone'), 'info');
+      return;
+    }
+    let next = document;
+    let applied = 0;
+    for (const cut of plan.cuts) {
+      const result = splitPageClip(next, cut.pageIndex, cut.layerId, cut.sourceMs);
+      if (!result) continue;
+      next = result.document;
+      applied += 1;
+    }
+    if (applied === 0) {
+      haptic.error();
+      show(t('composer.autoCutNone'), 'info');
+      return;
+    }
+    commitDocument({ ...next, updatedAt: new Date().toISOString() }, t('composer.history.autoCutBeats'));
+    haptic.medium();
+    show(t('composer.autoCutApplied', { count: applied }), 'success');
+  }, [document, beatMarkers, editingTextLayerId, commitDocument, haptic, show, t]);
 
   return {
     handleTrim,
@@ -529,5 +612,6 @@ export function useClipOps({
     handleReplace,
     handleSpeedCurveChange,
     toggleClipLock,
+    handleAutoCutBeats,
   };
 }

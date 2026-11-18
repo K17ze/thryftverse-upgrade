@@ -41,6 +41,7 @@ import {
   type OrderRole } from '../components/orders/orderCapabilities';
 import type { RootStackParamList } from '../navigation/types';
 import { useAppTranslation } from '../i18n/useAppTranslation';
+import { namespaceT } from '../i18n/i18n';
 import { IconSize } from '../theme/iconTokens';
 
 interface DateGroup {
@@ -70,7 +71,7 @@ function formatGroupLabel(date: Date): string {
   const sameYear = date.getFullYear() === now.getFullYear();
   const sameMonth = sameYear && date.getMonth() === now.getMonth();
 
-  if (sameMonth) return 'This month';
+  if (sameMonth) return namespaceT('orders')('list.groupThisMonth');
   if (sameYear) return date.toLocaleDateString(undefined, { month: 'long', year: 'numeric' });
   return String(date.getFullYear());
 }
@@ -238,7 +239,7 @@ export default function MyOrdersScreen() {
         setNextCursor(result.nextCursor);
         setLoadError(null);
       } catch (err: unknown) {
-        const message = err instanceof Error ? err.message : 'Orders could not be loaded';
+        const message = err instanceof Error ? err.message : namespaceT('orders')('list.loadErrorTitle');
         if (cursor) {
           setPaginationError(message);
         } else {
@@ -303,7 +304,7 @@ export default function MyOrdersScreen() {
       setNextCursor(result.nextCursor);
       setLoadError(null);
     } catch (err: unknown) {
-      const message = err instanceof Error ? err.message : 'Orders could not be refreshed';
+      const message = err instanceof Error ? err.message : namespaceT('orders')('list.refreshErrorTitle');
       setLoadError(message);
     } finally {
       setIsRefreshing(false);
@@ -358,7 +359,7 @@ export default function MyOrdersScreen() {
       return {
         id: order.id,
         listingId: order.listingId,
-        title: order.listingTitle || 'Ordered item',
+        title: order.listingTitle || namespaceT('orders')('list.orderedItem'),
         image: order.listingImageUrl || '',
         totalGbp: order.totalGbp,
         quantity: order.quantity,

@@ -11,6 +11,7 @@ import {
   type OrderAction,
   resolveCapabilities,
 } from './orderActionCapabilities';
+import { resolveExplanationId } from '../../../../../packages/domain/orderCapabilities';
 
 // ─── Needs-attention derivation ─────────────────────────────────────────────
 //
@@ -124,19 +125,34 @@ export interface OrderExperience {
   inspectionWindowOpen: boolean;
 }
 
+/**
+ * The web client's explanation strings, keyed by the semantic ids the domain
+ * emits — the same leaf names as the app's orders.explanation.* catalogue,
+ * with values matching en.json (the previous copy had drifted: "The seller"
+ * where the catalogue says "Seller"). The state → id decision lives in
+ * packages/domain/orderCapabilities so the two clients cannot diverge on
+ * which states explain themselves.
+ */
+const EXPLANATION_STRINGS: Record<string, string> = {
+  createdBuyer: 'Payment pending.',
+  createdSeller: 'Awaiting buyer payment.',
+  paidSeller: 'Buyer has paid. Dispatch your item.',
+  paidBuyer: 'Payment received. Seller is preparing your order.',
+  inTransit: 'Your parcel is on its way.',
+  outForDelivery: 'Your parcel is out for delivery today.',
+  deliveredBuyer: 'Your item has been delivered. Check it before confirming.',
+  deliveredSeller: 'Item delivered to buyer.',
+  completed: 'Order complete.',
+  cancelled: 'This order was cancelled.',
+  refunded: 'This order was refunded.',
+  refunding: 'Refund in progress.',
+  returned: 'This order was returned.',
+  deliveryFailed: 'Delivery was attempted but failed.',
+};
+
 export function getExplanation(key: string, role: OrderRole): string {
-  if (key === 'created') return role === 'buyer' ? 'Payment pending.' : 'Awaiting buyer payment.';
-  if (key === 'paid') return role === 'seller' ? 'Buyer has paid. Dispatch your item.' : 'Payment received. The seller is preparing your order.';
-  if (key === 'shipped' || key === 'in transit') return 'Your parcel is on its way.';
-  if (key === 'out for delivery') return 'Your parcel is out for delivery today.';
-  if (key === 'delivered') return role === 'buyer' ? 'Your item has been delivered. Check it before confirming.' : 'Item delivered to buyer.';
-  if (key === 'completed') return 'Order complete.';
-  if (key === 'cancelled') return 'This order was cancelled.';
-  if (key === 'refunded') return 'This order was refunded.';
-  if (key === 'refunding') return 'Refund in progress.';
-  if (key === 'returned') return 'This order was returned.';
-  if (key === 'delivery failed') return 'Delivery was attempted but failed.';
-  return '';
+  const id = resolveExplanationId(key, role);
+  return id == null ? '' : (EXPLANATION_STRINGS[id] ?? '');
 }
 
 /** The single canonical order experience projection (P0-3). */

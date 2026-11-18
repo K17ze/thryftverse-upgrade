@@ -2,9 +2,9 @@ import React, { useState, useCallback, useMemo, useEffect, useRef } from 'react'
 import {
   View,
   Text,
-  StyleSheet,
-  Pressable } from 'react-native';
+  StyleSheet } from 'react-native';
 import { CachedImage } from '../../components/CachedImage';
+import { AnimatedPressable } from '../../components/AnimatedPressable';
 import { Ionicons } from '@expo/vector-icons';
 import { AppIcon } from '../../components/common/AppIcon';
 import Reanimated, {
@@ -12,7 +12,6 @@ import Reanimated, {
   useAnimatedStyle,
   withSpring,
   withTiming } from 'react-native-reanimated';
-import { useFormattedPrice } from '../../hooks/useFormattedPrice';
 import { useHaptic } from '../../hooks/useHaptic';
 import { useMotionConfig } from '../../hooks/useMotionConfig';
 import { useStore } from '../../store/useStore';
@@ -20,6 +19,7 @@ import { useBackendData } from '../../context/BackendDataContext';
 import { searchListingsFromApi, type Listing, type ListingSearchResult } from '../../services/listingsApi';
 import { ConfirmationSheet } from '../../components/ConfirmationSheet';
 import { useAppTheme } from '../../theme/ThemeContext';
+import { useAppTranslation } from '../../i18n/useAppTranslation';
 import {
   PEEK_HEIGHT,
   EXPANDED_HEIGHT,
@@ -104,17 +104,24 @@ export function LookSourceTray({
   onDropProduct,
   onCanvasListingIds }: LookSourceTrayProps) {
   const { colors } = useAppTheme();
-  const { currencySymbol } = useFormattedPrice();
+  const { t } = useAppTranslation('creator');
   const haptic = useHaptic();
   const motionConfig = useMotionConfig();
   const currentUser = useStore((state) => state.currentUser);
   const savedProductIds = useStore((state) => state.savedProducts);
-  const { listings, lastError, isSyncing } = useBackendData();
+  const { listings, lastError, isSyncing, refreshListings } = useBackendData();
 
   const [activeTab, setActiveTab] = useState<TabKey>('foryou');
   const [searchQuery, setSearchQuery] = useState('');
   const [searchResults, setSearchResults] = useState<ListingSearchResult[]>([]);
   const [isSearching, setIsSearching] = useState(false);
+  // A failed search is a state, not an empty result — without this flag a
+  // network error renders "No products found", which lies about the cause.
+  const [searchFailed, setSearchFailed] = useState(false);
+  const [searchRetryNonce, setSearchRetryNonce] = useState(0);
+  // Sequence guard: a slow earlier query must never overwrite a newer
+  // result (or its failure state).
+  const searchSeqRef = useRef(0);
   const [draggingItem, setDraggingItem] = useState<TrayItem | null>(null);
   const [confirmSheet, setConfirmSheet] = useState<{
     visible: boolean;
@@ -134,11 +141,11 @@ export function LookSourceTray({
       .slice(0, 20)
       .map((l: Listing) => ({
         id: l.id,
-        title: l.title ?? 'Untitled',
+        title: l.title ?? t('look.sourceTray.untitled'),
         imageUrl: l.images?.[0] ?? null,
         priceGbp: l.price ?? undefined,
         brand: l.brand }));
-  }, [listings]);
+  }, [listings, t]);
 
   // ── Closet items: saved products filtered against available listings ──
   const closetItems = useMemo<TrayItem[]>(() => {
@@ -147,11 +154,11 @@ export function LookSourceTray({
       .slice(0, 20)
       .map((l: Listing) => ({
         id: l.id,
-        title: l.title ?? 'Untitled',
+        title: l.title ?? t('look.sourceTray.untitled'),
         imageUrl: l.images?.[0] ?? null,
         priceGbp: l.price ?? undefined,
         brand: l.brand }));
-  }, [listings, savedProductIds]);
+  }, [listings, savedProductIds, t]);
 
   // ── Listings: the user's own active listings ──
   const userListings = useMemo<TrayItem[]>(() => {
@@ -161,33 +168,56 @@ export function LookSourceTray({
       .slice(0, 20)
       .map((l: Listing) => ({
         id: l.id,
-        title: l.title ?? 'Untitled',
+        title: l.title ?? t('look.sourceTray.untitled'),
         imageUrl: l.images?.[0] ?? null,
         priceGbp: l.price ?? undefined,
         brand: l.brand }));
-  }, [listings, currentUser?.id]);
+  }, [listings, currentUser?.id, t]);
 
   // ── Search: debounced query against the API ──
   useEffect(() => {
-    if (activeTab !== 'search') return;
+    if (activeTab !== 'search') {
+      // Leaving the tab (or never entering it) invalidates any in-flight
+      // query so its result can't land on another tab's state.
+      searchSeqRef.current += 1;
+      setIsSearching(false);
+      setSearchFailed(false);
+      return;
+    }
     const trimmed = searchQuery.trim();
     if (trimmed.length < 2) {
+      searchSeqRef.current += 1;
       setSearchResults([]);
+      setSearchFailed(false);
+      setIsSearching(false);
       return;
     }
     setIsSearching(true);
+    const seq = ++searchSeqRef.current;
     const timer = setTimeout(async () => {
       try {
         const result = await searchListingsFromApi(trimmed, 20);
+        if (seq !== searchSeqRef.current) return;
         setSearchResults(result.items);
+        setSearchFailed(false);
       } catch {
+        if (seq !== searchSeqRef.current) return;
         setSearchResults([]);
+        setSearchFailed(true);
       } finally {
-        setIsSearching(false);
+        if (seq === searchSeqRef.current) setIsSearching(false);
       }
     }, 350);
     return () => clearTimeout(timer);
-  }, [searchQuery, activeTab]);
+  }, [searchQuery, activeTab, searchRetryNonce]);
+
+  const handleSearchRetry = useCallback(() => {
+    setSearchRetryNonce((n) => n + 1);
+  }, []);
+
+  const handleItemsRetry = useCallback(() => {
+    void refreshListings();
+  }, [refreshListings]);
 
   const searchItems = useMemo<TrayItem[]>(() => {
     return searchResults.map((r) => ({
@@ -262,9 +292,9 @@ export function LookSourceTray({
       haptic.light();
       setConfirmSheet({
         visible: true,
-        title: 'Already on canvas',
-        message: `"${item.title}" is already in your look. Add it again?`,
-        confirmLabel: 'Add Again',
+        title: t('look.sourceTray.alreadyOnCanvasTitle'),
+        message: t('look.sourceTray.alreadyOnCanvasMessage', { title: item.title }),
+        confirmLabel: t('look.sourceTray.addAgain'),
         variant: 'default',
         onConfirm: () => {
           haptic.selection();
@@ -287,7 +317,7 @@ export function LookSourceTray({
     if (expandedRef.current) {
       onToggle();
     }
-  }, [haptic, onAddItem, onToggle, onCanvasListingIds]);
+  }, [haptic, onAddItem, onToggle, onCanvasListingIds, t]);
 
   // ── Drag start: set dragging item for floating preview ──
   const handleDragStart = useCallback((_item: TrayItem) => {
@@ -334,11 +364,11 @@ export function LookSourceTray({
     [];
   const isEmpty = currentItems.length === 0 && !isSearching;
 
-  const tabs: { key: TabKey; label: string; icon: keyof typeof Ionicons.glyphMap }[] = [
-    { key: 'foryou', label: 'Discover', icon: 'search-outline' },
-    { key: 'closet', label: 'Closet', icon: 'heart-outline' },
-    { key: 'listings', label: 'Listings', icon: 'bag-handle-outline' },
-    { key: 'search', label: 'Search', icon: 'search-outline' },
+  const tabs: { key: TabKey; label: string; icon: keyof typeof Ionicons.glyphMap; hint: string }[] = [
+    { key: 'foryou', label: t('look.sourceTray.tabDiscover'), icon: 'compass-outline', hint: t('look.sourceTray.tabDiscoverHint') },
+    { key: 'closet', label: t('look.sourceTray.tabCloset'), icon: 'heart-outline', hint: t('look.sourceTray.tabClosetHint') },
+    { key: 'listings', label: t('look.sourceTray.tabListings'), icon: 'bag-handle-outline', hint: t('look.sourceTray.tabListingsHint') },
+    { key: 'search', label: t('look.sourceTray.tabSearch'), icon: 'search-outline', hint: t('look.sourceTray.tabSearchHint') },
   ];
 
   // ── Animated styles ──
@@ -389,21 +419,21 @@ export function LookSourceTray({
         />
 
         {/* ── Peek bar (48pt — always visible) ── */}
-        <Pressable
+        <AnimatedPressable
           onPress={() => { haptic.light(); onToggle(); }}
-          style={({ pressed }) => [styles.peekBar, pressed && styles.peekBarPressed]}
-          accessibilityLabel={expanded ? 'Collapse source tray' : 'Expand source tray'}
-          accessibilityHint="Toggles the source tray visibility"
+          style={styles.peekBar}
+          accessibilityLabel={expanded ? t('look.sourceTray.collapseA11y') : t('look.sourceTray.expandA11y')}
+          accessibilityHint={t('look.sourceTray.toggleHint')}
           accessibilityRole="button"
         >
           <AppIcon concept="bag" size="lg" color="textSecondary" decorative />
           <Text style={[styles.peekLabel, { color: colors.textPrimary }]}>
-            Items
+            {t('look.sourceTray.items')}
           </Text>
           <Reanimated.View style={chevronAnimStyle}>
             <AppIcon name="chevron-up" size="lg" color="textSecondary" decorative />
           </Reanimated.View>
-        </Pressable>
+        </AnimatedPressable>
 
         <TrayExpandedContent
           colors={colors}
@@ -417,6 +447,10 @@ export function LookSourceTray({
           isSearching={isSearching}
           isSyncing={isSyncing}
           lastError={lastError}
+          searchFailed={searchFailed}
+          onSearchRetry={handleSearchRetry}
+          onItemsRetry={handleItemsRetry}
+          hasSavedProducts={savedProductIds.length > 0}
           isEmpty={isEmpty}
           currentItems={currentItems}
           onItemPress={handleItemPress}
@@ -434,14 +468,13 @@ export function LookSourceTray({
         draggingItem={draggingItem}
         previewAnimStyle={previewAnimStyle}
         colors={colors}
-        currencySymbol={currencySymbol}
       />
       <ConfirmationSheet
         visible={confirmSheet.visible}
         onDismiss={() => setConfirmSheet((s) => ({ ...s, visible: false }))}
         title={confirmSheet.title}
         message={confirmSheet.message}
-        confirmLabel={confirmSheet.confirmLabel ?? 'Confirm'}
+        confirmLabel={confirmSheet.confirmLabel ?? t('common:buttons.confirm')}
         variant={confirmSheet.variant ?? 'default'}
         onConfirm={() => { confirmSheet.onConfirm(); setConfirmSheet((s) => ({ ...s, visible: false })); }}
       />
@@ -468,16 +501,17 @@ export interface SourceTrayPeekProps {
 
 export function SourceTrayPeek({ thumbnailUris, onPress }: SourceTrayPeekProps) {
   const { colors } = useAppTheme();
+  const { t } = useAppTranslation('creator');
   const haptic = useHaptic();
   const uris = thumbnailUris.slice(0, 5);
   const remaining = Math.max(0, thumbnailUris.length - 5);
 
   return (
-    <Pressable
+    <AnimatedPressable
       onPress={() => { haptic.light(); onPress(); }}
-      style={({ pressed }) => [styles.peekStrip, pressed && { opacity: 0.6 }]}
-      accessibilityLabel="Browse items"
-      accessibilityHint="Opens the source tray to browse closet, listings, and search"
+      style={styles.peekStrip}
+      accessibilityLabel={t('look.sourceTray.browseItemsA11y')}
+      accessibilityHint={t('look.sourceTray.browseItemsHint')}
       accessibilityRole="button"
     >
       {uris.map((uri, i) => (
@@ -493,6 +527,6 @@ export function SourceTrayPeek({ thumbnailUris, onPress }: SourceTrayPeekProps) 
           +{remaining}
         </Text>
       )}
-    </Pressable>
+    </AnimatedPressable>
   );
 }

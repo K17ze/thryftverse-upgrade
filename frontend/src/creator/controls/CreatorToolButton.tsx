@@ -11,6 +11,11 @@
  *   - Pinned state: small pin indicator in corner
  *   - 48pt hit target
  *   - Press scale 0.97 + light haptic
+ *   - One optical weight across both channels: `glyph` is drawn at
+ *     IONICONS_MATCH_STROKE, the weight the department declares for a control group
+ *     that contains Ionicons-backed siblings (AGENTS.md §4 stroke grammar, §29
+ *     glyph optical compensation). A rail asks this button for a glyph when it has
+ *     one and for an Ionicon when it has none; the tiles must not differ in weight.
  *
  * Design references:
  *   - 05_ICONS_BUTTONS_CONTROL_CRAFT.md §3, §4, §5
@@ -25,7 +30,7 @@ import Reanimated, {
   withTiming,
 } from 'react-native-reanimated';
 import { useReducedMotion } from '../../hooks/useReducedMotion';
-import { CreatorGlyph, type CreatorGlyphName } from './CreatorGlyph';
+import { CreatorGlyph, IONICONS_MATCH_STROKE, type CreatorGlyphName } from './CreatorGlyph';
 import { AnimatedPressable } from '../../components/AnimatedPressable';
 import { Control, PressScale, Radius, Space, HitSlop } from '../../theme/designTokens';
 import { Motion } from '../../theme/motionTokens';
@@ -166,7 +171,9 @@ export function CreatorToolButton({
         selected: active || undefined,
       }}
       testID={testID}
-      hitSlop={HitSlop.around(IconSize.lg)}
+      // Disable AnimatedPressable's default 12pt expansion: this control
+      // already owns a 48pt target, and extra slop overlaps adjacent tools.
+      hitSlop={0}
       style={{
         width: targetSize,
         minHeight: targetSize,
@@ -207,7 +214,15 @@ export function CreatorToolButton({
       )}
 
       {/* Content: glyph + optional label (pressable carries canonical
-          scale/opacity feedback now) */}
+          scale/opacity feedback now).
+          The two channels of this button are siblings in one control group: a rail
+          that has a glyph for a tool draws the department's own noun, and one that
+          has no glyph for it draws an Ionicon in the same row (ContextToolRail.tsx:88
+          and LookEdgeToolRail.tsx:100 each pass whichever the tool has). A control
+          group carries one optical weight, so the custom path is drawn at
+          IONICONS_MATCH_STROKE — the same rule CreatorPrimaryButton.tsx:120 and
+          CreatorSegmentControl.tsx:188 already hold. The house weight (1.9) belongs
+          to a glyph that stands alone, not to a tile in a rail. */}
       <View style={styles.content}>
         {loading ? null : glyph ? (
           <CreatorGlyph
@@ -215,6 +230,7 @@ export function CreatorToolButton({
             size={IconSize.lg}
             colorRole={glyphColorRole}
             selected={active}
+            strokeWidth={IONICONS_MATCH_STROKE}
           />
         ) : icon ? (
           <AppIcon

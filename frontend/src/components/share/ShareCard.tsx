@@ -63,9 +63,25 @@ export function ShareCard(props: ShareCardProps) {
   const { t } = useAppTranslation('share');
   const styles = React.useMemo(() => createStyles(colors), [colors]);
 
+  // The card is one accessible element (`accessibilityRole="summary"`), so every child
+  // inside it is merged out of the accessibility tree: what the reader hears is this
+  // string and nothing else. A badge drawn inside the card but absent from this string
+  // is a trust signal the reader never receives — so the label carries the same facts
+  // the card shows, in the order the card shows them, using the shared trust vocabulary.
   const isShop = props.variant === 'shop';
+  const verified = isShop && props.verified === true;
+  const shopSoldLabel =
+    isShop && props.soldCount != null && props.soldCount > 0
+      ? t('card.soldCount', { count: props.soldCount })
+      : null;
   const a11yLabel = isShop
-    ? t('card.shopA11y', { username: props.username })
+    ? [
+        t('card.shopA11y', { username: props.username }),
+        verified ? t('common:trust.verified') : null,
+        shopSoldLabel,
+      ]
+        .filter(Boolean)
+        .join(' · ')
     : t('card.listingA11y', { title: props.title });
 
   const footerText = isShop
@@ -86,11 +102,7 @@ export function ShareCard(props: ShareCardProps) {
     >
       <View style={styles.body}>
         {isShop ? (
-          <ShopBody {...props} styles={styles} colors={colors} soldLabel={
-            props.soldCount != null && props.soldCount > 0
-              ? t('card.soldCount', { count: props.soldCount })
-              : null
-          } />
+          <ShopBody {...props} styles={styles} colors={colors} soldLabel={shopSoldLabel} />
         ) : (
           <ListingBody {...props} styles={styles} colors={colors} />
         )}
@@ -141,7 +153,7 @@ function ShopBody({
             {displayName || username}
           </Text>
           {verified ? (
-            <AppIcon concept="verified" variant="filled" size={IconSize.sm} color="brand" />
+            <AppIcon concept="verified" variant="filled" size={IconSize.sm} color="brand" decorative />
           ) : null}
         </View>
         <Text style={styles.handle} numberOfLines={1} maxFontSizeMultiplier={MAX_FONT_SCALE.content}>
@@ -151,7 +163,7 @@ function ShopBody({
           <View style={styles.trustRow}>
             {hasRating ? (
               <View style={styles.trustItem}>
-                <AppIcon name="star" variant="filled" size={IconSize.xs} color="warning" />
+                <AppIcon name="star" variant="filled" size={IconSize.xs} color="warning" decorative />
                 <Text style={styles.trustText} maxFontSizeMultiplier={MAX_FONT_SCALE.utility}>
                   {rating!.toFixed(1)}
                 </Text>
@@ -184,7 +196,7 @@ function ListingBody({
           <CachedImage uri={imageUri} style={styles.thumb} contentFit="cover" />
         ) : (
           <View style={styles.thumbFallback}>
-            <AppIcon concept="image" size={IconSize.lg} color="textMuted" />
+            <AppIcon concept="image" size={IconSize.lg} color="textMuted" decorative />
           </View>
         )}
       </View>

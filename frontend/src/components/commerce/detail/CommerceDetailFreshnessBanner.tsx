@@ -13,14 +13,16 @@
  *   - failed:     "Couldn't refresh · tap to retry" (last fetch failed)
  *
  * When all states are false, renders nothing.
+ *
+ * GAP-CMP-04: thin consumer of the shared AppInlineBanner ('inset'). The
+ * three states map onto the primitive's severity table — refreshing → info
+ * (surfaceAlt with the plain border, exactly as before), stale → warning,
+ * failed → error with the whole banner as the tap target ('whole' action,
+ * role="button" and the same composed label "Couldn't refresh. Tap to
+ * retry."). Copy and state precedence are unchanged.
  */
 import React from 'react';
-import { AppIcon } from '../../common/AppIcon';
-import { IconSize } from '../../../theme/iconTokens';
-import { View, Text, StyleSheet, Pressable } from 'react-native';
-import { useAppTheme } from '../../../theme/ThemeContext';
-import { Space, Radius } from '../../../theme/designTokens';
-import { TypographyV2 } from '../../../theme/typography.v2';
+import { AppInlineBanner } from '../../ui/AppInlineBanner';
 
 export interface CommerceDetailFreshnessBannerProps {
   /** True when a lifecycle-transition refresh is in progress. */
@@ -37,130 +39,44 @@ export function CommerceDetailFreshnessBanner({
   isRefreshing = false,
   isStale = false,
   refreshFailed = false,
-  onRetry }: CommerceDetailFreshnessBannerProps) {
-  const { colors } = useAppTheme();
-
+  onRetry,
+}: CommerceDetailFreshnessBannerProps) {
   if (refreshFailed) {
     return (
-      <Pressable
-        onPress={onRetry}
-        style={({ pressed }) => [
-          styles.container,
-          {
-            backgroundColor: colors.dangerSubtle,
-            borderColor: colors.dangerBorder },
-          pressed && { opacity: 0.85 },
-        ]}
-        accessibilityRole="button"
-        accessibilityLabel="Couldn't refresh. Tap to retry."
-      >
-        <AppIcon
-          name="refresh-circle-outline"
-          size={IconSize.xs}
-          color={colors.dangerText}
-          decorative
-        />
-        <View style={styles.textWrap}>
-          <Text style={[styles.title, { color: colors.dangerText }]} numberOfLines={1}>
-            Couldn't refresh
-          </Text>
-          <Text
-            style={[styles.subtitle, { color: colors.textSecondary }]}
-            numberOfLines={2}
-          >
-            Tap to retry · showing last known
-          </Text>
-        </View>
-      </Pressable>
+      <AppInlineBanner
+        placement="inset"
+        severity="error"
+        icon="refresh-circle-outline"
+        title="Couldn't refresh"
+        detail="Tap to retry · showing last known"
+        action={{ label: 'Tap to retry', onPress: () => onRetry?.(), kind: 'whole' }}
+      />
     );
   }
 
   if (isRefreshing) {
     return (
-      <View
-        style={[
-          styles.container,
-          {
-            backgroundColor: colors.surfaceAlt,
-            borderColor: colors.border },
-        ]}
-      >
-        <AppIcon
-          name="sync-outline"
-          size={IconSize.xs}
-          color={colors.textSecondary}
-          decorative
-        />
-        <View style={styles.textWrap}>
-          <Text style={[styles.title, { color: colors.textSecondary }]} numberOfLines={1}>
-            Updating
-          </Text>
-          <Text
-            style={[styles.subtitle, { color: colors.textMuted }]}
-            numberOfLines={2}
-          >
-            Refreshing latest data
-          </Text>
-        </View>
-      </View>
+      <AppInlineBanner
+        placement="inset"
+        severity="info"
+        icon="sync-outline"
+        title="Updating"
+        detail="Refreshing latest data"
+      />
     );
   }
 
   if (isStale) {
     return (
-      <View
-        style={[
-          styles.container,
-          {
-            backgroundColor: colors.warningSubtle,
-            borderColor: colors.warningBorder },
-        ]}
-      >
-        <AppIcon
-          name="time-outline"
-          size={IconSize.xs}
-          color={colors.warningText}
-          decorative
-        />
-        <View style={styles.textWrap}>
-          <Text style={[styles.title, { color: colors.warningText }]} numberOfLines={1}>
-            Reconnecting
-          </Text>
-          <Text
-            style={[styles.subtitle, { color: colors.textSecondary }]}
-            numberOfLines={2}
-          >
-            Data may be outdated · refreshing
-          </Text>
-        </View>
-      </View>
+      <AppInlineBanner
+        placement="inset"
+        severity="warning"
+        icon="time-outline"
+        title="Reconnecting"
+        detail="Data may be outdated · refreshing"
+      />
     );
   }
 
   return null;
 }
-
-const styles = StyleSheet.create({
-  container: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: Space.sm,
-    paddingHorizontal: Space.md,
-    paddingVertical: Space.sm,
-    borderRadius: Radius.md,
-    borderWidth: StyleSheet.hairlineWidth,
-    marginHorizontal: Space.md,
-    marginTop: Space.sm },
-  textWrap: {
-    flex: 1,
-    gap: Space.xs / 4 },
-  title: {
-    fontSize: TypographyV2.meta.size,
-    lineHeight: TypographyV2.meta.lineHeight,
-    fontFamily: TypographyV2.meta.fontFamily,
-    letterSpacing: TypographyV2.label.letterSpacing },
-  subtitle: {
-    fontSize: TypographyV2.meta.size,
-    lineHeight: TypographyV2.meta.lineHeight,
-    fontFamily: TypographyV2.meta.fontFamily,
-    letterSpacing: TypographyV2.meta.letterSpacing } });

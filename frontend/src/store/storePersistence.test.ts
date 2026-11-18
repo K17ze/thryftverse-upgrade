@@ -142,6 +142,7 @@ describe('runtime-mode store persistence boundary', () => {
   });
 
   it('archives account data on logout and restores only the matching owner after rehydration', () => {
+    const pendingWishlist = [{ id: 'queue-a', listingId: 'a-item', present: true, expectedRevision: '7' }];
     const userA = transitionOwnerScopedPrivateState({
       ...EMPTY_ACCOUNT_PRIVATE_STATE,
       privateStateByOwnerId: {},
@@ -152,6 +153,8 @@ describe('runtime-mode store persistence boundary', () => {
     const userAWithEdits = {
       ...userA,
       wishlist: ['a-item', 'a-second-item'],
+      wishlistIntents: pendingWishlist,
+      savedSearches: [{ id: 'search-a', query: 'private account-a search' }],
       sellDraft: { title: 'A draft' },
       supportTickets: [{ id: 'support-a', details: 'private' }],
       conversations: [{ id: 'chat-a', messages: [{ id: 'm-a' }], draftText: 'A reply' }],
@@ -160,6 +163,8 @@ describe('runtime-mode store persistence boundary', () => {
     };
     const loggedOut = transitionOwnerScopedPrivateState(userAWithEdits, null);
     expect(loggedOut.wishlist).toEqual(EMPTY_ACCOUNT_PRIVATE_STATE.wishlist);
+    expect(loggedOut.wishlistIntents).toEqual([]);
+    expect(loggedOut.savedSearches).toEqual(EMPTY_ACCOUNT_PRIVATE_STATE.savedSearches);
     expect(loggedOut.sellDraft).toEqual(EMPTY_ACCOUNT_PRIVATE_STATE.sellDraft);
     expect(loggedOut.supportTickets).toEqual(EMPTY_ACCOUNT_PRIVATE_STATE.supportTickets);
     expect(loggedOut.userAvatar).toBe(EMPTY_ACCOUNT_PRIVATE_STATE.userAvatar);
@@ -178,6 +183,8 @@ describe('runtime-mode store persistence boundary', () => {
     );
     const userB = transitionOwnerScopedPrivateState(rehydrated, 'account-b');
     expect(userB.wishlist).toEqual([]);
+    expect(userB.wishlistIntents).toEqual([]);
+    expect(userB.savedSearches).toEqual([]);
     expect(userB.sellDraft).toEqual({});
     expect(userB.supportTickets).toEqual([]);
     expect(userB.conversations).toEqual([]);
@@ -186,6 +193,8 @@ describe('runtime-mode store persistence boundary', () => {
     const userARestored = transitionOwnerScopedPrivateState(userB, null);
     const userAReturned = transitionOwnerScopedPrivateState(userARestored, 'account-a');
     expect(userAReturned.wishlist).toEqual(['a-item', 'a-second-item']);
+    expect(userAReturned.wishlistIntents).toEqual(pendingWishlist);
+    expect(userAReturned.savedSearches).toEqual([{ id: 'search-a', query: 'private account-a search' }]);
     expect(userAReturned.sellDraft).toEqual({ title: 'A draft' });
     expect(userAReturned.supportTickets).toEqual([{ id: 'support-a', details: 'private' }]);
     expect(userAReturned.conversations).toEqual([{ id: 'chat-a', messages: [{ id: 'm-a' }], draftText: 'A reply' }]);

@@ -76,7 +76,7 @@ export function AuctionMarketHeader({
             accessibilityLabel="Go back"
             style={styles.iconBtn}
           >
-            <AppIcon name="chevron-back" size={IconGrammar.standard} color="textPrimary" />
+            <AppIcon name="chevron-back" size={IconGrammar.standard} color="textPrimary" decorative />
           </Pressable>
         ) : null}
 
@@ -96,7 +96,7 @@ export function AuctionMarketHeader({
               accessibilityLabel={searchAction.label}
               style={styles.iconBtn}
             >
-              <AppIcon name={searchAction.icon} size={IconGrammar.standard} color="textPrimary" />
+              <AppIcon name={searchAction.icon} size={IconGrammar.standard} color="textPrimary" decorative />
             </Pressable>
           )}
 
@@ -107,7 +107,7 @@ export function AuctionMarketHeader({
               accessibilityLabel={filterAction.label}
               style={styles.iconBtn}
             >
-              <AppIcon name={filterAction.icon} size={IconGrammar.standard} color="textPrimary" />
+              <AppIcon name={filterAction.icon} size={IconGrammar.standard} color="textPrimary" decorative />
             </Pressable>
           )}
 
@@ -119,7 +119,7 @@ export function AuctionMarketHeader({
               accessibilityLabel={activityAction.label}
               style={styles.iconBtn}
             >
-              <AppIcon name={activityAction.icon} size={IconGrammar.standard} color="textPrimary" />
+              <AppIcon name={activityAction.icon} size={IconGrammar.standard} color="textPrimary" decorative />
               <View style={styles.badge}>
                 <Text style={styles.badgeText}>
                   {activityAction.badgeCount! > 9 ? '9+' : activityAction.badgeCount}
@@ -136,7 +136,7 @@ export function AuctionMarketHeader({
               accessibilityLabel="More auction options"
               style={styles.iconBtn}
             >
-              <AppIcon name="ellipsis-horizontal" size={IconGrammar.standard} color="textPrimary" />
+              <AppIcon name="ellipsis-horizontal" size={IconGrammar.standard} color="textPrimary" decorative />
             </Pressable>
           )}
 
@@ -148,7 +148,7 @@ export function AuctionMarketHeader({
               accessibilityLabel={createAction.label}
               style={styles.createBtn}
             >
-              <AppIcon name={createAction.icon} size={IconGrammar.standard} color="brand" />
+              <AppIcon name={createAction.icon} size={IconGrammar.standard} color="brand" decorative />
             </Pressable>
           )}
         </View>
@@ -166,7 +166,7 @@ export function AuctionMarketHeader({
                 accessibilityRole="button"
                 accessibilityLabel={action.label}
               >
-                <AppIcon name={action.icon} size={IconSize.md} color="textPrimary" />
+                <AppIcon name={action.icon} size={IconSize.md} color="textPrimary" decorative />
                 <Text style={styles.overflowLabel}>{action.label}</Text>
                 {action.badgeCount != null && action.badgeCount > 0 && (
                   <View style={styles.overflowBadge}>

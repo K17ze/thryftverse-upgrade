@@ -25,6 +25,7 @@ import { Motion } from '../../theme/motionTokens';
 import { useHaptic } from '../../hooks/useHaptic';
 import { useFormattedPrice } from '../../hooks/useFormattedPrice';
 import type { MoodboardItem, MoodboardItemPosition } from '../../services/moodboardApi';
+import { clampCanvasItemPosition } from './canvasGeometry';
 
 // ── Layout constants ──
 export const ITEM_BASE_SIZE = 120; // base pixel size of a canvas item at scale 1
@@ -66,7 +67,7 @@ const SELECT_CHECK_SIZE = 20;
 // Helpers
 // ---------------------------------------------------------------------------
 
-/** Clamp a pixel position so the item center stays within the canvas. */
+/** Clamp a pixel position so the item center stays within its unrotated bounds. */
 export function clampCenter(px: number, canvasSize: number, itemHalfPx: number): number {
   const min = itemHalfPx;
   const max = canvasSize - itemHalfPx;
@@ -206,10 +207,18 @@ export const CanvasItem = React.memo(function CanvasItem({
     (finalX: number, finalY: number, finalScale: number, finalRotation: number) => {
       // Clamp per-axis against the real media-box half extents so a
       // non-square item's center stays inside the canvas bounds.
-      const halfW = (mediaWidth / 2) * finalScale;
-      const halfH = (mediaHeight / 2) * finalScale;
-      const clampedX = clampCenter(finalX, canvasWidth, halfW);
-      const clampedY = clampCenter(finalY, canvasHeight, halfH);
+      const clamped = clampCanvasItemPosition(
+        finalX,
+        finalY,
+        canvasWidth,
+        canvasHeight,
+        mediaWidth,
+        mediaHeight,
+        finalScale,
+        finalRotation,
+      );
+      const clampedX = clamped.x;
+      const clampedY = clamped.y;
       translateX.value = reducedMotion ? clampedX : withSpring(clampedX, Motion.spring.sharedElement);
       translateY.value = reducedMotion ? clampedY : withSpring(clampedY, Motion.spring.sharedElement);
       const position: MoodboardItemPosition = {
@@ -222,7 +231,7 @@ export const CanvasItem = React.memo(function CanvasItem({
     [canvasWidth, canvasHeight, mediaWidth, mediaHeight, item.id, onPositionCommit, reducedMotion, translateX, translateY],
   );
 
-  // Pan — move the item, clamped on end.
+  // Pan — keep the visible footprint on the board throughout the gesture.
   const panGesture = useMemo(
     () =>
       Gesture.Pan()
@@ -234,16 +243,27 @@ export const CanvasItem = React.memo(function CanvasItem({
         })
         .onUpdate((e) => {
           'worklet';
-          translateX.value = startX.value + e.translationX;
-          translateY.value = startY.value + e.translationY;
+          const clamped = clampCanvasItemPosition(
+            startX.value + e.translationX,
+            startY.value + e.translationY,
+            canvasWidth,
+            canvasHeight,
+            mediaWidth,
+            mediaHeight,
+            scale.value,
+            rotation.value,
+          );
+          translateX.value = clamped.x;
+          translateY.value = clamped.y;
         })
-        .onEnd((e) => {
+        .onEnd(() => {
           'worklet';
-          const finalX = startX.value + e.translationX;
-          const finalY = startY.value + e.translationY;
-          runOnJS(commitPosition)(finalX, finalY, scale.value, rotation.value);
+          // Other simultaneous gestures may have corrected the shared center
+          // during this pan. Commit that latest center instead of rebuilding it
+          // from the pan's older start snapshot.
+          runOnJS(commitPosition)(translateX.value, translateY.value, scale.value, rotation.value);
         }),
-    [commitPosition, scale, rotation, startX, startY, translateX, translateY],
+    [commitPosition, canvasWidth, canvasHeight, mediaWidth, mediaHeight, scale, rotation, startX, startY, translateX, translateY],
   );
 
   // Pinch — scale the item, clamped to [MIN_SCALE, MAX_SCALE].
@@ -258,12 +278,24 @@ export const CanvasItem = React.memo(function CanvasItem({
           'worklet';
           const next = startScale.value * e.scale;
           scale.value = Math.max(MIN_SCALE, Math.min(MAX_SCALE, next));
+          const clamped = clampCanvasItemPosition(
+            translateX.value,
+            translateY.value,
+            canvasWidth,
+            canvasHeight,
+            mediaWidth,
+            mediaHeight,
+            scale.value,
+            rotation.value,
+          );
+          translateX.value = clamped.x;
+          translateY.value = clamped.y;
         })
         .onEnd(() => {
           'worklet';
           runOnJS(commitPosition)(translateX.value, translateY.value, scale.value, rotation.value);
         }),
-    [commitPosition, scale, rotation, startScale, translateX, translateY],
+    [commitPosition, canvasWidth, canvasHeight, mediaWidth, mediaHeight, scale, rotation, startScale, translateX, translateY],
   );
 
   // Rotation — two-finger rotation in degrees.
@@ -277,12 +309,24 @@ export const CanvasItem = React.memo(function CanvasItem({
         .onUpdate((e) => {
           'worklet';
           rotation.value = startRotation.value + (e.rotation * 180) / Math.PI;
+          const clamped = clampCanvasItemPosition(
+            translateX.value,
+            translateY.value,
+            canvasWidth,
+            canvasHeight,
+            mediaWidth,
+            mediaHeight,
+            scale.value,
+            rotation.value,
+          );
+          translateX.value = clamped.x;
+          translateY.value = clamped.y;
         })
         .onEnd(() => {
           'worklet';
           runOnJS(commitPosition)(translateX.value, translateY.value, scale.value, rotation.value);
         }),
-    [commitPosition, rotation, scale, startRotation, translateX, translateY],
+    [commitPosition, canvasWidth, canvasHeight, mediaWidth, mediaHeight, rotation, scale, startRotation, translateX, translateY],
   );
 
   // Tap — select the item. The playback control owns the bottom-right corner

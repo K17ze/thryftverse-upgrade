@@ -1,12 +1,12 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { View, Text, Pressable, ScrollView, TextInput, Switch, useWindowDimensions, Keyboard } from 'react-native';
+import { AnimatedPressable } from '../../components/AnimatedPressable';
 import { AppIcon } from '../../components/common/AppIcon';
 import { useAppTheme } from '../../theme/ThemeContext';
 import { Control, Space } from '../../theme/designTokens';
-import { useCreator } from '../studio/CreatorContext';
-import { CreatorCanvas } from '../studio/CreatorCanvas';
+import { useCreatorSelector, type CreatorContextValue } from '../core/session/CreatorContext';
+import { CreatorCanvas } from '../canvas/CreatorCanvas';
 import { AppDatePicker } from '../../components/primitives/AppDatePicker';
-import { PressScale } from '../shared/CreatorAnimations';
 import { useHaptic } from '../../hooks/useHaptic';
 import { useConnectivity } from '../../hooks/useConnectivity';
 import { KeyboardAwareScrollView, KeyboardStickyView } from '../../platform/keyboard/KeyboardProvider';
@@ -16,12 +16,12 @@ import { CreatorPublicationTools } from './CreatorPublicationTools';
 export function PublishReview({
   document, onPublish, onSaveDraft, onOpenPreview,
 }: {
-  document: ReturnType<typeof useCreator>['document'];
+  document: CreatorContextValue['document'];
   onPublish: () => void;
   onSaveDraft: () => Promise<void>;
   onOpenPreview?: () => void;
 }) {
-  const { updateMetadata } = useCreator();
+  const updateMetadata = useCreatorSelector((v) => v.updateMetadata);
   const { colors } = useAppTheme();
   const { t } = useAppTranslation('creator');
   const styles = useMemo(() => createStyles(colors), [colors]);
@@ -125,10 +125,10 @@ export function PublishReview({
               <Text style={styles.previewHint}>{t('publish.review.coverPage', { index: coverPageIndex + 1, count: document.pages.length })}</Text>
               <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.coverContainer}>
                 {document.pages.map((page, index) => (
-                  <Pressable
+                  <AnimatedPressable
                     key={page.id}
                     onPress={() => { haptic.selection(); updateMetadata({ coverPageIndex: index }); }}
-                    style={({ pressed }) => [styles.coverThumbWrap, coverPageIndex === index && styles.coverThumbActive, { opacity: pressed ? 0.86 : 1 }]}
+                    style={[styles.coverThumbWrap, coverPageIndex === index && styles.coverThumbActive]}
                     accessibilityLabel={t('publish.review.usePageAsCover', { index: index + 1 })}
                     accessibilityHint={t('publish.review.setAsCoverHint')}
                     accessibilityRole="button"
@@ -137,7 +137,7 @@ export function PublishReview({
                     hitSlop={Control.glyphHitSlop}>
                     <CreatorCanvas document={document} page={page} canvasWidth={thumbWidth} canvasHeight={thumbHeight} mode="preview" />
                     {coverPageIndex === index && <View style={styles.coverBadge}><AppIcon concept="check" size="micro" color="textInverse" decorative /></View>}
-                  </Pressable>
+                  </AnimatedPressable>
                 ))}
               </ScrollView>
             </>
@@ -174,10 +174,10 @@ export function PublishReview({
           {(['public', 'private'] as const).map((option) => {
             const selected = audience === option;
             return (
-              <Pressable
+              <AnimatedPressable
                 key={option}
                 onPress={() => { haptic.selection(); updateMetadata({ visibility: option }); }}
-                style={({ pressed }) => [styles.audienceSegmentBtn, selected && styles.audienceSegmentBtnActive, { opacity: pressed ? 0.86 : 1 }]}
+                style={[styles.audienceSegmentBtn, selected && styles.audienceSegmentBtnActive]}
                 accessibilityLabel={option === 'public' ? t('publish.review.audiencePublic') : t('publish.review.audiencePrivate')}
                 accessibilityHint={t('publish.review.audienceOptionHint')}
                 accessibilityRole="radio"
@@ -185,7 +185,7 @@ export function PublishReview({
               >
                 <AppIcon name={option === 'public' ? 'globe-outline' : 'lock-closed-outline'} size="md" color={selected ? 'textInverse' : 'textSecondary'} decorative />
                 <Text style={[styles.audienceSegmentText, selected && styles.audienceSegmentTextActive]}>{option === 'public' ? t('publish.review.audiencePublic') : t('publish.review.audiencePrivate')}</Text>
-              </Pressable>
+              </AnimatedPressable>
             );
           })}
         </View>
@@ -214,7 +214,7 @@ export function PublishReview({
           {(['now', 'later'] as const).map((option) => {
             const selected = (option === 'later') === isScheduled;
             return (
-              <Pressable
+              <AnimatedPressable
                 key={option}
                 onPress={() => {
                   haptic.selection();
@@ -225,7 +225,7 @@ export function PublishReview({
                     updateMetadata({ scheduledFor: scheduleDraft.toISOString() });
                   }
                 }}
-                style={({ pressed }) => [styles.audienceSegmentBtn, selected && styles.audienceSegmentBtnActive, { opacity: pressed ? 0.86 : 1 }]}
+                style={[styles.audienceSegmentBtn, selected && styles.audienceSegmentBtnActive]}
                 accessibilityLabel={option === 'now' ? t('publish.review.shareNow') : t('publish.review.scheduleForLater')}
                 accessibilityHint={t('publish.review.timingHint')}
                 accessibilityRole="radio"
@@ -233,7 +233,7 @@ export function PublishReview({
               >
                 <AppIcon name={option === 'now' ? 'send-outline' : 'time-outline'} size="md" color={selected ? 'textInverse' : 'textSecondary'} decorative />
                 <Text style={[styles.audienceSegmentText, selected && styles.audienceSegmentTextActive]}>{option === 'now' ? t('publish.review.now') : t('publish.review.later')}</Text>
-              </Pressable>
+              </AnimatedPressable>
             );
           })}
         </View>
@@ -260,20 +260,20 @@ export function PublishReview({
       <KeyboardStickyView>
         <View style={styles.stickyFooter} onLayout={(event) => setFooterHeight(event.nativeEvent.layout.height)}>
           {isOffline && <Text style={styles.offlineBannerText} accessibilityLiveRegion="polite">{t('publish.review.offlineBanner')}</Text>}
-          <PressScale
+          <AnimatedPressable
             onPress={handlePublish}
             disabled={isOffline}
             style={[styles.publishBtn, isOffline ? styles.publishBtnDisabled : {}]}
             accessibilityLabel={isScheduled ? t('publish.review.schedulePost') : t('common:buttons.share')}
             accessibilityHint={isScheduled ? t('publish.review.schedulePostHint', { time: formattedSchedule }) : (audience === 'public' ? t('publish.review.sharePublicHint') : t('publish.review.sharePrivateHint'))}
             accessibilityState={{ disabled: isOffline }}
-            scale={0.98}
+            scaleValue={0.98}
           >
             <Text style={styles.publishBtnText}>{isScheduled ? t('publish.review.schedule') : t('common:buttons.share')}</Text>
-          </PressScale>
-          <Pressable onPress={() => { Keyboard.dismiss(); void onSaveDraft(); }} style={({ pressed }) => [styles.draftBtn, { opacity: pressed ? 0.7 : 1 }]} accessibilityLabel={t('publish.review.saveDraft')} accessibilityHint={t('publish.review.saveDraftHint')} accessibilityRole="button">
+          </AnimatedPressable>
+          <AnimatedPressable onPress={() => { Keyboard.dismiss(); void onSaveDraft(); }} style={styles.draftBtn} accessibilityLabel={t('publish.review.saveDraft')} accessibilityHint={t('publish.review.saveDraftHint')} accessibilityRole="button">
             <Text style={styles.draftBtnText}>{t('publish.review.saveDraft')}</Text>
-          </Pressable>
+          </AnimatedPressable>
         </View>
       </KeyboardStickyView>
     </View>

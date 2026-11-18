@@ -111,6 +111,7 @@ export function WalletLedgerDetailSheet({ item, onClose }: Props) {
                       {row.value}
                     </Text>
                     <AppIcon
+                      decorative
                       name={copiedKey === row.key ? 'checkmark' : 'copy-outline'}
                       size={IconSize.xs}
                       color={copiedKey === row.key ? 'successText' : 'textMuted'}

@@ -15,10 +15,11 @@ import Reanimated, {
   Extrapolation } from 'react-native-reanimated';
 import { IconGrammar, Control, HitSlop } from '../../../theme/designTokens';
 import type { ThemeColors } from '../../../theme/ThemeContext';
-import { PressScale } from '../../shared/CreatorAnimations';
+import { AnimatedPressable } from '../../../components/AnimatedPressable';
 import { Motion } from '../../../theme/motionTokens';
 import { useReducedMotion } from '../../../hooks/useReducedMotion';
 import { AppIcon } from '../../../components/common/AppIcon';
+import { useAppTranslation } from '../../../i18n/useAppTranslation';
 import type { MediaTab } from './mediaBrowserTypes';
 import type { MediaBrowserStyles } from './mediaBrowserStyles';
 
@@ -55,6 +56,7 @@ export function PermissionDeniedState({
   onCta,
   colors,
   styles }: PermissionDeniedStateProps) {
+  const { t } = useAppTranslation('creator');
   const reduceMotion = useReducedMotion();
   const entranceSV = useSharedValue(reduceMotion ? 1 : 0);
 
@@ -77,15 +79,15 @@ export function PermissionDeniedState({
       <StaticStateIcon name={icon} size={IconGrammar.hero} color={colors.textMuted} />
       <Text style={[styles.stateTitle, { color: colors.textPrimary }]}>{title}</Text>
       <Text style={[styles.stateMessage, { color: colors.textSecondary }]}>{message}</Text>
-      <PressScale
+      <AnimatedPressable
         onPress={onCta}
         style={[styles.stateBtn, { backgroundColor: colors.brand }]}
         accessibilityLabel={ctaLabel}
-        accessibilityHint="Takes the suggested action"
+        accessibilityHint={t('mediaBrowser.ctaHint')}
         hitSlop={HitSlop.around(Control.hit)}
       >
         <Text style={[styles.stateBtnText, { color: colors.textInverse }]}>{ctaLabel}</Text>
-      </PressScale>
+      </AnimatedPressable>
     </Reanimated.View>
   );
 }
@@ -99,23 +101,24 @@ interface MediaLoadErrorStateProps {
 }
 
 export function MediaLoadErrorState({ onRetry, colors, styles }: MediaLoadErrorStateProps) {
+  const { t } = useAppTranslation('creator');
   return (
     <View style={styles.centerState}>
       <StaticStateIcon name="alert-circle-outline" size={IconGrammar.hero} color={colors.textMuted} />
       <Text style={[styles.stateTitle, { color: colors.textPrimary }]}>
-        Couldn't load photos
+        {t('mediaBrowser.loadErrorTitle')}
       </Text>
-      <PressScale
+      <AnimatedPressable
         onPress={onRetry}
         style={[styles.stateBtn, { backgroundColor: colors.brand }]}
-        accessibilityLabel="Retry loading photos"
-        accessibilityHint="Reloads the media library"
+        accessibilityLabel={t('mediaBrowser.retryA11y')}
+        accessibilityHint={t('mediaBrowser.retryHint')}
         hitSlop={HitSlop.around(Control.hit)}
       >
         <Text style={[styles.stateBtnText, { color: colors.textInverse }]}>
-          Retry
+          {t('mediaBrowser.retry')}
         </Text>
-      </PressScale>
+      </AnimatedPressable>
     </View>
   );
 }
@@ -136,28 +139,27 @@ export function MediaEmptyState({
   onTakePhoto,
   colors,
   styles }: MediaEmptyStateProps) {
+  const { t } = useAppTranslation('creator');
   return (
     <View style={styles.centerState}>
       <StaticStateIcon name="images-outline" size={IconGrammar.hero} color={colors.textMuted} />
       <Text style={[styles.emptyText, { color: colors.textSecondary }]}>
         {activeTab === 'videos'
-          ? 'No videos available'
-          : activeTab === 'photos'
-            ? 'No photos available'
-            : 'No photos available'}
+          ? t('mediaBrowser.emptyVideos')
+          : t('mediaBrowser.emptyPhotos')}
       </Text>
       {showCameraTile && (
-        <PressScale
+        <AnimatedPressable
           onPress={onTakePhoto}
           style={[styles.stateBtn, { backgroundColor: colors.brand }]}
-          accessibilityLabel="Take photo"
-          accessibilityHint="Opens the camera to capture a new photo"
+          accessibilityLabel={t('mediaBrowser.takePhotoA11y')}
+          accessibilityHint={t('mediaBrowser.takePhotoHint')}
           hitSlop={HitSlop.around(Control.hit)}
         >
           <Text style={[styles.stateBtnText, { color: colors.textInverse }]}>
-            Take photo
+            {t('mediaBrowser.takePhoto')}
           </Text>
-        </PressScale>
+        </AnimatedPressable>
       )}
     </View>
   );

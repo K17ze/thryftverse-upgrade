@@ -21,7 +21,7 @@ import { ScreenHeader } from '../components/ui/ScreenHeader';
 import { AppButton } from '../components/ui/AppButton';
 import { AppIcon } from '../components/common/AppIcon';
 import { IconSize } from '../theme/iconTokens';
-import { PremiumSkeletonTile } from '../components/discover/PremiumSkeletonTile';
+import { PremiumSkeletonTile } from '../components/flagship/skeleton/PremiumSkeletonTile';
 import { useAIListingSuggestion } from '../hooks/useAIListingSuggestion';
 import { useConnectivity } from '../hooks/useConnectivity';
 import { useStore } from '../store/useStore';
@@ -67,9 +67,9 @@ import {
   type ListingField } from '../services/aiListingApi';
 import { useTaxonomy } from '../context/TaxonomyContext';
 import { useFormattedPrice } from '../hooks/useFormattedPrice';
-import { PriceInput } from '../components/price/PriceInput';
+import { PriceInput } from '../components/ui/PriceInput';
 import { useAppTranslation } from '../i18n/useAppTranslation';
-import type { ListingMode } from '../components/listing/ListingModeSelector';
+import type { ListingMode } from '../constants/listingModes';
 
 type Props = NativeStackScreenProps<RootStackParamList, 'AIPoweredListing'>;
 

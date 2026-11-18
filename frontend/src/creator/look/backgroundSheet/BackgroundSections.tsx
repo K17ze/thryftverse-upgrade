@@ -6,12 +6,11 @@
  * BackgroundSheet.tsx.
  */
 import React from 'react';
-import { View, Text, Pressable, ScrollView } from 'react-native';
+import { View, Text, ScrollView } from 'react-native';
 import { Image } from 'expo-image';
 import { LinearGradient } from 'expo-linear-gradient';
 import { AppIcon } from '../../../components/common/AppIcon';
 import type { ThemeColors } from '../../../theme/ThemeContext';
-import { PressScale } from '../../shared/CreatorAnimations';
 import { CreatorSlider } from '../../controls/CreatorSlider';
 import { CreatorColorPicker, GradientEditor } from '../../color/';
 import type { CreatorColor, GradientDefinition, RecentColor } from '../../color/';
@@ -19,6 +18,7 @@ import type { CreatorBackground } from '../../core/projectStore/composition';
 import { useAppTranslation } from '../../../i18n/useAppTranslation';
 import { solidSwatches, gradientPresets } from './backgroundSheetShared';
 import type { createStyles } from './backgroundSheetStyles';
+import { AnimatedPressable } from '../../../components/AnimatedPressable';
 
 // ── Solid ───────────────────────────────────────────────────────────
 
@@ -59,12 +59,14 @@ export function SolidSection({
           const swatchColor = sw.value;
           const isActive = activeSolidValue === swatchColor;
           return (
-            <Pressable
+            <AnimatedPressable
               key={sw.id}
               onPress={() => onSolidSelect(sw.value)}
               style={styles.swatchWrap}
-              accessibilityLabel={`${sw.label} background${isActive ? ', selected' : ''}`}
-              accessibilityHint="Applies this background color"
+              accessibilityLabel={isActive
+                ? t('look.background.swatchSelectedA11y', { label: sw.label })
+                : t('look.background.swatchA11y', { label: sw.label })}
+              accessibilityHint={t('look.background.swatchHint')}
               accessibilityRole="button"
             >
               <View
@@ -75,7 +77,7 @@ export function SolidSection({
               >
                 <View style={[styles.swatchFill, { backgroundColor: swatchColor }]} />
               </View>
-            </Pressable>
+            </AnimatedPressable>
           );
         })}
       </ScrollView>
@@ -89,8 +91,8 @@ export function SolidSection({
           mode="compact"
           recents={recents}
           onCommitRecent={onCommitRecent}
-          accessibilityLabel="Background solid color"
-          accessibilityHint="Choose a background color"
+          accessibilityLabel={t('look.background.solidColorA11y')}
+          accessibilityHint={t('look.background.solidColorHint')}
         />
       </View>
     </View>
@@ -130,12 +132,14 @@ export function GradientSection({
             draft.secondaryValue === g.secondaryValue &&
             !draft.gradientStops;
           return (
-            <Pressable
+            <AnimatedPressable
               key={g.id}
               onPress={() => onGradientPresetSelect(g.value, g.secondaryValue)}
               style={styles.swatchWrap}
-              accessibilityLabel={`${g.label} gradient${isActive ? ', selected' : ''}`}
-              accessibilityHint="Applies this gradient"
+              accessibilityLabel={isActive
+                ? t('look.background.gradientSelectedA11y', { label: g.label })
+                : t('look.background.gradientA11y', { label: g.label })}
+              accessibilityHint={t('look.background.gradientHint')}
               accessibilityRole="button"
             >
               <View
@@ -151,7 +155,7 @@ export function GradientSection({
                   end={{ x: 0, y: 1 }}
                 />
               </View>
-            </Pressable>
+            </AnimatedPressable>
           );
         })}
       </ScrollView>
@@ -181,9 +185,10 @@ export function BlurSection({
   blurPreviewUri,
   blurRadius,
   onBlurRadiusChange }: BlurSectionProps) {
+  const { t } = useAppTranslation('creator');
   return (
     <View>
-      <Text style={styles.sectionLabel}>Blurred photo</Text>
+      <Text style={styles.sectionLabel}>{t('look.background.blurSectionTitle')}</Text>
       {blurPreviewUri ? (
         <View style={styles.blurPreviewWrap}>
           <Image
@@ -194,20 +199,20 @@ export function BlurSection({
             cachePolicy="memory-disk"
           />
           <Text style={[styles.blurHint, { color: colors.textMuted }]}>
-            Blurred version of your first photo
+            {t('look.background.blurPreviewHint')}
           </Text>
         </View>
       ) : (
         <View style={[styles.blurEmpty, { borderColor: colors.border }]}>
           <Text style={[styles.blurEmptyText, { color: colors.textMuted }]}>
-            Add a photo to the canvas first
+            {t('look.background.blurEmpty')}
           </Text>
         </View>
       )}
       <View style={styles.sliderRow}>
         <View style={styles.sliderHeader}>
           <Text style={[styles.sliderLabel, { color: colors.textPrimary }]}>
-            Blur intensity
+            {t('look.background.blurIntensity')}
           </Text>
           <Text style={[styles.sliderValue, { color: colors.textMuted }]}>
             {blurRadius}
@@ -220,8 +225,8 @@ export function BlurSection({
           step={1}
           onValueChange={onBlurRadiusChange}
           onCommit={onBlurRadiusChange}
-          accessibilityLabel="Background blur intensity"
-          accessibilityHint="Adjusts the blur amount"
+          accessibilityLabel={t('look.background.blurIntensityA11y')}
+          accessibilityHint={t('look.background.blurIntensityHint')}
         />
       </View>
     </View>
@@ -248,9 +253,10 @@ export function ImageSection({
   isPickingImage,
   onPickImage,
   onImageBlurChange }: ImageSectionProps) {
+  const { t } = useAppTranslation('creator');
   return (
     <View>
-      <Text style={styles.sectionLabel}>Background photo</Text>
+      <Text style={styles.sectionLabel}>{t('look.background.imageSectionTitle')}</Text>
       {imageUri ? (
         <View style={styles.imagePreviewWrap}>
           <Image
@@ -260,32 +266,32 @@ export function ImageSection({
             blurRadius={imageBlur}
             cachePolicy="memory-disk"
           />
-          <PressScale
+          <AnimatedPressable
             onPress={onPickImage}
             style={[styles.imageChangeBtn, { borderColor: colors.border }]}
-            accessibilityLabel="Change image"
-            accessibilityHint="Opens the photo library to pick a different background image"
+            accessibilityLabel={t('look.background.changeImageA11y')}
+            accessibilityHint={t('look.background.changeImageHint')}
           >
             <AppIcon name="swap-horizontal-outline" size="sm" color="textPrimary" decorative />
             <Text style={[styles.imageChangeBtnText, { color: colors.textPrimary }]}>
-              {isPickingImage ? 'Opening…' : 'Change Image'}
+              {isPickingImage ? t('look.background.opening') : t('look.background.changeImage')}
             </Text>
-          </PressScale>
+          </AnimatedPressable>
         </View>
       ) : (
-        <PressScale
+        <AnimatedPressable
           onPress={onPickImage}
           style={[styles.imagePickerEmpty, { borderColor: colors.border }]}
-          accessibilityLabel="Pick a background photo"
-          accessibilityHint="Opens the photo library to select a background image"
+          accessibilityLabel={t('look.background.pickImageA11y')}
+          accessibilityHint={t('look.background.pickImageHint')}
         >
           <Text style={[styles.imagePickerEmptyTitle, { color: colors.textPrimary }]}>
-            {isPickingImage ? 'Opening photo library…' : 'Choose from library'}
+            {isPickingImage ? t('look.background.openingLibrary') : t('look.background.chooseFromLibrary')}
           </Text>
           <Text style={[styles.imagePickerEmptyHint, { color: colors.textMuted }]}>
-            Tap to browse your photos
+            {t('look.background.pickImageSubhint')}
           </Text>
-        </PressScale>
+        </AnimatedPressable>
       )}
       {imageUri && (
         <View style={styles.sliderRow}>
@@ -296,9 +302,9 @@ export function ImageSection({
             step={1}
             onValueChange={onImageBlurChange}
             onCommit={onImageBlurChange}
-            label="Blur"
-            accessibilityLabel="Background image blur intensity"
-            accessibilityHint="Adjusts the image blur"
+            label={t('look.background.blurLabel')}
+            accessibilityLabel={t('look.background.imageBlurA11y')}
+            accessibilityHint={t('look.background.imageBlurHint')}
           />
         </View>
       )}

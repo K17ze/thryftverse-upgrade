@@ -1,78 +1,32 @@
 #!/usr/bin/env node
 /**
- * Dumps ALL visual release gate violations to a JSON file for batch processing.
- * Unlike check-visual-release-gates.mjs which truncates output, this writes
- * every violation grouped by file to a structured JSON.
+ * Writes the colour rule's findings as data: every file, every line, grouped — not a truncated list.
+ *
+ * The rule itself lives in `check-visual-release-gates.mjs`. This script exists because that gate's console
+ * output truncates; for every finding from every rule, run the gate with `--json <path>` instead. This one
+ * covers the colour rule alone, and it now shares that rule's permissions and file set with the gate rather
+ * than holding a second copy of them.
  */
-import { readFileSync, readdirSync, statSync, writeFileSync } from 'fs';
-import { join, resolve, extname, relative } from 'path';
+import { readFileSync, writeFileSync } from 'fs';
+import { join, resolve, relative } from 'path';
 
 const ROOT = resolve(import.meta.dirname, '..');
 const SRC = join(ROOT, 'src');
 
-const SCAN_EXTENSIONS = new Set(['.tsx', '.ts']);
-const EXCLUDE_DIRS = new Set(['__tests__', 'node_modules', '__mocks__', 'theme', 'constants']);
-
-const ALLOWED_COLOR_FILES = new Set([
-  join(SRC, 'theme', 'designTokens.ts'),
-  join(SRC, 'theme', 'ThemeContext.tsx'),
-  join(SRC, 'theme', 'gradients.ts'),
-  join(SRC, 'constants', 'colors.ts'),
-]);
-
-const CAMERA_SURFACE_PATTERNS = [
-  // Creator/camera surfaces
-  /creator[\\/]/, /CreatorCamera/, /CreatorCanvas/, /CreatorToolDock/,
-  /CreatorStudio/, /CreateCamera/,
-  /LiveStreamViewer/, /LiveStreamSeller/, /LiveShoppingHome/, /FullscreenMediaViewer/,
-  // Poster viewer/highlight surfaces
-  /PosterViewer/, /PosterHighlight/,
-  // Poster creative tools — colors ARE the content
-  /poster[\\/]/,
-  /PosterSticker/, /PosterReaction/, /GradientPresets/, /FilterStrip/, /FilterPreview/,
-  /filterConfig/, /FontColorPicker/, /ColorSlider/, /ColorPickerPanel/, /DrawingCanvas/,
-  /StickerPicker/, /TemplatePicker/, /LayoutPicker/, /BackgroundPicker/,
-  /TextOverlayCanvas/, /TextEditSheet/, /DraggableText/, /DraggableLayer/,
-  /MultiPhotoCollage/, /BottomControlBar/, /CreativeToolbar/, /PosterProgressSegments/,
-  /DetailsDrawer/, /ContextMenu/, /PosterArchive/, /PosterStoryActivity/,
-  /layerAccents/, /colorUtils/,
-  // Media stage / overlay surfaces
-  /MediaStage/, /MediaStudio/, /MediaGallery/, /MediaComposer/, /MediaPreview/,
-  /MediaMosaic/, /MediaEditor/, /MediaRail/, /ListingMedia/, /ProductMedia/,
-  /LookMedia/, /ChatMediaPreview/, /VisualSearchCamera/, /VisualSearchScreen/,
-  /HeroCarousel/, /ImageEmptyGraphic/, /BoardEmptyGraphic/, /OrdersEmptyGraphic/,
-  /SearchEmptyGraphic/, /LookPreviewCard/, /EditProfilePreview/,
-  /FlagshipProfileMedia/, /ProfileVisualHeader/, /ProfileMediaEditor/,
-  // Creative tools — colors ARE the content
-  /OutfitBuilder/,
-  // Data files with domain color values
-  /data[\\/]posters/, /data[\\/]stickerPresets/, /services[\\/]moodboardApi/,
-  /services[\\/]postersApi/,
-  /orderCapabilities/,
-];
+// The colour rule's permissions and the file set it walks come from `visualGatePermissions.mjs`, the same
+// module `check-visual-release-gates.mjs` imports. Before 2026-11-15 this file carried its own copy of
+// both lists, and the copies had drifted: five permissions existed only in the gate. Measured consequence:
+// this script reported 17 colour findings in 5 files when the gate considered 15 of them exempt.
+import {
+  EXEMPT_SURFACE_PATTERNS,
+  TOKEN_SOURCE_FILES,
+  isTestHarness,
+  walkSourceFiles,
+} from './visualGatePermissions.mjs';
 
 const HEX_COLOR = /#[0-9A-Fa-f]{6}\b/g;
 const HEX_COLOR_SHORT = /#[0-9A-Fa-f]{3}\b/g;
 const RGB_COLOR = /rgba?\(\s*\d+/g;
-
-function walk(dir) {
-  const results = [];
-  let entries;
-  try { entries = readdirSync(dir); } catch { return results; }
-  for (const entry of entries) {
-    if (EXCLUDE_DIRS.has(entry)) continue;
-    const full = join(dir, entry);
-    let st;
-    try { st = statSync(full); } catch { continue; }
-    if (st.isDirectory()) results.push(...walk(full));
-    else if (SCAN_EXTENSIONS.has(extname(full))) results.push(full);
-  }
-  return results;
-}
-
-function isCameraSurface(filePath) {
-  return CAMERA_SURFACE_PATTERNS.some((p) => p.test(filePath));
-}
 
 function relPath(filePath) {
   return relative(ROOT, filePath).replace(/\\/g, '/');
@@ -81,8 +35,10 @@ function relPath(filePath) {
 function checkHardcodedColors(files) {
   const byFile = {};
   for (const file of files) {
-    if (ALLOWED_COLOR_FILES.has(file)) continue;
-    if (isCameraSurface(file)) continue;
+    if (TOKEN_SOURCE_FILES.has(file)) continue;
+    if (EXEMPT_SURFACE_PATTERNS.some((p) => p.test(file))) continue;
+    // A test harness is not a product surface: `isTestHarness` carries the reason.
+    if (isTestHarness(file)) continue;
     const src = readFileSync(file, 'utf-8');
     const lines = src.split('\n');
     const violations = [];
@@ -117,15 +73,33 @@ function checkHardcodedColors(files) {
   return byFile;
 }
 
-const files = walk(SRC);
+const files = walkSourceFiles(SRC);
 const colorViolations = checkHardcodedColors(files);
 const totalViolations = Object.values(colorViolations).reduce((sum, v) => sum + v.length, 0);
 
 writeFileSync(
   join(ROOT, 'all-color-violations.json'),
-  JSON.stringify({ totalViolations, fileCount: Object.keys(colorViolations).length, byFile: colorViolations }, null, 2)
+  JSON.stringify(
+    {
+      generatedAt: new Date().toISOString(),
+      filesScanned: files.length,
+      // Stated so whoever reads this artifact knows what the counts are a count *of* — the same denominator
+      // the gate reports, because both now walk with the same function.
+      skippedByScope: {
+        testHarnessFiles: files.filter(isTestHarness).length,
+        tokenSourceFiles: [...TOKEN_SOURCE_FILES].filter((f) => files.includes(f)).length,
+        exemptSurfaceFiles: files.filter((f) => EXEMPT_SURFACE_PATTERNS.some((p) => p.test(f))).length,
+      },
+      totalViolations,
+      fileCount: Object.keys(colorViolations).length,
+      byFile: colorViolations,
+    },
+    null,
+    2
+  )
 );
 
+console.log(`Files scanned: ${files.length}`);
 console.log(`Total P0 color violations: ${totalViolations}`);
 console.log(`Files with violations: ${Object.keys(colorViolations).length}`);
 console.log('Written to: all-color-violations.json');

@@ -57,6 +57,7 @@ import { useHaptic } from '../../../hooks/useHaptic';
 import { useMotionConfig } from '../../../hooks/useMotionConfig';
 import { useReducedMotion } from '../../../hooks/useReducedMotion';
 import { useToast } from '../../../context/ToastContext';
+import { useAppTranslation } from '../../../i18n/useAppTranslation';
 import {
   useSharedValue,
   withSpring } from 'react-native-reanimated';
@@ -92,10 +93,11 @@ export function MediaBrowserSheet({
   onClose,
   onConfirm,
   maxSelections,
-  title = 'Select photos',
+  title,
   showCameraTile = true,
   allowVideos = true }: MediaBrowserSheetProps) {
   const { colors } = useAppTheme();
+  const { t } = useAppTranslation('creator');
   const haptic = useHaptic();
   const { spring } = useMotionConfig();
   const reduceMotion = useReducedMotion();
@@ -110,6 +112,7 @@ export function MediaBrowserSheet({
   );
 
   const styles = React.useMemo(() => createStyles(colors, thumbSize), [colors, thumbSize]);
+  const resolvedTitle = title ?? t('mediaBrowser.defaultTitle');
 
   const [status, requestPermission] = MediaLibrary.usePermissions();
   const [assets, setAssets] = useState<MediaAsset[]>([]);
@@ -377,7 +380,7 @@ export function MediaBrowserSheet({
   if (!status) {
     return (
       <SheetContainer visible={visible} onClose={onClose} maxHeight={0.95}>
-        <SheetHeader title={title} onClose={onClose} colors={colors} styles={styles} />
+        <SheetHeader title={resolvedTitle} onClose={onClose} colors={colors} styles={styles} />
         <View style={styles.centerState}>
           <MediaGridSkeleton />
         </View>
@@ -388,12 +391,12 @@ export function MediaBrowserSheet({
   if (!status.granted && !status.canAskAgain) {
     return (
       <SheetContainer visible={visible} onClose={onClose} maxHeight={0.95}>
-        <SheetHeader title={title} onClose={onClose} colors={colors} styles={styles} />
+        <SheetHeader title={resolvedTitle} onClose={onClose} colors={colors} styles={styles} />
         <PermissionDeniedState
           icon="lock-closed-outline"
-          title="Photo access needed"
-          message="Allow access to pick media."
-          ctaLabel="Open settings"
+          title={t('mediaBrowser.permDenied.title')}
+          message={t('mediaBrowser.permDenied.message')}
+          ctaLabel={t('mediaBrowser.permDenied.cta')}
           onCta={handleOpenSettings}
           colors={colors}
           styles={styles}
@@ -405,12 +408,12 @@ export function MediaBrowserSheet({
   if (!status.granted) {
     return (
       <SheetContainer visible={visible} onClose={onClose} maxHeight={0.95}>
-        <SheetHeader title={title} onClose={onClose} colors={colors} styles={styles} />
+        <SheetHeader title={resolvedTitle} onClose={onClose} colors={colors} styles={styles} />
         <PermissionDeniedState
           icon="images-outline"
-          title="Access your photos"
-          message="Allow access to see your photos."
-          ctaLabel="Allow access"
+          title={t('mediaBrowser.permAsk.title')}
+          message={t('mediaBrowser.permAsk.message')}
+          ctaLabel={t('mediaBrowser.permAsk.cta')}
           onCta={() => requestPermission()}
           colors={colors}
           styles={styles}
@@ -432,7 +435,7 @@ export function MediaBrowserSheet({
             label-everything AI-tell of restating the count in the title, a
             badge, and the button (AGENTS.md §4). The title stays as the
             static sheet title regardless of selection state. */}
-        <SheetHeader title={title} onClose={onClose} colors={colors} styles={styles} />
+        <SheetHeader title={resolvedTitle} onClose={onClose} colors={colors} styles={styles} />
 
         {/* Tab bar: Recents | Albums | Photos | Videos */}
         <MediaTabBar

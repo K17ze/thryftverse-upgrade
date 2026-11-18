@@ -638,7 +638,7 @@ export function BidPanel({
           <Icon
             name="chevronDown"
             size={14}
-            className="transition-transform duration-150 group-open/rules:rotate-180"
+            className="transition-transform duration-short-3 group-open/rules:rotate-180"
           />
         </summary>
         <BidContractLegend

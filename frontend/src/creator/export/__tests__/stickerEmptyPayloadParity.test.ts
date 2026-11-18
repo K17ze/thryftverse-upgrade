@@ -80,17 +80,17 @@ describe('a time sticker carries the clock the author saw', () => {
 
 describe('the preview adopts the shared resolvers', () => {
   it.each([
-    ['frontend/src/creator/studio/layers/HashtagLayerContent.tsx', 'hashtagChipText'],
-    ['frontend/src/creator/studio/layers/LocationLayerContent.tsx', 'locationChipText'],
-    ['frontend/src/creator/studio/layers/LinkLayerContent.tsx', 'linkChipText'],
-    ['frontend/src/creator/studio/layers/TimeLayerContent.tsx', 'timeChipText'],
+    ['frontend/src/creator/canvas/layers/HashtagLayerContent.tsx', 'hashtagChipText'],
+    ['frontend/src/creator/canvas/layers/LocationLayerContent.tsx', 'locationChipText'],
+    ['frontend/src/creator/canvas/layers/LinkLayerContent.tsx', 'linkChipText'],
+    ['frontend/src/creator/canvas/layers/TimeLayerContent.tsx', 'timeChipText'],
   ])('%s calls %s', (file, fn) => {
     const source = src(file);
     expect(source).toContain(`${fn}(payload)`);
   });
 
   it('TimeLayerContent cannot print the words Invalid Date', () => {
-    const source = src('frontend/src/creator/studio/layers/TimeLayerContent.tsx');
+    const source = src('frontend/src/creator/canvas/layers/TimeLayerContent.tsx');
     expect(source).not.toContain('toLocaleTimeString');
     expect(source).not.toContain('toLocaleDateString');
     expect(source).not.toContain('toLocaleString');

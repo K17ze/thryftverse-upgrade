@@ -1,6 +1,7 @@
 import { useEffect, useState, useCallback, useRef, useMemo } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
 import { api, ApiError, type CaseRecord } from '../api.js';
+import { Icon } from '../components/Icon.js';
 
 // ── Work Queue View ─────────────────────────────────────────────────────
 //
@@ -795,17 +796,7 @@ function Checkbox({ checked, onClick }: { checked: boolean; onClick: (e: React.M
         transition: 'background 80ms ease, border-color 80ms ease',
       }}
     >
-      {checked && (
-        <svg width="8" height="8" viewBox="0 0 8 8" fill="none">
-          <path
-            d="M1.5 4L3 5.5L6.5 2"
-            stroke="#fff"
-            strokeWidth="1.5"
-            strokeLinecap="round"
-            strokeLinejoin="round"
-          />
-        </svg>
-      )}
+      {checked && <Icon name="check" size={8} color="#fff" />}
     </span>
   );
 }

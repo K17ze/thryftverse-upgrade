@@ -94,11 +94,10 @@ vi.mock('../components/commerce/detail', async () => {
     SustainabilityImpact: () => null,
   };
 });
-vi.mock('../i18n/useAppTranslation', () => ({ useAppTranslation: () => ({ t: (key: string) => ({
-  'sellerPolicies.title': 'Seller’s shop policies', 'sellerPolicies.shipping': 'Shipping',
-  'sellerPolicies.returns': 'Returns', 'sellerPolicies.additional': 'Additional',
-  'sellerPolicies.show': 'Show policies', 'sellerPolicies.hide': 'Hide policies',
-}[key] ?? key) }) }));
+// i18n initialises on import (expo-localization is mocked in setup.ts);
+// the real 'listing' + 'commerce' namespace resources drive the rendered
+// copy — the previous key-dict stub predated the components' i18n wiring.
+import '../i18n/i18n';
 import { ItemDetailBuyingSection } from '../components/itemdetail/ItemDetailBuyingSection';
 import type { ListingCommerceContext } from '../platform/product/listingDetailContract';
 

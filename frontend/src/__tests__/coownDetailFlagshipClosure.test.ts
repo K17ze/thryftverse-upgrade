@@ -97,10 +97,15 @@ describe('co-own-detail flagship closure (spec 03_COOWN)', () => {
       // F12: the chart is always mounted so range controls and retry
       // survive loading/empty/error states; the section feeds it the
       // resolved candles (embedded data valid only for 1W) plus the
-      // state-specific empty copy.
+      // state-specific empty copy. The empty title is driven by chartLoading,
+      // which is historyLoading OR a stale (asset/range-mismatched) history —
+      // a strict superset of the old historyLoading-only gate, so the loading
+      // copy also covers the window where another asset's prices would otherwise
+      // flash. Pin the guard so the honesty improvement cannot silently regress.
       const overviewSection = readSection('AssetOverviewSection.tsx');
       expect(overviewSection).toContain('<CoOwnCandleChart');
-      expect(overviewSection).toContain('emptyStateTitle={historyLoading');
+      expect(overviewSection).toContain('const chartLoading = historyLoading || !historyIsCurrent');
+      expect(overviewSection).toContain('emptyStateTitle={chartLoading');
       expect(overviewSection).toContain("candleRange === '1W' ? candleData : []");
     });
   });
@@ -144,7 +149,9 @@ describe('co-own-detail flagship closure (spec 03_COOWN)', () => {
 
     it('supply summary uses "Available · allocated · holders" in due diligence', () => {
       const ddSrc = readScreen('AssetDueDiligenceScreen.tsx');
-      expect(ddSrc).toContain('Available · allocated · holders');
+      expect(ddSrc).toContain("t('diligence.ownership.supplySummary')");
+      const en = JSON.parse(readFileSync(resolve(__dirname, '../i18n/locales/en.json'), 'utf-8'));
+      expect(en.coOwn.diligence.ownership.supplySummary).toBe('Available · allocated · holders');
     });
 
     it('does not use "Authorised · issued · float · treasury" summary', () => {
@@ -256,9 +263,12 @@ describe('co-own-detail flagship closure (spec 03_COOWN)', () => {
     it('displays avg entry in the holder position', () => {
       // HolderPositionSummary was superseded by AssetOwnershipSection —
       // the position hero carries "Cost basis" (avg entry × units) and
-      // the ownership breakdown row "Average entry per unit".
+      // the ownership breakdown row renders the localized
+      // ownership.avgEntryPerUnit label.
       const ownershipSection = readSection('AssetOwnershipSection.tsx');
-      expect(ownershipSection).toContain('Average entry per unit');
+      expect(ownershipSection).toContain("t('ownership.avgEntryPerUnit')");
+      const en = JSON.parse(readFileSync(resolve(__dirname, '../i18n/locales/en.json'), 'utf-8'));
+      expect(en.coOwn.ownership.avgEntryPerUnit).toBe('Average entry per unit');
     });
   });
 

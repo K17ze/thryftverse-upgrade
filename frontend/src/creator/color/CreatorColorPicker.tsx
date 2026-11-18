@@ -47,7 +47,8 @@ import { AppIcon } from '../../components/common/AppIcon';
 import { Space, Radius, Stroke, Control } from '../../theme/designTokens';
 import { useAppTheme, type ThemeColors } from '../../theme/ThemeContext';
 import { useHaptic } from '../../hooks/useHaptic';
-import { PressScale } from '../shared/CreatorAnimations';
+import { useAppTranslation } from '../../i18n/useAppTranslation';
+import { AnimatedPressable } from '../../components/AnimatedPressable';
 import { SVPlane } from './SVPlane';
 import { HueSlider } from './HueSlider';
 import { AlphaSlider } from './AlphaSlider';
@@ -118,8 +119,10 @@ export function CreatorColorPicker({
   mediaUris = [],
   onCommitRecent,
   style,
-  accessibilityLabel = 'Color picker',
+  accessibilityLabel,
   accessibilityHint }: CreatorColorPickerProps) {
+  const { t } = useAppTranslation('creator');
+  const resolvedLabel = accessibilityLabel ?? t('color.picker');
   const { colors } = useAppTheme();
   const haptic = useHaptic();
   const { width: screenWidth } = useWindowDimensions();
@@ -231,7 +234,7 @@ export function CreatorColorPicker({
       <View style={[styles.compactContainer, style]}>
         {/* Color well + expand button */}
         <View style={styles.compactRow}>
-          <PressScale
+          <AnimatedPressable
             onPress={() => {
               haptic.selection();
               setExpanded(true);
@@ -240,12 +243,12 @@ export function CreatorColorPicker({
               styles.colorWell,
               { backgroundColor: currentColorRgba },
             ]}
-            accessibilityLabel={`Current color ${currentHex}. Tap to expand color picker.`}
-            accessibilityHint="Shows the expanded color picker"
+            accessibilityLabel={t('color.currentColor', { hex: currentHex })}
+            accessibilityHint={t('color.showPickerHint')}
             accessibilityRole="button"
           >
             <View />
-          </PressScale>
+          </AnimatedPressable>
 
           <HexColorField
             color={color}
@@ -259,18 +262,18 @@ export function CreatorColorPicker({
             style={styles.compactEyedropper}
           />
 
-          <PressScale
+          <AnimatedPressable
             onPress={() => {
               haptic.selection();
               setExpanded(true);
             }}
             style={styles.expandBtn}
-            accessibilityLabel="Expand color picker"
-            accessibilityHint="Shows the expanded color picker"
+            accessibilityLabel={t('color.expandPicker')}
+            accessibilityHint={t('color.showPickerHint')}
             accessibilityRole="button"
           >
             <AppIcon name="chevron-down-outline" size="standard" color="textSecondary" decorative />
-          </PressScale>
+          </AnimatedPressable>
         </View>
 
         {/* Recents row */}
@@ -301,7 +304,7 @@ export function CreatorColorPicker({
         keyboardShouldPersistTaps="handled"
         keyboardDismissMode="on-drag"
         contentContainerStyle={styles.expandedContent}
-        accessibilityLabel={accessibilityLabel}
+        accessibilityLabel={resolvedLabel}
         accessibilityHint={accessibilityHint}
       >
         {/* SV plane */}
@@ -368,18 +371,18 @@ export function CreatorColorPicker({
         {/* Inline callers can collapse the picker. A controlled host supplies
             its own labelled surface close control instead. */}
         {!isExpansionControlled && (
-          <PressScale
+          <AnimatedPressable
             onPress={() => {
               haptic.selection();
               setExpanded(false);
             }}
             style={styles.collapseBtn}
-            accessibilityLabel="Collapse color picker"
-            accessibilityHint="Hides the expanded color picker"
+            accessibilityLabel={t('color.collapsePicker')}
+            accessibilityHint={t('color.hidePickerHint')}
             accessibilityRole="button"
           >
             <AppIcon name="chevron-up-outline" size="standard" color="textSecondary" decorative />
-          </PressScale>
+          </AnimatedPressable>
         )}
       </ScrollView>
     </View>

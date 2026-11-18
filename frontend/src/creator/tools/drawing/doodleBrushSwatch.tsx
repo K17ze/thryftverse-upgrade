@@ -11,9 +11,9 @@
  */
 import React, { useMemo } from 'react';
 import { Canvas as SkiaCanvas } from '@shopify/react-native-skia';
-import { brushStrokeElements, skiaAvailable, smoothPathToSkia } from './drawingSkia';
-import { useDoodleTimeSec } from './useDoodleClock';
-import type { BrushType } from './DrawingTypes';
+import { brushStrokeElements, skiaAvailable, smoothPathToSkia } from '../../core/drawing/drawingSkia';
+import { useDoodleTimeSec } from '../../core/drawing/useDoodleClock';
+import type { BrushType } from '../../core/projectStore/composition/drawingTypes';
 
 const SWATCH_LAYER_HEIGHT = 480;
 

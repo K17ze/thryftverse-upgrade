@@ -5,8 +5,9 @@
  */
 import React from 'react';
 import { CreatorTemplateBrowser } from '../../surfaces/CreatorTemplateBrowser';
-import type { CreatorTemplate } from '../../studio/templates';
-import { CreatorAssetPicker, type AssetPickerMode } from '../../surfaces/CreatorAssetPicker';
+import type { CreatorTemplate } from '../../core/templates';
+import { CreatorAssetPicker } from '../../surfaces/CreatorAssetPicker';
+import type { AssetPickerMode } from '../../shared/assetPickerModes';
 import type { CreatorLayer, CreatorDocument } from '../../core/projectStore/composition';
 import type { DrawingScene } from '../../tools/drawing/DrawingCompositionStage';
 

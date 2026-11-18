@@ -25,7 +25,8 @@
  * Per AGENTS.md §11: no CSS filter strings — real Skia rendering only.
  */
 import React, { useCallback, useMemo } from 'react';
-import { View, Text, StyleSheet, Pressable } from 'react-native';
+import { View, Text, StyleSheet } from 'react-native';
+import { AnimatedPressable } from '../../../components/AnimatedPressable';
 import {
   Canvas,
   Image as SkiaImage,
@@ -38,7 +39,7 @@ import { Space, FontSize, FontFamily, Radius, Stroke, Control } from '../../../t
 import { useAppTheme } from '../../../theme/ThemeContext';
 import { useHaptic } from '../../../hooks/useHaptic';
 import { useReducedMotion } from '../../../hooks/useReducedMotion';
-import { withAlpha } from '../../../components/poster/shared/colorUtils';
+import { withAlpha } from '../../../utils/color';
 import { AppIcon } from '../../../components/common/AppIcon';
 import { IconSize } from '../../../theme/iconTokens';
 import { useAppTranslation } from '../../../i18n/useAppTranslation';
@@ -53,7 +54,8 @@ import {
   getLutImage,
   needsDevelopShader,
 } from '../../../../modules/thryft-media-export/src/effectShader';
-import { type EffectPreset } from './EffectTypes';
+import { isIdentityFilterId } from '../../../../modules/thryft-media-export/src/namedFilters';
+import { type EffectPreset } from '../../../../../packages/domain/creatorEffectTypes';
 
 // ── Component ───────────────────────────────────────────────────────────
 
@@ -138,19 +140,18 @@ export function EffectPreviewThumb({
     onPress();
   }, [haptic, onPress, reducedMotion]);
 
-  const isOriginal = preset.id === 'original';
+  // Which id means "no change" is declared by the colour contract, not guessed here: the tile
+  // asks the contract, so the rail's identity tile and every other surface agree on one id.
+  const isOriginal = isIdentityFilterId(preset.id);
 
   return (
-    <Pressable
+    <AnimatedPressable
       onPress={handlePress}
       accessibilityRole="button"
       accessibilityState={{ selected }}
       accessibilityLabel={isOriginal ? t('effects.none') : t('effects.thumbLabel', { name: preset.name })}
       accessibilityHint={isOriginal ? t('effects.noneHint') : t('effects.thumbHint', { name: preset.name })}
-      style={({ pressed }) => [
-        styles.touch,
-        { opacity: pressed ? 0.85 : 1 },
-      ]}
+      style={styles.touch}
     >
       <View
         style={[
@@ -229,10 +230,13 @@ export function EffectPreviewThumb({
           ]}
           numberOfLines={1}
         >
-          {isOriginal ? 'None' : preset.name}
+          {/* The identity tile's visible word and its accessibility name are the same string,
+              from the `creator` catalogue the rest of the editor uses. It used to be a hardcoded
+              English "None" here while the label above already carried the translated one. */}
+          {isOriginal ? t('effects.none') : preset.name}
         </Text>
       )}
-    </Pressable>
+    </AnimatedPressable>
   );
 }
 

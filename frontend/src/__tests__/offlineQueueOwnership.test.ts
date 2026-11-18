@@ -5,7 +5,13 @@ const network = vi.hoisted(() => ({ getNetworkStateAsync: vi.fn() }));
 vi.mock('expo-network', () => network);
 vi.mock('../lib/sentry', () => ({ Sentry: { addBreadcrumb: vi.fn(), captureException: vi.fn() } }));
 
-import { selectDeadLetterCount, selectPendingCount, useOfflineQueue } from '../lib/offlineQueue';
+import {
+  isNonReplayableCollectionCreate,
+  isNonReplayableLegacyWrite,
+  selectDeadLetterCount,
+  selectPendingCount,
+  useOfflineQueue,
+} from '../lib/offlineQueue';
 
 function deferred<T>() {
   let resolve!: (value: T) => void;
@@ -21,6 +27,112 @@ beforeEach(() => {
 afterEach(() => setAccountScope(null));
 
 describe('owner-bound offline replay', () => {
+  it('identifies only POSTs to the collection create endpoint across API base prefixes', () => {
+    expect(isNonReplayableCollectionCreate({
+      url: 'https://api.test/api/v1/collections?source=legacy', options: { method: 'post' },
+    })).toBe(true);
+    expect(isNonReplayableCollectionCreate({ url: '/api/v1/collections/', options: { method: 'POST' } })).toBe(true);
+    expect(isNonReplayableCollectionCreate({ url: '/api/v1/collections/collection-1/items', options: { method: 'POST' } })).toBe(false);
+    expect(isNonReplayableCollectionCreate({ url: '/api/v1/collections', options: { method: 'PATCH' } })).toBe(false);
+    expect(isNonReplayableCollectionCreate({ url: '/api/v1/not-collections', options: { method: 'POST' } })).toBe(false);
+  });
+
+  it('identifies only the legacy raw wishlist POST as a review-only write', () => {
+    expect(isNonReplayableLegacyWrite({
+      url: 'https://api.test/api/v1/users/me/wishlist?source=legacy', options: { method: 'post' },
+    })).toBe(true);
+    expect(isNonReplayableLegacyWrite({ url: '/api/v1/users/me/wishlist/', options: { method: 'POST' } })).toBe(true);
+    expect(isNonReplayableLegacyWrite({ url: '/api/v1/users/me/wishlist/item-1', options: { method: 'POST' } })).toBe(false);
+    expect(isNonReplayableLegacyWrite({ url: '/api/v1/users/me/wishlist', options: { method: 'PATCH' } })).toBe(false);
+    expect(isNonReplayableLegacyWrite({ url: '/api/v1/users/other/wishlist', options: { method: 'POST' } })).toBe(false);
+  });
+
+  it('quarantines an owned legacy wishlist POST without replay and keeps it review-only', async () => {
+    const legacyWishlist = { id: 'legacy-wishlist', ownerId: 'account-a',
+      url: 'https://api.test/api/v1/users/me/wishlist',
+      options: { method: 'POST', body: '{"listingId":"item-1"}' }, timestamp: 0, retryCount: 0 };
+    const otherOwner = { ...legacyWishlist, id: 'other-owner-wishlist', ownerId: 'account-b' };
+    useOfflineQueue.setState({ queue: [legacyWishlist, otherOwner] });
+    const send = vi.fn(async () => new Response('{}'));
+
+    await useOfflineQueue.getState().flushQueue(send);
+
+    expect(send).not.toHaveBeenCalled();
+    expect(useOfflineQueue.getState().queue).toEqual([otherOwner]);
+    expect(useOfflineQueue.getState().deadLetterQueue).toEqual([
+      expect.objectContaining({
+        ...legacyWishlist,
+        lastError: expect.stringContaining('Check your wishlist'),
+      }),
+    ]);
+    useOfflineQueue.getState().retryDeadLetter(legacyWishlist.id);
+    useOfflineQueue.getState().retryAllDeadLetters();
+    expect(useOfflineQueue.getState().deadLetterQueue.map((item) => item.id)).toEqual([legacyWishlist.id]);
+    expect(useOfflineQueue.getState().queue).toEqual([otherOwner]);
+    expect(send).not.toHaveBeenCalled();
+  });
+
+  it('moves owned legacy collection creates to review before checking connectivity', async () => {
+    const queue = useOfflineQueue.getState();
+    const collection = { id: 'legacy-create', ownerId: 'account-a', url: 'https://api.test/api/v1/collections',
+      options: { method: 'POST', body: '{"name":"Autumn"}' }, timestamp: 0, retryCount: 0 };
+    const ordinary = { id: 'ordinary', ownerId: 'account-a', url: 'https://api.test/api/v1/saved-searches',
+      options: { method: 'POST', body: '{}' }, timestamp: 1, retryCount: 0 };
+    const otherOwnerCollection = { ...collection, id: 'other-owner-create', ownerId: 'account-b' };
+    useOfflineQueue.setState({ queue: [collection, ordinary, otherOwnerCollection] });
+    network.getNetworkStateAsync.mockResolvedValueOnce({ isInternetReachable: false });
+
+    const send = vi.fn(async () => new Response('{}'));
+    await queue.flushQueue(send);
+
+    expect(send).not.toHaveBeenCalled();
+    expect(useOfflineQueue.getState().queue).toEqual([ordinary, otherOwnerCollection]);
+    expect(useOfflineQueue.getState().deadLetterQueue).toEqual([
+      expect.objectContaining({
+        ...collection,
+        lastError: expect.stringContaining('Check your collections'),
+      }),
+    ]);
+  });
+
+  it('still replays ordinary collection child requests', async () => {
+    const queue = useOfflineQueue.getState();
+    queue.pushToQueue('https://api.test/api/v1/collections/collection-1/items', { method: 'POST', body: '{}' });
+    const send = vi.fn(async () => new Response('{}'));
+
+    await queue.flushQueue(send);
+
+    expect(send).toHaveBeenCalledOnce();
+    expect(useOfflineQueue.getState().queue).toHaveLength(0);
+    expect(useOfflineQueue.getState().deadLetterQueue).toHaveLength(0);
+  });
+
+  it('keeps legacy collection creates in review during single and retry-all actions', async () => {
+    const collection = { id: 'legacy-create', ownerId: 'account-a', url: 'https://api.test/api/v1/collections',
+      options: { method: 'POST', body: '{}' }, timestamp: 0, retryCount: 0 };
+    const ordinary = { id: 'ordinary', ownerId: 'account-a', url: 'https://api.test/action',
+      options: { method: 'POST', body: '{}' }, timestamp: 1, retryCount: 9 };
+    const otherOwner = { id: 'other-owner', ownerId: 'account-b', url: 'https://api.test/action',
+      options: { method: 'POST', body: '{}' }, timestamp: 2, retryCount: 9 };
+    useOfflineQueue.setState({ deadLetterQueue: [collection, ordinary, otherOwner] });
+    network.getNetworkStateAsync.mockResolvedValue({ isInternetReachable: false });
+
+    useOfflineQueue.getState().retryDeadLetter(collection.id);
+    expect(useOfflineQueue.getState().deadLetterQueue.map((item) => item.id)).toEqual([
+      collection.id, ordinary.id, otherOwner.id,
+    ]);
+    expect(useOfflineQueue.getState().queue).toEqual([]);
+
+    useOfflineQueue.getState().retryAllDeadLetters();
+    await vi.waitFor(() => expect(useOfflineQueue.getState().isProcessing).toBe(false));
+    expect(useOfflineQueue.getState().queue).toMatchObject([
+      expect.objectContaining({ id: ordinary.id, ownerId: 'account-a', retryCount: 0 }),
+    ]);
+    expect(useOfflineQueue.getState().deadLetterQueue.map((item) => item.id)).toEqual([
+      collection.id, otherOwner.id,
+    ]);
+  });
+
   it('does not replay, deduplicate or discard another account or legacy work', async () => {
     const queue = useOfflineQueue.getState();
     const a = queue.pushToQueue('https://api.test/action', { method: 'POST', body: '{}' });

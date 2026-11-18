@@ -8,18 +8,19 @@ import React from 'react';
 import {
   View,
   Text,
-  Pressable,
   ScrollView,
   TextInput,
   type StyleProp,
   type ViewStyle } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { AppIcon } from '../../../components/common/AppIcon';
+import { AnimatedPressable } from '../../../components/AnimatedPressable';
 import { FlagshipState } from '../../../components/flagship/FlagshipState';
 import Reanimated, { type SharedValue, type AnimatedStyle } from 'react-native-reanimated';
 import { IconGrammar, HitSlop } from '../../../theme/designTokens';
 import type { ThemeColors } from '../../../theme/ThemeContext';
 import { useHaptic } from '../../../hooks/useHaptic';
+import { useAppTranslation } from '../../../i18n/useAppTranslation';
 import type { TabKey, TrayItem } from './lookSourceTrayShared';
 import { DraggableProductCard } from './DraggableProductCard';
 import { styles } from './lookSourceTrayStyles';
@@ -28,7 +29,7 @@ interface TrayExpandedContentProps {
   colors: ThemeColors;
   expanded: boolean;
   contentAnimStyle: StyleProp<AnimatedStyle<ViewStyle>>;
-  tabs: { key: TabKey; label: string; icon: keyof typeof Ionicons.glyphMap }[];
+  tabs: { key: TabKey; label: string; icon: keyof typeof Ionicons.glyphMap; hint: string }[];
   activeTab: TabKey;
   onTabChange: (tab: TabKey) => void;
   searchQuery: string;
@@ -36,6 +37,13 @@ interface TrayExpandedContentProps {
   isSearching: boolean;
   isSyncing: boolean;
   lastError: string | null;
+  /** The last search request failed — distinct from "no results". */
+  searchFailed: boolean;
+  onSearchRetry: () => void;
+  /** Re-runs the feed sync behind the Discover/Closet/Listings tabs. */
+  onItemsRetry: () => void;
+  /** The user has saved products even when none appear in the loaded feed. */
+  hasSavedProducts?: boolean;
   isEmpty: boolean;
   currentItems: TrayItem[];
   onItemPress: (item: TrayItem) => void;
@@ -60,6 +68,10 @@ export function TrayExpandedContent({
   isSearching,
   isSyncing,
   lastError,
+  searchFailed,
+  onSearchRetry,
+  onItemsRetry,
+  hasSavedProducts = false,
   isEmpty,
   currentItems,
   onItemPress,
@@ -71,6 +83,13 @@ export function TrayExpandedContent({
   trayYSV,
   onCanvasListingIds }: TrayExpandedContentProps) {
   const haptic = useHaptic();
+  const { t } = useAppTranslation('creator');
+
+  // The feed sync only gates the feed-backed tabs — a search result set
+  // must not blank out because the home feed happens to be re-syncing in
+  // the background.
+  const feedBusy = isSyncing && activeTab !== 'search';
+  const searchErrored = activeTab === 'search' && searchFailed && !isSearching && searchQuery.trim().length >= 2;
 
   return (
     /* ── Expanded content ── */
@@ -83,15 +102,12 @@ export function TrayExpandedContent({
         {tabs.map((tab) => {
           const isActive = activeTab === tab.key;
           return (
-            <Pressable
+            <AnimatedPressable
               key={tab.key}
               onPress={() => onTabChange(tab.key)}
-              style={({ pressed }) => [
-                styles.tabBtn,
-                pressed && styles.tabBtnPressed,
-              ]}
-              accessibilityLabel={`${tab.label} tab`}
-              accessibilityHint={`Shows items from your ${tab.label.toLowerCase()}`}
+              style={styles.tabBtn}
+              accessibilityLabel={t('look.sourceTray.tabA11y', { label: tab.label })}
+              accessibilityHint={tab.hint}
               accessibilityRole="tab"
               accessibilityState={{ selected: isActive }}
             >
@@ -113,7 +129,7 @@ export function TrayExpandedContent({
               {isActive && (
                 <View style={[styles.tabIndicator, { backgroundColor: colors.brand }]} />
               )}
-            </Pressable>
+            </AnimatedPressable>
           );
         })}
       </View>
@@ -124,50 +140,67 @@ export function TrayExpandedContent({
           <AppIcon concept="search" size="sm" color="textMuted" decorative />
           <TextInput
             style={[styles.searchInput, { color: colors.textPrimary }]}
-            placeholder="Search products..."
+            placeholder={t('look.sourceTray.searchPlaceholder')}
             placeholderTextColor={colors.textMuted}
             value={searchQuery}
             onChangeText={onSearchQueryChange}
             returnKeyType="search"
-            accessibilityLabel="Search products"
-            accessibilityHint="Search for products to add to your look"
+            accessibilityLabel={t('look.sourceTray.searchA11y')}
+            accessibilityHint={t('look.sourceTray.searchHint')}
           />
           {searchQuery.length > 0 && (
-            <Pressable
+            <AnimatedPressable
               onPress={() => { haptic.light(); onSearchQueryChange(''); }}
               hitSlop={HitSlop.around(IconGrammar.metadata)}
-              accessibilityLabel="Clear search"
-              accessibilityHint="Clears the search text"
+              accessibilityLabel={t('look.sourceTray.clearSearchA11y')}
+              accessibilityHint={t('look.sourceTray.clearSearchHint')}
               accessibilityRole="button"
             >
               <AppIcon name="close-circle" size="sm" color="textMuted" decorative />
-            </Pressable>
+            </AnimatedPressable>
           )}
         </View>
       )}
 
-      {/* Loading state — compact FlagshipState grammar (wave-38): an inline
-          shimmer beside the line it belongs to, same as every other loading
-          surface in the app. */}
-      {(isSearching || (isSyncing && activeTab !== 'search' && currentItems.length === 0)) && (
-        <FlagshipState compact variant="loading" title={isSearching ? 'Searching…' : 'Loading items…'} />
+      {/* Loading state — compact FlagshipState grammar (wave-38): an
+          inline shimmer beside the line it belongs to. */}
+      {(isSearching || (feedBusy && currentItems.length === 0)) && (
+        <FlagshipState compact variant="loading" title={isSearching ? t('look.sourceTray.searching') : t('look.sourceTray.loadingItems')} />
       )}
 
-      {/* Error state — the shared error glyph + copy; no button because the
-          tray's own pull gesture carries the retry ("Pull to retry."). */}
-      {!isSearching && !isSyncing && lastError && activeTab !== 'search' && isEmpty && (
-        <FlagshipState compact variant="error" title="Couldn't load items" subtitle="Pull to retry." />
+      {/* Feed error state — retry re-runs the listing sync. */}
+      {!isSearching && !feedBusy && lastError && activeTab !== 'search' && isEmpty && (
+        <FlagshipState
+          compact
+          variant="error"
+          title={t('look.sourceTray.itemsErrorTitle')}
+          subtitle={t('look.sourceTray.itemsErrorSubtitle')}
+          actionLabel={t('common:buttons.retry')}
+          onAction={onItemsRetry}
+        />
+      )}
+
+      {/* Search error state — a failed query is not "no results". */}
+      {searchErrored && (
+        <FlagshipState
+          compact
+          variant="error"
+          title={t('look.sourceTray.searchErrorTitle')}
+          subtitle={t('look.sourceTray.itemsErrorSubtitle')}
+          actionLabel={t('common:buttons.retry')}
+          onAction={onSearchRetry}
+        />
       )}
 
       {/* Empty state (wave-38): the tab empties render through the shared
-          compact surface — copy preserved verbatim. The search-prompt line
-          stays plain inline copy: it is guidance beside the search field
-          while the user types, not a state surface. */}
-      {!isSearching && !isSyncing && !(lastError && activeTab !== 'search') && isEmpty && (
+          compact surface. The search-prompt line stays plain inline copy:
+          it is guidance beside the search field while the user types, not
+          a state surface. */}
+      {!isSearching && !feedBusy && !(lastError && activeTab !== 'search') && !searchErrored && isEmpty && (
         activeTab === 'search' && searchQuery.trim().length < 2 ? (
           <View style={styles.stateContainer}>
             <Text style={[styles.stateText, { color: colors.textSecondary }]}>
-              Type to search products
+              {t('look.sourceTray.searchPrompt')}
             </Text>
           </View>
         ) : (
@@ -175,17 +208,18 @@ export function TrayExpandedContent({
             compact
             variant="empty"
             title={
-              activeTab === 'foryou' ? 'No recommendations available'
-              : activeTab === 'closet' ? 'No saved items yet'
-              : activeTab === 'listings' ? 'No active listings'
-              : 'No products found'
+              activeTab === 'foryou' ? t('look.sourceTray.emptyDiscover')
+              : activeTab === 'closet'
+                ? (hasSavedProducts ? t('look.sourceTray.emptyClosetFeed') : t('look.sourceTray.emptyCloset'))
+              : activeTab === 'listings' ? t('look.sourceTray.emptyListings')
+              : t('look.sourceTray.emptySearch')
             }
           />
         )
       )}
 
       {/* Item thumbnails — horizontal scroll with draggable cards */}
-      {!isSearching && !isSyncing && !isEmpty && !(lastError && activeTab !== 'search' && currentItems.length === 0) && (
+      {!isSearching && !feedBusy && !isEmpty && !(lastError && activeTab !== 'search' && currentItems.length === 0) && !searchErrored && (
         <ScrollView keyboardShouldPersistTaps="handled"
           horizontal
           showsHorizontalScrollIndicator={false}

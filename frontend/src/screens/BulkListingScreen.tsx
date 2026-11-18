@@ -35,7 +35,7 @@ import { useTaxonomy } from '../context/TaxonomyContext';
 import type { TaxonomyNode } from '../contracts/taxonomy';
 import { useConnectivity } from '../hooks/useConnectivity';
 import { useReducedMotion } from '../hooks/useReducedMotion';
-import { PriceInput } from '../components/price/PriceInput';
+import { PriceInput } from '../components/ui/PriceInput';
 import { haptics } from '../utils/haptics';
 import { makeStableId } from '../utils/createStableId';
 import {

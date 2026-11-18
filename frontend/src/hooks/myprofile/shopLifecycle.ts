@@ -27,24 +27,9 @@ export interface ShopLifecycleSnapshot {
   featuredCount: number | null;
 }
 
-/** Status badge + helper line — same vocabulary as the web banner. */
-export const SHOP_STATUS_COPY: Record<
-  StorefrontStatus,
-  { label: string; line: string }
-> = {
-  draft: {
-    label: 'Draft',
-    line: 'Only you can see this — publish to put it on your shop.',
-  },
-  published: {
-    label: 'Live',
-    line: 'Buyers see this on your shop.',
-  },
-  paused: {
-    label: 'Paused',
-    line: 'Hidden from buyers — publish again to bring it back.',
-  },
-};
+/** Status badge + helper line copy lives in `profile.edit.shop.status.*`
+ *  (en.json) — the screen resolves it through t() so the vocabulary
+ *  localizes. Web keeps its English banner copy in StorefrontPrimitives. */
 
 /** Build the snapshot from a GET /storefronts/me owner response. */
 export function snapshotShopLifecycle(sf: {
@@ -89,9 +74,5 @@ export function shopPublishBlock(
   return null;
 }
 
-/** User-facing explanation for a blocked Publish, matching web copy. */
-export function shopPublishBlockMessage(block: ShopPublishBlock): string {
-  return block === 'unsaved_changes'
-    ? 'Save your changes before publishing.'
-    : 'Pin at least one listing to your profile to publish your shop.';
-}
+/** Publish-block copy lives in `profile.edit.shop.block.*` (en.json) —
+ *  the screen resolves `edit.shop.block.${block}` through t(). */

@@ -35,6 +35,7 @@ import type { RefObject } from 'react';
 import type { VideoPlayer } from 'expo-video';
 
 import type { CreatorDocument } from '../core/projectStore/composition';
+import { SPEED_MAX, SPEED_MIN } from '../../../modules/thryft-media-export/src/speedCurve';
 import {
   PlaybackClock,
   projectTimeline,
@@ -277,7 +278,8 @@ export function usePosterPlayback({
       // clip.speed is already the average speed (constant or from a curve),
       // computed during projection. This keeps playback smooth between
       // periodic seeks; the seeks themselves correct any drift.
-      const effectiveRate = Math.max(0.25, Math.min(4, activeClip.speed * clockRate));
+      // The band is the document's own speed band, imported rather than re-typed.
+      const effectiveRate = Math.max(SPEED_MIN, Math.min(SPEED_MAX, activeClip.speed * clockRate));
 
       try {
         // expo-video's player.currentTime is settable in seconds.
@@ -333,7 +335,7 @@ export function usePosterPlayback({
         if (!player) return;
         const activeClip = findActiveClip(projectedTimeline, playbackClock.currentTimeMs);
         if (activeClip) {
-          const effectiveRate = Math.max(0.25, Math.min(4, activeClip.speed * rate));
+          const effectiveRate = Math.max(SPEED_MIN, Math.min(SPEED_MAX, activeClip.speed * rate));
           try { player.playbackRate = effectiveRate; } catch { /* released */ }
         }
       },

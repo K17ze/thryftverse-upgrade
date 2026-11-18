@@ -72,7 +72,7 @@ export function ActiveFilterChips({
 
   return (
     <div
-      className={`grid transition-[grid-template-rows] duration-200 ease-out motion-reduce:transition-none ${
+      className={`grid transition-[grid-template-rows] duration-short-3 ease-out motion-reduce:transition-none ${
         open ? 'grid-rows-[1fr]' : 'grid-rows-[0fr]'
       }`}
     >

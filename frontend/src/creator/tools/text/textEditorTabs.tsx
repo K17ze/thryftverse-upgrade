@@ -11,13 +11,14 @@
 import React, { type RefObject } from 'react';
 import {
   Animated,
-  Pressable,
   ScrollView,
   Text,
-  View } from 'react-native';
-import { CreatorGlyph, IONICONS_MATCH_STROKE } from '../../controls/CreatorGlyph';
+  View,
+} from 'react-native';
+import { CreatorGlyph } from '../../controls/CreatorGlyph';
 import { Control, HitSlop, IconGrammar } from '../../../theme/designTokens';
 import type { ThemeColors } from '../../../theme/ThemeContext';
+import { useAppTranslation } from '../../../i18n/useAppTranslation';
 import { useHaptic } from '../../../hooks/useHaptic';
 import { useEditorStyles } from './textEditorStyles';
 import { AnimationSwatch } from './textAnimationSwatch';
@@ -31,6 +32,7 @@ import {
   type AnimationKey,
   type AnimateUnderline,
   type TabLayout } from './textEditorShared';
+import { AnimatedPressable } from '../../../components/AnimatedPressable';
 
 // ── AlignmentTabBar ───────────────────────────────────────────────────
 
@@ -53,6 +55,7 @@ export function AlignmentTabBar({
   animateUnderline,
   colors }: AlignmentTabBarProps) {
   const haptic = useHaptic();
+  const { t } = useAppTranslation('creator');
   const styles = useEditorStyles(colors);
 
   return (
@@ -60,12 +63,12 @@ export function AlignmentTabBar({
       {ALIGNMENTS.map((a, i) => {
         const isActive = alignment === a.key;
         return (
-          <Pressable
+          <AnimatedPressable
             key={a.key}
             onPress={() => { haptic.selection(); onSelect(a.key); }}
             style={styles.tabItem}
-            accessibilityLabel={`Align ${a.key}`}
-            accessibilityHint="Aligns the text"
+            accessibilityLabel={t(a.labelKey)}
+            accessibilityHint={t('text.alignHint')}
             accessibilityRole="button"
             accessibilityState={{ selected: isActive }}
             // tabItem draws a full Control.row box (48pt, flex:1 wide) — the
@@ -81,8 +84,8 @@ export function AlignmentTabBar({
               }
             }}
           >
-            <CreatorGlyph name={a.glyph} size={IconGrammar.metadata} color={isActive ? colors.brand : colors.textSecondary} selected={isActive} strokeWidth={IONICONS_MATCH_STROKE} />
-          </Pressable>
+            <CreatorGlyph name={a.glyph} size={IconGrammar.metadata} color={isActive ? colors.brand : colors.textSecondary} selected={isActive} />
+          </AnimatedPressable>
         );
       })}
       <Animated.View
@@ -119,6 +122,7 @@ export function AnimationTabBar({
   fillColor,
   colors }: AnimationTabBarProps) {
   const haptic = useHaptic();
+  const { t } = useAppTranslation('creator');
   const styles = useEditorStyles(colors);
   /* Every tile is a REAL animated preview — the swatch runs the same
    * curve family the canvas driver plays, tinted by the user's fill. */
@@ -141,11 +145,11 @@ export function AnimationTabBar({
               }
             }}
           >
-            <Pressable
+            <AnimatedPressable
               onPress={() => { haptic.selection(); onSelect(a.key); }}
               style={styles.animTab}
-              accessibilityLabel={`Animation ${a.label}`}
-              accessibilityHint="Applies this text animation"
+              accessibilityLabel={t('text.animationA11y', { name: t(a.labelKey) })}
+              accessibilityHint={t('text.animationApplyHint')}
               accessibilityRole="button"
               accessibilityState={{ selected: isActive }}
             >
@@ -160,9 +164,9 @@ export function AnimationTabBar({
                   { color: isActive ? colors.brand : colors.textSecondary },
                 ]}
               >
-                {a.label}
+                {t(a.labelKey)}
               </Text>
-            </Pressable>
+            </AnimatedPressable>
           </View>
         );
       })}

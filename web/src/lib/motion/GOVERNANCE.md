@@ -32,6 +32,35 @@ Port of the mobile motion contract (`frontend/src/theme/MOTION_GRAMMAR.md`,
 
 ## Existing utilities already in globals.css
 
-`pressable` (120ms), `fade-in`, `sheet-enter`, `toast-enter`/
-`toast-exit`, `media-zoom`, `skeleton` shimmer. These are
+`pressable` (short-2 rung), `fade-in` (short-3), `sheet-enter` (medium-1),
+`toast-enter`/`toast-exit` (short-3), `hint-in`/`hint-out` (medium-1/short-3),
+`poster-heart`, `media-zoom` (medium-2), `skeleton` shimmer. These are
 the sanctioned vocabulary — reach for them before adding new keyframes.
+Every duration in them resolves to a `--motion-duration-*` rung, never a
+bare millisecond literal.
+
+## The one vocabulary (2026-11 consolidation)
+
+Three duration vocabularies used to coexist: `MOTION.duration` (JS semantic
+tiers), `--motion-duration-*` (CSS frame-locked rungs), and ungoverned
+literals (Tailwind `duration-150/200/300/500` classes, inline `ms` styles,
+Tailwind's own 150ms/cubic-bezier(0.4,0,0.2,1) transition defaults). The
+third is gone:
+
+- **CSS** consumes `var(--motion-duration-<rung>)` or the `duration-<rung>`
+  utilities (`duration-short-3`, `duration-medium-2`, …) generated from the
+  `--transition-duration-*` theme aliases in globals.css.
+- **`--default-transition-duration`/`--default-transition-timing-function`**
+  are repointed at `short-3`/`--ease-standard`, so a bare `transition-*`
+  class can no longer fall back to Tailwind's defaults.
+- **JS** consumes `MOTION.duration.*` / `MOTION.transitions.*` (the
+  drift-checked mirror of `packages/tokens/tokens.json`); the CSS comment
+  in globals.css documents the semantic→rung map.
+- Typing-dot phase offsets use `TYPING_DOT_STAGGER_MS` (= `crawl / 3`,
+  the mobile TypingIndicator rhythm).
+
+Values with no canonical rung — choreographed keyframe timings
+(`check-*`, `poster-heart`), loopers (`shimmer`, `animate-spin`,
+indeterminate progress), JS watchdog/dwell timers, vendored react-bits
+props, and content data (video-clip `transitionDurationMs`, creator text
+effect presets) — are documented exceptions, not a fourth vocabulary.

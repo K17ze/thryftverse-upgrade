@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { emojiArtworkBounds, getDrawingEmojiArtwork, requireDrawingEmojiArtwork } from '../../../../modules/thryft-media-export/src/drawingEmojiArtwork';
-import { layoutEmojiStamps } from './emojiStampLayout';
+import { layoutEmojiStamps } from '../../core/drawing/emojiStampLayout';
 
 describe('persisted emoji stamp geometry', () => {
   it('places stamps at exact traveled distances across corners and keeps rotation disabled when authored as zero', () => {

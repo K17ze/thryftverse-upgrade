@@ -16,7 +16,16 @@ import { useCallback, useMemo, useState } from 'react';
 import type { CreatorLayer, EffectNode } from '../core/projectStore/composition';
 import type { AdjustNode, AdjustParameterId } from '../tools/effects';
 import { ADJUST_PARAM_MAP, computeAutoAdjust, isAutoAdjustNode } from '../tools/effects';
-import { buildFilterEffectNode } from '../tools/effects/filterNode';
+import {
+  buildFilterEffectNode,
+  resolveFilterSelection,
+} from '../tools/effects/filterNode';
+import {
+  getToneChannels,
+  withToneChannels,
+} from '../tools/effects/colorRecipeNodes';
+import type { ToneChannels } from '../tools/effects/colorRecipeNodes';
+import { useAppTranslation } from '../../i18n/useAppTranslation';
 
 // ── Types ────────────────────────────────────────────────────────────
 
@@ -44,6 +53,23 @@ type UpdateLayerLiveFn = (
   updates: Partial<CreatorLayer>,
 ) => void;
 
+/**
+ * Rewrite only the FIRST `filter` node's `amount`. The intensity rail
+ * addresses the node `resolveFilterSelection` highlights and
+ * `currentFilterAmount` reads — the first filter node in stack order.
+ * AI effect nodes (`ai:`) can coexist after a preset filter because
+ * `handleAIEffectApply` keeps non-ai filters; mapping every filter node
+ * silently retuned those too.
+ */
+function withFirstFilterAmount(nodes: readonly EffectNode[], value: number): EffectNode[] {
+  let updated = false;
+  return nodes.map((n) => {
+    if (n.type !== 'filter' || updated) return n;
+    updated = true;
+    return { ...n, amount: value };
+  });
+}
+
 // ── Hook ─────────────────────────────────────────────────────────────
 
 export function useLookEffects(
@@ -51,6 +77,7 @@ export function useLookEffects(
   updateLayer: UpdateLayerFn,
   updateLayerLive: UpdateLayerLiveFn,
 ) {
+  const { t } = useAppTranslation('creator');
   // ── Derived media layer & effect state ────────────────────────────
   const selectedMediaLayer: MediaLayer | null =
     selectedLayer?.type === 'media' ? selectedLayer : null;
@@ -63,10 +90,13 @@ export function useLookEffects(
   );
 
   // ── Selected filter ID (from the effect stack) ────────────────────
-  const selectedFilterId = useMemo(() => {
-    const filterNode = currentEffects.find((n) => n.type === 'filter');
-    return filterNode?.type === 'filter' ? filterNode.id : null;
-  }, [currentEffects]);
+  // Read through the same bridge that writes filter nodes, so the id the rail is asked to
+  // highlight is expressed in the rail's own vocabulary: an unfiltered layer, and a layer whose
+  // node names "no change" under the older alias, both resolve to the catalog's identity preset.
+  const selectedFilterId = useMemo(
+    () => resolveFilterSelection(currentEffects),
+    [currentEffects],
+  );
 
   // ── Active AI effect ID (filter nodes prefixed `ai:`) ─────────────
   const activeAIEffectId = useMemo(() => {
@@ -111,10 +141,10 @@ export function useLookEffects(
           type: 'media',
           payload: { ...selectedMediaLayer.payload, effects: newEffects },
         },
-        'Apply filter',
+        t('composer.history.applyFilter'),
       );
     },
-    [selectedMediaLayer, currentEffects, updateLayer],
+    [selectedMediaLayer, currentEffects, updateLayer, t],
   );
 
   // ── Filter intensity handlers ─────────────────────────────────────
@@ -125,9 +155,7 @@ export function useLookEffects(
     (value: number) => {
       if (!selectedMediaLayer) return;
       setLiveFilterAmount(value);
-      const newEffects: EffectNode[] = currentEffects.map((n) =>
-        n.type === 'filter' ? { ...n, amount: value } : n,
-      );
+      const newEffects = withFirstFilterAmount(currentEffects, value);
       updateLayerLive(selectedMediaLayer.id, {
         type: 'media',
         payload: { ...selectedMediaLayer.payload, effects: newEffects },
@@ -140,19 +168,17 @@ export function useLookEffects(
     (value: number) => {
       if (!selectedMediaLayer) return;
       setLiveFilterAmount(null);
-      const newEffects: EffectNode[] = currentEffects.map((n) =>
-        n.type === 'filter' ? { ...n, amount: value } : n,
-      );
+      const newEffects = withFirstFilterAmount(currentEffects, value);
       updateLayer(
         selectedMediaLayer.id,
         {
           type: 'media',
           payload: { ...selectedMediaLayer.payload, effects: newEffects },
         },
-        'Adjust filter intensity',
+        t('composer.history.adjustFilterIntensity'),
       );
     },
-    [selectedMediaLayer, currentEffects, updateLayer],
+    [selectedMediaLayer, currentEffects, updateLayer, t],
   );
 
   // ── Adjust change handler (live, no history) ──────────────────────
@@ -210,10 +236,10 @@ export function useLookEffects(
           type: 'media',
           payload: { ...selectedMediaLayer.payload, effects: newEffects },
         },
-        'Adjust photo',
+        t('composer.history.adjustPhoto'),
       );
     },
-    [selectedMediaLayer, currentEffects, updateLayer],
+    [selectedMediaLayer, currentEffects, updateLayer, t],
   );
 
   // ── Reset adjustments handler ─────────────────────────────────────
@@ -226,9 +252,45 @@ export function useLookEffects(
         type: 'media',
         payload: { ...selectedMediaLayer.payload, effects: newEffects },
       },
-      'Reset adjustments',
+      t('composer.history.resetAdjustments'),
     );
-  }, [selectedMediaLayer, currentEffects, updateLayer]);
+  }, [selectedMediaLayer, currentEffects, updateLayer, t]);
+
+  // ── Tone curves (G8) — same recipe-carried contract as the poster
+  // surface; preview streams via updateLayerLive, commit pushes one
+  // history entry per gesture.
+  const currentToneChannels = useMemo(
+    () => getToneChannels(currentEffects),
+    [currentEffects],
+  );
+
+  const handleToneChannelsPreview = useCallback(
+    (channels: ToneChannels) => {
+      if (!selectedMediaLayer) return;
+      updateLayerLive(selectedMediaLayer.id, {
+        type: 'media',
+        payload: {
+          ...selectedMediaLayer.payload,
+          effects: withToneChannels(currentEffects, channels),
+        },
+      });
+    },
+    [selectedMediaLayer, currentEffects, updateLayerLive],
+  );
+
+  const handleToneChannelsCommit = useCallback(
+    (channels: ToneChannels | null) => {
+      if (!selectedMediaLayer) return;
+      updateLayer(selectedMediaLayer.id, {
+        type: 'media',
+        payload: {
+          ...selectedMediaLayer.payload,
+          effects: withToneChannels(currentEffects, channels),
+        },
+      }, t('composer.history.editCurves'));
+    },
+    [selectedMediaLayer, currentEffects, updateLayer, t],
+  );
 
   // ── Auto-adjust (one-tap color correction) ────────────────────────
   // Toggles the conservative auto-adjust preset on the selected media
@@ -251,7 +313,7 @@ export function useLookEffects(
           type: 'media',
           payload: { ...selectedMediaLayer.payload, effects: newEffects },
         },
-        'Remove auto-adjust',
+        t('composer.history.removeAutoAdjust'),
       );
       return;
     }
@@ -266,9 +328,9 @@ export function useLookEffects(
         type: 'media',
         payload: { ...selectedMediaLayer.payload, effects: newEffects },
       },
-      'Apply auto-adjust',
+      t('composer.history.applyAutoAdjust'),
     );
-  }, [selectedMediaLayer, currentEffects, updateLayer, effectsSourceUri]);
+  }, [selectedMediaLayer, currentEffects, updateLayer, effectsSourceUri, t]);
 
   // ── AI effect apply / remove ──────────────────────────────────────
   // AI effects are stored as composition-schema filter nodes with a
@@ -290,10 +352,10 @@ export function useLookEffects(
           type: 'media',
           payload: { ...selectedMediaLayer.payload, effects: newEffects },
         },
-        `Apply AI effect`,
+        t('composer.history.applyAiEffect'),
       );
     },
-    [selectedMediaLayer, currentEffects, updateLayer],
+    [selectedMediaLayer, currentEffects, updateLayer, t],
   );
 
   const handleAIEffectRemove = useCallback(
@@ -308,10 +370,10 @@ export function useLookEffects(
           type: 'media',
           payload: { ...selectedMediaLayer.payload, effects: newEffects },
         },
-        'Remove AI effect',
+        t('composer.history.removeAiEffect'),
       );
     },
-    [selectedMediaLayer, currentEffects, updateLayer],
+    [selectedMediaLayer, currentEffects, updateLayer, t],
   );
 
   return {
@@ -328,6 +390,9 @@ export function useLookEffects(
     handleEffectAdjustChange,
     handleEffectAdjustCommit,
     handleEffectReset,
+    currentToneChannels,
+    handleToneChannelsPreview,
+    handleToneChannelsCommit,
     autoAdjustActive,
     handleAutoAdjust,
     handleAIEffectApply,

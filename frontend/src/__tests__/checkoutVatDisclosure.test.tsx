@@ -32,6 +32,10 @@ vi.mock('react-native', () => {
     Text: host('Text'),
     Pressable: host('Pressable'),
     StyleSheet: { create: (styles: unknown) => styles, hairlineWidth: 1 },
+    // The real translation module reads these two (src/i18n/i18n.ts:35, :239-243). Without them
+    // the module fails to load and the whole suite contributes no tests at all.
+    Platform: { OS: 'ios', select: (choices: Record<string, unknown>) => choices.ios ?? choices.default },
+    I18nManager: { isRTL: false, forceRTL: () => {}, allowRTL: () => {} },
   };
 });
 
@@ -43,12 +47,15 @@ vi.mock('../theme/ThemeContext', () => ({
   useAppTheme: () => ({ colors, isDark: false }),
 }));
 
-vi.mock('../i18n/useAppTranslation', () => ({
-  useAppTranslation: () => ({
-    t: (key: string) => (key === 'checkout.vatIncluded' ? 'VAT included' : key),
-    i18n: {},
-  }),
-}));
+// The hook is stubbed only so the render needs no translation provider. The words themselves
+// come from the real commerce catalogue, because the assertions below are row-order assertions
+// made against the labels a buyer actually reads ("Delivery", "VAT included", "Buyer protection").
+// Returning the key for anything not named here made those labels unfindable.
+vi.mock('../i18n/useAppTranslation', async () => {
+  const { namespaceT } = await import('../i18n/i18n');
+  const t = namespaceT('commerce');
+  return { useAppTranslation: () => ({ t, i18n: {} }) };
+});
 
 vi.mock('../components/common/AppIcon', () => ({ AppIcon: () => null }));
 vi.mock('../components/checkout/PulsingDot', () => ({ PulsingDot: () => null }));
@@ -231,5 +238,52 @@ describe('CheckoutBreakdownSheet VAT disclosure', () => {
     expect(total).toBeGreaterThan(wallet);
     // The payable figure is untouched by the disclosure row.
     expect(texts).toContain('£98.49');
+  });
+});
+
+describe('CheckoutBreakdownSheet returns disclosure', () => {
+  // P1 audit: the breakdown sheet (opened from the footer's "full cost
+  // breakdown and returns policy") printed a universal "Returns accepted
+  // within 14 days…" to every buyer, contradicting the per-listing policy the
+  // trust cluster now resolves. It must render the frozen server summary and
+  // hide the row when no authoritative policy exists.
+  const baseProps = {
+    visible: true,
+    onDismiss: () => {},
+    itemLabel: '£100.00',
+    protectionLabel: '£5.00',
+    deliveryRowLabel: 'Delivery',
+    deliveryLabel: '£3.49',
+    useBalance: false,
+    totalLabel: '£108.49',
+  };
+
+  function renderSheet(returnsDisclosure?: string | null) {
+    let tree!: TestRenderer.ReactTestRenderer;
+    act(() => {
+      tree = TestRenderer.create(
+        <CheckoutBreakdownSheet {...baseProps} returnsDisclosure={returnsDisclosure} />,
+      );
+    });
+    return textsOf(tree);
+  }
+
+  it('renders the evidence-backed policy summary the order froze', () => {
+    const summary = 'Seller accepts returns within 30 days of delivery. Return postage paid by buyer.';
+    expect(renderSheet(summary)).toContain(summary);
+  });
+
+  it('states a seller refusal rather than a universal return promise', () => {
+    const texts = renderSheet('This seller does not accept returns.');
+    expect(texts).toContain('This seller does not accept returns.');
+    expect(texts.some((t) => t.includes('Returns accepted within 14 days'))).toBe(false);
+    expect(texts.some((t) => t.includes('Refunds issued to your original payment method'))).toBe(false);
+  });
+
+  it('hides the policy row when no authoritative disclosure exists', () => {
+    for (const absent of [undefined, null, '']) {
+      const texts = renderSheet(absent);
+      expect(texts.some((t) => t.toLowerCase().includes('return'))).toBe(false);
+    }
   });
 });

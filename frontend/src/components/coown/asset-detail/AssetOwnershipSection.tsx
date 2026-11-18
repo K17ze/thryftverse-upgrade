@@ -106,6 +106,30 @@ const ACTION_STATUS_MAP: Record<string, CoOwnCorporateActionStatus> = {
   executed: 'effective', settled: 'completed', cancelled: 'cancelled',
 };
 
+type AppTFunction = ReturnType<typeof useAppTranslation>['t'];
+
+const DIST_STATUS_KEYS: Record<string, string> = {
+  settled: 'ownership.distStatus.settled',
+  paid: 'ownership.distStatus.paid',
+  scheduled: 'ownership.distStatus.scheduled',
+  pending: 'ownership.distStatus.pending',
+};
+
+const BASIS_KEYS: Record<string, string> = {
+  'last trade': 'ownership.basis.lastTrade',
+  'reference price': 'ownership.basis.referencePrice',
+};
+
+function keyedLabel(map: Record<string, string>, value: string, t: AppTFunction): string {
+  const key = map[value];
+  return key ? t(key) : value;
+}
+
+function distStatusLabel(status: string, t: AppTFunction): string {
+  const key = DIST_STATUS_KEYS[status];
+  return key ? t(key) : status.replace(/_/g, ' ');
+}
+
 export function AssetOwnershipSection({
   isHolder, yourUnits, viewerPct, reservedUnits, sellableUnits, holdingsLoading = false,
   positionValueGbp, positionMarkBasis = 'reference price',
@@ -155,10 +179,10 @@ export function AssetOwnershipSection({
   const showEvents = corporateActionsLoading || corporateActionsFailed
     || (corporateActions?.length ?? 0) > 0;
   const owned = isHolder && yourUnits != null && yourUnits > 0;
-  const unitsLabel = (units: number) => `${formatFullCount(units)} ${units === 1 ? 'unit' : 'units'}`;
+  const unitsLabel = (units: number) => t('ownership.unitsLabel', { count: units, formatted: formatFullCount(units) });
   const lockupLabel = lockupActive
-    ? `Locked until ${new Date(lockupMs).toLocaleDateString(readerLocale(), { day: 'numeric', month: 'short', year: 'numeric' })}`
-    : 'Lockup ended';
+    ? t('ownership.lockup.until', { date: new Date(lockupMs).toLocaleDateString(readerLocale(), { day: 'numeric', month: 'short', year: 'numeric' }) })
+    : t('ownership.lockup.ended');
   // ── Ownership bar segments ──
   const hasOwnershipSegments = yourSegmentPct > 0
     || otherHoldersSegmentPct > 0 || availableSegmentPct > 0;
@@ -167,8 +191,8 @@ export function AssetOwnershipSection({
   const distSettled = distStatus === 'settled' || distStatus === 'paid';
   const distChipBg = distSettled ? colors.successSubtle : colors.warningSubtle;
   const distChipColor = distSettled ? colors.successText : colors.warningText;
-  const distChipLabel = distSettled ? 'Settled'
-    : distStatus === 'scheduled' ? 'Scheduled' : 'Pending';
+  const distChipLabel = distSettled ? t('ownership.distStatus.settled')
+    : distStatus === 'scheduled' ? t('ownership.distStatus.scheduled') : t('ownership.distStatus.pending');
   // ── Per-unit yield on reference price ──
   // Derived from the position mark (market value / units) so the yield
   // is always truthful and requires no extra prop wiring.
@@ -205,13 +229,13 @@ export function AssetOwnershipSection({
       {/* 1 ─ Position hero — the dominant panel above the fold. */}
       <View style={styles.section}>
         <Text accessibilityRole="header" style={[styles.heading, { color: colors.textPrimary }]}>
-          {owned ? 'Your position' : 'Ownership'}
+          {owned ? t('ownership.viewer.title') : t('ownership.title')}
         </Text>
         {owned ? (
           <>
             <View style={styles.positionRow}>
               <Text style={[styles.positionValue, { color: colors.textPrimary }]}>
-                {positionValueGbp != null ? formatCoOwnIze(positionValueGbp) : 'Value unavailable'}
+                {positionValueGbp != null ? formatCoOwnIze(positionValueGbp) : t('ownership.valueUnavailable')}
               </Text>
               {unrealizedPnlGbp != null ? (
                 <View style={[styles.pnlBadge, { backgroundColor: pnlBg }]}>
@@ -225,10 +249,10 @@ export function AssetOwnershipSection({
               ) : null}
             </View>
             <Text style={[styles.body, { color: colors.textSecondary }]}>
-              {unitsLabel(yourUnits)}{viewerPct != null ? ` · ${viewerPct}% of asset` : ''}
+              {unitsLabel(yourUnits)}{viewerPct != null ? t('ownership.ofAsset', { pct: viewerPct }) : ''}
             </Text>
             <Text style={[styles.caption, { color: colors.textMuted }]}>
-              Indicative value at {positionMarkBasis}
+              {t('ownership.indicativeValue', { basis: keyedLabel(BASIS_KEYS, positionMarkBasis, t) })}
             </Text>
             {unrealizedPnlGbp != null ? (
               <Text style={[styles.caption, { color: colors.textMuted }]}>
@@ -244,7 +268,7 @@ export function AssetOwnershipSection({
                   Cost basis
                 </Text>
                 <Text style={[styles.costMarketValue, { color: colors.textPrimary }]}>
-                  {avgEntryPriceGbp != null ? formatCoOwnIze(avgEntryPriceGbp * yourUnits) : 'Unavailable'}
+                  {avgEntryPriceGbp != null ? formatCoOwnIze(avgEntryPriceGbp * yourUnits) : t('ownership.unavailable')}
                 </Text>
               </View>
               <View style={[styles.costMarketDivider, { backgroundColor: colors.borderSubtle }]} />
@@ -253,7 +277,7 @@ export function AssetOwnershipSection({
                   Market value
                 </Text>
                 <Text style={[styles.costMarketValue, { color: colors.textPrimary }]}>
-                  {positionValueGbp != null ? formatCoOwnIze(positionValueGbp) : 'Unavailable'}
+                  {positionValueGbp != null ? formatCoOwnIze(positionValueGbp) : t('ownership.unavailable')}
                 </Text>
               </View>
             </View>
@@ -264,27 +288,27 @@ export function AssetOwnershipSection({
                 reads as realised proceeds. */}
             {realizedPnlGbp != null && realizedPnlGbp !== 0 ? (
               <CommerceDetailMetricRow
-                label="Realised from sales"
+                label={t('ownership.realisedFromSales')}
                 value={`${realizedPnlGbp > 0 ? '+' : '−'}${formatCoOwnIze(Math.abs(realizedPnlGbp))}`}
               />
             ) : null}
             {sellableUnits != null ? (
-              <CommerceDetailMetricRow label="Unreserved units" value={unitsLabel(sellableUnits)}
-                subLabel="Subject to transfer terms" />
+              <CommerceDetailMetricRow label={t('ownership.unreservedUnits')} value={unitsLabel(sellableUnits)}
+                subLabel={t('ownership.subjectToTransferTerms')} />
             ) : null}
             {reservedUnits != null && reservedUnits > 0 ? (
-              <CommerceDetailMetricRow label="Reserved in orders" value={unitsLabel(reservedUnits)} />
+              <CommerceDetailMetricRow label={t('ownership.reservedInOrders')} value={unitsLabel(reservedUnits)} />
             ) : null}
           </>
         ) : (
           <Text style={[styles.body, { color: colors.textSecondary }]} accessibilityLiveRegion="polite">
-            {holdingsLoading ? 'Loading your position…'
-              : yourUnits == null ? 'Your position is unavailable.'
-                : yourUnits === 0 ? 'You do not own units in this asset.' : 'Your position is unavailable.'}
+            {holdingsLoading ? t('ownership.position.loading')
+              : yourUnits == null ? t('ownership.position.unavailableBody')
+                : yourUnits === 0 ? t('ownership.position.noUnits') : t('ownership.position.unavailableBody')}
           </Text>
         )}
-        <CommerceDetailMetricRow label="Available to buy"
-          value={`${formatFullCount(availableUnits)} of ${formatFullCount(totalUnits)} units`} />
+        <CommerceDetailMetricRow label={t('ownership.availableToBuy')}
+          value={t('ownership.availableValue', { available: formatFullCount(availableUnits), total: formatFullCount(totalUnits) })} />
         {/* Stacked ownership bar — always visible breakdown of the asset
             supply. Replaces the collapsed disclosure as the primary
             ownership visualization. The disclosure below retains the
@@ -306,35 +330,35 @@ export function AssetOwnershipSection({
               <View style={styles.ownershipLabelItem}>
                 <View style={[styles.ownershipDot, { backgroundColor: colors.coownUpSubtle }]} />
                 <Text style={[styles.caption, { color: colors.textSecondary }]}>
-                  You {yourSegmentPct}%
+                  {t('ownership.bar.you', { pct: yourSegmentPct })}
                 </Text>
               </View>
               <Text style={[styles.caption, { color: colors.textMuted }]}>·</Text>
               <View style={styles.ownershipLabelItem}>
                 <View style={[styles.ownershipDot, { backgroundColor: colors.surfaceAlt }]} />
                 <Text style={[styles.caption, { color: colors.textSecondary }]}>
-                  Others {otherHoldersSegmentPct}%
+                  {t('ownership.bar.others', { pct: otherHoldersSegmentPct })}
                 </Text>
               </View>
               <Text style={[styles.caption, { color: colors.textMuted }]}>·</Text>
               <View style={styles.ownershipLabelItem}>
                 <View style={[styles.ownershipDot, { backgroundColor: colors.borderSubtle }]} />
                 <Text style={[styles.caption, { color: colors.textSecondary }]}>
-                  Available {availableSegmentPct}%
+                  {t('ownership.bar.available', { pct: availableSegmentPct })}
                 </Text>
               </View>
             </View>
           </View>
         ) : (
           <Text style={[styles.caption, { color: colors.textMuted }]}>
-            Ownership breakdown unavailable
+            {t('ownership.breakdown.unavailable')}
           </Text>
         )}
         <Pressable onPress={() => setAllocationExpanded(value => !value)}
           accessibilityRole="button" accessibilityState={{ expanded: allocationExpanded }}
-          accessibilityLabel="Ownership breakdown"
+          accessibilityLabel={t('ownership.breakdown.a11y')}
           style={({ pressed }) => [styles.disclosure, { borderTopColor: colors.borderSubtle }, pressed && styles.pressed]}>
-          <Text style={[styles.body, styles.flex, { color: colors.textPrimary }]}>Ownership breakdown</Text>
+          <Text style={[styles.body, styles.flex, { color: colors.textPrimary }]}>{t('ownership.breakdown.title')}</Text>
           <AppIcon
             name={allocationExpanded ? 'chevron-up' : 'chevron-down'}
             size={IconSize.md}
@@ -347,10 +371,10 @@ export function AssetOwnershipSection({
             {holderCount != null ? (
               <CommerceDetailMetricRow label="Co-owners" value={formatFullCount(holderCount)} />
             ) : null}
-            <CommerceDetailMetricRow label="Allocated units"
+            <CommerceDetailMetricRow label={t('ownership.allocatedUnits')}
               value={formatFullCount(Math.max(0, totalUnits - availableUnits))} />
             {avgEntryPriceGbp != null && owned ? (
-              <CommerceDetailMetricRow label="Average entry per unit" value={formatCoOwnIze(avgEntryPriceGbp)} />
+              <CommerceDetailMetricRow label={t('ownership.avgEntryPerUnit')} value={formatCoOwnIze(avgEntryPriceGbp)} />
             ) : null}
           </View>
         ) : null}
@@ -361,10 +385,10 @@ export function AssetOwnershipSection({
       {hasActiveBuyout ? (
         <View style={[styles.section, styles.separated, { borderTopColor: colors.borderSubtle }]}>
           <Text accessibilityRole="header" style={[styles.heading, { color: colors.textPrimary }]}>
-            Buyout offer
+            {t('ownership.buyout.title')}
           </Text>
           <Pressable onPress={onOpenBuyout} accessibilityRole="button"
-            accessibilityLabel="Review active buyout offer"
+            accessibilityLabel={t('ownership.buyout.reviewA11y')}
             style={({ pressed }) => [
               styles.offer,
               { backgroundColor: colors.warningSubtle, borderColor: colors.borderSubtle },
@@ -376,17 +400,19 @@ export function AssetOwnershipSection({
               </Text>
               {activeBuyoutOfferPremiumPct != null && Number.isFinite(activeBuyoutOfferPremiumPct) ? (
                 <Text style={[styles.caption, { color: colors.textSecondary }]}>
-                  {formatRatePercent(activeBuyoutOfferPremiumPct / 100, 1)} {activeBuyoutOfferPremiumPct >= 0 ? 'above' : 'below'} last mark
+                  {activeBuyoutOfferPremiumPct >= 0
+                    ? t('ownership.buyout.premiumAbove', { pct: formatRatePercent(activeBuyoutOfferPremiumPct / 100, 1) })
+                    : t('ownership.buyout.premiumBelow', { pct: formatRatePercent(activeBuyoutOfferPremiumPct / 100, 1) })}
                 </Text>
               ) : null}
               {Number.isFinite(expiryMs) ? (
                 <Text style={[styles.caption, { color: colors.warningText }]}>
-                  Expires {formatDayMonth(activeBuyoutOfferExpiry!)}
+                  {t('ownership.buyout.expires', { date: formatDayMonth(activeBuyoutOfferExpiry!) })}
                 </Text>
               ) : null}
             </View>
             <View style={styles.offerCta}>
-              <Text style={[styles.offerCtaText, { color: colors.textPrimary }]}>Review</Text>
+              <Text style={[styles.offerCtaText, { color: colors.textPrimary }]}>{t('ownership.buyout.review')}</Text>
               <AppIcon
                 name="chevron-forward"
                 size={IconSize.compact}
@@ -406,14 +432,14 @@ export function AssetOwnershipSection({
       {showOpenVotes ? (
         <View style={[styles.section, styles.separated, { borderTopColor: colors.borderSubtle }]}>
           <Text accessibilityRole="header" style={[styles.heading, { color: colors.textPrimary }]}>
-            Open decisions
+            {t('ownership.decisions.title')}
           </Text>
           {openVotes.map(action => {
             const deadlineMs = action.votingDeadline ? new Date(action.votingDeadline).getTime() : NaN;
             const deadlineLabel = Number.isFinite(deadlineMs)
               ? deadlineMs > Date.now()
-                ? `Voting closes ${formatDayMonth(action.votingDeadline!)}`
-                : 'Voting closed'
+                ? t('ownership.decisions.closes', { date: formatDayMonth(action.votingDeadline!) })
+                : t('ownership.decisions.closed')
               : null;
             // Voting-power context — the holder's stake IS their ballot
             // weight on this market (the vote screen reports the same
@@ -430,8 +456,8 @@ export function AssetOwnershipSection({
                 key={action.id}
                 onPress={() => onNavigateToVote!(action)}
                 accessibilityRole="button"
-                accessibilityLabel={`Vote on ${action.title}`}
-                accessibilityHint="Opens the ballot for this governance decision"
+                accessibilityLabel={t('ownership.decisions.voteOnA11y', { title: action.title })}
+                accessibilityHint={t('ownership.decisions.voteHint')}
                 style={({ pressed }) => [styles.voteRow, { borderTopColor: colors.borderSubtle }, pressed && styles.pressed]}
               >
                 <View style={styles.flex}>
@@ -445,7 +471,7 @@ export function AssetOwnershipSection({
                   ) : null}
                 </View>
                 <View style={[styles.voteCta, { borderColor: colors.borderSubtle }]}>
-                  <Text style={[styles.voteCtaText, { color: colors.textPrimary }]}>Vote</Text>
+                  <Text style={[styles.voteCtaText, { color: colors.textPrimary }]}>{t('ownership.decisions.vote')}</Text>
                 </View>
               </Pressable>
             );
@@ -458,16 +484,16 @@ export function AssetOwnershipSection({
       {showEvents ? (
         <View style={[styles.section, styles.separated, { borderTopColor: colors.borderSubtle }]}>
           <Text accessibilityRole="header" style={[styles.heading, { color: colors.textPrimary }]}>
-            Ownership events
+            {t('ownership.events.title')}
           </Text>
           {corporateActionsFailed ? (
             <Text accessibilityLiveRegion="polite" style={[styles.body, { color: colors.textMuted }]}>
-              {isOffline ? 'Offline — events will refresh when you reconnect.' : 'Events could not be refreshed.'}
+              {isOffline ? t('ownership.events.offline') : t('ownership.events.failed')}
             </Text>
           ) : null}
           {corporateActionsLoading && !corporateActions?.length ? (
             <Text accessibilityLiveRegion="polite" style={[styles.body, { color: colors.textMuted }]}>
-              Loading events…
+              {t('ownership.events.loading')}
             </Text>
           ) : null}
           {displayEvents.map(action => {
@@ -481,7 +507,7 @@ export function AssetOwnershipSection({
             }
             return (
               <CoOwnCorporateActionRow key={action.id} type={rowType} status={rowStatus}
-                dateLabel={Number.isFinite(new Date(dateSource).getTime()) ? formatDayMonth(dateSource) : 'Date unavailable'}
+                dateLabel={Number.isFinite(new Date(dateSource).getTime()) ? formatDayMonth(dateSource) : t('ownership.dateUnavailable')}
                 effectLabel={action.title} amountLabel={corporateActionAmountLabel(action)}
                 onPress={() => onNavigateToCorporateAction(action)} />
             );
@@ -489,10 +515,10 @@ export function AssetOwnershipSection({
           {pastEvents.length > 0 ? (
             <Pressable onPress={() => setEventsExpanded(value => !value)}
               accessibilityRole="button" accessibilityState={{ expanded: eventsExpanded }}
-              accessibilityLabel={eventsExpanded ? 'Hide past events' : `Past events (${pastEvents.length})`}
+              accessibilityLabel={eventsExpanded ? t('ownership.events.hide') : t('ownership.events.show', { count: pastEvents.length })}
               style={({ pressed }) => [styles.disclosure, { borderTopColor: colors.borderSubtle }, pressed && styles.pressed]}>
               <Text style={[styles.body, styles.flex, { color: colors.textPrimary }]}>
-                {eventsExpanded ? 'Hide past events' : `Past events (${pastEvents.length})`}
+                {eventsExpanded ? t('ownership.events.hide') : t('ownership.events.show', { count: pastEvents.length })}
               </Text>
               <AppIcon
                 name={eventsExpanded ? 'chevron-up' : 'chevron-down'}
@@ -509,13 +535,13 @@ export function AssetOwnershipSection({
             The lockup restriction is surfaced as a prominent status chip. */}
       <View style={[styles.section, styles.separated, { borderTopColor: colors.borderSubtle }]}>
         <Text accessibilityRole="header" style={[styles.heading, { color: colors.textPrimary }]}>
-          Rights & transfers
+          {t('ownership.rights.title')}
         </Text>
         <CommerceDetailMetricRow
-          label="Transfers"
+          label={t('ownership.rights.transfers')}
           value={typeof rights?.transferable === 'boolean'
-            ? rights.transferable ? 'Permitted under agreement' : 'Not transferable'
-            : 'Not published'}
+            ? rights.transferable ? t('ownership.rights.transferPermitted') : t('ownership.rights.transferNotTransferable')
+            : t('ownership.rights.transferNotPublished')}
           muted={typeof rights?.transferable !== 'boolean'}
           trailing={Number.isFinite(lockupMs) ? (
             <View style={[styles.lockupChip, { backgroundColor: lockupActive ? colors.warningSubtle : colors.surfaceAlt }]}>
@@ -525,12 +551,12 @@ export function AssetOwnershipSection({
             </View>
           ) : undefined}
         />
-        <CommerceDetailDisclosureRow label="Full rights agreement" onPress={onOpenRights} />
+        <CommerceDetailDisclosureRow label={t('ownership.rights.fullAgreement')} onPress={onOpenRights} />
         {/* Pillar 4: Fee schedule removed from Ownership tab — now lives
             in the unified CoOwnAssetDossierSheet (Pillar 2) to eliminate
             cross-tab duplication. */}
         {!hasActiveBuyout ? (
-          <CommerceDetailDisclosureRow label="Buyout offers" onPress={onOpenBuyout} />
+          <CommerceDetailDisclosureRow label={t('ownership.rights.buyoutOffers')} onPress={onOpenBuyout} />
         ) : null}
       </View>
 
@@ -538,13 +564,13 @@ export function AssetOwnershipSection({
             disclosure. Clear empty / loading / error states. */}
       <View style={[styles.section, styles.separated, { borderTopColor: colors.borderSubtle }]}>
         <Text accessibilityRole="header" style={[styles.heading, { color: colors.textPrimary }]}>
-          Distributions
+          {t('ownership.distributions.title')}
         </Text>
         {lastDistribution ? (
           <>
             <View style={styles.distributionHeroRow}>
               <Text style={[styles.distributionValue, { color: colors.textPrimary }]}>
-                {lastDistributionPerUnit != null ? `${formatCoOwnIze(lastDistributionPerUnit)} per unit` : 'Amount unavailable'}
+                {lastDistributionPerUnit != null ? t('ownership.distributions.perUnit', { amount: formatCoOwnIze(lastDistributionPerUnit) }) : t('ownership.distributions.amountUnavailable')}
               </Text>
               <View style={[styles.distChip, { backgroundColor: distChipBg }]}>
                 <Text style={[styles.distChipText, { color: distChipColor }]}>
@@ -553,34 +579,34 @@ export function AssetOwnershipSection({
               </View>
             </View>
             <Text style={[styles.caption, { color: colors.textSecondary }]}>
-              {[lastDistribution.status.replace(/_/g, ' '), lastDistributionDate].filter(Boolean).join(' · ')}
+              {[distStatusLabel(lastDistribution.status, t), lastDistributionDate].filter(Boolean).join(' · ')}
             </Text>
             {distributionYieldPct != null ? (
               <Text style={[styles.caption, { color: colors.textSecondary }]}>
-                {formatRatePercent(distributionYieldPct / 100, 1)} yield on reference
+                {t('ownership.distributions.yieldOnReference', { pct: formatRatePercent(distributionYieldPct / 100, 1) })}
               </Text>
             ) : null}
             {lastDistributionAmount != null ? (
               <Text style={[styles.caption, { color: colors.textMuted }]}>
-                {formatCoOwnIze(lastDistributionAmount)} total distribution
+                {t('ownership.distributions.totalAmount', { amount: formatCoOwnIze(lastDistributionAmount) })}
               </Text>
             ) : null}
           </>
         ) : (
           <Text style={[styles.body, { color: colors.textMuted }]} accessibilityLiveRegion="polite">
-            {distributionsLoading ? 'Loading distributions…'
+            {distributionsLoading ? t('ownership.distributions.loading')
               : distributionsFailed
-                ? (isOffline ? 'Offline — connect to load distributions.' : 'Distribution history unavailable.')
-                : 'No distributions yet.'}
+                ? (isOffline ? t('ownership.distributions.offline') : t('ownership.distributions.unavailable'))
+                : t('ownership.distributions.empty')}
           </Text>
         )}
         {nextScheduled ? (
           <Text style={[styles.caption, { color: colors.textSecondary }]}>
-            Next · {formatCoOwnIze(nextScheduled.perUnitGbp)} per unit · payable {formatDayMonth(nextScheduled.payableDate ?? nextScheduled.date)}
+            {t('ownership.distributions.next', { amount: formatCoOwnIze(nextScheduled.perUnitGbp), date: formatDayMonth(nextScheduled.payableDate ?? nextScheduled.date) })}
           </Text>
         ) : null}
         {lastDistribution && distributionsFailed ? (
-          <Text style={[styles.caption, { color: colors.textMuted }]}>Could not refresh distributions.</Text>
+          <Text style={[styles.caption, { color: colors.textMuted }]}>{t('ownership.distributions.refreshFailed')}</Text>
         ) : null}
         {showDripToggle ? (
           <View style={[styles.dripBlock, { borderTopColor: colors.borderSubtle }]}>
@@ -594,7 +620,7 @@ export function AssetOwnershipSection({
             />
           </View>
         ) : null}
-        <CommerceDetailDisclosureRow label="Distribution history" onPress={onNavigateToDistributionHistory} />
+        <CommerceDetailDisclosureRow label={t('ownership.distributions.history')} onPress={onNavigateToDistributionHistory} />
       </View>
     </View>
   );

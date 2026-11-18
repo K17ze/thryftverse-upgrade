@@ -159,11 +159,12 @@ const FLOOR_REGISTER = [
   'components/seller/analytics/AnalyticsDateRangeSheet.tsx quickPresetChip',
   'components/seller/analytics/analyticsStyles.ts productChip',
   'components/sellerfulfilment/sellerFulfilmentScreenStyles.ts extensionChip',
-  // The two entries below had stale `components/creator/` prefixes — the files
-  // live under creator/, so the register could never match them. Both are
-  // compact chips, which keep the floor by the contract's own chip rule.
-  'creator/camera/CaptureToolsSheet.tsx chip',
-  'creator/camera/GreenScreenSheet.tsx chip',
+  // The two entries below had stale paths — the camera sheets moved
+  // creator/camera/ -> creator/capture/camera/, so the register could never
+  // match them. Both are compact chips, which keep the floor by the contract's
+  // own chip rule.
+  'creator/capture/camera/CaptureToolsSheet.tsx chip',
+  'creator/capture/camera/GreenScreenSheet.tsx chip',
   'creator/color/NumericColorFields.tsx advancedToggle', // compact toggle beside color chrome; 44pt box plus hitSlop {top/bottom: 8, left/right: 4} exceeds the 44pt floor named by Pinterest's closeup_action_button_size = 44dp and anket_inline_survey_btn_height = 44dp
   'components/screens/YourAlgorithmScreen.tsx chip',
   // Compact controls that keep the floor, named per surface — the two families
@@ -182,10 +183,12 @@ const FLOOR_REGISTER = [
   'components/notifications/NotificationRowBase.tsx trailing', // square trailing icon control inside a row
   'components/OfflineBanner.tsx retryBtn', // compact banner action (minWidth==minHeight hit target)
   'components/SyncRetryBanner.tsx actionBtn', // compact banner action (minWidth==minHeight hit target)
+  'components/itemdetail/ItemDetailPriceMarket.tsx alertRetry', // price-market alert band's retry action — 44×44 square (minWidth==minHeight) beside the alert text; same grammar as the registered OfflineBanner retryBtn / SyncRetryBanner actionBtn
+  'components/ui/AppInlineBanner.tsx actionBox', // 32pt compact outlined action inside a padded inset banner — the checkout partial-data action grammar transcribed into the shared banner primitive (padH smPlus, padV xs+1, Stroke.standard, RadiusRoleValue.compactControl); the banner's severity supplies its border and ink
   'components/ui/ActionDock.tsx secondaryBtn', // square hit target around the dock's quiet label action
   'creator/capture/CreatorCameraStyles.ts reviewSaveBtn', // compact camera review action beside its sibling controls
   'creator/surfaces/cropSheet/cropSheetStyles.ts ratioChip', // compact aspect-ratio chip; its 44pt box matches Pinterest's closeup_action_button_size = 44dp and anket_inline_survey_btn_height = 44dp
-  'creator/surfaces/folderOrganize/folderOrganizeStyles.ts quickChip', // chip
+  'creator/studio/folderOrganize/folderOrganizeStyles.ts quickChip', // chip
   'creator/tools/effects/AutoAdjustButton.tsx touch', // square glyph-only touch target
   'creator/tools/effects/EffectPreviewThumb.tsx touch', // square glyph-only touch target
   'creator/tools/text/InlineTextColorControls.tsx targetPill', // compact color-target pill; its 44pt box matches Pinterest's closeup_action_button_size = 44dp and anket_inline_survey_btn_height = 44dp
@@ -238,7 +241,7 @@ const FLOOR_REGISTER = [
   'components/checkout/CheckoutDeliverySelector.tsx close', // compact close action inside the selector header
   'components/checkout/CheckoutDeliverySelector.tsx retry', // compact retry action inside the selector error state
   'components/checkout/CheckoutOrderError.tsx retryBtn', // compact retry action inside an error banner
-  'components/closet/SaveToCollectionModal.tsx header', // modal header band; its action owns the target
+  'components/ui/SaveToCollectionModal.tsx header', // modal header band; its action owns the target
   'components/commerce/CommerceRelatedRail.tsx cardTitle', // title reservation, not a control box
   'components/commerce/detail/CommerceDetailStateDock.tsx rowStacked', // compact stacked dock content; action buttons own their targets
   'components/commerce/detail/MakeOfferSheet.tsx chip', // compact offer chip
@@ -248,7 +251,7 @@ const FLOOR_REGISTER = [
   'components/coown/CoOwnMarketControls.tsx sort', // compact market sort action
   'components/discovery/DiscoverySearchResultsView.tsx chip', // compact discovery chip
   'components/discovery/DiscoverySearchResultsView.tsx clearAll', // compact inline clear action
-  'components/discovery/unifiedDiscoveryStyles.ts categoryPill', // compact category pill
+  'presentation/unifiedDiscoveryStyles.ts categoryPill', // compact category pill
   'components/filters/filterStyles.ts contextIdentity', // compact filter context identity strip
   'components/filters/filterStyles.ts presetChipWrap', // compact filter preset chip wrapper
   'components/filters/filterStyles.ts brandSearchClear', // compact search clear action
@@ -325,6 +328,12 @@ const FLOOR_REGISTER = [
   // the rename left their values alone, and now both gates name what they are.
   'components/product/SizeGuideSheet.tsx tableRow', // size-guide table row: a text-line reservation inside a static table the sheet opens; the table is read, not tapped, and the sheet's controls name their own boxes
   'screens/SupportTicketDetailScreen.tsx timelineEntry', // ticket timeline entry: an information block that grows with its content, not a press target
+  // 2026-11-10 (wave 17): two `Control.hit` declarations that appeared in the tree while this campaign
+  // was running, each read in context before being named. Both declare a box instead of borrowing
+  // hitSlop, which is the grammar this register exists for; naming them here is what keeps the floor
+  // from being borrowed without a reason.
+  'components/verification/KycFlowCard.tsx closeButton', // transparent 44×44 target (minWidth and minHeight both Control.hit) drawn around a 20pt `close` glyph, with accessibilityRole/label/hint on the Pressable: the hit area is separated from the visible shape exactly as the registered SyndicateHubScreen refreshRetry and OfflineBanner retryBtn do, and no visible container is added to earn it
+  'components/support/SupportEvidenceFileList.tsx failedOverlay', // the retry target is the scrim over a 72pt failed-upload tile, not the glyph inside it; the comment at that style states the floor is declared so the tap box is provably ≥44 without hitSlop reaching into the neighbouring tile. Same grammar as the registered overlay surfaces: the drawn surface is already larger than the glyph it carries
  ].map((entry) => {
   const [file, styleKey] = entry.split(' ');
   return { file: file.replace(/^components\/screens\//, 'screens/'), styleKey };
@@ -421,5 +430,13 @@ describe('a control names the box it declares, at the size the references declar
  * timelineEntry) are named here and in controlGeometryContract with the same
  * reasons. Registration names existing decisions; none of these six changed a
  * rendered pixel.
+ *
+ * 2026-11-17 (wave 59 tail): 22 -> 21. Three declarations that read as open
+ * were named instead: the two camera-sheet `chip` styles had stale register
+ * paths after the files moved creator/camera/ -> creator/capture/camera/
+ * (the register entries already existed with their reasons; only the paths
+ * were wrong), and ItemDetailPriceMarket alertRetry — a 44×44 square retry
+ * in an alert band — joined the banner-retry family the register already
+ * names. No rendered pixel changed.
  */
-const OPEN_BELOW_ROW = { measured: 22, ceiling: 22 };
+const OPEN_BELOW_ROW = { measured: 21, ceiling: 21 };

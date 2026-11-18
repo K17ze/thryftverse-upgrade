@@ -1,14 +1,16 @@
 import React, { useMemo } from 'react';
 import { View, Text, type LayoutChangeEvent } from 'react-native';
 import Reanimated from 'react-native-reanimated';
-import { Space, Stroke as StrokeToken } from '../../../theme/designTokens';
+import { Control, Space, Stroke as StrokeToken } from '../../../theme/designTokens';
+import { IconSize } from '../../../theme/iconTokens';
 import { useAppTheme } from '../../../theme/ThemeContext';
-import { CreatorSlider } from '../../controls';
+import { useAppTranslation } from '../../../i18n/useAppTranslation';
+import { CreatorIconButton, CreatorSlider } from '../../controls';
 import { DrawingPaletteBar } from './DrawingPaletteBar';
 import { DrawingEmojiPanel } from './drawingEmojiPanel';
 import { DrawingToolBar, DrawingBrushPills } from './drawingToolbar';
 import { brushSpec } from './DrawingBrushes';
-import type { BrushType, EmojiBrushConfig } from './DrawingTypes';
+import type { BrushType, EmojiBrushConfig } from '../../core/projectStore/composition/drawingTypes';
 import { createDrawingWorkspaceStyles } from './drawingWorkspaceStyles';
 interface DrawingToolPanelProps {
   busy: boolean;
@@ -50,9 +52,16 @@ export const DrawingToolPanel = React.memo(function DrawingToolPanel({
   onLayout,
 }: DrawingToolPanelProps) {
   const { colors } = useAppTheme();
+  const { t } = useAppTranslation('creator');
   const styles = useMemo(() => createDrawingWorkspaceStyles(colors), [colors]);
   const spec = brushSpec(brushType);
   const previewBarHeight = Math.min(brushSize * spec.previewWidthFactor, 16);
+  const setCommittedBrushSize = (nextSize: number) => {
+    const boundedSize = Math.max(spec.minSize, Math.min(spec.maxSize, nextSize));
+    if (boundedSize === brushSize) return;
+    setBrushSize(boundedSize);
+    onBrushSizeCommit?.(boundedSize);
+  };
   return (
     <Reanimated.View
       pointerEvents={busy ? 'none' : 'auto'}
@@ -82,8 +91,28 @@ export const DrawingToolPanel = React.memo(function DrawingToolPanel({
           {/* Size slider — label + value + live stroke preview */}
           <View style={styles.sliderRow}>
             <View style={styles.sliderHeader}>
-              <Text style={styles.sliderLabel}>Size</Text>
-              <Text style={styles.sliderValue}>{brushSize}pt</Text>
+              <Text style={styles.sliderLabel}>{t('drawing.sizeLabel')}</Text>
+              <View style={styles.sizeControlGroup}>
+                <CreatorIconButton
+                  icon="remove-outline"
+                  size={IconSize.sm}
+                  hitTarget={Control.hit}
+                  disabled={brushSize <= spec.minSize}
+                  onPress={() => setCommittedBrushSize(brushSize - 1)}
+                  accessibilityLabel={t('drawing.sizeDownA11y')}
+                  accessibilityHint={t('drawing.sizeDownHint', { min: spec.minSize })}
+                />
+                <Text style={styles.sliderValue} accessibilityLiveRegion="polite">{brushSize}pt</Text>
+                <CreatorIconButton
+                  icon="add-outline"
+                  size={IconSize.sm}
+                  hitTarget={Control.hit}
+                  disabled={brushSize >= spec.maxSize}
+                  onPress={() => setCommittedBrushSize(brushSize + 1)}
+                  accessibilityLabel={t('drawing.sizeUpA11y')}
+                  accessibilityHint={t('drawing.sizeUpHint', { max: spec.maxSize })}
+                />
+              </View>
             </View>
             <View style={styles.sliderWithPreview}>
               <View style={styles.strokePreview}>
@@ -112,15 +141,15 @@ export const DrawingToolPanel = React.memo(function DrawingToolPanel({
                   setBrushSize(value);
                   onBrushSizeCommit?.(value);
                 }}
-                accessibilityLabel="Brush size"
-                accessibilityHint="Adjusts the stroke width"
+                accessibilityLabel={t('drawing.sizeA11y')}
+                accessibilityHint={t('drawing.sizeHint')}
               />
             </View>
           </View>
           {/* Opacity slider — label + value */}
           <View style={styles.sliderRow}>
             <View style={styles.sliderHeader}>
-              <Text style={styles.sliderLabel}>Opacity</Text>
+              <Text style={styles.sliderLabel}>{t('drawing.opacityLabel')}</Text>
               <Text style={styles.sliderValue}>{brushOpacity}%</Text>
             </View>
             <CreatorSlider
@@ -130,8 +159,8 @@ export const DrawingToolPanel = React.memo(function DrawingToolPanel({
               step={1}
               onValueChange={setBrushOpacity}
               onCommit={setBrushOpacity}
-              accessibilityLabel="Brush opacity"
-              accessibilityHint="Adjusts the stroke opacity"
+              accessibilityLabel={t('drawing.opacityA11y')}
+              accessibilityHint={t('drawing.opacityHint')}
             />
           </View>
         </>

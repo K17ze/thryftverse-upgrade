@@ -26,7 +26,7 @@ import { fetchPosterHighlightById, type PosterHighlight } from '../services/post
 import { useHaptic } from '../hooks/useHaptic';
 import { useReducedMotion } from '../hooks/useReducedMotion';
 import { isVideoUrl } from '../utils/posterPhysics';
-import { didVideoReachEnd, videoFrameProgress } from '../utils/posterPlayback';
+import { didVideoReachEnd, videoFrameProgress } from '../creator/core/playback/posterPlayback';
 import { AppIcon } from '../components/common/AppIcon';
 import { IconSize } from '../theme/iconTokens';
 import { useAppTranslation } from '../i18n/useAppTranslation';

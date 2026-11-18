@@ -14,12 +14,13 @@
  */
 import React, { useState, useCallback } from 'react';
 import { AppIcon } from '../../common/AppIcon';
-import { View, StyleSheet, Text, Pressable } from 'react-native';
+import { View, StyleSheet, Text } from 'react-native';
 import { useAppTheme } from '../../../theme/ThemeContext';
-import { Space, Radius, Control } from '../../../theme/designTokens';
+import { Space, Radius, Control, PressScale } from '../../../theme/designTokens';
 import { TypographyV2 } from '../../../theme/typography.v2';
 import { IconSize } from '../../../theme/iconTokens';
 import { useHaptic } from '../../../hooks/useHaptic';
+import { AnimatedPressable } from '../../AnimatedPressable';
 import { useFormattedPrice } from '../../../hooks/useFormattedPrice';
 import { CommerceDetailMetricRow } from './CommerceDetailMetricRow';
 import { sellerCoveredPostageLabel, sellerCoveredPostageValue } from '../../../utils/checkoutFlow';
@@ -118,9 +119,11 @@ export function ShippingReturnsInfo({
 
   return (
     <View style={styles.container}>
-      <Pressable
+      <AnimatedPressable
         onPress={toggle}
-        style={({ pressed }) => [styles.headerRow, pressed && styles.pressed]}
+        scaleValue={PressScale.tap}
+        activeOpacity={0.85}
+        style={styles.headerRow}
         accessibilityLabel={`Shipping and returns. ${summaryLine}`}
         accessibilityRole="button"
         accessibilityState={{ expanded }}
@@ -169,7 +172,7 @@ export function ShippingReturnsInfo({
           color={colors.textMuted}
           decorative
         />
-      </Pressable>
+      </AnimatedPressable>
 
       {expanded ? (
         <View style={styles.body}>

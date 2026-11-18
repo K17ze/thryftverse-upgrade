@@ -30,8 +30,17 @@ vi.mock('react-native-gesture-handler', async () => {
     return ReactModule.createElement('TextInput', props);
   }) };
 });
-vi.mock('react-native-reanimated', () => ({ default: { View: 'AnimatedView' }, useAnimatedStyle: (fn: () => unknown) => fn(),
+// `useTextEditorState` pulls `CreatorColorPicker` → `CreatorAnimations` → `components/AnimatedPressable`,
+// which builds its pressable with `Animated.createAnimatedComponent` at module scope. A stand-in that
+// omits that function stops this file from loading at all; the identity mapping is the same one
+// `creator/capture/composer/CameraLensStrip.test.tsx` and `creator/shared/sheetBehaviour.test.tsx` use.
+vi.mock('react-native-reanimated', () => ({ default: { createAnimatedComponent: (c: unknown) => c, View: 'AnimatedView' },
+  createAnimatedComponent: (c: unknown) => c, useAnimatedStyle: (fn: () => unknown) => fn(),
   useSharedValue: (value: number) => React.useRef({ value }).current, withTiming: (value: number) => value,
+  // AnimatedPressable cancels its press animations in its unmount cleanup and springs the
+  // scale on press; without these the control's teardown and presses threw (same stand-ins
+  // as creator/capture/composer/CameraLensStrip.test.tsx).
+  cancelAnimation: (_value: unknown) => {}, withSpring: (value: number) => value,
   Easing: { ease: (value: number) => value, cubic: (value: number) => value, quad: (value: number) => value,
     in: (fn: unknown) => fn, out: (fn: unknown) => fn, inOut: (fn: unknown) => fn } }));
 vi.mock('react-native-safe-area-context', () => ({ useSafeAreaInsets: () => ({ top: 0, bottom: 0, left: 0, right: 0 }) }));

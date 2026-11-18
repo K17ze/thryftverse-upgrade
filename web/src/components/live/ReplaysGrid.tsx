@@ -62,7 +62,7 @@ function ReplayCard({
             className="h-full w-full"
             sizes="(max-width: 640px) 50vw, (max-width: 1024px) 33vw, 25vw"
           />
-          <span className="absolute bottom-2 left-2 flex h-8 w-8 items-center justify-center rounded-full text-scrim-text-primary drop-scrim transition-colors duration-150 group-hover:bg-scrim-text-primary/10">
+          <span className="absolute bottom-2 left-2 flex h-8 w-8 items-center justify-center rounded-full text-scrim-text-primary drop-scrim transition-colors duration-short-3 group-hover:bg-scrim-text-primary/10">
             <Icon name="play" filled size={20} />
           </span>
           {s.durationMinutes != null ? (
@@ -85,7 +85,7 @@ function ReplayCard({
           type="button"
           onClick={() => onPlay(s)}
           aria-label={`Quick view — ${s.title}`}
-          className="absolute right-2 top-2 flex h-9 w-9 items-center justify-center text-scrim-text-primary opacity-0 transition-opacity duration-150 focus-visible:opacity-100 group-hover:opacity-100"
+          className="absolute right-2 top-2 flex h-9 w-9 items-center justify-center text-scrim-text-primary opacity-0 transition-opacity duration-short-3 focus-visible:opacity-100 group-hover:opacity-100"
         >
           <Icon name="eye" size={18} className="drop-scrim" />
         </button>

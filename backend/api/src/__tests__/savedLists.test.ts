@@ -38,7 +38,7 @@ function createReply() {
 interface SavedRow { user_id: string; listing_id: string; list: string; created_at: string }
 interface LiveAuctionRow { ends_at: string; bid_count: number; current_bid_gbp: number | string | null }
 
-/** In-memory pool answering the three queries the saved-list routes issue. */
+/** In-memory pool for saved-list reads plus the wishlist transaction protocol. */
 function createFakePool(opts: {
   listings?: Set<string>;
   saved?: SavedRow[];
@@ -48,9 +48,59 @@ function createFakePool(opts: {
   const knownListings = opts.listings ?? new Set<string>();
   const liveAuctions = opts.auctions ?? new Map<string, LiveAuctionRow>();
   const inserted: SavedRow[] = [];
-  const pool = {
-    async query(sql: string, params?: unknown[]) {
+  const revisions = new Map<string, { revision: bigint; versioned: boolean }>();
+  let transactionSnapshot: { saved: SavedRow[]; revisions: Map<string, { revision: bigint; versioned: boolean }> } | undefined;
+  const executeQuery = async (sql: string, params: unknown[] = []) => {
       const text = sql.replace(/\s+/g, ' ').trim();
+      if (text === 'BEGIN') {
+        transactionSnapshot = {
+          saved: saved.map((row) => ({ ...row })),
+          revisions: new Map<string, { revision: bigint; versioned: boolean }>(
+            [...revisions].map(([key, value]) => [key, { ...value }] as const),
+          ),
+        };
+        return { rows: [], rowCount: null };
+      }
+      if (text === 'COMMIT') {
+        transactionSnapshot = undefined;
+        return { rows: [], rowCount: null };
+      }
+      if (text === 'ROLLBACK') {
+        if (transactionSnapshot) {
+          saved.splice(0, saved.length, ...transactionSnapshot.saved);
+          revisions.clear();
+          for (const [key, value] of transactionSnapshot.revisions) revisions.set(key, value);
+          transactionSnapshot = undefined;
+        }
+        return { rows: [], rowCount: null };
+      }
+      if (text.includes('pg_advisory_xact_lock')) return { rows: [], rowCount: 1 };
+      const key = (userId: unknown, listingId: unknown) => `${String(userId)}\u0000${String(listingId)}`;
+      if (text.startsWith('SELECT versioned FROM user_wishlist_revisions')) {
+        const row = revisions.get(key(params[0], params[1]));
+        return { rows: row ? [{ versioned: row.versioned }] : [], rowCount: row ? 1 : 0 };
+      }
+      if (text.startsWith('INSERT INTO user_wishlist_revisions')) {
+        const rowKey = key(params[0], params[1]);
+        if (!revisions.has(rowKey)) revisions.set(rowKey, { revision: 0n, versioned: false });
+        return { rows: [], rowCount: 1 };
+      }
+      if (text.startsWith('SELECT $2::text AS listing_id')) {
+        const rowKey = key(params[0], params[1]);
+        const state = revisions.get(rowKey);
+        const isPresent = saved.some((row) => row.user_id === params[0] && row.listing_id === params[1] && row.list === 'wishlist');
+        return {
+          rows: [{ listing_id: String(params[1]), revision: String(state?.revision ?? 0n), versioned: state?.versioned ?? false, present: isPresent }],
+          rowCount: 1,
+        };
+      }
+      if (text.startsWith('UPDATE user_wishlist_revisions')) {
+        const state = revisions.get(key(params[0], params[1]));
+        if (!state) return { rows: [], rowCount: 0 };
+        state.revision += 1n;
+        state.versioned = true;
+        return { rows: [{ revision: String(state.revision) }], rowCount: 1 };
+      }
       if (text.startsWith('SELECT listing_id FROM user_saved_listings')) {
         const [userId, list] = params as [string, string];
         const rows = saved.filter((r) => r.user_id === userId && r.list === list);
@@ -93,7 +143,9 @@ function createFakePool(opts: {
         return { rows: hit ? [{ id }] : [], rowCount: hit ? 1 : 0 };
       }
       if (text.startsWith('INSERT INTO user_saved_listings')) {
-        const [userId, listingId, list] = params as [string, string, string];
+        const [userId, listingId, parameterizedList] = params as [string, string, string?];
+        const list = parameterizedList ?? (text.includes("'wishlist'") ? 'wishlist' : undefined);
+        assert.ok(list, 'INSERT must identify the saved list');
         if (!saved.some((r) => r.user_id === userId && r.listing_id === listingId && r.list === list)) {
           const row = { user_id: userId, listing_id: listingId, list, created_at: '2026-09-15T00:00:00Z' };
           saved.push(row);
@@ -102,13 +154,20 @@ function createFakePool(opts: {
         return { rows: [], rowCount: 0 };
       }
       if (text.startsWith('DELETE FROM user_saved_listings')) {
-        const [userId, listingId, list] = params as [string, string, string];
+        const [userId, listingId, parameterizedList] = params as [string, string, string?];
+        const list = parameterizedList ?? (text.includes("'wishlist'") ? 'wishlist' : undefined);
+        assert.ok(list, 'DELETE must identify the saved list');
         const idx = saved.findIndex((r) => r.user_id === userId && r.listing_id === listingId && r.list === list);
         if (idx >= 0) saved.splice(idx, 1);
         return { rows: [], rowCount: idx >= 0 ? 1 : 0 };
       }
       // loadListingMedia's image/derivative queries — no media in tests.
       return { rows: [], rowCount: 0 };
+  };
+  const pool = {
+    query: executeQuery,
+    async connect() {
+      return { query: executeQuery, release() {} };
     },
   } as unknown as Pool;
   return { pool, saved, inserted };

@@ -13,6 +13,7 @@ import { RouteProp, useNavigation, useRoute, useFocusEffect } from '@react-navig
 import { AppIcon } from '../components/common/AppIcon';
 import { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { useAppTheme } from '../theme/ThemeContext';
+import { useAppTranslation } from '../i18n/useAppTranslation';
 import { RootStackParamList } from '../navigation/types';
 import { useStore } from '../store/useStore';
 import {
@@ -110,12 +111,6 @@ const CATALOGUE_PAGE_SIZE = 60;
 // Watchlist page size — the endpoint mirrors the catalogue's paging
 // contract, so the watchlist segment infinite-scrolls the same way.
 const WATCHLIST_PAGE_SIZE = 50;
-const SECTION_TITLES: Record<HubSegment, string> = {
-  offerings: 'Offerings',
-  trading: 'Trading',
-  watchlist: 'Watchlist',
-  pools: 'Pools',
-};
 
 /** Map legacy route param values (defined in RootStackParamList, which we
  * cannot edit) to the new discovery segments. */
@@ -155,17 +150,17 @@ function getStatus(asset: HubAsset): CoOwnAssetStatus {
   return asset.isOpen ? 'closed' : 'paused';
 }
 
-function getStatusLabel(asset: HubAsset): string {
-  if (asset.offeringStatus === 'offering') return 'Offering';
-  if (asset.marketStatus === 'paused') return 'Trading paused';
-  if (asset.marketStatus === 'trading') return 'Trading';
-  if (asset.offeringStatus === 'allocated' && asset.marketStatus === 'pre_market') return 'Allocated';
-  if (asset.marketStatus === 'closed' || asset.offeringStatus === 'closed') return 'Closed';
-  if (asset.isOpen && asset.availableUnits > 0) return 'Offering';
+function getStatusLabel(asset: HubAsset, t: (key: string) => string): string {
+  if (asset.offeringStatus === 'offering') return t('hub.status.offering');
+  if (asset.marketStatus === 'paused') return t('hub.status.tradingPaused');
+  if (asset.marketStatus === 'trading') return t('hub.status.trading');
+  if (asset.offeringStatus === 'allocated' && asset.marketStatus === 'pre_market') return t('hub.status.allocated');
+  if (asset.marketStatus === 'closed' || asset.offeringStatus === 'closed') return t('hub.status.closed');
+  if (asset.isOpen && asset.availableUnits > 0) return t('hub.status.offering');
   if (asset.availableUnits === 0) {
-    return hasMarketActivity(asset) ? 'Trading' : 'Available to trade';
+    return hasMarketActivity(asset) ? t('hub.status.trading') : t('hub.status.availableToTrade');
   }
-  return asset.isOpen ? 'Available to trade' : 'Funding ended';
+  return asset.isOpen ? t('hub.status.availableToTrade') : t('hub.status.fundingEnded');
 }
 
 function isOfferingAsset(asset: HubAsset): boolean {
@@ -194,6 +189,7 @@ export default function CoOwnHubScreen() {
   const toggleCoOwnWatch = useStore((state) => state.toggleCoOwnWatch);
   const { show } = useToast();
   const { colors } = useAppTheme();
+  const { t } = useAppTranslation('coOwn');
   const { width: screenWidth } = useWindowDimensions();
   const { listings } = useBackendData();
   const { isOffline } = useConnectivity();
@@ -260,7 +256,7 @@ export default function CoOwnHubScreen() {
       issuerUsername: item.issuer?.username,
       title: item.title,
       image: item.imageUrl || linkedListing?.images?.[0] || '',
-      category: item.category || linkedListing?.category || linkedListing?.subcategory || 'Luxury asset',
+      category: item.category || linkedListing?.category || linkedListing?.subcategory || t('hub.fallbackCategory'),
       totalUnits: item.totalUnits,
       availableUnits: item.availableUnits,
       unitPriceGBP: item.unitPriceGbp,
@@ -360,7 +356,7 @@ export default function CoOwnHubScreen() {
       })
       .catch(() => {
         if (cancelled || !mountedRef.current || epoch !== catalogueEpochRef.current) return;
-        show('Failed to load marketplace', 'error');
+        show(t('hub.toast.loadFailed'), 'error');
         setIsError(true);
       })
       .finally(() => {
@@ -535,32 +531,32 @@ export default function CoOwnHubScreen() {
     <>
       <View style={styles.headerActions}>
         <AnimatedPressable style={styles.headerAction} onPress={() => navigation.navigate('Portfolio')}
-          accessibilityRole="button" accessibilityLabel="Portfolio">
+          accessibilityRole="button" accessibilityLabel={t('hub.a11y.portfolio')}>
           <AppIcon name="pie-chart-outline" size="md" color="textPrimary" decorative />
         </AnimatedPressable>
         <AnimatedPressable style={styles.headerAction} onPress={() => setDepartmentMenuOpen(true)}
-          accessibilityRole="button" accessibilityLabel="Co-Own menu" accessibilityState={{ expanded: departmentMenuOpen }}>
+          accessibilityRole="button" accessibilityLabel={t('hub.a11y.menu')} accessibilityState={{ expanded: departmentMenuOpen }}>
           <AppIcon name="ellipsis-horizontal" size="standard" color="textPrimary" decorative />
         </AnimatedPressable>
       </View>
       <ModalBottomSheet visible={departmentMenuOpen} onDismiss={() => setDepartmentMenuOpen(false)} snapPoint={0.75}>
         <View style={styles.departmentMenu}>
           <View style={styles.departmentMenuHeader}>
-            <Text accessibilityRole="header" style={[styles.sectionTitle, { color: colors.textPrimary }]}>Co-Own</Text>
+            <Text accessibilityRole="header" style={[styles.sectionTitle, { color: colors.textPrimary }]}>{t('hub.title')}</Text>
             <AnimatedPressable onPress={() => setDepartmentMenuOpen(false)} style={styles.headerAction}
-              accessibilityRole="button" accessibilityLabel="Close Co-Own menu">
+              accessibilityRole="button" accessibilityLabel={t('hub.a11y.closeMenu')}>
               <AppIcon concept="close" size="standard" color="textPrimary" decorative />
             </AnimatedPressable>
           </View>
           {([
-            ['Orders', () => navigation.navigate('CoOwnOrderHistory')],
-            ['Income', () => navigation.navigate('DistributionHistory')],
-            ['Recurring orders', () => navigation.navigate('CoOwnRecurring')],
-            ['Annual statements', () => navigation.navigate('CoOwnStatements')],
-            ['My issuances', () => navigation.navigate('CoOwnIssuances')],
-            ['Price alerts', () => navigation.navigate('CoOwnPriceAlerts')],
-            ['Guide to Co-Own', () => navigation.navigate('CoOwnOnboarding')],
-            ['Issue an asset', () => navigation.navigate('CreateCoOwn')],
+            [t('hub.menu.orders'), () => navigation.navigate('CoOwnOrderHistory')],
+            [t('hub.menu.income'), () => navigation.navigate('DistributionHistory')],
+            [t('hub.menu.recurring'), () => navigation.navigate('CoOwnRecurring')],
+            [t('hub.menu.statements'), () => navigation.navigate('CoOwnStatements')],
+            [t('hub.menu.issuances'), () => navigation.navigate('CoOwnIssuances')],
+            [t('hub.menu.priceAlerts'), () => navigation.navigate('CoOwnPriceAlerts')],
+            [t('hub.menu.guide'), () => navigation.navigate('CoOwnOnboarding')],
+            [t('hub.menu.issueAsset'), () => navigation.navigate('CreateCoOwn')],
           ] as const).map(([label, onPress]) => (
             <AnimatedPressable key={label} onPress={() => { setDepartmentMenuOpen(false); onPress(); }}
               style={[styles.departmentDestination, { borderBottomColor: colors.borderSubtle }]}
@@ -663,26 +659,26 @@ export default function CoOwnHubScreen() {
       title: asset.title,
       categoryLabel: asset.category,
       unitPriceLabel: formatGbp(displayedUnitPrice(asset)),
-      localReferenceLabel: 'per unit',
+      localReferenceLabel: t('hub.tile.perUnit'),
       // Offering tiles show funding progress; trading tiles show depth.
       availabilityLabel: inOffering
-        ? `${asset.totalUnits - asset.availableUnits}/${asset.totalUnits} funded`
-        : `${asset.availableUnits} of ${asset.totalUnits} units`,
+        ? t('hub.tile.funded', { funded: asset.totalUnits - asset.availableUnits, total: asset.totalUnits })
+        : t('hub.tile.unitsAvailable', { avail: asset.availableUnits, total: asset.totalUnits }),
       liquidityLabel: inOffering
-        ? `${Math.round(allocatedPct)}% funded`
+        ? t('hub.tile.pctFunded', { pct: Math.round(allocatedPct) })
         : asset.bestBidGBP != null && asset.bestAskGBP != null
-          ? `Bid ${formatGbp(asset.bestBidGBP)} · Ask ${formatGbp(asset.bestAskGBP)}`
+          ? t('hub.tile.bidAsk', { bid: formatGbp(asset.bestBidGBP), ask: formatGbp(asset.bestAskGBP) })
           : asset.bestAskGBP != null
-            ? `Ask ${formatGbp(asset.bestAskGBP)}`
-            : 'No live orders',
+            ? t('hub.tile.askOnly', { ask: formatGbp(asset.bestAskGBP) })
+            : t('hub.tile.noLiveOrders'),
       allocatedPct,
-      statusLabel: getStatusLabel(asset),
+      statusLabel: getStatusLabel(asset, t),
       status: getStatus(asset),
       dayMoveLabel: asset.dayMovePct24h != null ? formatMove(asset.dayMovePct24h) : undefined,
       dayMoveDirection: asset.dayMovePct24h != null ? moveDirection(asset.dayMovePct24h) : undefined,
       focalPoint: getCategoryFocalPoint(asset.category),
     };
-  }), [formatGbp, formatMove, moveDirection, highlightAssets]);
+  }), [formatGbp, formatMove, moveDirection, highlightAssets, t]);
 
   const columns = screenWidth >= 768 ? 3 : screenWidth < 350 ? 1 : 2;
   const instrumentRows = React.useMemo(() => {
@@ -734,12 +730,12 @@ export default function CoOwnHubScreen() {
       <CoOwnCompactPositionCard
         imageUri={item.imageUrl}
         title={item.title}
-        categoryLabel={item.mark?.source === 'last' ? 'Last settled trade' : 'Reference valuation'}
-        unitPriceLabel={item.unitPriceGbp != null ? formatGbp(item.unitPriceGbp) : 'Unpriced'}
+        categoryLabel={item.mark?.source === 'last' ? t('hub.labels.lastSettled') : t('hub.labels.referenceValuation')}
+        unitPriceLabel={item.unitPriceGbp != null ? formatGbp(item.unitPriceGbp) : t('hub.labels.unpriced')}
         localReferenceLabel={item.unitPriceGbp != null ? 'per unit' : ''}
         unitsOwned={item.unitsOwned}
         ownershipPct={item.totalUnits > 0 ? item.ownershipPct : null}
-        positionValueLabel={item.currentValueGbp != null ? formatGbp(item.currentValueGbp) : 'Valuation unavailable'}
+        positionValueLabel={item.currentValueGbp != null ? formatGbp(item.currentValueGbp) : t('hub.labels.valuationUnavailable')}
         gainLossLabel={pnl != null ? `${pnl > 0 ? '+' : pnl < 0 ? '−' : ''}${formatGbp(Math.abs(pnl))}` : undefined}
         gainLossPct={gainLossPct}
         onPress={() => navigation.navigate('AssetDetail', { assetId: item.assetId })}
@@ -761,7 +757,7 @@ export default function CoOwnHubScreen() {
         <View style={styles.majorSection}>
           <View style={styles.sectionHeader}>
             <View style={styles.sectionHeadingGroup}>
-              <Text style={[styles.sectionTitle, { color: colors.textPrimary }]} maxFontSizeMultiplier={1.2}>Positions</Text>
+              <Text style={[styles.sectionTitle, { color: colors.textPrimary }]} maxFontSizeMultiplier={1.2}>{t('hub.positions.title')}</Text>
             </View>
             <AnimatedPressable
               onPress={() => navigation.navigate('Portfolio')}
@@ -769,7 +765,7 @@ export default function CoOwnHubScreen() {
               scaleValue={0.97}
               activeOpacity={0.72}
               accessibilityRole="button"
-              accessibilityLabel={`See all ${yourPositions.length} positions`}
+              accessibilityLabel={t('hub.positions.seeAllA11y', { count: yourPositions.length })}
             >
               <Text style={[styles.sectionActionText, { color: colors.textSecondary }]} maxFontSizeMultiplier={1.25}>All {yourPositions.length}</Text>
               <AppIcon concept="chevron-right" size="xs" color="textMuted" decorative />
@@ -778,16 +774,16 @@ export default function CoOwnHubScreen() {
           {holdingsError ? (
             <View style={[styles.inlineState, { borderBottomColor: colors.border }]}>
               <View style={styles.inlineStateBody}>
-                <Text style={[styles.inlineStateTitle, { color: colors.textPrimary }]} maxFontSizeMultiplier={1.25}>Positions unavailable</Text>
-                <Text style={[styles.inlineStateText, { color: colors.textSecondary }]} maxFontSizeMultiplier={MAX_FONT_SCALE.utility}>Your markets are still available. Retry to load portfolio holdings.</Text>
+                <Text style={[styles.inlineStateTitle, { color: colors.textPrimary }]} maxFontSizeMultiplier={1.25}>{t('hub.positions.unavailable')}</Text>
+                <Text style={[styles.inlineStateText, { color: colors.textSecondary }]} maxFontSizeMultiplier={MAX_FONT_SCALE.utility}>{t('hub.positions.unavailableBody')}</Text>
               </View>
               <AnimatedPressable
                 onPress={() => loadData()}
                 style={[styles.inlineRetry, { borderColor: colors.border }]}
                 accessibilityRole="button"
-                accessibilityLabel="Retry loading positions"
+                accessibilityLabel={t('hub.positions.retryA11y')}
               >
-                <Text style={[styles.inlineRetryText, { color: colors.textPrimary }]} maxFontSizeMultiplier={1.2}>Retry</Text>
+                <Text style={[styles.inlineRetryText, { color: colors.textPrimary }]} maxFontSizeMultiplier={1.2}>{t('hub.positions.retry')}</Text>
               </AnimatedPressable>
             </View>
           ) : null}
@@ -804,7 +800,7 @@ export default function CoOwnHubScreen() {
               snapToAlignment="start"
               decelerationRate="fast"
               disableIntervalMomentum
-              accessibilityLabel="Your positions"
+              accessibilityLabel={t('hub.positions.listA11y')}
             />
           ) : null}
         </View>
@@ -815,7 +811,7 @@ export default function CoOwnHubScreen() {
       return (
         <View style={styles.instrumentsHeader}>
           <View style={styles.sectionHeader}>
-            <Text style={[styles.sectionTitle, { color: colors.textPrimary }]}>{SECTION_TITLES[activeSegment]}</Text>
+            <Text style={[styles.sectionTitle, { color: colors.textPrimary }]}>{t(`hub.sections.${activeSegment}`)}</Text>
             <Text style={[styles.resultCount, { color: colors.textMuted }]} accessibilityLiveRegion="polite">{filteredAssets.length} {filteredAssets.length === 1 ? 'market' : 'markets'}</Text>
           </View>
         </View>
@@ -834,14 +830,14 @@ export default function CoOwnHubScreen() {
             // surface funding progress; trading tiles surface last trade or
             // best bid/ask. Less urgent metadata lives on the detail screen.
             const liquidityLabel = inOffering
-              ? `${allocatedPct}% funded`
+              ? t('hub.tile.pctFunded', { pct: allocatedPct })
               : asset.lastExecutionPriceGBP != null
-                ? 'Last settled trade'
+                ? t('hub.labels.lastSettled')
                 : asset.bestBidGBP != null && asset.bestAskGBP != null
-                  ? `Bid ${formatGbp(asset.bestBidGBP)} · Ask ${formatGbp(asset.bestAskGBP)}`
+                  ? t('hub.tile.bidAsk', { bid: formatGbp(asset.bestBidGBP), ask: formatGbp(asset.bestAskGBP) })
                   : asset.bestAskGBP != null
-                    ? `Ask ${formatGbp(asset.bestAskGBP)}`
-                    : 'No trades yet';
+                    ? t('hub.tile.askOnly', { ask: formatGbp(asset.bestAskGBP) })
+                    : t('hub.tile.noTradesYet');
             return (
               <CoOwnInstrumentCard
                 key={asset.id}
@@ -853,7 +849,7 @@ export default function CoOwnHubScreen() {
                 dayMoveDirection={asset.dayMovePct24h != null ? moveDirection(asset.dayMovePct24h) : undefined}
                 liquidityLabel={liquidityLabel}
                 allocatedPct={inOffering ? allocatedPct : undefined}
-                statusLabel={getStatusLabel(asset)}
+                statusLabel={getStatusLabel(asset, t)}
                 status={getStatus(asset)}
                 isWatched={coOwnWatchlist.includes(asset.id)}
                 watchStatus={coOwnWatchStatus[asset.id]}
@@ -871,7 +867,7 @@ export default function CoOwnHubScreen() {
     }
 
     if (item.kind === 'instrumentsEmpty') {
-      if (isSyncing) return <View style={styles.listFooter} accessibilityRole="progressbar" accessibilityLabel="Updating markets"><ActivityIndicator color={colors.textSecondary} /></View>;
+      if (isSyncing) return <View style={styles.listFooter} accessibilityRole="progressbar" accessibilityLabel={t('hub.a11y.updatingMarkets')}><ActivityIndicator color={colors.textSecondary} /></View>;
       // U07: Separate "no results" (search returned empty), "no watched
       // items" (watchlist empty), and "no items in segment" (no search).
       const hasQuery = query.trim().length > 0;
@@ -882,21 +878,21 @@ export default function CoOwnHubScreen() {
       if (hasQuery) {
         // No results from active search — distinct from an empty segment.
         title = activeSegment === 'watchlist'
-          ? 'No watched items match'
-          : 'No matching markets';
-        subtitle = 'Try a different search term or clear the search.';
+          ? t('hub.empty.noMatchWatchlist')
+          : t('hub.empty.noMatchMarkets');
+        subtitle = t('hub.empty.searchHint');
         graphicVariant = 'search';
       } else if (activeSegment === 'watchlist') {
         // Watchlist is empty — no items watched at all.
-        title = 'Your watchlist is empty';
-        subtitle = 'Use the bookmark control on an instrument to keep it here.';
+        title = t('hub.empty.watchlistTitle');
+        subtitle = t('hub.empty.watchlistBody');
         graphicVariant = 'box';
       } else if (activeSegment === 'trading') {
-        title = 'No markets open for trading';
-        subtitle = 'Fully allocated assets appear here while their secondary market is open.';
+        title = t('hub.empty.noTradingTitle');
+        subtitle = t('hub.empty.noTradingBody');
       } else {
-        title = 'No active offerings';
-        subtitle = 'New offerings from issuers will appear here. Try the Trading tab for live markets.';
+        title = t('hub.empty.noOfferingsTitle');
+        subtitle = t('hub.empty.noOfferingsBody');
       }
       return (
         <View style={styles.instrumentsEmptyWrap}>
@@ -943,7 +939,7 @@ export default function CoOwnHubScreen() {
         setSortBy(value);
         flashListRef.current?.scrollToOffset({ offset: 0, animated: false });
       }}
-        placeholder={activeSegment === 'watchlist' ? 'Search watchlist' : 'Search Co-Own'} />
+        placeholder={activeSegment === 'watchlist' ? t('hub.search.watchlist') : t('hub.search.coOwn')} />
     ) : null}
     <CoOwnSegmentTabs
       activeSegment={activeSegment}
@@ -956,8 +952,8 @@ export default function CoOwnHubScreen() {
     <View
       style={styles.listFooter}
       accessibilityRole="progressbar"
-      accessibilityLabel="Loading more markets"
-      accessibilityHint="Additional markets will appear when loaded"
+      accessibilityLabel={t('hub.a11y.loadingMore')}
+      accessibilityHint={t('hub.a11y.loadingMoreHint')}
     >
       <ActivityIndicator size="small" color={colors.textSecondary} />
     </View>
@@ -966,8 +962,8 @@ export default function CoOwnHubScreen() {
       onPress={handleLoadMore}
       style={styles.listFooter}
       accessibilityRole="button"
-      accessibilityLabel="Retry loading more markets"
-      accessibilityHint="Fetches the next page of markets"
+      accessibilityLabel={t('hub.a11y.retryLoadingMore')}
+      accessibilityHint={t('hub.a11y.retryLoadingMoreHint')}
     >
       <Text style={[styles.listFooterText, { color: colors.textSecondary }]} maxFontSizeMultiplier={1.25}>
         Couldn't load more — tap to retry
@@ -981,7 +977,7 @@ export default function CoOwnHubScreen() {
   if (activeSegment === 'pools') {
     return (
       <FlagshipScreen
-        header={<FlagshipHeader title="Co-Own" onBack={handleBack} rightAction={headerRightAction} />}
+        header={<FlagshipHeader title={t('hub.title')} onBack={handleBack} rightAction={headerRightAction} />}
         scrollEnabled={false}
         contentStyle={{ paddingHorizontal: 0, paddingTop: 0 }}
       >
@@ -997,7 +993,7 @@ export default function CoOwnHubScreen() {
   if (isSyncing && remoteAssets.length === 0) {
     return (
       <FlagshipScreen
-        header={<FlagshipHeader title="Co-Own" onBack={handleBack} rightAction={headerRightAction} />}
+        header={<FlagshipHeader title={t('hub.title')} onBack={handleBack} rightAction={headerRightAction} />}
         scrollEnabled={false}
         contentStyle={{ paddingHorizontal: 0, paddingTop: 0 }}
       >
@@ -1013,13 +1009,13 @@ export default function CoOwnHubScreen() {
   if (isError && remoteAssets.length === 0 && !(activeSegment === 'watchlist' && watchedAssets.length > 0)) {
     return (
       <FlagshipScreen
-        header={<FlagshipHeader title="Co-Own" onBack={handleBack} rightAction={headerRightAction} />}
+        header={<FlagshipHeader title={t('hub.title')} onBack={handleBack} rightAction={headerRightAction} />}
         scrollEnabled={false}
         contentStyle={{ paddingHorizontal: 0, paddingTop: 0 }}
       >
         {segmentTabs}
-        <CoOwnStateCanvas variant="error" title="Couldn't load markets"
-          subtitle="Your search and sort are saved. Try loading these results again."
+        <CoOwnStateCanvas variant="error" title={t('hub.error.cantLoad')}
+          subtitle={t('hub.error.cantLoadBody')}
           actionLabel="Try again" onAction={() => loadData({ catalogueOnly: true })} />
       </FlagshipScreen>
     );
@@ -1028,20 +1024,20 @@ export default function CoOwnHubScreen() {
   if (activeSegment === 'offerings' && !query.trim() && remoteAssets.length === 0) {
     return (
       <FlagshipScreen
-        header={<FlagshipHeader title="Co-Own" onBack={handleBack} rightAction={headerRightAction} />}
+        header={<FlagshipHeader title={t('hub.title')} onBack={handleBack} rightAction={headerRightAction} />}
         scrollEnabled={false}
         contentStyle={{ paddingHorizontal: 0, paddingTop: 0 }}
       >
         {segmentTabs}
         <CoOwnStateCanvas
           variant="empty"
-          title="No items yet"
-          subtitle="When issuers list items for shared ownership, you'll find them here."
-          actionLabel="Issue a Co-Own"
+          title={t('hub.empty.noItemsTitle')}
+          subtitle={t('hub.empty.noItemsBody')}
+          actionLabel={t('hub.empty.issueAction')}
           onAction={() => {
             navigation.navigate('CreateCoOwn');
           }}
-          secondaryActionLabel="Learn how it works"
+          secondaryActionLabel={t('hub.empty.learnAction')}
           onSecondaryAction={() => navigation.navigate('CoOwnOnboarding')}
         />
       </FlagshipScreen>
@@ -1050,7 +1046,7 @@ export default function CoOwnHubScreen() {
 
   return (
     <FlagshipScreen
-      header={<FlagshipHeader title="Co-Own" onBack={handleBack} rightAction={headerRightAction} />}
+      header={<FlagshipHeader title={t('hub.title')} onBack={handleBack} rightAction={headerRightAction} />}
       scrollEnabled={false}
       contentStyle={{ paddingHorizontal: 0, paddingTop: 0 }}
     >
@@ -1061,9 +1057,9 @@ export default function CoOwnHubScreen() {
           <Text accessibilityRole="alert" style={[styles.refreshFailureText, { color: colors.textSecondary }]}>
             Couldn't refresh markets. Showing previous results.
           </Text>
-          <AnimatedPressable accessibilityRole="button" accessibilityLabel="Retry refreshing markets"
+          <AnimatedPressable accessibilityRole="button" accessibilityLabel={t('hub.a11y.retryRefreshing')}
             onPress={() => loadData({ catalogueOnly: true })} style={styles.refreshRetry}>
-            <Text style={{ color: colors.textPrimary, fontFamily: TypographyV2.bodyStrong.fontFamily }}>Retry</Text>
+            <Text style={{ color: colors.textPrimary, fontFamily: TypographyV2.bodyStrong.fontFamily }}>{t('hub.positions.retry')}</Text>
           </AnimatedPressable>
         </View>
       )}

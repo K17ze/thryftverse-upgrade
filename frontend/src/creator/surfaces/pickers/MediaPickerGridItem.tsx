@@ -5,19 +5,19 @@
  * Extracted from MediaPicker.tsx (pure move — no behavior change).
  */
 import React, { useEffect } from 'react';
-import { View, Text, Pressable, type ImageStyle } from 'react-native';
+import { View, Text, type ImageStyle } from 'react-native';
 import { Image } from 'expo-image';
 import { AppIcon } from '../../../components/common/AppIcon';
+import { AnimatedPressable } from '../../../components/AnimatedPressable';
 import { HitSlop } from '../../../theme/designTokens';
 import { type ThemeColors } from '../../../theme/ThemeContext';
+import { useAppTranslation } from '../../../i18n/useAppTranslation';
 import { useMotionConfig } from '../../../hooks/useMotionConfig';
 import { useReducedMotion } from '../../../hooks/useReducedMotion';
 import Reanimated, {
   useSharedValue,
   useAnimatedStyle,
-  withSpring,
-  interpolate,
-  Extrapolation } from 'react-native-reanimated';
+  withSpring } from 'react-native-reanimated';
 import { createStyles } from './pickerShared';
 import type { MediaAsset } from './mediaPickerTypes';
 
@@ -37,9 +37,9 @@ export function MediaGridItem({
   colors: ThemeColors;
   styles: ReturnType<typeof createStyles>;
 }) {
+  const { t } = useAppTranslation('creator');
   const reduceMotion = useReducedMotion();
   const { spring } = useMotionConfig();
-  const pressedSV = useSharedValue(0);
   const badgeScaleSV = useSharedValue(isSelected ? 1 : 0);
 
   useEffect(() => {
@@ -54,26 +54,23 @@ export function MediaGridItem({
     }
   }, [isSelected, reduceMotion, spring, badgeScaleSV]);
 
-  const pressStyle = useAnimatedStyle(() => ({
-    transform: [{ scale: interpolate(pressedSV.value, [0, 1], [1, 0.95], Extrapolation.CLAMP) }] }));
-
   const badgeStyle = useAnimatedStyle(() => ({
     transform: [{ scale: badgeScaleSV.value }],
     opacity: badgeScaleSV.value }));
 
   return (
-    <Pressable
+    <AnimatedPressable
       onPress={onPress}
       onLongPress={onLongPress}
-      onPressIn={() => { pressedSV.value = withSpring(1, spring.tap); }}
-      onPressOut={() => { pressedSV.value = withSpring(0, spring.tap); }}
-      accessibilityLabel={`Select ${asset.mediaType}${isSelected ? `, selected ${selectionOrder}` : ''}`}
-      accessibilityHint="Long-press to preview"
+      accessibilityLabel={isSelected
+        ? t('stickers.media.selectSelectedA11y', { type: asset.mediaType, order: selectionOrder })
+        : t('stickers.media.selectA11y', { type: asset.mediaType })}
+      accessibilityHint={t('stickers.media.longPressHint')}
       accessibilityRole="button"
       accessibilityState={{ selected: isSelected }}
       hitSlop={HitSlop.around(10)}
     >
-      <Reanimated.View style={[styles.mediaGridCell, pressStyle]}>
+      <Reanimated.View style={styles.mediaGridCell}>
         <Image
           source={{ uri: asset.uri }}
           style={styles.mediaGridThumb as ImageStyle}
@@ -97,6 +94,6 @@ export function MediaGridItem({
           </View>
         )}
       </Reanimated.View>
-    </Pressable>
+    </AnimatedPressable>
   );
 }

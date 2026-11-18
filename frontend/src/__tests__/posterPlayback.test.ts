@@ -17,7 +17,7 @@ import {
   isAutoAdvanceBlocked,
   isStoryLive,
   computeCompletionRate,
-} from '../utils/posterPlayback';
+} from '../creator/core/playback/posterPlayback';
 
 describe('videoFrameProgress', () => {
   it('returns the playback fraction for a video frame', () => {

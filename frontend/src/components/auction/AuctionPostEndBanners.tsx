@@ -46,7 +46,7 @@ export function AuctionPostEndBanners({
         accessibilityLiveRegion="polite"
         accessibilityLabel="Reserve not met"
       >
-        <AppIcon name="information-circle-outline" size={IconSize.sm} color="warningText" />
+        <AppIcon name="information-circle-outline" size={IconSize.sm} color="warningText" decorative />
         <Text
           style={[styles.countdownBarText, { color: colors.textPrimary }]}
           numberOfLines={2}
@@ -73,16 +73,21 @@ export function AuctionPostEndBanners({
         accessibilityLiveRegion="polite"
         accessibilityLabel={`Payment deadline: ${paymentDeadlineCountdown.text}`}
       >
+        {/* onDanger, not textInverse: this is ink on a danger *fill*, and
+            textInverse is the inverse-surface text role (black in dark mode),
+            which measured ~2:1 on the danger fill. onDanger is the family's
+            on-fill white ink (8.74:1) — the same rung the live countdown bar uses. */}
         <AppIcon
+          decorative
           name="time-outline"
           size={IconSize.sm}
-          color={isUrgent ? colors.textInverse : colors.warningText}
+          color={isUrgent ? colors.onDanger : colors.warningText}
         />
         <Text
           style={[
             styles.countdownBarText,
             {
-              color: isUrgent ? colors.textInverse : colors.textPrimary,
+              color: isUrgent ? colors.onDanger : colors.textPrimary,
               fontVariant: ['tabular-nums'],
             },
           ]}
@@ -101,7 +106,7 @@ export function AuctionPostEndBanners({
         accessibilityLiveRegion="polite"
         accessibilityLabel="Awaiting buyer payment"
       >
-        <AppIcon name="time-outline" size={IconSize.sm} color="warningText" />
+        <AppIcon name="time-outline" size={IconSize.sm} color="warningText" decorative />
         <Text
           style={[styles.countdownBarText, { color: colors.textPrimary }]}
           numberOfLines={1}
@@ -119,7 +124,7 @@ export function AuctionPostEndBanners({
         accessibilityLiveRegion="polite"
         accessibilityLabel="Payment expired"
       >
-        <AppIcon name="information-circle-outline" size={IconSize.sm} color="warningText" />
+        <AppIcon name="information-circle-outline" size={IconSize.sm} color="warningText" decorative />
         <Text
           style={[styles.countdownBarText, { color: colors.textPrimary }]}
           numberOfLines={1}
@@ -137,7 +142,7 @@ export function AuctionPostEndBanners({
         accessibilityLiveRegion="polite"
         accessibilityLabel="Second chance available"
       >
-        <AppIcon name="gift-outline" size={IconSize.sm} color="warningText" />
+        <AppIcon name="gift-outline" size={IconSize.sm} color="warningText" decorative />
         <Text
           style={[styles.countdownBarText, { color: colors.textPrimary }]}
           numberOfLines={2}

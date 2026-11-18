@@ -5,7 +5,7 @@
  * Extracted from MediaBrowserSheet — pure extraction, no behavior change.
  */
 import React, { useEffect, useState } from 'react';
-import { View, Text, Pressable, ScrollView } from 'react-native';
+import { View, Text, ScrollView } from 'react-native';
 import { Image } from 'expo-image';
 import * as MediaLibrary from 'expo-media-library/legacy';
 import type { ThemeColors } from '../../../theme/ThemeContext';
@@ -14,6 +14,8 @@ import { IconSize } from '../../../theme/iconTokens';
 import { Motion } from '../../../theme/motionTokens';
 import { StaticStateIcon } from './MediaBrowserStates';
 import type { MediaBrowserStyles } from './mediaBrowserStyles';
+import { AnimatedPressable } from '../../../components/AnimatedPressable';
+import { useAppTranslation } from '../../../i18n/useAppTranslation';
 
 // ── AlbumRow — loads its own cover thumbnail (first asset in album) ──
 
@@ -26,6 +28,7 @@ interface AlbumRowProps {
 }
 
 function AlbumRow({ album, isActive, onSelect, colors, styles }: AlbumRowProps) {
+  const { t } = useAppTranslation('creator');
   const [coverUri, setCoverUri] = useState<string | null>(null);
 
   useEffect(() => {
@@ -43,11 +46,11 @@ function AlbumRow({ album, isActive, onSelect, colors, styles }: AlbumRowProps) 
   }, [album.id]);
 
   return (
-    <Pressable
+    <AnimatedPressable
       style={styles.albumRow}
       onPress={() => onSelect(album.id)}
-      accessibilityLabel={`${album.title} album, ${album.assetCount} items`}
-      accessibilityHint="Shows this album's media"
+      accessibilityLabel={t('mediaBrowser.albumA11y', { title: album.title, count: album.assetCount })}
+      accessibilityHint={t('mediaBrowser.albumHint')}
       accessibilityRole="button"
       accessibilityState={{ selected: isActive }}
     >
@@ -75,11 +78,11 @@ function AlbumRow({ album, isActive, onSelect, colors, styles }: AlbumRowProps) 
           {album.title}
         </Text>
         <Text style={[styles.albumRowSubtext, { color: colors.textMuted }]}>
-          {album.assetCount} items
+          {t('mediaBrowser.albumCount', { count: album.assetCount })}
         </Text>
       </View>
       {isActive && <AppIcon name="check" size={IconSize.sm} color="brand" opticalCenter={true} accessible={false} />}
-    </Pressable>
+    </AnimatedPressable>
   );
 }
 
@@ -99,12 +102,13 @@ export function AlbumListView({
   onSelectAlbum,
   colors,
   styles }: AlbumListViewProps) {
+  const { t } = useAppTranslation('creator');
   if (albums.length === 0) {
     return (
       <View style={styles.centerState}>
         <StaticStateIcon name="folder-open-outline" size={IconSize.hero} color={colors.textMuted} />
         <Text style={[styles.emptyText, { color: colors.textSecondary }]}>
-          No albums found
+          {t('mediaBrowser.noAlbums')}
         </Text>
       </View>
     );
@@ -112,11 +116,11 @@ export function AlbumListView({
 
   return (
     <ScrollView style={styles.albumList} contentContainerStyle={styles.albumListContent}>
-      <Pressable
+      <AnimatedPressable
         style={styles.albumRow}
         onPress={() => onSelectAlbum(null)}
-        accessibilityLabel="All Photos album"
-        accessibilityHint="Shows all photos"
+        accessibilityLabel={t('mediaBrowser.allPhotosA11y')}
+        accessibilityHint={t('mediaBrowser.allPhotosHint')}
         accessibilityRole="button"
         accessibilityState={{ selected: activeAlbumId === null }}
       >
@@ -130,14 +134,14 @@ export function AlbumListView({
               { color: activeAlbumId === null ? colors.brand : colors.textPrimary },
             ]}
           >
-            All Photos
+            {t('mediaBrowser.allPhotos')}
           </Text>
           <Text style={[styles.albumRowSubtext, { color: colors.textMuted }]}>
-            Everything in your library
+            {t('mediaBrowser.allPhotosSub')}
           </Text>
         </View>
         {activeAlbumId === null && <AppIcon name="check" size={IconSize.sm} color="brand" opticalCenter={true} accessible={false} />}
-      </Pressable>
+      </AnimatedPressable>
       {albums.slice(0, 30).map((album) => (
         <AlbumRow
           key={album.id}

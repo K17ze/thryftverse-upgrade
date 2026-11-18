@@ -24,11 +24,11 @@ import React, { useCallback, useMemo, useState } from 'react';
 import {
   View,
   StyleSheet,
-  Pressable,
   Text,
   ScrollView,
   LayoutChangeEvent } from 'react-native';
 import { AppIcon } from '../../../components/common/AppIcon';
+import { AnimatedPressable } from '../../../components/AnimatedPressable';
 import { Gesture, GestureDetector } from 'react-native-gesture-handler';
 import Reanimated, {
   runOnJS,
@@ -38,15 +38,16 @@ import {
   Canvas,
   Path as SkiaPath,
   Skia } from '@shopify/react-native-skia';
-import type { SpeedCurve, SpeedPoint, SpeedCurveEasing } from './SpeedCurveTypes';
+import { SPEED_CURVE_PRESETS } from './SpeedCurvePresets';
 import {
-  SPEED_CURVE_PRESETS,
-  SPEED_MIN,
   SPEED_MAX,
-  clampSpeed,
+  SPEED_MIN,
   clampPosition,
-  sampleSpeedAtPosition } from './SpeedCurveTypes';
+  clampSpeed,
+  sampleSpeedAtPosition } from '../../../../modules/thryft-media-export/src/speedCurve';
+import type { SpeedCurve, SpeedCurveEasing, SpeedPoint } from '../../core/projectStore/composition';
 import { useAppTheme } from '../../../theme/ThemeContext';
+import { useAppTranslation } from '../../../i18n/useAppTranslation';
 import { useHaptic } from '../../../hooks/useHaptic';
 import { makeStableId } from '../../../utils/createStableId';
 import {
@@ -71,10 +72,10 @@ const POINT_HIT = 28; // generous hit area for dragging
 // 28 + HitSlop.around(28)(10) + 10 = 48pt.
 const POINT_HIT_SLOP = HitSlop.around(POINT_HIT);
 const EASINGS: SpeedCurveEasing[] = ['linear', 'smooth', 'hold'];
-const EASING_LABELS: Record<SpeedCurveEasing, string> = {
-  linear: 'Linear',
-  smooth: 'Smooth',
-  hold: 'Hold' };
+const EASING_LABEL_KEYS: Record<SpeedCurveEasing, string> = {
+  linear: 'speedCurve.easeLinear',
+  smooth: 'speedCurve.easeSmooth',
+  hold: 'speedCurve.easeHold' };
 const CURVE_SAMPLES = 120; // resolution of the rendered curve line
 
 // ── Y-axis mapping: log2 scale ────────────────────────────────────────
@@ -98,6 +99,7 @@ function yToSpeed(y: number, height: number): number {
 
 export function SpeedCurveEditor({ curve, onChange }: SpeedCurveEditorProps) {
   const { colors } = useAppTheme();
+  const { t } = useAppTranslation('creator');
   const haptic = useHaptic();
 
   const [selectedId, setSelectedId] = useState<string | null>(null);
@@ -284,26 +286,25 @@ export function SpeedCurveEditor({ curve, onChange }: SpeedCurveEditorProps) {
         showsHorizontalScrollIndicator={false}
         contentContainerStyle={styles.presetRow}
         accessibilityRole="list"
-        accessibilityLabel="Speed curve presets"
-        accessibilityHint="Swipe horizontally to browse presets"
+        accessibilityLabel={t('speedCurve.presetsA11y')}
+        accessibilityHint={t('speedCurve.presetsHint')}
       >
         {SPEED_CURVE_PRESETS.map((preset) => {
           const active = preset.id === activePresetId;
           return (
-            <Pressable
+            <AnimatedPressable
               key={preset.id}
               onPress={() => handlePresetSelect(preset.id)}
               accessibilityRole="button"
-              accessibilityLabel={`${preset.name} preset${active ? ', selected' : ''}`}
-              accessibilityHint={`Applies the ${preset.name} speed curve`}
-              style={({ pressed }) => [
+              accessibilityLabel={t(active ? 'speedCurve.presetA11ySelected' : 'speedCurve.presetA11y', { name: t(preset.nameKey) })}
+              accessibilityHint={t('speedCurve.presetHint', { name: t(preset.nameKey) })}
+              style={[
                 styles.presetChip,
                 {
                   backgroundColor: active ? colors.surfaceElevated : colors.surfaceAlt,
                   borderColor: active ? colors.brand : 'transparent',
                   borderWidth: active ? 2 : 0,
                 },
-                pressed && { opacity: 0.7 },
               ]}
             >
               <Text
@@ -313,9 +314,9 @@ export function SpeedCurveEditor({ curve, onChange }: SpeedCurveEditorProps) {
                     color: active ? colors.textPrimary : colors.textSecondary },
                 ]}
               >
-                {preset.name}
+                {t(preset.nameKey)}
               </Text>
-            </Pressable>
+            </AnimatedPressable>
           );
         })}
       </ScrollView>
@@ -363,12 +364,12 @@ export function SpeedCurveEditor({ curve, onChange }: SpeedCurveEditorProps) {
         </View>
 
         {/* Tap layer to add points (below the draggable points) */}
-        <Pressable
+        <AnimatedPressable
           style={styles.canvasTapLayer}
           onPress={(e) => handleCanvasPress(e.nativeEvent.locationX, e.nativeEvent.locationY)}
           accessibilityRole="button"
-          accessibilityLabel="Speed curve canvas"
-          accessibilityHint="Tap to add a control point. Drag points to adjust speed and position."
+          accessibilityLabel={t('speedCurve.canvasA11y')}
+          accessibilityHint={t('speedCurve.canvasHint')}
         />
 
         {/* Draggable control points (rendered above the canvas) */}
@@ -398,17 +399,16 @@ export function SpeedCurveEditor({ curve, onChange }: SpeedCurveEditorProps) {
           {EASINGS.map((ease) => {
             const active = curve.easing === ease;
             return (
-              <Pressable
+              <AnimatedPressable
                 key={ease}
                 onPress={() => handleEasingSelect(ease)}
                 accessibilityRole="radio"
                 accessibilityState={{ checked: active }}
-                accessibilityLabel={EASING_LABELS[ease]}
-                accessibilityHint="Sets this easing for the curve"
-                style={({ pressed }) => [
+                accessibilityLabel={t(EASING_LABEL_KEYS[ease])}
+                accessibilityHint={t('speedCurve.easingHint')}
+                style={[
                   styles.easingButton,
                   { backgroundColor: active ? colors.surfaceElevated : colors.surfaceAlt },
-                  pressed && { opacity: 0.7 },
                 ]}
               >
                 <Text
@@ -418,9 +418,9 @@ export function SpeedCurveEditor({ curve, onChange }: SpeedCurveEditorProps) {
                       color: active ? colors.textPrimary : colors.textSecondary },
                   ]}
                 >
-                  {EASING_LABELS[ease]}
+                  {t(EASING_LABEL_KEYS[ease])}
                 </Text>
-              </Pressable>
+              </AnimatedPressable>
             );
           })}
         </View>
@@ -432,51 +432,51 @@ export function SpeedCurveEditor({ curve, onChange }: SpeedCurveEditorProps) {
           style={styles.inspector}
         >
           <View style={styles.inspectorRow}>
-            <Text style={[styles.inspectorLabel, { color: colors.textSecondary }]}>Speed</Text>
+            <Text style={[styles.inspectorLabel, { color: colors.textSecondary }]}>{t('speedCurve.speedLabel')}</Text>
             <View style={styles.valueControls}>
-              <Pressable
+              <AnimatedPressable
                 onPress={() => handleSpeedStep(-0.05)}
                 style={styles.stepButton}
                 accessibilityRole="button"
-                accessibilityLabel="Decrease speed"
-                accessibilityHint="Lowers the point speed"
+                accessibilityLabel={t('speedCurve.speedDownA11y')}
+                accessibilityHint={t('speedCurve.speedDownHint')}
                 hitSlop={Control.hit / 2}
               >
                 <AppIcon name="remove" variant="filled" size="sm" color="textPrimary" decorative />
-              </Pressable>
+              </AnimatedPressable>
               <Text style={[styles.valueText, { color: colors.textPrimary }]}>
                 {selectedPoint.speed.toFixed(2)}x
               </Text>
-              <Pressable
+              <AnimatedPressable
                 onPress={() => handleSpeedStep(0.05)}
                 style={styles.stepButton}
                 accessibilityRole="button"
-                accessibilityLabel="Increase speed"
-                accessibilityHint="Raises the point speed"
+                accessibilityLabel={t('speedCurve.speedUpA11y')}
+                accessibilityHint={t('speedCurve.speedUpHint')}
                 hitSlop={Control.hit / 2}
               >
                 <AppIcon concept="add" size="sm" color="textPrimary" decorative />
-              </Pressable>
+              </AnimatedPressable>
             </View>
           </View>
 
           <View style={styles.inspectorRow}>
-            <Text style={[styles.inspectorLabel, { color: colors.textSecondary }]}>Position</Text>
+            <Text style={[styles.inspectorLabel, { color: colors.textSecondary }]}>{t('speedCurve.positionLabel')}</Text>
             <Text style={[styles.valueText, { color: colors.textPrimary }]}>
               {Math.round(selectedPoint.position * 100)}%
             </Text>
           </View>
 
-          <Pressable
+          <AnimatedPressable
             onPress={handleDeletePoint}
             accessibilityRole="button"
-            accessibilityLabel="Delete control point"
-            accessibilityHint="Removes this control point"
-            style={({ pressed }) => [styles.deleteButton, pressed && { opacity: 0.6 }]}
+            accessibilityLabel={t('speedCurve.deletePointA11y')}
+            accessibilityHint={t('speedCurve.deletePointHint')}
+            style={styles.deleteButton}
           >
             <AppIcon concept="delete" size="sm" color="dangerText" decorative />
-            <Text style={[styles.deleteLabel, { color: colors.dangerText }]}>Delete</Text>
-          </Pressable>
+            <Text style={[styles.deleteLabel, { color: colors.dangerText }]}>{t('common:buttons.delete')}</Text>
+          </AnimatedPressable>
         </View>
       )}
     </View>
@@ -510,6 +510,7 @@ const DraggablePoint = React.memo(function DraggablePoint({
   onSelect,
   onCommit,
 }: DraggablePointProps) {
+  const { t } = useAppTranslation('creator');
   const haptic = useHaptic();
   const dragXSV = useSharedValue(0);
   const dragYSV = useSharedValue(0);
@@ -575,8 +576,8 @@ const DraggablePoint = React.memo(function DraggablePoint({
         onStartShouldSetResponder={() => true}
         onResponderGrant={onSelect}
         accessibilityRole="adjustable"
-        accessibilityLabel={`Speed ${point.speed}x at position ${Math.round(point.position * 100)}%`}
-        accessibilityHint="Drag to reshape the curve"
+        accessibilityLabel={t('speedCurve.pointA11y', { speed: point.speed, position: Math.round(point.position * 100) })}
+        accessibilityHint={t('speedCurve.pointDragHint')}
       >
         <Reanimated.View
           style={[

@@ -15,9 +15,10 @@
 import React, { useCallback } from 'react';
 import { Text, StyleSheet, ViewStyle } from 'react-native';
 import { CreatorGlyph } from '../../controls/CreatorGlyph';
-import { PressScale } from '../../shared/CreatorAnimations';
+import { AnimatedPressable } from '../../../components/AnimatedPressable';
 import { useAppTheme } from '../../../theme/ThemeContext';
 import { useHaptic } from '../../../hooks/useHaptic';
+import { useAppTranslation } from '../../../i18n/useAppTranslation';
 import {
   Space,
   Radius,
@@ -45,6 +46,7 @@ export function ReverseToggle({
 }: ReverseToggleProps) {
   const { colors } = useAppTheme();
   const haptic = useHaptic();
+  const { t } = useAppTranslation('creator');
 
   const handlePress = useCallback(() => {
     haptic.selection();
@@ -52,7 +54,7 @@ export function ReverseToggle({
   }, [haptic, reversed, onToggle]);
 
   return (
-    <PressScale
+    <AnimatedPressable
       onPress={handlePress}
       style={[
         styles.container,
@@ -61,8 +63,8 @@ export function ReverseToggle({
           borderColor: reversed ? colors.brand : colors.borderSubtle,
         },
       ]}
-      accessibilityLabel={`Reverse${reversed ? ', on' : ', off'}`}
-      accessibilityHint={accessibilityHint ?? 'Reverses the clip so it plays from end to start'}
+      accessibilityLabel={t('poster.tools.reverseA11y', { state: reversed ? t('common:on') : t('common:off') })}
+      accessibilityHint={accessibilityHint ?? t('poster.toolRail.reverseHint')}
       accessibilityRole="button"
     >
       <CreatorGlyph
@@ -80,7 +82,7 @@ export function ReverseToggle({
       >
         Reverse
       </Text>
-    </PressScale>
+    </AnimatedPressable>
   );
 }
 

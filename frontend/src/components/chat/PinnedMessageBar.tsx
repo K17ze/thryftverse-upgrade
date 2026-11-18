@@ -45,7 +45,7 @@ export function PinnedMessageBar({
       accessibilityHint={text}
     >
       <View style={styles.iconWrap}>
-        <AppIcon name="pin" size="xs" color={colors.brand} />
+        <AppIcon name="pin" size="xs" color={colors.brand} decorative />
       </View>
       <View style={styles.content}>
         <Caption color={colors.brand} style={styles.senderLabel} numberOfLines={1}>

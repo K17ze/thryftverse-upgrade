@@ -10,22 +10,24 @@ import { AppInput } from '../components/ui/AppInput';
 import { AppSegmentControl } from '../components/ui/AppSegmentControl';
 import { AppIcon } from '../components/common/AppIcon';
 import { BottomSheet } from '../components/BottomSheet';
+import { EmptyState } from '../components/EmptyState';
 import { useToast } from '../context/ToastContext';
+import { useConnectivity } from '../hooks/useConnectivity';
+import { useAppTranslation } from '../i18n/useAppTranslation';
+import { parseApiError } from '../lib/apiClient';
 import { cancelCoOwnRecurringOrder, createCoOwnRecurringOrder, listCoOwnRecurringOrders, listCoOwnAssetsPage, type CoOwnRecurringOrder, type MarketCoOwnAsset } from '../services/marketApi';
 import { formatFiatAmount } from '../utils/currency';
 import { formatFullCount } from '../utils/numberFormat';
 import { readerLocale } from '../utils/readerLocale';
 import { Control, Radius, Space, Stroke } from '../theme/designTokens';
 import { CoOwnRecurringOrderSkeleton } from '../components/coown/CoOwnSkeletons';
+import { CoOwnOfflineBanner } from '../components/coown';
 import { TypographyV2 } from '../theme/typography.v2';
 
 type Nav = NativeStackNavigationProp<RootStackParamList>;
-const FREQUENCIES = [{ value: 'weekly', label: 'Weekly' }, { value: 'biweekly', label: 'Every 2 weeks' }, { value: 'monthly', label: 'Monthly' }] as const;
-const FREQUENCY_LABELS: Record<CoOwnRecurringOrder['frequency'], string> = {
-  weekly: 'Weekly',
-  biweekly: 'Every 2 weeks',
-  monthly: 'Monthly',
-};
+type Frequency = CoOwnRecurringOrder['frequency'];
+
+const FREQUENCY_VALUES: readonly Frequency[] = ['weekly', 'biweekly', 'monthly'];
 
 function formatUnitPrice(asset: MarketCoOwnAsset): string {
   return formatFiatAmount(asset.unitPriceGbp, 'GBP', 4);
@@ -34,16 +36,25 @@ function formatUnitPrice(asset: MarketCoOwnAsset): string {
 export default function CoOwnRecurringScreen() {
   const navigation = useNavigation<Nav>();
   const { colors } = useAppTheme();
+  const { t } = useAppTranslation('coOwn');
   const { show } = useToast();
+  const { isOffline } = useConnectivity();
   const [orders, setOrders] = React.useState<CoOwnRecurringOrder[]>([]);
   const [assets, setAssets] = React.useState<MarketCoOwnAsset[]>([]);
   const [assetId, setAssetId] = React.useState('');
   const [units, setUnits] = React.useState('1');
   const [maxPrice, setMaxPrice] = React.useState('');
-  const [frequency, setFrequency] = React.useState<CoOwnRecurringOrder['frequency']>('weekly');
+  const [frequency, setFrequency] = React.useState<Frequency>('weekly');
   const [busy, setBusy] = React.useState(false);
+  const [loadError, setLoadError] = React.useState<string | null>(null);
   const [pickerOpen, setPickerOpen] = React.useState(false);
   const [marketQuery, setMarketQuery] = React.useState('');
+
+  const frequencyLabel = React.useCallback(
+    (value: Frequency) => String(t(`recurring.frequency.${value}`)),
+    [t]
+  );
+
   const refresh = React.useCallback(async () => {
     setBusy(true);
     try {
@@ -57,9 +68,12 @@ export default function CoOwnRecurringScreen() {
         all.push(...page.items); cursor = page.nextCursor;
       }
       setOrders(existing); setAssets(all); setAssetId((current) => current || all[0]?.id || '');
-    } catch (error) { show(error instanceof Error ? error.message : 'Could not load recurring orders', 'error'); }
+      setLoadError(null);
+    } catch (error) {
+      setLoadError(parseApiError(error, t('recurring.loadError')).message);
+    }
     finally { setBusy(false); }
-  }, [show]);
+  }, [t]);
   useFocusEffect(React.useCallback(() => { void refresh(); }, [refresh]));
 
   const selectedAsset = React.useMemo(() => assets.find((asset) => asset.id === assetId) ?? null, [assets, assetId]);
@@ -71,30 +85,38 @@ export default function CoOwnRecurringScreen() {
 
   const create = async () => {
     const amount = Number(units);
-    if (!assetId || !Number.isInteger(amount) || amount < 1) { show('Choose a market and a whole number of units', 'error'); return; }
+    if (!assetId || !Number.isInteger(amount) || amount < 1) { show(t('recurring.errorChooseMarketUnits'), 'error'); return; }
     const capGbp = maxPrice ? Number(maxPrice) : undefined;
-    if (capGbp !== undefined && (!Number.isFinite(capGbp) || capGbp <= 0)) { show('Enter a valid GBP price cap', 'error'); return; }
+    if (capGbp !== undefined && (!Number.isFinite(capGbp) || capGbp <= 0)) { show(t('recurring.errorPriceCap'), 'error'); return; }
     setBusy(true);
-    try { await createCoOwnRecurringOrder({ assetId, unitsPerExecution: amount, frequency, maxPriceGbpMinor: capGbp == null ? undefined : Math.round(capGbp * 100) }); await refresh(); show('Recurring order scheduled', 'success'); }
-    catch (error) { show(error instanceof Error ? error.message : 'Could not schedule order', 'error'); }
+    try {
+      await createCoOwnRecurringOrder({ assetId, unitsPerExecution: amount, frequency, maxPriceGbpMinor: capGbp == null ? undefined : Math.round(capGbp * 100) });
+      await refresh();
+      show(t('recurring.toastScheduled'), 'success');
+    }
+    catch (error) { show(parseApiError(error, t('recurring.toastScheduleError')).message, 'error'); }
     finally { setBusy(false); }
   };
   const cancel = async (id: string) => {
     setBusy(true);
     try { await cancelCoOwnRecurringOrder(id); await refresh(); }
-    catch (error) { show(error instanceof Error ? error.message : 'Could not cancel schedule', 'error'); }
+    catch (error) { show(parseApiError(error, t('recurring.toastCancelError')).message, 'error'); }
     finally { setBusy(false); }
   };
 
-  return <FlagshipScreen header={<FlagshipHeader title="Recurring orders" subtitle="Scheduled co-own buys" onBack={() => navigation.goBack()} />}>
+  return <FlagshipScreen
+    header={<FlagshipHeader title={t('recurring.title')} onBack={() => navigation.goBack()} />}
+    scrollEnabled={false}
+    contentStyle={{ paddingHorizontal: 0, paddingTop: 0 }}
+  >
+    <CoOwnOfflineBanner isOffline={isOffline} />
     <ScrollView contentContainerStyle={[styles.content, { backgroundColor: colors.background }]}>
-      <Text style={{ color: colors.textSecondary }}>A scheduled buy runs at its next date when the market and your available balance meet the order rules. Each run is capped by current Co-Own policy.</Text>
       <View style={{ gap: Space.xs }}>
-        <Text style={[styles.fieldLabel, { color: colors.textSecondary }]}>Market</Text>
+        <Text style={[styles.fieldLabel, { color: colors.textSecondary }]}>{t('recurring.marketLabel')}</Text>
         <Pressable
           onPress={() => { setMarketQuery(''); setPickerOpen(true); }}
           accessibilityRole="button"
-          accessibilityLabel={selectedAsset ? `Market: ${selectedAsset.title}` : 'Choose a market'}
+          accessibilityLabel={selectedAsset ? t('recurring.marketA11y', { title: selectedAsset.title }) : t('recurring.chooseMarket')}
           style={({ pressed }) => [styles.marketField, { borderColor: colors.borderInteractive, backgroundColor: colors.surface, opacity: pressed ? 0.85 : 1 }]}
         >
           <View style={styles.marketFieldBody}>
@@ -102,42 +124,87 @@ export default function CoOwnRecurringScreen() {
               <>
                 <Text style={[styles.marketFieldTitle, { color: colors.textPrimary }]} numberOfLines={1}>{selectedAsset.title}</Text>
                 <Text style={[styles.marketFieldMeta, { color: colors.textMuted }]} numberOfLines={1}>
-                  {formatUnitPrice(selectedAsset)} · {formatFullCount(selectedAsset.availableUnits)} available
+                  {t('recurring.marketMeta', {
+                    price: formatUnitPrice(selectedAsset),
+                    available: formatFullCount(selectedAsset.availableUnits),
+                  })}
                 </Text>
               </>
             ) : (
-              <Text style={[styles.marketFieldTitle, { color: colors.textMuted }]}>Choose a market</Text>
+              <Text style={[styles.marketFieldTitle, { color: colors.textMuted }]}>{t('recurring.chooseMarket')}</Text>
             )}
           </View>
           <AppIcon concept="chevron-down" size="sm" color="textMuted" decorative />
         </Pressable>
       </View>
-      <AppInput label="Units per execution" value={units} onChangeText={setUnits} keyboardType="number-pad" />
-      <AppInput label="Maximum unit price (GBP, optional)" value={maxPrice} onChangeText={setMaxPrice} keyboardType="decimal-pad" />
-      <AppSegmentControl options={FREQUENCIES.map((item) => ({ label: item.label, value: item.value }))} value={frequency} onChange={(value) => setFrequency(value as CoOwnRecurringOrder['frequency'])} />
-      <AppButton title="Schedule buy" onPress={() => void create()} disabled={busy || !assetId} loading={busy} />
-      <Text style={[styles.sectionTitle, { color: colors.textPrimary }]}>Your schedules</Text>
-      {orders.map((order) => <View key={order.id} style={[styles.order, { borderColor: colors.border }]}>
-        <Text style={{ color: colors.textPrimary, fontWeight: '600' }}>{assets.find((asset) => asset.id === order.assetId)?.title ?? order.assetId}</Text>
-        <Text style={{ color: colors.textSecondary }}>{order.unitsPerExecution} units · {FREQUENCY_LABELS[order.frequency] ?? order.frequency} · next {new Date(order.nextExecutionAt).toLocaleDateString(readerLocale())}</Text>
-        <Text style={{ color: colors.textMuted }}>{formatFullCount(order.executionsCount)} submitted · {order.active ? 'Active' : 'Cancelled'}</Text>
-        {order.lastExecutionStatus && <Text style={{ color: order.lastExecutionStatus === 'failed' ? colors.dangerText : colors.textSecondary }}>Last run {order.lastExecutionStatus}{order.lastExecutionAt ? ` · ${new Date(order.lastExecutionAt).toLocaleString(readerLocale())}` : ''}</Text>}
-        {order.lastExecutionError && <Text accessibilityRole="alert" style={{ color: colors.dangerText }}>{order.lastExecutionError}</Text>}
-        {order.lastOrderId && <Text selectable style={{ color: colors.textMuted }}>Order receipt: {order.lastOrderId}</Text>}
-        {order.active && <AppButton title="Cancel schedule" variant="secondary" onPress={() => void cancel(order.id)} disabled={busy} />}
-      </View>)}
-      {!busy && orders.length === 0 && <Text style={{ color: colors.textMuted }}>No recurring orders yet.</Text>}
+      <AppInput label={t('recurring.unitsLabel')} value={units} onChangeText={setUnits} keyboardType="number-pad" />
+      <AppInput label={t('recurring.maxPriceLabel')} value={maxPrice} onChangeText={setMaxPrice} keyboardType="decimal-pad" />
+      <AppSegmentControl
+        options={FREQUENCY_VALUES.map((value) => ({ label: frequencyLabel(value), value }))}
+        value={frequency}
+        onChange={setFrequency}
+      />
+      <AppButton title={t('recurring.schedule')} onPress={() => void create()} disabled={busy || !assetId} loading={busy} />
+      <Text style={[styles.sectionTitle, { color: colors.textPrimary }]}>{t('recurring.schedulesTitle')}</Text>
+      {orders.map((order) => {
+        const title = assets.find((asset) => asset.id === order.assetId)?.title ?? t('recurring.marketFallback');
+        const failed = order.lastExecutionStatus === 'failed';
+        const statusLabel = failed
+          ? t('recurring.lastRunFailed')
+          : order.active ? t('recurring.statusActive') : t('recurring.statusCancelled');
+        const statusColor = failed ? colors.dangerText : order.active ? colors.textSecondary : colors.textMuted;
+        const capText = order.maxPriceGbpMinor != null
+          ? ` · ${String(t('recurring.priceCap', { price: formatFiatAmount(order.maxPriceGbpMinor / 100, 'GBP') }))}`
+          : '';
+        const metaLine = `${t('recurring.orderMeta', {
+          units: String(order.unitsPerExecution),
+          frequency: frequencyLabel(order.frequency),
+          date: new Date(order.nextExecutionAt).toLocaleDateString(readerLocale()),
+        })}${capText} · ${String(t('recurring.runs', { count: order.executionsCount }))}`;
+        return (
+          <View key={order.id} style={[styles.orderRow, { borderBottomColor: colors.borderSubtle }]}>
+            <View style={styles.orderBody}>
+              <View style={styles.orderTopLine}>
+                <Text style={[styles.orderTitle, { color: colors.textPrimary }]} numberOfLines={1}>{title}</Text>
+                <Text style={[styles.orderStatus, { color: statusColor }]} numberOfLines={1}>{statusLabel}</Text>
+              </View>
+              <Text style={[styles.orderMeta, { color: colors.textMuted }]} numberOfLines={1}>{metaLine}</Text>
+            </View>
+            {order.active && (
+              <Pressable
+                onPress={() => void cancel(order.id)}
+                disabled={busy}
+                accessibilityRole="button"
+                accessibilityLabel={t('recurring.cancelScheduleA11y', { title })}
+                style={({ pressed }) => [styles.cancelBtn, { opacity: pressed || busy ? 0.6 : 1 }]}
+              >
+                <Text style={[styles.cancelLabel, { color: colors.textSecondary }]}>{t('recurring.cancelSchedule')}</Text>
+              </Pressable>
+            )}
+          </View>
+        );
+      })}
+      {loadError && orders.length === 0 && !busy ? (
+        <EmptyState
+          icon="cloud-offline-outline"
+          title={t('recurring.loadErrorTitle')}
+          subtitle={loadError}
+          ctaLabel={t('common:buttons.retry')}
+          onCtaPress={() => void refresh()}
+        />
+      ) : null}
+      {!busy && !loadError && orders.length === 0 && <Text style={{ color: colors.textMuted }}>{t('recurring.empty')}</Text>}
       {busy && orders.length === 0 && <CoOwnRecurringOrderSkeleton />}
     </ScrollView>
 
     <BottomSheet visible={pickerOpen} onDismiss={() => setPickerOpen(false)} snapPoint={0.7} scrollable={false}>
       <View style={styles.pickerContent}>
-        <Text style={[styles.pickerTitle, { color: colors.textPrimary }]}>Choose a market</Text>
+        <Text style={[styles.pickerTitle, { color: colors.textPrimary }]}>{t('recurring.chooseMarket')}</Text>
         <AppInput
-          label="Search markets"
+          label={t('recurring.searchLabel')}
           value={marketQuery}
           onChangeText={setMarketQuery}
-          placeholder="Search by title"
+          placeholder={t('recurring.searchPlaceholder')}
           containerStyle={{ marginBottom: Space.sm }}
         />
         <FlatList
@@ -147,7 +214,7 @@ export default function CoOwnRecurringScreen() {
           keyboardShouldPersistTaps="handled"
           ListEmptyComponent={
             <Text style={[styles.pickerEmpty, { color: colors.textMuted }]}>
-              {assets.length === 0 ? 'No markets available' : 'No markets match your search'}
+              {assets.length === 0 ? t('recurring.pickerEmpty') : t('recurring.pickerNoMatch')}
             </Text>
           }
           renderItem={({ item }) => {
@@ -156,14 +223,21 @@ export default function CoOwnRecurringScreen() {
               <Pressable
                 onPress={() => { setAssetId(item.id); setPickerOpen(false); }}
                 accessibilityRole="button"
-                accessibilityLabel={`${item.title}, ${formatUnitPrice(item)} per unit, ${formatFullCount(item.availableUnits)} available`}
+                accessibilityLabel={t('recurring.pickerRowA11y', {
+                  title: item.title,
+                  price: formatUnitPrice(item),
+                  available: formatFullCount(item.availableUnits),
+                })}
                 accessibilityState={{ selected }}
                 style={({ pressed }) => [styles.pickerRow, { borderBottomColor: colors.borderSubtle, opacity: pressed ? 0.7 : 1 }]}
               >
                 <View style={styles.pickerRowBody}>
                   <Text style={[styles.pickerRowTitle, { color: colors.textPrimary }]} numberOfLines={1}>{item.title}</Text>
                   <Text style={[styles.pickerRowMeta, { color: colors.textMuted }]} numberOfLines={1}>
-                    {formatUnitPrice(item)} · {formatFullCount(item.availableUnits)} available
+                    {t('recurring.marketMeta', {
+                      price: formatUnitPrice(item),
+                      available: formatFullCount(item.availableUnits),
+                    })}
                   </Text>
                 </View>
                 {selected ? <AppIcon concept="check" size="sm" color="brand" decorative /> : null}
@@ -178,8 +252,14 @@ export default function CoOwnRecurringScreen() {
 
 const styles = StyleSheet.create({
   content: { padding: Space.lg, gap: Space.md },
-  sectionTitle: { ...TypographyV2.sectionTitle, marginTop: Space.md, fontWeight: '700' },
-  fieldLabel: { fontSize: TypographyV2.label.size, lineHeight: TypographyV2.label.lineHeight, fontFamily: TypographyV2.label.fontFamily, letterSpacing: TypographyV2.label.letterSpacing, textTransform: 'uppercase' },
+  sectionTitle: { ...TypographyV2.sectionTitle, marginTop: Space.md },
+  fieldLabel: {
+    fontSize: TypographyV2.metaCopy.size,
+    lineHeight: TypographyV2.metaCopy.lineHeight,
+    fontFamily: TypographyV2.metaCopy.fontFamily,
+    letterSpacing: TypographyV2.metaCopy.letterSpacing,
+    marginBottom: Space.xsSm,
+  },
   marketField: {
     minHeight: Control.row,
     flexDirection: 'row',
@@ -193,7 +273,49 @@ const styles = StyleSheet.create({
   marketFieldBody: { flex: 1, minWidth: 0, gap: Space.xxs },
   marketFieldTitle: { fontSize: TypographyV2.body.size, lineHeight: TypographyV2.body.lineHeight, fontFamily: TypographyV2.bodyStrong.fontFamily },
   marketFieldMeta: { fontSize: TypographyV2.meta.size, lineHeight: TypographyV2.meta.lineHeight, fontFamily: TypographyV2.meta.fontFamily, fontVariant: ['tabular-nums'] },
-  order: { borderWidth: Stroke.standard, borderRadius: Radius.lg, padding: Space.md, gap: Space.sm },
+  // Schedules — flat ledger rows, hairline-separated, two text lines each.
+  orderRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: Space.sm,
+    paddingVertical: Space.md,
+    borderBottomWidth: StyleSheet.hairlineWidth,
+  },
+  orderBody: { flex: 1, minWidth: 0, gap: Space.xxs },
+  orderTopLine: { flexDirection: 'row', alignItems: 'baseline', gap: Space.sm },
+  orderTitle: {
+    flexShrink: 1,
+    fontSize: TypographyV2.bodyStrong.size,
+    lineHeight: TypographyV2.bodyStrong.lineHeight,
+    fontFamily: TypographyV2.bodyStrong.fontFamily,
+    letterSpacing: TypographyV2.bodyStrong.letterSpacing,
+  },
+  orderStatus: {
+    flexShrink: 0,
+    fontSize: TypographyV2.meta.size,
+    lineHeight: TypographyV2.meta.lineHeight,
+    fontFamily: TypographyV2.meta.fontFamily,
+    letterSpacing: TypographyV2.meta.letterSpacing,
+  },
+  orderMeta: {
+    fontSize: TypographyV2.meta.size,
+    lineHeight: TypographyV2.meta.lineHeight,
+    fontFamily: TypographyV2.meta.fontFamily,
+    letterSpacing: TypographyV2.meta.letterSpacing,
+    fontVariant: ['tabular-nums'],
+  },
+  cancelBtn: {
+    minHeight: Control.row,
+    justifyContent: 'center',
+    alignItems: 'center',
+    paddingHorizontal: Space.xs,
+  },
+  cancelLabel: {
+    fontSize: TypographyV2.meta.size,
+    lineHeight: TypographyV2.meta.lineHeight,
+    fontFamily: TypographyV2.meta.fontFamily,
+    letterSpacing: TypographyV2.meta.letterSpacing,
+  },
   pickerContent: { paddingBottom: Space.lg, flex: 1 },
   pickerTitle: { fontSize: TypographyV2.sectionTitle.size, lineHeight: TypographyV2.sectionTitle.lineHeight, fontFamily: TypographyV2.sectionTitle.fontFamily, marginBottom: Space.sm },
   pickerList: { flex: 1 },

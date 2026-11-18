@@ -437,7 +437,7 @@ export function LiveStreamReplayScreen() {
                   {replay.hostUsername}
                 </Text>
                 {replay.hostVerified ? (
-                  <AppIcon name="verified" size={IconSize.xs} color="commerceTrust" accessible={false} />
+                  <AppIcon name="verified" size={IconSize.sm} color="commerceTrust" accessible={false} />
                 ) : null}
               </View>
             ) : null}

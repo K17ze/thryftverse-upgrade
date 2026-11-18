@@ -1,7 +1,7 @@
 import React from 'react';
 import { View, Text, Pressable, StyleSheet } from 'react-native';
 import { useAppTheme } from '../../theme/ThemeContext';
-import { Radius, Space, Stroke } from '../../theme/designTokens';
+import { Control, Radius, Space, Stroke } from '../../theme/designTokens';
 import { TypographyV2 } from '../../theme/typography.v2';
 import { KycIdentityStep } from './KycIdentityStep';
 import { KycReviewStep } from './KycReviewStep';
@@ -9,8 +9,6 @@ import { AppIcon } from '../common/AppIcon';
 import { useAppTranslation } from '../../i18n/useAppTranslation';
 import { isKycIdentityFormComplete, kycStepKey } from '../../domain/verification';
 import type { UseKycFlowResult } from '../../hooks/verification/useKycFlow';
-
-const MIN_TOUCH_TARGET = 44;
 
 export interface KycFlowCardProps {
   flow: UseKycFlowResult;
@@ -50,7 +48,7 @@ export function KycFlowCard({ flow }: KycFlowCardProps) {
           accessibilityLabel={t('kyc.cancelA11y')}
           accessibilityHint={t('kyc.cancelA11yHint')}
         >
-          <AppIcon name="close" size="md" color={colors.textMuted} />
+          <AppIcon name="close" size="md" color={colors.textMuted} decorative />
         </Pressable>
       </View>
 
@@ -97,8 +95,10 @@ const styles = StyleSheet.create({
     lineHeight: TypographyV2.sectionTitle.lineHeight,
   },
   closeButton: {
-    minWidth: MIN_TOUCH_TARGET,
-    minHeight: MIN_TOUCH_TARGET,
+    // Transparent 44pt hit box around a 20pt glyph — the canonical floor,
+    // named once in the design system rather than re-declared per file.
+    minWidth: Control.hit,
+    minHeight: Control.hit,
     alignItems: 'center',
     justifyContent: 'center',
   },

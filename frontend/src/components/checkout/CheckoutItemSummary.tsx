@@ -2,7 +2,7 @@ import React from 'react';
 import { View, Text, StyleSheet, Pressable } from 'react-native';
 import { useAppTheme, type ThemeColors } from '../../theme/ThemeContext';
 import { Space, Radius, HitSlop, CommerceLayout } from '../../theme/designTokens';
-import { TypographyV2 } from '../../theme/typography.v2';
+import { TypographyV2, MAX_FONT_SCALE } from '../../theme/typography.v2';
 import { CachedImage } from '../CachedImage';
 import { AppIcon } from '../common/AppIcon';
 import { useAppTranslation } from '../../i18n/useAppTranslation';
@@ -37,7 +37,7 @@ function CheckoutItemSummaryBase({
   const { colors } = useAppTheme();
   const { t } = useAppTranslation('commerce');
   const styles = React.useMemo(() => createStyles(colors), [colors]);
-  const sellerName = seller.username ?? (seller.id ? seller.id.slice(0, 8) : 'Seller');
+  const sellerName = seller.username ?? (seller.id ? seller.id.slice(0, 8) : t('checkout.itemSummary.sellerFallback'));
   // eBay `mco_impl_item_card_seller_feedback` ("%s positive feedback"):
   // the checkout item card carries the seller's record so the buyer sees
   // who they're paying before committing. The reading itself is the shared
@@ -54,28 +54,30 @@ function CheckoutItemSummaryBase({
       <CachedImage uri={imageUrl} style={styles.image} contentFit="cover" />
 
       <View style={styles.info}>
-        <Text style={styles.title} numberOfLines={2}>{title}</Text>
+        <Text style={styles.title} numberOfLines={2} maxFontSizeMultiplier={MAX_FONT_SCALE.content}>{title}</Text>
 
         <View style={styles.sellerRow}>
           {seller.id && onPressSeller ? (
             <Pressable
               onPress={onPressSeller}
+              style={({ pressed }) => pressed && styles.pressedFeedback}
               hitSlop={{ top: HitSlop.around(IconSize.compact), bottom: HitSlop.around(IconSize.compact), left: HitSlop.around(IconSize.compact), right: HitSlop.around(IconSize.compact) }}
               accessibilityRole="button"
-              accessibilityLabel={`View ${sellerName} profile`}
+              accessibilityLabel={t('checkout.itemSummary.viewProfileA11y', { name: sellerName })}
             >
-              <Text style={styles.sellerName}>from {sellerName}</Text>
+              <Text style={styles.sellerName} maxFontSizeMultiplier={MAX_FONT_SCALE.content}>{t('checkout.itemSummary.fromSeller', { seller: sellerName })}</Text>
             </Pressable>
           ) : (
-            <Text style={styles.sellerName}>from {sellerName}</Text>
+            <Text style={styles.sellerName} maxFontSizeMultiplier={MAX_FONT_SCALE.content}>{t('checkout.itemSummary.fromSeller', { seller: sellerName })}</Text>
           )}
 
           {seller.id && onPressMessage ? (
             <Pressable
               onPress={onPressMessage}
+              style={({ pressed }) => pressed && styles.pressedFeedback}
               hitSlop={HitSlop.around(IconSize.sm)}
               accessibilityRole="button"
-              accessibilityLabel="Message seller"
+              accessibilityLabel={t('checkout.itemSummary.messageSellerA11y')}
             >
               <AppIcon name="inbox" size="sm" color="textMuted" decorative />
             </Pressable>
@@ -83,12 +85,12 @@ function CheckoutItemSummaryBase({
         </View>
 
         {sellerFeedbackLabel ? (
-          <Text style={styles.sellerMeta} numberOfLines={1}>
+          <Text style={styles.sellerMeta} numberOfLines={1} maxFontSizeMultiplier={MAX_FONT_SCALE.content}>
             {sellerFeedbackLabel}
           </Text>
         ) : null}
 
-        <Text style={styles.price}>{priceLabel}</Text>
+        <Text style={styles.price} maxFontSizeMultiplier={MAX_FONT_SCALE.financial}>{priceLabel}</Text>
       </View>
     </View>
   );
@@ -134,7 +136,14 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
     fontVariant: ['tabular-nums'],
     color: colors.textMuted },
   price: {
-    fontSize: TypographyV2.body.size,
-    fontFamily: TypographyV2.body.fontFamily,
+    // Item price is the card's money datum — priceList is the role the design
+    // system reserves for money on cards/listings, so it dominates the
+    // 15/12 supporting text instead of matching body size.
+    fontSize: TypographyV2.priceList.size,
+    fontFamily: TypographyV2.priceList.fontFamily,
+    fontVariant: ['tabular-nums'],
+    letterSpacing: TypographyV2.priceList.letterSpacing,
     color: colors.textPrimary,
-    marginTop: Space.xxs } });
+    marginTop: Space.xxs },
+  pressedFeedback: {
+    opacity: 0.6 } });

@@ -163,7 +163,7 @@ export default function SellerAuctionCentreScreen() {
           accessibilityRole="button"
           accessibilityLabel={t('auction.sellerCentre.relistA11y')}
         >
-          <AppIcon name="repeat-outline" size={IconSize.sm} color="brand" />
+          <AppIcon name="repeat-outline" size={IconSize.sm} color="brand" decorative />
           <Text style={relistStyles.actionText}>{t('auction.sellerCentre.relist')}</Text>
         </AnimatedPressable>
       </View>
@@ -222,7 +222,7 @@ export default function SellerAuctionCentreScreen() {
             accessibilityLabel="Go back"
             style={styles.headerIconBtn}
           >
-            <AppIcon name="chevron-back" size={IconSize.lg} color="textPrimary" />
+            <AppIcon name="chevron-back" size={IconSize.lg} color="textPrimary" decorative />
           </AnimatedPressable>
           <View style={styles.headerTitleWrap}>
             <Text style={styles.headerTitle} numberOfLines={1}>Your auctions</Text>
@@ -237,7 +237,7 @@ export default function SellerAuctionCentreScreen() {
             accessibilityLabel="Create new auction"
             style={styles.headerIconBtn}
           >
-            <AppIcon name="add" size={IconSize.lg} color="textPrimary" />
+            <AppIcon name="add" size={IconSize.lg} color="textPrimary" decorative />
           </AnimatedPressable>
         </View>
       </View>

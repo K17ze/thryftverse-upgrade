@@ -584,10 +584,10 @@ export default function SupportCaseDetailScreen({ navigation, route }: Props) {
                   accessibilityRole="button"
                   accessibilityLabel={`${contextLinkLabel(link.kind, t)} ${link.id.slice(-8).toUpperCase()}`}
                 >
-                  <AppIcon name={contextLinkIcon(link.kind)} size="sm" color="textSecondary" />
+                  <AppIcon name={contextLinkIcon(link.kind)} size="sm" color="textSecondary" decorative />
                   <Text style={styles.contextLabel}>{contextLinkLabel(link.kind, t)}</Text>
                   <Text style={styles.contextId}>#{link.id.slice(-8).toUpperCase()}</Text>
-                  <AppIcon name="chevron-forward" size="sm" color="textMuted" />
+                  <AppIcon name="chevron-forward" size="sm" color="textMuted" decorative />
                 </AnimatedPressable>
                 {index < contextLinks.length - 1 && <View style={styles.hairline} />}
               </React.Fragment>
@@ -637,7 +637,7 @@ export default function SupportCaseDetailScreen({ navigation, route }: Props) {
               title={t('case.acceptAction')}
               variant="primary"
               size="lg"
-              icon={<AppIcon name="checkmark-circle-outline" size="sm" color="background" />}
+              icon={<AppIcon name="checkmark-circle-outline" size="sm" color="background" decorative />}
               onPress={handleAcceptResolution}
               loading={accepting}
               disabled={accepting || appealing}
@@ -652,7 +652,7 @@ export default function SupportCaseDetailScreen({ navigation, route }: Props) {
               title={t('case.appealAction')}
               variant="secondary"
               size="lg"
-              icon={<AppIcon name="arrow-undo-circle-outline" size="sm" color="textPrimary" />}
+              icon={<AppIcon name="arrow-undo-circle-outline" size="sm" color="textPrimary" decorative />}
               onPress={handleAppeal}
               loading={appealing}
               disabled={appealing || accepting}
@@ -702,7 +702,7 @@ export default function SupportCaseDetailScreen({ navigation, route }: Props) {
           available, contacting support is the only way back, and the notice says that. */}
       {!canSendMessage && (
         <View style={styles.closedNotice}>
-          <AppIcon name="lock-closed-outline" size="sm" color="textMuted" />
+          <AppIcon name="lock-closed-outline" size="sm" color="textMuted" decorative />
           <Text style={styles.closedNoticeText}>
             {canAppeal ? t('case.closedNoticeAppealable') : t('case.closedNotice')}
           </Text>

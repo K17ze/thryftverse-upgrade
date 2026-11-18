@@ -166,7 +166,7 @@ describe('the icon face is loaded only when a pill needs one', () => {
   it('the export refuses a glyph name the installed icon set does not have', () => {
     // The gate asks the geometry module; the renderer checks the glyph table.
     // A name that is not in the table is a refusal, not a substitute mark.
-    const source = readFileSync(fileURLToPath(new URL('../../studio/layers/LocationLayerContent.tsx', import.meta.url)), 'utf8');
+    const source = readFileSync(fileURLToPath(new URL('../../canvas/layers/LocationLayerContent.tsx', import.meta.url)), 'utf8');
     const name = source.match(/name="([^"]+)"/)?.[1];
     expect(name).toBeDefined();
     expect(stickerGlyphCharacter(name!)).not.toBeNull();

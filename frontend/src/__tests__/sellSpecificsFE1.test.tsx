@@ -36,7 +36,7 @@ import {
 } from '../components/sell/SellItemSpecificsSection';
 import { SELL_PHOTO_TIPS_RECOMMENDED } from '../components/sell/SellMediaSection';
 import type { ListingMediaDraftItem } from '../utils/mediaUploadAsset';
-import type { ListingMode } from '../components/listing/ListingModeSelector';
+import type { ListingMode } from '../constants/listingModes';
 
 // ---------------------------------------------------------------------------
 // Mocks (same surface as sellScreenF2)
@@ -577,6 +577,27 @@ describe('SellProgressBanner', () => {
     expect(text).toContain('Missing: size, condition');
   });
 
+  it('exposes the missing-field summary as an accessible jump action', () => {
+    const onPressMissing = vi.fn();
+    const tree = render(
+      <SellProgressBanner
+        visible
+        ready={false}
+        missingLabel="Missing: size, condition"
+        showSellerNudge={false}
+        onPressMissing={onPressMissing}
+      />,
+    );
+    const action = tree.root.findByProps({ accessibilityRole: 'button' });
+    expect(action.props.accessibilityLabel).toBe('Missing: size, condition');
+    expect(action.props.accessibilityHint).toBe('Jump to the first required field');
+    // The jump-to-missing action draws the full 48pt row box (Control.row), not the
+    // 44pt floor — it is a primary navigation action in the composer.
+    expect(action.props.style({ pressed: false })).toContainEqual(expect.objectContaining({ minHeight: 48 }));
+    act(() => action.props.onPress());
+    expect(onPressMissing).toHaveBeenCalledOnce();
+  });
+
   it('ready state: buyers-can-find headline, no missing line', () => {
     const tree = render(
       <SellProgressBanner visible ready missingLabel="" showSellerNudge={false} />,
@@ -650,6 +671,10 @@ describe('source contracts — FE1 wiring', () => {
     const templates = screenSource.indexOf('<SellTemplatesSection');
     expect(banner).toBeGreaterThan(media);
     expect(banner).toBeLessThan(templates);
+    expect(screenSource).toContain('onPressMissing={handleJumpToFirstMissing}');
+    expect(screenSource).toContain('resolveMissingFieldScrollTarget(');
+    expect(screenSource).toContain('sectionYRef.current');
+    expect(screenSource).toContain('Space.lg');
   });
 
   it('item specifics mount after details and before pricing, tracked for scroll', () => {

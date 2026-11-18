@@ -37,7 +37,7 @@ export function BuyerProtectionStrip({
   if (compact) {
     return (
       <View style={styles.compactContainer}>
-        <AppIcon name="shieldCheck" size="xs" color="successText" decorative />
+        <AppIcon name="protection" variant="filled" size="sm" color="successText" decorative />
         <Text style={styles.compactText} numberOfLines={1}>
           {text}
         </Text>
@@ -47,7 +47,7 @@ export function BuyerProtectionStrip({
 
   return (
     <View style={styles.container}>
-      <AppIcon name="shieldCheck" size="md" color="successText" style={styles.startIcon} decorative />
+      <AppIcon name="protection" variant="filled" size="md" color="successText" style={styles.startIcon} decorative />
       <View style={styles.textWrap}>
         <Text style={styles.title}>{label}</Text>
         <Text style={styles.subtitle} numberOfLines={2}>

@@ -50,6 +50,8 @@ const bids: AuctionBidActivity[] = [
     createdAt: '2026-11-01T11:58:00.000Z',
     isAuto: false,
     isViewer: false,
+    retractedAt: null,
+    retractedReason: null,
   },
   {
     id: 12,
@@ -59,6 +61,8 @@ const bids: AuctionBidActivity[] = [
     createdAt: '2026-11-01T11:55:00.000Z',
     isAuto: false,
     isViewer: true,
+    retractedAt: null,
+    retractedReason: null,
   },
   {
     id: 13,

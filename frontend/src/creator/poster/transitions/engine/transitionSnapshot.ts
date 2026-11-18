@@ -16,7 +16,7 @@ import type { Transforms3d } from '@shopify/react-native-skia';
 import type {
   TransitionClipInsets,
   TransitionNodeSpec,
-} from './transitionGraph';
+} from '../../../../../modules/thryft-media-export/src/transitionGraph';
 
 /**
  * The same per-side transform as TransitionStage's `transitionNodeStyle`

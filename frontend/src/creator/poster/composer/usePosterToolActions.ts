@@ -11,10 +11,11 @@
 import { useCallback, type Dispatch, type SetStateAction } from 'react';
 
 import type { CreatorLayer, CreatorPage } from '../../core/projectStore/composition';
-import type { AssetPickerMode } from '../../surfaces/CreatorAssetPicker';
+import type { AssetPickerMode } from '../../shared/assetPickerModes';
 import type { ToastType } from '../../../context/ToastContext';
 import type { useHaptic } from '../../../hooks/useHaptic';
-import { buildPosterTextLayer } from './buildPosterTextLayer';
+import { buildPosterTextLayer } from '../../canvas/buildPosterTextLayer';
+import { useAppTranslation } from '../../../i18n/useAppTranslation';
 import type { PosterBottomSurface } from './usePosterComposerUiState';
 
 // ── Types ────────────────────────────────────────────────────────────
@@ -56,6 +57,7 @@ export interface UsePosterToolActionsInput {
   addPage: () => void;
   /** Enters in-place text editing for a text layer id. */
   setEditingTextLayerId: (id: string | null) => void;
+  editingTextLayerId?: string | null;
   /** Opens the asset picker in a mode. */
   setPickerMode: (mode: AssetPickerMode | null) => void;
   /** Setter for the user-requested-timeline flag. */
@@ -81,11 +83,13 @@ export function usePosterToolActions({
   selectLayer,
   addPage,
   setEditingTextLayerId,
+  editingTextLayerId = null,
   setPickerMode,
   setUserRequestedTimeline,
   setBottomSurface,
   setSelectedClipId,
 }: UsePosterToolActionsInput) {
+  const { t } = useAppTranslation('creator');
   // ── Object action handlers (context toolbar) ───────────────────────
   const handleDeleteLayer = useCallback((id: string) => {
     haptic.medium();
@@ -130,10 +134,14 @@ export function usePosterToolActions({
   }, [haptic, setPickerMode]);
 
   const handleAddFrame = useCallback(() => {
+    if (editingTextLayerId) {
+      show(t('poster.timeline.finishEditingTextSwitchFrames'), 'info');
+      return;
+    }
     haptic.light();
     selectLayer(null);
     addPage();
-  }, [haptic, selectLayer, addPage]);
+  }, [haptic, selectLayer, addPage, editingTextLayerId, show, t]);
 
   // ── Timeline toggle (spec: timeline expands on explicit request) ───
   // For single-photo posters the timeline is hidden by default. Tapping
@@ -143,7 +151,7 @@ export function usePosterToolActions({
   const handleTimelineToggle = useCallback(() => {
     if (timelineClipCount === 0) {
       if (!hasContent) {
-        show("Add a video to use the timeline", 'info');
+        show(t('poster.tools.addVideoForTimeline'), 'info');
         return;
       }
       haptic.light();
@@ -157,7 +165,7 @@ export function usePosterToolActions({
       setBottomSurface(next ? 'timeline' : 'tools');
       return next;
     });
-  }, [haptic, timelineClipCount, hasContent, show, setUserRequestedTimeline, setBottomSurface]);
+  }, [haptic, timelineClipCount, hasContent, show, setUserRequestedTimeline, setBottomSurface, t]);
 
   // ── Timeline Done — collapses the timeline, returns to canvas tools ─
   // Per spec: "Done returns to canvas tools." This is the exit from the
@@ -182,13 +190,13 @@ export function usePosterToolActions({
       : page.layers.find((layer) => layer.type === 'media');
     if (!mediaLayer) {
       haptic.light();
-      show('Add a photo before applying effects', 'info');
+      show(t('poster.tools.addPhotoForEffects'), 'info');
       return;
     }
     haptic.medium();
     selectLayer(mediaLayer.id);
     setBottomSurface('effects');
-  }, [selectedLayer, page.layers, haptic, selectLayer, show, setBottomSurface]);
+  }, [selectedLayer, page.layers, haptic, selectLayer, show, setBottomSurface, t]);
 
   // ── Adjust action for selected media ───────────────────────────────
   // Opens the effects sheet with the AdjustPanel visible. The adjust

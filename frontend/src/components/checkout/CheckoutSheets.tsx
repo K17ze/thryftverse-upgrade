@@ -17,6 +17,8 @@ interface ConfirmSheetState {
 }
 
 interface BreakdownLabels {
+  /** Optional item name rendered under the sheet title. */
+  itemTitle?: string;
   itemLabel: string;
   protectionLabel: string;
   deliveryRowLabel: string;
@@ -27,6 +29,12 @@ interface BreakdownLabels {
   walletAppliedLabel?: string;
   useBalance: boolean;
   totalLabel: string;
+  /** Evidence-backed return-policy summary for the breakdown sheet — null
+   *  hides the policy row rather than asserting a universal entitlement. */
+  returnsDisclosure?: string | null;
+  /** Caller passes protection-evidence truth — the sheet shows its
+   *  "Includes buyer protection" note only when this is true. */
+  showProtectionNote?: boolean;
 }
 
 interface Props {
@@ -116,6 +124,7 @@ export function CheckoutSheets({
       <CheckoutBreakdownSheet
         visible={breakdownSheetVisible}
         onDismiss={onDismissBreakdown}
+        itemTitle={breakdown.itemTitle}
         itemLabel={breakdown.itemLabel}
         protectionLabel={breakdown.protectionLabel}
         deliveryRowLabel={breakdown.deliveryRowLabel}
@@ -125,6 +134,8 @@ export function CheckoutSheets({
         walletAppliedLabel={breakdown.walletAppliedLabel}
         useBalance={breakdown.useBalance}
         totalLabel={breakdown.totalLabel}
+        returnsDisclosure={breakdown.returnsDisclosure}
+        showProtectionNote={breakdown.showProtectionNote}
       />
       <ConfirmationSheet
         visible={confirmSheet.visible}

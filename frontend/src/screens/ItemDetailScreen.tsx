@@ -128,16 +128,32 @@ export default function ItemDetailScreen() {
     typeof item?.quantityAvailable === 'number' && item.quantityAvailable > 0
       ? Math.floor(item.quantityAvailable)
       : null;
-  // The chosen quantity lives with the screen, not the buying section, because
-  // checkout is what will eventually consume it. Clamped whenever availability
-  // changes (a refetch can lower the count under a stale selection).
-  const [selectedQuantity, setSelectedQuantity] = React.useState(1);
+  // Checkout consumes the chosen quantity, so the selection is keyed to the
+  // route listing. A reused detail screen must never carry one item's quantity
+  // into another item's checkout. The derived value resets synchronously when
+  // the route changes, before the effect below commits the new selection.
+  const [quantitySelection, setQuantitySelection] = React.useState({
+    itemId: itemId ?? null,
+    quantity: 1,
+  });
+  const selectedQuantity = quantitySelection.itemId === (itemId ?? null)
+    ? Math.min(quantitySelection.quantity, quantityAvailable ?? 1)
+    : 1;
+  const setSelectedQuantity = React.useCallback((quantity: number) => {
+    setQuantitySelection({ itemId: itemId ?? null, quantity });
+  }, [itemId]);
   React.useEffect(() => {
-    setSelectedQuantity((current) => {
+    setQuantitySelection((current) => {
+      if (current.itemId !== (itemId ?? null)) {
+        return { itemId: itemId ?? null, quantity: 1 };
+      }
       const ceiling = quantityAvailable == null ? 1 : Math.max(1, quantityAvailable);
-      return Math.min(Math.max(current, 1), ceiling);
+      return {
+        itemId: itemId ?? null,
+        quantity: Math.min(Math.max(current.quantity, 1), ceiling),
+      };
     });
-  }, [quantityAvailable]);
+  }, [itemId, quantityAvailable]);
   // Refetch the listing on screen focus. React Navigation keeps pushed
   // screens mounted, so refetchOnMount never refires on back-navigation —
   // without this, price edits, sales, or offer-count changes made while
@@ -202,7 +218,14 @@ export default function ItemDetailScreen() {
     handleRequestViewing,
     handleTogglePriceAlert,
     priceAlertEnabled,
+    priceAlertStatusKnown,
     priceAlertLoading,
+    priceAlertError,
+    priceAlertQueued,
+    priceAlertDeadLetter,
+    priceAlertUnknown,
+    retryPriceAlertStatus,
+    openPriceAlertSyncRecovery,
   } = actions;
   const isItemSavedAnywhere = useStore((state) => state.isItemSavedAnywhere);
   const savedProduct = useProductSave(itemId ?? '', () => overlay.open.collection());
@@ -335,6 +358,10 @@ export default function ItemDetailScreen() {
   };
 
   const handleSaveToCollection = () => {
+    // Same stale-swap guard as quick-save: during keepPreviousData the
+    // rendered listing is the previous item — filing it to a board would
+    // save the wrong listing.
+    if (!listingIsCurrent) return;
     if (!requireAuth('save_item')) return;
     haptic.selection();
     overlay.open.collection();
@@ -636,7 +663,14 @@ export default function ItemDetailScreen() {
             && seller?.reachState !== 'suspended'
           }
           priceAlertEnabled={priceAlertEnabled}
+          priceAlertStatusKnown={priceAlertStatusKnown}
           priceAlertLoading={priceAlertLoading}
+          priceAlertError={priceAlertError}
+          priceAlertQueued={priceAlertQueued}
+          priceAlertDeadLetter={priceAlertDeadLetter}
+          priceAlertUnknown={priceAlertUnknown}
+          onRetryPriceAlertStatus={retryPriceAlertStatus}
+          onReviewPriceAlertSync={openPriceAlertSyncRecovery}
           onTogglePriceAlert={handleTogglePriceAlert}
         />
 
@@ -688,6 +722,7 @@ export default function ItemDetailScreen() {
           itemCategory={item.category}
           formatFromFiat={formatFromFiat}
           onPressItem={handlePressRecommendation}
+          loading={data.recommendationsLoading}
         />
 
         {/* Seen in Looks — community-styled outfits featuring this item.
@@ -814,6 +849,7 @@ export default function ItemDetailScreen() {
         hasPrice={hasPrice}
         commerce={commerce}
         formattedProtectionTotal={formattedProtectionTotal}
+        selectedQuantity={selectedQuantity}
         conditionMeta={conditionMeta}
         isFav={isFav}
         isSeller={(item.sellerId ?? item.seller?.id) === currentUser?.id}

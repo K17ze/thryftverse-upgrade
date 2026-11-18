@@ -25,6 +25,7 @@ import { TypographyV2 } from '../../theme/typography.v2';
 import { useAppTheme, type ThemeColors } from '../../theme/ThemeContext';
 import { useStore } from '../../store/useStore';
 import { AppIcon } from '../common/AppIcon';
+import type { HouseGlyphName } from '../common/HouseGlyphs';
 import { listUserOrders, type CommerceUserOrder } from '../../services/commerceApi';
 import { normaliseOrderStatus, humaniseStatus, isTerminalStatus, needsAction, resolveCapabilities, type OrderAction } from '../orders/orderCapabilities';
 import { useAppTranslation } from '../../i18n/useAppTranslation';
@@ -111,15 +112,15 @@ export function ChatTransactionStrip({ listingId }: ChatTransactionStripProps) {
   // Action → (label, icon, route). The strip is a navigation surface, not
   // a mutation surface — every CTA deep-links to the screen that owns the
   // action rather than performing it inline.
-  const ACTION_PRESENTATION: Record<OrderAction, { label: string; icon: keyof typeof Ionicons.glyphMap; screen: string }> = {
+  const ACTION_PRESENTATION: Record<OrderAction, { label: string; icon: HouseGlyphName | keyof typeof Ionicons.glyphMap; screen: string }> = {
     pay: { label: t('orders.viewOrder'), icon: 'card-outline', screen: 'OrderDetail' },
-    dispatch: { label: t('orders.dispatchItem'), icon: 'car-outline', screen: 'SellerFulfilment' },
+    dispatch: { label: t('orders.dispatchItem'), icon: 'dispatch', screen: 'SellerFulfilment' },
     propose_extension: { label: t('orders.viewOrder'), icon: 'time-outline', screen: 'OrderDetail' },
     respond_extension: { label: t('orders.viewOrder'), icon: 'time-outline', screen: 'OrderDetail' },
     confirm_delivery: { label: t('orders.checkItem'), icon: 'checkmark-circle-outline', screen: 'OrderDetail' },
     cancel: { label: t('orders.viewOrder'), icon: 'close-circle-outline', screen: 'OrderDetail' },
-    report_issue: { label: t('orders.reportIssue'), icon: 'flag-outline', screen: 'OrderDetail' },
-    view_resolution: { label: t('orders.viewOrder'), icon: 'shield-checkmark-outline', screen: 'OrderDetail' },
+    report_issue: { label: t('orders.reportIssue'), icon: 'case', screen: 'OrderDetail' },
+    view_resolution: { label: t('orders.viewOrder'), icon: 'protection', screen: 'OrderDetail' },
     leave_review: { label: t('orders.checkItem'), icon: 'star-outline', screen: 'OrderDetail' },
     view_review: { label: t('orders.viewOrder'), icon: 'star-outline', screen: 'OrderDetail' },
     view_receipt: { label: t('orders.viewOrder'), icon: 'receipt-outline', screen: 'OrderDetail' },

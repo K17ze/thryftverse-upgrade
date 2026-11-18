@@ -134,15 +134,20 @@ export const DARK_COLORS = {
   commerceTrust: '#6490D0', // 5.65:1 on surface, 4.76:1 on surfaceElevated
   commerceTrustSubtle: 'rgba(100,144,208,0.10)',
   discoverySubtle: 'rgba(204,112,128,0.12)',
-  // @deprecated Premium accent — many external consumers remain. Do not add
-  // new uses; creator surfaces should use neutral tokens per AGENTS.md §4.
+  // Sealed legacy premium accent (GAP-STD-02, 2026-11-14). Design.md
+  // target-premium-tokens: the accent programme is DEFERRED — "existing
+  // deprecated antiqueGold/bronze consumers are legacy and must not be
+  // extended." The closed consumer set is measured by name in
+  // __tests__/paletteRoleContract.test.ts and may only shrink; a new use is
+  // only representable as a swap that first removes a registered consumer.
   bronzeSubtle: 'rgba(138,106,63,0.12)',
 
-  // @deprecated Premium accent from Design.md proposed-luxury. Used sparingly
-  // for verified status, authenticated value, or curated distinction. Do not
-  // add new uses; creator surfaces should use neutral tokens per AGENTS.md §4.
+  // Sealed legacy premium accent from Design.md proposed-luxury — the same
+  // closed set as above. It marks funded pools, the 'Satisfactory' condition
+  // rung and the info-toast signature; it is not a status colour and no
+  // surface outside the measured register may draw it.
   antiqueGold: '#C9A46A',
-  /** @deprecated Premium accent — many external consumers remain. */
+  /** Sealed legacy premium accent — closed measured consumer set, see paletteRoleContract. */
   bronze: '#8A6A3F',
   // Text over media scrims — always white regardless of theme
   scrimTextPrimary: '#FFFFFF',
@@ -308,17 +313,16 @@ export const LIGHT_COLORS = {
   commerceTrust: '#06489A',
   commerceTrustSubtle: 'rgba(6,72,154,0.08)',
   discoverySubtle: 'rgba(123,14,30,0.10)',
-  // @deprecated Premium accent — many external consumers remain. Do not add
-  // new uses; creator surfaces should use neutral tokens per AGENTS.md §4.
+  // Sealed legacy premium accent — closed consumer set measured in
+  // __tests__/paletteRoleContract.test.ts; the register may only shrink.
   bronzeSubtle: 'rgba(138,106,63,0.10)',
 
-  // @deprecated Premium accents — used sparingly. Do not add new uses;
-  // creator surfaces should use neutral tokens per AGENTS.md §4.
+  // Sealed legacy premium accent (see the dark table and paletteRoleContract).
   // Light rendering darkened to #8A6420 — #C9A46A measured 2.14:1 on
   // surface #F5F5F5, below even the 3:1 non-text bar for the icons,
   // status dots and chart accents that consume it (wave33).
   antiqueGold: '#8A6420',
-  /** @deprecated Premium accent — many external consumers remain. */
+  /** Sealed legacy premium accent — closed measured consumer set. */
   bronze: '#8A6A3F',
   // Text over media scrims — always white regardless of theme.
   // scrim tokens are theme-invariant — same values as the dark table
@@ -396,6 +400,20 @@ export const MEDIA_STAGE_SURFACE = '#000000';
 //   on a black stage. Text drawn over media under a scrim is a different role
 //   and uses the mediaOverlay*/scrim* tokens instead.
 export const MEDIA_STAGE_FOREGROUND = '#FFFFFF';
+
+// - A scannable drop-off / tracking QR code. Carrier scanners read pure black
+//   modules on a pure white quiet zone; a themed plate (dark mode flips
+//   surfaces) would invert the code and break scanning. Fixed pair, named here
+//   so the SVG fills and the plate do not each carry their own literal.
+export const QR_CODE_BACKGROUND = '#FFFFFF';
+export const QR_CODE_FOREGROUND = '#000000';
+
+// - Flat scrims over support-evidence media tiles. They darken the thumbnail so
+//   the upload-state spinner / retry glyph stays legible over any image. This
+//   is the media-overlay role (same family as the Scrim gradients), not a theme
+//   surface; the failed state is a touch heavier to pull focus to the retry.
+export const EVIDENCE_TILE_SCRIM = 'rgba(0,0,0,0.45)';
+export const EVIDENCE_TILE_SCRIM_FAILED = 'rgba(0,0,0,0.55)';
 
 // Per-conversation chat canvases. A user picks one of these in a conversation
 // and the backend stores the choice, so the names are a wire contract and the

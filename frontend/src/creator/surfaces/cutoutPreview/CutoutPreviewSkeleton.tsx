@@ -4,19 +4,20 @@
  * placeholder. Extracted verbatim from CutoutPreviewSheet.tsx.
  */
 import React, { useEffect } from 'react';
-import { View, Text, type DimensionValue } from 'react-native';
+import { View, StyleSheet } from 'react-native';
+import { Image } from 'expo-image';
 import Reanimated, {
   useSharedValue,
   useAnimatedStyle,
   withTiming } from 'react-native-reanimated';
 import { useReducedMotion } from '../../../hooks/useReducedMotion';
-import { Space, Radius } from '../../../theme/designTokens';
-import { TypographyV2 } from '../../../theme/typography.v2';
+import { Space } from '../../../theme/designTokens';
 import { useAppTheme } from '../../../theme/ThemeContext';
 import { Motion } from '../../../theme/motionTokens';
+import { styles } from './cutoutPreviewStyles';
 
-// ── SkeletonBlock — one-time shimmer sweep ──────
-function SkeletonBlock({ width, height, radius }: { width: DimensionValue; height: number; radius?: number }) {
+// ── Match the source image bounds while the editor becomes ready ──────
+function PreviewShimmer() {
   const { colors } = useAppTheme();
   const reduceMotion = useReducedMotion();
   const shimmerSV = useSharedValue(0);
@@ -31,23 +32,22 @@ function SkeletonBlock({ width, height, radius }: { width: DimensionValue; heigh
     backgroundColor: colors.surfaceAlt,
     opacity: 0.5 + 0.3 * shimmerSV.value }));
 
-  return (
-    <Reanimated.View style={[{ width, height, borderRadius: radius ?? Radius.sm }, style]} />
-  );
+  return <Reanimated.View accessible={false} pointerEvents="none" style={[StyleSheet.absoluteFill, { backgroundColor: colors.surfaceAlt }, style]} />;
 }
 
-// ── CutoutPreviewSkeleton — placeholder rectangle matching the preview area ──
-export function CutoutPreviewSkeleton({ width, height }: { width: number; height: number }) {
+// The loading image, hold-to-compare image and editable stage share the same
+// contained frame dimensions. Keeping the photo visible prevents a layout and
+// focal-position jump when the brush surface is ready.
+export function CutoutPreviewSkeleton({ width, height, imageUri }: { width: number; height: number; imageUri: string }) {
   const { colors } = useAppTheme();
   return (
-    <View style={{ alignItems: 'center', paddingVertical: Space.sm }}>
-      <SkeletonBlock width={width} height={height} radius={Radius.md} />
-      <Text style={{ fontFamily: TypographyV2.bodyStrong.fontFamily, fontSize: TypographyV2.bodyStrong.size, color: colors.textPrimary, marginTop: Space.md }}>
-        Removing background…
-      </Text>
-      <Text style={{ fontFamily: TypographyV2.body.fontFamily, fontSize: TypographyV2.body.size, color: colors.textSecondary, textAlign: 'center', marginTop: Space.xs }}>
-        Generating alpha mask.
-      </Text>
+    <View style={[styles.previewRow, { height: height + Space.md }]}>
+      <View style={styles.previewCell}>
+        <View style={[styles.previewFrame, { width, height, borderColor: colors.border }]}>
+          <Image source={{ uri: imageUri }} style={{ width: '100%', height: '100%' }} contentFit="contain" />
+          <PreviewShimmer />
+        </View>
+      </View>
     </View>
   );
 }

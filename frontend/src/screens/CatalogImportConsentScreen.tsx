@@ -34,7 +34,7 @@ import {
   finalizeSellerPackage,
   createImportBatch,
   CatalogImportError } from '../services/catalogImportApi';
-import type { CatalogImportStackParamList } from './CatalogImportStartScreen';
+import type { CatalogImportStackParamList } from '../navigation/types';
 import { ConfirmationSheet } from '../components/ConfirmationSheet';
 import { AppIcon } from '../components/common/AppIcon';
 

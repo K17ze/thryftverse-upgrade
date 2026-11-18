@@ -14,7 +14,7 @@
  * the safe-zone item and still does not).
  */
 
-import type { CreatorToolPlugin } from '../../plugins/CreatorToolPlugin';
+import type { CreatorToolPlugin } from '../plugins/CreatorToolPlugin';
 import type { BuildPosterToolRailInput } from '../posterToolRailConfig';
 
 export const SAFE_ZONE_TOOL_ID = 'safe-zone';
@@ -25,7 +25,7 @@ export const SAFE_ZONE_TOOL_ID = 'safe-zone';
  * `setShowSafeZone` (the toggle) — the same two fields the pre-migration
  * mk(...) closure captured.
  */
-export type SafeZoneToolHost = Pick<BuildPosterToolRailInput, 'showSafeZone' | 'setShowSafeZone'>;
+export type SafeZoneToolHost = Pick<BuildPosterToolRailInput, 'showSafeZone' | 'setShowSafeZone' | 't'>;
 
 export function createSafeZoneToolPlugin(): CreatorToolPlugin<SafeZoneToolHost> {
   return {
@@ -48,13 +48,13 @@ export function createSafeZoneToolPlugin(): CreatorToolPlugin<SafeZoneToolHost> 
         ],
         build: (host) => ({
           id: SAFE_ZONE_TOOL_ID,
-          label: 'Safe Zone',
+          label: host.t('poster.toolRail.safeZone'),
           icon: 'scan-outline',
           glyph: 'safe-zone',
           active: host.showSafeZone,
           onPress: () => host.setShowSafeZone((prev) => !prev),
-          accessibilityLabel: 'Safe Zone',
-          accessibilityHint: 'Toggles the safe zone overlay',
+          accessibilityLabel: host.t('poster.toolRail.safeZone'),
+          accessibilityHint: host.t('poster.toolRail.safeZoneHint'),
         }),
       },
     ],

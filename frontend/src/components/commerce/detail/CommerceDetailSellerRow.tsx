@@ -238,9 +238,9 @@ export function CommerceDetailSellerRow({
         </Text>
         {verified ? (
           institutional ? (
-            <AppIcon name="verified" size={IconSize.xs} color="brand" opticalCenter decorative />
+            <AppIcon name="verified" size={IconSize.sm} color="brand" opticalCenter decorative />
           ) : (
-            <AppIcon name="shieldCheck" focused size={IconSize.xs} color="successText" opticalCenter decorative />
+            <AppIcon name="protection" variant="filled" focused size={IconSize.sm} color="successText" opticalCenter decorative />
           )
         ) : null}
       </View>

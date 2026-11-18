@@ -9,7 +9,8 @@
  * app ships.
  */
 import React, { useCallback } from 'react';
-import { View, Text, StyleSheet, Pressable } from 'react-native';
+import { View, Text, StyleSheet } from 'react-native';
+import { AnimatedPressable } from '../../../components/AnimatedPressable';
 import {
   Space,
   FontSize,
@@ -22,7 +23,7 @@ import { useReducedMotion } from '../../../hooks/useReducedMotion';
 import { CreatorSlider } from '../../controls';
 import { ADJUST_PARAMETERS } from './EffectPresets';
 import { useAppTranslation } from '../../../i18n/useAppTranslation';
-import type { AdjustNode } from './EffectTypes';
+import type { AdjustNode } from '../../../../../packages/domain/creatorEffectTypes';
 
 export interface AdjustPanelProps {
   /** Current adjustment values (partial — missing keys default to 0). */
@@ -53,15 +54,15 @@ export interface AdjustPanelProps {
   return (
     <View style={styles.container}>
       <View style={styles.header}>
-        <Pressable
+        <AnimatedPressable
           onPress={handleReset}
           hitSlop={HitSlop.around(Control.hit)}
           accessibilityRole="button"
           accessibilityLabel={t('adjust.resetControl')}
           accessibilityHint={t('adjust.resetControlHint')}
-          style={({ pressed }) => [
+          style={[
             styles.resetButton,
-            { opacity: pressed ? 0.6 : 1, minHeight: Control.hit, minWidth: Control.hit },
+            { minHeight: Control.hit, minWidth: Control.hit },
           ]}
         >
           <Text
@@ -69,7 +70,7 @@ export interface AdjustPanelProps {
           >
             {t('adjust.reset')}
           </Text>
-        </Pressable>
+        </AnimatedPressable>
       </View>
 
       {ADJUST_PARAMETERS.map((param) => {

@@ -55,6 +55,23 @@ export interface OrderSellerPolicySnapshot {
   };
 }
 
+/** The listing's resolved return policy, frozen into the order's
+ *  quote_snapshot at checkout (via the shipping quote's metadata). Mirrors
+ *  the backend `PdpReturnPolicy` emit — `accepted: false` is an explicit
+ *  seller refusal, `source: 'platform_statutory'` is the 14-day fallback.
+ *  Null on orders written before the snapshot existed and on order kinds
+ *  that never carried a quote (e.g. auction buy-now) — an honest absence,
+ *  never a fabricated window. */
+export interface OrderReturnPolicySnapshot {
+  accepted: boolean;
+  windowDays: number | null;
+  refundType: 'money_back' | 'money_back_or_replacement' | null;
+  returnShippingPayer: 'buyer' | 'seller' | null;
+  conditions: null;
+  source: 'seller' | 'platform_statutory';
+  summary: string;
+}
+
 // ── Fulfilment / dispatch ───────────────────────────────────────────────────
 
 /** Immutable purchased-shipping snapshot — survives the seller's later
@@ -134,6 +151,11 @@ export interface OrderCheckoutPayload {
   postageModel: PostageModel;
   postage: PostageBreakdown | null;
   sellerPolicySnapshot: OrderSellerPolicySnapshot | null;
+  returnPolicy: OrderReturnPolicySnapshot | null;
+  /** The frozen bundle set from quote_snapshot — length > 1 means the
+   *  returnPolicy snapshot describes only the primary listing and per-item
+   *  policies may differ. Null on single-item and pre-snapshot orders. */
+  bundleListingIds: string[] | null;
   totalGbp: number;
   status: string;
   addressId: number | null;
@@ -243,6 +265,11 @@ export interface OrderDetailPayload extends OrderVerificationPointers {
   postageModel: PostageModel;
   postage: PostageBreakdown | null;
   sellerPolicySnapshot: OrderSellerPolicySnapshot | null;
+  returnPolicy: OrderReturnPolicySnapshot | null;
+  /** The frozen bundle set from quote_snapshot — length > 1 means the
+   *  returnPolicy snapshot describes only the primary listing and per-item
+   *  policies may differ. Null on single-item and pre-snapshot orders. */
+  bundleListingIds: string[] | null;
   totalGbp: number;
   status: string;
   addressId: number | null;
@@ -329,6 +356,11 @@ export interface OrderListItem {
   postageModel: PostageModel;
   postage: PostageBreakdown | null;
   sellerPolicySnapshot: OrderSellerPolicySnapshot | null;
+  returnPolicy: OrderReturnPolicySnapshot | null;
+  /** The frozen bundle set from quote_snapshot — length > 1 means the
+   *  returnPolicy snapshot describes only the primary listing and per-item
+   *  policies may differ. Null on single-item and pre-snapshot orders. */
+  bundleListingIds: string[] | null;
   totalGbp: number;
   checkoutExpiresAt: string | null;
   reservationId: string | null;

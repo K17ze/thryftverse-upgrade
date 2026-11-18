@@ -1,5 +1,5 @@
 import React from 'react';
-import { View, Text, Pressable, StyleSheet } from 'react-native';
+import { View, Text, StyleSheet } from 'react-native';
 import { AppIcon } from '../common/AppIcon';
 import Reanimated, {
   useAnimatedStyle,
@@ -27,6 +27,12 @@ export interface HomeHeaderProps {
   isGuest: boolean;
   notificationCount: number;
   liveShoppingEnabled: boolean;
+  /** Long-press on the search button opens the command palette. Optional so
+   *  preview/test hosts that render HomeHeader standalone keep working. */
+  onSearchLongPress?: () => void;
+  /** Localized name for the palette action in the accessibility actions
+   *  rotor (e.g. "Open command palette"). */
+  searchCommandsA11yLabel?: string;
 }
 
 export function HomeHeader({
@@ -34,7 +40,9 @@ export function HomeHeader({
   headerHeightSV,
   isGuest,
   notificationCount,
-  liveShoppingEnabled }: HomeHeaderProps) {
+  liveShoppingEnabled,
+  onSearchLongPress,
+  searchCommandsA11yLabel }: HomeHeaderProps) {
   const { colors } = useAppTheme();
   const styles = React.useMemo(() => createStyles(colors), [colors]);
   const insets = useSafeAreaInsets();
@@ -86,6 +94,17 @@ export function HomeHeader({
       elevation: interpolate(scrollY.value, [0, 60], [0, 6], Extrapolation.CLAMP) };
   });
 
+  // The hairline is chrome that only earns its keep once content slides
+  // under the bar — it rides the same 0→60 ramp as the shadow so the two
+  // never disagree, and snaps at the same reduced-motion threshold.
+  const headerRuleStyle = useAnimatedStyle(() => {
+    if (reducedMotion) {
+      return { opacity: scrollY.value >= 30 ? 1 : 0 };
+    }
+    return {
+      opacity: interpolate(scrollY.value, [0, 60], [0, 1], Extrapolation.CLAMP) };
+  });
+
   return (
     <Reanimated.View style={[styles.floatingHeaderShell, headerHeightStyle, headerShadowStyle]}>
       <View style={[StyleSheet.absoluteFill, { backgroundColor: colors.background }]} />
@@ -94,7 +113,7 @@ export function HomeHeader({
         <Reanimated.View style={[headerTitleStyle, styles.headerTitleWrap]}>
           <Text style={styles.brandTitle} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.8} maxFontSizeMultiplier={MAX_FONT_SCALE.utility} accessibilityRole="header">Thryftverse</Text>
           {isGuest ? (
-            <Pressable
+            <AnimatedPressable
               onPress={() => navigation.navigate('AuthLanding')}
               hitSlop={HitSlop.around(IconSize.standard)}
               accessibilityRole="link"
@@ -104,7 +123,7 @@ export function HomeHeader({
               <Text style={styles.guestLabel} maxFontSizeMultiplier={1.2}>
                 Browsing as guest · Sign in
               </Text>
-            </Pressable>
+            </AnimatedPressable>
           ) : null}
         </Reanimated.View>
 
@@ -128,7 +147,7 @@ export function HomeHeader({
             accessibilityRole="button"
             accessibilityHint="Opens sell listing flow"
           >
-            <AppIcon concept="add" size="lg" color="textPrimary" />
+            <AppIcon concept="add" size="lg" color="textPrimary" decorative />
           </AnimatedPressable>
           <AnimatedPressable
             style={styles.headerBtn}
@@ -136,11 +155,25 @@ export function HomeHeader({
             // to the local navigator so the action can never silently no-op
             // when the nesting chain is shallower than expected.
             onPress={() => (rootNavigation ?? navigation).navigate('UnifiedDiscovery')}
+            onLongPress={onSearchLongPress}
+            // The long-press is a gesture, so it gets a named rotor action —
+            // assistive tech activates it without needing the gesture
+            // (Design.md interaction rules).
+            accessibilityActions={
+              onSearchLongPress
+                ? [{ name: 'open-command-palette', label: searchCommandsA11yLabel ?? 'Open command palette' }]
+                : undefined
+            }
+            onAccessibilityAction={(event) => {
+              if (event.nativeEvent.actionName === 'open-command-palette') {
+                onSearchLongPress?.();
+              }
+            }}
             accessibilityLabel="Search and discover"
             accessibilityRole="button"
             accessibilityHint="Opens discovery — explore items, looks, mood boards, editorials and more"
           >
-            <AppIcon concept="search" size="lg" color="textPrimary" />
+            <AppIcon concept="search" size="lg" color="textPrimary" decorative />
           </AnimatedPressable>
           <AnimatedPressable
             style={styles.headerBtn}
@@ -149,7 +182,7 @@ export function HomeHeader({
             accessibilityRole="button"
             accessibilityHint="Opens notifications center"
           >
-            <AppIcon concept="notification" size="lg" color="textPrimary" />
+            <AppIcon concept="notification" size="lg" color="textPrimary" decorative />
             {notificationCount > 0 && (
               <View style={styles.notificationBadge} pointerEvents="none" accessible={false}>
                 <Text style={styles.notificationBadgeText} maxFontSizeMultiplier={MAX_FONT_SCALE.heading}>
@@ -160,6 +193,10 @@ export function HomeHeader({
           </AnimatedPressable>
         </View>
       </View>
+
+      {/* Scroll-gated separation rule — invisible at rest, fades in as the
+          feed travels under the floating bar. */}
+      <Reanimated.View style={[styles.headerRule, headerRuleStyle]} pointerEvents="none" />
     </Reanimated.View>
   );
 }
@@ -171,9 +208,16 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
     left: 0,
     right: 0,
     zIndex: 20,
-    overflow: 'hidden',
-    borderBottomWidth: StyleSheet.hairlineWidth,
-    borderBottomColor: colors.borderSubtle },
+    overflow: 'hidden' },
+  // Scroll-gated hairline — replaces the always-on border so the bar reads
+  // chromeless until content actually passes beneath it.
+  headerRule: {
+    position: 'absolute',
+    left: 0,
+    right: 0,
+    bottom: 0,
+    height: StyleSheet.hairlineWidth,
+    backgroundColor: colors.borderSubtle },
   headerForeground: {
     flex: 1,
     paddingHorizontal: Space.md,

@@ -59,7 +59,7 @@ export const SUPPORTED_MODELS: Array<{
   detail: string;
 }> = [
   { value: 'gpt-5.6-sol', label: 'gpt-5.6-sol', detail: '' },
-  { value: 'gpt-5.6-terra', label: 'gpt-5.6-terra', detail: 'Default for this deployment' },
+  { value: 'gpt-5.6-terra', label: 'gpt-5.6-terra', detail: 'Default' },
   { value: 'gpt-5.6-luna', label: 'gpt-5.6-luna', detail: '' },
 ];
 

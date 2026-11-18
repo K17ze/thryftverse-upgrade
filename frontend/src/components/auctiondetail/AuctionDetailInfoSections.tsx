@@ -136,7 +136,7 @@ export function AuctionDetailInfoSections({
       {auction.buyerProtection === true && (
         <CommerceDetailSection label="Payments & protection" divider>
           <CommerceDetailFactRow
-            name="shield-checkmark-outline"
+            name="protection"
             text="Payment held in escrow until the order completes"
           />
         </CommerceDetailSection>

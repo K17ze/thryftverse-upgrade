@@ -17,7 +17,7 @@ import { cancelCoOwnOrderReservation, placeCoOwnOrder, lookupCoOwnOrderByIdempot
 import { parseApiError } from '../lib/apiClient';
 import { useStore } from '../store/useStore';
 import { makeStableId } from '../utils/createStableId';
-import { FEE_RATE_PERCENT_DIGITS, formatCoOwnGbp, formatRatePercent, formatCoOwnIze } from '../utils/currency';
+import { FEE_RATE_PERCENT_DIGITS, formatCoOwnQuoteGbp, formatRatePercent, formatCoOwnIze } from '../utils/currency';
 import { FlagshipScreen, FlagshipHeader } from '../components/flagship';
 import {
   CoOwnTradeReceipt,
@@ -45,19 +45,6 @@ type OrderHistoryHighlightParams = {
 };
 type LocalStackParamList = Omit<RootStackParamList, 'CoOwnOrderHistory'> & {
   CoOwnOrderHistory: OrderHistoryHighlightParams | undefined;
-};
-
-// Phase 2.5: the shared RootStackParamList ('TradeConfirm') is owned by
-// another team and does not yet declare `ticketDuration`. Widen the route
-// params locally so the duration forwarded from TradeScreen can be read
-// type-safely without editing the shared navigation types.
-type TradeConfirmRouteParams = RootStackParamList['TradeConfirm'] & {
-  ticketDuration?: 'GFD' | 'GTC90';
-  feeRate?: number;
-  /** Optional float figures (units) forwarded by the ticket for the
-   * hold-to-submit policy. Not yet declared in the shared nav types. */
-  publicFloatUnits?: number;
-  circulatingUnits?: number;
 };
 
 export default function TradeConfirmScreen({ navigation, route }: Props) {
@@ -92,7 +79,7 @@ export default function TradeConfirmScreen({ navigation, route }: Props) {
     circulatingUnits: routeCirculatingUnits,
     // Phase 2.5: duration (GFD / GTC90) forwarded from TradeScreen
     ticketDuration,
-  } = (route.params as TradeConfirmRouteParams) ?? {};
+  } = route.params;
   const { colors } = useAppTheme();
   const insets = useSafeAreaInsets();
   const { isVeryCompact: isCompactDock } = useBreakpoint();
@@ -176,7 +163,7 @@ export default function TradeConfirmScreen({ navigation, route }: Props) {
     : `${Number.isFinite(quantity) ? quantity : '—'} units`;
   // U30: Protection price label for protected_market orders (max buy / min sell).
   const protectionPriceLabel = protectionPriceGbp != null && protectionPriceGbp > 0
-    ? formatCoOwnGbp(protectionPriceGbp)
+    ? formatCoOwnQuoteGbp(protectionPriceGbp)
     : undefined;
   // U30: Duration label with human-readable expiry for resting limit orders.
   const durationLabel = ticketOrderType === 'limit'
@@ -516,22 +503,21 @@ export default function TradeConfirmScreen({ navigation, route }: Props) {
           units={quantity}
           filledUnits={estimatedFilledUnits}
           remainingUnits={estimatedRemainingUnits}
-          unitPriceLabel={formatCoOwnGbp(averageFillPriceGbp > 0 ? averageFillPriceGbp : limitPriceGbp)}
-          limitPriceLabel={formatCoOwnGbp(limitPriceGbp)}
+          limitPriceLabel={ticketOrderType === 'limit' ? formatCoOwnQuoteGbp(limitPriceGbp) : undefined}
           protectionPriceLabel={protectionPriceLabel}
           durationLabel={durationLabel}
-          avgFillPriceLabel={averageFillPriceGbp > 0 ? formatCoOwnGbp(averageFillPriceGbp) : 'No immediate fill'}
-          worstPriceLabel={worstPriceGbp > 0 ? formatCoOwnGbp(worstPriceGbp) : 'No immediate fill'}
-          grossLabel={formatCoOwnGbp(totalValue)}
-          feeLabel={formatCoOwnGbp(fee)}
-          totalLabel={formatCoOwnGbp(netValue)}
+          avgFillPriceLabel={averageFillPriceGbp > 0 ? formatCoOwnQuoteGbp(averageFillPriceGbp) : 'No immediate fill'}
+          worstPriceLabel={worstPriceGbp > 0 ? formatCoOwnQuoteGbp(worstPriceGbp) : 'No immediate fill'}
+          grossLabel={formatCoOwnQuoteGbp(totalValue)}
+          feeLabel={formatCoOwnQuoteGbp(fee)}
+          totalLabel={formatCoOwnQuoteGbp(netValue)}
           totalCaption={feeUnavailable
             ? 'Fee unavailable — refresh quote'
             : isBuy
               ? `Including ${formatRatePercent(feeRate as number, FEE_RATE_PERCENT_DIGITS)} fee`
               : `After ${formatRatePercent(feeRate as number, FEE_RATE_PERCENT_DIGITS)} fee`}
           settlementLabel={settlementLabel}
-          status="pending"
+          status={isExpired ? 'expired' : 'preview'}
           timestamp={marketDataTimestamp
             ? `Quote ${secondsRemaining}s · market ${new Date(marketDataTimestamp).toLocaleTimeString(readerLocale(), { hour: '2-digit', minute: '2-digit', second: '2-digit' })}`
             : `Quote ${secondsRemaining}s · primary allocation price`}

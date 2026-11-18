@@ -43,7 +43,7 @@ import {
   FlagshipState } from '../components/flagship';
 import { AppIcon } from '../components/common/AppIcon';
 import { IconSize } from '../theme/iconTokens';
-import { PremiumSkeletonTile } from '../components/discover/PremiumSkeletonTile';
+import { PremiumSkeletonTile } from '../components/flagship/skeleton/PremiumSkeletonTile';
 import { OfflineBanner } from '../components/OfflineBanner';
 import { MoodboardCollaboratorSheet } from '../components/MoodboardCollaboratorSheet';
 import { MoodboardCommentsSheet } from '../components/MoodboardCommentsSheet';

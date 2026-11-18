@@ -17,6 +17,7 @@ import {
   needsAction,
   type OrderRole } from './orderCapabilities';
 import { IconSize } from '../../theme/iconTokens';
+import { useAppTranslation } from '../../i18n/useAppTranslation';
 
 export interface OrderActionItem {
   key: string;
@@ -45,6 +46,7 @@ export function OrderActionsSheet({
   actions,
   onClose }: OrderActionsSheetProps) {
   const { colors } = useAppTheme();
+  const { t } = useAppTranslation('orders');
   const statusLabel = normaliseOrderStatus(orderStatus);
   const hasAction = needsAction(orderStatus, role);
 
@@ -53,13 +55,13 @@ export function OrderActionsSheet({
         <View style={styles.content} accessibilityRole="button">
           <View style={styles.header}>
             <Text style={[styles.title, { color: colors.textPrimary }]}>
-              Order options
+              {t('actionsSheet.title')}
             </Text>
             <Pressable
               onPress={onClose}
               hitSlop={{ top: HitSlop.around(IconSize.standard), bottom: HitSlop.around(IconSize.standard), left: 12, right: 12 }}
               accessibilityRole="button"
-              accessibilityLabel="Close actions sheet"
+              accessibilityLabel={t('actionsSheet.closeA11y')}
             >
               <AppIcon concept="close" size="standard" color="textPrimary" decorative />
             </Pressable>
@@ -69,7 +71,7 @@ export function OrderActionsSheet({
             <View style={styles.actionBanner}>
               <AppIcon concept="error" size="sm" color="brand" decorative />
               <Text style={[styles.actionBannerText, { color: colors.brand }]}>
-                This order needs your attention
+                {t('actionsSheet.needsAttention')}
               </Text>
             </View>
           )}
@@ -103,7 +105,7 @@ export function OrderActionsSheet({
 
           <View style={[styles.orderIdRow, { borderTopColor: colors.borderSubtle }]}>
             <Text style={[styles.orderIdLabel, { color: colors.textMuted }]}>
-              Order number
+              {t('actionsSheet.orderNumber')}
             </Text>
             <Text style={[styles.orderIdValue, { color: colors.textSecondary }]}>
               {orderId.slice(0, 12).toUpperCase()}

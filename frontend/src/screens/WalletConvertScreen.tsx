@@ -32,7 +32,7 @@ import { ConvertFooter } from '../components/wallet/ConvertFooter';
 import { createConvertStyles } from '../components/wallet/convertStyles';
 import { izeToUsd } from '../utils/currency';
 import { CURRENCIES } from '../constants/currencies';
-import { COPY } from '../constants/copy';
+import { useAppTranslation } from '../i18n/useAppTranslation';
 import { useScreenCaptureProtection } from '../platform/screenCapture';
 import { ChromeGeometry } from '../theme/designTokens';
 
@@ -51,6 +51,7 @@ export default function WalletConvertScreen() {
   const styles = useMemo(() => createConvertStyles(colors), [colors]);
   const haptic = useHaptic();
   const { show } = useToast();
+  const { t } = useAppTranslation('walletFx');
   const { isOffline } = useConnectivity();
   const reducedMotionEnabled = useReducedMotion();
   const currentUser = useStore((state) => state.currentUser);
@@ -205,7 +206,7 @@ export default function WalletConvertScreen() {
         >
           <AppIcon name="cloud-offline-outline" size="sm" color="dangerText" decorative />
           <Text style={[styles.offlineBannerText, { color: colors.textPrimary }]}>
-            {COPY.offline}
+            {t('offlineBanner')}
           </Text>
         </View>
       )}

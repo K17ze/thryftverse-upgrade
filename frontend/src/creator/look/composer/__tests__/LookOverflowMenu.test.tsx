@@ -13,6 +13,14 @@ import TestRenderer, { act } from 'react-test-renderer';
 import { LookOverflowMenu, type GlobalOverflowGroup } from '../LookOverflowMenu';
 import { AccessibilityPreferencesProvider } from '../../../../context/AccessibilityPreferencesContext';
 import { buildLookGlobalOverflow } from '../lookGlobalOverflow';
+// Resolves defaultValue (with {{var}} interpolation) so label assertions
+// and label-based dedup still see the English copy.
+const translate = ((key: string, opts?: Record<string, unknown>) => {
+  const template = (opts?.defaultValue as string | undefined) ?? key;
+  return template.replace(/{{(\w+)}}/g, (_m, name) => String(opts?.[name] ?? ''));
+}) as never;
+
+
 import type { LookComposerStateResult } from '../useLookComposerState';
 
 const colors = {
@@ -74,6 +82,9 @@ function renderSheet(groups: GlobalOverflowGroup[]) {
           screenHeight={800}
           overflowContextTools={[]}
           globalOverflowGroups={groups}
+          exportQuality="feed"
+          onExportQualityChange={vi.fn()}
+          showExportQuality={false}
           setShowOverflow={setShowOverflow}
           colors={colors as never}
         />,
@@ -126,6 +137,7 @@ function realGroups(overrides: Record<string, unknown> = {}) {
     handleSaveVideo,
     handleStopVideoSave,
     contextOverflowTools: [],
+    t: translate,
     ...overrides,
   }).globalOverflowGroups;
 }

@@ -1,12 +1,10 @@
 import { describe, expect, it } from 'vitest';
-import { CreatorDocumentSchema, createEmptyDocument, type CreatorLayer } from './composition';
+import { createEmptyDocument, createMediaLayer, CreatorDocumentSchema, type CreatorLayer } from './composition';
 import { isLocalUri, walkMediaReferences } from './mediaReferenceWalker';
 import { replaceMediaReference } from './mediaReferenceReplacement';
 import { backgroundImageUri } from '../../../../modules/thryft-media-export/src/imageResources';
 import { serialiseToLookPayload, serialiseToPosterPayload, validateForPublish } from './compositionContract';
-import { createMediaLayer } from '../../studio/context/mediaBuilders';
 import { hasLocalUris } from '../upload/mediaUploadPipeline';
-import { buildPublishCommand, humanizeUploadError } from '../../publish/publishWorkflowShared';
 
 describe('media receipt paths', () => {
   it('recognizes local URI schemes regardless of case', () => {
@@ -25,8 +23,6 @@ describe('media receipt paths', () => {
     expect(validateForPublish(document).errors).toEqual(
       expect.arrayContaining([expect.stringContaining('mediaUri is a local URI')]),
     );
-    expect(humanizeUploadError('Could not determine file size. The file may be inaccessible.'))
-      .toBe('This media is no longer available. Choose it again before publishing.');
   });
 
   it('resolves local background and mask assets and replaces them with finalized URLs', () => {
@@ -75,7 +71,7 @@ describe('media receipt paths', () => {
     expect(serialiseToLookPayload(doc).payload.compositionDocument).toMatchObject({ pages: [{ layers: [{ rotation: 15 }] }] });
   });
 
-  it('binds a secondary photo overlay receipt into the canonical Look publish manifest', () => {
+  it('binds a secondary photo overlay receipt into the document the publish reads', () => {
     const doc = createEmptyDocument('look');
     doc.pages[0].layers = [
       { id: 'hero', type: 'media', x: 0.5, y: 0.5, width: 1, height: 1,
@@ -92,13 +88,8 @@ describe('media receipt paths', () => {
       mediaType: 'image', finalizationId: 'overlay-final', mediaAssetId: 'overlay-asset',
     }));
     expect(validateForPublish(finalized).valid).toBe(true);
-    const command = buildPublishCommand(finalized, {
-      documentId: finalized.id, lockVersion: 1, documentHash: 'hash', headRevision: 1, updatedAt: new Date(0).toISOString(),
-    }, 'light');
-    expect(command.expectedMedia).toContainEqual(expect.objectContaining({
-      layerId: 'photo_overlay', finalizationId: 'overlay-final', assetId: 'overlay-asset',
-      mediaType: 'image', suppliedUrl: 'https://cdn.example/overlay.png',
-    }));
+    // What the publish command does with that receipt is asserted in
+    // creator/publish/__tests__/publishCommandMedia.test.ts, beside the mapping itself.
   });
 
   it('retains GIF still receipts through validation and publication replacement', () => {

@@ -441,16 +441,27 @@ describe('Seller Hub and Analytics Upgrade Verification', () => {
     it('verifies ListingAnalyticsDetail contains 2026 flagship patterns', () => {
       const detailPath = path.resolve(__dirname, '../components/seller/analytics/ListingAnalyticsDetail.tsx');
       const detailContent = fs.readFileSync(detailPath, 'utf8');
+      // Copy is localized — assert the i18n wiring and the en.json values.
+      const en = JSON.parse(
+        fs.readFileSync(path.resolve(__dirname, '../i18n/locales/en.json'), 'utf8'),
+      );
+      const ld = en.analytics.listingDetail;
 
       // Listing performance section (was verbose "5-Stat Resale Intent Cockpit")
-      expect(detailContent).toContain('Save rate');
-      expect(detailContent).toContain('High intent');
+      expect(detailContent).toContain("t('listingDetail.stats.saveRate')");
+      expect(detailContent).toContain("t('listingDetail.intent.high'");
+      expect(ld.stats.saveRate).toBe('Save rate');
+      expect(ld.intent.high).toContain('High intent');
 
       // Quick reprice section (was verbose "StockX Pro Pricing Guidance · 1-Tap Velocity Levers")
-      expect(detailContent).toContain('Quick reprice');
-      expect(detailContent).toContain('Sell Faster');
-      expect(detailContent).toContain('Aggressive');
-      expect(detailContent).toContain('Sell Now');
+      expect(detailContent).toContain("t('listingDetail.reprice.title')");
+      expect(detailContent).toContain("t('listingDetail.reprice.faster')");
+      expect(detailContent).toContain("t('listingDetail.reprice.aggressive')");
+      expect(detailContent).toContain("t('listingDetail.reprice.sellNow')");
+      expect(ld.reprice.title).toBe('Quick reprice');
+      expect(ld.reprice.faster).toBe('Sell Faster');
+      expect(ld.reprice.aggressive).toBe('Aggressive');
+      expect(ld.reprice.sellNow).toBe('Sell Now');
 
       // Verbose AI copy must be purged
       expect(detailContent).not.toContain('5-Stat Resale Intent Cockpit');

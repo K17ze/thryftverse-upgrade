@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type { DrawingEditSession, DrawingLayer } from '../../core/projectStore/DrawingEditSession';
-import type { DrawingDocument } from './DrawingTypes';
+import type { DrawingDocument } from '../../core/projectStore/composition/drawingTypes';
 import { compositionDrawingStrokes } from './drawingDocumentAdapter';
 
 export type DrawingSaveStatus = 'idle' | 'saving' | 'saved' | 'failed';

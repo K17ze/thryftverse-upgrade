@@ -4,7 +4,7 @@ import { SkeletonLoader } from '../SkeletonLoader';
 import { Radius, Space } from '../../theme/designTokens';
 import { useAppTheme } from '../../theme/ThemeContext';
 import { useAppTranslation } from '../../i18n/useAppTranslation';
-import { createUnifiedDiscoveryStyles } from './unifiedDiscoveryStyles';
+import { createUnifiedDiscoveryStyles } from '../../presentation/unifiedDiscoveryStyles';
 
 /** Reserve the same avatar/name rows that people search will render. */
 export function DiscoveryPeopleSkeleton() {

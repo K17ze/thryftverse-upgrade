@@ -14,12 +14,16 @@ import TestRenderer, { act } from 'react-test-renderer';
 
 // ── Mocks ───────────────────────────────────────────────────────────
 const describeSupportMock = vi.fn();
+const prepareSaveMock = vi.fn();
+const startPreparedMock = vi.fn();
 const startSaveMock = vi.fn();
 const saveToLibraryMock = vi.fn();
 const requestPermissionMock = vi.fn();
 
 vi.mock('../../../export/mediaExportService', () => ({
   describeOnDeviceVideoSave: (...args: unknown[]) => describeSupportMock(...args),
+  prepareOnDeviceVideoSave: (...args: unknown[]) => prepareSaveMock(...args),
+  startPreparedVideoSave: (...args: unknown[]) => startPreparedMock(...args),
   startOnDeviceVideoSave: (...args: unknown[]) => startSaveMock(...args),
 }));
 
@@ -96,6 +100,8 @@ function setup(overrides: Partial<Props> = {}, supported = true) {
 
 beforeEach(() => {
   describeSupportMock.mockReset();
+  prepareSaveMock.mockReset();
+  startPreparedMock.mockReset();
   startSaveMock.mockReset();
   saveToLibraryMock.mockReset();
   requestPermissionMock.mockReset();
@@ -322,6 +328,9 @@ describe('a save that could not happen', () => {
 });
 
 describe('what each refusal says', () => {
+  // Resolves defaultValue so the copy assertions still see English.
+  const translate = ((key: string, opts?: { defaultValue?: string }) => opts?.defaultValue ?? key) as never;
+
   const cases = [
     [{ type: 'cancelled' }, 'Video save stopped'],
     [{ type: 'unsupported' }, 'not available in this build'],
@@ -338,17 +347,17 @@ describe('what each refusal says', () => {
   ] as const;
 
   it.each(cases)('names %o as %s', (error, expected) => {
-    const copy = videoSaveFailureCopy(error as never);
+    const copy = videoSaveFailureCopy(error as never, translate);
     expect(copy.message).toContain(expected);
     expect(copy.message.length).toBeGreaterThan(10);
   });
 
   it('does not use one message for two different refusals', () => {
     const messages = new Set([
-      videoSaveFailureCopy({ type: 'unsupported', reason: 'codec_unavailable' }).message,
-      videoSaveFailureCopy({ type: 'unsupported', reason: 'encoder_unavailable' }).message,
-      videoSaveFailureCopy({ type: 'not_supported', cause: 'media_source_remote' }).message,
-      videoSaveFailureCopy({ type: 'not_supported', cause: 'video_edit_unsupported' }).message,
+      videoSaveFailureCopy({ type: 'unsupported', reason: 'codec_unavailable' }, translate).message,
+      videoSaveFailureCopy({ type: 'unsupported', reason: 'encoder_unavailable' }, translate).message,
+      videoSaveFailureCopy({ type: 'not_supported', cause: 'media_source_remote' }, translate).message,
+      videoSaveFailureCopy({ type: 'not_supported', cause: 'video_edit_unsupported' }, translate).message,
     ]);
     expect(messages.size).toBe(4);
   });
@@ -448,5 +457,143 @@ describe('the surface showing the save is told when it ends', () => {
     const { view, settled } = setup({}, false);
     await act(async () => { await view.result.current.start(); });
     expect(settled).not.toHaveBeenCalled();
+  });
+});
+
+
+// ── G7 export quality ────────────────────────────────────────────────
+// The 'feed' | 'hd' tier is a real contract: it selects a different
+// intent in mediaExportService. These tests pin the two places it can
+// silently go wrong — a warm-up prepared at one tier being spent on a
+// save at another, and a start closure holding a stale tier.
+
+/** Same render as renderSaveHook, but props live in a box the test can
+ *  swap — a quality change is a prop change, and the hook must see it. */
+function renderSaveHookMutable(props0: Props) {
+  const box = { current: props0 };
+  const result = { current: undefined as unknown as LookVideoSaveResult };
+  function TestComponent() {
+    result.current = useLookVideoSave(box.current);
+    return null;
+  }
+  let testRenderer: TestRenderer.ReactTestRenderer;
+  act(() => {
+    testRenderer = TestRenderer.create(React.createElement(TestComponent));
+  });
+  return {
+    result,
+    update: (next: Props) =>
+      act(() => { box.current = next; testRenderer.update(React.createElement(TestComponent)); }),
+  };
+}
+
+describe('export quality', () => {
+  const file = { uri: 'file:///out.mp4', width: 1920, height: 1080, sizeBytes: 4096 };
+  const preparedOk = { ok: true as const, prepared: { jobId: 'job', request: {} } };
+
+  function qualityProps(overrides: Partial<Props> = {}): Props {
+    return {
+      document, page,
+      haptic: { light: vi.fn(), medium: vi.fn() },
+      show: vi.fn() as unknown as Props['show'],
+      onSettled: vi.fn(),
+      ...overrides,
+    };
+  }
+
+  beforeEach(() => {
+    describeSupportMock.mockReturnValue({ supported: true });
+    prepareSaveMock.mockResolvedValue(preparedOk);
+    startPreparedMock.mockReturnValue({
+      promise: Promise.resolve(file), cancel: vi.fn(), jobId: 'job',
+    });
+    startSaveMock.mockReturnValue({
+      promise: Promise.resolve(file), cancel: vi.fn(), jobId: 'job',
+    });
+  });
+
+  it('prepares the warm-up at the chosen tier', async () => {
+    const { view } = setup({ quality: 'hd' });
+    await act(async () => {
+      view.result.current.warmUp();
+      await nextTick();
+    });
+    expect(prepareSaveMock).toHaveBeenCalledWith(
+      document, 'page_1',
+      expect.objectContaining({ quality: 'hd' }),
+    );
+  });
+
+  it('does not re-prepare while the same tier stays selected', async () => {
+    const { view } = setup({ quality: 'hd' });
+    await act(async () => {
+      view.result.current.warmUp();
+      view.result.current.warmUp();
+      await nextTick();
+    });
+    expect(prepareSaveMock).toHaveBeenCalledTimes(1);
+  });
+
+  it('re-prepares when the tier changes under an open surface', async () => {
+    const props = qualityProps({ quality: 'feed' });
+    const { result, update } = renderSaveHookMutable(props);
+    await act(async () => {
+      result.current.warmUp();
+      await nextTick();
+    });
+    expect(prepareSaveMock).toHaveBeenCalledTimes(1);
+    expect(prepareSaveMock).toHaveBeenLastCalledWith(
+      document, 'page_1',
+      expect.objectContaining({ quality: 'feed' }),
+    );
+
+    update(qualityProps({ quality: 'hd' }));
+    await act(async () => {
+      result.current.warmUp();
+      await nextTick();
+    });
+    expect(prepareSaveMock).toHaveBeenCalledTimes(2);
+    expect(prepareSaveMock).toHaveBeenLastCalledWith(
+      document, 'page_1',
+      expect.objectContaining({ quality: 'hd' }),
+    );
+  });
+
+  it('commits a warmed prepare when the tier still matches', async () => {
+    const { view } = setup({ quality: 'hd' });
+    await act(async () => {
+      view.result.current.warmUp();
+      await nextTick();
+      await nextTick();
+    });
+    await act(async () => {
+      await view.result.current.start();
+    });
+    expect(startPreparedMock).toHaveBeenCalledTimes(1);
+    expect(startSaveMock).not.toHaveBeenCalled();
+    expect(saveToLibraryMock).toHaveBeenCalledWith('file:///out.mp4');
+  });
+
+  it('never spends a feed-tier warm-up on an hd save', async () => {
+    const props = qualityProps({ quality: 'feed' });
+    const { result, update } = renderSaveHookMutable(props);
+    await act(async () => {
+      result.current.warmUp();
+      await nextTick();
+      await nextTick();
+    });
+    expect(prepareSaveMock).toHaveBeenCalledTimes(1);
+
+    update(qualityProps({ quality: 'hd' }));
+    await act(async () => {
+      await result.current.start();
+    });
+    // The stale 'feed' prepare is not consumed: the save composes its own
+    // prepare+start at 'hd' rather than silently encoding the old tier.
+    expect(startPreparedMock).not.toHaveBeenCalled();
+    expect(startSaveMock).toHaveBeenCalledWith(
+      document, 'page_1',
+      expect.objectContaining({ quality: 'hd' }),
+    );
   });
 });

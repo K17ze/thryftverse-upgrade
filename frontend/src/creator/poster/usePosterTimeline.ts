@@ -51,20 +51,26 @@ import type { CreatorDocument, CreatorLayer } from '../core/projectStore/composi
 import type { useHaptic } from '../../hooks/useHaptic';
 import type { ToastType } from '../../context/ToastContext';
 import type { PlaybackClock, PlaybackState, ProjectedTimeline } from '../core/playback';
-import type { AssetPickerMode } from '../surfaces/CreatorAssetPicker';
+import type { AssetPickerMode } from '../shared/assetPickerModes';
 import type {
+  PosterBeatMarkers,
   PosterClip,
   OverlayLayer,
   TimelineState,
   TimelineOperation,
 } from './timeline';
 import { isTimelineGestureActive } from './timeline';
-import type { SpeedCurve } from './speedcurves/SpeedCurveTypes';
+import type { SpeedCurve } from '../core/projectStore/composition';
 import type { ActiveSheet } from './useActiveSheet';
 import { projectTimeline } from '../core/playback';
-import { pageStartMsById, pageSpanMs } from './timeline/TimelineDocOps';
+import { useAppTranslation } from '../../i18n/useAppTranslation';
+import { pageStartMsById, pageSpanMs } from '../core/projectStore/composition/timelineDocOps';
 import { useClipOps } from './useClipOps';
 import { useTrackOps } from './useTrackOps';
+import { planBeatAutoCuts } from './timeline/beatAutoCut';
+import { useBeatGrid } from '../core/audio';
+import { derivePosterAudioUri } from './composer/posterDerived';
+import { resolvePlayheadPageSync } from './playheadPageSync';
 
 // ── Types ────────────────────────────────────────────────────────────
 
@@ -145,6 +151,8 @@ export interface UsePosterTimelineInput {
   setEditingLayer: (layer: CreatorLayer | null) => void;
   /** Setter for the asset picker mode (for the replace operation). */
   setPickerMode: (mode: AssetPickerMode | null) => void;
+  /** Active inline text edit blocks timeline navigation. */
+  editingTextLayerId?: string | null;
 }
 
 export interface UsePosterTimelineResult {
@@ -184,6 +192,27 @@ export interface UsePosterTimelineResult {
   handleTimelineTransitionTap: (boundaryIndex: number) => void;
   /** Toggles `locked` on the media layer owning a clip (any page). */
   toggleClipLock: (clipId: string) => void;
+  /**
+   * Beat-synced auto cut (G4 residual): splits every eligible clip at the
+   * analyzed beat grid as ONE history entry. No-op + info toast when the
+   * plan is empty.
+   */
+  handleAutoCutBeats: () => void;
+  /**
+   * Number of splits `handleAutoCutBeats` would apply right now — the
+   * dock shows its affordance only when this is > 0. Derived from the
+   * same planner the handler runs, so visibility and outcome agree.
+   */
+  autoCutBeatCount: number;
+  /**
+   * Beat markers for the document's derived audio source (GAP-EDT-07), or
+   * null when there is no analyzable source or the analysis declined
+   * (§11 — a declined analysis renders nothing). Derived edit-time data:
+   * derived from the same audio the waveform lane draws, never stored in
+   * the document. Consumers must honour the `sourceUri` binding when
+   * applying it to a clip.
+   */
+  beatMarkers: PosterBeatMarkers | null;
 }
 
 // ── Hook ─────────────────────────────────────────────────────────────
@@ -207,7 +236,9 @@ export function usePosterTimeline({
   openSheet,
   setEditingLayer,
   setPickerMode,
+  editingTextLayerId = null,
 }: UsePosterTimelineInput): UsePosterTimelineResult {
+  const { t } = useAppTranslation('creator');
   // ── Timeline clips + page-index mapping ────────────────────────────
   // The editor timeline is derived from the canonical TimelineProjector —
   // the same projection the playback clock consumes — so clip order,
@@ -280,8 +311,9 @@ export function usePosterTimeline({
   const lastSyncTRef = useRef(playbackState.currentTimeMs);
   useEffect(() => {
     const t = playbackState.currentTimeMs;
-    if (t === lastSyncTRef.current) return;
-    lastSyncTRef.current = t;
+    const syncDecision = resolvePlayheadPageSync(t, lastSyncTRef.current, editingTextLayerId);
+    if (!syncDecision.shouldSync) return;
+    lastSyncTRef.current = syncDecision.nextSyncedTimeMs;
     const clip = projectedTimeline.clips.find(
       (c) => t >= c.timelineStartMs && t < c.timelineStartMs + c.durationMs,
     );
@@ -290,7 +322,7 @@ export function usePosterTimeline({
     if (pageIndex >= 0 && pageIndex !== activePageIndex) {
       setActivePageIndex(pageIndex);
     }
-  }, [playbackState.currentTimeMs, projectedTimeline, document.pages, activePageIndex, setActivePageIndex]);
+  }, [playbackState.currentTimeMs, projectedTimeline, document.pages, activePageIndex, setActivePageIndex, editingTextLayerId]);
 
   // ── Transition preset IDs for each clip boundary ───────────────────
   // Length = clips.length - 1. Index i is the transition between clip[i]
@@ -382,19 +414,19 @@ export function usePosterTimeline({
         let label = '';
         if (layer.type === 'text') {
           overlayType = 'text';
-          label = layer.payload.text ?? 'Text';
+          label = layer.payload.text ?? t('poster.timeline.kindText');
         } else if (layer.type === 'decorative') {
           overlayType = 'sticker';
-          label = 'Sticker';
+          label = t('poster.timeline.kindSticker');
         } else if (layer.type === 'product') {
           overlayType = 'product';
-          label = layer.payload.snapshotTitle ?? 'Listing';
+          label = layer.payload.snapshotTitle ?? t('poster.timeline.kindListing');
         } else if (layer.type === 'music') {
           overlayType = 'music';
-          label = layer.payload.trackName ?? 'Music';
+          label = layer.payload.trackName ?? t('poster.timeline.kindMusic');
         } else if (layer.type === 'draw') {
           overlayType = 'drawing';
-          label = 'Drawing';
+          label = t('poster.timeline.kindDrawing');
         }
         if (overlayType) {
           const stored = layer.timeRange;
@@ -429,7 +461,7 @@ export function usePosterTimeline({
       }
     }
     return overlays;
-  }, [document.pages, projectedTimeline, pageWindowsMs]);
+  }, [document.pages, projectedTimeline, pageWindowsMs, t]);
 
   // The strip's total duration IS the projected timeline duration — the
   // playhead, strip widths, and playback clock all share one length.
@@ -452,6 +484,34 @@ export function usePosterTimeline({
     [timelineClips, selectedClipId],
   );
 
+  // ── Beat markers (GAP-EDT-07) ──────────────────────────────────────
+  // The analyzed source is the document's derived audio (the same
+  // derivation the waveform lane uses — one helper, one answer): a music
+  // layer's preview when present, else the first video's own audio. The
+  // grid is derived edit-time analysis: it is passed to useClipOps for
+  // same-source trim snapping and returned for the lane's marker ticks,
+  // and nothing about it enters the document. A grid that declined
+  // (no-clear-tempo / silent / synthetic source) becomes null — the
+  // timeline behaves exactly as it did before this feature existed.
+  const analyzedAudioUri = useMemo(() => derivePosterAudioUri(document), [document]);
+  const { grid: beatGrid } = useBeatGrid(analyzedAudioUri);
+  const beatMarkers: PosterBeatMarkers | null = useMemo(() => {
+    if (
+      !analyzedAudioUri
+      || !beatGrid
+      || beatGrid.status !== 'ok'
+      || beatGrid.markersMs.length === 0
+      || !(beatGrid.durationMs > 0)
+    ) {
+      return null;
+    }
+    return {
+      sourceUri: analyzedAudioUri,
+      durationMs: beatGrid.durationMs,
+      markersMs: beatGrid.markersMs,
+    };
+  }, [analyzedAudioUri, beatGrid]);
+
   // ── Clip operation handlers (useClipOps) ───────────────────────────
   // Clip-mutating ops resolve the clip's owning page via clipPageIndices
   // and commit through updateLayerInPage + commitDocument. Duration-
@@ -467,6 +527,7 @@ export function usePosterTimeline({
     handleReplace,
     handleSpeedCurveChange,
     toggleClipLock,
+    handleAutoCutBeats,
   } = useClipOps({
     document,
     timelineClips,
@@ -482,7 +543,17 @@ export function usePosterTimeline({
     setEditingLayer,
     setPickerMode,
     selectedLayer,
+    beatMarkers,
+    editingTextLayerId,
   });
+
+  // Auto-cut availability — same planner the handler runs, memoized on
+  // the two inputs that can change the plan. Marker arrays are capped
+  // (BEAT_MAX_MARKERS) and pages ≤ 10, so this stays cheap per render.
+  const autoCutBeatCount = useMemo(
+    () => planBeatAutoCuts(document, beatMarkers).cuts.length,
+    [document, beatMarkers],
+  );
 
   // ── Track-level handlers (useTrackOps) ─────────────────────────────
   // Overlay moves, clip reorder, and transition-icon tap navigation —
@@ -503,6 +574,7 @@ export function usePosterTimeline({
     selectLayer,
     setActivePageIndex,
     openSheet,
+    editingTextLayerId,
   });
 
   // ── Timeline operation handler ─────────────────────────────────────
@@ -525,7 +597,7 @@ export function usePosterTimeline({
           id != null && document.pages.some((p) => p.layers.some((l) => l.id === id && l.locked)));
         if (targetLocked) {
           haptic.error();
-          show('Clip is locked', 'info');
+          show(t('poster.timeline.clipLocked'), 'info');
           return;
         }
       }
@@ -581,7 +653,7 @@ export function usePosterTimeline({
       }
     },
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [timelineClips, document, haptic, show, playbackClock, handleTrim, handleSlip, handleSpeed, handleVolume, handleSplit, handleDuplicate, handleDelete, handleReplace, handleMoveOverlay, handleReorder],
+    [timelineClips, document, haptic, show, playbackClock, handleTrim, handleSlip, handleSpeed, handleVolume, handleSplit, handleDuplicate, handleDelete, handleReplace, handleMoveOverlay, handleReorder, t],
   );
 
   return {
@@ -598,5 +670,8 @@ export function usePosterTimeline({
     handleSpeedCurveChange,
     handleTimelineTransitionTap,
     toggleClipLock,
+    handleAutoCutBeats,
+    autoCutBeatCount,
+    beatMarkers,
   };
 }

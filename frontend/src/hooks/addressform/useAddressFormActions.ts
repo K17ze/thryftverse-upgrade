@@ -3,6 +3,7 @@ import { Keyboard, TextInput } from 'react-native';
 import { useToast } from '../../context/ToastContext';
 import { useStore } from '../../store/useStore';
 import { useHaptic } from '../useHaptic';
+import { useAppTranslation } from '../../i18n/useAppTranslation';
 import {
   createUserAddress,
   deleteUserAddress,
@@ -59,12 +60,13 @@ export function useAddressFormActions({
   const currentUser = useStore((state) => state.currentUser);
   const { show } = useToast();
   const haptic = useHaptic();
+  const { t } = useAppTranslation('addresses');
   const [isSaving, setIsSaving] = useState(false);
   const [saveError, setSaveError] = useState<string | null>(null);
 
   const handleSave = useCallback(async () => {
     Keyboard.dismiss();
-    const allErrors = validateAddressForm(form);
+    const allErrors = validateAddressForm(form, t);
     setErrors(allErrors);
 
     if (Object.keys(allErrors).length > 0) {
@@ -77,7 +79,7 @@ export function useAddressFormActions({
     const normalised = normaliseAddressForm(form);
     const userId = currentUser?.id;
     if (!userId) {
-      setSaveError('You must be signed in to save an address.');
+      setSaveError(t('form.errors.signedOut'));
       return;
     }
 
@@ -122,9 +124,9 @@ export function useAddressFormActions({
 
         haptic.medium();
         if (oldDeleteFailed) {
-          show('New address saved. The previous address could not be removed.', 'info');
+          show(t('form.toasts.partialUpdate'), 'info');
         } else {
-          show('Delivery address updated', 'success');
+          show(t('form.toasts.updated'), 'success');
         }
       } else {
         // Add: create new backend address
@@ -143,7 +145,7 @@ export function useAddressFormActions({
           isDefault: created.isDefault });
 
         haptic.medium();
-        show('Delivery address added', 'success');
+        show(t('form.toasts.added'), 'success');
       }
 
       setIsSaving(false);
@@ -151,24 +153,24 @@ export function useAddressFormActions({
       goBack();
     } catch {
       setIsSaving(false);
-      setSaveError('Address could not be saved. Check your connection and try again.');
+      setSaveError(t('form.errors.saveFailed'));
       haptic.light();
     }
-  }, [form, savedAddress, isEditing, saveAddress, show, haptic, goBack, currentUser?.id, setErrors, fieldRefs, allowNavigationRef]);
+  }, [form, savedAddress, isEditing, saveAddress, show, haptic, goBack, currentUser?.id, setErrors, fieldRefs, allowNavigationRef, t]);
 
   const handleRemove = useCallback(() => {
     setConfirmSheet({
       visible: true,
-      title: 'Remove delivery address?',
-      message: 'You\'ll need to add an address again before using it at checkout.',
-      confirmLabel: 'Remove',
-      cancelLabel: 'Cancel',
+      title: t('form.removeSheet.title'),
+      message: t('form.removeSheet.message'),
+      confirmLabel: t('form.removeSheet.confirm'),
+      cancelLabel: t('common:buttons.cancel'),
       variant: 'danger',
       onConfirm: async () => {
         const userId = currentUser?.id;
         if (!userId) {
           clearSavedAddress();
-          show('Delivery address removed', 'success');
+          show(t('form.toasts.removed'), 'success');
           allowNavigationRef.current = true;
           goBack();
           return;
@@ -178,7 +180,7 @@ export function useAddressFormActions({
           try {
             await deleteUserAddress(userId, savedAddress.id);
           } catch {
-            setSaveError('Address could not be removed. Check your connection and try again.');
+            setSaveError(t('form.errors.removeFailed'));
             haptic.light();
             return;
           }
@@ -186,11 +188,11 @@ export function useAddressFormActions({
 
         haptic.medium();
         clearSavedAddress();
-        show('Delivery address removed', 'success');
+        show(t('form.toasts.removed'), 'success');
         allowNavigationRef.current = true;
         goBack();
       } });
-  }, [clearSavedAddress, show, haptic, goBack, currentUser?.id, savedAddress?.id, setConfirmSheet, allowNavigationRef]);
+  }, [clearSavedAddress, show, haptic, goBack, currentUser?.id, savedAddress?.id, setConfirmSheet, allowNavigationRef, t]);
 
   return { isSaving, saveError, handleSave, handleRemove };
 }

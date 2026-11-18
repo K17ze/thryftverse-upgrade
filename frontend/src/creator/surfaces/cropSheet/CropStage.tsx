@@ -6,17 +6,18 @@
  * Gesture worklets are untouched — the composed gesture arrives as a prop.
  */
 import React from 'react';
-import { Space, Radius } from '../../../theme/designTokens';
+import {
+  Space,
+  Radius } from '../../../theme/designTokens';
 import { TypographyV2 } from '../../../theme/typography.v2';
 import {
   View,
   Text,
   StyleSheet,
-  Pressable } from 'react-native';
+} from 'react-native';
 import { Image } from 'expo-image';
 import { useAppTheme } from '../../../theme/ThemeContext';
 import { useAppTranslation } from '../../../i18n/useAppTranslation';
-import { PressScale } from '../../shared/CreatorAnimations';
 import Reanimated, {
   useAnimatedStyle,
   interpolate,
@@ -26,6 +27,7 @@ import { GestureDetector, type ComposedGesture, type GestureType } from 'react-n
 import { SAFE_ZONES, type CropDestination } from './cropSheetShared';
 import { cropSheetStyles as styles } from './cropSheetStyles';
 import { TransformChrome } from '../../shared/transformChrome';
+import { AnimatedPressable } from '../../../components/AnimatedPressable';
 
 interface CropStageProps {
   imageUri: string;
@@ -185,17 +187,17 @@ export function CropStage({
             <Text style={{ color: colors.textSecondary, fontSize: TypographyV2.bodyStrong.size, lineHeight: TypographyV2.bodyStrong.lineHeight, textAlign: 'center' }}>
               {t('crop.loadError')}
             </Text>
-            <PressScale
+            <AnimatedPressable
               onPress={onRetry}
               style={{ paddingHorizontal: Space.lg, paddingVertical: Space.smMd, borderRadius: Radius.md, backgroundColor: colors.surface }}
               accessibilityLabel={t('crop.retry')}
-              accessibilityHint="Retries the crop"
+              accessibilityHint={t('crop.retryHint')}
               accessibilityRole="button"
             >
               <Text style={{ color: colors.textPrimary, fontSize: TypographyV2.bodyStrong.size, lineHeight: TypographyV2.bodyStrong.lineHeight, fontWeight: '600' }}>
                 {t('crop.retry')}
               </Text>
-            </PressScale>
+            </AnimatedPressable>
           </View>
         ) : (
         <>
@@ -284,11 +286,11 @@ export function CropStage({
 
         {/* Focal layer: tap-to-set + draggable reticle, in source space */}
         <Reanimated.View style={[StyleSheet.absoluteFill, imageStyle]} pointerEvents="box-none">
-          <Pressable
+          <AnimatedPressable
             style={StyleSheet.absoluteFill}
             onPress={onFocalTap}
             accessibilityLabel={t('crop.focalPoint')}
-            accessibilityHint="Tap to set the focal point for this image"
+            accessibilityHint={t('crop.focalHint')}
             accessibilityRole="button"
           >
             <Reanimated.View
@@ -311,7 +313,7 @@ export function CropStage({
                 reticleChromeStyle ]}
               pointerEvents="none"
             />
-          </Pressable>
+          </AnimatedPressable>
         </Reanimated.View>
         </>
         )}

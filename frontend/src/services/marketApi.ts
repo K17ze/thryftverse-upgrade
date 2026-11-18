@@ -1,7 +1,6 @@
 import { ApiRequestError, fetchJson, fetchWithAuth, parseApiError } from '../lib/apiClient';
 import { ENABLE_RUNTIME_MOCKS } from '../constants/runtimeFlags';
 import { warnIfMockSuppressed } from '../utils/mockGate';
-import type { ListingMediaDerivative } from '../contracts/listingMedia';
 import {
   parseCoOwnAssetDetailResponse,
   parseCoOwnAssetPageResponse,
@@ -11,197 +10,245 @@ import {
   parseCoOwnSyndicatePageResponse,
   parseCoOwnSyndicateResponse,
 } from '../../../packages/contracts/coown.js';
-import type { CoOwnPolicyContract } from '../../../packages/contracts/coown.js';
+import type {
+  CoOwnPolicyContract,
+  CoOwnSyndicateExecutionContract,
+  CoOwnSyndicateMemberContract,
+  CoOwnSyndicateReadContract,
+  CoOwnSyndicateStatusContract,
+  CreateCoOwnSyndicateInput,
+} from '../../../packages/contracts/coown.js';
 import {assertCoOwnWindowCoverage,parseCoOwnWindowMetricsPage} from '../../../packages/contracts/coownWindow.js';
 import type {CoOwnWindowInterval,CoOwnWindowMetricsPage} from '../../../packages/contracts/coownWindow.js';
+import type {
+  AuctionAmlAlertContract,
+  AuctionAntiSnipingContract,
+  AuctionAwaitingPaymentAuctionContract,
+  AuctionAwaitingPaymentEchoContract,
+  AuctionBidActivityContract,
+  AuctionBidLookupAcknowledgedContract,
+  AuctionBidPageContract,
+  AuctionBidPlacedResponseContract,
+  AuctionBidRetractionReasonContract,
+  AuctionBuyNowRequestContract,
+  AuctionBuyNowResponseContract,
+  AuctionCancelPreBidContract,
+  AuctionCancelResponseContract,
+  AuctionCardContract,
+  AuctionCategoryWorldContract,
+  AuctionCreateResponseContract,
+  AuctionFacetsContract,
+  AuctionHomeAttentionReasonContract,
+  AuctionHomeContract,
+  AuctionLifecycleContract,
+  AuctionListItemContract,
+  AuctionListPageContract,
+  AuctionMediaItemContract,
+  AuctionMyBidContract,
+  AuctionMyBidsPageContract,
+  AuctionPaymentRequestContract,
+  AuctionPaymentResponseContract,
+  AuctionPaymentStatusContract,
+  AuctionPreBidContract,
+  AuctionPreBidPlacedResponseContract,
+  AuctionPreBidStateContract,
+  AuctionReserveStatusContract,
+  AuctionRetractBidEchoContract,
+  AuctionRetractBidResponseContract,
+  AuctionSecondChanceDeclineContract,
+  AuctionSellerContract,
+  AuctionStoredStatusContract,
+  AuctionTerminalReasonContract,
+  AuctionViewerPreBidContract,
+  AuctionViewerStateContract,
+  AuctionWatchlistPageContract,
+  AuctionWatchResponseContract,
+  CreateAuctionRequestContract,
+  PlaceAuctionBidRequestContract,
+  PlaceAuctionPreBidRequestContract,
+} from '../../../packages/contracts/auctions.js';
 
-export type AuctionLifecycle =
-  | 'upcoming'
-  | 'live'
-  | 'ended'
-  | 'reserve_not_met'
-  | 'awaiting_payment'
-  | 'payment_expired'
-  | 'second_chance_offered'
-  | 'settled'
-  | 'cancelled';
-export type AuctionStatus = AuctionLifecycle;
-export type AuctionTerminalReason =
-  | 'cancelled'
-  | 'settled'
-  | 'buy_now'
-  | 'scheduled_end'
-  | 'reserve_not_met'
-  | 'payment_expired'
-  | 'second_chance'
-  | 'seller_accepted_below_reserve'
-  | 'seller_cancelled'
-  | null;
-export type AuctionViewerState = 'not_participating' | 'watching' | 'leading' | 'outbid' | 'won' | 'lost' | 'seller';
+// ── Auction wire vocabulary ────────────────────────────────────────────
+// The canonical unions/enums live in packages/contracts/auctions.d.ts —
+// this service aliases them under the export names mobile consumers
+// already import (packages/contracts/README.md: clients alias, extend,
+// narrow, or derive; wire shapes are declared once).
+
+/** Resolved nine-state lifecycle the serializers emit. */
+export type AuctionLifecycle = AuctionLifecycleContract;
+/** Raw auctions.status column — deliberately NOT the lifecycle: the
+ *  post-end vocabulary ('awaiting_payment', 'reserve_not_met', …) lives
+ *  here while `lifecycle` collapses it for display. Replaces the legacy
+ *  `= AuctionLifecycle` alias, which conflated the two (no consumer
+ *  imported this name). */
+export type AuctionStatus = AuctionStoredStatusContract;
+/** Server-declared terminal reason — canonical vocabulary plus null. */
+export type AuctionTerminalReason = AuctionTerminalReasonContract;
+/** Per-viewer standing on the run. */
+export type AuctionViewerState = AuctionViewerStateContract;
 export type AuctionSortMode = 'endingSoon' | 'newest' | 'mostBids' | 'priceLow' | 'priceHigh';
 
-export interface AuctionSeller {
-  id: string;
-  username: string;
-  displayName: string | null;
-  avatarUrl: string | null;
-}
+/** Public seller card nested on every auction row. */
+export type AuctionSeller = AuctionSellerContract;
 
-export interface MarketAuction {
-  id: string;
-  listingId: string;
-  seller: AuctionSeller;
-  title: string;
-  imageUrl: string | null;
-  brand: string | null;
-  category: string | null;
-  conditionLabel: string | null;
-  startsAt: string;
-  endsAt: string;
-  startingBidGbp: number;
-  currentBidGbp: number;
-  minimumNextBidGbp: number;
-  buyNowPriceGbp: number | null;
-  reservePriceGbp: number | null;
-  bidCount: number;
-  /** Pending absentee commitments on a scheduled lot — the public
-   *  count only; amounts are private until the go-live fold. */
+/**
+ * The auction row the client holds — a union of the wire projections
+ * (GET /auctions list rows, /auctions/home rails, /auctions/watchlist
+ * rows, the detail read and mutation echoes all flow through this type).
+ * Every projection emits the card fields, so those stay required via
+ * AuctionCardContract; everything a given surface may or may not select
+ * stays optional and is documented by its emitting surface. The
+ * per-endpoint contracts in packages/contracts/auctions.d.ts are the
+ * authoritative shapes — this is the tolerant client-side union, not a
+ * claim that every row carries every field.
+ */
+export interface MarketAuction extends AuctionCardContract {
+  // ── List/home/watchlist layer ──
+  /** Reserve posture trio — GET /auctions list rows only (the home
+   *  projection does not select it; watchlist rows omit it too). */
+  reserveStatus?: AuctionReserveStatusContract;
+  reserveMet?: boolean;
+  /** Pending absentee commitments — list/home rows; never on watchlist. */
   preBidCount?: number;
-  /** Total watchers — emitted by the detail read today; home/list rows
-   *  gain it via the G-15 merge patch (optional until then). */
+  /** Total watchers — list/home rows (and the detail read). */
   watcherCount?: number;
-  lifecycle: AuctionLifecycle;
-  terminalReason: AuctionTerminalReason;
-  viewerState: AuctionViewerState;
-  isWatched: boolean;
-  winnerBidderId: string | null;
-  cancelledAt: string | null;
-  settledAt: string | null;
-  paidAt: string | null;
-  paymentDeadlineAt: string | null;
-  secondChanceOfferedTo: string | null;
-  cancelledBy: string | null;
-  cancelledReason: string | null;
-  antiSniping: {
-    enabled: boolean;
-    extensionSeconds: number;
-    maxExtensions: number;
-    windowSeconds: number;
-  } | null;
-  auctionSequence?: number;
-  createdAt: string;
-}
-
-export interface AuctionBidActivity {
-  id: number;
-  bidderId: string;
-  bidderUsername: string;
-  amountGbp: number;
-  createdAt: string;
-  /** Server-generated proxy defence/advance row — always emitted. */
-  isAuto: boolean;
-  isViewer: boolean;
-  /** Set once the bid is withdrawn (bidder retraction or seller cancel) —
-   *  the row stays in the ledger, marked. NULL while the bid is live. */
-  retractedAt?: string | null;
-  /** Wire retraction reason — private to the bidder and the seller;
-   *  other viewers only read the retracted mark. */
-  retractedReason?: string | null;
-}
-
-export interface AuctionDetail {
-  id: string;
-  listingId: string;
-  seller: AuctionSeller;
-  title: string;
-  imageUrl: string | null;
-  /** Canonical media array. Per spec 02_AUCTION §7: replaces single
-   * imageUrl dependence. imageUrl remains as a temporary compatibility
-   * field. */
+  /** Raw auctions.status — list/home rows; omitted on watchlist. */
+  status?: AuctionStoredStatusContract;
+  cancelledAt?: string | null;
+  settledAt?: string | null;
+  /** Watchlist rows only. */
+  watchedAt?: string;
+  // ── Detail-layer fields (GET /auctions/:id) ──
+  description?: string | null;
+  /** The listing's own price — distinct from the auction's bid prices. */
+  listingPriceGbp?: number | null;
+  /** Canonical media array — replaces single imageUrl dependence
+   *  (spec 02_AUCTION §7); imageUrl remains the compatibility field. */
   mediaItems?: AuctionMediaItem[];
-  brand: string | null;
-  category: string | null;
-  conditionLabel: string | null;
-  description: string | null;
-  listingPriceGbp: number | null;
-  startsAt: string;
-  endsAt: string;
-  startingBidGbp: number;
-  currentBidGbp: number;
-  minimumNextBidGbp: number;
-  buyNowPriceGbp: number | null;
-  reservePriceGbp: number | null;
-  bidCount: number;
-  /** True once ANY bid row ever existed on the run (retracted rows
-   * included) — buy-now is dead from then on and the route 409s
-   * BUY_NOW_WITHDRAWN. Strictly covers bidCount > 0: a full retraction
-   * can zero the count while the offer stays withdrawn. */
+  mediaFrozenAt?: string | null;
+  /** Seller-configured bid-step floor (auctions.min_increment_gbp). */
+  minIncrementGbp?: number;
+  /** True once ANY bid row ever existed (retracted included) — the
+   *  buy-now route 409s BUY_NOW_WITHDRAWN from then on. */
   buyNowWithdrawn?: boolean | null;
-  /** Pending absentee commitments on a scheduled lot — count only;
-   *  the wire never projects amounts to anyone but the bidder. */
-  preBidCount?: number;
   /** The caller's own pending pre-bid — detail read, bidder-only. */
-  viewerPreBid?: {
-    id: number;
-    amountGbp: number;
-    maxBidGbp: number | null;
-    createdAt: string;
-  } | null;
-  lifecycle: AuctionLifecycle;
-  terminalReason: AuctionTerminalReason;
-  viewerState: AuctionViewerState;
-  /** Viewer's armed proxy ceiling — COALESCE(max_bid_gbp, amount_gbp)
-   * of their top bid. Null when the auction is not live or the viewer
-   * has no bid. */
+  viewerPreBid?: AuctionViewerPreBidContract | null;
+  /** Server-computed max the viewer has bid — null for non-bidders. */
+  viewerHighestBid?: number | null;
+  /** The viewer's armed proxy ceiling — top row of a live run only. */
   viewerMaxBidGbp?: number | null;
-  isWatched: boolean;
-  /** Total watchers on this auction — emitted by the detail read. */
-  watcherCount?: number;
-  winnerBidderId: string | null;
-  settledAt: string | null;
-  cancelledAt: string | null;
-  paidAt: string | null;
+  /** Anti-sniping extensions applied so far this run. */
+  extensionCount?: number | null;
+  antiSniping?: AuctionDetailAntiSniping | null;
+  paidAt?: string | null;
+  paymentDeadlineAt?: string | null;
+  secondChanceOfferedTo?: string | null;
+  buyerProtection?: boolean;
+  // ── Mobile-reserved / not emitted by the wire today ──
+  cancelledBy?: string | null;
+  cancelledReason?: string | null;
+  /** Monotonic per-auction event sequence — wire emits number | null;
+   *  the client slot is number | undefined (null dropped at the read
+   *  boundary — documented divergence). */
+  auctionSequence?: number;
+}
+
+/**
+ * Bid-ledger row — the detail `bidActivity` window shape: the canonical
+ * AuctionBidActivityContract plus the viewer flag the detail read always
+ * emits (the standalone /bids page omits it and is typed by the
+ * contract directly — see listAuctionBids).
+ */
+export interface AuctionBidActivity extends AuctionBidActivityContract {
+  isViewer: boolean;
+}
+
+/**
+ * Detail anti-sniping policy — the wire's nullable seconds/counts
+ * (AuctionAntiSnipingContract) narrowed to numbers for the presentation
+ * grammar, which only reads them while the policy is enabled. The
+ * object itself stays nullable on AuctionDetail for older payloads.
+ */
+export interface AuctionDetailAntiSniping extends AuctionAntiSnipingContract {
+  windowSeconds: number;
+  extensionSeconds: number;
+  maxExtensions: number;
+}
+
+/**
+ * GET /auctions/:auctionId `auction` — the full detail projection. The
+ * list-item fields (reserve posture, counts, raw status, settlement
+ * timestamps) come from AuctionListItemContract; the detail-only fields
+ * are declared below. Divergences from AuctionDetailContract, all
+ * documented: mediaItems/fulfilment stay optional (mobile tolerance +
+ * the reserved §8 shape), antiSniping keeps its nullable object with
+ * narrowed policy numbers, auctionSequence keeps the number | undefined
+ * slot the presentation mapping expects, and cancelledBy/cancelledReason
+ * are mobile-reserved fields the wire does not emit.
+ */
+export interface AuctionDetail extends AuctionListItemContract {
+  /** Canonical media array — the wire always emits it (possibly
+   *  empty); mobile keeps it optional for older cached/mock payloads.
+   *  imageUrl remains the compatibility fallback (spec §7). */
+  mediaItems?: AuctionMediaItem[];
+  description: string | null;
+  /** The listing's own price — distinct from the auction's bid prices. */
+  listingPriceGbp: number | null;
+  mediaFrozenAt: string | null;
+  /** Seller-configured bid-step floor (auctions.min_increment_gbp). */
+  minIncrementGbp: number;
+  /** True once ANY bid row ever existed on the run (retracted rows
+   *  included) — buy-now is dead from then on and the route 409s
+   *  BUY_NOW_WITHDRAWN even when a retraction zeroes bidCount. */
+  buyNowWithdrawn: boolean;
+  /** The caller's own pending pre-bid — detail read, bidder-only. */
+  viewerPreBid: AuctionViewerPreBidContract | null;
+  /** Winner's payment deadline (ISO) while a win awaits payment. */
   paymentDeadlineAt: string | null;
+  /** Viewer id the second-chance offer is addressed to. */
   secondChanceOfferedTo: string | null;
-  cancelledBy: string | null;
-  cancelledReason: string | null;
-  antiSniping: {
-    enabled: boolean;
-    extensionSeconds: number;
-    maxExtensions: number;
-    windowSeconds: number;
-  } | null;
+  /** Payment-capture instant once the winner paid. */
+  paidAt: string | null;
+  /** Server-computed max the viewer has bid — null for non-bidders. */
+  viewerHighestBid: number | null;
+  /** The viewer's armed proxy ceiling — only while they hold the top
+   *  row of a live run (second-price semantics); null otherwise. */
+  viewerMaxBidGbp: number | null;
+  /** Monotonic per-auction event sequence — wire emits number | null;
+   *  the presentation slot is number | undefined (null dropped at the
+   *  read boundary — documented divergence). */
+  auctionSequence?: number;
   /** Total times the close has been extended by anti-sniping bids —
    *  the audit counter paired with antiSniping.maxExtensions. */
-  extensionCount?: number;
-  auctionSequence?: number;
-  createdAt: string;
-  /** Terminal fulfilment summary. Per spec 02_AUCTION §8: backend-backed
-   * result/fulfilment contract. Null when the auction is not terminal
-   * or fulfilment data is not yet available. */
+  extensionCount: number;
+  antiSniping: AuctionDetailAntiSniping | null;
+  /** Terminal fulfilment summary — the wire emits literal null until
+   *  the auction is terminal and fulfilment data exists; mobile
+   *  reserves the fuller spec-02_AUCTION §8 shape (never invented
+   *  client-side). */
   fulfilment?: AuctionFulfilmentSummary | null;
-  /** Whether buyer protection (escrow hold) is active for this auction.
-   *  Platform-wide feature — all auction transactions go through escrow. */
-  buyerProtection?: boolean;
+  /** Mobile-reserved — the wire does not emit these today. */
+  cancelledBy: string | null;
+  cancelledReason: string | null;
+  /** Platform-wide escrow/buyer-protection flag — true while the
+   *  configured hold window is non-zero. */
+  buyerProtection: boolean;
 }
 
-/** Canonical auction media record. Per spec 02_AUCTION §7. */
-export interface AuctionMediaItem {
-  id: string;
+/**
+ * Canonical auction media record — extends the wire contract
+ * (AuctionMediaItemContract) and narrows `type` to the mobile media-kind
+ * union. The redeclared fields pin the spec-02_AUCTION §7 surface the
+ * source-contract tests assert verbatim; every other field is inherited
+ * from the contract (all required — the serializer always emits them,
+ * null when unset).
+ */
+export interface AuctionMediaItem extends AuctionMediaItemContract {
   type: 'image' | 'video';
-  url: string;
-  width: number | null;
-  height: number | null;
   blurhash: string | null;
   focalX: number | null;
   focalY: number | null;
   posterUrl: string | null;
-  /** When the poster was verified by the seller/admin; null when unverified. */
-  posterVerifiedAt?: string | null;
-  /** 20px blurred-JPEG data URI placeholder from the media pipeline. */
-  lqip?: string | null;
-  /** Responsive rendition ladder from the media pipeline. */
-  derivatives?: ListingMediaDerivative[];
   order: number;
 }
 
@@ -237,31 +284,27 @@ export interface AuctionDetailResponse {
   serverNow: string;
 }
 
-export interface MyAuctionBid {
-  id: number;
-  auctionId: string;
-  amountGbp: number;
-  createdAt: string;
-  bidState: 'active' | 'leading' | 'outbid' | 'won' | 'lost';
-  auction: {
-    id: string;
-    title: string;
-    imageUrl: string | null;
-    currentBidGbp: number;
-    bidCount: number;
-    lifecycle: AuctionLifecycle;
-    terminalReason: AuctionTerminalReason;
-    winnerBidderId: string | null;
-    sellerId: string;
-    sellerUsername: string;
-    endsAt: string;
-  };
-}
+/** GET /users/me/auction-bids row — the caller's own bid plus the
+ *  nested auction card (a slimmer projection than the board row: no
+ *  seller block, no watch/participation fields, no startsAt). Direct
+ *  alias of the canonical contract. */
+export type MyAuctionBid = AuctionMyBidContract;
 
+/**
+ * A bid row the client may hold — the tolerant union across the bid
+ * mutation echoes (place-bid, buy-now, lookup-by-key) and ledger rows.
+ * The core identity fields are always present; the proxy/ledger fields
+ * are emitted only by the surfaces that carry them (documented per
+ * field). `bidderId` is absent on the lookup-by-key replay — the stored
+ * response predates the bidder echo — so it stays optional here.
+ */
 export interface MarketAuctionBid {
   id: number;
   auctionId: string;
-  bidderId: string;
+  /** Present on committed-bid echoes; absent on the lookup replay. */
+  bidderId?: string;
+  /** Masked handle — ledger rows only; mutation echoes omit it. */
+  bidderUsername?: string;
   amountGbp: number;
   createdAt: string;
   /** Proxy-armed marker — emitted by POST /auctions/:id/bids and
@@ -270,38 +313,24 @@ export interface MarketAuctionBid {
   /** Armed proxy ceiling; null on plain bids. Emitted alongside
    * isProxy. */
   maxBidGbp?: number | null;
-  /** Server-generated proxy defence/advance flag — emitted on
-   * GET /auctions/:id/bids rows only. */
+  /** Server-generated proxy defence/advance flag — ledger rows only. */
   isAuto?: boolean;
+  /** Viewer flag — the detail bid-activity window only. */
+  isViewer?: boolean;
   /** Set once the bid is withdrawn (bidder retraction or seller
    *  cancel) — the row stays in the ledger, marked. NULL while live. */
   retractedAt?: string | null;
   retractedReason?: string | null;
 }
 
+/** Normalized place-bid result — the committed ledger row plus the
+ *  post-resolution auction echo (proxy defence/advance can move
+ *  currentBidGbp beyond the submitted amountGbp) and the AML stub.
+ *  The wire envelope's ok/idempotent keys are not surfaced. */
 export interface MarketAuctionBidResult {
   bid: MarketAuctionBid;
-  auction: {
-    id: string;
-    currentBidGbp: number;
-    bidCount: number;
-    isBuyNow?: boolean;
-    /** Authoritative close AFTER this bid committed — already reflects
-     *  any anti-sniping extension this bid applied. */
-    endsAt?: string;
-    /** True only when THIS bid's transaction extended the close —
-     *  never set for rejected bids, capped extensions, or plain bids
-     *  that landed outside the trigger window. */
-    extended?: boolean;
-    /** Seconds added by this bid — null when no extension applied. */
-    extendedBySeconds?: number | null;
-    /** Total extensions the lot has accumulated after this bid. */
-    extensionCount?: number | null;
-  };
-  aml?: {
-    alertId: string;
-    status: string;
-  } | null;
+  auction: AuctionBidPlacedResponseContract['auction'];
+  aml: AuctionAmlAlertContract | null;
 }
 
 export type CoOwnSettlementMode = 'ONEZE';
@@ -639,46 +668,25 @@ export interface MarketHistoryPage {
   };
 }
 
-interface ListAuctionsResponse {
-  ok: true;
-  items: MarketAuction[];
-  nextCursor: string | null;
-  serverNow: string;
-}
+// Response envelopes alias the canonical contracts — the client-held
+// row types (MarketAuction & friends) are assignable from the contract
+// projections, so the fetch types stay truthful without redeclaring
+// wire shapes.
+type ListAuctionsResponse = AuctionListPageContract;
 
 type GetAuctionDetailResponse = AuctionDetailResponse;
 
-interface GetWatchlistResponse {
-  ok: true;
-  items: MarketAuction[];
-  nextCursor: string | null;
-}
+type GetWatchlistResponse = AuctionWatchlistPageContract;
 
-interface WatchToggleResponse {
-  ok: true;
-  isWatched: boolean;
-}
+type WatchToggleResponse = AuctionWatchResponseContract;
 
-interface GetMyAuctionBidsResponse {
-  ok: true;
-  items: MyAuctionBid[];
-  nextCursor: string | null;
-}
+type GetMyAuctionBidsResponse = AuctionMyBidsPageContract;
 
-interface PlaceAuctionBidResponse {
-  ok: true;
-  bid: MarketAuctionBid;
-  auction: MarketAuctionBidResult['auction'];
-  aml?: {
-    alertId: string;
-    status: string;
-  } | null;
-}
+type PlaceAuctionBidResponse = AuctionBidPlacedResponseContract;
 
-interface ListAuctionBidsResponse {
-  ok: true;
-  items: MarketAuctionBid[];
-}
+// The standalone ledger page emits AuctionBidActivityContract rows
+// (no isViewer — that flag is detail-window-only).
+type ListAuctionBidsResponse = AuctionBidPageContract;
 
 interface PlaceCoOwnOrderResponse {
   ok: true;
@@ -736,36 +744,28 @@ export interface ListAuctionsOptions {
 
 // ── Auction House home aggregate ──
 
-export type AttentionReason =
-  | 'won_action'
-  | 'outbid'
-  | 'leading_ending'
-  | 'leading'
-  | 'watching_ending'
-  | null;
+/** GET /auctions/home attention.reason — why the server picked the
+ *  attention item; null when the pick is a market highlight. */
+export type AttentionReason = AuctionHomeAttentionReasonContract | null;
 
-export interface AuctionHomeActivity {
-  activeCount: number;
-  needsAttentionCount: number;
-  leadingCount: number;
-  outbidCount: number;
-  watchingCount: number;
-  unresolvedWonCount: number;
-}
+/** Home activity counters — direct projection of the contract's
+ *  activity block. */
+export type AuctionHomeActivity = AuctionHomeContract['activity'];
 
-export interface CategoryWorld {
-  categoryKey: string;
-  displayName: string;
-  representativeImageUrl: string | null;
-  availableCount?: number;
-}
+/** Category rail tile — direct alias of the contract entry. */
+export type CategoryWorld = AuctionCategoryWorldContract;
 
-export interface SellerSummary {
-  liveCount: number;
-  scheduledCount: number;
-  completedCount: number;
-}
+/** Seller rail summary — present only when the viewer has seller
+ *  auctions; the contract omits the key entirely otherwise. */
+export type SellerSummary = NonNullable<AuctionHomeContract['sellerSummary']>;
 
+/**
+ * Mobile view of GET /auctions/home — mirrors AuctionHomeContract with
+ * the client-held row type: every rail emits AuctionHomeItemContract on
+ * the wire, which is assignable to MarketAuction (the tolerant union
+ * above). Kept as a local interface because the row type is widened to
+ * MarketAuction rather than the per-surface contract.
+ */
 export interface AuctionHomeResponse {
   ok: true;
   serverNow: string;
@@ -788,11 +788,10 @@ export interface AuctionHomeResponse {
 
 export type AuctionScope = 'live' | 'upcoming' | 'results' | 'watching';
 
-export interface AuctionFacets {
-  categories: { id: string; label: string; count: number }[];
-  price: { min: number; max: number };
-  statusCounts: Record<AuctionScope, number>;
-}
+/** Faceted-search counts — the contract's facets block verbatim
+ *  (statusCounts keys are the wire's live/upcoming/results/watching —
+ *  'results' is the ended scope's wire name). */
+export type AuctionFacets = AuctionFacetsContract['facets'];
 
 interface ListAuctionBidsOptions {
   limit?: number;
@@ -825,11 +824,10 @@ interface ListUserMarketHistoryOptions {
   cursorId?: string;
 }
 
-export interface PlaceAuctionBidInput {
-  amountGbp: number;
-  maxBidGbp?: number;
-  idempotencyKey?: string;
-}
+/** POST /auctions/:id/bids body — identical to the pre-bid request
+ *  (the routes share the schema). amountGbp required, maxBidGbp the
+ *  optional proxy ceiling, idempotencyKey optional on the wire. */
+export type PlaceAuctionBidInput = PlaceAuctionBidRequestContract;
 
 interface PlaceCoOwnOrderInput {
   userId: string;
@@ -873,30 +871,16 @@ function toQuery(params: Record<string, string | number | boolean | undefined>) 
   return encoded ? `?${encoded}` : '';
 }
 
-export interface CreateAuctionInput {
-  listingId: string;
-  startsAt: string;
-  endsAt: string;
-  startingBidGbp: number;
-  buyNowPriceGbp?: number;
-  reservePriceGbp?: number;
-  minIncrementGbp?: number;
-  antiSniping?: {
-    enabled: boolean;
-    extensionSeconds: number;
-    maxExtensions: number;
-    windowSeconds: number;
-  };
-  idempotencyKey?: string;
-}
+/** POST /auctions body — the create schema verbatim (anti-sniping
+ *  policy fields all optional; the route's defaults fill the rest). */
+export type CreateAuctionInput = CreateAuctionRequestContract;
 
-export interface CreateAuctionResponse {
-  ok: true;
-  auction: MarketAuction;
-  idempotent?: boolean;
-}
+/** POST /auctions echo — a reduced row, NOT the full market row;
+ *  clients navigate on id and let the detail read resolve the true
+ *  projection (idempotent is always emitted — false fresh, true replay). */
+export type CreateAuctionResponse = AuctionCreateResponseContract;
 
-export async function createAuction(input: CreateAuctionInput): Promise<MarketAuction> {
+export async function createAuction(input: CreateAuctionInput): Promise<CreateAuctionResponse['auction']> {
   const payload = await fetchJson<CreateAuctionResponse>('/auctions', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
@@ -937,11 +921,7 @@ export interface AuctionFacetsOptions {
   priceMax?: number;
 }
 
-interface AuctionFacetsResponse {
-  ok: true;
-  facets: AuctionFacets;
-  serverNow: string;
-}
+type AuctionFacetsResponse = AuctionFacetsContract;
 
 export async function getAuctionFacets(options: AuctionFacetsOptions = {}): Promise<AuctionFacets> {
   // Inline scope→status mapping to avoid circular dependency on auctionHomeLogic.
@@ -1289,23 +1269,14 @@ import type { LookupResult } from '../hooks/useUnknownOutcomeReconciliation';
  *  the close" while `endsAt`/`extensionCount` are the lot's current
  *  authoritative values. Absent on backends predating the echo. */
 export interface AuctionBidLookupValue extends MarketAuctionBid {
-  auction?: {
-    endsAt?: string | null;
-    extended?: boolean;
-    extensionCount?: number | null;
-  };
+  auction?: AuctionBidLookupAcknowledgedContract['auction'];
 }
 
 export async function lookupAuctionBidByIdempotencyKey(
   idempotencyKey: string,
 ): Promise<LookupResult<AuctionBidLookupValue>> {
   try {
-    const payload = await fetchJson<{
-      ok: true;
-      status: 'acknowledged';
-      bid: MarketAuctionBid;
-      auction?: AuctionBidLookupValue['auction'];
-    }>(
+    const payload = await fetchJson<AuctionBidLookupAcknowledgedContract>(
       `/users/me/auction-bids/lookup-by-key/${encodeURIComponent(idempotencyKey)}`,
     );
     return { status: 'acknowledged', value: { ...payload.bid, auction: payload.auction } };
@@ -1345,21 +1316,21 @@ export async function placeAuctionBid(
 // Same proxy ceilings, same tie-break (earliest wins equal ceilings),
 // same retraction machinery from the fold onward.
 
-export interface PlaceAuctionPreBidInput {
-  amountGbp: number;
-  /** Optional proxy ceiling — armed when the pre-bid folds at go-live. */
-  maxBidGbp?: number;
-  idempotencyKey?: string;
-}
+/** POST /auctions/:id/prebids body — same schema as the live-bid
+ *  request (amountGbp required, maxBidGbp the optional proxy ceiling,
+ *  idempotencyKey optional on the wire). */
+export type PlaceAuctionPreBidInput = PlaceAuctionPreBidRequestContract;
 
-export interface AuctionPreBid {
-  id: number;
-  auctionId: string;
-  amountGbp: number;
-  maxBidGbp: number | null;
-  createdAt: string;
-}
+/** The committed absentee-bid row — canonical contract (the POST echo
+ *  includes bidderId, unlike the state read's viewer projection). */
+export type AuctionPreBid = AuctionPreBidContract;
 
+/**
+ * Normalized place-pre-bid result — the mobile surface keeps the
+ * committed row, the public count and the in-place-upgrade flag. The
+ * wire echo also carries the schedule block and the AML stub
+ * (AuctionPreBidPlacedResponseContract); they are not surfaced here.
+ */
 export interface PlaceAuctionPreBidResult {
   ok: true;
   preBid: AuctionPreBid;
@@ -1371,11 +1342,15 @@ export interface PlaceAuctionPreBidResult {
   replaced: boolean;
 }
 
+/**
+ * Normalized GET /auctions/:id/prebids read — the public count plus the
+ * caller's own commitment projected to the bidder only (null for
+ * spectators, sellers and signed-out viewers). The wire envelope's
+ * serverNow is not surfaced.
+ */
 export interface AuctionPreBidState {
   preBidCount: number;
-  /** The caller's own pending row — null for spectators, sellers and
-   *  signed-out viewers. */
-  viewerPreBid: AuctionPreBid | null;
+  viewerPreBid: AuctionViewerPreBidContract | null;
 }
 
 /** Place or raise the caller's pre-bid. The route upserts in place under
@@ -1386,12 +1361,7 @@ export async function placeAuctionPreBid(
   auctionId: string,
   input: PlaceAuctionPreBidInput
 ): Promise<PlaceAuctionPreBidResult> {
-  const payload = await fetchJson<{
-    ok: boolean;
-    preBid: AuctionPreBid;
-    preBidCount?: number;
-    replaced?: boolean;
-  }>(
+  const payload = await fetchJson<AuctionPreBidPlacedResponseContract>(
     `/auctions/${encodeURIComponent(auctionId)}/prebids`,
     {
       method: 'POST',
@@ -1414,7 +1384,9 @@ export async function placeAuctionPreBid(
 export async function cancelAuctionPreBid(
   auctionId: string
 ): Promise<{ ok: true; preBidCount: number }> {
-  const payload = await fetchJson<{ ok: boolean; preBidCount?: number }>(
+  // The wire echo also carries preBidId (AuctionCancelPreBidContract);
+  // the mobile surface keeps only the remaining public count.
+  const payload = await fetchJson<AuctionCancelPreBidContract>(
     `/auctions/${encodeURIComponent(auctionId)}/prebids/mine`,
     { method: 'DELETE' }
   );
@@ -1427,40 +1399,28 @@ export async function cancelAuctionPreBid(
 export async function getAuctionPreBids(
   auctionId: string
 ): Promise<AuctionPreBidState> {
-  const payload = await fetchJson<{
-    ok: boolean;
-    preBidCount?: number;
-    viewerPreBid?: AuctionPreBid | null;
-  }>(`/auctions/${encodeURIComponent(auctionId)}/prebids`);
+  const payload = await fetchJson<AuctionPreBidStateContract>(
+    `/auctions/${encodeURIComponent(auctionId)}/prebids`
+  );
   return {
     preBidCount: payload.preBidCount ?? 0,
     viewerPreBid: payload.viewerPreBid ?? null,
   };
 }
 
-export interface BuyNowResult {
-  ok: true;
-  isBuyNow: true;
-  /** T08: Order ID created by Buy Now. The order flows into the standard
-   * fulfilment workflow (orders table with auction_id). */
-  orderId?: string;
+/**
+ * POST /auctions/:id/buy-now echo — provisions the order server-side
+ * and ends the auction with the caller as winner. Direct extension of
+ * the canonical response; `idempotent` is kept as a tolerated legacy
+ * key (the contract does not declare it on this route).
+ */
+export interface BuyNowResult extends AuctionBuyNowResponseContract {
   idempotent?: boolean;
-  bid: MarketAuctionBid;
-  auction: {
-    id: string;
-    currentBidGbp: number;
-    bidCount: number;
-    isBuyNow: true;
-    status: string;
-    winnerBidderId: string | null;
-  };
-  aml: { alertId: string; status: string } | null;
 }
 
-export interface BuyNowInput {
-  idempotencyKey: string;
-  expectedPriceGbp: number;
-}
+/** POST /auctions/:id/buy-now body — BOTH fields required: the key
+ *  dedupes the purchase and the expected price guards drift. */
+export type BuyNowInput = AuctionBuyNowRequestContract;
 
 export async function buyAuctionNow(
   auctionId: string,
@@ -1478,16 +1438,17 @@ export async function buyAuctionNow(
   return payload;
 }
 
-interface CancelAuctionResponse {
-  ok: true;
-  auction: MarketAuction;
-}
-
+/**
+ * POST /auctions/:id/cancel — the seller-cancellation echo is the slim
+ * {ok, auctionId, cancelledAt} contract, NOT a market row (the legacy
+ * declaration claimed a full MarketAuction the route never emitted —
+ * callers ignored the return, so the honest echo is returned now).
+ */
 export async function cancelAuction(
   auctionId: string,
   reason?: string
-): Promise<MarketAuction> {
-  const payload = await fetchJson<CancelAuctionResponse>(
+): Promise<AuctionCancelResponseContract> {
+  const payload = await fetchJson<AuctionCancelResponseContract>(
     `/auctions/${encodeURIComponent(auctionId)}/cancel`,
     {
       method: 'POST',
@@ -1495,20 +1456,17 @@ export async function cancelAuction(
       body: JSON.stringify({ reason }),
     }
   );
-  return payload.auction;
+  return payload;
 }
 
-interface PayAuctionInput {
-  idempotencyKey: string;
-  paymentMethodId?: number;
-}
+/** POST /auctions/:id/payment body — winner-pay; the key is REQUIRED
+ *  and namespaced auction-pay:<auctionId>:<key> server-side. */
+type PayAuctionInput = AuctionPaymentRequestContract;
 
-interface PayAuctionResponse {
-  ok: true;
-  paymentStatus: 'pending' | 'paid' | 'failed';
-  orderId?: string;
-  auction: MarketAuction;
-}
+/** Shared winner-pay envelope — POST /payment and GET
+ *  /payment-status (intent may be absent on the already-paid replay;
+ *  auction echoes the bound state). */
+type PayAuctionResponse = AuctionPaymentResponseContract;
 
 export async function payAuction(
   auctionId: string,
@@ -1524,20 +1482,23 @@ export async function payAuction(
   );
 }
 
-/** Normalised winner-pay outcome from the authoritative status read.
- *  'unpaid' is only ever reported by this poll — it proves no intent has been
- *  minted for the current winner. 'pending' is a real in-flight attempt and is
- *  never treated as success. */
+/**
+ * Normalised winner-pay outcome from the authoritative status read —
+ * a client view-model over AuctionPaymentResponseContract, not the raw
+ * wire shape. 'unpaid' is only ever reported by this poll — it proves
+ * no intent has been minted for the current winner. 'pending' is a
+ * real in-flight attempt and is never treated as success.
+ */
 export interface AuctionPaymentStatus {
-  paymentStatus: 'pending' | 'paid' | 'failed' | 'unpaid';
+  paymentStatus: AuctionPaymentStatusContract;
   /** The commerce order the capture settles — resolved on 'paid' replays and
    *  by this poll once the attempt has provisioned it. */
   orderId?: string;
   /** Server auction lifecycle verbatim ('awaiting_payment', 'settled'…). */
-  auctionStatus?: string;
+  auctionStatus?: AuctionStoredStatusContract;
   /** 'requires_reconciliation' when a capture exists but cannot settle — the
    *  auction is NOT paid even though money moved. */
-  settlementState?: string;
+  settlementState?: 'requires_reconciliation';
   settlementReason?: string;
 }
 
@@ -1554,14 +1515,7 @@ export interface AuctionPaymentStatus {
 export async function fetchAuctionPaymentStatus(
   auctionId: string
 ): Promise<AuctionPaymentStatus> {
-  const payload = await fetchJson<{
-    ok?: boolean;
-    paymentStatus?: 'pending' | 'paid' | 'failed' | 'unpaid';
-    orderId?: string;
-    auction?: { id?: string; status?: string; settledAt?: string | null; paidAt?: string | null };
-    settlementState?: string;
-    settlementReason?: string;
-  }>(
+  const payload = await fetchJson<AuctionPaymentResponseContract>(
     `/auctions/${encodeURIComponent(auctionId)}/payment-status`,
     undefined,
     // A payment poll must never be folded into a stale in-flight response.
@@ -1576,16 +1530,16 @@ export async function fetchAuctionPaymentStatus(
   };
 }
 
-interface AcceptSecondChanceResponse {
-  ok: true;
-  auction: MarketAuction;
-}
-
+/**
+ * POST /auctions/:id/second-chance/accept — returns the shared
+ * winner-binding echo {id, status:'awaiting_payment', paymentDeadlineAt}
+ * (AuctionAwaitingPaymentEchoContract), not a market row.
+ */
 export async function acceptSecondChance(
   auctionId: string,
   idempotencyKey: string
-): Promise<MarketAuction> {
-  const payload = await fetchJson<AcceptSecondChanceResponse>(
+): Promise<AuctionAwaitingPaymentAuctionContract> {
+  const payload = await fetchJson<AuctionAwaitingPaymentEchoContract>(
     `/auctions/${encodeURIComponent(auctionId)}/second-chance/accept`,
     {
       method: 'POST',
@@ -1596,30 +1550,30 @@ export async function acceptSecondChance(
   return payload.auction;
 }
 
-interface DeclineSecondChanceResponse {
-  ok: true;
-  auction: MarketAuction;
-}
-
+/**
+ * POST /auctions/:id/second-chance/decline — the echo reports where the
+ * offer chain advanced (relisted vs next recipient + deadline); it is
+ * NOT an auction object (the legacy declaration claimed one the route
+ * never emitted — callers ignored the return).
+ */
 export async function declineSecondChance(
   auctionId: string
-): Promise<MarketAuction> {
-  const payload = await fetchJson<DeclineSecondChanceResponse>(
+): Promise<AuctionSecondChanceDeclineContract> {
+  const payload = await fetchJson<AuctionSecondChanceDeclineContract>(
     `/auctions/${encodeURIComponent(auctionId)}/second-chance/decline`,
     { method: 'POST' }
   );
-  return payload.auction;
+  return payload;
 }
 
-interface AcceptHighestBidResponse {
-  ok: true;
-  auction: MarketAuction;
-}
-
+/**
+ * POST /auctions/:id/accept-highest-bid — the seller binds the standing
+ * winner; returns the shared awaiting_payment echo.
+ */
 export async function acceptHighestBid(
   auctionId: string
-): Promise<MarketAuction> {
-  const payload = await fetchJson<AcceptHighestBidResponse>(
+): Promise<AuctionAwaitingPaymentAuctionContract> {
+  const payload = await fetchJson<AuctionAwaitingPaymentEchoContract>(
     `/auctions/${encodeURIComponent(auctionId)}/accept-highest-bid`,
     { method: 'POST' }
   );
@@ -1633,16 +1587,12 @@ export async function acceptHighestBid(
 // 403 not the seller, 409 AUCTION_NOT_LIVE / NO_BIDS (use cancel) /
 // RESERVE_NOT_MET (eBay blocks early end below reserve too).
 
-export interface EndAuctionEarlyResponse {
-  ok: true;
-  auction: {
-    id: string;
-    status: string;
-    winnerBidderId?: string | null;
-    winningBidGbp?: number;
-    paymentDeadlineAt?: string;
-  };
-}
+/**
+ * POST /auctions/:id/end-early echo — the shared awaiting_payment
+ * winner-binding echo plus the hammer price (end-early is the only
+ * route that adds winnerBidderId/winningBidGbp).
+ */
+export type EndAuctionEarlyResponse = AuctionAwaitingPaymentEchoContract;
 
 export async function endAuctionEarly(
   auctionId: string
@@ -1657,7 +1607,7 @@ export async function endAuctionEarly(
 export async function listAuctionBids(
   auctionId: string,
   options: ListAuctionBidsOptions = {}
-): Promise<MarketAuctionBid[]> {
+): Promise<AuctionBidActivityContract[]> {
   const query = toQuery({
     limit: options.limit,
   });
@@ -1676,22 +1626,20 @@ export async function listAuctionBids(
 // 409 {code:'AUCTION_NOT_LIVE'}, 400 {code:'RETRACTION_WINDOW_CLOSED'|
 // 'REASON_REQUIRED'}.
 
-export type BidRetractionReason =
-  | 'wrong_amount'
-  | 'description_changed'
-  | 'seller_unreachable';
+/** Bidder-declared retraction reason — the wire enum verbatim
+ *  (BID_RETRACTION_REASONS). The seller bid-cancel route never accepts a
+ *  client reason (stored value is always 'seller_cancelled'). */
+export type BidRetractionReason = AuctionBidRetractionReasonContract;
 
 /** The post-retraction auction echo — the price/count after the
- *  bidder's rows came out, so callers can patch before the refetch. */
-export interface RetractAuctionBidEcho {
-  id: string;
-  currentBidGbp: number;
-  bidCount: number;
-  minimumNextBidGbp?: number | null;
-}
+ *  bidder's rows came out, so callers can patch before the refetch.
+ *  Canonical contract: minimumNextBidGbp is always emitted. */
+export type RetractAuctionBidEcho = AuctionRetractBidEchoContract;
 
 export interface RetractAuctionBidResult {
   ok: true;
+  /** Null only on backends predating the echo — the contract always
+   *  emits the post-retraction state. */
   auction: RetractAuctionBidEcho | null;
 }
 
@@ -1719,7 +1667,7 @@ export async function retractAuctionBid(
   reason: BidRetractionReason,
 ): Promise<RetractAuctionBidResult> {
   try {
-    const payload = await fetchJson<{ ok: boolean; auction?: RetractAuctionBidEcho }>(
+    const payload = await fetchJson<AuctionRetractBidResponseContract>(
       `/auctions/${encodeURIComponent(auctionId)}/bids/${encodeURIComponent(bidId)}/retract`,
       {
         method: 'POST',
@@ -1727,6 +1675,8 @@ export async function retractAuctionBid(
         body: JSON.stringify({ reason }),
       }
     );
+    // The contract always emits the echo; `?? null` stays as tolerance
+    // for backends predating it.
     return { ok: true, auction: payload.auction ?? null };
   } catch (err) {
     const parsed = parseApiError(err, 'Your bid could not be retracted');
@@ -3358,12 +3308,14 @@ export async function fetchCoOwnPriceHistory(
     limit?: number;
     from?: string;
     to?: string;
+    signal?: AbortSignal;
   } = {}
 ): Promise<{ interval: string; candles: PriceCandle[] }> {
   const query = toQuery({ interval: options.interval, limit: options.limit, from: options.from, to: options.to });
-  const payload = await fetchJson<{ ok: true; interval: string; candles: PriceCandle[] }>(
-    `/co-own/assets/${encodeURIComponent(assetId)}/price-history${query}`
-  );
+  const path = `/co-own/assets/${encodeURIComponent(assetId)}/price-history${query}`;
+  const payload = options.signal
+    ? await fetchJson<{ ok: true; interval: string; candles: PriceCandle[] }>(path, undefined, { signal: options.signal })
+    : await fetchJson<{ ok: true; interval: string; candles: PriceCandle[] }>(path);
   return { interval: payload.interval, candles: payload.candles };
 }
 
@@ -3458,62 +3410,20 @@ export async function updateDripEnrollment(assetId: string, enrolled: boolean): 
 // contract (web/src/lib/contracts/syndicate.ts). Pool math and
 // contribution validation live in components/coown/syndicate/syndicateDomain.ts.
 
-export type SyndicateStatus = 'open' | 'executed' | 'dissolved';
-
-export interface SyndicateMember {
-  id: string;
-  userId: string;
-  username: string;
-  displayName: string | null;
-  avatar: string | null;
-  role: 'organizer' | 'member';
-  /** Total committed to the pool — top-ups fold into this. */
-  contributionGbp: number;
-  joinedAt: string;
-}
-
+// Wire shapes come from packages/contracts/coown.d.ts (the serializeSyndicate
+// projection). members/executions/termsNote are always populated on the wire,
+// so they're narrowed optional→required here — same posture as the web
+// Syndicate contract (web/src/lib/contracts/syndicate.ts).
+export type SyndicateStatus = CoOwnSyndicateStatusContract;
+export type SyndicateMember = CoOwnSyndicateMemberContract;
 /** One line in the pool's order history — contributions, executions,
  * refunds and milestones, newest rendered first. */
-export interface SyndicateExecution {
-  id: string;
-  kind: 'contribution' | 'purchase' | 'refund' | 'note';
-  actorUsername: string | null;
-  amountGbp: number | null;
-  units: number | null;
-  note: string | null;
-  at: string;
-}
+export type SyndicateExecution = CoOwnSyndicateExecutionContract;
 
-export interface Syndicate {
-  id: string;
-  name: string;
-  /** The shared ownership target — one Co-Own asset. */
-  assetId: string;
-  organizerId: string;
-  organizerUsername: string;
-  /** Hard cap on distinct members. Top-ups by existing members are not
-   * capped by this — it gates joining, not funding. */
-  memberCap: number;
-  /** Units of the asset the pool buys when funded. */
-  unitsTarget: number;
-  /** Per-member contribution bounds — cumulative per member. */
-  minContributionGbp: number;
-  maxContributionGbp: number;
+export interface Syndicate extends CoOwnSyndicateReadContract {
   termsNote: string | null;
-  status: SyndicateStatus;
   members: SyndicateMember[];
   executions: SyndicateExecution[];
-  createdAt: string;
-  /** C1 lifecycle deadlines (ISO) — null only on pre-migration payloads.
-   * fundingDeadline bounds the raise; once funded, executionDeadline
-   * bounds how long the organizer has to run the pooled buy before the
-   * pool auto-dissolves and every commitment refunds. */
-  fundingDeadline?: string | null;
-  fundedAt?: string | null;
-  executionDeadline?: string | null;
-  /** C4: the unit price the funding target was measured against —
-   * discloses drift vs. the price the pooled buy actually fills at. */
-  fundedPriceGbp?: number | null;
 }
 
 /** Creation bounds — kept narrow so pools stay group buys, not solo
@@ -3525,13 +3435,7 @@ export const SYNDICATE_LIMITS = {
   termsMaxLength: 240,
 } as const;
 
-export interface NewSyndicateInput {
-  name: string;
-  assetId: string;
-  memberCap: number;
-  unitsTarget: number;
-  minContributionGbp: number;
-  maxContributionGbp: number;
+export interface NewSyndicateInput extends CreateCoOwnSyndicateInput {
   termsNote: string | null;
 }
 

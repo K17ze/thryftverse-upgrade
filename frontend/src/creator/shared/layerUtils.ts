@@ -13,6 +13,7 @@
  */
 
 import type { CreatorLayer } from '../core/projectStore/composition';
+import { namespaceT } from '../../i18n/i18n';
 
 /**
  * Returns a human-readable label for a creator layer type.
@@ -26,27 +27,30 @@ export function layerTypeLabel(
   type: CreatorLayer['type'],
   context: 'poster' | 'look' = 'poster',
 ): string {
+  // Resolved at call time — a module-level translator would freeze the
+  // language at import (see namespaceT's contract in i18n/i18n.ts).
+  const t = namespaceT('creator');
   const isLook = context === 'look';
   switch (type) {
-    case 'media': return isLook ? 'Photo' : 'Media';
-    case 'text': return 'Text';
-    case 'product': return isLook ? 'Item' : 'Product';
-    case 'mention': return 'Mention';
-    case 'look': return 'Look';
-    case 'vote': return 'Poll';
-    case 'quiz': return 'Quiz';
-    case 'question': return 'Question';
-    case 'emojiSlider': return 'Slider';
-    case 'countdown': return 'Countdown';
-    case 'decorative': return 'Shape';
-    case 'draw': return 'Drawing';
-    case 'gif': return 'GIF';
-    case 'music': return 'Music';
-    case 'link': return 'Link';
-    case 'location': return 'Location';
-    case 'hashtag': return 'Hashtag';
-    case 'time': return 'Time';
-    case 'weather': return 'Weather';
-    default: return isLook ? 'Object' : 'Layer';
+    case 'media': return t(isLook ? 'layerLabel.look.media' : 'layerLabel.poster.media');
+    case 'text': return t('layerLabel.text');
+    case 'product': return t(isLook ? 'layerLabel.look.product' : 'layerLabel.poster.product');
+    case 'mention': return t('layerLabel.mention');
+    case 'look': return t('layerLabel.lookType');
+    case 'vote': return t('layerLabel.vote');
+    case 'quiz': return t('layerLabel.quiz');
+    case 'question': return t('layerLabel.question');
+    case 'emojiSlider': return t('layerLabel.emojiSlider');
+    case 'countdown': return t('layerLabel.countdown');
+    case 'decorative': return t('layerLabel.decorative');
+    case 'draw': return t('layerLabel.draw');
+    case 'gif': return t('layerLabel.gif');
+    case 'music': return t('layerLabel.music');
+    case 'link': return t('layerLabel.link');
+    case 'location': return t('layerLabel.location');
+    case 'hashtag': return t('layerLabel.hashtag');
+    case 'time': return t('layerLabel.time');
+    case 'weather': return t('layerLabel.weather');
+    default: return t(isLook ? 'layerLabel.look.default' : 'layerLabel.default');
   }
 }

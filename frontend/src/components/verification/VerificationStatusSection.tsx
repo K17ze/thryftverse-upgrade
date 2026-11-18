@@ -47,7 +47,8 @@ function VerifiedBanner({ verified }: { verified: boolean }) {
       )}
     >
       <AppIcon
-        name={verified ? 'checkmark-circle' : 'shield-outline'}
+        decorative
+        name={verified ? 'verified' : 'protection'}
         size="md"
         color={verified ? colors.brand : colors.textMuted}
       />

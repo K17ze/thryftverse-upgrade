@@ -8,6 +8,7 @@ import { CachedImage } from '../CachedImage';
 import { AnimatedPressable } from '../AnimatedPressable';
 import { useHaptic } from '../../hooks/useHaptic';
 import { useFormattedPrice } from '../../hooks/useFormattedPrice';
+import { useAppTranslation } from '../../i18n/useAppTranslation';
 import type { RecentListingEntry } from '../../hooks/useRecentlyViewed';
 
 export interface ItemDetailRecentlyViewedProps {
@@ -39,6 +40,7 @@ export function ItemDetailRecentlyViewed({
   const styles = React.useMemo(() => createStyles(colors), [colors]);
   const haptic = useHaptic();
   const { formatFromFiat } = useFormattedPrice();
+  const { t } = useAppTranslation('listing');
 
   const items = React.useMemo(
     () => entries.filter((e) => e.id !== currentListingId).slice(0, 12),
@@ -50,7 +52,7 @@ export function ItemDetailRecentlyViewed({
   return (
     <View style={styles.section}>
       <Text style={styles.headerLabel} numberOfLines={1} maxFontSizeMultiplier={1.4}>
-        Recently viewed
+        {t('detail.recentlyViewed.title')}
       </Text>
       <HorizontalRail contentContainerStyle={styles.railContent}>
         {items.map((entry, index) => (
@@ -63,8 +65,8 @@ export function ItemDetailRecentlyViewed({
             }}
             activeOpacity={0.9}
             accessibilityRole="button"
-            accessibilityLabel={`View ${entry.title}`}
-            accessibilityHint="Opens listing details"
+            accessibilityLabel={t('detail.recentlyViewed.viewItemA11y', { title: entry.title })}
+            accessibilityHint={t('detail.recentlyViewed.viewItemHint')}
           >
             <View style={styles.mediaWrap}>
               {entry.imageUrl ? (

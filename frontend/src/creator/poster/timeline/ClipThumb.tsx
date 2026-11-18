@@ -1,5 +1,5 @@
-import React, { useCallback, useState } from 'react';
-import { View, Text, StyleSheet, Pressable, LayoutChangeEvent } from 'react-native';
+import React, { useCallback } from 'react';
+import { View, Text, StyleSheet, LayoutChangeEvent } from 'react-native';
 import { Image as ExpoImage } from 'expo-image';
 import { AppIcon } from '../../../components/common/AppIcon';
 import { Gesture, GestureDetector } from 'react-native-gesture-handler';
@@ -17,10 +17,18 @@ import { Motion } from '../../../theme/motionTokens';
 import { RadiusRoleValue } from '../../../theme/surfaceRadiusRules';
 import { useAppTheme } from '../../../theme/ThemeContext';
 import { useHaptic } from '../../../hooks/useHaptic';
+import { useReducedMotion } from '../../../hooks/useReducedMotion';
 import { useAppTranslation } from '../../../i18n/useAppTranslation';
 import { ScrimChrome } from '../../shared/scrimChrome';
-import { formatTimecode, type PosterClip } from './TimelineTypes';
+import { formatTimecode } from '../../core/playback/timecode';
+import { type PosterClip } from './TimelineTypes';
+import {
+  nearestTrimSnapIndex,
+  TRIM_SNAP_PX,
+  type TrimSnapTargets,
+} from './trimSnap';
 import { beginTimelineGesture, endTimelineGesture } from './TimelineGestureRegistry';
+import { AnimatedPressable } from '../../../components/AnimatedPressable';
 
 // ───────────────────────────────────────────────────────────────────────────
 // ClipThumb — a single clip thumbnail on the timeline track.
@@ -103,6 +111,17 @@ export interface ClipThumbProps {
     scrollXSV: SharedValue<number>;
     viewportWidth: number;
   };
+  /**
+   * Live snap targets for the trim handles, in `trimDeltaSV` pixel space —
+   * computed by TimelineTrack via `computeTrimSnapTargetsPx` from the
+   * playhead position, same-source neighbour boundaries and source edges.
+   * While a trim drag sits within TRIM_SNAP_PX of a target the edge pulls
+   * magnetically and a selection haptic marks the catch; the commit path
+   * (handleTrim) remains the snapping authority, so a snapped release is
+   * idempotent. Targets ride shared values so a moving playhead never
+   * rebuilds the gesture mid-drag.
+   */
+  trimSnapTargets?: TrimSnapTargets;
 }
 
 const DRAG_LIFT_SCALE = 1.06;
@@ -123,13 +142,13 @@ export const ClipThumb = React.memo(function ClipThumb({
   clipIndex,
   onDragReorder,
   edgeScroll,
+  trimSnapTargets,
 }: ClipThumbProps) {
   const { colors } = useAppTheme();
   const { t } = useAppTranslation('creator');
   const haptic = useHaptic();
+  const reducedMotion = useReducedMotion();
   const trackWidthSV = useSharedValue(width);
-  const [isPressed, setIsPressed] = useState(false);
-
   // ── Trim visual feedback (UI thread) ────────────────────────────────
   // Accumulates the pixel delta during a trim drag. The animated style
   // reads this on the UI thread to resize the clip 1:1 with the finger.
@@ -144,6 +163,23 @@ export const ClipThumb = React.memo(function ClipThumb({
   const isDraggingSV = useSharedValue(0);
   const dragStartX = useSharedValue(0);
   const canDrag = onDragReorder != null && clipIndex != null && !clip.locked;
+
+  // ── Trim snap state (UI thread) ────────────────────────────────────
+  // Snap targets arrive as a prop (recomputed when the playhead or clips
+  // change) but must be readable inside the pan worklets without
+  // rebuilding the gesture — they live in shared values synced by effect.
+  // `activeSnapIdxSV` tracks which target the drag is currently caught on
+  // so the detent haptic fires once per catch, not per frame.
+  const trimSnapStartSV = useSharedValue<number[]>([]);
+  const trimSnapEndSV = useSharedValue<number[]>([]);
+  const activeSnapIdxSV = useSharedValue(-1);
+  React.useEffect(() => {
+    trimSnapStartSV.value = trimSnapTargets?.start ?? [];
+    trimSnapEndSV.value = trimSnapTargets?.end ?? [];
+  }, [trimSnapTargets, trimSnapStartSV, trimSnapEndSV]);
+  // Slip detent bookkeeping — one tick per 100ms of source-window travel,
+  // the same cadence the ruler scrub uses for timeline ms.
+  const lastSlipTickSV = useSharedValue(0);
 
   const handleLayout = useCallback((e: LayoutChangeEvent) => {
     trackWidthSV.value = e.nativeEvent.layout.width;
@@ -215,6 +251,7 @@ export const ClipThumb = React.memo(function ClipThumb({
       .onBegin(() => {
         'worklet';
         trimDeltaSV.value = 0;
+        activeSnapIdxSV.value = -1;
       })
       .onChange((e) => {
         'worklet';
@@ -222,7 +259,17 @@ export const ClipThumb = React.memo(function ClipThumb({
         // Bound the preview delta to real headroom: earlier than source 0
         // or past the minimum window would imply media that doesn't exist
         // (the strip would grow, then snap back on commit).
-        trimDeltaSV.value = Math.min(startTrimMaxPx, Math.max(startTrimMinPx, trimDeltaSV.value - e.changeX));
+        const raw = Math.min(startTrimMaxPx, Math.max(startTrimMinPx, trimDeltaSV.value - e.changeX));
+        // Magnetic snap: within TRIM_SNAP_PX of a live target (playhead,
+        // same-source neighbour edge, source bounds) the edge pulls to it
+        // and a detent haptic marks the catch — once per target.
+        const targets = trimSnapStartSV.value;
+        const snapIdx = nearestTrimSnapIndex(targets, raw, TRIM_SNAP_PX, startTrimMinPx, startTrimMaxPx);
+        if (snapIdx !== activeSnapIdxSV.value) {
+          activeSnapIdxSV.value = snapIdx;
+          if (snapIdx >= 0) runOnJS(haptic.selection)();
+        }
+        trimDeltaSV.value = snapIdx >= 0 ? targets[snapIdx] : raw;
         if (edgeScroll) {
           if (e.absoluteX < EDGE_SCROLL_ZONE) {
             scrollTo(edgeScroll.scrollRef as Parameters<typeof scrollTo>[0], Math.max(0, edgeScroll.scrollXSV.value - EDGE_SCROLL_STEP), 0, false);
@@ -251,7 +298,7 @@ export const ClipThumb = React.memo(function ClipThumb({
         runOnJS(endTimelineGesture)(`trim-start:${clip.id}`);
       }),
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [pxToMs, onTrimCommit, haptic, trimDeltaSV, edgeScroll, clip.id]
+    [pxToMs, onTrimCommit, haptic, trimDeltaSV, edgeScroll, clip.id, trimSnapStartSV, activeSnapIdxSV]
   );
 
   const endTrimGesture = React.useMemo(() =>
@@ -260,12 +307,21 @@ export const ClipThumb = React.memo(function ClipThumb({
       .onBegin(() => {
         'worklet';
         trimDeltaSV.value = 0;
+        activeSnapIdxSV.value = -1;
       })
       .onChange((e) => {
         'worklet';
         // Dragging the end handle right = wider clip (later trim end).
         // Same headroom bound — never preview media beyond the source.
-        trimDeltaSV.value = Math.min(endTrimMaxPx, Math.max(endTrimMinPx, trimDeltaSV.value + e.changeX));
+        const raw = Math.min(endTrimMaxPx, Math.max(endTrimMinPx, trimDeltaSV.value + e.changeX));
+        // Same magnetic snap + detent grammar as the start handle.
+        const targets = trimSnapEndSV.value;
+        const snapIdx = nearestTrimSnapIndex(targets, raw, TRIM_SNAP_PX, endTrimMinPx, endTrimMaxPx);
+        if (snapIdx !== activeSnapIdxSV.value) {
+          activeSnapIdxSV.value = snapIdx;
+          if (snapIdx >= 0) runOnJS(haptic.selection)();
+        }
+        trimDeltaSV.value = snapIdx >= 0 ? targets[snapIdx] : raw;
         if (edgeScroll) {
           if (e.absoluteX > edgeScroll.viewportWidth - EDGE_SCROLL_ZONE) {
             scrollTo(edgeScroll.scrollRef as Parameters<typeof scrollTo>[0], edgeScroll.scrollXSV.value + EDGE_SCROLL_STEP, 0, false);
@@ -293,7 +349,7 @@ export const ClipThumb = React.memo(function ClipThumb({
         runOnJS(endTimelineGesture)(`trim-end:${clip.id}`);
       }),
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [pxToMs, onTrimCommit, haptic, trimDeltaSV, edgeScroll, clip.id]
+    [pxToMs, onTrimCommit, haptic, trimDeltaSV, edgeScroll, clip.id, trimSnapEndSV, activeSnapIdxSV]
   );
 
   // ── Slip gesture (dedicated chip, selected video clips only) ────────
@@ -323,6 +379,7 @@ export const ClipThumb = React.memo(function ClipThumb({
       .onBegin(() => {
         'worklet';
         slipDeltaSV.value = 0;
+        lastSlipTickSV.value = 0;
       })
       .onStart(() => {
         'worklet';
@@ -334,6 +391,14 @@ export const ClipThumb = React.memo(function ClipThumb({
           minPx,
           Math.min(maxPx, slipDeltaSV.value + e.changeX),
         );
+        // Detent tick per 100ms of source-window travel — the same
+        // cadence the ruler scrub uses, so slip feels as tactile as
+        // scrubbing without haptics on every frame.
+        const tick = Math.round((slipDeltaSV.value * msPerPx) / 100);
+        if (tick !== lastSlipTickSV.value) {
+          lastSlipTickSV.value = tick;
+          runOnJS(haptic.selection)();
+        }
       })
       .onEnd(() => {
         'worklet';
@@ -348,7 +413,7 @@ export const ClipThumb = React.memo(function ClipThumb({
         runOnJS(endTimelineGesture)(`slip:${clip.id}`);
       });
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [canSlip, width, pxPerMs, sourceWindowMs, clip.durationMs, slipHeadStartMs, slipHeadEndMs, onSlipCommit, haptic, slipDeltaSV, clip.id]);
+  }, [canSlip, width, pxPerMs, sourceWindowMs, clip.durationMs, slipHeadStartMs, slipHeadEndMs, onSlipCommit, haptic, slipDeltaSV, lastSlipTickSV, clip.id]);
 
   // The thumbnail slides opposite the finger while slipping — the clip
   // rect is the fixed window, the media moves beneath it.
@@ -369,7 +434,9 @@ export const ClipThumb = React.memo(function ClipThumb({
       .minDistance(6)
       .onStart(() => {
         'worklet';
-        isDraggingSV.value = withSpring(1, { damping: 18, stiffness: 220 });
+        // Reduced motion: the lift collapses to an instant state change —
+        // no spring travel (AGENTS.md §17, §27.2).
+        isDraggingSV.value = reducedMotion ? 1 : withSpring(1, { damping: 18, stiffness: 220 });
         dragStartX.value = dragXSV.value;
         runOnJS(beginTimelineGesture)(`reorder:${clip.id}`);
       })
@@ -387,7 +454,7 @@ export const ClipThumb = React.memo(function ClipThumb({
       .onEnd(() => {
         'worklet';
         const totalDelta = dragXSV.value;
-        isDraggingSV.value = withSpring(0, { damping: 18, stiffness: 220 });
+        isDraggingSV.value = reducedMotion ? 0 : withSpring(0, { damping: 18, stiffness: 220 });
         dragXSV.value = 0;
         if (onDragReorder) runOnJS(onDragReorder)(clip.id, totalDelta);
         runOnJS(haptic.light)();
@@ -400,7 +467,7 @@ export const ClipThumb = React.memo(function ClipThumb({
         runOnJS(endTimelineGesture)(`reorder:${clip.id}`);
       });
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [canDrag, onDragReorder, clip.id, haptic, isDraggingSV, dragXSV, dragStartX, edgeScroll]);
+  }, [canDrag, onDragReorder, clip.id, haptic, isDraggingSV, dragXSV, dragStartX, edgeScroll, reducedMotion]);
 
   // ── Animated clip width (UI thread) ─────────────────────────────────
   // For end trim: width grows/shrinks from the right edge.
@@ -492,10 +559,8 @@ export const ClipThumb = React.memo(function ClipThumb({
         },
       ]}
     >
-      <Pressable
+      <AnimatedPressable
         onPress={() => { haptic.selection(); onPress(); }}
-        onPressIn={() => setIsPressed(true)}
-        onPressOut={() => setIsPressed(false)}
         accessibilityLabel={t('composer.clipLabel', { time: formatTimecode(clip.durationMs) })}
         accessibilityHint={t('composer.selectClipHint')}
         accessibilityRole="button"
@@ -510,7 +575,6 @@ export const ClipThumb = React.memo(function ClipThumb({
             borderColor: isSelected ? colors.brand : ScrimChrome.thumbnailEdge,
             borderWidth: isSelected ? 2 : StyleSheet.hairlineWidth,
             backgroundColor: ScrimChrome.trackWell,
-            opacity: isPressed ? 0.8 : 1,
           },
         ]}
       >
@@ -657,7 +721,7 @@ export const ClipThumb = React.memo(function ClipThumb({
             </GestureDetector>
           </View>
         )}
-      </Pressable>
+      </AnimatedPressable>
     </Reanimated.View>
   );
 

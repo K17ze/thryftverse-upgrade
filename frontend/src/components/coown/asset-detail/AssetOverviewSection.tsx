@@ -5,6 +5,7 @@ import { View, Text, StyleSheet, Pressable } from 'react-native';
 import { Control, FontFamily, HitSlop, PressScale, Space } from '../../../theme/designTokens';;
 import { TypographyV2, MAX_FONT_SCALE } from '../../../theme/typography.v2';
 import { useAppTheme } from '../../../theme/ThemeContext';
+import { useAppTranslation } from '../../../i18n/useAppTranslation';
 import { formatCoOwnGbp, formatRatePercent, percentNumberToRatio } from '../../../utils/currency';
 import { fetchCoOwnPriceHistory, type MarketCoOwnAsset, type PriceCandle } from '../../../services/marketApi';
 import { CoOwnCandleChart, type CoOwnCandleRange, type CoOwnChartType } from '../';
@@ -12,6 +13,7 @@ import { CommerceDetailFactRow } from '../../commerce/detail/CommerceDetailFactR
 import { CoOwnDossierRibbon } from './CoOwnDossierRibbon';
 import type { AssetLifecycleState, CandleDataPoint } from './types';
 import { readerLocale } from '../../../utils/readerLocale';
+import { withPriceHistoryDeadline } from './priceHistoryDeadline';
 
 export interface AssetOverviewSectionProps {
   asset: MarketCoOwnAsset;
@@ -58,6 +60,12 @@ const RANGE_HISTORY_PARAMS: Record<CoOwnCandleRange, { interval: '1h' | '4h' | '
   'ALL': { interval: '1w', limit: 52, spanDays: 365 * 5 },
 };
 
+// A range change should not leave the chart in a permanent loading state if
+// the transport stalls. The Coinbase bridge evidence uses bounded chart
+// resolution waits; apply the same recovery principle at this native request
+// boundary without importing its WebView implementation.
+const PRICE_HISTORY_TIMEOUT_MS = 10_000;
+
 /** Compute the explicit from/to window for a range so the server can never
  *  silently return an arbitrary latest-N slice. The window is anchored to
  *  "now" and extends backwards by the range's span. */
@@ -101,6 +109,7 @@ export function AssetOverviewSection({
   marketDataAgeLabel,
 }: AssetOverviewSectionProps) {
   const { colors } = useAppTheme();
+  const { t } = useAppTranslation('coOwn');
 
   // ── Ranged price history ──
   // The chart's range chips drive a real fetch. Only the embedded one-week
@@ -108,7 +117,7 @@ export function AssetOverviewSection({
   // stays visibly unavailable instead of relabelling seven-day data.
   const [historyCandles, setHistoryCandles] = React.useState<CandleDataPoint[] | null>(null);
   const [historyRange, setHistoryRange] = React.useState<CoOwnCandleRange | null>(null);
-  const renderedRangeRef = React.useRef(candleRange);
+  const [historyAssetId, setHistoryAssetId] = React.useState<string | null>(null);
   const [historyLoading, setHistoryLoading] = React.useState(false);
   const [historyFailed, setHistoryFailed] = React.useState(false);
   // Retry nonce — incrementing this re-triggers the history fetch effect
@@ -124,7 +133,16 @@ export function AssetOverviewSection({
     // candles cover the gap until the fetch resolves.
     setHistoryCandles(null);
     setHistoryRange(null);
-    void fetchCoOwnPriceHistory(asset.id, { ...RANGE_HISTORY_PARAMS[candleRange], ...rangeWindow(candleRange) })
+    setHistoryAssetId(null);
+    const historyRequest = withPriceHistoryDeadline(
+      (signal) => fetchCoOwnPriceHistory(asset.id, {
+        ...RANGE_HISTORY_PARAMS[candleRange],
+        ...rangeWindow(candleRange),
+        signal,
+      }),
+      PRICE_HISTORY_TIMEOUT_MS,
+    );
+    void historyRequest.promise
       .then(({ candles }) => {
         if (cancelled) return;
         // Distinguish "fetch succeeded with empty" ([]) from "fetch failed"
@@ -132,6 +150,7 @@ export function AssetOverviewSection({
         // candles — the server authoritatively says there is no data.
         setHistoryCandles(toCandlePoints(candles));
         setHistoryRange(candleRange);
+        setHistoryAssetId(asset.id);
         setHistoryFailed(false);
         setHistoryLoading(false);
       })
@@ -139,28 +158,34 @@ export function AssetOverviewSection({
         if (cancelled) return;
         setHistoryCandles(null);
         setHistoryRange(candleRange);
+        setHistoryAssetId(asset.id);
         setHistoryFailed(true);
         setHistoryLoading(false);
       });
-    return () => { cancelled = true; };
+    return () => {
+      cancelled = true;
+      historyRequest.cancel();
+    };
   }, [asset.id, candleRange, retryNonce]);
 
   const retryHistory = React.useCallback(() => {
     setRetryNonce((n) => n + 1);
   }, []);
 
-  // Guard the first render after a range change as well as the effect-driven
-  // state update; this prevents one frame of the previous range flashing.
-  const rangeChangedThisRender = renderedRangeRef.current !== candleRange;
-  renderedRangeRef.current = candleRange;
-  const chartCandles = (!rangeChangedThisRender && historyRange === candleRange ? historyCandles : null)
+  // The effect runs after render, so match both the range and the asset
+  // before displaying a result or its error. This prevents another asset's
+  // prices from appearing when navigation reuses this screen.
+  const historyIsCurrent = historyAssetId === asset.id && historyRange === candleRange;
+  const chartLoading = historyLoading || !historyIsCurrent;
+  const chartFailed = historyIsCurrent && historyFailed;
+  const chartCandles = (historyIsCurrent ? historyCandles : null)
     ?? (candleRange === '1W' ? candleData : []);
   const hasChartCandles = chartCandles.length > 0;
   const volumeAvailable = chartCandles.some((c) => c.v > 0);
   // "Saved history" — shown when the 1W fetch failed and the chart fell back
   // to the embedded asset candles. The label is honest: the data is from the
   // asset payload, not a fresh server response.
-  const usingSavedHistory = historyFailed && candleRange === '1W' && chartCandles === candleData;
+  const usingSavedHistory = chartFailed && candleRange === '1W' && chartCandles === candleData;
 
   const appraisalDateLabel = asset.appraisalValuedAt
     ? `Valuation updated ${new Date(asset.appraisalValuedAt).toLocaleDateString(readerLocale(), { day: 'numeric', month: 'short', year: 'numeric' })}`
@@ -180,13 +205,13 @@ export function AssetOverviewSection({
         : asset.legalVehicleType === 'trust'
           ? 'trust'
           : null;
-  const ownershipLead = asset.legalVehicleName
-    ? `You are buying units of ${asset.legalVehicleName} that owns this asset.`
-    : vehicleTypeLabel
+  const ownershipLead = asset.legalVehicleType === 'none'
+    ? 'You are buying units in this asset. No separate legal vehicle has been declared.'
+    : asset.legalVehicleName
+      ? `You are buying units of ${asset.legalVehicleName} that owns this asset.`
+      : vehicleTypeLabel
       ? `You are buying units in a ${vehicleTypeLabel} that owns this asset.`
-      : asset.legalVehicleType === 'none'
-        ? 'You are buying units in this asset. No separate legal vehicle has been declared.'
-        : 'You are buying units of a single-asset vehicle that owns this asset.';
+        : 'Ownership details have not been provided.';
   const vehicleRowValue = asset.legalVehicleType === 'none'
     ? 'None declared'
     : [asset.legalVehicleName, vehicleTypeLabel, asset.legalVehicleJurisdiction]
@@ -291,11 +316,11 @@ export function AssetOverviewSection({
                   {`${formatRatePercent(percentNumberToRatio(Math.abs(referenceVsAppraisalPct)), 1)} `}
                 </Text>
                 {referenceVsAppraisalPct >= 0 ? 'premium' : 'discount'} to appraisal
-                {historyLoading ? ' · loading…' : ''}
+                {chartLoading ? ' · loading…' : ''}
               </Text>
             ) : (
               <Text style={[styles.chartSubHeading, { color: colors.textSecondary }]} numberOfLines={1}>
-                {historyLoading ? 'Loading price history…' : 'Reference vs appraisal'}
+                {chartLoading ? 'Loading price history…' : 'Reference vs appraisal'}
               </Text>
             )}
             {marketDataStale ? (
@@ -334,48 +359,53 @@ export function AssetOverviewSection({
             showVolume={showVolume && volumeAvailable}
             lastPrice={lastExecutionPriceGbp ?? undefined}
             lastAgeSeconds={lastExecutionAgeSeconds}
-            emptyStateTitle={historyLoading
-              ? 'Loading price history…'
-              : historyFailed
-              ? 'Price history unavailable'
+            emptyStateTitle={chartLoading
+              ? t('assetOverview.history.loadingTitle')
+              : chartFailed
+              ? t('assetOverview.history.failedTitle')
               : lifecycleState === 'initialOffering'
-                ? 'Primary offering — no trade history'
-                : 'No execution history yet'}
-            emptyStateBody={historyFailed
-              ? 'Could not load price history for this range.'
+                ? t('assetOverview.history.offeringTitle')
+                : t('assetOverview.history.emptyTitle')}
+            emptyStateBody={chartLoading
+              ? t('assetOverview.history.loadingBody')
+              : chartFailed
+              ? t('assetOverview.history.failedBody')
               : appraisedValuePerUnitGbp != null
-                ? `Offering price ${formatCoOwnGbp(asset.unitPriceGbp)} benchmarked against appraisal of ${formatCoOwnGbp(appraisedValuePerUnitGbp)}.`
-                : `Reference price ${formatCoOwnGbp(asset.unitPriceGbp)}. No settled trades for this range.`}
+                ? t('assetOverview.history.offeringBody', {
+                    price: formatCoOwnGbp(asset.unitPriceGbp),
+                    appraisal: formatCoOwnGbp(appraisedValuePerUnitGbp),
+                  })
+                : t('assetOverview.history.referenceBody', { price: formatCoOwnGbp(asset.unitPriceGbp) })}
           />
         </View>
         {usingSavedHistory && (
           <View style={[styles.savedHistoryRow, { borderTopColor: colors.borderSubtle }]}>
             <Text style={[styles.savedHistoryLabel, { color: colors.textMuted }]}>
-              Saved history
+              {t('assetOverview.history.savedLabel')}
             </Text>
             <Pressable
               onPress={retryHistory}
               hitSlop={HitSlop.around(IconSize.xs)}
               style={({ pressed }) => [styles.retryBtn, pressed && { opacity: 0.7 }]}
               accessibilityRole="button"
-              accessibilityLabel="Retry price history"
+              accessibilityLabel={t('assetOverview.history.retryA11y')}
             >
               <AppIcon name="refresh" size={IconSize.xs} color={colors.brand} decorative />
-              <Text style={[styles.retryBtnText, { color: colors.brand }]}>Retry</Text>
+              <Text style={[styles.retryBtnText, { color: colors.brand }]}>{t('assetOverview.history.retry')}</Text>
             </Pressable>
           </View>
         )}
-        {historyFailed && !usingSavedHistory && (
+        {chartFailed && !usingSavedHistory && (
           <View style={[styles.savedHistoryRow, { borderTopColor: colors.borderSubtle }]}>
             <Pressable
               onPress={retryHistory}
               hitSlop={HitSlop.around(IconSize.xs)}
               style={({ pressed }) => [styles.retryBtn, pressed && { opacity: 0.7 }]}
               accessibilityRole="button"
-              accessibilityLabel="Retry price history"
+              accessibilityLabel={t('assetOverview.history.retryA11y')}
             >
               <AppIcon name="refresh" size={IconSize.xs} color={colors.brand} decorative />
-              <Text style={[styles.retryBtnText, { color: colors.brand }]}>Retry price history</Text>
+              <Text style={[styles.retryBtnText, { color: colors.brand }]}>{t('assetOverview.history.retryPrice')}</Text>
             </Pressable>
           </View>
         )}

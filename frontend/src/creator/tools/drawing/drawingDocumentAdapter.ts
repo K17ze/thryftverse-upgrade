@@ -1,5 +1,5 @@
 import type { CreatorLayer } from '../../core/projectStore/composition';
-import type { DrawingDocument } from './DrawingTypes';
+import type { DrawingDocument } from '../../core/projectStore/composition/drawingTypes';
 import { drawingWidthScale } from '../../../../modules/thryft-media-export/src/drawingGeometry';
 import { DRAWING_EMOJI_ARTWORK_ID } from '../../../../modules/thryft-media-export/src/drawingEmojiArtwork';
 import { migrateDrawPayload } from './drawingMigrator';

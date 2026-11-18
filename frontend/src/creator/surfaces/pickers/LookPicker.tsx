@@ -1,5 +1,8 @@
-import { Control, HitSlop } from '../../../theme/designTokens';
-import React, {
+import {
+  Control,
+  HitSlop } from '../../../theme/designTokens';
+import React,
+  {
   useState,
   useCallback,
   useEffect,
@@ -8,25 +11,28 @@ import React, {
 import {
   View,
   Text,
-  Pressable,
   TextInput,
   ActivityIndicator,
-  useWindowDimensions } from 'react-native';
+  useWindowDimensions,
+} from 'react-native';
 import {
   FlashList,
   ListRenderItem } from '@shopify/flash-list';
 import { AppIcon } from '../../../components/common/AppIcon';
 import { useAppTheme } from '../../../theme/ThemeContext';
+import { useAppTranslation } from '../../../i18n/useAppTranslation';
 import { fetchLooksFromApi } from '../../../services/looksApi';
 import { createStableId } from '../../../utils/createStableId';
 import { useHaptic } from '../../../hooks/useHaptic';
 import type { CreatorLayer } from '../../core/projectStore/composition';
 import { PickerShell, baseLayer, createStyles } from './pickerShared';
+import { AnimatedPressable } from '../../../components/AnimatedPressable';
 
 // ── Look Picker ────────────────────────────────────────────────────
 
 export const LookPicker = React.memo(function LookPicker({ onClose, onAddLayer }: { onClose: () => void; onAddLayer: (layer: CreatorLayer) => void }) {
   const { colors } = useAppTheme();
+  const { t } = useAppTranslation('creator');
   const haptic = useHaptic();
   const { width: screenWidth } = useWindowDimensions();
   const styles = React.useMemo(() => createStyles(colors, screenWidth), [colors, screenWidth]);
@@ -58,7 +64,7 @@ export const LookPicker = React.memo(function LookPicker({ onClose, onAddLayer }
           creatorId: l.creatorId })));
     } catch (err) {
       if (!mountedRef.current) return;
-      setError((err as Error).message || 'Failed to load looks');
+      setError((err as Error).message || t('stickers.look.loadError'));
     } finally {
       if (mountedRef.current) setIsLoading(false);
     }
@@ -90,40 +96,40 @@ export const LookPicker = React.memo(function LookPicker({ onClose, onAddLayer }
   }, [onAddLayer, onClose, haptic]);
 
   const renderLookItem = useCallback<ListRenderItem<{ id: string; caption: string; mediaUrl: string; posterUrl: string | null; mediaType?: string; creatorId: string }>>(({ item }) => (
-    <Pressable onPress={() => handleSelect(item)} style={styles.resultRow} accessibilityLabel={`Select look ${item.caption}`}
-    accessibilityHint="Adds this look to the canvas" accessibilityRole="button" >
+    <AnimatedPressable onPress={() => handleSelect(item)} style={styles.resultRow} accessibilityLabel={t('stickers.look.selectA11y', { name: item.caption })}
+    accessibilityHint={t('stickers.look.selectHint')} accessibilityRole="button" >
       <View style={styles.resultAvatar}><AppIcon name="shirt-outline" size="sm" color="textSecondary" decorative /></View>
       <View style={styles.resultInfo}>
         <Text style={styles.resultName} numberOfLines={2}>{item.caption}</Text>
       </View>
-    </Pressable>
-  ), [handleSelect, styles, colors]);
+    </AnimatedPressable>
+  ), [handleSelect, styles, colors, t]);
 
   return (
-    <PickerShell title="Add Look" onClose={onClose} compact>
+    <PickerShell title={t('stickers.look.addTitle')} onClose={onClose} compact>
       <View style={styles.searchRow}>
         <AppIcon concept="search" variant="filled" size="sm" color="textMuted" style={styles.searchIcon} decorative />
         <TextInput
           style={styles.searchInput}
-          placeholder="Search looks..."
+          placeholder={t('stickers.look.searchPlaceholder')}
           placeholderTextColor={colors.textMuted}
           value={query}
           onChangeText={setQuery}
           autoCapitalize="none"
           autoCorrect={false}
           autoFocus
-          accessibilityLabel="Search looks"
-          accessibilityHint="Type to search looks"
+          accessibilityLabel={t('stickers.look.searchA11y')}
+          accessibilityHint={t('stickers.look.searchHint')}
         />
         {isLoading && <ActivityIndicator size="small" color={colors.brand} />}
       </View>
       {error ? (
         <View style={styles.errorBody}>
-          <Text style={styles.errorText}>Couldn't load looks</Text>
-          <Pressable onPress={loadLooks} style={styles.retryBtn} accessibilityLabel="Retry loading looks"
-          accessibilityHint="Reloads the look list" accessibilityRole="button" hitSlop={HitSlop.around(Control.chrome)} >
-            <Text style={styles.retryBtnText}>Retry</Text>
-          </Pressable>
+          <Text style={styles.errorText}>{t('stickers.look.loadError')}</Text>
+          <AnimatedPressable onPress={loadLooks} style={styles.retryBtn} accessibilityLabel={t('stickers.look.retryA11y')}
+          accessibilityHint={t('stickers.look.retryHint')} accessibilityRole="button" hitSlop={HitSlop.around(Control.chrome)} >
+            <Text style={styles.retryBtnText}>{t('common:buttons.retry')}</Text>
+          </AnimatedPressable>
         </View>
       ) : (
         <FlashList
@@ -133,7 +139,7 @@ export const LookPicker = React.memo(function LookPicker({ onClose, onAddLayer }
           style={styles.resultList}
           keyboardShouldPersistTaps="handled"
           drawDistance={250}
-          ListEmptyComponent={!isLoading ? <View style={styles.emptyState}><Text style={styles.emptyText}>No looks found</Text></View> : null}
+          ListEmptyComponent={!isLoading ? <View style={styles.emptyState}><Text style={styles.emptyText}>{t('stickers.look.empty')}</Text></View> : null}
         />
       )}
     </PickerShell>

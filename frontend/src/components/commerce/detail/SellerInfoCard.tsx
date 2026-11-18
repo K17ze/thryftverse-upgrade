@@ -26,7 +26,7 @@
  * fabricated.
  */
 import React from 'react';
-import { View, StyleSheet, Text, Pressable } from 'react-native';
+import { View, StyleSheet, Text } from 'react-native';
 import { useAppTheme } from '../../../theme/ThemeContext';
 import { Space, Radius, Control, PressScale, Stroke, HitSlop } from '../../../theme/designTokens';
 import { TypographyV2, MAX_FONT_SCALE } from '../../../theme/typography.v2';
@@ -34,9 +34,10 @@ import { Motion } from '../../../theme/motionTokens';
 import { useHaptic } from '../../../hooks/useHaptic';
 import { useReducedMotion } from '../../../hooks/useReducedMotion';
 import { CachedImage } from '../../CachedImage';
-import { VerificationBadge, resolveVerificationTier } from '../../profile/VerificationBadge';
-import { SellerStandardsBadges } from '../../profile/SellerStandardsBadges';
+import { VerificationBadge, resolveVerificationTier } from '../../ui/VerificationBadge';
+import { SellerStandardsBadges } from './SellerStandardsBadges';
 import { AppIcon } from '../../common/AppIcon';
+import { AnimatedPressable } from '../../AnimatedPressable';
 import { IconSize } from '../../../theme/iconTokens';
 import { formatShortDate } from '../../../utils/dateFormat';
 import { useAppTranslation } from '../../../i18n/useAppTranslation';
@@ -124,13 +125,12 @@ export function SellerInfoCard({
           siblings, not nested inside the nav target — nested pressables
           would both confuse the a11y tree and swallow touch geometry. */}
       <View style={styles.stripRow}>
-        <Pressable
+        <AnimatedPressable
           onPress={onViewShop}
           disabled={!onViewShop}
-          style={({ pressed }) => [
-            styles.identityPress,
-            onViewShop && pressed && styles.pressed,
-          ]}
+          scaleValue={PressScale.tap}
+          activeOpacity={0.85}
+          style={styles.identityPress}
           accessibilityLabel={tt('detail.viewShopA11y', { name: seller.username })}
           accessibilityRole="button"
           accessibilityHint={tt('detail.viewShopHint')}
@@ -185,17 +185,19 @@ export function SellerInfoCard({
               </View>
             ) : null}
           </View>
-        </Pressable>
+        </AnimatedPressable>
 
         {/* Trailing actions — the message affordance is a transparent
             44pt glyph (no pill chrome); Follow is the one contained
             control, a compact outlined pill. Both live on the same row
             as the identity — no second action line. */}
         {!isOwner && onMessage ? (
-          <Pressable
+          <AnimatedPressable
             onPress={() => handleAction(onMessage)}
             hitSlop={HitSlop.around(IconSize.md)}
-            style={({ pressed }) => [styles.iconAction, pressed && styles.pressed]}
+            scaleValue={PressScale.tap}
+            activeOpacity={0.85}
+            style={styles.iconAction}
             accessibilityLabel={tt('detail.messageSellerA11y', { name: seller.username })}
             accessibilityRole="button"
             accessibilityHint={tt('detail.messageSellerHint')}
@@ -206,18 +208,19 @@ export function SellerInfoCard({
               color={colors.textSecondary}
               decorative
             />
-          </Pressable>
+          </AnimatedPressable>
         ) : null}
         {!isOwner && onFollow ? (
-          <Pressable
+          <AnimatedPressable
             onPress={() => handleAction(onFollow)}
             disabled={isFollowPending}
-            style={({ pressed }) => [
+            scaleValue={PressScale.tap}
+            activeOpacity={0.85}
+            style={[
               styles.followPill,
               {
                 borderColor: isFollowing ? colors.borderSubtle : colors.border,
               },
-              pressed && styles.pressed,
               isFollowPending && { opacity: 0.6 },
             ]}
             accessibilityRole="button"
@@ -243,7 +246,7 @@ export function SellerInfoCard({
                   ? tt('detail.following')
                   : tt('detail.follow')}
             </Text>
-          </Pressable>
+          </AnimatedPressable>
         ) : null}
       </View>
 

@@ -327,6 +327,8 @@
       "accessibilitySubtitle": "文字大小、动效、对比度",
       "searchHistory": "搜索历史",
       "searchHistorySubtitle": "清除最近的搜索",
+      "searchCommands": "搜索与命令",
+      "searchCommandsSubtitle": "跳转到屏幕、操作和设置",
       "dataSharing": "数据共享",
       "dataSharingSubtitle": "分析和个性化",
       "agents": "智能体",
@@ -454,7 +456,10 @@
       "priceDropAlertsDisabled": "降价提醒已禁用",
       "couldNotUpdatePriceAlert": "无法更新价格提醒。请重试。",
       "browseSimilar": "浏览相似商品",
-      "manageListing": "管理商品"
+      "manageListing": "管理商品",
+      "sheets": {
+        "returnWindow_other": "{{count}}天"
+      }
     },
     "edit": {
       "couldNotLoad": "无法加载此商品",
@@ -832,6 +837,11 @@
       "subtotal": "小计",
       "shipping": "运费",
       "tax": "税费",
+      "postage": {
+        "sellerCovered": "免运费 — 由卖家承担",
+        "sellerCoveredValue": "由卖家承担",
+        "shippingAtCheckout": "运费在结账时计算"
+      },
       "vatIncluded": "含增值税",
       "total": "总计",
       "payNow": "立即支付",
@@ -1042,7 +1052,9 @@
           "dispatch": "卖家会准备并发出您的商品",
           "deliver": "承运商将派送至您的地址",
           "confirm_review": "确认收货后，您可以留下评价"
-        }
+        },
+        "etaDay_other": "{{count}}天",
+        "etaDaysRange": "{{min}}–{{max}}天"
       }
     },
     "auction": {
@@ -2108,6 +2120,9 @@
       "totalValue": "资产总价值",
       "ownershipPercent": "您的持有比例",
       "distributions": "分红"
+    },
+    "recurring": {
+      "runs_other": "{{count}} 次"
     }
   },
   "stateCopy": {
@@ -2681,6 +2696,12 @@
       "addHint": "打开照片库",
       "remove": "移除认证照片",
       "photoA11y": "认证照片 {{index}}"
+    }
+  },
+  "orders": {
+    "hint": {
+      "etaDay_other": "{{count}}天",
+      "etaDaysRange": "{{min}}–{{max}}天"
     }
   }
 }

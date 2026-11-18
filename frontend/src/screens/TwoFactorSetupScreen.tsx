@@ -18,6 +18,7 @@ import { useStore } from '../store/useStore';
 import { useToast } from '../context/ToastContext';
 import { useHaptic } from '../hooks/useHaptic';
 import { parseApiError } from '../lib/apiClient';
+import { useAppTranslation } from '../i18n/useAppTranslation';
 import { requestTwoFactorEnrollment, verifyTwoFactorEnrollment, disableTwoFactor } from '../services/authApi';
 import { FlagshipScreen, FlagshipHeader } from '../components/flagship';
 import { FlagshipStickyFooter } from '../components/flagship/FlagshipStickyFooter';
@@ -40,6 +41,7 @@ export default function TwoFactorSetupScreen({ navigation }: Props) {
   const twoFactorEnabled = useStore((state) => state.twoFactorEnabled);
   const setTwoFactorEnabled = useStore((state) => state.setTwoFactorEnabled);
   const fetchMyProfile = useStore((state) => state.fetchMyProfile);
+  const { t } = useAppTranslation('auth');
   const { colors } = useAppTheme();
   const styles = useMemo(() => createStyles(colors), [colors]);
 
@@ -89,7 +91,7 @@ export default function TwoFactorSetupScreen({ navigation }: Props) {
       setManualKey(result.secret);
       setOtpauthUrl(result.otpauthUrl);
     } catch (error) {
-      const parsed = parseApiError(error, 'Unable to start two-factor setup.');
+      const parsed = parseApiError(error, t('twoFactor.setup.error.startSetup'));
       setErrorMsg(parsed.message);
     } finally {
       setIsLoadingEnrollment(false);
@@ -163,13 +165,13 @@ export default function TwoFactorSetupScreen({ navigation }: Props) {
   const handleCopyKey = async () => {
     if (!manualKey) return;
     await Clipboard.setStringAsync(manualKey);
-    show('Manual key copied', 'success');
+    show(t('twoFactor.setup.toast.manualKeyCopied'), 'success');
   };
 
   const handleVerify = async () => {
     const fullCode = otpDigits.join('');
     if (fullCode.length !== OTP_CELLS) {
-      setErrorMsg('Enter the 6-digit code from your authenticator app.');
+      setErrorMsg(t('twoFactor.authenticatorRequired'));
       return;
     }
     setErrorMsg('');
@@ -180,9 +182,9 @@ export default function TwoFactorSetupScreen({ navigation }: Props) {
       setRecoveryCodes(result.recoveryCodes);
       setPhase('recovery');
       haptic.medium();
-      show('Two-factor authentication enabled', 'success');
+      show(t('twoFactor.setup.toast.enabled'), 'success');
     } catch (error) {
-      const parsed = parseApiError(error, 'Unable to verify the provided code.');
+      const parsed = parseApiError(error, t('twoFactor.setup.error.verifyFailed'));
       setErrorMsg(parsed.message);
       haptic.light();
     } finally {
@@ -194,7 +196,7 @@ export default function TwoFactorSetupScreen({ navigation }: Props) {
     if (recoveryCodes.length === 0) return;
     await Clipboard.setStringAsync(recoveryCodes.join('\n'));
     setCodesCopied(true);
-    show('Recovery codes copied', 'success');
+    show(t('twoFactor.setup.toast.recoveryCodesCopied'), 'success');
     setTimeout(() => setCodesCopied(false), 3000);
   };
 
@@ -212,7 +214,7 @@ export default function TwoFactorSetupScreen({ navigation }: Props) {
     const normalizedCode = disableCode.replace(/\s+/g, '').trim();
     const normalizedRecovery = disableRecoveryCode.trim().toUpperCase();
     if (!normalizedCode && !normalizedRecovery) {
-      show('Enter your authenticator code or a recovery code.', 'error');
+      show(t('twoFactor.setup.toast.enterCodeOrRecovery'), 'error');
       return;
     }
     setIsDisabling(true);
@@ -222,10 +224,10 @@ export default function TwoFactorSetupScreen({ navigation }: Props) {
         recoveryCode: normalizedRecovery || undefined });
       setTwoFactorEnabled(false);
       haptic.medium();
-      show('Two-factor authentication disabled', 'info');
+      show(t('twoFactor.setup.toast.disabled'), 'info');
       navigation.goBack();
     } catch (error) {
-      const parsed = parseApiError(error, 'Unable to disable two-factor authentication.');
+      const parsed = parseApiError(error, t('twoFactor.setup.error.disableFailed'));
       show(parsed.message, 'error');
       haptic.light();
     } finally {
@@ -253,11 +255,11 @@ export default function TwoFactorSetupScreen({ navigation }: Props) {
       <View style={styles.phaseIntro}>
         <View style={[styles.statusBadge, { backgroundColor: colors.successSubtle }]}>
           <AppIcon name="checkmark-circle" size={IconSize.sm} color="successText" opticalCenter accessible={false} />
-          <Text style={[styles.statusBadgeText, { color: colors.successText }]}>Protected</Text>
+          <Text style={[styles.statusBadgeText, { color: colors.successText }]}>{t('twoFactor.setup.disable.badgeProtected')}</Text>
         </View>
-        <Text style={styles.phaseTitle}>Two-factor authentication is on</Text>
+        <Text style={styles.phaseTitle}>{t('twoFactor.setup.disable.title')}</Text>
         <Text style={[styles.phaseBody, { color: colors.textSecondary }]}>
-          Your account requires a verification code from your authenticator app in addition to your password.
+          {t('twoFactor.setup.disable.body')}
         </Text>
       </View>
 
@@ -265,29 +267,29 @@ export default function TwoFactorSetupScreen({ navigation }: Props) {
         <View style={[styles.infoRow, { borderColor: colors.border }]}>
           <AppIcon name="phone-portrait-outline" size={IconSize.md} color="textSecondary" opticalCenter accessible={false} />
           <View style={styles.infoText}>
-            <Text style={[styles.infoLabel, { color: colors.textPrimary }]}>Authenticator app</Text>
-            <Text style={[styles.infoValue, { color: colors.textMuted }]}>Open your app to get codes</Text>
+            <Text style={[styles.infoLabel, { color: colors.textPrimary }]}>{t('twoFactor.setup.disable.appLabel')}</Text>
+            <Text style={[styles.infoValue, { color: colors.textMuted }]}>{t('twoFactor.setup.disable.appValue')}</Text>
           </View>
         </View>
         <View style={[styles.infoRow, { borderColor: colors.border }]}>
           <AppIcon name="key-outline" size={IconSize.md} color="textSecondary" opticalCenter accessible={false} />
           <View style={styles.infoText}>
-            <Text style={[styles.infoLabel, { color: colors.textPrimary }]}>Recovery codes</Text>
-            <Text style={[styles.infoValue, { color: colors.textMuted }]}>Generated when you enabled 2FA</Text>
+            <Text style={[styles.infoLabel, { color: colors.textPrimary }]}>{t('twoFactor.setup.disable.recoveryLabel')}</Text>
+            <Text style={[styles.infoValue, { color: colors.textMuted }]}>{t('twoFactor.setup.disable.recoveryValue')}</Text>
           </View>
         </View>
         <View style={[styles.infoRow, { borderBottomWidth: 0 }]}>
           <AppIcon name="lock-closed-outline" size={IconSize.md} color="textSecondary" opticalCenter accessible={false} />
           <View style={styles.infoText}>
-            <Text style={[styles.infoLabel, { color: colors.textPrimary }]}>Login protection</Text>
-            <Text style={[styles.infoValue, { color: colors.textMuted }]}>Required at every sign-in</Text>
+            <Text style={[styles.infoLabel, { color: colors.textPrimary }]}>{t('twoFactor.setup.disable.protectionLabel')}</Text>
+            <Text style={[styles.infoValue, { color: colors.textMuted }]}>{t('twoFactor.setup.disable.protectionValue')}</Text>
           </View>
         </View>
       </View>
 
       <View style={{ marginTop: Space.lg }}>
         <AppButton
-          title="Disable 2FA"
+          title={t('twoFactor.setup.disable.disableCta')}
           onPress={() => { haptic.medium(); setPhase('disable-confirm'); }}
           variant="secondary"
           size="md"
@@ -302,16 +304,16 @@ export default function TwoFactorSetupScreen({ navigation }: Props) {
       <View style={styles.phaseIntro}>
         <View style={[styles.statusBadge, { backgroundColor: colors.dangerSubtle }]}>
           <AppIcon name="lock-closed-outline" size={IconSize.sm} color="dangerText" opticalCenter accessible={false} />
-          <Text style={[styles.statusBadgeText, { color: colors.dangerText }]}>Remove protection</Text>
+          <Text style={[styles.statusBadgeText, { color: colors.dangerText }]}>{t('twoFactor.setup.confirm.badge')}</Text>
         </View>
-        <Text style={styles.phaseTitle}>Confirm with a code</Text>
+        <Text style={styles.phaseTitle}>{t('twoFactor.setup.confirm.title')}</Text>
         <Text style={[styles.phaseBody, { color: colors.textSecondary }]}>
-          Enter your authenticator code or a recovery code to disable 2FA. Your account will be protected by password only.
+          {t('twoFactor.setup.confirm.body')}
         </Text>
       </View>
 
       <View style={styles.disableForm}>
-        <Text style={[styles.inputLabel, { color: colors.textSecondary }]}>Authenticator code</Text>
+        <Text style={[styles.inputLabel, { color: colors.textSecondary }]}>{t('twoFactor.setup.confirm.authenticatorLabel')}</Text>
         <TextInput
           style={[styles.textInput, { color: colors.textPrimary, borderColor: colors.border, backgroundColor: colors.surface }]}
           value={disableCode}
@@ -322,8 +324,8 @@ export default function TwoFactorSetupScreen({ navigation }: Props) {
           maxLength={6}
           editable={!isDisabling}
         />
-        <Text style={[styles.inputDivider, { color: colors.textMuted }]}>or</Text>
-        <Text style={[styles.inputLabel, { color: colors.textSecondary }]}>Recovery code</Text>
+        <Text style={[styles.inputDivider, { color: colors.textMuted }]}>{t('twoFactor.setup.confirm.or')}</Text>
+        <Text style={[styles.inputLabel, { color: colors.textSecondary }]}>{t('twoFactor.setup.confirm.recoveryLabel')}</Text>
         <TextInput
           style={[styles.textInput, { color: colors.textPrimary, borderColor: colors.border, backgroundColor: colors.surface }]}
           value={disableRecoveryCode}
@@ -341,16 +343,16 @@ export default function TwoFactorSetupScreen({ navigation }: Props) {
   const renderSetup = () => (
     <>
       <View style={styles.phaseIntro}>
-        <Text style={styles.phaseTitle}>Add an authenticator app</Text>
+        <Text style={styles.phaseTitle}>{t('twoFactor.setup.enroll.title')}</Text>
         <Text style={[styles.phaseBody, { color: colors.textSecondary }]}>
-          Scan this QR code with Google Authenticator, Authy, or 1Password. Then enter the 6-digit code to verify.
+          {t('twoFactor.setup.enroll.body')}
         </Text>
       </View>
 
       <View style={styles.qrContainer}>
         {isLoadingEnrollment ? (
           <View style={styles.qrLoading}>
-            <FlagshipState variant="loading" title="Generating secure secret…" />
+            <FlagshipState variant="loading" title={t('twoFactor.setup.enroll.generating')} />
           </View>
         ) : qrDataUrl ? (
           <View style={[styles.qrFrame, { backgroundColor: colors.surface, borderColor: colors.border }]}>
@@ -358,16 +360,16 @@ export default function TwoFactorSetupScreen({ navigation }: Props) {
               source={{ uri: qrDataUrl }}
               style={styles.qrImage}
               onError={() => setQrDataUrl('')}
-              accessibilityLabel="QR code for two-factor authentication setup"
+              accessibilityLabel={t('twoFactor.setup.enroll.qrA11y')}
               accessibilityRole="image"
             />
           </View>
         ) : (
           <View style={[styles.qrError, { borderColor: colors.dangerBorder }]}>
             <AppIcon name="alert-circle-outline" size={IconSize.xl} color="dangerText" opticalCenter accessible={false} />
-            <Text style={[styles.qrErrorText, { color: colors.dangerText }]}>Could not generate QR code</Text>
+            <Text style={[styles.qrErrorText, { color: colors.dangerText }]}>{t('twoFactor.setup.enroll.qrError')}</Text>
             <AnimatedPressable onPress={() => void fetchEnrollment()} scaleValue={0.97}>
-              <Text style={[styles.qrRetry, { color: colors.brand }]}>Try again</Text>
+              <Text style={[styles.qrRetry, { color: colors.brand }]}>{t('twoFactor.setup.enroll.retry')}</Text>
             </AnimatedPressable>
           </View>
         )}
@@ -380,11 +382,11 @@ export default function TwoFactorSetupScreen({ navigation }: Props) {
             onPress={() => setShowManualKey(!showManualKey)}
             style={styles.manualKeyToggle}
             accessibilityRole="button"
-            accessibilityLabel={showManualKey ? 'Hide manual key' : 'Show manual key'}
+            accessibilityLabel={showManualKey ? t('twoFactor.setup.enroll.hideKeyA11y') : t('twoFactor.setup.enroll.showKeyA11y')}
           >
             <AppIcon name={showManualKey ? 'eye-off-outline' : 'eye-outline'} size={IconSize.sm} color="textSecondary" opticalCenter accessible={false} />
             <Text style={[styles.manualKeyToggleText, { color: colors.textSecondary }]}>
-              {showManualKey ? 'Hide manual key' : 'Enter key manually'}
+              {showManualKey ? t('twoFactor.setup.enroll.hideKey') : t('twoFactor.setup.enroll.enterKeyManually')}
             </Text>
           </Pressable>
           {showManualKey ? (
@@ -397,7 +399,7 @@ export default function TwoFactorSetupScreen({ navigation }: Props) {
                 scaleValue={0.97}
                 hapticFeedback="light"
                 accessibilityRole="button"
-                accessibilityLabel="Copy manual key"
+                accessibilityLabel={t('twoFactor.setup.enroll.copyKeyA11y')}
                 hitSlop={HitSlop.around(IconSize.md)}
               >
                 <AppIcon name="copy-outline" size={IconSize.md} color="brand" opticalCenter decorative />
@@ -413,7 +415,7 @@ export default function TwoFactorSetupScreen({ navigation }: Props) {
 
       <View style={{ marginTop: Space.md }}>
         <AppButton
-          title="Continue to verification"
+          title={t('twoFactor.setup.enroll.continueCta')}
           onPress={() => { haptic.light(); setPhase('verify'); setErrorMsg(''); }}
           variant="primary"
           size="md"
@@ -427,9 +429,9 @@ export default function TwoFactorSetupScreen({ navigation }: Props) {
   const renderVerify = () => (
     <>
       <View style={styles.phaseIntro}>
-        <Text style={styles.phaseTitle}>Enter verification code</Text>
+        <Text style={styles.phaseTitle}>{t('twoFactor.setup.verify.title')}</Text>
         <Text style={[styles.phaseBody, { color: colors.textSecondary }]}>
-          Open your authenticator app and enter the 6-digit code shown for Thryftverse.
+          {t('twoFactor.setup.verify.body')}
         </Text>
       </View>
 
@@ -457,7 +459,7 @@ export default function TwoFactorSetupScreen({ navigation }: Props) {
             keyboardType="number-pad"
             maxLength={1}
             selectTextOnFocus
-            accessibilityLabel={`Verification code digit ${i + 1}`}
+            accessibilityLabel={t('twoFactor.setup.verify.digitA11y', { n: i + 1 })}
           />
         ))}
       </View>
@@ -468,7 +470,7 @@ export default function TwoFactorSetupScreen({ navigation }: Props) {
 
       <View style={{ marginTop: Space.md }}>
         <AppButton
-          title={isVerifying ? 'Verifying…' : 'Enable 2FA'}
+          title={isVerifying ? t('twoFactor.setup.verify.verifying') : t('twoFactor.setup.verify.enableCta')}
           onPress={() => void handleVerify()}
           variant="primary"
           size="md"
@@ -485,11 +487,11 @@ export default function TwoFactorSetupScreen({ navigation }: Props) {
       <View style={styles.phaseIntro}>
         <View style={[styles.statusBadge, { backgroundColor: colors.successSubtle }]}>
           <AppIcon name="checkmark-circle" size={IconSize.sm} color="successText" opticalCenter accessible={false} />
-          <Text style={[styles.statusBadgeText, { color: colors.successText }]}>Enabled</Text>
+          <Text style={[styles.statusBadgeText, { color: colors.successText }]}>{t('twoFactor.setup.recovery.badge')}</Text>
         </View>
-        <Text style={styles.phaseTitle}>Save your recovery codes</Text>
+        <Text style={styles.phaseTitle}>{t('twoFactor.setup.recovery.title')}</Text>
         <Text style={[styles.phaseBody, { color: colors.textSecondary }]}>
-          These one-time codes let you access your account if you lose your authenticator device. Store them somewhere safe.
+          {t('twoFactor.setup.recovery.body')}
         </Text>
       </View>
 
@@ -515,17 +517,17 @@ export default function TwoFactorSetupScreen({ navigation }: Props) {
           scaleValue={0.97}
           hapticFeedback="light"
           accessibilityRole="button"
-          accessibilityLabel="Copy all recovery codes"
+          accessibilityLabel={t('twoFactor.setup.recovery.copyAllA11y')}
         >
           <AppIcon name={codesCopied ? 'checkmark' : 'copy-outline'} size={IconSize.sm} color={codesCopied ? colors.successText : 'textPrimary'} opticalCenter accessible={false} />
           <Text style={[styles.recoveryActionText, { color: colors.textPrimary }]}>
-            {codesCopied ? 'Copied' : 'Copy all'}
+            {codesCopied ? t('twoFactor.setup.recovery.copied') : t('twoFactor.setup.recovery.copyAll')}
           </Text>
         </AnimatedPressable>
       </View>
 
       <Text style={[styles.recoveryWarning, { color: colors.textMuted }]}>
-        Each code can only be used once. You won't see these again.
+        {t('twoFactor.setup.recovery.warning')}
       </Text>
     </>
   );
@@ -535,7 +537,7 @@ export default function TwoFactorSetupScreen({ navigation }: Props) {
   const footerActions = (() => {
     if (phase === 'verify') {
       return [{
-        label: isVerifying ? 'Verifying…' : 'Enable 2FA',
+        label: isVerifying ? t('twoFactor.setup.verify.verifying') : t('twoFactor.setup.verify.enableCta'),
         onPress: () => void handleVerify(),
         variant: 'primary' as const,
         disabled: !canVerify,
@@ -543,7 +545,7 @@ export default function TwoFactorSetupScreen({ navigation }: Props) {
     }
     if (phase === 'disable-confirm') {
       return [{
-        label: isDisabling ? 'Disabling…' : 'Disable 2FA',
+        label: isDisabling ? t('twoFactor.setup.footer.disabling') : t('twoFactor.setup.disable.disableCta'),
         onPress: () => void handleDisable2FA(),
         variant: 'danger' as const,
         disabled: !canDisable,
@@ -551,7 +553,7 @@ export default function TwoFactorSetupScreen({ navigation }: Props) {
     }
     if (phase === 'recovery') {
       return [{
-        label: 'I have saved my codes',
+        label: t('twoFactor.setup.footer.savedCodes'),
         onPress: handleRecoveryDone,
         variant: 'primary' as const }];
     }
@@ -562,8 +564,8 @@ export default function TwoFactorSetupScreen({ navigation }: Props) {
     <FlagshipScreen
       header={
         <FlagshipHeader
-          title="Two-Factor Authentication"
-          subtitle={twoFactorEnabled ? 'Enabled' : 'Setup'}
+          title={t('twoFactor.setup.title')}
+          subtitle={twoFactorEnabled ? t('twoFactor.setup.subtitleEnabled') : t('twoFactor.setup.subtitleSetup')}
           onBack={handleBack}
         />
       }

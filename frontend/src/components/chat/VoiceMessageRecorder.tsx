@@ -107,7 +107,7 @@ export function VoiceMessageRecorder({
         accessibilityHint={t('voice.notSupportedHint')}
       >
         <View style={styles.micBtn}>
-          <AppIcon name="mic-off" size={IconGrammar.standard} color={colors.textMuted} />
+          <AppIcon name="mic-off" size={IconGrammar.standard} color={colors.textMuted} decorative />
         </View>
       </View>
     );
@@ -123,7 +123,7 @@ export function VoiceMessageRecorder({
         accessibilityLabel={t('voice.micPermission')}
       >
         <View style={styles.micBtn}>
-          <AppIcon name="mic-off" size={IconGrammar.standard} color={colors.warningText} />
+          <AppIcon name="mic-off" size={IconGrammar.standard} color={colors.warningText} decorative />
         </View>
       </Pressable>
     );
@@ -149,11 +149,11 @@ export function VoiceMessageRecorder({
           style={styles.previewActionBtn}
           accessibilityRole="button"
           accessibilityLabel={t('voice.deleteRecording')}
-        >
-          <AppIcon name="trash" size={IconSize.md} color={colors.dangerText} />
+          hitSlop={HitSlop.around(Control.iconCompact)}>
+          <AppIcon name="trash" size={IconSize.md} color={colors.dangerText} decorative />
         </Pressable>
         <View style={styles.previewInfo}>
-          <AppIcon name="checkmark-circle" size={IconSize.xs} color={colors.successText} />
+          <AppIcon name="checkmark-circle" size={IconSize.xs} color={colors.successText} decorative />
           <Text style={styles.previewDuration}>{recorder.durationLabel}</Text>
           <Text style={styles.previewHint}>{t('voice.readyToSend')}</Text>
         </View>
@@ -165,7 +165,7 @@ export function VoiceMessageRecorder({
           accessibilityHint={t('voice.sendVoiceHint')}
         
           hitSlop={HitSlop.around(Control.iconCompact)}>
-          <AppIcon name="arrow-up" size={IconSize.compact} color={colors.textInverse} />
+          <AppIcon name="arrow-up" size={IconSize.compact} color={colors.textInverse} decorative />
         </Pressable>
       </View>
     );
@@ -202,7 +202,7 @@ export function VoiceMessageRecorder({
           accessibilityHint={t('voice.stopRecordingHint')}
         
           hitSlop={HitSlop.around(Control.iconCompact)}>
-          <AppIcon name="stop" variant="filled" size={IconSize.sm} color={colors.textInverse} />
+          <AppIcon name="stop" variant="filled" size={IconSize.sm} color={colors.textInverse} decorative />
         </Pressable>
         <Pressable
           onPress={handleCancel}
@@ -211,7 +211,7 @@ export function VoiceMessageRecorder({
           accessibilityLabel={t('voice.cancelRecording')}
         
           hitSlop={HitSlop.around(Control.iconCompact)}>
-          <AppIcon name="close" size={IconSize.md} color={colors.dangerText} />
+          <AppIcon name="close" size={IconSize.md} color={colors.dangerText} decorative />
         </Pressable>
       </View>
     );
@@ -229,7 +229,7 @@ export function VoiceMessageRecorder({
       accessibilityState={{ disabled: disabled || !recorder.canStart }}
     >
       <View style={[styles.micBtn, disabled && styles.micBtnDisabled]}>
-        <AppIcon name="mic" variant="filled" size={IconGrammar.standard} color={disabled ? colors.textMuted : colors.textPrimary} />
+        <AppIcon name="mic" variant="filled" size={IconGrammar.standard} color={disabled ? colors.textMuted : colors.textPrimary} decorative />
       </View>
     </Pressable>
   );

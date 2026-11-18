@@ -3,13 +3,12 @@ import {
   View,
   Text,
   StyleSheet,
-  Pressable,
   ScrollView,
   FlatList,
   TextInput } from 'react-native';
+import { AnimatedPressable } from '../../components/AnimatedPressable';
 import Reanimated, { useSharedValue, useAnimatedStyle, withSpring } from 'react-native-reanimated';
 import { Space, Radius, Typography, Control, Stroke, HitSlop } from '../../theme/designTokens';
-import { IconSize } from '../../theme/iconTokens';
 import { AppIcon } from '../../components/common/AppIcon';
 import { TypographyV2 } from '../../theme/typography.v2';
 import { Motion } from '../../theme/motionTokens';
@@ -19,14 +18,15 @@ import {
   getTemplatesByCategory,
   TEMPLATE_CATEGORIES,
   type CreatorTemplate,
-  type TemplateCategory } from '../studio/templates';
-import { CreatorCanvas } from '../studio/CreatorCanvas';
-import { SheetContainer, PressScale } from '../shared/CreatorAnimations';
+  type TemplateCategory } from '../core/templates';
+import type { CreatorDocument } from '../core/projectStore/composition';
+import { CreatorCanvas } from '../canvas/CreatorCanvas';
+import { SheetContainer } from '../shared/CreatorAnimations';
 import { useHaptic } from '../../hooks/useHaptic';
-import { withAlpha } from '../../components/poster/shared/colorUtils';
 import { useStore } from '../../store/useStore';
 import { ConfirmationSheet } from '../../components/ConfirmationSheet';
 import { useReducedMotion } from '../../hooks/useReducedMotion';
+import { useAppTranslation } from '../../i18n/useAppTranslation';
 
 
 
@@ -42,6 +42,7 @@ interface CategoryTabProps {
 
 function CategoryTab({ label, isActive, onPress, colors }: CategoryTabProps) {
   const reducedMotion = useReducedMotion();
+  const { t } = useAppTranslation('creator');
   const underlineOpacity = useSharedValue(isActive ? 1 : 0);
 
   useEffect(() => {
@@ -54,18 +55,15 @@ function CategoryTab({ label, isActive, onPress, colors }: CategoryTabProps) {
     opacity: underlineOpacity.value }));
 
   return (
-    <Pressable
+    <AnimatedPressable
       onPress={onPress}
-      style={({ pressed }) => [
-        {
-          paddingHorizontal: Space.md,
-          paddingVertical: Space.sm,
-          alignItems: 'center',
-          marginRight: Space.xs },
-        pressed && { opacity: 0.7 },
-      ]}
-      accessibilityLabel={`Filter by ${label}`}
-      accessibilityHint={`Shows ${label} templates`}
+      style={{
+        paddingHorizontal: Space.md,
+        paddingVertical: Space.sm,
+        alignItems: 'center',
+        marginRight: Space.xs }}
+      accessibilityLabel={t('templateBrowser.filterByA11y', { label })}
+      accessibilityHint={t('templateBrowser.showsTemplatesHint', { label })}
       accessibilityRole="button"
       hitSlop={HitSlop.around(Control.chrome)}
     >
@@ -87,7 +85,7 @@ function CategoryTab({ label, isActive, onPress, colors }: CategoryTabProps) {
           underlineStyle,
         ]}
       />
-    </Pressable>
+    </AnimatedPressable>
   );
 }
 
@@ -115,6 +113,7 @@ export function CreatorTemplateBrowser({
   hasExistingWork }: CreatorTemplateBrowserProps) {
   const { colors } = useAppTheme();
   const haptic = useHaptic();
+  const { t } = useAppTranslation('creator');
   // The featured cards are sheet content: they must be measured against the
   // sheet's capped frame, not the raw window, or a wide window lays out cards
   // wider than the 640pt sheet they are inside.
@@ -137,15 +136,37 @@ export function CreatorTemplateBrowser({
     [documentType, activeCategory],
   );
 
+  // Template name/description are data-file English; the display strings
+  // resolve through creator.templates.<id>.* keys with the authored copy as
+  // the fallback so persisted/unknown ids never render a raw key.
+  const templateName = useCallback(
+    (tpl: CreatorTemplate) => t(`templates.${tpl.id}.name`, { defaultValue: tpl.name }),
+    [t],
+  );
+  const templateDesc = useCallback(
+    (tpl: CreatorTemplate) => t(`templates.${tpl.id}.description`, { defaultValue: tpl.description }),
+    [t],
+  );
+
+  // Preview documents are built once per template list. `build()` mints
+  // fresh page/layer ids on every call, so invoking it inside renderItem
+  // handed CreatorCanvas a new document identity on every render — the
+  // memo keeps preview props stable while searching or re-sorting.
+  const previewDocs = useMemo(() => {
+    const map = new Map<string, CreatorDocument>();
+    for (const t of templates) map.set(t.id, t.build());
+    return map;
+  }, [templates]);
+
   const filteredTemplates = useMemo(() => {
     if (!searchQuery.trim()) return templates;
     const q = searchQuery.trim().toLowerCase();
     return templates.filter(
-      (t) =>
-        t.name.toLowerCase().includes(q) ||
-        t.description.toLowerCase().includes(q),
+      (tpl) =>
+        templateName(tpl).toLowerCase().includes(q) ||
+        templateDesc(tpl).toLowerCase().includes(q),
     );
-  }, [templates, searchQuery]);
+  }, [templates, searchQuery, templateName, templateDesc]);
 
   // ── Style-preference-aware sorting ────────────────────────────────
   // Templates whose styleTags overlap with the user's style
@@ -178,14 +199,29 @@ export function CreatorTemplateBrowser({
     });
   }, [filteredTemplates, preferredStyles]);
 
+  // The featured rail is a merchandising element of the "All" browse. In a
+  // specific category the grid carries every match — including featured
+  // ones — so picking "Featured" no longer duplicates the rail above an
+  // empty grid.
+  const showFeaturedRail = activeCategory === 'all';
   const featuredTemplates = useMemo(
-    () => sortedTemplates.filter((t) => t.category === 'featured'),
-    [sortedTemplates],
+    () => (showFeaturedRail ? sortedTemplates.filter((t) => t.category === 'featured') : []),
+    [sortedTemplates, showFeaturedRail],
   );
 
   const standardTemplates = useMemo(
-    () => sortedTemplates.filter((t) => t.category !== 'featured'),
-    [sortedTemplates],
+    () => (showFeaturedRail ? sortedTemplates.filter((t) => t.category !== 'featured') : sortedTemplates),
+    [sortedTemplates, showFeaturedRail],
+  );
+
+  // The 2-column grid sits inside listContent's Space.md gutters with a
+  // Space.md column gap; each card carries Space.xs padding on both sides.
+  // Deriving the preview width from the measured sheet width lets the
+  // canvas fill its cell on every device instead of floating at a fixed
+  // 140pt inside a ~300pt cell.
+  const gridPreviewWidth = Math.max(
+    96,
+    Math.floor((screenWidth - Space.md * 2 - Space.md - Space.xs * 4) / 2),
   );
 
   const handleApply = useCallback(
@@ -194,9 +230,9 @@ export function CreatorTemplateBrowser({
       if (hasExistingWork) {
         setConfirmSheet({
           visible: true,
-          title: 'Replace current work?',
-          message: `Applying "${template.name}" will replace your current canvas. This cannot be undone.`,
-          confirmLabel: 'Replace',
+          title: t('templateBrowser.replaceTitle'),
+          message: t('templateBrowser.replaceMessage', { name: templateName(template) }),
+          confirmLabel: t('templateBrowser.replaceConfirm'),
           variant: 'danger',
           onConfirm: () => {
             haptic.warning();
@@ -208,7 +244,7 @@ export function CreatorTemplateBrowser({
         onClose();
       }
     },
-    [hasExistingWork, onApply, onClose, haptic],
+    [hasExistingWork, onApply, onClose, haptic, t, templateName],
   );
 
   const handleCategoryChange = useCallback((cat: TemplateCategory | 'all') => {
@@ -224,16 +260,17 @@ export function CreatorTemplateBrowser({
 
   const renderFeaturedItem = useCallback(
     ({ item }: { item: CreatorTemplate }) => {
-      const previewDoc = item.build();
+      const previewDoc = previewDocs.get(item.id);
+      if (!previewDoc) return null;
       const previewWidth = screenWidth * 0.42;
       const previewHeight = Math.floor(previewWidth / previewDoc.canvas.aspectRatio);
 
       return (
-        <Pressable
+        <AnimatedPressable
           onPress={() => handleApply(item)}
-          style={({ pressed }) => [styles.featuredCard, pressed && { opacity: 0.85, transform: [{ scale: 0.97 }] }]}
-          accessibilityLabel={`Apply featured template ${item.name}`}
-          accessibilityHint={`Replaces the current canvas with the ${item.name} template`}
+          style={styles.featuredCard}
+          accessibilityLabel={t('templateBrowser.applyFeaturedA11y', { name: templateName(item) })}
+          accessibilityHint={t('templateBrowser.applyHint', { name: templateName(item) })}
           accessibilityRole="button"
           hitSlop={HitSlop.around(Control.chrome)}
         >
@@ -246,32 +283,33 @@ export function CreatorTemplateBrowser({
               mode="preview"
             />
             <View style={styles.featuredBadge}>
-              <AppIcon concept="star" variant="filled" size="micro" color="textPrimary" decorative />
-              <Text style={styles.featuredBadgeText}>Featured</Text>
+              <AppIcon concept="star" variant="filled" size="micro" color="mediaOverlayText" decorative />
+              <Text style={styles.featuredBadgeText}>{t('templateBrowser.featured')}</Text>
             </View>
           </View>
           <View style={styles.featuredInfo}>
-            <Text style={styles.featuredName} numberOfLines={1}>{item.name}</Text>
+            <Text style={styles.featuredName} numberOfLines={1}>{templateName(item)}</Text>
           </View>
-          <Text style={styles.featuredDesc} numberOfLines={1}>{item.description}</Text>
-        </Pressable>
+          <Text style={styles.featuredDesc} numberOfLines={1}>{templateDesc(item)}</Text>
+        </AnimatedPressable>
       );
     },
-    [handleApply, styles, screenWidth, colors.textPrimary],
+    [handleApply, styles, screenWidth, previewDocs, t, templateName, templateDesc],
   );
 
   const renderStandardItem = useCallback(
     ({ item }: { item: CreatorTemplate }) => {
-      const previewDoc = item.build();
-      const previewWidth = 140;
+      const previewDoc = previewDocs.get(item.id);
+      if (!previewDoc) return null;
+      const previewWidth = gridPreviewWidth;
       const previewHeight = Math.floor(previewWidth / previewDoc.canvas.aspectRatio);
 
       return (
-        <Pressable
+        <AnimatedPressable
           onPress={() => handleApply(item)}
-          style={({ pressed }) => [styles.templateCard, pressed && { opacity: 0.85, transform: [{ scale: 0.97 }] }]}
-          accessibilityLabel={`Apply template ${item.name}`}
-          accessibilityHint={`Replaces the current canvas with the ${item.name} template`}
+          style={styles.templateCard}
+          accessibilityLabel={t('templateBrowser.applyA11y', { name: templateName(item) })}
+          accessibilityHint={t('templateBrowser.applyHint', { name: templateName(item) })}
           accessibilityRole="button"
           hitSlop={HitSlop.around(Control.chrome)}
         >
@@ -284,26 +322,26 @@ export function CreatorTemplateBrowser({
               mode="preview"
             />
           </View>
-          <Text style={styles.templateName} numberOfLines={1}>{item.name}</Text>
-          <Text style={styles.templateDesc} numberOfLines={1}>{item.description}</Text>
-        </Pressable>
+          <Text style={styles.templateName} numberOfLines={1}>{templateName(item)}</Text>
+          <Text style={styles.templateDesc} numberOfLines={1}>{templateDesc(item)}</Text>
+        </AnimatedPressable>
       );
     },
-    [handleApply, styles],
+    [handleApply, styles, previewDocs, gridPreviewWidth, t, templateName, templateDesc],
   );
 
   return (
     <SheetContainer visible={visible} onClose={onClose} maxHeight={0.88}>
       <View style={styles.header}>
-        <Text style={styles.title}>Templates</Text>
-        <PressScale
+        <Text style={styles.title}>{t('templateBrowser.title')}</Text>
+        <AnimatedPressable
           onPress={onClose}
           style={styles.closeBtn}
-          accessibilityLabel="Close templates"
-          accessibilityHint="Closes the template browser"
+          accessibilityLabel={t('templateBrowser.closeA11y')}
+          accessibilityHint={t('templateBrowser.closeHint')}
         >
           <AppIcon concept="close" size="standard" color="textSecondary" decorative />
-        </PressScale>
+        </AnimatedPressable>
       </View>
 
       {/* Search bar */}
@@ -314,23 +352,23 @@ export function CreatorTemplateBrowser({
             ref={searchInputRef}
             value={searchQuery}
             onChangeText={setSearchQuery}
-            placeholder="Search templates..."
+            placeholder={t('templateBrowser.searchPlaceholder')}
             placeholderTextColor={colors.textMuted}
             style={styles.searchInput}
             autoCorrect={false}
             returnKeyType="search"
           />
           {searchQuery.length > 0 && (
-            <Pressable
+            <AnimatedPressable
               onPress={handleClearSearch}
               style={styles.searchClearBtn}
-              accessibilityLabel="Clear search"
-              accessibilityHint="Clears the search query"
+              accessibilityLabel={t('templateBrowser.clearSearchA11y')}
+              accessibilityHint={t('templateBrowser.clearSearchHint')}
               accessibilityRole="button"
               hitSlop={HitSlop.around(Control.chrome)}
             >
               <AppIcon name="close-circle" size="sm" color="textMuted" decorative />
-            </Pressable>
+            </AnimatedPressable>
           )}
         </View>
       </View>
@@ -344,7 +382,7 @@ export function CreatorTemplateBrowser({
         {TEMPLATE_CATEGORIES.map((cat) => (
           <CategoryTab
             key={cat.key}
-            label={cat.label}
+            label={t(`templates.category.${cat.key}`, { defaultValue: cat.label })}
             isActive={activeCategory === cat.key}
             onPress={() => handleCategoryChange(cat.key)}
             colors={colors}
@@ -362,7 +400,7 @@ export function CreatorTemplateBrowser({
         ListHeaderComponent={
           featuredTemplates.length > 0 ? (
             <View style={styles.featuredSection}>
-              <Text style={styles.sectionLabel}>Featured</Text>
+              <Text style={styles.sectionLabel}>{t('templateBrowser.featured')}</Text>
               <FlatList
                 data={featuredTemplates}
                 keyExtractor={(item) => item.id}
@@ -371,16 +409,24 @@ export function CreatorTemplateBrowser({
                 showsHorizontalScrollIndicator={false}
                 contentContainerStyle={styles.featuredScroll}
               />
-              <Text style={styles.sectionLabel}>All Templates</Text>
+              {standardTemplates.length > 0 && (
+                <Text style={styles.sectionLabel}>{t('templateBrowser.allTemplates')}</Text>
+              )}
             </View>
           ) : null
         }
+        // The empty state only speaks for a genuinely empty result set —
+        // when the featured rail carries matches, an empty standard grid
+        // is not "no templates".
         ListEmptyComponent={
-          <View style={styles.emptyState}>
-            <Text style={styles.emptyText}>
-              {searchQuery.trim() ? 'No templates match your search' : 'No templates in this category'}
-            </Text>
-          </View>
+          featuredTemplates.length === 0 ? (
+            <View style={styles.emptyState}>
+              <AppIcon concept="gallery" size="hero" color="textMuted" decorative />
+              <Text style={styles.emptyText}>
+                {searchQuery.trim() ? t('templateBrowser.emptySearch') : t('templateBrowser.emptyCategory')}
+              </Text>
+            </View>
+          ) : null
         }
       />
       <ConfirmationSheet
@@ -388,7 +434,7 @@ export function CreatorTemplateBrowser({
         onDismiss={() => setConfirmSheet((s) => ({ ...s, visible: false }))}
         title={confirmSheet.title}
         message={confirmSheet.message}
-        confirmLabel={confirmSheet.confirmLabel ?? 'Confirm'}
+        confirmLabel={confirmSheet.confirmLabel ?? t('common:buttons.confirm')}
         variant={confirmSheet.variant ?? 'default'}
         onConfirm={() => { confirmSheet.onConfirm(); setConfirmSheet((s) => ({ ...s, visible: false })); }}
       />
@@ -471,14 +517,17 @@ function createStyles(colors: ThemeColors, screenWidth: number) {
     flexDirection: 'row',
     alignItems: 'center',
     gap: Space.xxs,
-    backgroundColor: withAlpha(colors.brand, 0.95),
+    // The badge floats over the template preview — media-overlay roles keep
+    // it legible in both themes (brand/textPrimary pairs are unreadable
+    // black-on-black in light and cream-on-white in dark).
+    backgroundColor: colors.mediaOverlayScrim,
     paddingHorizontal: Space.xs,
     paddingVertical: Space.xxs,
     borderRadius: Radius.full },
   featuredBadgeText: {
     fontFamily: Typography.family.semibold,
     fontSize: TypographyV2.meta.size,
-    color: colors.textPrimary,
+    color: colors.mediaOverlayText,
     letterSpacing: 0.3 },
   featuredInfo: {
     marginBottom: Space.xxs },

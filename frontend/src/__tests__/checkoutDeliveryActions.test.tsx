@@ -9,14 +9,11 @@ vi.mock('@react-navigation/native', () => ({ useNavigation: () => ({ navigate: m
 vi.mock('../hooks/useNotifications', () => ({ useNotifications: () => ({ showError: mocks.showError, showInfo: mocks.showInfo }) }));
 vi.mock('../utils/haptics', () => ({ haptics: { tap: mocks.tap } }));
 vi.mock('../services/commerceApi', () => ({ listUserPaymentMethods: vi.fn() }));
-vi.mock('../i18n', () => ({
-  t: (key: string) => key,
-  EN_TRANSLATIONS: {},
-  ES_TRANSLATION_PATCH: {},
-  FR_TRANSLATION_PATCH: {},
-  DE_TRANSLATION_PATCH: {},
-  maintainedOverridesFor: () => ({}),
-}));
+// No src/i18n stub here on purpose. This file asserts the words a buyer is shown
+// ("Delivery options changed", "Could not change delivery"), and those come from
+// namespaceT('commerce') in useCheckoutSelectionActions — which reads the maintained
+// catalogues. Stubbing the translation tables empty made every key answer with itself,
+// so the assertions could never see real copy. Real translation, stubbed services.
 import { useCheckoutSelectionActions, type UseCheckoutSelectionActionsOptions } from '../hooks/checkout/useCheckoutSelectionActions';
 import { toPostageOptionFromQuote } from '../utils/checkoutFlow';
 import type { ShippingQuoteItem } from '../services/commerceApi';

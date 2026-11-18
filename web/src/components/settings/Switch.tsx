@@ -27,13 +27,13 @@ export function Switch({ checked, onChange, disabled, 'aria-label': ariaLabel }:
         e.stopPropagation();
         onChange(!checked);
       }}
-      className={`pressable relative h-7 w-12 shrink-0 rounded-full transition-colors duration-150 after:absolute after:-inset-2 after:content-[''] disabled:opacity-50 ${
+      className={`pressable relative h-7 w-12 shrink-0 rounded-full transition-colors duration-short-3 after:absolute after:-inset-2 after:content-[''] disabled:opacity-50 ${
         checked ? 'bg-brand' : 'bg-surface-alt'
       }`}
     >
       <span
         aria-hidden
-        className={`absolute top-1/2 h-5 w-5 -translate-y-1/2 rounded-full bg-surface-elevated shadow-subtle transition-[left] duration-150 ${
+        className={`absolute top-1/2 h-5 w-5 -translate-y-1/2 rounded-full bg-surface-elevated shadow-subtle transition-[left] duration-short-3 ${
           checked ? 'left-[calc(100%-1.25rem-0.1875rem)]' : 'left-0.75'
         }`}
       />

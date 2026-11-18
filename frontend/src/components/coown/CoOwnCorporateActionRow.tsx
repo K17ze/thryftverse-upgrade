@@ -23,6 +23,7 @@ import React from 'react';
 import { View, Text, StyleSheet, Pressable } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { AppIcon } from '../common/AppIcon';
+import type { HouseGlyphName } from '../common/HouseGlyphs';
 import { useAppTheme } from '../../theme/ThemeContext';
 import { Control, Radius, Space } from '../../theme/designTokens';
 import { TypographyV2 } from '../../theme/typography.v2';
@@ -65,7 +66,7 @@ export interface CoOwnCorporateActionRowProps {
   onPress?: () => void;
 }
 
-const ACTION_CONFIG: Record<CoOwnCorporateActionType, { label: string; icon: React.ComponentProps<typeof Ionicons>['name'] }> = {
+const ACTION_CONFIG: Record<CoOwnCorporateActionType, { label: string; icon: HouseGlyphName | React.ComponentProps<typeof Ionicons>['name'] }> = {
   distribution: { label: 'Distribution', icon: 'cash-outline' },
   operating_cost: { label: 'Operating cost', icon: 'document-text-outline' },
   new_issuance: { label: 'New issuance', icon: 'document-text-outline' },
@@ -74,7 +75,7 @@ const ACTION_CONFIG: Record<CoOwnCorporateActionType, { label: string; icon: Rea
   buyback: { label: 'Buyback', icon: 'arrow-undo-outline' },
   compulsory_buyout: { label: 'Compulsory buyout', icon: 'exit-outline' },
   revaluation: { label: 'Revaluation', icon: 'document-text-outline' },
-  insurance_proceeds: { label: 'Insurance proceeds', icon: 'shield-checkmark-outline' },
+  insurance_proceeds: { label: 'Insurance proceeds', icon: 'protection' },
   liquidation: { label: 'Liquidation', icon: 'exit-outline' },
   vote: { label: 'Vote', icon: 'podium-outline' },
 };

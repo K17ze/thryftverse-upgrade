@@ -24,6 +24,10 @@ vi.mock('../theme/ThemeContext', () => ({
 vi.mock('../hooks/useHaptic', () => ({
   useHaptic: () => ({ light: vi.fn(), medium: vi.fn(), heavy: vi.fn() }),
 }));
+// Commerce detail primitives now press through AnimatedPressable, which
+// reads the reduced-motion preference — pin it so the suite does not need
+// an AccessibilityPreferencesProvider.
+vi.mock('../hooks/useReducedMotion', () => ({ useReducedMotion: () => true }));
 vi.mock('../hooks/useFormattedPrice', () => ({
   useFormattedPrice: () => ({ currencyCode: 'GBP', formatFromFiat: (value: number) => `£${value.toFixed(2)}` }),
 }));
@@ -249,7 +253,7 @@ describe('auction detail — eBay demand and protection grammar', () => {
   it('rides the condition fact on the shared spec-row grammar', () => {
     const renderer = renderTree(
       <AuctionDetailInfoSections
-        auction={{ id: 'a1', description: null, category: 'Electronics', brand: 'Apple', conditionLabel: 'Good', bidCount: 0 }}
+        auction={{ id: 'a1', description: null, category: 'Electronics', brand: 'Apple', conditionLabel: 'Good', bidCount: 0, buyerProtection: false }}
         bidActivity={[]}
         bidActivityError={false}
         isLive

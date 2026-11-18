@@ -12,7 +12,7 @@ import { formatFullCount } from '../../utils/numberFormat';
 import { formatRatePercent, percentNumberToRatio } from '../../utils/currency';
 import { IconSize } from '../../theme/iconTokens';
 
-export type CoOwnReceiptStatus = 'pending' | 'open' | 'partially_filled' | 'filled' | 'cancelled' | 'rejected' | 'expired';
+export type CoOwnReceiptStatus = 'preview' | 'pending' | 'open' | 'partially_filled' | 'filled' | 'cancelled' | 'rejected' | 'expired';
 
 export interface CoOwnTradeReceiptProps {
   imageUri?: string | null;
@@ -23,7 +23,6 @@ export interface CoOwnTradeReceiptProps {
   units: number;
   filledUnits?: number;
   remainingUnits?: number;
-  unitPriceLabel: string;
   limitPriceLabel?: string;
   /** Protection price (max/min) for protected_market orders. */
   protectionPriceLabel?: string;
@@ -59,6 +58,7 @@ export interface CoOwnTradeReceiptProps {
 }
 
 const STATUS_CONFIG: Record<CoOwnReceiptStatus, { label: string; icon: IoniconsGlyphName; positive: boolean }> = {
+  preview: { label: 'Order preview', icon: 'receipt-outline', positive: false },
   pending: { label: 'Pending', icon: 'time-outline', positive: false },
   open: { label: 'Open', icon: 'hourglass-outline', positive: true },
   partially_filled: { label: 'Partially filled', icon: 'trade', positive: true },
@@ -70,6 +70,19 @@ const STATUS_CONFIG: Record<CoOwnReceiptStatus, { label: string; icon: IoniconsG
 
 const NOT_AVAILABLE = 'Not available';
 
+const ORDER_TYPE_LABELS: Record<CoOwnTradeReceiptProps['orderType'], string> = {
+  market: 'Market order',
+  limit: 'Limit order',
+  // `protected_instant` is a legacy ticket alias for the backend's
+  // price-capped `protected_market` instruction.
+  protected_instant: 'Protected market',
+  protected_market: 'Protected market',
+};
+
+export function getCoOwnReceiptOrderTypeLabel(orderType: CoOwnTradeReceiptProps['orderType']): string {
+  return ORDER_TYPE_LABELS[orderType];
+}
+
 export function CoOwnTradeReceipt({
   imageUri,
   title,
@@ -79,7 +92,6 @@ export function CoOwnTradeReceipt({
   units,
   filledUnits,
   remainingUnits,
-  unitPriceLabel,
   limitPriceLabel,
   protectionPriceLabel,
   durationLabel,
@@ -105,6 +117,7 @@ export function CoOwnTradeReceipt({
   const { colors } = useAppTheme();
   const isBuy = side === 'buy';
   const statusCfg = STATUS_CONFIG[status];
+  const orderTypeLabel = getCoOwnReceiptOrderTypeLabel(orderType);
   const statusColor = statusCfg.positive ? colors.successText : colors.textSecondary;
   // Disc fill is the `*Subtle` partner of the status ink — the token
   // contract that replaced `color + 'NN'` hex-alpha; the neutral ink takes
@@ -113,15 +126,16 @@ export function CoOwnTradeReceipt({
 
   // Composite accessibility label for screen readers
   const a11yParts: string[] = [
-    `${statusCfg.label}. ${isBuy ? 'Buy' : 'Sell'} ${orderType === 'limit' ? 'limit' : 'protected instant'} order`,
+    `${statusCfg.label}. ${isBuy ? 'Buy' : 'Sell'} ${orderTypeLabel.toLowerCase()}`,
+    title,
     `${units} units`,
   ];
+  if (limitPriceLabel) a11yParts.push(`limit price ${limitPriceLabel}`);
+  if (protectionPriceLabel) a11yParts.push(`${isBuy ? 'maximum' : 'minimum'} price ${protectionPriceLabel}`);
   if (filledUnits != null) a11yParts.push(`${filledUnits} estimated fill`);
   if (remainingUnits != null) a11yParts.push(`${remainingUnits} unfilled remainder`);
   if (avgFillPriceLabel) a11yParts.push(`average fill ${avgFillPriceLabel}`);
   if (worstPriceLabel) a11yParts.push(`worst price ${worstPriceLabel}`);
-  if (unitPriceLabel) a11yParts.push(`unit price ${unitPriceLabel}`);
-  if (protectionPriceLabel) a11yParts.push(`protection price ${protectionPriceLabel}`);
   if (durationLabel) a11yParts.push(`duration ${durationLabel}`);
   a11yParts.push(`gross ${grossLabel}`, `fee ${feeLabel}`, `${isBuy ? 'total cost' : 'net proceeds'} ${totalLabel}`);
   a11yParts.push(`settlement ${settlementLabel}`);
@@ -162,7 +176,7 @@ export function CoOwnTradeReceipt({
               </Text>
             </View>
             <Text style={[styles.orderType, { color: colors.textSecondary }]} numberOfLines={1}>
-              {orderType === 'limit' ? 'Limit order' : 'Protected instant'}
+              {orderTypeLabel}
             </Text>
           </View>
         </View>
@@ -170,32 +184,13 @@ export function CoOwnTradeReceipt({
 
       {/* Receipt details */}
       <View style={[styles.receiptCard, { backgroundColor: colors.surface, borderColor: colors.border }]}>
-        <View style={[styles.receiptRow, { borderColor: colors.border }]}>
-          <Text style={[styles.receiptLabel, { color: colors.textMuted }]} numberOfLines={1}>Side</Text>
-          <Text style={[styles.receiptValue, { color: colors.textPrimary }]} numberOfLines={1}>
-            {isBuy ? 'BUY' : 'SELL'}
-          </Text>
-        </View>
-        <View style={[styles.receiptRow, { borderColor: colors.border }]}>
-          <Text style={[styles.receiptLabel, { color: colors.textMuted }]} numberOfLines={1}>Order type</Text>
-          <Text style={[styles.receiptValue, { color: colors.textPrimary }]} numberOfLines={1}>
-            {orderType === 'limit' ? 'Limit' : 'Protected instant'}
-            {limitPriceLabel ? ` (${limitPriceLabel})` : ''}
-          </Text>
-        </View>
-        <View style={[styles.receiptRow, { borderColor: colors.border }]}>
-          <Text style={[styles.receiptLabel, { color: colors.textMuted }]} numberOfLines={1}>Unit price</Text>
-          <Text style={[styles.receiptValue, { color: colors.textPrimary }]} numberOfLines={1}>
-            {unitPriceLabel || NOT_AVAILABLE}
-          </Text>
-        </View>
-        {protectionPriceLabel ? (
+        {limitPriceLabel || protectionPriceLabel ? (
           <View style={[styles.receiptRow, { borderColor: colors.border }]}>
             <Text style={[styles.receiptLabel, { color: colors.textMuted }]} numberOfLines={1}>
-              {isBuy ? 'Max price' : 'Min price'}
+              {limitPriceLabel ? 'Limit price' : isBuy ? 'Max price' : 'Min price'}
             </Text>
             <Text style={[styles.receiptValue, { color: colors.textPrimary }]} numberOfLines={1}>
-              {protectionPriceLabel}
+              {limitPriceLabel ?? protectionPriceLabel}
             </Text>
           </View>
         ) : null}
@@ -262,7 +257,7 @@ export function CoOwnTradeReceipt({
             </Text>
             <Text style={[styles.totalCaption, { color: colors.textMuted }]} numberOfLines={1}>{totalCaption}</Text>
           </View>
-          <Text style={[styles.totalValue, { color: colors.textPrimary }]} numberOfLines={1}>{totalLabel}</Text>
+          <Text style={[styles.totalValue, { color: colors.textPrimary }]}>{totalLabel}</Text>
         </View>
 
         {/* Max reserved — prominent (full obligation confirmed by the backend) */}
@@ -432,6 +427,7 @@ const styles = StyleSheet.create({
   },
   totalRow: {
     flexDirection: 'row',
+    flexWrap: 'wrap',
     justifyContent: 'space-between',
     alignItems: 'center',
     paddingTop: Space.md,
@@ -444,7 +440,8 @@ const styles = StyleSheet.create({
     minWidth: 0,
   },
   totalLabelWrap: {
-    flex: 1,
+    flexGrow: 1,
+    flexBasis: 112,
     minWidth: 0,
     flexShrink: 1,
   },
@@ -456,7 +453,8 @@ const styles = StyleSheet.create({
   totalValue: {
     fontSize: TypographyV2.priceHero.size,
     fontFamily: TypographyV2.priceHero.fontFamily,
-    flexShrink: 0,
+    flexShrink: 1,
+    minWidth: 0,
     fontVariant: ['tabular-nums'],
   },
   // ── Phase 2.5: max reserved row ──

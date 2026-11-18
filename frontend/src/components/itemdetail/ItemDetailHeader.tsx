@@ -2,6 +2,7 @@ import React from 'react';
 import type { ComponentProps } from 'react';
 import Reanimated, { type SharedValue } from 'react-native-reanimated';
 import { CommerceDetailHeader } from '../commerce/detail';
+import { useAppTranslation } from '../../i18n/useAppTranslation';
 
 export interface ItemDetailHeaderProps {
   /** Chrome-fade animated style — recedes as the dismiss drag progresses. */
@@ -26,6 +27,7 @@ export function ItemDetailHeader({
   onBack,
   onShare,
 }: ItemDetailHeaderProps) {
+  const { t } = useAppTranslation('listing');
   return (
     <Reanimated.View style={chromeStyle}>
       <CommerceDetailHeader
@@ -34,7 +36,7 @@ export function ItemDetailHeader({
         onBack={onBack}
         rightAction={{
           icon: 'share-outline',
-          label: 'Share listing',
+          label: t('detail.shareListing'),
           onPress: onShare,
         }}
       />

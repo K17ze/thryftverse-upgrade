@@ -327,6 +327,8 @@
       "accessibilitySubtitle": "Tamaño de texto, movimiento, contraste",
       "searchHistory": "Historial de búsqueda",
       "searchHistorySubtitle": "Borrar búsquedas recientes",
+      "searchCommands": "Búsqueda y comandos",
+      "searchCommandsSubtitle": "Ir a pantallas, acciones y ajustes",
       "dataSharing": "Compartir datos",
       "dataSharingSubtitle": "Analítica y personalizacion",
       "agents": "Agentes",
@@ -454,7 +456,11 @@
       "priceDropAlertsDisabled": "Alertas de bajada de precio desactivadas",
       "couldNotUpdatePriceAlert": "No se pudo actualizar la alerta de precio. Inténtalo de nuevo.",
       "browseSimilar": "Explorar similares",
-      "manageListing": "Gestionar anuncio"
+      "manageListing": "Gestionar anuncio",
+      "sheets": {
+        "returnWindow_one": "{{count}} día",
+        "returnWindow_other": "{{count}} días"
+      }
     },
     "edit": {
       "couldNotLoad": "No se pudo cargar este anuncio",
@@ -885,7 +891,158 @@
       "paymentInProgress": "Pago en proceso",
       "paymentInProgressBody": "La confirmación del pago puede completarse después de salir. Revisa tus pedidos antes de intentarlo de nuevo.",
       "stay": "Quedarse",
-      "leave": "Salir"
+      "leave": "Salir",
+      "a11y": {
+        "addDeliveryAddress": "Añadir dirección de entrega",
+        "addPaymentMethod": "Añadir método de pago",
+        "addressHint": "Abre el formulario de dirección para añadir o editar tu dirección de entrega",
+        "changeDelivery": "Cambiar método de entrega y transportista",
+        "deliveryAddressFull": "Dirección de entrega: {{name}}, {{street}}, {{city}}, {{postcode}}, {{country}}",
+        "deliveryOption": "Entrega: {{label}}, {{eta}}, {{quote}}, {{price}}",
+        "onezePayment": "Pago con monedero 1ZE, {{balance}} 1ZE disponibles. Cambiar a pago con tarjeta.",
+        "partialDataRetry": "Reintentar cargar los datos de checkout que faltan",
+        "paymentHint": "Añade o cambia tu método de pago",
+        "paymentMethodRow": "Método de pago: {{label}}{{details}}. Cambiar método de pago.",
+        "retryDetails": "Reintentar cargar los datos del checkout"
+      },
+      "addCard": {
+        "action": "Añadir tarjeta",
+        "actionA11y": "Añadir una tarjeta",
+        "blockedBody": "Los pagos con tarjeta no están disponibles en tu región.",
+        "blockedTitle": "Pagos con tarjeta no disponibles",
+        "limitedBody": "Thryft recibe un token de pago seguro de Stripe, nunca el número completo de tu tarjeta.",
+        "limitedTitle": "Los datos de tu tarjeta permanecen privados",
+        "openError": "No se pudo abrir el registro de tarjeta ahora. Inténtalo de nuevo.",
+        "opening": "Abriendo registro seguro de tarjeta…",
+        "policyBlocked": "Los pagos con tarjeta no están disponibles según la política de tu país.",
+        "policyLine": "Los pagos están sujetos a {{policy}}.",
+        "secureEntryBody": "Tu tarjeta se introduce en el formulario de pago seguro de Stripe.",
+        "secureEntryTitle": "Datos de tarjeta introducidos de forma segura",
+        "signInRequired": "Inicia sesión para añadir un método de pago.",
+        "subtitle": "Añade una tarjeta para completar tu compra de forma segura.",
+        "successToast": "Método de pago añadido",
+        "title": "Añadir una tarjeta"
+      },
+      "addressRefreshError": "No se pudieron actualizar las direcciones de entrega.",
+      "balance": {
+        "available": "{{amount}} disponibles",
+        "hint": "Aplica el crédito del monedero para reducir el total"
+      },
+      "balanceLoadError": "No pudimos cargar el saldo de tu monedero.",
+      "breakdown": {
+        "buyerProtectionFee": "Tarifa de protección del comprador",
+        "protectionNote": "Incluye protección del comprador — los fondos se retienen hasta que recibes tu pedido",
+        "toPay": "A pagar",
+        "walletBalanceApplied": "Saldo del monedero aplicado"
+      },
+      "capabilityVerifyError": "No se pudieron verificar las capacidades de pago de tu región.",
+      "cardTender": "Tarjeta",
+      "checkoutRefreshError": "No se pudo actualizar el checkout. Inténtalo de nuevo antes de pagar.",
+      "free": "Gratis",
+      "itemSummary": {
+        "fromSeller": "de {{seller}}",
+        "messageSellerA11y": "Enviar mensaje al vendedor",
+        "sellerFallback": "Vendedor",
+        "viewProfileA11y": "Ver el perfil de {{name}}"
+      },
+      "messageSellerError": "No se pudo iniciar la conversación. Inténtalo de nuevo.",
+      "onezeAvailable": "{{amount}} 1ZE disponibles",
+      "onezeOption": {
+        "a11y": "Pagar con monedero 1ZE. {{balance}} 1ZE disponibles. {{needed}} 1ZE necesarios.",
+        "hint": "Cambiar a pagar con el saldo de tu monedero 1ZE",
+        "subtitle": "{{balance}} 1ZE · {{needed}} 1ZE necesarios"
+      },
+      "onezeWallet": "Monedero 1ZE",
+      "orderItemFallback": "Artículo pedido",
+      "orderedItem": "Artículo pedido",
+      "paymentRefreshAfterAddError": "No se pudieron actualizar los métodos de pago tras añadir la tarjeta.",
+      "paymentRefreshError": "No se pudieron actualizar los métodos de pago.",
+      "paymentSelector": {
+        "addCard": "Añadir nueva tarjeta",
+        "addCardA11y": "Añadir una nueva tarjeta",
+        "defaultBadge": "Predeterminada",
+        "selected": "seleccionada",
+        "title": "Seleccionar método de pago",
+        "trustFooter": "Los datos de la tarjeta se recopilan de forma segura"
+      },
+      "postage": {
+        "defaultLabel": "Envío estándar",
+        "sellerCovered": "Envío gratis — lo paga el vendedor",
+        "sellerCoveredValue": "Lo paga el vendedor",
+        "shippingAtCheckout": "El envío se calcula al pagar"
+      },
+      "progress": {
+        "a11y": "Progreso del checkout: Entrega {{delivery}}, Pago {{payment}}, Revisión {{review}}",
+        "payment": "Pago",
+        "review": "Revisión",
+        "stateComplete": "completa",
+        "statePending": "pendiente",
+        "stateReady": "lista"
+      },
+      "sellerAwayShipsAfter": "Vendedor ausente hasta {{date}} — se envía cuando regrese",
+      "sellerAwayShipsAfterNoDate": "Vendedor ausente — se envía cuando regrese",
+      "shippingQuoteStale": "No hay una tarifa de envío actual disponible. Actualiza antes de pagar.",
+      "terms": "Al pulsar \"Pagar\", aceptas nuestras Condiciones de Venta y Política de Privacidad.",
+      "verification": {
+        "a11yHint": "Pide a Thryft que revise las fotos y los detalles de este artículo en busca de señales de falsificación",
+        "enabled": "Verificación solicitada — se añade un registro a tu pedido",
+        "label": "Verificación del artículo",
+        "subtitle": "Thryft revisa las fotos y los detalles de este artículo en busca de señales de falsificación"
+      },
+      "footer": {
+        "buyerProtectionShort": "Protección del comprador",
+        "completePurchaseHint": "Completa tu compra",
+        "payA11y": "Pagar {{amount}}",
+        "payApplePayA11y": "Pagar {{amount}} con Apple Pay",
+        "payApplePayHint": "Completa el checkout con Apple Pay",
+        "payCardA11y": "Pagar {{amount}} con tarjeta",
+        "payGooglePayA11y": "Pagar {{amount}} con Google Pay",
+        "payGooglePayHint": "Completa el checkout con Google Pay",
+        "summaryA11y": "Resumen del pedido. Artículo {{item}}, Entrega {{delivery}}, {{vatLabel}} {{vatValue}}, Protección del comprador {{protection}}. Total {{total}}. Ver desglose completo.",
+        "summaryA11yWithVerification": "Resumen del pedido. Artículo {{item}}, Entrega {{delivery}}, {{vatLabel}} {{vatValue}}, Protección del comprador {{protection}}, Verificación {{verification}}. Total {{total}}. Ver desglose completo.",
+        "summaryHint": "Abre el desglose completo de costes y la política de devoluciones",
+        "totalA11y": "Total {{total}}",
+        "verification": "Verificación"
+      },
+      "error": {
+        "cannotChangeSelectionBody": "El pedido existente sigue activo.",
+        "cannotChangeSelectionTitle": "No se puede cambiar la selección",
+        "cannotPayBody": "Completa los datos de dirección y pago antes de pagar.",
+        "cannotPayTitle": "Aún no se puede pagar",
+        "cardsUnavailableBody": "Las tarjetas no están disponibles en tu región.",
+        "cardsUnavailableTitle": "Tarjetas no disponibles",
+        "checkingPayment": "Estamos comprobando tu pago. No reintentes todavía.",
+        "checkingPaymentBody": "Estamos confirmando el estado de tu pago. No hagas un nuevo pedido.",
+        "checkingPaymentTitle": "Comprobando el pago",
+        "deliveryChangeFailedBody": "Se mantuvo tu elección actual. Inténtalo de nuevo.",
+        "deliveryChangeFailedTitle": "No se pudo cambiar la entrega",
+        "deliveryChangedBody": "Elige una de las opciones actualizadas.",
+        "deliveryChangedTitle": "Las opciones de entrega han cambiado",
+        "detailsChanged": "Los datos de tu checkout han cambiado — pulsa Pagar para intentarlo de nuevo.",
+        "detailsUpdateFailed": "No pudimos actualizar los datos de tu checkout. Inténtalo de nuevo.",
+        "insufficientOneze": "No hay suficiente 1ZE para este pedido. Paga con tarjeta o recarga tu monedero 1ZE.",
+        "insufficientOnezeDetailed": "No hay suficiente 1ZE — este pedido necesita {{required}} y tienes {{available}}. Paga con tarjeta o recarga tu monedero 1ZE.",
+        "itemUnavailableToBuy": "Este artículo ya no está disponible para comprar.",
+        "listingReserved": "Este artículo lo está comprando otro comprador. Inténtalo de nuevo en un momento.",
+        "offline": "Parece que estás sin conexión. Comprueba tu conexión e inténtalo de nuevo.",
+        "orderCancelFailed": "No se pudo cancelar tu pedido existente. Los datos del checkout no han cambiado.",
+        "orderNotPayableRetry": "Este pedido ya no se puede pagar. Pulsa «Comprar de nuevo» para intentarlo una vez más.",
+        "orderProgressed": "Este pedido ha avanzado. Comprueba su estado antes de cambiar los datos del checkout.",
+        "orderReleasedRetry": "Este pedido ya no se puede pagar — el artículo fue liberado. Pulsa «Comprar de nuevo» para intentarlo una vez más.",
+        "paymentFailed": "No se pudo completar el pago. Inténtalo de nuevo.",
+        "paymentFailedTitle": "Pago fallido",
+        "paymentInProgressChange": "El pago ya está en curso. Espera la confirmación antes de cambiar los datos del checkout.",
+        "paymentReleased": "El pago no se completó — el pedido fue liberado. Pulsa «Comprar de nuevo» para intentarlo una vez más.",
+        "reservationExpiredRetry": "Tu reserva de checkout expiró. Pulsa «Comprar de nuevo» para reservar el artículo una vez más.",
+        "sellerAwayPause": "Este vendedor está ausente — el checkout está en pausa hasta que regrese.",
+        "sellerRestricted": "Este vendedor está actualmente restringido — este pedido no se puede pagar.",
+        "stillCheckingBank": "Tu banco aún no ha confirmado el pago. No reintentes.",
+        "stillCheckingTitle": "Aún comprobando",
+        "stillCheckingUnknown": "Aún no pudimos confirmar el pago. Seguiremos comprobando.",
+        "totalChangedLock": "El total cambió al bloquear el pedido — revisa la nueva cantidad y pulsa Pagar para confirmar.",
+        "totalChangedPrepare": "El total cambió mientras preparábamos el pago — revisa la nueva cantidad y pulsa Pagar para confirmar.",
+        "totalChangedReprice": "El total cambió mientras actualizábamos el pedido — revisa la nueva cantidad y pulsa Pagar para confirmar."
+      }
     },
     "offer": {
       "makeOffer": "Hacer una oferta",
@@ -1045,7 +1202,53 @@
           "dispatch": "El vendedor prepara y envía tu artículo",
           "deliver": "El transportista entrega en tu dirección",
           "confirm_review": "Confirmas la recepción y puedes dejar una reseña"
-        }
+        },
+        "title": "Recibo",
+        "refreshFailed": "No se pudo actualizar el recibo",
+        "loadFailed": "No se pudo cargar el recibo. Comprueba tu conexión e inténtalo de nuevo.",
+        "shareFailed": "No se pudo compartir el recibo",
+        "idCopied": "ID de pedido copiado",
+        "idCopyFailed": "No se pudo copiar el ID del pedido",
+        "shareMessage": "Pedido de Thryftverse n.º {{id}}\n{{status}}\n{{date}}\nTotal: {{total}}",
+        "offlineTitle": "Estás sin conexión",
+        "loadErrorTitle": "No se pudo cargar el recibo",
+        "loadErrorSubtitle": "Comprueba tu conexión e inténtalo de nuevo.",
+        "notFoundTitle": "Pedido no encontrado",
+        "notFoundSubtitle": "Es posible que este pedido se haya eliminado o ya no esté disponible.",
+        "noAccess": "No tienes acceso a este recibo",
+        "etaDay_one": "{{count}} día",
+        "etaDay_other": "{{count}} días",
+        "etaDaysRange": "{{min}}–{{max}} días",
+        "releasedAt": "Liberado el {{date}}",
+        "estimatedRelease": "Previsto el {{date}}",
+        "roleSeller": "Vendedor",
+        "roleBuyer": "Comprador",
+        "unknownUser": "Desconocido",
+        "completeTitle": "Pedido completado",
+        "receivedTitle": "Pago recibido",
+        "receiptNumber": "Recibo n.º {{id}}",
+        "copyIdA11y": "Copiar ID de pedido {{id}}",
+        "rowDate": "Fecha",
+        "rowPaid": "Pagado",
+        "rowFunds": "Fondos",
+        "rowInspectionEnds": "Finaliza la inspección",
+        "breakdownTitle": "Desglose del pedido",
+        "platformCharge": "Cargo de plataforma",
+        "combinedPostage": "Envío combinado",
+        "sellerCoveredDelivery": "Envío gratis — cubierto por el vendedor",
+        "rowDeliverTo": "Entregar a",
+        "rowService": "Servicio",
+        "rowCarrier": "Transportista",
+        "rowEta": "ETA",
+        "rowShipBy": "Enviar antes de",
+        "rowShipped": "Enviado",
+        "rowDelivered": "Entregado",
+        "immutableNotice": "Este recibo es un registro inmutable del pedido.",
+        "pendingNotice": "Este pedido aún está en curso. El recibo se actualizará a medida que avance el pedido.",
+        "viewDetails": "Ver detalles del pedido",
+        "shareA11y": "Guardar o compartir recibo",
+        "shareCta": "Compartir recibo",
+        "printA11y": "Imprimir recibo"
       }
     },
     "auction": {
@@ -2101,6 +2304,53 @@
     }
   },
   "coOwn": {
+    "chart": {
+      "summary": {
+        "template_one": "Gráfico {{range}} de GBP: {{count}} vela, apertura {{opened}}, máximo {{high}}, mínimo {{low}}, último cierre {{close}}, {{change}}, volumen {{volume}}{{age}}.",
+        "template_other": "Gráfico {{range}} de GBP: {{count}} velas, apertura {{opened}}, máximo {{high}}, mínimo {{low}}, último cierre {{close}}, {{change}}, volumen {{volume}}{{age}}.",
+        "noData": "No hay datos de velas para este periodo.",
+        "lastTrade": ", última operación {{age}}",
+        "changeUnavailable": "variación porcentual no disponible",
+        "change": "{{direction}} {{percent}}",
+        "percentWord": "por ciento",
+        "direction": { "up": "al alza", "down": "a la baja", "unchanged": "sin cambios" }
+      },
+      "range": {
+        "1D": "un día", "1W": "una semana", "1M": "un mes",
+        "3M": "tres meses", "1Y": "un año", "ALL": "todo el periodo"
+      },
+      "rangeA11y": "Periodo del gráfico de velas: {{range}}",
+      "unknownTime": "Hora desconocida",
+      "typeLabel": "Tipo de gráfico", "typeA11y": "Tipo de gráfico: {{type}}",
+      "type": { "line": "Línea", "candle": "Velas", "area": "Área" },
+      "crosshair": {
+        "selected": "Gráfico de precios. Vela {{stamp}}. Apertura {{open}}, máximo {{high}}, mínimo {{low}}, cierre {{close}}{{volume}}.",
+        "volume": ", volumen {{volume}}", "unselected": "Gráfico de precios. Toca o arrastra para consultar los valores de las velas.",
+        "hint": "Toca o arrastra el dedo por el gráfico para consultar una vela, o usa las acciones de accesibilidad para ir a la vela anterior o siguiente.",
+        "previous": "Vela anterior", "next": "Vela siguiente",
+        "noneAvailable": "Ninguna vela seleccionada; hay {{count}} velas disponibles",
+        "position": "Vela {{current}} de {{count}}"
+      },
+      "empty": { "title": "No hay operaciones en este periodo", "body": "No hay operaciones liquidadas. Prueba otro periodo." },
+      "lastPrice": "Último",
+      "age": { "now": "ahora mismo", "minutes_one": "hace {{count}} minuto", "minutes_other": "hace {{count}} minutos", "hours_one": "hace {{count}} hora", "hours_other": "hace {{count}} horas", "days_one": "hace {{count}} día", "days_other": "hace {{count}} días" }
+    },
+    "assetOverview": {
+      "history": {
+        "loadingTitle": "Cargando el historial de precios…",
+        "loadingBody": "Cargando el historial de precios de este periodo…",
+        "failedTitle": "Historial de precios no disponible",
+        "failedBody": "No se pudo cargar el historial de precios de este periodo.",
+        "offeringTitle": "Oferta primaria — sin historial de operaciones",
+        "offeringBody": "Precio de oferta {{price}}, comparado con la valoración de {{appraisal}}.",
+        "emptyTitle": "Aún no hay historial de operaciones",
+        "referenceBody": "Precio de referencia {{price}}. No hay operaciones liquidadas en este periodo.",
+        "savedLabel": "Historial guardado",
+        "retry": "Reintentar",
+        "retryPrice": "Reintentar historial de precios",
+        "retryA11y": "Reintentar el historial de precios"
+      }
+    },
     "tradeComposer": {
       "riskDisclosure": "La copropiedad fraccionada es irrevocable. Las participaciones están sujetas a acciones corporativas y volatilidad del mercado. El rendimiento pasado no garantiza retornos futuros. Puedes perder parte o toda tu inversión.",
       "noGuarantee": "Sin retornos garantizados",
@@ -2112,6 +2362,10 @@
       "totalValue": "Valor total del activo",
       "ownershipPercent": "Tu propiedad",
       "distributions": "Distribuciones"
+    },
+    "recurring": {
+      "runs_one": "{{count}} ejecución",
+      "runs_other": "{{count}} ejecuciones"
     }
   },
   "stateCopy": {
@@ -2694,6 +2948,13 @@
       "addHint": "Abre la biblioteca de fotos",
       "remove": "Quitar foto de autenticación",
       "photoA11y": "Foto de autenticación {{index}}"
+    }
+  },
+  "orders": {
+    "hint": {
+      "etaDay_one": "{{count}} día",
+      "etaDay_other": "{{count}} días",
+      "etaDaysRange": "de {{min}} a {{max}} días"
     }
   }
 }

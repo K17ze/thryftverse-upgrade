@@ -72,7 +72,8 @@ export function KycReviewStep({
         style={[styles.privacyNote, { borderColor: colors.borderSubtle }]}
         accessibilityLiveRegion="polite"
       >
-        <AppIcon name="lock" size="md" color={colors.textMuted} />
+        {/* Decorative: the privacy note text states the assurance; the glyph marks the note. */}
+        <AppIcon name="lock" size="md" color={colors.textMuted} decorative />
         <Text style={[styles.privacyText, { color: colors.textMuted }]}>
           {t('kyc.privacyNote')}
         </Text>

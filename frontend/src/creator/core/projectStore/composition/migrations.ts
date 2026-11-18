@@ -1,8 +1,10 @@
-import type { OutfitTag } from '../../../../components/look/LookMediaComposer';
+import type { LookCreateTag } from '../../../../services/looksApi';
 import type { PosterStickerType } from '../../../../services/postersApi';
 import type { CreatorDocument } from './document';
 import type { CreatorLayer } from './layers';
 import type { CreatorPage } from './pages';
+import { WHITE } from '../../../color/ColorMath';
+import { parseHexToColorOrDefault } from '../../../color/ColorParser';
 import {
   LEGACY_POSTER_LANDSCAPE_RATIO,
   LOOK_DEFAULT_ASPECT_RATIO,
@@ -35,32 +37,10 @@ export interface ComposerFrame {
 
 // ── Text layer migration (spec 06_TEXT_TYPOGRAPHY §1) ───────────────
 
-/**
- * Convert a hex color string (#RRGGBB or #RRGGBBAA) to a CreatorColor
- * object. Returns white if the string is invalid.
- */
-function hexToCreatorColor(hex: string): { space: 'srgb'; r: number; g: number; b: number; a: number } {
-  const cleaned = hex.trim().replace(/^#/, '');
-  if (!/^[0-9a-fA-F]+$/.test(cleaned)) {
-    return { space: 'srgb', r: 1, g: 1, b: 1, a: 1 };
-  }
-  let r = 1, g = 1, b = 1, a = 1;
-  if (cleaned.length === 3) {
-    r = parseInt(cleaned[0]! + cleaned[0]!, 16) / 255;
-    g = parseInt(cleaned[1]! + cleaned[1]!, 16) / 255;
-    b = parseInt(cleaned[2]! + cleaned[2]!, 16) / 255;
-  } else if (cleaned.length === 6) {
-    r = parseInt(cleaned.slice(0, 2), 16) / 255;
-    g = parseInt(cleaned.slice(2, 4), 16) / 255;
-    b = parseInt(cleaned.slice(4, 6), 16) / 255;
-  } else if (cleaned.length === 8) {
-    r = parseInt(cleaned.slice(0, 2), 16) / 255;
-    g = parseInt(cleaned.slice(2, 4), 16) / 255;
-    b = parseInt(cleaned.slice(4, 6), 16) / 255;
-    a = parseInt(cleaned.slice(6, 8), 16) / 255;
-  }
-  return { space: 'srgb', r, g, b, a };
-}
+// Legacy hex strings resolve through parseHexToColorOrDefault: the color module's documented
+// entry point for user-typed hex (color/ColorParser.ts) plus the caller's default. A third
+// private hex parser lived here until now, agreeing with that parser on every shape it accepted
+// and disagreeing on nothing except its own existence.
 
 /**
  * Migrate a legacy text layer payload to the new schema format.
@@ -80,14 +60,16 @@ export function migrateTextLayerPayload(payload: Record<string, unknown>): Recor
   const result: Record<string, unknown> = { ...payload };
 
   // Migrate textColor → fill (only if fill is not already set)
-  if (!result['fill'] && typeof result['textColor'] === 'string') {
-    result['fill'] = hexToCreatorColor(result['textColor']);
+  const legacyTextColor = result['textColor'];
+  if (!result['fill'] && typeof legacyTextColor === 'string') {
+    result['fill'] = parseHexToColorOrDefault(legacyTextColor, WHITE);
   }
 
   // Migrate backgroundColor → background (only if background is not already set)
-  if (!result['background'] && typeof result['backgroundColor'] === 'string') {
+  const legacyBackgroundColor = result['backgroundColor'];
+  if (!result['background'] && typeof legacyBackgroundColor === 'string') {
     result['background'] = {
-      color: hexToCreatorColor(result['backgroundColor']),
+      color: parseHexToColorOrDefault(legacyBackgroundColor, WHITE),
       radius: 4,
       paddingX: 8,
       paddingY: 4,
@@ -125,7 +107,7 @@ export function migrateLookToDocument(params: {
   imageUri: string | null;
   imageMediaUrl?: string;
   caption: string;
-  tags: OutfitTag[];
+  tags: LookCreateTag[];
   visibility: 'public' | 'closeFriends' | 'private';
 }): CreatorDocument {
   const layers: CreatorLayer[] = [];

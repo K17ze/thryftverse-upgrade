@@ -19,6 +19,7 @@ import {
   type AnimatedStyle } from 'react-native-reanimated';
 import { useHaptic } from '../../hooks/useHaptic';
 import { useToast } from '../../context/ToastContext';
+import { useAppTranslation } from '../../i18n/useAppTranslation';
 
 export interface UseCameraInitOptions {
   reducedMotion: boolean;
@@ -45,6 +46,7 @@ export function useCameraInit({
   haptic,
   show,
 }: UseCameraInitOptions): UseCameraInitResult {
+  const { t } = useAppTranslation('creator');
   const [cameraReady, setCameraReady] = useState(false);
   const [cameraInitError, setCameraInitError] = useState(false);
   // "Starting camera" label is delayed so a fast init never flashes text.
@@ -115,8 +117,8 @@ export function useCameraInit({
       return;
     }
     setCameraInitError(true);
-    show('Camera could not start. Try again or use your gallery.', 'error');
-  }, [show]);
+    show(t('camera.initErrorToast'), 'error');
+  }, [show, t]);
 
   const handleRetryCameraInit = useCallback(() => {
     haptic.light();

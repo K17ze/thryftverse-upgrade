@@ -29,7 +29,7 @@ export function GroupPrivacySheet({
     <BottomSheet visible={visible} onDismiss={onDismiss} variant="transaction">
       <View style={styles.content}>
         <View style={styles.iconHeader}>
-          <AppIcon name="shield-checkmark" size={IconSize.xxl} color="brand" accessible={false} />
+          <AppIcon name="protection" variant="filled" size={IconSize.xxl} color="brand" accessible={false} />
         </View>
         <Text style={[styles.title, { color: colors.textPrimary }]}>{t('privacySheet.title')}</Text>
         <Text style={[styles.subtitle, { color: colors.textMuted }]}>

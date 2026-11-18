@@ -9,6 +9,7 @@ import {
 import { useAppTheme, type ThemeColors } from '../../theme/ThemeContext';
 import { useAppTranslation } from '../../i18n/useAppTranslation';
 import { Space, Radius, Stroke, Control, HitSlop } from '../../theme/designTokens';
+import { EVIDENCE_TILE_SCRIM, EVIDENCE_TILE_SCRIM_FAILED } from '../../constants/colors';
 import { TypographyV2 } from '../../theme/typography.v2';
 import { AnimatedPressable } from '../AnimatedPressable';
 import { AppIcon } from '../common/AppIcon';
@@ -83,6 +84,7 @@ export function SupportEvidenceFileList({
                     name="document-text-outline"
                     size="md"
                     color="textSecondary"
+                    decorative
                   />
                   <Text style={styles.docName} numberOfLines={2}>
                     {file.fileName}
@@ -110,6 +112,7 @@ export function SupportEvidenceFileList({
                   accessibilityLabel={t('retryA11y', { name: file.fileName })}
                 >
                   <AppIcon
+                    decorative
                     name="refresh-outline"
                     size="md"
                     color="textInverse"
@@ -119,7 +122,7 @@ export function SupportEvidenceFileList({
 
               {file.status === 'uploaded' ? (
                 <View style={styles.doneBadge}>
-                  <AppIcon name="checkmark" size="micro" color="textInverse" />
+                  <AppIcon name="checkmark" size="micro" color="textInverse" decorative />
                 </View>
               ) : null}
 
@@ -134,7 +137,7 @@ export function SupportEvidenceFileList({
                     name: file.fileName || String(index + 1),
                   })}
                 >
-                  <AppIcon name="close-circle" size="lg" color="dangerText" />
+                  <AppIcon name="close-circle" size="lg" color="dangerText" decorative />
                 </Pressable>
               ) : null}
             </View>
@@ -159,7 +162,7 @@ export function SupportEvidenceFileList({
             accessibilityRole="button"
             accessibilityLabel={t('addPhotoA11y')}
           >
-            <AppIcon name="images-outline" size="md" color="brand" />
+            <AppIcon name="images-outline" size="md" color="brand" decorative />
             <Text style={styles.addBtnText}>{t('addPhoto')}</Text>
           </AnimatedPressable>
           {onTakePhoto ? (
@@ -172,7 +175,7 @@ export function SupportEvidenceFileList({
               accessibilityRole="button"
               accessibilityLabel={t('addCameraA11y')}
             >
-              <AppIcon name="camera-outline" size="md" color="brand" />
+              <AppIcon name="camera-outline" size="md" color="brand" decorative />
               <Text style={styles.addBtnText}>{t('camera')}</Text>
             </AnimatedPressable>
           ) : null}
@@ -186,7 +189,7 @@ export function SupportEvidenceFileList({
               accessibilityRole="button"
               accessibilityLabel={t('addDocumentA11y')}
             >
-              <AppIcon name="document-outline" size="md" color="brand" />
+              <AppIcon name="document-outline" size="md" color="brand" decorative />
               <Text style={styles.addBtnText}>{t('addDocument')}</Text>
             </AnimatedPressable>
           ) : null}
@@ -244,12 +247,17 @@ function createStyles(colors: ThemeColors) {
       right: 0,
       bottom: 0,
       borderRadius: Radius.md,
-      backgroundColor: 'rgba(0,0,0,0.45)',
+      backgroundColor: EVIDENCE_TILE_SCRIM,
       alignItems: 'center',
       justifyContent: 'center',
     },
     failedOverlay: {
-      backgroundColor: 'rgba(0,0,0,0.55)',
+      backgroundColor: EVIDENCE_TILE_SCRIM_FAILED,
+      // The retry target is the tile-filling scrim (72pt tile), not the glyph.
+      // Declaring the Control.hit floor keeps the touch box provably >=44pt
+      // without slop that would reach into the neighbouring tile.
+      minWidth: Control.hit,
+      minHeight: Control.hit,
     },
     doneBadge: {
       position: 'absolute',

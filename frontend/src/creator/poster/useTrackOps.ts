@@ -17,6 +17,7 @@ import type { useHaptic } from '../../hooks/useHaptic';
 import { projectTimeline, type PlaybackClock } from '../core/playback';
 import type { TimelineOperation } from './timeline';
 import type { ActiveSheet } from './useActiveSheet';
+import { useAppTranslation } from '../../i18n/useAppTranslation';
 
 // ── Types ────────────────────────────────────────────────────────────
 
@@ -54,6 +55,8 @@ export interface UseTrackOpsInput {
   setActivePageIndex: (index: number) => void;
   /** Opens a sheet (from useActiveSheet). */
   openSheet: (sheet: Exclude<ActiveSheet, null>) => void;
+  /** Active inline text edit blocks timeline navigation. */
+  editingTextLayerId?: string | null;
 }
 
 export interface UseTrackOpsResult {
@@ -78,7 +81,9 @@ export function useTrackOps({
   selectLayer,
   setActivePageIndex,
   openSheet,
+  editingTextLayerId = null,
 }: UseTrackOpsInput): UseTrackOpsResult {
+  const { t } = useAppTranslation('creator');
   const handleMoveOverlay = useCallback((op: MoveOverlayOp) => {
     // Overlay pills span every page's track — resolve the OWNING
     // page by layer id. updateLayer would write to activePageIndex
@@ -93,11 +98,12 @@ export function useTrackOps({
     const moveDoc = updateLayerInPage(document, owningIndex, op.overlayId, {
       timeRange: op.timeRange,
     });
-    commitDocument({ ...moveDoc, updatedAt: new Date().toISOString() }, 'Move overlay');
+    commitDocument({ ...moveDoc, updatedAt: new Date().toISOString() }, t('composer.history.moveOverlay'));
     haptic.light();
-  }, [document, commitDocument, haptic]);
+  }, [document, commitDocument, haptic, t]);
 
   const handleReorder = useCallback((op: ReorderOp) => {
+    if (editingTextLayerId) return;
     // Clip indices are timeline positions, not page indices — map
     // each through clipPageIndices so media-less pages (if any)
     // don't shift the target. Reordering a clip moves its owning
@@ -120,7 +126,7 @@ export function useTrackOps({
       .find((c) => c.pageId === movedPage.id);
     reorderPages(fromPage, toPage);
     playbackClock.seek(movedClip?.timelineStartMs ?? 0);
-  }, [clipPageIndices, document, reorderPages, playbackClock]);
+  }, [clipPageIndices, document, reorderPages, playbackClock, editingTextLayerId]);
 
   // ── Transition icon tap (from the timeline clip boundary) ──────────
   // When the user taps a transition icon between two clips in the timeline,
@@ -130,6 +136,7 @@ export function useTrackOps({
   // the same drawer as the overflow "Transitions" tool.
   const handleTimelineTransitionTap = useCallback(
     (boundaryIndex: number) => {
+      if (editingTextLayerId) return;
       const srcPageIdx = clipPageIndices[boundaryIndex];
       if (srcPageIdx == null) return;
       if (srcPageIdx !== activePageIndex) {
@@ -138,7 +145,7 @@ export function useTrackOps({
       }
       openSheet('transitions');
     },
-    [clipPageIndices, activePageIndex, selectLayer, setActivePageIndex, openSheet],
+    [clipPageIndices, activePageIndex, editingTextLayerId, selectLayer, setActivePageIndex, openSheet],
   );
 
   return {

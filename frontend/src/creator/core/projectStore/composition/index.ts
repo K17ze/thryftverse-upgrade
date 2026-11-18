@@ -1,4 +1,5 @@
 export * from './layers';
+export * from './layerCategories';
 export * from './pages';
 export * from './metadata';
 export * from './document';
@@ -7,3 +8,8 @@ export * from './migrations';
 export * from './salvage';
 export * from './operations';
 export * from './fixtures';
+export * from './baseLayer';
+export * from './entryMedia';
+export * from './textAppearance';
+export * from './textLayerFit';
+export * from './mediaBuilders';

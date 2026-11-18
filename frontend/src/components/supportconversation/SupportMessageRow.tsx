@@ -82,7 +82,7 @@ export function SupportMessageRow({ message, onRetry }: SupportMessageRowProps) 
           accessibilityRole="button"
           accessibilityLabel={t('conversation.retrySendA11y')}
         >
-          <AppIcon name="alert-circle" size="micro" color="dangerText" />
+          <AppIcon name="alert-circle" size="micro" color="dangerText" decorative />
           <Text style={styles.retryText}>{t('conversation.tapToRetry')}</Text>
         </AnimatedPressable>
       )}

@@ -14,9 +14,10 @@ import { IconSize } from '../../../theme/iconTokens';
 import type { SharedValue } from 'react-native-reanimated';
 import type { ThemeColors } from '../../../theme/ThemeContext';
 import type { useHaptic } from '../../../hooks/useHaptic';
-import { GlassSheet } from '../../surfaces/GlassSheet';
-import { PressScale } from '../../shared/CreatorAnimations';
-import { EffectPreviewRail, AdjustPanel, FILTER_PRESETS, AutoAdjustButton } from '../../tools/effects';
+import { GlassSheet } from '../GlassSheet';
+import { AnimatedPressable } from '../../../components/AnimatedPressable';
+import { EffectPreviewRail, AdjustPanel, FILTER_PRESETS, AutoAdjustButton, ToneCurveEditor } from '../../tools/effects';
+import type { ToneChannels } from '../../tools/effects';
 import { useAppTranslation } from '../../../i18n/useAppTranslation';
 import { AIEffectBrowserSheet } from '../../tools/effects/AIEffectBrowserSheet';
 import type { AdjustNode } from '../../tools/effects';
@@ -45,10 +46,15 @@ interface EffectsSheetsProps {
   handleEffectAdjustChange: (parameter: string, value: number) => void;
   handleEffectAdjustCommit: (parameter: string, value: number) => void;
   handleEffectReset: () => void;
+  currentToneChannels: ToneChannels | null;
+  handleToneChannelsPreview: (channels: ToneChannels) => void;
+  handleToneChannelsCommit: (channels: ToneChannels | null) => void;
   setBottomSurface: (surface: 'tools' | 'timeline' | 'effects' | null) => void;
   activeAIEffectId: string | null;
   handleAIEffectApply: (effectId: string, intensity: number) => void;
   handleAIEffectRemove: (effectId: string) => void;
+  canApplyEffectsToAll: boolean;
+  handleApplyEffectsToAll: () => void;
 }
 
 export function EffectsSheets({
@@ -71,12 +77,18 @@ export function EffectsSheets({
   handleEffectAdjustChange,
   handleEffectAdjustCommit,
   handleEffectReset,
+  currentToneChannels,
+  handleToneChannelsPreview,
+  handleToneChannelsCommit,
   setBottomSurface,
   activeAIEffectId,
   handleAIEffectApply,
-  handleAIEffectRemove }: EffectsSheetsProps) {
+  handleAIEffectRemove,
+  canApplyEffectsToAll,
+  handleApplyEffectsToAll }: EffectsSheetsProps) {
   const { t } = useAppTranslation('creator');
   const [showAIEffects, setShowAIEffects] = React.useState(false);
+  const [showCurves, setShowCurves] = React.useState(false);
   return (
     <>
       {/* ── Effects sheet ─────────────────────────────────────────────── */}
@@ -96,6 +108,31 @@ export function EffectsSheets({
             showsVerticalScrollIndicator={false}
             style={styles.effectsSheetScroll}
           >
+            {showCurves ? (
+              <>
+                <AnimatedPressable
+                  onPress={() => { haptic.light(); setShowCurves(false); }}
+                  style={styles.curvesBackBtn}
+                  accessibilityRole="button"
+                  accessibilityLabel={t('effects.curves.back')}
+                  hitSlop={8}
+                >
+                  <AppIcon name="chevron-back" size="sm" color="textSecondary" decorative />
+                  <Text style={[styles.curvesBackText, { color: colors.textSecondary }]}>
+                    {t('effects.curves.back')}
+                  </Text>
+                </AnimatedPressable>
+                <Text style={[styles.curvesHint, { color: colors.textMuted }]}>
+                  {t('effects.curves.hint')}
+                </Text>
+                <ToneCurveEditor
+                  channels={currentToneChannels}
+                  onPreview={handleToneChannelsPreview}
+                  onCommit={handleToneChannelsCommit}
+                />
+              </>
+            ) : (
+              <>
             <EffectPreviewRail
               sourceUri={effectsSourceUri}
               presets={FILTER_PRESETS}
@@ -108,19 +145,35 @@ export function EffectsSheets({
             {/* Style effects entry — folded under Effects (same pattern
                 as Look). "Styles", not "AI": the current effect set is
                 deterministic Skia filters, not ML/generative. */}
-            <PressScale
+            <AnimatedPressable
               onPress={() => { haptic.medium(); setShowAIEffects(true); }}
               style={[styles.aiEffectsBtn, { backgroundColor: colors.surfaceAlt, borderColor: colors.border }]}
               accessibilityLabel={t('effects.styleEntry')}
               accessibilityHint={t('effects.styleEntryHint')}
-              scale={0.97}
+              scaleValue={0.97}
             >
               <CreatorGlyph name="filter" size={IconSize.sm} color={colors.textPrimary} strokeWidth={IONICONS_MATCH_STROKE} />
               <Text style={[styles.aiEffectsBtnText, { color: colors.textPrimary }]}>
                 {t('effects.styleEntry')}
               </Text>
               <AppIcon concept="forward" size="sm" color="textMuted" decorative />
-            </PressScale>
+            </AnimatedPressable>
+            {/* Tone curves entry — same row grammar as style effects.
+                Opens the point-curve editor (G8); persists a `curves`
+                recipe node on the layer's filter stack. */}
+            <AnimatedPressable
+              onPress={() => { haptic.medium(); setShowCurves(true); }}
+              style={[styles.aiEffectsBtn, { backgroundColor: colors.surfaceAlt, borderColor: colors.border }]}
+              accessibilityLabel={t('effects.curves.entry')}
+              accessibilityHint={t('effects.curves.entryHint')}
+              scaleValue={0.97}
+            >
+              <CreatorGlyph name="speed-curve" size={IconSize.sm} color={colors.textPrimary} strokeWidth={IONICONS_MATCH_STROKE} />
+              <Text style={[styles.aiEffectsBtnText, { color: colors.textPrimary }]}>
+                {t('effects.curves.entry')}
+              </Text>
+              <AppIcon concept="forward" size="sm" color="textMuted" decorative />
+            </AnimatedPressable>
             <View style={styles.effectsAdjustWrap}>
               <View style={styles.effectsAutoRow}>
                 <AutoAdjustButton
@@ -142,6 +195,22 @@ export function EffectsSheets({
                 }}
               />
             </View>
+            {canApplyEffectsToAll && (
+              <AnimatedPressable
+                onPress={handleApplyEffectsToAll}
+                style={styles.applyToAllBtn}
+                accessibilityRole="button"
+                accessibilityLabel={t('effects.applyToAll')}
+                accessibilityHint={t('effects.applyToAllHint')}
+                scaleValue={0.97}
+              >
+                <Text style={[styles.applyToAllText, { color: colors.textSecondary }]}>
+                  {t('effects.applyToAll')}
+                </Text>
+              </AnimatedPressable>
+            )}
+              </>
+            )}
           </ScrollView>
         </GlassSheet>
       )}

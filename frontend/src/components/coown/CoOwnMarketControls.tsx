@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { Keyboard, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Keyboard, ScrollView, StyleSheet, Text, View, useWindowDimensions, type LayoutChangeEvent } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { AppIcon } from '../common/AppIcon';
 import { useAppTheme } from '../../theme/ThemeContext';
@@ -10,13 +10,19 @@ import { AppInput } from '../ui/AppInput';
 import { AnimatedPressable } from '../AnimatedPressable';
 
 export type CoOwnSortOption = 'newest' | 'price' | 'price_desc' | 'activity' | 'movers';
-const OPTIONS: Array<{ value: CoOwnSortOption; label: string; description: string }> = [
-  { value: 'newest', label: 'Newest', description: 'Most recently listed' },
-  { value: 'price', label: 'Reference price: low to high', description: 'Lowest reference price first' },
-  { value: 'price_desc', label: 'Reference price: high to low', description: 'Highest reference price first' },
-  { value: 'activity', label: 'Most active', description: 'Highest settled trading volume in 24 hours' },
-  { value: 'movers', label: 'Largest 24h move', description: 'Largest reported price change, up or down' },
+const OPTIONS: Array<{ value: CoOwnSortOption; label: string; controlLabel: string; description: string }> = [
+  { value: 'newest', label: 'Newest', controlLabel: 'Newest', description: 'Most recently listed' },
+  { value: 'price', label: 'Reference price: low to high', controlLabel: 'Price ↑', description: 'Lowest reference price first' },
+  { value: 'price_desc', label: 'Reference price: high to low', controlLabel: 'Price ↓', description: 'Highest reference price first' },
+  { value: 'activity', label: 'Most active', controlLabel: 'Active', description: 'Highest settled trading volume in 24 hours' },
+  { value: 'movers', label: 'Largest 24h move', controlLabel: '24h move', description: 'Largest reported price change, up or down' },
 ];
+const INLINE_CONTENT_MIN_WIDTH = 296;
+
+export function shouldStackMarketControls(width: number, fontScale: number): boolean {
+  const contentWidth = Math.max(0, width - Space.md * 2);
+  return contentWidth < INLINE_CONTENT_MIN_WIDTH * Math.max(fontScale, 1);
+}
 
 interface Props {
   query: string;
@@ -29,12 +35,19 @@ interface Props {
 /** Search stays in place while the catalogue scrolls; sort is a temporary selection task. */
 export function CoOwnMarketControls({ query, onQueryChange, sort, onSortChange, placeholder }: Props) {
   const { colors } = useAppTheme();
+  const { width: windowWidth, fontScale } = useWindowDimensions();
   const insets = useSafeAreaInsets();
   const [open, setOpen] = useState(false);
+  const [measuredWidth, setMeasuredWidth] = useState(0);
+  const stacked = shouldStackMarketControls(measuredWidth || windowWidth, fontScale);
+  const handleLayout = (event: LayoutChangeEvent) => {
+    const width = event.nativeEvent.layout.width;
+    if (width > 0 && width !== measuredWidth) setMeasuredWidth(width);
+  };
   const selected = OPTIONS.find(option => option.value === sort)!;
   return (
-    <View style={styles.controls}>
-      <View style={styles.search}>
+    <View onLayout={handleLayout} style={[styles.controls, stacked && styles.controlsStacked]}>
+      <View style={[styles.search, stacked && styles.searchStacked]}>
         <AppInput value={query} onChangeText={onQueryChange} placeholder={placeholder}
           accessibilityLabel={placeholder} autoCorrect={false} autoCapitalize="none" returnKeyType="search"
           onSubmitEditing={Keyboard.dismiss}
@@ -44,10 +57,12 @@ export function CoOwnMarketControls({ query, onQueryChange, sort, onSortChange, 
             <AppIcon concept="close" size="md" color="textSecondary" decorative />
           </AnimatedPressable> : undefined} />
       </View>
-      <AnimatedPressable onPress={() => { Keyboard.dismiss(); setOpen(true); }} style={styles.sort}
+      <AnimatedPressable onPress={() => { Keyboard.dismiss(); setOpen(true); }} style={[styles.sort, stacked && styles.sortStacked]}
         accessibilityRole="button" accessibilityLabel={`Sort markets: ${selected.label}`}
+        accessibilityHint={`Currently sorted by ${selected.description}. Opens sorting options.`}
         accessibilityState={{ expanded: open }}>
         <Text style={[styles.sortLabel, { color: colors.textPrimary }]}>Sort</Text>
+        <Text style={[styles.sortValue, { color: colors.textSecondary }]}>{selected.controlLabel}</Text>
         <AppIcon concept="chevron-down" size="sm" color="textSecondary" decorative />
       </AnimatedPressable>
       <ModalBottomSheet visible={open} onDismiss={() => setOpen(false)} snapPoint={0.8} scrollable={false}>
@@ -79,9 +94,13 @@ export function CoOwnMarketControls({ query, onQueryChange, sort, onSortChange, 
 
 const styles = StyleSheet.create({
   controls: { flexDirection: 'row', alignItems: 'center', paddingHorizontal: Space.md, paddingTop: Space.sm, paddingBottom: Space.sm, gap: Space.smMd },
+  controlsStacked: { flexDirection: 'column', alignItems: 'stretch' },
   search: { flex: 1, minWidth: 0 },
+  searchStacked: { flex: 0, width: '100%' },
   sort: { minHeight: Control.hit, flexDirection: 'row', alignItems: 'center', gap: Space.xsSm },
+  sortStacked: { alignSelf: 'flex-end' },
   sortLabel: { fontSize: TypographyV2.body.size, fontFamily: TypographyV2.bodyStrong.fontFamily },
+  sortValue: { fontSize: TypographyV2.meta.size, fontFamily: TypographyV2.bodyStrong.fontFamily },
   iconTarget: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center' },
   content: { paddingHorizontal: Space.mdLg },
   sheetHeader: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingTop: Space.smMd, paddingBottom: Space.sm },

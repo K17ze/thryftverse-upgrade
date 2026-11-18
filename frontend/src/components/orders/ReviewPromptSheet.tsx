@@ -9,8 +9,17 @@ import { AppButton } from '../ui/AppButton';
 import { CachedImage } from '../CachedImage';
 import { haptics } from '../../utils/haptics';
 import { BottomSheet } from '../BottomSheet';
+import { useAppTranslation } from '../../i18n/useAppTranslation';
 
 // ── Types ────────────────────────────────────────────────────────────────────
+
+const RATING_LABEL_KEYS = [
+  'reviews:rating.poor',
+  'reviews:rating.fair',
+  'reviews:rating.good',
+  'reviews:rating.veryGood',
+  'reviews:rating.excellent',
+] as const;
 
 export interface ReviewPromptSheetProps {
   visible: boolean;
@@ -34,6 +43,7 @@ export function ReviewPromptSheet({
   onWriteReview,
   onDefer }: ReviewPromptSheetProps) {
   const { colors } = useAppTheme();
+  const { t } = useAppTranslation('orders');
   const styles = React.useMemo(() => createStyles(colors), [colors]);
   const [selectedRating, setSelectedRating] = useState(0);
 
@@ -56,9 +66,7 @@ export function ReviewPromptSheet({
     }
   }, [onClose, onDefer]);
 
-  const ratingLabel = selectedRating > 0
-    ? ['Poor', 'Fair', 'Good', 'Very Good', 'Excellent'][selectedRating - 1]
-    : null;
+  const ratingLabel = selectedRating > 0 ? t(RATING_LABEL_KEYS[selectedRating - 1]) : null;
 
   return (
     <BottomSheet visible={visible} onDismiss={onClose} snapPoint={0.7}>
@@ -69,9 +77,9 @@ export function ReviewPromptSheet({
             <View style={styles.headerIcon}>
               <AppIcon concept="star" size="md" color="brand" decorative />
             </View>
-            <Text style={styles.title}>How was your order?</Text>
+            <Text style={styles.title}>{t('reviewPrompt.title')}</Text>
             <Text style={styles.subtitle}>
-              Your review helps other buyers and supports {sellerName ?? 'the seller'}.
+              {t('reviewPrompt.subtitle', { seller: sellerName ?? t('reviewPrompt.sellerFallback') })}
             </Text>
           </View>
 
@@ -90,7 +98,7 @@ export function ReviewPromptSheet({
                   <AppIcon name="shirt-outline" size="compact" color="textMuted" decorative />
                 </View>
               )}
-              <Text style={styles.itemTitle} numberOfLines={2}>{itemTitle ?? 'Your item'}</Text>
+              <Text style={styles.itemTitle} numberOfLines={2}>{itemTitle ?? t('reviewPrompt.itemFallback')}</Text>
             </View>
           )}
 
@@ -104,7 +112,7 @@ export function ReviewPromptSheet({
                 scaleValue={0.97}
                 hapticFeedback="light"
                 accessibilityRole="button"
-                accessibilityLabel={`${star} star${star > 1 ? 's' : ''}`}
+                accessibilityLabel={t('reviews:a11y.starOption', { star })}
               >
                 <AppIcon
                   concept="star"
@@ -124,21 +132,21 @@ export function ReviewPromptSheet({
           {/* Actions */}
           <View style={styles.actions}>
             <AppButton
-              title="Write a review"
+              title={t('reviewPrompt.writeReview')}
               icon={<AppIcon concept="edit" size="sm" color="textInverse" decorative />}
               variant="primary"
               size="md"
               onPress={handleWriteReview}
-              accessibilityLabel="Write a detailed review"
+              accessibilityLabel={t('reviewPrompt.writeReviewA11y')}
               style={styles.writeBtn}
             />
             <Pressable
               onPress={handleSkip}
               hitSlop={12}
               accessibilityRole="button"
-              accessibilityLabel="Skip review for now"
+              accessibilityLabel={t('reviewPrompt.skipA11y')}
             >
-              <Text style={styles.skipText}>Maybe later</Text>
+              <Text style={styles.skipText}>{t('reviewPrompt.maybeLater')}</Text>
             </Pressable>
           </View>
         </View>

@@ -59,7 +59,8 @@ export function usePlaceCoOwnOrder() {
    * accepts. A UI 'market' order becomes protected_market bounded at the
    * worst price the displayed fill plan walked — "everything the book
    * shows" is a bound, not an uncapped sweep — and it can never rest.
-   * 'protected_market' bounds at the plan's ±1.5% protection cap; 'limit'
+   * 'protected_market' bounds at the plan's protection cap — the shared
+   * touch ±2% band (packages/domain/coownProtectedBand.js); 'limit'
    * passes the limit price through untouched.
    */
   const buildWireCommand = (

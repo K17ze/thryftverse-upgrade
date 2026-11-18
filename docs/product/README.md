@@ -7,13 +7,17 @@ references, shared contract modules, semantic test commands, implementation
 assessment evidence, prerequisites, and remaining runtime limits.
 
 The `assessment` field is an evidence label, not a runtime availability claim.
-`reported_implemented` means a dated implementation report describes the work;
-it does not mean external providers are configured or a production user can
-reach every state. `audit_snapshot_unverified` means this register has no
-implementation report or semantic verification evidence for that finding.
-`reported_partial` and `platform_scoped` preserve known browser/editor/platform
-limits. Paths and commands are inputs to the verifier; file existence by itself
-never upgrades an assessment.
+`reported_implemented` means a dated implementation report **that this repository
+contains** describes the work; it does not mean external providers are configured
+or a production user can reach every state. `report_cited_but_absent` means the
+register names a report it cannot present: the file is not in the working tree and
+`git log --all --diff-filter=A` finds no commit that ever added it. That label is
+about the register's evidence chain, not about the capability — a capability with
+that label may work perfectly well; nothing here can cite the report that claimed
+it. `audit_snapshot_unverified` means this register has no implementation report or
+semantic verification evidence for that finding. `reported_partial` and
+`platform_scoped` preserve known browser/editor/platform limits. Paths and commands
+are inputs to the verifier; file existence by itself never upgrades an assessment.
 
 Verify the register from the repository root:
 
@@ -56,7 +60,28 @@ commands and what they actually cover. A passing typecheck or a route component
 does not establish workflow completion. Provider-backed Stripe, OAuth, LiveKit,
 S3, VAPID and real-account paths require their corresponding runtime setup.
 
-Parity reports are current-worktree evidence as of 31 October 2026. The original
-29 October audit remains unchanged as historical evidence; this index records
-which findings have a report, which remain partial, and which have no closure
-evidence in the current report set.
+### What is actually citable from this repository
+
+Measured by `npm run product:capabilities:check` on 2026-11-10 at `3e6da4b7`:
+
+- The 15 reports the register used to cite under
+  `docs/audits/2026-10-29-feature-parity/implementation/` are **not in this
+  repository**. That directory contains only `findings.json`, and
+  `git log --all --diff-filter=A --name-only -- <path>` returns nothing for each
+  of the 15 paths, so they were never added on any ref. They are recorded in
+  `registerIntegrity.citedReportsAbsentFromRepository` with the capabilities that
+  cited them, which is why 66 findings now carry `report_cited_but_absent`
+  instead of an implementation claim.
+- What does resolve: the 22 named semantic checks in `checks{}`, every one of
+  which maps to a script its named package defines and to test files that exist.
+  70 of the 75 findings link at least one such check and all 70 resolve. Those
+  test commands are the live evidence route for every finding in this register.
+- One source-reference claim was removed rather than left dangling:
+  `QA-01` pointed at `web/scripts/_ux-parity-probe.mjs`, a file this repository
+  has never held. The removal is recorded in `registerIntegrity.removedClaims`.
+
+The original 29 October audit (`findings.json`) remains unchanged as historical
+evidence. This index records which findings have evidence **in this tree**, which
+rest on reports the tree does not hold, and which carry an explicit platform or
+mode limit. Recovering the 15 reports means writing them again from current
+source and current test runs — not restoring a path.

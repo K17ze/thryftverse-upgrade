@@ -5,12 +5,13 @@
  * Extracted from MediaBrowserSheet — pure extraction, no behavior change.
  */
 import React from 'react';
-import { View, Text, Pressable } from 'react-native';
+import { View, Text } from 'react-native';
 import type { ThemeColors } from '../../../theme/ThemeContext';
-import { PressScale } from '../../shared/CreatorAnimations';
+import { AnimatedPressable } from '../../../components/AnimatedPressable';
 import { AppIcon } from '../../../components/common/AppIcon';
 import { IconSize } from '../../../theme/iconTokens';
 import { HitSlop } from '../../../theme/designTokens';
+import { useAppTranslation } from '../../../i18n/useAppTranslation';
 import type { MediaBrowserStyles } from './mediaBrowserStyles';
 
 // ── SheetHeader — title + close button ──────────────────────────────
@@ -23,18 +24,19 @@ interface SheetHeaderProps {
 }
 
 export function SheetHeader({ title, onClose, colors, styles }: SheetHeaderProps) {
+  const { t } = useAppTranslation('creator');
   return (
     <View style={styles.header}>
       <Text style={[styles.title, { color: colors.textPrimary }]}>{title}</Text>
-      <PressScale
+      <AnimatedPressable
         onPress={onClose}
         style={styles.closeBtn}
-        accessibilityLabel="Close"
-        accessibilityHint="Closes the media browser"
+        accessibilityLabel={t('mediaBrowser.closeA11y')}
+        accessibilityHint={t('mediaBrowser.closeHint')}
         hitSlop={HitSlop.around(IconSize.lg)}
       >
         <AppIcon name="close" size={IconSize.lg} color="textSecondary" opticalCenter={true} accessible={false} />
-      </PressScale>
+      </AnimatedPressable>
     </View>
   );
 }
@@ -48,20 +50,21 @@ interface LimitedAccessBannerProps {
 }
 
 export function LimitedAccessBanner({ onPress, colors, styles }: LimitedAccessBannerProps) {
+  const { t } = useAppTranslation('creator');
   return (
-    <Pressable
+    <AnimatedPressable
       style={[styles.limitedBanner, { backgroundColor: colors.surfaceAlt }]}
       onPress={onPress}
-      accessibilityLabel="Limited photo access — tap to select more photos"
-      accessibilityHint="Opens the photo-access picker"
+      accessibilityLabel={t('mediaBrowser.limitedA11y')}
+      accessibilityHint={t('mediaBrowser.limitedHint')}
       accessibilityRole="button"
     >
       <AppIcon name="images-outline" size={IconSize.sm} color="textSecondary" opticalCenter={true} accessible={false} />
       <Text style={[styles.limitedBannerText, { color: colors.textSecondary }]}>
-        Limited access — tap to manage
+        {t('mediaBrowser.limitedLabel')}
       </Text>
       <AppIcon name="forward" size={IconSize.xs} color="textMuted" opticalCenter={true} accessible={false} />
-    </Pressable>
+    </AnimatedPressable>
   );
 }
 
@@ -79,9 +82,10 @@ export function ConfirmBottomBar({
   onConfirm,
   colors,
   styles }: ConfirmBottomBarProps) {
+  const { t } = useAppTranslation('creator');
   return (
     <View style={[styles.bottomBar, { borderTopColor: colors.border }]}>
-      <PressScale
+      <AnimatedPressable
         onPress={onConfirm}
         disabled={selectedCount === 0}
         style={[
@@ -91,10 +95,10 @@ export function ConfirmBottomBar({
         ]}
         accessibilityLabel={
           selectedCount > 0
-            ? `Next, ${selectedCount} selected`
-            : 'Next button — select items first'
+            ? t('mediaBrowser.nextA11y', { count: selectedCount })
+            : t('mediaBrowser.nextEmptyA11y')
         }
-        accessibilityHint="Proceeds with the selected items"
+        accessibilityHint={t('mediaBrowser.nextHint')}
         accessibilityRole="button"
         accessibilityState={{ disabled: selectedCount === 0 }}
       >
@@ -105,7 +109,7 @@ export function ConfirmBottomBar({
               color: selectedCount > 0 ? colors.textInverse : colors.textMuted },
           ]}
         >
-          {selectedCount > 0 ? `Next (${selectedCount})` : 'Next'}
+          {selectedCount > 0 ? t('mediaBrowser.nextCount', { count: selectedCount }) : t('mediaBrowser.next')}
         </Text>
         <AppIcon
           name="forward"
@@ -114,7 +118,7 @@ export function ConfirmBottomBar({
           opticalCenter={true}
           accessible={false}
         />
-      </PressScale>
+      </AnimatedPressable>
     </View>
   );
 }

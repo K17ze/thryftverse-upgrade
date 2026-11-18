@@ -10,6 +10,7 @@
  */
 
 import { useMemo } from 'react';
+import { useAppTranslation } from '../../../i18n/useAppTranslation';
 import type { CreatorLayer } from '../../core/projectStore/composition';
 import {
   type ToolContext,
@@ -17,7 +18,7 @@ import {
   getOverflowTools,
 } from '../../core/toolRegistry';
 import { deriveLookToolContext, buildLookToolGroups } from '../lookToolRailConfig';
-import type { CreatorContextValue } from '../../studio/CreatorContext';
+import type { CreatorContextValue } from '../../core/session/CreatorContext';
 import type { LookComposerStateResult } from './useLookComposerState';
 import type { useLookObjectActions } from './useLookObjectActions';
 import type { useLookSurfaceActions } from './useLookSurfaceActions';
@@ -75,6 +76,7 @@ export function useLookToolGroups({
   const { handleMultiFront, handleMultiBack, handleMultiAlign, handleMultiDistribute } = multi;
   const { handleMultiDelete } = multiActions;
   const { handleAutoAdjust } = effects;
+  const { t } = useAppTranslation('creator');
 
   const activeToolContext: ToolContext = useMemo(
     () => deriveLookToolContext(multiSelectMode, selectedLayerIds, selectedLayer),
@@ -86,6 +88,7 @@ export function useLookToolGroups({
       buildLookToolGroups({
         selectedLayer,
         cutoutSupported,
+        t,
         handleAddPhoto,
         handleOpenItems,
         handleAddText,
@@ -118,6 +121,7 @@ export function useLookToolGroups({
         handleAddGif: () => setPickerMode('gif'),
         handleAddShape: () => setPickerMode('shape') }),
     [
+      t,
       selectedLayer,
       cutoutSupported,
       handleAddPhoto,

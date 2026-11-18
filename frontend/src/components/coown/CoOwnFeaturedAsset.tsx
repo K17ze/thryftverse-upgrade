@@ -8,7 +8,7 @@ import { Control, LetterSpacing, Radius, Space } from '../../theme/designTokens'
 import { TypographyV2 } from '../../theme/typography.v2';
 import { CachedImage } from '../CachedImage';
 import { IconSize } from '../../theme/iconTokens';
-import { withAlpha } from '../poster/shared/colorUtils';
+import { withAlpha } from '../../utils/color';
 
 export type CoOwnAssetStatus = 'open' | 'closed' | 'paused';
 

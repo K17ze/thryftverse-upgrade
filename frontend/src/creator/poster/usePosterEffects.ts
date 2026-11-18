@@ -25,16 +25,30 @@ import {
   type SharedValue,
 } from 'react-native-reanimated';
 import { Motion } from '../../theme/motionTokens';
-import type { CreatorLayer, CreatorPage, EffectNode } from '../core/projectStore/composition';
+import { useReducedMotion } from '../../hooks/useReducedMotion';
+import type { CreatorDocument, CreatorLayer, CreatorPage, EffectNode } from '../core/projectStore/composition';
 import type { AdjustNode, AdjustParameterId } from '../tools/effects';
+import { applyEffectsStackToAllMediaLayers } from '../tools/effects/effectBatchOps';
 import {
   ADJUST_PARAM_MAP,
   FILTER_PRESETS,
   computeAutoAdjust,
   isAutoAdjustNode,
 } from '../tools/effects';
-import { buildFilterEffectNode } from '../tools/effects/filterNode';
+import {
+  buildFilterEffectNode,
+  resolveFilterSelection,
+} from '../tools/effects/filterNode';
+import {
+  isIdentityFilterId,
+} from '../../../modules/thryft-media-export/src/namedFilters';
+import {
+  getToneChannels,
+  withToneChannels,
+} from '../tools/effects/colorRecipeNodes';
+import type { ToneChannels } from '../tools/effects/colorRecipeNodes';
 import type { useHaptic } from '../../hooks/useHaptic';
+import { useAppTranslation } from '../../i18n/useAppTranslation';
 
 // ── Types ────────────────────────────────────────────────────────────
 
@@ -82,11 +96,18 @@ export function usePosterEffects(
   updateLayer: UpdateLayerFn,
   updateLayerLive: UpdateLayerLiveFn,
   haptic: Haptic,
+  /** Whole-document state + history commit — the batch "apply to all"
+   *  ops transform every media layer at once, so they cannot go through
+   *  the per-layer updateLayer path. */
+  document: CreatorDocument,
+  commitDocument: (doc: CreatorDocument, label: string) => void,
   /** Canvas manipulation flag — a stray frame swipe arriving while a
    *  layer gesture is live must never write a filter onto the media
    *  layer (defence-in-depth behind the swipe's UI-thread veto). */
   manipulationActiveSV?: SharedValue<number>,
 ) {
+  const { t } = useAppTranslation('creator');
+  const reducedMotion = useReducedMotion();
   // ── Derived media layer & effect state ────────────────────────────
   const selectedMediaLayer: MediaLayer | null =
     selectedLayer?.type === 'media' ? selectedLayer : null;
@@ -97,10 +118,13 @@ export function usePosterEffects(
   );
 
   // ── Selected filter ID (from the effect stack) ────────────────────
-  const selectedFilterId = useMemo(() => {
-    const filterNode = currentEffects.find((n) => n.type === 'filter');
-    return filterNode?.type === 'filter' ? filterNode.id : null;
-  }, [currentEffects]);
+  // Read through the same bridge that writes filter nodes, so the id the rail is asked to
+  // highlight is expressed in the rail's own vocabulary — including a layer whose node names
+  // "no change" under the older alias.
+  const selectedFilterId = useMemo(
+    () => resolveFilterSelection(currentEffects),
+    [currentEffects],
+  );
 
   // AI/style effects are stored as filter nodes with a namespaced id
   // (`ai:<effectId>`) resolved via AIEffectRegistry at draw time.
@@ -146,8 +170,11 @@ export function usePosterEffects(
       // Sheet closed — restore the committed filter on the layer (no history
       // entry) if a different filter was applied during the session.
       const committedNode = committedFilterNodeRef.current;
-      const committedId = committedNode?.type === 'filter' ? committedNode.id : null;
-      if (committedId !== selectedFilterId && selectedMediaLayer) {
+      // Both sides read through the same bridge. The committed node and the live stack are
+      // compared as rail selections, so a committed node that names "no change" under the older
+      // alias is not treated as a change the sheet has to undo.
+      const committedSelection = resolveFilterSelection(committedNode ? [committedNode] : []);
+      if (committedSelection !== selectedFilterId && selectedMediaLayer) {
         const revertedEffects: EffectNode[] = [
           ...currentEffects.filter((n) => n.type !== 'filter'),
           ...(committedNode ? [committedNode] : []),
@@ -181,11 +208,11 @@ export function usePosterEffects(
     updateLayer(selectedMediaLayer.id, {
       type: 'media',
       payload: { ...selectedMediaLayer.payload, effects: newEffects },
-    }, 'Apply filter');
+    }, t('composer.history.applyFilter'));
     // Record the new committed filter so a subsequent panel close does not
     // revert it.
     committedFilterNodeRef.current = filterNode;
-  }, [selectedMediaLayer, currentEffects, updateLayer]);
+  }, [selectedMediaLayer, currentEffects, updateLayer, t]);
 
   // ── Filter intensity handlers ─────────────────────────────────────
   // Live: updates the filter node's `amount` without pushing to history
@@ -219,10 +246,10 @@ export function usePosterEffects(
           type: 'media',
           payload: { ...selectedMediaLayer.payload, effects: newEffects },
         },
-        'Adjust filter intensity',
+        t('composer.history.adjustFilterIntensity'),
       );
     },
-    [selectedMediaLayer, currentEffects, updateLayer],
+    [selectedMediaLayer, currentEffects, updateLayer, t],
   );
 
   // ── AI/style effect apply / remove ────────────────────────────────
@@ -242,10 +269,10 @@ export function usePosterEffects(
           type: 'media',
           payload: { ...selectedMediaLayer.payload, effects: newEffects },
         },
-        'Apply AI effect',
+        t('composer.history.applyAiEffect'),
       );
     },
-    [selectedMediaLayer, currentEffects, updateLayer],
+    [selectedMediaLayer, currentEffects, updateLayer, t],
   );
 
   const handleAIEffectRemove = useCallback(
@@ -260,10 +287,10 @@ export function usePosterEffects(
           type: 'media',
           payload: { ...selectedMediaLayer.payload, effects: newEffects },
         },
-        'Remove AI effect',
+        t('composer.history.removeAiEffect'),
       );
     },
-    [selectedMediaLayer, currentEffects, updateLayer],
+    [selectedMediaLayer, currentEffects, updateLayer, t],
   );
 
   // ── Adjust change handler (live, no history) ──────────────────────
@@ -310,8 +337,8 @@ export function usePosterEffects(
     updateLayer(selectedMediaLayer.id, {
       type: 'media',
       payload: { ...selectedMediaLayer.payload, effects: newEffects },
-    }, 'Adjust photo');
-  }, [selectedMediaLayer, currentEffects, updateLayer]);
+    }, t('composer.history.adjustPhoto'));
+  }, [selectedMediaLayer, currentEffects, updateLayer, t]);
 
   // ── Reset adjustments handler ─────────────────────────────────────
   const handleEffectReset = useCallback(() => {
@@ -320,8 +347,46 @@ export function usePosterEffects(
     updateLayer(selectedMediaLayer.id, {
       type: 'media',
       payload: { ...selectedMediaLayer.payload, effects: newEffects },
-    }, 'Reset adjustments');
-  }, [selectedMediaLayer, currentEffects, updateLayer]);
+    }, t('composer.history.resetAdjustments'));
+  }, [selectedMediaLayer, currentEffects, updateLayer, t]);
+
+  // ── Tone curves (G8) ──────────────────────────────────────────────
+  // Persisted as a `curves` recipe node inside a dedicated filter node
+  // (see colorRecipeNodes.ts). Preview streams through updateLayerLive
+  // during point drags; commit pushes one history entry per gesture —
+  // the same live/commit split as the adjust sliders.
+  const currentToneChannels = useMemo(
+    () => getToneChannels(currentEffects),
+    [currentEffects],
+  );
+
+  const handleToneChannelsPreview = useCallback(
+    (channels: ToneChannels) => {
+      if (!selectedMediaLayer) return;
+      updateLayerLive(selectedMediaLayer.id, {
+        type: 'media',
+        payload: {
+          ...selectedMediaLayer.payload,
+          effects: withToneChannels(currentEffects, channels),
+        },
+      });
+    },
+    [selectedMediaLayer, currentEffects, updateLayerLive],
+  );
+
+  const handleToneChannelsCommit = useCallback(
+    (channels: ToneChannels | null) => {
+      if (!selectedMediaLayer) return;
+      updateLayer(selectedMediaLayer.id, {
+        type: 'media',
+        payload: {
+          ...selectedMediaLayer.payload,
+          effects: withToneChannels(currentEffects, channels),
+        },
+      }, t('composer.history.editCurves'));
+    },
+    [selectedMediaLayer, currentEffects, updateLayer, t],
+  );
 
   // ── Auto-adjust (one-tap color correction) ────────────────────────
   // Toggles the conservative auto-adjust preset on the selected media
@@ -341,7 +406,7 @@ export function usePosterEffects(
       updateLayer(selectedMediaLayer.id, {
         type: 'media',
         payload: { ...selectedMediaLayer.payload, effects: newEffects },
-      }, 'Remove auto-adjust');
+      }, t('composer.history.removeAutoAdjust'));
       return;
     }
     const autoNode = await computeAutoAdjust(effectsSourceUri);
@@ -352,8 +417,8 @@ export function usePosterEffects(
     updateLayer(selectedMediaLayer.id, {
       type: 'media',
       payload: { ...selectedMediaLayer.payload, effects: newEffects },
-    }, 'Apply auto-adjust');
-  }, [selectedMediaLayer, currentEffects, updateLayer, effectsSourceUri]);
+    }, t('composer.history.applyAutoAdjust'));
+  }, [selectedMediaLayer, currentEffects, updateLayer, effectsSourceUri, t]);
 
   // ── Filter HUD (swipe-to-filter indicator) ─────────────────────────
   // Animated pill shown when the user swipes horizontally on a single-frame
@@ -378,9 +443,10 @@ export function usePosterEffects(
     const targetMedia = (selectedLayer?.type === 'media' ? selectedLayer : page?.layers?.find((l) => l.type === 'media')) ?? null;
     if (!targetMedia || targetMedia.type !== 'media') return;
     const layerEffects: EffectNode[] = targetMedia.payload.effects ?? [];
-    const currentFilterNode = layerEffects.find((n) => n.type === 'filter');
-    const currentFilterId = currentFilterNode?.type === 'filter' ? currentFilterNode.id : 'original';
-    let idx = FILTER_PRESETS.findIndex((p) => p.id === currentFilterId);
+    // An unfiltered layer, and a layer whose node names "no change" under either spelling, both
+    // resolve to the catalog's identity preset: the next stop on the cycle is the first real look.
+    const currentSelection = resolveFilterSelection(layerEffects);
+    let idx = FILTER_PRESETS.findIndex((p) => p.id === currentSelection);
     if (idx < 0) idx = 0;
     const nextIdx = direction === 'next'
       ? (idx + 1) % FILTER_PRESETS.length
@@ -388,22 +454,46 @@ export function usePosterEffects(
     const nextPreset = FILTER_PRESETS[nextIdx];
     const newEffects: EffectNode[] = [
       ...layerEffects.filter((n) => n.type !== 'filter'),
-      ...(nextPreset.id !== 'original' ? [buildFilterEffectNode(nextPreset.id)] : []),
+      ...(isIdentityFilterId(nextPreset.id) ? [] : [buildFilterEffectNode(nextPreset.id)]),
     ];
     updateLayer(targetMedia.id, {
       type: 'media',
       payload: { ...targetMedia.payload, effects: newEffects },
-    }, 'Apply filter');
+    }, t('composer.history.applyFilter'));
     haptic.selection();
     setFilterHudName(nextPreset.name.toUpperCase());
-    filterHudOpacitySV.value = withTiming(1, { duration: Motion.duration.deleteDismiss });
-    filterHudScaleSV.value = withTiming(1, { duration: Motion.duration.normal });
+    // Reduced motion: the HUD swaps instantly — no fade/scale travel.
+    filterHudOpacitySV.value = withTiming(1, { duration: reducedMotion ? 0 : Motion.duration.deleteDismiss });
+    filterHudScaleSV.value = withTiming(1, { duration: reducedMotion ? 0 : Motion.duration.normal });
     if (filterHudTimeoutRef.current) clearTimeout(filterHudTimeoutRef.current);
     filterHudTimeoutRef.current = setTimeout(() => {
-      filterHudOpacitySV.value = withTiming(0, { duration: Motion.duration.slow });
-      filterHudScaleSV.value = withTiming(0.9, { duration: Motion.duration.slow });
+      filterHudOpacitySV.value = withTiming(0, { duration: reducedMotion ? 0 : Motion.duration.slow });
+      filterHudScaleSV.value = withTiming(0.9, { duration: reducedMotion ? 0 : Motion.duration.slow });
     }, 900);
-  }, [selectedLayer, page, updateLayer, haptic, filterHudOpacitySV, filterHudScaleSV, manipulationActiveSV]);
+  }, [selectedLayer, page, updateLayer, haptic, filterHudOpacitySV, filterHudScaleSV, manipulationActiveSV, reducedMotion, t]);
+
+  // ── Apply to all (batch) ──────────────────────────────────────────
+  // Copies the selected media layer's whole effect stack onto every media
+  // layer in the document — the reference editors' "Apply all". One
+  // history entry via commitDocument; the pure transform lives in
+  // tools/effects/effectBatchOps (unit-tested, surface-agnostic).
+  const mediaLayerCount = useMemo(
+    () =>
+      document.pages.reduce(
+        (n, p) => n + p.layers.filter((l) => l.type === 'media').length,
+        0,
+      ),
+    [document],
+  );
+  const canApplyEffectsToAll =
+    selectedMediaLayer != null && mediaLayerCount >= 2;
+  const handleApplyEffectsToAll = useCallback(() => {
+    if (!selectedMediaLayer || !canApplyEffectsToAll) return;
+    const next = applyEffectsStackToAllMediaLayers(document, selectedMediaLayer.id);
+    if (next === document) return;
+    haptic.light();
+    commitDocument(next, t('composer.history.applyToAll'));
+  }, [document, selectedMediaLayer, canApplyEffectsToAll, commitDocument, haptic, t]);
 
   return {
     selectedMediaLayer,
@@ -414,12 +504,17 @@ export function usePosterEffects(
     autoAdjustActive,
     activeAIEffectId,
     filterAmount,
+    canApplyEffectsToAll,
+    handleApplyEffectsToAll,
     handleEffectFilterSelect,
     handleEffectIntensityChange,
     handleEffectIntensityCommit,
     handleEffectAdjustChange,
     handleEffectAdjustCommit,
     handleEffectReset,
+    currentToneChannels,
+    handleToneChannelsPreview,
+    handleToneChannelsCommit,
     handleAIEffectApply,
     handleAIEffectRemove,
     handleAutoAdjust,

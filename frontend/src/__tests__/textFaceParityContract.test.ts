@@ -22,8 +22,9 @@ import { describe, expect, it } from 'vitest';
 
 import { TEXT_FACES, TEXT_FACE_WEIGHTS, textFaceForWeight } from '../../modules/thryft-media-export/src/textFaces';
 import { TEXT_FONT_MODULES } from '../../modules/thryft-media-export/src/textFonts';
-import { TEXT_STYLES } from '../../modules/thryft-media-export/src/textTypography';
+import { TEXT_STYLES, authorTextTypography, resolveTextTypography } from '../../modules/thryft-media-export/src/textTypography';
 import { CURATED_FONTS, FONT_CATEGORIES, fontChoices, treatmentChoices } from '../creator/tools/text/FontRegistry';
+import { TEXT_STYLE_PRESETS } from '../creator/tools/text/textStylePresets';
 import { FONT_MAP, FONT_OPTIONS } from '../components/poster/text/fontRegistry';
 
 const here = dirname(fileURLToPath(import.meta.url));
@@ -102,6 +103,25 @@ describe('the creator font rail', () => {
       expect(TEXT_FONT_MODULES[font.family], `${font.id} resolves to ${font.family}, which cannot be rendered`).toBeDefined();
       expect(textFaceForWeight(font.family)?.id).toBe(font.faceId);
       expect(FONT_CATEGORIES).toContain(font.category);
+    }
+  });
+
+  /**
+   * The one rule that makes the two paragraphs above a product guarantee rather
+   * than a catalogue audit: the id a person taps on the rail is run through the
+   * same resolver the canvas and the exporter run. A rail entry, the preset it
+   * writes into the document, and the resolved face must name one face and one
+   * line height, or the edited text and the published text are different type.
+   * This case came from `creator/core/projectStore/textTypography.test.ts`, where
+   * it was the record layer importing the feature that authors the catalogue.
+   */
+  it('resolves the rail entry, the preset it writes and the renderer to the same face and line height', () => {
+    for (const font of CURATED_FONTS) {
+      const preset = TEXT_STYLE_PRESETS.find((p) => p.id === font.id)!;
+      const resolved = resolveTextTypography(authorTextTypography({ textStyle: font.id }), 360);
+      expect(font.family, `${font.id} names a face the resolver does not select`).toBe(resolved.fontId);
+      expect(preset.fontFamily, `${preset.id} writes a different face than the rail offers`).toBe(resolved.fontId);
+      expect(font.lineHeightMultiplier, `${font.id} promises a line height the resolver does not apply`).toBe(resolved.lineHeight);
     }
   });
 

@@ -12,6 +12,7 @@ import type { SharedValue } from 'react-native-reanimated';
 import type { useHaptic } from '../../../hooks/useHaptic';
 import type { ToastType, ToastOptions } from '../../../context/ToastContext';
 import { largestInscribedRect, mapFocalToOutput, type CropResult } from './cropSheetShared';
+import { namespaceT } from '../../../i18n/i18n';
 
 interface UseCropConfirmParams {
   imageUri: string;
@@ -155,7 +156,7 @@ export function useCropConfirm({
       onCropComplete({ uri: result.uri, width: result.width, height: result.height, focalPoint: finalFocal });
       onClose();
     } catch {
-      show('Crop failed. Try again.', 'error');
+      show(namespaceT('creator')('crop.failed'), 'error');
     } finally {
       confirmGuardRef.current = false;
       setIsProcessing(false);

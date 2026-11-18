@@ -35,10 +35,10 @@ const read = (relative: string) => readFileSync(
   'utf8',
 );
 
-const hashtag = read('../../studio/layers/HashtagLayerContent.tsx');
-const location = read('../../studio/layers/LocationLayerContent.tsx');
-const time = read('../../studio/layers/TimeLayerContent.tsx');
-const link = read('../../studio/layers/LinkLayerContent.tsx');
+const hashtag = read('../../canvas/layers/HashtagLayerContent.tsx');
+const location = read('../../canvas/layers/LocationLayerContent.tsx');
+const time = read('../../canvas/layers/TimeLayerContent.tsx');
+const link = read('../../canvas/layers/LinkLayerContent.tsx');
 const palette = read('../../../theme/coreTokens.generated.ts');
 const glyphSource = read('../../../../modules/thryft-media-export/src/stickerGlyphs.ts');
 const deviceChips = read('../../../../modules/thryft-media-export/src/stickerChipRenderer.ts');
@@ -239,7 +239,7 @@ describe('the link pill names the destination its call to action points at', () 
     expect(LINK_CHIP.hostGap).toBe(0);
     // And the a11y label already announces the pair the canvas composes —
     // the words the drawn pill is missing.
-    expect(link).toMatch(/\['Link', cta, host\]/);
+    expect(link).toMatch(/[\[]\s*t\('layers\.linkName'\),\s*cta,\s*host\s*\]/);
   });
 
   it('both renderers still paint the pill one line high — pinned until they close the gap', () => {

@@ -187,7 +187,7 @@ export function VoiceTranscriptionPanel({
         accessibilityLabel={t('transcription.show')}
         accessibilityHint={t('transcription.showHint')}
       >
-        <AppIcon name="document" size={IconSize.xs} color={colors.textMuted} />
+        <AppIcon name="document" size={IconSize.xs} color={colors.textMuted} decorative />
         <Text style={styles.triggerText}>{t('transcription.title')}</Text>
       </Pressable>
     );
@@ -197,11 +197,11 @@ export function VoiceTranscriptionPanel({
     return (
       <View style={styles.container}>
         <View style={styles.row}>
-          <AppIcon name="info" size={IconSize.xs} color={colors.textMuted} />
+          <AppIcon name="info" size={IconSize.xs} color={colors.textMuted} decorative />
           <Text style={styles.mutedText}>{t('transcription.notAvailable')}</Text>
         </View>
         <Pressable onPress={handleCollapse} hitSlop={HitSlop.around(IconSize.sm)} accessibilityRole="button" accessibilityLabel={t('transcription.close')}>
-          <AppIcon name="close" size={IconSize.sm} color={colors.textMuted} />
+          <AppIcon name="close" size={IconSize.sm} color={colors.textMuted} decorative />
         </Pressable>
       </View>
     );
@@ -211,11 +211,11 @@ export function VoiceTranscriptionPanel({
     return (
       <View style={styles.container}>
         <View style={styles.row}>
-          <AppIcon name="alert" size={IconSize.xs} color={colors.dangerText} />
+          <AppIcon name="alert" size={IconSize.xs} color={colors.dangerText} decorative />
           <Text style={styles.errorText} numberOfLines={2}>{error ?? t('transcription.failed')}</Text>
         </View>
         <Pressable onPress={handleCollapse} hitSlop={HitSlop.around(IconSize.sm)} accessibilityRole="button" accessibilityLabel={t('transcription.close')}>
-          <AppIcon name="close" size={IconSize.sm} color={colors.textMuted} />
+          <AppIcon name="close" size={IconSize.sm} color={colors.textMuted} decorative />
         </Pressable>
       </View>
     );
@@ -225,7 +225,7 @@ export function VoiceTranscriptionPanel({
     return (
       <View style={styles.container}>
         <View style={styles.row}>
-          <AppIcon name="alert" size={IconSize.xs} color={colors.warningText} />
+          <AppIcon name="alert" size={IconSize.xs} color={colors.warningText} decorative />
           <Text style={styles.warningText} numberOfLines={2}>{error ?? t('transcription.temporarilyUnavailable')}</Text>
         </View>
         <View style={styles.actions}>
@@ -233,7 +233,7 @@ export function VoiceTranscriptionPanel({
             <Text style={styles.retryText}>{t('common.retry')}</Text>
           </Pressable>
           <Pressable onPress={handleCollapse} hitSlop={HitSlop.around(IconSize.sm)} accessibilityRole="button" accessibilityLabel={t('transcription.close')}>
-            <AppIcon name="close" size={IconSize.sm} color={colors.textMuted} />
+            <AppIcon name="close" size={IconSize.sm} color={colors.textMuted} decorative />
           </Pressable>
         </View>
       </View>
@@ -250,7 +250,7 @@ export function VoiceTranscriptionPanel({
           </Text>
         </View>
         <Pressable onPress={handleCollapse} hitSlop={HitSlop.around(IconSize.sm)} accessibilityRole="button" accessibilityLabel={t('transcription.close')}>
-          <AppIcon name="close" size={IconSize.sm} color={colors.textMuted} />
+          <AppIcon name="close" size={IconSize.sm} color={colors.textMuted} decorative />
         </Pressable>
       </View>
     );
@@ -273,6 +273,7 @@ export function VoiceTranscriptionPanel({
           accessibilityLabel={t('transcription.accurate')}
         >
           <AppIcon
+            decorative
             name="thumbs-up-outline"
             size={IconSize.xs}
             color={userRating === 'good' ? colors.brand : colors.textMuted}
@@ -286,13 +287,14 @@ export function VoiceTranscriptionPanel({
           accessibilityLabel={t('transcription.inaccurate')}
         >
           <AppIcon
+            decorative
             name="thumbs-down-outline"
             size={IconSize.xs}
             color={userRating === 'bad' ? colors.dangerText : colors.textMuted}
           />
         </Pressable>
         <Pressable onPress={handleCollapse} hitSlop={HitSlop.around(IconSize.sm)} accessibilityRole="button" accessibilityLabel={t('transcription.close')}>
-          <AppIcon name="close" size={IconSize.sm} color={colors.textMuted} />
+          <AppIcon name="close" size={IconSize.sm} color={colors.textMuted} decorative />
         </Pressable>
       </View>
     </View>

@@ -32,6 +32,7 @@ import { useToast } from '../../context/ToastContext';
 import { useHaptic } from '../../hooks/useHaptic';
 import { useFormattedPrice } from '../../hooks/useFormattedPrice';
 import { useAppTranslation } from '../../i18n/useAppTranslation';
+import { showWishlistChangeOutcome } from '../../platform/product/wishlistFeedback';
 import type { Listing } from '../../domain';
 import { filterImageUris } from '../../utils/media';
 import {
@@ -170,16 +171,18 @@ const ClosetMediaTile = React.memo(function ClosetMediaTile({
   );
 
   const handleToggleFav = useCallback(
-    (e: any) => {
+    async (e: any) => {
       e?.stopPropagation?.();
       haptic.light();
-      toggleFav(item.id);
-      if (!isFav) {
-        haptic.success();
-        show(translate('toasts.addedWishlist'), 'success');
+      try {
+        const result = await toggleFav(item.id);
+        showWishlistChangeOutcome(show, result);
+        if (result.state === 'confirmed' && result.present) haptic.success();
+      } catch {
+        show('Could not confirm the wishlist change. Check your wishlist before trying again.', 'error');
       }
     },
-    [haptic, toggleFav, item.id, isFav, show, translate],
+    [haptic, toggleFav, item.id, show],
   );
 
   return (

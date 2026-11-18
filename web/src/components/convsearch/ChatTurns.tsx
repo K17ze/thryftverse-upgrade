@@ -18,6 +18,7 @@ import { Icon } from '@/components/ui/Icon';
 import { Chip } from '@/components/ui/Chip';
 import { mapListingToDiscoverySummary } from '@/lib/contracts/domain';
 import type { Listing } from '@/lib/contracts/domain';
+import { TYPING_DOT_STAGGER_MS } from '@/lib/motion';
 import {
   buildChips,
   constraintCount,
@@ -108,7 +109,7 @@ export function TypingBubble() {
           <span
             key={i}
             className="motion-safe:animate-bounce h-1.5 w-1.5 rounded-full bg-text-muted"
-            style={{ animationDelay: `${i * 140}ms` }}
+            style={{ animationDelay: `${i * TYPING_DOT_STAGGER_MS}ms` }}
           />
         ))}
       </div>

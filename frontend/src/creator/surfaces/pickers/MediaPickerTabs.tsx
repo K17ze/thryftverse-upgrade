@@ -9,13 +9,15 @@
  * Extracted from MediaPicker.tsx (pure move — no behavior change).
  */
 import React from 'react';
-import { View, Text, Pressable } from 'react-native';
+import { View, Text } from 'react-native';
 import Reanimated, {
   useAnimatedStyle,
   type SharedValue } from 'react-native-reanimated';
 import { type ThemeColors } from '../../../theme/ThemeContext';
+import { useAppTranslation } from '../../../i18n/useAppTranslation';
 import { createStyles } from './pickerShared';
 import { MEDIA_CATEGORIES, type MediaCategory, type TabLayoutsRef } from './mediaPickerTypes';
+import { AnimatedPressable } from '../../../components/AnimatedPressable';
 
 export function MediaPickerTabs({
   activeCategory,
@@ -35,6 +37,7 @@ export function MediaPickerTabs({
   styles: ReturnType<typeof createStyles>;
   hideVideos?: boolean;
 }) {
+  const { t } = useAppTranslation('creator');
   // ── Tab indicator animated style ─────────────────────────────────
   const tabIndicatorStyle = useAnimatedStyle(() => ({
     transform: [{ translateX: tabIndicatorXSV.value }],
@@ -47,8 +50,9 @@ export function MediaPickerTabs({
       />
       {MEDIA_CATEGORIES.filter((cat) => !hideVideos || cat.key !== 'videos').map((cat) => {
         const active = activeCategory === cat.key;
+        const catLabel = t(cat.labelKey);
         return (
-          <Pressable
+          <AnimatedPressable
             key={cat.key}
             onPress={() => onSelectCategory(cat.key)}
             onLayout={(e) => {
@@ -65,8 +69,8 @@ export function MediaPickerTabs({
               }
             }}
             style={styles.categoryTab}
-            accessibilityLabel={cat.label}
-            accessibilityHint="Filters media to this category"
+            accessibilityLabel={catLabel}
+            accessibilityHint={t('stickers.media.tabHint')}
             accessibilityRole="tab"
             accessibilityState={{ selected: active }}
             
@@ -75,9 +79,9 @@ export function MediaPickerTabs({
               styles.categoryTabLabel,
               { color: active ? colors.textPrimary : colors.textSecondary },
             ]}>
-              {cat.label}
+              {catLabel}
             </Text>
-          </Pressable>
+          </AnimatedPressable>
         );
       })}
     </View>

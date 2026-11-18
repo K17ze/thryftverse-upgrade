@@ -11,6 +11,7 @@ import {
 import { Space, FontFamily, Control, Stroke } from '../../theme/designTokens';;
 import { TypographyV2, MAX_FONT_SCALE } from '../../theme/typography.v2';
 import { RadiusRoleValue } from '../../theme/surfaceRadiusRules';
+import { useAppTranslation } from '../../i18n/useAppTranslation';
 import type { ItemDetailPriceInsightRow } from '../../hooks/itemDetail/itemDetailDerived';
 
 export interface ItemDetailPriceMarketProps {
@@ -24,7 +25,14 @@ export interface ItemDetailPriceMarketProps {
   /** Whether the price-drop alert toggle row is offered. */
   showPriceAlert: boolean;
   priceAlertEnabled: boolean;
+  priceAlertStatusKnown: boolean;
   priceAlertLoading: boolean;
+  priceAlertError: boolean;
+  priceAlertQueued: boolean;
+  priceAlertDeadLetter: boolean;
+  priceAlertUnknown: boolean;
+  onRetryPriceAlertStatus: () => void;
+  onReviewPriceAlertSync: () => void;
   onTogglePriceAlert: () => void;
 }
 
@@ -43,10 +51,18 @@ export function ItemDetailPriceMarket({
   onToggleExpanded,
   showPriceAlert,
   priceAlertEnabled,
+  priceAlertStatusKnown,
   priceAlertLoading,
+  priceAlertError,
+  priceAlertQueued,
+  priceAlertDeadLetter,
+  priceAlertUnknown,
+  onRetryPriceAlertStatus,
+  onReviewPriceAlertSync,
   onTogglePriceAlert,
 }: ItemDetailPriceMarketProps) {
   const { colors } = useAppTheme();
+  const { t } = useAppTranslation('listing');
 
   if (rows.length === 0 && !showPriceAlert) return null;
 
@@ -54,11 +70,11 @@ export function ItemDetailPriceMarket({
     <>
       {rows.length > 0 ? (
         <CommerceDetailDisclosureRow
-          label={expanded ? 'Hide price history' : 'Price history & market'}
+          label={expanded ? t('detail.priceMarket.hideLabel') : t('detail.priceMarket.rowLabel')}
           summary={summary}
           onPress={onToggleExpanded}
           leadingIcon="trending-up-outline"
-          accessibilityLabel="Toggle price history and market"
+          accessibilityLabel={t('detail.priceMarket.toggleA11y')}
         />
       ) : null}
       {/* The breakdown renders expanded-only behind the disclosure row.
@@ -74,20 +90,20 @@ export function ItemDetailPriceMarket({
               muted={row.muted}
             />
           ))}
-          {showPriceAlert ? (
+          {showPriceAlert && (priceAlertStatusKnown || priceAlertLoading) ? (
             <AnimatedPressable
               onPress={onTogglePriceAlert}
-              disabled={priceAlertLoading}
+              disabled={priceAlertLoading || priceAlertError}
               style={styles.alertRow}
               scaleValue={0.98}
               hapticFeedback="light"
               accessibilityRole="switch"
               accessibilityState={{
                 checked: priceAlertEnabled,
-                disabled: priceAlertLoading,
+                disabled: priceAlertLoading || priceAlertError,
                 busy: priceAlertLoading,
               }}
-              accessibilityLabel={priceAlertEnabled ? 'Disable price drop alert' : 'Enable price drop alert'}
+              accessibilityLabel={priceAlertEnabled ? t('detail.priceMarket.disableAlertA11y') : t('detail.priceMarket.enableAlertA11y')}
             >
               <View style={styles.alertRowLeft}>
                 {/* The bell is on/off state art inside a switch — the switch's
@@ -100,13 +116,47 @@ export function ItemDetailPriceMarket({
                   decorative
                 />
                 <Text style={[styles.alertRowLabel, { color: colors.textSecondary }]} maxFontSizeMultiplier={MAX_FONT_SCALE.content}>
-                  Price drop alerts
+                  {t('detail.priceMarket.alertsLabel')}
                 </Text>
               </View>
               <View style={[styles.toggleTrack, { borderColor: priceAlertEnabled ? colors.brand : colors.border, backgroundColor: priceAlertEnabled ? colors.brandSubtle : colors.surfaceAlt }]}>
                 <View style={[styles.toggleThumb, { backgroundColor: priceAlertEnabled ? colors.brand : colors.textMuted, alignSelf: priceAlertEnabled ? 'flex-end' : 'flex-start' }]} />
               </View>
             </AnimatedPressable>
+          ) : null}
+          {showPriceAlert && priceAlertError ? (
+            <View style={styles.alertRecovery}>
+              <Text accessibilityRole="text" style={[styles.alertRecoveryText, { color: colors.textSecondary }]}>
+                {priceAlertQueued
+                  ? t('detail.priceMarket.alertQueued')
+                  : priceAlertDeadLetter
+                    ? t('detail.priceMarket.alertNeedsReview')
+                  : priceAlertUnknown
+                    ? t('detail.priceMarket.alertOutcomeUnknown')
+                    : t('detail.priceMarket.alertStatusUnavailable')}
+              </Text>
+              {priceAlertDeadLetter ? (
+                <AnimatedPressable
+                  onPress={onReviewPriceAlertSync}
+                  style={styles.alertRetry}
+                  scaleValue={0.98}
+                  accessibilityRole="button"
+                  accessibilityLabel={t('detail.priceMarket.reviewAlertSyncA11y')}
+                >
+                  <Text style={[styles.alertRetryText, { color: colors.brand }]}>{t('detail.priceMarket.reviewAlertSync')}</Text>
+                </AnimatedPressable>
+              ) : !priceAlertQueued ? (
+                <AnimatedPressable
+                  onPress={onRetryPriceAlertStatus}
+                  style={styles.alertRetry}
+                  scaleValue={0.98}
+                  accessibilityRole="button"
+                  accessibilityLabel={t('detail.priceMarket.retryAlertStatusA11y')}
+                >
+                  <Text style={[styles.alertRetryText, { color: colors.brand }]}>{t('detail.priceMarket.retryAlertStatus')}</Text>
+                </AnimatedPressable>
+              ) : null}
+            </View>
           ) : null}
         </CommerceDetailSection>
       ) : null}
@@ -122,6 +172,28 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
     paddingVertical: Space.sm,
     minHeight: Control.row,
+  },
+  alertRecovery: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: Space.sm,
+    paddingTop: Space.xs,
+  },
+  alertRecoveryText: {
+    flex: 1,
+    fontSize: TypographyV2.caption.size,
+    fontFamily: FontFamily.regular,
+  },
+  alertRetry: {
+    minHeight: Control.hit,
+    minWidth: Control.hit,
+    justifyContent: 'center',
+    alignItems: 'flex-end',
+  },
+  alertRetryText: {
+    fontSize: TypographyV2.caption.size,
+    fontFamily: FontFamily.medium,
   },
   alertRowLeft: {
     flexDirection: 'row',

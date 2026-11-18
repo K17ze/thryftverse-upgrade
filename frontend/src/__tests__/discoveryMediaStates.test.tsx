@@ -97,7 +97,7 @@ vi.mock('../components/CachedImage', () => ({
 vi.mock('../components/skeletons/MasonrySkeleton', () => ({
   MasonrySkeleton: () => null,
 }));
-vi.mock('../components/discover/PremiumSkeletonTile', () => ({
+vi.mock('../components/flagship/skeleton/PremiumSkeletonTile', () => ({
   PremiumSkeletonTile: () => null,
 }));
 vi.mock('../components/EmptyState', () => ({

@@ -1,0 +1,722 @@
+{
+  "validListPage": {
+    "ok": true,
+    "items": [
+      {
+        "id": "auc_01J8ZK4Q2M",
+        "listingId": "lst_9f2c1a",
+        "seller": {
+          "id": "usr_seller_01",
+          "username": "vault.and.vine",
+          "displayName": "Vault & Vine",
+          "avatarUrl": "https://cdn.thryftverse.test/avatars/usr_seller_01.png"
+        },
+        "title": "Yeezy Boost 350 V2 Onyx",
+        "imageUrl": "https://cdn.thryftverse.test/media/yeezy-350-01.jpg",
+        "brand": "adidas",
+        "category": "sneakers",
+        "conditionLabel": "Used - Excellent",
+        "startsAt": "2026-11-20T18:00:00.000Z",
+        "endsAt": "2026-11-27T18:00:00.000Z",
+        "startingBidGbp": 120,
+        "currentBidGbp": 145.5,
+        "minimumNextBidGbp": 152.78,
+        "buyNowPriceGbp": 220,
+        "reservePriceGbp": null,
+        "bidCount": 7,
+        "reserveStatus": "not_set",
+        "reserveMet": true,
+        "preBidCount": 3,
+        "watcherCount": 14,
+        "lifecycle": "live",
+        "terminalReason": null,
+        "status": "live",
+        "viewerState": "outbid",
+        "isWatched": true,
+        "winnerBidderId": null,
+        "cancelledAt": null,
+        "settledAt": null,
+        "createdAt": "2026-11-18T09:12:44.000Z"
+      }
+    ],
+    "nextCursor": "eyJ0cyI6IjIwMjYtMTEtMjRUMTg6MDA6MDAuMDAwWiIsImlkIjoiYXVjXzAxSjhLNEkyTSJ9",
+    "serverNow": "2026-11-24T18:00:00.000Z"
+  },
+  "invalidListPageLifecycle": {
+    "ok": true,
+    "items": [
+      {
+        "id": "auc_bad",
+        "listingId": "lst_bad",
+        "seller": { "id": "usr_x", "username": "x", "displayName": null, "avatarUrl": null },
+        "title": "Bad lifecycle",
+        "imageUrl": null,
+        "brand": null,
+        "category": null,
+        "conditionLabel": null,
+        "startsAt": "2026-11-20T18:00:00.000Z",
+        "endsAt": "2026-11-27T18:00:00.000Z",
+        "startingBidGbp": 10,
+        "currentBidGbp": 10,
+        "minimumNextBidGbp": 10.5,
+        "buyNowPriceGbp": null,
+        "reservePriceGbp": null,
+        "bidCount": 0,
+        "reserveStatus": "not_set",
+        "reserveMet": true,
+        "preBidCount": 0,
+        "watcherCount": 0,
+        "lifecycle": "scheduled",
+        "terminalReason": null,
+        "status": "upcoming",
+        "viewerState": "not_participating",
+        "isWatched": false,
+        "winnerBidderId": null,
+        "cancelledAt": null,
+        "settledAt": null,
+        "createdAt": "2026-11-18T09:12:44.000Z"
+      }
+    ],
+    "nextCursor": null,
+    "serverNow": "2026-11-24T18:00:00.000Z"
+  },
+  "validWatchlistPage": {
+    "ok": true,
+    "items": [
+      {
+        "id": "auc_watch_01",
+        "listingId": "lst_watch_01",
+        "seller": {
+          "id": "usr_seller_02",
+          "username": "mono.lab",
+          "displayName": null,
+          "avatarUrl": null
+        },
+        "title": "Rolex Submariner Date 126610LN",
+        "imageUrl": "https://cdn.thryftverse.test/media/submariner.jpg",
+        "brand": "Rolex",
+        "category": "watches",
+        "conditionLabel": "Pre-owned",
+        "startsAt": "2026-11-21T12:00:00.000Z",
+        "endsAt": "2026-11-28T12:00:00.000Z",
+        "startingBidGbp": 8000,
+        "currentBidGbp": 8250,
+        "minimumNextBidGbp": 8662.5,
+        "buyNowPriceGbp": null,
+        "reservePriceGbp": null,
+        "bidCount": 2,
+        "lifecycle": "live",
+        "terminalReason": null,
+        "viewerState": "leading",
+        "isWatched": true,
+        "winnerBidderId": null,
+        "watchedAt": "2026-11-22T10:00:00.000Z",
+        "createdAt": "2026-11-19T08:00:00.000Z"
+      }
+    ],
+    "nextCursor": null
+  },
+  "validDetailResponse": {
+    "ok": true,
+    "auction": {
+      "id": "auc_detail_01",
+      "listingId": "lst_detail_01",
+      "seller": {
+        "id": "usr_seller_03",
+        "username": "archive.row",
+        "displayName": "Archive Row",
+        "avatarUrl": null
+      },
+      "title": "Supreme Box Logo Hoodie FW24",
+      "imageUrl": "https://cdn.thryftverse.test/media/supreme-hoodie.jpg",
+      "mediaItems": [
+        {
+          "id": "med_01",
+          "type": "image",
+          "url": "https://cdn.thryftverse.test/media/supreme-hoodie.jpg",
+          "width": 1200,
+          "height": 1600,
+          "blurhash": "LEHV6nWB2yk8pyo0adR*.7kCMdnj",
+          "focalX": 0.5,
+          "focalY": 0.35,
+          "posterUrl": null,
+          "posterVerifiedAt": null,
+          "order": 0,
+          "lqip": "data:image/jpeg;base64,/9j/4AAQSkZJRg==",
+          "derivatives": [
+            {
+              "variant": "thumb",
+              "url": "https://cdn.thryftverse.test/media/supreme-hoodie.thumb.webp",
+              "width": 200,
+              "height": 267,
+              "format": "webp",
+              "contentType": "image/webp"
+            }
+          ]
+        }
+      ],
+      "mediaFrozenAt": null,
+      "brand": "Supreme",
+      "category": "streetwear",
+      "conditionLabel": "New with tags",
+      "description": "Deadstock FW24 box logo hoodie, size L.",
+      "listingPriceGbp": 180,
+      "startsAt": "2026-11-20T18:00:00.000Z",
+      "endsAt": "2026-11-27T18:00:00.000Z",
+      "startingBidGbp": 90,
+      "currentBidGbp": 132,
+      "minimumNextBidGbp": 138.6,
+      "minIncrementGbp": 5,
+      "buyNowPriceGbp": 175,
+      "buyNowWithdrawn": false,
+      "reservePriceGbp": null,
+      "reserveStatus": "not_set",
+      "reserveMet": true,
+      "bidCount": 4,
+      "preBidCount": 0,
+      "viewerPreBid": null,
+      "lifecycle": "live",
+      "terminalReason": null,
+      "status": "live",
+      "paymentDeadlineAt": null,
+      "secondChanceOfferedTo": null,
+      "paidAt": null,
+      "viewerState": "leading",
+      "viewerHighestBid": 132,
+      "viewerMaxBidGbp": 160,
+      "isWatched": true,
+      "watcherCount": 9,
+      "winnerBidderId": null,
+      "settledAt": null,
+      "cancelledAt": null,
+      "auctionSequence": 41,
+      "extensionCount": 1,
+      "antiSniping": {
+        "enabled": true,
+        "windowSeconds": 120,
+        "extensionSeconds": 120,
+        "maxExtensions": 10
+      },
+      "createdAt": "2026-11-18T09:12:44.000Z",
+      "fulfilment": null,
+      "buyerProtection": true
+    },
+    "bidActivity": [
+      {
+        "id": 9021,
+        "bidderId": "usr_bidder_07",
+        "bidderUsername": "b***7",
+        "amountGbp": 132,
+        "createdAt": "2026-11-24T17:58:12.000Z",
+        "isAuto": false,
+        "isViewer": true,
+        "retractedAt": null,
+        "retractedReason": null
+      },
+      {
+        "id": 9018,
+        "bidderId": "usr_bidder_02",
+        "bidderUsername": "c***2",
+        "amountGbp": 126,
+        "createdAt": "2026-11-24T17:41:03.000Z",
+        "isAuto": true,
+        "isViewer": false,
+        "retractedAt": null,
+        "retractedReason": null
+      }
+    ],
+    "serverNow": "2026-11-24T18:00:00.000Z"
+  },
+  "validBidPage": {
+    "ok": true,
+    "items": [
+      {
+        "id": 9021,
+        "auctionId": "auc_detail_01",
+        "bidderId": "usr_bidder_07",
+        "bidderUsername": "b***7",
+        "amountGbp": 132,
+        "createdAt": "2026-11-24T17:58:12.000Z",
+        "isAuto": false,
+        "retractedAt": null,
+        "retractedReason": null
+      },
+      {
+        "id": 9018,
+        "auctionId": "auc_detail_01",
+        "bidderId": "usr_bidder_02",
+        "bidderUsername": "c***2",
+        "amountGbp": 126,
+        "createdAt": "2026-11-24T17:41:03.000Z",
+        "isAuto": true,
+        "retractedAt": "2026-11-24T17:55:00.000Z",
+        "retractedReason": "wrong_amount"
+      }
+    ]
+  },
+  "validMyBidsPage": {
+    "ok": true,
+    "items": [
+      {
+        "id": 9021,
+        "auctionId": "auc_detail_01",
+        "amountGbp": 132,
+        "createdAt": "2026-11-24T17:58:12.000Z",
+        "bidState": "leading",
+        "auction": {
+          "id": "auc_detail_01",
+          "title": "Supreme Box Logo Hoodie FW24",
+          "imageUrl": "https://cdn.thryftverse.test/media/supreme-hoodie.jpg",
+          "currentBidGbp": 132,
+          "bidCount": 4,
+          "lifecycle": "live",
+          "terminalReason": null,
+          "winnerBidderId": null,
+          "sellerId": "usr_seller_03",
+          "sellerUsername": "archive.row",
+          "listingId": "lst_detail_01",
+          "status": "live",
+          "paidAt": null,
+          "endsAt": "2026-11-27T18:00:00.000Z"
+        }
+      },
+      {
+        "id": 7710,
+        "auctionId": "auc_done_01",
+        "amountGbp": 98,
+        "createdAt": "2026-11-10T11:00:00.000Z",
+        "bidState": "won",
+        "auction": {
+          "id": "auc_done_01",
+          "title": "Carhartt Detroit Jacket",
+          "imageUrl": null,
+          "currentBidGbp": 98,
+          "bidCount": 6,
+          "lifecycle": "awaiting_payment",
+          "terminalReason": "awaiting_payment",
+          "winnerBidderId": "usr_bidder_07",
+          "sellerId": "usr_seller_09",
+          "sellerUsername": "workwear.co",
+          "listingId": "lst_done_01",
+          "status": "awaiting_payment",
+          "paidAt": null,
+          "endsAt": "2026-11-12T18:00:00.000Z"
+        }
+      }
+    ],
+    "nextCursor": "eyJ0cyI6IjIwMjYtMTEtMTBUMTE6MDA6MDAuMDAwWiIsImlkIjoiNzcxMCJ9"
+  },
+  "validPreBidState": {
+    "ok": true,
+    "preBidCount": 5,
+    "viewerPreBid": {
+      "id": 3301,
+      "amountGbp": 200,
+      "maxBidGbp": 260,
+      "createdAt": "2026-11-22T09:30:00.000Z"
+    },
+    "serverNow": "2026-11-24T18:00:00.000Z"
+  },
+  "validHomeResponse": {
+    "ok": true,
+    "serverNow": "2026-11-24T18:00:00.000Z",
+    "attention": {
+      "item": {
+        "id": "auc_home_01",
+        "listingId": "lst_home_01",
+        "seller": {
+          "id": "usr_seller_05",
+          "username": "frame.vault",
+          "displayName": "Frame Vault",
+          "avatarUrl": null
+        },
+        "title": "Rolex Datejust 41 126334",
+        "imageUrl": "https://cdn.thryftverse.test/media/datejust.jpg",
+        "brand": "Rolex",
+        "category": "watches",
+        "conditionLabel": "Excellent",
+        "startsAt": "2026-11-19T10:00:00.000Z",
+        "endsAt": "2026-11-24T19:30:00.000Z",
+        "startingBidGbp": 6500,
+        "currentBidGbp": 9100,
+        "minimumNextBidGbp": 9555,
+        "buyNowPriceGbp": 12000,
+        "reservePriceGbp": null,
+        "bidCount": 11,
+        "preBidCount": 0,
+        "watcherCount": 31,
+        "lifecycle": "live",
+        "terminalReason": null,
+        "status": "live",
+        "viewerState": "leading",
+        "isWatched": false,
+        "winnerBidderId": null,
+        "cancelledAt": null,
+        "settledAt": null,
+        "createdAt": "2026-11-18T07:00:00.000Z"
+      },
+      "reason": "leading_ending"
+    },
+    "activity": {
+      "activeCount": 4,
+      "needsAttentionCount": 1,
+      "leadingCount": 2,
+      "outbidCount": 1,
+      "watchingCount": 1,
+      "unresolvedWonCount": 1
+    },
+    "closingSoon": [],
+    "live": [],
+    "upcoming": [],
+    "categoryWorlds": [
+      {
+        "categoryKey": "watches",
+        "displayName": "Watches",
+        "representativeImageUrl": "https://cdn.thryftverse.test/media/datejust.jpg",
+        "availableCount": 6
+      },
+      {
+        "categoryKey": "sneakers",
+        "displayName": "Sneakers",
+        "representativeImageUrl": null
+      }
+    ],
+    "recentlyClosed": [],
+    "sellerSummary": {
+      "liveCount": 2,
+      "scheduledCount": 1,
+      "completedCount": 5
+    },
+    "sellerAuctions": [],
+    "watchlist": []
+  },
+  "validFacets": {
+    "ok": true,
+    "facets": {
+      "categories": [
+        { "id": "sneakers", "label": "sneakers", "count": 14 },
+        { "id": "watches", "label": "watches", "count": 6 }
+      ],
+      "price": { "min": 25, "max": 12000 },
+      "statusCounts": { "live": 20, "upcoming": 7, "results": 45, "watching": 3 }
+    },
+    "serverNow": "2026-11-24T18:00:00.000Z"
+  },
+  "validBidTerms": {
+    "ok": true,
+    "auction": {
+      "id": "auc_detail_01",
+      "lifecycle": "live",
+      "status": "live",
+      "startsAt": "2026-11-20T18:00:00.000Z",
+      "endsAt": "2026-11-27T18:00:00.000Z",
+      "currentBidGbp": 132,
+      "minIncrementGbp": 5,
+      "minimumNextBidGbp": 138.6,
+      "bidCount": 4
+    },
+    "reserve": {
+      "priceGbp": null,
+      "met": true,
+      "status": "not_set"
+    },
+    "antiSniping": {
+      "enabled": true,
+      "windowSeconds": 120,
+      "extensionSeconds": 120,
+      "maxExtensions": 10,
+      "extensionsUsed": 1
+    },
+    "retraction": {
+      "closeWindowHours": 12,
+      "recentBidMinutes": 60,
+      "allowedReasons": ["wrong_amount", "description_changed", "seller_unreachable"],
+      "viewer": {
+        "participant": true,
+        "canRetract": true,
+        "reason": "allowed",
+        "participationStartedAt": "2026-11-24T17:41:03.000Z",
+        "liveBidCount": 2
+      }
+    },
+    "viewerRole": "bidder"
+  },
+  "validOnezeRates": {
+    "ok": true,
+    "anchorCurrency": "GBP",
+    "anchorValue": 1,
+    "rates": {
+      "USD": {
+        "rate": 1.27,
+        "source": "internal_pricing",
+        "updatedAt": "2026-11-24T00:00:00.000Z",
+        "settlementSupported": true
+      },
+      "EUR": {
+        "rate": 1.17,
+        "source": "internal_pricing",
+        "updatedAt": "2026-11-24T00:00:00.000Z",
+        "settlementSupported": true
+      }
+    },
+    "source": "internal_pricing",
+    "updatedAt": "2026-11-24T18:00:00.000Z"
+  },
+  "validCreate": {
+    "ok": true,
+    "idempotent": false,
+    "auction": {
+      "id": "auc_new_01",
+      "listingId": "lst_new_01",
+      "sellerId": "usr_seller_01",
+      "startsAt": "2026-11-25T18:00:00.000Z",
+      "endsAt": "2026-11-26T18:00:00.000Z",
+      "startingBidGbp": 50,
+      "currentBidGbp": 50,
+      "buyNowPriceGbp": 95,
+      "bidCount": 0,
+      "status": "upcoming"
+    }
+  },
+  "validBidPlaced": {
+    "ok": true,
+    "bid": {
+      "id": 9100,
+      "auctionId": "auc_detail_01",
+      "bidderId": "usr_bidder_07",
+      "amountGbp": 138.6,
+      "isProxy": true,
+      "maxBidGbp": 160,
+      "createdAt": "2026-11-24T17:59:40.000Z"
+    },
+    "auction": {
+      "id": "auc_detail_01",
+      "currentBidGbp": 145.2,
+      "bidCount": 5,
+      "isBuyNow": false,
+      "endsAt": "2026-11-27T18:00:00.000Z",
+      "extended": true,
+      "extendedBySeconds": 120,
+      "extensionCount": 2
+    },
+    "aml": null
+  },
+  "validPreBidPlaced": {
+    "ok": true,
+    "preBid": {
+      "id": 3302,
+      "auctionId": "auc_scheduled_01",
+      "bidderId": "usr_bidder_07",
+      "amountGbp": 200,
+      "maxBidGbp": 260,
+      "createdAt": "2026-11-24T17:59:40.000Z"
+    },
+    "auction": {
+      "id": "auc_scheduled_01",
+      "startsAt": "2026-11-28T18:00:00.000Z",
+      "endsAt": "2026-12-05T18:00:00.000Z"
+    },
+    "preBidCount": 6,
+    "replaced": true,
+    "aml": { "alertId": "aml_01", "status": "open" }
+  },
+  "validBuyNow": {
+    "ok": true,
+    "isBuyNow": true,
+    "orderId": "ord_01J8ZK5",
+    "bid": {
+      "id": 9150,
+      "auctionId": "auc_detail_01",
+      "bidderId": "usr_bidder_07",
+      "amountGbp": 175,
+      "createdAt": "2026-11-24T17:59:55.000Z"
+    },
+    "auction": {
+      "id": "auc_detail_01",
+      "currentBidGbp": 175,
+      "bidCount": 5,
+      "isBuyNow": true,
+      "status": "ended",
+      "winnerBidderId": "usr_bidder_07"
+    },
+    "aml": null
+  },
+  "validRetract": {
+    "ok": true,
+    "auction": {
+      "id": "auc_detail_01",
+      "currentBidGbp": 126,
+      "bidCount": 3,
+      "minimumNextBidGbp": 132.3
+    }
+  },
+  "validCancelPreBid": {
+    "ok": true,
+    "preBidId": 3301,
+    "preBidCount": 4
+  },
+  "validWatch": {
+    "ok": true,
+    "isWatched": true
+  },
+  "validAwaitingPayment": {
+    "ok": true,
+    "auction": {
+      "id": "auc_done_01",
+      "status": "awaiting_payment",
+      "paymentDeadlineAt": "2026-11-13T18:00:00.000Z"
+    }
+  },
+  "validAwaitingPaymentEndEarly": {
+    "ok": true,
+    "auction": {
+      "id": "auc_live_02",
+      "status": "awaiting_payment",
+      "winnerBidderId": "usr_bidder_04",
+      "winningBidGbp": 210,
+      "paymentDeadlineAt": "2026-11-26T18:00:00.000Z"
+    }
+  },
+  "validSecondChanceDecline": {
+    "ok": true,
+    "auctionId": "auc_done_01",
+    "relisted": false,
+    "secondChanceOfferedTo": "usr_bidder_09",
+    "paymentDeadlineAt": "2026-11-14T18:00:00.000Z"
+  },
+  "validCancel": {
+    "ok": true,
+    "auctionId": "auc_live_02",
+    "cancelledAt": "2026-11-24T17:59:00.000Z"
+  },
+  "validBidLookup": {
+    "ok": true,
+    "status": "acknowledged",
+    "bid": {
+      "id": 9100,
+      "auctionId": "auc_detail_01",
+      "amountGbp": 138.6,
+      "isProxy": true,
+      "maxBidGbp": 160,
+      "retractedAt": null,
+      "retractedReason": null,
+      "createdAt": "2026-11-24T17:59:40.000Z"
+    },
+    "auction": {
+      "endsAt": "2026-11-27T18:00:00.000Z",
+      "extensionCount": 2,
+      "extended": true
+    }
+  },
+  "validBidLookupRetry": {
+    "ok": false,
+    "status": "safe_to_retry"
+  },
+  "validPaymentPending": {
+    "ok": true,
+    "paymentStatus": "pending",
+    "orderId": "ord_01J8ZK5",
+    "intent": {
+      "id": "pi_01J8ZK6",
+      "status": "requires_confirmation",
+      "gatewayId": "stripe",
+      "clientSecret": "pi_secret_xyz",
+      "nextActionUrl": null,
+      "providerStatus": "requires_confirmation",
+      "failureCode": null,
+      "failureMessage": null
+    },
+    "auction": {
+      "id": "auc_done_01",
+      "status": "awaiting_payment"
+    }
+  },
+  "validPaymentPaidReplay": {
+    "ok": true,
+    "paymentStatus": "paid",
+    "orderId": "ord_01J8ZK5",
+    "auction": {
+      "id": "auc_done_01",
+      "status": "settled",
+      "settledAt": "2026-11-13T10:00:00.000Z",
+      "paidAt": "2026-11-13T09:58:00.000Z"
+    }
+  },
+  "validPaymentStatusUnpaid": {
+    "ok": true,
+    "paymentStatus": "unpaid",
+    "intent": null,
+    "auction": {
+      "id": "auc_done_01",
+      "status": "awaiting_payment"
+    }
+  },
+  "validError": {
+    "ok": false,
+    "error": "Bid is below the minimum next bid",
+    "code": "BID_BELOW_MINIMUM"
+  },
+  "invalidDetailMissingProtection": {
+    "ok": true,
+    "auction": {
+      "id": "auc_bad_detail",
+      "listingId": "lst_bad",
+      "seller": { "id": "usr_x", "username": "x", "displayName": null, "avatarUrl": null },
+      "title": "Missing buyerProtection",
+      "imageUrl": null,
+      "mediaItems": [],
+      "mediaFrozenAt": null,
+      "brand": null,
+      "category": null,
+      "conditionLabel": null,
+      "description": null,
+      "listingPriceGbp": null,
+      "startsAt": "2026-11-20T18:00:00.000Z",
+      "endsAt": "2026-11-27T18:00:00.000Z",
+      "startingBidGbp": 10,
+      "currentBidGbp": 10,
+      "minimumNextBidGbp": 10.5,
+      "minIncrementGbp": 0.5,
+      "buyNowPriceGbp": null,
+      "buyNowWithdrawn": false,
+      "reservePriceGbp": null,
+      "reserveStatus": "not_set",
+      "reserveMet": true,
+      "bidCount": 0,
+      "preBidCount": 0,
+      "viewerPreBid": null,
+      "lifecycle": "live",
+      "terminalReason": null,
+      "status": "live",
+      "paymentDeadlineAt": null,
+      "secondChanceOfferedTo": null,
+      "paidAt": null,
+      "viewerState": "not_participating",
+      "viewerHighestBid": null,
+      "viewerMaxBidGbp": null,
+      "isWatched": false,
+      "watcherCount": 0,
+      "winnerBidderId": null,
+      "settledAt": null,
+      "cancelledAt": null,
+      "auctionSequence": null,
+      "extensionCount": 0,
+      "antiSniping": {
+        "enabled": false,
+        "windowSeconds": null,
+        "extensionSeconds": null,
+        "maxExtensions": null
+      },
+      "createdAt": "2026-11-18T09:12:44.000Z",
+      "fulfilment": null
+    },
+    "bidActivity": [],
+    "serverNow": "2026-11-24T18:00:00.000Z"
+  },
+  "invalidPaymentStatus": {
+    "ok": true,
+    "paymentStatus": "authorized",
+    "intent": null,
+    "auction": { "id": "auc_done_01", "status": "awaiting_payment" }
+  }
+}

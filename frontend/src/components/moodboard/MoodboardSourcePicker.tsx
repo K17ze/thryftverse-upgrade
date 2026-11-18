@@ -36,7 +36,7 @@ import { HorizontalRail } from '../HorizontalRail';
 import { CachedImage } from '../CachedImage';
 import { AppIcon } from '../common/AppIcon';
 import { IconSize } from '../../theme/iconTokens';
-import { PremiumSkeletonTile } from '../discover/PremiumSkeletonTile';
+import { PremiumSkeletonTile } from '../flagship/skeleton/PremiumSkeletonTile';
 import { useHaptic } from '../../hooks/useHaptic';
 import { useConnectivity } from '../../hooks/useConnectivity';
 import { useStore } from '../../store/useStore';

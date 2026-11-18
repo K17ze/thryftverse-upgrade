@@ -18,6 +18,7 @@ import { DrawingGradientPicker } from './DrawingGradientPicker';
 import { gradientBarColorAt } from './drawingGradient';
 import { toHexString } from '../../color/ColorMath';
 import type { CreatorColor } from '../../color/ColorTypes';
+import '../../../i18n/i18n';
 
 vi.mock('../../../theme/ThemeContext', () => ({
   useAppTheme: () => ({ colors: { textInverse: '#ffffff', textPrimary: '#000000' } }),

@@ -5,6 +5,7 @@ import {
   type DrawingGradientMode,
 } from './drawingGradient';
 import { toHexString, relativeLuminance } from '../../color/ColorMath';
+import en from '../../../i18n/locales/en.json';
 
 const MODES: DrawingGradientMode[] = ['spectrum', 'bright', 'grayscale'];
 
@@ -13,7 +14,13 @@ describe('drawingGradient — three-mode color bars', () => {
     expect(DRAWING_GRADIENT_BARS.map((bar) => bar.mode)).toEqual(MODES);
     for (const bar of DRAWING_GRADIENT_BARS) {
       expect(bar.stops.length).toBeGreaterThanOrEqual(2);
-      expect(bar.label.length).toBeGreaterThan(0);
+      expect(typeof bar.labelKey).toBe('string');
+      const resolvedLabel = bar.labelKey.split('.').reduce<unknown>(
+        (node, part) => (node as Record<string, unknown> | undefined)?.[part], en.creator);
+      expect(typeof resolvedLabel).toBe('string');
+      const resolvedLower = bar.labelLowerKey.split('.').reduce<unknown>(
+        (node, part) => (node as Record<string, unknown> | undefined)?.[part], en.creator);
+      expect(typeof resolvedLower).toBe('string');
       for (const stop of bar.stops) {
         expect(stop).toMatch(/^#[0-9a-f]{6}$/);
       }

@@ -119,7 +119,7 @@ export function RecommendationsView() {
             <div className="mt-3 flex items-center gap-3">
               <div className="h-1.5 flex-1 overflow-hidden rounded-full bg-surface-alt">
                 <div
-                  className="h-full rounded-full bg-brand transition-[width] duration-200"
+                  className="h-full rounded-full bg-brand transition-[width] duration-short-3"
                   style={{ width: `${(activeCount / total) * 100}%` }}
                 />
               </div>

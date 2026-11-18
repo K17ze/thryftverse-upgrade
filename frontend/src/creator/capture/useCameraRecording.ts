@@ -31,10 +31,11 @@ import {
 import { useHaptic } from '../../hooks/useHaptic';
 import { useMotionConfig } from '../../hooks/useMotionConfig';
 import { useToast } from '../../context/ToastContext';
+import { useAppTranslation } from '../../i18n/useAppTranslation';
 import { makeStableId } from '../../utils/createStableId';
 import { Motion } from '../../theme/motionTokens';
-import { type GreenScreenSettings } from '../camera/GreenScreenSheet';
-import type { CameraEffectId } from '../camera/CameraEffectBar';
+import { type GreenScreenRecipe } from '../../../modules/thryft-media-export/src/chromaKey';
+import type { CameraEffectId } from '../core/camera/cameraEffects';
 import { CreatorAnalytics } from '../shared/creatorAnalytics';
 import type { CreatorInitialMedia, CreatorEntryIntent } from '../../navigation/types';
 import type { CreatorCapturePermissions } from './useCreatorCapturePermissions';
@@ -94,7 +95,7 @@ export interface UseCameraRecordingOptions {
   isVisualSearch: boolean;
   speedMode: string;
   cameraEffect: CameraEffectId;
-  greenScreenSettings: GreenScreenSettings | null;
+  greenScreenSettings: GreenScreenRecipe | null;
   /** Camera layout mode (N×N collage) — attached to captured media so the
    *  seeded layer tiles via the shared `gridLayout` payload field. */
   captureGridLayout: GridLayout | null;
@@ -117,6 +118,11 @@ export interface UseCameraRecordingOptions {
 
 export interface UseCameraRecordingResult {
   isRecording: boolean;
+  /** True while a still capture is in flight (capturePhoto → temp-file
+   *  write). The shutter surfaces this as a busy state; taps during the
+   *  window are swallowed by the isCapturingRef guard instead of firing
+   *  a second native capture. */
+  isCapturing: boolean;
   /** UI-thread mirror of isRecording so the dismiss gesture can fail fast
    *  on the gesture thread without a runOnJS hop per touch. */
   isRecordingSV: SharedValue<boolean>;
@@ -179,6 +185,7 @@ export function useCameraRecording({
   setCameraActive,
   review,
 }: UseCameraRecordingOptions): UseCameraRecordingResult {
+  const { t } = useAppTranslation('creator');
   const {
     multiCaptureMode,
     setMultiCaptures,
@@ -228,6 +235,11 @@ export function useCameraRecording({
 
   // Recording state + ring progress
   const [isRecording, setIsRecording] = useState(false);
+  // Still-capture in-flight window — set synchronously around the
+  // capturePhoto → saveToTemporaryFileAsync await so a fast double-tap
+  // cannot stack a second native capture on the same session.
+  const [isCapturing, setIsCapturing] = useState(false);
+  const isCapturingRef = useRef(false);
   const [recordingElapsed, setRecordingElapsed] = useState(0);
   // Muted recording indicator — true when recording video without audio
   // because microphone permission was denied or not granted.
@@ -333,7 +345,9 @@ export function useCameraRecording({
   }, [isRecording, haptic, requestRecorderStop]);
 
   const beginVideoRecording = useCallback(async (customMaxDuration?: number) => {
-    if (!cameraReady || isRecording || !videoOutput) return;
+    // isCapturingRef covers the still-capture window — a hold that lands
+    // while capturePhoto is in flight must not stack a recorder start.
+    if (!cameraReady || isRecording || isCapturingRef.current || !videoOutput) return;
 
     // ── P0: Microphone permission ownership ────────────────────────
     // On the first transition from shutter press to video intent,
@@ -425,12 +439,9 @@ export function useCameraRecording({
             media.speed = parseFloat(speedMode);
           }
           if (greenScreenSettings) {
-            media.greenScreen = {
-              backgroundUri: greenScreenSettings.backgroundUri,
-              keyColor: greenScreenSettings.keyColor,
-              tolerance: greenScreenSettings.tolerance,
-              feather: greenScreenSettings.feather,
-              despill: greenScreenSettings.despill };
+            // Same record on both sides, so the recipe moves intact rather than through a list of five
+            // field names that a future sixth field would silently fall through.
+            media.greenScreen = { ...greenScreenSettings };
           }
           if (captureGridLayout) {
             media.gridLayout = { ...captureGridLayout };
@@ -473,7 +484,7 @@ export function useCameraRecording({
         (_error) => {
           // onRecordingError
           pendingBoomerangRef.current = false;
-          show('Failed to record video', 'error');
+          show(t('capture.toastRecordFailed'), 'error');
           setIsRecording(false);
           setIsMutedRecording(false);
           if (recordingTimerRef.current) {
@@ -485,7 +496,7 @@ export function useCameraRecording({
         },
       );
     } catch {
-      show('Failed to start recording', 'error');
+      show(t('capture.toastRecordStartFailed'), 'error');
       setIsRecording(false);
       setIsMutedRecording(false);
       if (recordingTimerRef.current) {
@@ -494,7 +505,7 @@ export function useCameraRecording({
       }
       recordingProgress.value = withSpring(0, spring.entrance);
     }
-  }, [cameraReady, isRecording, haptic, reducedMotion, recordingProgress, recordingRingScale, show, spring, captureFlash, isPoster, multiCaptureMode, isVisualSearch, speedMode, greenScreenSettings, cameraEffect, videoOutput, capturePermissions, pressHeldRef, setMultiCaptures, setCapturedKind, setCapturedMetadata, setCapturedUri, requestRecorderStop, onCaptureBatch, captureGridLayout]);
+  }, [cameraReady, isRecording, haptic, reducedMotion, recordingProgress, recordingRingScale, show, t, spring, captureFlash, isPoster, multiCaptureMode, isVisualSearch, speedMode, greenScreenSettings, cameraEffect, videoOutput, capturePermissions, pressHeldRef, setMultiCaptures, setCapturedKind, setCapturedMetadata, setCapturedUri, requestRecorderStop, onCaptureBatch, captureGridLayout]);
 
   // ── Hands-free countdown → auto-record ──
   // Starts a 3-second countdown with haptic ticks, then begins recording.
@@ -580,7 +591,7 @@ export function useCameraRecording({
   // commit as ONE batch at the end — a cancelled strip drops nothing
   // into the tray or the entry flow (the strip is atomic, IG grammar).
   const startPhotobooth = useCallback(async () => {
-    if (!cameraRef.current || !cameraReady || isRecording || photoboothActive || !photoOutput) return;
+    if (!cameraRef.current || !cameraReady || isRecording || photoboothActive || isCapturingRef.current || !photoOutput) return;
     haptic.medium(); // medium on sequence start — same as takePhoto's shutter fire
     const token = ++photoboothTokenRef.current;
     setPhotoboothActive(true);
@@ -627,7 +638,7 @@ export function useCameraRecording({
       // contract as cancel).
       failed = true;
       if (photoboothTokenRef.current === token) {
-        show('Failed to capture photo', 'error');
+        show(t('capture.toastCaptureFailed'), 'error');
       }
     }
     if (photoboothTokenRef.current !== token) return;
@@ -641,11 +652,14 @@ export function useCameraRecording({
     } else {
       setMultiCaptures((prev) => [...prev, ...frames]);
     }
-  }, [cameraRef, cameraReady, isRecording, photoboothActive, photoOutput, haptic, flash, reducedMotion, captureFlash, buildPhotoMedia, show, onCaptureBatch, isVisualSearch, setMultiCaptures]);
+  }, [cameraRef, cameraReady, isRecording, photoboothActive, photoOutput, haptic, flash, reducedMotion, captureFlash, buildPhotoMedia, show, t, onCaptureBatch, isVisualSearch, setMultiCaptures]);
 
   // ── Capture with optional timer ──
   const takePhoto = useCallback(async () => {
-    if (!cameraRef.current || !cameraReady || countdown !== null || photoboothActive) return;
+    // isCapturingRef swallows a fast second tap during the in-flight
+    // capture window — the shutter stays visually live (busy state) but
+    // cannot stack a second native capturePhoto on the session.
+    if (!cameraRef.current || !cameraReady || countdown !== null || photoboothActive || isCapturingRef.current) return;
 
     if (timerOption > 0) {
       haptic.medium(); // medium on countdown start
@@ -678,6 +692,10 @@ export function useCameraRecording({
     }
 
     try {
+      // Mark the capture window synchronously — the shutter's busy state
+      // and every entry guard read this before the first await resolves.
+      isCapturingRef.current = true;
+      setIsCapturing(true);
       // Immediate haptic the instant the shutter fires — before the async
       // capture completes — so the user feels instant response.
       haptic.medium();
@@ -734,9 +752,12 @@ export function useCameraRecording({
         CreatorAnalytics.capturePhoto(isPoster ? 'poster' : 'look', captureLatencyMs);
       }
     } catch {
-      show('Failed to capture photo', 'error');
+      show(t('capture.toastCaptureFailed'), 'error');
+    } finally {
+      isCapturingRef.current = false;
+      setIsCapturing(false);
     }
-  }, [photoOutput, flash, cameraReady, countdown, photoboothActive, haptic, reducedMotion, show, timerOption, countdownScale, countdownOpacity, captureFlash, spring, onCaptureBatch, isVisualSearch, multiCaptureMode, isPoster, buildPhotoMedia, setCapturedKind, setCapturedMetadata, setCapturedUri, setMultiCaptures, cameraRef]);
+  }, [photoOutput, flash, cameraReady, countdown, photoboothActive, haptic, reducedMotion, show, t, timerOption, countdownScale, countdownOpacity, captureFlash, spring, onCaptureBatch, isVisualSearch, multiCaptureMode, isPoster, buildPhotoMedia, setCapturedKind, setCapturedMetadata, setCapturedUri, setMultiCaptures, cameraRef]);
 
   // ── Cleanup recording on unmount / interruption ──
   useEffect(() => {
@@ -784,6 +805,7 @@ export function useCameraRecording({
 
   return {
     isRecording,
+    isCapturing,
     isRecordingSV,
     recordingElapsed,
     isMutedRecording,

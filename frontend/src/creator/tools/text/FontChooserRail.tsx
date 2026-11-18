@@ -13,12 +13,14 @@
  *   - Light haptic on select
  */
 import React, { useCallback } from 'react';
-import { Text, View, StyleSheet, ScrollView, Pressable } from 'react-native';
-import { Space, Radius, Stroke } from '../../../theme/designTokens';
+import { Text, View, StyleSheet, ScrollView } from 'react-native';
+import { AnimatedPressable } from '../../../components/AnimatedPressable';
+import { Space, Stroke } from '../../../theme/designTokens';
 import { TypographyV2 } from '../../../theme/typography.v2';
 import { useAppTheme, type ThemeColors } from '../../../theme/ThemeContext';
+import { useAppTranslation } from '../../../i18n/useAppTranslation';
 import { useHaptic } from '../../../hooks/useHaptic';
-import { useCreatorFont } from './useCreatorFont';
+import { useCreatorFont } from '../../canvas/useCreatorFont';
 import { resolveFontPreviewStyle, typefaceFor, type FontArchetype } from './FontRegistry';
 
 export interface FontChooserRailProps {
@@ -38,6 +40,7 @@ export function FontChooserRail({
   selectedId,
   onSelect }: FontChooserRailProps) {
   const { colors } = useAppTheme();
+  const { t } = useAppTranslation('creator');
   const haptic = useHaptic();
   const styles = useRailStyles(colors);
 
@@ -57,8 +60,8 @@ export function FontChooserRail({
       showsHorizontalScrollIndicator={false}
       contentContainerStyle={styles.content}
       accessibilityRole="list"
-      accessibilityLabel="Font chooser"
-      accessibilityHint="Swipe horizontally to browse fonts"
+      accessibilityLabel={t('text.fontChooserA11y')}
+      accessibilityHint={t('text.fontChooserHint')}
     >
       {fonts.map((font) => <FontChoice key={font.id} font={font} text={displayText}
         selected={selectedId === font.id} onSelect={handleSelect} colors={colors} styles={styles} />)}
@@ -70,16 +73,19 @@ function FontChoice({ font, text, selected, onSelect, colors, styles }: {
   font: FontArchetype; text: string; selected: boolean; onSelect: (id: string) => void;
   colors: ThemeColors; styles: ReturnType<typeof useRailStyles>;
 }) {
+  const { t } = useAppTranslation('creator');
   const previewStyle = resolveFontPreviewStyle(font.id, TypographyV2.body.size);
   const readiness = useCreatorFont(previewStyle.fontFamily);
   const typeface = typefaceFor(font.id) ?? font.name;
-  const label = readiness.failed ? `Retry ${font.name}` : font.name;
+  const label = readiness.failed ? t('text.fontRetryLabel', { name: font.name }) : font.name;
   return (
-    <Pressable onPress={readiness.failed ? readiness.retry : () => onSelect(font.id)}
+    <AnimatedPressable onPress={readiness.failed ? readiness.retry : () => onSelect(font.id)}
       disabled={!readiness.ready && !readiness.failed}
-      style={({ pressed }) => [styles.item, selected && styles.itemSelected, { opacity: pressed ? 0.7 : 1 }]}
-      accessibilityLabel={readiness.failed ? `Retry loading ${font.name} in ${typeface}` : `${font.name}, ${typeface}`}
-      accessibilityHint={readiness.failed ? 'Loads this font again' : 'Applies this typeface'}
+      style={[styles.item, selected && styles.itemSelected]}
+      accessibilityLabel={readiness.failed
+        ? t('text.fontRetryA11y', { name: font.name, typeface })
+        : t('text.fontItemA11y', { name: font.name, typeface })}
+      accessibilityHint={readiness.failed ? t('text.fontRetryHint') : t('text.fontApplyHint')}
       accessibilityRole="button"
       accessibilityState={{ selected, disabled: !readiness.ready && !readiness.failed, busy: !readiness.ready && !readiness.failed }}
       >
@@ -88,7 +94,7 @@ function FontChoice({ font, text, selected, onSelect, colors, styles }: {
         allowFontScaling={false} numberOfLines={1}>{text.length > 6 ? `${text.slice(0, 6)}…` : text}</Text>
         : <View style={{ width: 20, height: TypographyV2.body.size, backgroundColor: colors.borderSubtle }} />}
       <Text style={[styles.itemLabel, { color: selected ? colors.brand : colors.textMuted }]} numberOfLines={1}>{label}</Text>
-    </Pressable>
+    </AnimatedPressable>
   );
 }
 
@@ -98,20 +104,21 @@ function useRailStyles(colors: ThemeColors) {
       StyleSheet.create({
         content: {
           paddingHorizontal: Space.md,
-          paddingVertical: Space.sm,
-          gap: Space.sm },
+          paddingTop: Space.xs,
+          paddingBottom: Space.sm,
+          gap: Space.md },
         item: {
           width: ITEM_WIDTH,
           height: ITEM_HEIGHT,
-          borderRadius: Radius.md,
-          borderWidth: Stroke.standard,
-          borderColor: colors.borderSubtle,
+          borderBottomWidth: Stroke.standard,
+          borderBottomColor: 'transparent',
           alignItems: 'center',
           justifyContent: 'center',
-          paddingHorizontal: Space.xs },
+          paddingHorizontal: Space.xs,
+          paddingBottom: Space.xs },
         itemSelected: {
-          borderWidth: Stroke.emphasis,
-          borderColor: colors.brand },
+          borderBottomWidth: Stroke.emphasis,
+          borderBottomColor: colors.brand },
         itemText: {
           fontSize: TypographyV2.body.size,
           textAlign: 'center' },

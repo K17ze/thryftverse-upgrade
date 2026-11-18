@@ -34,7 +34,7 @@ vi.mock('../services/liveShoppingApi', () => ({
   fetchLiveSessions: () => fetchLiveSessionsMock(),
 }));
 
-vi.mock('../components/live/liveBroadcastApi', () => ({
+vi.mock('../services/liveBroadcastApi', () => ({
   remindBroadcastSession: () => Promise.resolve(),
   unremindBroadcastSession: () => Promise.resolve(),
   persistLocalReminder: () => Promise.resolve(),

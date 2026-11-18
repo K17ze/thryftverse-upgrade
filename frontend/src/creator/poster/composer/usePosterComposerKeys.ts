@@ -7,7 +7,7 @@
  * of usePosterDismissalKeys (keyboard shortcuts + hardware back button,
  * "dismiss the topmost surface first, else deselect, else navigate back").
  */
-import type { CreatorContextValue } from '../../studio/CreatorContext';
+import type { CreatorContextValue } from '../../core/session/CreatorContext';
 import type { UsePosterTopBarActionsResult } from '../usePosterTopBarActions';
 import { usePosterDismissalKeys } from '../usePosterDismissalKeys';
 import type { PosterComposerUiState } from './usePosterComposerUiState';

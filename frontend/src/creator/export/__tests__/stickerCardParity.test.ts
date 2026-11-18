@@ -27,8 +27,8 @@ import { parseHexToColor } from '../../color/ColorParser';
 import type { ThemeColors } from '../../../theme/ThemeContext';
 
 const read = (relative: string) => readFileSync(fileURLToPath(new URL(relative, import.meta.url)), 'utf8');
-const card = read('../../studio/layers/QuestionLayerContent.tsx');
-const shared = read('../../studio/layers/layerContentShared.ts');
+const card = read('../../canvas/layers/QuestionLayerContent.tsx');
+const shared = read('../../canvas/layers/layerContentShared.ts');
 const picker = read('../../surfaces/pickers/QuestionPicker.tsx');
 const pickerShared = read('../../surfaces/pickers/pickerShared.tsx');
 const schema = read('../../core/projectStore/composition/layers.ts');
@@ -36,10 +36,10 @@ const faces = read('../../../../modules/thryft-media-export/src/textFaces.ts');
 const fontModules = read('../../../../modules/thryft-media-export/src/textFonts.ts');
 const deviceCards = read('../../../../modules/thryft-media-export/src/stickerCardRenderer.ts');
 const deviceChips = read('../../../../modules/thryft-media-export/src/stickerChipRenderer.ts');
-const weatherSrc = read('../../studio/layers/WeatherLayerContent.tsx');
-const musicSrc = read('../../studio/layers/MusicLayerContent.tsx');
-const lookSrc = read('../../studio/layers/LookLayerContent.tsx');
-const productSrc = read('../../studio/layers/ProductLayerContent.tsx');
+const weatherSrc = read('../../canvas/layers/WeatherLayerContent.tsx');
+const musicSrc = read('../../canvas/layers/MusicLayerContent.tsx');
+const lookSrc = read('../../canvas/layers/LookLayerContent.tsx');
+const productSrc = read('../../canvas/layers/ProductLayerContent.tsx');
 
 /**
  * Contrast measured with the same WCAG maths the production rule uses
@@ -201,7 +201,7 @@ describe('the card carries its own ink, chosen from the ground it sits on', () =
       expect(pickers[name]).toMatch(/textColor: stickerInkFor\(undefined, colors\)/);
     }
     for (const name of ['TimeLayerContent', 'WeatherLayerContent'] as const) {
-      expect(read(`../../studio/layers/${name}.tsx`))
+      expect(read(`../../canvas/layers/${name}.tsx`))
         .toMatch(/backgroundColor: payload\.backgroundColor \?\? colors\.mediaOverlayScrim,/);
     }
 
@@ -227,6 +227,11 @@ describe('the card carries its own ink, chosen from the ground it sits on', () =
       for (const list of source.matchAll(/\[('[^\]]*?#[0-9a-fA-F]{6}'[^\]]*?)\]/g)) {
         for (const hex of list[1].matchAll(/'#[0-9a-fA-F]{6}'/g)) grounds.add(hex[0].slice(1, -1));
       }
+      // A swatch row may also declare its grounds as named entries — `{ color: '#C9A46A',
+      // name: 'warmGold' }` in `LinkPicker.tsx`, so that the colour painted, the colour written
+      // into the payload and the name read aloud are one record. Reading only the bare-array
+      // shape under-counts the grounds a person is actually offered.
+      for (const hex of source.matchAll(/color:\s*'(#[0-9a-fA-F]{6})'/g)) grounds.add(hex[1]);
     }
     // The neutral pair the rule may choose from is the pair the swatch list
     // publishes; nothing else is offered as an ink.
@@ -281,7 +286,7 @@ const normalize = (source: string) => source
   .trim();
 
 describe('the poll is the shared option style', () => {
-  const vote = read('../../studio/layers/VoteLayerContent.tsx');
+  const vote = read('../../canvas/layers/VoteLayerContent.tsx');
 
   it('its frame is the shared pill at the width the component asks for', () => {
     expect(vote).toMatch(/o\.overlayPill, \{ gap: Space\.sm, minWidth: 160 \}/);
@@ -373,7 +378,7 @@ describe('the poll is the shared option style', () => {
 });
 
 describe('the quiz card is the one the component composes', () => {
-  const quiz = read('../../studio/layers/QuizLayerContent.tsx');
+  const quiz = read('../../canvas/layers/QuizLayerContent.tsx');
 
   it('its frame, header row and option list are the numbers the component writes', () => {
     expect(quiz).toMatch(/o\.overlayPill, \{ gap: Space\.smMd, minWidth: 180 \}/);
@@ -457,7 +462,7 @@ describe('the quiz card is the one the component composes', () => {
 });
 
 describe('the countdown card is the one the component composes', () => {
-  const clock = read('../../studio/layers/CountdownLayerContent.tsx');
+  const clock = read('../../canvas/layers/CountdownLayerContent.tsx');
 
   it('its chrome is its own style, and every number is read from it', () => {
     expect(clock).toMatch(/borderRadius: Radius\.lg,/);
@@ -527,8 +532,8 @@ describe('the countdown card is the one the component composes', () => {
 });
 
 describe('the two clock strings are stated once', () => {
-  const vote = read('../../studio/layers/VoteLayerContent.tsx');
-  const clock = read('../../studio/layers/CountdownLayerContent.tsx');
+  const vote = read('../../canvas/layers/VoteLayerContent.tsx');
+  const clock = read('../../canvas/layers/CountdownLayerContent.tsx');
   const server = read('../../../../../backend/api/src/lib/media/compositionRenderer.ts');
   const formats = read('../../../../modules/thryft-media-export/src/stickerTimeFormats.ts');
 
@@ -569,8 +574,8 @@ describe('the two clock strings are stated once', () => {
 });
 
 describe('the mention pill is the one the component composes', () => {
-  const mention = read('../../studio/layers/MentionLayerContent.tsx');
-  const shared = read('../../studio/layers/layerContentShared.ts');
+  const mention = read('../../canvas/layers/MentionLayerContent.tsx');
+  const shared = read('../../canvas/layers/layerContentShared.ts');
   const server = read('../../../../../backend/api/src/lib/media/compositionRenderer.ts');
 
   it('its chrome is its own insets and its type is the body role at the semibold weight', () => {
@@ -609,8 +614,8 @@ describe('the mention pill is the one the component composes', () => {
 });
 
 describe('the slider row is the one the component composes', () => {
-  const slider = read('../../studio/layers/EmojiSliderLayerContent.tsx');
-  const shared = read('../../studio/layers/layerContentShared.ts');
+  const slider = read('../../canvas/layers/EmojiSliderLayerContent.tsx');
+  const shared = read('../../canvas/layers/layerContentShared.ts');
   const server = read('../../../../../backend/api/src/lib/media/compositionRenderer.ts');
 
   it('its heading is the body role at the semibold weight and its row is a track that flexes', () => {
@@ -928,7 +933,7 @@ describe('what the poll and the countdown did not close', () => {
     // No component in the composer reads `payload.votes`, so an export of a
     // document that has tallies draws bare chips - the same picture the composer
     // shows. Where tallies belong in a draft is a product decision, recorded.
-    expect(read('../../studio/layers/VoteLayerContent.tsx')).not.toMatch(/payload\.votes/);
+    expect(read('../../canvas/layers/VoteLayerContent.tsx')).not.toMatch(/payload\.votes/);
   });
 
   it('a lone option is capped and centred the same way on both surfaces', () => {

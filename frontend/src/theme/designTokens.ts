@@ -1297,7 +1297,6 @@ export const CoinGradient = {
 export {
   IconSize,
   IconHitTarget,
-  IconStroke,
   IconOpticalOffset,
   SemanticIconMap,
 } from './iconTokens';

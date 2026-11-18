@@ -6,7 +6,7 @@ import React from 'react';
 import { View, Text } from 'react-native';
 import type { ThemeColors } from '../../../theme/ThemeContext';
 import { useAppTranslation } from '../../../i18n/useAppTranslation';
-import { PressScale } from '../../shared/CreatorAnimations';
+import { AnimatedPressable } from '../../../components/AnimatedPressable';
 import type { CutoutCapability } from '../../core/cutout/CutoutService';
 import { styles } from './cutoutPreviewStyles';
 
@@ -46,7 +46,7 @@ export function CutoutPreviewStatus({
           <Text style={[styles.messageBody, { color: colors.textSecondary }]}>
             {error}
           </Text>
-          <PressScale
+          <AnimatedPressable
             onPress={onRetry}
             style={[styles.retryBtn, { backgroundColor: colors.brand }]}
             accessibilityLabel={t('retry')}
@@ -56,7 +56,7 @@ export function CutoutPreviewStatus({
             <Text style={[styles.retryBtnText, { color: colors.textInverse }]}>
               {t('retry')}
             </Text>
-          </PressScale>
+          </AnimatedPressable>
         </View>
       )}
     </>

@@ -6,11 +6,11 @@ import { TypographyV2, MAX_FONT_SCALE } from '../../theme/typography.v2';
 import { CommerceDetailTransactionSurface } from '../commerce/detail';
 import { ReserveStatusBadge } from '../auction/ReserveStatusBadge';
 import type { AuctionViewerState } from '../../services/marketApi';
-import type { DetailPriceLabel, ReserveStatus } from '../../utils/auctionDetailLogic';
+import type { ReserveStatus } from '../../utils/auctionDetailLogic';
 
 interface Props {
   isTerminal: boolean;
-  priceLabel: DetailPriceLabel;
+  priceLabel: string;
   priceText: string;
   /** Subordinate conversion line under the headline value (local fiat
    *  equivalent in dual-currency mode). Demoted — never headline size. */

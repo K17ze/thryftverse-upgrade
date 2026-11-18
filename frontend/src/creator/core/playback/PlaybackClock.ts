@@ -20,6 +20,7 @@
  *   - expo-video: player.currentTime setter for seeking
  */
 import { Platform } from 'react-native';
+import { SPEED_MAX, SPEED_MIN } from '../../../../modules/thryft-media-export/src/speedCurve';
 
 export interface PlaybackState {
   isPlaying: boolean;
@@ -52,6 +53,11 @@ export class PlaybackClock {
   private _lastSeekDispatchMs = 0;
   // Pending seek target that hasn't been dispatched yet (coalesced)
   private _pendingSeekMs: number | null = null;
+  // One-shot trailing flush for seeks coalesced while paused. The RAF /
+  // interval loop only runs during playback, so without this timer a
+  // paused scrub's final position would sit pending forever and the
+  // native frame would lag the playhead by the whole coalesce window.
+  private _pausedSeekTimer: ReturnType<typeof setTimeout> | null = null;
   // Seek callback registered by the video player adapter
   private _seekCallback: ((timeMs: number) => void) | null = null;
 
@@ -176,6 +182,9 @@ export class PlaybackClock {
    * at most once per SEEK_COALESCE_MS.
    */
   seek(timeMs: number): void {
+    // A non-finite target is a programming error — ignore it rather than
+    // letting NaN poison currentTimeMs (Math.min/max propagate NaN).
+    if (!Number.isFinite(timeMs)) return;
     const clamped = Math.max(0, Math.min(this._totalDurationMs, timeMs));
     this._currentTimeMs = clamped;
     this.dispatchSeek(clamped);
@@ -190,17 +199,26 @@ export class PlaybackClock {
   }
 
   setRate(rate: number): void {
-    const clamped = Math.max(0.25, Math.min(4, rate));
+    // A non-finite rate would poison the tick's delta multiplication —
+    // ignore it and keep the current rate.
+    if (!Number.isFinite(rate)) return;
+    // The transport band is the document's speed band on purpose: a clip may
+    // never play back faster or slower than the editor is allowed to author it,
+    // and both numbers now come from the one place that validates the field.
+    const clamped = Math.max(SPEED_MIN, Math.min(SPEED_MAX, rate));
     this._playbackRate = clamped;
     this._rateCallback?.(clamped);
     this.emit();
   }
 
   setTotalDurationMs(durationMs: number): void {
+    // Guard against NaN / negative durations leaking into the playhead —
+    // a corrupt projection must not produce a negative or NaN currentTime.
+    const safeDuration = Number.isFinite(durationMs) ? Math.max(0, durationMs) : 0;
     // Clamp current time if the timeline shrank
-    const clampedTime = Math.min(this._currentTimeMs, durationMs);
-    if (this._totalDurationMs === durationMs && this._currentTimeMs === clampedTime) return;
-    this._totalDurationMs = durationMs;
+    const clampedTime = Math.min(this._currentTimeMs, safeDuration);
+    if (this._totalDurationMs === safeDuration && this._currentTimeMs === clampedTime) return;
+    this._totalDurationMs = safeDuration;
     this._currentTimeMs = clampedTime;
     this.emit();
   }
@@ -221,9 +239,29 @@ export class PlaybackClock {
       this._pendingSeekMs = null;
       this._seekCallback(timeMs);
     } else {
-      // Store the latest target; it will be flushed on the next tick
+      // Store the latest target; it will be flushed on the next tick — or,
+      // while paused (no loop is running), by the armed trailing flush.
       this._pendingSeekMs = timeMs;
+      if (!this._isPlaying) this.armPausedSeekFlush();
     }
+  }
+
+  /**
+   * Arm the one-shot timer that delivers a coalesced seek once the
+   * coalesce window elapses while playback is stopped. Re-armed seeks
+   * reuse the existing timer, so rapid paused scrubs still collapse to a
+   * single trailing native call.
+   */
+  private armPausedSeekFlush(): void {
+    if (this._pausedSeekTimer !== null) return;
+    const remaining = Math.max(
+      0,
+      SEEK_COALESCE_MS - (performanceNow() - this._lastSeekDispatchMs),
+    );
+    this._pausedSeekTimer = setTimeout(() => {
+      this._pausedSeekTimer = null;
+      this.flushPendingSeek(true);
+    }, remaining);
   }
 
   /**
@@ -256,6 +294,13 @@ export class PlaybackClock {
   }
 
   private stopLoop(): void {
+    // Any paused-seek flush timer is moot once the loop (re)starts or the
+    // clock is disposed — the loop's own flushPendingSeek takes over, and
+    // pause() force-flushes before calling this.
+    if (this._pausedSeekTimer !== null) {
+      clearTimeout(this._pausedSeekTimer);
+      this._pausedSeekTimer = null;
+    }
     if (this._rafId !== null) {
       cancelAnimationFrame(this._rafId);
       this._rafId = null;

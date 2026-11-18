@@ -236,6 +236,9 @@ describe('mapPublishErrorToState — reason plumbing onto the sheet FSM', () => 
       schedAttemptId: '',
       setPublishState: (s) => states.push(s),
       serverDocMetaRef: { current: null },
+      // Passthrough — the mapper's authored literals resolve to their
+      // keys here; assertions pin `reason`/`tag`, never the copy.
+      t: (key: string) => key,
       ...over,
     });
     return states[0];
@@ -282,5 +285,30 @@ describe('mapPublishErrorToState — reason plumbing onto the sheet FSM', () => 
     controller.abort();
     expect(run(new Error('anything'), { abortController: controller }))
       .toEqual({ tag: 'review' });
+  });
+
+  it('resolves authored fallbacks through the messageKey, never verbatim', () => {
+    // t is a passthrough here, so a keyed message surfaces as its key —
+    // proof the copy came from the catalog, not the error literal.
+    expect(run(new PublishAsyncFailedError('s', null)))
+      .toMatchObject({ tag: 'error', reason: 'publication_failed', message: 'publish.publicationFailedFallback' });
+    expect(run(new PublishFlowError('media_upload_paused', 'literal', { messageKey: 'publish.uploadPaused' })))
+      .toMatchObject({ tag: 'error', reason: 'media_upload_paused', message: 'publish.uploadPaused' });
+    // A thrown Error keeps its own words; only the non-Error fallback is
+    // ours to word — it resolves through genericError.
+    expect(run(new Error('mystery')))
+      .toMatchObject({ tag: 'error', reason: 'raw', message: 'mystery' });
+    expect(run('a string thrown?'))
+      .toMatchObject({ tag: 'error', reason: 'raw', message: 'publish.genericError' });
+  });
+
+  it('keeps server and transport words verbatim on unknown outcomes', () => {
+    // A keyed timeout still lands on scheduleUnknown with the keyed
+    // detail; a post-send network drop gets the connectivity sentence,
+    // not the transport error text.
+    expect(run(new PublishAsyncTimeoutError('s')))
+      .toMatchObject({ tag: 'scheduleUnknown', detail: 'publish.stillProcessing' });
+    expect(run(new Error('Network request failed')))
+      .toMatchObject({ tag: 'unknown', detail: 'publish.networkUnknownDetail' });
   });
 });

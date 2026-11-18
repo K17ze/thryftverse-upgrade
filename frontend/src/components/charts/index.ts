@@ -16,6 +16,7 @@
 // ── Data types ──
 export type {
   ChartTheme,
+  ChartType,
   ChartPoint,
   CandleData,
   ChartSeries,
@@ -26,6 +27,7 @@ export type {
 export { LineChart, type LineChartProps } from './LineChart';
 export { BarChart, type BarChartProps } from './BarChart';
 export { Sparkline, type SparklineProps } from './Sparkline';
+export { ChartTypeGlyph, type ChartTypeGlyphProps, CHART_TYPE_GLYPH_SIZE } from './chartTypeGlyphs';
 
 // ── Tooltip ──
 export {

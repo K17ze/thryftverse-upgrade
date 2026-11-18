@@ -31,7 +31,7 @@
  *       accessible={false} are intentionally hidden and excluded.
  *
  * Usage:
- *   node scripts/a11y-audit.mjs            # write .flagship/wave32/F-report.md
+ *   node scripts/a11y-audit.mjs            # write .flagship/reports/a11y-audit.md
  *   node scripts/a11y-audit.mjs --stdout   # print report, do not write
  *   node scripts/a11y-audit.mjs --strict   # exit 1 if any pair fails AA-normal
  *                                          # or any candidate is found
@@ -40,19 +40,22 @@
  *                                          # the heuristic legs stay
  *                                          # report-only (CI gate flag)
  *
- * Intended package wiring (NOT installed — shared checkout, do not edit
- * package.json here):
- *   "a11y:audit": "node scripts/a11y-audit.mjs"
+ * The report path is role-named, not wave-named. A canonical tool that writes to
+ * `.flagship/waveNN/…` carries one campaign's numbering into every later run, and the
+ * report then looks like a stale document instead of the tool's current output.
+ *
+ * Package wiring: `a11y:audit` and `a11y:gate` (--strict-contrast) are installed in
+ * frontend/package.json.
  */
 
 import { readFileSync, readdirSync, statSync, writeFileSync, mkdirSync } from 'fs';
-import { join, resolve, extname, relative } from 'path';
+import { join, resolve, extname, relative, dirname } from 'path';
 import { execSync } from 'child_process';
 
 const ROOT = resolve(import.meta.dirname, '..'); // frontend/
 const REPO = resolve(ROOT, '..'); // repo root
 const SRC = join(ROOT, 'src');
-const REPORT_PATH = join(REPO, '.flagship', 'wave32', 'F-report.md');
+const REPORT_PATH = join(REPO, '.flagship', 'reports', 'a11y-audit.md');
 
 const ARGS = new Set(process.argv.slice(2));
 const TO_STDOUT = ARGS.has('--stdout');
@@ -1011,7 +1014,7 @@ const report = md.join('\n');
 if (TO_STDOUT) {
   process.stdout.write(report);
 } else {
-  mkdirSync(join(REPO, '.flagship', 'wave32'), { recursive: true });
+  mkdirSync(dirname(REPORT_PATH), { recursive: true });
   writeFileSync(REPORT_PATH, report);
   console.log(`a11y-audit: wrote ${relative(REPO, REPORT_PATH)}`);
 }

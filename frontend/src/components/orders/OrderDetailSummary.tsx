@@ -6,6 +6,7 @@ import { useAppTheme, type ThemeColors } from '../../theme/ThemeContext';
 import { Space, Radius } from '../../theme/designTokens';
 import { TypographyV2 } from '../../theme/typography.v2';
 import { Motion } from '../../theme/motionTokens';
+import { useAppTranslation } from '../../i18n/useAppTranslation';
 
 interface Props {
   title: string;
@@ -24,6 +25,7 @@ export function OrderDetailSummary({
   listingAvailable,
   onPress }: Props) {
   const { colors } = useAppTheme();
+  const { t } = useAppTranslation('orders');
   const styles = React.useMemo(() => createStyles(colors), [colors]);
 
   return (
@@ -32,7 +34,7 @@ export function OrderDetailSummary({
       disabled={!onPress}
       style={styles.row}
       accessibilityRole={onPress ? 'button' : undefined}
-      accessibilityLabel={`${title}, ${priceLabel}${listingAvailable ? '' : ', listing no longer available'}`}
+      accessibilityLabel={`${title}, ${priceLabel}${listingAvailable ? '' : `, ${t('detail.listingUnavailableA11y')}`}`}
     >
       <CachedImage
         uri={imageUrl}
@@ -49,7 +51,7 @@ export function OrderDetailSummary({
         {!listingAvailable ? (
           <View style={styles.unavailableRow}>
             <AppIcon concept="info" size="xs" color="textMuted" decorative />
-            <Text style={styles.unavailableText}>Listing no longer available</Text>
+            <Text style={styles.unavailableText}>{t('detail.listingUnavailable')}</Text>
           </View>
         ) : null}
       </View>

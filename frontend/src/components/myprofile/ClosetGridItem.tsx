@@ -16,7 +16,7 @@ import { TypographyV2, MAX_FONT_SCALE } from '../../theme/typography.v2';
 import { RadiusRoleValue } from '../../theme/surfaceRadiusRules';
 import { useAppTranslation } from '../../i18n/useAppTranslation';
 import { GRID_COLS } from '../../hooks/myprofile';
-import { isVideoUri, getCategoryFocalPoint } from '../../utils/media';
+import { findListingMediaRecord, isVideoUri, getCategoryFocalPoint } from '../../utils/media';
 import type { Listing } from '../../domain';
 
 export interface ClosetGridItemProps {
@@ -62,14 +62,15 @@ export function ClosetGridItem({
   // Canonical media record for the rendered cover — supplies the pipeline
   // blurhash/LQIP placeholder and authored focal point so the tile never
   // flashes a bare grey rect while the image loads. Matched by delivery
-  // URI first, then the first image record (same order ProductDiscoveryTile
-  // uses).
+  // URI or its explicit alias. Never substitute another image's metadata.
   const coverUri = item.images?.[0] ?? '';
-  const primaryMedia = (item.media ?? []).find(
-    (m) => m.uri === coverUri || m.url === coverUri,
-  ) ?? (item.media ?? []).find((m) => m.kind === 'image') ?? null;
+  const primaryMedia = findListingMediaRecord(item.media, coverUri);
   // A sized image rendition must never replace a playable video source.
-  const coverIsVideo = isVideoUri(coverUri);
+  const coverIsVideo = primaryMedia ? primaryMedia.kind === 'video' : isVideoUri(coverUri);
+  const renderedUri = coverIsVideo ? (primaryMedia?.poster ?? coverUri) : coverUri;
+  // The source record's kind does not describe its poster. Keep a poster on
+  // the image path, while preserving video for an opaque original source.
+  const renderedMediaKind = coverIsVideo && !primaryMedia?.poster ? 'video' : 'image';
 
   return (
     <View
@@ -97,7 +98,8 @@ export function ClosetGridItem({
           sharedTransitionTag={`image-${item.id}-0`}
         >
           <CachedImage
-            uri={coverUri}
+            uri={renderedUri}
+            mediaKind={renderedMediaKind}
             style={styles.gridImage}
             containerStyle={{ width: '100%', height: '100%' }}
             contentFit="cover"

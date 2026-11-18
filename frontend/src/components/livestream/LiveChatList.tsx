@@ -96,7 +96,10 @@ export function LiveChatList({ messages, pinnedMessage }: LiveChatListProps) {
         </Text>
         {heldForYou ? (
           <View style={styles.chatHeldMark}>
-            <AppIcon concept="shield" size={IconSize.xs} color="scrimTextSecondary" accessible={false} />
+            {/* The same state MessageBubble draws: this message is held for review,
+                which is a case under review, so it carries the house case mark rather
+                than a borrowed shield implying the message was protected. */}
+            <AppIcon name="case" size={IconSize.xs} color="scrimTextSecondary" accessible={false} />
             <Text style={[styles.chatHeldText, { color: colors.scrimTextSecondary }]}>
               {t('chat.held')}
             </Text>

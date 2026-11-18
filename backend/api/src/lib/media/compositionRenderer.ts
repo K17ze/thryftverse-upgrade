@@ -34,6 +34,11 @@ import { svgSolidColor } from './svgSolidColor.js';
 import { logger } from '../logger.js';
 import { fetchReceiptMediaSource } from '../receiptMediaSource.js';
 import { runFfmpeg, runFfmpegStreaming } from './ffmpeg.js';
+// Bounds and easing set for the speed curve, from the same vendored copy the
+// frontend imports (`frontend/modules/thryft-media-export/src/speedCurve.ts`).
+// The two files are byte-identical and a mirror test in the frontend suite
+// (`creator/__tests__/speedCurveMirror.test.ts`) fails if they drift.
+import { FREEZE_SPEED, SPEED_MAX } from './speedCurve.js';
 import { StreamingMultipartUpload } from './streamingUpload.js';
 import { probeMedia } from './ffprobe.js';
 import {
@@ -3281,7 +3286,17 @@ function parseSpeedCurve(raw: unknown): ParsedSpeedCurve | null {
     const position = num(r['position'], NaN);
     const speed = num(r['speed'], NaN);
     if (!Number.isFinite(position) || !Number.isFinite(speed)) continue;
-    points.push({ position: clamp(position, 0, 1), speed: clamp(speed, 0.25, 4) });
+    // The floor here is the contract's curve-point floor, not the scalar speed
+    // floor. This route validates `speed: min(0.01).max(4)` for curve points
+    // (`routes/creatorDocuments.ts`), both native export paths validate
+    // 0.01–4.0 (`VideoExportRequestAnalysis.swift` / `.kt`), and
+    // `buildAtempoChain` decomposes any speed below 0.5 into chained 0.5 factors
+    // plus a residual, so a 0.01 point is expressible in the FFmpeg graph.
+    // Clamping it up to 0.25 here was the one place that quietly reinterpreted
+    // an accepted value: the preview held the span near-still, the export played
+    // it at 0.25×, and the segment boundaries below were computed from the
+    // reinterpreted numbers.
+    points.push({ position: clamp(position, 0, 1), speed: clamp(speed, FREEZE_SPEED, SPEED_MAX) });
   }
   if (points.length < 2) return null;
   points.sort((a, b) => a.position - b.position);

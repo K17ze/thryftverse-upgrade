@@ -27,16 +27,15 @@ import { CreatorSettingsSheet } from '../surfaces/CreatorSettingsSheet';
 import { CreatorPreviewOverlay } from '../surfaces/CreatorPreviewOverlay';
 import { ConfirmationSheet } from '../../components/ConfirmationSheet';
 import { HelpShortcutsSheet } from '../surfaces/HelpShortcutsSheet';
-import type { AdjustNode } from '../tools/effects';
+import type { AdjustNode, ToneChannels } from '../tools/effects';
 import type { Keyframe } from './keyframes/KeyframeTypes';
 import {
   type CreatorColor,
   type RecentColor,
 } from '../color';
 import type { ActiveSheet } from './useActiveSheet';
-import type { SpeedCurve } from './speedcurves/SpeedCurveTypes';
-import type { AssetPickerMode } from '../surfaces/CreatorAssetPicker';
-import type { CreatorLayer, CreatorPage, CreatorDocument } from '../core/projectStore/composition';
+import type { AssetPickerMode } from '../shared/assetPickerModes';
+import type { CreatorLayer, CreatorPage, CreatorDocument, SpeedCurve } from '../core/projectStore/composition';
 import type { useHaptic } from '../../hooks/useHaptic';
 import type { ConfirmSheetState, UsePosterTopBarActionsResult } from './usePosterTopBarActions';
 import { AccessibilitySheets } from './sheetStack/AccessibilitySheets';
@@ -62,6 +61,11 @@ export interface PosterSheetStackStyles {
   effectsAutoRow: ViewStyle;
   aiEffectsBtn: ViewStyle;
   aiEffectsBtnText: TextStyle;
+  applyToAllBtn: ViewStyle;
+  applyToAllText: TextStyle;
+  curvesBackBtn: ViewStyle;
+  curvesBackText: TextStyle;
+  curvesHint: TextStyle;
 }
 
 export interface PosterSheetStackProps {
@@ -168,6 +172,10 @@ export interface PosterSheetStackProps {
   handleEffectAdjustChange: (parameter: string, value: number) => void;
   handleEffectAdjustCommit: (parameter: string, value: number) => void;
   handleEffectReset: () => void;
+  /** Tone-curve channels on the selected layer (null = identity). */
+  currentToneChannels: ToneChannels | null;
+  handleToneChannelsPreview: (channels: ToneChannels) => void;
+  handleToneChannelsCommit: (channels: ToneChannels | null) => void;
   /** Current filter intensity 0..1 (null = preset default). */
   filterAmount: number;
   handleEffectIntensityChange: (value: number) => void;
@@ -176,6 +184,8 @@ export interface PosterSheetStackProps {
   activeAIEffectId: string | null;
   handleAIEffectApply: (effectId: string, intensity: number) => void;
   handleAIEffectRemove: (effectId: string) => void;
+  canApplyEffectsToAll: boolean;
+  handleApplyEffectsToAll: () => void;
   setBottomSurface: (surface: 'tools' | 'timeline' | 'effects' | null) => void;
 
   // ── Confirmation sheet ──
@@ -259,12 +269,17 @@ export function PosterSheetStack(props: PosterSheetStackProps) {
     handleEffectAdjustChange,
     handleEffectAdjustCommit,
     handleEffectReset,
+    currentToneChannels,
+    handleToneChannelsPreview,
+    handleToneChannelsCommit,
     filterAmount,
     handleEffectIntensityChange,
     handleEffectIntensityCommit,
     activeAIEffectId,
     handleAIEffectApply,
     handleAIEffectRemove,
+    canApplyEffectsToAll,
+    handleApplyEffectsToAll,
     setBottomSurface,
     confirmSheet,
     setConfirmSheet,
@@ -379,10 +394,15 @@ export function PosterSheetStack(props: PosterSheetStackProps) {
         handleEffectAdjustChange={handleEffectAdjustChange}
         handleEffectAdjustCommit={handleEffectAdjustCommit}
         handleEffectReset={handleEffectReset}
+        currentToneChannels={currentToneChannels}
+        handleToneChannelsPreview={handleToneChannelsPreview}
+        handleToneChannelsCommit={handleToneChannelsCommit}
         setBottomSurface={setBottomSurface}
         activeAIEffectId={activeAIEffectId}
         handleAIEffectApply={handleAIEffectApply}
         handleAIEffectRemove={handleAIEffectRemove}
+        canApplyEffectsToAll={canApplyEffectsToAll}
+        handleApplyEffectsToAll={handleApplyEffectsToAll}
       />
       <ConfirmationSheet
         visible={confirmSheet.visible}

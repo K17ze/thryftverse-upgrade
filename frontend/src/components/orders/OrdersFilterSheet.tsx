@@ -11,6 +11,7 @@ import { SheetChrome } from '../../theme/sheetChrome';
 import { TypographyV2 } from '../../theme/typography.v2';
 import { useAppTheme } from '../../theme/ThemeContext';
 import { BottomSheet } from '../BottomSheet';
+import { useAppTranslation } from '../../i18n/useAppTranslation';
 import { IconSize } from '../../theme/iconTokens';
 
 export type FilterClassification =
@@ -33,12 +34,12 @@ interface OrdersFilterSheetProps {
   onClose: () => void;
 }
 
-const CLASSIFICATION_OPTIONS: { key: FilterClassification; label: string }[] = [
-  { key: 'all', label: 'All' },
-  { key: 'needs_action', label: 'Needs action' },
-  { key: 'active', label: 'Active' },
-  { key: 'completed', label: 'Completed' },
-  { key: 'cancelled', label: 'Cancelled' },
+const CLASSIFICATION_OPTIONS: { key: FilterClassification }[] = [
+  { key: 'all' },
+  { key: 'needs_action' },
+  { key: 'active' },
+  { key: 'completed' },
+  { key: 'cancelled' },
 ];
 
 export function OrdersFilterSheet({
@@ -48,9 +49,13 @@ export function OrdersFilterSheet({
   onApply,
   onClose }: OrdersFilterSheetProps) {
   const { colors } = useAppTheme();
+  const { t } = useAppTranslation('orders');
   const [localClassification, setLocalClassification] =
     React.useState<FilterClassification>(currentFilter.classification);
   const [localYear, setLocalYear] = React.useState<number | null>(currentFilter.year);
+
+  const classificationLabel = (key: FilterClassification): string =>
+    key === 'all' ? t('list.tabs.all') : t(`list.filterClassification.${key}`);
 
   React.useEffect(() => {
     if (visible) {
@@ -76,13 +81,13 @@ export function OrdersFilterSheet({
       <View style={styles.content}>
           <View style={styles.header}>
             <Text style={[styles.title, { color: colors.textPrimary }]}>
-              Filter orders
+              {t('list.filterA11y')}
             </Text>
             <Pressable
               onPress={onClose}
               hitSlop={{ top: HitSlop.around(IconSize.standard), bottom: HitSlop.around(IconSize.standard), left: 12, right: 12 }}
               accessibilityRole="button"
-              accessibilityLabel="Close filter sheet"
+              accessibilityLabel={t('filter.closeA11y')}
             >
               <AppIcon concept="close" size="standard" color="textPrimary" decorative />
             </Pressable>
@@ -90,10 +95,11 @@ export function OrdersFilterSheet({
 
           <ScrollView showsVerticalScrollIndicator={false}>
             <Text style={[styles.sectionLabel, { color: colors.textMuted }]}>
-              Status
+              {t('filter.status')}
             </Text>
             {CLASSIFICATION_OPTIONS.map((option) => {
               const isSelected = localClassification === option.key;
+              const label = classificationLabel(option.key);
               return (
                 <Pressable
                   key={option.key}
@@ -101,7 +107,7 @@ export function OrdersFilterSheet({
                   onPress={() => setLocalClassification(option.key)}
                   accessibilityRole="radio"
                   accessibilityState={{ selected: isSelected }}
-                  accessibilityLabel={`Filter by ${option.label}`}
+                  accessibilityLabel={t('filter.byClassification', { label })}
                 >
                   <Text
                     style={[
@@ -110,7 +116,7 @@ export function OrdersFilterSheet({
                       isSelected && { color: colors.textPrimary, fontFamily: Typography.family.semibold },
                     ]}
                   >
-                    {option.label}
+                    {label}
                   </Text>
                   {isSelected && (
                     <AppIcon concept="check" size="compact" color="brand" decorative />
@@ -122,14 +128,14 @@ export function OrdersFilterSheet({
             {availableYears.length > 0 && (
               <>
                 <Text style={[styles.sectionLabel, { color: colors.textMuted, marginTop: Space.md }]}>
-                  Year
+                  {t('filter.year')}
                 </Text>
                 <Pressable
                   style={styles.optionRow}
                   onPress={() => setLocalYear(null)}
                   accessibilityRole="radio"
                   accessibilityState={{ selected: localYear === null }}
-                  accessibilityLabel="All years"
+                  accessibilityLabel={t('filter.allYears')}
                 >
                   <Text
                     style={[
@@ -138,7 +144,7 @@ export function OrdersFilterSheet({
                       localYear === null && { color: colors.textPrimary, fontFamily: Typography.family.semibold },
                     ]}
                   >
-                    All years
+                    {t('filter.allYears')}
                   </Text>
                   {localYear === null && (
                     <AppIcon concept="check" size="compact" color="brand" decorative />
@@ -153,7 +159,7 @@ export function OrdersFilterSheet({
                       onPress={() => setLocalYear(year)}
                       accessibilityRole="radio"
                       accessibilityState={{ selected: isSelected }}
-                      accessibilityLabel={`Filter by year ${year}`}
+                      accessibilityLabel={t('filter.byYear', { year })}
                     >
                       <Text
                         style={[
@@ -180,10 +186,10 @@ export function OrdersFilterSheet({
               onPress={handleClear}
               hitSlop={HitSlop.around(IconSize.compact)}
               accessibilityRole="button"
-              accessibilityLabel="Clear all filters"
+              accessibilityLabel={t('filter.clearAllA11y')}
             >
               <Text style={[styles.clearBtnText, { color: colors.textSecondary }]}>
-                Clear
+                {t('list.clear')}
               </Text>
             </Pressable>
             <Pressable
@@ -191,10 +197,10 @@ export function OrdersFilterSheet({
               onPress={handleApply}
               hitSlop={HitSlop.around(IconSize.compact)}
               accessibilityRole="button"
-              accessibilityLabel="Apply filters"
+              accessibilityLabel={t('filter.applyA11y')}
             >
               <Text style={[styles.applyBtnText, { color: colors.textInverse }]}>
-                Apply
+                {t('filter.apply')}
               </Text>
             </Pressable>
           </View>

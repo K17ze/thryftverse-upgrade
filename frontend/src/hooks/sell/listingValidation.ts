@@ -29,7 +29,7 @@ import {
   type ListingCompletenessResult,
   type ListingFieldKey,
 } from '../../contracts/listingCategoryPolicy';
-import type { ListingMode } from '../../components/listing/ListingModeSelector';
+import type { ListingMode } from '../../constants/listingModes';
 import {
   validateListingAttributes,
   type ListingAttributes,

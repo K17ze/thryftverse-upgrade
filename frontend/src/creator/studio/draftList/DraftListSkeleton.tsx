@@ -9,7 +9,7 @@ import Reanimated, {
   useAnimatedStyle,
   withTiming } from 'react-native-reanimated';
 import { useReducedMotion } from '../../../hooks/useReducedMotion';
-import { Space, Radius, Control, Stroke } from '../../../theme/designTokens';
+import { Space, Radius } from '../../../theme/designTokens';
 import { TypographyV2 } from '../../../theme/typography.v2';
 import { useAppTheme } from '../../../theme/ThemeContext';
 import { Motion } from '../../../theme/motionTokens';
@@ -17,7 +17,7 @@ import { Motion } from '../../../theme/motionTokens';
 // ── SkeletonBlock — one-time shimmer sweep (AGENTS.md §14, §17) ──────
 // A single shimmering placeholder block. The sweep runs once (0→1)
 // then holds — no continuous pulse. Uses colors.surfaceAlt.
-function SkeletonBlock({ width, height, radius }: { width: DimensionValue; height: number; radius?: number }) {
+function SkeletonBlock({ width, height, radius, square }: { width: DimensionValue; height?: number; radius?: number; square?: boolean }) {
   const { colors } = useAppTheme();
   const reduceMotion = useReducedMotion();
   const shimmerSV = useSharedValue(0);
@@ -33,36 +33,25 @@ function SkeletonBlock({ width, height, radius }: { width: DimensionValue; heigh
     opacity: 0.5 + 0.3 * shimmerSV.value }));
 
   return (
-    <Reanimated.View style={[{ width, height, borderRadius: radius ?? Radius.sm }, style]} />
+    <Reanimated.View style={[{ width, ...(square ? { aspectRatio: 1 } : { height: height ?? 0 }), borderRadius: radius ?? Radius.sm }, style]} />
   );
 }
 
-// ── DraftListSkeleton — matches draft row layout (thumbnail + 2 text lines) ──
+// ── DraftListSkeleton — matches the two-column draft grid ──────────
+// Each tile is a square media well + two label lines, mirroring
+// DraftCard's silhouette so loading → populated does not jump.
 export function DraftListSkeleton() {
+  const tileWidth = '48%';
   return (
-    <View style={{ flex: 1, paddingHorizontal: Space.md }}>
-      {[0, 1, 2, 3, 4].map((i) => (
-        <View
-          key={i}
-          style={{
-            flexDirection: 'row',
-            alignItems: 'center',
-            gap: Space.md,
-            paddingVertical: Space.sm,
-            borderBottomWidth: Stroke.hairline,
-            borderBottomColor: 'transparent' }}
-        >
-          {/* Thumbnail rectangle */}
-          <SkeletonBlock width={72} height={88} radius={Radius.md} />
-          {/* Two text lines */}
-          <View style={{ flex: 1, gap: Space.xs }}>
-            <SkeletonBlock width={'60%'} height={TypographyV2.bodyStrong.size + 4} radius={Radius.sm} />
-            <SkeletonBlock width={'40%'} height={TypographyV2.meta.size + 2} radius={Radius.sm} />
+    <View style={{ flex: 1, paddingHorizontal: Space.md, flexDirection: 'row', flexWrap: 'wrap', gap: Space.md }}>
+      {[0, 1, 2, 3, 4, 5].map((i) => (
+        <View key={i} style={{ width: tileWidth, gap: Space.xs }}>
+          {/* Square media well */}
+          <SkeletonBlock width={'100%'} square radius={Radius.md} />
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: Space.xs }}>
+            <SkeletonBlock width={'70%'} height={TypographyV2.bodyStrong.size + 4} radius={Radius.sm} />
           </View>
-          {/* Action icons placeholder */}
-          <View style={{ flexDirection: 'row', gap: Space.xs }}>
-            <SkeletonBlock width={Control.hit} height={Control.hit} radius={Radius.sm} />
-          </View>
+          <SkeletonBlock width={'45%'} height={TypographyV2.meta.size + 2} radius={Radius.sm} />
         </View>
       ))}
     </View>

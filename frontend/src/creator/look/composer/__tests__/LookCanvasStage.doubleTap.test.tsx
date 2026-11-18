@@ -5,7 +5,7 @@ import { useSharedValue } from 'react-native-reanimated';
 import { LIGHT_COLORS } from '../../../../constants/colors';
 import { useHaptic } from '../../../../hooks/useHaptic';
 import { goldenLookFixture } from '../../../core/projectStore/composition';
-import type { CreatorCanvasProps } from '../../../studio/CreatorCanvas';
+import type { CreatorCanvasProps } from '../../../canvas/CreatorCanvas';
 import { LookCanvasStage } from '../LookCanvasStage';
 
 // Double-tap-to-edit parity with the Poster canvas: text opens the
@@ -15,21 +15,24 @@ import { LookCanvasStage } from '../LookCanvasStage';
 
 const canvas = vi.hoisted(() => ({ props: null as CreatorCanvasProps | null }));
 
-vi.mock('../../../studio/CreatorCanvas', () => ({
+vi.mock('../../../canvas/CreatorCanvas', () => ({
+  isFullBleedMediaLayer: (layer: { type: string; width: number; height: number }) =>
+    layer.type === 'media' && layer.width >= 1 && layer.height >= 1,
   CreatorCanvas: (props: CreatorCanvasProps) => {
     canvas.props = props;
     return null;
   },
 }));
-vi.mock('../../../surfaces/LayerFloatingMenu', () => ({ LayerFloatingMenu: () => null }));
+vi.mock('../../../controls/LayerFloatingMenu', () => ({ LayerFloatingMenu: () => null }));
 vi.mock('../../../surfaces/TrashZone', () => ({ TrashZone: () => null }));
 vi.mock('../../../tools/text/InlineTextEditor', () => ({ InlineTextEditor: () => null }));
 
-async function mount(multiSelectMode = false) {
+async function mount(multiSelectMode = false, selectedLayerIds: string[] = []) {
   const document = goldenLookFixture();
   const handleEditLayer = vi.fn();
   const setEditingTextLayerId = vi.fn();
   const handleOverlapCycle = vi.fn();
+  const selectLayers = vi.fn();
   function Probe() {
     const haptic = useHaptic();
     const manipulation = useSharedValue(0);
@@ -37,11 +40,11 @@ async function mount(multiSelectMode = false) {
     return <LookCanvasStage
       canvasVerticalOffset={0} canvasHorizontalOffset={0} handleCanvasLayout={vi.fn()}
       document={document} page={document.pages[0]} canvasWidth={320} canvasHeight={400}
-      selectedLayerId={null} selectedLayerIds={[]} handleLayerPress={vi.fn()}
+      selectedLayerId={selectedLayerIds[0] ?? null} selectedLayerIds={selectedLayerIds} handleLayerPress={vi.fn()}
       handleCanvasPress={vi.fn()} commitLayerTransform={vi.fn()} multiSelectMode={multiSelectMode}
       handleOverlapCycle={handleOverlapCycle} handleEditLayer={handleEditLayer}
       setEditingTextLayerId={setEditingTextLayerId}
-      haptic={haptic} setMultiSelectMode={vi.fn()} selectLayers={vi.fn()}
+      haptic={haptic} setMultiSelectMode={vi.fn()} selectLayers={selectLayers}
       handleMultiDragStart={vi.fn()} handleMultiDragCommit={vi.fn()} removeLayer={vi.fn()}
       showSafeZone={false} insets={{ top: 0, bottom: 0, left: 0, right: 0 }}
       manipulationActiveSV={manipulation} setIsManipulating={vi.fn()} isInTrashZoneSV={trash}
@@ -58,7 +61,9 @@ async function mount(multiSelectMode = false) {
     handleEditLayer,
     setEditingTextLayerId,
     handleOverlapCycle,
+    selectLayers,
     doubleTap: (layerId: string) => act(() => canvas.props!.onLayerDoubleTap!(layerId)),
+    accessibilitySelect: (layerId: string) => act(() => canvas.props!.onAccessibilityLayerSelect!(layerId)),
     unmount: () => act(() => renderer.unmount()),
   };
 }
@@ -97,6 +102,13 @@ describe('Look canvas double-tap-to-edit', () => {
     expect(t.handleOverlapCycle).toHaveBeenCalledWith('media_primary');
     expect(t.handleEditLayer).not.toHaveBeenCalled();
     expect(t.setEditingTextLayerId).not.toHaveBeenCalled();
+    t.unmount();
+  });
+
+  it('promotes the accessible primary while retaining every selected layer', async () => {
+    const t = await mount(true, ['media_primary', 'text_headline']);
+    t.accessibilitySelect('text_headline');
+    expect(t.selectLayers).toHaveBeenCalledWith(['text_headline', 'media_primary']);
     t.unmount();
   });
 });

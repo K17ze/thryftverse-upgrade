@@ -11,7 +11,7 @@
  * than inflating the chrome (AGENTS.md §4 hit-area/visible-shape split).
  */
 import React from 'react';
-import { View, Text, Pressable, StyleSheet } from 'react-native';
+import { View, Text, StyleSheet } from 'react-native';
 import Reanimated, {
   useSharedValue,
   useAnimatedStyle,
@@ -22,6 +22,7 @@ import Reanimated, {
 import { useAppTheme, type ThemeColors } from '../../theme/ThemeContext';
 import { useReducedMotion } from '../../hooks/useReducedMotion';
 import { AppIcon } from '../common/AppIcon';
+import { AnimatedPressable } from '../AnimatedPressable';
 import { Space, Radius, Elevation, FontFamily, Control } from '../../theme/designTokens';
 import { Motion } from '../../theme/motionTokens';
 import { TypographyV2, MAX_FONT_SCALE } from '../../theme/typography.v2';
@@ -51,6 +52,7 @@ interface PillProps {
   label: string;
   hint: string;
   onPress: () => void;
+  hapticFeedback?: React.ComponentProps<typeof AnimatedPressable>['hapticFeedback'];
 }
 
 export function FeedOverlayPills({
@@ -93,20 +95,21 @@ export function FeedOverlayPills({
   const refreshStyle = useAnimatedStyle(() => ({ opacity: refreshOpacity.value }));
   const tuneStyle = useAnimatedStyle(() => ({ opacity: tuneOpacity.value }));
 
-  const Pill = ({ icon, label, hint, onPress }: PillProps) => (
-    <Pressable
-      style={({ pressed }) => [styles.pill, pressed && styles.pillPressed]}
+  const Pill = ({ icon, label, hint, onPress, hapticFeedback = 'none' }: PillProps) => (
+    <AnimatedPressable
+      style={styles.pill}
       onPress={onPress}
       hitSlop={PILL_HIT_PADDING}
+      hapticFeedback={hapticFeedback}
       accessibilityRole="button"
       accessibilityLabel={label}
       accessibilityHint={hint}
     >
-      <AppIcon name={icon} size="sm" color="textSecondary" />
+      <AppIcon name={icon} size="sm" color="textSecondary" decorative />
       <Text style={styles.pillText} maxFontSizeMultiplier={MAX_FONT_SCALE.heading}>
         {label}
       </Text>
-    </Pressable>
+    </AnimatedPressable>
   );
 
   return (
@@ -121,6 +124,7 @@ export function FeedOverlayPills({
             label={t('pills.refresh')}
             hint={t('pills.refreshHint')}
             onPress={onRefresh}
+            hapticFeedback="selection"
           />
         ) : null}
       </Reanimated.View>
@@ -164,8 +168,6 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
     borderColor: colors.border,
     backgroundColor: colors.surfaceElevated,
     ...Elevation.floating },
-  pillPressed: {
-    backgroundColor: colors.surfaceAlt },
   pillText: {
     fontSize: TypographyV2.meta.size,
     fontFamily: FontFamily.semibold,

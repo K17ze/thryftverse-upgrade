@@ -2,6 +2,12 @@ import React from 'react';
 import TestRenderer, { act } from 'react-test-renderer';
 import { describe, expect, it, vi } from 'vitest';
 import { AuctionDetailInfoSections } from '../components/auctiondetail/AuctionDetailInfoSections';
+// The information sections render the shared disclosure row, which is an AnimatedPressable
+// control, and that control reads the in-app reduced-motion preference. Production always
+// renders this subtree under the preferences provider, so the test reproduces it rather than
+// stubbing the hook — the same posture itemDetailIdentityBehavior.test.tsx and
+// InstantCutSheet.test.tsx take.
+import { AccessibilityPreferencesProvider } from '../context/AccessibilityPreferencesContext';
 
 vi.mock('../theme/ThemeContext', () => ({
   useAppTheme: () => ({ colors: { textPrimary: '#111111', textSecondary: '#666666', textMuted: '#767676', borderSubtle: '#eeeeee' } }),
@@ -16,15 +22,17 @@ describe('auction detail information actions', () => {
     const onViewAllBids = vi.fn();
     let renderer!: TestRenderer.ReactTestRenderer;
     act(() => {
-      renderer = TestRenderer.create(<AuctionDetailInfoSections
-        auction={{ id: 'test-auction', description: null, category: null, brand: null, conditionLabel: null, bidCount: 0 }}
-        bidActivity={[{ id: 1, bidderId: 'bidder', bidderUsername: 'a***e', amountGbp: 25, createdAt: '2026-11-01T12:00:00Z', isAuto: false, isViewer: false, retractedAt: '2026-11-01T12:01:00Z' }]}
-        bidActivityError={false}
-        isLive
-        serverNow={null}
-        onViewAllBids={onViewAllBids}
-        onShowRules={vi.fn()}
-      />);
+      renderer = TestRenderer.create(<AccessibilityPreferencesProvider>
+        <AuctionDetailInfoSections
+          auction={{ id: 'test-auction', description: null, category: null, brand: null, conditionLabel: null, bidCount: 0, buyerProtection: false }}
+          bidActivity={[{ id: 1, bidderId: 'bidder', bidderUsername: 'a***e', amountGbp: 25, createdAt: '2026-11-01T12:00:00Z', isAuto: false, isViewer: false, retractedAt: '2026-11-01T12:01:00Z', retractedReason: null }]}
+          bidActivityError={false}
+          isLive
+          serverNow={null}
+          onViewAllBids={onViewAllBids}
+          onShowRules={vi.fn()}
+        />
+      </AccessibilityPreferencesProvider>);
     });
     expect(JSON.stringify(renderer.toJSON())).not.toContain('Leading bid');
     const history = renderer.root.findAll((node) =>
@@ -41,15 +49,17 @@ describe('auction detail information actions', () => {
     const onShowRules = vi.fn();
     let renderer!: TestRenderer.ReactTestRenderer;
     act(() => {
-      renderer = TestRenderer.create(<AuctionDetailInfoSections
-        auction={{ id: 'test-auction', description: null, category: null, brand: null, conditionLabel: 'Good', bidCount: 1 }}
-        bidActivity={[]}
-        bidActivityError={bidActivityError}
-        isLive
-        serverNow={null}
-        onViewAllBids={onViewAllBids}
-        onShowRules={onShowRules}
-      />);
+      renderer = TestRenderer.create(<AccessibilityPreferencesProvider>
+        <AuctionDetailInfoSections
+          auction={{ id: 'test-auction', description: null, category: null, brand: null, conditionLabel: 'Good', bidCount: 1, buyerProtection: false }}
+          bidActivity={[]}
+          bidActivityError={bidActivityError}
+          isLive
+          serverNow={null}
+          onViewAllBids={onViewAllBids}
+          onShowRules={onShowRules}
+        />
+      </AccessibilityPreferencesProvider>);
     });
     const actions = renderer.root.findAll((node) =>
       node.props.accessibilityLabel === 'View all 1 bid' && typeof node.props.onPress === 'function'

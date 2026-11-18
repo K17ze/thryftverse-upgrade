@@ -23,7 +23,7 @@
 import React, { useMemo, useState } from 'react';
 import { View, Text, StyleSheet, useWindowDimensions } from 'react-native';
 import {
-  Canvas, Path, Line, LinearGradient, DashPathEffect, vec, Skia,
+  Canvas, Path, Line, Circle, LinearGradient, vec, Skia,
 } from '@shopify/react-native-skia';
 import { useAppTheme } from '../../theme/ThemeContext';
 import { Space } from '../../theme/designTokens';
@@ -111,23 +111,6 @@ function buildArea(
   return { fill, edge };
 }
 
-/** Interpolate the cumulative depth available at a given price. */
-function cumulativeAtPrice(levels: CoOwnDepthLevel[], price: number): number | null {
-  if (levels.length === 0) return null;
-  if (levels.length === 1) return levels[0].cumulativeUnits;
-  for (let i = 0; i < levels.length - 1; i++) {
-    const lo = levels[i];
-    const hi = levels[i + 1];
-    if ((price >= lo.price && price <= hi.price) || (price <= lo.price && price >= hi.price)) {
-      const t = hi.price === lo.price ? 0 : (price - lo.price) / (hi.price - lo.price);
-      return lo.cumulativeUnits + t * (hi.cumulativeUnits - lo.cumulativeUnits);
-    }
-  }
-  return price >= levels[0].price
-    ? levels[levels.length - 1].cumulativeUnits
-    : levels[0].cumulativeUnits;
-}
-
 export function CoOwnDepthChart({
   bids, asks, midPrice, lastPrice, height = 120, compact = false,
 }: CoOwnDepthChartProps) {
@@ -142,8 +125,13 @@ export function CoOwnDepthChart({
   const geometry = useMemo(() => {
     const bestBid = hasBids ? bids[0].price : null;
     const bestAsk = hasAsks ? asks[0].price : null;
-    const mid = midPrice ?? (bestBid != null && bestAsk != null ? (bestBid + bestAsk) / 2 : null);
-    if ((!hasBids && !hasAsks) || mid == null) return null;
+    // A one-sided book still has real depth, but has no bid/ask midpoint.
+    // Anchor it at its best available price without calling that price a mid.
+    const hasMid = bestBid != null && bestAsk != null;
+    const mid = hasMid
+      ? (midPrice != null && Number.isFinite(midPrice) ? midPrice : (bestBid + bestAsk) / 2)
+      : (bestBid ?? bestAsk);
+    if (mid == null) return null;
 
     const priceMin = hasBids ? bids[bids.length - 1].price : mid;
     const priceMax = hasAsks ? asks[asks.length - 1].price : mid;
@@ -159,18 +147,12 @@ export function CoOwnDepthChart({
     const xAsk = (p: number) => midX + ((p - mid) / span) * (W - PAD_X - midX);
     const yFor = (c: number) => PAD_TOP + (1 - c / maxCum) * (baseline - PAD_TOP);
 
-    // Last price — horizontal dotted line at the cumulative depth available
-    // at the last traded price (liquidity sitting on the book at last trade).
-    let lastY: number | null = null;
-    if (lastPrice != null && lastPrice !== mid) {
-      const cum = cumulativeAtPrice(lastPrice >= mid ? asks : bids, lastPrice);
-      if (cum != null) lastY = yFor(cum);
-    }
-
     return {
-      mid, midX, bestBid, bestAsk, baseline, lastY, maxCum,
+      mid, hasMid, midX, bestBid, bestAsk, baseline, maxCum,
       bid: buildArea(bids, xBid, yFor, baseline),
       ask: buildArea(asks, xAsk, yFor, baseline),
+      bidPoint: bids.length === 1 ? { x: xBid(bids[0].price), y: yFor(bids[0].cumulativeUnits) } : null,
+      askPoint: asks.length === 1 ? { x: xAsk(asks[0].price), y: yFor(asks[0].cumulativeUnits) } : null,
     };
   }, [bids, asks, midPrice, lastPrice, hasBids, hasAsks, W, chartH]);
 
@@ -183,7 +165,7 @@ export function CoOwnDepthChart({
     );
   }
 
-  const { mid, midX, bestBid, bestAsk, baseline, lastY, maxCum, bid, ask } = geometry;
+  const { mid, hasMid, midX, bestBid, bestAsk, baseline, maxCum, bid, ask, bidPoint, askPoint } = geometry;
   const bidDepth = hasBids ? bids[bids.length - 1].cumulativeUnits : null;
   const askDepth = hasAsks ? asks[asks.length - 1].cumulativeUnits : null;
 
@@ -203,12 +185,12 @@ export function CoOwnDepthChart({
   const lastPriceText = lastPrice != null ? groupedNumber(lastPrice) : '';
   const summaryParts: string[] = [];
   if (bestBid != null && bidDepth != null) {
-    summaryParts.push(`best bid ${bestBidText} GBP with ${formatDepth(bidDepth)} units`);
+    summaryParts.push(`best bid ${bestBidText} GBP, total bid depth ${formatDepth(bidDepth)} units`);
   }
   if (bestAsk != null && askDepth != null) {
-    summaryParts.push(`best ask ${bestAskText} GBP with ${formatDepth(askDepth)} units`);
+    summaryParts.push(`best ask ${bestAskText} GBP, total ask depth ${formatDepth(askDepth)} units`);
   }
-  summaryParts.push(`mid price ${midPriceText} GBP`);
+  if (hasMid) summaryParts.push(`mid price ${midPriceText} GBP`);
   if (lastPrice != null) summaryParts.push(`last trade ${lastPriceText} GBP`);
   const depthSummary = `Order book depth: ${summaryParts.join(', ')}.`;
 
@@ -256,16 +238,13 @@ export function CoOwnDepthChart({
         {ask && (
           <Path path={ask.edge} style="stroke" color={withAlpha(colors.coownDown, EDGE_ALPHA)} strokeWidth={1} />
         )}
-        {/* Mid price — hairline center line (borderSubtle). A subtle grid
-            line at the mid price anchors the two-sided silhouette. */}
-        <Line p1={vec(midX, 0)} p2={vec(midX, chartH)} color={colors.borderSubtle} strokeWidth={1} style="stroke" />
-        {/* Last price — horizontal dotted line at depth available at last
-            trade. Hairline in borderSubtle, dashed to distinguish from mid. */}
-        {lastY != null && (
-          <Line p1={vec(0, lastY)} p2={vec(W, lastY)} color={colors.borderSubtle} strokeWidth={1} style="stroke">
-            <DashPathEffect intervals={[1, 3]} phase={0} />
-          </Line>
-        )}
+        {/* A single price level has no area; mark the actual point rather
+            than extending it across prices that were never quoted. */}
+        {bidPoint && <Circle cx={bidPoint.x} cy={bidPoint.y} r={3} color={colors.coownUp} />}
+        {askPoint && <Circle cx={askPoint.x} cy={askPoint.y} r={3} color={colors.coownDown} />}
+        {/* Only a two-sided book has a midpoint. Last trade is a price,
+            not an observable cumulative-depth value, so no depth line is inferred. */}
+        {hasMid && <Line p1={vec(midX, 0)} p2={vec(midX, chartH)} color={colors.borderSubtle} strokeWidth={1} style="stroke" />}
       </Canvas>
 
       {/* Label block — hairline-separated from the canvas. Three columns:
@@ -280,7 +259,7 @@ export function CoOwnDepthChart({
             {!compact && hasBids ? 'Bids' : ''}
           </Text>
           <Text style={[styles.axisLabel, { color: colors.textMuted, textAlign: 'center' }]}>
-            Mid
+            {hasMid ? 'Mid' : hasBids ? 'Best bid' : 'Best ask'}
           </Text>
           <Text style={[styles.axisLabel, { color: colors.textMuted, textAlign: 'right' }]}>
             {!compact && hasAsks ? 'Asks' : ''}

@@ -9,7 +9,7 @@ import type { ThemeColors } from '../../theme/ThemeContext';
 import type { LiveKitConnectionState } from '../../platform/streaming/useLiveKitRoom';
 import type { LiveLot, LiveStreamChatMessage, LotStatus } from '../../services/liveShoppingApi';
 import { resolveHoldLiveness } from '../../utils/orderDetailLogic';
-import { getReservationNoticeState } from '../checkout/checkoutViewModels';
+import { getReservationNoticeState } from '../../utils/reservationNotice';
 import type { CheckoutReservationStatus } from '../../services/listingOffersApi';
 
 /**

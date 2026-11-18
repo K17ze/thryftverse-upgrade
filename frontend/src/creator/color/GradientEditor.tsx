@@ -7,10 +7,10 @@ import {
   StyleSheet,
   View,
   Text,
-  Pressable,
   LayoutChangeEvent,
   ViewStyle,
-  ColorValue } from 'react-native';
+  ColorValue,
+} from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
 import { AppIcon } from '../../components/common/AppIcon';
 import { CreatorGlyph, IONICONS_MATCH_STROKE } from '../controls/CreatorGlyph';
@@ -22,15 +22,17 @@ import Reanimated, {
   runOnJS } from 'react-native-reanimated';
 import { useReducedMotion } from '../../hooks/useReducedMotion';
 import { Space, Radius, Typography, Stroke, Control } from '../../theme/designTokens';
+import { IconSize } from '../../theme/iconTokens';
 import { TypographyV2 } from '../../theme/typography.v2';
 import { Motion } from '../../theme/motionTokens';
 import { useAppTheme, type ThemeColors } from '../../theme/ThemeContext';
 import { useHaptic } from '../../hooks/useHaptic';
-import { PressScale } from '../shared/CreatorAnimations';
+import { useAppTranslation } from '../../i18n/useAppTranslation';
 import { toHexString, normalize } from './ColorMath';
 import { CreatorColorPicker } from './CreatorColorPicker';
 import { makeStableId } from '../../utils/createStableId';
 import type { GradientDefinition, GradientStop, CreatorColor } from './ColorTypes';
+import { AnimatedPressable } from '../../components/AnimatedPressable';
 
 // ── Constants ────────────────────────────────────────────────────────
 const MIN_STOPS = 2;
@@ -67,6 +69,7 @@ function StopThumb({
   isSelected,
   onDragChange,
   onDragCommit }: StopThumbProps) {
+  const { t } = useAppTranslation('creator');
   const { colors } = useAppTheme();
   const reduceMotion = useReducedMotion();
   // Shared value (not useRef) so the worklet can read the measured width
@@ -138,13 +141,13 @@ function StopThumb({
             borderWidth: isSelected ? Stroke.emphasis : Stroke.standard },
         ]}
         accessibilityRole="adjustable"
-        accessibilityLabel={`Gradient stop at ${Math.round(stop.position * 100)} percent`}
-        accessibilityHint="Drag to move this color stop"
+        accessibilityLabel={t('color.gradientStop', { percent: Math.round(stop.position * 100) })}
+        accessibilityHint={t('color.moveStopHint')}
         accessibilityValue={{
           min: 0,
           max: 100,
           now: Math.round(stop.position * 100),
-          text: `Position ${Math.round(stop.position * 100)} percent` }}
+          text: t('color.stopPosition', { percent: Math.round(stop.position * 100) }) }}
       />
     </GestureDetector>
   );
@@ -156,6 +159,7 @@ export function GradientEditor({
   onChange,
   onCommit,
   style }: GradientEditorProps) {
+  const { t } = useAppTranslation('creator');
   const { colors } = useAppTheme();
   const haptic = useHaptic();
   const styles = useGradientEditorStyles(colors);
@@ -317,7 +321,7 @@ export function GradientEditor({
         {barWidth > 0 && (
           <View style={[styles.thumbsOverlay, { width: barWidth }]}>
             {gradient.stops.map((stop) => (
-              <Pressable
+              <AnimatedPressable
                 key={`thumb-wrapper-${stop.id}`}
                 accessible={false}
                 onPress={() => {
@@ -332,7 +336,7 @@ export function GradientEditor({
                   onDragChange={handleStopDragChange}
                   onDragCommit={handleStopDragCommit}
                 />
-              </Pressable>
+              </AnimatedPressable>
             ))}
           </View>
         )}
@@ -340,41 +344,41 @@ export function GradientEditor({
 
       {/* Stop controls */}
       <View style={styles.stopControls}>
-        <PressScale
+        <AnimatedPressable
           onPress={handleAddStop}
           style={StyleSheet.flatten([styles.controlBtn, !canAddStop && styles.controlBtnDisabled])}
           disabled={!canAddStop}
-          accessibilityLabel="Add gradient stop"
-          accessibilityHint="Adds a color stop at the midpoint"
+          accessibilityLabel={t('color.addStop')}
+          accessibilityHint={t('color.addStopHint')}
           accessibilityRole="button"
           accessibilityState={{ disabled: !canAddStop }}
         >
           <AppIcon name="add-circle-outline" size="standard" color={canAddStop ? 'textPrimary' : 'textMuted'} decorative />
-        </PressScale>
+        </AnimatedPressable>
 
-        <PressScale
+        <AnimatedPressable
           onPress={handleRemoveStop}
           style={StyleSheet.flatten([styles.controlBtn, !canRemoveStop && styles.controlBtnDisabled])}
           disabled={!canRemoveStop}
-          accessibilityLabel="Remove selected gradient stop"
-          accessibilityHint="Removes the selected color stop"
+          accessibilityLabel={t('color.removeStop')}
+          accessibilityHint={t('color.removeStopHint')}
           accessibilityRole="button"
           accessibilityState={{ disabled: !canRemoveStop }}
         >
           <AppIcon name="remove-circle-outline" size="standard" color={canRemoveStop ? 'textPrimary' : 'textMuted'} decorative />
-        </PressScale>
+        </AnimatedPressable>
 
-        <PressScale
+        <AnimatedPressable
           onPress={handleReverse}
           style={styles.controlBtn}
-          accessibilityLabel="Reverse gradient stops"
-          accessibilityHint="Reverses the color stop order"
+          accessibilityLabel={t('color.reverseStops')}
+          accessibilityHint={t('color.reverseStopsHint')}
           accessibilityRole="button"
         >
           <AppIcon name="swap-horizontal-outline" size="standard" color="textPrimary" decorative />
-        </PressScale>
+        </AnimatedPressable>
 
-        <PressScale
+        <AnimatedPressable
           onPress={() => {
             haptic.selection();
             setShowColorPicker((v) => !v);
@@ -383,24 +387,24 @@ export function GradientEditor({
             styles.controlBtn,
             showColorPicker && styles.controlBtnActive,
           ])}
-          accessibilityLabel="Edit selected stop color"
-          accessibilityHint="Shows the color picker for this stop"
+          accessibilityLabel={t('color.editStopColor')}
+          accessibilityHint={t('color.editStopColorHint')}
           accessibilityRole="button"
           accessibilityState={{ expanded: showColorPicker }}
         >
           <CreatorGlyph
             name="palette"
-            size={20}
+            size={IconSize.md}
             color={showColorPicker ? colors.brand : colors.textPrimary}
             strokeWidth={IONICONS_MATCH_STROKE}
             selected={showColorPicker}
           />
-        </PressScale>
+        </AnimatedPressable>
       </View>
 
       {/* Angle control */}
       <View style={styles.angleRow}>
-        <Text style={styles.angleLabel}>Angle</Text>
+        <Text style={styles.angleLabel}>{t('color.angle')}</Text>
         <AngleSlider
           angle={gradient.angle}
           width={barWidth > 0 ? barWidth : 200}
@@ -438,6 +442,7 @@ interface AngleSliderProps {
 }
 
 function AngleSlider({ angle, width, onChange, onCommit }: AngleSliderProps) {
+  const { t } = useAppTranslation('creator');
   const { colors } = useAppTheme();
   const reduceMotion = useReducedMotion();
   // Shared value (not useRef) so the worklet can read the measured width
@@ -505,13 +510,13 @@ function AngleSlider({ angle, width, onChange, onCommit }: AngleSliderProps) {
         onLayout={(e) => { layoutWidth.value = e.nativeEvent.layout.width; }}
         style={[styles.angleSlider, { width, height: HEIGHT }]}
         accessibilityRole="adjustable"
-        accessibilityLabel="Gradient angle"
-        accessibilityHint="Drag to set the gradient angle"
+        accessibilityLabel={t('color.gradientAngle')}
+        accessibilityHint={t('color.gradientAngleHint')}
         accessibilityValue={{
           min: 0,
           max: 360,
           now: Math.round(angle),
-          text: `${Math.round(angle)} degrees` }}
+          text: t('color.degrees', { angle: Math.round(angle) }) }}
       >
         <View style={[styles.angleTrack, { backgroundColor: colors.border, height: TRACK_HEIGHT }]} />
         <Reanimated.View

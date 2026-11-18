@@ -59,7 +59,7 @@ export function ReplyQuote({
         scaleValue={0.97}
         hapticFeedback="light"
       >
-        <AppIcon name="close" size="sm" color="textMuted" />
+        <AppIcon name="close" size="sm" color="textMuted" decorative />
       </AnimatedPressable>
     </View>
   );

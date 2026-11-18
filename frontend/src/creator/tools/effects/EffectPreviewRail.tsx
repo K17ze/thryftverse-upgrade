@@ -30,7 +30,8 @@ import { useReducedMotion } from '../../../hooks/useReducedMotion';
 import { useAppTranslation } from '../../../i18n/useAppTranslation';
 import { CreatorSlider } from '../../controls/CreatorSlider';
 import { EffectPreviewThumb } from './EffectPreviewThumb';
-import type { EffectPreset } from './EffectTypes';
+import { isIdentityFilterId } from '../../../../modules/thryft-media-export/src/namedFilters';
+import type { EffectPreset } from '../../../../../packages/domain/creatorEffectTypes';
 
 export interface EffectPreviewRailProps {
   sourceUri: string;
@@ -126,7 +127,9 @@ export function EffectPreviewRail({
       </GestureDetector>
 
       {/* ── Intensity slider (below rail, only when a preset is selected) ── */}
-      {selectedPreset && selectedPreset.id !== 'original' && onIntensityChange && (
+      {/* The unmodified tile has no strength to set; which tile that is comes from the colour
+          contract's declaration, not from a literal in this file. */}
+      {selectedPreset && !isIdentityFilterId(selectedPreset.id) && onIntensityChange && (
         <View style={styles.sliderWrap}>
           <CreatorSlider
             value={currentIntensity}

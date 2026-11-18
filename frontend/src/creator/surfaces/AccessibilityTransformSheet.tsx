@@ -32,10 +32,12 @@ import { Space, Radius, Typography, FontFamily, Stroke, HitSlop, Control } from 
 import { TypographyV2 } from '../../theme/typography.v2';
 import { useAppTheme } from '../../theme/ThemeContext';
 import { useHaptic } from '../../hooks/useHaptic';
-import { PressScale, SheetContainer } from '../shared/CreatorAnimations';
+import { SheetContainer } from '../shared/CreatorAnimations';
+import { AnimatedPressable } from '../../components/AnimatedPressable';
 import { AppIcon } from '../../components/common/AppIcon';
 import { CreatorGlyph, IONICONS_MATCH_STROKE } from '../controls/CreatorGlyph';
 import { IconSize } from '../../theme/iconTokens';
+import { useAppTranslation } from '../../i18n/useAppTranslation';
 
 const TOUCH = Control.hit;
 const SCALE_MIN = 0.2;
@@ -66,6 +68,7 @@ export function AccessibilityTransformSheet({
   const insets = useSafeAreaInsets();
   const { colors } = useAppTheme();
   const haptic = useHaptic();
+  const { t } = useAppTranslation('creator');
 
   const [coarse, setCoarse] = useState(false);
   const [scaleText, setScaleText] = useState('');
@@ -93,9 +96,11 @@ export function AccessibilityTransformSheet({
 
   const announce = useCallback((scale: number, rotation: number) => {
     AccessibilityInfo.announceForAccessibility(
-      `Scale ${Math.round(scale * 100)} percent, rotation ${Math.round(rotation)} degrees`,
+      t('a11yTransform.transformAnnouncement', {
+        scale: Math.round(scale * 100),
+        rotation: Math.round(rotation) }),
     );
-  }, []);
+  }, [t]);
 
   const nudgeScale = useCallback(
     (delta: number) => {
@@ -155,18 +160,18 @@ export function AccessibilityTransformSheet({
       <View>
         {/* ── Header ── */}
         <View style={styles.header}>
-          <PressScale
+          <AnimatedPressable
             onPress={onClose}
             style={styles.closeBtn}
-            accessibilityLabel="Close resize and rotate sheet"
-            accessibilityHint="Closes the accessibility transform sheet"
+            accessibilityLabel={t('a11yTransform.closeA11y')}
+            accessibilityHint={t('a11yTransform.closeHint')}
             accessibilityRole="button"
             hitSlop={HitSlop.around(Control.hit)}
           >
             <AppIcon name="close" size={IconSize.lg} color="textSecondary" opticalCenter={true} accessible={false} />
-          </PressScale>
+          </AnimatedPressable>
           <Text style={[styles.title, { color: colors.textPrimary }]}>
-            Resize & rotate
+            {t('a11yTransform.title')}
           </Text>
           <View style={styles.closeBtnPlaceholder} />
         </View>
@@ -174,10 +179,10 @@ export function AccessibilityTransformSheet({
         {!canEdit ? (
           <View style={styles.emptyState}>
             <Text style={[styles.emptyText, { color: colors.textSecondary }]}>
-              Select an object to resize or rotate it
+              {t('a11yTransform.emptyTitle')}
             </Text>
             <Text style={[styles.emptySubtext, { color: colors.textMuted }]}>
-              Tap an object on the canvas, then reopen this sheet
+              {t('a11yTransform.emptyHint')}
             </Text>
           </View>
         ) : (
@@ -189,7 +194,7 @@ export function AccessibilityTransformSheet({
             >
               <View style={styles.readoutCell}>
                 <Text style={[styles.readoutLabel, { color: colors.textMuted }]}>
-                  Scale
+                  {t('a11yTransform.scale')}
                 </Text>
                 <Text style={[styles.readoutValue, { color: colors.textPrimary }]}>
                   {Math.round((transform?.scale ?? 1) * 100)}%
@@ -200,7 +205,7 @@ export function AccessibilityTransformSheet({
               />
               <View style={styles.readoutCell}>
                 <Text style={[styles.readoutLabel, { color: colors.textMuted }]}>
-                  Rotation
+                  {t('a11yTransform.rotation')}
                 </Text>
                 <Text style={[styles.readoutValue, { color: colors.textPrimary }]}>
                   {Math.round(transform?.rotation ?? 0)}°
@@ -211,14 +216,14 @@ export function AccessibilityTransformSheet({
             {/* ── Fine / Coarse toggle ── */}
             <View style={styles.toggleRow}>
               <Text style={[styles.toggleLabel, { color: colors.textSecondary }]}>
-                Step size
+                {t('a11yTransform.stepSize')}
               </Text>
               <View style={styles.toggleGroup}>
-                <PressScale
+                <AnimatedPressable
                   onPress={() => coarse && handleCoarseToggle()}
                   style={styles.toggleBtn}
-                  accessibilityLabel="Fine step, 5 percent scale, 5 degrees per tap"
-                  accessibilityHint="Sets the nudge step to fine"
+                  accessibilityLabel={t('a11yTransform.fineA11y')}
+                  accessibilityHint={t('a11yTransform.fineHint')}
                   accessibilityRole="button"
                   hitSlop={HitSlop.around(Control.chrome)}
                 >
@@ -230,14 +235,14 @@ export function AccessibilityTransformSheet({
                         textDecorationLine: !coarse ? 'underline' : 'none' },
                     ]}
                   >
-                    Fine
+                    {t('a11yTransform.fine')}
                   </Text>
-                </PressScale>
-                <PressScale
+                </AnimatedPressable>
+                <AnimatedPressable
                   onPress={() => !coarse && handleCoarseToggle()}
                   style={styles.toggleBtn}
-                  accessibilityLabel="Coarse step, 25 percent scale, 45 degrees per tap"
-                  accessibilityHint="Sets the nudge step to coarse"
+                  accessibilityLabel={t('a11yTransform.coarseA11y')}
+                  accessibilityHint={t('a11yTransform.coarseHint')}
                   accessibilityRole="button"
                   hitSlop={HitSlop.around(Control.chrome)}
                 >
@@ -249,67 +254,67 @@ export function AccessibilityTransformSheet({
                         textDecorationLine: coarse ? 'underline' : 'none' },
                     ]}
                   >
-                    Coarse
+                    {t('a11yTransform.coarse')}
                   </Text>
-                </PressScale>
+                </AnimatedPressable>
               </View>
             </View>
 
             {/* ── Scale controls ── */}
             <View style={styles.controlRow}>
               <Text style={[styles.controlLabel, { color: colors.textSecondary }]}>
-                Scale
+                {t('a11yTransform.scale')}
               </Text>
               <View style={styles.controlGroup}>
-                <PressScale
+                <AnimatedPressable
                   onPress={() => nudgeScale(-scaleStep)}
                   style={styles.nudgeBtn}
-                  accessibilityLabel="Shrink"
-                  accessibilityHint={`Decreases scale by ${coarse ? 25 : 5} percent`}
+                  accessibilityLabel={t('a11yTransform.shrink')}
+                  accessibilityHint={t('a11yTransform.scaleStepHint', { amount: coarse ? 25 : 5 })}
                   accessibilityRole="button"
                   hitSlop={{ top: HitSlop.around(IconSize.hero), bottom: HitSlop.around(IconSize.hero), left: 8, right: 8 }}
                 >
                   <AppIcon name="remove" size={IconSize.hero} color="textPrimary" opticalCenter={true} accessible={false} />
-                </PressScale>
-                <PressScale
+                </AnimatedPressable>
+                <AnimatedPressable
                   onPress={() => nudgeScale(scaleStep)}
                   style={styles.nudgeBtn}
-                  accessibilityLabel="Grow"
-                  accessibilityHint={`Increases scale by ${coarse ? 25 : 5} percent`}
+                  accessibilityLabel={t('a11yTransform.grow')}
+                  accessibilityHint={t('a11yTransform.growHint', { amount: coarse ? 25 : 5 })}
                   accessibilityRole="button"
                   hitSlop={{ top: HitSlop.around(IconSize.hero), bottom: HitSlop.around(IconSize.hero), left: 8, right: 8 }}
                 >
                   <AppIcon name="add" size={IconSize.hero} color="textPrimary" opticalCenter={true} accessible={false} />
-                </PressScale>
+                </AnimatedPressable>
               </View>
             </View>
 
             {/* ── Rotation controls ── */}
             <View style={styles.controlRow}>
               <Text style={[styles.controlLabel, { color: colors.textSecondary }]}>
-                Rotate
+                {t('a11yTransform.rotate')}
               </Text>
               <View style={styles.controlGroup}>
-                <PressScale
+                <AnimatedPressable
                   onPress={() => nudgeRotation(-rotStep)}
                   style={styles.nudgeBtn}
-                  accessibilityLabel="Rotate counterclockwise"
-                  accessibilityHint={`Rotates left by ${coarse ? 45 : 5} degrees`}
+                  accessibilityLabel={t('a11yTransform.rotateLeft')}
+                  accessibilityHint={t('a11yTransform.rotateLeftHint', { amount: coarse ? 45 : 5 })}
                   accessibilityRole="button"
                   hitSlop={{ top: HitSlop.around(IconSize.hero), bottom: HitSlop.around(IconSize.hero), left: 8, right: 8 }}
                 >
                   <CreatorGlyph name="undo" size={IconSize.hero} color={colors.textPrimary} strokeWidth={IONICONS_MATCH_STROKE} />
-                </PressScale>
-                <PressScale
+                </AnimatedPressable>
+                <AnimatedPressable
                   onPress={() => nudgeRotation(rotStep)}
                   style={styles.nudgeBtn}
-                  accessibilityLabel="Rotate clockwise"
-                  accessibilityHint={`Rotates right by ${coarse ? 45 : 5} degrees`}
+                  accessibilityLabel={t('a11yTransform.rotateRight')}
+                  accessibilityHint={t('a11yTransform.rotateRightHint', { amount: coarse ? 45 : 5 })}
                   accessibilityRole="button"
                   hitSlop={{ top: HitSlop.around(IconSize.hero), bottom: HitSlop.around(IconSize.hero), left: 8, right: 8 }}
                 >
                   <CreatorGlyph name="redo" size={IconSize.hero} color={colors.textPrimary} strokeWidth={IONICONS_MATCH_STROKE} />
-                </PressScale>
+                </AnimatedPressable>
               </View>
             </View>
 
@@ -317,7 +322,7 @@ export function AccessibilityTransformSheet({
             <View style={styles.inputRow}>
               <View style={styles.inputCell}>
                 <Text style={[styles.inputLabel, { color: colors.textMuted }]}>
-                  Scale (%)
+                  {t('a11yTransform.scalePercent')}
                 </Text>
                 <TextInput
                   style={[styles.input, { color: colors.textPrimary, borderColor: colors.border }]}
@@ -325,15 +330,15 @@ export function AccessibilityTransformSheet({
                   onChangeText={setScaleText}
                   keyboardType="number-pad"
                   maxLength={3}
-                  accessibilityLabel="Scale in percent"
-                  accessibilityHint="Enter a number from 20 to 500"
+                  accessibilityLabel={t('a11yTransform.scaleA11y')}
+                  accessibilityHint={t('a11yTransform.scaleRangeHint')}
                   returnKeyType="done"
                   onSubmitEditing={handleApplyNumeric}
                 />
               </View>
               <View style={styles.inputCell}>
                 <Text style={[styles.inputLabel, { color: colors.textMuted }]}>
-                  Rotation (°)
+                  {t('a11yTransform.rotationDegrees')}
                 </Text>
                 <TextInput
                   style={[styles.input, { color: colors.textPrimary, borderColor: colors.border }]}
@@ -341,39 +346,39 @@ export function AccessibilityTransformSheet({
                   onChangeText={setRotText}
                   keyboardType="numbers-and-punctuation"
                   maxLength={5}
-                  accessibilityLabel="Rotation in degrees"
-                  accessibilityHint="Enter a number from minus 360 to 360"
+                  accessibilityLabel={t('a11yTransform.rotationA11y')}
+                  accessibilityHint={t('a11yTransform.rotationRangeHint')}
                   returnKeyType="done"
                   onSubmitEditing={handleApplyNumeric}
                 />
               </View>
             </View>
 
-            <PressScale
+            <AnimatedPressable
               onPress={handleApplyNumeric}
               style={[styles.applyBtn, { borderColor: colors.border }]}
-              accessibilityLabel="Apply transform"
-              accessibilityHint="Applies the entered scale and rotation values"
+              accessibilityLabel={t('a11yTransform.applyA11y')}
+              accessibilityHint={t('a11yTransform.applyHint')}
               accessibilityRole="button"
             >
               <Text style={[styles.applyBtnText, { color: colors.textPrimary }]}>
-                Apply
+                {t('a11yTransform.apply')}
               </Text>
-            </PressScale>
+            </AnimatedPressable>
 
             {/* ── Reset transform ── */}
-            <PressScale
+            <AnimatedPressable
               onPress={handleReset}
               style={[styles.resetBtn, { backgroundColor: colors.brand }]}
-              accessibilityLabel="Reset transform"
-              accessibilityHint="Restores scale to 100 percent and rotation to 0 degrees"
+              accessibilityLabel={t('a11yTransform.resetA11y')}
+              accessibilityHint={t('a11yTransform.resetHint')}
               accessibilityRole="button"
             >
               <AppIcon name="refresh" size={IconSize.md} color="textInverse" opticalCenter={true} accessible={false} />
               <Text style={[styles.resetBtnText, { color: colors.textInverse }]}>
-                Reset Transform
+                {t('a11yTransform.reset')}
               </Text>
-            </PressScale>
+            </AnimatedPressable>
           </View>
         )}
       </View>

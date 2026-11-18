@@ -578,3 +578,45 @@ export function resolvePdpReturnPolicy(stored: unknown): PdpReturnPolicy {
       'Returns accepted within 14 days of delivery under the platform statutory return policy.',
   };
 }
+
+/**
+ * Reads a `returnPolicy` block previously captured into shipping-quote
+ * metadata or an order's quote_snapshot. Both envelopes persist the
+ * resolved PdpReturnPolicy verbatim under the same top-level key, so one
+ * reader serves both — the same pattern sellerPolicySnapshotFromMetadata /
+ * sellerPolicySnapshotFromOrderSnapshot use. Returns null for absent or
+ * malformed blocks: orders written before the snapshot existed, auction
+ * orders (no quote_snapshot), and postcode-only quotes all degrade to an
+ * honest absence the client must not paper over with a fabricated window.
+ */
+export function returnPolicySnapshotFromEnvelope(raw: unknown): PdpReturnPolicy | null {
+  if (raw === null || typeof raw !== 'object' || Array.isArray(raw)) return null;
+  const candidate = (raw as Record<string, unknown>).returnPolicy;
+  if (candidate === null || typeof candidate !== 'object' || Array.isArray(candidate)) return null;
+  const policy = candidate as Record<string, unknown>;
+  if (typeof policy.accepted !== 'boolean') return null;
+  if (
+    policy.windowDays !== null &&
+    policy.windowDays !== undefined &&
+    (typeof policy.windowDays !== 'number' || !Number.isInteger(policy.windowDays))
+  ) {
+    return null;
+  }
+  if (
+    policy.refundType !== null &&
+    policy.refundType !== undefined &&
+    typeof policy.refundType !== 'string'
+  ) {
+    return null;
+  }
+  if (
+    policy.returnShippingPayer !== null &&
+    policy.returnShippingPayer !== undefined &&
+    typeof policy.returnShippingPayer !== 'string'
+  ) {
+    return null;
+  }
+  if (policy.source !== 'seller' && policy.source !== 'platform_statutory') return null;
+  if (typeof policy.summary !== 'string' || policy.summary.trim().length === 0) return null;
+  return candidate as PdpReturnPolicy;
+}

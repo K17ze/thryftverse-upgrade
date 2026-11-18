@@ -15,7 +15,7 @@
  * Per AGENTS.md §13: 44pt touch targets, haptics on selection.
  */
 import React, { useCallback, useMemo, useState } from 'react';
-import { View, Text, StyleSheet, Pressable, FlatList, type ViewStyle } from 'react-native';
+import { View, Text, StyleSheet, FlatList, type ViewStyle } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { Space, Radius, Stroke, FontFamily, FontSize, Control, HitSlop } from '../../../theme/designTokens';
 import { TypographyV2 } from '../../../theme/typography.v2';
@@ -29,13 +29,16 @@ import { IconSize } from '../../../theme/iconTokens';
 import {
   type AIEffectCategory,
   type AIEffectDefinition,
-  type CapabilityClass } from './AIEffectRegistry';
+  type CapabilityClass } from '../../../../../packages/domain/creatorEffectRegistry';
 import {
   type EffectPreset,
   type EffectPresetCategory,
   type EffectNode,
   type MatrixNode,
-  IDENTITY_MATRIX } from './EffectTypes';
+  IDENTITY_MATRIX } from '../../../../../packages/domain/creatorEffectTypes';
+import { AnimatedPressable } from '../../../components/AnimatedPressable';
+import { useAppTranslation } from '../../../i18n/useAppTranslation';
+import { effectDisplayName } from './effectI18n';
 
 // ── Types ──────────────────────────────────────────────────────────────
 
@@ -102,10 +105,10 @@ function extractThumbnailMatrix(effect: AIEffectDefinition): number[] {
  * effect stack; `thumbnailMatrix` carries the preview matrix. `version` is
  * stable (1) — the registry is static per build.
  */
-function aiEffectToPreset(effect: AIEffectDefinition): EffectPreset {
+function aiEffectToPreset(effect: AIEffectDefinition, displayName?: string): EffectPreset {
   return {
     id: effect.id,
-    name: effect.name,
+    name: displayName ?? effect.name,
     category: mapCategory(effect.category),
     nodes: effect.render(1),
     intensity: 1,
@@ -127,16 +130,20 @@ function aiEffectToPreset(effect: AIEffectDefinition): EffectPreset {
  * - `ml`         → "ML" when ML is available, else "Filter" (fallback)
  * - `generative` → "AI" when ML is available, else "Filter" (fallback)
  *
+ * Labels are i18n keys (`effects.badge.*`) resolved at render — the
+ * English names above document the catalogue values.
+ *
  * `emphasized` is true only for genuinely available ML/generative
  * effects, so the caller can tint the badge with `colors.brand`.
  */
 interface CapabilityBadge {
-  label: string;
+  /** i18n key (creator.effects.badge.*) resolved at render. */
+  labelKey: string;
   emphasized: boolean;
   /** Whether to render a subtle background pill (manual / available ML). */
   pill: boolean;
-  /** Accessibility hint explaining the badge, used for the fallback case. */
-  hint?: string;
+  /** i18n key explaining the badge, used for the fallback case. */
+  hintKey?: string;
 }
 
 function getCapabilityBadge(
@@ -145,27 +152,27 @@ function getCapabilityBadge(
 ): CapabilityBadge {
   switch (capabilityClass) {
     case 'filter':
-      return { label: 'Filter', emphasized: false, pill: false };
+      return { labelKey: 'effects.badge.filter', emphasized: false, pill: false };
     case 'manual':
-      return { label: 'Manual', emphasized: false, pill: true };
+      return { labelKey: 'effects.badge.manual', emphasized: false, pill: true };
     case 'ml':
       if (mlAvailable) {
-        return { label: 'ML', emphasized: true, pill: true };
+        return { labelKey: 'effects.badge.ml', emphasized: true, pill: true };
       }
       return {
-        label: 'Filter',
+        labelKey: 'effects.badge.filter',
         emphasized: false,
         pill: false,
-        hint: 'On-device ML is unavailable; using a deterministic filter fallback.' };
+        hintKey: 'effects.badge.hintMl' };
     case 'generative':
       if (mlAvailable) {
-        return { label: 'AI', emphasized: true, pill: true };
+        return { labelKey: 'effects.badge.ai', emphasized: true, pill: true };
       }
       return {
-        label: 'Filter',
+        labelKey: 'effects.badge.filter',
         emphasized: false,
         pill: false,
-        hint: 'On-device generative model is unavailable; using a deterministic filter fallback.' };
+        hintKey: 'effects.badge.hintGen' };
   }
 }
 
@@ -173,19 +180,20 @@ function getCapabilityBadge(
 
 interface TabMeta {
   key: FilterTab;
-  label: string;
+  /** i18n key (creator.effects.tabs.*) resolved at render. */
+  labelKey: string;
   icon: React.ComponentProps<typeof Ionicons>['name'];
 }
 
 const TAB_META: TabMeta[] = [
-  { key: 'all', label: 'All', icon: 'apps-outline' },
+  { key: 'all', labelKey: 'effects.tabs.all', icon: 'apps-outline' },
   // §11: "ML" tab removed — no ML/generative effects are registered today.
   // Re-add when isMLAvailable() can be true and capabilityClass: 'ml'
   // effects exist in the registry.
-  { key: 'portrait', label: 'Portrait', icon: 'person-outline' },
-  { key: 'creative', label: 'Creative', icon: 'color-palette-outline' },
-  { key: 'color', label: 'Color', icon: 'color-filter-outline' },
-  { key: 'atmospheric', label: 'Atmospheric', icon: 'cloud-outline' },
+  { key: 'portrait', labelKey: 'effects.tabs.portrait', icon: 'person-outline' },
+  { key: 'creative', labelKey: 'effects.tabs.creative', icon: 'color-palette-outline' },
+  { key: 'color', labelKey: 'effects.tabs.color', icon: 'color-filter-outline' },
+  { key: 'atmospheric', labelKey: 'effects.tabs.atmospheric', icon: 'cloud-outline' },
 ];
 
 // ── Component ──────────────────────────────────────────────────────────
@@ -199,14 +207,17 @@ export function AIEffectGrid({
   onSelect,
   sourceImageUri }: AIEffectGridProps): React.ReactElement {
   const { colors } = useAppTheme();
+  const { t } = useAppTranslation('creator');
   const haptic = useHaptic();
   const reducedMotion = useReducedMotion();
   const [activeTab, setActiveTab] = useState<FilterTab>('all');
 
-  // Precompute synthetic presets once per effect set.
+  // Precompute synthetic presets once per effect set. The preset name is
+  // the localized display name — EffectPreviewThumb renders it as visible
+  // chrome and interpolates it into its own a11y copy.
   const presets = useMemo(
-    () => effects.map((e) => ({ effect: e, preset: aiEffectToPreset(e) })),
-    [effects],
+    () => effects.map((e) => ({ effect: e, preset: aiEffectToPreset(e, effectDisplayName(t, e)) })),
+    [effects, t],
   );
 
   // Filter by the active tab.
@@ -240,12 +251,13 @@ export function AIEffectGrid({
       <View style={styles.tabBar}>
         {TAB_META.map((tab) => {
           const isActive = activeTab === tab.key;
+          const tabLabel = t(tab.labelKey);
           return (
-            <Pressable
+            <AnimatedPressable
               key={tab.key}
               onPress={() => handleTabSwitch(tab.key)}
-              accessibilityLabel={`${tab.label} effects`}
-              accessibilityHint="Shows this effect category"
+              accessibilityLabel={t('effects.tabA11y', { name: tabLabel })}
+              accessibilityHint={t('effects.tabHint')}
               accessibilityRole="tab"
               accessibilityState={{ selected: isActive }}
               hitSlop={HitSlop.around(IconSize.hero)}
@@ -268,9 +280,9 @@ export function AIEffectGrid({
                 ]}
                 numberOfLines={1}
               >
-                {tab.label}
+                {tabLabel}
               </Text>
-            </Pressable>
+            </AnimatedPressable>
           );
         })}
       </View>
@@ -282,6 +294,7 @@ export function AIEffectGrid({
         numColumns={3}
         renderItem={({ item }) => {
           const badge = getCapabilityBadge(item.effect.capabilityClass, false);
+          const badgeLabel = t(badge.labelKey);
           const badgeColor = badge.emphasized ? colors.brand : colors.textMuted;
           return (
             <View style={styles.cell}>
@@ -299,9 +312,9 @@ export function AIEffectGrid({
                     styles.capBadge,
                     badge.pill && { backgroundColor: colors.borderSubtle },
                   ]}
-                  accessibilityLabel={`${badge.label} capability`}
+                  accessibilityLabel={t('effects.badgeA11y', { name: badgeLabel })}
                   accessibilityRole="text"
-                  accessibilityHint={badge.hint ?? "Shows this effect's capability tier"}
+                  accessibilityHint={badge.hintKey ? t(badge.hintKey) : t('effects.badgeHint')}
                 >
                   <Text
                     style={[
@@ -310,7 +323,7 @@ export function AIEffectGrid({
                     ]}
                     numberOfLines={1}
                   >
-                    {badge.label}
+                    {badgeLabel}
                   </Text>
                 </View>
               </View>
@@ -325,10 +338,10 @@ export function AIEffectGrid({
           <View style={styles.emptyState}>
             <CreatorGlyph name="filter" size={IconSize.hero} color={colors.textMuted} />
             <Text style={[styles.emptyTitle, { color: colors.textPrimary }]}>
-              No effects in this category
+              {t('effects.emptyTitle')}
             </Text>
             <Text style={[styles.emptyHint, { color: colors.textMuted }]}>
-              Switch categories to browse more effects.
+              {t('effects.emptyHint')}
             </Text>
           </View>
         }

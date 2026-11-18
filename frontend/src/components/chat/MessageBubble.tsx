@@ -414,6 +414,7 @@ function MessageBubbleBase({
               name={agentAvatar ?? 'bulb-outline'}
               size={IconSize.xs}
               color={colors.brand}
+              decorative
             />
           </View>
         ) : (
@@ -431,7 +432,7 @@ function MessageBubbleBase({
             <Text style={styles.senderName}>{senderLabel}</Text>
             {isAgent ? (
               <View style={[styles.aiChip, { backgroundColor: colors.brandSubtle, borderColor: colors.borderSubtle }]}>
-                <AppIcon concept="sparkle" size={IconSize.micro} color={colors.brand} />
+                <AppIcon concept="sparkle" size={IconSize.micro} color={colors.brand} decorative />
                 <Text style={[styles.aiChipText, { color: colors.brand }]}>AI</Text>
               </View>
             ) : null}
@@ -478,7 +479,7 @@ function MessageBubbleBase({
               />
               {mediaType === 'video' ? (
                 <View style={styles.videoBadge}>
-                  <AppIcon name="play" variant="filled" size={IconSize.sm} color={colors.textInverse} />
+                  <AppIcon name="play" variant="filled" size={IconSize.sm} color={colors.textInverse} decorative />
                 </View>
               ) : null}
               {isUploading ? (
@@ -518,7 +519,7 @@ function MessageBubbleBase({
               accessibilityRole="button"
               accessibilityLabel={documentName ? `${t('messageActions.openDocument')} ${documentName}` : t('messageActions.openDocument')}
             >
-              <AppIcon name="document-outline" size={IconGrammar.standard} color={isMe ? colors.textInverse : colors.brand} />
+              <AppIcon name="document-outline" size={IconGrammar.standard} color={isMe ? colors.textInverse : colors.brand} decorative />
               <View style={styles.documentMeta}>
                 <Text style={[styles.documentName, { color: bubbleText }]} numberOfLines={1}>
                   {documentName ?? 'Document'}
@@ -529,7 +530,7 @@ function MessageBubbleBase({
                   </Text>
                 ) : null}
               </View>
-              <AppIcon name="download" size={IconSize.sm} color={metaColor} />
+              <AppIcon name="download" size={IconSize.sm} color={metaColor} decorative />
             </Pressable>
           ) : null}
 
@@ -537,7 +538,7 @@ function MessageBubbleBase({
             <>
               {isDraft ? (
                 <View style={styles.draftBadge}>
-                  <AppIcon name="edit" size={IconSize.micro} color={colors.textMuted} />
+                  <AppIcon name="edit" size={IconSize.micro} color={colors.textMuted} decorative />
                   <Text style={[styles.draftLabel, { color: colors.textMuted }]}>Draft</Text>
                 </View>
               ) : null}
@@ -613,7 +614,7 @@ function MessageBubbleBase({
                 style={styles.savedMark}
                 accessibilityLabel={t('conversation.savedInChat')}
               >
-                <AppIcon name="bookmark" variant="filled" size={IconSize.micro} color={metaColor} />
+                <AppIcon name="bookmark" variant="filled" size={IconSize.micro} color={metaColor} decorative />
                 <Text style={[styles.timestamp, { color: metaColor }]}>
                   {t('conversation.savedInChat')}
                 </Text>
@@ -633,7 +634,7 @@ function MessageBubbleBase({
                   // that never happened.
                   <>
                     <AppIcon
-                      concept="shield"
+                      name="case"
                       size={IconSize.micro}
                       color={metaColor}
                       accessibilityLabel={t('conversation.heldForReview')}
@@ -646,9 +647,9 @@ function MessageBubbleBase({
                     </Text>
                   </>
                 ) : isUploading || readStatus === 'sending' ? (
-                  <AppIcon name="clock" size={IconSize.micro} color={metaColor} />
+                  <AppIcon name="clock" size={IconSize.micro} color={metaColor} decorative />
                 ) : hasFailed ? (
-                  <AppIcon name="alert" variant="filled" size={IconSize.micro} color={isMe ? colors.textInverse : colors.dangerText} />
+                  <AppIcon name="alert" variant="filled" size={IconSize.micro} color={isMe ? colors.textInverse : colors.dangerText} decorative />
                 ) : status === 'reconciling' ? (
                   // The HTTP send failed but the server may have created
                   // the message — a muted sync glyph is the honest state:
@@ -692,7 +693,7 @@ function MessageBubbleBase({
 
         {hasFailed && onRetry ? (
           <Pressable onPress={onRetry} style={styles.retryBadge} accessibilityRole="button" accessibilityLabel={t('conversation.retrySending')}>
-            <AppIcon name="refresh" variant="filled" size={IconSize.micro} color={colors.dangerText} />
+            <AppIcon name="refresh" variant="filled" size={IconSize.micro} color={colors.dangerText} decorative />
             <Text style={styles.retryText}>{t('conversation.tapToRetry')}</Text>
           </Pressable>
         ) : null}
@@ -708,7 +709,7 @@ function MessageBubbleBase({
             accessibilityRole="button"
             accessibilityLabel={t('agentPicker.retryDraft')}
           >
-            <AppIcon name="refresh" variant="filled" size={IconSize.micro} color={colors.dangerText} />
+            <AppIcon name="refresh" variant="filled" size={IconSize.micro} color={colors.dangerText} decorative />
             <Text style={styles.retryText}>{t('conversation.retryDraft')}</Text>
           </Pressable>
         ) : null}
@@ -724,7 +725,7 @@ function MessageBubbleBase({
             accessibilityRole="button"
             accessibilityLabel={t('agentPicker.sendDraft')}
           >
-            <AppIcon name="send" variant="filled" size={IconSize.micro} color={colors.brand} />
+            <AppIcon name="send" variant="filled" size={IconSize.micro} color={colors.brand} decorative />
             <Text style={[styles.draftConfirmText, { color: colors.brand }]}>{t('conversation.sendDraft')}</Text>
           </Pressable>
         ) : null}

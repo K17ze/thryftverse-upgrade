@@ -8,16 +8,18 @@
  * Tapping a segment switches frames; long-press opens frame options. The
  * add-frame control sits at the end of the row.
  */
-import { HitSlop, Space } from '../../../theme/designTokens';
 import React from 'react';
-import { View, Pressable, type ViewStyle } from 'react-native';
+import { Text, View,
+  type TextStyle,
+  type ViewStyle,
+} from 'react-native';
 import { AppIcon } from '../../../components/common/AppIcon';
 import type { ThemeColors } from '../../../theme/ThemeContext';
-import { PressScale } from '../../shared/CreatorAnimations';
 import { useAppTranslation } from '../../../i18n/useAppTranslation';
 import type { CreatorPage } from '../../core/projectStore/composition';
 import type { useHaptic } from '../../../hooks/useHaptic';
-import { IconSize } from '../../../theme/iconTokens';
+import { AnimatedPressable } from '../../../components/AnimatedPressable';
+import { TOP_BAR_HEIGHT } from '../../shared/safeZone';
 
 // ── Types ────────────────────────────────────────────────────────────
 
@@ -38,6 +40,7 @@ export interface PosterPageSegmentsStyles {
   pageSegmentFill: ViewStyle;
   pageSegmentAddTarget: ViewStyle;
   pageSegmentAdd: ViewStyle;
+  pageSegmentNotice: TextStyle;
 }
 
 export interface PosterPageSegmentsProps {
@@ -45,7 +48,7 @@ export interface PosterPageSegmentsProps {
   styles: PosterPageSegmentsStyles;
   /** Theme colors. */
   colors: ThemeColors;
-  /** Top safe-area inset (positions the row under the notch). */
+  /** Top safe-area inset (positions the row below the composer bar). */
   topInset: number;
   /** Document pages — one segment per frame. */
   pages: CreatorPage[];
@@ -59,6 +62,8 @@ export interface PosterPageSegmentsProps {
   pageCount: number;
   /** Adds a new frame (trailing "+" control; hidden at the 10-page cap). */
   handleAddFrame: () => void;
+  /** Keep frame controls unavailable while inline text has an uncommitted edit. */
+  navigationDisabled?: boolean;
 }
 
 export function PosterPageSegments({
@@ -72,13 +77,26 @@ export function PosterPageSegments({
   setPageMenuIndex,
   pageCount,
   handleAddFrame,
+  navigationDisabled = false,
 }: PosterPageSegmentsProps) {
   const { t } = useAppTranslation('creator');
+  const position = [styles.pageSegmentsContainer, { top: topInset + TOP_BAR_HEIGHT }];
+
+  if (navigationDisabled) {
+    return (
+      <View style={position} pointerEvents="none">
+        <Text accessibilityLiveRegion="polite" style={styles.pageSegmentNotice}>
+          {t('poster.timeline.finishEditingTextSwitchFrames')}
+        </Text>
+      </View>
+    );
+  }
+
   return (
-    <View style={[styles.pageSegmentsContainer, { top: topInset + 6 }]}>
+    <View style={position} pointerEvents="box-none">
       <View style={styles.pageSegmentsRow}>
         {pages.map((p, i) => (
-          <Pressable
+          <AnimatedPressable
             key={p.id}
             onPress={() => goToPage(i)}
             onLongPress={() => { haptic.medium(); setPageMenuIndex(i); }}
@@ -87,7 +105,7 @@ export function PosterPageSegments({
             accessibilityHint={t('composer.frameHint')}
             accessibilityRole="button"
             accessibilityState={{ selected: i === activePageIndex }}
-            hitSlop={{ top: HitSlop.around(IconSize.xs), bottom: HitSlop.around(IconSize.xs), left: Space.xs, right: Space.xs }}
+            hitSlop={0}
           >
             <View style={styles.pageSegmentTrack}>
               <View
@@ -102,20 +120,22 @@ export function PosterPageSegments({
                 ]}
               />
             </View>
-          </Pressable>
+          </AnimatedPressable>
         ))}
         {/* Add frame — sits at the end of the page dots row */}
         {pageCount < 10 && (
-          <PressScale
+          <AnimatedPressable
             onPress={handleAddFrame}
             style={styles.pageSegmentAddTarget}
             accessibilityLabel={t('composer.addFrame')}
             accessibilityHint={t('composer.addFrameHint')}
+            accessibilityRole="button"
+            hitSlop={0}
           >
             <View style={styles.pageSegmentAdd}>
               <AppIcon concept="add" size="sm" color="scrimTextSecondary" decorative />
             </View>
-          </PressScale>
+          </AnimatedPressable>
         )}
       </View>
     </View>

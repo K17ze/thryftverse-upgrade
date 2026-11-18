@@ -235,15 +235,17 @@ function MediaPage({
             label="Photo unavailable"
             style={subComponentStyles.image}
           >
-            <Pressable
-              style={({ pressed }) => [subComponentStyles.retryBtn, pressed && { opacity: 0.85, transform: [{ scale: PressScale.tap }] }]}
+            <AnimatedPressable
+              style={subComponentStyles.retryBtn}
+              scaleValue={PressScale.tap}
+              activeOpacity={0.85}
               onPress={() => { setFailed(false); setRetryKey((k) => k + 1); }}
               accessibilityLabel="Retry loading image"
               accessibilityRole="button"
             >
-              <AppIcon name="refresh-outline" size={IconSize.compact} color="textSecondary" />
+              <AppIcon name="refresh-outline" size={IconSize.compact} color="textSecondary" decorative />
               <Text style={subComponentStyles.retryText}>Retry</Text>
-            </Pressable>
+            </AnimatedPressable>
           </ImageEmptyGraphic>
         ) : (
           // Single image path — the focal point (when the media contract
@@ -549,29 +551,33 @@ function VideoPage({
 
           {/* Center play/pause button — only show when paused or on first load */}
           {!isPlaying && (
-            <Pressable
-              style={({ pressed }) => [videoControlStyles.centerPlayBtn, pressed && { opacity: 0.85, transform: [{ scale: PressScale.tap }] }]}
+            <AnimatedPressable
+              style={videoControlStyles.centerPlayBtn}
+              scaleValue={PressScale.tap}
+              activeOpacity={0.85}
               onPress={togglePlayPause}
               accessibilityLabel="Play video"
               accessibilityRole="button"
-            
+
               hitSlop={HitSlop.around(Control.iconCompact)}>
-              <AppIcon name="play" variant="filled" size={IconSize.hero} color="scrimTextPrimary" />
-            </Pressable>
+              <AppIcon name="play" variant="filled" size={IconSize.hero} color="scrimTextPrimary" decorative />
+            </AnimatedPressable>
           )}
 
           {/* Bottom control bar */}
           <View style={videoControlStyles.controlBar}>
             {/* Play/pause */}
-            <Pressable
-              style={({ pressed }) => [videoControlStyles.controlBtn, pressed && { opacity: 0.85, transform: [{ scale: PressScale.tap }] }]}
+            <AnimatedPressable
+              style={videoControlStyles.controlBtn}
+              scaleValue={PressScale.tap}
+              activeOpacity={0.85}
               onPress={togglePlayPause}
               accessibilityLabel={isPlaying ? 'Pause video' : 'Play video'}
               accessibilityRole="button"
               hitSlop={HitSlop.around(IconSize.md)}
             >
-              <AppIcon name={isPlaying ? 'pause' : 'play'} variant="filled" size={IconSize.md} color="scrimTextPrimary" />
-            </Pressable>
+              <AppIcon name={isPlaying ? 'pause' : 'play'} variant="filled" size={IconSize.md} color="scrimTextPrimary" decorative />
+            </AnimatedPressable>
 
             {/* Scrub bar — only when duration is meaningful (> 0) */}
             {hasDuration && (
@@ -608,26 +614,30 @@ function VideoPage({
             )}
 
             {/* Mute toggle */}
-            <Pressable
-              style={({ pressed }) => [videoControlStyles.controlBtn, pressed && { opacity: 0.85, transform: [{ scale: PressScale.tap }] }]}
+            <AnimatedPressable
+              style={videoControlStyles.controlBtn}
+              scaleValue={PressScale.tap}
+              activeOpacity={0.85}
               onPress={toggleMute}
               accessibilityLabel={isMuted ? 'Unmute video' : 'Mute video'}
               accessibilityRole="button"
               hitSlop={HitSlop.around(IconSize.md)}
             >
-              <AppIcon name={isMuted ? 'volume-mute' : 'volume-medium'} size={IconSize.md} color="scrimTextPrimary" />
-            </Pressable>
+              <AppIcon name={isMuted ? 'volume-mute' : 'volume-medium'} size={IconSize.md} color="scrimTextPrimary" decorative />
+            </AnimatedPressable>
 
             {/* Fullscreen */}
-            <Pressable
-              style={({ pressed }) => [videoControlStyles.controlBtn, pressed && { opacity: 0.85, transform: [{ scale: PressScale.tap }] }]}
+            <AnimatedPressable
+              style={videoControlStyles.controlBtn}
+              scaleValue={PressScale.tap}
+              activeOpacity={0.85}
               onPress={handleFullscreen}
               accessibilityLabel="Open video fullscreen"
               accessibilityRole="button"
               hitSlop={HitSlop.around(IconSize.md)}
             >
-              <AppIcon name="expand" size={IconSize.md} color="scrimTextPrimary" />
-            </Pressable>
+              <AppIcon name="expand" size={IconSize.md} color="scrimTextPrimary" decorative />
+            </AnimatedPressable>
           </View>
         </>
       )}
@@ -983,16 +993,22 @@ export function CommerceMediaStage({
           const isActive = index === activeIndex;
           const isVid = item.kind === 'video';
           return (
-            <Pressable
+            <AnimatedPressable
               onPress={() => {
                 scrollToIndex(index);
                 announceMedia(index);
               }}
+              scaleValue={PressScale.tap}
+              activeOpacity={0.85}
               accessibilityLabel={`View ${isVid ? 'video' : 'image'} ${index + 1}`}
               accessibilityRole="button"
               accessibilityState={{ selected: isActive }}
-              style={({ pressed }) => [styles.thumbnail, thumbnailPlacement === 'below' && styles.thumbnailBelow, isActive && styles.thumbnailActive, thumbnailPlacement === 'below' && isActive && { borderColor: colors.textPrimary }, pressed && styles.thumbnailPressed]}
-
+              style={[
+                styles.thumbnail,
+                thumbnailPlacement === 'below' && styles.thumbnailBelow,
+                isActive && styles.thumbnailActive,
+                thumbnailPlacement === 'below' && isActive && { borderColor: colors.textPrimary },
+              ]}
               hitSlop={HitSlop.around(Control.iconCompact)}>
               {/* A video page uses its poster frame as the thumb —
                   a real authored still beats a dark box, and it
@@ -1001,7 +1017,7 @@ export function CommerceMediaStage({
                   render. */}
               {isVid && !item.posterUri ? (
                 <View style={[styles.thumbnailImage, styles.thumbnailVideoFallback]}>
-                  <AppIcon name="play-circle" size={IconSize.md} color="textPrimary" />
+                  <AppIcon name="play-circle" size={IconSize.md} color="textPrimary" decorative />
                 </View>
               ) : (
                 <CachedImage
@@ -1018,10 +1034,10 @@ export function CommerceMediaStage({
               )}
               {isVid && (
                 <View style={styles.thumbnailVideoBadge}>
-                  <AppIcon name="play" variant="filled" size={IconSize.micro} color="scrimTextPrimary" />
+                  <AppIcon name="play" variant="filled" size={IconSize.micro} color="scrimTextPrimary" decorative />
                 </View>
               )}
-            </Pressable>
+            </AnimatedPressable>
           );
         }}
       />
@@ -1102,12 +1118,13 @@ export function CommerceMediaStage({
           keeps its visual size and grows its target to the 44dp floor instead of
           gaining hitSlop. */}
       {mediaItems.length > 1 && (
-        <Pressable
-          style={({ pressed }) => [
+        <AnimatedPressable
+          style={[
             styles.countBadge,
             { top: Math.max(topInset, Space.sm) + Control.hit },
-            pressed && styles.countBadgePressed,
           ]}
+          scaleValue={PressScale.tap}
+          activeOpacity={0.85}
           onPress={() => onOpenFullscreen(activeIndex)}
           accessibilityRole="button"
           accessibilityLabel={`See all ${mediaItems.length} photos`}
@@ -1116,7 +1133,7 @@ export function CommerceMediaStage({
           <Text style={styles.countBadgeText}>
             {activeIndex + 1}/{mediaItems.length}
           </Text>
-        </Pressable>
+        </AnimatedPressable>
       )}
 
       {overlayBottomContent ? (
@@ -1134,7 +1151,7 @@ export function CommerceMediaStage({
           style={[StyleSheet.absoluteFill, styles.bigHeartWrap, bigHeartStyle]}
           pointerEvents="none"
         >
-          <AppIcon name="heart" variant="filled" size={IconSize.display} color="scrimTextPrimary" glyphStyle={styles.bigHeartIcon} />
+          <AppIcon name="heart" variant="filled" size={IconSize.display} color="scrimTextPrimary" glyphStyle={styles.bigHeartIcon} decorative />
         </Reanimated.View>
       )}
 
@@ -1153,7 +1170,7 @@ export function CommerceMediaStage({
             activeOpacity={0.85}
             accessibilityLabel="Go back"
           >
-            <AppIcon name="chevron-back" size={IconSize.lg} color="scrimTextPrimary" glyphStyle={styles.controlIcon} />
+            <AppIcon name="chevron-back" size={IconSize.lg} color="scrimTextPrimary" glyphStyle={styles.controlIcon} decorative />
           </AnimatedPressable>
 
           <View style={styles.headerRight}>
@@ -1164,7 +1181,7 @@ export function CommerceMediaStage({
               activeOpacity={0.85}
               accessibilityLabel="Share"
             >
-              <AppIcon name="share-outline" size={IconSize.lg} color="scrimTextPrimary" glyphStyle={styles.controlIcon} />
+              <AppIcon name="share-outline" size={IconSize.lg} color="scrimTextPrimary" glyphStyle={styles.controlIcon} decorative />
             </AnimatedPressable>
 
             {showSaveControl && onSave && (
@@ -1180,6 +1197,7 @@ export function CommerceMediaStage({
                   : undefined}
               >
                 <AppIcon
+                  decorative
                   name="bookmark"
                   focused={isSaved}
                   size={IconSize.lg}
@@ -1220,8 +1238,10 @@ export function CommerceMediaStage({
       )}
 
       {showPageIndicator && mediaItems.length > 1 && (
-        <Pressable
-          style={({ pressed }) => [styles.indexBadge, pressed && styles.indexBadgePressed]}
+        <AnimatedPressable
+          style={styles.indexBadge}
+          scaleValue={PressScale.tap}
+          activeOpacity={0.85}
           onPress={() => onOpenFullscreen(activeIndex)}
           accessibilityRole="button"
           accessibilityLabel={`${mediaItems[activeIndex]?.kind === 'video' ? 'Video' : 'Image'} ${activeIndex + 1} of ${mediaItems.length}. Open fullscreen.`}
@@ -1246,12 +1266,12 @@ export function CommerceMediaStage({
               {activeIndex + 1} / {mediaItems.length}
             </Text>
           )}
-        </Pressable>
+        </AnimatedPressable>
       )}
 
       {mediaItems.length > 0 && mediaItems[activeIndex]?.kind === 'video' && (
         <View style={styles.videoBadge}>
-          <AppIcon name="play-circle" size={IconSize.sm} color="scrimTextPrimary" />
+          <AppIcon name="play-circle" size={IconSize.sm} color="scrimTextPrimary" decorative />
           <Text style={styles.videoBadgeText}>Video</Text>
         </View>
       )}
@@ -1261,7 +1281,7 @@ export function CommerceMediaStage({
           visual cue that pinch-to-zoom is available. */}
       {!reducedMotion && mediaItems.length > 0 && (
         <Reanimated.View style={[styles.zoomHint, zoomHintStyle]} pointerEvents="none">
-          <AppIcon name="add-circle-outline" size={IconSize.compact} color="scrimTextPrimary" glyphStyle={styles.zoomHintIcon} />
+          <AppIcon name="add-circle-outline" size={IconSize.compact} color="scrimTextPrimary" glyphStyle={styles.zoomHintIcon} decorative />
           <Text style={styles.zoomHintText}>Pinch to zoom</Text>
         </Reanimated.View>
       )}

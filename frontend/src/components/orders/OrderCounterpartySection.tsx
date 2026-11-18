@@ -6,6 +6,7 @@ import { TypographyV2 } from '../../theme/typography.v2';
 import { CachedImage } from '../CachedImage';
 import { haptics } from '../../utils/haptics';
 import { openProfile } from '../../navigation/openProfile';
+import { useAppTranslation } from '../../i18n/useAppTranslation';
 
 export interface CounterpartyInfo {
   role: 'Seller' | 'Buyer';
@@ -29,6 +30,14 @@ export function OrderCounterpartySection({
   onMessage,
   navigation }: Props) {
   const { colors } = useAppTheme();
+  const { t } = useAppTranslation('orders');
+  // The role labels are receipt copy and live in the commerce namespace
+  // (en.json order.receipt.roleSeller / roleBuyer — the same keys
+  // OrderReceiptScreen reads). Reading them through the typed `orders` seam with a
+  // `commerce:` prefix does not resolve, so this reads them from their owner.
+  const { t: tReceipt } = useAppTranslation('commerce');
+  const roleLabel = tReceipt(counterparty.role === 'Seller' ? 'order.receipt.roleSeller' : 'order.receipt.roleBuyer');
+  const roleNoun = roleLabel.toLowerCase();
 
   const themed = useMemo(() => ({
     sectionLabel: { color: colors.textMuted },
@@ -38,13 +47,13 @@ export function OrderCounterpartySection({
 
   return (
     <View style={styles.counterpartySection}>
-      <Text style={[styles.sectionLabel, themed.sectionLabel]}>{counterparty.role}</Text>
+      <Text style={[styles.sectionLabel, themed.sectionLabel]}>{roleLabel}</Text>
       <View style={styles.counterpartyRow}>
         <Pressable
           style={styles.counterpartyIdentity}
           onPress={() => { haptics.tap(); openProfile(navigation, counterparty.id, currentUserId); }}
           accessibilityRole="button"
-          accessibilityLabel={`View ${counterparty.role} profile: ${counterparty.username}`}
+          accessibilityLabel={t('detail.viewProfileA11y', { role: roleLabel, username: counterparty.username })}
         >
           <CachedImage
             uri={counterparty.avatar ?? ''}
@@ -60,17 +69,17 @@ export function OrderCounterpartySection({
             style={({ pressed }) => [styles.counterpartyBtn, themed.counterpartyBtn, pressed && styles.counterpartyBtnPressed]}
             onPress={() => onMessage(counterparty, listingId)}
             accessibilityRole="button"
-            accessibilityLabel={`Message ${counterparty.role.toLowerCase()}`}
+            accessibilityLabel={t('detail.actionMessageRole', { role: roleNoun })}
           >
-            <Text style={[styles.counterpartyBtnText, themed.counterpartyBtnText]}>Message</Text>
+            <Text style={[styles.counterpartyBtnText, themed.counterpartyBtnText]}>{t('common:buttons.message')}</Text>
           </Pressable>
           <Pressable
             style={({ pressed }) => [styles.counterpartyBtn, themed.counterpartyBtn, pressed && styles.counterpartyBtnPressed]}
             onPress={() => { haptics.tap(); openProfile(navigation, counterparty.id, currentUserId); }}
             accessibilityRole="button"
-            accessibilityLabel={`View ${counterparty.role.toLowerCase()} profile`}
+            accessibilityLabel={t('detail.viewRoleProfileA11y', { role: roleNoun })}
           >
-            <Text style={[styles.counterpartyBtnText, themed.counterpartyBtnText]}>View profile</Text>
+            <Text style={[styles.counterpartyBtnText, themed.counterpartyBtnText]}>{t('detail.viewProfile')}</Text>
           </Pressable>
         </View>
       </View>

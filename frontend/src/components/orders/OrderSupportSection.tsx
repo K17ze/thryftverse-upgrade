@@ -5,6 +5,7 @@ import { useAppTheme } from '../../theme/ThemeContext';
 import { Space, Control } from '../../theme/designTokens';
 import { TypographyV2 } from '../../theme/typography.v2';
 import { haptics } from '../../utils/haptics';
+import { useAppTranslation } from '../../i18n/useAppTranslation';
 
 interface OpenTicket {
   id: string;
@@ -22,6 +23,7 @@ export function OrderSupportSection({
   onPressOpenTicket,
   onPressGetSupport }: Props) {
   const { colors } = useAppTheme();
+  const { t } = useAppTranslation('orders');
 
   const themed = useMemo(() => ({
     supportLabel: { color: colors.textPrimary },
@@ -34,11 +36,11 @@ export function OrderSupportSection({
           style={({ pressed }) => [styles.supportRow, pressed && styles.supportRowPressed]}
           onPress={() => { haptics.tap(); onPressOpenTicket(openTicket.id); }}
           accessibilityRole="button"
-          accessibilityLabel={`Open support request: ${openTicket.topicLabel}`}
+          accessibilityLabel={t('detail.supportOpenA11y', { label: openTicket.topicLabel })}
         >
           <AppIcon name="help" size="standard" color="brand" decorative />
           <View style={styles.supportInfo}>
-            <Text style={[styles.supportLabel, themed.supportLabel]}>Support request open</Text>
+            <Text style={[styles.supportLabel, themed.supportLabel]}>{t('detail.supportRequestOpen')}</Text>
             <Text style={[styles.supportSub, themed.supportSub]}>{openTicket.topicLabel}</Text>
           </View>
           <AppIcon concept="chevron-right" size="sm" color="textMuted" decorative />
@@ -53,11 +55,11 @@ export function OrderSupportSection({
         style={({ pressed }) => [styles.supportRow, pressed && styles.supportRowPressed]}
         onPress={() => { haptics.tap(); onPressGetSupport(); }}
         accessibilityRole="button"
-        accessibilityLabel="Get support for this order"
+        accessibilityLabel={t('detail.supportGetA11y')}
       >
         <AppIcon name="help" size="standard" color="brand" decorative />
         <View style={styles.supportInfo}>
-          <Text style={[styles.supportLabel, themed.supportLabel]}>Get support</Text>
+          <Text style={[styles.supportLabel, themed.supportLabel]}>{t('detail.supportGetSupport')}</Text>
         </View>
         <AppIcon concept="chevron-right" size="sm" color="textMuted" decorative />
       </Pressable>

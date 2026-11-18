@@ -1,5 +1,5 @@
 import React, { useCallback } from 'react';
-import { View, StyleSheet, Pressable, LayoutChangeEvent } from 'react-native';
+import { View, StyleSheet, LayoutChangeEvent } from 'react-native';
 import { AppIcon } from '../../../components/common/AppIcon';
 import { useSharedValue, type SharedValue } from 'react-native-reanimated';
 import { Space, Control } from '../../../theme/designTokens';
@@ -11,7 +11,9 @@ import { ScrimChrome } from '../../shared/scrimChrome';
 import { ClipThumb, type ClipThumbProps } from './ClipThumb';
 import { Playhead } from './Playhead';
 import { getPresetById } from '../transitions/TransitionPresets';
-import type { PosterClip } from './TimelineTypes';
+import { computeTrimSnapTargetsPx, type TrimSnapTargets } from './trimSnap';
+import type { PosterBeatMarkers, PosterClip } from './TimelineTypes';
+import { AnimatedPressable } from '../../../components/AnimatedPressable';
 
 // ───────────────────────────────────────────────────────────────────────────
 // TimelineTrack — the primary clip track.
@@ -69,6 +71,13 @@ export interface TimelineTrackProps {
    * playhead tracks it 1:1 on the UI thread.
    */
   scrubMsSV?: SharedValue<number>;
+  /**
+   * Analyzed beat markers for one media source (GAP-EDT-07). Clips whose
+   * `sourceUri` matches get beat detents added to their live trim snap
+   * targets; every other clip is untouched. Absent or empty = no beat
+   * targets — the snap set is exactly the playhead/neighbour/edge family.
+   */
+  beatMarkers?: PosterBeatMarkers | null;
 }
 
 export const TimelineTrack = React.memo(function TimelineTrack({
@@ -85,6 +94,7 @@ export const TimelineTrack = React.memo(function TimelineTrack({
   onReorderClip,
   edgeScroll,
   scrubMsSV,
+  beatMarkers,
 }: TimelineTrackProps) {
   const { colors } = useAppTheme();
   const { t } = useAppTranslation('creator');
@@ -99,6 +109,33 @@ export const TimelineTrack = React.memo(function TimelineTrack({
   }, [widthSV]);
 
   const pxPerMs = trackWidth > 0 && totalDurationMs > 0 ? trackWidth / totalDurationMs : 0;
+
+  // ── Live trim snap targets ──────────────────────────────────────────
+  // Per clip, the px-space positions where a trim drag should catch:
+  // the playhead, same-source neighbour boundaries, and source edges —
+  // the same targets handleTrim snaps to on release, computed up front
+  // so the drag can pull magnetically with a detent haptic (ClipThumb).
+  // Recomputed when the playhead moves so the catch stays live during
+  // playback; shared values inside ClipThumb keep the gesture stable.
+  const snapTargetsByClipId = React.useMemo(() => {
+    const map = new Map<string, TrimSnapTargets>();
+    if (pxPerMs <= 0) return map;
+    const hasBeats = Boolean(beatMarkers && beatMarkers.markersMs.length > 0);
+    clips.forEach((clip, i) => {
+      // Same-source rule: a clip may only feel the beat grid of the audio
+      // its own source carries — the identical boundary the neighbour
+      // snap already enforces in trimSnap.
+      const clipBeatsMs =
+        hasBeats && beatMarkers && beatMarkers.sourceUri === clip.sourceUri
+          ? beatMarkers.markersMs
+          : undefined;
+      map.set(
+        clip.id,
+        computeTrimSnapTargetsPx(clip, clips, i, playheadMs, pxPerMs, clipBeatsMs),
+      );
+    });
+    return map;
+  }, [clips, playheadMs, pxPerMs, beatMarkers]);
 
   // Drawn footprint per clip: its full duration minus the leading
   // boundary window the blend consumes (xfade overlap). Segment i then
@@ -171,6 +208,7 @@ export const TimelineTrack = React.memo(function TimelineTrack({
               clipIndex={i}
               onDragReorder={onReorderClip}
               edgeScroll={edgeScroll}
+              trimSnapTargets={snapTargetsByClipId.get(clip.id)}
             />
           );
         })}
@@ -187,8 +225,10 @@ export const TimelineTrack = React.memo(function TimelineTrack({
           {boundaryCenters.map((cx, i) => {
             const presetId = transitionIds[i] ?? null;
             const hasTransition = !!presetId;
+            const preset = presetId ? getPresetById(presetId) : undefined;
+            const presetName = preset ? t(preset.nameKey) : presetId;
             return (
-              <Pressable
+              <AnimatedPressable
                 key={`transition-${i}`}
                 onPress={() => handleTransitionPress(i)}
                 hitSlop={{
@@ -199,7 +239,7 @@ export const TimelineTrack = React.memo(function TimelineTrack({
                 }}
                 accessibilityLabel={
                   hasTransition
-                    ? t('composer.transitionSet', { preset: getPresetById(presetId!)?.name ?? presetId })
+                    ? t('composer.transitionSet', { preset: presetName ?? presetId! })
                     : t('composer.addTransition')
                 }
                 accessibilityHint={t('composer.transitionHint')}
@@ -221,7 +261,7 @@ export const TimelineTrack = React.memo(function TimelineTrack({
                   color={hasTransition ? 'textInverse' : 'scrimTextSecondary'}
                   decorative
                 />
-              </Pressable>
+              </AnimatedPressable>
             );
           })}
         </View>

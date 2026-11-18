@@ -18,7 +18,7 @@ import {
   ALL_TEMPLATES,
   getTemplateById,
   getTemplatesByType,
-} from '../creator/studio/templates';
+} from '../creator/core/templates';
 
 // ── Helpers ────────────────────────────────────────────────────────
 

@@ -316,7 +316,7 @@ export default function HelpSupportScreen({ navigation }: Props) {
             onChangeText={setQuery}
             placeholder={t('help.searchPlaceholder')}
             accessibilityLabel={t('help.searchA11y')}
-            prefix={<AppIcon name="search-outline" size="sm" color="textMuted" />}
+            prefix={<AppIcon name="search-outline" size="sm" color="textMuted" decorative />}
             suffix={
               query ? (
                 <AnimatedPressable
@@ -325,7 +325,7 @@ export default function HelpSupportScreen({ navigation }: Props) {
                   accessibilityLabel={t('help.clearSearch')}
                   accessibilityRole="button"
                 >
-                  <AppIcon name="close-circle" size="sm" color="textMuted" />
+                  <AppIcon name="close-circle" size="sm" color="textMuted" decorative />
                 </AnimatedPressable>
               ) : undefined
             }
@@ -343,7 +343,7 @@ export default function HelpSupportScreen({ navigation }: Props) {
               </View>
             ) : searchError ? (
               <View style={styles.searchErrorWrap}>
-                <AppIcon name="alert-circle-outline" size="lg" color="dangerText" />
+                <AppIcon name="alert-circle-outline" size="lg" color="dangerText" decorative />
                 <Text style={styles.searchErrorText}>{searchError}</Text>
                 <Text style={styles.searchErrorHint}>{t('help.searchErrorHint')}</Text>
               </View>
@@ -370,6 +370,7 @@ export default function HelpSupportScreen({ navigation }: Props) {
                           {result.title}
                         </Text>
                         <AppIcon
+                          decorative
                           name={isExpanded ? 'chevron-up' : 'chevron-down'}
                           size="xs"
                           color="textMuted"
@@ -490,7 +491,7 @@ export default function HelpSupportScreen({ navigation }: Props) {
                   <ActivityIndicator size="small" color={colors.brand} />
                 ) : (
                   <>
-                    <AppIcon name="chatbubbles-outline" size="md" color="brand" />
+                    <AppIcon name="chatbubbles-outline" size="md" color="brand" decorative />
                     <Text style={styles.contactButtonText}>{t('help.contactSupport')}</Text>
                   </>
                 )}

@@ -112,6 +112,19 @@ declare module 'i18next' {
       // Post-purchase review composer — rating scale, photo attach,
       // publish states and toasts.
       reviews: (typeof flattenedResources)['reviews'];
+      // Command palette chrome + per-command labels/subtitles.
+      commandPalette: (typeof flattenedResources)['commandPalette'];
+      // Seller promotions surface — Boost shop rollup, enable sheet,
+      // enrolment spend lines and confirmation copy. Billing figures
+      // interpolate formatted currency; counts carry i18next plurals.
+      promotions: (typeof flattenedResources)['promotions'];
+      // Seller analytics surface — listing-detail engagement stats,
+      // market-spectrum comparables, quick-reprice actions and the
+      // price-adjustment ledger.
+      analytics: (typeof flattenedResources)['analytics'];
+      // Referral/invite surface — code + link sharing, rewards summary,
+      // history rows, loyalty tiers and the how-it-works explainer.
+      referrals: (typeof flattenedResources)['referrals'];
     };
   }
 }

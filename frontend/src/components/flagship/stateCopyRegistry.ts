@@ -22,11 +22,12 @@
  *      message and interpolates working context (query, permission, …).
  *      `FlagshipState` uses this when a `context` prop is supplied.
  *
- * The wording of the generic variants lives in the maintained catalogues under
- * `stateCopy.variants.*` / `stateCopy.actions.*`, so every language the app
- * ships renders its own state copy. The variant→key table and the icon
- * concepts live in `theme/stateCopy.ts`; this module keeps the contextual
- * English blocks below until the next wave moves them into the catalogue.
+ * The wording lives in the maintained catalogues: generic variants under
+ * `stateCopy.variants.*` / `stateCopy.actions.*` (key table and icon
+ * concepts in `theme/stateCopy.ts`) and the contextual domain / screen /
+ * error-adjacent blocks under `stateCopy.contextual.*`. This module keeps
+ * only the structure — which fields each variant names, the icon concepts,
+ * and the resolution order — and resolves the words at call time.
  */
 import { namespaceT } from '../../i18n/i18n';
 import {
@@ -75,8 +76,6 @@ export type Domain =
   | 'inbox' | 'chat' | 'discovery' | 'pdp' | 'checkout'
   | 'settings' | 'sellerHub' | 'analytics' | 'inventory'
   | 'orders' | 'wallet' | 'profile' | 'search' | 'generic';
-
-type CopyMap = Record<StateVariant, StateCopy>;
 
 // ---------------------------------------------------------------------------
 // Screen keys — the surfaces that own a contextual empty-state voice.
@@ -156,431 +155,154 @@ export function genericStateCopy(variant: StateVariant): StateCopy {
 }
 
 // ---------------------------------------------------------------------------
+// Contextual copy — structure and icon concepts live here; the words live in
+// the `stateCopy.contextual.*` catalogue entries so every shipped language can
+// answer them. Field presence is part of the contract: a variant that names a
+// subset of fields gets exactly that subset (no generic field fallback).
+// ---------------------------------------------------------------------------
+
+interface ContextualCopySpec {
+  headlineKey?: string;
+  bodyKey?: string;
+  actionLabelKey?: string;
+  actionIcon?: IconConcept;
+  secondaryActionKey?: string;
+  secondaryActionIcon?: IconConcept;
+}
+
+// ---------------------------------------------------------------------------
 // Domain copy — legacy domain-keyed entries, refined for tone and next-step.
 // Used by `getStateCopy` and as the fallback when no screen context is given.
+// Words live in `stateCopy.contextual.domains.*`.
 // ---------------------------------------------------------------------------
-const DOMAIN_COPY: Record<Domain, Partial<CopyMap>> = {
+const DOMAIN_COPY: Record<Domain, Partial<Record<StateVariant, ContextualCopySpec>>> = {
   inbox: {
-    empty: {
-      headline: 'No conversations',
-      body: 'Start chatting with a seller from any listing.',
-      actionLabel: 'Browse listings',
-      actionIcon: 'chat',
-    },
-    error: {
-      headline: 'Could not load messages',
-      body: 'Check your connection and try again.',
-      actionLabel: 'Retry',
-      actionIcon: 'wifi',
-    },
-    offline: {
-      headline: 'Inbox is offline',
-      body: 'Your messages will sync when you reconnect.',
-      actionLabel: 'Retry',
-      actionIcon: 'wifi',
-    },
+    empty: { headlineKey: 'contextual.domains.inbox.empty.headline', bodyKey: 'contextual.domains.inbox.empty.body', actionLabelKey: 'contextual.domains.inbox.empty.actionLabel', actionIcon: 'chat' },
+    error: { headlineKey: 'contextual.domains.inbox.error.headline', bodyKey: 'contextual.domains.inbox.error.body', actionLabelKey: 'contextual.domains.inbox.error.actionLabel', actionIcon: 'wifi' },
+    offline: { headlineKey: 'contextual.domains.inbox.offline.headline', bodyKey: 'contextual.domains.inbox.offline.body', actionLabelKey: 'contextual.domains.inbox.offline.actionLabel', actionIcon: 'wifi' },
   },
   chat: {
-    empty: {
-      headline: 'Start the conversation',
-      body: 'Send a message about this item.',
-      actionLabel: 'Send a message',
-      actionIcon: 'chat',
-    },
-    error: {
-      headline: 'Message did not send',
-      body: 'Check your connection and try again.',
-      actionLabel: 'Retry',
-      actionIcon: 'wifi',
-    },
-    offline: {
-      headline: 'You are offline',
-      body: 'Your message will send when you reconnect.',
-    },
+    empty: { headlineKey: 'contextual.domains.chat.empty.headline', bodyKey: 'contextual.domains.chat.empty.body', actionLabelKey: 'contextual.domains.chat.empty.actionLabel', actionIcon: 'chat' },
+    error: { headlineKey: 'contextual.domains.chat.error.headline', bodyKey: 'contextual.domains.chat.error.body', actionLabelKey: 'contextual.domains.chat.error.actionLabel', actionIcon: 'wifi' },
+    offline: { headlineKey: 'contextual.domains.chat.offline.headline', bodyKey: 'contextual.domains.chat.offline.body' },
   },
   discovery: {
-    empty: {
-      headline: 'No listings nearby',
-      body: 'Try expanding your search radius or browse categories.',
-      actionLabel: 'Browse categories',
-      actionIcon: 'search',
-      secondaryAction: 'Expand search radius',
-      secondaryActionIcon: 'search',
-    },
-    error: {
-      headline: 'Could not load items',
-      body: 'Pull down to refresh, or check your connection.',
-      actionLabel: 'Retry',
-      actionIcon: 'wifi',
-    },
-    loading: { headline: 'Finding items', body: 'Searching the marketplace.' },
+    empty: { headlineKey: 'contextual.domains.discovery.empty.headline', bodyKey: 'contextual.domains.discovery.empty.body', actionLabelKey: 'contextual.domains.discovery.empty.actionLabel', secondaryActionKey: 'contextual.domains.discovery.empty.secondaryAction', actionIcon: 'search', secondaryActionIcon: 'search' },
+    error: { headlineKey: 'contextual.domains.discovery.error.headline', bodyKey: 'contextual.domains.discovery.error.body', actionLabelKey: 'contextual.domains.discovery.error.actionLabel', actionIcon: 'wifi' },
+    loading: {  },
   },
   pdp: {
-    error: {
-      headline: 'Could not load this item',
-      body: 'It may have been removed or is temporarily unavailable.',
-      actionLabel: 'Retry',
-      actionIcon: 'refresh',
-    },
-    unavailable: {
-      headline: 'Item no longer available',
-      body: 'This listing has been removed by the seller or violates our policies.',
-      actionLabel: 'Browse similar',
-      actionIcon: 'search',
-    },
+    error: { headlineKey: 'contextual.domains.pdp.error.headline', bodyKey: 'contextual.domains.pdp.error.body', actionLabelKey: 'contextual.domains.pdp.error.actionLabel', actionIcon: 'refresh' },
+    unavailable: { headlineKey: 'contextual.domains.pdp.unavailable.headline', bodyKey: 'contextual.domains.pdp.unavailable.body', actionLabelKey: 'contextual.domains.pdp.unavailable.actionLabel', actionIcon: 'search' },
   },
   checkout: {
-    empty: {
-      headline: 'Your bag is empty',
-      body: 'Browse listings to add items.',
-      actionLabel: 'Browse listings',
-      actionIcon: 'bag',
-    },
-    error: {
-      headline: 'Could not start checkout',
-      body: 'Try again, or contact support if the problem continues.',
-      actionLabel: 'Retry',
-      actionIcon: 'refresh',
-    },
-    offline: {
-      headline: 'Cannot checkout offline',
-      body: 'Connect to the internet to complete your purchase.',
-      actionLabel: 'Retry',
-      actionIcon: 'wifi',
-    },
+    empty: { headlineKey: 'contextual.domains.checkout.empty.headline', bodyKey: 'contextual.domains.checkout.empty.body', actionLabelKey: 'contextual.domains.checkout.empty.actionLabel', actionIcon: 'bag' },
+    error: { headlineKey: 'contextual.domains.checkout.error.headline', bodyKey: 'contextual.domains.checkout.error.body', actionLabelKey: 'contextual.domains.checkout.error.actionLabel', actionIcon: 'refresh' },
+    offline: { headlineKey: 'contextual.domains.checkout.offline.headline', bodyKey: 'contextual.domains.checkout.offline.body', actionLabelKey: 'contextual.domains.checkout.offline.actionLabel', actionIcon: 'wifi' },
   },
   settings: {
-    empty: {
-      headline: 'No notification preferences set',
-      body: 'Configure how we contact you.',
-      actionLabel: 'Set preferences',
-      actionIcon: 'bell',
-    },
-    error: {
-      headline: 'Could not load settings',
-      body: 'Try again in a moment.',
-      actionLabel: 'Retry',
-      actionIcon: 'refresh',
-    },
+    empty: { headlineKey: 'contextual.domains.settings.empty.headline', bodyKey: 'contextual.domains.settings.empty.body', actionLabelKey: 'contextual.domains.settings.empty.actionLabel', actionIcon: 'bell' },
+    error: { headlineKey: 'contextual.domains.settings.error.headline', bodyKey: 'contextual.domains.settings.error.body', actionLabelKey: 'contextual.domains.settings.error.actionLabel', actionIcon: 'refresh' },
   },
   sellerHub: {
-    empty: {
-      headline: 'No listings yet',
-      body: 'List your first item to see analytics here.',
-      actionLabel: 'List an item',
-      actionIcon: 'store',
-    },
-    error: {
-      headline: 'Could not load your dashboard',
-      body: 'Try again to see your tasks and metrics.',
-      actionLabel: 'Retry',
-      actionIcon: 'refresh',
-    },
+    empty: { headlineKey: 'contextual.domains.sellerHub.empty.headline', bodyKey: 'contextual.domains.sellerHub.empty.body', actionLabelKey: 'contextual.domains.sellerHub.empty.actionLabel', actionIcon: 'store' },
+    error: { headlineKey: 'contextual.domains.sellerHub.error.headline', bodyKey: 'contextual.domains.sellerHub.error.body', actionLabelKey: 'contextual.domains.sellerHub.error.actionLabel', actionIcon: 'refresh' },
   },
   analytics: {
-    empty: {
-      headline: 'No data yet',
-      body: 'Your analytics will appear here once you have sales activity.',
-      actionLabel: 'List an item',
-      actionIcon: 'chart',
-    },
-    error: {
-      headline: 'Could not load analytics',
-      body: 'Try again to see your performance.',
-      actionLabel: 'Retry',
-      actionIcon: 'refresh',
-    },
-    partial: {
-      headline: 'Some metrics are unavailable',
-      body: 'Showing what we can load. Try again for the full picture.',
-      actionLabel: 'Retry',
-      actionIcon: 'refresh',
-    },
+    empty: { headlineKey: 'contextual.domains.analytics.empty.headline', bodyKey: 'contextual.domains.analytics.empty.body', actionLabelKey: 'contextual.domains.analytics.empty.actionLabel', actionIcon: 'chart' },
+    error: { headlineKey: 'contextual.domains.analytics.error.headline', bodyKey: 'contextual.domains.analytics.error.body', actionLabelKey: 'contextual.domains.analytics.error.actionLabel', actionIcon: 'refresh' },
+    partial: { headlineKey: 'contextual.domains.analytics.partial.headline', bodyKey: 'contextual.domains.analytics.partial.body', actionLabelKey: 'contextual.domains.analytics.partial.actionLabel', actionIcon: 'refresh' },
   },
   inventory: {
-    empty: {
-      headline: 'No listings in your store',
-      body: 'Tap the camera button to add your first item.',
-      actionLabel: 'Add a listing',
-      actionIcon: 'camera',
-    },
-    error: {
-      headline: 'Could not load your listings',
-      body: 'Try again to see your inventory.',
-      actionLabel: 'Retry',
-      actionIcon: 'refresh',
-    },
+    empty: { headlineKey: 'contextual.domains.inventory.empty.headline', bodyKey: 'contextual.domains.inventory.empty.body', actionLabelKey: 'contextual.domains.inventory.empty.actionLabel', actionIcon: 'camera' },
+    error: { headlineKey: 'contextual.domains.inventory.error.headline', bodyKey: 'contextual.domains.inventory.error.body', actionLabelKey: 'contextual.domains.inventory.error.actionLabel', actionIcon: 'refresh' },
   },
   orders: {
-    empty: {
-      headline: 'No orders yet',
-      body: 'When you buy or sell, orders appear here with tracking.',
-      actionLabel: 'Browse listings',
-      actionIcon: 'bag',
-    },
-    error: {
-      headline: 'Could not load orders',
-      body: 'Try again to see your order history.',
-      actionLabel: 'Retry',
-      actionIcon: 'refresh',
-    },
+    empty: { headlineKey: 'contextual.domains.orders.empty.headline', bodyKey: 'contextual.domains.orders.empty.body', actionLabelKey: 'contextual.domains.orders.empty.actionLabel', actionIcon: 'bag' },
+    error: { headlineKey: 'contextual.domains.orders.error.headline', bodyKey: 'contextual.domains.orders.error.body', actionLabelKey: 'contextual.domains.orders.error.actionLabel', actionIcon: 'refresh' },
   },
   wallet: {
-    empty: {
-      headline: 'No transactions yet',
-      body: 'Your earnings and payouts will appear here.',
-      actionLabel: 'List an item',
-      actionIcon: 'store',
-    },
-    error: {
-      headline: 'Could not load wallet',
-      body: 'Try again to see your balance and history.',
-      actionLabel: 'Retry',
-      actionIcon: 'refresh',
-    },
+    empty: { headlineKey: 'contextual.domains.wallet.empty.headline', bodyKey: 'contextual.domains.wallet.empty.body', actionLabelKey: 'contextual.domains.wallet.empty.actionLabel', actionIcon: 'store' },
+    error: { headlineKey: 'contextual.domains.wallet.error.headline', bodyKey: 'contextual.domains.wallet.error.body', actionLabelKey: 'contextual.domains.wallet.error.actionLabel', actionIcon: 'refresh' },
   },
   profile: {
-    empty: {
-      headline: 'No listings yet',
-      body: 'This user has not listed any items.',
-      actionLabel: 'Browse listings',
-      actionIcon: 'search',
-    },
-    error: {
-      headline: 'Could not load profile',
-      body: 'Try again in a moment.',
-      actionLabel: 'Retry',
-      actionIcon: 'refresh',
-    },
+    empty: { headlineKey: 'contextual.domains.profile.empty.headline', bodyKey: 'contextual.domains.profile.empty.body', actionLabelKey: 'contextual.domains.profile.empty.actionLabel', actionIcon: 'search' },
+    error: { headlineKey: 'contextual.domains.profile.error.headline', bodyKey: 'contextual.domains.profile.error.body', actionLabelKey: 'contextual.domains.profile.error.actionLabel', actionIcon: 'refresh' },
   },
   search: {
-    empty: {
-      headline: 'No results',
-      body: 'Try different keywords or browse categories.',
-      actionLabel: 'Browse categories',
-      actionIcon: 'search',
-    },
-    error: {
-      headline: 'Search failed',
-      body: 'Try again, or browse categories instead.',
-      actionLabel: 'Retry',
-      actionIcon: 'refresh',
-    },
+    empty: { headlineKey: 'contextual.domains.search.empty.headline', bodyKey: 'contextual.domains.search.empty.body', actionLabelKey: 'contextual.domains.search.empty.actionLabel', actionIcon: 'search' },
+    error: { headlineKey: 'contextual.domains.search.error.headline', bodyKey: 'contextual.domains.search.error.body', actionLabelKey: 'contextual.domains.search.error.actionLabel', actionIcon: 'refresh' },
   },
-  generic: {},
+  generic: {
+  },
 };
 
 // ---------------------------------------------------------------------------
 // Screen-specific empty states — first-use vs cleared.
 // These are the contextual, anti-generic messages. Each preserves the
-// working context and offers one clear next step.
+// working context and offers one clear next step. Words live in
+// `stateCopy.contextual.screens.*`.
 // ---------------------------------------------------------------------------
-type ScreenEmptyCopy = {
-  firstUse: StateCopy;
-  cleared: StateCopy;
-};
-
-const SCREEN_EMPTY_COPY: Record<ScreenKey, ScreenEmptyCopy> = {
+const SCREEN_EMPTY_COPY: Record<ScreenKey, { firstUse: ContextualCopySpec; cleared: ContextualCopySpec }> = {
   homeFeed: {
-    firstUse: {
-      headline: 'No listings nearby',
-      body: 'Try expanding your search radius or browse categories.',
-      actionLabel: 'Browse categories',
-      actionIcon: 'search',
-      secondaryAction: 'Expand search radius',
-      secondaryActionIcon: 'search',
-    },
-    cleared: {
-      headline: 'No listings in this area',
-      body: 'Adjust your filters or expand the search radius to see more.',
-      actionLabel: 'Clear filters',
-      actionIcon: 'search',
-    },
+    firstUse: { headlineKey: 'contextual.screens.homeFeed.firstUse.headline', bodyKey: 'contextual.screens.homeFeed.firstUse.body', actionLabelKey: 'contextual.screens.homeFeed.firstUse.actionLabel', secondaryActionKey: 'contextual.screens.homeFeed.firstUse.secondaryAction', actionIcon: 'search', secondaryActionIcon: 'search' },
+    cleared: { headlineKey: 'contextual.screens.homeFeed.cleared.headline', bodyKey: 'contextual.screens.homeFeed.cleared.body', actionLabelKey: 'contextual.screens.homeFeed.cleared.actionLabel', actionIcon: 'search' },
   },
   searchResults: {
-    firstUse: {
-      headline: 'No results yet',
-      body: 'Search for something to see results here.',
-      actionLabel: 'Browse categories',
-      actionIcon: 'search',
-    },
-    cleared: {
-      // `query` is interpolated by `resolveStateCopy` when provided.
-      headline: 'No results',
-      body: 'Try a different term or clear filters.',
-      actionLabel: 'Clear filters',
-      actionIcon: 'search',
-      secondaryAction: 'Edit search',
-      secondaryActionIcon: 'search',
-    },
+    firstUse: { headlineKey: 'contextual.screens.searchResults.firstUse.headline', bodyKey: 'contextual.screens.searchResults.firstUse.body', actionLabelKey: 'contextual.screens.searchResults.firstUse.actionLabel', actionIcon: 'search' },
+    cleared: { headlineKey: 'contextual.screens.searchResults.cleared.headline', bodyKey: 'contextual.screens.searchResults.cleared.body', actionLabelKey: 'contextual.screens.searchResults.cleared.actionLabel', secondaryActionKey: 'contextual.screens.searchResults.cleared.secondaryAction', actionIcon: 'search', secondaryActionIcon: 'search' },
   },
   inbox: {
-    firstUse: {
-      headline: 'No conversations yet',
-      body: 'Start chatting with a seller from any listing.',
-      actionLabel: 'Browse listings',
-      actionIcon: 'chat',
-    },
-    cleared: {
-      headline: 'Inbox cleared',
-      body: 'New messages will appear here.',
-      actionLabel: 'Browse listings',
-      actionIcon: 'chat',
-    },
+    firstUse: { headlineKey: 'contextual.screens.inbox.firstUse.headline', bodyKey: 'contextual.screens.inbox.firstUse.body', actionLabelKey: 'contextual.screens.inbox.firstUse.actionLabel', actionIcon: 'chat' },
+    cleared: { headlineKey: 'contextual.screens.inbox.cleared.headline', bodyKey: 'contextual.screens.inbox.cleared.body', actionLabelKey: 'contextual.screens.inbox.cleared.actionLabel', actionIcon: 'chat' },
   },
   myListings: {
-    firstUse: {
-      headline: 'No listings in your store',
-      body: 'Tap the camera button to add your first item.',
-      actionLabel: 'Add a listing',
-      actionIcon: 'camera',
-    },
-    cleared: {
-      headline: 'All listings archived',
-      body: 'Your active listings will appear here.',
-      actionLabel: 'Add a listing',
-      actionIcon: 'camera',
-    },
+    firstUse: { headlineKey: 'contextual.screens.myListings.firstUse.headline', bodyKey: 'contextual.screens.myListings.firstUse.body', actionLabelKey: 'contextual.screens.myListings.firstUse.actionLabel', actionIcon: 'camera' },
+    cleared: { headlineKey: 'contextual.screens.myListings.cleared.headline', bodyKey: 'contextual.screens.myListings.cleared.body', actionLabelKey: 'contextual.screens.myListings.cleared.actionLabel', actionIcon: 'camera' },
   },
   soldComps: {
-    firstUse: {
-      headline: 'No sold comparables yet',
-      body: 'Listings appear here after your first sale.',
-      actionLabel: 'View your listings',
-      actionIcon: 'tag',
-    },
-    cleared: {
-      headline: 'No sold comparables in this range',
-      body: 'Sold listings will appear here after your next sale.',
-      actionLabel: 'View your listings',
-      actionIcon: 'tag',
-    },
+    firstUse: { headlineKey: 'contextual.screens.soldComps.firstUse.headline', bodyKey: 'contextual.screens.soldComps.firstUse.body', actionLabelKey: 'contextual.screens.soldComps.firstUse.actionLabel', actionIcon: 'tag' },
+    cleared: { headlineKey: 'contextual.screens.soldComps.cleared.headline', bodyKey: 'contextual.screens.soldComps.cleared.body', actionLabelKey: 'contextual.screens.soldComps.cleared.actionLabel', actionIcon: 'tag' },
   },
   sellerHub: {
-    firstUse: {
-      headline: 'No listings yet',
-      body: 'List your first item to see analytics here.',
-      actionLabel: 'List an item',
-      actionIcon: 'store',
-    },
-    cleared: {
-      headline: 'No active listings',
-      body: 'List an item to see analytics and orders here.',
-      actionLabel: 'List an item',
-      actionIcon: 'store',
-    },
+    firstUse: { headlineKey: 'contextual.screens.sellerHub.firstUse.headline', bodyKey: 'contextual.screens.sellerHub.firstUse.body', actionLabelKey: 'contextual.screens.sellerHub.firstUse.actionLabel', actionIcon: 'store' },
+    cleared: { headlineKey: 'contextual.screens.sellerHub.cleared.headline', bodyKey: 'contextual.screens.sellerHub.cleared.body', actionLabelKey: 'contextual.screens.sellerHub.cleared.actionLabel', actionIcon: 'store' },
   },
   orders: {
-    firstUse: {
-      headline: 'No orders yet',
-      body: 'When you buy or sell, orders appear here with tracking.',
-      actionLabel: 'Browse listings',
-      actionIcon: 'bag',
-    },
-    cleared: {
-      headline: 'No orders in this view',
-      body: 'Change the filter to see completed or cancelled orders.',
-      actionLabel: 'Clear filters',
-      actionIcon: 'refresh',
-    },
+    firstUse: { headlineKey: 'contextual.screens.orders.firstUse.headline', bodyKey: 'contextual.screens.orders.firstUse.body', actionLabelKey: 'contextual.screens.orders.firstUse.actionLabel', actionIcon: 'bag' },
+    cleared: { headlineKey: 'contextual.screens.orders.cleared.headline', bodyKey: 'contextual.screens.orders.cleared.body', actionLabelKey: 'contextual.screens.orders.cleared.actionLabel', actionIcon: 'refresh' },
   },
   offers: {
-    firstUse: {
-      headline: 'No offers yet',
-      body: 'Make an offer on any listing to start negotiating.',
-      actionLabel: 'Browse listings',
-      actionIcon: 'tag',
-    },
-    cleared: {
-      headline: 'No offers in this view',
-      body: 'New offers will appear here as they come in.',
-      actionLabel: 'Browse listings',
-      actionIcon: 'tag',
-    },
+    firstUse: { headlineKey: 'contextual.screens.offers.firstUse.headline', bodyKey: 'contextual.screens.offers.firstUse.body', actionLabelKey: 'contextual.screens.offers.firstUse.actionLabel', actionIcon: 'tag' },
+    cleared: { headlineKey: 'contextual.screens.offers.cleared.headline', bodyKey: 'contextual.screens.offers.cleared.body', actionLabelKey: 'contextual.screens.offers.cleared.actionLabel', actionIcon: 'tag' },
   },
   watchlist: {
-    firstUse: {
-      headline: 'No saved items',
-      body: 'Tap the bookmark on any listing to save it here.',
-      actionLabel: 'Browse listings',
-      actionIcon: 'bookmark',
-    },
-    cleared: {
-      headline: 'All saved items removed',
-      body: 'Bookmark listings to save them here.',
-      actionLabel: 'Browse listings',
-      actionIcon: 'bookmark',
-    },
+    firstUse: { headlineKey: 'contextual.screens.watchlist.firstUse.headline', bodyKey: 'contextual.screens.watchlist.firstUse.body', actionLabelKey: 'contextual.screens.watchlist.firstUse.actionLabel', actionIcon: 'bookmark' },
+    cleared: { headlineKey: 'contextual.screens.watchlist.cleared.headline', bodyKey: 'contextual.screens.watchlist.cleared.body', actionLabelKey: 'contextual.screens.watchlist.cleared.actionLabel', actionIcon: 'bookmark' },
   },
   reviews: {
-    firstUse: {
-      headline: 'No reviews yet',
-      body: 'After your first transaction, buyers can leave reviews.',
-      actionLabel: 'Browse listings',
-      actionIcon: 'star',
-    },
-    cleared: {
-      headline: 'No reviews in this view',
-      body: 'Reviews will appear here after completed transactions.',
-      actionLabel: 'Browse listings',
-      actionIcon: 'star',
-    },
+    firstUse: { headlineKey: 'contextual.screens.reviews.firstUse.headline', bodyKey: 'contextual.screens.reviews.firstUse.body', actionLabelKey: 'contextual.screens.reviews.firstUse.actionLabel', actionIcon: 'star' },
+    cleared: { headlineKey: 'contextual.screens.reviews.cleared.headline', bodyKey: 'contextual.screens.reviews.cleared.body', actionLabelKey: 'contextual.screens.reviews.cleared.actionLabel', actionIcon: 'star' },
   },
   settingsNotifications: {
-    firstUse: {
-      headline: 'No notification preferences set',
-      body: 'Configure how we contact you.',
-      actionLabel: 'Set preferences',
-      actionIcon: 'bell',
-    },
-    cleared: {
-      headline: 'Notifications turned off',
-      body: 'Re-enable notifications to stay informed about orders and messages.',
-      actionLabel: 'Set preferences',
-      actionIcon: 'bell',
-    },
+    firstUse: { headlineKey: 'contextual.screens.settingsNotifications.firstUse.headline', bodyKey: 'contextual.screens.settingsNotifications.firstUse.body', actionLabelKey: 'contextual.screens.settingsNotifications.firstUse.actionLabel', actionIcon: 'bell' },
+    cleared: { headlineKey: 'contextual.screens.settingsNotifications.cleared.headline', bodyKey: 'contextual.screens.settingsNotifications.cleared.body', actionLabelKey: 'contextual.screens.settingsNotifications.cleared.actionLabel', actionIcon: 'bell' },
   },
   checkoutCart: {
-    firstUse: {
-      headline: 'Your bag is empty',
-      body: 'Browse listings to add items.',
-      actionLabel: 'Browse listings',
-      actionIcon: 'bag',
-    },
-    cleared: {
-      headline: 'Your bag is empty',
-      body: 'Items you add will appear here before checkout.',
-      actionLabel: 'Browse listings',
-      actionIcon: 'bag',
-    },
+    firstUse: { headlineKey: 'contextual.screens.checkoutCart.firstUse.headline', bodyKey: 'contextual.screens.checkoutCart.firstUse.body', actionLabelKey: 'contextual.screens.checkoutCart.firstUse.actionLabel', actionIcon: 'bag' },
+    cleared: { headlineKey: 'contextual.screens.checkoutCart.cleared.headline', bodyKey: 'contextual.screens.checkoutCart.cleared.body', actionLabelKey: 'contextual.screens.checkoutCart.cleared.actionLabel', actionIcon: 'bag' },
   },
 };
 
 // ---------------------------------------------------------------------------
 // Error-adjacent states — explain why it is empty and offer recovery.
-// Distinct from the generic error copy: these name the cause.
+// Distinct from the generic error copy: these name the cause. Words live in
+// `stateCopy.contextual.errors.*`.
 // ---------------------------------------------------------------------------
-const ERROR_COPY: Record<ErrorReason, StateCopy> = {
-  network: {
-    // `screenLabel` is interpolated by `resolveStateCopy` when provided.
-    headline: 'Could not load this',
-    body: 'Check your connection and try again.',
-    actionLabel: 'Retry',
-    actionIcon: 'wifi',
-  },
-  permission: {
-    // `permission` + `feature` interpolated by `resolveStateCopy`.
-    headline: 'Allow access',
-    body: 'Grant access to see this content.',
-    actionLabel: 'Allow access',
-    actionIcon: 'lock',
-  },
-  rateLimited: {
-    headline: 'Too many requests',
-    body: 'Wait a moment and try again.',
-    actionLabel: 'Retry',
-    actionIcon: 'clock',
-  },
+const ERROR_COPY: Record<ErrorReason, ContextualCopySpec> = {
+  network: { headlineKey: 'contextual.errors.network.headline', bodyKey: 'contextual.errors.network.body', actionLabelKey: 'contextual.errors.network.actionLabel', actionIcon: 'wifi' },
+  permission: { headlineKey: 'contextual.errors.permission.headline', bodyKey: 'contextual.errors.permission.body', actionLabelKey: 'contextual.errors.permission.actionLabel', actionIcon: 'lock' },
+  rateLimited: { headlineKey: 'contextual.errors.rateLimited.headline', bodyKey: 'contextual.errors.rateLimited.body', actionLabelKey: 'contextual.errors.rateLimited.actionLabel', actionIcon: 'clock' },
 };
 
 // ---------------------------------------------------------------------------
@@ -593,13 +315,35 @@ const ERROR_COPY: Record<ErrorReason, StateCopy> = {
  *
  * Prefer `resolveStateCopy` for new contextual surfaces.
  */
+/** Resolve a contextual spec into display copy at call time. Field presence is
+ * part of the contract — a spec that names a subset of fields yields exactly that
+ * subset, with no generic field fallback. `actionIcon`/`secondaryActionIcon` are
+ * icon concepts, not words, so they pass through untranslated. */
+function specCopy(spec: ContextualCopySpec, t: ReturnType<typeof namespaceT>): StateCopy {
+  const out: StateCopy = {};
+  if (spec.headlineKey) out.headline = t(spec.headlineKey);
+  if (spec.bodyKey) out.body = t(spec.bodyKey);
+  if (spec.actionLabelKey) out.actionLabel = t(spec.actionLabelKey);
+  if (spec.actionIcon) out.actionIcon = spec.actionIcon;
+  if (spec.secondaryActionKey) out.secondaryAction = t(spec.secondaryActionKey);
+  if (spec.secondaryActionIcon) out.secondaryActionIcon = spec.secondaryActionIcon;
+  return out;
+}
+
+/**
+ * Legacy domain-keyed lookup. Returns domain-specific copy when available,
+ * falling back to generic copy. Explicit overrides always win.
+ *
+ * Prefer `resolveStateCopy` for new contextual surfaces.
+ */
 export function getStateCopy(
   domain: Domain,
   variant: StateVariant,
   overrides?: Partial<StateCopy>,
 ): StateCopy {
-  const domainCopy = DOMAIN_COPY[domain]?.[variant];
-  const base = domainCopy ?? genericStateCopy(variant);
+  const t = namespaceT('stateCopy');
+  const spec = DOMAIN_COPY[domain]?.[variant];
+  const base = spec ? specCopy(spec, t) : genericStateCopy(variant);
   return mergeCopy(base, overrides);
 }
 
@@ -610,32 +354,48 @@ export function getStateCopy(
  *
  * Resolution order for empty states:
  *   1. Screen-specific first-use / cleared copy (when `context.screen` is set).
- *   2. Domain copy for the variant (legacy fallback).
- *   3. Generic copy.
+ *   2. Generic copy for the variant (the catalogues answer in the running language).
  *
  * Resolution order for error / offline states:
  *   1. Error-adjacent copy for `context.errorReason`.
- *   2. Domain copy for the variant.
- *   3. Generic copy.
+ *   2. Generic copy for the variant.
  */
 export function resolveStateCopy(
   variant: StateVariant,
   context: StateCopyContext = {},
   overrides?: Partial<StateCopy>,
 ): StateCopy {
+  const t = namespaceT('stateCopy');
+
   if (variant === 'empty' && context.screen) {
     const screenCopy = SCREEN_EMPTY_COPY[context.screen];
     if (screenCopy) {
       const reason: EmptyReason = context.emptyReason ?? 'firstUse';
-      const base = screenCopy[reason] ?? screenCopy.firstUse;
-      return mergeCopy(interpolate(base, context), overrides);
+      const spec = screenCopy[reason] ?? screenCopy.firstUse;
+      const base = specCopy(spec, t);
+      // Search-results cleared state surfaces the active query in the headline.
+      if (context.screen === 'searchResults' && reason === 'cleared' && context.query !== undefined) {
+        base.headline = t('contextual.screens.searchResults.cleared.headlineWithQuery', { query: context.query });
+      }
+      return mergeCopy(base, overrides);
     }
   }
 
   if ((variant === 'error' || variant === 'offline') && context.errorReason) {
-    const base = ERROR_COPY[context.errorReason];
-    if (base) {
-      return mergeCopy(interpolate(base, context), overrides);
+    const spec = ERROR_COPY[context.errorReason];
+    if (spec) {
+      const base = specCopy(spec, t);
+      // Permission error surfaces the permission + feature it names.
+      if (context.errorReason === 'permission') {
+        const permission = context.permission ?? t('contextual.errors.permission.fallbackPermission');
+        const feature = context.feature ?? t('contextual.errors.permission.fallbackFeature');
+        base.headline = t('contextual.errors.permission.headlineWithPermission', { permission });
+        base.body = t('contextual.errors.permission.bodyWithFeature', { feature });
+      // Network error surfaces the screen name when provided.
+      } else if (context.errorReason === 'network' && context.screenLabel !== undefined) {
+        base.headline = t('contextual.errors.network.headlineWithScreen', { screen: context.screenLabel });
+      }
+      return mergeCopy(base, overrides);
     }
   }
 
@@ -655,64 +415,4 @@ function mergeCopy(base: StateCopy, over?: Partial<StateCopy>): StateCopy {
     }
   });
   return out;
-}
-
-/**
- * Interpolate working-context placeholders into copy. Keeps the user's scope
- * visible (the active query, the missing permission, the screen name).
- */
-function interpolate(copy: StateCopy, ctx: StateCopyContext): StateCopy {
-  const fill = (text?: string): string | undefined => {
-    if (!text) return text;
-    let out = text;
-    if (ctx.query !== undefined) {
-      out = out.split('{query}').join(ctx.query);
-    }
-    if (ctx.permission !== undefined) {
-      out = out.split('{permission}').join(ctx.permission);
-    }
-    if (ctx.feature !== undefined) {
-      out = out.split('{feature}').join(ctx.feature);
-    }
-    if (ctx.screenLabel !== undefined) {
-      out = out.split('{screen}').join(ctx.screenLabel);
-    }
-    return out;
-  };
-
-  // Search-results cleared state surfaces the active query in the headline.
-  if (ctx.screen === 'searchResults' && ctx.query !== undefined && copy.headline === 'No results') {
-    return {
-      ...copy,
-      headline: `No results for "${ctx.query}"`,
-      body: fill(copy.body) ?? copy.body,
-    };
-  }
-
-  // Permission error surfaces the permission + feature.
-  if (ctx.errorReason === 'permission') {
-    const perm = ctx.permission ?? 'this';
-    const feat = ctx.feature ?? 'this content';
-    return {
-      ...copy,
-      headline: `Allow ${perm} access`,
-      body: `Grant access to see ${feat}.`,
-      actionLabel: copy.actionLabel ?? 'Allow access',
-    };
-  }
-
-  // Network error surfaces the screen name when provided.
-  if (ctx.errorReason === 'network' && ctx.screenLabel !== undefined) {
-    return {
-      ...copy,
-      headline: `Couldn't load ${ctx.screenLabel}`,
-      body: copy.body ?? 'Check your connection and try again.',
-    };
-  }
-
-  return {
-    ...copy,
-    headline: fill(copy.headline),
-    body: fill(copy.body),
-  };
 }

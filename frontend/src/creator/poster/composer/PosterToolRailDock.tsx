@@ -1,14 +1,9 @@
 /**
  * PosterToolRailDock — the default bottom surface of the Poster composer.
  *
- * Extracted from PosterComposerScreen (pure extraction — no visual or
- * behavioral change). The ContextToolRail is the single bottom surface for
- * both default and selection states; it adapts its visible tool set from
- * the active ToolContext. Up to 4 primary actions are always visible;
- * additional tools are revealed under the trailing "More" button. The
- * frame count indicator sits at the start when multiple frames, and the
- * direct 1-tap Send / Story action trails the rail (Snapchat / Instagram
- * flagship pattern).
+ * The tool strip follows the active editing context. More stays at its
+ * trailing edge, and the share shortcut appears when selection replaces
+ * the primary Next action in the top bar.
  *
  * Rendered by the parent only when `bottomSurface === 'tools'` — one
  * bottom surface at a time per the spec. The rail recedes during active
@@ -19,11 +14,11 @@ import { View, Text, StyleSheet, type ViewStyle, type TextStyle } from 'react-na
 import { AppIcon } from '../../../components/common/AppIcon';
 import Reanimated, { useAnimatedStyle } from 'react-native-reanimated';
 import { LinearGradient } from 'expo-linear-gradient';
-import { Control, HitSlop, Scrim } from '../../../theme/designTokens';
+import { Scrim } from '../../../theme/designTokens';
 import type { ThemeColors } from '../../../theme/ThemeContext';
-import { PressScale } from '../../shared/CreatorAnimations';
+import { AnimatedPressable } from '../../../components/AnimatedPressable';
 import { useAppTranslation } from '../../../i18n/useAppTranslation';
-import { ContextToolRail } from '../../surfaces/ContextToolRail';
+import { ContextToolRail } from '../ContextToolRail';
 import type { CreatorLayer } from '../../core/projectStore/composition';
 import type { ToolContext, ToolGroup } from '../../core/toolRegistry';
 import type { useHaptic } from '../../../hooks/useHaptic';
@@ -46,6 +41,7 @@ export interface PosterToolRailDockStyles {
   bottomRailGlassDock: ViewStyle;
   frameBadgePill: ViewStyle;
   frameCountText: TextStyle;
+  frameCountDivider: TextStyle;
   contextRail: ViewStyle;
   bottomStoryPostBtn: ViewStyle;
 }
@@ -64,6 +60,7 @@ export interface PosterToolRailDockProps {
   hasMultipleFrames: boolean;
   /** Currently selected layer (suppresses the frame badge when set). */
   selectedLayer: CreatorLayer | null;
+  showShareShortcut: boolean;
   activePageIndex: number;
   pageCount: number;
   /** The resolved ToolContext (editor mode + selection state). */
@@ -84,6 +81,7 @@ export function PosterToolRailDock({
   isManipulating,
   hasMultipleFrames,
   selectedLayer,
+  showShareShortcut,
   activePageIndex,
   pageCount,
   activeToolContext,
@@ -104,9 +102,14 @@ export function PosterToolRailDock({
         {/* Frame position label — non-interactive; page dots at top
             handle navigation. The frame organizer is in the More menu. */}
         {hasMultipleFrames && !selectedLayer && (
-          <View style={styles.frameBadgePill}>
+          <View
+            accessible
+            accessibilityRole="text"
+            accessibilityLabel={t('composer.framePosition', { position: activePageIndex + 1, total: pageCount })}
+            style={styles.frameBadgePill}
+          >
             <Text style={styles.frameCountText}>
-              {activePageIndex + 1}/{pageCount}
+              {activePageIndex + 1}<Text style={styles.frameCountDivider}> / </Text>{pageCount}
             </Text>
           </View>
         )}
@@ -120,17 +123,18 @@ export function PosterToolRailDock({
           />
         </View>
 
-        {/* Direct 1-tap Send / Story action (Snapchat / Instagram flagship pattern) */}
-        <PressScale
-          onPress={() => { haptic.medium(); openSheet('publish'); }}
-          style={[styles.bottomStoryPostBtn, { backgroundColor: colors.brand }]}
-          accessibilityLabel={t('composer.shareStory')}
-          accessibilityHint={t('composer.shareStoryHint')}
-          scale={0.94}
-          hitSlop={HitSlop.around(Control.hit)}
-        >
-          <AppIcon name="paper-plane" size="lg" color="textInverse" decorative />
-        </PressScale>
+        {showShareShortcut && (
+          <AnimatedPressable
+            onPress={() => { haptic.medium(); openSheet('publish'); }}
+            style={[styles.bottomStoryPostBtn, { backgroundColor: colors.brand }]}
+            accessibilityRole="button"
+            accessibilityLabel={t('composer.shareStory')}
+            accessibilityHint={t('composer.shareStoryHint')}
+            hitSlop={0}
+          >
+            <AppIcon name="paper-plane" size="lg" color="textInverse" decorative />
+          </AnimatedPressable>
+        )}
       </View>
     </Reanimated.View>
   );

@@ -48,7 +48,7 @@ import {
   type SellerDecision,
   type FieldCandidateDTO } from '../services/catalogImportApi';
 import { useExtractionCandidates } from '../hooks/useExtractionCandidates';
-import type { CatalogImportStackParamList } from './CatalogImportStartScreen';
+import type { CatalogImportStackParamList } from '../navigation/types';
 import { AppIcon } from '../components/common/AppIcon';
 import { IconSize } from '../theme/iconTokens';
 

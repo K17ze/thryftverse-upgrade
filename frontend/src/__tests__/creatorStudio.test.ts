@@ -17,7 +17,7 @@ import {
   type ComposerFrame,
 } from '../creator/core/projectStore/composition';
 import { HistoryStack } from '../creator/core/projectStore/history';
-import type { OutfitTag } from '../components/look/LookMediaComposer';
+import type { LookCreateTag } from '../services/looksApi';
 
 describe('CreatorDocument schema', () => {
   it('creates a valid empty look document', () => {
@@ -231,7 +231,7 @@ describe('HistoryStack', () => {
 
 describe('Migration helpers', () => {
   it('migrates a look with image and tags', () => {
-    const tags: OutfitTag[] = [
+    const tags: LookCreateTag[] = [
       { id: 't1', label: 'Jacket', listingId: 'listing1', x: 0.3, y: 0.4 },
       { id: 't2', label: 'Shoes', listingId: 'listing2', x: 0.7, y: 0.8 },
     ];

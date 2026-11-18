@@ -11,7 +11,7 @@
  *   - 44pt minimum touch targets (swatches and buttons).
  *   - Haptics on every color / palette selection.
  *   - Truthful UI: real curated palettes, real persisted custom colors.
- *   - Reanimated press feedback via PressScale.
+ *   - Reanimated press feedback via AnimatedPressable.
  *   - TypeScript strict compatible.
  */
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
@@ -30,7 +30,9 @@ import {
   Stroke } from '../../../theme/designTokens';
 import { TypographyV2 } from '../../../theme/typography.v2';
 import { useAppTheme, type ThemeColors } from '../../../theme/ThemeContext';
-import { SheetContainer, PressScale } from '../../shared/CreatorAnimations';
+import { useAppTranslation } from '../../../i18n/useAppTranslation';
+import { SheetContainer } from '../../shared/CreatorAnimations';
+import { AnimatedPressable } from '../../../components/AnimatedPressable';
 import { useHaptic } from '../../../hooks/useHaptic';
 import {
   CreatorColorPicker,
@@ -41,7 +43,7 @@ import type { CreatorColor, RecentColor } from '../../color/';
 import {
   getAllPalettes,
   getPalette,
-  getPaletteLabel,
+  getPaletteLabelKey,
   loadCustomPalette,
   saveCustomPalette,
   type Palette,
@@ -86,11 +88,12 @@ export function DrawingPaletteBar({
   recents,
   onCommitRecent,
   onGradientPickCommit,
-  accessibilityLabel = 'Drawing color palette',
+  accessibilityLabel,
   accessibilityHint,
   style,
 }: DrawingPaletteBarProps) {
   const { colors } = useAppTheme();
+  const { t } = useAppTranslation('creator');
   const haptic = useHaptic();
   const styles = useMemo(() => createStyles(colors), [colors]);
 
@@ -121,7 +124,7 @@ export function DrawingPaletteBar({
     const predefined = getAllPalettes();
     const custom: Palette = {
       name: 'custom',
-      label: 'Custom',
+      labelKey: 'drawing.paletteCustom',
       colors: customColors,
     };
     return [...predefined, custom];
@@ -182,22 +185,22 @@ export function DrawingPaletteBar({
   );
 
   return (
-    <View style={[styles.root, style]} accessibilityLabel={accessibilityLabel} accessibilityHint={accessibilityHint}>
+    <View style={[styles.root, style]} accessibilityLabel={accessibilityLabel ?? t('drawing.paletteBarA11y')} accessibilityHint={accessibilityHint}>
       {/* Swatch row */}
       <ScrollView
         horizontal
         showsHorizontalScrollIndicator={false}
         contentContainerStyle={styles.swatchRow}
-        accessibilityLabel="Current palette colors"
-        accessibilityHint="Swipe horizontally to browse palette colors"
+        accessibilityLabel={t('drawing.paletteColorsA11y')}
+        accessibilityHint={t('drawing.paletteColorsHint')}
       >
         {activeColors.map((hex) => {
           const isSelected = hex.toLowerCase() === activeHex.toLowerCase();
           return (
-            <PressScale
+            <AnimatedPressable
               key={hex}
-              accessibilityLabel={`Color ${hex}`}
-              accessibilityHint="Selects this color"
+              accessibilityLabel={t('drawing.colorA11y', { color: hex })}
+              accessibilityHint={t('drawing.colorHint')}
               accessibilityRole="button"
               accessibilityState={{ selected: isSelected }}
               onPress={() => handleSelectColor(hex)}
@@ -207,14 +210,14 @@ export function DrawingPaletteBar({
               ]}
             >
               <View style={[styles.swatchFill, { backgroundColor: hex }]} />
-            </PressScale>
+            </AnimatedPressable>
           );
         })}
 
         {/* Custom color button — opens the shared CreatorColorPicker */}
-        <PressScale
-          accessibilityLabel="Custom color picker"
-          accessibilityHint="Shows the custom color picker"
+        <AnimatedPressable
+          accessibilityLabel={t('drawing.customPickerA11y')}
+          accessibilityHint={t('drawing.customPickerHint')}
           accessibilityRole="button"
           accessibilityState={{ expanded: showColorPicker }}
           onPress={() => {
@@ -228,17 +231,19 @@ export function DrawingPaletteBar({
               borderColor: showColorPicker ? colors.brand : colors.borderSubtle },
           ]}
         >
+          {/* This bar's row contains colour swatches and three custom nouns only, no Ionicon-backed
+              control, so these glyphs keep the house weight (glyphShared.ts:50). */}
           <CreatorGlyph
             name="eyedropper"
             size={IconSize.sm}
             color={showColorPicker ? colors.brand : colors.textSecondary}
           />
-        </PressScale>
+        </AnimatedPressable>
 
         {/* Palette switcher button */}
-        <PressScale
-          accessibilityLabel="Switch palette"
-          accessibilityHint="Opens the palette list"
+        <AnimatedPressable
+          accessibilityLabel={t('drawing.switchPaletteA11y')}
+          accessibilityHint={t('drawing.switchPaletteHint')}
           accessibilityRole="button"
           accessibilityState={{ expanded: showPaletteSheet }}
           onPress={() => setShowPaletteSheet(true)}
@@ -255,14 +260,14 @@ export function DrawingPaletteBar({
             color={colors.textSecondary}
           />
           <Text style={styles.paletteSwitchLabel} numberOfLines={1}>
-            {getPaletteLabel(activePalette)}
+            {t(getPaletteLabelKey(activePalette))}
           </Text>
-        </PressScale>
+        </AnimatedPressable>
 
         {/* Gradient bars — Snap-style spectrum/bright/grayscale strips */}
-        <PressScale
-          accessibilityLabel="Gradient color bars"
-          accessibilityHint="Shows the spectrum, bright and grayscale color bars"
+        <AnimatedPressable
+          accessibilityLabel={t('drawing.gradientBarsA11y')}
+          accessibilityHint={t('drawing.gradientBarsHint')}
           accessibilityRole="button"
           accessibilityState={{ expanded: showGradientPicker }}
           onPress={() => {
@@ -282,7 +287,7 @@ export function DrawingPaletteBar({
             size={IconSize.sm}
             color={showGradientPicker ? colors.brand : colors.textSecondary}
           />
-        </PressScale>
+        </AnimatedPressable>
       </ScrollView>
 
       {/* Shared CreatorColorPicker — compact row */}
@@ -295,13 +300,13 @@ export function DrawingPaletteBar({
             mode="compact"
             recents={recents}
             onCommitRecent={onCommitRecent}
-            accessibilityLabel="Drawing custom color"
-            accessibilityHint="Choose a custom color"
+            accessibilityLabel={t('drawing.customColorA11y')}
+            accessibilityHint={t('drawing.customColorHint')}
           />
           {/* Save current color into the custom palette */}
-          <PressScale
-            accessibilityLabel="Save color to custom palette"
-            accessibilityHint="Adds the current color to customs"
+          <AnimatedPressable
+            accessibilityLabel={t('drawing.saveCustomA11y')}
+            accessibilityHint={t('drawing.saveCustomHint')}
             accessibilityRole="button"
             onPress={() => handleSaveCustomColor(color)}
             style={styles.saveCustomBtn}
@@ -313,8 +318,8 @@ export function DrawingPaletteBar({
               opticalCenter={true}
               accessible={false}
             />
-            <Text style={styles.saveCustomText}>Save to Custom</Text>
-          </PressScale>
+            <Text style={styles.saveCustomText}>{t('drawing.saveCustomLabel')}</Text>
+          </AnimatedPressable>
         </View>
       )}
 
@@ -338,17 +343,17 @@ export function DrawingPaletteBar({
         <View style={styles.sheetContainer}>
           <View style={styles.sheetHeader}>
             <Text style={styles.sheetTitle} numberOfLines={1}>
-              Palettes
+              {t('drawing.palettesTitle')}
             </Text>
-            <PressScale
-              accessibilityLabel="Close palettes"
-              accessibilityHint="Closes the palette list"
+            <AnimatedPressable
+              accessibilityLabel={t('drawing.closePalettesA11y')}
+              accessibilityHint={t('drawing.closePalettesHint')}
               accessibilityRole="button"
               onPress={() => setShowPaletteSheet(false)}
               style={styles.sheetClose}
             >
               <AppIcon name="close" size={IconSize.md} color="textPrimary" opticalCenter={true} accessible={false} />
-            </PressScale>
+            </AnimatedPressable>
           </View>
 
           <ScrollView
@@ -358,10 +363,10 @@ export function DrawingPaletteBar({
             {allPalettes.map((pal) => {
               const active = pal.name === activePalette;
               return (
-                <PressScale
+                <AnimatedPressable
                   key={pal.name}
-                  accessibilityLabel={`${pal.label} palette`}
-                  accessibilityHint="Applies this palette"
+                  accessibilityLabel={t('drawing.paletteA11y', { name: t(pal.labelKey) })}
+                  accessibilityHint={t('drawing.paletteHint')}
                   accessibilityRole="button"
                   accessibilityState={{ selected: active }}
                   onPress={() => handleSelectPalette(pal.name)}
@@ -371,11 +376,11 @@ export function DrawingPaletteBar({
                     style={[styles.paletteRowLabel, active && { color: colors.brand }]}
                     numberOfLines={1}
                   >
-                    {pal.label}
+                    {t(pal.labelKey)}
                   </Text>
                   <View style={styles.paletteRowSwatches}>
                     {pal.colors.length === 0 ? (
-                      <Text style={styles.paletteRowEmpty}>No saved colors yet</Text>
+                      <Text style={styles.paletteRowEmpty}>{t('drawing.paletteEmpty')}</Text>
                     ) : (
                       pal.colors.slice(0, 8).map((hex) => (
                         <View
@@ -385,7 +390,7 @@ export function DrawingPaletteBar({
                       ))
                     )}
                   </View>
-                </PressScale>
+                </AnimatedPressable>
               );
             })}
           </ScrollView>

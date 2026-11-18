@@ -145,7 +145,7 @@ export function AuctionGallery({
             />
             <span
               aria-hidden
-              className="absolute right-3 top-3 hidden items-center justify-center rounded-md bg-overlay p-2 text-scrim-text-primary opacity-0 transition-opacity duration-150 group-hover:opacity-100 group-focus-visible:opacity-100 lg:flex"
+              className="absolute right-3 top-3 hidden items-center justify-center rounded-md bg-overlay p-2 text-scrim-text-primary opacity-0 transition-opacity duration-short-3 group-hover:opacity-100 group-focus-visible:opacity-100 lg:flex"
             >
               <Icon name="scan" size={16} />
             </span>
@@ -170,7 +170,7 @@ export function AuctionGallery({
                 aria-label={label}
                 disabled={!hydrated}
                 onClick={() => step(dir)}
-                className={`pressable absolute ${side} top-1/2 hidden h-11 w-11 -translate-y-1/2 items-center justify-center rounded-md bg-overlay text-scrim-text-primary opacity-0 transition-opacity duration-150 focus-visible:opacity-100 group-hover/stage:pointer-events-auto group-hover/stage:opacity-100 group-focus-within/stage:pointer-events-auto group-focus-within/stage:opacity-100 lg:flex lg:pointer-events-none`}
+                className={`pressable absolute ${side} top-1/2 hidden h-11 w-11 -translate-y-1/2 items-center justify-center rounded-md bg-overlay text-scrim-text-primary opacity-0 transition-opacity duration-short-3 focus-visible:opacity-100 group-hover/stage:pointer-events-auto group-hover/stage:opacity-100 group-focus-within/stage:pointer-events-auto group-focus-within/stage:opacity-100 lg:flex lg:pointer-events-none`}
               >
                 <Icon name={icon} size={18} />
               </button>

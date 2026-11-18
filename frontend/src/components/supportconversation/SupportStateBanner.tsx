@@ -59,7 +59,7 @@ export function SupportStateBanner({
             accessibilityRole="button"
             accessibilityLabel={t('conversation.feedbackYesA11y')}
           >
-            <AppIcon name="thumbs-up-outline" size="sm" color="textSecondary" />
+            <AppIcon name="thumbs-up-outline" size="sm" color="textSecondary" decorative />
             <Text style={styles.feedbackBtnText}>{t('conversation.feedbackYes')}</Text>
           </AnimatedPressable>
           <AnimatedPressable
@@ -69,7 +69,7 @@ export function SupportStateBanner({
             accessibilityRole="button"
             accessibilityLabel={t('conversation.feedbackNoA11y')}
           >
-            <AppIcon name="thumbs-down-outline" size="sm" color="textSecondary" />
+            <AppIcon name="thumbs-down-outline" size="sm" color="textSecondary" decorative />
             <Text style={styles.feedbackBtnText}>{t('conversation.feedbackNo')}</Text>
           </AnimatedPressable>
         </View>

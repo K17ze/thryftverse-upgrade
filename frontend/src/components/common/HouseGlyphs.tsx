@@ -1,9 +1,18 @@
 /**
  * HouseGlyphs — the nouns this product owns, drawn here instead of borrowed.
  *
- * The port of `web/src/components/ui/HouseGlyphs.tsx`. Same nouns, same
- * 24×24 grid, same path data, same stroke and caps. Two platforms drawing the
- * same object two different ways is its own kind of generic.
+ * The port of `web/src/components/ui/HouseGlyphs.tsx`: the same 24×24 grid, and the same path data for
+ * every noun both trees draw. It is not the same *set* of nouns, and this header used to claim that it
+ * was. This side draws marks the web layer does not — `case`, `deposit`, `dispatch`, `protection`,
+ * `trade` and `withdraw` — because they name product states this app has and the web tree has no surface
+ * for. A noun that exists on one side only is a decision the other side cannot see unless the side that
+ * has it writes it down, so it is written down here: `frontend/scripts/check-house-glyph-parity.mjs`
+ * fails when a one-sided noun is not named in the file that draws it.
+ * The line weight is not the same either: this side draws on a 2.0-unit base and the web layer still
+ * draws on 1.6. That divergence is described under "On stroke" below and held by
+ * `houseNounGlyphs.test.tsx` and by that gate, because two platforms drawing the same object two
+ * different ways is its own kind of generic — and a difference nobody wrote down is a difference someone
+ * will "fix" by accident.
  *
  * Why these, on this side of the app. The mobile registry
  * (`theme/iconTokens.ts`) maps these names to these borrowed glyphs:
@@ -29,6 +38,15 @@
  * wallet funding row where "Add money" was a plain plus and "Withdraw" a
  * down-arrow that reads as money coming in.
  *
+ * Task I5 drew the trust mark. `shieldCheck` is a semantic name that means a shield and
+ * resolves to `checkmark-circle` (`theme/iconTokens.ts:348`) — the identical picture
+ * `check` prints when a form field validates. 30 audited call sites across 20 files ask
+ * for "protected" and receive "field completed"; `protection` gives the covered-purchase
+ * state its own emblem, and the state those rows carried by picking a different glyph is
+ * now carried by `variant`/`focused`. Its silhouette was chosen from a size sheet at
+ * 12/14/16/20/24 px rather than from taste; the rejected first attempt is recorded under
+ * the drawing itself.
+ *
  * The universal ideas stay borrowed. `forward`, `info`, `warning`, `close`,
  * `lock`, `check` are drawn by every app in the world and drawn well by this
  * family; inventing house versions of them would make the system generic in a
@@ -37,31 +55,79 @@
  * `web/scripts/icon-surface-census.mjs`; the audit that added the three
  * verbs is `.flagship/icon-milestone/task-I4-report.md`.
  *
- * On stroke. This layer uses 1.6 on the 24 grid, matching the web house layer
- * and NOT `IconStroke.standard` (1.75). That is deliberate: the point of a house
- * noun is that it is recognisably the same object on both platforms, and what
- * makes it recognisable is the geometry and its line weight together. Native
- * rendering is already heavier in practice — these are drawn at 20–24pt on a
- * device against 14–18px in a web table — so the compensation the mobile spec
- * was reaching for is largely paid for by size. Reverting to 1.75 is a one-line
- * change in this file if the trade is decided the other way; it is recorded as
- * an open owner decision rather than settled silently here.
+ * On stroke. This layer draws at 2.0 units on the 24 grid — 8.33% of nominal, the
+ * ratio `oct12-icon-weight-measure.py` measured the reference icon set as holding
+ * at every size. It is not the app's retired absolute "standard" weight (1.75pt,
+ * removed 2026-11-13), and it is not the web house layer, which still draws at
+ * 1.6 (6.67%). The two trees share the nouns, the grid, the geometry and the
+ * caps; they do not share the line weight, and at 20pt and 24pt — the sizes the
+ * app actually asks these nouns for — the line this side lays down is 1.67px and
+ * 2.00px against 1.35px and 1.60px on web.
  *
- * `AppGlyph.tsx` (41 curated coolicons paths, MIT, © Kryston Schwarze) stays
- * what it is: a licensed library for generic ideas, rendered in one file today.
- * This layer is the other thing — drawings for nouns that only exist here.
+ * Below 16px this layer draws thinner than its own floor says it should, and the
+ * two bounds cannot both be honoured there. Holding the 1.35px floor at 12pt needs
+ * 2.7 grid units, which is above the 2.4-unit detail weight the knockout marks are
+ * built on; holding the detail lighter than the base needs the floor to give. The
+ * ceiling gives, so 12pt receives 1.05px, 14pt 1.23px and 15px 1.31px — under
+ * 1.35px for this layer, and under the 1.25pt minimum `theme/iconTokens.ts` states
+ * for glyphs. The floor only begins binding at ~15.4px: at 16px it asks for 2.025
+ * units, which the ceiling still permits, so from there upward the two bounds stop
+ * contradicting each other and the base stands above that.
+ *
+ * This is a live condition, not a theoretical one: twenty call sites ask these
+ * nouns at 12pt and 14pt, and they are trust marks — `verified` and `protection`
+ * on order rows, live-stream chrome, co-own cards, product-detail seller rows,
+ * checkout — plus `case` and `analytics`. Whether 1.05px reads correctly at 12pt,
+ * or whether the ceiling should give way to the floor and lift the detail weight
+ * with it, is a device question and is recorded as one.
+ * `.flagship/scripts/glyph-family-grammar.cjs` prints the arithmetic and lists the
+ * call sites.
+ *
+ * Why 2.0 replaced 1.6. The instrument measured the ink the web surfaces receive
+ * against the ink of the borrowed outlines drawn beside them (~1.5px at 16px,
+ * ~2.25px at 18px); a 1.6-unit base delivered 1.07px and 1.2px there, so every
+ * house noun was the quieter mark in its own row. The base was raised to hold the
+ * borrowed weight rather than sit under it. That measurement is not repeatable
+ * from this tree: the script survives, its captures and its capture script do not.
+ * The reason is recorded here and asserted in `houseNounGlyphs.test.tsx`, which is
+ * the honest form of "measured once", and it is why the number may not be changed
+ * from a comment.
+ *
+ * Open decision, deliberately left open. The web layer has never been measured
+ * against the outlines it sits beside at 14–18px, and a one-line change in that
+ * file would bring the two trees to one weight. The choice belongs to whoever can
+ * look at both surfaces, not to an audit. The comparison lives in
+ * `.flagship/scripts/house-glyph-grammar-parity.cjs`, which prints both grammars
+ * and the line every `IconSize` rung receives on each side.
+ *
+ * `AppGlyph.tsx` (41 curated coolicons paths, MIT, © Kryston Schwarze) stays what
+ * it is: a licensed library for generic ideas. Measured 2026-11-13 it is reached by
+ * one product component, `SettingsRow.tsx`, through 20 row call sites in four
+ * files. This layer is the other thing — drawings for nouns that only exist here,
+ * reached by 55 resolvable call sites. The two are not one grammar: that family
+ * draws round caps and round joins and takes its weight from the token function;
+ * this one draws butt caps and miter joins and resolves its own weight privately.
+ * Both are defensible on their own. The settings region is where they meet, row
+ * next to row, and that is recorded in the wave-29 audit rather than fixed from a
+ * comment. The grammar above belongs to this layer alone.
  */
 import React from 'react';
 import { Svg, G, Path, Rect, Circle } from 'react-native-svg';
 import type { StyleProp, ViewStyle } from 'react-native';
 
 const GRID = 24;
-/** One line weight for the whole layer, on the 24 grid. See the header note on
- *  why this is not `IconStroke.standard`. */
+/** One line weight for the whole layer, on the 24 grid. It is the base, not the
+ *  drawn result: `houseStrokeFor` raises it where a size would otherwise print
+ *  under 1.35px — which it cannot do at 15px and below, where the ceiling binds
+ *  first (the header note carries the arithmetic). Why it is 2.0 and not 1.6, and
+ *  not the app's retired 1.75pt "standard", is in the header note above;
+ *  `houseNounGlyphs.test.tsx` asserts this number, and
+ *  `.flagship/scripts/house-glyph-grammar-parity.cjs` compares it against the web
+ *  layer's. */
 const STROKE = 2.0;
 /* A detail that cuts a hole in an inked mass, or carries a line through a filled
  * figure, must be heavier than the base line at every size the base is allowed
- * to reach — see houseStrokeFor below. */
+ * to reach — which is why it sits above MAX_GRID_UNITS, not above STROKE. */
 const DETAIL_STROKE = 2.4;
 
 export interface HouseGlyphProps {
@@ -157,10 +223,10 @@ const box: Drawn = {
 /* A price tag carrying a downward move — distinct from the plain tag the family
  * already draws for an item that is merely new.
  *
- * The eyelet is gone: 1.3 grid units against a 1.6 stroke fills solid at 12pt
- * and the tag became a black lozenge. What separates this noun from a tag is the
- * move, so the tag and the move both got larger, and the active state prints the
- * move as a hole in the mass. */
+ * The eyelet is gone: 1.3 grid units against the 2.1-unit line this layer is
+ * forced to draw at 12pt fills solid and the tag became a black lozenge. What
+ * separates this noun from a tag is the move, so the tag and the move both got
+ * larger, and the active state prints the move as a hole in the mass. */
 const offer: Drawn = {
   outline: [
     <Path key="tag" d="M8.4 5.5h11.1a1.5 1.5 0 0 1 1.5 1.5v10a1.5 1.5 0 0 1-1.5 1.5H8.4L3 12z" />,
@@ -239,6 +305,89 @@ const verified: Drawn = {
   filled: [
     <Path key="seal" d="M12 2.6 19.4 6.9v9.4L12 20.6l-7.4-4.3V6.9z" />,
     <Path key="mark" d="m8.4 11.3 2.7 2.8 4.5-5.5" fill="none" strokeWidth={DETAIL_STROKE} stroke={KNOCKOUT} />,
+  ],
+};
+
+/* ------------------------------------------------------------ protection */
+/* The mark the trust surfaces render when a purchase is covered: the buyer
+ * protection strip, the checkout trust cluster, the co-own recourse panel, a
+ * return case, an inspection banner, a reserve on an auction.
+ *
+ * What this replaces is a collision, not a style preference. The semantic name
+ * `shieldCheck` resolves to `checkmark-circle` (theme/iconTokens.ts:348), which is the
+ * same picture `check` prints when a form field validates — 30 audited call sites
+ * across 20 files ask for "protected" and receive "field completed", and Design.md:978
+ * asks this surface for a trust emblem with a hairline accent, which a generic circle
+ * cannot carry. The noun is drawn here because the product names the thing: a protected
+ * purchase is a state this app has, in the same class as `verified` and `inventory`.
+ *
+ * The silhouette was drawn against the size sheet, not against taste. The first attempt
+ * put the apex at the top (a crest with shouldered sides); at 12pt and 14pt it read as a
+ * map pin, which is the same failure the hanger and the gavel hit. Flat top, straight
+ * sides, pointed base holds as a shield at every size IconSize resolves to — checked at
+ * 12/14/16/20/24 px under `houseStrokeFor`, and unmistakably separate from `verified`'s
+ * hexagon-and-check at all five. Straight segments and miter joins only, so the mark is
+ * the same drawing on both platforms and carries no arc to reinterpret. */
+const protection: Drawn = {
+  outline: [
+    <Path key="shield" d="M4.8 4.2H19.2v7.2L12 20.6 4.8 11.4z" />,
+  ],
+  filled: [
+    /* The same outline, inked: the emblem state of one mark rather than a second
+     * drawing. State in the trust rows is carried by `variant`/`focused`, not by
+     * reaching for a different glyph family. */
+    <Path key="shield" d="M4.8 4.2H19.2v7.2L12 20.6 4.8 11.4z" />,
+  ],
+};
+
+/* ---------------------------------------------------------------- dispatch */
+/* A parcel that has left. The order rows use this for dispatched, in transit and
+ * out for delivery, and for a parcel that arrived damaged.
+ *
+ * The reference evidence is blunt about this: Depop ships 2,876 drawables and one
+ * shipping mark (`ic_shipping_notification`); the journey stages are told apart by
+ * their copy and colour, not by a new picture. Our notification rows used a car, an
+ * aeroplane and a bicycle for the three stages of one parcel, which reads as three
+ * different delivery services rather than one order moving.
+ *
+ * The arrow leaves through the box rather than standing beside it. Drawn at 12pt
+ * under `houseStrokeFor` a two-unit gap between a box and a separate shaft closes to
+ * about a pixel and the pair reads as one unclear blob — the same lesson the
+ * `analytics` note records for three columns becoming one mass — so the two figures
+ * are joined into one object and the knocked-out arrow carries the reading. */
+const dispatch: Drawn = {
+  outline: [
+    <Rect key="parcel" x={4.2} y={7.2} width={9} height={9} />,
+    <Path key="route" d="M8.4 11.7H20.6" fill="none" />,
+    <Path key="head" d="M17.6 8.7 20.6 11.7 17.6 14.7" fill="none" />,
+  ],
+  filled: [
+    <Rect key="parcel" x={4.2} y={7.2} width={9} height={9} />,
+    /* The route and its head are drawn in the knockout: over an inked parcel a line
+     * in the parcel's own ink disappears, and the mark that says "leaving" is the
+     * part that must survive. */
+    <Path key="route" d="M8.4 11.7H20.6" fill="none" stroke={KNOCKOUT} strokeWidth={DETAIL_STROKE} />,
+    <Path key="head" d="M17.6 8.7 20.6 11.7 17.6 14.7" fill="none" stroke={KNOCKOUT} strokeWidth={DETAIL_STROKE} />,
+  ],
+};
+
+/* ------------------------------------------------------------------- case */
+/* A case file: opened, in review, resolved. A support case, a dispute, an
+ * inspection request. The noun the row is about, not a life-ring standing in for
+ * "someone needs help".
+ *
+ * Named `caseFile` because `case` is a keyword here; the registry key stays `case`,
+ * which is the name call sites ask for. The handle is stroked in the base ink in
+ * both states — it sits outside the body, so it is not a mark carried on an inked
+ * mass and must not be knocked out. */
+const caseFile: Drawn = {
+  outline: [
+    <Rect key="body" x={4.2} y={8.4} width={15.6} height={11} rx={1} />,
+    <Path key="handle" d="M9.4 8.4V6.2h5.2v2.2" fill="none" />,
+  ],
+  filled: [
+    <Rect key="body" x={4.2} y={8.4} width={15.6} height={11} rx={1} />,
+    <Path key="handle" d="M9.4 8.4V6.2h5.2v2.2" fill="none" />,
   ],
 };
 
@@ -349,16 +498,78 @@ function resolvePalette(
 }
 
 /**
- * The same weight rule as `web/src/components/ui/HouseGlyphs.tsx`. A stroke is a
- * line of a width on a screen, not a number of grid units: 1.6 units on a 24 grid
- * is 1.07px at 16px, which is the size the app asks for most, and the measured
- * ink of the marks drawn beside it on web is heavier. The rule is therefore
- * written against the rendered line — never below 1.35px, never above 2.0 units
- * on the grid (so a noun stays line art and stays lighter than the 2.1-unit
- * detail weight the knockout paths use), and unchanged at 22px and above.
+ * The same weight rule as `web/src/components/ui/HouseGlyphs.tsx` in shape and not
+ * in outcome: the same floor, the same ceiling, a different base. A stroke is a
+ * line of a width on a screen, not a number of grid units, so the rule is written
+ * against the rendered line:
+ *   • never lighter than 1.35px at any size the app asks for. This is the bound
+ *     meant to hold there, and it holds only in the band 15.4px to 16px: below
+ *     ~15.4px the ceiling binds first, so 12px draws 1.05px, 14px 1.23px and 15px
+ *     1.31px on both trees — under this floor, and under the 1.25pt minimum
+ *     `theme/iconTokens.ts` states for glyphs. Honouring the floor at 12px would
+ *     need 2.7 units, which breaks the next bullet, so one of the two has to give
+ *     and today the ceiling does;
+ *   • never heavier than MAX_GRID_UNITS (2.1) on the grid, so a noun stays line
+ *     art rather than a filled blob at 12px, and stays lighter than the 2.4-unit
+ *     detail weight the knockout paths use — a hole cut by a line thinner than the
+ *     line it cuts is not a hole;
+ *   • between those, the base stands. At 2.0 units it binds from just above 16px
+ *     upward: 20pt draws 1.67px and 24pt draws 2.00px. The web file's 1.6 base
+ *     binds only from just above 20px upward and draws 1.35px and 1.60px there.
+ *
+ * The band this leaves is worth naming: with a 2.0 base the ceiling is 0.1 units
+ * away, where the web layer leaves 0.5. This ladder is one step, not three, and a
+ * change to any of the three numbers has to be read against the other two.
+ *
+ * Units, stated once, because two files have been unclear about them: GRID, STROKE,
+ * DETAIL_STROKE, MIN_RENDERED_PX and MAX_GRID_UNITS are all in the same units as
+ * the `size` prop — React Native logical points, which is the dp an Android vector
+ * drawable is authored in. MIN_RENDERED_PX is a line width in points, not device
+ * pixels: the name predates this note and the parity gate reads it by name, so the
+ * name stands and the meaning is written here.
+ *
+ * What the references stroke with, measured 2026-11-15 out of their own compiled
+ * vector drawables — `.flagship/scripts/reference-vector-weights.mjs`: 7 294 vector
+ * drawables across eight apps, 7 236 of them declaring a width in dp, 156 status nouns
+ * read from their resource names. Where a stroke weight is readable at all — 1 042
+ * drawables, 8 092 path elements — and ignoring the clusters at 0.02%–0.19% of grid,
+ * weights too thin to read as a line at any size whatever produced them, the common
+ * weight is 8.33% of the glyph's own grid: 2.0 units on 24, the weight this ladder's
+ * base carries, recurring 155 times, and the most common weight among status nouns
+ * specifically (4 of the 23 there that carry one). The other 133 status nouns carry no
+ * readable stroke, and for 129 of them the paint itself sits in a value form this
+ * reader does not decode — what was measured is "no line this instrument can see", not
+ * "a solid shape". Whether the references draw trust marks filled or outlined is not
+ * answered by this sweep and is not claimed here. Only the stroked ones are evidence
+ * about weight; and this ladder governs every variant this file draws, filled included,
+ * because `frame()` carries a stroke even when the shape is filled.
+ *
+ * The sizes they author those marks at: 21–24dp 77, above 24dp 38, 16dp 25,
+ * 18–20dp 7, 12dp 4, 14dp 1, under 12dp 4. A trust mark is not drawn small. Set
+ * against this ladder, 16pt is where the guessing stops: at 16pt floor and ceiling
+ * meet, the layer draws 2.03 units — 8.45% of the box, the line the references draw
+ * at every size — and the three glyph families in this product agree to 0.02pt.
+ * Below 16pt the ceiling caps the relative weight *under* the reference weight while
+ * the drawn line falls under this file's own floor. That is why MAX_GRID_UNITS was
+ * not raised: a larger ceiling buys a heavier small glyph and still never reaches the
+ * reference weight at the sizes the references use these marks at. The size is the
+ * defect, so the size is what gets fixed — see HOUSE_STATUS_NOUNS below and
+ * ICON_STATUS_MIN_SIZE in `theme/iconTokens.ts`.
  */
 const MIN_RENDERED_PX = 1.35;
 const MAX_GRID_UNITS = 2.1;
+
+/**
+ * The nouns whose whole job is a status claim about an object or a person — the
+ * trust marks. The rest of the registry pictures a thing (a case, a lot, a ladder);
+ * these two are read as "this is covered" and "this is genuine", which is why they
+ * carry a size rule the others do not: a claim the user cannot read is not a claim,
+ * and the references author exactly these nouns at 16dp and above.
+ */
+export const HOUSE_STATUS_NOUNS: readonly HouseGlyphName[] = Object.freeze([
+  'verified',
+  'protection',
+] as const satisfies readonly HouseGlyphName[]);
 
 export function houseStrokeFor(size: number): number {
   const needed = (MIN_RENDERED_PX * GRID) / size;
@@ -429,6 +640,9 @@ export const HOUSE_GLYPHS = {
   trending: pair('trending', trending),
   analytics: pair('analytics', analytics),
   verified: pair('verified', verified),
+  protection: pair('protection', protection),
+  dispatch: pair('dispatch', dispatch),
+  case: pair('case', caseFile),
   inventory: pair('inventory', inventory),
   trade: pair('trade', trade),
   deposit: pair('deposit', deposit),
@@ -444,6 +658,9 @@ export type HouseGlyphName =
   | 'trending'
   | 'analytics'
   | 'verified'
+  | 'protection'
+  | 'dispatch'
+  | 'case'
   | 'inventory'
   | 'trade'
   | 'deposit'

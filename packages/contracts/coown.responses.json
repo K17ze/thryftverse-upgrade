@@ -136,7 +136,11 @@
       "status": "open",
       "members": [{ "id": "member_read_01", "userId": "issuer_read_01", "username": "issuer", "displayName": null, "avatar": null, "role": "organizer", "contributionGbp": 25.5, "joinedAt": "2026-10-30T00:00:00.000Z" }],
       "executions": [{ "id": "execution_read_01", "kind": "contribution", "actorUsername": "issuer", "amountGbp": 25.5, "units": null, "note": null, "at": "2026-10-30T00:10:00.000Z" }],
-      "createdAt": "2026-10-30T00:00:00.000Z"
+      "createdAt": "2026-10-30T00:00:00.000Z",
+      "fundingDeadline": "2026-11-29T00:00:00.000Z",
+      "fundedAt": null,
+      "executionDeadline": null,
+      "fundedPriceGbp": null
     }]
   },
   "invalidSyndicateStatus": {

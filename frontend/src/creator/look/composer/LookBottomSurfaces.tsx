@@ -10,16 +10,17 @@ import { IconSize } from '../../../theme/iconTokens';
 import { useAppTheme } from '../../../theme/ThemeContext';
 import { useAppTranslation } from '../../../i18n/useAppTranslation';
 import type { CreatorLayer } from '../../core/projectStore/composition';
-import { PressScale } from '../../shared/CreatorAnimations';
+import { AnimatedPressable } from '../../../components/AnimatedPressable';
 import { useHaptic } from '../../../hooks/useHaptic';
 import { LookSourceTray, SourceTrayPeek, type LookSourceTrayProps } from '../LookSourceTray';
 import { LookEdgeToolRail } from './LookEdgeToolRail';
 import { type ToolContext, type ToolGroup } from '../../core/toolRegistry';
-import { EffectPreviewRail, AdjustPanel, FILTER_PRESETS, AutoAdjustButton } from '../../tools/effects';
+import { EffectPreviewRail, AdjustPanel, FILTER_PRESETS, AutoAdjustButton, ToneCurveEditor } from '../../tools/effects';
+import type { ToneChannels } from '../../tools/effects';
 import { LayoutPreviewRail } from '../layout/LayoutPreviewRail';
-import { LOOK_CELL_GAP_MAX, LOOK_CELL_GAP_MIN } from '../layout/autoCompose';
+import { LOOK_CELL_GAP_MAX, LOOK_CELL_GAP_MIN } from '../../canvas/layout/autoCompose';
 import { CreatorSlider } from '../../controls/CreatorSlider';
-import type { LayoutPreview, LayoutId } from '../layout/layoutTypes';
+import type { LayoutPreview, LayoutId } from '../../canvas/layout/layoutTypes';
 import { SlideUpSurface } from './SlideUpSurface';
 import { LookLayoutPanel } from './LookLayoutPanel';
 import { lookComposerStyles as styles } from '../LookComposerStyles';
@@ -87,7 +88,10 @@ export function LookBottomSurfaces({
   currentAdjustments,
   handleEffectAdjustChange,
   handleEffectAdjustCommit,
-  handleEffectReset }: {
+  handleEffectReset,
+  currentToneChannels,
+  handleToneChannelsPreview,
+  handleToneChannelsCommit }: {
   bottomSurface: BottomSurface;
   insets: EdgeInsets;
   chromeFadeStyle: ReturnType<typeof useAnimatedStyle>;
@@ -133,8 +137,12 @@ export function LookBottomSurfaces({
   handleEffectAdjustChange: React.ComponentProps<typeof AdjustPanel>['onChange'];
   handleEffectAdjustCommit: React.ComponentProps<typeof AdjustPanel>['onCommit'];
   handleEffectReset: React.ComponentProps<typeof AdjustPanel>['onReset'];
+  currentToneChannels: ToneChannels | null;
+  handleToneChannelsPreview: (channels: ToneChannels) => void;
+  handleToneChannelsCommit: (channels: ToneChannels | null) => void;
 }) {
   const { t } = useAppTranslation('creator');
+  const [showCurves, setShowCurves] = React.useState(false);
   return (
     <>
       {/* ── Bottom surface state machine ───────────────────────────── */}
@@ -220,15 +228,16 @@ export function LookBottomSurfaces({
           <View style={[styles.bottomBarContainer, { paddingBottom: insets.bottom }]}>
             <View style={styles.bottomBar}>
               <LookLayoutPanel
-                title="Layout"
+                title={t('look.layout.title')}
                 onClose={handleCloseSurface}
                 colors={colors}
               >
                 {mediaLayers.some(layer => layer.manuallyPositioned && !layer.locked && !layer.hidden) && (
                   <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', minHeight: Control.row, paddingHorizontal: Space.md }}>
-                    <Text style={{ color: colors.textPrimary, flexShrink: 1 }}>Include placed photos</Text>
+                    <Text style={{ color: colors.textPrimary, flexShrink: 1 }}>{t('look.layout.includePositioned')}</Text>
                     <Switch value={includePositionedPhotos} onValueChange={setIncludePositionedPhotos}
-                      accessibilityLabel="Include placed photos" accessibilityHint="Allow this layout to rearrange photos you positioned. Locked photos stay in place." />
+                      accessibilityLabel={t('look.layout.includePositioned')}
+                      accessibilityHint={t('look.layout.includePositionedHint')} />
                   </View>
                 )}
                 {mediaAssetUris.length > 0 ? (
@@ -255,18 +264,18 @@ export function LookBottomSurfaces({
                         min={LOOK_CELL_GAP_MIN}
                         max={LOOK_CELL_GAP_MAX}
                         step={0.005}
-                        label="Spacing"
+                        label={t('look.layout.spacing')}
                         onValueChange={setLayoutSpacing}
                         onCommit={handleLayoutSpacingCommit}
-                        accessibilityLabel="Cell spacing"
-                        accessibilityHint="Adjusts the gutter between collage cells"
+                        accessibilityLabel={t('look.layout.spacingA11y')}
+                        accessibilityHint={t('look.layout.spacingHint')}
                       />
                     </View>
                   )}
                   </>
                 ) : (
                   <Text style={[styles.layoutEmptyText, { color: colors.textMuted }]}>
-                    {mediaLayers.length > 0 ? 'Add new photos to arrange' : 'Add photos first'}
+                    {mediaLayers.length > 0 ? t('look.layout.addPhotosNew') : t('look.layout.addPhotosFirst')}
                   </Text>
                 )}
               </LookLayoutPanel>
@@ -288,7 +297,7 @@ export function LookBottomSurfaces({
                 <Text style={[styles.effectsSheetTitle, { color: colors.textPrimary }]}>
                   {t('effects.title')}
                 </Text>
-                <PressScale
+                <AnimatedPressable
                   onPress={handleCloseSurface}
                   style={styles.effectsSheetDone}
                   accessibilityLabel={t('effects.done')}
@@ -298,12 +307,37 @@ export function LookBottomSurfaces({
                   <Text style={[styles.effectsSheetDoneText, { color: colors.brand }]}>
                     {t('effects.done')}
                   </Text>
-                </PressScale>
+                </AnimatedPressable>
               </View>
               <ScrollView
                 showsVerticalScrollIndicator={false}
               style={styles.effectsSheetScroll}
             >
+              {showCurves ? (
+                <>
+                  <AnimatedPressable
+                    onPress={() => { haptic.light(); setShowCurves(false); }}
+                    style={styles.curvesBackBtn}
+                    accessibilityRole="button"
+                    accessibilityLabel={t('effects.curves.back')}
+                    hitSlop={8}
+                  >
+                    <AppIcon name="chevron-back" size="sm" color="textSecondary" decorative />
+                    <Text style={[styles.curvesBackText, { color: colors.textSecondary }]}>
+                      {t('effects.curves.back')}
+                    </Text>
+                  </AnimatedPressable>
+                  <Text style={[styles.curvesHint, { color: colors.textMuted }]}>
+                    {t('effects.curves.hint')}
+                  </Text>
+                  <ToneCurveEditor
+                    channels={currentToneChannels}
+                    onPreview={handleToneChannelsPreview}
+                    onCommit={handleToneChannelsCommit}
+                  />
+                </>
+              ) : (
+                <>
               <EffectPreviewRail
                 sourceUri={effectsSourceUri}
                 presets={FILTER_PRESETS}
@@ -319,19 +353,34 @@ export function LookBottomSurfaces({
                   live inside the effects surface. §11: label says "Styles"
                   not "AI" because the current effect set is deterministic
                   filters, not ML/generative. */}
-              <PressScale
+              <AnimatedPressable
                 onPress={() => { haptic.medium(); setShowAIEffects(true); }}
                 style={[styles.aiEffectsBtn, { backgroundColor: colors.surfaceAlt, borderColor: colors.border }]}
                 accessibilityLabel={t('effects.styleEntry')}
                 accessibilityHint={t('effects.styleEntryHint')}
-                scale={0.97}
+                scaleValue={0.97}
               >
                 <CreatorGlyph name="filter" size={IconSize.sm} color={colors.textPrimary} strokeWidth={IONICONS_MATCH_STROKE} />
                 <Text style={[styles.aiEffectsBtnText, { color: colors.textPrimary }]}>
-                  Style effects
+                  {t('effects.styleEntry')}
                 </Text>
                 <AppIcon concept="forward" size="sm" color="textMuted" decorative />
-              </PressScale>
+              </AnimatedPressable>
+              {/* Tone curves entry — same row grammar as style effects
+                  (parity with the poster effects sheet, G8). */}
+              <AnimatedPressable
+                onPress={() => { haptic.medium(); setShowCurves(true); }}
+                style={[styles.aiEffectsBtn, { backgroundColor: colors.surfaceAlt, borderColor: colors.border }]}
+                accessibilityLabel={t('effects.curves.entry')}
+                accessibilityHint={t('effects.curves.entryHint')}
+                scaleValue={0.97}
+              >
+                <CreatorGlyph name="speed-curve" size={IconSize.sm} color={colors.textPrimary} strokeWidth={IONICONS_MATCH_STROKE} />
+                <Text style={[styles.aiEffectsBtnText, { color: colors.textPrimary }]}>
+                  {t('effects.curves.entry')}
+                </Text>
+                <AppIcon concept="forward" size="sm" color="textMuted" decorative />
+              </AnimatedPressable>
               <View style={[styles.effectsAdjustWrap, { borderTopColor: colors.border }]}>
                 <View style={styles.effectsAutoRow}>
                   <AutoAdjustButton
@@ -346,6 +395,8 @@ export function LookBottomSurfaces({
                   onReset={handleEffectReset}
                 />
               </View>
+                </>
+              )}
             </ScrollView>
           </View>
         </View>
@@ -363,7 +414,7 @@ export function LookBottomSurfaces({
                 <Text style={[styles.effectsSheetTitle, { color: colors.textPrimary }]}>
                   {t('effects.title')}
                 </Text>
-                <PressScale
+                <AnimatedPressable
                   onPress={handleCloseSurface}
                   style={styles.effectsSheetDone}
                   accessibilityLabel={t('effects.done')}
@@ -373,7 +424,7 @@ export function LookBottomSurfaces({
                   <Text style={[styles.effectsSheetDoneText, { color: colors.brand }]}>
                     {t('effects.done')}
                   </Text>
-                </PressScale>
+                </AnimatedPressable>
               </View>
               <View style={styles.effectsEmptyState}>
                 <Text style={[styles.effectsEmptyText, { color: colors.textMuted }]}>

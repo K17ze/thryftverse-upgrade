@@ -42,6 +42,14 @@ export function signedGbp(n: number): string {
   return `${n > 0 ? '+' : '−'}${GBP2.format(Math.abs(n))}`;
 }
 
+const UNITS = new Intl.NumberFormat('en-GB', { maximumFractionDigits: 4 });
+
+/** 1,234 / 0.5 — unit counts keep up to 4dp (fractional fills exist),
+ *  grouped thousands, never currency-formatted. */
+export function formatUnits(n: number | null | undefined): string {
+  return n == null ? '—' : UNITS.format(n);
+}
+
 /** +2.4% / −1.2% / — */
 export function signedPct(n: number | null | undefined): string {
   if (n == null) return '—';

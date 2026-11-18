@@ -54,6 +54,9 @@ export interface ItemDetailDataResult {
   recommendationSections: RecommendationSection[];
   /** True when the recommendations query errored. */
   recommendationsError: boolean;
+  /** True while the recommendations query is fetching with no cached data —
+   *  drives the ratio-parity continuation skeleton (zero layout shift). */
+  recommendationsLoading: boolean;
   /** Sold comparables for the price-insight rows. */
   soldComparables: ListingSoldComparables | null;
   /** Price history events (newest first). */
@@ -94,6 +97,7 @@ export function useItemDetailData(
   const {
     data: recommendationsData,
     isError: recsError,
+    isLoading: recsLoading,
   } = useRecommendations(itemId);
   const { data: soldComps } = useListingSoldComparables(itemId);
   const { data: priceHistory = [] } = useListingPriceHistory(itemId);
@@ -172,6 +176,7 @@ export function useItemDetailData(
     sellerFollow: sellerFollowMutation,
     recommendationSections,
     recommendationsError: recsError,
+    recommendationsLoading: recsLoading,
     soldComparables: soldComps ?? null,
     priceHistory,
     qaSummary: qaSummary ?? null,

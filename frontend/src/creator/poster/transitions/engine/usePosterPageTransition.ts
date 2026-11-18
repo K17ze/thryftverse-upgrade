@@ -12,7 +12,7 @@ import { useMemo } from 'react';
 
 import type { CreatorDocument } from '../../../core/projectStore/composition';
 import type { ProjectedTimeline } from '../../../core/playback';
-import { computeActiveTransition, type ActiveTransition } from './transitionTiming';
+import { computeActiveTransition, type ActiveTransition } from '../../../core/playback/transitionTiming';
 
 export function usePosterPageTransition(params: {
   document: CreatorDocument;

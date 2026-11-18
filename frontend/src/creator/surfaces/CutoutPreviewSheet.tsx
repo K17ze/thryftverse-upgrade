@@ -4,7 +4,7 @@
  * rasterization and MaskedPreview for GPU compositing. The cutout is
  * a sheet that leaves the top of the canvas visible.
  */
-import React, { useState, useEffect, useCallback, useRef } from 'react';
+import React, { useState, useEffect, useCallback, useMemo, useRef } from 'react';
 import {
   View,
   Text,
@@ -20,7 +20,8 @@ import { Space } from '../../theme/designTokens';
 import { useAppTheme } from '../../theme/ThemeContext';
 import { useHaptic } from '../../hooks/useHaptic';
 import { Motion } from '../../theme/motionTokens';
-import { PressScale, SheetContainer } from '../shared/CreatorAnimations';
+import { SheetContainer } from '../shared/CreatorAnimations';
+import { AnimatedPressable } from '../../components/AnimatedPressable';
 import { useSheetContentWidth } from '../shared/sheetChrome';
 import { AppIcon } from '../../components/common/AppIcon';
 import { IconSize } from '../../theme/iconTokens';
@@ -44,6 +45,8 @@ import { useAppTranslation } from '../../i18n/useAppTranslation';
 import type { SkImage } from '@shopify/react-native-skia';
 import {
   BRUSH_RADIUS,
+  fitCutoutPreviewSize,
+  type CutoutPreviewSize,
   type BrushMode,
   type ModeId,
   type ModeButton } from './cutoutPreview/cutoutPreviewShared';
@@ -62,6 +65,12 @@ export interface CutoutPreviewSheetProps {
   imageUri: string;
   onClose: () => void;
   onConfirm: (result: CutoutResult) => void;
+}
+
+function readImageDimensions(uri: string): Promise<CutoutPreviewSize> {
+  return new Promise((resolve, reject) => {
+    RNImage.getSize(uri, (width, height) => resolve({ width, height }), reject);
+  });
 }
 
 /**
@@ -100,7 +109,26 @@ export function CutoutPreviewSheet({
   const [processing, setProcessing] = useState(false);
   const [mask, setMask] = useState<CutoutMask | null>(null);
   const [error, setError] = useState<string | null>(null);
-  const [displaySize, setDisplaySize] = useState({ width: 0, height: 0 });
+  const [sourceMeasurement, setSourceMeasurement] = useState<{ uri: string; width: number; height: number } | null>(null);
+  const [lockedPreviewSize, setLockedPreviewSize] = useState<{ uri: string; size: CutoutPreviewSize } | null>(null);
+  const sheetContentWidthRef = useRef(sheetContentWidth);
+  const displaySize = useMemo(() => lockedPreviewSize?.uri === imageUri
+    ? lockedPreviewSize.size
+    : sourceMeasurement?.uri === imageUri
+      ? fitCutoutPreviewSize(sourceMeasurement.width, sourceMeasurement.height,
+          sheetContentWidth - Space.xxl, sheetContentWidth * 0.5) ?? { width: 0, height: 0 }
+      : { width: 0, height: 0 }, [lockedPreviewSize, imageUri, sourceMeasurement, sheetContentWidth]);
+  const displayDimensionsReady = displaySize.width > 0 && displaySize.height > 0;
+  const retryRequestId = useRef(0);
+
+  useEffect(() => {
+    retryRequestId.current += 1;
+    return () => { retryRequestId.current += 1; };
+  }, [visible, imageUri]);
+
+  useEffect(() => {
+    if (!mask && !processing) sheetContentWidthRef.current = sheetContentWidth;
+  }, [sheetContentWidth, mask, processing]);
 
   // ── Refine state ──────────────────────────────────────────────────
   // strokes are MaskStroke[] (keep/erase) for the Skia MaskedPreview.
@@ -192,6 +220,7 @@ export function CutoutPreviewSheet({
     setCandidateState('idle');
     setCandidateError(null);
     setCandidateProvider(null);
+    setLockedPreviewSize(null);
 
     // Probe capability and create a brush mask.
     let cancelled = false;
@@ -206,19 +235,21 @@ export function CutoutPreviewSheet({
       // resolution for performance.
       setProcessing(true);
       try {
-        const dims = await new Promise<{ w: number; h: number }>((resolve) => {
-          RNImage.getSize(
-            imageUri,
-            (w, h) => resolve({ w, h }),
-            () => resolve({ w: 512, h: 512 }),
-          );
-        });
+        const dims = await readImageDimensions(imageUri);
         if (cancelled) return;
+        const fitted = fitCutoutPreviewSize(
+          dims.width,
+          dims.height,
+          sheetContentWidthRef.current - Space.xxl,
+          sheetContentWidthRef.current * 0.5,
+        );
+        if (!fitted) throw new Error(t('initFailedFallback'));
+        setLockedPreviewSize({ uri: imageUri, size: fitted });
         // Cap mask resolution to 1024px on the longest side for perf.
         const maxDim = 1024;
-        const scale = Math.min(1, maxDim / Math.max(dims.w, dims.h));
-        const maskW = Math.round(dims.w * scale);
-        const maskH = Math.round(dims.h * scale);
+        const scale = Math.min(1, maxDim / Math.max(dims.width, dims.height));
+        const maskW = Math.max(1, Math.round(dims.width * scale));
+        const maskH = Math.max(1, Math.round(dims.height * scale));
         const brushMask = await cutoutService.createBrushMask(
           imageUri,
           maskW,
@@ -257,31 +288,41 @@ export function CutoutPreviewSheet({
   const handleRetry = useCallback(async () => {
     if (processing) return;
     haptic.light();
+    const requestId = ++retryRequestId.current;
     setError(null);
     setProcessing(true);
     try {
-      const dims = await new Promise<{ w: number; h: number }>((resolve) => {
-        RNImage.getSize(
-          imageUri,
-          (w, h) => resolve({ w, h }),
-          () => resolve({ w: 512, h: 512 }),
-        );
-      });
+      const dims = await readImageDimensions(imageUri);
+      if (retryRequestId.current !== requestId) return;
+      const fitted = fitCutoutPreviewSize(
+        dims.width,
+        dims.height,
+        sheetContentWidth - Space.xxl,
+        sheetContentWidth * 0.5,
+      );
+      if (!fitted) throw new Error(t('initFailedFallback'));
+      setLockedPreviewSize({ uri: imageUri, size: fitted });
       const maxDim = 1024;
-      const scale = Math.min(1, maxDim / Math.max(dims.w, dims.h));
-      const maskW = Math.round(dims.w * scale);
-      const maskH = Math.round(dims.h * scale);
+      const scale = Math.min(1, maxDim / Math.max(dims.width, dims.height));
+      const maskW = Math.max(1, Math.round(dims.width * scale));
+      const maskH = Math.max(1, Math.round(dims.height * scale));
       const brushMask = await cutoutService.createBrushMask(imageUri, maskW, maskH);
+      if (retryRequestId.current !== requestId) {
+        cutoutService.disposeMask(brushMask);
+        return;
+      }
       setMask(brushMask);
+      setError(null);
       setProcessing(false);
       haptic.medium();
     } catch (err) {
+      if (retryRequestId.current !== requestId) return;
       setError(
         err instanceof Error ? err.message : t('initFailedFallback'),
       );
       setProcessing(false);
     }
-  }, [processing, imageUri, haptic, t]);
+  }, [processing, imageUri, haptic, t, sheetContentWidth]);
 
   // ── Auto candidate request (server provider) ──────────────────────
   // One job = one subject candidate. On success the returned alpha seeds
@@ -329,19 +370,23 @@ export function CutoutPreviewSheet({
   // ── Load image dimensions for display fitting ─────────────────────
   useEffect(() => {
     if (!visible || !imageUri) return;
+    let cancelled = false;
+    setSourceMeasurement(null);
     RNImage.getSize(
       imageUri,
       (w, h) => {
-        const maxW = sheetContentWidth - Space.xxl;
-        const maxH = sheetContentWidth * 0.5;
-        const ratio = Math.min(maxW / w, maxH / h);
-        setDisplaySize({ width: Math.floor(w * ratio), height: Math.floor(h * ratio) });
+        if (cancelled) return;
+        if (Number.isFinite(w) && Number.isFinite(h) && w > 0 && h > 0) {
+          setSourceMeasurement({ uri: imageUri, width: w, height: h });
+        }
       },
       () => {
-        // Non-fatal — preview will use a default size.
+        // The sheet can still show a contained fallback image, but brush
+        // editing stays disabled until the source dimensions are known.
       },
     );
-  }, [visible, imageUri, sheetContentWidth]);
+    return () => { cancelled = true; };
+  }, [visible, imageUri]);
 
   // ── Brush stroke handlers ─────────────────────────────────────────
   // Points accumulate on the UI thread; the JS thread is touched once per
@@ -350,7 +395,7 @@ export function CutoutPreviewSheet({
   // strokes array for the Skia MaskedPreview. The mask coordinates are in
   // the preview's local space (scaled to match the mask resolution).
   const endStroke = useCallback((points: { x: number; y: number }[]) => {
-    if (!brushMode || points.length === 0) return;
+    if (!brushMode || !displayDimensionsReady || points.length === 0) return;
     const mode: 'keep' | 'erase' = brushMode === 'erase' ? 'erase' : 'keep';
     const stroke: MaskStroke = {
       mode,
@@ -374,24 +419,24 @@ export function CutoutPreviewSheet({
       }
     }
     haptic.light();
-  }, [brushMode, haptic, mask, displaySize, refinedImage]);
+  }, [brushMode, displayDimensionsReady, haptic, mask, displaySize, refinedImage]);
 
   // ── Drawing gesture ───────────────────────────────────────────────
   // Recreated each render so the worklet captures the latest brushMode.
   const panGesture = Gesture.Pan()
     .onBegin((e) => {
       'worklet';
-      if (!brushMode) return;
+      if (!brushMode || !displayDimensionsReady) return;
       livePointsSV.value = [{ x: e.x, y: e.y }];
     })
     .onUpdate((e) => {
       'worklet';
-      if (!brushMode) return;
+      if (!brushMode || !displayDimensionsReady) return;
       livePointsSV.value = [...livePointsSV.value, { x: e.x, y: e.y }];
     })
     .onEnd(() => {
       'worklet';
-      if (!brushMode) return;
+      if (!brushMode || !displayDimensionsReady) return;
       const pts = livePointsSV.value;
       livePointsSV.value = [];
       runOnJS(endStroke)(pts);
@@ -500,7 +545,7 @@ export function CutoutPreviewSheet({
   // The original image URI is preserved — the mask is applied
   // non-destructively at render time (§8.3).
   const handleConfirm = useCallback(async () => {
-    if (!mask) return;
+    if (!mask || !displayDimensionsReady) return;
     haptic.medium();
     try {
       // Apply feather and invert to the mask surface before export.
@@ -527,10 +572,10 @@ export function CutoutPreviewSheet({
       onConfirm(result);
     } catch (err) {
       setError(
-        err instanceof Error ? err.message : 'Could not export the mask.',
+        err instanceof Error ? err.message : t('exportMaskFailed'),
       );
     }
-  }, [mask, haptic, featherPx, invert, imageUri, strokes.length, onConfirm]);
+  }, [mask, displayDimensionsReady, haptic, featherPx, invert, imageUri, strokes.length, onConfirm, t]);
 
   const previewSize = displaySize.width > 0
     ? displaySize
@@ -548,7 +593,7 @@ export function CutoutPreviewSheet({
     { id: 'restore', label: t('modes.restore'), icon: 'return-up-back-outline' },
   ];
 
-  const canRefine = !!capability?.brushRefinement && !processing && !!mask;
+  const canRefine = !!capability?.brushRefinement && !processing && !!mask && displayDimensionsReady;
 
   // Mode tab underline animated style.
   const modeUnderlineStyle = useAnimatedStyle(() => ({
@@ -561,7 +606,7 @@ export function CutoutPreviewSheet({
       <View style={{ paddingBottom: Math.max(insets.bottom, Space.md) }}>
         {/* ── Header ── */}
         <View style={styles.header}>
-          <PressScale
+          <AnimatedPressable
             onPress={onClose}
             style={styles.closeBtn}
             accessibilityLabel={t('close')}
@@ -569,7 +614,7 @@ export function CutoutPreviewSheet({
             accessibilityRole="button"
           >
             <AppIcon name="close" size={IconSize.lg} color="textPrimary" opticalCenter={true} accessible={false} />
-          </PressScale>
+          </AnimatedPressable>
           <Text style={[styles.title, { color: colors.textPrimary }]}>
             {t('title')}
           </Text>
@@ -584,7 +629,7 @@ export function CutoutPreviewSheet({
         {/* Spacer while the onboarding flag loads */}
         {onboarding === 'pending' && (
           <View style={styles.previewContainer}>
-            <CutoutPreviewSkeleton width={previewSize.width} height={previewSize.height} />
+            <CutoutPreviewSkeleton width={previewSize.width} height={previewSize.height} imageUri={imageUri} />
           </View>
         )}
 
@@ -600,7 +645,7 @@ export function CutoutPreviewSheet({
 
         {capability?.brushRefinement && processing && (
           <View style={styles.previewContainer}>
-            <CutoutPreviewSkeleton width={previewSize.width} height={previewSize.height} />
+            <CutoutPreviewSkeleton width={previewSize.width} height={previewSize.height} imageUri={imageUri} />
           </View>
         )}
 
@@ -658,7 +703,7 @@ export function CutoutPreviewSheet({
         {/* Spacer when probing capability (capability === null) */}
         {capability === null && (
           <View style={styles.previewContainer}>
-            <CutoutPreviewSkeleton width={previewSize.width} height={previewSize.height} />
+            <CutoutPreviewSkeleton width={previewSize.width} height={previewSize.height} imageUri={imageUri} />
             <Text style={[styles.messageBody, { color: colors.textSecondary, textAlign: 'center', marginTop: Space.md }]}>
               {t('checking')}
             </Text>
@@ -668,7 +713,7 @@ export function CutoutPreviewSheet({
         {/* ── Footer — premium Cancel / Apply buttons ── */}
         {onboarding === 'done' && (
         <View style={[styles.footer, { borderTopColor: colors.border }]}>
-          <PressScale
+          <AnimatedPressable
             onPress={onClose}
             style={[styles.footerBtn, styles.footerCancel]}
             accessibilityLabel={t('footer.cancel')}
@@ -678,16 +723,16 @@ export function CutoutPreviewSheet({
             <Text style={[styles.footerCancelText, { color: colors.textSecondary }]}>
               {t('footer.cancel')}
             </Text>
-          </PressScale>
-          <PressScale
+          </AnimatedPressable>
+          <AnimatedPressable
             onPress={handleConfirm}
-            disabled={!mask || processing}
+            disabled={!mask || !displayDimensionsReady || processing}
             style={[
               styles.footerBtn,
               styles.footerConfirm,
               {
                 backgroundColor: colors.brand,
-                opacity: !mask || processing ? 0.4 : 1 },
+                opacity: !mask || !displayDimensionsReady || processing ? 0.4 : 1 },
             ]}
             accessibilityLabel={t('footer.apply')}
             accessibilityHint={t('footer.applyHint')}
@@ -696,7 +741,7 @@ export function CutoutPreviewSheet({
             <Text style={[styles.footerConfirmText, { color: colors.textInverse }]}>
               {t('footer.apply')}
             </Text>
-          </PressScale>
+          </AnimatedPressable>
         </View>
         )}
         </>)}

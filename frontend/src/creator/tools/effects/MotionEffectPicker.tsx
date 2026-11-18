@@ -17,12 +17,12 @@
  */
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import {
-  Pressable,
   ScrollView,
   StyleSheet,
   Text,
   View,
 } from 'react-native';
+import { AnimatedPressable } from '../../../components/AnimatedPressable';
 import { Image as ExpoImage } from 'expo-image';
 import {
   FontFamily,
@@ -35,10 +35,11 @@ import {
 import { useAppTheme } from '../../../theme/ThemeContext';
 import { useHaptic } from '../../../hooks/useHaptic';
 import { useReducedMotion } from '../../../hooks/useReducedMotion';
-import { withAlpha } from '../../../components/poster/shared/colorUtils';
+import { withAlpha } from '../../../utils/color';
 import { AppIcon } from '../../../components/common/AppIcon';
 import { IconSize } from '../../../theme/iconTokens';
 import { CreatorSlider } from '../../controls/CreatorSlider';
+import { useAppTranslation } from '../../../i18n/useAppTranslation';
 import {
   evaluateMotionEffect,
   MOTION_EFFECT_IDS,
@@ -54,18 +55,23 @@ import {
 export interface MotionEffectPreset {
   id: MotionEffectId;
   name: string;
+  /** i18n key (creator.effects.motion.preset.*.name) resolved at render. */
+  nameKey: string;
   accessibilityLabel: string;
+  /** i18n key (creator.effects.motion.preset.*.desc) resolved at render. */
+  a11yKey: string;
 }
 
 /** Display order — still-photo-friendly ken-burns leads, then the video
- *  grammar in IG's signature order. */
+ *  grammar in IG's signature order. `name`/`accessibilityLabel` stay
+ *  English catalog data; the keys carry the chrome copy. */
 export const MOTION_EFFECT_PRESETS: MotionEffectPreset[] = [
-  { id: 'handheld', name: 'Handheld', accessibilityLabel: 'Handheld camera wobble' },
-  { id: 'ken-burns', name: 'Ken Burns', accessibilityLabel: 'Slow drift and zoom' },
-  { id: 'zoom-blur', name: 'Zoom Burst', accessibilityLabel: 'Beat-synced zoom pulses' },
-  { id: 'swerve', name: 'Swerve', accessibilityLabel: 'Swaying sweep with rotation' },
-  { id: 'roulette', name: 'Roulette', accessibilityLabel: 'Oscillating spin that settles' },
-  { id: 'grid-zoom', name: 'Grid Zoom', accessibilityLabel: 'Opens as a 3x3 grid and zooms into the centre cell' },
+  { id: 'handheld', name: 'Handheld', nameKey: 'effects.motion.preset.handheld.name', accessibilityLabel: 'Handheld camera wobble', a11yKey: 'effects.motion.preset.handheld.desc' },
+  { id: 'ken-burns', name: 'Ken Burns', nameKey: 'effects.motion.preset.kenBurns.name', accessibilityLabel: 'Slow drift and zoom', a11yKey: 'effects.motion.preset.kenBurns.desc' },
+  { id: 'zoom-blur', name: 'Zoom Burst', nameKey: 'effects.motion.preset.zoomBlur.name', accessibilityLabel: 'Beat-synced zoom pulses', a11yKey: 'effects.motion.preset.zoomBlur.desc' },
+  { id: 'swerve', name: 'Swerve', nameKey: 'effects.motion.preset.swerve.name', accessibilityLabel: 'Swaying sweep with rotation', a11yKey: 'effects.motion.preset.swerve.desc' },
+  { id: 'roulette', name: 'Roulette', nameKey: 'effects.motion.preset.roulette.name', accessibilityLabel: 'Oscillating spin that settles', a11yKey: 'effects.motion.preset.roulette.desc' },
+  { id: 'grid-zoom', name: 'Grid Zoom', nameKey: 'effects.motion.preset.gridZoom.name', accessibilityLabel: 'Opens as a 3x3 grid and zooms into the centre cell', a11yKey: 'effects.motion.preset.gridZoom.desc' },
 ];
 
 /** Loop window for swatch playback — long enough to read each curve,
@@ -94,6 +100,7 @@ function MotionEffectThumb({
   name,
 }: MotionEffectThumbProps) {
   const { colors } = useAppTheme();
+  const { t } = useAppTranslation('creator');
   const reducedMotion = useReducedMotion();
   const [progressMs, setProgressMs] = useState(0);
   const rafRef = useRef<number | null>(null);
@@ -138,13 +145,13 @@ function MotionEffectThumb({
   const gzCell = THUMB_SIZE / GRID_ZOOM_SIZE;
 
   return (
-    <Pressable
+    <AnimatedPressable
       onPress={onPress}
       accessibilityRole="button"
       accessibilityState={{ selected }}
       accessibilityLabel={accessibilityLabel}
-      accessibilityHint={selected ? 'Applied to this media' : `Applies the ${name} motion effect`}
-      style={({ pressed }) => [styles.touch, { opacity: pressed ? 0.85 : 1 }]}
+      accessibilityHint={selected ? t('effects.appliedHint') : t('effects.motion.selectHint', { name })}
+      style={styles.touch}
     >
       <View
         style={[
@@ -235,7 +242,7 @@ function MotionEffectThumb({
       >
         {name}
       </Text>
-    </Pressable>
+    </AnimatedPressable>
   );
 }
 
@@ -266,6 +273,7 @@ export function MotionEffectPicker({
   onIntensityCommit,
 }: MotionEffectPickerProps) {
   const { colors } = useAppTheme();
+  const { t } = useAppTranslation('creator');
   const haptic = useHaptic();
   const reducedMotion = useReducedMotion();
 
@@ -284,17 +292,17 @@ export function MotionEffectPicker({
         showsHorizontalScrollIndicator={false}
         contentContainerStyle={styles.content}
         style={styles.scroll}
-        accessibilityLabel="Motion effects"
-        accessibilityHint="Scrolls through animated motion effects for this media"
+        accessibilityLabel={t('effects.motion.railA11y')}
+        accessibilityHint={t('effects.motion.railHint')}
       >
         {/* "None" — Lightroom crossed-circle grammar, same as the filter rail. */}
-        <Pressable
+        <AnimatedPressable
           onPress={() => handleSelect(null)}
           accessibilityRole="button"
           accessibilityState={{ selected: selectedId === null }}
-          accessibilityLabel="No motion effect"
-          accessibilityHint="Removes the motion effect from this media"
-          style={({ pressed }) => [styles.touch, { opacity: pressed ? 0.85 : 1 }]}
+          accessibilityLabel={t('effects.motion.noneA11y')}
+          accessibilityHint={t('effects.motion.noneHint')}
+          style={styles.touch}
         >
           <View
             style={[
@@ -329,9 +337,9 @@ export function MotionEffectPicker({
             ]}
             numberOfLines={1}
           >
-            None
+            {t('effects.motion.none')}
           </Text>
-        </Pressable>
+        </AnimatedPressable>
         {MOTION_EFFECT_PRESETS.map((preset) => (
           <MotionEffectThumb
             key={preset.id}
@@ -339,8 +347,8 @@ export function MotionEffectPicker({
             effectId={preset.id}
             selected={selectedId === preset.id}
             onPress={() => handleSelect(preset.id)}
-            accessibilityLabel={preset.accessibilityLabel}
-            name={preset.name}
+            accessibilityLabel={t(preset.a11yKey)}
+            name={t(preset.nameKey)}
           />
         ))}
       </ScrollView>
@@ -355,8 +363,8 @@ export function MotionEffectPicker({
             step={0.01}
             onValueChange={onIntensityChange}
             onCommit={onIntensityCommit ?? (() => {})}
-            accessibilityLabel="Motion intensity"
-            accessibilityHint="Adjusts the strength of the motion effect"
+            accessibilityLabel={t('effects.motion.sliderA11y')}
+            accessibilityHint={t('effects.motion.sliderHint')}
             hapticAtNeutral
           />
         </View>

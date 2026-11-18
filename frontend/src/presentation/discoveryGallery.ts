@@ -1,5 +1,5 @@
 import type { ListingMediaDerivative, ListingMediaRecord } from '../contracts/listingMedia';
-import { isVideoUri } from '../utils/media';
+import { findListingMediaRecord, isVideoUri } from '../utils/media';
 
 export interface DiscoveryPhoto {
   uri: string;
@@ -18,8 +18,8 @@ export function discoveryGallery(source: { images: readonly string[]; media?: re
   const seen = new Set<string>();
   return source.images.flatMap((uri) => {
     if (typeof uri !== 'string' || !uri.trim() || seen.has(uri)) return [];
-    const record = source.media?.find((media) => media.uri === uri || media.url === uri);
-    if (record?.kind === 'video' || isVideoUri(uri)) return [];
+    const record = findListingMediaRecord(source.media, uri);
+    if (record ? record.kind === 'video' : isVideoUri(uri)) return [];
     // A contract can carry both a delivery URI and a compatibility alias.
     if (record && (seen.has(record.uri) || seen.has(record.url))) return [];
     seen.add(uri);

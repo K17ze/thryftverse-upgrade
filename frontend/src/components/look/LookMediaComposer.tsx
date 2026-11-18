@@ -12,6 +12,11 @@ import {
   ViewStyle } from 'react-native';
 import * as ImagePicker from 'expo-image-picker';
 import { CachedImage } from '../CachedImage';
+// The look tag record is declared once, in the transport contract that sends it
+// (services/looksApi.ts LookCreateTag / LookCreateBody.tags). This composer used to declare
+// its own copy, which is what let the composition migration import a component file for a
+// data record.
+import type { LookCreateTag } from '../../services/looksApi';
 import { AppIcon } from '../common/AppIcon';
 import { IconSize } from '../../theme/iconTokens';
 import { useAppTheme, type ThemeColors } from '../../theme/ThemeContext';
@@ -39,14 +44,6 @@ import { useMotionConfig } from '../../hooks/useMotionConfig';
 import { REDUCED_SPRING } from '../../theme/motionTokens';
 import { useAppTranslation } from '../../i18n/useAppTranslation';
 
-export interface OutfitTag {
-  id: string;
-  label: string;
-  listingId?: string;
-  x: number;
-  y: number;
-}
-
 export interface LookMediaItem {
   id: string;
   uri: string;
@@ -60,8 +57,8 @@ export interface LookMediaComposerProps {
   /** Multi-image mode (carousel) — when provided, takes precedence over imageUri */
   items?: LookMediaItem[];
   onItemsChange?: (items: LookMediaItem[]) => void;
-  tags: OutfitTag[];
-  onTagsChange: (tags: OutfitTag[]) => void;
+  tags: LookCreateTag[];
+  onTagsChange: (tags: LookCreateTag[]) => void;
   editable: boolean;
   /** Max carousel slides (default 10) */
   maxItems?: number;
@@ -355,7 +352,17 @@ export function LookMediaComposer({
         }}
         {...panResponder.panHandlers}
       >
-        <Pressable onPress={handlePhotoPress} style={StyleSheet.absoluteFill} accessibilityRole="button">
+        {/* The photo is the control: tapping it is how a tag gets placed (§ the tag
+            handler below adds one at the tapped point). A control that is only media
+            has no words for a screen reader to read, so the affordance has to be
+            stated. `disabled` is stated too: the press does nothing outside edit mode. */}
+        <Pressable
+          onPress={handlePhotoPress}
+          style={StyleSheet.absoluteFill}
+          accessibilityRole="button"
+          accessibilityLabel={t('composer.tagHint')}
+          accessibilityState={{ disabled: !editable }}
+        >
           <CachedImage uri={activeUri} style={styles.image} contentFit="cover" />
         </Pressable>
 
@@ -367,13 +374,22 @@ export function LookMediaComposer({
               style={[styles.tagWrap, { left: `${tag.x * 100}%`, top: `${tag.y * 100}%` }]}
             >
               <Pressable
-                hitSlop={20}
+                hitSlop={HitSlop.around(14)}
                 onPress={() => {
                   if (!editable) return;
                   setActiveTagId(isActive ? null : tag.id);
                   haptic.light();
                 }}
                 accessibilityRole="switch"
+                accessibilityLabel={
+                  tag.label
+                    // A tag with a name says the same thing here as it does in the
+                    // read-only viewer. An unnamed one is named by what it is — a tag
+                    // marker — rather than invented a label it does not have yet.
+                    ? t('hotspot.a11y', { title: tag.label })
+                    : t('inspect.taggedItem')
+                }
+                accessibilityState={{ checked: isActive, disabled: !editable }}
               >
                 <View style={[styles.tagDot, isActive && styles.tagDotActive]} />
               </Pressable>

@@ -254,6 +254,19 @@ export function computeDepthWithinBand(
   return { depthUnits, midPrice: mid };
 }
 
+/** True only while server-issued eligibility evidence is current for this
+ * exact account/asset request scope. */
+export function isEligibilityEvidenceCurrent(
+  result: { expiresAt: string } | null | undefined,
+  resultScopeKey: object | null | undefined,
+  currentScopeKey: object,
+  nowMs = Date.now(),
+): boolean {
+  if (!result || !resultScopeKey || resultScopeKey !== currentScopeKey) return false;
+  const expiresAtMs = Date.parse(result.expiresAt);
+  return Number.isFinite(expiresAtMs) && expiresAtMs > nowMs;
+}
+
 /**
  * P0.2: Check whether an order book snapshot is fresh enough to be
  * considered authoritative for trading decisions.

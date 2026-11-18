@@ -12,14 +12,17 @@ import { useAppTheme } from '../../theme/ThemeContext';
 import { Space } from '../../theme/designTokens';
 import { MAX_FONT_SCALE, TypographyV2 } from '../../theme/typography.v2';
 import { ItemDetailQuantitySelector } from './ItemDetailQuantitySelector';
+import { useAppTranslation } from '../../i18n/useAppTranslation';
 import type { ListingCommerceContext } from '../../platform/product';
 import type { SupportedCurrencyCode } from '../../constants/currencies';
 
 export interface ItemDetailBuyingSectionProps {
   /** Non-empty when the listing carries purchase terms worth surfacing —
-   *  an empty string hides the whole section. The value is the
-   *  derivation gate only; owned facts are read from `commerce` so no
-   *  entry point restates another's copy. */
+   *  an empty string hides the terms disclosures. The availability fact
+   *  and quantity stepper surface independently of this gate, so a legacy
+   *  payload with stock but no terms never loses the purchase-intent
+   *  controls. The value is the derivation gate only; owned facts are read
+   *  from `commerce` so no entry point restates another's copy. */
   purchaseSummary: string;
   commerce: ListingCommerceContext;
   listingId: string;
@@ -40,6 +43,10 @@ export interface ItemDetailBuyingSectionProps {
 /**
  * Zone F — purchase information under one ownership model (audit 04):
  *
+ * - The purchase-intent block owns the availability fact and the quantity
+ *   stepper. It surfaces independently of the terms gate, so a legacy
+ *   payload with stock but no commerce terms still offers the buyer the
+ *   quantity choice instead of silently checking out one unit.
  * - `ShippingReturnsInfo` owns the at-a-glance delivery/returns truth:
  *   its collapsed summary states shipping cost/status and returns
  *   status; expansion keeps the full policy detail.
@@ -64,8 +71,8 @@ export function ItemDetailBuyingSection({
   onSelectQuantity,
 }: ItemDetailBuyingSectionProps) {
   const { colors } = useAppTheme();
+  const { t } = useAppTranslation('listing');
   const { formatFromFiat, currencyCode } = useFormattedPrice();
-  if (!purchaseSummary) return null;
 
   // The listing contract's `quantityAvailable`. Absence (older payload), null
   // and values below the one-unit minimum all mean "no availability fact to
@@ -77,8 +84,8 @@ export function ItemDetailBuyingSection({
   const availabilityLabel =
     availableQuantity >= 1
       ? availableQuantity === 1
-        ? 'Only 1 available'
-        : `${availableQuantity} available`
+        ? t('detail.buying.onlyOneAvailable')
+        : t('detail.buying.availableCount', { count: availableQuantity })
       : null;
   // Unique pieces have nothing to choose, and availability on its own is an
   // informational fact — a stepper is offered only when there is more than
@@ -87,6 +94,22 @@ export function ItemDetailBuyingSection({
     availabilityLabel != null
     && availableQuantity > 1
     && onSelectQuantity != null;
+
+  // Purchase intent is independent of the terms gate: a legacy payload can
+  // carry stock without any commerce terms, and the buyer must still see the
+  // availability fact and reach the quantity stepper rather than silently
+  // checking out a single unit. The terms disclosures keep their own gate.
+  if (!purchaseSummary && !availabilityLabel) return null;
+
+  // The server quote is per-unit — the detail endpoint takes no quantity —
+  // so a multi-unit selection qualifies the previewed money fact as per-item,
+  // mirroring the terms sheet. Nothing is multiplied client-side: the order
+  // total is checkout's fact to state.
+  const chosenQuantity =
+    selectedQuantity != null && Number.isFinite(selectedQuantity)
+      ? Math.max(1, Math.floor(selectedQuantity))
+      : 1;
+  const multiUnit = chosenQuantity > 1;
 
   const currency = (commerce.currency || currencyCode) as SupportedCurrencyCode;
   const costsFacts: string[] = [];
@@ -97,27 +120,33 @@ export function ItemDetailBuyingSection({
     // read as more inclusive than it is.
     costsFacts.push(
       commerce.shippingPayer === 'seller'
-        ? `Est. total ${total}`
-        : `Est. total ${total} (excl. shipping)`,
+        ? t('detail.buying.estimatedTotal', { total })
+        : t('detail.buying.estimatedTotalExclShipping', { total }),
     );
   } else if (commerce.buyerProtectionFee != null && commerce.buyerProtectionFee > 0) {
     costsFacts.push(
-      `Buyer protection fee ${formatFromFiat(commerce.buyerProtectionFee, currency, { displayMode: 'fiat' })}`,
+      t('detail.buying.buyerProtectionFee', {
+        amount: formatFromFiat(commerce.buyerProtectionFee, currency, { displayMode: 'fiat' }),
+      }),
     );
   }
+  // The qualifier sits directly after the money fact it qualifies. Literal
+  // copy follows the derived layer's convention (the listing namespace
+  // ships no per-item key).
+  if (multiUnit && costsFacts.length > 0) costsFacts.push('per item');
   if (commerce.protectionPolicy?.available) {
-    costsFacts.push(commerce.protectionPolicy.label || 'Buyer Protection');
+    costsFacts.push(commerce.protectionPolicy.label || t('detail.trust.buyerProtection'));
   }
   const authenticity = commerce.authenticity;
   if (authenticity && authenticity.status !== 'not_offered') {
     costsFacts.push(
       authenticity.label
         ?? (authenticity.status === 'verified'
-          ? 'Authenticity verified'
+          ? t('detail.buying.authenticityVerified')
           : authenticity.status === 'in_progress'
-            ? 'Verification in progress'
+            ? t('detail.buying.authenticityInProgress')
             // 'eligible' — verification is available but not requested.
-            : 'Authenticity check available'),
+            : t('detail.buying.authenticityAvailable')),
     );
   }
   const costsSummary = costsFacts.length > 0 ? costsFacts.join(' · ') : undefined;
@@ -141,15 +170,19 @@ export function ItemDetailBuyingSection({
           ) : null}
         </View>
       ) : null}
-      <CommerceDetailDisclosureRow
-        label="Costs & buyer protection"
-        summary={costsSummary}
-        onPress={onShowPurchaseDetails}
-      />
-      <ShippingReturnsInfo
-        commerce={commerce}
-      />
-      <SellerPolicyDisclosure policies={commerce.sellerPolicies} />
+      {purchaseSummary ? (
+        <>
+          <CommerceDetailDisclosureRow
+            label={t('detail.buying.costsRowLabel')}
+            summary={costsSummary}
+            onPress={onShowPurchaseDetails}
+          />
+          <ShippingReturnsInfo
+            commerce={commerce}
+          />
+          <SellerPolicyDisclosure policies={commerce.sellerPolicies} />
+        </>
+      ) : null}
       <SustainabilityImpact listingId={listingId} />
     </CommerceDetailSection>
   );

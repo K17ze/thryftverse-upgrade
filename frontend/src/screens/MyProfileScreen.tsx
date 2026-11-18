@@ -20,6 +20,8 @@ import { useHaptic } from '../hooks/useHaptic';
 import { useToast } from '../context/ToastContext';
 import { MyProfileIdentityHero } from '../components/profile/MyProfileIdentityHero';
 import { SharePassportModal } from '../components/profile/SharePassportModal';
+import { SellerResponseComposer } from '../components/profile/SellerResponseComposer';
+import { respondToReview } from '../services/reviewApi';
 import { ProfileUtilityRail } from '../components/profile/ProfileUtilityRail';
 import { ShopRail } from '../components/profile/ShopRail';
 import { moodboardsToBoardItems } from '../components/profile/boardItems';
@@ -188,6 +190,39 @@ export default function MyProfileScreen() {
       animated: !reducedMotion,
     });
   }, [haptic, reducedMotion]);
+
+  // Seller review response — the owner replies to buyer-authored reviews
+  // from the Reviews tab (the public-profile composer path is unreachable
+  // for self because UserProfileScreen redirects to this screen). Same
+  // contract as useUserProfileActions: POST the response, then refetch so
+  // the persisted row replaces the Respond affordance. The composer keeps
+  // itself open and surfaces the failure inline when the POST rejects.
+  const [responseComposer, setResponseComposer] = React.useState<{
+    visible: boolean;
+    reviewId: string;
+    reviewerName?: string;
+    rating?: number;
+  }>({ visible: false, reviewId: '' });
+
+  const handleOpenResponseComposer = useCallback(
+    (reviewId: string, reviewerName: string, rating: number) => {
+      haptic.light();
+      setResponseComposer({ visible: true, reviewId, reviewerName, rating });
+    },
+    [haptic],
+  );
+
+  const handleCloseResponseComposer = useCallback(() => {
+    setResponseComposer((prev) => ({ ...prev, visible: false }));
+  }, []);
+
+  const handleSubmitResponse = useCallback(
+    async (reviewId: string, text: string) => {
+      await respondToReview(reviewId, text);
+      refetchReviews();
+    },
+    [refetchReviews],
+  );
 
   const [showPassportModal, setShowPassportModal] = React.useState(false);
   const handleShare = () => {
@@ -411,6 +446,7 @@ export default function MyProfileScreen() {
           onRefetchReviews={refetchReviews}
           onOpenReviewer={(uid) => openProfile(navigation, uid, currentUser?.id)}
           onOpenListing={(lid) => openProductDetail(navigation, { referenceKind: 'listing', canonicalId: lid, sourceSurface: 'MyProfileReview' })}
+          onRespond={handleOpenResponseComposer}
         />
 
         <CompletionGrowthPanel
@@ -468,6 +504,17 @@ export default function MyProfileScreen() {
           bio={user.bio ?? null}
         />
       ) : null}
+
+      {/* Seller response composer — root-level sheet like the away/passport
+          overlays so it is never clipped by the scroll content. */}
+      <SellerResponseComposer
+        visible={responseComposer.visible}
+        reviewId={responseComposer.reviewId}
+        reviewerName={responseComposer.reviewerName}
+        rating={responseComposer.rating}
+        onClose={handleCloseResponseComposer}
+        onSubmit={handleSubmitResponse}
+      />
     </View>
   );
 }

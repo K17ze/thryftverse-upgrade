@@ -493,6 +493,7 @@ export default function App() {
         resumeCreatorUploads().catch(() => undefined);
         drainChatOutbox().catch(() => undefined);
         runSyncListingDraft();
+        void useStore.getState().syncWishlistChanges().catch(() => undefined);
         // Surface notifications that were persisted while the app was
         // backgrounded (safety outcomes, order updates) as in-app banners.
         if (useStore.getState().isAuthenticated) {
@@ -792,12 +793,14 @@ export default function App() {
     Network.getNetworkStateAsync().then((state) => {
       if (state.isInternetReachable) {
         useOfflineQueue.getState().flushQueue(replayOfflineRequest);
+        void useStore.getState().syncWishlistChanges().catch(() => undefined);
       }
     });
 
     networkSub = Network.addNetworkStateListener((state) => {
       if (state.isInternetReachable) {
         useOfflineQueue.getState().flushQueue(replayOfflineRequest);
+        void useStore.getState().syncWishlistChanges().catch(() => undefined);
       }
     });
 

@@ -30,7 +30,7 @@ import { t } from '../../i18n';
 import {
   getListingModeFromLabel,
   getListingModeLabel,
-} from '../../components/listing/ListingModeSelector';
+} from '../../constants/listingModes';
 import type { AutocompleteSuggestion } from '../../services/searchAutocompleteApi';
 
 import { useListingPublishPipeline } from './useListingPublishPipeline';

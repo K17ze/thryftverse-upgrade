@@ -11,10 +11,11 @@ export interface OutfitBuilderFooterProps {
   filledCount: number;
   onSave: () => void;
   onShare: () => void;
+  isSaving?: boolean;
 }
 
 /** Footer CTA — share shortcut + save button gated on ≥2 selected items. */
-function OutfitBuilderFooterImpl({ filledCount, onSave, onShare }: OutfitBuilderFooterProps) {
+function OutfitBuilderFooterImpl({ filledCount, onSave, onShare, isSaving = false }: OutfitBuilderFooterProps) {
   const { colors } = useAppTheme();
   const styles = useMemo(() => createStyles(colors), [colors]);
   return (
@@ -32,11 +33,12 @@ function OutfitBuilderFooterImpl({ filledCount, onSave, onShare }: OutfitBuilder
         </AnimatedPressable>
         <View style={{ flex: 1 }}>
           <AppButton
-            title={saveCtaTitle(filledCount)}
+            title={isSaving ? 'Saving outfit…' : saveCtaTitle(filledCount)}
             variant={filledCount >= 2 ? 'primary' : 'secondary'}
             size="lg"
-            onPress={onSave}
-            disabled={filledCount < 2}
+            onPress={() => { void onSave(); }}
+            disabled={filledCount < 2 || isSaving}
+            loading={isSaving}
             icon={<AppIcon concept="bookmark" size="compact" color={filledCount >= 2 ? colors.background : colors.textPrimary} decorative />}
             trailingIcon={<AppIcon concept="forward" size="compact" color={filledCount >= 2 ? colors.background : colors.textMuted} decorative />}
           />

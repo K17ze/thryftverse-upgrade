@@ -2,8 +2,9 @@ import React from 'react';
 import { View, Text } from 'react-native';
 import { AppIcon } from '../../../components/common/AppIcon';
 import { useAppTheme } from '../../../theme/ThemeContext';
-import type { CreatorContextValue } from '../../studio/CreatorContext';
-import { PressScale } from '../../shared/CreatorAnimations';
+import { useAppTranslation } from '../../../i18n/useAppTranslation';
+import type { CreatorContextValue } from '../../core/session/CreatorContext';
+import { AnimatedPressable } from '../../../components/AnimatedPressable';
 import { lookComposerStyles as styles } from '../LookComposerStyles';
 import { DraftSaveFailure } from '../../shared/DraftSaveFailure';
 
@@ -23,6 +24,7 @@ export function LookRecoveryBanner({
   dismissRecovery: CreatorContextValue['dismissRecovery'];
   colors: ReturnType<typeof useAppTheme>['colors'];
 }) {
+  const { t } = useAppTranslation('creator');
   return (
     <>
       {autosaveStatus === 'failed' && (
@@ -35,25 +37,25 @@ export function LookRecoveryBanner({
       {hasPendingRecovery && (
         <View style={[styles.recoveryBanner, { borderLeftColor: colors.brand, backgroundColor: colors.surfaceAlt }]}>
           <AppIcon name="alert" size="standard" color="textPrimary" decorative />
-          <Text style={[styles.recoveryText, { color: colors.textPrimary }]}>Recover draft?</Text>
-          <PressScale
+          <Text style={[styles.recoveryText, { color: colors.textPrimary }]}>{t('look.recovery.title')}</Text>
+          <AnimatedPressable
             onPress={() => { void recoverCrashedProject(); }}
             style={[styles.recoveryBtn, { backgroundColor: colors.brand }]}
-            accessibilityLabel="Recover project"
-            accessibilityHint="Restores the unsaved project"
+            accessibilityLabel={t('look.recovery.recoverA11y')}
+            accessibilityHint={t('look.recovery.recoverHint')}
             accessibilityRole="button"
           >
-            <Text style={[styles.recoveryBtnText, { color: colors.textInverse }]}>Recover</Text>
-          </PressScale>
-          <PressScale
+            <Text style={[styles.recoveryBtnText, { color: colors.textInverse }]}>{t('look.recovery.recover')}</Text>
+          </AnimatedPressable>
+          <AnimatedPressable
             onPress={dismissRecovery}
             style={styles.recoveryDismiss}
-            accessibilityLabel="Dismiss recovery prompt"
-            accessibilityHint="Discards the recovery offer"
+            accessibilityLabel={t('look.recovery.dismissA11y')}
+            accessibilityHint={t('look.recovery.dismissHint')}
             accessibilityRole="button"
           >
             <AppIcon concept="close" size="sm" color="textSecondary" decorative />
-          </PressScale>
+          </AnimatedPressable>
         </View>
       )}
     </>

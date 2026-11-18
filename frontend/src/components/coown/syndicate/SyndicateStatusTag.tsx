@@ -5,6 +5,7 @@ import { TypographyV2 } from '../../../theme/typography.v2';
 import { Radius, Space } from '../../../theme/designTokens';
 import type { Syndicate } from '../../../services/marketApi';
 import { isMemberCapReached, syndicatePhase } from './syndicateDomain';
+import { useAppTranslation } from '../../../i18n/useAppTranslation';
 
 /** Pool state tag — status dot + word, no badge chrome. 'Member cap
  * reached' only surfaces to non-members — members of a capped pool can
@@ -19,23 +20,24 @@ export function SyndicateStatusTag({
   viewerIsMember?: boolean;
 }) {
   const { colors } = useAppTheme();
+  const { t } = useAppTranslation('coOwn');
   const phase = syndicatePhase(syndicate, { unitPriceGbp: assetUnitPriceGbp });
   let label: string;
   let dotColor: string;
   if (phase === 'executed') {
-    label = 'Executed';
+    label = t('pools.status.executed');
     dotColor = colors.textMuted;
   } else if (phase === 'dissolved') {
-    label = 'Dissolved';
+    label = t('pools.status.dissolved');
     dotColor = colors.textMuted;
   } else if (phase === 'funded') {
-    label = 'Fully funded';
+    label = t('pools.status.funded');
     dotColor = colors.antiqueGold;
   } else if (!viewerIsMember && isMemberCapReached(syndicate)) {
-    label = 'Member cap reached';
+    label = t('pools.status.memberCap');
     dotColor = colors.antiqueGold;
   } else {
-    label = 'Open';
+    label = t('pools.status.open');
     dotColor = colors.coownUp;
   }
   return (

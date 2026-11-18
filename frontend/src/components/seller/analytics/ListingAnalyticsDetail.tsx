@@ -9,8 +9,14 @@ import { adjustListingPrice } from '../../../services/commerceApi';
 import { ConfirmationSheet } from '../../ConfirmationSheet';
 import { haptics } from '../../../utils/haptics';
 import { formatDateRange, formatShortDate } from '../../../utils/dateFormat';
-import { t, getI18nLocale } from '../../../i18n';
+import { t as legacyT, getI18nLocale } from '../../../i18n';
+// Side-effect import: initializes i18next so namespaced copy resolves even
+// when the component renders outside the app bootstrap (tests, sheets).
+import '../../../i18n/i18n';
+import { useAppTranslation } from '../../../i18n/useAppTranslation';
 import type { SellerAnalyticsModel } from './useSellerAnalytics';
+
+
 
 export function ListingAnalyticsDetail({ model }: { model: SellerAnalyticsModel }) {
   const {
@@ -26,6 +32,7 @@ export function ListingAnalyticsDetail({ model }: { model: SellerAnalyticsModel 
     loadListingAnalytics,
     currentUser,
   } = model;
+  const { t } = useAppTranslation('analytics');
 
   const [isAdjusting, setIsAdjusting] = React.useState(false);
   // Repricing a live listing is a real money mutation — it confirms first.
@@ -93,7 +100,7 @@ export function ListingAnalyticsDetail({ model }: { model: SellerAnalyticsModel 
                     },
                   ]}
                 >
-                  {(listingAnalytics?.listing.status ?? currentListingItem?.status ?? 'Unknown')}
+                  {(listingAnalytics?.listing.status ?? currentListingItem?.status ?? t('listingDetail.status.unknown'))}
                 </Text>
               </View>
               {listingAnalytics?.timeOnMarketDays != null ? (
@@ -103,13 +110,13 @@ export function ListingAnalyticsDetail({ model }: { model: SellerAnalyticsModel 
                   if (isSold) {
                     return (
                       <Text style={[styles.marketDaysText, { color: colors.textMuted }]}>
-                        Sold in {dom}d
+                        {t('listingDetail.soldIn', { days: dom })}
                       </Text>
                     );
                   }
                   const badgeBg = dom < 7 ? colors.successSubtle : dom <= 14 ? colors.surfaceAlt : colors.dangerSubtle;
                   const badgeColor = dom < 7 ? colors.successText : dom <= 14 ? colors.textPrimary : colors.dangerText;
-                  const badgeLabel = dom < 7 ? `${dom}d · High velocity` : dom <= 14 ? `${dom}d on market` : `${dom}d · Stale inventory`;
+                  const badgeLabel = dom < 7 ? t('listingDetail.velocity.high', { days: dom }) : dom <= 14 ? t('listingDetail.velocity.onMarket', { days: dom }) : t('listingDetail.velocity.stale', { days: dom });
                   return (
                     <View style={[styles.velocityTag, { backgroundColor: badgeBg }]}>
                       <Text style={[styles.velocityTagText, { color: badgeColor }]}>{badgeLabel}</Text>
@@ -120,7 +127,7 @@ export function ListingAnalyticsDetail({ model }: { model: SellerAnalyticsModel 
             </View>
 
                 <Text style={[styles.productHeroTitle, { color: colors.textPrimary }]} numberOfLines={2}>
-                  {listingAnalytics?.listing.title ?? currentListingItem?.title ?? 'Untitled'}
+                  {listingAnalytics?.listing.title ?? currentListingItem?.title ?? t('listingDetail.fallbacks.untitled')}
                 </Text>
 
                 <Text style={[styles.productHeroPrice, { color: colors.textPrimary }]}>
@@ -149,12 +156,12 @@ export function ListingAnalyticsDetail({ model }: { model: SellerAnalyticsModel 
                 style={({ pressed }) => [styles.productActionLink, { minHeight: Control.hit }, pressed && { opacity: 0.6 }]}
                 onPress={() => selectedListingId && navigation.navigate('EditListing', { itemId: selectedListingId })}
                 accessibilityRole="button"
-                accessibilityLabel="Edit this listing"
-                accessibilityHint="Opens the listing editor to update price or details"
+                accessibilityLabel={t('listingDetail.a11y.edit')}
+                accessibilityHint={t('listingDetail.a11y.editHint')}
                 hitSlop={HitSlop.around(Control.hit)}
               >
                 <AppIcon concept="edit" size={IconSize.sm} color="brand" opticalCenter accessible={false} />
-                <Text style={[styles.productActionText, { color: colors.brand }]}>Edit Listing</Text>
+                <Text style={[styles.productActionText, { color: colors.brand }]}>{t('listingDetail.actions.edit')}</Text>
               </Pressable>
 
               <Pressable
@@ -168,19 +175,19 @@ export function ListingAnalyticsDetail({ model }: { model: SellerAnalyticsModel 
                   })
                 }
                 accessibilityRole="button"
-                accessibilityLabel="View listing detail"
-                accessibilityHint="Opens the listing detail page"
+                accessibilityLabel={t('listingDetail.a11y.view')}
+                accessibilityHint={t('listingDetail.a11y.viewHint')}
                 hitSlop={HitSlop.around(Control.hit)}
               >
                 <AppIcon concept="eye" size={IconSize.sm} color="brand" opticalCenter accessible={false} />
-                <Text style={[styles.productActionText, { color: colors.brand }]}>View</Text>
+                <Text style={[styles.productActionText, { color: colors.brand }]}>{t('listingDetail.actions.view')}</Text>
               </Pressable>
             </View>
 
             {listingError ? (
               <View style={styles.listingErrorState}>
                 <Text style={[styles.listingErrorText, { color: colors.dangerText }]}>
-                  Couldn't refresh listing engagement metrics
+                  {t('listingDetail.error.refresh')}
                 </Text>
                 <Pressable
                   style={({ pressed }) => [styles.listingErrorRetry, { borderColor: colors.brand, minHeight: Control.hit }, pressed && { opacity: 0.6 }]}
@@ -188,10 +195,10 @@ export function ListingAnalyticsDetail({ model }: { model: SellerAnalyticsModel 
                     if (selectedListingId) void loadListingAnalytics(selectedListingId);
                   }}
                   accessibilityRole="button"
-                  accessibilityLabel="Retry loading Listing Analytics"
+                  accessibilityLabel={t('listingDetail.a11y.retry')}
                   hitSlop={{ top: 8, bottom: 8, left: 4, right: 4 }}
                 >
-                  <Text style={[styles.listingErrorRetryText, { color: colors.brand }]}>Retry</Text>
+                  <Text style={[styles.listingErrorRetryText, { color: colors.brand }]}>{t('listingDetail.actions.retry')}</Text>
                 </Pressable>
               </View>
             ) : null}
@@ -210,21 +217,21 @@ export function ListingAnalyticsDetail({ model }: { model: SellerAnalyticsModel 
             ) : (
               <View style={styles.productStatsStrip}>
                 <View style={styles.productStatItem}>
-                  <Text style={[styles.productStatLabel, { color: colors.textMuted }]}>Views</Text>
+                  <Text style={[styles.productStatLabel, { color: colors.textMuted }]}>{t('listingDetail.stats.views')}</Text>
                   <Text style={[styles.productStatValue, { color: colors.textPrimary }]}>
                     {listingAnalytics?.views ?? (listingError ? '—' : 0)}
                   </Text>
                 </View>
                 <View style={[styles.productStatDivider, { backgroundColor: colors.border }]} />
                 <View style={styles.productStatItem}>
-                  <Text style={[styles.productStatLabel, { color: colors.textMuted }]}>Saves</Text>
+                  <Text style={[styles.productStatLabel, { color: colors.textMuted }]}>{t('listingDetail.stats.saves')}</Text>
                   <Text style={[styles.productStatValue, { color: colors.textPrimary }]}>
                     {listingAnalytics?.saves ?? (listingError ? '—' : 0)}
                   </Text>
                 </View>
                 <View style={[styles.productStatDivider, { backgroundColor: colors.border }]} />
                 <View style={styles.productStatItem}>
-                  <Text style={[styles.productStatLabel, { color: colors.textMuted }]}>Save rate</Text>
+                  <Text style={[styles.productStatLabel, { color: colors.textMuted }]}>{t('listingDetail.stats.saveRate')}</Text>
                   <Text
                     style={[
                       styles.productStatValue,
@@ -236,14 +243,14 @@ export function ListingAnalyticsDetail({ model }: { model: SellerAnalyticsModel 
                 </View>
                 <View style={[styles.productStatDivider, { backgroundColor: colors.border }]} />
                 <View style={styles.productStatItem}>
-                  <Text style={[styles.productStatLabel, { color: colors.textMuted }]}>Offers</Text>
+                  <Text style={[styles.productStatLabel, { color: colors.textMuted }]}>{t('listingDetail.stats.offers')}</Text>
                   <Text style={[styles.productStatValue, { color: colors.textPrimary }]}>
                     {listingAnalytics?.offers ?? (listingError ? '—' : 0)}
                   </Text>
                 </View>
                 <View style={[styles.productStatDivider, { backgroundColor: colors.border }]} />
                 <View style={styles.productStatItem}>
-                  <Text style={[styles.productStatLabel, { color: colors.textMuted }]}>Conversion</Text>
+                  <Text style={[styles.productStatLabel, { color: colors.textMuted }]}>{t('listingDetail.stats.conversion')}</Text>
                   <Text style={[styles.productStatValue, { color: colors.textPrimary }]}>
                     {listingAnalytics?.conversionRate != null ? `${listingAnalytics.conversionRate.toFixed(1)}%` : '—'}
                   </Text>
@@ -256,14 +263,14 @@ export function ListingAnalyticsDetail({ model }: { model: SellerAnalyticsModel 
               <View style={[styles.intentCallout, { backgroundColor: colors.brandSubtle, borderColor: colors.brand }]}>
                 <AppIcon concept="tag" size={IconSize.sm} color="brand" opticalCenter accessible={false} />
                 <Text style={[styles.intentCalloutText, { color: colors.textPrimary }]}>
-                  High intent ({listingAnalytics.saveRate}% save rate) — consider repricing to convert savers.
+                  {t('listingDetail.intent.high', { rate: listingAnalytics.saveRate })}
                 </Text>
               </View>
             ) : listingAnalytics?.intentSignal === 'low_affinity_photo_needed' ? (
               <View style={[styles.intentCallout, { backgroundColor: colors.surfaceAlt, borderColor: colors.border }]}>
                 <AppIcon concept="camera" size={IconSize.sm} color="textMuted" opticalCenter accessible={false} />
                 <Text style={[styles.intentCalloutText, { color: colors.textPrimary }]}>
-                  Low saves — refresh photos.
+                  {t('listingDetail.intent.lowSaves')}
                 </Text>
               </View>
             ) : null}
@@ -290,16 +297,16 @@ export function ListingAnalyticsDetail({ model }: { model: SellerAnalyticsModel 
                 const isBelowMedian = askingPrice < medP * 0.96;
                 const isAboveMedian = askingPrice > medP * 1.04;
                 const posBadge = isBelowMedian
-                  ? 'Below median'
+                  ? t('listingDetail.comparables.belowMedian')
                   : isAboveMedian
-                  ? 'Above median'
-                  : 'At median';
+                  ? t('listingDetail.comparables.aboveMedian')
+                  : t('listingDetail.comparables.atMedian');
 
                 return (
                   <View style={styles.comparablesSection}>
                     <View style={styles.comparablesHeader}>
                       <Text style={[styles.sectionTitle, { color: colors.textPrimary, marginBottom: Space.xxs }]}>
-                        Market price spectrum
+                        {t('listingDetail.comparables.title')}
                       </Text>
                       <View style={[styles.spectrumPill, { backgroundColor: isBelowMedian ? colors.successSubtle : colors.surfaceAlt }]}>
                         <Text
@@ -315,12 +322,15 @@ export function ListingAnalyticsDetail({ model }: { model: SellerAnalyticsModel 
 
                     <Text style={[styles.spectrumSubtitle, { color: colors.textMuted }]}>
                       {soldWindow
-                        ? t('comps.verifiedSalesWindow', {
+                        ? legacyT('comps.verifiedSalesWindow', {
                             count: comps.sampleSize,
                             category: listingAnalytics.listing.category ?? 'this category',
                             window: soldWindow,
                           })
-                        : `${comps.sampleSize} verified sales in ${listingAnalytics.listing.category ?? 'this category'}`}
+                        : t('listingDetail.comparables.verifiedSales', {
+                            count: comps.sampleSize,
+                            category: listingAnalytics.listing.category ?? t('listingDetail.comparables.thisCategory'),
+                          })}
                     </Text>
 
                     {/* Horizontal Spectrum Bar with Pointer */}
@@ -348,19 +358,19 @@ export function ListingAnalyticsDetail({ model }: { model: SellerAnalyticsModel 
                     {/* Value Metrics Row */}
                     <View style={styles.comparablesValuesRow}>
                       <View style={styles.compValueItem}>
-                        <Text style={[styles.compValueLabel, { color: colors.textMuted }]}>Min sold</Text>
+                        <Text style={[styles.compValueLabel, { color: colors.textMuted }]}>{t('listingDetail.comparables.minSold')}</Text>
                         <Text style={[styles.compValueNumber, { color: colors.textPrimary }]}>
                           {formatFromFiat(minP, undefined, { displayMode: 'fiat' })}
                         </Text>
                       </View>
                       <View style={[styles.compValueItem, { alignItems: 'center' }]}>
-                        <Text style={[styles.compValueLabel, { color: colors.brand }]}>Market median</Text>
+                        <Text style={[styles.compValueLabel, { color: colors.brand }]}>{t('listingDetail.comparables.marketMedian')}</Text>
                         <Text style={[styles.compValueNumber, { color: colors.brand }]}>
                           {formatFromFiat(medP, undefined, { displayMode: 'fiat' })}
                         </Text>
                       </View>
                       <View style={[styles.compValueItem, { alignItems: 'flex-end' }]}>
-                        <Text style={[styles.compValueLabel, { color: colors.textMuted }]}>Max sold</Text>
+                        <Text style={[styles.compValueLabel, { color: colors.textMuted }]}>{t('listingDetail.comparables.maxSold')}</Text>
                         <Text style={[styles.compValueNumber, { color: colors.textPrimary }]}>
                           {formatFromFiat(maxP, undefined, { displayMode: 'fiat' })}
                         </Text>
@@ -385,7 +395,7 @@ export function ListingAnalyticsDetail({ model }: { model: SellerAnalyticsModel 
                 return (
                   <View style={styles.quickRepriceSection}>
                     <Text style={[styles.quickRepriceTitle, { color: colors.textPrimary }]}>
-                      Quick reprice
+                      {t('listingDetail.reprice.title')}
                     </Text>
                     <View style={styles.quickRepriceRow}>
                       <Pressable
@@ -393,9 +403,9 @@ export function ListingAnalyticsDetail({ model }: { model: SellerAnalyticsModel 
                         onPress={() => handleQuickReprice(p5)}
                         disabled={isAdjusting}
                         accessibilityRole="button"
-                        accessibilityLabel={`Sell faster at 5% discount, price ${formatFromFiat(p5, undefined, { displayMode: 'fiat' })}`}
+                        accessibilityLabel={t('listingDetail.reprice.fasterA11y', { discount: '5%', price: formatFromFiat(p5, undefined, { displayMode: 'fiat' }) })}
                       >
-                        <Text style={[styles.quickRepriceStrategy, { color: colors.textMuted }]}>Sell Faster</Text>
+                        <Text style={[styles.quickRepriceStrategy, { color: colors.textMuted }]}>{t('listingDetail.reprice.faster')}</Text>
                         <Text style={[styles.quickRepriceButtonText, { color: colors.brand }]}>-5%</Text>
                         <Text style={[styles.quickRepriceSubtext, { color: colors.textMuted }]}>
                           {formatFromFiat(p5, undefined, { displayMode: 'fiat' })}
@@ -407,9 +417,9 @@ export function ListingAnalyticsDetail({ model }: { model: SellerAnalyticsModel 
                         onPress={() => handleQuickReprice(p10)}
                         disabled={isAdjusting}
                         accessibilityRole="button"
-                        accessibilityLabel={`Aggressive velocity at 10% discount, price ${formatFromFiat(p10, undefined, { displayMode: 'fiat' })}`}
+                        accessibilityLabel={t('listingDetail.reprice.aggressiveA11y', { discount: '10%', price: formatFromFiat(p10, undefined, { displayMode: 'fiat' }) })}
                       >
-                        <Text style={[styles.quickRepriceStrategy, { color: colors.textMuted }]}>Aggressive</Text>
+                        <Text style={[styles.quickRepriceStrategy, { color: colors.textMuted }]}>{t('listingDetail.reprice.aggressive')}</Text>
                         <Text style={[styles.quickRepriceButtonText, { color: colors.brand }]}>-10%</Text>
                         <Text style={[styles.quickRepriceSubtext, { color: colors.textMuted }]}>
                           {formatFromFiat(p10, undefined, { displayMode: 'fiat' })}
@@ -422,10 +432,10 @@ export function ListingAnalyticsDetail({ model }: { model: SellerAnalyticsModel 
                           onPress={() => handleQuickReprice(medP)}
                           disabled={isAdjusting}
                           accessibilityRole="button"
-                          accessibilityLabel={`Match market median price of ${formatFromFiat(medP, undefined, { displayMode: 'fiat' })}`}
+                          accessibilityLabel={t('listingDetail.reprice.matchA11y', { price: formatFromFiat(medP, undefined, { displayMode: 'fiat' }) })}
                         >
-                          <Text style={[styles.quickRepriceStrategy, { color: colors.successText }]}>Sell Now</Text>
-                          <Text style={[styles.quickRepriceButtonText, { color: colors.successText }]}>Match</Text>
+                          <Text style={[styles.quickRepriceStrategy, { color: colors.successText }]}>{t('listingDetail.reprice.sellNow')}</Text>
+                          <Text style={[styles.quickRepriceButtonText, { color: colors.successText }]}>{t('listingDetail.reprice.match')}</Text>
                           <Text style={[styles.quickRepriceSubtext, { color: colors.textMuted }]}>
                             {formatFromFiat(medP, undefined, { displayMode: 'fiat' })}
                           </Text>
@@ -440,7 +450,7 @@ export function ListingAnalyticsDetail({ model }: { model: SellerAnalyticsModel 
             {/* Price History Ledger */}
             {listingAnalytics?.priceHistory && listingAnalytics.priceHistory.length > 0 ? (
               <View style={styles.priceHistorySection}>
-                <Text style={[styles.sectionTitle, { color: colors.textPrimary }]}>Price adjustments</Text>
+                <Text style={[styles.sectionTitle, { color: colors.textPrimary }]}>{t('listingDetail.priceHistory.title')}</Text>
                 <View style={styles.priceHistoryList}>
                   {listingAnalytics.priceHistory.map((event, idx) => {
                     const isReduction = event.newPrice < event.previousPrice;
@@ -470,13 +480,13 @@ export function ListingAnalyticsDetail({ model }: { model: SellerAnalyticsModel 
       <ConfirmationSheet
         visible={pendingReprice != null}
         onDismiss={() => setPendingReprice(null)}
-        title="Update listing price?"
+        title={t('listingDetail.confirm.title')}
         message={
           pendingReprice != null
-            ? `This changes the live listing price to ${formatFromFiat(pendingReprice, undefined, { displayMode: 'fiat' })} immediately. Buyers will see the new price right away.`
+            ? t('listingDetail.confirm.message', { price: formatFromFiat(pendingReprice, undefined, { displayMode: 'fiat' }) })
             : undefined
         }
-        confirmLabel="Update price"
+        confirmLabel={t('listingDetail.confirm.updatePrice')}
         onConfirm={() => void confirmReprice()}
         variant="default"
       />

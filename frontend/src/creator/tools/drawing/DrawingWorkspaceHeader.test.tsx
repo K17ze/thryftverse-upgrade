@@ -6,13 +6,13 @@ import { expect, it, vi } from 'vitest';
 import { buildI18nResources } from '../../../i18n/locales';
 import { DrawingWorkspaceHeader } from './DrawingWorkspaceHeader';
 import { CreatorIconButton } from '../../controls';
-import { PressScale } from '../../shared/CreatorAnimations';
+import { AnimatedPressable } from '../../../components/AnimatedPressable';
 
 vi.mock('../../../theme/ThemeContext', () => ({ useAppTheme: () => ({ colors: {
   brand: '#9b0202', danger: '#b00020', textInverse: '#ffffff', textMuted: '#666666' } }) }));
 vi.mock('../../controls', () => ({ CreatorIconButton: (props: object) => React.createElement('iconButton', props) }));
-vi.mock('../../shared/CreatorAnimations', () => ({ PressScale: (props: { children?: React.ReactNode }) =>
-  React.createElement('pressScale', props, props.children) }));
+vi.mock('../../../components/AnimatedPressable', () => ({ AnimatedPressable: (props: { children?: React.ReactNode }) =>
+  React.createElement('animatedPressable', props, props.children) }));
 
 it('announces saving/disabled controls and exposes a localized actionable discard failure', async () => {
   const instance = createInstance();
@@ -24,9 +24,9 @@ it('announces saving/disabled controls and exposes a localized actionable discar
     persistence={{ busy, status: busy ? 'saving' : 'failed', failedAction: 'discard', retry }} /></I18nextProvider>;
   act(() => { view = TestRenderer.create(render(true)); });
   expect(view!.root.findByType(CreatorIconButton).props.disabled).toBe(true);
-  expect(view!.root.findByType(PressScale).props.accessibilityState).toMatchObject({ disabled: true, busy: true });
+  expect(view!.root.findByType(AnimatedPressable).props.accessibilityState).toMatchObject({ disabled: true, busy: true });
   act(() => view!.update(render(false)));
-  const recovery = view!.root.findAllByType(PressScale).find(button => button.props.onPress === retry);
+  const recovery = view!.root.findAllByType(AnimatedPressable).find(button => button.props.onPress === retry);
   expect(recovery?.props.accessibilityLabel).toContain(instance.t('drawing.discardFailed', { ns: 'creator' }));
   expect(recovery?.props.accessibilityLabel).toContain(instance.t('drawing.retrySave', { ns: 'creator' }));
   act(() => recovery!.props.onPress());
@@ -49,11 +49,11 @@ it('announces a pending stroke snapshot and exposes recovery without falsely rep
   );
   act(() => { view = TestRenderer.create(render(true)); });
   expect(view!.root.findByType(CreatorIconButton).props.disabled).toBe(true);
-  expect(view!.root.findByType(PressScale).props.accessibilityState).toMatchObject({ disabled: true, busy: true });
+  expect(view!.root.findByType(AnimatedPressable).props.accessibilityState).toMatchObject({ disabled: true, busy: true });
   expect(JSON.stringify(view!.toJSON())).toContain('Finishing drawing');
   expect(JSON.stringify(view!.toJSON())).not.toContain(instance.t('drawing.saved', { ns: 'creator' }));
   act(() => view!.update(render(false)));
-  const recovery = view!.root.findAllByType(PressScale).find(button => button.props.onPress === retry);
+  const recovery = view!.root.findAllByType(AnimatedPressable).find(button => button.props.onPress === retry);
   expect(recovery?.props.accessibilityLabel).toBe(instance.t('drawing.snapshotFailed', { ns: 'creator' }));
   act(() => recovery!.props.onPress());
   expect(retry).toHaveBeenCalledTimes(1);

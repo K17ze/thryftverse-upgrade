@@ -34,7 +34,7 @@ import {
 import type { PosterStory, PosterHighlight } from '../services/postersApi';
 import { CachedImage } from '../components/CachedImage';
 import { isVideoUrl } from '../utils/posterPhysics';
-import { isStoryLive } from '../utils/posterPlayback';
+import { isStoryLive } from '../creator/core/playback/posterPlayback';
 import { useAppTranslation } from '../i18n/useAppTranslation';
 import { useStore } from '../store/useStore';
 import { ConfirmationSheet } from '../components/ConfirmationSheet';

@@ -7,7 +7,7 @@ import { RadiusRoleValue } from '../../theme/surfaceRadiusRules';
 import { useCurrencyContext } from '../../context/CurrencyContext';
 import { CURRENCIES, type SupportedCurrencyCode } from '../../constants/currencies';
 import { calculatePlatformChargeGbp, convertDisplayToGbpAmount } from '../../utils/currencyAuthoringFlows';
-import { PriceInput } from '../price/PriceInput';
+import { PriceInput } from '../ui/PriceInput';
 import { AppIcon } from '../../components/common/AppIcon';
 import { IconSize } from '../../theme/iconTokens';
 import { haptics } from '../../utils/haptics';

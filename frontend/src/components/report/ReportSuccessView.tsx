@@ -44,6 +44,8 @@ export function ReportSuccessView({
         name="checkmark-circle-outline"
         size="xl"
         color="textPrimary"
+        // Decorative: the title below states the outcome; this glyph is emphasis, not the signal.
+        decorative
       />
       <Text style={styles.completeTitle}>{t('received.title')}</Text>
       {reportId ? (
@@ -83,6 +85,7 @@ export function ReportSuccessView({
           ) : (
             <>
               <AppIcon
+                decorative
                 name="ban-outline"
                 size="sm"
                 color="textInverse"
@@ -95,6 +98,7 @@ export function ReportSuccessView({
       {showBlockedNote ? (
         <View style={styles.blockedNote}>
           <AppIcon
+            decorative
             name="checkmark-circle"
             size="sm"
             color="successText"

@@ -61,6 +61,7 @@ export function SupportComposer({
           <ActivityIndicator size="small" color={colors.background} />
         ) : (
           <AppIcon
+            decorative
             name="arrow-up"
             size="md"
             color={canSend ? 'background' : 'textMuted'}

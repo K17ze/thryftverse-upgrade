@@ -1,43 +1,29 @@
 /**
- * KeyframeTypes — per-layer animation keyframe model for the Poster composer.
+ * KeyframeTypes (Poster editor side) — what the Poster keyframe panel owns.
  *
- * A keyframe pins a single animatable property of a layer to a numeric value
- * at a specific time. The composer interpolates between keyframes on the same
- * (layerId, property) track using the keyframe's easing curve.
+ * The keyframe *model* is no longer declared here. It is defined once in the
+ * document contract (`core/projectStore/composition/layers.ts`, `KeyframeSchema`)
+ * and re-exported through `core/playback/KeyframeTypes`, which is also where
+ * `keyframeEasingToReanimated` now lives (the evaluator and the canvas renderer
+ * both need it; only the Poster panel authored it first). This file keeps the
+ * two things that are genuinely Poster's: the grouping the editor builds for its
+ * track UI, and the selector labels and default easing an authored keyframe is
+ * created with.
  *
- * Properties are intentionally numeric-only so the interpolation math stays
- * uniform; colour and text animations are handled by separate systems.
+ * The type re-exports below are not a second model. They keep existing Poster
+ * imports working while the definitions live in the layers that own them, and
+ * TypeScript will fail here if the contract's types stop matching what the panel
+ * passes to them.
  *
  * Design references:
  *   - AGENTS.md §17: easing options follow the standard motion vocabulary;
  *     `spring` is reserved for spatial continuity (position/scale).
  */
 
-import { Easing, type EasingFunction } from 'react-native-reanimated';
+import type { Keyframe, KeyframeEasing, KeyframeProperty } from '../../core/playback/KeyframeTypes';
 
-// `position` is the legacy single-axis track (drives X — that was the
-// authored semantic). `positionX`/`positionY` are the split pair the
-// renderer already evaluates (useLayerTemporalPlayback) so a keyframed
-// move can travel vertically; the editor now authors them alongside the
-// legacy track. `positionX` wins over `position` when both are present.
-export type KeyframeProperty = 'position' | 'positionX' | 'positionY' | 'scale' | 'rotation' | 'opacity';
-
-export type KeyframeEasing = 'linear' | 'ease-in' | 'ease-out' | 'ease-in-out' | 'spring';
-
-export interface Keyframe {
-  /** Stable unique id. */
-  id: string;
-  /** The layer this keyframe animates. */
-  layerId: string;
-  /** The property being animated. */
-  property: KeyframeProperty;
-  /** Time offset from the start of the layer's timeline, in milliseconds. */
-  timeMs: number;
-  /** Target value at this keyframe. Numeric (e.g. scale 1.0, opacity 0–1). */
-  value: number;
-  /** Interpolation curve from the previous keyframe to this one. */
-  easing: KeyframeEasing;
-}
+export type { Keyframe, KeyframeEasing, KeyframeProperty };
+export { keyframeEasingToReanimated } from '../../core/playback/KeyframeTypes';
 
 /**
  * A sorted sequence of keyframes for a single (layer, property) pair. The
@@ -52,42 +38,22 @@ export interface KeyframeTrack {
 /** Default easing for newly created keyframes. */
 export const DEFAULT_KEYFRAME_EASING: KeyframeEasing = 'ease-in-out';
 
-/** Human-readable labels for the property selector. */
-export const KEYFRAME_PROPERTY_LABELS: Record<KeyframeProperty, string> = {
-  position: 'Position',
-  positionX: 'Position X',
-  positionY: 'Position Y',
-  scale: 'Scale',
-  rotation: 'Rotation',
-  opacity: 'Opacity',
+/** i18n keys for the property selector labels — resolved at render so the
+ *  catalogue owns the wording and no locale is frozen at import time. */
+export const KEYFRAME_PROPERTY_LABEL_KEYS: Record<KeyframeProperty, string> = {
+  position: 'keyframe.propPosition',
+  positionX: 'keyframe.propPositionX',
+  positionY: 'keyframe.propPositionY',
+  scale: 'keyframe.propScale',
+  rotation: 'keyframe.propRotation',
+  opacity: 'keyframe.propOpacity',
 };
 
-/** Human-readable labels for the easing selector. */
-export const KEYFRAME_EASING_LABELS: Record<KeyframeEasing, string> = {
-  linear: 'Linear',
-  'ease-in': 'Ease In',
-  'ease-out': 'Ease Out',
-  'ease-in-out': 'Ease In Out',
-  spring: 'Spring',
+/** i18n keys for the easing selector labels. */
+export const KEYFRAME_EASING_LABEL_KEYS: Record<KeyframeEasing, string> = {
+  linear: 'keyframe.easeLinear',
+  'ease-in': 'keyframe.easeIn',
+  'ease-out': 'keyframe.easeOut',
+  'ease-in-out': 'keyframe.easeInOut',
+  spring: 'keyframe.easeSpring',
 };
-
-/**
- * Map a keyframe easing to its Reanimated easing function for withTiming.
- * Returns null for 'spring' — callers drive that case with
- * withSpring(value, Motion.spring.settle) instead.
- */
-export function keyframeEasingToReanimated(easing: KeyframeEasing): EasingFunction | null {
-  switch (easing) {
-    case 'linear':
-      return Easing.linear;
-    case 'ease-in':
-      return Easing.in(Easing.quad);
-    case 'ease-out':
-      return Easing.out(Easing.quad);
-    case 'ease-in-out':
-      return Easing.inOut(Easing.quad);
-    case 'spring':
-    default:
-      return null;
-  }
-}

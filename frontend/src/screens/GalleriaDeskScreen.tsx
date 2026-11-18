@@ -47,6 +47,7 @@ import { AnimatedPressable } from '../components/AnimatedPressable';
 import { AppIcon } from '../components/common/AppIcon';
 import { haptics } from '../utils/haptics';
 import { formatLongDate } from '../utils/dateFormat';
+import { useAppTranslation } from '../i18n/useAppTranslation';
 
 type NavT = NativeStackNavigationProp<RootStackParamList>;
 
@@ -135,13 +136,11 @@ function toBlocks(blocks: DraftBlock[]): GalleriaEditorialBlock[] {
 /** A quote with words and no source is not finished yet. Saying so beats
  *  dropping it silently: a writer never told the credit matters learns it is
  *  optional. */
-function unsourcedQuoteError(blocks: DraftBlock[]): string | null {
+function unsourcedQuoteError(blocks: DraftBlock[], t: (key: string) => string): string | null {
   const pending = blocks.some(
     (block) => block.kind === 'quote' && block.text.trim().length > 0 && !block.credit.trim(),
   );
-  return pending
-    ? 'A pull quote needs the line it came from. Name it, or make it a paragraph.'
-    : null;
+  return pending ? t('desk.errors.unsourcedQuote') : null;
 }
 
 function wordCount(blocks: GalleriaEditorialBlock[]): number {
@@ -164,6 +163,7 @@ function readMinutesFor(blocks: GalleriaEditorialBlock[]): number {
 export default function GalleriaDeskScreen() {
   const navigation = useNavigation<NavT>();
   const { colors } = useAppTheme();
+  const { t } = useAppTranslation('galleria');
   const { show } = useToast();
   const currentUser = useStore((state) => state.currentUser);
   const styles = useMemo(() => createStyles(colors), [colors]);
@@ -209,7 +209,7 @@ export default function GalleriaDeskScreen() {
         if (err instanceof ApiRequestError && err.status === 401) {
           setUnauthorized(true);
         } else {
-          setLoadError(parseApiError(err, 'Your desk could not be loaded.').message);
+          setLoadError(parseApiError(err, t('desk.list.loadErrorFallback')).message);
         }
       })
       .finally(() => {
@@ -269,12 +269,12 @@ export default function GalleriaDeskScreen() {
     async (status: 'draft' | 'published') => {
       setAttempted(true);
       if (!form.title.trim()) {
-        setFormError('A headline is required.');
+        setFormError(t('desk.composer.errors.headlineRequired'));
         return;
       }
       // Checked before submitting, not repaired afterwards: an unattributed
       // pull quote is the one shape of sentence this desk should not print.
-      const blocked = unsourcedQuoteError(form.blocks);
+      const blocked = unsourcedQuoteError(form.blocks, t);
       if (blocked) {
         setFormError(blocked);
         return;
@@ -305,9 +305,9 @@ export default function GalleriaDeskScreen() {
         show(
           status === 'published'
             ? editingId
-              ? 'Updated and published.'
-              : 'Published to the Galleria.'
-            : 'Draft saved.',
+              ? t('desk.toasts.updatedPublished')
+              : t('desk.toasts.published')
+            : t('desk.toasts.draftSaved'),
           'success',
         );
         closeComposer();
@@ -320,8 +320,8 @@ export default function GalleriaDeskScreen() {
           parseApiError(
             err,
             status === 'published'
-              ? 'Your account can save a draft; the editorial desk publishes.'
-              : 'Could not save this story.',
+              ? t('desk.composer.errors.publish403')
+              : t('desk.composer.errors.saveFailed'),
           ).message,
         );
       } finally {
@@ -335,24 +335,24 @@ export default function GalleriaDeskScreen() {
   const confirmWithdraw = useCallback(
     (post: GalleriaDeskPost) => {
       Alert.alert(
-        'Withdraw this story?',
-        `"${post.title || 'Untitled draft'}" will be removed from the Galleria.`,
+        t('desk.alert.withdrawTitle'),
+        t('desk.alert.withdrawBody', { title: post.title || t('desk.untitledDraft') }),
         [
-          { text: 'Keep', style: 'cancel' },
+          { text: t('desk.alert.keep'), style: 'cancel' },
           {
-            text: 'Withdraw',
+            text: t('desk.alert.withdraw'),
             style: 'destructive',
             onPress: () => {
               setWithdrawingId(post.id);
               deleteEditorial(post.id)
                 .then(() => {
                   haptics.success();
-                  show('Withdrawn.', 'success');
+                  show(t('desk.toasts.withdrawn'), 'success');
                   load();
                 })
                 .catch((err) => {
                   haptics.error();
-                  show(parseApiError(err, 'Could not withdraw this story.').message, 'error');
+                  show(parseApiError(err, t('desk.toasts.withdrawFailed')).message, 'error');
                 })
                 .finally(() => {
                   if (mountedRef.current) setWithdrawingId(null);
@@ -376,15 +376,15 @@ export default function GalleriaDeskScreen() {
   // ── Header ──
   const header = composing ? (
     <FlagshipHeader
-      title={editingId ? 'Editing' : 'New story'}
-      subtitle="The desk"
+      title={editingId ? t('desk.header.editing') : t('desk.header.newStory')}
+      subtitle={t('desk.header.desk')}
       onBack={closeComposer}
       backIcon="chevron-back"
     />
   ) : (
     <FlagshipHeader
-      title="The desk"
-      subtitle="The Galleria"
+      title={t('desk.header.desk')}
+      subtitle={t('desk.header.galleria')}
       onBack={navigation.canGoBack() ? handleBack : undefined}
       showBackButton={navigation.canGoBack()}
     />
@@ -397,9 +397,9 @@ export default function GalleriaDeskScreen() {
         <FlagshipState
           variant="empty"
           icon="newspaper-outline"
-          title="Sign in to write for the Galleria"
-          subtitle="Members write about the things they sell — the repair they made, the price they set and why, the piece they keep. Drafts are yours alone; the desk publishes."
-          actionLabel="Sign in"
+          title={t('desk.guest.title')}
+          subtitle={t('desk.guest.subtitle')}
+          actionLabel={t('desk.guest.signIn')}
           onAction={() => navigation.navigate('AuthLanding')}
         />
       </FlagshipScreen>
@@ -408,7 +408,7 @@ export default function GalleriaDeskScreen() {
 
   // ── Composer ──
   if (composing) {
-    const titleError = attempted && !form.title.trim() ? 'A headline is required.' : undefined;
+    const titleError = attempted && !form.title.trim() ? t('desk.composer.errors.headlineRequired') : undefined;
     return (
       <FlagshipScreen
         header={header}
@@ -419,14 +419,14 @@ export default function GalleriaDeskScreen() {
             layout="row"
             actions={[
               {
-                label: 'Save draft',
+                label: t('desk.composer.saveDraft'),
                 variant: 'secondary',
                 onPress: () => void save('draft'),
                 disabled: saving !== null,
                 loading: saving === 'draft',
               },
               {
-                label: 'Publish',
+                label: t('desk.composer.publish'),
                 onPress: () => void save('published'),
                 disabled: saving !== null,
                 loading: saving === 'published',
@@ -442,44 +442,44 @@ export default function GalleriaDeskScreen() {
         ) : null}
 
         <AppInput
-          label="Headline"
+          label={t('desk.composer.fields.headline')}
           value={form.title}
           onChangeText={(title) => patch({ title })}
-          placeholder="Two prices, one blazer"
+          placeholder={t('desk.composer.fields.headlinePlaceholder')}
           maxLength={LIMITS.title}
           errorText={titleError}
-          helperText={titleError ? undefined : 'Name the thing the story is about — the claim, not the mood.'}
+          helperText={titleError ? undefined : t('desk.composer.fields.headlineHelper')}
         />
 
         <AppInput
-          label="Standfirst"
+          label={t('desk.composer.fields.standfirst')}
           value={form.dek}
           onChangeText={(dek) => patch({ dek })}
-          placeholder="One or two sentences a reader sees before they decide to read."
+          placeholder={t('desk.composer.fields.standfirstPlaceholder')}
           maxLength={LIMITS.dek}
           multiline
-          helperText="What the contents page shows — the promise the body has to keep."
+          helperText={t('desk.composer.fields.standfirstHelper')}
         />
 
         <AppInput
-          label="Section (optional)"
+          label={t('desk.composer.fields.section')}
           value={form.theme}
           onChangeText={(theme) => patch({ theme })}
-          placeholder="Seller profile, The market desk, How to buy here"
+          placeholder={t('desk.composer.fields.sectionPlaceholder')}
           maxLength={LIMITS.theme}
-          helperText="Where your piece sits. Left empty, it reads as a member post."
+          helperText={t('desk.composer.fields.sectionHelper')}
         />
 
         <AppInput
-          label="Cover image URL (optional)"
+          label={t('desk.composer.fields.cover')}
           value={form.heroUri}
           onChangeText={(heroUri) => patch({ heroUri })}
-          placeholder="https://…"
+          placeholder={t('desk.composer.fields.coverPlaceholder')}
           maxLength={LIMITS.heroUri}
           autoCapitalize="none"
           autoCorrect={false}
           keyboardType="url"
-          helperText="A photo of the thing the story is about."
+          helperText={t('desk.composer.fields.coverHelper')}
         />
         {form.heroUri.trim() ? (
           <CachedImage
@@ -494,7 +494,7 @@ export default function GalleriaDeskScreen() {
         {/* Body — the four kinds of block a real piece of writing about a
             real object actually uses: prose, a way through it, what to look
             for, and a line with its source named. */}
-        <Text style={[styles.fieldLabel, { color: colors.textSecondary }]}>Body</Text>
+        <Text style={[styles.fieldLabel, { color: colors.textSecondary }]}>{t('desk.composer.fields.body')}</Text>
         {form.blocks.map((block, index) => (
           <View key={index} style={styles.blockRow}>
             <Text style={[styles.blockIndex, { color: colors.textMuted }]}>
@@ -507,17 +507,17 @@ export default function GalleriaDeskScreen() {
                     multiline
                     value={block.text}
                     onChangeText={(text) => patchBlock(index, { ...block, text })}
-                    placeholder="A line worth lifting: from the listing, from a buyer, from you"
-                    accessibilityLabel={`Pull quote ${index + 1}`}
+                    placeholder={t('desk.composer.blocks.quotePlaceholder')}
+                    accessibilityLabel={t('desk.composer.blocks.quoteA11y', { n: index + 1 })}
                     inputStyle={styles.quoteText}
                   />
                   <AppInput
                     value={block.credit}
                     onChangeText={(credit) => patchBlock(index, { ...block, credit })}
-                    placeholder="Where it came from — a listing line, a buyer's message, your own note"
+                    placeholder={t('desk.composer.blocks.quoteSourcePlaceholder')}
                     maxLength={LIMITS.quoteCredit}
-                    accessibilityLabel={`Source of pull quote ${index + 1}`}
-                    helperText="The source is not optional — a line nobody can place is decoration."
+                    accessibilityLabel={t('desk.composer.blocks.quoteSourceA11y', { n: index + 1 })}
+                    helperText={t('desk.composer.blocks.quoteSourceHelper')}
                   />
                 </>
               ) : block.kind === 'list' ? (
@@ -525,9 +525,9 @@ export default function GalleriaDeskScreen() {
                   multiline
                   value={block.items}
                   onChangeText={(items) => patchBlock(index, { ...block, items })}
-                  placeholder={'The seam\nThe label\nThe lining'}
-                  accessibilityLabel={`Checklist ${index + 1}`}
-                  helperText="One thing per line. Each line becomes one item."
+                  placeholder={t('desk.composer.blocks.listPlaceholder')}
+                  accessibilityLabel={t('desk.composer.blocks.listA11y', { n: index + 1 })}
+                  helperText={t('desk.composer.blocks.listHelper')}
                 />
               ) : (
                 <AppInput
@@ -536,12 +536,12 @@ export default function GalleriaDeskScreen() {
                   onChangeText={(text) => patchBlock(index, { ...block, text })}
                   placeholder={
                     block.kind === 'h2'
-                      ? 'A subhead a skimming reader can follow'
-                      : 'Write the paragraph. Say the specific thing.'
+                      ? t('desk.composer.blocks.subheadPlaceholder')
+                      : t('desk.composer.blocks.paragraphPlaceholder')
                   }
                   maxLength={block.kind === 'h2' ? 300 : 5000}
                   accessibilityLabel={
-                    block.kind === 'h2' ? `Subhead ${index + 1}` : `Paragraph ${index + 1}`
+                    block.kind === 'h2' ? t('desk.composer.blocks.subheadA11y', { n: index + 1 }) : t('desk.composer.blocks.paragraphA11y', { n: index + 1 })
                   }
                   inputStyle={block.kind === 'h2' ? styles.subheadText : undefined}
                 />
@@ -559,12 +559,12 @@ export default function GalleriaDeskScreen() {
                     }
                     accessibilityRole="button"
                     accessibilityLabel={
-                      block.kind === 'h2' ? 'Make this a paragraph' : 'Make this a subhead'
+                      block.kind === 'h2' ? t('desk.composer.blocks.makeParagraphA11y') : t('desk.composer.blocks.makeSubheadA11y')
                     }
                     scaleValue={0.97}
                   >
                     <Text style={[styles.blockActionText, { color: colors.textSecondary }]}>
-                      {block.kind === 'h2' ? 'This is a subhead' : 'Make it a subhead'}
+                      {block.kind === 'h2' ? t('desk.composer.blocks.isSubhead') : t('desk.composer.blocks.makeSubhead')}
                     </Text>
                   </AnimatedPressable>
                 ) : null}
@@ -577,10 +577,10 @@ export default function GalleriaDeskScreen() {
                       }))
                     }
                     accessibilityRole="button"
-                    accessibilityLabel={`Remove block ${index + 1}`}
+                    accessibilityLabel={t('desk.composer.blocks.removeA11y', { n: index + 1 })}
                     scaleValue={0.97}
                   >
-                    <Text style={[styles.blockActionText, { color: colors.dangerText }]}>Remove</Text>
+                    <Text style={[styles.blockActionText, { color: colors.dangerText }]}>{t('desk.composer.blocks.remove')}</Text>
                   </AnimatedPressable>
                 ) : null}
               </View>
@@ -591,14 +591,14 @@ export default function GalleriaDeskScreen() {
         <View style={styles.addBlockRow}>
           {(
             [
-              ['Add a paragraph', { kind: 'p', text: '' } as DraftBlock],
-              ['Add a subhead', { kind: 'h2', text: '' } as DraftBlock],
-              ['Add a checklist', { kind: 'list', items: '' } as DraftBlock],
-              ['Add a pull quote', { kind: 'quote', text: '', credit: '' } as DraftBlock],
+              [t('desk.composer.add.paragraph'), { kind: 'p', text: '' } as DraftBlock],
+              [t('desk.composer.add.subhead'), { kind: 'h2', text: '' } as DraftBlock],
+              [t('desk.composer.add.checklist'), { kind: 'list', items: '' } as DraftBlock],
+              [t('desk.composer.add.pullQuote'), { kind: 'quote', text: '', credit: '' } as DraftBlock],
             ] as const
           ).map(([label, block]) => (
             <AnimatedPressable
-              key={label}
+              key={block.kind}
               onPress={() => {
                 haptics.tap();
                 patch({ blocks: [...form.blocks, block] });
@@ -615,13 +615,12 @@ export default function GalleriaDeskScreen() {
         {/* The arithmetic, shown while writing — a derived fact about this
             text, so an empty document gets no estimate, because it has none. */}
         <Text style={[styles.wordCount, { color: colors.textMuted }]}>
-          {words} {words === 1 ? 'word' : 'words'}
-          {words > 0 ? ` · about ${readMinutes} ${readMinutes === 1 ? 'minute' : 'minutes'} to read` : ''}
+          {t('desk.composer.meta.words', { count: words })}
+          {words > 0 ? t('desk.composer.meta.readSuffix', { count: readMinutes }) : ''}
         </Text>
 
         <Text style={[styles.deskNote, { color: colors.textMuted }]}>
-          Any member can hold a draft. Publishing is the editorial desk's call, and it answers your
-          account directly.
+          {t('desk.composer.deskNote')}
         </Text>
       </FlagshipScreen>
     );
@@ -631,7 +630,7 @@ export default function GalleriaDeskScreen() {
   if (loading) {
     return (
       <FlagshipScreen scrollEnabled={false} contentStyle={styles.stateContent} header={header}>
-        <FlagshipState variant="loading" title="Opening your desk" />
+        <FlagshipState variant="loading" title={t('desk.list.loading')} />
       </FlagshipScreen>
     );
   }
@@ -641,9 +640,9 @@ export default function GalleriaDeskScreen() {
       <FlagshipScreen scrollEnabled={false} contentStyle={styles.stateContent} header={header}>
         <FlagshipState
           variant="error"
-          title="Your desk could not be loaded"
+          title={t('desk.list.loadErrorTitle')}
           subtitle={loadError}
-          actionLabel="Try again"
+          actionLabel={t('desk.list.tryAgain')}
           onAction={load}
         />
       </FlagshipScreen>
@@ -660,7 +659,7 @@ export default function GalleriaDeskScreen() {
         <FlagshipStickyFooter
           actions={[
             {
-              label: 'New editorial',
+              label: t('desk.list.newEditorial'),
               onPress: () => openComposer(),
               size: 'lg',
             },
@@ -670,24 +669,20 @@ export default function GalleriaDeskScreen() {
     >
       {/* Masthead — what this place is, and the count of what is in it. */}
       <Text style={[styles.masthead, { color: colors.textPrimary }]} maxFontSizeMultiplier={MAX_FONT_SCALE.heading}>
-        Write for the desk
+        {t('desk.list.mastheadTitle')}
       </Text>
       <Text style={[styles.mastheadBody, { color: colors.textSecondary }]} maxFontSizeMultiplier={MAX_FONT_SCALE.content}>
-        A desk post is a short piece of editorial about something you actually own or sell — your own
-        photographs, your own prices, your own words. Drafts are yours alone; the desk publishes.
+        {t('desk.list.mastheadBody')}
       </Text>
       <Text style={[styles.mastheadMeta, { color: colors.textMuted }]}>
         {list.length === 0
-          ? 'Nothing written yet'
-          : `${counts.drafts} ${counts.drafts === 1 ? 'draft' : 'drafts'} · ${counts.published} ${
-              counts.published === 1 ? 'story' : 'stories'
-            } published`}
+          ? t('desk.list.nothingYet')
+          : t('desk.list.countsLine', { drafts: t('desk.list.counts.drafts', { count: counts.drafts }), published: t('desk.list.counts.published', { count: counts.published }) })}
       </Text>
 
       {list.length === 0 ? (
         <Text style={[styles.emptyBody, { color: colors.textSecondary }]} maxFontSizeMultiplier={MAX_FONT_SCALE.content}>
-          A desk post starts from one true thing — the price you paid, the repair you made, the size
-          that fits. Write that, and it is already a story.
+          {t('desk.list.emptyBody')}
         </Text>
       ) : (
         // Contents-page grammar: the numbered gutter and the space around
@@ -715,18 +710,18 @@ export default function GalleriaDeskScreen() {
                         { color: post.status === 'published' ? colors.successText : colors.textSecondary },
                       ]}
                     >
-                      {post.status === 'published' ? 'Published' : 'Draft'}
+                      {post.status === 'published' ? t('desk.list.status.published') : t('desk.list.status.draft')}
                     </Text>
                   </View>
                   <Text style={[styles.postMeta, { color: colors.textMuted }]} numberOfLines={1}>
-                    {post.theme || 'Member post'}
-                    {post.updatedAt ? ` · edited ${formatLongDate(post.updatedAt)}` : ''}
+                    {post.theme || t('desk.list.memberPost')}
+                    {post.updatedAt ? t('desk.list.meta.edited', { date: formatLongDate(post.updatedAt) }) : ''}
                   </Text>
                 </View>
                 <AnimatedPressable
                   onPress={() => openComposer(post)}
                   accessibilityRole="button"
-                  accessibilityLabel={`Edit ${post.title || 'untitled draft'}`}
+                  accessibilityLabel={t('desk.list.a11y.edit', { title: post.title || t('desk.untitledDraft') })}
                   scaleValue={0.98}
                 >
                   <Text
@@ -734,7 +729,7 @@ export default function GalleriaDeskScreen() {
                     numberOfLines={2}
                     maxFontSizeMultiplier={MAX_FONT_SCALE.heading}
                   >
-                    {post.title || 'Untitled draft'}
+                    {post.title || t('desk.untitledDraft')}
                   </Text>
                   {post.excerpt ? (
                     <Text style={[styles.postDek, { color: colors.textSecondary }]} numberOfLines={2}>
@@ -746,33 +741,33 @@ export default function GalleriaDeskScreen() {
                   <AnimatedPressable
                     onPress={() => openComposer(post)}
                     accessibilityRole="button"
-                    accessibilityLabel={`Edit ${post.title || 'untitled draft'}`}
+                    accessibilityLabel={t('desk.list.a11y.edit', { title: post.title || t('desk.untitledDraft') })}
                     scaleValue={0.97}
                     style={styles.postAction}
                   >
-                    <Text style={[styles.postActionText, { color: colors.textSecondary }]}>Edit</Text>
+                    <Text style={[styles.postActionText, { color: colors.textSecondary }]}>{t('desk.list.actions.edit')}</Text>
                   </AnimatedPressable>
                   {post.status === 'published' ? (
                     <AnimatedPressable
                       onPress={() => navigation.navigate('GalleriaEditorial', { editorialId: post.id })}
                       accessibilityRole="button"
-                      accessibilityLabel={`Read ${post.title}`}
+                      accessibilityLabel={t('desk.list.a11y.read', { title: post.title })}
                       scaleValue={0.97}
                       style={styles.postAction}
                     >
-                      <Text style={[styles.postActionText, { color: colors.textSecondary }]}>Read</Text>
+                      <Text style={[styles.postActionText, { color: colors.textSecondary }]}>{t('desk.list.actions.read')}</Text>
                     </AnimatedPressable>
                   ) : null}
                   <AnimatedPressable
                     onPress={() => confirmWithdraw(post)}
                     disabled={withdrawingId === post.id}
                     accessibilityRole="button"
-                    accessibilityLabel={`Withdraw ${post.title || 'untitled draft'}`}
+                    accessibilityLabel={t('desk.list.a11y.withdraw', { title: post.title || t('desk.untitledDraft') })}
                     scaleValue={0.97}
                     style={styles.postAction}
                   >
                     <Text style={[styles.postActionText, { color: colors.dangerText }]}>
-                      {withdrawingId === post.id ? 'Withdrawing…' : 'Withdraw'}
+                      {withdrawingId === post.id ? t('desk.list.actions.withdrawing') : t('desk.list.actions.withdraw')}
                     </Text>
                   </AnimatedPressable>
                 </View>
@@ -795,13 +790,13 @@ export default function GalleriaDeskScreen() {
       <AnimatedPressable
         onPress={() => navigation.navigate('Galleria')}
         accessibilityRole="button"
-        accessibilityLabel="Back to the Galleria"
+        accessibilityLabel={t('desk.list.backToGalleria')}
         scaleValue={0.97}
         style={styles.backLink}
       >
         <View style={styles.backLinkRow}>
           <AppIcon name="chevron-back" size="xs" color="textMuted" decorative />
-          <Text style={[styles.postActionText, { color: colors.textMuted }]}>Back to the Galleria</Text>
+          <Text style={[styles.postActionText, { color: colors.textMuted }]}>{t('desk.list.backToGalleria')}</Text>
         </View>
       </AnimatedPressable>
     </FlagshipScreen>

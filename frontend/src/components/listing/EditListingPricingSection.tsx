@@ -4,7 +4,7 @@ import { useAppTheme } from '../../theme/ThemeContext';
 import { CURRENCIES } from '../../constants/currencies';
 import { AppIcon } from '../common/AppIcon';
 import { AppSwitch } from '../primitives';
-import { PriceInput } from '../price/PriceInput';
+import { PriceInput } from '../ui/PriceInput';
 import type { SoldCompsResult } from '../../hooks/useSoldComps';
 import type { PriceVsMarket } from './editListingViewModels';
 import { t, getI18nLocale } from '../../i18n';

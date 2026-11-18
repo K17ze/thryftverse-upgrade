@@ -172,6 +172,7 @@ export function AuctionCountdown({ text, urgent, compact, progress, stage, showP
     >
       <View style={styles.row}>
         <AppIcon
+          decorative
           name={resolvedStage === 'ended' ? 'checkmark-done-outline' : 'time-outline'}
           size={iconSize}
           color={colors2.icon}

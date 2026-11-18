@@ -150,7 +150,7 @@ export function SortDropdown({ value, onChange }: SortDropdownProps) {
         <Icon
           name="chevronDown"
           size={14}
-          className={`text-text-muted transition-transform duration-200 ${open ? 'rotate-180' : ''}`}
+          className={`text-text-muted transition-transform duration-short-3 ${open ? 'rotate-180' : ''}`}
         />
       </button>
 

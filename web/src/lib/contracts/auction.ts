@@ -1,37 +1,69 @@
 /**
- * Auction contracts — mirrors frontend/src/data/tradeHub.ts 1:1.
- * Fixture-mode department contracts; the live API will adopt these shapes.
+ * Auction contracts — the client view-model layer over the canonical
+ * wire shapes in packages/contracts/auctions.d.ts.
+ *
+ * Wire truth lives in the shared contract: every field the backend
+ * serializers emit (board rows, detail projection, bid ledger,
+ * pre-bids, watchlist, my-bids, mutation echoes, bid terms, 1ZE rates)
+ * is declared once there. This file keeps ONLY what is genuinely
+ * client-side:
+ *
+ *  - AuctionLifecycle / CountdownUrgency — derived display phases,
+ *    never stored or emitted (the wire carries the 9-state canonical
+ *    lifecycle plus the raw status column).
+ *  - AuctionTerminalReason — the client superset: the canonical wire
+ *    vocabulary plus the legacy fixture/derivation spellings
+ *    ('seller_cancelled', 'second_chance', 'seller_accepted_below_reserve')
+ *    the outcome grammar still honours. Live rows only ever carry
+ *    canonical values (or null).
+ *  - AuctionMarketItem / AuctionViewModel / AuctionBid / MyAuctionBid —
+ *    view models the mappers derive from wire rows (GBP→client field
+ *    names, seller flattening, countdown fields).
+ *  - CreateAuctionInput — the seller form's client input (durationHours,
+ *    not wire timestamps).
+ *  - Fixture/runtime constants and derivation helpers.
+ *
+ * The wire-facing service layer (web/src/lib/api/services/auctions.ts)
+ * and mappers alias the canonical types directly — see
+ * packages/contracts/README.md "Adding a domain".
  */
 
+import type {
+  AuctionAntiSnipingContract,
+  AuctionTerminalReasonContract,
+} from '../../../../packages/contracts/auctions.js';
+
+/** Client display lifecycle — derived from timestamps plus the
+ *  authoritative server status; NEVER a wire field. The wire's
+ *  9-state canonical lifecycle (awaiting_payment, reserve_not_met, …)
+ *  collapses into 'ended' here; surfaces that need the post-end
+ *  grammar read serverLifecycle/terminalReason instead. */
 export type AuctionLifecycle = 'upcoming' | 'live' | 'ended';
 
 /** Countdown heat — normal → soon (under an hour) → final (under 5m). */
 export type CountdownUrgency = 'normal' | 'soon' | 'final' | 'ended';
 
 /**
- * Server-declared terminal reason — mirrors marketApi.ts
- * AuctionTerminalReason. Absent on fixture rows; when present it is
- * authoritative over timestamp-derived outcomes.
+ * Server-declared terminal reason — the canonical wire vocabulary
+ * (packages/contracts/auctions AuctionTerminalReasonContract) plus the
+ * three legacy spellings fixture rows and older derivations still
+ * reference. Absent on fixture rows; when present it is authoritative
+ * over timestamp-derived outcomes. The wire never emits the three
+ * aliases — they exist only so fixture/derivation comparisons keep
+ * compiling.
  */
 export type AuctionTerminalReason =
-  | 'cancelled'
+  | AuctionTerminalReasonContract
   | 'seller_cancelled'
-  | 'settled'
-  | 'buy_now'
-  | 'scheduled_end'
-  | 'reserve_not_met'
-  | 'payment_expired'
   | 'second_chance'
   | 'seller_accepted_below_reserve';
 
 /** The wire shape `auction.antiSniping` takes on the detail serve —
- *  seconds-based fields, absent on the board list and fixture rows. */
-export interface AuctionAntiSnipingPolicy {
-  enabled?: boolean;
-  windowSeconds?: number | null;
-  extensionSeconds?: number | null;
-  maxExtensions?: number | null;
-}
+ *  seconds-based fields, absent on the board list and fixture rows.
+ *  Canonical: packages/contracts/auctions AuctionAntiSnipingContract;
+ *  this stays a tolerant partial because the same type doubles as the
+ *  create-request member and older rows may omit keys. */
+export type AuctionAntiSnipingPolicy = Partial<AuctionAntiSnipingContract>;
 
 export interface AuctionMarketItem {
   id: string;

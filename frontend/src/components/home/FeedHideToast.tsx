@@ -13,7 +13,6 @@ import React from 'react';
 import {
   View,
   Text,
-  Pressable,
   StyleSheet } from 'react-native';
 import Reanimated, {
   useSharedValue,
@@ -21,6 +20,7 @@ import Reanimated, {
   withTiming } from 'react-native-reanimated';
 import { useAppTheme, type ThemeColors } from '../../theme/ThemeContext';
 import { useReducedMotion } from '../../hooks/useReducedMotion';
+import { AnimatedPressable } from '../AnimatedPressable';
 import { Elevation, FontFamily, HitSlop, Radius, Space } from '../../theme/designTokens';
 import { TypographyV2 } from '../../theme/typography.v2';
 import { Motion } from '../../theme/motionTokens';
@@ -86,10 +86,11 @@ export function FeedHideToast({
         <Text style={styles.message} numberOfLines={2} maxFontSizeMultiplier={1.8}>
           {message}
         </Text>
-        <Pressable
+        <AnimatedPressable
           style={styles.action}
           onPress={onUndo}
           hitSlop={HitSlop.around(IconSize.compact)}
+          hapticFeedback="none"
           accessibilityRole="button"
           accessibilityLabel={t('hide.undo')}
           accessibilityHint={t('hide.undoHint')}
@@ -97,11 +98,12 @@ export function FeedHideToast({
           <Text style={styles.undoText} maxFontSizeMultiplier={1.8}>
             {t('hide.undo')}
           </Text>
-        </Pressable>
-        <Pressable
+        </AnimatedPressable>
+        <AnimatedPressable
           style={styles.action}
           onPress={onTune}
           hitSlop={HitSlop.around(IconSize.compact)}
+          hapticFeedback="none"
           accessibilityRole="button"
           accessibilityLabel={t('hide.tune')}
           accessibilityHint={t('hide.tuneHint')}
@@ -109,7 +111,7 @@ export function FeedHideToast({
           <Text style={styles.tuneText} numberOfLines={1} maxFontSizeMultiplier={1.8}>
             {t('hide.tune')}
           </Text>
-        </Pressable>
+        </AnimatedPressable>
       </View>
     </Reanimated.View>
   );

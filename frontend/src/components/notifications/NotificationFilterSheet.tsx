@@ -53,7 +53,7 @@ export function NotificationFilterSheet({
             accessibilityLabel={t('filters.closeSheetA11y')}
             hitSlop={{ top: HitSlop.around(Control.iconCompact), bottom: HitSlop.around(Control.iconCompact), left: 8, right: 8 }}
           >
-            <AppIcon name="close" size={Control.iconCompact} color="textSecondary" />
+            <AppIcon name="close" size={Control.iconCompact} color="textSecondary" decorative />
           </AnimatedPressable>
         </View>
         <View style={styles.overflowList}>
@@ -96,7 +96,7 @@ export function NotificationFilterSheet({
                     <Text style={styles.overflowCountText}>{count}</Text>
                   ) : null}
                   {isActive ? (
-                    <AppIcon name="checkmark" size="sm" color="brand" />
+                    <AppIcon name="checkmark" size="sm" color="brand" decorative />
                   ) : null}
                 </View>
               </AnimatedPressable>

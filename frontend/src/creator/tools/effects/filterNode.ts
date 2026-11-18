@@ -11,9 +11,18 @@
  * `buildFilterEffectNode` bakes the effect's `render(1)` recipe onto the
  * persisted node so unknown ids still render their real authored result.
  * Named presets get no recipe — they continue to resolve by id.
+ *
+ * `resolveFilterSelection` is the same bridge read the other way: a layer's effect stack to the
+ * preset the filter rail should show as selected. Which id means "no change" is declared by the
+ * colour contract in `namedFilters.ts`, and documents authored before that declaration carry its
+ * alias, so the rail asks the contract instead of comparing raw ids.
  */
-import { getEffect } from './AIEffectRegistry';
-import type { EffectNode as RenderNode } from './EffectTypes';
+import { getEffect } from '../../../../../packages/domain/creatorEffectRegistry';
+import type { EffectNode as RenderNode } from '../../../../../packages/domain/creatorEffectTypes';
+import {
+  IDENTITY_FILTER_ID,
+  isIdentityFilterId,
+} from '../../../../modules/thryft-media-export/src/namedFilters';
 import type {
   EffectNode as CompositionEffectNode,
   RecipeNode,
@@ -74,4 +83,25 @@ export function buildFilterEffectNode(
   return recipe.length > 0
     ? { type: 'filter', id, amount, recipe }
     : { type: 'filter', id, amount };
+}
+
+type PersistedFilterNode = Extract<CompositionEffectNode, { type: 'filter' }>;
+
+/**
+ * The preset id a filter rail should show as selected for a layer's effect stack.
+ *
+ * The rail highlights a preset by id, so a persisted id has to be read in the same vocabulary
+ * before it can be compared with one. An identity id — the one the colour contract declares, or
+ * the alias documents authored before that declaration carry — names "no change", and so does the
+ * absence of a filter node: both are the catalog's identity preset, which is the tile the user
+ * reads as "this image is unmodified".
+ *
+ * An id this rail does not offer — a namespaced registry effect, or an id that resolves to no
+ * recipe at all — is returned unchanged. No tile matches it, and showing the identity tile there
+ * would claim the layer is unfiltered when it is carrying a look.
+ */
+export function resolveFilterSelection(nodes: readonly CompositionEffectNode[]): string {
+  const filter = nodes.find((node): node is PersistedFilterNode => node.type === 'filter');
+  if (!filter || isIdentityFilterId(filter.id)) return IDENTITY_FILTER_ID;
+  return filter.id;
 }

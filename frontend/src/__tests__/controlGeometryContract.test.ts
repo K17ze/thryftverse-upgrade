@@ -126,15 +126,41 @@ const TEXT_RESERVATION_REGISTER: Record<string, Record<number, number>> = {
 };
 
 /**
+ * A `minHeight: 0` is not a control box and never claimed to be one. It is the
+ * flex overflow guard — the declaration that lets a `flex: 1` child shrink below
+ * its own content instead of pushing the parent open — or the rule that takes a
+ * floor back off the last item in a stack. Both are layout decisions with a
+ * place and a purpose, so they are policed here one site at a time instead of
+ * through a family ceiling: a zero floor that is not named below is not allowed.
+ * Naming these sites is what removes the unnamed allowance the ceiling table
+ * used to carry for value 0.
+ *
+ * Measured 2026-11-11 (wave-23) after reading both sites in their own files.
+ */
+const LAYOUT_FLOOR_REGISTER: Record<string, number> = {
+  // `timelineRowLast` takes back the `Control.row` floor every other row of the
+  // verification timeline reserves, so the timeline ends with its content
+  // instead of an empty 48pt row at the bottom.
+  'screens/VerificationStatusScreen.tsx': 1,
+  // The text editor sheet's flex content child. Without a zero floor a browser
+  // will not shrink that child below the paragraph list inside it and the sheet
+  // cannot scroll. Every control in that sheet names its own box elsewhere in
+  // the same file; this rule is not one of them.
+  'creator/tools/text/textEditorStyles.ts': 1,
+};
+
+/**
  * Ceilings for the numeric literals that name no token, measured with this
  * file's own reader at wave-36 close (2026-11-04), 122 sites:
  * .flagship/nov03-rea/minheight-sites-postcodemod.txt. Every one is open debt
  * with a shape: the dense 52/56/68/72/88 families are tall content rows and
  * sheets that were never measured against the 48 row box (controlBoxContract
  * polices their size; this file keeps their number from multiplying); the
- * small values (0–34) are content-slot floors inside containers that own the
+ * small values (14–34) are content-slot floors inside containers that own the
  * touch target; the large ones (104–520) are input/canvas areas whose height
- * is a layout decision, not a control box. Closing a family means measuring it
+ * is a layout decision, not a control box. A zero min-height is not in this
+ * table: it is policed site by site by LAYOUT_FLOOR_REGISTER above, which is
+ * the stricter rule. Closing a family means measuring it
  * and naming it — a token or a register entry — not moving the number.
  *
  * These may fall and may not rise. A value not in this table has just appeared:
@@ -143,7 +169,9 @@ const TEXT_RESERVATION_REGISTER: Record<string, Record<number, number>> = {
 const UN_TOKENIZED_CEILINGS: Record<number, number> = {
   52: 28, 56: 20, 40: 8, 72: 7, 68: 6, 38: 5, 64: 5, 80: 4, 88: 4, 50: 3, 104: 3,
   24: 2, 74: 2, 76: 2, 100: 2, 120: 2, 148: 2, 200: 2,
-  0: 1, 14: 1, 20: 1, 22: 1, 26: 1, 28: 1, 34: 1, 54: 1, 90: 1, 96: 1, 156: 1,
+  // No entry for 0, on purpose: a zero min-height is a layout floor and is
+  // named or refused through LAYOUT_FLOOR_REGISTER, not counted as a family.
+  14: 1, 20: 1, 22: 1, 26: 1, 28: 1, 34: 1, 54: 1, 90: 1, 96: 1, 156: 1,
   168: 1, 228: 1, 280: 1, 520: 1,
 };
 
@@ -173,18 +201,34 @@ describe('a Control value at a call site is named or it is on the register', () 
   });
 
   it('the un-tokenized numeric families do not grow, per value', () => {
-    const untokenized = sites.filter((s) => !(s.value in TOKENED_HEIGHTS));
+    const untokenized = sites.filter((s) => !(s.value in TOKENED_HEIGHTS) && s.value !== 0);
     const measured = untokenized.reduce<Record<number, number>>((acc, s) => {
       acc[s.value] = (acc[s.value] ?? 0) + 1;
       return acc;
     }, {});
+    const layoutFloors = sites.filter((s) => s.value === 0).length;
     // Printed rather than hidden: the point of a ratchet is that the next
     // person can see whether a family moved, and in which direction.
-    console.log('[minHeight literals] token-named:', sites.length - untokenized.length, 'un-tokenized:', untokenized.length, 'by value:', JSON.stringify(measured));
+    console.log('[minHeight literals] token-named:', sites.filter((s) => s.value in TOKENED_HEIGHTS).length, 'un-tokenized:', untokenized.length, 'by value:', JSON.stringify(measured), 'layout floors (named separately):', layoutFloors);
     const grown = Object.entries(measured)
       .filter(([value, count]) => count > (UN_TOKENIZED_CEILINGS[Number(value)] ?? 0))
       .map(([value, count]) => `minHeight: ${value} — ${count} measured, ceiling ${UN_TOKENIZED_CEILINGS[Number(value)] ?? 0}`);
     expect(grown).toEqual([]);
+  });
+
+  it('every zero min-height is a named layout floor', () => {
+    const zeros = sites.filter((s) => s.value === 0);
+    const unnamed = zeros.filter((s) => {
+      const allowed = LAYOUT_FLOOR_REGISTER[s.file] ?? 0;
+      const sameHere = zeros.filter((t) => t.file === s.file);
+      return sameHere.indexOf(s) >= allowed;
+    });
+    console.log('[minHeight layout floors]', JSON.stringify(zeros.map((s) => `${s.file}:${s.line} ${s.raw}`)));
+    expect(unnamed.map((s) => `${s.file}:${s.line} minHeight: 0  "${s.raw}" is not on the layout-floor register`)).toEqual([]);
+    // A register entry whose site has gone is as wrong as an unnamed site: the
+    // reason is no longer describing anything.
+    const stale = Object.keys(LAYOUT_FLOOR_REGISTER).filter((file) => !zeros.some((s) => s.file === file));
+    expect(stale).toEqual([]);
   });
 
   it('the Control values these ceilings are keyed against have not drifted', () => {

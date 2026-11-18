@@ -158,7 +158,7 @@ export default function BuyerProtectionScreen({ navigation, route }: Props) {
     return (
       <FlagshipScreen header={<FlagshipHeader title={t('header.buyerProtection')} onBack={() => navigation.goBack()} />}>
         <View style={styles.errorContainer}>
-          <AppIcon name="alert-circle-outline" size="hero" color="dangerText" />
+          <AppIcon name="alert-circle-outline" size="hero" color="dangerText" decorative />
           <Text style={styles.errorTitle}>{t('buyerProtection.errorTitle')}</Text>
           <Text style={styles.errorBody}>{error}</Text>
           <AppButton
@@ -242,7 +242,7 @@ export default function BuyerProtectionScreen({ navigation, route }: Props) {
                 onPress={() => { haptics.tap(); setShowClaimForm(true); }}
                 variant="primary"
                 size="lg"
-                icon={<AppIcon name="checkmark-circle-outline" size="sm" color="textInverse" />}
+                icon={<AppIcon name="checkmark-circle-outline" size="sm" color="textInverse" decorative />}
                 style={{ marginHorizontal: Space.md, marginTop: Space.md }}
               />
             ) : (

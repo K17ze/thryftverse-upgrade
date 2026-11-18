@@ -21,7 +21,7 @@ type ConversationState = { conversations?: unknown };
  * list explicit so functions and transient store internals never enter an
  * account archive. */
 export const ACCOUNT_PRIVATE_STATE_FIELDS = [
-  'wishlist', 'savedProducts', 'collections', 'seenPosterIds', 'savedPosterStoryIds',
+  'wishlist', 'wishlistIntents', 'savedProducts', 'collections', 'seenPosterIds', 'savedPosterStoryIds',
   'customPosters', 'conversations', 'savedSearches', 'savedAddress', 'twoFactorEnabled',
   'notificationCount', 'userAvatar', 'userCover', 'profileMediaOverrides', 'sellDraft',
   'accountPreferences', 'paymentPreferences', 'postagePreferences', 'personalisationPreferences',
@@ -55,7 +55,7 @@ function normalizeOwnerArchives(value: unknown): Record<string, AccountPrivateSt
 }
 
 export const EMPTY_ACCOUNT_PRIVATE_STATE: AccountPrivateState = {
-  wishlist: [], savedProducts: [], collections: [], seenPosterIds: [], savedPosterStoryIds: [],
+  wishlist: [], wishlistIntents: [], savedProducts: [], collections: [], seenPosterIds: [], savedPosterStoryIds: [],
   customPosters: [], conversations: [], savedSearches: [], savedAddress: null, twoFactorEnabled: false,
   notificationCount: 0, userAvatar: null, userCover: null, profileMediaOverrides: {}, sellDraft: {},
   accountPreferences: { holidayMode: false, privateProfile: false }, paymentPreferences: { useBalance: true },

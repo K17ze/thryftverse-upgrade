@@ -1,5 +1,5 @@
 import React, { useRef } from 'react';
-import { ScrollView, View } from 'react-native';
+import { ScrollView, Text, View } from 'react-native';
 import { NativeStackScreenProps } from '@react-navigation/native-stack';
 import { RootStackParamList } from '../navigation/types';
 import { useReducedMotion } from '../hooks/useReducedMotion';
@@ -20,6 +20,13 @@ import {
   useMakeOfferListing,
   useMakeOfferSubmission } from '../hooks/offers';
 import { useSellerTrust } from '../platform/product/useListingQueries';
+import { AppButton } from '../components/ui/AppButton';
+import { useAppTheme } from '../theme/ThemeContext';
+import { Space } from '../theme/designTokens';
+import { TypographyV2 } from '../theme/typography.v2';
+import { useFormattedPrice } from '../hooks/useFormattedPrice';
+import { useStore } from '../store/useStore';
+import { offerHistoryParams } from '../hooks/offers/offerHistoryParams';
 
 
 type Props = NativeStackScreenProps<RootStackParamList, 'MakeOffer'>;
@@ -96,6 +103,10 @@ export default function MakeOfferScreen({ navigation, route }: Props) {
     handleReviewOffer,
     handleSendOffer,
     handleMessageSeller,
+    confirmedOffer,
+    chatResolutionFailed,
+    retryConfirmedOfferChat,
+    isRetryingConfirmedOfferChat,
     offerFloorGbp,
     isOfferBelowFloor,
     sellerPauseLine,
@@ -117,6 +128,72 @@ export default function MakeOfferScreen({ navigation, route }: Props) {
     numericOffer,
     numericOfferGbp,
     setOfferPrice });
+
+  const { colors } = useAppTheme();
+  const { formatFromFiat } = useFormattedPrice();
+  const currentUserId = useStore((state) => state.currentUser?.id);
+
+  if (confirmedOffer) {
+    return (
+      <FlagshipScreen
+        ref={a11yRef}
+        header={
+          <FlagshipHeader
+            title={t('offers:make.header.offerSent')}
+            onBack={() => navigation.goBack()}
+            backIcon="close"
+          />
+        }
+        scrollEnabled={false}
+        contentStyle={{ paddingHorizontal: 0, paddingTop: 0 }}
+      >
+        <View style={{ flex: 1, paddingHorizontal: Space.md, paddingTop: Space.xl, gap: Space.md }}>
+          <Text
+            accessibilityRole="header"
+            style={{
+              color: colors.textPrimary,
+              fontSize: TypographyV2.sectionTitle.size,
+              lineHeight: TypographyV2.sectionTitle.lineHeight,
+              fontFamily: TypographyV2.sectionTitle.fontFamily,
+            }}
+          >
+            {title}
+          </Text>
+          <Text
+            style={{
+              color: colors.textPrimary,
+              fontSize: TypographyV2.priceHero.size,
+              lineHeight: TypographyV2.priceHero.lineHeight,
+              fontFamily: TypographyV2.priceHero.fontFamily,
+            }}
+          >
+            {formatFromFiat(confirmedOffer.offerPriceGbp, 'GBP')}
+          </Text>
+          <Text style={{ color: colors.textSecondary, fontSize: TypographyV2.body.size, lineHeight: TypographyV2.body.lineHeight }}>
+            {chatResolutionFailed
+              ? t('offers:make.body.chatFailedSaved')
+              : t('offers:make.body.offerSaved')}
+          </Text>
+          <AppButton
+            title={chatResolutionFailed
+              ? t('offers:make.action.retryOpenChat')
+              : t('offers:make.action.openChat')}
+            variant="primary"
+            size="lg"
+            onPress={retryConfirmedOfferChat}
+            loading={isRetryingConfirmedOfferChat}
+            disabled={isRetryingConfirmedOfferChat}
+          />
+          <AppButton
+            title={t('offers:make.action.viewOffers')}
+            variant="secondary"
+            size="lg"
+            onPress={() => navigation.navigate('Offers', offerHistoryParams(confirmedOffer, currentUserId))}
+          />
+        </View>
+      </FlagshipScreen>
+    );
+  }
 
   return (
     <FlagshipScreen

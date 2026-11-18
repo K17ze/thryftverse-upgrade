@@ -1,7 +1,7 @@
 import React from 'react';
 import { View, Text, type TextInput } from 'react-native';
 import { AnimatedPressable } from '../AnimatedPressable';
-import { PriceInput } from '../price/PriceInput';
+import { PriceInput } from '../ui/PriceInput';
 import { useAppTheme } from '../../theme/ThemeContext';
 import { useFormattedPrice } from '../../hooks/useFormattedPrice';
 import { FilterSection } from './FilterSection';

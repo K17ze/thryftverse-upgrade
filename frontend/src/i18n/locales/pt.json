@@ -327,6 +327,8 @@
       "accessibilitySubtitle": "Tamanho do texto, movimento, contraste",
       "searchHistory": "Histórico de pesquisa",
       "searchHistorySubtitle": "Limpar pesquisas recentes",
+      "searchCommands": "Pesquisa e comandos",
+      "searchCommandsSubtitle": "Ir para ecrãs, ações e definições",
       "dataSharing": "Compartilhamento de dados",
       "dataSharingSubtitle": "Análises e personalização",
       "agents": "Agentes",
@@ -454,7 +456,11 @@
       "priceDropAlertsDisabled": "Alertas de queda de preço desativados",
       "couldNotUpdatePriceAlert": "Não foi possível atualizar o alerta de preço. Tente novamente.",
       "browseSimilar": "Ver similares",
-      "manageListing": "Gerenciar anúncio"
+      "manageListing": "Gerenciar anúncio",
+      "sheets": {
+        "returnWindow_one": "{{count}} dia",
+        "returnWindow_other": "{{count}} dias"
+      }
     },
     "edit": {
       "couldNotLoad": "Não foi possível carregar este anúncio",
@@ -885,7 +891,158 @@
       "paymentInProgress": "Pagamento em andamento",
       "paymentInProgressBody": "A confirmação do pagamento pode ser concluída mesmo após você sair. Verifique seus Pedidos antes de tentar novamente.",
       "stay": "Permanecer",
-      "leave": "Sair"
+      "leave": "Sair",
+      "a11y": {
+        "addDeliveryAddress": "Adicionar morada de entrega",
+        "addPaymentMethod": "Adicionar método de pagamento",
+        "addressHint": "Abre o formulário de morada para adicionar ou editar a sua morada de entrega",
+        "changeDelivery": "Mudar método de entrega e transportadora",
+        "deliveryAddressFull": "Morada de entrega: {{name}}, {{street}}, {{city}}, {{postcode}}, {{country}}",
+        "deliveryOption": "Entrega: {{label}}, {{eta}}, {{quote}}, {{price}}",
+        "onezePayment": "Pagamento com carteira 1ZE, {{balance}} 1ZE disponíveis. Mudar para pagamento com cartão.",
+        "partialDataRetry": "Tentar novamente carregar os dados de finalização em falta",
+        "paymentHint": "Adicione ou mude o seu método de pagamento",
+        "paymentMethodRow": "Método de pagamento: {{label}}{{details}}. Mudar método de pagamento.",
+        "retryDetails": "Tentar novamente carregar os dados da finalização"
+      },
+      "addCard": {
+        "action": "Adicionar cartão",
+        "actionA11y": "Adicionar um cartão",
+        "blockedBody": "Os pagamentos com cartão não estão disponíveis na sua região.",
+        "blockedTitle": "Pagamentos com cartão indisponíveis",
+        "limitedBody": "A Thryft recebe um token de pagamento seguro da Stripe, nunca o número completo do seu cartão.",
+        "limitedTitle": "Os dados do seu cartão permanecem privados",
+        "openError": "Não foi possível abrir a introdução do cartão agora. Tente novamente.",
+        "opening": "A abrir introdução segura do cartão…",
+        "policyBlocked": "Os pagamentos com cartão não estão disponíveis conforme a política do seu país.",
+        "policyLine": "Os pagamentos estão sujeitos a {{policy}}.",
+        "secureEntryBody": "O seu cartão é introduzido no formulário de pagamento seguro da Stripe.",
+        "secureEntryTitle": "Dados do cartão introduzidos em segurança",
+        "signInRequired": "Inicie sessão para adicionar um método de pagamento.",
+        "subtitle": "Adicione um cartão para concluir a sua compra em segurança.",
+        "successToast": "Método de pagamento adicionado",
+        "title": "Adicionar um cartão"
+      },
+      "addressRefreshError": "Não foi possível atualizar as moradas de entrega.",
+      "balance": {
+        "available": "{{amount}} disponíveis",
+        "hint": "Aplique o crédito da carteira para reduzir o total"
+      },
+      "balanceLoadError": "Não foi possível carregar o saldo da sua carteira.",
+      "breakdown": {
+        "buyerProtectionFee": "Taxa de proteção do comprador",
+        "protectionNote": "Inclui proteção do comprador — os fundos ficam retidos até receber a sua encomenda",
+        "toPay": "A pagar",
+        "walletBalanceApplied": "Saldo da carteira aplicado"
+      },
+      "capabilityVerifyError": "Não foi possível verificar as capacidades de pagamento da sua região.",
+      "cardTender": "Cartão",
+      "checkoutRefreshError": "Não foi possível atualizar a finalização. Tente novamente antes de pagar.",
+      "free": "Grátis",
+      "itemSummary": {
+        "fromSeller": "de {{seller}}",
+        "messageSellerA11y": "Enviar mensagem ao vendedor",
+        "sellerFallback": "Vendedor",
+        "viewProfileA11y": "Ver perfil de {{name}}"
+      },
+      "messageSellerError": "Não foi possível iniciar a conversa. Tente novamente.",
+      "onezeAvailable": "{{amount}} 1ZE disponíveis",
+      "onezeOption": {
+        "a11y": "Pagar com carteira 1ZE. {{balance}} 1ZE disponíveis. {{needed}} 1ZE necessários.",
+        "hint": "Mudar para pagar com o saldo da sua carteira 1ZE",
+        "subtitle": "{{balance}} 1ZE · {{needed}} 1ZE necessários"
+      },
+      "onezeWallet": "Carteira 1ZE",
+      "orderItemFallback": "Artigo encomendado",
+      "orderedItem": "Artigo encomendado",
+      "paymentRefreshAfterAddError": "Não foi possível atualizar os métodos de pagamento após adicionar o cartão.",
+      "paymentRefreshError": "Não foi possível atualizar os métodos de pagamento.",
+      "paymentSelector": {
+        "addCard": "Adicionar novo cartão",
+        "addCardA11y": "Adicionar um novo cartão",
+        "defaultBadge": "Predefinido",
+        "selected": "selecionado",
+        "title": "Selecionar método de pagamento",
+        "trustFooter": "Os dados do cartão são recolhidos em segurança"
+      },
+      "postage": {
+        "defaultLabel": "Envio standard",
+        "sellerCovered": "Entrega grátis — paga pelo vendedor",
+        "sellerCoveredValue": "Paga pelo vendedor",
+        "shippingAtCheckout": "Frete calculado na finalização da compra"
+      },
+      "progress": {
+        "a11y": "Progresso da finalização: Entrega {{delivery}}, Pagamento {{payment}}, Revisão {{review}}",
+        "payment": "Pagamento",
+        "review": "Revisão",
+        "stateComplete": "concluída",
+        "statePending": "pendente",
+        "stateReady": "pronta"
+      },
+      "sellerAwayShipsAfter": "Vendedor ausente até {{date}} — envio após o regresso",
+      "sellerAwayShipsAfterNoDate": "Vendedor ausente — envio após o regresso",
+      "shippingQuoteStale": "Não há uma tarifa de envio atual disponível. Atualize antes de pagar.",
+      "terms": "Ao tocar em \"Pagar\", concorda com os nossos Termos de Venda e Política de Privacidade.",
+      "verification": {
+        "a11yHint": "Peça à Thryft para verificar as fotos e os detalhes deste artigo quanto a sinais de falsificação",
+        "enabled": "Verificação solicitada — é adicionado um registo à sua encomenda",
+        "label": "Verificação do artigo",
+        "subtitle": "A Thryft verifica as fotos e os detalhes deste artigo quanto a sinais de falsificação"
+      },
+      "footer": {
+        "buyerProtectionShort": "Proteção do comprador",
+        "completePurchaseHint": "Conclua a sua compra",
+        "payA11y": "Pagar {{amount}}",
+        "payApplePayA11y": "Pagar {{amount}} com Apple Pay",
+        "payApplePayHint": "Conclua a finalização com Apple Pay",
+        "payCardA11y": "Pagar {{amount}} com cartão",
+        "payGooglePayA11y": "Pagar {{amount}} com Google Pay",
+        "payGooglePayHint": "Conclua a finalização com Google Pay",
+        "summaryA11y": "Resumo da encomenda. Artigo {{item}}, Entrega {{delivery}}, {{vatLabel}} {{vatValue}}, Proteção do comprador {{protection}}. Total {{total}}. Ver discriminação completa.",
+        "summaryA11yWithVerification": "Resumo da encomenda. Artigo {{item}}, Entrega {{delivery}}, {{vatLabel}} {{vatValue}}, Proteção do comprador {{protection}}, Verificação {{verification}}. Total {{total}}. Ver discriminação completa.",
+        "summaryHint": "Abrir a discriminação completa de custos e a política de devoluções",
+        "totalA11y": "Total {{total}}",
+        "verification": "Verificação"
+      },
+      "error": {
+        "cannotChangeSelectionBody": "A encomenda existente ainda está ativa.",
+        "cannotChangeSelectionTitle": "Não é possível alterar a seleção",
+        "cannotPayBody": "Conclua os dados de morada e pagamento antes de pagar.",
+        "cannotPayTitle": "Ainda não é possível pagar",
+        "cardsUnavailableBody": "Os cartões não estão disponíveis na sua região.",
+        "cardsUnavailableTitle": "Cartões indisponíveis",
+        "checkingPayment": "Estamos a verificar o seu pagamento. Não tente novamente ainda.",
+        "checkingPaymentBody": "Estamos a confirmar o estado do seu pagamento. Não faça uma nova encomenda.",
+        "checkingPaymentTitle": "A verificar o pagamento",
+        "deliveryChangeFailedBody": "A sua escolha atual foi mantida. Tente novamente.",
+        "deliveryChangeFailedTitle": "Não foi possível alterar a entrega",
+        "deliveryChangedBody": "Escolha uma das opções atualizadas.",
+        "deliveryChangedTitle": "As opções de entrega mudaram",
+        "detailsChanged": "Os dados da sua finalização mudaram — toque em Pagar para tentar novamente.",
+        "detailsUpdateFailed": "Não foi possível atualizar os dados da sua finalização. Tente novamente.",
+        "insufficientOneze": "Não há 1ZE suficiente para esta encomenda. Pague com cartão ou carregue a sua carteira 1ZE.",
+        "insufficientOnezeDetailed": "Não há 1ZE suficiente — esta encomenda precisa de {{required}} e tem {{available}}. Pague com cartão ou carregue a sua carteira 1ZE.",
+        "itemUnavailableToBuy": "Este artigo já não está disponível para compra.",
+        "listingReserved": "Este artigo está a ser comprado por outro comprador. Tente novamente daqui a pouco.",
+        "offline": "Parece estar offline. Verifique a sua ligação e tente novamente.",
+        "orderCancelFailed": "Não foi possível cancelar a sua encomenda existente. Os dados da finalização não foram alterados.",
+        "orderNotPayableRetry": "Esta encomenda já não pode ser paga. Toque em \"Comprar novamente\" para tentar mais uma vez.",
+        "orderProgressed": "Esta encomenda avançou. Verifique o estado antes de alterar os dados da finalização.",
+        "orderReleasedRetry": "Esta encomenda já não pode ser paga — o artigo foi libertado. Toque em \"Comprar novamente\" para tentar mais uma vez.",
+        "paymentFailed": "Não foi possível concluir o pagamento. Tente novamente.",
+        "paymentFailedTitle": "Pagamento falhado",
+        "paymentInProgressChange": "O pagamento já está em curso. Aguarde a confirmação antes de alterar os dados da finalização.",
+        "paymentReleased": "O pagamento não foi concluído — a encomenda foi libertada. Toque em \"Comprar novamente\" para tentar mais uma vez.",
+        "reservationExpiredRetry": "A sua reserva de finalização expirou. Toque em \"Comprar novamente\" para reservar o artigo mais uma vez.",
+        "sellerAwayPause": "Este vendedor está ausente — a finalização está em pausa até que regresse.",
+        "sellerRestricted": "Este vendedor está atualmente restrito — esta encomenda não pode ser paga.",
+        "stillCheckingBank": "O seu banco ainda não confirmou o pagamento. Não tente novamente.",
+        "stillCheckingTitle": "Ainda a verificar",
+        "stillCheckingUnknown": "Ainda não foi possível confirmar o pagamento. Continuaremos a verificar.",
+        "totalChangedLock": "O total mudou ao bloquear a encomenda — verifique o novo valor e toque em Pagar para confirmar.",
+        "totalChangedPrepare": "O total mudou enquanto preparávamos o pagamento — verifique o novo valor e toque em Pagar para confirmar.",
+        "totalChangedReprice": "O total mudou enquanto atualizávamos a encomenda — verifique o novo valor e toque em Pagar para confirmar."
+      }
     },
     "offer": {
       "makeOffer": "Fazer uma oferta",
@@ -1045,7 +1202,53 @@
           "dispatch": "O vendedor prepara e envia o seu item",
           "deliver": "A transportadora entrega no seu endereço",
           "confirm_review": "Confirma a receção e pode deixar uma avaliação"
-        }
+        },
+        "title": "Recibo",
+        "refreshFailed": "Não foi possível atualizar o recibo",
+        "loadFailed": "Não foi possível carregar o recibo. Verifique a sua ligação e tente novamente.",
+        "shareFailed": "Não foi possível partilhar o recibo",
+        "idCopied": "ID da encomenda copiado",
+        "idCopyFailed": "Não foi possível copiar o ID da encomenda",
+        "shareMessage": "Encomenda Thryftverse n.º {{id}}\n{{status}}\n{{date}}\nTotal: {{total}}",
+        "offlineTitle": "Está offline",
+        "loadErrorTitle": "Não foi possível carregar o recibo",
+        "loadErrorSubtitle": "Verifique a sua ligação e tente novamente.",
+        "notFoundTitle": "Encomenda não encontrada",
+        "notFoundSubtitle": "Esta encomenda pode ter sido removida ou já não está disponível.",
+        "noAccess": "Não tem acesso a este recibo",
+        "etaDay_one": "{{count}} dia",
+        "etaDay_other": "{{count}} dias",
+        "etaDaysRange": "{{min}}–{{max}} dias",
+        "releasedAt": "Libertado em {{date}}",
+        "estimatedRelease": "Previsto em {{date}}",
+        "roleSeller": "Vendedor",
+        "roleBuyer": "Comprador",
+        "unknownUser": "Desconhecido",
+        "completeTitle": "Encomenda concluída",
+        "receivedTitle": "Pagamento recebido",
+        "receiptNumber": "Recibo n.º {{id}}",
+        "copyIdA11y": "Copiar ID da encomenda {{id}}",
+        "rowDate": "Data",
+        "rowPaid": "Pago",
+        "rowFunds": "Fundos",
+        "rowInspectionEnds": "Inspeção termina",
+        "breakdownTitle": "Discriminação da encomenda",
+        "platformCharge": "Taxa de plataforma",
+        "combinedPostage": "Envio combinado",
+        "sellerCoveredDelivery": "Entrega grátis — coberta pelo vendedor",
+        "rowDeliverTo": "Entregar a",
+        "rowService": "Serviço",
+        "rowCarrier": "Transportadora",
+        "rowEta": "ETA",
+        "rowShipBy": "Enviar até",
+        "rowShipped": "Enviado",
+        "rowDelivered": "Entregue",
+        "immutableNotice": "Este recibo é um registo imutável da encomenda.",
+        "pendingNotice": "Esta encomenda ainda está em curso. O recibo será atualizado à medida que a encomenda avança.",
+        "viewDetails": "Ver detalhes da encomenda",
+        "shareA11y": "Guardar ou partilhar recibo",
+        "shareCta": "Partilhar recibo",
+        "printA11y": "Imprimir recibo"
       }
     },
     "auction": {
@@ -2112,6 +2315,10 @@
       "totalValue": "Valor total do ativo",
       "ownershipPercent": "Sua participação",
       "distributions": "Distribuições"
+    },
+    "recurring": {
+      "runs_one": "{{count}} execução",
+      "runs_other": "{{count}} execuções"
     }
   },
   "stateCopy": {
@@ -2688,6 +2895,13 @@
       "addHint": "Abre a biblioteca de fotos",
       "remove": "Remover foto de autenticação",
       "photoA11y": "Foto de autenticação {{index}}"
+    }
+  },
+  "orders": {
+    "hint": {
+      "etaDay_one": "{{count}} dia",
+      "etaDay_other": "{{count}} dias",
+      "etaDaysRange": "{{min}}–{{max}} dias"
     }
   }
 }

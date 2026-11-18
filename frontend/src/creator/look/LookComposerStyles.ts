@@ -126,6 +126,10 @@ export const lookComposerStyles = StyleSheet.create({
   overflowBackdrop: {
     ...StyleSheet.absoluteFill,
     zIndex: -1 },
+  overflowQualityRow: {
+    paddingHorizontal: 16,
+    paddingVertical: 10,
+  },
   overflowSectionDivider: {
     height: StyleSheet.hairlineWidth,
     marginVertical: Space.xs,
@@ -171,6 +175,20 @@ export const lookComposerStyles = StyleSheet.create({
   effectsAutoRow: {
     paddingHorizontal: Space.md,
     paddingVertical: Space.xs },
+  curvesBackBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: Space.xxs,
+    alignSelf: 'flex-start',
+    paddingVertical: Space.xxs,
+    minHeight: Control.hit },
+  curvesBackText: {
+    fontSize: FontSize.body,
+    fontFamily: FontFamily.semibold },
+  curvesHint: {
+    fontSize: FontSize.caption,
+    fontFamily: FontFamily.regular,
+    marginBottom: Space.sm },
   canvasDimOverlay: {
     ...StyleSheet.absoluteFill,
     backgroundColor: 'rgba(0,0,0,0.25)',

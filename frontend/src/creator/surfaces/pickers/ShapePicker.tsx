@@ -4,12 +4,13 @@ import React, {
 import {
   View,
   Text,
-  Pressable,
   useWindowDimensions } from 'react-native';
+import { AnimatedPressable } from '../../../components/AnimatedPressable';
 import { AppIcon } from '../../../components/common/AppIcon';
 import {
   Radius, Control, HitSlop } from '../../../theme/designTokens';
 import { useAppTheme } from '../../../theme/ThemeContext';
+import { useAppTranslation } from '../../../i18n/useAppTranslation';
 import { createStableId } from '../../../utils/createStableId';
 import { useHaptic } from '../../../hooks/useHaptic';
 import type { CreatorLayer } from '../../core/projectStore/composition';
@@ -17,18 +18,19 @@ import { PickerShell, baseLayer, createStyles, SHAPE_COLORS } from './pickerShar
 
 // ── Shape Picker ───────────────────────────────────────────────────
 
-const SHAPES: Array<{ shape: 'circle' | 'square' | 'line' | 'arrow' | 'star' | 'heart'; icon: string; label: string }> = [
-  { shape: 'circle', icon: 'ellipse-outline', label: 'Circle' },
-  { shape: 'square', icon: 'square-outline', label: 'Square' },
-  { shape: 'line', icon: 'remove', label: 'Line' },
-  { shape: 'arrow', icon: 'arrow-up', label: 'Arrow' },
-  { shape: 'star', icon: 'star', label: 'Star' },
-  { shape: 'heart', icon: 'heart', label: 'Heart' },
+const SHAPES: Array<{ shape: 'circle' | 'square' | 'line' | 'arrow' | 'star' | 'heart'; icon: string; labelKey: string }> = [
+  { shape: 'circle', icon: 'ellipse-outline', labelKey: 'stickers.shape.shapeCircle' },
+  { shape: 'square', icon: 'square-outline', labelKey: 'stickers.shape.shapeSquare' },
+  { shape: 'line', icon: 'remove', labelKey: 'stickers.shape.shapeLine' },
+  { shape: 'arrow', icon: 'arrow-up', labelKey: 'stickers.shape.shapeArrow' },
+  { shape: 'star', icon: 'star', labelKey: 'stickers.shape.shapeStar' },
+  { shape: 'heart', icon: 'heart', labelKey: 'stickers.shape.shapeHeart' },
 ];
 
 
 export const ShapePicker = React.memo(function ShapePicker({ onClose, onAddLayer }: { onClose: () => void; onAddLayer: (layer: CreatorLayer) => void }) {
   const { colors } = useAppTheme();
+  const { t } = useAppTranslation('creator');
   const haptic = useHaptic();
   const { width: screenWidth } = useWindowDimensions();
   const styles = React.useMemo(() => createStyles(colors, screenWidth), [colors, screenWidth]);
@@ -68,33 +70,36 @@ export const ShapePicker = React.memo(function ShapePicker({ onClose, onAddLayer
   };
 
   return (
-    <PickerShell title="Add Shape" onClose={onClose} compact>
+    <PickerShell title={t('stickers.shape.addTitle')} onClose={onClose} compact>
       <View style={styles.shapeGrid}>
-        {SHAPES.map((s) => (
-          <Pressable
+        {SHAPES.map((s) => {
+          const shapeLabel = t(s.labelKey);
+          return (
+          <AnimatedPressable
             key={s.shape}
             onPress={() => handleSelect(s)}
-            style={({ pressed }) => [styles.shapeOption, pressed && { opacity: 0.7, transform: [{ scale: 0.95 }] }]}
-            accessibilityLabel={`Add ${s.label}`}
-            accessibilityHint="Adds this shape to the canvas"
+            style={styles.shapeOption}
+            accessibilityLabel={t('stickers.shape.shapeA11y', { name: shapeLabel })}
+            accessibilityHint={t('stickers.shape.shapeHint')}
             accessibilityRole="button"
           >
             <View style={styles.shapePreviewBox}>
               {renderShapePreview(s.shape)}
             </View>
-            <Text style={styles.shapeLabel}>{s.label}</Text>
-          </Pressable>
-        ))}
+            <Text style={styles.shapeLabel}>{shapeLabel}</Text>
+          </AnimatedPressable>
+          );
+        })}
       </View>
-      <Text style={styles.pickerSectionLabel}>Color</Text>
+      <Text style={styles.pickerSectionLabel}>{t('stickers.shape.colorSection')}</Text>
       <View style={styles.colorRow}>
         {SHAPE_COLORS.map((c) => (
-          <Pressable
+          <AnimatedPressable
             key={c}
             onPress={() => { haptic.selection(); setActiveColor(c); }}
             style={[styles.colorOption, { backgroundColor: c }, activeColor === c && styles.colorOptionActive]}
-            accessibilityLabel={`Shape color ${c}`}
-            accessibilityHint="Sets the shape color"
+            accessibilityLabel={t('stickers.shape.colorA11y', { color: c })}
+            accessibilityHint={t('stickers.shape.colorHint')}
             accessibilityRole="button"
             accessibilityState={{ selected: activeColor === c }}
             hitSlop={HitSlop.around(Control.hit)}

@@ -11,11 +11,11 @@ import { makeStableId } from '../../../utils/createStableId';
 import { fromHexString } from '../../color/';
 import type { GradientDefinition } from '../../color/';
 import type { CreatorBackground } from '../../core/projectStore/composition';
-import { CANVAS_FINISHES, CANVAS_GRADIENTS } from '../../palette/finishPalette';
+import { CANVAS_FINISHES, CANVAS_GRADIENTS } from '../finishPalette';
 
 // ── Presets ───────────────────────────────────────────────────────────
 // The values come from the shared creator finish palette
-// (`creator/palette/finishPalette.ts`), which states why canvas backgrounds are
+// (`creator/look/finishPalette.ts`), which states why canvas backgrounds are
 // hardcoded content values rather than theme tokens: they persist on the
 // composition and must stay identical across light and dark mode. What changed is
 // the set itself. It used to be `White, Black, Dark, Light, Silver` — four names
@@ -60,12 +60,26 @@ export function gradientPresets(translate: (key: string) => string): GradientPre
 
 export type BgType = CreatorBackground['type'];
 
-export const TYPE_CHIPS: { id: BgType; label: string; icon: React.ComponentProps<typeof Ionicons>['name'] }[] = [
-  { id: 'color', label: 'Solid', icon: 'square-outline' },
-  { id: 'gradient', label: 'Gradient', icon: 'color-filter-outline' },
-  { id: 'image', label: 'Image', icon: 'image-outline' },
-  { id: 'blur', label: 'Blurred', icon: 'aperture-outline' },
+export interface TypeChip {
+  id: BgType;
+  label: string;
+  icon: React.ComponentProps<typeof Ionicons>['name'];
+}
+
+const TYPE_CHIP_DEFS: { id: BgType; labelKey: string; icon: React.ComponentProps<typeof Ionicons>['name'] }[] = [
+  { id: 'color', labelKey: 'look.background.typeSolid', icon: 'square-outline' },
+  { id: 'gradient', labelKey: 'look.background.typeGradient', icon: 'color-filter-outline' },
+  { id: 'image', labelKey: 'look.background.typeImage', icon: 'image-outline' },
+  { id: 'blur', labelKey: 'look.background.typeBlurred', icon: 'aperture-outline' },
 ];
+
+/** Resolve the background type tabs against the `creator` namespace copy. */
+export function typeChips(translate: (key: string) => string): TypeChip[] {
+  return TYPE_CHIP_DEFS.map((chip) => ({
+    id: chip.id,
+    label: translate(chip.labelKey),
+    icon: chip.icon }));
+}
 
 // ── Helper: convert a CreatorBackground to a GradientDefinition ───────
 // Used to seed the GradientEditor when the sheet opens.

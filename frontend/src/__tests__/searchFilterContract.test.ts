@@ -73,7 +73,7 @@ beforeEach(() => {
   storage.clear();
   fetchJson.mockReset();
   h.show.mockReset();
-  h.addSavedSearch.mockReset();
+  h.addSavedSearch.mockReset().mockResolvedValue({ status: 'confirmed' });
   h.storeState.browseFilters = {
     sort: 'Recommended',
     brands: [],
@@ -308,7 +308,8 @@ const matchingSaved = {
     minPrice: 20,
     maxPrice: 100,
     category: 'sneakers' },
-  alertsEnabled: true };
+  alertsEnabled: true,
+  syncStatus: 'confirmed' };
 
 describe('useBrowseSavedSearch — truthful saved state', () => {
   it('reports saved only when every dimension matches, including price', () => {
@@ -335,11 +336,11 @@ describe('useBrowseSavedSearch — truthful saved state', () => {
     expect(read().isCurrentSaved).toBe(false);
   });
 
-  it('persists the full selection — query, facets, sort, price and category', () => {
+  it('persists the full selection — query, facets, sort, price and category', async () => {
     h.storeState.browseFilters = { ...BASE_FILTERS };
     const read = renderSavedSearchHook({ title: 'Sneakers', categoryId: 'sneakers' });
-    act(() => {
-      read().handleSaveSearch();
+    await act(async () => {
+      await read().handleSaveSearch();
     });
     expect(h.addSavedSearch).toHaveBeenCalledWith({
       query: 'Sneakers',

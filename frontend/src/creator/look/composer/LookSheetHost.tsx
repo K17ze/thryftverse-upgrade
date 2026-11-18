@@ -1,5 +1,5 @@
 import React from 'react';
-import type { CreatorContextValue } from '../../studio/CreatorContext';
+import type { CreatorContextValue } from '../../core/session/CreatorContext';
 import type { CreatorDocument, CreatorLayer, CreatorPage, CreatorBackground } from '../../core/projectStore/composition';
 import { layerTypeLabel } from '../../shared/layerUtils';
 import { CreatorPreviewOverlay } from '../../surfaces/CreatorPreviewOverlay';
@@ -16,7 +16,7 @@ import { AccessibilityTransformSheet } from '../../surfaces/AccessibilityTransfo
 import { CreatorTemplateBrowser } from '../../surfaces/CreatorTemplateBrowser';
 import { CreatorCropSheet } from '../../surfaces/CreatorCropSheet';
 import { buildCropCommit, cropSourceHasAlpha } from '../../surfaces/cropSheet/cropSheetShared';
-import { CreatorCutoutSheet } from '../../surfaces/CreatorCutoutSheet';
+import { CreatorCutoutSheet } from '../CreatorCutoutSheet';
 import { CutoutPreviewSheet } from '../../surfaces/CutoutPreviewSheet';
 import type { CutoutResult } from '../../core/cutout/CutoutService';
 import {
@@ -26,15 +26,17 @@ import {
 import {
   CreatorColorPicker,
   toHexString,
-  fromHexString,
   type CreatorColor,
 } from '../../color';
-import { CreatorAssetPicker, type AssetPickerMode } from '../../surfaces/CreatorAssetPicker';
+import { textFillFor } from '../../core/projectStore/composition';
+import { CreatorAssetPicker } from '../../surfaces/CreatorAssetPicker';
+import type { AssetPickerMode } from '../../shared/assetPickerModes';
 import { ConfirmationSheet } from '../../../components/ConfirmationSheet';
-import type { CreatorTemplate } from '../../studio/templates';
-import type { LayoutId } from '../layout/layoutTypes';
+import type { CreatorTemplate } from '../../core/templates';
+import type { LayoutId } from '../../canvas/layout/layoutTypes';
 import type { LookEditorState } from '../lookEditorState';
 import { useHaptic } from '../../../hooks/useHaptic';
+import { useAppTranslation } from '../../../i18n/useAppTranslation';
 import { SheetContainer } from '../../shared/CreatorAnimations';
 
 // ── Sheets host (presentational) ────────────────────────────────────
@@ -81,6 +83,7 @@ export function LookSheetHost({
   selectedLayerId,
   selectedLayer,
   updateLayer,
+  updateLayerLive,
   page,
   reorderLayer,
   cropTarget,
@@ -131,6 +134,9 @@ export function LookSheetHost({
   selectedLayerId: string | null;
   selectedLayer: CreatorLayer | null;
   updateLayer: CreatorContextValue['updateLayer'];
+  /** Live (non-history) layer mutation — drag previews must not fill the
+   *  undo stack; the picker's onCommit pushes the single undoable edit. */
+  updateLayerLive: CreatorContextValue['updateLayerLive'];
   page: CreatorPage;
   reorderLayer: CreatorContextValue['reorderLayer'];
   cropTarget: CreatorLayer | null;
@@ -156,6 +162,7 @@ export function LookSheetHost({
   confirmSheet: ConfirmSheetState;
   setConfirmSheet: React.Dispatch<React.SetStateAction<ConfirmSheetState>>;
 }) {
+  const { t } = useAppTranslation('creator');
   return (
     <>
       {/* ── Sheets ─────────────────────────────────────────────────── */}
@@ -233,7 +240,7 @@ export function LookSheetHost({
         position={selectedLayer ? { x: selectedLayer.x, y: selectedLayer.y } : null}
         onClose={() => setShowA11yMove(false)}
         onMove={(x, y) => {
-          if (selectedLayerId) updateLayer(selectedLayerId, { x, y }, 'Move object');
+          if (selectedLayerId) updateLayer(selectedLayerId, { x, y }, t('composer.history.moveObject'));
         }}
       />
       <AccessibilityZOrderSheet
@@ -259,7 +266,7 @@ export function LookSheetHost({
         onClose={() => setShowA11yTransform(false)}
         onTransform={(scale, rotation) => {
           if (selectedLayerId) {
-            updateLayer(selectedLayerId, { scale, rotation }, 'Resize & rotate object');
+            updateLayer(selectedLayerId, { scale, rotation }, t('composer.history.resizeRotateObject'));
           }
         }}
       />
@@ -290,7 +297,7 @@ export function LookSheetHost({
             // against the live layer so concurrent edits are not clobbered.
             const live = document.pages.flatMap((p) => p.layers).find((l) => l.id === cropTarget.id);
             const target = live?.type === 'media' ? live : cropTarget;
-            updateLayer(target.id, buildCropCommit(target, result, document.canvas.aspectRatio), 'Crop media');
+            updateLayer(target.id, buildCropCommit(target, result, document.canvas.aspectRatio), t('composer.history.cropMedia'));
             setCropTarget(null);
           }}
         />
@@ -355,20 +362,24 @@ export function LookSheetHost({
           visible={showTextColorPicker}
           onClose={() => setShowTextColorPicker?.(false)}
           maxHeight={0.85}
-          title="Text Color"
-          doneHint="Closes the color picker"
+          title={t('composer.textColorPicker.title')}
+          doneHint={t('composer.textColorPicker.doneHint')}
         >
           <CreatorColorPicker
-            color={selectedLayer.payload.fill ?? fromHexString(selectedLayer.payload.textColor ?? '#ffffff') ?? { space: 'srgb', r: 1, g: 1, b: 1, a: 1 }}
+            color={textFillFor(selectedLayer.payload)}
             onChange={(c: CreatorColor) => {
-              updateLayer(selectedLayer.id, {
+              // Live preview only — SV/hue/alpha drags fire onChange per
+              // tick; routing them through updateLayer pushed one undo
+              // entry per frame. onCommit below owns the single history
+              // entry for the finished pick.
+              updateLayerLive(selectedLayer.id, {
                 type: 'text',
                 payload: {
                   ...selectedLayer.payload,
                   fill: c,
                   textColor: toHexString(c),
                 },
-              }, 'Change text color');
+              });
             }}
             onCommit={(c: CreatorColor) => {
               updateLayer(selectedLayer.id, {
@@ -378,7 +389,7 @@ export function LookSheetHost({
                   fill: c,
                   textColor: toHexString(c),
                 },
-              }, 'Change text color');
+              }, t('composer.history.changeTextColor'));
               commitRecentColor(c);
               haptic.light();
             }}
@@ -386,8 +397,8 @@ export function LookSheetHost({
             expanded={true}
             recents={colorRecents}
             onCommitRecent={commitRecentColor}
-            accessibilityLabel="Text color picker"
-            accessibilityHint="Choose the text color"
+            accessibilityLabel={t('composer.textColorPicker.label')}
+            accessibilityHint={t('composer.textColorPicker.hint')}
             style={{ flexShrink: 1 }}
           />
         </SheetContainer>
@@ -414,9 +425,9 @@ export function LookSheetHost({
                 videoDurationMs: layer.payload.videoDurationMs ?? undefined });
             } else if (editingLayer.type === 'product' && layer.type === 'product') {
               // Link/change item — update the product layer in place
-              updateLayer(editingLayer.id, layer, 'Change item');
+              updateLayer(editingLayer.id, layer, t('history.changeItem'));
             } else {
-              updateLayer(editingLayer.id, layer, 'Edit object');
+              updateLayer(editingLayer.id, layer, t('history.editObject'));
             }
           } else if (layer.type === 'media') {
             // Picker URIs are transient grants (content://, ph://) —
@@ -434,7 +445,7 @@ export function LookSheetHost({
           onDismiss={() => setConfirmSheet((s) => ({ ...s, visible: false }))}
           title={confirmSheet.title}
           message={confirmSheet.message}
-          confirmLabel={confirmSheet.confirmLabel ?? 'Confirm'}
+          confirmLabel={confirmSheet.confirmLabel ?? t('controls.confirmLabel')}
           variant={confirmSheet.variant ?? 'default'}
           onConfirm={() => { confirmSheet.onConfirm(); setConfirmSheet((s) => ({ ...s, visible: false })); }}
         />

@@ -1,7 +1,7 @@
 import React, { useRef } from 'react';
-import { View, Text, StyleSheet, Keyboard } from 'react-native';
+import { View, Text, StyleSheet, Keyboard, Pressable } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { RouteProp, useNavigation, useRoute } from '@react-navigation/native';
+import { RouteProp, useFocusEffect, useNavigation, useRoute } from '@react-navigation/native';
 import { AppIcon } from '../components/common/AppIcon';
 import { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { useAppTheme } from '../theme/ThemeContext';
@@ -15,23 +15,27 @@ import {
   getTradeSubmitDisabledReason,
   sanitizeTradePriceInput,
   sanitizeTradeQuantityInput,
-  CO_OWN_FEE_RATE,
   CO_OWN_MAX_UNITS,
   TradeSide,
   TradeEligibility,
   estimateFill,
   computeDepthWithinBand,
-  isBookFresh } from '../utils/tradeFlow';
+  isBookFresh,
+  isEligibilityEvidenceCurrent } from '../utils/tradeFlow';
 import { parseApiError } from '../lib/apiClient';
+import { loadCoOwnSellAvailability, loadCoOwnTradeInitialData, getCoOwnSellOrderCap } from '../utils/coOwnSellAvailability';
+import { getCoOwnBuyOrderCap, shouldUseThinMarketConcierge } from '../utils/coOwnTradeTicket';
+import { getCoOwnFeeReviewBlock, resolveCoOwnFeeEvidence } from '../utils/coOwnFeeEvidence';
+import { parseCoOwnPreviewGbp, parseCoOwnPreviewMoney } from '../utils/coOwnPreviewMoney';
 import {
   fetchCoOwnAssetById,
-  fetchCoOwnHoldings,
   fetchCoOwnEligibility,
   fetchCoOwnPolicy,
   previewCoOwnOrder,
   reserveCoOwnOrder,
   type CoOwnEligibilityResult,
   type MarketCoOwnAsset } from '../services/marketApi';
+import { describeProtectionPrice } from '../../../packages/domain/coownProtectedBand';
 import { AppButton } from '../components/ui/AppButton';
 import { AppInput } from '../components/ui/AppInput';
 import { AppSegmentControl } from '../components/ui/AppSegmentControl';
@@ -59,8 +63,8 @@ import { CoOwnNumericText } from '../components/ui/CoOwnNumericText';
 import { createStableId } from '../utils/createStableId';
 import { KeyboardAwareScrollView } from '../platform/keyboard/KeyboardProvider';
 import { useConnectivity } from '../hooks/useConnectivity';
-import { formatCoOwnGbp } from '../utils/currency';
-import { parseGbpToMinor, minorToGbp } from '../utils/money';
+import { FEE_RATE_PERCENT_DIGITS, formatCoOwnQuoteGbp, formatRatePercent } from '../utils/currency';
+import { formatFullCount } from '../utils/numberFormat';
 import { useScreenCaptureProtection } from '../platform/screenCapture';
 import { useCoOwnFeatureFlags } from '../hooks/useCoOwnFeatureFlags';
 import { track } from '../analytics/track';
@@ -83,14 +87,9 @@ const ORDER_TYPE_OPTIONS: Array<{ value: CoOwnTicketOrderType; label: string; ac
   { value: 'limit', label: t('trade.orderType.limit'), accessibilityLabel: t('trade.orderType.limitA11y') },
 ];
 
-/** P0.8: Prefer exact decimal string from backend, fall back to number.
- * Routes monetary values through BigInt minor-unit parsing to eliminate
- * IEEE 754 representation errors introduced by JSON.parse on numbers. */
+/** Prefer the backend's four-decimal string; accept a valid legacy number. */
 function exactGbp(str?: string | null, num?: number): number | undefined {
-  if (str != null && str !== '') {
-    return minorToGbp(parseGbpToMinor(str));
-  }
-  return num;
+  return parseCoOwnPreviewGbp(str, num) ?? undefined;
 }
 
 export default function TradeScreen() {
@@ -133,11 +132,37 @@ export default function TradeScreen() {
   const [ticketDuration, setTicketDuration] = React.useState<CoOwnTicketDuration>(COOWN_DEFAULT_TIME_IN_FORCE);
 
   const [asset, setAsset] = React.useState<MarketCoOwnAsset | null>(null);
-  const [yourUnits, setYourUnits] = React.useState(0);
+  const [yourUnits, setYourUnits] = React.useState<number | null>(null);
+  const [sellableUnits, setSellableUnits] = React.useState<number | null>(null);
+  const [isRefreshingSellAvailability, setIsRefreshingSellAvailability] = React.useState(false);
+  const holdingsRequestTokenRef = useRef(0);
+  const hasFocusedTradeRef = useRef(false);
   const [isLoading, setIsLoading] = React.useState(true);
-  const [isError, setIsError] = React.useState(false);
+  const [assetLoadErrorScopeKey, setAssetLoadErrorScopeKey] = React.useState<object | null>(null);
+  const [assetLoadAttempt, setAssetLoadAttempt] = React.useState(0);
+  const [assetLoadScopeKey, setAssetLoadScopeKey] = React.useState<object | null>(null);
+  const [eligibilityScopeKey, setEligibilityScopeKey] = React.useState<object | null>(null);
 
   const tradeAssetId = route.params?.assetId;
+  const tradeScopeIdentity = JSON.stringify([tradeAssetId ?? null, currentUser?.id ?? null, assetLoadAttempt]);
+  const [tradeScope, setTradeScope] = React.useState(() => ({ identity: tradeScopeIdentity, key: {} }));
+  const currentTradeScope = tradeScope.identity === tradeScopeIdentity
+    ? tradeScope
+    : { identity: tradeScopeIdentity, key: {} };
+  if (tradeScope !== currentTradeScope) {
+    // Render-phase state adjustment is committed atomically with the new
+    // route/account. It avoids mutating a ref during a potentially aborted
+    // concurrent render while keeping the guard synchronous.
+    setTradeScope(currentTradeScope);
+  }
+  const tradeScopeKey = currentTradeScope.key;
+  // Route params can change before the loading effect runs. Never let the
+  // previous instrument or account's data remain actionable for the new scope.
+  const hasCurrentAsset = Boolean(
+    tradeAssetId && asset?.id === tradeAssetId && assetLoadScopeKey === tradeScopeKey,
+  );
+  const hasCurrentLoadError = Boolean(tradeAssetId && assetLoadErrorScopeKey === tradeScopeKey);
+  const currentOwnedUnits = assetLoadScopeKey === tradeScopeKey ? yourUnits : null;
   const {
     orderBook,
     isStreaming: orderBookStreaming,
@@ -153,33 +178,83 @@ export default function TradeScreen() {
   // Asset Detail and Trade never open competing realtime subscriptions.
 
   React.useEffect(() => {
-    if (!tradeAssetId) { setIsLoading(false); setIsError(true); return; }
+    if (!tradeAssetId) { setIsLoading(false); setAssetLoadErrorScopeKey(null); return; }
     let cancelled = false;
+    const holdingsRequestToken = ++holdingsRequestTokenRef.current;
     setIsLoading(true);
-    setIsError(false);
+    setAssetLoadErrorScopeKey(null);
 
-    Promise.all([
-      fetchCoOwnAssetById(tradeAssetId),
-      currentUser?.id ? fetchCoOwnHoldings(currentUser.id) : Promise.resolve([]),
-    ])
-      .then(([fetchedAsset, holdings]) => {
+    loadCoOwnTradeInitialData(tradeAssetId, currentUser?.id)
+      .then(({ asset: fetchedAsset, holdings }) => {
         if (cancelled) return;
+        if (fetchedAsset.id !== tradeAssetId) {
+          setAssetLoadErrorScopeKey(tradeScopeKey);
+          return;
+        }
         setAsset(fetchedAsset);
-        const holding = holdings.find((h) => h.assetId === tradeAssetId);
-        setYourUnits(holding?.unitsOwned ?? 0);
+        if (holdingsRequestToken === holdingsRequestTokenRef.current) {
+          // Holdings are only required for selling. A missing balance blocks
+          // sells through the existing fail-closed state, while a valid asset
+          // response remains usable for buys.
+          setYourUnits(holdings?.ownedUnits ?? null);
+          setSellableUnits(holdings?.sellableUnits ?? null);
+        }
+        setAssetLoadScopeKey(tradeScopeKey);
       })
-      .catch((err) => {
+      .catch(() => {
         if (cancelled) return;
-        const parsed = parseApiError(err, t('trade.error.unableLoadAsset'));
-        show(parsed.message, 'error');
-        setIsError(true);
+        // Asset detail is required for either side of the trade.
+        setAssetLoadErrorScopeKey(tradeScopeKey);
       })
       .finally(() => {
         if (!cancelled) setIsLoading(false);
       });
 
-    return () => { cancelled = true; };
-  }, [tradeAssetId, currentUser?.id, show]);
+    return () => {
+      cancelled = true;
+      if (holdingsRequestToken === holdingsRequestTokenRef.current) holdingsRequestTokenRef.current += 1;
+    };
+  }, [tradeAssetId, currentUser?.id, assetLoadAttempt, tradeScopeKey]);
+
+  // A sell reservation is created before the confirmation screen. Refresh on
+  // return so the ticket does not reuse the pre-reservation sell balance.
+  const refreshSellAvailability = React.useCallback(async () => {
+    const userId = currentUser?.id;
+    const assetId = tradeAssetId;
+    if (!userId || !assetId) return;
+    const token = ++holdingsRequestTokenRef.current;
+    setIsRefreshingSellAvailability(true);
+    setYourUnits(null);
+    setSellableUnits(null);
+    try {
+      const availability = await loadCoOwnSellAvailability(userId, assetId);
+      if (
+        token !== holdingsRequestTokenRef.current
+        || useStore.getState().currentUser?.id !== userId
+      ) return;
+      setYourUnits(availability.ownedUnits);
+      setSellableUnits(availability.sellableUnits);
+    } catch {
+      if (token === holdingsRequestTokenRef.current) {
+        setYourUnits(null);
+        setSellableUnits(null);
+      }
+    } finally {
+      if (token === holdingsRequestTokenRef.current) setIsRefreshingSellAvailability(false);
+    }
+  }, [currentUser?.id, tradeAssetId]);
+
+  useFocusEffect(React.useCallback(() => {
+    if (!hasFocusedTradeRef.current) {
+      hasFocusedTradeRef.current = true;
+      return undefined;
+    }
+    void refreshSellAvailability();
+    return () => {
+      holdingsRequestTokenRef.current += 1;
+      setIsRefreshingSellAvailability(false);
+    };
+  }, [refreshSellAvailability]));
 
   // Fetch server-authoritative eligibility for the loaded asset. The result
   // is advisory — it powers the disabled state and reason copy. The backend
@@ -190,16 +265,30 @@ export default function TradeScreen() {
     if (!tradeAssetId) return;
     let cancelled = false;
     let refreshTimer: ReturnType<typeof setTimeout> | null = null;
+    let expiryTimer: ReturnType<typeof setTimeout> | null = null;
 
     const loadEligibility = () => {
       fetchCoOwnEligibility(tradeAssetId)
         .then((result) => {
           if (cancelled) return;
           setEligibilityResult(result);
-          const remainingMs = Date.parse(result.expiresAt) - Date.now();
-          // Re-fetch shortly after expiry, with a small floor so we never
-          // spin a tight loop on a malformed timestamp.
-          const nextDelay = Math.max(10_000, Math.min(remainingMs + 2_000, 60 * 60_000));
+          setEligibilityScopeKey(tradeScopeKey);
+          const expiresAtMs = Date.parse(result.expiresAt);
+          const remainingMs = expiresAtMs - Date.now();
+          // Drop the advisory result at its server expiry even if the next
+          // request is delayed or the component receives no other updates.
+          if (expiryTimer) clearTimeout(expiryTimer);
+          expiryTimer = setTimeout(() => {
+            if (cancelled) return;
+            setEligibilityResult(null);
+            setEligibilityScopeKey(null);
+          }, Number.isFinite(remainingMs) ? Math.max(0, remainingMs) : 0);
+          // Re-fetch shortly after expiry; malformed expiries use a bounded
+          // retry rather than producing a zero-delay loop.
+          const nextDelay = Number.isFinite(remainingMs)
+            ? Math.max(10_000, Math.min(remainingMs + 2_000, 60 * 60_000))
+            : 30_000;
+          if (refreshTimer) clearTimeout(refreshTimer);
           refreshTimer = setTimeout(loadEligibility, nextDelay);
         })
         .catch(() => {
@@ -216,11 +305,17 @@ export default function TradeScreen() {
     return () => {
       cancelled = true;
       if (refreshTimer) clearTimeout(refreshTimer);
+      if (expiryTimer) clearTimeout(expiryTimer);
     };
-  }, [tradeAssetId]);
+  }, [tradeAssetId, currentUser?.id, assetLoadAttempt, tradeScopeKey]);
 
   const marketPrice = asset ? asset.unitPriceGbp : 0;
-  const feeRate = asset?.tradingFeeRate ?? CO_OWN_FEE_RATE;
+  // The API currently returns the platform fee schedule on each asset. Keep
+  // missing/null distinct from a valid 0% rate so a partial contract response
+  // cannot silently become a priced quote.
+  const feeEvidence = resolveCoOwnFeeEvidence(asset?.tradingFeeRate);
+  const feeRate = feeEvidence.rate;
+  const quoteFeeRate = feeEvidence.calculationRate;
   const isPrimaryOffering = Boolean(
     asset
     && asset.availableUnits > 0
@@ -232,12 +327,18 @@ export default function TradeScreen() {
   const orderMode: 'market' | 'limit' = ticketOrderType === 'protected_instant' ? 'market' : 'limit';
   const bestBid = exactGbp(orderBook?.bids[0]?.unitPriceGbpStr, orderBook?.bids[0]?.unitPriceGbp) ?? 0;
   const bestAsk = exactGbp(orderBook?.asks[0]?.unitPriceGbpStr, orderBook?.asks[0]?.unitPriceGbp) ?? 0;
-  const protectedReferencePrice = side === 'buy'
-    ? (bestAsk > 0 ? bestAsk : isPrimaryOffering ? marketPrice : 0)
-    : bestBid;
-  const protectedLimitPrice = protectedReferencePrice > 0
-    ? Number((protectedReferencePrice * (side === 'buy' ? 1.02 : 0.98)).toFixed(4))
-    : 0;
+  // The same protected-market rule the browser client and the API gate use:
+  // packages/domain/coownProtectedBand.js. A buy with no ask side is a primary offering, so its
+  // bound is measured from the issue price; a sell with no bid side gets no bound rather than an
+  // invented one.
+  const protection = describeProtectionPrice({
+    side,
+    bestBidGbp: bestBid,
+    bestAskGbp: bestAsk,
+    assetReferenceGbp: side === 'buy' && isPrimaryOffering ? marketPrice : null,
+  });
+  const protectedReferencePrice = protection.referenceGbp ?? 0;
+  const protectedLimitPrice = protection.boundGbp ?? 0;
   const enteredLimitPrice = Number(offerPriceInput);
   const effectiveLimitPrice = ticketOrderType === 'protected_instant'
     ? protectedLimitPrice
@@ -312,7 +413,7 @@ export default function TradeScreen() {
       quantityInput,
       limitPriceInput: effectiveLimitPrice > 0 ? String(effectiveLimitPrice) : '',
       marketPrice: headlineMarketPrice,
-      feeRate }),
+      feeRate: quoteFeeRate }),
     [effectiveLimitPrice, feeRate, headlineMarketPrice, quantityInput, side]
   );
 
@@ -328,17 +429,22 @@ export default function TradeScreen() {
   }, [side, visibleBook, quote.quantity, fillEstimate.slippageBeyondDepth]);
 
   const postTradePreview = React.useMemo(() => {
-    const unitsAfter = side === 'buy' ? yourUnits + quote.quantity : yourUnits - quote.quantity;
+    if (currentOwnedUnits === null) return undefined;
+    const unitsAfter = side === 'buy' ? currentOwnedUnits + quote.quantity : currentOwnedUnits - quote.quantity;
     const outstandingUnits = asset?.totalUnits ?? 0;
     const ownershipPct = outstandingUnits > 0 ? (unitsAfter / outstandingUnits) * 100 : 0;
     return { unitsAfter, ownershipPct, outstandingUnits };
-  }, [side, quote.quantity, yourUnits, asset?.totalUnits]);
+  }, [side, quote.quantity, currentOwnedUnits, asset?.totalUnits]);
 
   // Advisory only — the backend re-evaluates eligibility transactionally before any money mutation.
   // Map the server-evidenced result into the TradeEligibility shape consumed by the UI helpers.
   const eligibility: TradeEligibility = (() => {
     if (!asset) return { ok: false, message: t('trade.error.assetNotFound') };
-    if (!eligibilityResult) return { ok: false, message: t('trade.error.reconnectToReview') };
+    if (!isEligibilityEvidenceCurrent(
+      eligibilityResult,
+      eligibilityScopeKey,
+      tradeScopeKey,
+    ) || !eligibilityResult) return { ok: false, message: t('trade.error.reconnectToReview') };
     if (eligibilityResult.eligible) return { ok: true };
     return { ok: false, message: eligibilityResult.message ?? t('trade.error.notEligible') };
   })();
@@ -362,12 +468,18 @@ export default function TradeScreen() {
     && (!orderBook || (orderBook.source === 'live' && orderBook.reconciliationState === 'reconciled'))
   );
   const canUseMarketSource = isPrimaryOfferingBuy || marketIsAuthoritative;
-  const canSubmit = isTradeSubmitEnabled({ assetFound: !!asset, eligibility, quote, maxUnits: maxOrderUnits })
+  const canSubmit = feeRate !== null
+    && isTradeSubmitEnabled({ assetFound: !!asset, eligibility, quote, maxUnits: maxOrderUnits })
     && !hasIncompleteRights
     && canUseMarketSource
-    && !isOffline;
+    && !isOffline
+    && (side !== 'sell' || (sellableUnits !== null && sellableUnits > 0 && quote.quantity <= sellableUnits));
   const submitDisabledReason = React.useMemo(() => {
     if (!featureFlags.canPlaceOrders) return 'Trading temporarily unavailable';
+    if (getCoOwnFeeReviewBlock(feeRate)) return getCoOwnFeeReviewBlock(feeRate)!;
+    if (side === 'sell' && sellableUnits === null) return isRefreshingSellAvailability ? 'Checking sell availability…' : 'Sell availability unavailable';
+    if (side === 'sell' && sellableUnits === 0) return 'No unreserved units available to sell';
+    if (side === 'sell' && sellableUnits !== null && quote.quantity > sellableUnits) return `Maximum ${sellableUnits} unreserved units available`;
     const tradeReason = getTradeSubmitDisabledReason({ assetFound: !!asset, eligibility, quote, hasIncompleteRights, maxUnits: maxOrderUnits });
     if (tradeReason) return tradeReason;
     if (featureFlags.maxOrderSize !== null && quote.quantity > featureFlags.maxOrderSize) {
@@ -386,23 +498,36 @@ export default function TradeScreen() {
     if (orderBook.reconciliationState !== 'reconciled') return t('trade.error.reconciliationInProgress');
     if (!isBookFresh(orderBook, Date.now(), orderBook?.stalenessThresholdSeconds)) return t('trade.error.timestampUnavailable');
     return null;
-  }, [asset, eligibility, hasIncompleteRights, isForegroundStale, isOffline, isPrimaryOffering, lastSequence, orderBook, quote, orderBookError, side, hasSequenceGap, featureFlags.canPlaceOrders, featureFlags.maxOrderSize]);
+  }, [asset, eligibility, feeRate, hasIncompleteRights, isForegroundStale, isOffline, isPrimaryOffering, lastSequence, orderBook, quote, orderBookError, side, sellableUnits, isRefreshingSellAvailability, hasSequenceGap, featureFlags.canPlaceOrders, featureFlags.maxOrderSize]);
 
-  // Thin market: no opposite side → substitute "Review order" with "Request quote"
-  const isThinMarket = !isPrimaryOffering && (
-    (side === 'buy' && visibleBook.asks.length === 0)
-    || (side === 'sell' && visibleBook.bids.length === 0)
-  );
+  // Protected-instant orders need executable opposite depth. Limit orders
+  // can rest in an empty book, so they always retain the review path.
+  const isThinMarket = shouldUseThinMarketConcierge({
+    side,
+    orderMode: ticketOrderType,
+    isPrimaryOffering,
+    bidLevelCount: visibleBook.bids.length,
+    askLevelCount: visibleBook.asks.length,
+  });
 
   const haptic = useHaptic();
 
   const handleSubmit = async () => {
     if (isSubmittingOrder) return;
 
+    // Repeat the financial contract guard at the mutation boundary. Button
+    // disabled state is presentation only and can be bypassed by a stale or
+    // same-tick callback.
+    const feeReviewBlock = getCoOwnFeeReviewBlock(feeRate);
+    if (feeReviewBlock) {
+      show(feeReviewBlock, 'error');
+      return;
+    }
+
     const decision = evaluateTradeSubmit({
       orderMode, side, quantityInput, limitPriceInput: String(effectiveLimitPrice), marketPrice,
-      feeRate,
-      assetFound: !!asset, eligibility, maxSellUnits: yourUnits, maxUnits: maxOrderUnits });
+      feeRate: quoteFeeRate,
+      assetFound: !!asset, eligibility, maxSellUnits: sellableUnits ?? 0, maxUnits: maxOrderUnits });
 
     if (!decision.ok) { show(decision.message, 'error'); return; }
     if (!asset) { show(t('trade.error.assetNotFound'), 'error'); return; }
@@ -439,13 +564,22 @@ export default function TradeScreen() {
         show(preview.eligibility.message || t('trade.error.notEligible'), 'error');
         return;
       }
-      // P0.8: Route preview monetary values through exact BigInt parsing
-      // to eliminate IEEE 754 representation errors from the wire format.
-      const previewGrossNotional = exactGbp(preview.estimatedFill.grossNotionalGbpStr, preview.estimatedFill.grossNotional) ?? 0;
-      const previewFee = exactGbp(preview.feeGbpStr, preview.fee) ?? 0;
-      const previewTotal = exactGbp(preview.totalGbpStr, preview.total) ?? 0;
-      const previewAvgFillPrice = exactGbp(preview.estimatedFill.avgFillPriceGbpStr, preview.estimatedFill.avgFillPrice) ?? 0;
-      const previewWorstPrice = exactGbp(preview.estimatedFill.worstPriceGbpStr, preview.estimatedFill.worstPrice) ?? 0;
+      const previewMoney = parseCoOwnPreviewMoney({
+        grossNotionalGbpStr: preview.estimatedFill.grossNotionalGbpStr,
+        grossNotional: preview.estimatedFill.grossNotional,
+        feeGbpStr: preview.feeGbpStr,
+        fee: preview.fee,
+        totalGbpStr: preview.totalGbpStr,
+        total: preview.total,
+        avgFillPriceGbpStr: preview.estimatedFill.avgFillPriceGbpStr,
+        avgFillPrice: preview.estimatedFill.avgFillPrice,
+        worstPriceGbpStr: preview.estimatedFill.worstPriceGbpStr,
+        worstPrice: preview.estimatedFill.worstPrice,
+      });
+      if (!previewMoney) {
+        show('We could not verify the order amounts. Review the order again to refresh the preview.', 'error');
+        return;
+      }
       const reservationResponse = await reserveCoOwnOrder(asset.id, {
         ...command,
         idempotencyKey });
@@ -465,17 +599,17 @@ export default function TradeScreen() {
         assetImageUrl: asset.imageUrl,
         side,
         quantity: quote.quantity,
-        totalValue: previewGrossNotional,
-        fee: previewFee,
-        netValue: previewTotal,
+        totalValue: previewMoney.grossNotional,
+        fee: previewMoney.fee,
+        netValue: previewMoney.total,
         orderMode,
         ticketOrderType,
         // P0.1: pass the backend order type and protection price
         backendOrderType,
         limitPriceGbp: effectiveLimitPrice,
         protectionPriceGbp: backendOrderType === 'protected_market' ? effectiveLimitPrice : undefined,
-        averageFillPriceGbp: previewAvgFillPrice,
-        worstPriceGbp: previewWorstPrice,
+        averageFillPriceGbp: previewMoney.averageFillPrice,
+        worstPriceGbp: previewMoney.worstPrice,
         estimatedFilledUnits: preview.estimatedFill.filledUnits,
         estimatedRemainingUnits: preview.estimatedFill.remainingUnits,
         reservationId: reserved.id,
@@ -485,13 +619,9 @@ export default function TradeScreen() {
         marketDataTimestamp: orderBook?.serverTimestamp
           ?? asset.marketSnapshot?.sourceAsOf
           ?? asset.marketSnapshot?.asOf,
-        feeRate,
-        // Phase 2.5: duration (GFD / GTC90) for resting limit orders. The
-        // shared RootStackParamList is owned by another team and does not yet
-        // declare this field; the cast preserves type-safety for the known
-        // params while forwarding the duration to the confirm screen.
+        feeRate: feeRate ?? undefined,
         ticketDuration,
-      } as RootStackParamList['TradeConfirm']);
+      });
       idempotencyKeyRef.current = null;
     } catch (error) {
       const parsed = parseApiError(error, 'Unable to prepare this order');
@@ -506,9 +636,25 @@ export default function TradeScreen() {
     navigation.navigate('AssetDetail', { assetId: tradeAssetId ?? '' });
   }, [navigation, tradeAssetId]);
 
+  const sellAvailabilityRetryControl = side === 'sell' && sellableUnits === null ? (
+    <Pressable
+      onPress={() => { void refreshSellAvailability(); }}
+      disabled={isRefreshingSellAvailability}
+      accessibilityRole="button"
+      accessibilityLabel="Retry loading sell availability"
+      accessibilityState={{ disabled: isRefreshingSellAvailability, busy: isRefreshingSellAvailability }}
+      style={({ pressed }) => [styles.sellAvailabilityRetry, { opacity: isRefreshingSellAvailability ? 0.5 : pressed ? 0.65 : 1 }]}
+    >
+      <Text style={[styles.sellAvailabilityRetryText, { color: colors.brand }]}>
+        {isRefreshingSellAvailability ? 'Checking…' : 'Retry'}
+      </Text>
+    </Pressable>
+  ) : null;
+
   // ── Loading state ──
-  const isMarketLoading = Boolean(tradeAssetId && !orderBook && !orderBookError);
-  if (isLoading || isMarketLoading) {
+  const isMarketLoading = Boolean(tradeAssetId && !hasCurrentLoadError && !orderBook && !orderBookError);
+  const isRouteAssetLoading = Boolean(tradeAssetId && !hasCurrentAsset && !hasCurrentLoadError);
+  if (isLoading || isMarketLoading || isRouteAssetLoading) {
     return (
       <FlagshipScreen
         scrollEnabled={false}
@@ -526,7 +672,8 @@ export default function TradeScreen() {
   }
 
   // ── Error state ──
-  if (isError || !asset) {
+  if (!tradeAssetId || hasCurrentLoadError || !asset || asset.id !== tradeAssetId) {
+    const hasAssetRoute = Boolean(tradeAssetId);
     return (
       <FlagshipScreen
         scrollEnabled={false}
@@ -540,10 +687,14 @@ export default function TradeScreen() {
       >
         <CoOwnStateCanvas
           variant="error"
-          title="Item not found"
-          subtitle="This Co-Own item may have been delisted."
-          actionLabel="Back to Co-Own"
-          onAction={() => navigation.navigate('CoOwnHub')}
+          title={hasAssetRoute ? 'Trade unavailable' : 'Trade link unavailable'}
+          subtitle={hasAssetRoute
+            ? 'We could not load the details needed for this trade. Check your connection and try again.'
+            : 'This trade link is missing its item reference.'}
+          actionLabel={hasAssetRoute ? 'Try again' : 'Back to Co-Own'}
+          onAction={hasAssetRoute
+            ? () => setAssetLoadAttempt((attempt) => attempt + 1)
+            : () => navigation.navigate('CoOwnHub')}
         />
       </FlagshipScreen>
     );
@@ -553,8 +704,12 @@ export default function TradeScreen() {
     ? visibleBook.asks.reduce((total, level) => total + level.size, 0)
     : visibleBook.bids.reduce((total, level) => total + level.size, 0);
   const maxUnits = side === 'sell'
-    ? Math.min(maxOrderUnits, yourUnits, executableUnits || yourUnits)
-    : Math.min(maxOrderUnits, executableUnits);
+    ? Math.min(maxOrderUnits, getCoOwnSellOrderCap(
+      sellableUnits,
+      executableUnits,
+      ticketOrderType === 'limit',
+    ))
+    : getCoOwnBuyOrderCap(ticketOrderType, maxOrderUnits, executableUnits);
   // 1ZE is the canonical settlement unit. GBP/TVUSD are secondary references.
   const settlementLabel = '1ZE';
 
@@ -732,18 +887,18 @@ export default function TradeScreen() {
             side={side}
             mode={orderMode}
             units={quote.quantity}
-            unitPriceLabel={formatCoOwnGbp(orderMode === 'limit' ? effectiveLimitPrice : headlineMarketPrice)}
+            unitPriceLabel={formatCoOwnQuoteGbp(orderMode === 'limit' ? effectiveLimitPrice : headlineMarketPrice)}
             grossLabel={<CoOwnNumericText value={quote.grossValue} unit="GBP" size="priceList" align="right" />}
-            feeLabel={<CoOwnNumericText value={quote.fee} unit="GBP" size="priceList" align="right" />}
-            totalLabel={<CoOwnNumericText value={quote.netValue} unit="GBP" size="priceLarge" align="right" />}
-            totalCaption={side === 'buy' ? `Including ${(feeRate * 100).toFixed(2).replace(/\.00$/, '')}% fee` : `After ${(feeRate * 100).toFixed(2).replace(/\.00$/, '')}% fee`}
+            feeLabel={feeRate === null ? 'Unavailable' : <CoOwnNumericText value={quote.fee} unit="GBP" size="priceList" align="right" />}
+            totalLabel={feeRate === null ? 'Unavailable' : <CoOwnNumericText value={quote.netValue} unit="GBP" size="priceLarge" align="right" />}
+            totalCaption={feeRate === null ? 'Fee schedule unavailable' : side === 'buy' ? `Including ${formatRatePercent(feeRate, FEE_RATE_PERCENT_DIGITS)} fee` : `After ${formatRatePercent(feeRate, FEE_RATE_PERCENT_DIGITS)} fee`}
             feeRate={feeRate}
             settlementLabel={settlementLabel}
             escrowPartner={asset?.escrowPartner ?? null}
             escrowTermsUrl={asset?.escrowTermsUrl ?? null}
             settlementEtaHours={asset?.settlementEtaHours ?? null}
             availableUnits={executableUnits}
-            sellableUnits={yourUnits}
+            sellableUnits={sellableUnits}
             maxUnits={maxUnits}
             orderType={ticketOrderType}
             protectionPrice={protectionPrice}
@@ -793,7 +948,7 @@ export default function TradeScreen() {
                   accessibilityLabel="Trade quantity"
                 />
                 <View style={styles.quickPresetRow}>
-                  {[1, 5, 10].filter((q) => q <= maxUnits || maxUnits === 0).map((preset) => (
+                  {[1, 5, 10].filter((q) => q <= maxUnits || (side === 'buy' && maxUnits === 0)).map((preset) => (
                     <AnimatedPressable
                       key={preset}
                       onPress={() => {
@@ -854,18 +1009,18 @@ export default function TradeScreen() {
                 <View style={styles.contextItem}>
                   <Text style={[styles.contextLabel, { color: colors.textMuted }]}>Executable</Text>
                   <Text style={[styles.contextValue, { color: colors.textPrimary }]}>
-                    {executableUnits}
+                    {formatFullCount(executableUnits)}
                   </Text>
                 </View>
                 <View style={styles.contextItem}>
                   <Text style={[styles.contextLabel, { color: colors.textMuted }]}>You own</Text>
-                  <Text style={[styles.contextValue, { color: yourUnits > 0 ? colors.brand : colors.textPrimary }]}>
-                    {yourUnits}
+                  <Text style={[styles.contextValue, { color: currentOwnedUnits != null && currentOwnedUnits > 0 ? colors.brand : colors.textPrimary }]}>
+                    {currentOwnedUnits == null ? 'Unavailable' : formatFullCount(currentOwnedUnits)}
                   </Text>
                 </View>
                 <View style={styles.contextItem}>
                   <Text style={[styles.contextLabel, { color: colors.textMuted }]}>Fee</Text>
-                  <Text style={[styles.contextValue, { color: colors.textPrimary }]}>{(feeRate * 100).toFixed(2).replace(/\.00$/, '')}%</Text>
+                  <Text style={[styles.contextValue, { color: colors.textPrimary }]}>{feeRate == null ? 'Unavailable' : formatRatePercent(feeRate, FEE_RATE_PERCENT_DIGITS)}</Text>
                 </View>
               </View>
             </View>
@@ -900,9 +1055,9 @@ export default function TradeScreen() {
             <Text style={[styles.marketHint, { color: colors.textMuted }]} numberOfLines={3}>
               {ticketOrderType === 'protected_instant'
                 ? (protectedLimitPrice > 0
-                  ? `${side === 'buy' ? 'Buy up to' : 'Sell up to'} ${quantityInput || 1} units. ${side === 'buy' ? 'Maximum' : 'Minimum'} price per unit: ${formatCoOwnGbp(protectedLimitPrice)}. Any unfilled quantity is cancelled immediately.`
+                  ? `${side === 'buy' ? 'Buy up to' : 'Sell up to'} ${quantityInput || 1} units. ${side === 'buy' ? 'Maximum' : 'Minimum'} price per unit: ${formatCoOwnQuoteGbp(protectedLimitPrice)}. Any unfilled quantity is cancelled immediately.`
                   : 'Waiting for a live quote to set your price limit.')
-                : `${side === 'buy' ? 'Buy' : 'Sell'} ${quantityInput || 1} units at ${formatCoOwnGbp(effectiveLimitPrice)} or ${side === 'buy' ? 'lower' : 'higher'}. The order stays open until expiry.`}
+                : `${side === 'buy' ? 'Buy' : 'Sell'} ${quantityInput || 1} units at ${formatCoOwnQuoteGbp(effectiveLimitPrice)} or ${side === 'buy' ? 'lower' : 'higher'}. The order stays open until expiry.`}
             </Text>
 
             {/* Duration — only for limit orders */}
@@ -996,6 +1151,14 @@ export default function TradeScreen() {
               accessibilityLabel="Contact concierge for thin market assistance"
               style={styles.submitBtn}
             />
+            {sellAvailabilityRetryControl && (
+              <View style={styles.sellAvailabilityRecovery}>
+                <Text style={[styles.submitDisabledReason, { color: colors.textMuted }]}>
+                  {isRefreshingSellAvailability ? 'Checking sell availability…' : 'Sell availability unavailable'}
+                </Text>
+                {sellAvailabilityRetryControl}
+              </View>
+            )}
           </View>
         ) : (
           <View style={styles.submitDockWrap}>
@@ -1021,9 +1184,26 @@ export default function TradeScreen() {
               ]}
             />
             {!canSubmit && submitDisabledReason && (
-              <Text style={[styles.submitDisabledReason, { color: colors.textMuted }]} numberOfLines={1}>
-                {submitDisabledReason}
-              </Text>
+              <View style={styles.submitStatusWrap}>
+                <Text style={[styles.submitDisabledReason, { color: colors.textMuted }]} numberOfLines={1}>
+                  {submitDisabledReason}
+                </Text>
+                {sellAvailabilityRetryControl}
+                {feeRate === null && (
+                  <Pressable
+                    onPress={() => setAssetLoadAttempt((attempt) => attempt + 1)}
+                    disabled={isLoading}
+                    accessibilityRole="button"
+                    accessibilityLabel="Refresh asset fee schedule"
+                    accessibilityState={{ disabled: isLoading, busy: isLoading }}
+                    style={({ pressed }) => [styles.sellAvailabilityRetry, { opacity: isLoading ? 0.5 : pressed ? 0.65 : 1 }]}
+                  >
+                    <Text style={[styles.sellAvailabilityRetryText, { color: colors.brand }]}>
+                      {isLoading ? 'Refreshing…' : 'Refresh'}
+                    </Text>
+                  </Pressable>
+                )}
+              </View>
             )}
           </View>
         )}
@@ -1231,6 +1411,28 @@ const styles = StyleSheet.create({
     fontFamily: FontFamily.regular,
     letterSpacing: TypographyV2.meta.letterSpacing,
     textAlign: 'center' },
+  submitStatusWrap: {
+    alignItems: 'center',
+    gap: Space.xxs,
+  },
+  sellAvailabilityRetry: {
+    minHeight: Control.row,
+    minWidth: Control.row,
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingHorizontal: Space.md,
+  },
+  sellAvailabilityRetryText: {
+    fontSize: TypographyV2.bodyStrong.size,
+    lineHeight: TypographyV2.bodyStrong.lineHeight,
+    fontFamily: TypographyV2.bodyStrong.fontFamily,
+  },
+  sellAvailabilityRecovery: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: Space.xxs,
+  },
   thinMarketDock: {
     width: '100%' },
   // ── Duration selector — calm, professional chips ──

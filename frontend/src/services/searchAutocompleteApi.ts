@@ -49,6 +49,8 @@ export interface AutocompleteSuggestion {
   query: string;
   /** Semantic bucket for icon/metadata rendering. */
   type: AutocompleteSuggestionType;
+  /** Present only when the source provides an authoritative taxonomy route id. */
+  categoryId?: string;
   /** 0–1 confidence score. Higher = stronger match. */
   confidence: number;
   /** Where the suggestion originated. */
@@ -437,6 +439,7 @@ export async function fetchAutocompleteSuggestions(
       suggestions: Array<string | {
         text: string;
         type?: string;
+        categoryId?: string;
         score?: number;
       }>;
     }>(`/search/autocomplete?${params.toString()}`);
@@ -451,9 +454,19 @@ export async function fetchAutocompleteSuggestions(
             source: 'curated' as AutocompleteSource,
           };
         }
+      const type = mapBackendSuggestionType(raw.type);
+      const suppliedCategoryId = type === 'category' && typeof raw.categoryId === 'string'
+        ? raw.categoryId.trim()
+        : '';
+      const categoryId = suppliedCategoryId && TAXONOMY_SEED.categories.some(
+        (category) => category.id === suppliedCategoryId && category.parentId === null,
+      )
+        ? suppliedCategoryId
+        : undefined;
         return {
           query: raw.text.trim(),
-          type: mapBackendSuggestionType(raw.type),
+        type,
+        ...(categoryId ? { categoryId } : {}),
           confidence: Number.isFinite(raw.score) ? Math.min(1, Number(raw.score) / 100) : 0.7,
           source: 'curated' as AutocompleteSource,
         };

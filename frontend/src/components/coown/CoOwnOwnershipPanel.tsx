@@ -5,6 +5,7 @@ import { useAppTheme } from '../../theme/ThemeContext';
 import { LetterSpacing, Radius, Space } from '../../theme/designTokens';
 import { TypographyV2 } from '../../theme/typography.v2';
 import { CoOwnNumericText } from '../ui/CoOwnNumericText';
+import { useAppTranslation } from '../../i18n/useAppTranslation';
 import { formatRatePercent, ratePercentSpoken } from '../../utils/currency';
 import type { CoOwnPositionState } from '../../data/coOwnModels';
 import { formatFullCount } from '../../utils/numberFormat';
@@ -37,7 +38,7 @@ export interface CoOwnOwnershipPanelProps {
   viewerUnits: number | null;
   viewerPct: number | null;
   settlementMode: CoOwnSettlementMode;
-  feePct: number;
+  feePct: string;
   holderCount: number;
   status: 'open' | 'closed' | 'paused';
   /** New: supply buckets (authorised/issued/float/locked/treasury). Optional — fail closed. */
@@ -67,9 +68,14 @@ export function CoOwnOwnershipPanel({
   sponsorLockedReleaseNote,
 }: CoOwnOwnershipPanelProps) {
   const { colors } = useAppTheme();
+  const { t } = useAppTranslation('coOwn');
 
   const settlementLabel = '1ZE';
-  const statusLabel = status === 'open' ? 'Available' : status === 'paused' ? 'Paused' : 'Fully allocated';
+  const statusLabel = status === 'open'
+    ? t('ownership.status.open')
+    : status === 'paused'
+      ? t('ownership.status.paused')
+      : t('ownership.status.closed');
   const statusColor = status === 'open' ? colors.successText : status === 'paused' ? colors.textSecondary : colors.textMuted;
   // Pill fill is the `*Subtle` partner of the status ink — the token
   // contract that replaced `color + 'NN'` hex-alpha. Neutral inks
@@ -103,11 +109,23 @@ export function CoOwnOwnershipPanel({
     <View
       style={[styles.root, { backgroundColor: colors.surface, borderColor: colors.border }]}
       accessibilityRole="summary"
-      accessibilityLabel={`Ownership panel. ${statusLabel}. ${allocatedRateSpoken} allocated, ${availableUnits} units left. ${!viewerDataAvailable ? 'Your position is unavailable.' : viewerSettled > 0 ? `You own ${viewerSettled} settled units, ${ownershipRateSpoken} of ${formatFullCount(outstandingDenom)} outstanding.` : ''}${rightsVersion ? ` Rights version ${rightsVersion}.` : ''}`}
+      accessibilityLabel={t('ownership.a11y.panel', {
+        status: statusLabel,
+        allocated: allocatedRateSpoken,
+        available: availableUnits,
+        position: !viewerDataAvailable
+          ? t('ownership.a11y.positionUnavailable')
+          : viewerSettled > 0
+            ? t('ownership.a11y.positionOwned', {
+                units: viewerSettled,
+                pct: ownershipRateSpoken,
+                total: formatFullCount(outstandingDenom) })
+            : '',
+        rights: rightsVersion ? t('ownership.a11y.rights', { version: rightsVersion }) : '' })}
     >
       <View style={styles.headerRow}>
         <View style={styles.headerLeft}>
-          <Text style={[styles.sectionTitle, { color: colors.textPrimary }]}>Your stake</Text>
+          <Text style={[styles.sectionTitle, { color: colors.textPrimary }]}>{t('ownership.title')}</Text>
         </View>
         <View style={styles.headerRight}>
           {rightsVersion && (
@@ -125,42 +143,42 @@ export function CoOwnOwnershipPanel({
       </View>
 
       <View style={styles.priceBlock}>
-        <Text style={[styles.priceLabel, { color: colors.textMuted }]} numberOfLines={1}>Unit price</Text>
+        <Text style={[styles.priceLabel, { color: colors.textMuted }]} numberOfLines={1}>{t('ownership.unitPrice')}</Text>
         <View style={styles.priceRow}>
           <Text style={[styles.priceValue, { color: colors.textPrimary }]} numberOfLines={1}>{unitPriceLabel}</Text>
-          <Text style={[styles.pricePer, { color: colors.textSecondary }]}>per unit</Text>
+          <Text style={[styles.pricePer, { color: colors.textSecondary }]}>{t('ownership.perUnit')}</Text>
         </View>
       </View>
 
       {/* Supply section — new. Falls back to legacy stats grid when not provided. */}
       {supply ? (
         <View style={[styles.supplySection, { borderColor: colors.border }]}>
-          <Text style={[styles.supplyHeader, { color: colors.textMuted }]}>Supply</Text>
+          <Text style={[styles.supplyHeader, { color: colors.textMuted }]}>{t('ownership.supply.title')}</Text>
           <View style={styles.supplyRows}>
-            <SupplyRow label="Authorised" value={supply.authorised} colors={colors} />
-            <SupplyRow label="Issued" value={supply.issued} colors={colors} />
-            <SupplyRow label="Public float" value={supply.publicFloat} colors={colors} />
+            <SupplyRow label={t('ownership.supply.authorised')} value={supply.authorised} colors={colors} />
+            <SupplyRow label={t('ownership.supply.issued')} value={supply.issued} colors={colors} />
+            <SupplyRow label={t('ownership.supply.publicFloat')} value={supply.publicFloat} colors={colors} />
             <SupplyRow
-              label="Sponsor locked"
+              label={t('ownership.supply.sponsorLocked')}
               value={supply.sponsorLocked}
               colors={colors}
               note={sponsorLockedReleaseNote}
             />
-            <SupplyRow label="Treasury" value={supply.treasury} colors={colors} />
+            <SupplyRow label={t('ownership.supply.treasury')} value={supply.treasury} colors={colors} />
           </View>
         </View>
       ) : (
         <View style={[styles.statsGrid, { borderColor: colors.border }]}>
           <View style={styles.statItem}>
-            <Text style={[styles.statLabel, { color: colors.textMuted }]}>Total units</Text>
+            <Text style={[styles.statLabel, { color: colors.textMuted }]}>{t('ownership.stats.totalUnits')}</Text>
             <Text style={[styles.statValue, { color: colors.textPrimary }]}>{totalUnits}</Text>
           </View>
           <View style={[styles.statItem, { borderLeftWidth: StyleSheet.hairlineWidth, borderLeftColor: colors.border }]}>
-            <Text style={[styles.statLabel, { color: colors.textMuted }]}>Available</Text>
+            <Text style={[styles.statLabel, { color: colors.textMuted }]}>{t('ownership.stats.available')}</Text>
             <Text style={[styles.statValue, { color: colors.textPrimary }]}>{availableUnits}</Text>
           </View>
           <View style={[styles.statItem, { borderLeftWidth: StyleSheet.hairlineWidth, borderLeftColor: colors.border }]}>
-            <Text style={[styles.statLabel, { color: colors.textMuted }]}>Holders</Text>
+            <Text style={[styles.statLabel, { color: colors.textMuted }]}>{t('ownership.stats.holders')}</Text>
             <Text style={[styles.statValue, { color: colors.textPrimary }]}>{holderCount}</Text>
           </View>
         </View>
@@ -168,8 +186,8 @@ export function CoOwnOwnershipPanel({
 
       <View style={styles.allocationBlock}>
         <View style={styles.allocationHeader}>
-          <Text style={[styles.allocationLabel, { color: colors.textSecondary }]}>{allocatedPct}% allocated</Text>
-          <Text style={[styles.allocationRemaining, { color: colors.textMuted }]}>{availableUnits} units left</Text>
+          <Text style={[styles.allocationLabel, { color: colors.textSecondary }]}>{t('ownership.allocation.label', { pct: allocatedPct })}</Text>
+          <Text style={[styles.allocationRemaining, { color: colors.textMuted }]}>{t('ownership.allocation.remaining', { count: availableUnits })}</Text>
         </View>
         <View style={[styles.allocationBarBg, { backgroundColor: colors.surfaceAlt }]}>
           <View style={[styles.allocationBarFill, { width: `${Math.min(allocatedPct, 100)}%`, backgroundColor: colors.brand }]} />
@@ -181,7 +199,7 @@ export function CoOwnOwnershipPanel({
           <View style={styles.viewerHeader}>
             <AppIcon concept="error" size="compact" color="textMuted" decorative />
             <Text style={[styles.viewerTitle, { color: colors.textSecondary }]}>
-              Your position is unavailable
+              {t('ownership.viewer.unavailable')}
             </Text>
           </View>
         </View>
@@ -189,16 +207,16 @@ export function CoOwnOwnershipPanel({
         <View style={[styles.viewerBlock, { backgroundColor: colors.surfaceAlt }]}>
           <View style={styles.viewerHeader}>
             <AppIcon name="person-circle" size="compact" color="brand" decorative />
-            <Text style={[styles.viewerTitle, { color: colors.textPrimary }]}>Your position</Text>
+            <Text style={[styles.viewerTitle, { color: colors.textPrimary }]}>{t('ownership.viewer.title')}</Text>
           </View>
           {hasViewerPosition ? (
             <View style={styles.viewerPositionGrid}>
-              <ViewerStat label="Settled" value={viewerSettled} colors={colors} />
-              {viewerReserved > 0 && <ViewerStat label="Reserved for sale" value={viewerReserved} colors={colors} />}
-              {viewerPendingIn > 0 && <ViewerStat label="Pending in" value={viewerPendingIn} colors={colors} />}
-              {viewerPendingOut > 0 && <ViewerStat label="Pending out" value={viewerPendingOut} colors={colors} />}
+              <ViewerStat label={t('ownership.viewer.settled')} value={viewerSettled} colors={colors} />
+              {viewerReserved > 0 && <ViewerStat label={t('ownership.viewer.reservedForSale')} value={viewerReserved} colors={colors} />}
+              {viewerPendingIn > 0 && <ViewerStat label={t('ownership.viewer.pendingIn')} value={viewerPendingIn} colors={colors} />}
+              {viewerPendingOut > 0 && <ViewerStat label={t('ownership.viewer.pendingOut')} value={viewerPendingOut} colors={colors} />}
               <View style={styles.viewerOwnershipRow}>
-                <Text style={[styles.viewerStatLabel, { color: colors.textMuted }]}>Ownership</Text>
+                <Text style={[styles.viewerStatLabel, { color: colors.textMuted }]}>{t('ownership.viewer.ownership')}</Text>
                 <CoOwnNumericText
                   value={computedViewerPct}
                   unit="pct"
@@ -207,18 +225,18 @@ export function CoOwnOwnershipPanel({
                   align="left"
                 />
                 <Text style={[styles.viewerDenomLabel, { color: colors.textMuted }]}>
-                  of {formatFullCount(outstandingDenom)}
+                  {t('ownership.viewer.ofTotal', { total: formatFullCount(outstandingDenom) })}
                 </Text>
               </View>
             </View>
           ) : (
             <View style={styles.viewerStats}>
               <View style={styles.viewerStat}>
-                <Text style={[styles.viewerStatLabel, { color: colors.textMuted }]}>Units</Text>
+                <Text style={[styles.viewerStatLabel, { color: colors.textMuted }]}>{t('ownership.viewer.units')}</Text>
                 <Text style={[styles.viewerStatValue, { color: colors.textPrimary }]}>{viewerUnits ?? 0}</Text>
               </View>
               <View style={styles.viewerStat}>
-                <Text style={[styles.viewerStatLabel, { color: colors.textMuted }]}>Ownership</Text>
+                <Text style={[styles.viewerStatLabel, { color: colors.textMuted }]}>{t('ownership.viewer.ownership')}</Text>
                 <Text style={[styles.viewerStatValue, { color: colors.textPrimary }]}>{viewerPct ?? 0}%</Text>
               </View>
             </View>
@@ -233,7 +251,7 @@ export function CoOwnOwnershipPanel({
         </View>
         <View style={styles.footerItem}>
           <AppIcon concept="payout" size="xs" color="textMuted" decorative />
-          <Text style={[styles.footerText, { color: colors.textSecondary }]}>{feePct}% fee</Text>
+          <Text style={[styles.footerText, { color: colors.textSecondary }]}>{feePct === 'Unavailable' ? t('ownership.fee.unavailable') : t('ownership.fee.value', { pct: feePct })}</Text>
         </View>
       </View>
     </View>

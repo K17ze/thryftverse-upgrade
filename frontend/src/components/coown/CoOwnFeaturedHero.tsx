@@ -6,7 +6,7 @@ import { useAppTheme, type ThemeColors } from '../../theme/ThemeContext';
 import { Elevation, LetterSpacing, Radius, Space, Stroke } from '../../theme/designTokens';
 import { TypographyV2 } from '../../theme/typography.v2';
 import { CachedImage } from '../CachedImage';
-import { withAlpha } from '../poster/shared/colorUtils';
+import { withAlpha } from '../../utils/color';
 
 export interface CoOwnFeaturedHeroProps {
   imageUri?: string | null;

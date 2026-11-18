@@ -1,5 +1,5 @@
 import React, { useEffect } from 'react';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { StyleSheet, Text, View } from 'react-native';
 import Reanimated, {
   useAnimatedStyle,
   useSharedValue,
@@ -12,8 +12,9 @@ import { TypographyV2 } from '../../../theme/typography.v2';
 import { useAppTheme } from '../../../theme/ThemeContext';
 import { useReducedMotion } from '../../../hooks/useReducedMotion';
 import { useAppTranslation } from '../../../i18n/useAppTranslation';
-import { SHUTTER_SIZE } from '../../camera/ShutterButton';
+import { SHUTTER_SIZE } from './../camera/ShutterButton';
 import { AppIcon } from '../../../components/common/AppIcon';
+import { AnimatedPressable } from '../../../components/AnimatedPressable';
 
 // ── Photobooth stepper ───────────────────────────────────────────────
 // While a photobooth strip runs, the shutter becomes a progress stepper
@@ -64,7 +65,7 @@ export function PhotoboothStepper({
 
   return (
     <View style={styles.wrap}>
-      <Pressable
+      <AnimatedPressable
         onPress={onCancel}
         accessibilityLabel={t('camera.photoboothCancel')}
         accessibilityHint={t('camera.photoboothCancelHint')}
@@ -98,10 +99,10 @@ export function PhotoboothStepper({
             );
           })}
         </View>
-      </Pressable>
+      </AnimatedPressable>
       {/* Cancel badge — explicit ✕ affordance (the ring tap also
           cancels; the badge makes the grammar discoverable). */}
-      <Pressable
+      <AnimatedPressable
         onPress={onCancel}
         accessibilityLabel={t('camera.photoboothCancel')}
         accessibilityHint={t('camera.photoboothCancelHint')}
@@ -109,7 +110,7 @@ export function PhotoboothStepper({
         style={[styles.cancelBadge, { backgroundColor: colors.mediaOverlayScrim }]}
       >
         <AppIcon concept="close" size="sm" color="scrimTextPrimary" decorative />
-      </Pressable>
+      </AnimatedPressable>
       <Text
         style={[styles.progressLabel, { color: colors.scrimTextSecondary }]}
         accessibilityLiveRegion="polite"

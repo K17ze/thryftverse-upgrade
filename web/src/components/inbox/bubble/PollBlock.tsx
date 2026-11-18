@@ -86,7 +86,7 @@ export function PollBlock({
             <>
               <span
                 aria-hidden
-                className={`absolute inset-y-0 left-0 rounded-md transition-[width] duration-300 ${
+                className={`absolute inset-y-0 left-0 rounded-md transition-[width] duration-medium-2 ${
                   selected
                     ? mine
                       ? 'bg-text-inverse/30'

@@ -5,6 +5,10 @@ import { z } from 'zod';
 import type { AuthenticatedUser } from '../lib/auth.js';
 import { isEffectivelyAway } from '../lib/sellerAway.js';
 import { appendDomainEvent } from '../lib/domainOutbox.js';
+import {
+  RETURN_CASE_EVIDENCE_ACCEPTING_STATUSES as DOMAIN_EVIDENCE_ACCEPTING,
+  RETURN_CASE_BUYER_WITHDRAWABLE_STATUSES as DOMAIN_BUYER_WITHDRAWABLE,
+} from '../../../../packages/domain/returnCaseStatus.js';
 
 // ── Local types ──
 
@@ -142,10 +146,7 @@ export const BUYER_DECISION_STATUSES: ReadonlySet<ReturnCaseStatus> = new Set([
  * RETURN_CASE_EVIDENCE_ACCEPTING_STATUSES) for the same reason it mirrors the response window:
  * a control a surface offers must be one this server will accept.
  */
-export const RETURN_CASE_EVIDENCE_ACCEPTING_STATUSES: ReadonlySet<ReturnCaseStatus> = new Set([
-  'requested',
-  'evidence_review',
-]);
+export const RETURN_CASE_EVIDENCE_ACCEPTING_STATUSES: ReadonlySet<ReturnCaseStatus> = DOMAIN_EVIDENCE_ACCEPTING;
 
 function sqlStatusList(statuses: ReadonlySet<ReturnCaseStatus>): string {
   // Values come from the two constant sets above, never from a request, so
@@ -611,11 +612,7 @@ export function validateTransition(from: ReturnCaseStatus, to: ReturnCaseStatus)
  * expecting a delivery they approved — so ending it is no longer a one-sided
  * decision and the buyer's route refuses with a stated reason.
  */
-export const BUYER_WITHDRAWABLE_STATUSES: readonly ReturnCaseStatus[] = [
-  'requested',
-  'evidence_review',
-  'approved',
-];
+export const BUYER_WITHDRAWABLE_STATUSES: readonly ReturnCaseStatus[] = [...DOMAIN_BUYER_WITHDRAWABLE];
 
 /**
  * What a reverse-shipment call actually means for the case it is aimed at.

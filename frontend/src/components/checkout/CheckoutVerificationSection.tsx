@@ -5,6 +5,7 @@ import { useAppTheme, type ThemeColors } from '../../theme/ThemeContext';
 import { Control, FontFamily, LetterSpacing, Radius, Space, Stroke } from '../../theme/designTokens';
 import { TypographyV2, MAX_FONT_SCALE } from '../../theme/typography.v2';
 import { RadiusRoleValue } from '../../theme/surfaceRadiusRules';
+import { useAppTranslation } from '../../i18n/useAppTranslation';
 
 interface Props {
   /** Whether the toggle row renders. */
@@ -24,6 +25,7 @@ interface Props {
  */
 function CheckoutVerificationSectionBase({ visible, enabled, onToggle }: Props) {
   const { colors } = useAppTheme();
+  const { t } = useAppTranslation('commerce');
   const styles = React.useMemo(() => createStyles(colors), [colors]);
 
   if (!visible) return null;
@@ -34,8 +36,8 @@ function CheckoutVerificationSectionBase({ visible, enabled, onToggle }: Props) 
         style={({ pressed }) => [styles.toggle, pressed && styles.togglePressed]}
         onPress={onToggle}
         accessibilityRole="switch"
-        accessibilityLabel="Item verification"
-        accessibilityHint="Ask Thryft to check this item's photos and details for signs of inauthenticity"
+        accessibilityLabel={t('checkout.verification.label')}
+        accessibilityHint={t('checkout.verification.a11yHint')}
         accessibilityState={{ checked: enabled }}
       >
         <View style={[styles.switchTrack, enabled && styles.switchTrackOn]}>
@@ -43,20 +45,20 @@ function CheckoutVerificationSectionBase({ visible, enabled, onToggle }: Props) 
         </View>
         <View style={styles.textCol}>
           <View style={styles.labelRow}>
-            <Text style={styles.label} maxFontSizeMultiplier={MAX_FONT_SCALE.content}>Item verification</Text>
-            <Text style={styles.freeTag} maxFontSizeMultiplier={MAX_FONT_SCALE.content}>Free</Text>
+            <Text style={styles.label} maxFontSizeMultiplier={MAX_FONT_SCALE.content}>{t('checkout.verification.label')}</Text>
+            <Text style={styles.freeTag} maxFontSizeMultiplier={MAX_FONT_SCALE.content}>{t('checkout.free')}</Text>
           </View>
           <Text style={styles.subtitle} maxFontSizeMultiplier={MAX_FONT_SCALE.content}>
-            Thryft checks this item's photos and details for signs of inauthenticity
+            {t('checkout.verification.subtitle')}
           </Text>
         </View>
       </Pressable>
 
       {enabled ? (
         <View style={styles.enabledBadge}>
-          <AppIcon name="shield-checkmark-outline" size="micro" color="successText" decorative />
+          <AppIcon name="protection" variant="filled" size="sm" color="successText" decorative />
           <Text style={styles.enabledText} maxFontSizeMultiplier={MAX_FONT_SCALE.content}>
-            Verification requested — a record is added to your order
+            {t('checkout.verification.enabled')}
           </Text>
         </View>
       ) : null}
@@ -77,7 +79,9 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
     alignItems: 'center',
     gap: Space.smPlus,
     paddingVertical: Space.smPlus,
-    paddingHorizontal: Space.md,
+    // Flush with the selection-row family's left edge — the section's rows
+    // carry no horizontal padding, so an inset toggle read as a stray card.
+    paddingHorizontal: 0,
     borderRadius: Radius.none,
     borderWidth: 0,
     borderColor: colors.border,

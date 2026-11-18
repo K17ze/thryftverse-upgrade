@@ -6,7 +6,7 @@ import { Space, Radius, Control, HitSlop } from '../../theme/designTokens';
 import { AnimatedPressable } from '../AnimatedPressable';
 import { AppIcon } from '../common/AppIcon';
 import { IconSize } from '../../theme/iconTokens';
-import { CreatorCanvas } from '../../creator/studio/CreatorCanvas';
+import { CreatorCanvas } from '../../creator/canvas/CreatorCanvas';
 import type { CreatorDocument, CreatorPage } from '../../creator/core/projectStore/composition';
 import { LookMediaCarousel, type LookMediaCarouselPage } from '../look/LookMediaCarousel';
 import { LookHotspots, type HydratedLookTag } from '../look/LookHotspots';

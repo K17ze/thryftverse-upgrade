@@ -73,7 +73,11 @@ import { createStableId } from '../../../utils/createStableId';
 import { offerShippingNote } from '../../../utils/checkoutFlow';
 import { useUnknownOutcomeReconciliation } from '../../../hooks/useUnknownOutcomeReconciliation';
 import { haptics } from '../../../utils/haptics';
-import { MakeOfferExplainerCard } from '../../offers/MakeOfferExplainerCard';
+import { MakeOfferExplainerCard } from '../../ui/MakeOfferExplainerCard';
+// Side-effect import: initializes i18next so namespaced copy resolves even
+// when the component renders outside the app bootstrap (tests, sheets).
+import '../../../i18n/i18n';
+import { useAppTranslation } from '../../../i18n/useAppTranslation';
 
 export interface MakeOfferSheetListing {
   id: string;
@@ -171,6 +175,7 @@ function OfferHeadline({
   onClose: () => void;
 }) {
   const { colors } = useAppTheme();
+  const { t } = useAppTranslation('commerce');
   return (
     <View style={styles.headlineRow}>
       <View style={styles.headlineText}>
@@ -187,9 +192,9 @@ function OfferHeadline({
       <Pressable
         onPress={onClose}
         style={({ pressed }) => [styles.closeTarget, pressed && { opacity: 0.5 }]}
-        accessibilityLabel="Close make an offer"
+        accessibilityLabel={t('offerSheet.a11y.close')}
         accessibilityRole="button"
-        accessibilityHint="Dismisses the offer sheet"
+        accessibilityHint={t('offerSheet.a11y.closeHint')}
       >
         <AppIcon name="close" size={IconSize.standard} color={colors.textSecondary} decorative />
       </Pressable>
@@ -267,6 +272,7 @@ export function MakeOfferSheet({
   onSent }: MakeOfferSheetProps) {
   const { colors } = useAppTheme();
   const { formatFromFiat } = useFormattedPrice();
+  const { t } = useAppTranslation('commerce');
   const { currencyCode, fxRates } = useCurrencyContext();
   const { isOffline } = useConnectivity();
   const reducedMotion = useReducedMotion();
@@ -450,16 +456,16 @@ export function MakeOfferSheet({
   // reviewer who somehow reaches confirm with stale state is still stopped.
   const validateOffer = useCallback((): string | null => {
     if (!numericOfferDisplay || !Number.isFinite(numericOfferGbp) || numericOfferGbp <= 0) {
-      return 'Enter a valid offer amount.';
+      return t('offerSheet.errors.invalid');
     }
     if (numericOfferGbp > askingPriceGbp * 2) {
-      return 'Offer seems too high. Review the amount.';
+      return t('offerSheet.errors.tooHigh');
     }
     if (!sellerId) {
-      return 'Could not load seller info. Try again.';
+      return t('offerSheet.errors.noSeller');
     }
     return null;
-  }, [numericOfferDisplay, numericOfferGbp, askingPriceGbp, sellerId]);
+  }, [numericOfferDisplay, numericOfferGbp, askingPriceGbp, sellerId, t]);
 
   const handleReviewOffer = useCallback(() => {
     const validationError = validateOffer();
@@ -484,15 +490,15 @@ export function MakeOfferSheet({
   const handleSendOffer = useCallback(async () => {
     if (!listing) return;
     if (!numericOfferDisplay || !Number.isFinite(numericOfferGbp) || numericOfferGbp <= 0) {
-      setErrorMsg('Enter a valid offer amount.');
+      setErrorMsg(t('offerSheet.errors.invalid'));
       return;
     }
     if (numericOfferGbp > askingPriceGbp * 2) {
-      setErrorMsg('Offer seems too high. Review the amount.');
+      setErrorMsg(t('offerSheet.errors.tooHigh'));
       return;
     }
     if (!sellerId) {
-      setErrorMsg('Could not load seller info. Try again.');
+      setErrorMsg(t('offerSheet.errors.noSeller'));
       return;
     }
 
@@ -517,7 +523,7 @@ export function MakeOfferSheet({
       // focus refetch.
       void queryClient.invalidateQueries({ queryKey: queryKeys.listing.detail(listing.id) });
 
-      const focusQuery = `Offer: ${formatFromFiat(numericOfferGbp, 'GBP')} for ${listing.title}. Valid for ${DEFAULT_EXPIRY_HOURS}h.`;
+      const focusQuery = t('offerSheet.focusQuery', { amount: formatFromFiat(numericOfferGbp, 'GBP'), title: listing.title, hours: DEFAULT_EXPIRY_HOURS });
       onSent({
         // Use the real conversation ID from the API response — never fabricate
         // an ID (§11). Null means the backend created the offer but did not
@@ -540,7 +546,7 @@ export function MakeOfferSheet({
         // Lost response during offer submission — the server may have
         // committed. Poll for the authoritative status instead of telling
         // the user the offer failed (which invites an unsafe retry).
-        setErrorMsg('Checking whether your offer was placed…');
+        setErrorMsg(t('offerSheet.errors.checking'));
         const idempotencyKey = idempotencyKeyRef.current;
         const partnerUserId = sellerId;
         const result = await reconcile<ListingOffer>({
@@ -548,7 +554,7 @@ export function MakeOfferSheet({
           onAcknowledged: (offer) => {
             idempotencyKeyRef.current = null;
             void queryClient.invalidateQueries({ queryKey: queryKeys.listing.detail(listing.id) });
-            const focusQuery = `Offer: ${formatFromFiat(numericOfferGbp, 'GBP')} for ${listing.title}. Valid for ${DEFAULT_EXPIRY_HOURS}h.`;
+            const focusQuery = t('offerSheet.focusQuery', { amount: formatFromFiat(numericOfferGbp, 'GBP'), title: listing.title, hours: DEFAULT_EXPIRY_HOURS });
             onSent({
               conversationId: offer.conversationId,
               partnerUserId,
@@ -563,10 +569,10 @@ export function MakeOfferSheet({
           },
           onSafeToRetry: () => {
             idempotencyKeyRef.current = null;
-            setErrorMsg('No offer was created. You can safely try again.');
+            setErrorMsg(t('offerSheet.errors.safeRetry'));
           },
           onUnresolved: () => {
-            setErrorMsg('We could not confirm your offer. Check your offer history before trying again.');
+            setErrorMsg(t('offerSheet.errors.unconfirmed'));
           },
           shouldContinue: () => isMountedRef.current });
         if (result.outcome === 'acknowledged' || result.outcome === 'safe_to_retry' || result.outcome === 'unresolved') {
@@ -575,10 +581,10 @@ export function MakeOfferSheet({
       }
 
       const message = isNetworkError
-        ? 'You appear to be offline. Check your connection and try again.'
+        ? t('offerSheet.errors.offline')
         : err instanceof Error
           ? err.message
-          : 'Could not submit offer.';
+          : t('offerSheet.errors.submit');
       setErrorMsg(message);
     } finally {
       setIsSubmitting(false);
@@ -596,6 +602,7 @@ export function MakeOfferSheet({
     isOffline,
     queryClient,
     reconcile,
+    t,
   ]);
 
   if (!listing) return null;
@@ -619,8 +626,8 @@ export function MakeOfferSheet({
   const composeContent = (
     <View style={styles.sheetContent}>
       <OfferHeadline
-        title="Make an Offer"
-        subtitle={`Asking ${askingDisplay}`}
+        title={t('offerSheet.compose.title')}
+        subtitle={t('offerSheet.compose.asking', { amount: askingDisplay })}
         onClose={onDismiss}
       />
 
@@ -649,8 +656,8 @@ export function MakeOfferSheet({
             keyboardType="decimal-pad"
             returnKeyType="done"
             maxLength={OFFER_AMOUNT_MAX_CHARS}
-            accessibilityLabel="Offer amount"
-            accessibilityHint="Enter your offer amount"
+            accessibilityLabel={t('offerSheet.field.a11y')}
+            accessibilityHint={t('offerSheet.field.a11yHint')}
           />
         </View>
 
@@ -660,7 +667,7 @@ export function MakeOfferSheet({
             accessible name. */}
         <Text style={[styles.convertedPrice, { color: colors.textSecondary }]}>
           {offerDisplayFormatted}
-          {discountPct ? ` · ${discountPct}% below asking` : ''}
+          {discountPct ? ` · ${t('offerSheet.review.belowAsking', { percent: discountPct })}` : ''}
         </Text>
         {shippingLine}
       </View>
@@ -671,8 +678,8 @@ export function MakeOfferSheet({
         style={styles.sliderWrap}
         {...panResponder.panHandlers}
         accessibilityRole="adjustable"
-        accessibilityLabel="Offer amount slider"
-        accessibilityHint="Drag to adjust your offer amount"
+        accessibilityLabel={t('offerSheet.slider.a11y')}
+        accessibilityHint={t('offerSheet.slider.a11yHint')}
         accessibilityValue={{
           min: minDisplay,
           max: maxDisplay,
@@ -721,7 +728,7 @@ export function MakeOfferSheet({
           decorative
         />
         <Text style={[styles.sweetSpotText, { color: colors.textMuted }]}>
-          Adjust the slider or enter an exact amount
+          {t('offerSheet.slider.caption')}
         </Text>
       </View>
 
@@ -741,8 +748,8 @@ export function MakeOfferSheet({
                 pressed && styles.chipPressed,
               ]}
               accessibilityRole="button"
-              accessibilityLabel={`Offer ${entry.discount} percent below asking price`}
-              accessibilityHint={`Sets your offer to ${formatFromFiat(askingPriceGbp * entry.fraction, 'GBP', { displayMode: 'fiat' })}`}
+              accessibilityLabel={t('offerSheet.chip.a11y', { percent: entry.discount })}
+              accessibilityHint={t('offerSheet.chip.a11yHint', { price: formatFromFiat(askingPriceGbp * entry.fraction, 'GBP', { displayMode: 'fiat' }) })}
               accessibilityState={{ selected: isSelected }}
             >
               <Text
@@ -770,7 +777,7 @@ export function MakeOfferSheet({
           decorative
         />
         <Text style={[styles.expiryText, { color: colors.textMuted }]}>
-          Offer expires in {DEFAULT_EXPIRY_HOURS} hours
+          {t('offerSheet.expiry', { hours: DEFAULT_EXPIRY_HOURS })}
         </Text>
       </View>
 
@@ -781,32 +788,31 @@ export function MakeOfferSheet({
           (offerAcceptance.ts), so money moves at checkout, not on accept. */}
       {numericOfferGbp > 0 ? (
         <Text style={[styles.bindingText, { color: colors.textMuted }]}>
-          If the seller accepts, the total is{' '}
-          {formatFromFiat(totalGbp, 'GBP', { displayMode: 'fiat' })}
-          {' — including the '}
-          {formatFromFiat(platformChargeGbp, 'GBP', { displayMode: 'fiat' })}
-          {' platform charge.'}
+          {t('offerSheet.binding', {
+            total: formatFromFiat(totalGbp, 'GBP', { displayMode: 'fiat' }),
+            charge: formatFromFiat(platformChargeGbp, 'GBP', { displayMode: 'fiat' }),
+          })}
         </Text>
       ) : null}
 
       {/* Compose commits the amount; the review state commits the send. The
           CTA is full width at the sheet body's 16dp gutter, 8dp above it. */}
       <AppButton
-        title="Review offer"
+        title={t('offerSheet.cta.review')}
         onPress={handleReviewOffer}
         disabled={isOffline}
         variant="primary"
         size="lg"
         style={styles.primaryAction}
-        accessibilityLabel="Review your offer"
-        accessibilityHint="Shows your offer and its fees before it is sent"
+        accessibilityLabel={t('offerSheet.cta.reviewA11y')}
+        accessibilityHint={t('offerSheet.cta.reviewHint')}
       />
     </View>
   );
 
   const reviewContent = (
     <View style={styles.sheetContent}>
-      <OfferHeadline title="Review your offer" onClose={onDismiss} />
+      <OfferHeadline title={t('offerSheet.review.title')} onClose={onDismiss} />
 
       {/* Failure notice sits directly under the review headline so it is
           visible without scrolling — the confirm action is in the fixed
@@ -816,21 +822,21 @@ export function MakeOfferSheet({
       <OfferItemCard title={listing.title} image={listing.image} askingDisplay={askingDisplay} />
 
       <View style={styles.reviewAmountBlock}>
-        <Text style={[styles.reviewAmountLabel, { color: colors.textMuted }]}>Your offer</Text>
+        <Text style={[styles.reviewAmountLabel, { color: colors.textMuted }]}>{t('offerSheet.review.yourOffer')}</Text>
         <Text
           style={[styles.reviewAmountValue, { color: colors.textPrimary }]}
-          accessibilityLabel={`Your offer ${offerDisplayFormatted}`}
-          accessibilityHint="The amount that will be sent to the seller"
+          accessibilityLabel={t('offerSheet.review.yourOfferA11y', { amount: offerDisplayFormatted })}
+          accessibilityHint={t('offerSheet.review.yourOfferHint')}
         >
           {offerDisplayFormatted}
         </Text>
         {discountPct ? (
           <Text style={[styles.reviewAmountMeta, { color: colors.textSecondary }]}>
-            {discountPct}% below asking
+            {t('offerSheet.review.belowAsking', { percent: discountPct })}
           </Text>
         ) : null}
         <Text style={[styles.reviewAmountMeta, { color: colors.textMuted }]}>
-          Offer expires in {DEFAULT_EXPIRY_HOURS} hours
+          {t('offerSheet.expiry', { hours: DEFAULT_EXPIRY_HOURS })}
         </Text>
       </View>
 
@@ -845,14 +851,14 @@ export function MakeOfferSheet({
           ]}
         >
           <Text style={[styles.reviewRowLabel, { color: colors.textSecondary }]}>
-            Platform charge
+            {t('offerSheet.review.platformCharge')}
           </Text>
           <Text style={[styles.reviewRowValue, { color: colors.textPrimary }]}>
             {platformChargeDisplay}
           </Text>
         </View>
         <View style={styles.reviewRow}>
-          <Text style={[styles.reviewRowLabel, { color: colors.textPrimary }]}>Total</Text>
+          <Text style={[styles.reviewRowLabel, { color: colors.textPrimary }]}>{t('offerSheet.review.total')}</Text>
           <Text style={[styles.reviewRowValue, { color: colors.textPrimary }]}>
             {totalDisplay}
           </Text>
@@ -878,29 +884,28 @@ export function MakeOfferSheet({
       ]}
     >
       <AppButton
-        title={isSubmitting ? 'Sending…' : 'Confirm and send'}
+        title={isSubmitting ? t('offerSheet.footer.sending') : t('offerSheet.footer.confirm')}
         onPress={handleSendOffer}
         loading={isSubmitting}
         disabled={isSubmitting || isOffline}
         variant="primary"
         size="lg"
         style={styles.reviewAction}
-        accessibilityLabel="Send offer to seller"
-        accessibilityHint="Submits your offer and opens chat with the seller"
+        accessibilityLabel={t('offerSheet.footer.confirmA11y')}
+        accessibilityHint={t('offerSheet.footer.confirmHint')}
       />
       <AppButton
-        title="Back"
+        title={t('offerSheet.footer.back')}
         onPress={handleBackToCompose}
         disabled={isSubmitting}
         variant="secondary"
         size="lg"
         style={[styles.reviewAction, styles.reviewBackAction]}
-        accessibilityLabel="Back to edit your offer"
-        accessibilityHint="Returns to your offer amount"
+        accessibilityLabel={t('offerSheet.footer.backA11y')}
+        accessibilityHint={t('offerSheet.footer.backHint')}
       />
       <Text style={[styles.reviewLegal, { color: colors.textMuted }]}>
-        Sending an offer isn’t binding. If the seller accepts, you’ll be asked to check out —
-        nothing is charged until then.
+        {t('offerSheet.footer.legal')}
       </Text>
     </View>
   );

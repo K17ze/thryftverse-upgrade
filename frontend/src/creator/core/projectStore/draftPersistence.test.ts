@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { File } from 'expo-file-system';
-import { createEmptyDocument, updateLayerInPage, moveLayerToIndex, getVisibleLayersSorted, type CreatorLayer } from './composition';
+import { commitTextEdit, createEmptyDocument, getVisibleLayersSorted, moveLayerToIndex, resolveInlineTextAppearance, updateLayerInPage, type CreatorLayer } from './composition';
 import { CreatorDraftService, DRAFT_UNDO_WINDOW_MS } from './drafts';
 import { ProjectStore } from './ProjectStore';
 import { AssetRegistry } from './AssetRegistry';
@@ -9,8 +9,6 @@ import { CrashJournal } from './CrashJournal';
 import { DrawingEditSession } from './DrawingEditSession';
 import { CreatorLayerSchema } from './composition';
 import { HistoryStack } from './history';
-import { resolveInlineTextAppearance } from '../../tools/text/inlineTextAppearance';
-import { commitTextEdit } from '../../studio/layers/textLayerFit';
 import { authorTextTypography } from '../../../../modules/thryft-media-export/src/textTypography';
 import { duplicateDocument } from './composition/duplicateDocument';
 import { buildReplacedMediaLayer } from './composition/replaceMediaLayer';
@@ -20,7 +18,7 @@ const disk = vi.hoisted(() => ({
   directories: new Set<string>(),
   corruptTemp: false,
 }));
-vi.mock('react-native', () => ({ Platform: { OS: 'android' } }));
+vi.mock('react-native', () => ({ Platform: { OS: 'android' }, I18nManager: { isRTL: false, forceRTL: () => {} } }));
 vi.mock('expo-image-manipulator', () => ({ ImageManipulator: {}, SaveFormat: {} }));
 vi.mock('expo-file-system/legacy', () => ({}));
 vi.mock('expo-file-system', () => {

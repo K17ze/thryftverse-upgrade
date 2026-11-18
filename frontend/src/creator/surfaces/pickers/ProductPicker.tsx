@@ -6,11 +6,11 @@ import React, {
 import {
   View,
   Text,
-  Pressable,
   ScrollView,
   TextInput,
   ActivityIndicator,
-  useWindowDimensions } from 'react-native';
+  useWindowDimensions,
+} from 'react-native';
 import { Image } from 'expo-image';
 import {
   FlashList,
@@ -20,6 +20,7 @@ import { FlagshipState } from '../../../components/flagship/FlagshipState';
 import { CreatorGlyph, IONICONS_MATCH_STROKE } from '../../controls/CreatorGlyph';
 import { IconGrammar, Control, HitSlop } from '../../../theme/designTokens';
 import { useAppTheme } from '../../../theme/ThemeContext';
+import { useAppTranslation } from '../../../i18n/useAppTranslation';
 import { useFormattedPrice } from '../../../hooks/useFormattedPrice';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import {
@@ -33,6 +34,7 @@ import { createStableId } from '../../../utils/createStableId';
 import { useHaptic } from '../../../hooks/useHaptic';
 import type { CreatorLayer } from '../../core/projectStore/composition';
 import { PickerShell, baseLayer, createStyles } from './pickerShared';
+import { AnimatedPressable } from '../../../components/AnimatedPressable';
 
 // ── Product Picker ─────────────────────────────────────────────────
 // Per spec 10 (Look Architecture V3), the Add item drawer sources are:
@@ -106,6 +108,7 @@ type ProductSourceTab = 'closet' | 'saved' | 'search' | 'recent';
 
 export const ProductPicker = React.memo(function ProductPicker({ onClose, onAddLayer }: { onClose: () => void; onAddLayer: (layer: CreatorLayer) => void }) {
   const { colors } = useAppTheme();
+  const { t } = useAppTranslation('creator');
   const { currencySymbol } = useFormattedPrice();
   const haptic = useHaptic();
   const { width: screenWidth } = useWindowDimensions();
@@ -167,7 +170,7 @@ export const ProductPicker = React.memo(function ProductPicker({ onClose, onAddL
       setHasSearched(true);
     } catch (err) {
       if (reqId !== searchReqIdRef.current || !searchMountedRef.current) return;
-      setSearchError((err as Error).message || 'Search failed');
+      setSearchError((err as Error).message || t('stickers.product.searchError'));
       setSearchResults([]);
       setHasSearched(true);
     } finally {
@@ -194,7 +197,7 @@ export const ProductPicker = React.memo(function ProductPicker({ onClose, onAddL
       })
       .catch((err) => {
         if (cancelled) return;
-        setClosetError((err as Error).message || 'Could not load your listings');
+        setClosetError((err as Error).message || t('stickers.product.loadError'));
         setClosetResults([]);
       })
       .finally(() => {
@@ -231,7 +234,7 @@ export const ProductPicker = React.memo(function ProductPicker({ onClose, onAddL
       })
       .catch((err) => {
         if (cancelled) return;
-        setSavedError((err as Error).message || 'Could not load saved items');
+        setSavedError((err as Error).message || t('stickers.product.loadError'));
         setSavedResults([]);
       })
       .finally(() => {
@@ -329,8 +332,8 @@ export const ProductPicker = React.memo(function ProductPicker({ onClose, onAddL
   }, [activeTab, doSearch, query]);
 
   const renderProductItem = useCallback<ListRenderItem<ListingSearchResult>>(({ item }) => (
-    <Pressable onPress={() => handleSelect(item)} style={styles.resultRow} accessibilityLabel={`Select ${item.title}`}
-    accessibilityHint="Adds this listing to the canvas" accessibilityRole="button" >
+    <AnimatedPressable onPress={() => handleSelect(item)} style={styles.resultRow} accessibilityLabel={t('stickers.product.selectA11y', { name: item.title })}
+    accessibilityHint={t('stickers.product.selectHint')} accessibilityRole="button" >
       <View style={styles.resultThumb}>
         {item.imageUrl ? <Image source={{ uri: item.imageUrl }} style={styles.resultThumbImg} /> : <CreatorGlyph name="product-tag" size={IconGrammar.metadata} color={colors.textSecondary} strokeWidth={IONICONS_MATCH_STROKE} />}
       </View>
@@ -338,35 +341,36 @@ export const ProductPicker = React.memo(function ProductPicker({ onClose, onAddL
         <Text style={styles.resultName} numberOfLines={1}>{item.title}</Text>
         <Text style={styles.resultPrice}>{currencySymbol}{item.priceGbp.toFixed(0)}</Text>
       </View>
-    </Pressable>
-  ), [handleSelect, styles, currencySymbol]);
+    </AnimatedPressable>
+  ), [handleSelect, styles, currencySymbol, t]);
 
-  const tabs: Array<{ key: ProductSourceTab; label: string }> = [
-    { key: 'search', label: 'Search' },
-    { key: 'closet', label: 'My Closet' },
-    { key: 'saved', label: 'Saved' },
-    { key: 'recent', label: 'Recent' },
+  const tabs: Array<{ key: ProductSourceTab; labelKey: string }> = [
+    { key: 'search', labelKey: 'stickers.product.tabSearch' },
+    { key: 'closet', labelKey: 'stickers.product.tabCloset' },
+    { key: 'saved', labelKey: 'stickers.product.tabSaved' },
+    { key: 'recent', labelKey: 'stickers.product.tabRecent' },
   ];
 
   return (
-    <PickerShell title="Add Item" onClose={onClose} compact>
+    <PickerShell title={t('stickers.product.addTitle')} onClose={onClose} compact>
       {/* ── Source tabs ─────────────────────────────────────────────── */}
       <View style={styles.productTabBar}>
         <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.productTabBarContent}>
           {tabs.map((tab) => {
             const isActive = activeTab === tab.key;
+            const tabLabel = t(tab.labelKey);
             return (
-              <Pressable
+              <AnimatedPressable
                 key={tab.key}
                 onPress={() => { haptic.light(); setActiveTab(tab.key); }}
                 style={styles.productTab}
-                accessibilityLabel={tab.label}
-                accessibilityHint="Shows this product tab"
+                accessibilityLabel={tabLabel}
+                accessibilityHint={t('stickers.product.tabHint')}
                 accessibilityRole="tab"
                 accessibilityState={{ selected: isActive }}
               >
-                <Text style={[styles.productTabLabel, { color: isActive ? colors.textPrimary : colors.textSecondary }]}>{tab.label}</Text>
-              </Pressable>
+                <Text style={[styles.productTabLabel, { color: isActive ? colors.textPrimary : colors.textSecondary }]}>{tabLabel}</Text>
+              </AnimatedPressable>
             );
           })}
         </ScrollView>
@@ -378,15 +382,15 @@ export const ProductPicker = React.memo(function ProductPicker({ onClose, onAddL
           <AppIcon concept="search" variant="filled" size="sm" color="textMuted" style={styles.searchIcon} decorative />
           <TextInput
             style={styles.searchInput}
-            placeholder="Search listings..."
+            placeholder={t('stickers.product.searchPlaceholder')}
             placeholderTextColor={colors.textMuted}
             value={query}
             onChangeText={setQuery}
             autoCapitalize="none"
             autoCorrect={false}
             autoFocus
-            accessibilityLabel="Search listings"
-            accessibilityHint="Type to search listings"
+            accessibilityLabel={t('stickers.product.searchA11y')}
+            accessibilityHint={t('stickers.product.searchHint')}
           />
           {isSearchLoading && <ActivityIndicator size="small" color={colors.brand} />}
         </View>
@@ -395,18 +399,18 @@ export const ProductPicker = React.memo(function ProductPicker({ onClose, onAddL
       {/* ── Results / states ────────────────────────────────────────── */}
       {activeError ? (
         <View style={styles.errorBody}>
-          <Text style={styles.errorText}>Couldn't load items</Text>
-          <Pressable onPress={handleRetry} style={styles.retryBtn} accessibilityLabel="Retry"
-          accessibilityHint="Retries loading listings" accessibilityRole="button" hitSlop={HitSlop.around(Control.chrome)} >
-            <Text style={styles.retryBtnText}>Retry</Text>
-          </Pressable>
+          <Text style={styles.errorText}>{t('stickers.product.loadError')}</Text>
+          <AnimatedPressable onPress={handleRetry} style={styles.retryBtn} accessibilityLabel={t('common:buttons.retry')}
+          accessibilityHint={t('stickers.product.retryHint')} accessibilityRole="button" hitSlop={HitSlop.around(Control.chrome)} >
+            <Text style={styles.retryBtnText}>{t('common:buttons.retry')}</Text>
+          </AnimatedPressable>
         </View>
       ) : activeLoading ? (
         // Wave-38: the results region is an area load — the shared
         // loading surface at the same compact density the picker's own
         // empty states use. The small search-row spinner above stays:
         // it is control-local progress, not an area loader.
-        <FlagshipState compact variant="loading" title="Loading listings…" />
+        <FlagshipState compact variant="loading" title={t('stickers.product.loading')} />
       ) : (
         <FlashList
           data={activeResults}
@@ -421,7 +425,7 @@ export const ProductPicker = React.memo(function ProductPicker({ onClose, onAddL
           ListEmptyComponent={
             activeTab === 'search'
               ? hasSearched && !isSearchLoading
-                ? <FlagshipState compact variant="empty" title="No listings found" />
+                ? <FlagshipState compact variant="empty" title={t('stickers.product.emptySearch')} />
                 : null
               : !activeLoading
                 ? (
@@ -430,10 +434,10 @@ export const ProductPicker = React.memo(function ProductPicker({ onClose, onAddL
                     variant="empty"
                     title={
                       activeTab === 'closet'
-                        ? 'No active listings in your closet'
+                        ? t('stickers.product.emptyCloset')
                         : activeTab === 'saved'
-                          ? 'No saved items yet'
-                          : 'No recently viewed items'
+                          ? t('stickers.product.emptySaved')
+                          : t('stickers.product.emptyRecent')
                     }
                   />
                 )

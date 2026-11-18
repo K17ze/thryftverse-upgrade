@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { BRUSH_SPECS, SELECTABLE_BRUSHES, brushSpec } from './DrawingBrushes';
-import type { BrushType } from './DrawingTypes';
+import type { BrushType } from '../../core/projectStore/composition/drawingTypes';
+import en from '../../../i18n/locales/en.json';
 
 const ALL_BRUSHES: BrushType[] = [
   'pen', 'marker', 'highlighter', 'neon', 'glow', 'chalk',
@@ -47,10 +48,13 @@ describe('DrawingBrushes — parametric brush metadata', () => {
     }
   });
 
-  it('offers every brush once, in toolbar order, with a label', () => {
+  it('offers every brush once, in toolbar order, with a resolvable label key', () => {
     expect(SELECTABLE_BRUSHES.map((spec) => spec.type)).toEqual(ALL_BRUSHES);
     for (const spec of SELECTABLE_BRUSHES) {
-      expect(spec.label.length).toBeGreaterThan(0);
+      expect(typeof spec.labelKey).toBe('string');
+      const resolved = spec.labelKey.split('.').reduce<unknown>(
+        (node, part) => (node as Record<string, unknown> | undefined)?.[part], en.creator);
+      expect(typeof resolved).toBe('string');
       expect(spec).toBe(BRUSH_SPECS[spec.type]);
     }
   });

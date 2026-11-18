@@ -19,7 +19,7 @@ import { computeCoOwnPricing } from '../../utils/sellScreenLogic';
 import { MediaUploadQueue } from '../../services/mediaUploadQueue';
 import type { ListingMediaDraftItem } from '../../utils/mediaUploadAsset';
 import type { PickerMode } from '../../utils/sellScreenLogic';
-import type { ListingMode } from '../../components/listing/ListingModeSelector';
+import type { ListingMode } from '../../constants/listingModes';
 
 import { useSellFormState } from './useSellFormState';
 import { useSellDraftPersistence } from './useSellDraftPersistence';

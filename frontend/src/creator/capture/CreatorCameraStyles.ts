@@ -4,8 +4,8 @@ import { TypographyV2 } from '../../theme/typography.v2';
 
 // ── CreatorCamera styles ──────────────────────────────────────────────
 // Static StyleSheet for the camera surface. Theme colours are applied via
-// inline overrides at the call sites (see the overlay-text-colour note on
-// `btnPressed` below) because StyleSheet.create cannot reference tokens.
+// inline overrides at the call sites (see the overlay-text-colour note
+// below) because StyleSheet.create cannot reference tokens.
 
 // Shutter constants kept in sync with ShutterButton.tsx (78pt outer, 60pt inner).
 const CORNER_SIZE = 32;
@@ -66,9 +66,6 @@ export const styles = StyleSheet.create({
   // and cannot reference theme tokens. Semantic colours (danger,
   // antiqueGold) and non-overlay surfaces (review overlay, primary button)
   // use theme tokens directly.
-  btnPressed: {
-    opacity: 0.7,
-    transform: [{ scale: 0.97 }] },
   // Gradient overlays
   topGradient: {
     position: 'absolute',
@@ -399,11 +396,6 @@ export const styles = StyleSheet.create({
     borderRadius: Radius.full,
     alignItems: 'center',
     justifyContent: 'center' },
-  // Flip press feedback — subtle background circle only while pressed.
-  // Applied inline via colors.scrimTextTertiary + scale transform.
-  flipBtnPressed: {
-    // backgroundColor / transform applied inline
-  },
   // Recording dot — used inside the consolidated status pill.
   recordingDot: {
     width: 6,
@@ -463,8 +455,6 @@ export const styles = StyleSheet.create({
     justifyContent: 'center',
     flexDirection: 'row',
     gap: Space.xs },
-  reviewPrimaryPressed: {
-    transform: [{ scale: 0.97 }] },
   reviewPrimaryLabel: {
     fontFamily: Typography.family.bold,
     fontSize: TypographyV2.captionElevated.size,
@@ -496,9 +486,6 @@ export const styles = StyleSheet.create({
     left: Space.md,
     paddingHorizontal: Space.sm,
     paddingVertical: Space.xs,
-  },
-  reviewRetakePressed: {
-    opacity: 0.6,
   },
   reviewRetakeText: {
     fontFamily: Typography.family.semibold,

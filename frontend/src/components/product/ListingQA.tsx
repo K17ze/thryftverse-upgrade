@@ -19,6 +19,7 @@ import {
   answerListingQuestion,
   type ListingQuestionApi } from '../../services/listingsApi';
 import { parseApiError } from '../../lib/apiClient';
+import { useAppTranslation } from '../../i18n/useAppTranslation';
 
 export interface ListingQuestion {
   id: string;
@@ -109,6 +110,7 @@ export function ListingQA({
   maxItems,
   onViewAll }: ListingQAProps) {
   const { colors } = useAppTheme();
+  const { t } = useAppTranslation('listing');
   const styles = React.useMemo(() => createStyles(colors), [colors]);
   const [questions, setQuestions] = useState<ListingQuestion[]>([]);
   const [loadState, setLoadState] = useState<'loading' | 'ready' | 'error'>('loading');
@@ -125,12 +127,12 @@ export function ListingQA({
   const confirmReportQuestion = useCallback((question: ListingQuestion) => {
     haptic.light();
     Alert.alert(
-      'Report this question?',
+      t('qa.report.title'),
       undefined,
       [
-        { text: 'Cancel', style: 'cancel' },
+        { text: t('qa.report.cancel'), style: 'cancel' },
         {
-          text: 'Report',
+          text: t('qa.report.confirm'),
           onPress: () => {
             navigation.navigate('Report', {
               type: 'ugc',
@@ -141,7 +143,7 @@ export function ListingQA({
         },
       ],
     );
-  }, [haptic, navigation]);
+  }, [haptic, navigation, t]);
 
   // Which questions this viewer may report, as an action rather than a
   // condition repeated at the call site. Reporting is reachable by tap as well
@@ -184,7 +186,7 @@ export function ListingQA({
     const trimmed = askText.trim();
     if (!trimmed) return;
     if (trimmed.length < 5) {
-      show('Question must be at least 5 characters', 'error');
+      show(t('qa.errors.questionTooShort'), 'error');
       return;
     }
     if (!requireAuth('message_seller')) return;
@@ -194,19 +196,19 @@ export function ListingQA({
       const posted = await askListingQuestion(listingId, trimmed);
       setQuestions((prev) => [mapApiQuestion(posted, currentUserName), ...prev]);
       setAskText('');
-      show('Question posted', 'success');
+      show(t('qa.toasts.questionPosted'), 'success');
     } catch (err) {
-      show(parseApiError(err, 'Could not post question. Try again.').message, 'error');
+      show(parseApiError(err, t('qa.errors.postQuestion')).message, 'error');
     } finally {
       setIsSubmitting(false);
     }
-  }, [askText, listingId, currentUserName, isSellerBlocked, requireAuth, haptic, show]);
+  }, [askText, listingId, currentUserName, isSellerBlocked, requireAuth, haptic, show, t]);
 
   const handleAnswer = useCallback(async (questionId: string) => {
     const trimmed = answerText.trim();
     if (!trimmed) return;
     if (trimmed.length < 3) {
-      show('Answer must be at least 3 characters', 'error');
+      show(t('qa.errors.answerTooShort'), 'error');
       return;
     }
     setIsSubmitting(true);
@@ -216,7 +218,7 @@ export function ListingQA({
       const mapped = answer
         ? {
             text: answer.text,
-            responderName: answer.responderName ?? 'Seller',
+            responderName: answer.responderName ?? t('qa.sellerFallback'),
             createdAt: parseCreatedAt(answer.createdAt) }
         : null;
       setQuestions((prev) =>
@@ -224,20 +226,20 @@ export function ListingQA({
       );
       setAnswerText('');
       setAnsweringId(null);
-      show('Answer posted', 'success');
+      show(t('qa.toasts.answerPosted'), 'success');
     } catch (err) {
-      show(parseApiError(err, 'Could not post answer. Try again.').message, 'error');
+      show(parseApiError(err, t('qa.errors.postAnswer')).message, 'error');
     } finally {
       setIsSubmitting(false);
     }
-  }, [answerText, listingId, haptic, show]);
+  }, [answerText, listingId, haptic, show, t]);
 
   const formatTime = (ts: number) => {
     const diff = Date.now() - ts;
-    if (diff < 60000) return 'just now';
-    if (diff < 3600000) return `${Math.floor(diff / 60000)}m ago`;
-    if (diff < 86400000) return `${Math.floor(diff / 3600000)}h ago`;
-    return `${Math.floor(diff / 86400000)}d ago`;
+    if (diff < 60000) return t('qa.time.justNow');
+    if (diff < 3600000) return t('qa.time.minutesAgo', { count: Math.floor(diff / 60000) });
+    if (diff < 86400000) return t('qa.time.hoursAgo', { count: Math.floor(diff / 3600000) });
+    return t('qa.time.daysAgo', { count: Math.floor(diff / 86400000) });
   };
 
   const visibleQuestions =
@@ -249,7 +251,7 @@ export function ListingQA({
       {/* Section header */}
       <View style={styles.headerRow}>
         <AppIcon name="inbox" size="compact" color="textPrimary" decorative />
-        <Text style={styles.sectionTitle}>Questions & answers</Text>
+        <Text style={styles.sectionTitle}>{t('qa.title')}</Text>
         {questions.length > 0 && (
           <View style={styles.countBadge}>
             <Text style={styles.countText}>{questions.length}</Text>
@@ -265,7 +267,7 @@ export function ListingQA({
         <View style={styles.blockedNotice}>
           <AppIcon concept="block" size="sm" color="textMuted" decorative />
           <Text style={styles.blockedNoticeText}>
-            You blocked this seller — unblock them to ask a question.
+            {t('qa.blockedNotice')}
           </Text>
         </View>
       ) : isSeller ? null : (
@@ -274,11 +276,11 @@ export function ListingQA({
             style={styles.askInput}
             value={askText}
             onChangeText={setAskText}
-            placeholder="Ask a question about this item..."
+            placeholder={t('qa.askPlaceholder')}
             placeholderTextColor={colors.textMuted}
             multiline
             maxLength={300}
-            accessibilityLabel="Ask a question"
+            accessibilityLabel={t('qa.askA11y')}
           />
           <AnimatedPressable
             style={[styles.askBtn, (!askText.trim() || isSubmitting) && styles.askBtnDisabled]}
@@ -286,7 +288,7 @@ export function ListingQA({
             disabled={!askText.trim() || isSubmitting}
             activeOpacity={0.85}
             accessibilityRole="button"
-            accessibilityLabel="Post question"
+            accessibilityLabel={t('qa.postQuestionA11y')}
           >
             <AppIcon concept="send" variant="filled" size="sm" color={askText.trim() ? 'scrimTextPrimary' : 'textMuted'} decorative />
           </AnimatedPressable>
@@ -295,7 +297,7 @@ export function ListingQA({
 
       {/* Questions list — full state contract: loading / error / empty / populated */}
       {loadState === 'loading' ? (
-        <View style={styles.qList} accessibilityLabel="Loading questions">
+        <View style={styles.qList} accessibilityLabel={t('qa.loadingA11y')}>
           <SkeletonBlock width="100%" height={64} style={{ marginBottom: Space.sm }} />
           <SkeletonBlock width="100%" height={64} style={{ marginBottom: Space.sm }} />
           <SkeletonBlock width="70%" height={64} />
@@ -303,26 +305,26 @@ export function ListingQA({
       ) : loadState === 'error' ? (
         <View style={styles.emptyWrap}>
           <AppIcon name="cloud-offline-outline" size="xl" color="textMuted" decorative />
-          <Text style={styles.emptyText}>Couldn&apos;t load questions</Text>
+          <Text style={styles.emptyText}>{t('qa.loadError')}</Text>
           <Pressable
             style={({ pressed }) => [styles.answerBtn, pressed && styles.answerBtnPressed]}
             onPress={() => { haptic.light(); void load(); }}
             accessibilityRole="button"
-            accessibilityLabel="Retry loading questions"
+            accessibilityLabel={t('qa.retryA11y')}
           >
             <AppIcon name="refresh" size="xs" color="brand" decorative />
-            <Text style={styles.answerBtnText}>Retry</Text>
+            <Text style={styles.answerBtnText}>{t('qa.retry')}</Text>
           </Pressable>
         </View>
       ) : questions.length === 0 ? (
         <View style={styles.emptyWrap}>
           <AppIcon concept="chat" size="xl" color="textMuted" decorative />
-          <Text style={styles.emptyText}>No questions yet</Text>
+          <Text style={styles.emptyText}>{t('qa.emptyTitle')}</Text>
           {/* The invitation to ask is itself an affordance — suppress it
               when the viewer cannot ask (blocked seller, or the seller
               themselves — the backend refuses self-questions). */}
           {!isSellerBlocked && !isSeller ? (
-            <Text style={styles.emptySubtext}>Be the first to ask about this item</Text>
+            <Text style={styles.emptySubtext}>{t('qa.emptySub')}</Text>
           ) : null}
         </View>
       ) : (
@@ -332,7 +334,7 @@ export function ListingQA({
               key={q.id}
               style={styles.qItem}
               accessibilityRole="button"
-              accessibilityLabel={`Question from ${q.askerName}`}
+              accessibilityLabel={t('qa.questionA11y', { name: q.askerName })}
               onPress={questionReportAction(q)}
               onLongPress={questionReportAction(q)}
             >
@@ -354,8 +356,8 @@ export function ListingQA({
               {q.answer ? (
                 <View style={styles.answerWrap}>
                   <View style={styles.answerHeader}>
-                    <AppIcon name="shieldCheck" size="micro" color="successText" decorative />
-                    <Text style={styles.answerLabel}>Seller · {q.answer.responderName}</Text>
+                    <AppIcon name="protection" variant="filled" size="sm" color="successText" decorative />
+                    <Text style={styles.answerLabel}>{t('qa.sellerAnswer', { name: q.answer.responderName })}</Text>
                     {q.answer.createdAt != null ? (
                       <Text style={styles.qTime}>{formatTime(q.answer.createdAt)}</Text>
                     ) : null}
@@ -367,10 +369,10 @@ export function ListingQA({
                   style={({ pressed }) => [styles.answerBtn, pressed && styles.answerBtnPressed]}
                   onPress={() => { setAnsweringId(q.id); haptic.light(); }}
                   accessibilityRole="button"
-                  accessibilityLabel="Answer this question"
+                  accessibilityLabel={t('qa.answerA11y')}
                 >
                   <AppIcon name="arrow-undo-outline" size="xs" color="brand" decorative />
-                  <Text style={styles.answerBtnText}>Answer</Text>
+                  <Text style={styles.answerBtnText}>{t('qa.answer')}</Text>
                 </Pressable>
               ) : null}
 
@@ -381,21 +383,21 @@ export function ListingQA({
                     style={styles.answerInput}
                     value={answerText}
                     onChangeText={setAnswerText}
-                    placeholder="Type your answer..."
+                    placeholder={t('qa.answerPlaceholder')}
                     placeholderTextColor={colors.textMuted}
                     multiline
                     maxLength={500}
                     autoFocus
-                    accessibilityLabel="Type your answer"
+                    accessibilityLabel={t('qa.answerInputA11y')}
                   />
                   <View style={styles.answerActions}>
                     <Pressable
                       style={({ pressed }) => [styles.cancelAnswerBtn, pressed && styles.cancelAnswerPressed]}
                       onPress={() => { setAnsweringId(null); setAnswerText(''); }}
                       accessibilityRole="button"
-                      accessibilityLabel="Cancel answer"
+                      accessibilityLabel={t('qa.cancelAnswerA11y')}
                     >
-                      <Text style={styles.cancelAnswerText}>Cancel</Text>
+                      <Text style={styles.cancelAnswerText}>{t('qa.cancel')}</Text>
                     </Pressable>
                     <AnimatedPressable
                       style={[styles.postAnswerBtn, (!answerText.trim() || isSubmitting) && styles.askBtnDisabled]}
@@ -403,16 +405,16 @@ export function ListingQA({
                       disabled={!answerText.trim() || isSubmitting}
                       activeOpacity={0.85}
                       accessibilityRole="button"
-                      accessibilityLabel="Post answer"
+                      accessibilityLabel={t('qa.postAnswerA11y')}
                     >
-                      <Text style={styles.postAnswerText}>Post</Text>
+                      <Text style={styles.postAnswerText}>{t('qa.post')}</Text>
                     </AnimatedPressable>
                   </View>
                 </View>
               )}
 
               {!q.answer && !isSeller && (
-                <Text style={styles.pendingAnswer}>Awaiting seller response</Text>
+                <Text style={styles.pendingAnswer}>{t('qa.awaiting')}</Text>
               )}
             </Pressable>
           ))}
@@ -428,10 +430,10 @@ export function ListingQA({
           style={({ pressed }) => [styles.viewAllRow, pressed && styles.answerBtnPressed]}
           onPress={() => { haptic.light(); onViewAll(); }}
           accessibilityRole="button"
-          accessibilityLabel={`View all ${questions.length} questions`}
+          accessibilityLabel={t('qa.viewAllA11y', { count: questions.length })}
         >
           <Text style={styles.viewAllText}>
-            {`View all ${questions.length} question${questions.length === 1 ? '' : 's'}`}
+            {t('qa.viewAll', { count: questions.length })}
           </Text>
           <AppIcon name="chevron-forward" size="xs" color="brand" decorative />
         </Pressable>

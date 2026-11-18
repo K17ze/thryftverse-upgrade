@@ -49,46 +49,19 @@ export function accessibleTouchTarget(
 }
 
 /**
- * Calculate contrast ratio between two colors
- * Returns ratio from 1:1 to 21:1
- * WCAG requires 4.5:1 for normal text, 3:1 for large text
+ * Contrast maths. `utils/color` owns the WCAG colour primitives (sRGB transfer
+ * function, Rec. 709 coefficients, hex parsing); this module keeps the
+ * accessibility-facing API and re-exports the ratio so existing callers keep
+ * the path they already import from.
+ *
+ * Before this change the same maths existed twice: a private `getLuminance` +
+ * `hexToRgb` here (which silently rejected 3-digit `#rgb` shorthand) and
+ * `getContrastRatio` in `utils/color` (which accepts it). Two implementations of
+ * one standard is how two surfaces end up disagreeing about whether text passes.
  */
-export function getContrastRatio(color1: string, color2: string): number {
-  const lum1 = getLuminance(color1);
-  const lum2 = getLuminance(color2);
-  const brightest = Math.max(lum1, lum2);
-  const darkest = Math.min(lum1, lum2);
-  return (brightest + 0.05) / (darkest + 0.05);
-}
+import { getContrastRatio } from './color';
 
-/**
- * Calculate relative luminance of a color
- */
-function getLuminance(color: string): number {
-  const rgb = hexToRgb(color);
-  if (!rgb) return 0;
-
-  const [r, g, b] = [rgb.r, rgb.g, rgb.b].map((c) => {
-    const s = c / 255;
-    return s <= 0.03928 ? s / 12.92 : Math.pow((s + 0.055) / 1.055, 2.4);
-  });
-
-  return 0.2126 * r + 0.7152 * g + 0.0722 * b;
-}
-
-/**
- * Convert hex to RGB
- */
-function hexToRgb(hex: string): { r: number; g: number; b: number } | null {
-  const result = /^#?([a-f\d]{2})([a-f\d]{2})([a-f\d]{2})$/i.exec(hex);
-  return result
-    ? {
-        r: parseInt(result[1], 16),
-        g: parseInt(result[2], 16),
-        b: parseInt(result[3], 16),
-      }
-    : null;
-}
+export { getContrastRatio };
 
 /**
  * Check if color combination meets WCAG contrast requirements

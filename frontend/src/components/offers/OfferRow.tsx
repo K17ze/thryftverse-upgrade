@@ -11,7 +11,7 @@ import { useFormattedPrice } from '../../hooks/useFormattedPrice';
 import { useAppTranslation } from '../../i18n/useAppTranslation';
 import { formatTime } from '../../utils/dateFormat';
 import { resolveHoldLiveness } from '../../utils/orderDetailLogic';
-import { getReservationNoticeState } from '../checkout/checkoutViewModels';
+import { getReservationNoticeState } from '../../utils/reservationNotice';
 import type { ListingOffer, ListingOfferStatus } from '../../services/listingOffersApi';
 import { isLikerOffer, offerAuthorId } from './offerChains';
 import { IconSize } from '../../theme/iconTokens';
@@ -384,7 +384,7 @@ export function OfferRow({
           <CachedImage uri={listingImageUri} style={styles.thumb} contentFit="cover" />
         ) : (
           <View style={[styles.thumb, styles.thumbFallback]} accessible={false}>
-            <AppIcon name="pricetag-outline" size="lg" color="textMuted" />
+            <AppIcon name="pricetag-outline" size="lg" color="textMuted" decorative />
           </View>
         )}
         <View style={styles.body}>

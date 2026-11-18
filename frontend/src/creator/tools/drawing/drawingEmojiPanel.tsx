@@ -8,11 +8,11 @@
  */
 import React, { useCallback, useMemo, useRef, useState } from 'react';
 import {
-  Pressable,
   ScrollView,
   StyleSheet,
   Text,
-  View } from 'react-native';
+  View,
+} from 'react-native';
 import Reanimated, {
   useAnimatedStyle,
   useSharedValue,
@@ -30,15 +30,34 @@ import {
 import { TypographyV2 } from '../../../theme/typography.v2';
 import { Motion, REDUCED_SPRING } from '../../../theme/motionTokens';
 import { useAppTheme, type ThemeColors } from '../../../theme/ThemeContext';
-import { PressScale } from '../../shared/CreatorAnimations';
+import { useAppTranslation } from '../../../i18n/useAppTranslation';
+import { AnimatedPressable } from '../../../components/AnimatedPressable';
 import { CreatorSlider } from '../../controls';
-import type { EmojiBrushConfig } from './DrawingTypes';
+import type { EmojiBrushConfig } from '../../core/projectStore/composition/drawingTypes';
 import { EmojiArtworkIcon } from '../../shared/emojiArtworkIcon';
 import { DRAWING_EMOJI_ARTWORK_ID } from '../../../../modules/thryft-media-export/src/drawingEmojiArtwork';
 import { CREATOR_EMOJI_BRUSH_CATEGORIES } from '../../../../../packages/domain/creatorCatalogs';
 
 // ── Emoji picker catalog (Snapchat emoji-brush parity) ────────────────────
 const EMOJI_CATEGORIES = CREATOR_EMOJI_BRUSH_CATEGORIES;
+
+// Category ids are stable domain data; display names resolve through i18n at
+// render time so the shared catalog never freezes a locale.
+const EMOJI_CATEGORY_LABEL_KEYS: Record<string, string> = {
+  faces: 'drawing.emojiCat.faces',
+  hearts: 'drawing.emojiCat.hearts',
+  hands: 'drawing.emojiCat.hands',
+  animals: 'drawing.emojiCat.animals',
+  food: 'drawing.emojiCat.food',
+  symbols: 'drawing.emojiCat.symbols' };
+
+function emojiCategoryLabel(
+  cat: (typeof CREATOR_EMOJI_BRUSH_CATEGORIES)[number],
+  t: (key: string) => string,
+): string {
+  const key = EMOJI_CATEGORY_LABEL_KEYS[cat.id];
+  return key ? t(key) : cat.name;
+}
 
 const EMOJI_MIN_SIZE = 16;
 const EMOJI_MAX_SIZE = 80;
@@ -55,6 +74,7 @@ export interface DrawingEmojiPanelProps {
 
 export function DrawingEmojiPanel({ emojiBrush, setEmojiBrush }: DrawingEmojiPanelProps) {
   const { colors } = useAppTheme();
+  const { t } = useAppTranslation('creator');
   const styles = useMemo(() => createStyles(colors), [colors]);
   const reduceMotion = useReducedMotion();
 
@@ -106,10 +126,10 @@ export function DrawingEmojiPanel({ emojiBrush, setEmojiBrush }: DrawingEmojiPan
         {EMOJI_CATEGORIES.map((cat, idx) => {
           const active = cat.id === activeEmojiCategory;
           return (
-            <PressScale
+            <AnimatedPressable
               key={cat.id}
-              accessibilityLabel={`${cat.name} emoji category`}
-              accessibilityHint="Shows emojis in this category"
+              accessibilityLabel={t('drawing.emojiCatA11y', { name: emojiCategoryLabel(cat, t) })}
+              accessibilityHint={t('drawing.emojiCatHint')}
               accessibilityRole="button"
               accessibilityState={{ selected: active }}
               onPress={() => handleSelectEmojiCategory(idx, cat.id)}
@@ -125,9 +145,9 @@ export function DrawingEmojiPanel({ emojiBrush, setEmojiBrush }: DrawingEmojiPan
                 style={[styles.emojiTabLabel, active && styles.emojiTabLabelActive]}
                 numberOfLines={1}
               >
-                {cat.name}
+                {emojiCategoryLabel(cat, t)}
               </Text>
-            </PressScale>
+            </AnimatedPressable>
           );
         })}
         <Reanimated.View
@@ -141,11 +161,11 @@ export function DrawingEmojiPanel({ emojiBrush, setEmojiBrush }: DrawingEmojiPan
           (em) => {
             const selected = em === emojiBrush.emoji;
             return (
-              <Pressable
+              <AnimatedPressable
                 key={em}
                 onPress={() => setEmojiBrush((prev) => ({ ...prev, emoji: em, artworkId: DRAWING_EMOJI_ARTWORK_ID }))}
-                accessibilityLabel={`Select ${em} emoji`}
-                accessibilityHint="Sets this emoji as the stamp"
+                accessibilityLabel={t('drawing.emojiSelectA11y', { emoji: em })}
+                accessibilityHint={t('drawing.emojiSelectHint')}
                 accessibilityRole="button"
                 accessibilityState={{ selected }}
                 style={[
@@ -154,7 +174,7 @@ export function DrawingEmojiPanel({ emojiBrush, setEmojiBrush }: DrawingEmojiPan
                 ]}
               >
                 <EmojiArtworkIcon emoji={em} size={28} required />
-              </Pressable>
+              </AnimatedPressable>
             );
           },
         )}
@@ -169,16 +189,16 @@ export function DrawingEmojiPanel({ emojiBrush, setEmojiBrush }: DrawingEmojiPan
           step={2}
           onValueChange={(v) => setEmojiBrush((prev) => ({ ...prev, size: v }))}
           onCommit={(v) => setEmojiBrush((prev) => ({ ...prev, size: v }))}
-          accessibilityLabel="Emoji stamp size"
-          accessibilityHint="Adjusts the emoji stamp size"
+          accessibilityLabel={t('drawing.emojiSizeA11y')}
+          accessibilityHint={t('drawing.emojiSizeHint')}
         />
       </View>
 
       <View style={styles.sizeRow}>
         <View
           accessible
-          accessibilityLabel="Spacing"
-          accessibilityHint="Marks the stamp spacing slider below"
+          accessibilityLabel={t('drawing.spacingA11y')}
+          accessibilityHint={t('drawing.spacingHint')}
         >
           <AppIcon
             name="resize-outline"
@@ -194,8 +214,8 @@ export function DrawingEmojiPanel({ emojiBrush, setEmojiBrush }: DrawingEmojiPan
           step={2}
           onValueChange={(v) => setEmojiBrush((prev) => ({ ...prev, spacing: v }))}
           onCommit={(v) => setEmojiBrush((prev) => ({ ...prev, spacing: v }))}
-          accessibilityLabel="Emoji stamp spacing"
-          accessibilityHint="Adjusts the space between emoji stamps"
+          accessibilityLabel={t('drawing.emojiSpacingA11y')}
+          accessibilityHint={t('drawing.emojiSpacingHint')}
         />
       </View>
     </View>

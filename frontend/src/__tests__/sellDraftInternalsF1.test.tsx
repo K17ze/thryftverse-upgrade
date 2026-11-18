@@ -58,7 +58,7 @@ import { TAXONOMY_SEED } from '../contracts/taxonomy';
 import type { ListingMediaDraftItem } from '../utils/mediaUploadAsset';
 import type { PublicationContext } from '../services/listingPublication';
 import type { ListingFieldKey } from '../contracts/listingCategoryPolicy';
-import type { ListingMode } from '../components/listing/ListingModeSelector';
+import type { ListingMode } from '../constants/listingModes';
 
 const readSrc = (path: string) =>
   readFileSync(new URL(path, import.meta.url), 'utf8');

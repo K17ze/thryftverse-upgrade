@@ -22,12 +22,13 @@ import { StyleSheet, ActivityIndicator, View, Text } from 'react-native';
 import { CreatorGlyph, IONICONS_MATCH_STROKE, type CreatorGlyphName } from './CreatorGlyph';
 import { AppIcon } from '../../components/common/AppIcon';
 import { AnimatedPressable } from '../../components/AnimatedPressable';
-import { Control, Radius, Space, PressScale, LetterSpacing } from '../../theme/designTokens';
+import { Control, HitSlop, Radius, Space, PressScale, LetterSpacing } from '../../theme/designTokens';
 import { IconSize } from '../../theme/iconTokens';
 import { FontFamily } from '../../theme/designTokens';
 import { TypographyV2 } from '../../theme/typography.v2';
 import { useAppTheme } from '../../theme/ThemeContext';
 import { useHaptic } from '../../hooks/useHaptic';
+import { useAppTranslation } from '../../i18n/useAppTranslation';
 
 // ── Constants ────────────────────────────────────────────────────────
 
@@ -68,6 +69,7 @@ export function CreatorPrimaryButton({
   accessibilityLabel,
   testID,
 }: CreatorPrimaryButtonProps): React.ReactElement {
+  const { t } = useAppTranslation('creator');
   const { colors } = useAppTheme();
   const haptic = useHaptic();
 
@@ -88,17 +90,17 @@ export function CreatorPrimaryButton({
       onPress={handlePress}
       // `disabled` covers the real disabled state only; `loading` uses
       // disableAnimation + the onPress guard so the spinner stays
-      // full-opacity and inert, exactly as before. hitSlop 0 preserves
-      // the previous no-extra-slop contract for this full-width control.
+      // full-opacity and inert, exactly as before. The button draws a
+      // Control.row (48pt) box, so the derivation adds no extra slop.
       disabled={disabled}
       disableAnimation={loading}
       scaleValue={PressScale.tap}
       activeOpacity={1}
       hapticFeedback="none"
-      hitSlop={0}
+      hitSlop={HitSlop.around(Control.row)}
       accessibilityRole="button"
       accessibilityLabel={accessibilityLabel ?? label}
-      accessibilityHint="Performs the primary action"
+      accessibilityHint={t('controls.primaryHint')}
       accessibilityState={{ disabled: isDisabled || undefined, busy: loading || undefined }}
       testID={testID}
     >

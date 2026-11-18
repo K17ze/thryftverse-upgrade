@@ -27,9 +27,9 @@ vi.mock('../hooks/useFormattedPrice', () => ({
   }),
 }));
 
-vi.mock('../i18n/useAppTranslation', () => ({
-  useAppTranslation: () => ({ t: (key: string) => key }),
-}));
+// i18n initialises on import (expo-localization is mocked in setup.ts);
+// the real 'listing' namespace resource drives the rendered copy.
+import '../i18n/i18n';
 
 // The buying section only needs the commerce-detail shell for this contract;
 // its heavy children (media rails, sheets) are outside the quantity gate.

@@ -17,8 +17,8 @@ import {
 import { makeStableId } from '../../utils/createStableId';
 import { useHaptic } from '../../hooks/useHaptic';
 import { useMotionConfig } from '../../hooks/useMotionConfig';
-import { type GreenScreenSettings } from '../camera/GreenScreenSheet';
-import type { CameraEffectId } from '../camera/CameraEffectBar';
+import { type GreenScreenRecipe } from '../../../modules/thryft-media-export/src/chromaKey';
+import type { CameraEffectId } from '../core/camera/cameraEffects';
 import type { CreatorInitialMedia, CreatorEntryIntent } from '../../navigation/types';
 import type { GridLayout } from '../../../modules/thryft-media-export/src/gridLayout';
 import { DEFAULT_SPEED } from './captureConstants';
@@ -38,7 +38,7 @@ export interface UseCameraReviewOptions {
   initialMultiCapture: boolean;
   speedMode: string;
   cameraEffect: CameraEffectId;
-  greenScreenSettings: GreenScreenSettings | null;
+  greenScreenSettings: GreenScreenRecipe | null;
   /** Camera layout mode (N×N collage) — attached to built media so the
    *  seeded layer tiles via the shared `gridLayout` payload field. */
   captureGridLayout: GridLayout | null;
@@ -150,14 +150,13 @@ export function useCameraReview({
     if (cameraEffect !== 'none') {
       media.cameraEffect = cameraEffect;
     }
-    // Attach green screen settings if active
+    // Attach the green-screen recipe the sheet authored. Copied, not re-listed: a literal that names
+    // every field is how a field gets dropped — the Look entry transition carried `speed` and
+    // `cameraEffect` and silently lost `reversed` and `gridLayout` for exactly this reason (wave 23).
+    // `CreatorInitialMedia.greenScreen` and this sheet's output are the same record, so the recipe moves
+    // across intact.
     if (greenScreenSettings) {
-      media.greenScreen = {
-        backgroundUri: greenScreenSettings.backgroundUri,
-        keyColor: greenScreenSettings.keyColor,
-        tolerance: greenScreenSettings.tolerance,
-        feather: greenScreenSettings.feather,
-        despill: greenScreenSettings.despill };
+      media.greenScreen = { ...greenScreenSettings };
     }
     // Camera layout mode — the seeded layer tiles N×N via the shared
     // gridLayout payload field (IG Layout-in-camera grammar).

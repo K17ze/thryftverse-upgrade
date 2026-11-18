@@ -1,5 +1,8 @@
-import { Control, HitSlop } from '../../../theme/designTokens';
-import React, {
+import {
+  Control,
+  HitSlop } from '../../../theme/designTokens';
+import React,
+  {
   useState,
   useCallback,
   useEffect,
@@ -7,16 +10,17 @@ import React, {
 import {
   View,
   Text,
-  Pressable,
   TextInput,
   ActivityIndicator,
-  useWindowDimensions } from 'react-native';
+  useWindowDimensions,
+} from 'react-native';
 import { Image } from 'expo-image';
 import {
   FlashList,
   ListRenderItem } from '@shopify/flash-list';
 import { AppIcon } from '../../../components/common/AppIcon';
 import { useAppTheme } from '../../../theme/ThemeContext';
+import { useAppTranslation } from '../../../i18n/useAppTranslation';
 import {
   searchUsers,
   type UserSearchResult } from '../../../services/profileApi';
@@ -25,11 +29,13 @@ import { createStableId } from '../../../utils/createStableId';
 import { useHaptic } from '../../../hooks/useHaptic';
 import type { CreatorLayer } from '../../core/projectStore/composition';
 import { PickerShell, baseLayer, createStyles } from './pickerShared';
+import { AnimatedPressable } from '../../../components/AnimatedPressable';
 
 // ── Mention Picker ─────────────────────────────────────────────────
 
 export const MentionPicker = React.memo(function MentionPicker({ onClose, onAddLayer }: { onClose: () => void; onAddLayer: (layer: CreatorLayer) => void }) {
   const { colors } = useAppTheme();
+  const { t } = useAppTranslation('creator');
   const haptic = useHaptic();
   const { width: screenWidth } = useWindowDimensions();
   const styles = React.useMemo(() => createStyles(colors, screenWidth), [colors, screenWidth]);
@@ -67,7 +73,7 @@ export const MentionPicker = React.memo(function MentionPicker({ onClose, onAddL
       setHasSearched(true);
     } catch (err) {
       if (reqId !== reqIdRef.current || !mountedRef.current) return;
-      setError((err as Error).message || 'Search failed');
+      setError((err as Error).message || t('stickers.mention.searchError'));
       setResults([]);
       setHasSearched(true);
     } finally {
@@ -94,8 +100,8 @@ export const MentionPicker = React.memo(function MentionPicker({ onClose, onAddL
   }, [onAddLayer, onClose, haptic]);
 
   const renderMentionItem = useCallback<ListRenderItem<UserSearchResult>>(({ item }) => (
-    <Pressable onPress={() => handleSelect(item)} style={styles.resultRow} accessibilityLabel={`Select @${item.username}`}
-    accessibilityHint="Adds this mention to the canvas" accessibilityRole="button" >
+    <AnimatedPressable onPress={() => handleSelect(item)} style={styles.resultRow} accessibilityLabel={t('stickers.mention.selectA11y', { username: item.username })}
+    accessibilityHint={t('stickers.mention.selectHint')} accessibilityRole="button" >
       <View style={styles.resultAvatar}>
         {item.avatar ? <Image source={{ uri: item.avatar }} style={styles.resultThumbImg} /> : <Text style={styles.resultAvatarText}>{item.username[0]?.toUpperCase()}</Text>}
       </View>
@@ -103,34 +109,34 @@ export const MentionPicker = React.memo(function MentionPicker({ onClose, onAddL
         <Text style={styles.resultName}>@{item.username}</Text>
         {item.displayName && <Text style={styles.resultSubtext}>{item.displayName}</Text>}
       </View>
-    </Pressable>
-  ), [handleSelect, styles]);
+    </AnimatedPressable>
+  ), [handleSelect, styles, t]);
 
   return (
-    <PickerShell title="Add Mention" onClose={onClose} compact>
+    <PickerShell title={t('stickers.mention.addTitle')} onClose={onClose} compact>
       <View style={styles.searchRow}>
         <AppIcon concept="search" variant="filled" size="sm" color="textMuted" style={styles.searchIcon} decorative />
         <TextInput
           style={styles.searchInput}
-          placeholder="Search by username..."
+          placeholder={t('stickers.mention.searchPlaceholder')}
           placeholderTextColor={colors.textMuted}
           value={query}
           onChangeText={setQuery}
           autoCapitalize="none"
           autoCorrect={false}
           autoFocus
-          accessibilityLabel="Search users"
-          accessibilityHint="Type to search users"
+          accessibilityLabel={t('stickers.mention.searchA11y')}
+          accessibilityHint={t('stickers.mention.searchHint')}
         />
         {isSearching && <ActivityIndicator size="small" color={colors.brand} />}
       </View>
       {error ? (
         <View style={styles.errorBody}>
-          <Text style={styles.errorText}>Couldn't search users</Text>
-          <Pressable onPress={handleRetry} style={styles.retryBtn} accessibilityLabel="Retry search"
-          accessibilityHint="Retries the user search" accessibilityRole="button" hitSlop={HitSlop.around(Control.chrome)} >
-            <Text style={styles.retryBtnText}>Retry</Text>
-          </Pressable>
+          <Text style={styles.errorText}>{t('stickers.mention.searchError')}</Text>
+          <AnimatedPressable onPress={handleRetry} style={styles.retryBtn} accessibilityLabel={t('stickers.mention.retryA11y')}
+          accessibilityHint={t('stickers.mention.retryHint')} accessibilityRole="button" hitSlop={HitSlop.around(Control.chrome)} >
+            <Text style={styles.retryBtnText}>{t('common:buttons.retry')}</Text>
+          </AnimatedPressable>
         </View>
       ) : (
         <FlashList
@@ -140,7 +146,7 @@ export const MentionPicker = React.memo(function MentionPicker({ onClose, onAddL
           style={styles.resultList}
           keyboardShouldPersistTaps="handled"
           drawDistance={250}
-          ListEmptyComponent={hasSearched && !isSearching ? <View style={styles.emptyState}><Text style={styles.emptyText}>No users found</Text></View> : null}
+          ListEmptyComponent={hasSearched && !isSearching ? <View style={styles.emptyState}><Text style={styles.emptyText}>{t('stickers.mention.empty')}</Text></View> : null}
         />
       )}
     </PickerShell>

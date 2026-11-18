@@ -17,6 +17,7 @@ import { ReturnCaseClaimFacts } from '../returns/ReturnCaseClaimFacts';
 import { ReturnCaseHistory } from '../returns/ReturnCaseHistory';
 import { ReturnCaseShipmentFacts } from '../returns/ReturnCaseShipmentFacts';
 import { readerLocale } from '../../utils/readerLocale';
+import { useAppTranslation } from '../../i18n/useAppTranslation';
 
 interface Props {
   returnCase: ReturnCase;
@@ -90,6 +91,7 @@ export function ReturnCaseCard({
   onAction,
   isActionSubmitting = false }: Props) {
   const { colors } = useAppTheme();
+  const { t } = useAppTranslation('orders');
 
   const themed = useMemo(() => ({
     title: { color: colors.textPrimary },
@@ -135,7 +137,10 @@ export function ReturnCaseCard({
     : isEnded || isDeclined
       ? 'close-circle-outline'
       : isEscalated
-        ? 'shield-outline'
+        // Escalated means the buyer-protection process has engaged on this case.
+        // `shield-outline` was a bare shield with no verdict in it, and the same card
+        // already renders `protection` further down — one noun, not two shields.
+        ? 'protection'
         : 'time-outline';
   const statusColor = isRefunded
     ? colors.successText
@@ -156,14 +161,14 @@ export function ReturnCaseCard({
           <Text style={[styles.title, themed.title]}>{statusLabel}</Text>
           {returnCase.requestedAmountGbp !== null ? (
             <Text style={[styles.sub, themed.sub]}>
-              Requested refund: {formatPrice(returnCase.requestedAmountGbp)}
+              {t('returnCase.requestedRefund', { amount: formatPrice(returnCase.requestedAmountGbp) })}
             </Text>
           ) : (
-            <Text style={[styles.sub, themed.sub]}>Full refund requested</Text>
+            <Text style={[styles.sub, themed.sub]}>{t('returnCase.fullRefundRequested')}</Text>
           )}
           {returnCase.status === 'appealed' && returnCase.appealedAt ? (
             <Text style={[styles.sub, themed.sub]}>
-              Escalated {formatDateTime(returnCase.appealedAt)}
+              {t('returnCase.escalatedAt', { date: formatDateTime(returnCase.appealedAt) })}
             </Text>
           ) : null}
         </View>
@@ -176,8 +181,7 @@ export function ReturnCaseCard({
       {/* Platform step-in — buyer only, while the case waits on the seller */}
       {isBuyer && stepIn.state === 'pending' && stepIn.eligibleAt ? (
         <Text style={[styles.body, themed.body]}>
-          If the seller hasn&apos;t responded by {formatDateTime(stepIn.eligibleAt)}, you
-          can ask Thryft to step in.
+          {t('returnCase.stepInPending', { date: formatDateTime(stepIn.eligibleAt) })}
         </Text>
       ) : null}
       {isBuyer && stepIn.state === 'eligible' ? (
@@ -186,18 +190,18 @@ export function ReturnCaseCard({
           onPress={() => { haptics.tap(); onStepIn(); }}
           disabled={isStepInSubmitting}
           accessibilityRole="button"
-          accessibilityLabel="Ask Thryft to step in"
+          accessibilityLabel={t('detail.stepInConfirm')}
           accessibilityState={{ busy: isStepInSubmitting }}
         >
-          <AppIcon name="shield-half-outline" size="compact" color="brand" decorative />
+          <AppIcon name="protection" size="compact" color="brand" decorative />
           <Text style={[styles.stepInText, themed.stepInText]}>
-            {isStepInSubmitting ? 'Requesting…' : 'Ask Thryft to step in'}
+            {isStepInSubmitting ? t('returnCase.requesting') : t('detail.stepInConfirm')}
           </Text>
         </Pressable>
       ) : null}
       {isBuyer && stepIn.state === 'escalated' ? (
         <Text style={[styles.body, themed.body]}>
-          Thryft is reviewing this case and will decide the outcome.
+          {t('returnCase.escalatedNotice')}
         </Text>
       ) : null}
 

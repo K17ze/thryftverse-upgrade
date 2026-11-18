@@ -9,11 +9,11 @@
  */
 import React, { useMemo } from 'react';
 import {
-  Pressable,
   ScrollView,
   StyleSheet,
   Text,
-  View } from 'react-native';
+  View,
+} from 'react-native';
 import {
   Space,
   Radius,
@@ -21,14 +21,17 @@ import {
   Control } from '../../../theme/designTokens';
 import { TypographyV2 } from '../../../theme/typography.v2';
 import { useAppTheme, type ThemeColors } from '../../../theme/ThemeContext';
+import { useAppTranslation } from '../../../i18n/useAppTranslation';
 import { CreatorIconButton } from '../../controls';
 import { IONICONS_MATCH_STROKE } from '../../controls/CreatorGlyph';
-import type { BrushType } from './DrawingTypes';
+import { IconSize } from '../../../theme/iconTokens';
+import type { BrushType } from '../../core/projectStore/composition/drawingTypes';
 import { SELECTABLE_BRUSHES } from './DrawingBrushes';
 import { DoodleBrushSwatch } from './doodleBrushSwatch';
-import { skiaAvailable } from './drawingSkia';
-import { DoodleClockContext, useCanvasDoodleClock } from './useDoodleClock';
+import { skiaAvailable } from '../../core/drawing/drawingSkia';
+import { DoodleClockContext, useCanvasDoodleClock } from '../../core/drawing/useDoodleClock';
 import { useReducedMotion } from '../../../hooks/useReducedMotion';
+import { AnimatedPressable } from '../../../components/AnimatedPressable';
 
 // ─────────────────────────────────────────────────────────────────────────────
 // Tool bar — primary tools, 44pt targets, no labels
@@ -63,70 +66,71 @@ export function DrawingToolBar({
   onToggleOverflow,
 }: DrawingToolBarProps) {
   const { colors } = useAppTheme();
+  const { t } = useAppTranslation('creator');
   const styles = useMemo(() => createStyles(colors), [colors]);
 
   return (
     <View style={styles.toolBar}>
       <CreatorIconButton
         glyph="drawing"
-        size={24}
+        size={IconSize.lg}
         hitTarget={Control.hit}
         strokeWidth={IONICONS_MATCH_STROKE}
         selected={isDrawBrush}
         onPress={onBrushTool}
-        accessibilityLabel="Brush tool"
-        accessibilityHint="Switches to the brush tool"
+        accessibilityLabel={t('drawing.toolbar.brushTool')}
+        accessibilityHint={t('drawing.toolbar.brushToolHint')}
       />
       <CreatorIconButton
         glyph="eraser"
-        size={24}
+        size={IconSize.lg}
         hitTarget={Control.hit}
         strokeWidth={IONICONS_MATCH_STROKE}
         selected={eraserSelected}
         onPress={onEraserTool}
-        accessibilityLabel="Eraser tool"
-        accessibilityHint="Switches to the eraser tool"
+        accessibilityLabel={t('drawing.toolbar.eraserTool')}
+        accessibilityHint={t('drawing.toolbar.eraserToolHint')}
       />
       <CreatorIconButton
         glyph="palette"
-        size={24}
+        size={IconSize.lg}
         hitTarget={Control.hit}
         strokeWidth={IONICONS_MATCH_STROKE}
         selected={colorPickerSelected}
         onPress={onColorTool}
-        accessibilityLabel="Color picker"
-        accessibilityHint="Shows stroke color options"
+        accessibilityLabel={t('drawing.toolbar.colorPicker')}
+        accessibilityHint={t('drawing.toolbar.colorPickerHint')}
       />
       <CreatorIconButton
         glyph="undo"
-        size={20}
+        size={IconSize.md}
         hitTarget={Control.hit}
         strokeWidth={IONICONS_MATCH_STROKE}
         color={colors.textPrimary}
         disabled={undoDisabled}
         onPress={onUndo}
-        accessibilityLabel="Undo"
-        accessibilityHint="Undo the last stroke"
+        accessibilityLabel={t('drawing.toolbar.undo')}
+        accessibilityHint={t('drawing.toolbar.undoHint')}
       />
       <CreatorIconButton
         glyph="redo"
-        size={20}
+        size={IconSize.md}
         hitTarget={Control.hit}
         strokeWidth={IONICONS_MATCH_STROKE}
         color={colors.textPrimary}
         disabled={redoDisabled}
         onPress={onRedo}
-        accessibilityLabel="Redo"
-        accessibilityHint="Redo the last undone stroke"
+        accessibilityLabel={t('drawing.toolbar.redo')}
+        accessibilityHint={t('drawing.toolbar.redoHint')}
       />
       <CreatorIconButton
         icon="ellipsis-horizontal"
-        size={24}
+        size={IconSize.lg}
         hitTarget={Control.hit}
         selected={overflowSelected}
         onPress={onToggleOverflow}
-        accessibilityLabel="More options"
-        accessibilityHint="Shows the overflow menu"
+        accessibilityLabel={t('drawing.toolbar.moreOptions')}
+        accessibilityHint={t('drawing.toolbar.overflowHint')}
       />
     </View>
   );
@@ -142,6 +146,7 @@ export interface DrawingBrushPillsProps {
 
 export function DrawingBrushPills({ brushType, onSelectBrush }: DrawingBrushPillsProps) {
   const { colors } = useAppTheme();
+  const { t } = useAppTranslation('creator');
   const styles = useMemo(() => createStyles(colors), [colors]);
   const reducedMotion = useReducedMotion();
   // One doodle clock for the whole pills row — every animated swatch
@@ -159,11 +164,11 @@ export function DrawingBrushPills({ brushType, onSelectBrush }: DrawingBrushPill
       {SELECTABLE_BRUSHES.map((spec) => {
         const selected = spec.type === brushType;
         return (
-          <Pressable
+          <AnimatedPressable
             key={spec.type}
             onPress={() => onSelectBrush(spec.type)}
-            accessibilityLabel={`${spec.label} brush`}
-            accessibilityHint="Selects this brush style"
+            accessibilityLabel={t('drawing.brushA11y', { name: t(spec.labelKey) })}
+            accessibilityHint={t('drawing.brushHint')}
             accessibilityRole="button"
             accessibilityState={{ selected }}
             style={[
@@ -185,10 +190,10 @@ export function DrawingBrushPills({ brushType, onSelectBrush }: DrawingBrushPill
                 ]}
                 numberOfLines={1}
               >
-                {spec.label}
+                {t(spec.labelKey)}
               </Text>
             )}
-          </Pressable>
+          </AnimatedPressable>
         );
       })}
     </ScrollView>

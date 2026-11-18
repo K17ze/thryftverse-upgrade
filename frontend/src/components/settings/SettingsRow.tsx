@@ -9,6 +9,27 @@ import { AppIcon } from '../common/AppIcon';
 import { AppGlyph, type AppGlyphName } from '../common/AppGlyph';
 import { IconSize } from '../../theme/iconTokens';
 
+// One leading-icon slot, one optical band. This region asks for its row glyphs at
+// IconSize.lg: 130 call sites do, and 28pt is the frame the slot below is built
+// for. The authored-glyph branch used IconSize.md instead — a second optical band
+// inside the same primitive, measured 2026-11-13 at 20 call sites against 130, in
+// four files where the two branches sit in the same section and, in
+// SettingsExperienceSection, in adjacent rows asking for the same idea in two
+// families (`theme-palette` at 20pt beside `color-palette-outline` at 24pt). AGENTS.md
+// §4 allows one family and one optical band per region, so the slot now asks for
+// one size and the deviation is gone from the shared primitive.
+//
+// What is still open, and deliberately not answered from a comment: which family
+// the settings region should draw (the licensed coolicons set here, or the borrowed
+// font the region already uses 130 times), and what line weight an authored glyph
+// needs beside a font glyph. The creator department solved that second question for
+// its own rails with `IONICONS_MATCH_STROKE`; `AppGlyph` publishes no `strokeWidth`
+// prop, so the app cannot express an authored-glyph weight correction at all today.
+// Both are rendered-weight decisions for a device. The measurement, the four files
+// and the row-by-row list are in the wave-29 audit
+// (.flagship/scripts/settings-row-icon-branch.cjs).
+const ICON_SLOT_SIZE = IconSize.lg;
+
 export interface SettingsRowProps {
   title: string;
   subtitle?: string;
@@ -107,21 +128,23 @@ export function SettingsRow({
         ]}
       >
         {glyph ? (
-          // Compact decorative slot for the leading glyph. The parent row owns the touch target.
+          // Compact decorative slot for the leading glyph. The parent row owns the
+          // touch target; the glyph size is the region band, not this branch's.
           <View style={styles.iconTarget}>
             <AppGlyph
               name={glyph}
-              size={IconSize.md}
+              size={ICON_SLOT_SIZE}
               color={iconColor ?? colors.textSecondary}
               decorative
             />
           </View>
         ) : icon ? (
-          // Compact decorative slot for the leading glyph. The parent row owns the touch target.
+          // Compact decorative slot for the leading glyph. The parent row owns the
+          // touch target; both branches draw at ICON_SLOT_SIZE.
           <View style={styles.iconTarget}>
             <AppIcon
               name={icon}
-              size={IconSize.lg}
+              size={ICON_SLOT_SIZE}
               color={iconColor ?? (danger ? 'dangerText' : 'textSecondary')}
               opticalCenter={true}
               accessible={false}

@@ -304,7 +304,7 @@ export function ScopeComposition({
             accessibilityLabel={t('auction.home.yourBidsOffers')}
           >
             <Text style={styles.bidsLinkText}>{t('auction.home.yourBidsOffers')}</Text>
-            <AppIcon name="chevron-forward" size={IconSize.sm} color="textMuted" />
+            <AppIcon name="chevron-forward" size={IconSize.sm} color="textMuted" decorative />
           </Pressable>
         </View>
       ) : null}

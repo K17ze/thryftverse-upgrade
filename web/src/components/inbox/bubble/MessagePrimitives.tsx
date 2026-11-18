@@ -169,7 +169,7 @@ export function MessageActions({
   // focus-visible flips pointer events + opacity (a shared container
   // opacity would swallow the focus state).
   const btn =
-    'pointer-events-none flex h-11 items-center rounded-md px-2 text-label tracking-label text-text-muted opacity-0 transition-opacity duration-150 hover:text-text-primary focus-visible:pointer-events-auto focus-visible:opacity-100 group-hover/msg:pointer-events-auto group-hover/msg:opacity-100';
+    'pointer-events-none flex h-11 items-center rounded-md px-2 text-label tracking-label text-text-muted opacity-0 transition-opacity duration-short-3 hover:text-text-primary focus-visible:pointer-events-auto focus-visible:opacity-100 group-hover/msg:pointer-events-auto group-hover/msg:opacity-100';
 
   return (
     <div

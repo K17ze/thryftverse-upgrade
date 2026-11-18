@@ -104,7 +104,7 @@ export function SellerAuctionRow({
           />
         ) : (
           <View style={styles.rowImagePlaceholder}>
-            <AppIcon name="image-outline" size={IconGrammar.standard} color="textMuted" />
+            <AppIcon name="image-outline" size={IconGrammar.standard} color="textMuted" decorative />
           </View>
         )}
         {presentation.showLiveDot && <View style={styles.rowLiveDot} />}
@@ -133,6 +133,7 @@ export function SellerAuctionRow({
               name="chevron-forward"
               size={IconSize.sm}
               color="textMuted"
+              decorative
             />
           </View>
         </View>

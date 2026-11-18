@@ -6,7 +6,6 @@ import { AppIcon } from '../components/common/AppIcon';
 import { useFormattedPrice } from '../hooks/useFormattedPrice';
 import { useConnectivity } from '../hooks/useConnectivity';
 import { useCurrencyContext } from '../context/CurrencyContext';
-import { COPY } from '../constants/copy';
 import { useA11yAudit } from '../hooks/useA11yAudit';
 import { useStore } from '../store/useStore';
 import {
@@ -275,7 +274,7 @@ export default function WithdrawScreen() {
         <View style={[styles.offlineBanner, { backgroundColor: colors.dangerSubtle, borderBottomColor: colors.border }]}>
           <AppIcon name="cloud-offline-outline" size="sm" color="dangerText" decorative />
           <Text style={[styles.offlineBannerText, { color: colors.textPrimary }]}>
-            {COPY.offline}
+            {t('offlineBanner')}
           </Text>
         </View>
       )}

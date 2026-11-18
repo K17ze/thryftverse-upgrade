@@ -4,7 +4,7 @@ import {
   StyleSheet,
   Text,
   View,
-  Pressable } from 'react-native';
+} from 'react-native';
 import {
   Space,
   FontFamily,
@@ -13,12 +13,11 @@ import {
 import { useAppTheme } from '../../../theme/ThemeContext';
 import { useHaptic } from '../../../hooks/useHaptic';
 import { useAppTranslation } from '../../../i18n/useAppTranslation';
-import {
-  CAMERA_EFFECTS,
-  cameraEffectLabelKey,
-  type CameraEffectId } from '../../camera/CameraEffectBar';
-import { CameraLensPreview } from '../../camera/CameraLensPreview';
-import { SHUTTER_SIZE } from '../../camera/ShutterButton';
+import { CAMERA_EFFECTS, cameraEffectLabelKey } from './../camera/CameraEffectBar';
+import type { CameraEffectId } from '../../core/camera/cameraEffects';
+import { CameraLensPreview } from './../camera/CameraLensPreview';
+import { SHUTTER_SIZE } from './../camera/ShutterButton';
+import { AnimatedPressable } from '../../../components/AnimatedPressable';
 
 // ── CameraLensStrip ──────────────────────────────────────────────────
 // The per-shutter effect strip (Snap 01-launch.xml: lenses_camera_carousel
@@ -105,7 +104,7 @@ export function CameraLensStrip({
         const selected = activeEffect === effect.id;
         const label = t(`camera.${cameraEffectLabelKey(effect.id)}`);
         return (
-          <Pressable
+          <AnimatedPressable
             key={effect.id}
             onPress={() => handleSelect(effect.id)}
             disabled={disabled}
@@ -147,7 +146,7 @@ export function CameraLensStrip({
                 {label}
               </Text>
             )}
-          </Pressable>
+          </AnimatedPressable>
         );
       })}
     </ScrollView>

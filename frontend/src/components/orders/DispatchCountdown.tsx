@@ -5,6 +5,7 @@ import { AppIcon } from '../common/AppIcon';
 import { useAppTheme, type ThemeColors } from '../../theme/ThemeContext';
 import { LetterSpacing, Radius, Space } from '../../theme/designTokens';
 import { TypographyV2 } from '../../theme/typography.v2';
+import { useAppTranslation } from '../../i18n/useAppTranslation';
 
 interface Props {
   /**
@@ -28,8 +29,8 @@ function resolveUrgency(msRemaining: number): Urgency {
   return 'normal';
 }
 
-function formatDispatchCountdown(ms: number): string {
-  if (ms <= 0) return 'Overdue';
+function formatDispatchCountdown(ms: number, overdueLabel: string): string {
+  if (ms <= 0) return overdueLabel;
   const totalSeconds = Math.floor(ms / 1000);
   const hours = Math.floor(totalSeconds / 3600);
   const minutes = Math.floor((totalSeconds % 3600) / 60);
@@ -42,6 +43,7 @@ function formatDispatchCountdown(ms: number): string {
 
 export function DispatchCountdown({ shipByDate, shipped }: Props) {
   const { colors } = useAppTheme();
+  const { t } = useAppTranslation('orders');
   const styles = React.useMemo(() => createStyles(colors), [colors]);
   const [nowMs, setNowMs] = useState(() => Date.now());
 
@@ -65,7 +67,7 @@ export function DispatchCountdown({ shipByDate, shipped }: Props) {
         <View style={styles.row}>
           <AppIcon concept="pending" size="xs" color="textMuted" decorative />
           <Text style={[styles.label, { color: colors.textMuted }]} numberOfLines={1}>
-            Dispatch deadline unavailable
+            {t('dispatch.deadlineUnavailable')}
           </Text>
         </View>
       </View>
@@ -94,8 +96,8 @@ export function DispatchCountdown({ shipByDate, shipped }: Props) {
     'time-outline';
 
   const label =
-    urgency === 'overdue' ? 'Dispatch overdue' :
-    'Dispatch within';
+    urgency === 'overdue' ? t('dispatch.labelOverdue') :
+    t('dispatch.labelWithin');
 
   return (
     <View style={[styles.container, { backgroundColor: bgColor }]}>
@@ -105,7 +107,7 @@ export function DispatchCountdown({ shipByDate, shipped }: Props) {
           {label}
         </Text>
         <Text style={[styles.countdown, { color }]} numberOfLines={1}>
-          {urgency === 'overdue' ? '' : formatDispatchCountdown(msRemaining)}
+          {urgency === 'overdue' ? '' : formatDispatchCountdown(msRemaining, t('dispatch.countdownOverdue'))}
         </Text>
       </View>
     </View>

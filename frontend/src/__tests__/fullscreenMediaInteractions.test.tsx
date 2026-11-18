@@ -3,7 +3,7 @@ import TestRenderer, { act } from 'react-test-renderer';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { LIGHT_COLORS } from '../constants/colors';
 
-const { addBackListener, removeBackListener, backListeners } = vi.hoisted(() => {
+const { addBackListener, removeBackListener, backListeners, scrollToIndex } = vi.hoisted(() => {
   const listeners = new Set<(event: string) => boolean>();
   return {
     backListeners: listeners,
@@ -12,6 +12,7 @@ const { addBackListener, removeBackListener, backListeners } = vi.hoisted(() => 
       return { remove: () => listeners.delete(listener) };
     }),
     removeBackListener: vi.fn(),
+    scrollToIndex: vi.fn(),
   };
 });
 
@@ -26,8 +27,10 @@ vi.mock('react-native-gesture-handler', async (importOriginal) => {
     ...actual,
     GestureDetector: ({ gesture, children }: { gesture: unknown; children: React.ReactNode }) =>
       React.createElement('GestureDetector', { gesture }, children),
-    FlatList: React.forwardRef((props: Record<string, unknown>, ref) =>
-      React.createElement('FlatList', { ...props, ref })),
+    FlatList: React.forwardRef((props: Record<string, unknown>, ref) => {
+      React.useImperativeHandle(ref, () => ({ scrollToIndex, scrollToOffset: vi.fn() }));
+      return React.createElement('FlatList', props);
+    }),
   };
 });
 vi.mock('../theme/ThemeContext', () => ({ useAppTheme: () => ({ colors: LIGHT_COLORS }) }));
@@ -50,9 +53,11 @@ describe('fullscreen media gestures and system back', () => {
   afterEach(() => { vi.unstubAllGlobals(); });
   beforeEach(() => {
     vi.stubGlobal('requestAnimationFrame', (callback: () => void) => { callback(); return 1; });
+    vi.stubGlobal('cancelAnimationFrame', vi.fn());
     backListeners.clear();
     addBackListener.mockClear();
     removeBackListener.mockClear();
+    scrollToIndex.mockClear();
   });
 
   it('restores paging and dismiss gestures when a pinch ends at 1x', async () => {
@@ -103,6 +108,59 @@ describe('fullscreen media gestures and system back', () => {
     expect(onClose).toHaveBeenCalledOnce();
     await act(async () => { tree.update(<FullscreenMediaViewer images={['photo.jpg']} initialIndex={0} visible={false} onClose={onClose} />); });
     expect(backListeners.size).toBe(0);
+    await act(async () => tree.unmount());
+  });
+
+  it('does not reset the viewer when its parent synchronizes a new active index', async () => {
+    let tree!: TestRenderer.ReactTestRenderer;
+    const firstHandler = vi.fn();
+    const nextHandler = vi.fn();
+    const images = ['first.jpg', 'second.jpg'];
+    const onClose = vi.fn();
+    await act(async () => { tree = TestRenderer.create(<FullscreenMediaViewer images={images} initialIndex={0} visible onClose={onClose} onActiveIndexChange={firstHandler} />); });
+    const callback = tree.root.findByType('FlatList' as never).props.onViewableItemsChanged;
+    expect(scrollToIndex).toHaveBeenCalledTimes(1);
+    await act(async () => { callback({ viewableItems: [{ index: 1 }] }); });
+    expect(firstHandler).toHaveBeenCalledWith(1);
+    await act(async () => { tree.update(<FullscreenMediaViewer images={images} initialIndex={1} visible onClose={onClose} onActiveIndexChange={nextHandler} />); });
+    const updatedCallback = tree.root.findByType('FlatList' as never).props.onViewableItemsChanged;
+    expect(updatedCallback).toBe(callback);
+    expect(scrollToIndex).toHaveBeenCalledTimes(1);
+    await act(async () => { updatedCallback({ viewableItems: [{ index: 0 }] }); });
+    expect(nextHandler).toHaveBeenCalledWith(0);
+    await act(async () => tree.unmount());
+  });
+
+  it('clamps the current page if media is removed while open', async () => {
+    let tree!: TestRenderer.ReactTestRenderer;
+    const onIndex = vi.fn();
+    const onClose = vi.fn();
+    await act(async () => { tree = TestRenderer.create(<FullscreenMediaViewer images={['first.jpg', 'second.jpg']} initialIndex={1} visible onClose={onClose} onActiveIndexChange={onIndex} />); });
+    await act(async () => { tree.update(<FullscreenMediaViewer images={['first.jpg']} initialIndex={1} visible onClose={onClose} onActiveIndexChange={onIndex} />); });
+    expect(scrollToIndex).toHaveBeenLastCalledWith({ index: 0, animated: false });
+    expect(onIndex).toHaveBeenCalledWith(0);
+    await act(async () => tree.unmount());
+  });
+
+  it('opens the requested page when initially empty media arrives later', async () => {
+    let tree!: TestRenderer.ReactTestRenderer;
+    const onClose = vi.fn();
+    await act(async () => { tree = TestRenderer.create(<FullscreenMediaViewer images={[]} initialIndex={1} visible onClose={onClose} />); });
+    expect(scrollToIndex).not.toHaveBeenCalled();
+    await act(async () => { tree.update(<FullscreenMediaViewer images={['first.jpg', 'second.jpg']} initialIndex={1} visible onClose={onClose} />); });
+    expect(scrollToIndex).toHaveBeenLastCalledWith({ index: 1, animated: false });
+    await act(async () => tree.unmount());
+  });
+
+  it('seeds the current requested page when reopened', async () => {
+    let tree!: TestRenderer.ReactTestRenderer;
+    const onClose = vi.fn();
+    const images = ['first.jpg', 'second.jpg'];
+    await act(async () => { tree = TestRenderer.create(<FullscreenMediaViewer images={images} initialIndex={0} visible onClose={onClose} />); });
+    await act(async () => { tree.update(<FullscreenMediaViewer images={images} initialIndex={0} visible={false} onClose={onClose} />); });
+    await act(async () => { tree.update(<FullscreenMediaViewer images={images} initialIndex={1} visible onClose={onClose} />); });
+    expect(scrollToIndex).toHaveBeenLastCalledWith({ index: 1, animated: false });
+    expect(scrollToIndex).toHaveBeenCalledTimes(2);
     await act(async () => tree.unmount());
   });
 });

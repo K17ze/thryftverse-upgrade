@@ -124,8 +124,21 @@ function createPageSegmentStyles(colors: ThemeColors) {
     },
     pageSegmentTarget: {
       flex: 1,
-      height: 14,
+      height: Control.hit,
       justifyContent: 'center',
+    },
+    pageSegmentNotice: {
+      alignSelf: 'center',
+      marginTop: Space.xs,
+      borderRadius: Radius.sm,
+      backgroundColor: colors.mediaOverlayScrim,
+      color: colors.scrimTextPrimary,
+      fontFamily: FontFamily.medium,
+      fontSize: TypographyV2.meta.size,
+      paddingHorizontal: Space.sm,
+      paddingVertical: Space.xxs,
+      overflow: 'hidden',
+      textAlign: 'center',
     },
     pageSegmentTrack: {
       height: 2,
@@ -235,6 +248,17 @@ function createCanvasOverlayStyles(colors: ThemeColors) {
       fontFamily: FontFamily.semibold,
       fontSize: TypographyV2.body.size,
     },
+    // ── Export render-in-progress chip ──
+    // Floats above the bottom rail while a draft frame renders. The wrap
+    // is positioned (bottom offset applied inline from safe-area insets);
+    // the pill itself reuses canvasLoadingPill's scrim-chip grammar.
+    canvasExportChipWrap: {
+      position: 'absolute',
+      left: 0,
+      right: 0,
+      alignItems: 'center',
+      zIndex: 58,
+    },
     // ── Safe zone overlay ──
     safeZoneOverlay: {
       ...StyleSheet.absoluteFill,
@@ -311,27 +335,27 @@ function createBottomRailStyles(colors: ThemeColors) {
       flex: 1,
       flexDirection: 'row',
       alignItems: 'center',
-      backgroundColor: colors.mediaOverlayScrim,
-      borderRadius: Radius.xxl,
-      borderWidth: StyleSheet.hairlineWidth,
-      // Scrim hairline — a themed border flips light/dark and breaks the
-      // dark-canvas dock grammar on light app themes.
-      borderColor: ScrimChrome.hairline,
-      paddingHorizontal: Space.xxs,
-      overflow: 'hidden',
+      // The media scrim already provides contrast. Keep tool glyphs on the
+      // canvas instead of nesting them in a second rounded surface.
     },
     frameBadgePill: {
-      paddingHorizontal: Space.sm,
-      paddingVertical: Space.xs,
-      borderRadius: Radius.lg,
+      minWidth: 34,
+      alignItems: 'center',
+      paddingHorizontal: Space.xs,
+      paddingVertical: Space.xxs,
+      borderRadius: Radius.sm,
+      // Local 60% black scrim keeps the frame count readable over both bright
+      // and dark media without restoring chrome around the full tool rail.
       backgroundColor: colors.mediaOverlayScrim,
-      borderWidth: StyleSheet.hairlineWidth,
-      borderColor: ScrimChrome.hairline,
     },
     frameCountText: {
       fontFamily: FontFamily.semibold,
       fontSize: TypographyV2.meta.size,
       color: colors.scrimTextPrimary,
+    },
+    frameCountDivider: {
+      fontFamily: FontFamily.regular,
+      color: colors.scrimTextTertiary,
     },
     bottomStoryPostBtn: {
       width: 44,
@@ -369,9 +393,6 @@ function createOverflowStyles(colors: ThemeColors) {
       height: 48,
       alignItems: 'center',
       justifyContent: 'center',
-    },
-    overflowClosePressed: {
-      opacity: 0.56,
     },
     overflowScrollContent: {
       paddingTop: Space.xs,
@@ -464,6 +485,17 @@ function createTimelineStyles(colors: ThemeColors) {
       marginLeft: Space.xs,
     },
     timelineDoneText: {
+      fontFamily: FontFamily.semibold,
+      fontSize: TypographyV2.body.size,
+    },
+    timelineAutoCutBtn: {
+      minWidth: 44,
+      minHeight: Control.row,
+      justifyContent: 'center',
+      alignItems: 'center',
+      paddingHorizontal: Space.sm,
+    },
+    timelineAutoCutText: {
       fontFamily: FontFamily.semibold,
       fontSize: TypographyV2.body.size,
     },
@@ -564,9 +596,39 @@ function createEffectsStyles(colors: ThemeColors) {
       fontSize: FontSize.body,
       fontFamily: FontFamily.semibold,
     },
+    applyToAllBtn: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      justifyContent: 'center',
+      gap: Space.sm,
+      marginTop: Space.sm,
+      paddingVertical: Space.sm,
+      minHeight: Control.row,
+    },
+    applyToAllText: {
+      fontSize: FontSize.body,
+      fontFamily: FontFamily.semibold,
+    },
     effectsAutoRow: {
       paddingHorizontal: Space.md,
       paddingVertical: Space.xs,
+    },
+    curvesBackBtn: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: Space.xxs,
+      alignSelf: 'flex-start',
+      paddingVertical: Space.xxs,
+      minHeight: Control.hit,
+    },
+    curvesBackText: {
+      fontSize: FontSize.body,
+      fontFamily: FontFamily.semibold,
+    },
+    curvesHint: {
+      fontSize: FontSize.caption,
+      fontFamily: FontFamily.regular,
+      marginBottom: Space.sm,
     },
   });
 }

@@ -1,10 +1,11 @@
 import React from 'react';
-import { View, Text, ScrollView, StyleSheet } from 'react-native';
+import { View, Text, StyleSheet, type TextStyle } from 'react-native';
+import { LinearGradient } from 'expo-linear-gradient';
 import { CachedImage } from '../CachedImage';
 import { AnimatedPressable } from '../AnimatedPressable';
+import { HorizontalRail } from '../HorizontalRail';
 import { useAppTheme, type ThemeColors } from '../../theme/ThemeContext';
 import { Space, Radius } from '../../theme/designTokens';
-import { RadiusRoleValue } from '../../theme/surfaceRadiusRules';
 import { TypographyV2, MAX_FONT_SCALE } from '../../theme/typography.v2';
 import { useHaptic } from '../../hooks/useHaptic';
 import { useNavigation } from '@react-navigation/native';
@@ -47,14 +48,14 @@ export function HomeLookBreak({ looks, windowWidth, gridInset }: HomeLookBreakPr
             Looks to shop
           </Text>
         </View>
-        <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.scrollContent}>
+        <HorizontalRail contentContainerStyle={styles.scrollContent}>
           {looks.map((look) => (
             <AnimatedPressable
               key={look.id}
               onPress={() => { haptic.light(); navigation.navigate('LookDetail', { lookId: look.id }); }}
               style={styles.lookCard}
               accessibilityRole="button"
-              accessibilityLabel={`Open Look${look.title ? ` ${look.title}` : ''}${look.taggedCount ? `, ${look.taggedCount} tagged items` : ''}`}
+              accessibilityLabel={`Open Look${look.title ? ` ${look.title}` : ''}${look.sellerUsername ? ` by @${look.sellerUsername}` : ''}${look.taggedCount ? `, ${look.taggedCount} tagged items` : ''}`}
               accessibilityHint="Opens Look details"
             >
               <CachedImage
@@ -63,16 +64,32 @@ export function HomeLookBreak({ looks, windowWidth, gridInset }: HomeLookBreakPr
                 contentFit="cover"
                 downscaleWidth={LOOK_CARD_WIDTH}
               />
-              {look.taggedCount && look.taggedCount > 0 ? (
-                <View style={styles.taggedBadge}>
-                  <Text style={styles.taggedBadgeText} maxFontSizeMultiplier={MAX_FONT_SCALE.content}>
+              {/* Bottom scrim + overlay row — the same media-anchored readout
+                  grammar HomeDiscoveryCard paints for price: creator on the
+                  left (who styled it), shoppable count on the right (how
+                  many pieces it tags). Flex row, so a long handle ellipsises
+                  instead of colliding with the count. */}
+              <LinearGradient
+                colors={['transparent', colors.mediaOverlayScrim]}
+                locations={[0.5, 1]}
+                style={styles.bottomScrim}
+                pointerEvents="none"
+              />
+              <View style={styles.bottomOverlay} pointerEvents="none">
+                {look.sellerUsername ? (
+                  <Text style={[styles.overlayText, styles.creatorText]} numberOfLines={1} maxFontSizeMultiplier={MAX_FONT_SCALE.content}>
+                    @{look.sellerUsername}
+                  </Text>
+                ) : null}
+                {look.taggedCount && look.taggedCount > 0 ? (
+                  <Text style={[styles.overlayText, styles.taggedText]} numberOfLines={1} maxFontSizeMultiplier={MAX_FONT_SCALE.content}>
                     {look.taggedCount} items
                   </Text>
-                </View>
-              ) : null}
+                ) : null}
+              </View>
             </AnimatedPressable>
           ))}
-        </ScrollView>
+        </HorizontalRail>
       </View>
     </View>
   );
@@ -106,16 +123,30 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
   lookImage: {
     width: LOOK_CARD_WIDTH,
     height: LOOK_CARD_HEIGHT },
-  taggedBadge: {
+  bottomScrim: {
+    ...StyleSheet.absoluteFill },
+  // Same measured inset as the feed card's on-media strip — Space.xsSm side
+  // rails on the rail card's narrower measure, Space.xsSm off the bottom.
+  bottomOverlay: {
     position: 'absolute',
-    bottom: 6,
-    right: 6,
-    backgroundColor: colors.overlay,
-    borderRadius: RadiusRoleValue.mediaThumbnail,
-    paddingHorizontal: Space.sm,
-    paddingVertical: Space.xxs },
-  taggedBadgeText: {
-    color: colors.scrimTextPrimary,
+    left: Space.xsSm,
+    right: Space.xsSm,
+    bottom: Space.xsSm,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: Space.xs },
+  overlayText: {
     fontSize: TypographyV2.meta.size,
-    fontFamily: TypographyV2.meta.fontFamily },
+    lineHeight: TypographyV2.meta.lineHeight,
+    fontFamily: TypographyV2.meta.fontFamily,
+    color: colors.scrimTextPrimary,
+    textShadowColor: colors.overlay,
+    textShadowOffset: { width: 0, height: 1 },
+    textShadowRadius: 3 } as TextStyle,
+  // Creator truncates first — the count is short and never yields.
+  creatorText: {
+    flexShrink: 1 },
+  taggedText: {
+    marginLeft: 'auto',
+    flexShrink: 0 },
 });

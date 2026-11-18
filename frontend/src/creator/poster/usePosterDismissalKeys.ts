@@ -12,7 +12,7 @@ import { BackHandler } from 'react-native';
 import { useFocusEffect } from '@react-navigation/native';
 
 import type { CreatorLayer } from '../core/projectStore/composition';
-import type { AssetPickerMode } from '../surfaces/CreatorAssetPicker';
+import type { AssetPickerMode } from '../shared/assetPickerModes';
 import type { ActiveSheet } from './useActiveSheet';
 
 type BottomSurface = 'tools' | 'timeline' | 'effects' | null;

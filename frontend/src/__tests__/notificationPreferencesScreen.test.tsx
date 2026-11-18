@@ -15,6 +15,7 @@
 import React from 'react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { act, create, type ReactTestInstance, type ReactTestRenderer } from 'react-test-renderer';
+import AsyncStorage from '@react-native-async-storage/async-storage';
 import enJson from '../i18n/locales/en.json';
 import { PUSH_NOTIFICATION_GROUPS } from '../preferences/settingsPreferences';
 
@@ -62,6 +63,7 @@ const state = vi.hoisted(() => ({
   setQuietHours: vi.fn(),
   getPreferences: vi.fn(),
   updatePreferences: vi.fn(),
+  previewSelections: [] as string[],
   show: vi.fn(),
 }));
 
@@ -137,7 +139,10 @@ vi.mock('../components/flagship', () => ({
 }));
 
 vi.mock('../components/BottomSheetPicker', () => ({
-  BottomSheetPicker: () => null,
+  BottomSheetPicker: ({ title, selectedValue }: { title: string; selectedValue: string }) => {
+    if (title === 'Notification preview') state.previewSelections.push(selectedValue);
+    return null;
+  },
 }));
 
 // The real primitives under test.
@@ -240,6 +245,7 @@ beforeEach(() => {
     news: true,
   };
   state.quietHours = { enabled: false, startHour: 22, endHour: 8 };
+  state.previewSelections = [];
   state.getPreferences.mockResolvedValue({
     preferences: {},
     quietHours: undefined,
@@ -249,6 +255,66 @@ beforeEach(() => {
 });
 
 describe('NotificationPreferencesScreen — grouped sections', () => {
+  it.each([
+    ['true', 'hidden', 'Hidden'],
+    ['false', 'full', 'Show content'],
+  ])('uses server preview policy %s over legacy cache', async (legacyCache, serverPolicy, selectedLabel) => {
+    vi.mocked(AsyncStorage.getItem).mockResolvedValueOnce(legacyCache);
+    state.getPreferences.mockResolvedValueOnce({
+      preferences: {},
+      quietHours: undefined,
+      previewPolicy: serverPolicy as 'full' | 'hidden',
+    });
+
+    await renderScreen();
+
+    expect(state.previewSelections.at(-1)).toBe(selectedLabel);
+    expect(AsyncStorage.setItem).toHaveBeenCalledWith('@thryftverse/notif_prefs_show_preview', serverPolicy);
+  });
+
+  it('hides unconfirmed defaults on read failure and retries the server read', async () => {
+    state.getPreferences.mockRejectedValueOnce(new Error('network unavailable'));
+    const renderer = await renderScreen();
+
+    expect(renderer.root.findAll((node) => node.props.children === 'Notification preferences could not be loaded. Your settings have not been changed.').length).toBeGreaterThan(0);
+    expect(renderer.root.findAllByType(SettingsRow)).toHaveLength(0);
+    expect(state.setPushNotificationToggle).not.toHaveBeenCalled();
+    expect(state.updatePreferences).not.toHaveBeenCalled();
+
+    const retry = renderer.root.findByProps({ accessibilityLabel: 'Retry loading notification preferences' });
+    await act(async () => {
+      retry.props.onPress();
+      await Promise.resolve();
+      await Promise.resolve();
+      await Promise.resolve();
+      await Promise.resolve();
+    });
+
+    expect(state.getPreferences).toHaveBeenCalledTimes(2);
+    expect(visibleSwitches(renderer)).toHaveLength(10);
+  });
+
+  it('ignores a preference response that resolves after the screen unmounts', async () => {
+    let resolvePreferences!: (value: {
+      preferences: Record<string, boolean>;
+      quietHours?: undefined;
+      previewPolicy?: undefined;
+    }) => void;
+    state.getPreferences.mockReturnValueOnce(new Promise((resolve) => {
+      resolvePreferences = resolve;
+    }));
+    const renderer = await renderScreen();
+    await act(async () => { renderer.unmount(); });
+
+    await act(async () => {
+      resolvePreferences({ preferences: { orderUpdates: false } });
+      await Promise.resolve();
+      await Promise.resolve();
+      await Promise.resolve();
+    });
+    expect(state.setPushNotificationToggle).not.toHaveBeenCalled();
+  });
+
   it('renders the master first and each non-empty category as its own header + rows', async () => {
     const renderer = await renderScreen();
 

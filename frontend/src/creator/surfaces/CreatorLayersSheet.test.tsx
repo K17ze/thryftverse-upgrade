@@ -2,20 +2,27 @@ import React from 'react';
 import TestRenderer, { act } from 'react-test-renderer';
 import { describe, expect, it, vi } from 'vitest';
 import { GestureDetector } from 'react-native-gesture-handler';
-import type { useCreator } from '../studio/CreatorContext';
-import { createEmptyDocument, getVisibleLayersSorted, validateDocument, type CreatorLayer } from '../core/projectStore/composition';
+import type { useCreator } from '../core/session/CreatorContext';
+import { createEmptyDocument, getVisibleLayersSorted, removeLayerFromPage, validateDocument, type CreatorLayer } from '../core/projectStore/composition';
 import { baseLayer } from '../core/projectStore/composition/baseLayer';
 import { useHistoryStack } from '../core/projectStore/useHistoryStack';
-import { useLayerOps } from '../studio/context/useLayerOps';
+import { useLayerOps } from '../core/session/useLayerOps';
 import { CreatorLayersSheet } from './CreatorLayersSheet';
 import { LayerRow } from './layersSheet/LayerRow';
 import { SwipeableRow } from '../../components/SwipeableRow';
 import { StyleSheet } from 'react-native';
-import { LayerFloatingMenu } from './LayerFloatingMenu';
+import { LayerFloatingMenu } from '../controls/LayerFloatingMenu';
+import { CreatorAnalytics } from '../shared/creatorAnalytics';
 
 const context = vi.hoisted(() => ({ current: null as unknown as ReturnType<typeof useCreator> }));
 const frames = vi.hoisted(() => ({ callbacks: new Set<(frame: { timeSincePreviousFrame: number }) => void>(), scroll: vi.fn() }));
-vi.mock('../studio/CreatorContext', () => ({ useCreator: () => context.current }));
+vi.mock('../core/session/CreatorContext', () => ({
+  useCreator: () => context.current,
+  // The sheet reads context through useCreatorSelector slices; the mock
+  // applies the selector to the same hoisted context value.
+  useCreatorSelector: (selector: (value: ReturnType<typeof useCreator>) => unknown) =>
+    selector(context.current),
+}));
 vi.mock('../../theme/ThemeContext', async () => {
   const { LIGHT_COLORS } = await import('../../constants/colors');
   return { useAppTheme: () => ({ colors: LIGHT_COLORS }) };
@@ -29,7 +36,11 @@ vi.mock('../shared/creatorAnalytics', () => ({ CreatorAnalytics: {
   layerAdd: vi.fn(), layerTransform: vi.fn(), layerRemove: vi.fn(), layerDuplicate: vi.fn(), layerReorder: vi.fn(),
 } }));
 vi.mock('react-native-reanimated', () => ({
-  default: { View: 'AnimatedView', ScrollView: 'AnimatedScrollView' },
+  // `createAnimatedComponent` and `cancelAnimation` are what `components/AnimatedPressable`
+  // builds and tears down; a stand-in without them stops this file from loading at all.
+  default: { View: 'AnimatedView', ScrollView: 'AnimatedScrollView', createAnimatedComponent: (component: unknown) => component },
+  createAnimatedComponent: (component: unknown) => component,
+  cancelAnimation: (_value: unknown) => {},
   useAnimatedRef: () => React.useRef(null),
   useAnimatedScrollHandler: (fn: unknown) => fn,
   scrollTo: frames.scroll,
@@ -63,22 +74,34 @@ function mount() {
     payload: { text: id, textStyle: 'clean', textColor: '#ffffff', alignment: 'center', opacity: 1 },
   }));
   initial.pages.push({ ...initial.pages[0], id: 'other-page', layers: [] });
-  let current!: { document: typeof initial; layers: ReturnType<typeof useLayerOps>; history: ReturnType<typeof useHistoryStack>;
-    undo: () => void; redo: () => void; setPage: (index: number) => void; setVisible: (visible: boolean) => void };
+  let current!: { document: typeof initial; selectedLayerId: string | null; selectLayer: (id: string | null) => void;
+    layers: ReturnType<typeof useLayerOps>; history: ReturnType<typeof useHistoryStack>;
+    undo: () => void; redo: () => void; setPage: (index: number) => void; setVisible: (visible: boolean) => void;
+    rejectNextDocumentUpdate: () => void; removeDirectly: (id: string) => void };
   function Editor() {
     const [document, setDocumentState] = React.useState(initial);
+    const rejectNextUpdateRef = React.useRef(false);
+    const guardedSetDocumentState = React.useCallback((action: React.SetStateAction<typeof initial>) => {
+      if (rejectNextUpdateRef.current) {
+        rejectNextUpdateRef.current = false;
+        return;
+      }
+      setDocumentState(action);
+    }, []);
     const [activePageIndex, setPage] = React.useState(0);
     const [selectedLayerId, setSelectedLayerId] = React.useState<string | null>(null);
     const [visible, setVisible] = React.useState(true);
     const [, setIsDirty] = React.useState(false);
     const history = useHistoryStack(initial);
-    const layers = useLayerOps({ document, activePageIndex, setDocumentState, setSelectedLayerId,
+    const layers = useLayerOps({ document, activePageIndex, setDocumentState: guardedSetDocumentState, setSelectedLayerId,
       setIsDirty, pushHistory: history.push, notePreview: history.notePreview });
     context.current = { document, activePageIndex, selectedLayerId, selectLayer: setSelectedLayerId,
       ...layers } as ReturnType<typeof useCreator>;
-    current = { document, layers, history, setPage, setVisible,
+    current = { document, selectedLayerId, selectLayer: setSelectedLayerId, layers, history, setPage, setVisible,
       undo: () => { const restored = history.undo(); if (restored) setDocumentState(restored.document); },
-      redo: () => { const restored = history.redo(); if (restored) setDocumentState(restored.document); } };
+      redo: () => { const restored = history.redo(); if (restored) setDocumentState(restored.document); },
+      rejectNextDocumentUpdate: () => { rejectNextUpdateRef.current = true; },
+      removeDirectly: id => setDocumentState(prev => removeLayerFromPage(prev, activePageIndex, id)) };
     return <CreatorLayersSheet visible={visible} onClose={() => setVisible(false)} />;
   }
   let tree!: TestRenderer.ReactTestRenderer;
@@ -103,6 +126,55 @@ function mount() {
 }
 
 describe('layer panel editing transactions', () => {
+  it('retires a no-op removal before a later direct delete of the same layer', () => {
+    const editor = mount();
+    vi.mocked(CreatorAnalytics.layerRemove).mockClear();
+    act(() => editor.read().selectLayer('b'));
+
+    act(() => {
+      editor.read().rejectNextDocumentUpdate();
+      editor.read().layers.removeLayer('b');
+    });
+    expect(editor.order()).toEqual(['a', 'b', 'c']);
+    expect(editor.read().selectedLayerId).toBe('b');
+    expect(CreatorAnalytics.layerRemove).not.toHaveBeenCalled();
+
+    // Simulate another document path removing the same layer after the
+    // rejected operation; the old intent must not attribute this change.
+    act(() => editor.read().removeDirectly('b'));
+    expect(editor.order()).toEqual(['a', 'c']);
+    expect(editor.read().selectedLayerId).toBe('b');
+    expect(CreatorAnalytics.layerRemove).not.toHaveBeenCalled();
+    editor.unmount();
+  });
+
+  it('does not clear selection or report removal when a queued delete sees a newer locked document', () => {
+    const editor = mount();
+    vi.mocked(CreatorAnalytics.layerRemove).mockClear();
+    act(() => editor.read().selectLayer('c'));
+    const staleRemove = editor.read().layers.removeLayer;
+    act(() => {
+      editor.read().layers.toggleLayerLock('c');
+      staleRemove('c');
+    });
+
+    expect(editor.read().document.pages[0].layers.find(layer => layer.id === 'c')?.locked).toBe(true);
+    expect(editor.read().selectedLayerId).toBe('c');
+    expect(editor.order()).toEqual(['a', 'b', 'c']);
+    expect(CreatorAnalytics.layerRemove).not.toHaveBeenCalled();
+    // The committed lock update retires the rejected intent, so later edits
+    // cannot make it appear as though a deletion occurred.
+    act(() => {
+      editor.read().layers.toggleLayerLock('c');
+      editor.read().layers.updateLayer('a', { opacity: 0.5 });
+    });
+    expect(CreatorAnalytics.layerRemove).not.toHaveBeenCalled();
+    act(() => editor.read().layers.removeLayer('b'));
+    expect(CreatorAnalytics.layerRemove).toHaveBeenCalledTimes(1);
+    expect(editor.read().selectedLayerId).toBe('c');
+    editor.unmount();
+  });
+
   it('scrolls upward from an existing offset and stops immediately when the sheet closes', () => {
     const editor = mount();
     editor.layout();
@@ -218,6 +290,25 @@ describe('layer panel editing transactions', () => {
     editor.unmount();
   });
 
+  it('protects locked layers from swipe and overflow deletion', () => {
+    const editor = mount();
+    act(() => editor.read().layers.toggleLayerLock('c'));
+
+    const swipe = editor.row('c').findByType(SwipeableRow);
+    expect(swipe.props.rightAction).toBeUndefined();
+
+    act(() => editor.row('c').props.onOverflow(editor.read().document.pages[0].layers.find(layer => layer.id === 'c')));
+    const deleteAction = editor.tree.root.findAll(node => node.props.accessibilityLabel === 'Delete layer')[0];
+    expect(deleteAction.props.disabled).toBe(true);
+    expect(deleteAction.props.accessibilityState).toEqual({ disabled: true });
+
+    const before = editor.read().document;
+    act(() => editor.read().layers.removeLayer('c'));
+    expect(editor.read().document).toBe(before);
+    expect(editor.order()).toEqual(['a', 'b', 'c']);
+    editor.unmount();
+  });
+
   it('does not expose selection activation while reordering layers', () => {
     const editor = mount();
     const firstRow = editor.row('c').findByType(SwipeableRow);
@@ -225,7 +316,7 @@ describe('layer panel editing transactions', () => {
     expect(context.current.selectedLayerId).toBe('c');
     const otherRow = editor.row('a').findByType(SwipeableRow);
     expect(otherRow.props.onPress).toBeUndefined();
-    expect(otherRow.props.accessibilityHint).toBe('Use actions to move this layer.');
+    expect(otherRow.props.accessibilityHint).toBe('Use the move actions to reorder this layer');
     const accessible = otherRow.findAll(node => typeof node.type === 'string' && !!node.props.onAccessibilityAction)[0];
     expect(accessible.props.accessibilityActions.map((action: { name: string }) => action.name)).not.toContain('activate');
     act(() => accessible.props.onAccessibilityAction({ nativeEvent: { actionName: 'activate' } }));
@@ -249,7 +340,10 @@ describe('Floating layer actions', () => {
     expect(layout.top).toBeLessThan(400 - 88);
     const buttons = tree.root.findAll(node => typeof node.type === 'string' && node.props.accessibilityRole === 'button');
     expect(buttons).toHaveLength(6);
-    expect(buttons.every(button => button.props.hitSlop === undefined)).toBe(true);
+    // The menu's cells are Control.hit-sized by the layout above, so no action may borrow
+    // touch space from its neighbour. `hitSlop={0}` is how a call site states that against
+    // AnimatedPressable's default; an absent prop is the same claim made by silence.
+    expect(buttons.every(button => button.props.hitSlop === 0 || button.props.hitSlop === undefined)).toBe(true);
     expect(buttons[5].props.accessibilityState.disabled).toBe(true);
     act(() => buttons[1].props.onPress());
     expect(press).toHaveBeenCalledWith(1);

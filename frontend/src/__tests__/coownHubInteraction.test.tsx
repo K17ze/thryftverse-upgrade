@@ -1,7 +1,7 @@
 import React from 'react';
 import TestRenderer, { act } from 'react-test-renderer';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { CoOwnMarketControls } from '../components/coown/CoOwnMarketControls';
+import { CoOwnMarketControls, shouldStackMarketControls } from '../components/coown/CoOwnMarketControls';
 import CoOwnHubScreen from '../screens/SyndicateHubScreen';
 
 const mock = vi.hoisted(() => ({
@@ -85,6 +85,23 @@ beforeEach(() => {
 afterEach(() => { act(() => { trees.splice(0).forEach(tree => tree.unmount()); }); vi.useRealTimers(); vi.unstubAllGlobals(); });
 
 describe('Co-Own catalogue interactions', () => {
+  it('stacks search and sort when measured width or text scale makes the inline row tight', async () => {
+    const tree = await mount();
+    const root = tree.root.findAll(node => String(node.type) === 'View' && typeof node.props.onLayout === 'function')[0];
+    const flatten = (style: unknown): Record<string, unknown> => Array.isArray(style)
+      ? style.reduce<Record<string, unknown>>((result, part) => Object.assign(result, flatten(part)), {})
+      : (style && typeof style === 'object' ? style as Record<string, unknown> : {});
+
+    act(() => root.props.onLayout({ nativeEvent: { layout: { width: 320, height: 60, x: 0, y: 0 } } }));
+    expect(flatten(root.props.style).flexDirection).toBe('column');
+    const sort = button(tree, 'Sort markets: Newest');
+    expect(flatten(sort.props.style).minHeight).toBe(44);
+    expect(text(tree)).toContain('Newest');
+
+    expect(shouldStackMarketControls(375, 1)).toBe(false);
+    expect(shouldStackMarketControls(375, 1.25)).toBe(true);
+  });
+
   it('renders account positions outside the loaded catalogue using the reported valuation', async () => {
     mock.holdings.mockResolvedValue({ partial: false, positions: [{ assetId: 'owned-outside-page', title: 'Owned archival piece',
       unitsOwned: 3, totalUnits: 0, ownershipPct: 0, unitPriceGbp: 50, currentValueGbp: 137.25,
@@ -324,6 +341,7 @@ describe('Co-Own catalogue interactions', () => {
     expect(choose.props.accessibilityState.checked).toBe(false);
     act(() => choose.props.onPress());
     expect(controls(tree).props.sort).toBe('price');
+    expect(text(tree)).toContain('Price ↑');
     await act(async () => { await vi.advanceTimersByTimeAsync(300); });
     expect(mock.catalogue).toHaveBeenLastCalledWith({ limit: 60, segment: 'offerings', search: undefined, sort: 'price_asc' });
     act(() => button(tree, 'Sort markets: Reference price: low to high').props.onPress());

@@ -27,6 +27,7 @@ import { Motion } from '../../theme/motionTokens';
 import { Space, Radius } from '../../theme/designTokens';
 import { AppIcon } from '../../components/common/AppIcon';
 import { IconSize } from '../../theme/iconTokens';
+import { useAppTranslation } from '../../i18n/useAppTranslation';
 
 export interface TrashZoneProps {
   manipulationActiveSV: SharedValue<number>;
@@ -36,6 +37,7 @@ export interface TrashZoneProps {
 export function TrashZone({ manipulationActiveSV, isInTrashZoneSV }: TrashZoneProps) {
   const reducedMotion = useReducedMotion();
   const { colors } = useAppTheme();
+  const { t } = useAppTranslation('creator');
 
   const containerStyle = useAnimatedStyle(() => {
     const active = manipulationActiveSV.value === 1;
@@ -74,8 +76,8 @@ export function TrashZone({ manipulationActiveSV, isInTrashZoneSV }: TrashZonePr
     <Reanimated.View style={[styles.overlay, containerStyle]} pointerEvents="none">
       <Reanimated.View
         style={[styles.band, bandStyle, { backgroundColor: colors.dangerSubtle }]}
-        accessibilityLabel="Drag here to delete"
-        accessibilityHint="Drop the layer here to delete it"
+        accessibilityLabel={t('trashZone.a11y')}
+        accessibilityHint={t('trashZone.hint')}
         accessibilityLiveRegion="polite"
       >
         <Reanimated.View style={iconWrapStyle}>

@@ -13,16 +13,17 @@ import type {
   CreatorDocument,
   CreatorLayer,
   CreatorPage,
+  SpeedCurve,
 } from '../../core/projectStore/composition';
 import type { Keyframe } from '../keyframes/KeyframeTypes';
-import type { SpeedCurve } from '../speedcurves/SpeedCurveTypes';
-import { DEFAULT_SPEED_CURVE } from '../speedcurves/SpeedCurveTypes';
+import { DEFAULT_SPEED_CURVE } from '../speedcurves/SpeedCurvePresets';
 import {
   resolveTransitionDurationMs,
   resolveTransitionSpec,
-} from '../transitions/engine/transitionGraph';
+} from '../../../../modules/thryft-media-export/src/transitionGraph';
 import { makeStableId } from '../../../utils/createStableId';
 import type { useHaptic } from '../../../hooks/useHaptic';
+import { useAppTranslation } from '../../../i18n/useAppTranslation';
 
 // ── Types ────────────────────────────────────────────────────────────
 
@@ -68,6 +69,7 @@ export function usePosterLayerSheetOps({
   commitDocument,
   haptic,
 }: UsePosterLayerSheetOpsInput) {
+  const { t } = useAppTranslation('creator');
   // ── Transition handler — opens the transition preview rail for the ──
   // current page. Selecting a transition stores its preset id on the
   // page's `transitionId` field.
@@ -88,10 +90,10 @@ export function usePosterLayerSheetOps({
     };
     commitDocument(
       { ...document, pages: newPages, updatedAt: new Date().toISOString() },
-      isCut ? 'Clear transition' : 'Apply transition',
+      isCut ? t('composer.history.clearTransition') : t('composer.history.applyTransition'),
     );
     haptic.selection();
-  }, [activePageIndex, document, commitDocument, haptic]);
+  }, [activePageIndex, document, commitDocument, haptic, t]);
 
   // ── Keyframe handlers ─────────────────────────────────────────────
   // Keyframes are stored on the layer's `keyframes` array. The editor
@@ -105,9 +107,9 @@ export function usePosterLayerSheetOps({
     updateLayer(selectedLayer.id, {
       ...selectedLayer,
       keyframes: [...existing, newKf],
-    } as Partial<CreatorLayer>, 'Add keyframe');
+    } as Partial<CreatorLayer>, t('composer.history.addKeyframe'));
     haptic.light();
-  }, [selectedLayer, updateLayer, haptic]);
+  }, [selectedLayer, updateLayer, haptic, t]);
 
   const handleUpdateKeyframe = useCallback((id: string, updates: Partial<Keyframe>) => {
     if (!selectedLayer) return;
@@ -116,8 +118,8 @@ export function usePosterLayerSheetOps({
     updateLayer(selectedLayer.id, {
       ...selectedLayer,
       keyframes: newKeyframes,
-    } as Partial<CreatorLayer>, 'Update keyframe');
-  }, [selectedLayer, updateLayer]);
+    } as Partial<CreatorLayer>, t('composer.history.updateKeyframe'));
+  }, [selectedLayer, updateLayer, t]);
 
   const handleRemoveKeyframe = useCallback((id: string) => {
     if (!selectedLayer) return;
@@ -126,9 +128,9 @@ export function usePosterLayerSheetOps({
     updateLayer(selectedLayer.id, {
       ...selectedLayer,
       keyframes: newKeyframes.length > 0 ? newKeyframes : undefined,
-    } as Partial<CreatorLayer>, 'Remove keyframe');
+    } as Partial<CreatorLayer>, t('composer.history.removeKeyframe'));
     haptic.light();
-  }, [selectedLayer, updateLayer, haptic]);
+  }, [selectedLayer, updateLayer, haptic, t]);
 
   // ── Speed curve handler — opens the speed curve editor for the ─────
   // selected media layer. The curve is stored on the media layer's

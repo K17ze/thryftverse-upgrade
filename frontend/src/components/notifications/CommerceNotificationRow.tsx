@@ -61,7 +61,20 @@ type AppTFunction = ReturnType<typeof useAppTranslation>['t'];
  * Per-type icon/accent/label resolution for commerce-role events. Exported so
  * the coverage test can audit every commerce union member without rendering.
  * The default branch is reached only by event types absent from the union
- * (server drift) — every registered type owns a distinct metaphor.
+ * (server drift) — every registered type resolves a mark of its own category.
+ *
+ * What changed here, and on what evidence. Six reference APKs were measured with
+ * `aapt2 dump resources` (2026-11-08): Depop ships 2,876 drawables and six
+ * notification marks, of which the two product-specific ones are
+ * `ic_shipping_notification` and `ic_saved_search_notification`; eBay ships
+ * `uir_ic_notification_24`; Snapchat ships none. One drawing per *category*, the
+ * state carried by colour and copy. This family had a different picture per event,
+ * including a car, an aeroplane and a bicycle for three stages of one parcel's
+ * journey, a bandage for a damaged parcel, a cube for a lost one, a life-ring for an
+ * opened case, and a repeated loop for a relisted item. The journey stages now share
+ * the house dispatch mark and are told apart by the accent they already had; the
+ * parcel states use the house parcel; a case uses the house case. Ideas that are
+ * genuinely universal — a countdown, a calendar, a cancelled cross — stay borrowed.
  */
 export function resolveCommerceVisual(eventType: NotificationEventV2['eventType'], t: AppTFunction): CommerceVisual {
   const label = (key: string) => String(t(`rows.commerce.${key}`));
@@ -71,11 +84,13 @@ export function resolveCommerceVisual(eventType: NotificationEventV2['eventType'
     case 'order_paid':
       return { icon: 'card-outline', accentKey: 'successText', statusLabel: label('paid') };
     case 'order_dispatched':
-      return { icon: 'car-outline', accentKey: 'commerceTrust', statusLabel: label('dispatched') };
+      // One parcel, three stages. The stage is the sentence and the accent; the mark
+      // is the shipping noun itself, which is the only shipping mark Depop ships.
+      return { icon: 'dispatch', accentKey: 'commerceTrust', statusLabel: label('dispatched') };
     case 'order_in_transit':
-      return { icon: 'airplane-outline', accentKey: 'commerceTrust', statusLabel: label('inTransit') };
+      return { icon: 'dispatch', accentKey: 'commerceTrust', statusLabel: label('inTransit') };
     case 'order_out_for_delivery':
-      return { icon: 'bicycle-outline', accentKey: 'warningText', statusLabel: label('outForDelivery') };
+      return { icon: 'dispatch', accentKey: 'warningText', statusLabel: label('outForDelivery') };
     case 'order_delivered':
       // Double-check = completed handoff; distinct from offer_accepted's single check.
       return { icon: 'checkmark-done-circle-outline', accentKey: 'successText', statusLabel: label('delivered') };
@@ -90,11 +105,18 @@ export function resolveCommerceVisual(eventType: NotificationEventV2['eventType'
     case 'order_delivery_failed':
       return { icon: 'warning-outline', accentKey: 'dangerText', statusLabel: label('deliveryFailed') };
     case 'order_parcel_lost':
-      return { icon: 'cube-outline', accentKey: 'dangerText', statusLabel: label('parcelLost') };
+      // The parcel, in the failure accent — the house parcel noun rather than an
+      // abstract cube, which is what the app actually has.
+      return { icon: 'box', accentKey: 'dangerText', statusLabel: label('parcelLost') };
     case 'order_parcel_damaged':
-      return { icon: 'bandage-outline', accentKey: 'dangerText', statusLabel: label('parcelDamaged') };
+      // The parcel reached the buyer damaged: the journey mark in the failure accent,
+      // not a bandage. Nothing in this product is a bandage.
+      return { icon: 'dispatch', accentKey: 'dangerText', statusLabel: label('parcelDamaged') };
     case 'price_drop':
-      return { icon: 'trending-down-outline', accentKey: 'successText', statusLabel: label('priceDrop') };
+      // The house recording mark, which is direction-neutral on purpose: this row
+      // prints a signed percentage, and a downward arrow restated it as a guess —
+      // the exact mismatch HouseGlyphs.tsx:12-13 records.
+      return { icon: 'trending', accentKey: 'successText', statusLabel: label('priceDrop') };
     case 'saved_search_match':
       return { icon: 'search-outline', accentKey: 'brand', statusLabel: label('savedSearchMatch') };
     case 'offer_created':
@@ -102,9 +124,12 @@ export function resolveCommerceVisual(eventType: NotificationEventV2['eventType'
     case 'offer_countered':
       return { icon: 'trade', accentKey: 'warningText', statusLabel: label('counterOffer') };
     case 'offer_accepted':
-      return { icon: 'checkmark-circle-outline', accentKey: 'successText', statusLabel: label('offerAccepted') };
+      // The offer you made, in the settled accent. The same tag as `offer_created`,
+      // which is how the reference rows handle an offer lifecycle: one noun, states by
+      // colour. A separate checkmark made an accepted offer look like a validated field.
+      return { icon: 'offer', accentKey: 'successText', statusLabel: label('offerAccepted') };
     case 'offer_declined':
-      return { icon: 'thumbs-down-outline', accentKey: 'dangerText', statusLabel: label('offerDeclined') };
+      return { icon: 'offer', accentKey: 'dangerText', statusLabel: label('offerDeclined') };
     case 'offer_expired':
       return { icon: 'hourglass-outline', accentKey: 'warningText', statusLabel: label('offerExpired') };
     case 'offer_cancelled':
@@ -115,20 +140,24 @@ export function resolveCommerceVisual(eventType: NotificationEventV2['eventType'
       // (AGENTS icon grammar §38.2), not a manual-offer tag.
       return { icon: 'bulb-outline', accentKey: 'brand', statusLabel: label('smartSell') };
     case 'support_case_opened':
-      // A buyer opened an INR case on the order — life-ring, action owed.
-      return { icon: 'help-buoy-outline', accentKey: 'warningText', statusLabel: label('caseOpened') };
+      // A buyer opened an INR case on the order — the house case mark. A life-ring
+      // depicted drowning, which is not a thing that happens to an order.
+      return { icon: 'case', accentKey: 'warningText', statusLabel: label('caseOpened') };
     case 'dispatch_extension_proposed':
       return { icon: 'timer-outline', accentKey: 'warningText', statusLabel: label('extensionRequested') };
     case 'dispatch_extension_responded':
       return { icon: 'calendar-clear-outline', accentKey: 'brand', statusLabel: label('extensionUpdate') };
     case 'listing_auto_relisted':
-      // The unsold item cycled back onto the shelf — the restart loop,
-      // distinct from every terminal-state check/cross this family uses.
-      return { icon: 'repeat-outline', accentKey: 'brand', statusLabel: label('autoRelisted') };
+      // The unsold item cycled back onto the rack — the house inventory mark, which is
+      // the noun, rather than a loop icon standing for the word "again".
+      return { icon: 'inventory', accentKey: 'brand', statusLabel: label('autoRelisted') };
     case 'order_verification_verdict':
-      return { icon: 'shield-checkmark-outline', accentKey: 'brand', statusLabel: label('verificationResult') };
+      return { icon: 'protection', accentKey: 'brand', statusLabel: label('verificationResult') };
     case 'order_verification_decision_required':
-      return { icon: 'shield-half-outline', accentKey: 'warningText', statusLabel: label('reviewVerification') };
+      // The same mark in the waiting accent: a decision outstanding on a protected
+      // order. This is the enabled/disabled pair the reference apps draw
+      // (`ic_notifications_enabled` / `ic_notifications_disabled`), not a half-shield.
+      return { icon: 'protection', accentKey: 'warningText', statusLabel: label('reviewVerification') };
     case 'order_verification_sla_breached':
       return { icon: 'time-outline', accentKey: 'warningText', statusLabel: label('verificationDelayed') };
     default:

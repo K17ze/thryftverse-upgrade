@@ -6,7 +6,7 @@ import { AnimatedPressable } from '../AnimatedPressable';
 import { useAppTheme } from '../../theme/ThemeContext';
 import { Typography, Space, HitSlop } from '../../theme/designTokens';
 import { TypographyV2 } from '../../theme/typography.v2';
-import { DISCOVERY_GRID_PADDING } from '../discovery/unifiedDiscoveryStyles';
+import { DISCOVERY_GRID_PADDING } from '../../presentation/unifiedDiscoveryStyles';
 
 interface Props {
   kicker?: string;

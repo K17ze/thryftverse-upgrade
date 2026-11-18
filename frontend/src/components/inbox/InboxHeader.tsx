@@ -54,7 +54,7 @@ export function InboxHeader({ username }: InboxHeaderProps) {
           accessibilityHint={tr('inbox.offersHint')}
           accessibilityRole="button"
         >
-          <AppIcon name="pricetag-outline" size="md" color="textSecondary" />
+          <AppIcon name="pricetag-outline" size="md" color="textSecondary" decorative />
         </AnimatedPressable>
         <AnimatedPressable
           style={[styles.iconBtn, t.iconBtn]}
@@ -67,7 +67,7 @@ export function InboxHeader({ username }: InboxHeaderProps) {
           accessibilityHint={tr('inbox.settingsHint')}
           accessibilityRole="button"
         >
-          <AppIcon name="settings-outline" size="md" color="textSecondary" />
+          <AppIcon name="settings-outline" size="md" color="textSecondary" decorative />
         </AnimatedPressable>
         <AnimatedPressable
           style={[styles.iconBtn, t.iconBtn]}
@@ -80,7 +80,7 @@ export function InboxHeader({ username }: InboxHeaderProps) {
           accessibilityHint={tr('inbox.newMessageHint')}
           accessibilityRole="button"
         >
-          <AppIcon name="create-outline" size="lg" color="textPrimary" />
+          <AppIcon name="create-outline" size="lg" color="textPrimary" decorative />
         </AnimatedPressable>
       </View>
     </View>

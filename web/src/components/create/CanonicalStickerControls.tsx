@@ -8,13 +8,14 @@ import { fetchLooks, type LookWithCounts } from "@/lib/api/services/social";
 import { uploadMediaFile } from "@/lib/api/services/uploads";
 import { parseApiError } from "@/lib/api/http";
 import { useToast } from "@/components/ui/Toast";
+import type {
+  CreatorLayerAdder,
+  CreatorLayerGeometryPatch,
+  CreatorLayerPayloadInputFor,
+  LayerType,
+} from "@/lib/creator/document";
 
-type AddLayer = (
-  pageIndex: number,
-  type: string,
-  payload: Record<string, unknown>,
-  geometry?: Record<string, number>,
-) => void;
+type AddLayer = CreatorLayerAdder;
 
 const QUICK_TYPES = new Set([
   "poll", "quiz", "question", "emojiSlider", "countdown", "time",
@@ -27,7 +28,7 @@ function id(prefix: string) {
   return `${prefix}_${globalThis.crypto?.randomUUID?.() ?? Date.now()}`;
 }
 
-function defaultGeometry(type: string) {
+function defaultGeometry(type: LayerType): CreatorLayerGeometryPatch {
   return type === "decorative"
     ? { width: 0.16, height: 0.16 }
     : type === "text"
@@ -94,7 +95,13 @@ export function CanonicalStickerControls({
     setMentionSearch("");
     if (type === "time") setDateTime(new Date().toISOString().slice(0, 16));
   };
-  const commit = (type: string, payload: Record<string, unknown>, geometry?: Record<string, number>) => {
+  // Generic over the layer type so each payload literal is checked against
+  // that type's schema input — the same contract the save route enforces.
+  const commit = <T extends LayerType>(
+    type: T,
+    payload: CreatorLayerPayloadInputFor<T>,
+    geometry?: CreatorLayerGeometryPatch,
+  ) => {
     addLayer(pageIndex, type, payload, geometry ?? defaultGeometry(type));
     setSelectedType("");
   };
@@ -125,7 +132,7 @@ export function CanonicalStickerControls({
         break;
       case "quiz":
         if (!prompt.trim()) return;
-        commit("quiz", { question: prompt.trim(), options: optionPayload, correctOptionId: optionPayload[correctOptionIndex]?.id ?? optionPayload[0]?.id, emoji });
+        commit("quiz", { question: prompt.trim(), options: optionPayload, correctOptionId: optionPayload[correctOptionIndex]?.id ?? optionPayload[0]?.id ?? id("option"), emoji });
         break;
       case "question":
         if (!prompt.trim()) return;

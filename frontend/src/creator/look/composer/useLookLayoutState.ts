@@ -13,11 +13,12 @@ import {
   clampCellGap,
   LAYOUT_DEFINITIONS,
   LOOK_CELL_GAP_DEFAULT,
-} from '../layout/autoCompose';
-import type { AssetTransform, LayoutPreview, LayoutId } from '../layout/layoutTypes';
+} from '../../canvas/layout/autoCompose';
+import type { AssetTransform, LayoutPreview, LayoutId } from '../../canvas/layout/layoutTypes';
 import type { CreatorPage } from '../../core/projectStore/composition';
-import type { CreatorContextValue } from '../../studio/CreatorContext';
+import type { CreatorContextValue } from '../../core/session/CreatorContext';
 import type { HapticApi } from './useLookMultiSelectActions';
+import { useAppTranslation } from '../../../i18n/useAppTranslation';
 
 const PREVIEW_FIELDS = ['x', 'y', 'width', 'height', 'rotation', 'zIndex', 'scale'] as const;
 
@@ -36,6 +37,7 @@ export function useLookLayoutState({
   applyLayerLayout: CreatorContextValue['applyLayerLayout'];
   haptic: Pick<HapticApi, 'selection'>;
 }) {
+  const { t } = useAppTranslation('creator');
   // ── Layout preview rail (autoCompose) ────────────────────────────────
   // Replaces the blind "Try arrangement" cycling button. When the user
   // has 2+ media assets on the canvas, the LayoutPreviewRail shows real
@@ -138,11 +140,12 @@ export function useLookLayoutState({
       const transform = layout.transforms[index];
       return transform && transform.overflowCount === undefined ? [{ id: layer.id, updates: transformToLayerUpdate(transform) }] : [];
     });
-    applyLayerLayout(page.id, updates, `Apply ${layout.name} layout`, { includePositioned: includePositionedPhotos });
+    const layoutName = layout.nameKey ? t(layout.nameKey as never) : layout.name;
+    applyLayerLayout(page.id, updates, t('composer.history.applyLayoutNamed', { name: layoutName }), { includePositioned: includePositionedPhotos });
     setAppliedLayoutId(id);
     setPreview(null);
     haptic.selection();
-  }, [page, allLayouts, layoutMediaLayers, applyLayerLayout, transformToLayerUpdate, haptic, includePositionedPhotos]);
+  }, [page, allLayouts, layoutMediaLayers, applyLayerLayout, transformToLayerUpdate, haptic, includePositionedPhotos, t]);
 
   const [preview, setPreview] = useState<{ id: LayoutId; page: CreatorPage } | null>(null);
   useEffect(() => { if (preview && (preview.page !== page || !isLayoutPanelOpen)) setPreview(null); }, [preview, page, isLayoutPanelOpen]);
@@ -197,9 +200,9 @@ export function useLookLayoutState({
       const transform = transforms[index];
       return transform ? [{ id: layer.id, updates: transformToLayerUpdate(transform) }] : [];
     });
-    applyLayerLayout(page.id, updates, 'Adjust spacing', { includePositioned: includePositionedPhotos });
+    applyLayerLayout(page.id, updates, t('composer.history.adjustSpacing'), { includePositioned: includePositionedPhotos });
     haptic.selection();
-  }, [page, appliedLayoutId, selectedLayoutId, layoutMediaLayers, applyLayerLayout, transformToLayerUpdate, canvasWidth, canvasHeight, includePositionedPhotos, haptic]);
+  }, [page, appliedLayoutId, selectedLayoutId, layoutMediaLayers, applyLayerLayout, transformToLayerUpdate, canvasWidth, canvasHeight, includePositionedPhotos, haptic, t]);
 
   return {
     mediaLayers,

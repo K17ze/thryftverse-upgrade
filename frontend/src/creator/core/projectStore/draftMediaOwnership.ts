@@ -4,6 +4,7 @@ import { AssetRegistry } from './AssetRegistry';
 import { ProjectStore } from './ProjectStore';
 import { PROJECT_SCHEMA_VERSION, type AssetMediaType, type ProjectPackage } from './projectTypes';
 import { isLocalUri, walkMediaReferences } from './mediaReferenceWalker';
+import { namespaceT } from '../../../i18n/i18n';
 
 /** Persist the editable document and its local media in the same project. */
 export async function persistOwnedDraft(
@@ -48,7 +49,7 @@ export async function persistOwnedDraft(
 
   const replacements = new Map<string, string>();
   try {
-    if (!existing && !await store.saveProject(project, { allowCreate: true })) throw new Error('Could not create draft');
+    if (!existing && !await store.saveProject(project, { allowCreate: true })) throw new Error(namespaceT('creator')('drafts.error.create'));
     for (const [uri, type] of uris) {
       const owned = Object.values(project.assets).find((asset) =>
         asset.sourceUri === uri || registry.getAssetUri(document.id, asset.localPath) === uri,
@@ -59,10 +60,10 @@ export async function persistOwnedDraft(
         continue;
       }
       const assetId = await registry.importAsset(document.id, uri, { type, source: 'gallery' });
-      if (!assetId) throw new Error('Could not preserve draft media');
+      if (!assetId) throw new Error(namespaceT('creator')('drafts.error.preserveMedia'));
       const updated = await store.loadProject(document.id);
       const asset = updated?.assets[assetId];
-      if (!updated || !asset) throw new Error('Draft media was not registered');
+      if (!updated || !asset) throw new Error(namespaceT('creator')('drafts.error.registerMedia'));
       project = updated;
       replacements.set(uri, registry.getAssetUri(document.id, asset.localPath));
     }
@@ -71,7 +72,7 @@ export async function persistOwnedDraft(
       current.name = document.metadata.title || 'Untitled';
       current.composition = ownedDocument;
     });
-    if (!updated) throw new Error('Could not persist draft');
+    if (!updated) throw new Error(namespaceT('creator')('drafts.error.persist'));
     return ownedDocument;
   } catch (error) {
     if (!existing) {

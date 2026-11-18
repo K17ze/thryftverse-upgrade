@@ -30,8 +30,8 @@ import { FlashList, ListRenderItem, FlashListRef } from '@shopify/flash-list';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { NativeStackScreenProps } from '@react-navigation/native-stack';
 import { useAppTheme } from '../theme/ThemeContext';
-import { Radius, Space, Control, Stroke } from '../theme/designTokens';
-import { TypographyV2 } from '../theme/typography.v2';
+import { Radius, Space, Control, Stroke, HitSlop, FontFamily } from '../theme/designTokens';
+import { TypographyV2, MAX_FONT_SCALE } from '../theme/typography.v2';
 import { IconSize } from '../theme/iconTokens';
 import { AnimatedPressable } from '../components/AnimatedPressable';
 import { AppIcon } from '../components/common/AppIcon';
@@ -41,7 +41,6 @@ import { OfflineBanner } from '../components/OfflineBanner';
 import {
   FlagshipScreen,
   FlagshipHeader,
-  FlagshipState,
   SkeletonBlock } from '../components/flagship';
 import { useConnectivity } from '../hooks/useConnectivity';
 import { useReducedMotion } from '../hooks/useReducedMotion';
@@ -83,6 +82,10 @@ export default function ConversationalSearchScreen({ navigation }: Props) {
   const [conversation, setConversation] = useState<SearchConversation | null>(null);
   const [isProcessing, setIsProcessing] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  // The exact query whose send failed — the retry identity. Re-issuing this
+  // text (not a guess from the transcript) is what makes Retry a real action
+  // even when the opening query failed and no conversation exists yet.
+  const [failedQuery, setFailedQuery] = useState<string | null>(null);
   const listRef = useRef<FlashListRef<ConversationRow>>(null);
   const inputRef = useRef<TextInput>(null);
 
@@ -150,6 +153,7 @@ export default function ConversationalSearchScreen({ navigation }: Props) {
 
       setInput('');
       setError(null);
+      setFailedQuery(null);
       setIsProcessing(true);
 
       try {
@@ -157,14 +161,27 @@ export default function ConversationalSearchScreen({ navigation }: Props) {
           const conv = await startConversation(trimmed);
           setConversation(conv);
         } else {
-          await continueConversation(conversation.id, trimmed);
-          // Re-read the conversation from the in-memory store by re-creating
-          // a shallow copy so React detects the change. The service mutates
-          // the stored conversation's messages array in place.
-          setConversation({ ...conversation, messages: [...conversation.messages] });
+          try {
+            await continueConversation(conversation.id, trimmed);
+            // Re-read the conversation from the in-memory store by re-creating
+            // a shallow copy so React detects the change. The service mutates
+            // the stored conversation's messages array in place.
+            setConversation({ ...conversation, messages: [...conversation.messages] });
+          } catch {
+            // The service's only rejection is a lost in-memory session
+            // (module reload). Retrying the same dead id can never land, so
+            // recovery restarts the session with the exact failed query —
+            // a real answer, not an error loop.
+            const conv = await startConversation(trimmed);
+            setConversation(conv);
+          }
         }
       } catch (e) {
         setError(e instanceof Error ? e.message : t('error.generic'));
+        setFailedQuery(trimmed);
+        // Return the draft to the composer so the query is never lost —
+        // the person can edit it or send it again without retyping.
+        setInput(trimmed);
       } finally {
         setIsProcessing(false);
       }
@@ -172,18 +189,10 @@ export default function ConversationalSearchScreen({ navigation }: Props) {
     [conversation, isProcessing, isOffline, t],
   );
 
-  // ── Retry the last user query after an error ──
+  // ── Retry the exact failed query ──
   const handleRetry = useCallback(() => {
-    setError(null);
-    if (conversation && conversation.messages.length > 0) {
-      const lastUser = [...conversation.messages]
-        .reverse()
-        .find((m) => m.role === 'user');
-      if (lastUser) {
-        void sendQuery(lastUser.content);
-      }
-    }
-  }, [conversation, sendQuery]);
+    if (failedQuery) void sendQuery(failedQuery);
+  }, [failedQuery, sendQuery]);
 
   // ── Navigate to Browse with extracted filters applied ──
   const handleViewResults = useCallback(
@@ -191,13 +200,23 @@ export default function ConversationalSearchScreen({ navigation }: Props) {
       const updates: Partial<BrowseFilterState> = {};
       if (filters.brands?.length) updates.brands = filters.brands;
       if (filters.sizes?.length) updates.sizes = filters.sizes;
-      if (filters.conditions?.length) updates.condition = filters.conditions[0] as any;
+      // The parser maps condition keywords onto the ListingCondition union
+      // (CONDITION_MAP in the service), so the first value is a valid browse
+      // condition — a targeted cast, not an `any` escape.
+      const condition = filters.conditions?.[0];
+      if (condition) updates.condition = condition as BrowseFilterState['condition'];
+      // The price chip promises a bound — Browse must open with that bound
+      // applied, or the displayed filter is a scope the destination ignores.
+      if (filters.priceRange?.min !== undefined) updates.priceMin = filters.priceRange.min;
+      if (filters.priceRange?.max !== undefined) updates.priceMax = filters.priceRange.max;
       // Use the first category as the search query so Browse's text filter
-      // catches category-relevant listings.
+      // catches category-relevant listings. `||` not `??`: an empty array
+      // joins to '' (not nullish), which must still fall through to brands
+      // and styles rather than committing an empty query.
       const queryText =
-        filters.categories?.join(' ') ??
-        filters.brands?.join(' ') ??
-        filters.styles?.join(' ') ??
+        filters.categories?.join(' ') ||
+        filters.brands?.join(' ') ||
+        filters.styles?.join(' ') ||
         '';
       if (queryText) updates.query = queryText;
       // Target the destination's context bucket directly — the pushed
@@ -283,7 +302,10 @@ export default function ConversationalSearchScreen({ navigation }: Props) {
           ? t('trust.matchedKeywords', { keywords: chips.map((c) => c.label).join(', ') })
           : t('trust.noMatch');
       return (
-        <View style={[localStyles.bubbleAssistant, { backgroundColor: colors.surface }]}>
+        <View
+          style={[localStyles.bubbleAssistant, { backgroundColor: colors.surface }]}
+          accessibilityLiveRegion="polite"
+        >
           <Text
             style={[localStyles.bubbleText, { color: colors.textPrimary }]}
             accessibilityRole="text"
@@ -424,7 +446,12 @@ export default function ConversationalSearchScreen({ navigation }: Props) {
     ({ item }) => {
       if (item.kind === 'typing') {
         return (
-          <View style={localStyles.typingRow}>
+          <View
+            style={localStyles.typingRow}
+            accessibilityRole="progressbar"
+            accessibilityLabel={t('messaging:conversation.typingIndicator')}
+            accessibilityState={{ busy: true }}
+          >
             <View style={[localStyles.bubbleAssistant, { backgroundColor: colors.surface }]}>
               <TypingIndicator dotColor={colors.textMuted} />
             </View>
@@ -445,7 +472,7 @@ export default function ConversationalSearchScreen({ navigation }: Props) {
         </View>
       );
     },
-    [colors.surface, colors.textMuted, renderUserMessage, renderAssistantMessage],
+    [colors.surface, colors.textMuted, renderUserMessage, renderAssistantMessage, t],
   );
 
   // ── Empty / first-viewport state ──
@@ -517,12 +544,47 @@ export default function ConversationalSearchScreen({ navigation }: Props) {
   );
 
   const showEmptyState = !conversation && !isProcessing;
-  const showError = !!error && !isProcessing;
   const canSend = input.trim().length > 0 && !isProcessing && !isOffline;
 
   // ── Composer (sticky footer) ──
+  // A failed send surfaces as a quiet strip above the field — the same
+  // grammar as the discovery failed-page retry row (meta copy, brand text
+  // action) — while the transcript or the starting suggestions stay on
+  // screen. Replacing the whole conversation with an error page threw away
+  // the context the person was refining, and the old Retry did nothing when
+  // the opening query failed before a conversation existed.
   const composer = (
     <View style={{ paddingBottom: insets.bottom }}>
+      {error ? (
+        <View style={localStyles.errorStrip} accessibilityLiveRegion="polite">
+          <Text
+            style={[localStyles.errorStripText, { color: colors.textSecondary }]}
+            numberOfLines={2}
+            maxFontSizeMultiplier={MAX_FONT_SCALE.utility}
+          >
+            {error}
+          </Text>
+          {/* Retry only when there is a failed query to re-issue. The
+              offline error has no send to retry — its recovery is
+              reconnecting, which the offline banner already states. */}
+          {failedQuery ? (
+            <AnimatedPressable
+              onPress={handleRetry}
+              accessibilityRole="button"
+              accessibilityLabel={t('error.retry')}
+              hitSlop={HitSlop.around(IconSize.compact)}
+              activeOpacity={0.6}
+            >
+              <Text
+                style={[localStyles.errorStripRetry, { color: colors.brand }]}
+                maxFontSizeMultiplier={MAX_FONT_SCALE.utility}
+              >
+                {t('error.retry')}
+              </Text>
+            </AnimatedPressable>
+          ) : null}
+        </View>
+      ) : null}
       <View style={localStyles.inputBar}>
         <View
           style={[
@@ -559,6 +621,7 @@ export default function ConversationalSearchScreen({ navigation }: Props) {
           accessibilityLabel={t('search.sendQuery')}
           accessibilityHint={t('search.sendQueryHint')}
           accessibilityRole="button"
+          accessibilityState={{ disabled: !canSend, busy: isProcessing }}
         >
           {isProcessing ? (
             <ActivityIndicator size="small" color={colors.textInverse} />
@@ -612,15 +675,8 @@ export default function ConversationalSearchScreen({ navigation }: Props) {
         </View>
       )}
 
-      {/* ── Conversation / empty / error ── */}
-      {showError ? (
-        <FlagshipState
-          variant="error"
-          title={error ?? t('error.generic')}
-          actionLabel={t('error.retry')}
-          onAction={handleRetry}
-        />
-      ) : showEmptyState ? (
+      {/* ── Conversation / empty ── */}
+      {showEmptyState ? (
         renderEmptyState()
       ) : (
         <FlashList
@@ -814,6 +870,27 @@ const localStyles = StyleSheet.create({
     fontSize: TypographyV2.meta.size,
     lineHeight: TypographyV2.meta.lineHeight,
     fontFamily: TypographyV2.meta.fontFamily,
+    letterSpacing: TypographyV2.meta.letterSpacing },
+
+  // Failed-send strip — meta copy + brand text action above the field, the
+  // discovery failed-page retry grammar. The footer wrapper's own hairline
+  // owns separation from the content and its gutter owns the horizontal
+  // inset, so the strip adds no second border and no padding of its own.
+  errorStrip: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: Space.sm,
+    paddingBottom: Space.sm },
+  errorStripText: {
+    flex: 1,
+    fontSize: TypographyV2.meta.size,
+    lineHeight: TypographyV2.meta.lineHeight,
+    fontFamily: TypographyV2.meta.fontFamily,
+    letterSpacing: TypographyV2.meta.letterSpacing },
+  errorStripRetry: {
+    fontSize: TypographyV2.meta.size,
+    lineHeight: TypographyV2.meta.lineHeight,
+    fontFamily: FontFamily.semibold,
     letterSpacing: TypographyV2.meta.letterSpacing },
 
   // Input bar (inside the FlagshipScreen sticky footer — hairline border

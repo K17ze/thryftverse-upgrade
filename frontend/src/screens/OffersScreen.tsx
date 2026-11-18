@@ -70,10 +70,11 @@ import { useServerClock } from '../hooks/useServerClock';
 import { useQueryClient } from '@tanstack/react-query';
 import { queryKeys } from '../platform/server/queryKeys';
 import type { RootStackParamList } from '../navigation/types';
+import { resolveOffersSegmentForRouteChange, type OffersRouteIntent, type OffersSegment } from './offersSegmentRoute';
 
 type NavT = NativeStackNavigationProp<RootStackParamList>;
 type RouteT = RouteProp<RootStackParamList, 'Offers'>;
-type Segment = 'received' | 'sent';
+type Segment = OffersSegment;
 
 /** Caps on the batched detail lookups — bounds worst-case fan-out. */
 const MAX_LISTING_LOOKUPS = 12;
@@ -92,6 +93,7 @@ export default function OffersScreen() {
   const navigation = useNavigation<NavT>();
   const route = useRoute<RouteT>();
   const scopeListingId = route.params?.listingId;
+  const requestedSegment = route.params?.segment;
   const { isOffline } = useConnectivity();
   const { showSuccess, showError, showInfo } = useNotifications();
   const haptic = useHaptic();
@@ -107,7 +109,7 @@ export default function OffersScreen() {
   const [loadError, setLoadError] = useState('');
   const [refreshing, setRefreshing] = useState(false);
   const [actingOfferId, setActingOfferId] = useState<string | null>(null);
-  const [segment, setSegment] = useState<Segment>('received');
+  const [segment, setSegment] = useState<Segment>(requestedSegment ?? 'received');
   const [nowMs, setNowMs] = useState(() => Date.now());
   const [serverNow, setServerNow] = useState<string | null>(null);
   const [confirm, setConfirm] = useState<{
@@ -122,7 +124,25 @@ export default function OffersScreen() {
   const [listingMetaOverride, setListingMetaOverride] = useState<Map<string, ListingMeta>>(new Map());
   const [profileNames, setProfileNames] = useState<Map<string, string>>(new Map());
 
-  const didAutoSelectSegment = useRef(false);
+  const didAutoSelectSegment = useRef(Boolean(requestedSegment));
+  const routeIntentRef = useRef<OffersRouteIntent>({
+    listingId: scopeListingId,
+    segment: requestedSegment,
+  });
+
+  useEffect(() => {
+    const nextIntent = { listingId: scopeListingId, segment: requestedSegment };
+    const transition = resolveOffersSegmentForRouteChange(
+      segment,
+      routeIntentRef.current,
+      nextIntent,
+    );
+    if (!transition.changed) return;
+
+    routeIntentRef.current = nextIntent;
+    didAutoSelectSegment.current = Boolean(requestedSegment);
+    setSegment(transition.selection);
+  }, [requestedSegment, scopeListingId, segment]);
 
   const loadOffers = useCallback(async () => {
     setLoadError('');
@@ -280,12 +300,12 @@ export default function OffersScreen() {
   // has content (received wins ties). Only auto-selects once — afterwards
   // the user's tab choice is respected.
   useEffect(() => {
-    if (didAutoSelectSegment.current || offers === null || scopeListingId) return;
+    if (requestedSegment || didAutoSelectSegment.current || offers === null || scopeListingId) return;
     didAutoSelectSegment.current = true;
     if (receivedOffers.length === 0 && sentOffers.length > 0) {
       setSegment('sent');
     }
-  }, [offers, scopeListingId, receivedOffers.length, sentOffers.length]);
+  }, [offers, requestedSegment, scopeListingId, receivedOffers.length, sentOffers.length]);
 
   // ── Listing meta resolution ──────────────────────────────────────────
   const listingMeta = useMemo(() => {

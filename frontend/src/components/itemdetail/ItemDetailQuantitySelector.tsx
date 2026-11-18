@@ -9,6 +9,7 @@ import {
   TypographyV2,
   numericNumericMetaStyle,
 } from '../../theme/typography.v2';
+import { useAppTranslation } from '../../i18n/useAppTranslation';
 
 export interface ItemDetailQuantitySelectorProps {
   /** Currently selected quantity. Displayed clamped to 1..max. */
@@ -41,6 +42,7 @@ export function ItemDetailQuantitySelector({
   disabled = false,
 }: ItemDetailQuantitySelectorProps) {
   const { colors } = useAppTheme();
+  const { t } = useAppTranslation('listing');
 
   // The component owns its bounds so a caller passing a stale selection (for
   // example, availability dropped after it was chosen) still sees and can
@@ -59,7 +61,7 @@ export function ItemDetailQuantitySelector({
         style={[styles.label, { color: colors.textPrimary }]}
         maxFontSizeMultiplier={MAX_FONT_SCALE.content}
       >
-        Quantity
+        {t('detail.quantity.label')}
       </Text>
 
       <View style={[styles.control, { borderColor: colors.borderInteractive }]}>
@@ -70,7 +72,7 @@ export function ItemDetailQuantitySelector({
           }}
           disabled={decrementDisabled}
           accessibilityRole="button"
-          accessibilityLabel="Decrease quantity"
+          accessibilityLabel={t('detail.quantity.decreaseA11y')}
           accessibilityState={{ disabled: decrementDisabled }}
           style={({ pressed }) => [
             styles.stepButton,
@@ -90,7 +92,7 @@ export function ItemDetailQuantitySelector({
           <Text
             style={[styles.value, { color: colors.textPrimary }]}
             accessibilityLiveRegion="polite"
-            accessibilityLabel={`Quantity ${value}`}
+            accessibilityLabel={t('detail.quantity.valueA11y', { value })}
             maxFontSizeMultiplier={MAX_FONT_SCALE.content}
             numberOfLines={1}
           >
@@ -105,7 +107,7 @@ export function ItemDetailQuantitySelector({
           }}
           disabled={incrementDisabled}
           accessibilityRole="button"
-          accessibilityLabel="Increase quantity"
+          accessibilityLabel={t('detail.quantity.increaseA11y')}
           accessibilityState={{ disabled: incrementDisabled }}
           style={({ pressed }) => [
             styles.stepButton,

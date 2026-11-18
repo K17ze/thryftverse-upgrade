@@ -28,6 +28,7 @@ import {
 import { hasGoogleOAuthConfig } from '../components/login/loginViewModels';
 import { logoutFromSession } from '../services/authApi';
 import { clearUserScopedQueryCache } from '../platform/server';
+import { useAppTranslation } from '../i18n/useAppTranslation';
 import { AppButton } from '../components/ui/AppButton';
 import { AppInput } from '../components/ui/AppInput';
 import { FlagshipScreen, FlagshipHeader } from '../components/flagship';
@@ -41,30 +42,24 @@ type Props = NativeStackScreenProps<RootStackParamList, 'DeleteAccount'>;
 
 const DELETE_CONFIRM_PHRASE = 'DELETE';
 
-const REASON_OPTIONS: { value: string; label: string }[] = [
-  { value: 'too_many_emails', label: 'Too many emails' },
-  { value: 'privacy_concerns', label: 'Privacy concerns' },
-  { value: 'found_another_app', label: 'Found another app' },
-  { value: 'too_hard_to_use', label: 'Too hard to use' },
-  { value: 'other', label: 'Other' },
+const REASON_OPTIONS: { value: string; label: string; tKey: string }[] = [
+  { value: 'too_many_emails', label: 'Too many emails', tKey: 'accountDeletion.reasons.tooManyEmails' },
+  { value: 'privacy_concerns', label: 'Privacy concerns', tKey: 'accountDeletion.reasons.privacyConcerns' },
+  { value: 'found_another_app', label: 'Found another app', tKey: 'accountDeletion.reasons.foundAnotherApp' },
+  { value: 'too_hard_to_use', label: 'Too hard to use', tKey: 'accountDeletion.reasons.tooHardToUse' },
+  { value: 'other', label: 'Other', tKey: 'accountDeletion.reasons.other' },
 ];
 
-const deleteSchema = z.object({
-  confirmText: z
-    .string()
-    .min(1, 'Type DELETE to continue')
-    .refine(
-      (v) => v.trim().toUpperCase() === DELETE_CONFIRM_PHRASE,
-      `Type "${DELETE_CONFIRM_PHRASE}" exactly to confirm`,
-    ),
-  // Optional at the schema level — whether a password is actually required
-  // depends on the account's credential type. The component-level superRefine
-  // enforces it unless the account is OAuth-only (hasPassword === false).
-  password: z.string().optional(),
-  totpCode: z.string().optional(),
-  reason: z.string().optional() });
+// The zod schema is built inside the component (see resolvedDeleteSchema) so
+// validation messages can resolve through i18n — module-level schemas cannot
+// call t().
 
-type DeleteFormValues = z.infer<typeof deleteSchema>;
+type DeleteFormValues = {
+  confirmText: string;
+  password?: string;
+  totpCode?: string;
+  reason?: string;
+};
 
 export default function DeleteAccountScreen({ navigation }: Props) {
   const insets = useSafeAreaInsets();
@@ -76,6 +71,7 @@ export default function DeleteAccountScreen({ navigation }: Props) {
   const haptic = useHaptic();
   const { colors } = useAppTheme();
   const styles = useMemo(() => createStyles(colors), [colors]);
+  const { t } = useAppTranslation('settings');
 
   // ── Biometric gate (OWASP M5) ──
   // Account deletion is irreversible. Require biometric re-authentication
@@ -113,16 +109,32 @@ export default function DeleteAccountScreen({ navigation }: Props) {
   // schema on `hasPassword` is safe.
   const resolvedDeleteSchema = useMemo(
     () =>
-      deleteSchema.superRefine((values, ctx) => {
-        if (hasPassword !== false && !(values.password ?? '').trim()) {
-          ctx.addIssue({
-            code: z.ZodIssueCode.custom,
-            path: ['password'],
-            message: 'Enter your password to verify identity',
-          });
-        }
-      }),
-    [hasPassword],
+      z
+        .object({
+          confirmText: z
+            .string()
+            .min(1, t('accountDeletion.validation.typeToContinue'))
+            .refine(
+              (v) => v.trim().toUpperCase() === DELETE_CONFIRM_PHRASE,
+              t('accountDeletion.validation.typeExactly', { phrase: DELETE_CONFIRM_PHRASE }),
+            ),
+          // Optional at the schema level — whether a password is actually
+          // required depends on the account's credential type. The
+          // component-level superRefine enforces it unless the account is
+          // OAuth-only (hasPassword === false).
+          password: z.string().optional(),
+          totpCode: z.string().optional(),
+          reason: z.string().optional() })
+        .superRefine((values, ctx) => {
+          if (hasPassword !== false && !(values.password ?? '').trim()) {
+            ctx.addIssue({
+              code: z.ZodIssueCode.custom,
+              path: ['password'],
+              message: t('accountDeletion.fields.passwordRequired'),
+            });
+          }
+        }),
+    [hasPassword, t],
   );
 
   const {
@@ -183,7 +195,7 @@ export default function DeleteAccountScreen({ navigation }: Props) {
     if (!googleResponse) return;
     if (googleResponse.type !== 'success') {
       if (googleResponse.type === 'error') {
-        setOauthError('Google verification failed. Please try again.');
+        setOauthError(t('accountDeletion.oauth.googleFailedRetry'));
       }
       setOauthLoading(null);
       return;
@@ -195,7 +207,7 @@ export default function DeleteAccountScreen({ navigation }: Props) {
         : null);
     if (!idToken) {
       setOauthLoading(null);
-      setOauthError('Google verification failed: no identity token returned.');
+      setOauthError(t('accountDeletion.oauth.googleNoToken'));
       return;
     }
     setOauthProof({ provider: 'google', identityToken: idToken });
@@ -206,7 +218,7 @@ export default function DeleteAccountScreen({ navigation }: Props) {
   const handleGoogleVerify = useCallback(async () => {
     if (oauthLoading || isDeleting) return;
     if (!hasGoogleOAuthConfig() || !googleRequest) {
-      setOauthError('Google verification is unavailable in this build.');
+      setOauthError(t('accountDeletion.oauth.googleUnavailable'));
       return;
     }
     setOauthLoading('google');
@@ -218,15 +230,15 @@ export default function DeleteAccountScreen({ navigation }: Props) {
       if (response.type !== 'success') setOauthLoading(null);
     } catch (error) {
       setOauthLoading(null);
-      setOauthError(`Google verification failed: ${(error as Error).message}`);
+      setOauthError(t('accountDeletion.oauth.providerFailed', { provider: 'Google', message: (error as Error).message }));
     }
-  }, [oauthLoading, isDeleting, googleRequest, promptGoogleAuth]);
+  }, [oauthLoading, isDeleting, googleRequest, promptGoogleAuth, t]);
 
   const handleAppleVerify = useCallback(async () => {
     if (oauthLoading || isDeleting) return;
     const available = await AppleAuthentication.isAvailableAsync();
     if (!available) {
-      setOauthError('Apple verification is only available on supported iOS devices.');
+      setOauthError(t('accountDeletion.oauth.appleIosOnly'));
       return;
     }
     setOauthLoading('apple');
@@ -237,17 +249,17 @@ export default function DeleteAccountScreen({ navigation }: Props) {
           AppleAuthentication.AppleAuthenticationScope.FULL_NAME,
           AppleAuthentication.AppleAuthenticationScope.EMAIL,
         ] });
-      if (!credential.identityToken) throw new Error('Missing Apple identity token');
+      if (!credential.identityToken) throw new Error(t('accountDeletion.oauth.missingToken'));
       setOauthProof({ provider: 'apple', identityToken: credential.identityToken });
     } catch (error) {
       const code = (error as { code?: string }).code;
       if (code !== 'ERR_REQUEST_CANCELED') {
-        setOauthError(`Apple verification failed: ${(error as Error).message}`);
+        setOauthError(t('accountDeletion.oauth.providerFailed', { provider: 'Apple', message: (error as Error).message }));
       }
     } finally {
       setOauthLoading(null);
     }
-  }, [oauthLoading, isDeleting]);
+  }, [oauthLoading, isDeleting, t]);
 
   // Providers offered for re-auth: the google/apple identities linked to the
   // account. When the accounts list is unavailable both are offered; when it
@@ -266,7 +278,7 @@ export default function DeleteAccountScreen({ navigation }: Props) {
   const onSubmit = useCallback(
     async (values: DeleteFormValues) => {
       if (!currentUser?.id) {
-        show('Sign in before deleting your account.', 'error');
+        show(t('accountDeletion.errors.signInFirst'), 'error');
         return;
       }
       setIsDeleting(true);
@@ -274,6 +286,7 @@ export default function DeleteAccountScreen({ navigation }: Props) {
       try {
         const reasonLabel =
           REASON_OPTIONS.find((r) => r.value === selectedReason)?.label ??
+          // API payload — stays English regardless of UI locale.
           'User initiated account deletion from mobile settings';
         const result = await requestAccountDeletion(
           values.password,
@@ -290,10 +303,10 @@ export default function DeleteAccountScreen({ navigation }: Props) {
         haptic.patterns.delete();
         // The backend erases synchronously inside one transaction — report
         // the completed outcome, not a "submitted" queue position.
-        show(`Account deleted. Request ID: ${result.requestId}`, 'success');
+        show(t('accountDeletion.success.deleted', { requestId: result.requestId }), 'success');
         navigation.reset({ index: 0, routes: [{ name: 'AuthLanding' }] });
       } catch (error) {
-        const parsed = parseApiError(error, 'Unable to delete account right now.');
+        const parsed = parseApiError(error, t('accountDeletion.errors.deleteFailed'));
         // 409 carries a `blockers` list — translate it into specific copy so
         // the user knows exactly what must resolve before deletion.
         const blockers =
@@ -303,14 +316,14 @@ export default function DeleteAccountScreen({ navigation }: Props) {
             : null;
         if (blockers && blockers.length > 0) {
           const labels: Record<string, string> = {
-            open_orders: 'open orders in progress',
-            open_return_cases: 'open return cases',
-            pending_payouts: 'payouts still processing',
-            inflight_withdrawals: 'withdrawals in flight',
+            open_orders: t('accountDeletion.blockers.openOrders'),
+            open_return_cases: t('accountDeletion.blockers.openReturnCases'),
+            pending_payouts: t('accountDeletion.blockers.pendingPayouts'),
+            inflight_withdrawals: t('accountDeletion.blockers.inflightWithdrawals'),
           };
           const listed = blockers.map((b) => labels[b] ?? b.replace(/_/g, ' '));
           setDeleteError(
-            `Your account can't be deleted yet — you have ${listed.join(', ')}. Resolve these first, then try again.`
+            t('accountDeletion.errors.blocked', { blockers: listed.join(', ') })
           );
         } else {
           setDeleteError(parsed.message);
@@ -320,25 +333,25 @@ export default function DeleteAccountScreen({ navigation }: Props) {
         setIsDeleting(false);
       }
     },
-    [currentUser?.id, logout, show, haptic, navigation, selectedReason, oauthProof],
+    [currentUser?.id, logout, show, haptic, navigation, selectedReason, oauthProof, t],
   );
 
   const consequences = useMemo(
     () => [
-      { icon: 'person-remove-outline' as const, text: 'Your profile, saved addresses, active sessions, and saved payment credentials will be deleted immediately.' },
-      { icon: 'bag-handle-outline' as const, text: 'Your active listings will be removed and their titles replaced with [erased].' },
-      { icon: 'wallet-outline' as const, text: 'Completed order, payout, and transaction records required for tax, fraud, and legal obligations will be anonymized and retained.' },
-      { icon: 'alert-circle-outline' as const, text: 'Open orders, disputes, or pending payouts must be resolved before deletion can complete.' },
+      { icon: 'person-remove-outline' as const, text: t('accountDeletion.consequences.profile') },
+      { icon: 'bag-handle-outline' as const, text: t('accountDeletion.consequences.listings') },
+      { icon: 'wallet-outline' as const, text: t('accountDeletion.consequences.records') },
+      { icon: 'alert-circle-outline' as const, text: t('accountDeletion.consequences.obligations') },
     ],
-    [],
+    [t],
   );
 
   // Auto-prompt biometric once availability is confirmed.
   React.useEffect(() => {
     if (biometricGate.status === 'locked' && !biometricGate.isAuthenticating) {
-      void biometricGate.authenticate('Authenticate to delete your account');
+      void biometricGate.authenticate(t('accountDeletion.biometric.reason'));
     }
-  }, [biometricGate.status, biometricGate.isAuthenticating, biometricGate.authenticate]);
+  }, [biometricGate.status, biometricGate.isAuthenticating, biometricGate.authenticate, t]);
 
   // ── Biometric gate: block the deletion form until authenticated ──
   if (biometricGate.status === 'pending' || biometricGate.status === 'locked') {
@@ -346,7 +359,7 @@ export default function DeleteAccountScreen({ navigation }: Props) {
       <FlagshipScreen
         header={
           <FlagshipHeader
-            title="Delete account"
+            title={t('accountDeletion.title')}
             onBack={() => navigation.goBack()}
           />
         }
@@ -355,7 +368,7 @@ export default function DeleteAccountScreen({ navigation }: Props) {
       >
         <BiometricGatePrompt
           gate={biometricGate}
-          reason="Authenticate to delete your account"
+          reason={t('accountDeletion.biometric.reason')}
           onBack={() => navigation.goBack()}
         />
       </FlagshipScreen>
@@ -366,7 +379,7 @@ export default function DeleteAccountScreen({ navigation }: Props) {
     <FlagshipScreen
       header={
         <FlagshipHeader
-          title="Delete account"
+          title={t('accountDeletion.title')}
           onBack={() => navigation.goBack()}
         />
       }
@@ -391,23 +404,21 @@ export default function DeleteAccountScreen({ navigation }: Props) {
                 <AppIcon name="warning" size={IconSize.md} color={colors.surface} opticalCenter accessible={false} />
               </View>
               <View style={styles.warningHeaderText}>
-                <Text style={[styles.warningTitle, { color: colors.dangerText }]}>Permanent action</Text>
+                <Text style={[styles.warningTitle, { color: colors.dangerText }]}>{t('accountDeletion.warning.title')}</Text>
                 <Text style={[styles.warningSubtitle, { color: colors.textSecondary }]}>
-                  This cannot be undone
+                  {t('accountDeletion.warning.subtitle')}
                 </Text>
               </View>
             </View>
             <Text style={[styles.warningBody, { color: colors.textSecondary }]}>
-              Permanently deleting your Thryftverse account erases your identity, personal data,
-              addresses, payment methods and wallet history. Active orders and pending payouts may
-              be affected.
+              {t('accountDeletion.warning.body')}
             </Text>
           </View>
         </View>
 
         {/* ── What happens ── */}
         <View>
-          <Text style={[styles.sectionLabel, { color: colors.textPrimary }]}>What happens when you delete</Text>
+          <Text style={[styles.sectionLabel, { color: colors.textPrimary }]}>{t('accountDeletion.sections.whatHappens')}</Text>
           <View style={[styles.consequenceCard, { backgroundColor: colors.surface, borderColor: colors.border }]}>
             {consequences.map((item, i) => (
               <View
@@ -433,7 +444,7 @@ export default function DeleteAccountScreen({ navigation }: Props) {
         {/* ── Confirmation form ── */}
         <View>
           <Text style={[styles.sectionLabel, { color: colors.textPrimary }]}>
-            Confirm your identity
+            {t('accountDeletion.sections.confirmIdentity')}
           </Text>
 
           {/* Type DELETE */}
@@ -442,7 +453,7 @@ export default function DeleteAccountScreen({ navigation }: Props) {
             name="confirmText"
             render={({ field: { onChange, onBlur, value } }) => (
               <AppInput
-                label={`Type ${DELETE_CONFIRM_PHRASE} to permanently delete your account`}
+                label={t('accountDeletion.fields.confirmLabel', { phrase: DELETE_CONFIRM_PHRASE })}
                 value={value}
                 onChangeText={onChange}
                 onBlur={onBlur}
@@ -450,8 +461,8 @@ export default function DeleteAccountScreen({ navigation }: Props) {
                 autoCorrect={false}
                 placeholder={DELETE_CONFIRM_PHRASE}
                 errorText={errors.confirmText?.message}
-                accessibilityLabel="Type DELETE to confirm account deletion"
-                accessibilityHint={`Type the word ${DELETE_CONFIRM_PHRASE} to confirm`}
+                accessibilityLabel={t('accountDeletion.fields.confirmA11y')}
+                accessibilityHint={t('accountDeletion.fields.confirmHint', { phrase: DELETE_CONFIRM_PHRASE })}
                 containerStyle={styles.fieldWrap}
               />
             )}
@@ -467,17 +478,17 @@ export default function DeleteAccountScreen({ navigation }: Props) {
               name="password"
               render={({ field: { onChange, onBlur, value } }) => (
                 <AppInput
-                  label="Enter your password to verify identity"
+                  label={t('accountDeletion.fields.passwordLabel')}
                   value={value}
                   onChangeText={onChange}
                   onBlur={onBlur}
                   secureTextEntry
                   autoCapitalize="none"
                   autoCorrect={false}
-                  placeholder="Password"
+                  placeholder={t('accountDeletion.fields.passwordPlaceholder')}
                   errorText={errors.password?.message}
-                  accessibilityLabel="Password to verify identity before deletion"
-                  accessibilityHint="Enter your account password to confirm you are the account owner"
+                  accessibilityLabel={t('accountDeletion.fields.passwordA11y')}
+                  accessibilityHint={t('accountDeletion.fields.passwordHint')}
                   containerStyle={styles.fieldWrap}
                 />
               )}
@@ -485,7 +496,7 @@ export default function DeleteAccountScreen({ navigation }: Props) {
           ) : (
             <View style={styles.fieldWrap}>
               <Text style={[styles.fieldLabel, { color: colors.textSecondary }]}>
-                Verify your identity with a linked account
+                {t('accountDeletion.oauth.linkedAccountLabel')}
               </Text>
               {oauthProviders.length === 0 ? (
                 /* No linked google/apple identity and no password — there is
@@ -498,7 +509,7 @@ export default function DeleteAccountScreen({ navigation }: Props) {
                 >
                   <AppIcon name="information-circle-outline" size={IconSize.sm} color="textMuted" opticalCenter accessible={false} />
                   <Text style={[styles.oauthNoticeText, { color: colors.textSecondary }]}>
-                    Contact support to delete this account.
+                    {t('accountDeletion.oauth.contactSupport')}
                   </Text>
                 </View>
               ) : oauthProof ? (
@@ -510,7 +521,7 @@ export default function DeleteAccountScreen({ navigation }: Props) {
                 >
                   <AppIcon name="checkmark-circle" size={IconSize.sm} color={colors.successText} opticalCenter accessible={false} />
                   <Text style={[styles.oauthNoticeText, { color: colors.textPrimary }]}>
-                    Verified with {oauthProof.provider === 'google' ? 'Google' : 'Apple'}
+                    {t('accountDeletion.oauth.verifiedWith', { provider: oauthProof.provider === 'google' ? 'Google' : 'Apple' })}
                   </Text>
                   <Pressable
                     onPress={() => {
@@ -518,39 +529,39 @@ export default function DeleteAccountScreen({ navigation }: Props) {
                       setOauthError(null);
                     }}
                     accessibilityRole="button"
-                    accessibilityLabel="Verify with a different method"
+                    accessibilityLabel={t('accountDeletion.oauth.changeMethodA11y')}
                     hitSlop={HitSlop.around(IconSize.md)}
                   >
-                    <Text style={[styles.oauthChangeText, { color: colors.brand }]}>Change</Text>
+                    <Text style={[styles.oauthChangeText, { color: colors.brand }]}>{t('accountDeletion.oauth.change')}</Text>
                   </Pressable>
                 </View>
               ) : (
                 <View style={styles.oauthButtons}>
                   {oauthProviders.includes('google') ? (
                     <AppButton
-                      title="Verify with Google"
+                      title={t('accountDeletion.oauth.googleButton')}
                       variant="secondary"
                       size="md"
                       icon={<AppIcon name="logo-google" size={IconSize.sm} color="textPrimary" opticalCenter accessible={false} />}
                       onPress={() => void handleGoogleVerify()}
                       loading={oauthLoading === 'google'}
                       disabled={oauthLoading !== null || isDeleting}
-                      accessibilityLabel="Verify your identity with Google"
-                      accessibilityHint="Opens Google sign-in to confirm you own this account"
+                      accessibilityLabel={t('accountDeletion.oauth.googleA11y')}
+                      accessibilityHint={t('accountDeletion.oauth.googleHint')}
                       style={styles.oauthButton}
                     />
                   ) : null}
                   {oauthProviders.includes('apple') ? (
                     <AppButton
-                      title="Verify with Apple"
+                      title={t('accountDeletion.oauth.appleButton')}
                       variant="secondary"
                       size="md"
                       icon={<AppIcon name="logo-apple" size={IconSize.sm} color="textPrimary" opticalCenter accessible={false} />}
                       onPress={() => void handleAppleVerify()}
                       loading={oauthLoading === 'apple'}
                       disabled={oauthLoading !== null || isDeleting}
-                      accessibilityLabel="Verify your identity with Apple"
-                      accessibilityHint="Opens Apple sign-in to confirm you own this account"
+                      accessibilityLabel={t('accountDeletion.oauth.appleA11y')}
+                      accessibilityHint={t('accountDeletion.oauth.appleHint')}
                       style={styles.oauthButton}
                     />
                   ) : null}
@@ -577,7 +588,7 @@ export default function DeleteAccountScreen({ navigation }: Props) {
               name="totpCode"
               render={({ field: { onChange, onBlur, value } }) => (
                 <AppInput
-                  label="Enter your 6-digit authentication code"
+                  label={t('accountDeletion.fields.totpLabel')}
                   value={value}
                   onChangeText={onChange}
                   onBlur={onBlur}
@@ -585,8 +596,8 @@ export default function DeleteAccountScreen({ navigation }: Props) {
                   autoCorrect={false}
                   keyboardType="number-pad"
                   placeholder="123456"
-                  accessibilityLabel="Two-factor authentication code"
-                  accessibilityHint="Enter the current 6-digit code from your authenticator app"
+                  accessibilityLabel={t('accountDeletion.fields.totpA11y')}
+                  accessibilityHint={t('accountDeletion.fields.totpHint')}
                   containerStyle={styles.fieldWrap}
                 />
               )}
@@ -596,7 +607,7 @@ export default function DeleteAccountScreen({ navigation }: Props) {
           {/* Reason (optional) */}
           <View style={styles.fieldWrap}>
             <Text style={[styles.fieldLabel, { color: colors.textSecondary }]}>
-              Reason for leaving (optional)
+              {t('accountDeletion.sections.reason')}
             </Text>
             <View style={styles.reasonChips}>
               {REASON_OPTIONS.map((option) => {
@@ -609,7 +620,7 @@ export default function DeleteAccountScreen({ navigation }: Props) {
                       haptic.selection();
                     }}
                     accessibilityRole="button"
-                    accessibilityLabel={`Reason: ${option.label}`}
+                    accessibilityLabel={t('accountDeletion.reasons.a11y', { reason: t(option.tKey) })}
                     accessibilityState={{ selected }}
                   >
                     <View
@@ -626,7 +637,7 @@ export default function DeleteAccountScreen({ navigation }: Props) {
                           { color: selected ? colors.textInverse : colors.textPrimary },
                         ]}
                       >
-                        {option.label}
+                        {t(option.tKey)}
                       </Text>
                     </View>
                   </Pressable>
@@ -638,7 +649,7 @@ export default function DeleteAccountScreen({ navigation }: Props) {
           {/* Account label */}
           {username ? (
             <Text style={[styles.accountLabel, { color: colors.textMuted }]}>
-              Account: @{username}
+              {t('accountDeletion.accountLabel', { username })}
             </Text>
           ) : null}
 
@@ -656,7 +667,7 @@ export default function DeleteAccountScreen({ navigation }: Props) {
           <View style={styles.actionSection}>
             {/* Secondary — keep account */}
             <AppButton
-              title="Keep my account"
+              title={t('accountDeletion.actions.keep')}
               variant="secondary"
               size="lg"
               onPress={() => {
@@ -665,21 +676,21 @@ export default function DeleteAccountScreen({ navigation }: Props) {
               }}
               disabled={isDeleting}
               hapticFeedback="light"
-              accessibilityLabel="Keep my account and go back"
+              accessibilityLabel={t('accountDeletion.actions.keepA11y')}
               style={styles.keepBtn}
             />
 
             {/* Primary destructive — full width, dominant */}
             <AppButton
-              title="Delete my account permanently"
+              title={t('accountDeletion.actions.delete')}
               variant="danger"
               size="lg"
               onPress={() => void handleSubmit(onSubmit)()}
               disabled={!canSubmit}
               loading={isDeleting}
               hapticFeedback="heavy"
-              accessibilityLabel="Permanently delete account"
-              accessibilityHint="This erases your account and all associated data. This action cannot be undone."
+              accessibilityLabel={t('accountDeletion.actions.deleteA11y')}
+              accessibilityHint={t('accountDeletion.actions.deleteHint')}
               style={styles.deleteBtn}
             />
           </View>

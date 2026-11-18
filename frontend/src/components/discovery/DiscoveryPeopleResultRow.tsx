@@ -6,8 +6,12 @@ import { CachedImage } from '../CachedImage';
 import { AppIcon } from '../common/AppIcon';
 import { IconSize } from '../../theme/iconTokens';
 import type { UserSearchResult } from '../../services/profileApi';
-import { createUnifiedDiscoveryStyles } from './unifiedDiscoveryStyles';
+import { createUnifiedDiscoveryStyles } from '../../presentation/unifiedDiscoveryStyles';
 import { MAX_FONT_SCALE } from '../../theme/typography.v2';
+// Side-effect import: initializes i18next so the row label resolves even
+// when the row mounts outside the app shell (tests, previews).
+import '../../i18n/i18n';
+import { useAppTranslation } from '../../i18n/useAppTranslation';
 
 // ============================================================================
 // PEOPLE RESULT ROW
@@ -20,14 +24,17 @@ export function DiscoveryPeopleResultRow({
   onPress: () => void;
 }) {
   const { colors } = useAppTheme();
+  const { t } = useAppTranslation('discovery');
   const styles = useMemo(() => createUnifiedDiscoveryStyles(colors), [colors]);
+  const profileName = user.displayName || `@${user.username}`;
+  const accessibilityLabel = t('groups:members.viewProfileA11y', { name: profileName });
   return (
     <AnimatedPressable
       style={styles.peopleRow}
       onPress={onPress}
       activeOpacity={0.85}
       accessibilityRole="button"
-      accessibilityLabel={`View profile: ${user.displayName || user.username}`}
+      accessibilityLabel={accessibilityLabel}
     >
       {user.avatar ? (
         <CachedImage
@@ -43,7 +50,7 @@ export function DiscoveryPeopleResultRow({
       )}
       <View style={styles.peopleInfo}>
         <Text style={styles.peopleName} numberOfLines={1} maxFontSizeMultiplier={MAX_FONT_SCALE.content}>
-          {user.displayName || `@${user.username}`}
+          {profileName}
         </Text>
         {user.displayName && (
           <Text style={styles.peopleUsername} numberOfLines={1} maxFontSizeMultiplier={MAX_FONT_SCALE.content}>

@@ -9,6 +9,7 @@ import React from 'react';
 import { View } from 'react-native';
 import type * as MediaLibrary from 'expo-media-library/legacy';
 import { type ThemeColors } from '../../../theme/ThemeContext';
+import { useAppTranslation } from '../../../i18n/useAppTranslation';
 import { PickerShell, PermissionDeniedState, createStyles } from './pickerShared';
 
 export function MediaPickerSkeleton({
@@ -42,9 +43,10 @@ export function MediaPickerPermissionGate({
   styles: ReturnType<typeof createStyles>;
   children: React.ReactNode;
 }) {
+  const { t } = useAppTranslation('creator');
   if (!status) {
     return (
-      <PickerShell title="Select" onClose={onClose}>
+      <PickerShell title={t('stickers.media.selectTitle')} onClose={onClose}>
         <MediaPickerSkeleton colors={colors} styles={styles} />
       </PickerShell>
     );
@@ -52,11 +54,11 @@ export function MediaPickerPermissionGate({
 
   if (!status.granted && !status.canAskAgain) {
     return (
-      <PickerShell title="Select" onClose={onClose}>
+      <PickerShell title={t('stickers.media.selectTitle')} onClose={onClose}>
         <PermissionDeniedState
-          title="Allow photo access"
-          message="Thryftverse needs access to your library to add photos."
-          ctaLabel="Open settings"
+          title={t('stickers.media.allowAccessTitle')}
+          message={t('stickers.media.permissionMessage')}
+          ctaLabel={t('stickers.media.openSettingsCta')}
           onCta={onOpenSettings}
           colors={colors}
           styles={styles}
@@ -67,11 +69,11 @@ export function MediaPickerPermissionGate({
 
   if (!status.granted) {
     return (
-      <PickerShell title="Select" onClose={onClose}>
+      <PickerShell title={t('stickers.media.selectTitle')} onClose={onClose}>
         <PermissionDeniedState
-          title="Allow photo access"
-          message="Thryftverse needs access to your library to add photos."
-          ctaLabel="Allow access"
+          title={t('stickers.media.allowAccessTitle')}
+          message={t('stickers.media.permissionMessage')}
+          ctaLabel={t('stickers.media.allowAccessCta')}
           onCta={onRequestPermission}
           colors={colors}
           styles={styles}

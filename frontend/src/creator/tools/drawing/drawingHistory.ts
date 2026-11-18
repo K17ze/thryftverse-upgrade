@@ -8,7 +8,7 @@
  *
  * Extracted from useDrawingStrokes (pure extraction, zero behavior change).
  */
-import type { Stroke } from './DrawingTypes';
+import type { Stroke } from '../../core/projectStore/composition/drawingTypes';
 
 export const MAX_UNDO_LEVELS = 50;
 

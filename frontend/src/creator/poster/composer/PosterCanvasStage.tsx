@@ -9,13 +9,14 @@
  * and the loading / empty / error / safe-zone overlays. Presentational
  * only: all state, gestures, shared values and callbacks arrive as props.
  */
-import { Control, HitSlop } from '../../../theme/designTokens';
+import {
+  Control,
+  HitSlop } from '../../../theme/designTokens';
 import React from 'react';
 import type { MultiDragCommit } from '../../shared/useMultiSelect';
 import {
   View,
   Text,
-  Pressable,
   ActivityIndicator,
   type ViewStyle,
   type TextStyle,
@@ -31,13 +32,14 @@ import type { EdgeInsets } from 'react-native-safe-area-context';
 import type { ThemeColors } from '../../../theme/ThemeContext';
 import { ScrimChrome } from '../../shared/scrimChrome';
 import { useAppTranslation } from '../../../i18n/useAppTranslation';
-import { CreatorCanvas, isFullBleedMediaLayer, type VideoPlayerRef } from '../../studio/CreatorCanvas';
-import { useLayerPinning } from '../../studio/useLayerPinning';
+import { CreatorCanvas, isFullBleedMediaLayer, type VideoPlayerRef } from '../../canvas/CreatorCanvas';
+import { useLayerPinning } from '../../canvas/useLayerPinning';
+import { promoteCanvasLayerSelection } from '../../core/a11y/CanvasAccessibilityLabels';
 import { InlineTextEditor } from '../../tools/text/InlineTextEditor';
-import { buildPosterTextLayer } from './buildPosterTextLayer';
-import { commitTextEdit, type TextLayer } from '../../studio/layers/textLayerFit';
+import { buildPosterTextLayer } from '../../canvas/buildPosterTextLayer';
+import { commitTextEdit, type TextLayer } from '../../core/projectStore/composition';
 import { TrashZone } from '../../surfaces/TrashZone';
-import { LayerFloatingMenu, type LayerFloatingMenuAction } from '../../surfaces/LayerFloatingMenu';
+import { LayerFloatingMenu, type LayerFloatingMenuAction } from '../../controls/LayerFloatingMenu';
 import { safeZoneInsets } from '../../shared/safeZone';
 import type { CreatorDocument, CreatorLayer, CreatorPage } from '../../core/projectStore/composition';
 import type { PlaybackClock, PlaybackState, ProjectedClip } from '../../core/playback';
@@ -45,9 +47,10 @@ import {
   TransitionStage,
   transitionNodeStyle,
 } from '../transitions/engine/TransitionStage';
-import type { ActiveTransition } from '../transitions/engine/transitionTiming';
+import type { ActiveTransition } from '../../core/playback/transitionTiming';
 import type { RootStackParamList } from '../../../navigation/types';
 import type { useHaptic } from '../../../hooks/useHaptic';
+import { AnimatedPressable } from '../../../components/AnimatedPressable';
 
 // ── Types ────────────────────────────────────────────────────────────
 
@@ -55,6 +58,13 @@ import type { useHaptic } from '../../../hooks/useHaptic';
  * The haptic engine returned by useHaptic.
  */
 type Haptic = ReturnType<typeof useHaptic>;
+
+/**
+ * Bottom lift for the export-in-progress chip — clears the ~72pt tool
+ * rail plus a small gap so the chip reads as floating chrome, not part
+ * of the rail. Added to `insets.bottom` at the render site.
+ */
+const EXPORT_CHIP_LIFT = 84;
 
 /**
  * The subset of the screen's StyleSheet styles the canvas stage renders.
@@ -76,6 +86,7 @@ export interface PosterCanvasStageStyles {
   canvasErrorSubtitle: TextStyle;
   canvasErrorRetry: ViewStyle;
   canvasErrorRetryText: TextStyle;
+  canvasExportChipWrap: ViewStyle;
   safeZoneOverlay: ViewStyle;
   safeZoneTop: ViewStyle;
   safeZoneBottom: ViewStyle;
@@ -169,6 +180,12 @@ export interface PosterCanvasStageProps {
   retryDraftLoad: (id: string) => void;
   /** Safe-zone overlay toggle (advanced, behind More). */
   showSafeZone: boolean;
+  /**
+   * Draft export render-in-progress — shows a non-blocking scrim chip
+   * above the tool rail while the frame renders/saves. Failure still
+   * surfaces through the export hook's named toast copy.
+   */
+  isExportingDraft?: boolean;
 }
 
 export function PosterCanvasStage({
@@ -227,6 +244,7 @@ export function PosterCanvasStage({
   route,
   retryDraftLoad,
   showSafeZone,
+  isExportingDraft,
 }: PosterCanvasStageProps) {
   const { t } = useAppTranslation('creator');
   // An editingTextLayerId with no committed layer is a caption DRAFT —
@@ -281,6 +299,9 @@ export function PosterCanvasStage({
   // source (its gestures are canvas chrome, not layer manipulation).
   const pinMenuLayer = selectedLayer && !isFullBleedMediaLayer(selectedLayer) ? selectedLayer : null;
   const pinMenuActions = pinning.pinMenuActions(pinMenuLayer);
+  const handleAccessibilityLayerSelect = React.useCallback((layerId: string) => {
+    selectLayers(promoteCanvasLayerSelection(selectedLayerIds, layerId));
+  }, [selectLayers, selectedLayerIds]);
   return (
     <GestureDetector gesture={frameSwipeGesture}>
       <View style={styles.canvasStage}>
@@ -298,9 +319,10 @@ export function PosterCanvasStage({
             selectedLayerId={selectedLayerId}
             selectedLayerIds={selectedLayerIds}
             onLayerPress={handleLayerPress}
+            onAccessibilityLayerSelect={handleAccessibilityLayerSelect}
             onCanvasPress={handleCanvasPress}
             layerContentOverrides={layerContentOverrides}
-            onLayerTransformChange={(layerId, updates) => commitLayerTransform(layerId, updates, 'Transform layer')}
+            onLayerTransformChange={(layerId, updates) => commitLayerTransform(layerId, updates, t('history.transformLayer'))}
             onLayerDoubleTap={(layerId) => {
               if (multiSelectMode) {
                 handleOverlapCycle(layerId);
@@ -478,6 +500,24 @@ export function PosterCanvasStage({
           </View>
         )}
 
+        {/* Export render-in-progress — a quiet scrim chip floating above
+            the bottom rail. Non-blocking (pointerEvents="none"): the user
+            can keep editing while the frame renders; completion and
+            failure are announced by toast. */}
+        {isExportingDraft && (
+          <View
+            style={[styles.canvasExportChipWrap, { bottom: insets.bottom + EXPORT_CHIP_LIFT }]}
+            pointerEvents="none"
+            accessibilityLiveRegion="polite"
+            accessibilityLabel={t('composer.exportingA11y')}
+          >
+            <View style={[styles.canvasLoadingPill, { backgroundColor: ScrimChrome.chip }]}>
+              <ActivityIndicator size="small" color={colors.scrimTextPrimary} />
+              <Text style={[styles.canvasLoadingText, { color: colors.scrimTextPrimary }]}>{t('composer.exporting')}</Text>
+            </View>
+          </View>
+        )}
+
         {/* Empty frame hint — authored two-line empty state */}
         {!hasContent && !isLoadingDraft && !draftError && entryComplete && !selectedLayer && (
           <View style={styles.canvasEmptyHint} pointerEvents="none">
@@ -500,7 +540,7 @@ export function PosterCanvasStage({
             <Text style={[styles.canvasErrorSubtitle, { color: colors.scrimTextSecondary }]}>
               {draftError}
             </Text>
-            <Pressable
+            <AnimatedPressable
               onPress={() => {
                 const id = route.params?.draftId ?? route.params?.sourceDocumentId;
                 if (id) retryDraftLoad(id);
@@ -514,7 +554,7 @@ export function PosterCanvasStage({
               <Text style={[styles.canvasErrorRetryText, { color: colors.brand }]}>
                 {t('common:buttons.retry')}
               </Text>
-            </Pressable>
+            </AnimatedPressable>
           </View>
         )}
 

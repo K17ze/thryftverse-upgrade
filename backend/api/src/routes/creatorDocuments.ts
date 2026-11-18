@@ -13,9 +13,21 @@ import {
   projectMediaReadiness,
 } from '../lib/mediaLifecycle.js';
 import { renderComposition } from '../lib/media/compositionRenderer.js';
+import { renderCreatorDocumentVideoExport } from '../services/creatorDocumentVideoExport.js';
 import { MAX_TEXT_COLOR_RANGES } from '../lib/media/textColorRanges.js';
 import { TEXT_ANIMATION_IDS, TEXT_TREATMENT_IDS } from '../lib/media/textTreatments.js';
 import { MOTION_EFFECT_IDS } from '../lib/media/motionEffects.js';
+// The speed bounds and easing set come from the same vendored contract the
+// frontend validates its own document against
+// (`frontend/modules/thryft-media-export/src/speedCurve.ts`, byte-identical copy
+// at `backend/api/src/lib/media/speedCurve.ts`). This route is where a document
+// is accepted, so it must not be the place that quietly re-types the numbers.
+import {
+  FREEZE_SPEED,
+  SPEED_CURVE_EASINGS,
+  SPEED_MAX,
+  SPEED_MIN,
+} from '../lib/media/speedCurve.js';
 
 type CreatorDocumentsRouteDependencies = {
   app: FastifyInstance;
@@ -159,16 +171,17 @@ const MediaLayerPayloadSchema = z.object({
   trimStartMs: z.number().min(0).optional(),
   trimEndMs: z.number().min(0).optional(),
   opacity: z.number().min(0).max(1).default(1),
-  speed: z.number().min(0.25).max(4).optional(),
+  speed: z.number().min(SPEED_MIN).max(SPEED_MAX).optional(),
   volume: z.number().min(0).max(1).optional(),
-  // Variable speed curve
+  // Variable speed curve. The point floor is FREEZE_SPEED, not SPEED_MIN: a
+  // control point may hold a near-still that a scalar speed may not be set to.
   speedCurve: z.object({
     points: z.array(z.object({
       id: z.string(),
       position: z.number().min(0).max(1),
-      speed: z.number().min(0.01).max(4),
+      speed: z.number().min(FREEZE_SPEED).max(SPEED_MAX),
     })),
-    easing: z.enum(['linear', 'smooth', 'hold']),
+    easing: z.enum(SPEED_CURVE_EASINGS),
   }).optional(),
   // Reverse playback
   reversed: z.boolean().optional(),
@@ -363,7 +376,7 @@ const BaseLayerSchema = z.object({
   maskMediaAssetId: z.string().optional(),
 }).passthrough();
 
-const CreatorLayerSchema = z.discriminatedUnion('type', [
+const KnownLayerSchema = z.discriminatedUnion('type', [
   BaseLayerSchema.extend({ type: z.literal('media'), payload: MediaLayerPayloadSchema }),
   BaseLayerSchema.extend({ type: z.literal('text'), payload: TextLayerPayloadSchema }),
   BaseLayerSchema.extend({ type: z.literal('product'), payload: ProductLayerPayloadSchema }),
@@ -385,6 +398,30 @@ const CreatorLayerSchema = z.discriminatedUnion('type', [
   BaseLayerSchema.extend({ type: z.literal('weather'), payload: WeatherLayerPayloadSchema }),
   BaseLayerSchema.extend({ type: z.literal('adjustment'), payload: AdjustmentLayerPayloadSchema }),
 ]);
+
+// Forward-compat catch-all: a layer type this backend does not know yet
+// (a newer native surface writing e.g. 'shader') must be preserved
+// verbatim rather than rejected — the document is stored as opaque JSONB
+// and validation bounds known shapes; it must never drop authored
+// content. Known types are excluded so a KNOWN type with a malformed
+// payload still fails strict validation instead of slipping through.
+const KNOWN_LAYER_TYPES = new Set(
+  KnownLayerSchema.options.map(
+    (option) =>
+      (option.shape as unknown as Record<string, z.ZodLiteral<string>>).type.value,
+  ),
+);
+const OpaqueLayerSchema = z.object({
+  id: z.string(),
+  type: z.string().refine(
+    (t) => !KNOWN_LAYER_TYPES.has(t),
+    { message: 'known layer type failed strict validation' },
+  ),
+  // Unvalidated by definition — `any` keeps downstream payload access
+  // honest about the opacity rather than inventing a shape.
+  payload: z.any().optional(),
+}).passthrough();
+const CreatorLayerSchema = z.union([KnownLayerSchema, OpaqueLayerSchema]);
 
 const CreatorPageSchema = z.object({
   id: z.string().min(1).max(120),
@@ -540,8 +577,10 @@ function collectMediaAssetReferences(
 ): Array<{ assetId: string; layerId: string; field: string }> {
   const seen = new Set<string>();
   const refs: Array<{ assetId: string; layerId: string; field: string }> = [];
-  const add = (assetId: string | undefined, layerId: string, field: string) => {
-    if (!assetId || seen.has(assetId)) return;
+  const add = (assetId: unknown, layerId: string, field: string) => {
+    // Opaque (unknown-type) layers surface base fields as unknown — only
+    // string ids are referenceable anyway.
+    if (typeof assetId !== 'string' || !assetId || seen.has(assetId)) return;
     seen.add(assetId);
     refs.push({ assetId, layerId, field });
   };
@@ -1163,6 +1202,51 @@ export const registerCreatorDocumentRoutes = ({
   app.post('/creator/documents/:documentId/renders', (request, reply) => {
     const { pageIndex } = draftRenderBodySchema.parse(request.body ?? {});
     return renderDraftFrame(request, reply, pageIndex);
+  });
+
+  // GET /creator/documents/:documentId/exports?format=video — renders the
+  // saved canonical document to a stitched MP4. All media inputs come from
+  // the owner-scoped document row and finalized upload receipts inside the
+  // service; the request supplies no payload, URL, or receipt list. Client
+  // disconnect aborts the render through the shared AbortController.
+  const exportQuerySchema = z.object({
+    format: z.literal('video').optional(),
+  });
+  app.get('/creator/documents/:documentId/exports', async (request, reply) => {
+    const { documentId } = documentIdParamsSchema.parse(request.params);
+    exportQuerySchema.parse(request.query ?? {});
+    const actorUserId = resolveAuthenticatedUserId(request);
+
+    const abort = new AbortController();
+    const onRequestAborted = () => abort.abort();
+    const onReplyClose = () => {
+      if (!reply.raw.writableEnded) abort.abort();
+    };
+    request.raw.once('aborted', onRequestAborted);
+    reply.raw.once('close', onReplyClose);
+    try {
+      const result = await renderCreatorDocumentVideoExport({
+        db,
+        documentId,
+        actorUserId,
+        isAdmin: request.authUser?.role === 'admin',
+        signal: abort.signal,
+      });
+      if (!result.ok) {
+        reply.code(result.status);
+        return { ok: false, error: result.error, code: result.code };
+      }
+      return reply
+        .code(200)
+        .header('cache-control', 'no-store')
+        .header('content-disposition', 'inline; filename="creator-export.mp4"')
+        .header('x-video-duration-ms', String(result.durationMs))
+        .type(result.contentType)
+        .send(result.buffer);
+    } finally {
+      request.raw.off('aborted', onRequestAborted);
+      reply.raw.off('close', onReplyClose);
+    }
   });
 
   app.delete('/creator/documents/:documentId', async (request, reply) => {

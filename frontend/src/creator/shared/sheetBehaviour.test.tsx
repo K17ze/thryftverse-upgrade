@@ -53,6 +53,9 @@ vi.mock('react-native-reanimated', async () => {
       View: createMock('ReanimatedView'),
       createAnimatedComponent: (Component: unknown) => Component,
     },
+    // SheetContainer's rows are AnimatedPressable controls, which cancel their press
+    // animations in their unmount cleanup.
+    cancelAnimation: (_value: unknown) => {},
     useSharedValue: (initial: unknown) => React.useRef({ value: initial }).current,
     useAnimatedStyle: () => ({}),
     withTiming: (value: unknown, _config?: unknown, completion?: (finished: boolean) => void) => {
@@ -73,7 +76,6 @@ vi.mock('react-native-reanimated', async () => {
   };
 });
 
-vi.mock('react-native-gesture-handler', async () => import('../../__tests__/harness/reactNativeGestureHandler'));
 vi.mock('react-native-safe-area-context', () => ({
   useSafeAreaInsets: () => ({ top: 0, bottom: 0, left: 0, right: 0 }),
 }));
@@ -90,6 +92,7 @@ vi.mock('../../theme/ThemeContext', () => ({
     },
   }),
 }));
+import '../../i18n/i18n'; // module-level initI18n() resolves real English under the RN test surface
 import { SheetContainer } from './CreatorAnimations';
 import { SheetChrome } from './sheetChrome';
 
@@ -201,10 +204,11 @@ describe('SheetContainer rendered behavior', () => {
     const header = nodesOfType(tree, 'View').find(
       (node) => styleOf(node).minHeight === SheetChrome.header.minHeight,
     )!;
-    const doneControl = nodesOfType(tree, 'ReanimatedView').find((node) => {
-      const style = styleOf(node);
-      return style.minWidth === SheetChrome.done.minWidth && style.minHeight === SheetChrome.done.minHeight;
-    })!;
+    // The Done control is an AnimatedPressable — the pressable itself carries
+    // the done-button geometry now that the scale-only PressScale wrapper is gone.
+    const doneControl = tree.root.findAll(
+      (node) => String(node.type) === 'Pressable' && node.props.accessibilityLabel === 'Done',
+    )[0]!;
     const headerStyle = styleOf(header);
 
     expect(headerStyle.minHeight).toBe(SheetChrome.header.minHeight);

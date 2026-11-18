@@ -16,6 +16,7 @@ import { File } from 'expo-file-system';
 import { ImageManipulator, SaveFormat } from 'expo-image-manipulator';
 
 import { createStableId } from '../../../utils/createStableId';
+import { namespaceT } from '../../../i18n/i18n';
 import type { ProjectStore } from './ProjectStore';
 import type {
   AssetMediaType,
@@ -225,7 +226,7 @@ export class AssetRegistry {
       delete project.assets[assetId];
     });
     if (!updated && await this.projectStore.loadProject(projectId)) {
-      throw new Error('Could not persist asset removal');
+      throw new Error(namespaceT('creator')('drafts.error.removeAsset'));
     }
   }
 

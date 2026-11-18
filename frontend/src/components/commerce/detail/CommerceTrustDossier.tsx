@@ -5,6 +5,7 @@ import { useAppTheme, type ThemeColors } from '../../../theme/ThemeContext';
 import { Space, Control } from '../../../theme/designTokens';
 import { IconSize } from '../../../theme/iconTokens';
 import { AppIcon } from '../../common/AppIcon';
+import type { HouseGlyphName } from '../../common/HouseGlyphs';
 import { FontFamily } from '../../../theme/fontFamily';
 import { TypographyV2, MAX_FONT_SCALE } from '../../../theme/typography.v2';
 import { formatShortDate } from '../../../utils/dateFormat';
@@ -49,7 +50,10 @@ export function CommerceTrustDossier({
           with hairline separators — no chips, no cards. Each row is
           one fact with an icon + label for clear scanning. */}
       {(() => {
-        const trustRows: { icon: keyof typeof Ionicons.glyphMap; label: string; dotColor?: string }[] = [];
+        // Either one of this app's drawn nouns or a real Ionicons key. The rows render
+        // through AppIcon below, which resolves both; typing this to the Ionicons
+        // library alone is what kept the drawn vocabulary out of the trust band.
+        const trustRows: { icon: HouseGlyphName | keyof typeof Ionicons.glyphMap; label: string; dotColor?: string }[] = [];
         // 0. Seller away — holiday mode pauses the shop; checkout and
         // offers are rejected server-side while it is on. The return date
         // is rendered only when the seller published one — never derived
@@ -61,7 +65,9 @@ export function CommerceTrustDossier({
             ? formatShortDate(seller.holidayModeUntil)
             : null;
           trustRows.push({
-            icon: 'sunny-outline',
+            // Holiday mode pauses the shop, and a sun is a weather metaphor for that.
+            // A paused control states it.
+            icon: 'pause-circle-outline',
             label: backOn
               ? tt('common:awayMode.dossierPausedWithDate', { date: backOn })
               : seller?.awayMessage || tt('common:awayMode.dossierPausedNoDate'),
@@ -86,18 +92,22 @@ export function CommerceTrustDossier({
         if (sellerAway) {
           // Suppress the dispatch/delivery row — see note above.
         } else if (seller?.dispatchTimeLabel) {
-          // The dispatch mark is a parcel, not a sedan: `car-outline` read as
-          // a private vehicle, not a shipment. `cube-outline` is the registry's
-          // package mark (SemanticIconMap.box, "Package & delivery"; the
-          // shipping/package concepts resolve to it) and mirrors Depop's
-          // ic_parcel / ic_delivery product-page drawables.
+          // The drawn parcel. This row used to ask for 'cube-outline', justified in the
+          // comment that stood here as "the registry's package mark", while the registry
+          // answer to that need — SemanticIconMap.box — resolves to the same borrowed
+          // cube. HouseGlyphs now draws `box`, so the app states its own noun instead of
+          // borrowing a cube from another library, which is what Depop does with
+          // ic_parcel / ic_delivery / ic_shipping_notification.
           trustRows.push({
-            icon: 'cube-outline',
+            icon: 'box',
             label: seller.dispatchTimeLabel,
           });
         } else if (commerce.shippingMethod) {
+          // Seller-paid postage is stated by the label, not by a gift box: the mark is
+          // the parcel either way. Two different pictures for one fact is how a trust
+          // band starts reading as decoration.
           trustRows.push({
-            icon: commerce.shippingPayer === 'seller' ? 'gift-outline' : 'cube-outline',
+            icon: 'box',
             label: commerce.shippingPayer === 'seller'
               ? sellerCoveredPostageLabel()
               : commerce.shippingMethod,
@@ -119,12 +129,14 @@ export function CommerceTrustDossier({
         // glance icon beside delivery/returns; it is also the M1
         // fallback trust signal for sellers with no reputation yet.
         if (commerce.protectionPolicy?.available) {
-          // The protection-program mark is the shield (Depop
-          // ic_buyer_protection / ic_shield) — the same glyph
-          // ItemDetailTrustBlock's closed union carries for this fact,
-          // not a generic check-circle.
+          // Buyer protection is a noun this app owns, so it is drawn here: the house
+          // `protection` shield, the same mark the inspection banner, the return-case
+          // card, the item-detail trust band and the notification feed now use. The
+          // borrowed 'shield-checkmark-outline' this row asked for resolves through
+          // iconTokens.ts:348 to a checkmark in a circle — indistinguishable from any
+          // other passed fact in the same strip. Depop draws `ic_buyer_protection`.
           trustRows.push({
-            icon: 'shield-checkmark-outline',
+            icon: 'protection',
             label: commerce.protectionPolicy.label ?? 'Buyer Protection',
           });
         }

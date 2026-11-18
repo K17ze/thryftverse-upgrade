@@ -21,6 +21,7 @@ import {
   generatePublicationAttemptId,
   type PublishState } from './publishWorkflowShared';
 import { publishFailureCode, toPublishFlowError } from './publishErrors';
+import { useAppTranslation } from '../../i18n/useAppTranslation';
 
 export interface ScheduleRetryParams {
   document: CreatorDocument;
@@ -47,13 +48,15 @@ export function useScheduleRetry({
   setScheduleAttemptId,
   updateMetadataLive,
   chromeTheme }: ScheduleRetryParams) {
+  const { t } = useAppTranslation('creator');
+
   // Retry scheduling after a failure. With the new server-owned schedule,
   // this re-creates the schedule row (the old row was cancelled on retry).
   const handleRetrySchedule = useCallback(async () => {
     if (!document.metadata.scheduledFor) return;
     const serverMeta = serverDocMetaRef.current;
     if (!serverMeta) {
-      setPublishState({ tag: 'scheduleFailed', reason: 'validation', error: 'Document metadata is not available. Save the document first.' });
+      setPublishState({ tag: 'scheduleFailed', reason: 'validation', error: t('publish.scheduleMetaMissing') });
       return;
     }
     haptic.medium();
@@ -106,7 +109,8 @@ export function useScheduleRetry({
       updateMetadataLive({ scheduledFor: undefined });
     } catch (err: unknown) {
       const flow = toPublishFlowError(err);
-      const msg = flow.message;
+      // Authored fallbacks carry a key; server/transport words pass through.
+      const msg = flow.messageKey ? t(flow.messageKey) : flow.message;
       const isUnknown = scheduleRequestStarted && flow.reason === 'network';
       if (isUnknown) {
         setPublishState({ tag: 'scheduleUnknown', reason: flow.reason, detail: msg });
@@ -121,7 +125,7 @@ export function useScheduleRetry({
       }
       CreatorAnalytics.publishError(document.type, `Schedule retry failed: ${flow.reason}`);
     }
-  }, [document, haptic, reduceMotion, spring.entrance, spring.success, progressWidth, updateMetadataLive, serverDocMetaRef, setPublishState, setScheduleAttemptId, chromeTheme]);
+  }, [document, haptic, reduceMotion, spring.entrance, spring.success, progressWidth, updateMetadataLive, serverDocMetaRef, setPublishState, setScheduleAttemptId, chromeTheme, t]);
 
   return { handleRetrySchedule };
 }

@@ -25,11 +25,9 @@ import {
   View,
   Text,
   StyleSheet,
-  Pressable,
   ViewStyle,
 } from 'react-native';
 import { AppIcon } from '../../../components/common/AppIcon';
-import { PressScale } from '../../shared/CreatorAnimations';
 import { useAppTheme } from '../../../theme/ThemeContext';
 import { useHaptic } from '../../../hooks/useHaptic';
 import { CreatorSlider } from '../../controls/CreatorSlider';
@@ -43,6 +41,8 @@ import {
   LetterSpacing,
 } from '../../../theme/designTokens';
 import { IconColorRoleMap } from '../../../theme/iconTokens';
+import { AnimatedPressable } from '../../../components/AnimatedPressable';
+import { useAppTranslation } from '../../../i18n/useAppTranslation';
 
 export interface FreezeFramePickerProps {
   /** Total clip duration in milliseconds (the slider upper bound). */
@@ -79,6 +79,7 @@ export function FreezeFramePicker({
   onSetFreezeFrame,
 }: FreezeFramePickerProps) {
   const { colors } = useAppTheme();
+  const { t } = useAppTranslation('creator');
   const haptic = useHaptic();
 
   const hasFreeze = freezeFrameMs != null && freezeDurationMs != null;
@@ -132,7 +133,7 @@ export function FreezeFramePicker({
 
   return (
     <View style={styles.container}>
-      <PressScale
+      <AnimatedPressable
         onPress={handleToggle}
         style={[
           styles.button,
@@ -141,8 +142,8 @@ export function FreezeFramePicker({
             borderColor: hasFreeze ? colors.brand : colors.borderSubtle,
           },
         ]}
-        accessibilityLabel={`Freeze frame${hasFreeze ? ', on' : ', off'}`}
-        accessibilityHint="Sets a freeze frame on the clip for dramatic emphasis"
+        accessibilityLabel={hasFreeze ? t('poster.tools.freezeFrame.a11yOn') : t('poster.tools.freezeFrame.a11yOff')}
+        accessibilityHint={t('poster.tools.freezeFrame.toggleHint')}
         accessibilityRole="button"
       >
         <AppIcon
@@ -159,9 +160,9 @@ export function FreezeFramePicker({
           ]}
           numberOfLines={1}
         >
-          Freeze Frame
+          {t('poster.tools.freezeFrame.title')}
         </Text>
-      </PressScale>
+      </AnimatedPressable>
 
       {expanded && (
         <View
@@ -171,7 +172,7 @@ export function FreezeFramePicker({
           ]}
         >
           <LabeledSlider
-            label="Timestamp"
+            label={t('poster.tools.freezeFrame.timestamp')}
             valueLabel={formatSeconds(timestampMs)}
             value={timestampMs}
             min={0}
@@ -184,7 +185,7 @@ export function FreezeFramePicker({
           />
 
           <LabeledSlider
-            label="Duration"
+            label={t('poster.tools.freezeFrame.duration')}
             valueLabel={formatSeconds(durationMs)}
             value={durationMs}
             min={MIN_DURATION_MS}
@@ -195,16 +196,16 @@ export function FreezeFramePicker({
             colors={colors}
           />
 
-          <Pressable
+          <AnimatedPressable
             onPress={handleClear}
             accessibilityRole="button"
-            accessibilityLabel="Clear freeze frame"
-            accessibilityHint="Removes the freeze frame and resumes normal playback"
+            accessibilityLabel={t('poster.tools.freezeFrame.clearA11y')}
+            accessibilityHint={t('poster.tools.freezeFrame.clearHint')}
             style={[styles.clearButton, { backgroundColor: colors.danger }]}
           >
             <AppIcon name="close-circle-outline" size="sm" colorRole="inverse" decorative />
-            <Text style={[styles.clearLabel, { color: colors[IconColorRoleMap.inverse] }]}>Clear</Text>
-          </Pressable>
+            <Text style={[styles.clearLabel, { color: colors[IconColorRoleMap.inverse] }]}>{t('poster.tools.freezeFrame.clear')}</Text>
+          </AnimatedPressable>
         </View>
       )}
     </View>
@@ -242,6 +243,7 @@ function LabeledSlider({
   disabled,
   colors,
 }: LabeledSliderProps) {
+  const { t } = useAppTranslation('creator');
   return (
     <View style={styles.sliderRow}>
       <View style={styles.sliderHeader}>
@@ -261,7 +263,7 @@ function LabeledSlider({
         onCommit={onRelease}
         disabled={disabled}
         accessibilityLabel={label}
-        accessibilityHint="Adjusts the value"
+        accessibilityHint={t('poster.tools.freezeFrame.sliderHint')}
       />
     </View>
   );

@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
-import { ActivityIndicator, Pressable, Text, TextInput, View } from 'react-native';
+import { ActivityIndicator, Text, TextInput, View } from 'react-native';
 import {
   attachContentCredentials,
   changeCollaboratorRole,
@@ -17,10 +17,14 @@ import {
   type CreatorOperation,
 } from '../../services/creatorPublicationsApi';
 import { useAppTheme } from '../../theme/ThemeContext';
-import { IconHitTarget, Radius, Space } from '../../theme/designTokens';
+import { IconHitTarget, Radius, Space, Stroke } from '../../theme/designTokens';
 import { TypographyV2 } from '../../theme/typography.v2';
 import type { CreatorDocument } from '../core/projectStore/composition';
 import { searchUsers, type UserSearchResult } from '../../services/profileApi';
+import { AnimatedPressable } from '../../components/AnimatedPressable';
+import { AppIcon } from '../../components/common/AppIcon';
+import { useAppTranslation } from '../../i18n/useAppTranslation';
+import { acquirePresenceSession } from './presenceSession';
 
 function credentialAssets(document: CreatorDocument): string[] {
   const ids = new Set<string>();
@@ -35,14 +39,59 @@ function credentialAssets(document: CreatorDocument): string[] {
   return [...ids];
 }
 
+/** The action outcome line — success and failure are different tones,
+ *  never one field distinguished by string prefix. */
+interface ToolNotice {
+  tone: 'success' | 'error';
+  text: string;
+}
+
+function SectionHeader({ title }: { title: string }) {
+  const { colors } = useAppTheme();
+  return (
+    <Text
+      accessibilityRole="header"
+      style={{
+        color: colors.textPrimary,
+        fontSize: TypographyV2.sectionTitle.size,
+        lineHeight: TypographyV2.sectionTitle.lineHeight,
+        fontWeight: TypographyV2.sectionTitle.weight as '600',
+        marginBottom: Space.xsSm,
+      }}
+    >
+      {title}
+    </Text>
+  );
+}
+
+/** The selected/unselected mark for the invite-role radios — a filled
+ *  dot when chosen, a muted ring when not, so the state survives
+ *  colour alone. */
+function RadioDot({ selected, color, idleColor }: { selected: boolean; color: string; idleColor: string }) {
+  return (
+    <View
+      style={{
+        width: 14,
+        height: 14,
+        borderRadius: Radius.full,
+        borderWidth: Stroke.emphasis,
+        borderColor: selected ? color : idleColor,
+        backgroundColor: selected ? color : 'transparent',
+      }}
+    />
+  );
+}
+
 /** Native publication provenance and document access tools. These use the
  * same canonical document/collaborator and media credential records as web. */
 export function CreatorPublicationTools({ document }: { document: CreatorDocument }) {
   const { colors } = useAppTheme();
+  const { t } = useAppTranslation('creator');
   const assetIds = useMemo(() => credentialAssets(document), [document]);
   const [inviteUserId, setInviteUserId] = useState('');
   const [selectedInvitee, setSelectedInvitee] = useState<UserSearchResult | null>(null);
   const [inviteMatches, setInviteMatches] = useState<UserSearchResult[]>([]);
+  const [inviteSearching, setInviteSearching] = useState(false);
   const [inviteRole, setInviteRole] = useState<'editor' | 'viewer'>('editor');
   const [collaborators, setCollaborators] = useState<Collaborator[]>([]);
   const [presence, setPresence] = useState<PresenceEntry[]>([]);
@@ -53,8 +102,8 @@ export function CreatorPublicationTools({ document }: { document: CreatorDocumen
   >([]);
   const [busy, setBusy] = useState(false);
   const [discloseAi, setDiscloseAi] = useState(false);
-  const [error, setError] = useState('');
-  const socketId = useMemo(() => `native_${Math.random().toString(36).slice(2)}`, []);
+  const [notice, setNotice] = useState<ToolNotice | null>(null);
+  const [loading, setLoading] = useState(true);
   const isOwner =
     (document as CreatorDocument & { collaboratorRole?: string }).collaboratorRole === 'owner';
 
@@ -90,26 +139,37 @@ export function CreatorPublicationTools({ document }: { document: CreatorDocumen
     let active = true;
     void refreshCredentials()
       .then(() => {
-        if (active) setError('');
+        if (active) setNotice(null);
       })
       .catch(() => {
-        if (active) setError('Could not load media credentials.');
+        if (active) setNotice({ tone: 'error', text: t('publish.tools.loadCredentialsFailed') });
       });
     return () => {
       active = false;
     };
-  }, [refreshCredentials]);
+  }, [refreshCredentials, t]);
 
+  // Presence: one shared session per document (see presenceSession.ts) so
+  // the publish-sheet mount and the editor-modal mount heartbeat as a
+  // single editing presence instead of duplicating the user.
   useEffect(() => {
+    const session = acquirePresenceSession(document.id);
     let mounted = true;
     const load = () =>
-      refresh().catch(() => {
-        if (mounted) setError('Could not load collaborators or content credentials.');
-      });
-    void heartbeatPresence(document.id, socketId, 'editing').catch(() => {});
+      refresh()
+        .then(() => {
+          if (mounted) setLoading(false);
+        })
+        .catch(() => {
+          if (mounted) {
+            setLoading(false);
+            setNotice({ tone: 'error', text: t('publish.tools.loadFailed') });
+          }
+        });
+    void heartbeatPresence(document.id, session.socketId, 'editing').catch(() => {});
     void load();
     const heartbeat = setInterval(
-      () => void heartbeatPresence(document.id, socketId, 'editing').catch(() => {}),
+      () => void heartbeatPresence(document.id, session.socketId, 'editing').catch(() => {}),
       30_000,
     );
     const poll = setInterval(load, 15_000);
@@ -117,19 +177,19 @@ export function CreatorPublicationTools({ document }: { document: CreatorDocumen
       mounted = false;
       clearInterval(heartbeat);
       clearInterval(poll);
-      void import('../../services/creatorPublicationsApi')
-        .then(({ clearPresence }) => clearPresence(document.id, socketId))
-        .catch(() => {});
+      session.release();
     };
-  }, [document.id, socketId, refresh]);
+  }, [document.id, refresh, t]);
 
   useEffect(() => {
     const query = inviteUserId.trim();
     if (query.length < 2) {
       setInviteMatches([]);
+      setInviteSearching(false);
       return;
     }
     let active = true;
+    setInviteSearching(true);
     const timer = setTimeout(() => {
       void searchUsers(query, 10)
         .then((matches) => {
@@ -137,6 +197,9 @@ export function CreatorPublicationTools({ document }: { document: CreatorDocumen
         })
         .catch(() => {
           if (active) setInviteMatches([]);
+        })
+        .finally(() => {
+          if (active) setInviteSearching(false);
         });
     }, 250);
     return () => {
@@ -145,36 +208,60 @@ export function CreatorPublicationTools({ document }: { document: CreatorDocumen
     };
   }, [inviteUserId]);
 
-  const run = async (work: () => Promise<unknown>, success: string) => {
+  const run = async (work: () => Promise<unknown>, successText: string) => {
     setBusy(true);
-    setError('');
+    setNotice(null);
     try {
       await work();
       await Promise.all([refresh(), refreshCredentials()]);
-      setError(success);
+      setNotice({ tone: 'success', text: successText });
     } catch {
-      setError('The server could not complete this creator action. Check access and try again.');
+      setNotice({ tone: 'error', text: t('publish.tools.actionFailed') });
     } finally {
       setBusy(false);
     }
   };
 
+  const memberName = useCallback(
+    (member: Pick<Collaborator, 'userId' | 'username' | 'displayName'>) =>
+      member.displayName || (member.username ? `@${member.username}` : t('publish.tools.collaboratorFallback')),
+    [t],
+  );
+
+  // Server enums render through the catalog; an enum the catalog does
+  // not know yet falls back to the raw value rather than guessing.
+  const roleLabel = (role: Collaborator['role']) =>
+    ({ owner: t('publish.tools.roleOwner'), editor: t('publish.tools.roleEditor'), viewer: t('publish.tools.roleViewer') })[role] ?? role;
+  const stateLabel = (state: Collaborator['state']) =>
+    ({ active: t('publish.tools.stateActive'), invited: t('publish.tools.stateInvited'), suspended: t('publish.tools.stateSuspended'), removed: t('publish.tools.stateRemoved') })[state] ?? state;
+  // "Editing now" — dedupe by the composed label so a presence row written
+  // under two sockets (before the shared session, or a stale row) still
+  // reads as one person, never "Ana, Ana".
+  const editingLabels = useMemo(() => {
+    const activityText = (activity: PresenceEntry['activity']) =>
+      ({ viewing: t('publish.tools.activityViewing'), editing: t('publish.tools.activityEditing'), idle: t('publish.tools.activityIdle') })[activity] ?? activity;
+    const labels = presence.map((entry) => {
+      const member = collaborators.find((candidate) => candidate.userId === entry.userId);
+      const name = member
+        ? memberName(member)
+        : t('publish.tools.collaboratorFallback');
+      return `${name} (${activityText(entry.activity)})`;
+    });
+    return [...new Set(labels)];
+  }, [presence, collaborators, memberName, t]);
+
+  const inviteQuery = inviteUserId.trim();
+  const showInviteResults = !selectedInvitee && inviteQuery.length >= 2;
+
   return (
     <View
       style={{ marginTop: Space.lg, paddingTop: Space.md, borderTopWidth: 1, borderTopColor: colors.border }}
     >
-      <Text style={{ color: colors.textPrimary, fontSize: TypographyV2.sectionTitle.size, lineHeight: TypographyV2.sectionTitle.lineHeight, fontWeight: '700', marginBottom: Space.xsSm }}>
-        Collaboration
-      </Text>
+      <SectionHeader title={t('publish.tools.title')} />
       <Text style={{ color: colors.textSecondary, fontSize: TypographyV2.bodyCopy.size, lineHeight: TypographyV2.bodyCopy.lineHeight, marginBottom: Space.sm }}>
-        Search accounts by username or name, then invite with a specific permission. Editing now:{' '}
-        {presence
-          .map((entry) => {
-            const member = collaborators.find((candidate) => candidate.userId === entry.userId);
-            return `${member?.displayName || (member?.username ? `@${member.username}` : 'Collaborator')} (${entry.activity})`;
-          })
-          .join(', ') || 'no collaborators active'}
-        .
+        {editingLabels.length > 0
+          ? t('publish.tools.editingNow', { names: editingLabels.join(', ') })
+          : t('publish.tools.noOneEditing')}
       </Text>
       <View style={{ flexDirection: 'row', gap: Space.sm, alignItems: 'center' }}>
         <TextInput
@@ -187,9 +274,12 @@ export function CreatorPublicationTools({ document }: { document: CreatorDocumen
             setSelectedInvitee(null);
             setInviteUserId(value);
           }}
-          placeholder="Search username or name"
+          placeholder={t('publish.tools.inviteSearchPlaceholder')}
           placeholderTextColor={colors.textMuted}
           autoCapitalize="none"
+          returnKeyType="search"
+          accessibilityLabel={t('publish.tools.inviteSearchLabel')}
+          accessibilityHint={t('publish.tools.inviteSearchHint')}
           style={{
             flex: 1,
             minHeight: IconHitTarget.preferred,
@@ -202,7 +292,7 @@ export function CreatorPublicationTools({ document }: { document: CreatorDocumen
             color: colors.textPrimary,
           }}
         />
-        <Pressable
+        <AnimatedPressable
           disabled={busy || !selectedInvitee}
           onPress={() =>
             void run(async () => {
@@ -211,38 +301,54 @@ export function CreatorPublicationTools({ document }: { document: CreatorDocumen
               setSelectedInvitee(null);
               setInviteUserId('');
               setInviteMatches([]);
-            }, 'Invitation sent.')
+            }, t('publish.tools.inviteSent'))
           }
-          style={{ minHeight: IconHitTarget.preferred, paddingHorizontal: Space.smPlus, justifyContent: 'center', opacity: busy || !selectedInvitee ? 0.45 : 1 }}
+          accessibilityLabel={t('publish.tools.inviteA11y')}
+          accessibilityHint={t('publish.tools.inviteHint')}
+          accessibilityState={{ disabled: busy || !selectedInvitee }}
+          hapticFeedback="light"
+          style={{ minHeight: IconHitTarget.preferred, paddingHorizontal: Space.smPlus, justifyContent: 'center' }}
         >
-          <Text style={{ color: colors.brand, fontWeight: '700' }}>Invite</Text>
-        </Pressable>
+          <Text style={{ color: colors.brand, fontWeight: '700' }}>{t('publish.tools.invite')}</Text>
+        </AnimatedPressable>
       </View>
       <View style={{ flexDirection: 'row', gap: Space.md, marginTop: Space.xs }}>
-        <Pressable
-          style={{ minHeight: IconHitTarget.preferred, justifyContent: 'center', paddingHorizontal: Space.xs }}
-          onPress={() => setInviteRole('editor')}
-          accessibilityRole="radio"
-          accessibilityState={{ selected: inviteRole === 'editor' }}
-        >
-          <Text style={{ color: inviteRole === 'editor' ? colors.brand : colors.textMuted }}>
-            ◉ Editor
-          </Text>
-        </Pressable>
-        <Pressable
-          style={{ minHeight: IconHitTarget.preferred, justifyContent: 'center', paddingHorizontal: Space.xs }}
-          onPress={() => setInviteRole('viewer')}
-          accessibilityRole="radio"
-          accessibilityState={{ selected: inviteRole === 'viewer' }}
-        >
-          <Text style={{ color: inviteRole === 'viewer' ? colors.brand : colors.textMuted }}>
-            ◉ Viewer
-          </Text>
-        </Pressable>
+        {(['editor', 'viewer'] as const).map((role) => {
+          const selected = inviteRole === role;
+          return (
+            <AnimatedPressable
+              key={role}
+              style={{ minHeight: IconHitTarget.preferred, flexDirection: 'row', alignItems: 'center', gap: Space.xs, justifyContent: 'center', paddingHorizontal: Space.xs }}
+              onPress={() => { setInviteRole(role); }}
+              accessibilityRole="radio"
+              accessibilityLabel={role === 'editor' ? t('publish.tools.roleEditor') : t('publish.tools.roleViewer')}
+              accessibilityHint={role === 'editor' ? t('publish.tools.roleEditorHint') : t('publish.tools.roleViewerHint')}
+              accessibilityState={{ checked: selected }}
+              hapticFeedback="selection"
+            >
+              <RadioDot selected={selected} color={colors.brand} idleColor={colors.textMuted} />
+              <Text style={{ color: selected ? colors.brand : colors.textMuted, fontWeight: selected ? '700' : '400' }}>
+                {role === 'editor' ? t('publish.tools.roleEditor') : t('publish.tools.roleViewer')}
+              </Text>
+            </AnimatedPressable>
+          );
+        })}
       </View>
-      {!selectedInvitee
-        ? inviteMatches.map((candidate) => (
-            <Pressable
+      {showInviteResults ? (
+        inviteSearching ? (
+          <View style={{ minHeight: IconHitTarget.preferred, justifyContent: 'center', flexDirection: 'row', alignItems: 'center', gap: Space.xs }}>
+            <ActivityIndicator size="small" color={colors.brand} />
+            <Text style={{ color: colors.textMuted, fontSize: TypographyV2.meta.size, lineHeight: TypographyV2.meta.lineHeight }}>
+              {t('common:states.searching')}
+            </Text>
+          </View>
+        ) : inviteMatches.length === 0 ? (
+          <Text style={{ color: colors.textMuted, fontSize: TypographyV2.meta.size, lineHeight: TypographyV2.meta.lineHeight, paddingHorizontal: Space.sm }}>
+            {t('common:states.noResults')}
+          </Text>
+        ) : (
+          inviteMatches.map((candidate) => (
+            <AnimatedPressable
               key={candidate.id}
               onPress={() => {
                 setSelectedInvitee(candidate);
@@ -250,8 +356,9 @@ export function CreatorPublicationTools({ document }: { document: CreatorDocumen
                 setInviteMatches([]);
               }}
               accessibilityRole="button"
-              accessibilityLabel={`Select @${candidate.username} for invitation`}
-              accessibilityHint="Selects this person for the chosen access level"
+              accessibilityLabel={t('publish.tools.selectInvitee', { name: candidate.username })}
+              accessibilityHint={t('publish.tools.selectInviteeHint')}
+              hapticFeedback="selection"
               style={{
                 minHeight: IconHitTarget.preferred,
                 justifyContent: 'center',
@@ -263,172 +370,207 @@ export function CreatorPublicationTools({ document }: { document: CreatorDocumen
               <Text style={{ color: colors.textPrimary }}>
                 @{candidate.username} · {candidate.displayName ?? candidate.username}
               </Text>
-            </Pressable>
+            </AnimatedPressable>
           ))
-        : null}
-      {collaborators.map((member) => {
-        const name = member.displayName || (member.username ? `@${member.username}` : 'Creator');
-        return (
-          <View
-            key={member.userId}
-            style={{
-              minHeight: IconHitTarget.preferred,
-              flexDirection: 'row',
-              alignItems: 'center',
-              gap: Space.sm,
-              borderBottomWidth: 1,
-              borderBottomColor: colors.borderSubtle,
-            }}
-          >
-            <Text numberOfLines={1} style={{ color: colors.textSecondary, fontSize: TypographyV2.meta.size, lineHeight: TypographyV2.meta.lineHeight, flex: 1 }}>
-              {name} · {member.role} · {member.state}
-            </Text>
-            {isOwner && member.role !== 'owner' && member.state === 'active' ? (
-              <>
-                <Pressable
-                  style={{ minHeight: IconHitTarget.preferred, justifyContent: 'center', paddingHorizontal: Space.xs }}
-                  disabled={busy}
-                  onPress={() =>
-                    void run(
-                      () =>
-                        changeCollaboratorRole(
-                          document.id,
-                          member.userId,
-                          member.role === 'editor' ? 'viewer' : 'editor',
-                        ),
-                      'Collaborator role updated.',
-                    )
-                  }
-                >
-                  <Text style={{ color: colors.brand, fontSize: TypographyV2.meta.size, lineHeight: TypographyV2.meta.lineHeight }}>
-                    {member.role === 'editor' ? 'Make viewer' : 'Make editor'}
-                  </Text>
-                </Pressable>
-                <Pressable
-                  style={{ minHeight: IconHitTarget.preferred, justifyContent: 'center', paddingHorizontal: Space.xs }}
-                  disabled={busy}
-                  onPress={() =>
-                    void run(
-                      () => removeCollaborator(document.id, member.userId),
-                      'Collaborator removed.',
-                    )
-                  }
-                >
-                  <Text style={{ color: colors.dangerText, fontSize: TypographyV2.meta.size, lineHeight: TypographyV2.meta.lineHeight }}>Remove</Text>
-                </Pressable>
-              </>
-            ) : null}
-          </View>
-        );
-      })}
-      <Text
-        style={{
-          color: colors.textPrimary,
-          fontSize: TypographyV2.sectionTitle.size,
-          lineHeight: TypographyV2.sectionTitle.lineHeight,
-          fontWeight: '700',
-          marginTop: Space.mdLg,
-          marginBottom: Space.xsSm,
-        }}
-      >
-        Content credentials
-      </Text>
-      <Pressable
-        onPress={() => setDiscloseAi((value) => !value)}
-        accessibilityRole="checkbox"
-        accessibilityState={{ checked: discloseAi }}
-        style={{ minHeight: IconHitTarget.preferred, justifyContent: 'center' }}
-      >
-        <Text style={{ color: colors.textSecondary, fontSize: TypographyV2.bodyCopy.size, lineHeight: TypographyV2.bodyCopy.lineHeight }}>
-          {discloseAi ? '☑' : '☐'} Disclose AI-assisted or generated edits
-        </Text>
-      </Pressable>
-      {assetIds.length === 0 ? (
-        <Text style={{ color: colors.textMuted, fontSize: TypographyV2.bodyCopy.size, lineHeight: TypographyV2.bodyCopy.lineHeight }}>
-          Credential attachment becomes available after media is uploaded and finalized.
+        )
+      ) : null}
+      {loading ? (
+        <View style={{ minHeight: IconHitTarget.preferred, justifyContent: 'center', flexDirection: 'row', alignItems: 'center', gap: Space.xs }}>
+          <ActivityIndicator size="small" color={colors.brand} />
+          <Text style={{ color: colors.textMuted, fontSize: TypographyV2.meta.size, lineHeight: TypographyV2.meta.lineHeight }}>
+            {t('common:states.loading')}
+          </Text>
+        </View>
+      ) : collaborators.length === 0 ? (
+        <Text style={{ color: colors.textMuted, fontSize: TypographyV2.meta.size, lineHeight: TypographyV2.meta.lineHeight, paddingHorizontal: Space.xs }}>
+          {t('publish.tools.noCollaborators')}
         </Text>
       ) : (
-        assetIds.map((assetId, index) => (
-          <View key={assetId} style={{ marginTop: Space.sm }}>
-            <Text style={{ color: colors.textSecondary, fontSize: TypographyV2.meta.size, lineHeight: TypographyV2.meta.lineHeight }}>
-              Media item {index + 1}
-            </Text>
-            {(credentials[assetId] ?? []).map((credential) => (
-              <View key={credential.id}>
-                <Text style={{ color: colors.textMuted, fontSize: TypographyV2.meta.size, lineHeight: TypographyV2.meta.lineHeight }}>
-                  C2PA {credential.specVersion} · {credential.verified ? 'verified' : 'unverified'}{' '}
-                  · {credential.hasAiDisclosure ? 'AI disclosed' : 'no AI disclosure'}
-                </Text>
-                <Text selectable style={{ color: colors.textMuted, fontSize: TypographyV2.metaCopy.size, lineHeight: TypographyV2.metaCopy.lineHeight }}>
-                  Manifest: {JSON.stringify(credential.manifest)} · assertions:{' '}
-                  {credential.assertionTypes.join(', ') || 'none'}
-                </Text>
-              </View>
-            ))}
-            <Pressable
-              disabled={busy}
-              onPress={() =>
-                void run(
-                  () =>
-                    attachContentCredentials(assetId, {
-                      manifest: {
-                        title: 'Creator media provenance',
-                        actions: [
-                          { action: 'c2pa.created', softwareAgent: 'Thryftverse Creator Studio' },
-                        ],
-                      },
-                      assertionTypes: ['c2pa.actions'],
-                      hasAiDisclosure: discloseAi,
-                    }),
-                  'Credentials attached.',
-                )
-              }
-              style={{ minHeight: IconHitTarget.preferred, justifyContent: 'center', opacity: busy ? 0.5 : 1 }}
+        collaborators.map((member) => {
+          const name = memberName(member);
+          return (
+            <View
+              key={member.userId}
+              style={{
+                minHeight: IconHitTarget.preferred,
+                flexDirection: 'row',
+                alignItems: 'center',
+                gap: Space.sm,
+                borderBottomWidth: 1,
+                borderBottomColor: colors.borderSubtle,
+              }}
             >
-              <Text style={{ color: colors.brand, fontWeight: '600' }}>
-                Attach / update credentials
+              <Text numberOfLines={1} style={{ color: colors.textSecondary, fontSize: TypographyV2.meta.size, lineHeight: TypographyV2.meta.lineHeight, flex: 1 }}>
+                {name} · {roleLabel(member.role)} · {stateLabel(member.state)}
               </Text>
-            </Pressable>
-          </View>
-        ))
+              {isOwner && member.role !== 'owner' && member.state === 'active' ? (
+                <>
+                  <AnimatedPressable
+                    style={{ minHeight: IconHitTarget.preferred, justifyContent: 'center', paddingHorizontal: Space.xs }}
+                    disabled={busy}
+                    onPress={() =>
+                      void run(
+                        () =>
+                          changeCollaboratorRole(
+                            document.id,
+                            member.userId,
+                            member.role === 'editor' ? 'viewer' : 'editor',
+                          ),
+                        t('publish.tools.roleUpdated'),
+                      )
+                    }
+                    accessibilityLabel={member.role === 'editor' ? t('publish.tools.makeViewer') : t('publish.tools.makeEditor')}
+                    accessibilityHint={t('publish.tools.memberActionHint')}
+                    hapticFeedback="light"
+                  >
+                    <Text style={{ color: colors.brand, fontSize: TypographyV2.meta.size, lineHeight: TypographyV2.meta.lineHeight }}>
+                      {member.role === 'editor' ? t('publish.tools.makeViewer') : t('publish.tools.makeEditor')}
+                    </Text>
+                  </AnimatedPressable>
+                  <AnimatedPressable
+                    style={{ minHeight: IconHitTarget.preferred, justifyContent: 'center', paddingHorizontal: Space.xs }}
+                    disabled={busy}
+                    onPress={() =>
+                      void run(
+                        () => removeCollaborator(document.id, member.userId),
+                        t('publish.tools.collaboratorRemoved'),
+                      )
+                    }
+                    accessibilityLabel={t('publish.tools.removeCollaborator')}
+                    accessibilityHint={t('publish.tools.removeCollaboratorHint')}
+                    hapticFeedback="light"
+                  >
+                    <Text style={{ color: colors.dangerText, fontSize: TypographyV2.meta.size, lineHeight: TypographyV2.meta.lineHeight }}>{t('publish.tools.remove')}</Text>
+                  </AnimatedPressable>
+                </>
+              ) : null}
+            </View>
+          );
+        })
       )}
-      {busy ? <ActivityIndicator color={colors.brand} /> : null}
-      <Text
-        style={{
-          color: colors.textPrimary,
-          fontSize: TypographyV2.sectionTitle.size,
-          lineHeight: TypographyV2.sectionTitle.lineHeight,
-          fontWeight: '700',
-          marginTop: Space.mdLg,
-          marginBottom: Space.xsSm,
-        }}
-      >
-        Version and operation history
-      </Text>
-      {revisions.map((revision) => (
-        <Text key={revision.id} style={{ color: colors.textSecondary, fontSize: TypographyV2.meta.size, lineHeight: TypographyV2.meta.lineHeight }}>
-          Revision {revision.revisionNumber} · {new Date(revision.publishedAt).toLocaleString()}
-        </Text>
-      ))}
-      {operations.slice(0, 12).map((operation) => (
-        <Text key={operation.id} style={{ color: colors.textMuted, fontSize: TypographyV2.meta.size, lineHeight: TypographyV2.meta.lineHeight }}>
-          {operation.operation} · {new Date(operation.createdAt).toLocaleString()}
-        </Text>
-      ))}
-      {error ? (
+      <View style={{ marginTop: Space.mdLg }}>
+        <SectionHeader title={t('publish.tools.credentialsTitle')} />
+        <AnimatedPressable
+          onPress={() => setDiscloseAi((value) => !value)}
+          accessibilityRole="checkbox"
+          accessibilityLabel={t('publish.tools.discloseAi')}
+          accessibilityHint={t('publish.tools.discloseAiHint')}
+          accessibilityState={{ checked: discloseAi }}
+          hapticFeedback="selection"
+          style={{ minHeight: IconHitTarget.preferred, flexDirection: 'row', alignItems: 'center', gap: Space.xs, justifyContent: 'center' }}
+        >
+          <AppIcon
+            name={discloseAi ? 'checkbox' : 'square-outline'}
+            size="sm"
+            color={discloseAi ? 'brand' : 'textSecondary'}
+            decorative
+          />
+          <Text style={{ color: colors.textSecondary, fontSize: TypographyV2.bodyCopy.size, lineHeight: TypographyV2.bodyCopy.lineHeight, flex: 1 }}>
+            {t('publish.tools.discloseAi')}
+          </Text>
+        </AnimatedPressable>
+        {assetIds.length === 0 ? (
+          <Text style={{ color: colors.textMuted, fontSize: TypographyV2.bodyCopy.size, lineHeight: TypographyV2.bodyCopy.lineHeight }}>
+            {t('publish.tools.credentialsPending')}
+          </Text>
+        ) : (
+          assetIds.map((assetId, index) => (
+            <View key={assetId} style={{ marginTop: Space.sm }}>
+              <Text style={{ color: colors.textSecondary, fontSize: TypographyV2.meta.size, lineHeight: TypographyV2.meta.lineHeight }}>
+                {t('publish.tools.mediaItem', { index: index + 1 })}
+              </Text>
+              {(credentials[assetId] ?? []).map((credential) => (
+                <View key={credential.id}>
+                  <Text style={{ color: colors.textMuted, fontSize: TypographyV2.meta.size, lineHeight: TypographyV2.meta.lineHeight }}>
+                    {t('publish.tools.credentialLine', {
+                      version: credential.specVersion,
+                      status: credential.verified ? t('publish.tools.verified') : t('publish.tools.unverified'),
+                      ai: credential.hasAiDisclosure ? t('publish.tools.aiDisclosed') : t('publish.tools.noAiDisclosure'),
+                    })}
+                  </Text>
+                  <Text selectable style={{ color: colors.textMuted, fontSize: TypographyV2.metaCopy.size, lineHeight: TypographyV2.metaCopy.lineHeight }}>
+                    {t('publish.tools.assertionsLine', {
+                      assertions: credential.assertionTypes.join(', ') || t('publish.tools.noAssertions'),
+                    })}
+                  </Text>
+                </View>
+              ))}
+              <AnimatedPressable
+                disabled={busy}
+                onPress={() =>
+                  void run(
+                    () =>
+                      attachContentCredentials(assetId, {
+                        manifest: {
+                          title: 'Creator media provenance',
+                          actions: [
+                            { action: 'c2pa.created', softwareAgent: 'Thryftverse Creator Studio' },
+                          ],
+                        },
+                        assertionTypes: ['c2pa.actions'],
+                        hasAiDisclosure: discloseAi,
+                      }),
+                    t('publish.tools.credentialsAttached'),
+                  )
+                }
+                accessibilityLabel={t('publish.tools.attachCredentials')}
+                accessibilityHint={t('publish.tools.attachCredentialsHint')}
+                hapticFeedback="light"
+                style={{ minHeight: IconHitTarget.preferred, justifyContent: 'center' }}
+              >
+                <Text style={{ color: colors.brand, fontWeight: '600' }}>
+                  {t('publish.tools.attachCredentials')}
+                </Text>
+              </AnimatedPressable>
+            </View>
+          ))
+        )}
+      </View>
+      <View style={{ marginTop: Space.mdLg }}>
+        <SectionHeader title={t('publish.tools.versionHistoryTitle')} />
+        {revisions.length === 0 && operations.length === 0 ? (
+          <Text style={{ color: colors.textMuted, fontSize: TypographyV2.meta.size, lineHeight: TypographyV2.meta.lineHeight }}>
+            {t('publish.tools.noHistory')}
+          </Text>
+        ) : (
+          <>
+            {revisions.map((revision) => (
+              <Text key={revision.id} style={{ color: colors.textSecondary, fontSize: TypographyV2.meta.size, lineHeight: TypographyV2.meta.lineHeight }}>
+                {t('publish.tools.revisionLine', {
+                  number: revision.revisionNumber,
+                  date: new Date(revision.publishedAt).toLocaleString(),
+                })}
+              </Text>
+            ))}
+            {operations.slice(0, 12).map((operation) => (
+              <Text key={operation.id} style={{ color: colors.textMuted, fontSize: TypographyV2.meta.size, lineHeight: TypographyV2.meta.lineHeight }}>
+                {t('publish.tools.operationLine', {
+                  operation: operation.operation,
+                  date: new Date(operation.createdAt).toLocaleString(),
+                })}
+              </Text>
+            ))}
+          </>
+        )}
+      </View>
+      {busy ? (
+        <ActivityIndicator
+          color={colors.brand}
+          accessibilityLabel={t('common:states.loading')}
+        />
+      ) : null}
+      {notice ? (
         <Text
-          accessibilityRole="alert"
+          accessibilityRole={notice.tone === 'error' ? 'alert' : undefined}
+          accessibilityLiveRegion="polite"
           style={{
-            color:
-              error.startsWith('The server') || error.startsWith('Could not')
-                ? colors.danger
-                : colors.textSecondary,
+            color: notice.tone === 'error' ? colors.dangerText : colors.successText,
             fontSize: TypographyV2.meta.size,
             lineHeight: TypographyV2.meta.lineHeight,
             marginTop: Space.xsSm,
           }}
         >
-          {error}
+          {notice.text}
         </Text>
       ) : null}
     </View>

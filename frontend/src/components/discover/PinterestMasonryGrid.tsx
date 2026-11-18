@@ -5,7 +5,6 @@ import {
   StyleSheet,
   useWindowDimensions,
   Text,
-  Pressable,
   ImageStyle,
   ViewStyle,
   StyleProp,
@@ -30,20 +29,21 @@ import type {
 import type { DiscoveryListingSummary } from '../../contracts/DiscoveryListingSummary';
 import { mapListingToDiscoverySummary } from '../../contracts/DiscoveryListingSummary';
 import { ProductDiscoveryTile } from '../ProductCard';
-import { Space, Typography, Radius, GlyphShadow } from '../../theme/designTokens';
+import { Space, Typography, Radius, GlyphShadow, HitSlop } from '../../theme/designTokens';
 import { MAX_FONT_SCALE, TypographyV2, typographyV2Style } from '../../theme/typography.v2';
 import { useAppTheme, type ThemeColors } from '../../theme/ThemeContext';
 import { useReducedMotion } from '../../hooks/useReducedMotion';
 import { useStore } from '../../store/useStore';
 import { resolveServerListingMediaAspectRatio } from '../../utils/listingMediaGeometry';
 import { recordMeasuredMediaRatio, useMeasuredMediaRatio } from '../../utils/measuredMediaRatio';
-import { getListingCoverUri } from '../../utils/media';
+import { getListingCoverUri, findListingCoverMedia } from '../../utils/media';
 import { resolveCachedImageSourceUri } from '../CachedImage';
 import type { ListingMediaRecord } from '../../contracts/listingMedia';
 import { preloadCriticalImages } from '../../utils/imagePreloader';
 import { MasonrySkeleton } from '../skeletons/MasonrySkeleton';
-import { DISCOVERY_GRID_GAP, DISCOVERY_GRID_PADDING } from '../discovery/unifiedDiscoveryStyles';
-import { PremiumSkeletonTile } from './PremiumSkeletonTile';
+import { AnimatedPressable } from '../AnimatedPressable';
+import { DISCOVERY_GRID_GAP, DISCOVERY_GRID_PADDING } from '../../presentation/unifiedDiscoveryStyles';
+import { PremiumSkeletonTile } from '../flagship/skeleton/PremiumSkeletonTile';
 import { EmptyState } from '../EmptyState';
 import { HorizontalRail } from '../HorizontalRail';
 import { DiscoveryCollectionRailCard } from '../discovery/DiscoveryCollectionRailCard';
@@ -142,13 +142,12 @@ function resolveListingTileSourceUri(
   listing: { images?: string[]; media?: ListingMediaRecord[] },
   downscaleWidth: number,
 ): string | null {
-  const primaryImage = getListingCoverUri(listing.images ?? [], '');
+  const primaryImage = getListingCoverUri(listing.images ?? [], '', listing.media ?? []);
   if (!primaryImage) return null;
-  const primaryMedia = (listing.media ?? []).find(
-    (m) => m.kind === 'image' && (m.uri === primaryImage || m.url === primaryImage),
-  ) ?? (listing.media ?? []).find((m) => m.kind === 'image') ?? null;
+  const primaryMedia = findListingCoverMedia(listing.media, primaryImage);
   return resolveCachedImageSourceUri(primaryImage, {
     downscaleWidth,
+    mediaKind: primaryMedia?.kind,
     derivatives: primaryMedia?.derivatives,
   });
 }
@@ -249,6 +248,8 @@ interface Props {
    * Used by DiscoverScene to mount the category pill bar.
    */
   listHeaderComponent?: React.ReactElement;
+  /** Optional content after the normal loading/end marker, kept inside the scroll owner. */
+  listFooterAccessory?: React.ReactElement;
   /** Surface-owned loading, error or empty state; keeps one scroll owner. */
   listEmptyComponent?: React.ReactElement;
   /** When true, prefetches image URIs for the ~10 items ahead of the
@@ -316,6 +317,7 @@ export function PinterestMasonryGrid({
   onScroll,
   scrollRef,
   listHeaderComponent,
+  listFooterAccessory,
   listEmptyComponent,
   enableImagePrefetch = false }: Props) {
   const { width: windowWidth } = useWindowDimensions();
@@ -474,7 +476,8 @@ export function PinterestMasonryGrid({
 
   const ListFooterComponent = useMemo(
     () =>
-      isLoadingMore ? (
+      <View>
+      {isLoadingMore ? (
         <View style={styles.footer}>
           <View style={styles.footerSkeletonRow}>
             <PremiumSkeletonTile
@@ -494,8 +497,10 @@ export function PinterestMasonryGrid({
           <View style={styles.endOfListHairline} />
           <Text style={styles.endOfListText}>{t('grid.endOfList')}</Text>
         </View>
-      ) : null,
-    [isLoadingMore, hasMore, items.length, footerTileWidth, styles, t],
+      ) : null}
+      {listFooterAccessory}
+      </View>,
+    [isLoadingMore, hasMore, items.length, footerTileWidth, styles, t, listFooterAccessory],
   );
 
   // Keep the same scroll owner in every state: callers' category header,
@@ -838,15 +843,19 @@ function LookDiscoveryTile({
     );
   }
   return (
-    <Pressable
+    <AnimatedPressable
       onPress={() => onPress(unit.look.id)}
       accessibilityRole="button"
       accessibilityLabel={a11yLabel}
       accessibilityHint={t('grid.openLook')}
-      style={({ pressed }) => ({ opacity: pressed ? 0.86 : 1 })}
+      // Same press grammar as the listing tile beside it: gentle scale +
+      // opacity spring and the light haptic — one feedback across the stagger.
+      activeOpacity={0.9}
+      scaleValue={0.98}
+      hapticFeedback="light"
     >
       {tile}
-    </Pressable>
+    </AnimatedPressable>
   );
 }
 
@@ -924,15 +933,17 @@ function PosterDiscoveryTile({
     );
   }
   return (
-    <Pressable
+    <AnimatedPressable
       onPress={() => onPress(unit.story.id)}
       accessibilityRole="button"
       accessibilityLabel={a11yLabel}
       accessibilityHint={t('grid.openPoster')}
-      style={({ pressed }) => ({ opacity: pressed ? 0.86 : 1 })}
+      activeOpacity={0.9}
+      scaleValue={0.98}
+      hapticFeedback="light"
     >
       {tile}
-    </Pressable>
+    </AnimatedPressable>
   );
 }
 
@@ -1016,15 +1027,17 @@ function MoodboardDiscoveryTile({
     );
   }
   return (
-    <Pressable
+    <AnimatedPressable
       onPress={() => onPress(unit.moodboard.id)}
       accessibilityRole="button"
       accessibilityLabel={a11yLabel}
       accessibilityHint={t('grid.openMoodboard')}
-      style={({ pressed }) => ({ opacity: pressed ? 0.88 : 1 })}
+      activeOpacity={0.9}
+      scaleValue={0.98}
+      hapticFeedback="light"
     >
       {tile}
-    </Pressable>
+    </AnimatedPressable>
   );
 }
 
@@ -1081,13 +1094,20 @@ function CollectionRailUnit({
         ))}
       </HorizontalRail>
       {unit.refreshFailed && onModuleRetry ? (
-        <Pressable
+        <AnimatedPressable
           onPress={onModuleRetry}
           accessibilityRole="button"
           accessibilityLabel={t('feed.moduleFailedA11y', { label: moduleLabel })}
-          style={({ pressed }) => [
+          // The retry strip draws 32pt (2×Space.sm padding + the meta line
+          // height), so derive the 8pt remainder up to the 48pt target rather
+          // than hand-writing it. The row spans the module full width with no
+          // horizontal neighbour, so the all-sides derivation is safe and the
+          // visible box stays compact (invisible hit area, no bigger box).
+          hitSlop={HitSlop.around(32)}
+          activeOpacity={0.85}
+          style={[
             styles.railRetryRow,
-            { marginHorizontal: gap / 2, opacity: pressed ? 0.6 : 1 },
+            { marginHorizontal: gap / 2 },
           ]}
         >
           <Text
@@ -1100,7 +1120,7 @@ function CollectionRailUnit({
           <Text style={styles.railRetryAction} maxFontSizeMultiplier={MAX_FONT_SCALE.utility}>
             {t('common:buttons.retry')}
           </Text>
-        </Pressable>
+        </AnimatedPressable>
       ) : null}
     </View>
   );

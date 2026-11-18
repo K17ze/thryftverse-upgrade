@@ -19,11 +19,12 @@ vi.mock('../lib/apiClient', () => ({
   isRecord: (v: unknown) => typeof v === 'object' && v !== null && !Array.isArray(v),
 }));
 
-const { createOrder } = await import('../services/commerceApi');
+const { createOrder, getOrder, listUserOrders } = await import('../services/commerceApi');
 const {
   checkoutTotalsDiverge,
-  getReservationNoticeState,
+  isCheckoutPricingValid,
 } = await import('../components/checkout/checkoutViewModels');
+const { getReservationNoticeState } = await import('../utils/reservationNotice');
 
 const BASE_ORDER = {
   id: 'ord_1',
@@ -118,6 +119,88 @@ describe('createOrder — reservation expiry surfacing', () => {
   });
 });
 
+// ── Return-policy pass-through ──────────────────────────────────────────────
+// orders.d.ts declares `returnPolicy` (the listing's resolved policy frozen
+// into quote_snapshot at checkout) on the checkout, detail and list
+// projections. The checkout trust row and cost-breakdown disclosure resolve
+// from `boundOrder.returnPolicy` — if the service boundary dropped the field
+// the buyer would see "no policy" on an order that carries one. These pin
+// the seam: the frozen snapshot must survive createOrder / getOrder /
+// listUserOrders verbatim, and a pre-snapshot order must stay honestly absent.
+describe('order returnPolicy pass-through', () => {
+  const RETURN_POLICY = {
+    accepted: false,
+    windowDays: null,
+    refundType: null,
+    returnShippingPayer: null,
+    conditions: null,
+    source: 'seller' as const,
+    summary: 'This seller does not accept returns.',
+  };
+
+  beforeEach(() => fetchJson.mockReset());
+
+  it('createOrder carries the frozen returnPolicy and bundle set into CommerceOrder', async () => {
+    fetchJson.mockResolvedValue({
+      ok: true,
+      order: {
+        ...BASE_ORDER,
+        returnPolicy: RETURN_POLICY,
+        bundleListingIds: ['lst_1', 'lst_2'],
+      },
+    });
+
+    const order = await createOrder({
+      buyerId: 'u_buyer',
+      listingId: 'lst_1',
+      idempotencyKey: 'order-key-rp-1',
+      shippingQuoteId: 'q_1',
+      postageFeeGbp: 3.49,
+    });
+
+    expect(order.returnPolicy).toEqual(RETURN_POLICY);
+    expect(order.bundleListingIds).toEqual(['lst_1', 'lst_2']);
+  });
+
+  it('getOrder carries the detail projection returnPolicy verbatim', async () => {
+    fetchJson.mockResolvedValue({
+      ok: true,
+      order: {
+        ...BASE_ORDER,
+        paidAt: '2026-10-14T10:05:00.000Z',
+        returnPolicy: { ...RETURN_POLICY, accepted: true, windowDays: 30, summary: 'Seller accepts returns within 30 days of delivery.' },
+      },
+    });
+
+    const order = await getOrder('ord_1');
+
+    expect(order.returnPolicy?.accepted).toBe(true);
+    expect(order.returnPolicy?.windowDays).toBe(30);
+    expect(order.returnPolicy?.source).toBe('seller');
+  });
+
+  it('listUserOrders keeps returnPolicy on each list row', async () => {
+    fetchJson.mockResolvedValue({
+      ok: true,
+      needsActionCount: 0,
+      items: [
+        { ...BASE_ORDER, listingTitle: 'Coat', returnPolicy: RETURN_POLICY, bundleListingIds: null },
+        { ...BASE_ORDER, id: 'ord_2', listingTitle: 'Old order', returnPolicy: null, bundleListingIds: null },
+      ],
+      nextCursor: null,
+    });
+
+    const result = await listUserOrders('u_buyer');
+
+    expect(result.items).toHaveLength(2);
+    expect(result.items[0].returnPolicy).toEqual(RETURN_POLICY);
+    expect(result.items[0].bundleListingIds).toBeNull();
+    // A pre-snapshot row projects an explicit null — the service must not
+    // fabricate a window the order never froze.
+    expect(result.items[1].returnPolicy).toBeNull();
+  });
+});
+
 describe('checkoutTotalsDiverge', () => {
   it('accepts an exact match and sub-penny float noise', () => {
     expect(checkoutTotalsDiverge(57.69, 57.69)).toBe(false);
@@ -130,9 +213,28 @@ describe('checkoutTotalsDiverge', () => {
     expect(checkoutTotalsDiverge(57.69, 60)).toBe(true);
   });
 
-  it('never blocks on a non-finite figure — the server error path owns those', () => {
-    expect(checkoutTotalsDiverge(NaN, 57.69)).toBe(false);
-    expect(checkoutTotalsDiverge(57.69, NaN)).toBe(false);
+  it('fails closed for non-finite and negative totals', () => {
+    for (const invalid of [NaN, Infinity, -Infinity, -0.01]) {
+      expect(checkoutTotalsDiverge(invalid, 57.69)).toBe(true);
+      expect(checkoutTotalsDiverge(57.69, invalid)).toBe(true);
+    }
+  });
+
+  it('accepts only finite, non-negative components whose sum matches the total', () => {
+    expect(isCheckoutPricingValid({ subtotalGbp: 50, platformChargeGbp: 4.2, postageFeeGbp: 3.49, totalGbp: 57.69 })).toBe(true);
+    for (const invalid of [NaN, Infinity, -Infinity, -0.01]) {
+      expect(isCheckoutPricingValid({ subtotalGbp: invalid, platformChargeGbp: 4.2, postageFeeGbp: 3.49, totalGbp: 57.69 })).toBe(false);
+      expect(isCheckoutPricingValid({ subtotalGbp: 50, platformChargeGbp: 4.2, postageFeeGbp: 3.49, totalGbp: invalid })).toBe(false);
+    }
+    expect(isCheckoutPricingValid({ subtotalGbp: 50, platformChargeGbp: 4.2, postageFeeGbp: 3.49, totalGbp: 58 })).toBe(false);
+    expect(isCheckoutPricingValid({
+      subtotalGbp: 48, platformChargeGbp: 4.2, postageFeeGbp: 3.49, totalGbp: 55.69,
+      listSubtotalGbp: 50, bundleDiscountGbp: 1,
+    })).toBe(false);
+    expect(isCheckoutPricingValid({
+      subtotalGbp: 50, platformChargeGbp: 4.2, postageFeeGbp: 3.49, totalGbp: 57.69,
+      buyerProtectionFeeGbp: 5.2,
+    })).toBe(false);
   });
 });
 

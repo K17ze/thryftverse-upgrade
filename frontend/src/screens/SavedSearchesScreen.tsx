@@ -21,6 +21,8 @@ import { ScreenHeader } from '../components/ui/ScreenHeader';
 import { EmptyState } from '../components/EmptyState';
 import { Control, HitSlop, LetterSpacing, Radius, Space, Stroke, Typography } from '../theme/designTokens';
 import { TypographyV2 } from '../theme/typography.v2';
+import { hasUnsupportedNativeSavedSearchFilters } from '../utils/savedSearchIdentity';
+import { useOfflineQueue } from '../lib/offlineQueue';
 
 type Props = NativeStackScreenProps<RootStackParamList, 'SavedSearches'>;
 
@@ -50,6 +52,16 @@ export default function SavedSearchesScreen({ navigation }: Props) {
   const updateSavedSearchMeta = useStore((s) => s.updateSavedSearchMeta);
   const updateBrowseFiltersForContext = useStore((s) => s.updateBrowseFiltersForContext);
   const hydrateSavedSearches = useStore((s) => s.hydrateSavedSearches);
+  const addSavedSearch = useStore((s) => s.addSavedSearch);
+  const savedWriteIds = useOfflineQueue((s) => {
+    const ownerId = s.activeOwnerId;
+    return s.queue
+      .filter((entry) => entry.ownerId === ownerId && entry.url.includes('/users/me/saved-searches'))
+      .map((entry) => entry.id)
+      .sort()
+      .join(',');
+  });
+  const savedWriteIdsRef = React.useRef(savedWriteIds);
   const alertResults = useSavedSearchAlerts();
   const [activeTab, setActiveTab] = useState<FilterTab>('all');
   const [hydrating, setHydrating] = useState(false);
@@ -67,6 +79,19 @@ export default function SavedSearchesScreen({ navigation }: Props) {
       .finally(() => { if (mounted) setHydrating(false); });
     return () => { mounted = false; };
   }, [hydrateSavedSearches]);
+
+  // The generic queue does not expose per-request completion callbacks. Its
+  // persisted, account-owned request list is the delivery signal: when a
+  // saved-search write leaves that list, refresh the canonical server rows.
+  // Queue removal alone never marks a search confirmed.
+  React.useEffect(() => {
+    const previous = savedWriteIdsRef.current.split(',').filter(Boolean);
+    const current = savedWriteIds.split(',').filter(Boolean);
+    savedWriteIdsRef.current = savedWriteIds;
+    if (previous.some((id) => !current.includes(id))) {
+      void hydrateSavedSearches().catch(() => undefined);
+    }
+  }, [savedWriteIds, hydrateSavedSearches]);
 
   // Build a map of searchId → newMatches count
   const newMatchesMap = React.useMemo(() => {
@@ -101,6 +126,10 @@ export default function SavedSearchesScreen({ navigation }: Props) {
   // Fields absent from the saved search are reset so stale browse filters
   // from another surface can't contaminate the replay.
   const handleSearchPress = (search: (typeof savedSearches)[number]) => {
+    if (hasUnsupportedNativeSavedSearchFilters(search.filters)) {
+      Alert.alert(t('searches.unsupportedFiltersTitle'), t('searches.unsupportedFiltersBody'));
+      return;
+    }
     // Opening the search IS checking it (Depop DEP-053: the highlight dot on
     // the saved-search affordance clears once the search is viewed). Stamp
     // lastCheckedAt so its "N new" badge drops — the count was evaluated
@@ -118,8 +147,8 @@ export default function SavedSearchesScreen({ navigation }: Props) {
       sizes: search.filters.sizes ?? [],
       condition: search.filters.condition ?? 'Any',
       sort: search.filters.sort ?? 'Recommended',
-      priceMin: search.filters.minPrice ?? null,
-      priceMax: search.filters.maxPrice ?? null,
+      priceMin: search.filters.minPrice ?? (typeof search.filters.priceMin === 'number' ? search.filters.priceMin : null),
+      priceMax: search.filters.maxPrice ?? (typeof search.filters.priceMax === 'number' ? search.filters.priceMax : null),
       // Facets the stored search carried. Replaying a search without them would
       // show a wider result set than the one the buyer saved (and than the server
       // alerts on), so they are restored here and reset when absent.
@@ -147,6 +176,29 @@ export default function SavedSearchesScreen({ navigation }: Props) {
     );
   };
 
+  const handleRetrySave = async (search: (typeof savedSearches)[number]) => {
+    if (search.pendingAction === 'delete') {
+      try {
+        const result = await removeSavedSearch(search.id);
+        if (result.status === 'confirmed') showToast(t('searches.deleted'), 'success');
+        else if (result.status === 'queued') showToast(t('searches.removeQueued', { defaultValue: 'Removal is saved on this device; it is not confirmed yet.' }), 'info');
+        else showToast(t('searches.removeUnknown', { defaultValue: 'Could not confirm whether this search was removed.' }), 'info');
+      } catch {
+        showToast(t('searches.removeFailedBody'), 'error');
+      }
+      return;
+    }
+    const result = await addSavedSearch({
+      query: search.query,
+      filters: search.filters,
+      alertsEnabled: search.alertsEnabled,
+    });
+    if (result.status === 'confirmed') showToast(t('searches.syncConfirmed', { defaultValue: 'Saved to your account.' }), 'success');
+    else if (result.status === 'queued') showToast(t('searches.syncQueued', { defaultValue: 'Sync pending. We’ll retry when you reconnect.' }), 'info');
+    else if (result.status === 'unknown') showToast(t('searches.syncUnknown', { defaultValue: 'Could not confirm the result. Check this list again shortly.' }), 'info');
+    else showToast(t('searches.syncFailed', { defaultValue: 'Could not sync this search. Try again.' }), 'error');
+  };
+
   // Depop destructive grammar: deleting a saved search asks first
   // ("Are you sure you want to delete this saved search?",
   // saved_search_delete_description), then confirms ("Saved search
@@ -163,7 +215,11 @@ export default function SavedSearchesScreen({ navigation }: Props) {
           style: 'destructive',
           onPress: () => {
             removeSavedSearch(id)
-              .then(() => showToast(t('searches.deleted'), 'success'))
+              .then((result) => {
+                if (result.status === 'confirmed') showToast(t('searches.deleted'), 'success');
+                else if (result.status === 'queued') showToast(t('searches.removeQueued', { defaultValue: 'Removal is saved on this device; it is not confirmed yet.' }), 'info');
+                else showToast(t('searches.removeUnknown', { defaultValue: 'Could not confirm whether this search was removed.' }), 'info');
+              })
               .catch(() =>
                 Alert.alert(t('searches.removeFailedTitle'), t('searches.removeFailedBody'))
               );
@@ -381,7 +437,7 @@ export default function SavedSearchesScreen({ navigation }: Props) {
             <Text style={styles.sectionHint}>
               {t('searches.countHint', {
                 count: filteredSearches.length,
-                alerts: savedSearches.filter((s) => s.alertsEnabled).length })}
+                alerts: savedSearches.filter((s) => s.alertsEnabled && s.syncStatus === 'confirmed').length })}
             </Text>
 
             {totalNewMatches > 0 && (
@@ -395,12 +451,25 @@ export default function SavedSearchesScreen({ navigation }: Props) {
 
             {filteredSearches.length === 0 ? (
               <View style={styles.noNewWrap}>
-                <AppIcon name="shieldCheck" size="xl" color="textMuted" decorative />
+                <AppIcon name="protection" variant="filled" size="xl" color="textMuted" decorative />
                 <Text style={styles.noNewText}>{t('searches.allCaughtUp')}</Text>
               </View>
             ) : filteredSearches.map((search) => {
               const newCount = newMatchesMap.get(search.id) ?? 0;
               const checkedLabel = relativeTime(search.lastCheckedAt, t);
+              // Rows persisted before syncStatus was introduced have not yet
+              // been reconciled against the server, so their delivery state
+              // is unknown rather than silently hidden.
+              const syncStatus = search.syncStatus ?? 'unknown';
+              const syncLabel = syncStatus === 'confirmed'
+                ? null
+                : t(search.pendingAction === 'delete'
+                  ? `searches.syncStatus.delete.${syncStatus}`
+                  : `searches.syncStatus.${syncStatus}`, {
+                  defaultValue: syncStatus === 'queued' ? 'Sync pending' :
+                    syncStatus === 'unknown' ? 'Result not confirmed' :
+                      syncStatus === 'failed' ? 'Not synced' : 'Syncing',
+                });
               return (
                 <View key={search.id} style={styles.searchCard}>
                   <Pressable
@@ -415,10 +484,10 @@ export default function SavedSearchesScreen({ navigation }: Props) {
                     accessibilityRole="button"
                   >
                     <AppIcon
-                      name={search.alertsEnabled ? 'flag' : 'bookmark-outline'}
+                      name={search.syncStatus === 'confirmed' && search.alertsEnabled ? 'flag' : 'bookmark-outline'}
                       size="md"
-                      color={search.alertsEnabled ? 'brand' : 'textMuted'}
-                      style={!search.alertsEnabled && styles.searchIconWrapInactive}
+                      color={search.syncStatus === 'confirmed' && search.alertsEnabled ? 'brand' : 'textMuted'}
+                      style={!(search.syncStatus === 'confirmed' && search.alertsEnabled) && styles.searchIconWrapInactive}
                       decorative
                     />
                     <View style={styles.searchTextWrap}>
@@ -431,20 +500,39 @@ export default function SavedSearchesScreen({ navigation }: Props) {
                         )}
                       </View>
                       <Text style={styles.searchMeta}>
-                        {search.alertsEnabled ? t('searches.alertsOn') : t('searches.alertsOff')}
+                        {search.syncStatus === 'confirmed'
+                          ? search.alertsEnabled ? t('searches.alertsOn') : t('searches.alertsOff')
+                          : search.pendingAction === 'delete'
+                            ? t('searches.removalPending', { defaultValue: 'Removal pending' })
+                            : search.alertsEnabled ? t('searches.alertsPending', { defaultValue: 'Alerts pending sync' }) : t('searches.alertsOff')}
                         {search.filters.brands.length > 0 && ` · ${search.filters.brands.join(', ')}`}
                         {search.filters.sizes.length > 0 && ` · ${search.filters.sizes.join(', ')}`}
                         {search.filters.condition !== 'Any' && ` · ${search.filters.condition}`}
                         {checkedLabel && ` · ${t('searches.checked', { time: checkedLabel })}`}
+                        {syncLabel && ` · ${syncLabel}`}
                       </Text>
                     </View>
                   </Pressable>
 
                   <View style={styles.searchActions}>
+                    {syncLabel && (
+                      <AnimatedPressable
+                        style={styles.actionBtn}
+                        onPress={() => { void handleRetrySave(search); }}
+                        accessibilityLabel={t('searches.retrySyncA11y', { defaultValue: 'Retry syncing {{query}}', query: search.query })}
+                        accessibilityRole="button"
+                      >
+                        <AppIcon name="refresh-outline" size="md" color="textMuted" decorative />
+                      </AnimatedPressable>
+                    )}
                     <AnimatedPressable
                       style={styles.actionBtn}
                       onPress={() => handleToggleAlerts(search.id)}
-                      accessibilityLabel={search.alertsEnabled ? t('searches.turnOffAlertsA11y') : t('searches.turnOnAlertsA11y')}
+                      disabled={search.syncStatus !== 'confirmed'}
+                      accessibilityState={{ disabled: search.syncStatus !== 'confirmed' }}
+                      accessibilityLabel={search.syncStatus !== 'confirmed'
+                        ? t('searches.alertsUnavailableA11y', { defaultValue: 'Match alerts are unavailable until this search syncs' })
+                        : search.alertsEnabled ? t('searches.turnOffAlertsA11y') : t('searches.turnOnAlertsA11y')}
                       accessibilityRole="button"
                     >
                       <AppIcon

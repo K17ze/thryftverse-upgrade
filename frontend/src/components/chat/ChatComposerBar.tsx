@@ -107,7 +107,7 @@ export function ChatComposerBar({
       {dangerWarning ? (
         <View style={styles.dangerBanner}>
           <View style={styles.dangerBannerContent}>
-            <AppIcon name="warning" variant="filled" size={IconSize.xs} color={colors.dangerText} />
+            <AppIcon name="warning" variant="filled" size={IconSize.xs} color={colors.dangerText} decorative />
             <Text style={styles.dangerBannerText}>{dangerWarning}</Text>
           </View>
           {onDismissDangerWarning ? (
@@ -117,7 +117,7 @@ export function ChatComposerBar({
               accessibilityLabel={t('compose.dismissSafetyWarning')}
               accessibilityRole="button"
             >
-              <AppIcon name="closeCircle" variant="filled" size={IconSize.sm} color={colors.textMuted} />
+              <AppIcon name="closeCircle" variant="filled" size={IconSize.sm} color={colors.textMuted} decorative />
             </Pressable>
           ) : null}
         </View>
@@ -126,7 +126,7 @@ export function ChatComposerBar({
       {/* Info-level static safety reminder */}
       {safetyWarning && !dangerWarning && !cautionWarning ? (
         <View style={styles.safetyBanner}>
-          <AppIcon name="lock" size={IconSize.micro} color={colors.textMuted} />
+          <AppIcon name="lock" size={IconSize.micro} color={colors.textMuted} decorative />
           <Text style={styles.safetyBannerText} numberOfLines={2}>{safetyWarning}</Text>
         </View>
       ) : null}
@@ -135,7 +135,7 @@ export function ChatComposerBar({
       {cautionWarning && !dangerWarning ? (
         <View style={styles.cautionBanner}>
           <View style={styles.cautionBannerContent}>
-            <AppIcon name="alert" size={IconSize.xs} color={colors.warningText} />
+            <AppIcon name="alert" size={IconSize.xs} color={colors.warningText} decorative />
             <Text style={styles.cautionBannerText}>{cautionWarning}</Text>
           </View>
           {onDismissCautionWarning ? (
@@ -145,7 +145,7 @@ export function ChatComposerBar({
               accessibilityLabel={t('compose.dismissCautionWarning')}
               accessibilityRole="button"
             >
-              <AppIcon name="closeCircle" variant="filled" size={IconSize.sm} color={colors.textMuted} />
+              <AppIcon name="closeCircle" variant="filled" size={IconSize.sm} color={colors.textMuted} decorative />
             </Pressable>
           ) : null}
         </View>
@@ -168,6 +168,7 @@ export function ChatComposerBar({
               {att.type === 'video' ? (
                 <View style={styles.attachmentVideoGlyph} pointerEvents="none" accessible={false}>
                   <AppIcon
+                    decorative
                     name="play-circle"
                     variant="filled"
                     size={IconSize.lg}
@@ -182,7 +183,7 @@ export function ChatComposerBar({
                   accessibilityLabel={t('compose.removeAttachment')}
                   accessibilityRole="button"
                 >
-                  <AppIcon name="closeCircle" variant="filled" size={IconSize.md} color={colors.textInverse} />
+                  <AppIcon name="closeCircle" variant="filled" size={IconSize.md} color={colors.textInverse} decorative />
                 </Pressable>
               ) : null}
             </View>
@@ -221,7 +222,7 @@ export function ChatComposerBar({
             accessibilityRole="button"
             disabled={disabled || isSending || isVoiceRecording}
           >
-            <AppIcon name="add-outline" size={IconSize.lg} color={colors.textSecondary} />
+            <AppIcon name="add-outline" size={IconSize.lg} color={colors.textSecondary} decorative />
           </AnimatedPressable>
         ) : null}
 
@@ -271,7 +272,7 @@ export function ChatComposerBar({
             {isSending ? (
               <ActivityIndicator size="small" color={colors.textInverse} />
             ) : (
-              <AppIcon name="send" variant="filled" size={IconSize.compact} color={canSend ? colors.textInverse : colors.textMuted} />
+              <AppIcon name="send" variant="filled" size={IconSize.compact} color={canSend ? colors.textInverse : colors.textMuted} decorative />
             )}
           </AnimatedPressable>
         ) : (
@@ -287,7 +288,7 @@ export function ChatComposerBar({
                 accessibilityRole="button"
                 disabled={disabled || isSending}
               >
-                <AppIcon name="camera" size={IconSize.lg} color={colors.textSecondary} />
+                <AppIcon name="camera" size={IconSize.lg} color={colors.textSecondary} decorative />
               </AnimatedPressable>
             ) : null}
             {/* Voice entry point — the recorder's idle state is the mic

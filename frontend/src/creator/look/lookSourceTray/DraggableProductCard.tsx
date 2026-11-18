@@ -9,13 +9,16 @@ import { View, Text } from 'react-native';
 import { CachedImage } from '../../../components/CachedImage';
 import { AppIcon } from '../../../components/common/AppIcon';
 import { Gesture, GestureDetector } from 'react-native-gesture-handler';
-import {
+import Reanimated, {
+  useSharedValue,
+  useAnimatedStyle,
   withTiming,
   runOnJS,
   type SharedValue } from 'react-native-reanimated';
 import { Motion } from '../../../theme/motionTokens';
 import type { ThemeColors } from '../../../theme/ThemeContext';
 import { useFormattedPrice } from '../../../hooks/useFormattedPrice';
+import { useAppTranslation } from '../../../i18n/useAppTranslation';
 import type { TrayItem } from './lookSourceTrayShared';
 import { styles } from './lookSourceTrayStyles';
 
@@ -44,13 +47,30 @@ export const DraggableProductCard = React.memo(function DraggableProductCard({
   trayYSV,
   colors,
   onCanvas }: DraggableProductCardProps) {
-  const { currencySymbol } = useFormattedPrice();
+  const { formatFromFiat } = useFormattedPrice();
+  const { t } = useAppTranslation('creator');
+  // Press feedback: the card dips while a touch is down, then releases.
+  // Tap.onBegin fires on touch-down; when the pan wins the Race the tap
+  // fails and onFinalize restores the scale, so the dip only reads as
+  // "pressed" — never during the drag itself (the preview follows then).
+  const pressScaleSV = useSharedValue(1);
+  const cardAnimStyle = useAnimatedStyle(() => ({
+    transform: [{ scale: pressScaleSV.value }] }));
   const tapGesture = useMemo(
     () =>
-      Gesture.Tap().onEnd(() => {
-        runOnJS(onPress)(item);
-      }),
-    [item, onPress]
+      Gesture.Tap()
+        .onBegin(() => {
+          'worklet';
+          pressScaleSV.value = withTiming(0.96, { duration: Motion.duration.fast });
+        })
+        .onEnd(() => {
+          runOnJS(onPress)(item);
+        })
+        .onFinalize(() => {
+          'worklet';
+          pressScaleSV.value = withTiming(1, { duration: Motion.duration.fast });
+        }),
+    [item, onPress, pressScaleSV]
   );
 
   const panGesture = useMemo(
@@ -85,10 +105,12 @@ export const DraggableProductCard = React.memo(function DraggableProductCard({
 
   return (
     <GestureDetector gesture={composedGesture}>
-      <View
-        style={styles.itemCard}
-        accessibilityLabel={`Add ${item.title} to look${onCanvas ? ' — already on canvas' : ''}`}
-        accessibilityHint="Tap to add or drag onto the canvas"
+      <Reanimated.View
+        style={[styles.itemCard, cardAnimStyle]}
+        accessibilityLabel={onCanvas
+          ? t('look.sourceTray.addItemOnCanvasA11y', { title: item.title })
+          : t('look.sourceTray.addItemA11y', { title: item.title })}
+        accessibilityHint={t('look.sourceTray.addItemHint')}
         accessibilityRole="button"
       >
         {item.imageUrl ? (
@@ -113,11 +135,14 @@ export const DraggableProductCard = React.memo(function DraggableProductCard({
           {item.title}
         </Text>
         {item.priceGbp !== undefined && (
-          <Text style={[styles.itemPrice, { color: onCanvas ? colors.textMuted : colors.textPrimary }]}>
-            {currencySymbol}{item.priceGbp.toFixed(0)}
+          <Text
+            style={[styles.itemPrice, { color: onCanvas ? colors.textMuted : colors.textPrimary }]}
+            numberOfLines={1}
+          >
+            {formatFromFiat(item.priceGbp, 'GBP')}
           </Text>
         )}
-      </View>
+      </Reanimated.View>
     </GestureDetector>
   );
 });

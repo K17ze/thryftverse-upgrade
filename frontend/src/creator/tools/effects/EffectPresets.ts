@@ -12,7 +12,7 @@
  * Per spec 07 §2: a preset contains actual render data, not a CSS label.
  * Per AGENTS.md §11: no CSS filter hack remains in the production path.
  */
-import type { EffectNode, EffectPreset, EffectPresetCategory } from './EffectTypes';
+import type { EffectNode, EffectPreset, EffectPresetCategory } from '../../../../../packages/domain/creatorEffectTypes';
 import {
   NAMED_FILTER_RECIPES,
   type RecipeNodeLike,

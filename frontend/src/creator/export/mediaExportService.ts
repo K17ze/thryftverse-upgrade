@@ -59,6 +59,7 @@ import {
 } from '../../../modules/thryft-media-export/src/imageResources';
 import type { OverlayPalette } from '../../../modules/thryft-media-export/src/stickerCardGeometry';
 import { layerTypeLabel } from '../shared/layerUtils';
+import { namespaceT } from '../../i18n/i18n';
 
 // ── Intent presets ───────────────────────────────────────────────────
 
@@ -271,6 +272,7 @@ export function isUnsupportedLayerRefusal(error: unknown): boolean {
  * thing on a person's frame something other than what the app calls it.
  * Two names are shown, then a count, so the sentence stays a sentence. */
 function namedLayerKinds(layerTypes: readonly string[], context: 'poster' | 'look'): string {
+  const t = namespaceT('creator');
   const names: string[] = [];
   for (const type of layerTypes) {
     const label = layerTypeLabel(type as Parameters<typeof layerTypeLabel>[0], context);
@@ -279,19 +281,19 @@ function namedLayerKinds(layerTypes: readonly string[], context: 'poster' | 'loo
   if (names.length === 0) return '';
   const shown = names.slice(0, 2);
   const rest = names.length - shown.length;
-  return ` (${shown.join(', ')}${rest > 0 ? `, +${rest} more` : ''})`;
+  const more = rest > 0 ? t('export.imageSave.kindsMore', { count: rest }) : '';
+  return t('export.imageSave.kindsSuffix', { names: `${shown.join(', ')}${more}` });
 }
 
 function unsupportedLayersCopy(kinds: string): string {
-  return `This frame has layers the on-device export cannot draw${kinds} — nothing in your frame was changed.`;
+  return namespaceT('creator')('export.imageSave.unsupportedLayers', { kinds });
 }
-const IMAGE_SAVE_FAILURE_COPY: Record<ImageSaveFailureCause, string> = {
-  background: 'The background in this frame is no longer on this device — add it again to save a copy.',
-  media: 'A photo in this frame is no longer on this device — add it again to save a copy.',
-  mask: 'The cutout for this frame is still being prepared — try again in a moment.',
-  artwork: 'The album cover in this frame is still loading — try again in a moment.',
-  video_frame: 'This frame is a video — use Save video to keep it as one.',
-  unsupported_layers: unsupportedLayersCopy(''),
+const IMAGE_SAVE_FAILURE_COPY_KEYS: Record<Exclude<ImageSaveFailureCause, 'unsupported_layers'>, string> = {
+  background: 'export.imageSave.background',
+  media: 'export.imageSave.media',
+  mask: 'export.imageSave.mask',
+  artwork: 'export.imageSave.artwork',
+  video_frame: 'export.imageSave.videoFrame',
 };
 
 function isImageSaveFailureCause(value: unknown): value is ImageSaveFailureCause {
@@ -321,9 +323,10 @@ export function imageSaveFailureCopy(
     }
   }
   if (!isImageSaveFailureCause(cause)) return null;
+  const t = namespaceT('creator');
   return cause === 'unsupported_layers'
     ? unsupportedLayersCopy(namedLayerKinds(kinds, context))
-    : IMAGE_SAVE_FAILURE_COPY[cause];
+    : t(IMAGE_SAVE_FAILURE_COPY_KEYS[cause]);
 }
 
 export interface ExportOptions {

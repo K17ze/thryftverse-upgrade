@@ -75,7 +75,7 @@ function EditorialRow({
       <Icon
         name="forward"
         size={18}
-        className="shrink-0 text-text-muted transition-transform duration-150 group-hover:translate-x-0.5 group-hover:text-text-secondary"
+        className="shrink-0 text-text-muted transition-transform duration-short-3 group-hover:translate-x-0.5 group-hover:text-text-secondary"
       />
     </button>
   );

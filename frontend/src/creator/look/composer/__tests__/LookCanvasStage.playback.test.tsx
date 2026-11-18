@@ -5,7 +5,7 @@ import { useSharedValue } from 'react-native-reanimated';
 import { LIGHT_COLORS } from '../../../../constants/colors';
 import { useHaptic } from '../../../../hooks/useHaptic';
 import { goldenLookFixture, type CreatorPage } from '../../../core/projectStore/composition';
-import type { CreatorCanvasProps, VideoPlayerRef } from '../../../studio/CreatorCanvas';
+import type { CreatorCanvasProps, VideoPlayerRef } from '../../../canvas/CreatorCanvas';
 import { LookCanvasStage } from '../LookCanvasStage';
 
 const player: VideoPlayerRef = {
@@ -15,7 +15,7 @@ const player: VideoPlayerRef = {
 };
 const canvas = vi.hoisted(() => ({ props: null as CreatorCanvasProps | null }));
 
-vi.mock('../../../studio/CreatorCanvas', () => ({
+vi.mock('../../../canvas/CreatorCanvas', () => ({
   CreatorCanvas: (props: CreatorCanvasProps) => {
     canvas.props = props;
     const { videoPlayerRef } = props;
@@ -26,7 +26,7 @@ vi.mock('../../../studio/CreatorCanvas', () => ({
     return null;
   },
 }));
-vi.mock('../../../surfaces/LayerFloatingMenu', () => ({ LayerFloatingMenu: () => null }));
+vi.mock('../../../controls/LayerFloatingMenu', () => ({ LayerFloatingMenu: () => null }));
 vi.mock('../../../surfaces/TrashZone', () => ({ TrashZone: () => null }));
 vi.mock('../../../tools/text/InlineTextEditor', () => ({ InlineTextEditor: () => null }));
 

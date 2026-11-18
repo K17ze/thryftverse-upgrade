@@ -8,8 +8,8 @@ import {
   View,
   Text,
   StyleSheet,
-  Pressable,
-  Modal } from 'react-native';
+  Modal,
+} from 'react-native';
 import { Image } from 'expo-image';
 import { Space, Radius, HitSlop } from '../../../theme/designTokens';
 import { TypographyV2 } from '../../../theme/typography.v2';
@@ -19,6 +19,7 @@ import { AppIcon } from '../../../components/common/AppIcon';
 import { IconSize } from '../../../theme/iconTokens';
 import { useAppTranslation } from '../../../i18n/useAppTranslation';
 import { formatDuration, type MediaAsset } from './mediaBrowserTypes';
+import { AnimatedPressable } from '../../../components/AnimatedPressable';
 
 interface LargePreviewModalProps {
   asset: MediaAsset | null;
@@ -34,7 +35,7 @@ export function LargePreviewModal({ asset, onClose, colors }: LargePreviewModalP
       {/* The scrim is decoration and a dismiss target, not content: as an
           accessibility element it grouped its children, so the labelled Close
           button below was swallowed into an unnamed "image". */}
-      <Pressable
+      <AnimatedPressable
         style={[previewStyles.backdrop, { backgroundColor: colors.mediaOverlayScrim }]}
         onPress={onClose}
         accessible={false}
@@ -61,10 +62,10 @@ export function LargePreviewModal({ asset, onClose, colors }: LargePreviewModalP
             </View>
           )}
         </View>
-        <Pressable style={[previewStyles.closeBtn, { backgroundColor: colors.scrimTextTertiary }]} onPress={onClose} hitSlop={HitSlop.around(IconSize.hero)} accessibilityLabel={t('composer.closePreview')} accessibilityHint={t('common:accessibility.backHint')} accessibilityRole="button">
+        <AnimatedPressable style={[previewStyles.closeBtn, { backgroundColor: colors.scrimTextTertiary }]} onPress={onClose} hitSlop={HitSlop.around(IconSize.hero)} accessibilityLabel={t('composer.closePreview')} accessibilityHint={t('common:accessibility.backHint')} accessibilityRole="button">
           <AppIcon name="close" size={IconSize.hero} color="textInverse" opticalCenter={true} accessible={false} />
-        </Pressable>
-      </Pressable>
+        </AnimatedPressable>
+      </AnimatedPressable>
     </Modal>
   );
 }

@@ -29,6 +29,7 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import { Directory, File, Paths } from 'expo-file-system';
 
 import { createStableId } from '../../../utils/createStableId';
+import { namespaceT } from '../../../i18n/i18n';
 import type { CreatorDocument } from './composition';
 import { createEmptyDocument } from './composition';
 import { migrateProject } from './ProjectMigrations';
@@ -132,7 +133,7 @@ export class ProjectStore {
     this.ensureProjectDirs(projectId);
 
     if (!await this.saveProject(project, { allowCreate: true })) {
-      throw new Error('Could not persist the new project');
+      throw new Error(namespaceT('creator')('drafts.error.persistProject'));
     }
     return project;
   }

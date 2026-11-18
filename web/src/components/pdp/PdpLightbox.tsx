@@ -155,7 +155,7 @@ export function PdpLightbox({
             transform: !zoomed && dragX ? `translateX(${dragX}px)` : undefined,
             transition: dragging
               ? 'none'
-              : 'transform 200ms var(--ease-standard)',
+              : 'transform var(--motion-duration-short-3) var(--ease-standard)',
           }}
           onPointerDown={onPointerDown}
           onPointerMove={onPointerMove}
@@ -187,7 +187,7 @@ export function PdpLightbox({
                 transformOrigin: `${zoomOrigin.x}px ${zoomOrigin.y}px`,
                 transition: dragging
                   ? 'none'
-                  : 'transform 200ms var(--ease-standard)',
+                  : 'transform var(--motion-duration-short-3) var(--ease-standard)',
               }}
             >
               <AppImage

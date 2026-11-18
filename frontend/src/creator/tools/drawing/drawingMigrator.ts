@@ -20,7 +20,7 @@
  * Pure module — no RN imports.
  */
 import type { CreatorLayer } from '../../core/projectStore/composition';
-import type { BrushType } from './DrawingTypes';
+import type { BrushType } from '../../core/projectStore/composition/drawingTypes';
 import { DRAWING_EMOJI_ARTWORK_ID } from '../../../../modules/thryft-media-export/src/drawingEmojiArtwork';
 
 export const DRAWING_DOC_VERSION = 1;

@@ -12,7 +12,7 @@
  * into in the light theme (1.09:1 on `#F5F5F5`).
  *
  * So the ink follows the ground, measured with the WCAG maths the creator colour
- * module publishes. This is the rule `creator/palette/finishPalette.ts` already
+ * module publishes. This is the rule `creator/look/finishPalette.ts` already
  * applies to finishes — "declaring which text token sits on it, chosen from
  * luminance" — and `creatorFinishPaletteContract.test.ts` holds to 4.5:1 on
  * every stop a finish paints. The sticker pickers were the remaining place that

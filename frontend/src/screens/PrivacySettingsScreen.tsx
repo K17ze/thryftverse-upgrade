@@ -298,7 +298,7 @@ export default function PrivacySettingsScreen({ navigation }: Props) {
         {SAFETY_TIPS.map((tipKey, i) => (
           <SettingsRow
             key={tipKey}
-            icon="shield-checkmark-outline"
+            icon="protection"
             iconColor={colors.textSecondary}
             title={t(tipKey)}
             isFirst={i === 0}
