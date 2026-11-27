@@ -76,7 +76,7 @@ export function AuctionMarketHeader({
             accessibilityLabel="Go back"
             style={styles.iconBtn}
           >
-            <AppIcon name="chevron-back" size={IconGrammar.standard} color="textPrimary" decorative />
+            <AppIcon concept="back" size={IconGrammar.standard} color="textPrimary" decorative />
           </Pressable>
         ) : null}
 
@@ -136,7 +136,7 @@ export function AuctionMarketHeader({
               accessibilityLabel="More auction options"
               style={styles.iconBtn}
             >
-              <AppIcon name="ellipsis-horizontal" size={IconGrammar.standard} color="textPrimary" decorative />
+              <AppIcon concept="more" size={IconGrammar.standard} color="textPrimary" decorative />
             </Pressable>
           )}
 

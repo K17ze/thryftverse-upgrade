@@ -68,6 +68,7 @@ import {
   useChatGroupIdentityEvent,
   useChatGroupSettingsEvent,
   useChatGroupMembershipEvent,
+  setActiveChatConversation,
 } from '../services/realtimeClient';
 import {
   useConversationMessages,
@@ -128,6 +129,16 @@ export default function GroupChatScreen({ navigation, route }: Props) {
   );
 
   const conversationId = conversation?.id ?? groupId;
+
+  // Register this thread as the on-screen conversation so the mounted
+  // inbox's realtime handler doesn't flag it unread while the user is
+  // reading it (same contract as ChatScreen).
+  useEffect(() => {
+    if (!conversationId) return;
+    setActiveChatConversation(conversationId);
+    return () => setActiveChatConversation(null);
+  }, [conversationId]);
+
   const currentRole = currentUser?.id ? conversation?.memberRoles?.[currentUser.id] : undefined;
   const isGroupManager = Boolean(
     currentUser?.id
@@ -417,9 +428,11 @@ export default function GroupChatScreen({ navigation, route }: Props) {
     if (!message) return;
     const reportKey = `rpt_${conversationId}_${message.id}`;
     reportConversationOnApi(conversationId, reason, undefined, message.id, reportKey)
-      .then(() => show('Report submitted. Thank you.', 'success'))
-      .catch(() => show('Failed to submit report. Please try again.', 'error'));
-  }, [conversationId, messageReportTarget, show]);
+      .then(() => show(t('messaging:conversation.reportSubmitted'), 'success'))
+      .catch(() => show(t('messaging:conversation.reportFailed'), 'error'));
+  // t in the dependencies so a reader who changes language sees this result in
+  // the language they chose, not the one the report was made in.
+  }, [conversationId, messageReportTarget, show, t]);
 
   // ── @mention suggestion state ──
   const [mentionQuery, setMentionQuery] = useState<string | null>(null);
@@ -529,7 +542,7 @@ export default function GroupChatScreen({ navigation, route }: Props) {
         break;
       case 'copy':
         Clipboard.setStringAsync(selectedMessage.text ?? '');
-        show('Copied', 'success');
+        show(t('conversation.copied'), 'success');
         break;
       case 'react':
         setReactingToMessage(selectedMessage);
@@ -560,7 +573,7 @@ export default function GroupChatScreen({ navigation, route }: Props) {
         break;
     }
     setContextMenuVisible(false);
-  }, [selectedMessage, conversationId, show, handleDeleteMessage, toggleSaveInChat, handlePinMessage, handleRetryUpload, handleRetrySendMessage, setReplyTo, setEditingMessage, setInput, setReactingToMessage, setForwardingMessage, setForwardSheetVisible, currentUser?.id]);
+  }, [selectedMessage, conversationId, show, t, handleDeleteMessage, toggleSaveInChat, handlePinMessage, handleRetryUpload, handleRetrySendMessage, setReplyTo, setEditingMessage, setInput, setReactingToMessage, setForwardingMessage, setForwardSheetVisible, currentUser?.id]);
 
   const handleReact = useCallback((emoji: string) => {
     const msg = reactingToMessage;
@@ -860,7 +873,7 @@ export default function GroupChatScreen({ navigation, route }: Props) {
             variant="error"
             title="Conversation unavailable"
             subtitle="This group could not be loaded."
-            actionLabel="Retry"
+            actionLabel={t('common:buttons.retry')}
             onAction={() => void syncMessagesFromApi()}
           />
         )}
@@ -928,7 +941,7 @@ export default function GroupChatScreen({ navigation, route }: Props) {
 
             <KeyboardStickyView style={styles.composerWrap}>
               {isOffline ? (
-                <OfflineBanner message="You are offline. Messages will be sent when you reconnect." />
+                <OfflineBanner message={t('messaging:conversation.offlineMessage')} />
               ) : null}
 
               {recentlyDeleted.length > 0 && (

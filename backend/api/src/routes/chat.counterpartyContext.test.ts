@@ -101,6 +101,16 @@ function fakeDb(
     [GROUP, [SELLER, REPEAT_BUYER, STRANGER]],
   ]);
 
+  // The inbox orders by recent activity, so the fake gives each conversation an
+  // activity time — and gives two of them the SAME one, which is exactly the
+  // case the `c.id` tiebreaker in the list's ORDER BY exists for.
+  const activity = new Map<string, string>([
+    [DM_REPEAT, "2026-01-05T00:00:00.000Z"],
+    [DM_NEVER, "2026-01-04T00:00:00.000Z"],
+    [DM_REVERSE, "2026-01-04T00:00:00.000Z"],
+    [GROUP, "2026-01-03T00:00:00.000Z"],
+  ]);
+
   const orders: FakeOrder[] = [
     // The repeat-buyer dyad: two terminal successes + one in-flight.
     { id: "o-1", buyer_id: REPEAT_BUYER, seller_id: SELLER, listing_id: "l-1", status: "completed" },
@@ -155,9 +165,23 @@ function fakeDb(
       }
 
       // ── GET /chat/conversations — inbox list main query (LATERAL last
-      //    message join is the distinguishing marker). ──
+      //    message join is the distinguishing marker). Emulates the ordering
+      //    the query declares — activity DESC with an id tiebreaker — the
+      //    keyset predicate when a cursor is passed, and the LIMIT the route
+      //    asks for, so `hasMore`/`nextCursor` are tested against a database
+      //    that honours them rather than against the SQL text. ──
       if (/LEFT JOIN LATERAL/.test(text)) {
-        const [actor] = params as [string, number];
+        const [actor, second, third, fourth] = params as [
+          string,
+          string | number,
+          string | undefined,
+          number | undefined,
+        ];
+        const hasCursor = typeof second === "string";
+        const limit = Number(hasCursor ? fourth : second);
+        const cursorKey = hasCursor ? (second as string) : null;
+        const cursorId = hasCursor ? String(third) : null;
+
         const rows = [...conversations.values()]
           .filter((c) => (members.get(c.id) ?? []).includes(actor))
           .map((c) => ({
@@ -167,13 +191,30 @@ function fakeDb(
             owner_id: c.owner_id,
             item_id: c.item_id,
             metadata: null,
-            updated_at: "2026-01-03T00:00:00.000Z",
+            updated_at: activity.get(c.id) ?? "2026-01-01T00:00:00.000Z",
             last_message: null,
             last_message_created_at: null,
             last_message_id: null,
             last_message_ciphertext: null,
             last_message_key_version: null,
-          }));
+            sort_key: activity.get(c.id) ?? "2026-01-01T00:00:00.000Z",
+          }))
+          .filter(
+            (r) =>
+              !cursorKey ||
+              r.sort_key < cursorKey ||
+              (r.sort_key === cursorKey && r.id < String(cursorId)),
+          )
+          .sort((a, b) =>
+            a.sort_key === b.sort_key
+              ? a.id < b.id
+                ? 1
+                : -1
+              : a.sort_key < b.sort_key
+                ? 1
+                : -1,
+          )
+          .slice(0, limit);
         return { rows: rows as unknown as T[], rowCount: rows.length } as QueryResult<T>;
       }
 
@@ -302,7 +343,16 @@ async function buildApp(
       Object.assign(new Error(message), {
         code,
         details,
-        statusCode: code.endsWith("_NOT_FOUND") ? 404 : code === "FORBIDDEN_USER_CONTEXT" ? 403 : 409,
+        // Same mapping `statusCodeForApiError` applies in the real server:
+        // _NOT_FOUND 404, the forbidden-context code 403, a rejected request
+        // (_INVALID/_MISMATCH/_REQUIRED) 400, otherwise a conflict.
+        statusCode: code.endsWith("_NOT_FOUND")
+          ? 404
+          : code === "FORBIDDEN_USER_CONTEXT"
+            ? 403
+            : code.endsWith("_INVALID") || code.endsWith("_MISMATCH") || code.endsWith("_REQUIRED")
+              ? 400
+              : 409,
       }),
     ensureUserExists: async () => {},
     createRuntimeId: (prefix: string) => `${prefix}_test`,
@@ -551,3 +601,91 @@ test("the inbox list resolves every thread's seller standing in one read", async
   assert.equal(standingQueries.length, 1);
   assert.deepEqual(standingQueries[0]?.params, [[ITEM_ID]]);
 });
+
+// ── The inbox window ──────────────────────────────────────────────────────
+// The conversation list used to answer with its first 40 rows and no way
+// deeper. Four conversations in the fixture, a window of two: a boundary is
+// where an offset pager skips or repeats a row, so the boundary is what is
+// asserted.
+test("the inbox window names its last row and says honestly whether more exists", async () => {
+  const { app, db } = await buildApp();
+  const res = await app.inject({
+    method: "GET",
+    url: "/chat/conversations?limit=2",
+    headers: auth,
+  });
+  assert.equal(res.statusCode, 200, res.body);
+  const body = res.json() as {
+    items: Array<{ id: string }>;
+    hasMore: boolean;
+    nextCursor: string | null;
+  };
+
+  // Activity order, with the two threads that share an activity time separated
+  // by the id tiebreaker the ORDER BY now carries.
+  assert.deepEqual(
+    body.items.map((i) => i.id),
+    [DM_REPEAT, DM_REVERSE],
+  );
+  assert.equal(body.hasMore, true);
+  assert.equal(body.nextCursor, `2026-01-04T00:00:00.000Z|${DM_REVERSE}`);
+
+  // The probe row is asked for and never serialized: the query is issued with
+  // limit + 1, the response carries exactly limit items.
+  const listQuery = db.calls.find((c) => /LEFT JOIN LATERAL/.test(c.text));
+  assert.equal(listQuery?.params?.[1], 3);
+  assert.equal(body.items.length, 2);
+});
+
+test("the next window continues after the cursor - nothing skipped, nothing repeated", async () => {
+  const { app, db } = await buildApp();
+  const first = await app.inject({
+    method: "GET",
+    url: "/chat/conversations?limit=2",
+    headers: auth,
+  });
+  const cursor = (first.json() as { nextCursor: string | null }).nextCursor;
+  assert.ok(cursor, first.body);
+
+  const second = await app.inject({
+    method: "GET",
+    url: `/chat/conversations?limit=2&before=${encodeURIComponent(cursor!)}`,
+    headers: auth,
+  });
+  assert.equal(second.statusCode, 200, second.body);
+  const body = second.json() as {
+    items: Array<{ id: string }>;
+    hasMore: boolean;
+    nextCursor: string | null;
+  };
+
+  // DM_NEVER shares DM_REVERSE's activity timestamp. A cursor carrying only the
+  // timestamp would land on the same row again; one carrying the id continues
+  // past it. Neither half of that is optional.
+  assert.deepEqual(body.items.map((i) => i.id), [DM_NEVER, GROUP]);
+  assert.equal(body.hasMore, false);
+  assert.equal(body.nextCursor, null);
+
+  const secondQuery = db.calls.filter((c) => /LEFT JOIN LATERAL/.test(c.text)).at(-1);
+  assert.deepEqual(secondQuery?.params, [
+    SELLER,
+    "2026-01-04T00:00:00.000Z",
+    DM_REVERSE,
+    3,
+  ]);
+});
+
+test("a cursor this endpoint cannot place is rejected, not answered with the first page", async () => {
+  const { app, db } = await buildApp();
+  const res = await app.inject({
+    method: "GET",
+    url: "/chat/conversations?before=not-a-cursor",
+    headers: auth,
+  });
+  // Re-serving page one on a dead cursor makes a pager loop on rows it already
+  // has, so the answer is a rejected request.
+  assert.equal(res.statusCode, 400, res.body);
+  assert.ok(/CURSOR_INVALID/.test(JSON.stringify(res.json())), res.body);
+  assert.equal(db.calls.length, 0);
+});
+

@@ -5,7 +5,7 @@ import { AppIcon } from './common/AppIcon';
 import { AnimatedPressable } from './AnimatedPressable';
 import { useAppTheme } from '../theme/ThemeContext';
 import type { ThemeColors } from '../theme/ThemeContext';
-import { FontFamily, LetterSpacing, Radius, Space } from '../theme/designTokens';
+import { Control, DockConstants, FontFamily, LetterSpacing, Radius, Space } from '../theme/designTokens';
 import { TypographyV2, MAX_FONT_SCALE } from '../theme/typography.v2';
 import type { SignupAction } from '../hooks/useSignupWall';
 
@@ -152,9 +152,17 @@ const createStyles = (colors: ThemeColors) =>
       color: colors.textSecondary,
       textAlign: 'center',
       marginBottom: Space.lg },
+    // The dominant action is the component Design.md:213 publishes — brand fill,
+    // body-strong label, `{rounded.full}`, 52px — so its height and its label now read
+    // the tokens that own them instead of a literal 52 and a body/bold label.
+    // The companion keeps the 48pt box it already drew (`Control.row`, the same value
+    // `DockConstants.secondaryButtonHeight` states for a dock's quiet button). Design.md:219
+    // publishes a quiet button at 44px and `ButtonGeometry.sm` is 36; which one this
+    // action is is registered in Design.md as an open decision needing a device pass,
+    // so it is left at its measured value rather than moved on a guess.
     signUpBtn: {
       backgroundColor: colors.brand,
-      height: 52,
+      height: DockConstants.primaryButtonHeight,
       borderRadius: Radius.full,
       alignItems: 'center',
       justifyContent: 'center',
@@ -162,11 +170,11 @@ const createStyles = (colors: ThemeColors) =>
       marginBottom: Space.sm },
     signUpText: {
       color: colors.textInverse,
-      fontSize: TypographyV2.body.size,
-      fontFamily: FontFamily.bold,
- },
+      fontSize: TypographyV2.bodyStrong.size,
+      fontFamily: TypographyV2.bodyStrong.fontFamily,
+      letterSpacing: TypographyV2.bodyStrong.letterSpacing },
     laterBtn: {
-      height: 48,
+      height: Control.row,
       borderRadius: Radius.full,
       alignItems: 'center',
       justifyContent: 'center',
@@ -174,5 +182,5 @@ const createStyles = (colors: ThemeColors) =>
     laterText: {
       color: colors.textSecondary,
       fontSize: TypographyV2.body.size,
-      fontFamily: FontFamily.medium,
- } });
+      fontFamily: FontFamily.medium },
+});

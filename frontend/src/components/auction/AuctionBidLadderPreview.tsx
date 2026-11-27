@@ -1,12 +1,19 @@
 import React, { useMemo } from 'react';
 import { View, Text, StyleSheet } from 'react-native';
 import { Control, LetterSpacing, Radius, Space, Stroke, Typography } from '../../theme/designTokens';
-import { TypographyV2 } from '../../theme/typography.v2';
+import { TypographyV2, TABULAR_FIGURE_FEATURES, type TabularTextStyle } from '../../theme/typography.v2';
 import { AppIcon } from '../common/AppIcon';
 import { IconSize } from '../../theme/iconTokens';
 import { useAppTheme, type ThemeColors } from '../../theme/ThemeContext';
 import { useCurrencyContext } from '../../context/CurrencyContext';
 import { toIze, formatIzeAmount, type SupportedCurrencyCode, groupedNumber } from '../../utils/currency';
+
+// Declared tabular treatment: RN TextStyle does not type fontFeatureSettings,
+// so both forms travel as a TabularTextStyle spread at each money call site.
+const TABULAR_MONEY: TabularTextStyle = {
+  fontVariant: ['tabular-nums'],
+  fontFeatureSettings: TABULAR_FIGURE_FEATURES,
+};
 
 /**
  * Suggested minimum bid step for a given opening floor (display-currency
@@ -96,10 +103,10 @@ export function AuctionBidLadderPreview({
               <Text style={styles.rungBadge}>Step 1</Text>
             </View>
             <View style={styles.rungValuesRow}>
-              <Text style={styles.rungPrimaryValue}>
+              <Text style={[styles.rungPrimaryValue, TABULAR_MONEY]}>
                 {startingBid > 0 ? `${currencyCode} ${groupedNumber(startingBid, 2)}` : '—'}
               </Text>
-              {startingIze ? <Text style={styles.rungSecondaryValue}>{startingIze}</Text> : null}
+              {startingIze ? <Text style={[styles.rungSecondaryValue, TABULAR_MONEY]}>{startingIze}</Text> : null}
             </View>
           </View>
         </View>
@@ -115,10 +122,12 @@ export function AuctionBidLadderPreview({
           <View style={styles.rungContent}>
             <View style={styles.rungLabelRow}>
               <Text style={styles.rungTitle}>Min Next Valid Bid</Text>
-              <Text style={styles.rungIncrementTag}>+{currencyCode} {groupedNumber(increment, 2)}</Text>
+              <Text style={[styles.rungIncrementTag, TABULAR_MONEY]}>+{currencyCode} {groupedNumber(increment, 2)}</Text>
             </View>
             <View style={styles.rungValuesRow}>
-              <Text style={styles.rungPrimaryValue}>
+              {/* No English-only a11y override: the computed value is read as
+                  rendered, so it stays in the caller's locale. */}
+              <Text style={[styles.rungPrimaryValue, TABULAR_MONEY]}>
                 {nextBid > 0 ? `${currencyCode} ${groupedNumber(nextBid, 2)}` : '—'}
               </Text>
               <Text style={styles.rungNote}>Minimum bid step</Text>
@@ -148,10 +157,10 @@ export function AuctionBidLadderPreview({
               </Text>
             </View>
             <View style={styles.rungValuesRow}>
-              <Text style={[styles.rungPrimaryValue, !reservePrice && styles.rungValueMuted]}>
+              <Text style={[styles.rungPrimaryValue, TABULAR_MONEY, !reservePrice && styles.rungValueMuted]}>
                 {reservePrice ? `${currencyCode} ${groupedNumber(reservePrice, 2)}` : 'Will sell at any bid'}
               </Text>
-              {reserveIze ? <Text style={styles.rungSecondaryValue}>{reserveIze}</Text> : null}
+              {reserveIze ? <Text style={[styles.rungSecondaryValue, TABULAR_MONEY]}>{reserveIze}</Text> : null}
             </View>
           </View>
         </View>
@@ -170,10 +179,10 @@ export function AuctionBidLadderPreview({
                 <Text style={styles.rungBadgeBuyNow}>Instant Escrow</Text>
               </View>
               <View style={styles.rungValuesRow}>
-                <Text style={styles.rungPrimaryValueHighlight}>
+                <Text style={[styles.rungPrimaryValueHighlight, TABULAR_MONEY]}>
                   {currencyCode} {groupedNumber(buyNowPrice, 2)}
                 </Text>
-                {buyNowIze ? <Text style={styles.rungSecondaryValue}>{buyNowIze}</Text> : null}
+                {buyNowIze ? <Text style={[styles.rungSecondaryValue, TABULAR_MONEY]}>{buyNowIze}</Text> : null}
               </View>
             </View>
           </View>

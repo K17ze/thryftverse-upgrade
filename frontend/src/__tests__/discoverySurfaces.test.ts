@@ -1,10 +1,16 @@
 import { describe, expect, it, vi, beforeEach } from 'vitest';
 
-// Mock fetchJson before importing modules that depend on it
-vi.mock('../lib/apiClient', () => ({
-  fetchJson: vi.fn(),
-  getApiBaseUrl: vi.fn(() => 'http://localhost:3000'),
-}));
+// Mock fetchJson before importing modules that depend on it. Keep the real
+// classifier: feedApi now depends on it to preserve typed failure metadata,
+// and a partial mock must not silently invent a different error kind.
+vi.mock('../lib/apiClient', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('../lib/apiClient')>();
+  return {
+    ...actual,
+    fetchJson: vi.fn(),
+    getApiBaseUrl: vi.fn(() => 'http://localhost:3000'),
+  };
+});
 
 // Mock react-native-reanimated
 vi.mock('react-native-reanimated', () => ({

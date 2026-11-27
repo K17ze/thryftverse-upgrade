@@ -31,11 +31,12 @@ export async function fetchSellerVerificationDemands(
 /**
  * POST /co-own/assets/:assetId/verification-demand/:demandId/respond —
  * the seller submits evidence; the demand transitions to 'responded'.
+ * Evidence is the set the seller attached. One URL is a set of one.
  */
 export async function respondToVerificationDemand(
   assetId: string,
   demandId: number,
-  evidenceUrl: string,
+  evidenceUrls: string[],
   evidenceNotes?: string,
 ): Promise<Partial<SellerVerificationDemand>> {
   const payload = await fetchJson<{ ok: boolean; demand?: Partial<SellerVerificationDemand> }>(
@@ -43,7 +44,7 @@ export async function respondToVerificationDemand(
     {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ evidenceUrl, evidenceNotes }),
+      body: JSON.stringify({ evidenceUrls, evidenceNotes }),
     },
   );
   return payload.demand ?? {};

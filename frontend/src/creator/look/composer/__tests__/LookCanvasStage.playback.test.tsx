@@ -1,4 +1,5 @@
 import React from 'react';
+import type { View } from 'react-native';
 import TestRenderer, { act } from 'react-test-renderer';
 import { describe, expect, it, vi } from 'vitest';
 import { useSharedValue } from 'react-native-reanimated';
@@ -39,7 +40,7 @@ describe('Look canvas playback ownership', () => {
       const manipulation = useSharedValue(0);
       const trash = useSharedValue(0);
       return <LookCanvasStage
-        canvasVerticalOffset={0} canvasHorizontalOffset={0} handleCanvasLayout={vi.fn()}
+        canvasVerticalOffset={0} canvasHorizontalOffset={0} canvasViewRef={React.createRef<View>()}
         document={document} page={document.pages[0]} canvasWidth={320} canvasHeight={400}
         layoutPreviewPage={previewPage}
         selectedLayerId={null} selectedLayerIds={[]} handleLayerPress={vi.fn()}

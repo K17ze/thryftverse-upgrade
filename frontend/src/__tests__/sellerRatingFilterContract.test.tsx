@@ -42,7 +42,7 @@ const store = vi.hoisted(() => ({
     priceMax: null as number | null,
     openToOffers: false,
     minSellerRating: null as number | null,
-  },
+  } as BrowseFilterState,
   updateBrowseFilters: vi.fn(),
 }));
 vi.mock('../store/useStore', () => {
@@ -74,6 +74,7 @@ import { useFilterScreenState } from '../hooks/filters/useFilterScreenState';
 import { useBrowseListings } from '../hooks/browse/useBrowseListings';
 import { useFilterResultCount } from '../hooks/filters/useFilterResultCount';
 import { useBrowseFilterStatus } from '../hooks/browse/useBrowseFilterStatus';
+import type { BrowseFilterState } from '../store/useStore';
 import type { Listing } from '../domain/listing';
 import type { DynamicSignalChip } from '../services/algorithmicSignalsService';
 
@@ -307,7 +308,7 @@ describe('useBrowseFilterStatus — the floor is an applied filter', () => {
 
   it('marks a rating-only filter as active and includes it in clear-all', () => {
     store.browseFilters = { ...DEFAULT_BROWSE_FILTERS, minSellerRating: SELLER_RATING_FOUR_STARS };
-    const probe = renderProbe(() => useBrowseFilterStatus());
+    const probe = renderProbe(() => useBrowseFilterStatus(store.browseFilters, store.updateBrowseFilters));
     expect(probe.read().hasActiveFilters).toBe(true);
     expect(probe.read().hasAnyFiltering).toBe(true);
 

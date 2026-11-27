@@ -80,8 +80,9 @@ vi.mock('../hooks/useHaptic', () => ({
 }));
 
 // i18n initialises on import (expo-localization is mocked in setup.ts);
-// the real 'profile' namespace resource drives the rendered copy.
+// the real 'profile' and 'collection' namespace resources drive the rendered copy.
 import '../i18n/i18n';
+import { setI18nLocale } from '../i18n/i18n';
 import { fetchUserPublicMoodboards, type Moodboard } from '../services/moodboardApi';
 import {
   moodboardsToBoardItems,
@@ -90,6 +91,8 @@ import {
   type BoardItem,
 } from '../components/profile/boardItems';
 import { UserProfileListStates } from '../components/userprofile/UserProfileListStates';
+
+beforeEach(() => { setI18nLocale('en'); });
 
 function makeBoard(overrides: Partial<Moodboard> = {}): Moodboard {
   return {
@@ -290,7 +293,7 @@ describe('UserProfileListStates Boards branch', () => {
     const onPressBoard = vi.fn();
     const renderer = renderStates({ onPressBoard });
     expect(allText(renderer)).toContain('Spring Edit');
-    const card = findByA11yLabel(renderer, 'Spring Edit board, 3 items');
+    const card = findByA11yLabel(renderer, 'Spring Edit, 3 items');
     expect(card).toHaveLength(1);
     act(() => card[0].props.onPress());
     expect(onPressBoard).toHaveBeenCalledWith('b1');

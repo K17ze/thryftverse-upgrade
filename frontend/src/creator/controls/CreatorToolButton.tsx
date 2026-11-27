@@ -3,12 +3,12 @@
  *
  * Extends CreatorIconButton with:
  *   - Icon + optional label below (11pt, only for ambiguous tools)
- *   - Active state model: when `active` is true, shows selected backplate
- *     + glyph treatment
- *   - `selectedStyle='fill'`: filled backplate with accent
- *   - `selectedStyle='accent'`: accent-colored glyph (no backplate)
- *   - `selectedStyle='indicator'`: small dot indicator below glyph
- *   - Pinned state: small pin indicator in corner
+ *   - ONE active-state grammar: when `active` is true the control shows a
+ *     translucent selected backplate + a foreground glyph. Selection is
+ *     carried by SHAPE, not colour alone, so it reads on any media and in
+ *     both themes (AGENTS.md §4, §13). The same boolean drives
+ *     `accessibilityState.selected`, so shape, accent and a11y cannot
+ *     disagree. The rail's declared contract resolves the boolean once.
  *   - 48pt hit target
  *   - Press scale 0.97 + light haptic
  *   - One optical weight across both channels: `glyph` is drawn at
@@ -47,14 +47,19 @@ const HIT_TARGET = HitSlop.target;
 const HIT_MIN = Control.hit;
 const BACKPLATE_SIZE = Control.chromeCompact;
 const PRESS_SCALE = PressScale.tap;
-const SELECTED_BACKPLATE_ALPHA = 0.12;
-const INDICATOR_DOT_SIZE = 4;
+// `ScrimChrome.selectedPlate` already carries the authored translucent fill
+// (18% white). Keep the animated wrapper fully opaque when selected so that
+// the rail does not compound that alpha down to an effectively invisible
+// 2%-ish mark over bright media.
+const SELECTED_BACKPLATE_OPACITY = 1;
 const PIN_SIZE = 6;
 
 // ── Types ────────────────────────────────────────────────────────────
 
-export type SelectedStyle = 'fill' | 'accent' | 'indicator';
-
+/**
+ * CreatorToolButton props. Pinned state is a truthful status marker backed by
+ * the pinned-tools store — never a press target, and independent of selection.
+ */
 export interface CreatorToolButtonProps {
   /** Creator glyph name (custom SVG). Use `icon` for Ionicons. */
   glyph?: CreatorGlyphName;
@@ -62,10 +67,8 @@ export interface CreatorToolButtonProps {
   icon?: string;
   /** Optional label below the icon (11pt, only for ambiguous tools). */
   label?: string;
-  /** Active/selected state — drives the visual treatment. */
+  /** Active/selected state — drives the one selected treatment. */
   active?: boolean;
-  /** How to show the active state. Default 'fill'. */
-  selectedStyle?: SelectedStyle;
   /** Pinned state — shows a small pin indicator in the corner. */
   pinned?: boolean;
   /** Disabled state. */
@@ -89,7 +92,6 @@ export function CreatorToolButton({
   icon,
   label,
   active = false,
-  selectedStyle = 'fill',
   pinned = false,
   disabled = false,
   loading = false,
@@ -102,41 +104,25 @@ export function CreatorToolButton({
   const haptic = useHaptic();
   const reduceMotion = useReducedMotion();
 
-  // Tool buttons float on scrim chrome over media. Keep the role semantic so
-  // the same intent remains legible in both light and dark themes.
-  const glyphColorRole = active
-    ? selectedStyle === 'accent'
-      ? 'brand' as const
-      : 'scrim' as const
-    : 'scrimMuted' as const;
+  // Tool buttons float on scrim chrome over media. ONE grammar: selected
+  // means the plate is filled and the glyph uses primary scrim ink; the
+  // unselected glyph recedes to muted scrim ink. No colour-only variant.
+  const glyphColorRole = active ? 'scrim' as const : 'scrimMuted' as const;
 
   const handlePress = useCallback(() => {
-    // Loading keeps the button inert: disableAnimation suppresses the
-    // press spring and this guard suppresses the haptic + callback —
-    // matching the previous Pressable disabled={isDisabled} contract.
-    if (loading) return;
+    // AnimatedPressable refuses the native press when disabled; guard here
+    // too so the contract holds behind any custom wrapper. Loading stays
+    // inert via disableAnimation + this guard (full opacity, no haptic).
+    if (disabled || loading) return;
     haptic.selection();
     onPress?.();
-  }, [loading, haptic, onPress]);
+  }, [disabled, loading, haptic, onPress]);
 
-  // Backplate only for 'fill' style
+  // Single selected treatment: the 32pt translucent plate is the only
+  // selection affordance. Opacity is the only animated property — no second
+  // indicator animation exists.
   const backplateStyle = useAnimatedStyle(() => {
-    const showBackplate = active && selectedStyle === 'fill';
-    const target = showBackplate ? SELECTED_BACKPLATE_ALPHA : 0;
-    if (reduceMotion) {
-      return { opacity: target };
-    }
-    return {
-      opacity: withTiming(target, {
-        duration: Motion.duration.fast,
-        easing: Motion.easing.entrance,
-      }),
-    };
-  });
-
-  // Indicator dot for 'indicator' style
-  const indicatorStyle = useAnimatedStyle(() => {
-    const target = active && selectedStyle === 'indicator' ? 1 : 0;
+    const target = active ? SELECTED_BACKPLATE_OPACITY : 0;
     if (reduceMotion) {
       return { opacity: target };
     }
@@ -173,7 +159,7 @@ export function CreatorToolButton({
       testID={testID}
       // Disable AnimatedPressable's default 12pt expansion: this control
       // already owns a 48pt target, and extra slop overlaps adjacent tools.
-      hitSlop={0}
+      hitSlop={HitSlop.around(targetSize)}
       style={{
         width: targetSize,
         minHeight: targetSize,
@@ -205,6 +191,7 @@ export function CreatorToolButton({
       {/* Pinned indicator — small pin in top-right corner */}
       {pinned && (
         <View
+          testID="creator-tool-button-pin"
           style={[
             styles.pin,
             { backgroundColor: colors.brand },
@@ -217,12 +204,13 @@ export function CreatorToolButton({
           scale/opacity feedback now).
           The two channels of this button are siblings in one control group: a rail
           that has a glyph for a tool draws the department's own noun, and one that
-          has no glyph for it draws an Ionicon in the same row (ContextToolRail.tsx:88
-          and LookEdgeToolRail.tsx:100 each pass whichever the tool has). A control
+          has no glyph for it draws an Ionicon in the same row (ContextToolRail.tsx
+          passes whichever channel the tool defines). A control
           group carries one optical weight, so the custom path is drawn at
           IONICONS_MATCH_STROKE — the same rule CreatorPrimaryButton.tsx:120 and
-          CreatorSegmentControl.tsx:188 already hold. The house weight (1.9) belongs
-          to a glyph that stands alone, not to a tile in a rail. */}
+          CreatorSegmentControl.tsx:188 already hold. The house weight (2.0, the
+          `STROKE_WIDTH` at glyphs/glyphShared.ts:16) belongs to a glyph that
+          stands alone, not to a tile in a rail. */}
       <View style={styles.content}>
         {loading ? null : glyph ? (
           <CreatorGlyph
@@ -254,16 +242,6 @@ export function CreatorToolButton({
           </Text>
         )}
       </View>
-
-      {/* Indicator dot (indicator style only) */}
-      <Reanimated.View
-        style={[
-          styles.indicator,
-          { backgroundColor: colors.brand },
-          indicatorStyle,
-        ]}
-        pointerEvents="none"
-      />
     </AnimatedPressable>
   );
 }
@@ -294,14 +272,6 @@ const styles = StyleSheet.create({
     letterSpacing: TypographyV2.meta.letterSpacing,
     marginTop: Space.xxs,
     textAlign: 'center',
-  },
-  indicator: {
-    position: 'absolute',
-    bottom: 0,
-    width: INDICATOR_DOT_SIZE,
-    height: INDICATOR_DOT_SIZE,
-    borderRadius: Radius.full,
-    alignSelf: 'center',
   },
 });
 

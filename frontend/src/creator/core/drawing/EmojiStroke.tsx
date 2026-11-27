@@ -5,12 +5,14 @@ import { layoutEmojiStamps } from './emojiStampLayout';
 
 interface Props {
   emoji: string; artworkId?: string; points: Array<{ x: number; y: number }>;
-  size: number; spacing: number; jitter: number; rotation?: number; opacity: number; seed: number;
+  // Every field arrives resolved from `emojiStrokeFields`. A component default here would draw a stroke the
+  // stored record does not describe, which is how the canvas and the export came to disagree.
+  size: number; spacing: number; jitter: number; rotation: number; opacity: number; seed: number;
 }
 
 /** Vector stamps stay in painter order with pen/eraser strokes on the same canvas. */
 export const EmojiStroke = React.memo(function EmojiStroke({ emoji, artworkId, points, size, spacing, jitter,
-  rotation = 15, opacity, seed }: Props) {
+  rotation, opacity, seed }: Props) {
   const artwork = requireDrawingEmojiArtwork(emoji, artworkId);
   // Each stroke owns its SVG DOM; the native renderer may set its viewport.
   const svg = useMemo(() => {

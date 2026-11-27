@@ -1,12 +1,10 @@
 import { StyleSheet } from 'react-native';
-import {
-  Space,
+import { ButtonGeometry, Space,
   Radius,
   FontFamily,
   Elevation,
   Control,
-  Stroke as StrokeToken,
-} from '../../../theme/designTokens';
+  Stroke as StrokeToken, } from '../../../theme/designTokens';
 import { TypographyV2 } from '../../../theme/typography.v2';
 import type { useAppTheme } from '../../../theme/ThemeContext';
 
@@ -30,7 +28,7 @@ export function createDrawingWorkspaceStyles(colors: ReturnType<typeof useAppThe
     },
     fallbackRetryBtn: {
       marginTop: Space.md,
-      height: 44,
+      height: Control.hit,
       paddingHorizontal: Space.lg,
       borderRadius: Radius.md,
       alignItems: 'center',
@@ -53,7 +51,7 @@ export function createDrawingWorkspaceStyles(colors: ReturnType<typeof useAppThe
       zIndex: 10,
     },
     doneButton: {
-      height: 50,
+      height: ButtonGeometry.lg.minHeight, // ButtonGeometry.lg (48): this button's radius and label already match that rung - only the height was off-grid at 50,
       paddingHorizontal: Space.lg,
       borderRadius: Radius.lg,
       alignItems: 'center',

@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { ProductAnalytics, mediaFromListing } from '../../platform/product';
 import type { Listing } from '../../services/listingsApi';
+import { commerceMediaKey } from '../useCommerceMediaPager';
 
 export interface ItemDetailMediaContext {
   /** The resolved listing (used for mediaZoom analytics). */
@@ -34,39 +35,48 @@ export function useItemDetailMedia(
   const key = JSON.stringify([listingId ?? item?.id, initialMediaUri]);
   const [selection, setSelection] = useState<{
     key: string;
-    uri: string | undefined;
+    mediaKey: string | undefined;
+    index: number;
     viewer: boolean;
   } | null>(null);
   const current = selection?.key === key ? selection : null;
   const entryUri = item?.media?.find((record) =>
     record.uri === initialMediaUri || record.url === initialMediaUri
   )?.uri ?? initialMediaUri;
-  const requestedUri = current ? current.uri : entryUri;
-  const activeIndex = Math.max(0, media.findIndex((photo) => photo.uri === requestedUri));
-  const activeUri = media[activeIndex]?.uri;
+  const indexedMedia = current ? media[current.index] : undefined;
+  const foundIndex = current
+    ? indexedMedia && commerceMediaKey(indexedMedia) === current.mediaKey
+      ? current.index
+      : media.findIndex((photo) => commerceMediaKey(photo) === current.mediaKey)
+    : media.findIndex((photo) => photo.uri === entryUri);
+  const activeIndex = foundIndex >= 0 ? foundIndex : Math.max(0, Math.min(current?.index ?? 0, media.length - 1));
+  const activeMedia = media[activeIndex];
+  const activeMediaKey = activeMedia ? commerceMediaKey(activeMedia) : undefined;
   const isViewerVisible = !!current?.viewer && media.length > 0;
 
-  // Removed media falls back to the cover once; it must not reselect itself
+  // Removed media falls back to the nearest remaining position once and won't reselect itself
   // if a later refresh happens to include that old URI again.
   useEffect(() => {
-    if (item && current && current.uri !== activeUri) {
-      setSelection({ key, uri: activeUri, viewer: current.viewer && !!activeUri });
+    if (item && current && (current.mediaKey !== activeMediaKey || current.index !== activeIndex)) {
+      setSelection((previous) => previous === current
+        ? { key, mediaKey: activeMediaKey, index: activeIndex, viewer: current.viewer && !!activeMediaKey }
+        : previous);
     }
-  }, [item, current, key, activeUri]);
+  }, [item, current, key, activeIndex, activeMediaKey]);
 
   const setActiveIndex = useCallback((index: number) => {
     if (!Number.isFinite(index) || media.length === 0) return;
     const boundedIndex = Math.max(0, Math.min(media.length - 1, Math.trunc(index)));
-    setSelection((previous) => ({
-      key, uri: media[boundedIndex].uri,
-      viewer: previous?.key === key && previous.viewer,
-    }));
+    const mediaKey = commerceMediaKey(media[boundedIndex]);
+    setSelection((previous) => previous?.key === key && previous?.mediaKey === mediaKey && previous?.index === boundedIndex
+      ? previous
+      : { key, mediaKey, index: boundedIndex, viewer: previous?.key === key && previous.viewer });
   }, [key, media]);
 
   const openViewer = useCallback((index: number) => {
     if (!item || !Number.isFinite(index) || media.length === 0) return;
     const boundedIndex = Math.max(0, Math.min(media.length - 1, Math.trunc(index)));
-    setSelection({ key, uri: media[boundedIndex].uri, viewer: true });
+    setSelection({ key, mediaKey: commerceMediaKey(media[boundedIndex]), index: boundedIndex, viewer: true });
     ProductAnalytics.mediaZoom(item.id);
   }, [item, key, media]);
 

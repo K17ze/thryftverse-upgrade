@@ -7,6 +7,7 @@ import { useAppTheme, type ThemeColors } from '../../theme/ThemeContext';
 import { Control, Space } from '../../theme/designTokens';
 import { TypographyV2 } from '../../theme/typography.v2';
 import { useHaptic } from '../../hooks/useHaptic';
+import { useAppTranslation } from '../../i18n/useAppTranslation';
 import type { RecentListingEntry } from '../../hooks/useRecentlyViewed';
 
 /**
@@ -17,6 +18,7 @@ export function RecentlyViewedRail({ entries, onClear }: { entries: RecentListin
   const { colors } = useAppTheme();
   const styles = React.useMemo(() => createStyles(colors), [colors]);
   const haptic = useHaptic();
+  const { t } = useAppTranslation('home');
   if (entries.length === 0) return null;
 
   const tiles: HomeRailTileData[] = entries.map((entry) => ({
@@ -29,7 +31,7 @@ export function RecentlyViewedRail({ entries, onClear }: { entries: RecentListin
     <View style={styles.section}>
       <View style={styles.headerRow}>
         <Text style={styles.headerLabel} maxFontSizeMultiplier={1.4}>
-          Recently viewed
+          {t('recentlyViewed.title')}
         </Text>
         <AnimatedPressable
           style={styles.clearButton}
@@ -38,10 +40,10 @@ export function RecentlyViewedRail({ entries, onClear }: { entries: RecentListin
             onClear();
           }}
           accessibilityRole="button"
-          accessibilityLabel="Clear recently viewed"
+          accessibilityLabel={t('recentlyViewed.clearA11y')}
         >
           <Text style={styles.clearLabel} maxFontSizeMultiplier={1.4}>
-            Clear
+            {t('recentlyViewed.clear')}
           </Text>
         </AnimatedPressable>
       </View>

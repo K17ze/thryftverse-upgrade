@@ -71,7 +71,7 @@
  *      in one control group, and a control group carries one optical weight: the
  *      department declares that weight as IONICONS_MATCH_STROKE
  *      (creator/controls/glyphs/glyphShared.ts:36) because Ionicons' own paths are
- *      lighter than the house weight (1.9), and AGENTS.md §4 forbids mixing 1.5 and 1.9
+ *      lighter than the house weight (2.0 — `STROKE_WIDTH` at glyphShared.ts:16), and AGENTS.md §4 forbids mixing 1.5 and 2.0
  *      outlines in one component family. Leaving the choice to each call site is how the
  *      disagreement arrived — measured 2026-11-13, two of the four primitives honoured the
  *      rule (CreatorPrimaryButton, CreatorSegmentControl) and two did not (CreatorToolButton,
@@ -105,6 +105,18 @@
  *      calls in three files whose authored glyph is the only glyph in its group, where the house
  *      weight is the correct weight. The group is not visible to a scan, so the scope stays where one
  *      group provably carries both families and the difference is recorded in the rule itself.
+ *  15. creator-glyph-weight-claim — a comment inside the creator glyph family (src/creator/controls/**,
+ *      glyphs/glyphShared.ts included) may not name a stroke weight that family's own constants do not
+ *      declare. The weights are read from that file's STROKE-named constants, never written into this rule.
+ *      check-house-glyph-parity.mjs already holds the two house noun trees to exactly this rule, and the
+ *      creator family carries its own numbers with no equivalent check. Measured 2026-11-18:
+ *      CreatorIconButton.tsx:68, CreatorToolButton.tsx:224 and this file's own rule-13 text all stated the
+ *      house weight as 1.9 while glyphShared.ts:16 declares STROKE_WIDTH = 2.0 — nothing in either tree has
+ *      drawn 1.9, so the number existed only in prose, and prose is what the next author copies into a
+ *      glyph. Three claim shapes are read: "house weight (N)", "N stroke width|weight|built", and a constant
+ *      name followed by a value. Past-tense wording is exempt, a number following a § citation is exempt,
+ *      and a claim stated only as a {@link} is invisible to this rule — said rather than hidden. Warn level,
+ *      opens at 0 findings; `--self-check` runs both states of the real defect against fixtures. [warn]
  *
  * Enforcement: warn-only by default (exit 0) — a large migration backlog
  * exists, matching check-surface-density.mjs semantics. `--strict` exits 1
@@ -843,6 +855,126 @@ function twoBranchIconSlotFindings(src, usages) {
   return findings;
 }
 
+// ─── Rule 15: the creator glyph family's own weight claims ─────────────────────
+// check-house-glyph-parity.mjs already holds the two house noun trees to this one rule: a comment may
+// not name a number that is not the constant its wording names. The creator family carries its own
+// numbers — STROKE_WIDTH and IONICONS_MATCH_STROKE in glyphs/glyphShared.ts — and had no equivalent
+// check. That is how "the house weight (1.9)" reached CreatorIconButton.tsx:68, CreatorToolButton.tsx:224
+// and this file's own rule-13 text: no constant in either tree has ever drawn 1.9, so the number lived
+// only in prose, which the next author then copied into a glyph.
+// The family is read from its own files, .ts included: the walk in main() reads icon elements, and the
+// constants this rule compares against render nothing.
+
+const GLYPH_FAMILY_DIR = join(SRC, 'creator', 'controls');
+const GLYPH_FAMILY_DIR_REL = ['src', 'creator', 'controls'].join('/');
+const GLYPH_GRAMMAR_REL = ['src', 'creator', 'controls', 'glyphs', 'glyphShared.ts'].join('/');
+
+/** The stroke weights the family declares, read from its STROKE-named constants, never written here.
+ *  The name is matched as an identifier and then tested for STROKE, because the pattern that reads
+ *  `IONICONS_MATCH_STROKE` cannot read `STROKE_WIDTH`: the literal would have to start the name. */
+function declaredStrokeWeights(src) {
+  const weights = new Map(); // declared value -> constant name
+  for (const m of src.matchAll(/export const ([A-Z][A-Z0-9_]*) = (\d+(?:\.\d+)?);/g)) {
+    if (!m[1].includes('STROKE')) continue;
+    weights.set(m[2], m[1]);
+  }
+  return weights;
+}
+
+function glyphFamilyFiles(dir = GLYPH_FAMILY_DIR, out = []) {
+  for (const entry of readdirSync(dir, { withFileTypes: true })) {
+    const full = join(dir, entry.name);
+    if (entry.isDirectory()) {
+      if (EXCLUDE_DIRS.has(entry.name)) continue;
+      glyphFamilyFiles(full, out);
+    } else if (entry.name.endsWith('.ts') || entry.name.endsWith('.tsx')) {
+      out.push(full);
+    }
+  }
+  return out;
+}
+
+/** Comment spans only: block comments — including the JSX block-comment form a control group's reason
+ *  lives in — and line comments. */
+function commentSpans(src) {
+  const out = [];
+  for (const m of src.matchAll(/\/\*[\s\S]*?\*\//g)) out.push({ line: lineOf(src, m.index), text: m[0] });
+  for (const m of src.matchAll(/\/\/[^\n]*/g)) out.push({ line: lineOf(src, m.index), text: m[0] });
+  return out;
+}
+
+// A constant name that contains STROKE, including one that begins with it.
+const STROKE_CONSTANT = '(?:[A-Z0-9_]+_)*STROKE[A-Z0-9_]*';
+const WEIGHT_CLAIM_SHAPES = [
+  // "the house weight (1.9)", "optical weight of 1.9", "matching weight = 1.9"
+  { re: new RegExp(`\\b(?:house|optical|matching|department|custom|authored)\\s+weight[^\\S\\n]{0,3}(?:\\(\\s*|\\b(?:of|is|:)\\s*)(\\d+(?:\\.\\d+)?)`, 'gi'), value: 1 },
+  // "2.0 stroke width", "2.0 stroke built outlines"
+  { re: /(\d+(?:\.\d+)?)\s+stroke(?:\s+(?:width|weight|built|outlines?|paths?))?/gi, value: 1 },
+  // "IONICONS_MATCH_STROKE (1.5)", "`STROKE_WIDTH` = 1.9" — the constant is named, so its value must match it
+  { re: new RegExp(`\\b(${STROKE_CONSTANT})[^\\S\\n]{0,2}(?:\\(\\s*|=\\s*|\\bis\\s+|\\bof\\s+)(\\d+(?:\\.\\d+)?)`, 'g'), value: 2, constant: 1 },
+];
+// Wording about how something used to read is not a claim about the current weight.
+const WEIGHT_CLAIM_PAST = /\bwas\b|\bwere\b|\bused to\b|\bpreviously\b|\buntil\b|\bearlier\b|\bbefore\b/i;
+
+/** Rule 15 over one file. Kept as a function so `--self-check` can run both states of the defect. */
+function glyphWeightClaimFindings(src, weights) {
+  const findings = [];
+  const byName = new Map(); // constant name -> declared value
+  for (const [value, name] of weights) byName.set(name, value);
+  const declared = [...weights.entries()].map(([value, name]) => `${name} = ${value}`).join(', ');
+
+  for (const span of commentSpans(src)) {
+    // Wrapped claims are the same claim: newlines and comment continuations become spaces, and the
+    // substitution is length-preserving so a match's offset still maps back to a real line.
+    const flat = span.text.replace(/[^\S\n]*\n[^\S\n]*/g, (m) => ' '.repeat(m.length));
+    for (const shape of WEIGHT_CLAIM_SHAPES) {
+      shape.re.lastIndex = 0;
+      let m;
+      while ((m = shape.re.exec(flat)) !== null) {
+        const value = m[shape.value];
+        const constant = shape.constant ? m[shape.constant] : null;
+        // A number after a § citation is a document reference, not a weight.
+        if (/[§#]$/.test(flat.slice(Math.max(0, m.index - 2), m.index))) continue;
+        if (WEIGHT_CLAIM_PAST.test(flat.slice(Math.max(0, m.index - 160), m.index + 160))) continue;
+        if (constant ? byName.get(constant) === value : weights.has(value)) continue;
+        findings.push({
+          level: 'warn',
+          rule: 'creator-glyph-weight-claim',
+          line: span.line + (span.text.slice(0, m.index).match(/\n/g) || []).length,
+          message:
+            `a comment states ${constant ? `\`${constant}\` = ${value}` : `a stroke weight of ${value}`}, ` +
+            `and ${GLYPH_GRAMMAR_REL} declares ${declared}. The value an author writes here is the value the ` +
+            `next author draws; name the constant the family carries, or do not name a weight.`,
+        });
+      }
+    }
+  }
+  return findings;
+}
+
+/** Rule 15 across the family. A grammar file that declares no weight cannot anchor any claim, and that
+ *  is reported rather than left as a rule that quietly checks nothing. */
+function glyphWeightClaimResults() {
+  const grammarRel = GLYPH_GRAMMAR_REL;
+  let grammarSrc;
+  try {
+    grammarSrc = readFileSync(join(ROOT, grammarRel), 'utf-8');
+  } catch {
+    return { weights: new Map(), files: 0, results: [{ file: grammarRel, violations: [{ level: 'warn', rule: 'creator-glyph-weight-claim', line: 1, message: 'the rule reads this file for the weights the creator glyph family declares, and it is not there' }] }] };
+  }
+  const weights = declaredStrokeWeights(grammarSrc);
+  if (weights.size === 0) {
+    return { weights, files: 0, results: [{ file: grammarRel, violations: [{ level: 'warn', rule: 'creator-glyph-weight-claim', line: 1, message: `this file declares no STROKE-named weight constant, so no comment in ${GLYPH_FAMILY_DIR_REL} can be checked against it` }] }] };
+  }
+  const files = glyphFamilyFiles();
+  const results = [];
+  for (const file of files) {
+    const violations = glyphWeightClaimFindings(readFileSync(file, 'utf-8'), weights);
+    if (violations.length) results.push({ file: relPath(file), violations });
+  }
+  return { weights, files: files.length, results };
+}
+
 // ─── Self-check ───────────────────────────────────────────────────────────────
 // A rule that reports nothing today is indistinguishable from a rule that cannot report anything.
 // These two fixtures are the two states of the real defect: the shape components/settings/SettingsRow.tsx
@@ -938,6 +1070,44 @@ export function RowProbe({ glyph, icon, title }) {
   },
 ];
 
+// Rule 15's two states, taken from the two files that carried the defect until 2026-11-18: the claim as it
+// was written (a weight no constant in either tree draws) and the claim as it now reads (the constant's own
+// value). The third fixture is the rule's limit: a § citation is not a weight claim and must not be read
+// as one, because AGENTS.md §4 sits in the same sentence as the number 4.
+const WEIGHT_CLAIM_FIXTURES = [
+  {
+    name: 'weight claim the family does not declare (must be reported)',
+    expect: 1,
+    source: `
+/**
+ * Stroke weight for the custom glyph path. Defaults to
+ * \`IONICONS_MATCH_STROKE\` (1.5), not the house weight (1.9): a control group carries one weight.
+ */
+export function Probe() { return null; }
+`,
+  },
+  {
+    name: 'the same claim naming the declared weight (must not be reported)',
+    expect: 0,
+    source: `
+/**
+ * Stroke weight for the custom glyph path. Defaults to
+ * \`IONICONS_MATCH_STROKE\` (1.5), not the house weight (2.0): a control group carries one weight.
+ */
+export function Probe() { return null; }
+`,
+  },
+  {
+    name: 'a § citation beside the word stroke (limit of this rule, must not be reported)',
+    expect: 0,
+    source: `
+// Grammar per AGENTS.md §4 stroke grammar and §29 optical compensation: a group that carries Ionicons
+// lowers the authored drawing to the matching weight; a group that does not keeps the house weight.
+export function Probe() { return null; }
+`,
+  },
+];
+
 function selfCheck() {
   const dir = join(ROOT, 'scripts', '__icon-fixtures__');
   mkdirSync(dir, { recursive: true });
@@ -956,6 +1126,21 @@ function selfCheck() {
       console.log(`      [${v.level}] ${v.rule} @${v.line}: ${v.message}`);
     }
   }
+  // Rule 15 checks prose against constants, so its fixtures need no file on disk — but the constants are
+  // the real ones, read from glyphs/glyphShared.ts, not values written into the fixtures.
+  let grammarSrc = '';
+  try {
+    grammarSrc = readFileSync(join(ROOT, GLYPH_GRAMMAR_REL), 'utf-8');
+  } catch {
+    /* left empty: a rule with no grammar file cannot anchor a claim, and the fixtures below will show it */
+  }
+  const weights = declaredStrokeWeights(grammarSrc);
+  for (const fixture of WEIGHT_CLAIM_FIXTURES) {
+    const got = glyphWeightClaimFindings(fixture.source, weights).length;
+    const ok = got === fixture.expect;
+    if (!ok) failed += 1;
+    console.log(`${ok ? '✓' : '✗'} ${fixture.name}: expected ${fixture.expect} finding(s), got ${got}`);
+  }
   try {
     rmSync(dir, { recursive: true, force: true });
   } catch {
@@ -965,7 +1150,10 @@ function selfCheck() {
     console.error(`✗ icon-grammar self-check: ${failed} fixture(s) did not behave as expected`);
     process.exit(1);
   }
-  console.log('✓ icon-grammar self-check: the two-branch rule reports the split band and stays quiet on the resolved one.');
+  console.log(
+    '✓ icon-grammar self-check: the two-branch rule reports the split band and stays quiet on the resolved one; '
+      + 'the weight-claim rule reports a number the family does not declare and stays quiet on the declared one and on a § citation.',
+  );
   process.exit(0);
 }
 
@@ -1024,6 +1212,11 @@ function main() {
     }
     if (violations.length > 0) results.push({ file: rel, violations });
   }
+
+  // Rule 15 reads the glyph family's own files, .ts included: the walk above reads icon elements, and the
+  // constants that rule compares against render nothing.
+  const glyphClaims = glyphWeightClaimResults();
+  for (const r of glyphClaims.results) results.push(r);
 
   const all = results.flatMap((r) => r.violations.map((v) => ({ ...v, file: r.file })));
   const warnCount = all.filter((v) => v.level === 'warn').length;
@@ -1095,6 +1288,17 @@ function main() {
     }
   }
   console.log('');
+
+  // Rule 15's denominator, printed for the same reason the dual-channel counts are printed: a rule that
+  // reads a family and reports nothing is only trustworthy if it says what it read and against what.
+  console.log(
+    `Creator glyph family weights, read from ${GLYPH_GRAMMAR_REL}: ` +
+      (glyphClaims.weights.size
+        ? [...glyphClaims.weights.entries()].map(([value, name]) => `${name} = ${value}`).join(', ')
+        : 'none declared') +
+      ` — checked ${glyphClaims.files} file(s) under ${GLYPH_FAMILY_DIR_REL}, claims that do not match: ` +
+      `${glyphClaims.results.reduce((n, r) => n + r.violations.length, 0)}\n`,
+  );
 
   if (all.length === 0) {
     console.log('✓ icon-grammar: no violations — one family, one optical band.');

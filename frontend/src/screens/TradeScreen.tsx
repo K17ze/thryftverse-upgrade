@@ -13,6 +13,7 @@ import {
   evaluateTradeSubmit,
   isTradeSubmitEnabled,
   getTradeSubmitDisabledReason,
+  describeTradeBlockReason,
   sanitizeTradePriceInput,
   sanitizeTradeQuantityInput,
   CO_OWN_MAX_UNITS,
@@ -55,8 +56,6 @@ import {
   CoOwnOfflineBanner,
   CoOwnReconciliationBanner,
   CoOwnValueStrip,
-  CANONICAL_RIGHTS_LABELS,
-  type CoOwnRightsRow,
   type CoOwnTicketOrderType,
   type CoOwnTicketDuration } from '../components/coown';
 import { CoOwnNumericText } from '../components/ui/CoOwnNumericText';
@@ -64,11 +63,13 @@ import { createStableId } from '../utils/createStableId';
 import { KeyboardAwareScrollView } from '../platform/keyboard/KeyboardProvider';
 import { useConnectivity } from '../hooks/useConnectivity';
 import { FEE_RATE_PERCENT_DIGITS, formatCoOwnQuoteGbp, formatRatePercent } from '../utils/currency';
+import { ageSecondsFromTimestamp, formatQuoteAge } from '../utils/quoteAge';
 import { formatFullCount } from '../utils/numberFormat';
+import { formatFullDate } from '../utils/dateFormat';
 import { useScreenCaptureProtection } from '../platform/screenCapture';
 import { useCoOwnFeatureFlags } from '../hooks/useCoOwnFeatureFlags';
 import { track } from '../analytics/track';
-import { t } from '../i18n';
+import { useAppTranslation } from '../i18n/useAppTranslation';
 import { useCoOwnOrderBookStream } from '../hooks/useCoOwnOrderBookStream';
 import { COOWN_DEFAULT_TIME_IN_FORCE } from '../../../packages/contracts/coown.js';
 
@@ -76,16 +77,26 @@ import { COOWN_DEFAULT_TIME_IN_FORCE } from '../../../packages/contracts/coown.j
 type NavT = NativeStackNavigationProp<RootStackParamList>;
 type RouteT = RouteProp<RootStackParamList, 'Trade'>;
 
-const TRADE_SIDE_OPTIONS: Array<{ value: TradeSide; label: string; accessibilityLabel: string }> = [
-  { value: 'buy', label: t('trade.side.buy'), accessibilityLabel: t('trade.side.buyA11y') },
-  { value: 'sell', label: t('trade.side.sell'), accessibilityLabel: t('trade.side.sellA11y') },
-];
+/* The side and order-type selectors carry copy, so they belong to the render.
+ * Built at module scope they were read once when this file was imported: a
+ * language change left the segment controls showing the previous language until
+ * the app restarted. */
+type Translate = ReturnType<typeof useAppTranslation>['t'];
+
+function tradeSideOptions(t: Translate): Array<{ value: TradeSide; label: string; accessibilityLabel: string }> {
+  return [
+    { value: 'buy', label: t('trade.side.buy'), accessibilityLabel: t('trade.side.buyA11y') },
+    { value: 'sell', label: t('trade.side.sell'), accessibilityLabel: t('trade.side.sellA11y') },
+  ];
+}
 
 // Phase 2.5: order-type selector options
-const ORDER_TYPE_OPTIONS: Array<{ value: CoOwnTicketOrderType; label: string; accessibilityLabel: string }> = [
-  { value: 'protected_instant', label: t('trade.orderType.protectedInstant'), accessibilityLabel: t('trade.orderType.protectedInstantA11y') },
-  { value: 'limit', label: t('trade.orderType.limit'), accessibilityLabel: t('trade.orderType.limitA11y') },
-];
+function orderTypeOptions(t: Translate): Array<{ value: CoOwnTicketOrderType; label: string; accessibilityLabel: string }> {
+  return [
+    { value: 'protected_instant', label: t('trade.orderType.protectedInstant'), accessibilityLabel: t('trade.orderType.protectedInstantA11y') },
+    { value: 'limit', label: t('trade.orderType.limit'), accessibilityLabel: t('trade.orderType.limitA11y') },
+  ];
+}
 
 /** Prefer the backend's four-decimal string; accept a valid legacy number. */
 function exactGbp(str?: string | null, num?: number): number | undefined {
@@ -97,6 +108,7 @@ export default function TradeScreen() {
   const navigation = useNavigation<NavT>();
   const route = useRoute<RouteT>();
   const { colors } = useAppTheme();
+  const { t } = useAppTranslation('coOwn');
   const { show } = useToast();
   const insets = useSafeAreaInsets();
   const scrollBottomPadding = Math.max(insets.bottom, Space.md) + DockConstants.singleActionHeight;
@@ -351,22 +363,15 @@ export default function TradeScreen() {
   // If any rights row is TBC, trading is blocked — even if navigated directly.
   const hasIncompleteRights = React.useMemo(() => {
     if (!asset) return false;
-    // GAP 3 fix: derive per-label rows from the structured rights fields
-    // on `asset.rights` (economic/voting/exit/fee) rather than a
-    // non-existent `asset.rightsRows` array. Mirrors AssetDetailScreen.
-    const structuredRightsMap: Record<string, string | null> = {
-      'Distributions': asset.rights?.economicRights ?? null,
-      'Voting rights': asset.rights?.votingRights ?? null,
-      'Exit & proceeds': asset.rights?.exitRights ?? null,
-      'Operating costs': asset.rights?.feeRights ?? null };
-    const rightsRows: CoOwnRightsRow[] = CANONICAL_RIGHTS_LABELS.map((label) => {
-      const structured = structuredRightsMap[label] ?? null;
-      if (structured) {
-        return { label, answer: structured, isTbc: false };
-      }
-      return { label, answer: t('trade.rights.tbc'), isTbc: true };
-    });
-    return rightsRows.some((r) => r.isTbc);
+    // The same four structured rights fields (economic/voting/exit/fee), read
+    // directly. Building display-labelled rows to throw the labels away produced
+    // four hard-coded English strings for a boolean, and left `label` unused.
+    return [
+      asset.rights?.economicRights,
+      asset.rights?.votingRights,
+      asset.rights?.exitRights,
+      asset.rights?.feeRights,
+    ].some((answer) => !answer);
   }, [asset]);
 
   const visibleBook = React.useMemo(() => {
@@ -448,9 +453,12 @@ export default function TradeScreen() {
     if (eligibilityResult.eligible) return { ok: true };
     return { ok: false, message: eligibilityResult.message ?? t('trade.error.notEligible') };
   })();
-  const bookAgeSeconds = orderBook?.serverTimestamp
-    ? Math.floor((Date.now() - new Date(orderBook.serverTimestamp).getTime()) / 1000)
-    : 0;
+  // The age comes from the shared primitive, which is the only place that
+  // decides whether an age reads as seconds, minutes, hours or days. The band
+  // used to write `${bookAgeSeconds}s ago` itself: an eleven-minute quote read
+  // as "660s ago" in every language.
+  const bookAgeSeconds = ageSecondsFromTimestamp(orderBook?.serverTimestamp);
+  const bookAgeLabel = bookAgeSeconds == null ? null : formatQuoteAge(bookAgeSeconds, t, 'compact');
   const marketIsAuthoritative = orderBook?.source === 'live'
     && orderBook.reconciliationState === 'reconciled'
     && isBookFresh(orderBook, Date.now(), orderBook?.stalenessThresholdSeconds)
@@ -475,30 +483,43 @@ export default function TradeScreen() {
     && !isOffline
     && (side !== 'sell' || (sellableUnits !== null && sellableUnits > 0 && quote.quantity <= sellableUnits));
   const submitDisabledReason = React.useMemo(() => {
-    if (!featureFlags.canPlaceOrders) return 'Trading temporarily unavailable';
-    if (getCoOwnFeeReviewBlock(feeRate)) return getCoOwnFeeReviewBlock(feeRate)!;
-    if (side === 'sell' && sellableUnits === null) return isRefreshingSellAvailability ? 'Checking sell availability…' : 'Sell availability unavailable';
-    if (side === 'sell' && sellableUnits === 0) return 'No unreserved units available to sell';
-    if (side === 'sell' && sellableUnits !== null && quote.quantity > sellableUnits) return `Maximum ${sellableUnits} unreserved units available`;
+    if (!featureFlags.canPlaceOrders) return t('trade.blocked.tradingUnavailable');
+    const feeReviewBlockKey = getCoOwnFeeReviewBlock(feeRate);
+    if (feeReviewBlockKey) return t(feeReviewBlockKey);
+    if (side === 'sell' && sellableUnits === null) {
+      return isRefreshingSellAvailability ? t('trade.blocked.checkingSell') : t('trade.blocked.sellAvailabilityUnavailable');
+    }
+    if (side === 'sell' && sellableUnits === 0) return t('trade.blocked.noSellableUnits');
+    if (side === 'sell' && sellableUnits !== null && quote.quantity > sellableUnits) {
+      return t('trade.blocked.maxSellableUnits', { max: formatFullCount(sellableUnits) });
+    }
     const tradeReason = getTradeSubmitDisabledReason({ assetFound: !!asset, eligibility, quote, hasIncompleteRights, maxUnits: maxOrderUnits });
-    if (tradeReason) return tradeReason;
+    if (tradeReason) return describeTradeBlockReason(tradeReason, t);
     if (featureFlags.maxOrderSize !== null && quote.quantity > featureFlags.maxOrderSize) {
-      return `Maximum ${featureFlags.maxOrderSize} units per order`;
+      return t('trade.blocked.maxPerOrder', { max: formatFullCount(featureFlags.maxOrderSize) });
     }
     if (isOffline) return t('trade.error.reconnectToReview');
     if (isPrimaryOffering && side === 'buy') {
-      if (isForegroundStale || orderBookError) return 'Primary allocation unavailable — refreshing…';
+      if (isForegroundStale || orderBookError) return t('trade.blocked.primaryAllocationUnavailable');
       if (orderBook && orderBook.source !== 'live') return t('trade.error.liveDataUnavailable');
       if (orderBook && orderBook.reconciliationState !== 'reconciled') return t('trade.error.reconciliationInProgress');
       return null;
     }
-    if (orderBookError) return 'Live market unavailable — refreshing…';
-    if (hasSequenceGap) return 'Market data interrupted — refreshing…';
+    if (orderBookError) return t('trade.blocked.quoteError');
+    if (hasSequenceGap) return t('trade.blocked.sequenceGap');
     if (orderBook?.source !== 'live') return t('trade.error.liveDataUnavailable');
     if (orderBook.reconciliationState !== 'reconciled') return t('trade.error.reconciliationInProgress');
     if (!isBookFresh(orderBook, Date.now(), orderBook?.stalenessThresholdSeconds)) return t('trade.error.timestampUnavailable');
     return null;
-  }, [asset, eligibility, feeRate, hasIncompleteRights, isForegroundStale, isOffline, isPrimaryOffering, lastSequence, orderBook, quote, orderBookError, side, sellableUnits, isRefreshingSellAvailability, hasSequenceGap, featureFlags.canPlaceOrders, featureFlags.maxOrderSize]);
+  }, [asset, eligibility, feeRate, hasIncompleteRights, isForegroundStale, isOffline, isPrimaryOffering, lastSequence, orderBook, quote, orderBookError, side, sellableUnits, isRefreshingSellAvailability, hasSequenceGap, featureFlags.canPlaceOrders, featureFlags.maxOrderSize, t]);
+
+  // The dock names the side the user is committing to. The title and its
+  // accessible name used to splice the raw enum string into user-facing copy,
+  // which no translation can reach and which read as a developer label.
+  const reviewTitle = t(side === 'buy' ? 'trade.review.buy' : 'trade.review.sell');
+  const reviewA11y = submitDisabledReason
+    ? t(side === 'buy' ? 'trade.review.buyWithReason' : 'trade.review.sellWithReason', { reason: submitDisabledReason })
+    : reviewTitle;
 
   // Protected-instant orders need executable opposite depth. Limit orders
   // can rest in an empty book, so they always retain the review path.
@@ -518,9 +539,9 @@ export default function TradeScreen() {
     // Repeat the financial contract guard at the mutation boundary. Button
     // disabled state is presentation only and can be bypassed by a stale or
     // same-tick callback.
-    const feeReviewBlock = getCoOwnFeeReviewBlock(feeRate);
-    if (feeReviewBlock) {
-      show(feeReviewBlock, 'error');
+    const feeReviewBlockKey = getCoOwnFeeReviewBlock(feeRate);
+    if (feeReviewBlockKey) {
+      show(t(feeReviewBlockKey), 'error');
       return;
     }
 
@@ -529,7 +550,10 @@ export default function TradeScreen() {
       feeRate: quoteFeeRate,
       assetFound: !!asset, eligibility, maxSellUnits: sellableUnits ?? 0, maxUnits: maxOrderUnits });
 
-    if (!decision.ok) { show(decision.message, 'error'); return; }
+    if (!decision.ok) {
+      show(decision.reason ? describeTradeBlockReason(decision.reason, t) : t('trade.error.prepareFailed'), 'error');
+      return;
+    }
     if (!asset) { show(t('trade.error.assetNotFound'), 'error'); return; }
 
     if (!currentUser?.id) { show(t('trade.error.signInRequired'), 'error'); return; }
@@ -577,7 +601,7 @@ export default function TradeScreen() {
         worstPrice: preview.estimatedFill.worstPrice,
       });
       if (!previewMoney) {
-        show('We could not verify the order amounts. Review the order again to refresh the preview.', 'error');
+        show(t('trade.error.previewUnverified'), 'error');
         return;
       }
       const reservationResponse = await reserveCoOwnOrder(asset.id, {
@@ -624,7 +648,9 @@ export default function TradeScreen() {
       });
       idempotencyKeyRef.current = null;
     } catch (error) {
-      const parsed = parseApiError(error, 'Unable to prepare this order');
+      // The fallback is what a reader sees when the backend sent no usable
+      // message, so it is catalogue copy, not a code literal.
+      const parsed = parseApiError(error, t('trade.error.prepareFailed'));
       show(parsed.message, 'error');
     } finally {
       setIsSubmittingOrder(false);
@@ -641,12 +667,12 @@ export default function TradeScreen() {
       onPress={() => { void refreshSellAvailability(); }}
       disabled={isRefreshingSellAvailability}
       accessibilityRole="button"
-      accessibilityLabel="Retry loading sell availability"
+      accessibilityLabel={t('trade.retry.sellA11y')}
       accessibilityState={{ disabled: isRefreshingSellAvailability, busy: isRefreshingSellAvailability }}
       style={({ pressed }) => [styles.sellAvailabilityRetry, { opacity: isRefreshingSellAvailability ? 0.5 : pressed ? 0.65 : 1 }]}
     >
       <Text style={[styles.sellAvailabilityRetryText, { color: colors.brand }]}>
-        {isRefreshingSellAvailability ? 'Checking…' : 'Retry'}
+        {isRefreshingSellAvailability ? t('trade.retry.checking') : t('common:buttons.retry')}
       </Text>
     </Pressable>
   ) : null;
@@ -661,7 +687,7 @@ export default function TradeScreen() {
         contentStyle={{ paddingHorizontal: 0, paddingTop: 0 }}
         header={
           <FlagshipHeader
-            title="Trade"
+            title={t('trade.title')}
             onBack={handleBack}
           />
         }
@@ -680,18 +706,20 @@ export default function TradeScreen() {
         contentStyle={{ paddingHorizontal: 0, paddingTop: 0 }}
         header={
           <FlagshipHeader
-            title="Trade"
+            title={t('trade.title')}
             onBack={handleBack}
           />
         }
       >
+        {/* A failed load is the product-wide error state: the canvas already
+            says it in the reader's language, so this screen does not rewrite
+            it. Only the genuinely different state — a trade route that was
+            opened without an item to trade — gets its own words. */}
         <CoOwnStateCanvas
           variant="error"
-          title={hasAssetRoute ? 'Trade unavailable' : 'Trade link unavailable'}
-          subtitle={hasAssetRoute
-            ? 'We could not load the details needed for this trade. Check your connection and try again.'
-            : 'This trade link is missing its item reference.'}
-          actionLabel={hasAssetRoute ? 'Try again' : 'Back to Co-Own'}
+          title={hasAssetRoute ? undefined : t('trade.screen.linkUnavailableTitle')}
+          subtitle={hasAssetRoute ? undefined : t('trade.screen.linkMissingReference')}
+          actionLabel={hasAssetRoute ? t('common:buttons.retry') : t('detail.canvas.back')}
           onAction={hasAssetRoute
             ? () => setAssetLoadAttempt((attempt) => attempt + 1)
             : () => navigation.navigate('CoOwnHub')}
@@ -719,7 +747,7 @@ export default function TradeScreen() {
       contentStyle={{ paddingHorizontal: 0, paddingTop: 0 }}
       header={
         <FlagshipHeader
-          title={side === 'buy' ? 'Buy units' : 'Sell units'}
+          title={side === 'buy' ? t('money.actions.buyUnits') : t('money.actions.sellUnits')}
           subtitle={asset.title}
           onBack={handleBack}
         />
@@ -779,7 +807,7 @@ export default function TradeScreen() {
             never colour-only (labels stay explicit). */}
         <View>
           <AppSegmentControl
-            options={TRADE_SIDE_OPTIONS.map((opt) => ({
+            options={tradeSideOptions(t).map((opt) => ({
               ...opt,
               activeBackgroundColor: opt.value === 'buy' ? colors.coownUpSubtle : colors.coownDownSubtle,
               activeTextColor: opt.value === 'buy' ? colors.coownUp : colors.coownDown,
@@ -797,7 +825,7 @@ export default function TradeScreen() {
             <View style={[styles.alertCard, { backgroundColor: colors.dangerSubtle, borderColor: colors.dangerBorder }]}>
               <View style={styles.alertRow}>
                 <AppIcon concept="warning" size="sm" color="dangerText" decorative />
-                <Text style={[styles.alertTitle, { color: colors.dangerText }]} maxFontSizeMultiplier={MAX_FONT_SCALE.content}>Trading restricted</Text>
+                <Text style={[styles.alertTitle, { color: colors.dangerText }]} maxFontSizeMultiplier={MAX_FONT_SCALE.content}>{t('trade.alerts.restrictedTitle')}</Text>
               </View>
               <Text style={[styles.alertText, { color: colors.textSecondary }]} maxFontSizeMultiplier={MAX_FONT_SCALE.content}>{eligibility.message}</Text>
             </View>
@@ -810,24 +838,24 @@ export default function TradeScreen() {
             <View style={[styles.alertCard, { backgroundColor: colors.warningSubtle, borderColor: colors.warningBorder }]}>
               <View style={styles.alertRow}>
                 <AppIcon name="document" size="sm" color="warningText" decorative />
-                <Text style={[styles.alertTitle, { color: colors.warningText }]} maxFontSizeMultiplier={MAX_FONT_SCALE.content}>Rights incomplete</Text>
+                <Text style={[styles.alertTitle, { color: colors.warningText }]} maxFontSizeMultiplier={MAX_FONT_SCALE.content}>{t('trade.alerts.rightsIncompleteTitle')}</Text>
               </View>
               <Text style={[styles.alertText, { color: colors.textSecondary }]} maxFontSizeMultiplier={MAX_FONT_SCALE.content}>
-                This instrument has rights rows marked "To be confirmed". Trading is blocked until all rights are confirmed.
+                {t('trade.alerts.rightsIncompleteBody', { tbc: t('trade.rights.tbc') })}
               </Text>
               {/* WS5: surface TBC reason and ETA when the backend provides them. */}
               {asset?.rights?.tbcReason ? (
                 <Text style={[styles.alertText, { color: colors.textSecondary, marginTop: Space.xs }]} maxFontSizeMultiplier={MAX_FONT_SCALE.content}>
-                  Reason: {asset.rights.tbcReason}
+                  {t('trade.alerts.reason', { reason: asset.rights.tbcReason })}
                 </Text>
               ) : null}
               {asset?.rights?.tbcEtaDate ? (
                 <Text style={[styles.alertText, { color: colors.textSecondary, marginTop: Space.xs }]} maxFontSizeMultiplier={MAX_FONT_SCALE.content}>
-                  Expected by {new Date(asset.rights.tbcEtaDate).toLocaleDateString(undefined, { year: 'numeric', month: 'short', day: 'numeric' })}
+                  {t('trade.alerts.expectedBy', { date: formatFullDate(asset.rights.tbcEtaDate) })}
                 </Text>
               ) : (
                 <Text style={[styles.alertText, { color: colors.textMuted, marginTop: Space.xs }]} maxFontSizeMultiplier={MAX_FONT_SCALE.content}>
-                  No confirmation date available.
+                  {t('trade.alerts.noConfirmationDate')}
                 </Text>
               )}
             </View>
@@ -838,7 +866,7 @@ export default function TradeScreen() {
           <View style={[styles.paperBanner, { backgroundColor: colors.brandSubtle, borderColor: colors.brandBorder }]}>
             <AppIcon name="school-outline" size="xs" color="brand" decorative />
             <Text style={[styles.paperBannerText, { color: colors.textSecondary }]} numberOfLines={2} maxFontSizeMultiplier={MAX_FONT_SCALE.content}>
-              Paper trading — no real money is at risk. Orders simulate the full flow.
+              {t('trade.paperBanner')}
             </Text>
           </View>
         )}
@@ -857,24 +885,30 @@ export default function TradeScreen() {
           />
           <Text style={[styles.illustrativeBannerText, { color: colors.textSecondary }]} numberOfLines={3} maxFontSizeMultiplier={MAX_FONT_SCALE.content}>
             {isPrimaryOfferingBuy
-              ? 'Primary allocation price · executable units available'
+              ? t('trade.band.primaryAllocation')
               : marketIsAuthoritative
-              ? `${orderBookStreaming ? 'Live depth' : 'Live snapshot'} · updated ${bookAgeSeconds}s ago`
-              : orderBookError
-                ? 'Live market unavailable — refreshing…'
+                // The age is a slot inside the sentence. `isBookFresh` already
+                // requires a readable server timestamp, so a missing age here is
+                // defensive only — but the band does not state an update time it
+                // cannot evidence.
+                ? (bookAgeLabel == null
+                  ? t(orderBookStreaming ? 'trade.band.liveDepthNoAge' : 'trade.band.liveSnapshotNoAge')
+                  : t(orderBookStreaming ? 'trade.band.liveDepth' : 'trade.band.liveSnapshot', { age: bookAgeLabel }))
+                : orderBookError
+                  ? t('trade.blocked.quoteError')
                   : hasSequenceGap
-                    ? 'Market data interrupted — refreshing…'
-                    : 'Trading paused. Displayed depth is not an executable quote.'}
+                    ? t('trade.blocked.sequenceGap')
+                    : t('trade.blocked.notExecutable')}
           </Text>
           {orderBookError ? (
             <AnimatedPressable
               onPress={() => { void refetchOrderBook(); }}
               accessibilityRole="button"
-              accessibilityLabel="Retry live market data"
+              accessibilityLabel={t('trade.band.retryA11y')}
               style={styles.marketRetry}
               activeOpacity={0.65}
             >
-              <Text style={[styles.marketRetryText, { color: colors.textPrimary }]}>Retry</Text>
+              <Text style={[styles.marketRetryText, { color: colors.textPrimary }]}>{t('common:buttons.retry')}</Text>
             </AnimatedPressable>
           ) : null}
         </View>
@@ -889,9 +923,11 @@ export default function TradeScreen() {
             units={quote.quantity}
             unitPriceLabel={formatCoOwnQuoteGbp(orderMode === 'limit' ? effectiveLimitPrice : headlineMarketPrice)}
             grossLabel={<CoOwnNumericText value={quote.grossValue} unit="GBP" size="priceList" align="right" />}
-            feeLabel={feeRate === null ? 'Unavailable' : <CoOwnNumericText value={quote.fee} unit="GBP" size="priceList" align="right" />}
-            totalLabel={feeRate === null ? 'Unavailable' : <CoOwnNumericText value={quote.netValue} unit="GBP" size="priceLarge" align="right" />}
-            totalCaption={feeRate === null ? 'Fee schedule unavailable' : side === 'buy' ? `Including ${formatRatePercent(feeRate, FEE_RATE_PERCENT_DIGITS)} fee` : `After ${formatRatePercent(feeRate, FEE_RATE_PERCENT_DIGITS)} fee`}
+            feeLabel={feeRate === null ? t('money.composer.unavailable') : <CoOwnNumericText value={quote.fee} unit="GBP" size="priceList" align="right" />}
+            totalLabel={feeRate === null ? t('money.composer.unavailable') : <CoOwnNumericText value={quote.netValue} unit="GBP" size="priceLarge" align="right" />}
+            totalCaption={feeRate === null
+              ? t('trade.caption.feeScheduleUnavailable')
+              : t(side === 'buy' ? 'money.composer.captionIncludingFee' : 'money.composer.captionAfterFee', { rate: formatRatePercent(feeRate, FEE_RATE_PERCENT_DIGITS) })}
             feeRate={feeRate}
             settlementLabel={settlementLabel}
             escrowPartner={asset?.escrowPartner ?? null}
@@ -920,17 +956,19 @@ export default function TradeScreen() {
                 Flat canvas composition with hairline separators per Anti-AI policy. */}
             <View style={styles.ticketCard}>
               {/* Order type */}
-              <Text style={[styles.inputLabel, { color: colors.textMuted }]} maxFontSizeMultiplier={1.4}>Order type</Text>
+              <Text style={[styles.inputLabel, { color: colors.textMuted }]} maxFontSizeMultiplier={1.4}>{t('trade.orderType.heading')}</Text>
               <AppSegmentControl
-                options={ORDER_TYPE_OPTIONS}
+                options={orderTypeOptions(t)}
                 value={ticketOrderType}
                 onChange={setTicketOrderType}
                 fullWidth
               />
             <Text style={[styles.marketHint, { color: colors.textMuted }]} numberOfLines={3} maxFontSizeMultiplier={1.4}>
+              {/* One sentence per case. The earlier form spliced a side word into a
+                  shared frame, which reads as a template and cannot be translated. */}
               {ticketOrderType === 'protected_instant'
-                ? `${side === 'buy' ? 'Buy' : 'Sell'} available units within your price limit. Any unfilled amount is canceled.`
-                : `${side === 'buy' ? 'Buy' : 'Sell'} at your limit or ${side === 'buy' ? 'lower' : 'higher'}. The order stays open until filled or expired.`}
+                ? t(side === 'buy' ? 'trade.orderType.hintBuyInstant' : 'trade.orderType.hintSellInstant')
+                : t(side === 'buy' ? 'trade.orderType.hintBuyLimit' : 'trade.orderType.hintSellLimit')}
             </Text>
 
             <View style={[styles.ticketDivider, { backgroundColor: colors.border }]} />
@@ -938,14 +976,14 @@ export default function TradeScreen() {
             {/* Quantity + availability context */}
             <View style={styles.ticketRow}>
               <View style={styles.ticketFieldWrap}>
-                <Text style={[styles.inputLabel, { color: colors.textMuted }]} maxFontSizeMultiplier={1.4}>Quantity</Text>
+                <Text style={[styles.inputLabel, { color: colors.textMuted }]} maxFontSizeMultiplier={1.4}>{t('trade.fields.quantity')}</Text>
                 <AppInput
                   value={quantityInput}
                   onChangeText={(v) => setQuantityInput(sanitizeTradeQuantityInput(v, maxOrderUnits))}
                   keyboardType="number-pad"
                   placeholder="1"
-                  suffix="units"
-                  accessibilityLabel="Trade quantity"
+                  suffix={t('trade.fields.unitsSuffix')}
+                  accessibilityLabel={t('trade.fields.quantityA11y')}
                 />
                 <View style={styles.quickPresetRow}>
                   {[1, 5, 10].filter((q) => q <= maxUnits || (side === 'buy' && maxUnits === 0)).map((preset) => (
@@ -963,7 +1001,7 @@ export default function TradeScreen() {
                         },
                       ]}
                       accessibilityRole="button"
-                      accessibilityLabel={`Set ${preset} units`}
+                      accessibilityLabel={t('trade.fields.setUnitsA11y', { units: preset })}
                       scaleValue={0.97}
                     >
                       <Text
@@ -990,7 +1028,7 @@ export default function TradeScreen() {
                         },
                       ]}
                       accessibilityRole="button"
-                      accessibilityLabel={`Set maximum ${maxUnits} units`}
+                      accessibilityLabel={t('trade.fields.setMaxUnitsA11y', { max: formatFullCount(maxUnits) })}
                       scaleValue={0.97}
                     >
                       <Text
@@ -999,7 +1037,7 @@ export default function TradeScreen() {
                           { color: quantityInput === String(maxUnits) ? colors.brand : colors.textPrimary },
                         ]}
                       >
-                        Max ({maxUnits})
+                        {t('trade.fields.maxChip')} ({maxUnits})
                       </Text>
                     </AnimatedPressable>
                   ) : null}
@@ -1007,20 +1045,20 @@ export default function TradeScreen() {
               </View>
               <View style={styles.ticketContextCol}>
                 <View style={styles.contextItem}>
-                  <Text style={[styles.contextLabel, { color: colors.textMuted }]}>Executable</Text>
+                  <Text style={[styles.contextLabel, { color: colors.textMuted }]}>{t('money.composer.availableNow')}</Text>
                   <Text style={[styles.contextValue, { color: colors.textPrimary }]}>
                     {formatFullCount(executableUnits)}
                   </Text>
                 </View>
                 <View style={styles.contextItem}>
-                  <Text style={[styles.contextLabel, { color: colors.textMuted }]}>You own</Text>
+                  <Text style={[styles.contextLabel, { color: colors.textMuted }]}>{t('trade.fields.youOwn')}</Text>
                   <Text style={[styles.contextValue, { color: currentOwnedUnits != null && currentOwnedUnits > 0 ? colors.brand : colors.textPrimary }]}>
-                    {currentOwnedUnits == null ? 'Unavailable' : formatFullCount(currentOwnedUnits)}
+                    {currentOwnedUnits == null ? t('money.composer.unavailable') : formatFullCount(currentOwnedUnits)}
                   </Text>
                 </View>
                 <View style={styles.contextItem}>
-                  <Text style={[styles.contextLabel, { color: colors.textMuted }]}>Fee</Text>
-                  <Text style={[styles.contextValue, { color: colors.textPrimary }]}>{feeRate == null ? 'Unavailable' : formatRatePercent(feeRate, FEE_RATE_PERCENT_DIGITS)}</Text>
+                  <Text style={[styles.contextLabel, { color: colors.textMuted }]}>{t('trade.fields.fee')}</Text>
+                  <Text style={[styles.contextValue, { color: colors.textPrimary }]}>{feeRate == null ? t('money.composer.unavailable') : formatRatePercent(feeRate, FEE_RATE_PERCENT_DIGITS)}</Text>
                 </View>
               </View>
             </View>
@@ -1031,12 +1069,12 @@ export default function TradeScreen() {
             <View style={styles.limitRow}>
               <Text style={[styles.inputLabel, { color: colors.textMuted }]} numberOfLines={1}>
                 {ticketOrderType === 'protected_instant'
-                  ? (side === 'buy' ? 'Maximum price per unit · GBP' : 'Minimum price per unit · GBP')
-                  : 'Limit price · GBP'}
+                  ? t(side === 'buy' ? 'trade.fields.priceLabelMax' : 'trade.fields.priceLabelMin')
+                  : t('trade.fields.priceLabelLimit')}
               </Text>
               <View style={[styles.modePill, { backgroundColor: colors.brand }]}>
                 <Text style={[styles.modePillText, { color: colors.background }]} numberOfLines={1}>
-                  Capped
+                  {t('trade.fields.capped')}
                 </Text>
               </View>
             </View>
@@ -1046,25 +1084,31 @@ export default function TradeScreen() {
                 : offerPriceInput}
               onChangeText={(v) => setOfferPriceInput(sanitizeTradePriceInput(v))}
               keyboardType="decimal-pad"
-              placeholder={ticketOrderType === 'protected_instant' ? 'Waiting for live ask or bid' : 'Enter limit price'}
+              placeholder={ticketOrderType === 'protected_instant'
+                ? t('trade.fields.pricePlaceholderProtected')
+                : t('trade.fields.pricePlaceholderLimit')}
               editable={ticketOrderType === 'limit'}
               accessibilityLabel={ticketOrderType === 'protected_instant'
-                ? (side === 'buy' ? 'Maximum price per unit in GBP' : 'Minimum price per unit in GBP')
-                : 'Limit price in GBP'}
+                ? t(side === 'buy' ? 'trade.fields.priceA11yMax' : 'trade.fields.priceA11yMin')
+                : t('trade.fields.priceA11yLimit')}
             />
             <Text style={[styles.marketHint, { color: colors.textMuted }]} numberOfLines={3}>
               {ticketOrderType === 'protected_instant'
                 ? (protectedLimitPrice > 0
-                  ? `${side === 'buy' ? 'Buy up to' : 'Sell up to'} ${quantityInput || 1} units. ${side === 'buy' ? 'Maximum' : 'Minimum'} price per unit: ${formatCoOwnQuoteGbp(protectedLimitPrice)}. Any unfilled quantity is cancelled immediately.`
-                  : 'Waiting for a live quote to set your price limit.')
-                : `${side === 'buy' ? 'Buy' : 'Sell'} ${quantityInput || 1} units at ${formatCoOwnQuoteGbp(effectiveLimitPrice)} or ${side === 'buy' ? 'lower' : 'higher'}. The order stays open until expiry.`}
+                  ? t(side === 'buy' ? 'trade.fields.fillHintBuyInstant' : 'trade.fields.fillHintSellInstant', {
+                    units: quantityInput || '1',
+                    price: formatCoOwnQuoteGbp(protectedLimitPrice) })
+                  : t('trade.fields.fillHintProtectedWaiting'))
+                : t(side === 'buy' ? 'trade.fields.fillHintLimitBuy' : 'trade.fields.fillHintLimitSell', {
+                  units: quantityInput || '1',
+                  price: formatCoOwnQuoteGbp(effectiveLimitPrice) })}
             </Text>
 
             {/* Duration — only for limit orders */}
             {ticketOrderType === 'limit' && (
               <>
                 <View style={[styles.ticketDivider, { backgroundColor: colors.border }]} />
-                <Text style={[styles.inputLabel, { color: colors.textMuted }]}>Duration</Text>
+                <Text style={[styles.inputLabel, { color: colors.textMuted }]}>{t('money.composer.duration')}</Text>
                 <View style={styles.durationRow}>
                   <AnimatedPressable
                     onPress={() => setTicketDuration('GFD')}
@@ -1075,13 +1119,13 @@ export default function TradeScreen() {
                         borderColor: colors.border },
                     ]}
                     accessibilityRole="button"
-                    accessibilityLabel="Good for day"
+                    accessibilityLabel={t('trade.duration.gfdA11y')}
                     accessibilityState={{ selected: ticketDuration === 'GFD' }}
                     scaleValue={0.97}
                     hapticFeedback="light"
                   >
                     <Text style={[styles.durationText, { color: ticketDuration === 'GFD' ? colors.background : colors.textSecondary }]}>
-                      GFD
+                      {t('money.composer.durationGfd')}
                     </Text>
                   </AnimatedPressable>
                   <AnimatedPressable
@@ -1093,13 +1137,13 @@ export default function TradeScreen() {
                         borderColor: colors.border },
                     ]}
                     accessibilityRole="button"
-                    accessibilityLabel="Good till cancelled, 90 days"
+                    accessibilityLabel={t('trade.duration.gtc90A11y')}
                     accessibilityState={{ selected: ticketDuration === 'GTC90' }}
                     scaleValue={0.97}
                     hapticFeedback="light"
                   >
                     <Text style={[styles.durationText, { color: ticketDuration === 'GTC90' ? colors.background : colors.textSecondary }]}>
-                      GTC 90d
+                      {t('money.composer.durationGtc90')}
                     </Text>
                   </AnimatedPressable>
                 </View>
@@ -1142,19 +1186,19 @@ export default function TradeScreen() {
         {isThinMarket ? (
           <View style={styles.thinMarketDock}>
             <AppButton
-              title="Contact concierge"
+              title={t('concierge.contactAction')}
               icon={<AppIcon name="inbox" size="compact" color="background" decorative />}
               onPress={() => navigation.navigate('HelpSupport')}
               variant="primary"
               size="lg"
               hapticFeedback="medium"
-              accessibilityLabel="Contact concierge for thin market assistance"
+              accessibilityLabel={t('trade.conciergeA11y')}
               style={styles.submitBtn}
             />
             {sellAvailabilityRetryControl && (
               <View style={styles.sellAvailabilityRecovery}>
                 <Text style={[styles.submitDisabledReason, { color: colors.textMuted }]}>
-                  {isRefreshingSellAvailability ? 'Checking sell availability…' : 'Sell availability unavailable'}
+                  {isRefreshingSellAvailability ? t('trade.blocked.checkingSell') : t('trade.blocked.sellAvailabilityUnavailable')}
                 </Text>
                 {sellAvailabilityRetryControl}
               </View>
@@ -1163,14 +1207,14 @@ export default function TradeScreen() {
         ) : (
           <View style={styles.submitDockWrap}>
             <AppButton
-              title={`Review ${side} order`}
+              title={reviewTitle}
               icon={<AppIcon concept="forward" variant="filled" size="compact" color="background" decorative />}
               onPress={handleSubmit}
               disabled={!canSubmit || isSubmittingOrder}
               variant="primary"
               size="lg"
               hapticFeedback="medium"
-              accessibilityLabel={`Review ${side} order${submitDisabledReason ? ` — ${submitDisabledReason}` : ''}`}
+              accessibilityLabel={reviewA11y}
               // Direction-tinted CTA (broker convention): buy=green,
               // sell=red. `colors.background` text reads on both the
               // light-pastel dark-theme and deep light-theme direction
@@ -1194,12 +1238,12 @@ export default function TradeScreen() {
                     onPress={() => setAssetLoadAttempt((attempt) => attempt + 1)}
                     disabled={isLoading}
                     accessibilityRole="button"
-                    accessibilityLabel="Refresh asset fee schedule"
+                    accessibilityLabel={t('trade.retry.feeA11y')}
                     accessibilityState={{ disabled: isLoading, busy: isLoading }}
                     style={({ pressed }) => [styles.sellAvailabilityRetry, { opacity: isLoading ? 0.5 : pressed ? 0.65 : 1 }]}
                   >
                     <Text style={[styles.sellAvailabilityRetryText, { color: colors.brand }]}>
-                      {isLoading ? 'Refreshing…' : 'Refresh'}
+                      {isLoading ? t('trade.retry.refreshing') : t('common:buttons.refresh')}
                     </Text>
                   </Pressable>
                 )}

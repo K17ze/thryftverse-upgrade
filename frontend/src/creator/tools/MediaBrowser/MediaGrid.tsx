@@ -2,16 +2,23 @@
  * MediaGrid — the populated content branch of the MediaBrowser sheet:
  * the limited-access banner (when applicable) above the FlashList grid.
  *
- * Extracted from MediaBrowserSheet — pure extraction, no behavior change.
+ * Extracted from MediaBrowserSheet — pure extraction, no behavior change. The
+ * one exception is the footer: the grid used to render a spinner of its own and
+ * nothing at all when a page failed, which let a failed page look like the end
+ * of the user's library. It now renders the shared pagination row, whose states
+ * and words are decided by the sheet.
  */
 import React from 'react';
-import { View, ActivityIndicator } from 'react-native';
 import { FlashList, type ListRenderItem } from '@shopify/flash-list';
 import type { ThemeColors } from '../../../theme/ThemeContext';
 import { GRID_COLUMNS, type GridItem } from './mediaBrowserTypes';
 import { LimitedAccessBanner } from './MediaBrowserChrome';
 import type { MediaBrowserStyles } from './mediaBrowserStyles';
 import { ListPrefetch } from '../../../constants/listPrefetch';
+import {
+  ListPaginationFooter,
+  type ListPaginationFooterLabels,
+  type ListPaginationFooterState } from '../../../components/ListPaginationFooter';
 
 interface MediaGridProps {
   /** Whether the library grant is limited (iOS 14+ / Android 14+). */
@@ -19,8 +26,12 @@ interface MediaGridProps {
   onManageLimitedAccess: () => void;
   gridData: GridItem[];
   renderItem: ListRenderItem<GridItem>;
-  onEndReached: () => void;
-  loadingMore: boolean;
+  /** Omitted when the next page already failed — scrolling must not re-fire it. */
+  onEndReached: (() => void) | undefined;
+  /** Null when the window is idle: nothing is on its way and nothing failed. */
+  paginationState: ListPaginationFooterState | null;
+  paginationLabels: ListPaginationFooterLabels;
+  onRetryPage: () => void;
   colors: ThemeColors;
   styles: MediaBrowserStyles;
 }
@@ -31,7 +42,9 @@ export function MediaGrid({
   gridData,
   renderItem,
   onEndReached,
-  loadingMore,
+  paginationState,
+  paginationLabels,
+  onRetryPage,
   colors,
   styles }: MediaGridProps) {
   return (
@@ -48,15 +61,15 @@ export function MediaGrid({
         renderItem={renderItem}
         numColumns={GRID_COLUMNS}
         contentContainerStyle={styles.gridContent}
-        onEndReached={onEndReached}
+        onEndReached={paginationState === 'error' ? undefined : onEndReached}
         onEndReachedThreshold={ListPrefetch.feed}
-        ListFooterComponent={
-          loadingMore ? (
-            <View style={styles.gridFooter}>
-              <ActivityIndicator size="small" color={colors.textMuted} />
-            </View>
-          ) : null
-        }
+        ListFooterComponent={paginationState ? (
+          <ListPaginationFooter
+            state={paginationState}
+            labels={paginationLabels}
+            onRetry={onRetryPage}
+          />
+        ) : null}
       />
     </>
   );

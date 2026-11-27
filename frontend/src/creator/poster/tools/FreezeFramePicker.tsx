@@ -203,7 +203,7 @@ export function FreezeFramePicker({
             accessibilityHint={t('poster.tools.freezeFrame.clearHint')}
             style={[styles.clearButton, { backgroundColor: colors.danger }]}
           >
-            <AppIcon name="close-circle-outline" size="sm" colorRole="inverse" decorative />
+            <AppIcon concept="close-circle" size="sm" colorRole="inverse" decorative />
             <Text style={[styles.clearLabel, { color: colors[IconColorRoleMap.inverse] }]}>{t('poster.tools.freezeFrame.clear')}</Text>
           </AnimatedPressable>
         </View>

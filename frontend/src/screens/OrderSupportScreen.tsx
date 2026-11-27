@@ -1,4 +1,4 @@
-import React, { useState, useCallback, useMemo } from 'react';
+import React, { useState, useCallback, useMemo, useRef } from 'react';
 import {
   View,
   Text,
@@ -8,7 +8,7 @@ import { RootStackParamList } from '../navigation/types';
 import { useStore } from '../store/useStore';
 import { useToast } from '../context/ToastContext';
 import { useAppTheme, type ThemeColors } from '../theme/ThemeContext';
-import { ChromeGeometry, Control, Space, Radius, Stroke } from '../theme/designTokens';
+import { ChromeGeometry, Control, HitSlop, Space, Radius, Stroke } from '../theme/designTokens';
 import { TypographyV2 } from '../theme/typography.v2';
 import { FlagshipScreen, FlagshipHeader } from '../components/flagship';
 import { KeyboardAwareScrollView } from '../platform/keyboard/KeyboardProvider';
@@ -19,11 +19,11 @@ import { AppInput } from '../components/ui/AppInput';
 import { useHaptic } from '../hooks/useHaptic';
 import { Caption, Meta } from '../components/ui/Text';
 import { CommerceOrder, getOrder } from '../services/commerceApi';
-import { requestReturn, type ReturnRequestReason } from '../services/returnsApi';
+import { getOrderReturnCase, requestReturn, type ReturnRequestReason } from '../services/returnsApi';
+import { listSupportTicketsForOrder } from '../services/supportApi';
 import { validateRequestedRefundAmount } from '../utils/returnCase';
 import { filterSupportTopics, SUPPORT_TOPIC_RULES, type SupportTopicRule } from '../utils/supportTopics';
-import { useFormattedPrice } from '../hooks/useFormattedPrice';
-import { normaliseOrderStatus } from '../components/orders/orderCapabilities';
+import { humaniseStatus, normaliseOrderStatus } from '../components/orders/orderCapabilities';
 import { CachedImage } from '../components/CachedImage';
 import { getListingCoverUri } from '../utils/media';
 import { useSupportEvidenceFiles } from '../hooks/support/useSupportEvidenceFiles';
@@ -31,10 +31,21 @@ import {
   ORDER_SUPPORT_EVIDENCE_SLOTS,
   OrderSupportEvidenceSection,
 } from '../components/support/OrderSupportEvidenceSection';
-import { parseApiError, ApiRequestError } from '../lib/apiClient';
+import { ApiRequestError, parseApiError } from '../lib/apiClient';
 import { AppIcon } from '../components/common/AppIcon';
 import { useAppTranslation } from '../i18n/useAppTranslation';
 import type { IoniconsGlyphName } from '../theme/iconTokens';
+import { createStableId } from '../utils/createStableId';
+import { formatFiatAmount } from '../utils/currency';
+import { formatDeadlineDateTime } from '../utils/dateFormat';
+import { resolveEscrowReleaseState } from '../utils/orderDetailLogic';
+import { orderSupportTopicLabelKey } from '../utils/orderSupportTopicCopy';
+import {
+  submitOrderSupportAttempt,
+  type ConfirmedOrderReturn,
+  type OrderSupportAttempt,
+  type OrderSupportResult,
+} from '../utils/orderSupportSubmission';
 
 
 type Props = NativeStackScreenProps<RootStackParamList, 'OrderSupport'>;
@@ -48,6 +59,13 @@ const TOPIC_ICONS: Record<string, IoniconsGlyphName> = {
   not_as_described: 'alert-circle-outline',
   damaged: 'bandage-outline',
   wrong_item: 'shuffle-outline',
+  counterfeit: 'shield-checkmark-outline',
+  parcel_issue: 'cube-outline',
+  missing_contents: 'file-tray-outline',
+  carrier_not_scanned: 'scan-outline',
+  delivery_delayed: 'time-outline',
+  parcel_not_found: 'search-outline',
+  item_problem: 'alert-circle-outline',
   return: 'return-down-back-outline',
   payment_issue: 'card-outline',
   other: 'chatbubble-outline',
@@ -58,25 +76,18 @@ const ALL_SUPPORT_TOPICS: SupportTopic[] = SUPPORT_TOPIC_RULES.map((rule) => ({
   icon: TOPIC_ICONS[rule.id] ?? 'chatbubble-outline',
 }));
 
-/**
- * Localised display copy keyed by topic id. The canonical English `label`
- * stays on the rule and is what gets stored on the ticket — these keys only
- * drive what the picker renders.
- */
-const TOPIC_LABEL_KEY: Record<string, string> = {
-  not_received: 'orderSupport.topicNotReceived',
-  not_as_described: 'orderSupport.topicNotAsDescribed',
-  damaged: 'orderSupport.topicDamaged',
-  wrong_item: 'orderSupport.topicWrongItem',
-  return: 'orderSupport.topicReturn',
-  payment_issue: 'orderSupport.topicPayment',
-  other: 'orderSupport.topicOther' };
-
 const TOPIC_DESC_KEY: Record<string, string> = {
   not_received: 'orderSupport.topicNotReceivedDesc',
   not_as_described: 'orderSupport.topicNotAsDescribedDesc',
   damaged: 'orderSupport.topicDamagedDesc',
   wrong_item: 'orderSupport.topicWrongItemDesc',
+  counterfeit: 'orders:issue.counterfeit.desc',
+  parcel_issue: 'orders:issue.parcelIssue.desc',
+  missing_contents: 'orders:issue.missingContents.desc',
+  carrier_not_scanned: 'orders:issue.carrierNotScanned.desc',
+  delivery_delayed: 'orders:issue.deliveryDelayed.desc',
+  parcel_not_found: 'orders:issue.parcelNotFound.desc',
+  item_problem: 'orders:issue.itemProblem.desc',
   return: 'orderSupport.topicReturnDesc',
   payment_issue: 'orderSupport.topicPaymentDesc',
   other: 'orderSupport.topicOtherDesc' };
@@ -90,32 +101,28 @@ const GUIDANCE_KEY: Record<string, string> = {
   not_as_described: 'orderSupport.guidanceNotAsDescribed',
   damaged: 'orderSupport.guidanceDamaged',
   wrong_item: 'orderSupport.guidanceWrongItem',
+  counterfeit: 'orderSupport.guidanceNotAsDescribed',
+  parcel_issue: 'orderSupport.guidanceDamaged',
+  missing_contents: 'orderSupport.guidanceWrongItem',
+  carrier_not_scanned: 'orderSupport.guidanceNotReceived',
+  delivery_delayed: 'orderSupport.guidanceNotReceived',
+  parcel_not_found: 'orderSupport.guidanceNotReceived',
   return: 'orderSupport.guidanceReturn',
   payment_issue: 'orderSupport.guidancePayment',
   other: 'orderSupport.guidanceOther' };
 
-/**
- * One-line outcome preview shown as a final confirmation right before the
- * submit button. Reduces uncertainty about what happens next.
- */
-const OUTCOME_KEY: Record<string, string> = {
-  not_received: 'orderSupport.outcomeNotReceived',
-  not_as_described: 'orderSupport.outcomeNotAsDescribed',
-  damaged: 'orderSupport.outcomeDamaged',
-  wrong_item: 'orderSupport.outcomeWrongItem',
-  return: 'orderSupport.outcomeReturn',
-  payment_issue: 'orderSupport.outcomePayment',
-  other: 'orderSupport.outcomeOther' };
+export default function OrderSupportScreen(props: Props) {
+  const viewerId = useStore((state) => state.currentUser?.id ?? null);
+  return <OrderSupportContent key={JSON.stringify([viewerId, props.route.params?.orderId])} {...props} viewerId={viewerId} />;
+}
 
-export default function OrderSupportScreen({ navigation, route }: Props) {
+function OrderSupportContent({ navigation, route, viewerId }: Props & { viewerId: string | null }) {
   const { orderId, categoryId } = route.params ?? {};
   const { colors } = useAppTheme();
   const { t } = useAppTranslation('support');
   const styles = useMemo(() => createStyles(colors), [colors]);
   const { show } = useToast();
   const haptic = useHaptic();
-  const { formatFromFiat } = useFormattedPrice();
-  const viewerId = useStore((state) => state.currentUser?.id ?? null);
 
   // Whitelist the deep-linked category — an arbitrary param value must not
   // preselect a topic that isn't in the picker.
@@ -124,13 +131,16 @@ export default function OrderSupportScreen({ navigation, route }: Props) {
       ? categoryId
       : null
   );
+  const [topicPickerOpen, setTopicPickerOpen] = useState(false);
   const [details, setDetails] = useState('');
-  const [isSubmitting, setIsSubmitting] = useState(false);
-  const [isSubmitted, setIsSubmitted] = useState(false);
-  const [submittedTicketId, setSubmittedTicketId] = useState<string | null>(null);
-  // True when the return request hit 409: a case was already open, so this
-  // submission did NOT start a new one — the confirmation must say so.
-  const [returnAlreadyOpen, setReturnAlreadyOpen] = useState(false);
+  const [activeAttempt, setActiveAttempt] = useState<OrderSupportAttempt | null>(null);
+  const [submission, setSubmission] = useState<OrderSupportResult | null>(null);
+  const [formError, setFormError] = useState<string | null>(null);
+  const [returnOnFile, setReturnOnFile] = useState<ConfirmedOrderReturn | null>(null);
+  const [orderLoad, setOrderLoad] = useState<'loading' | 'ready' | 'failed'>('loading');
+  const [orderReload, setOrderReload] = useState(0);
+  const busy = useRef(false);
+  const mounted = useRef(false);
   const [order, setOrder] = React.useState<CommerceOrder | null>(null);
   // Typed evidence file list — per-file uploading/uploaded/failed state with
   // server file ids (eBay AfterSalesFileListUploader parity, docs 121 D15).
@@ -157,23 +167,42 @@ export default function OrderSupportScreen({ navigation, route }: Props) {
   const refundPrefillKey = React.useRef<string | null>(null);
 
   const createSupportTicketOnApi = useStore((state) => state.createSupportTicketOnApi);
-  const getSupportTicketsForOrder = useStore((state) => state.getSupportTicketsForOrder);
+  const supportTickets = useStore((state) => state.supportTickets);
   const loadSupportTicketsForOrderFromApi = useStore((state) => state.loadSupportTicketsForOrderFromApi);
 
   React.useEffect(() => {
+    mounted.current = true;
+    return () => { mounted.current = false; };
+  }, []);
+
+  React.useEffect(() => {
     let cancelled = false;
+    setOrderLoad('loading');
     const fetchOrder = async () => {
       try {
         const fetched = await getOrder(orderId);
-        if (!cancelled) setOrder(fetched);
+        if (cancelled) return;
+        setOrder(fetched);
+        setOrderLoad('ready');
       } catch {
-        // Order context unavailable; support form still usable
+        if (!cancelled) setOrderLoad('failed');
       }
     };
     void fetchOrder();
-    void loadSupportTicketsForOrderFromApi(orderId);
+    void loadSupportTicketsForOrderFromApi(orderId).catch(() => {});
     return () => { cancelled = true; };
-  }, [orderId, loadSupportTicketsForOrderFromApi]);
+  }, [orderId, orderReload, loadSupportTicketsForOrderFromApi]);
+
+  React.useEffect(() => {
+    let cancelled = false;
+    void getOrderReturnCase(orderId).then((record) => {
+      const item = record?.returnCase;
+      if (!cancelled && item?.orderId === orderId && item.status !== 'closed') {
+        setReturnOnFile((previous) => previous ?? { id: item.id, stepInEligibleAt: item.stepInEligibleAt });
+      }
+    }).catch(() => {});
+    return () => { cancelled = true; };
+  }, [orderId, orderReload]);
 
   // Prefill the refund amount with the paid total when the buyer picks the
   // return topic. Keyed so it fires once per topic+order selection and never
@@ -187,8 +216,7 @@ export default function OrderSupportScreen({ navigation, route }: Props) {
     setRefundAmountError(null);
   }, [selectedTopic, order]);
 
-  const existingTickets = getSupportTicketsForOrder(orderId);
-  const openTicket = existingTickets.find((t) => t.status === 'open');
+  const openTicket = supportTickets.find((ticket) => ticket.orderId === orderId && ticket.status === 'open');
 
   const orderStatus = normaliseOrderStatus(order?.status ?? 'unknown');
   // Role gating: buyer-claim topics are meaningless (and dishonest) when
@@ -199,6 +227,7 @@ export default function OrderSupportScreen({ navigation, route }: Props) {
     viewerIsBuyer,
     orderLoaded: order != null,
     deliveredAt: order?.deliveredAt ?? null,
+    contextualTopicId: categoryId,
   });
 
   // A preselected topic that turns out ineligible (wrong role, wrong status,
@@ -217,9 +246,10 @@ export default function OrderSupportScreen({ navigation, route }: Props) {
   // route would refuse it: the reason is validated before the order row is even locked.
   // A submit control that could only produce that rejection is the §11 defect, so the
   // reason is part of what makes the form submittable.
-  const returnRequestIncomplete = selectedTopic === 'return' && returnReason === null;
-  const canSubmit = selectedTopic && details.trim().length > 10 && !returnRequestIncomplete
-    && !isSubmitting && !isSubmitted && !evidence.isUploading && !evidence.hasFailedFiles;
+  const returnRequestIncomplete = selectedTopic === 'return' && !returnOnFile && returnReason === null;
+  const canSubmit = availableTopics.some((topic) => topic.id === selectedTopic) &&
+    details.trim().length > 10 && !returnRequestIncomplete && !activeAttempt && !submission &&
+    !evidence.isUploading && !evidence.hasFailedFiles;
 
   // What a claim needs as evidence is decided by components/support/OrderSupportEvidenceSection
   // from the reason a return is opened under, or from a ticket topic's own guidance. It is
@@ -228,108 +258,118 @@ export default function OrderSupportScreen({ navigation, route }: Props) {
   // control that fills a case's evidence was therefore never rendered for a return.
 
 
-  const handleSubmit = useCallback(async () => {
-    if (!canSubmit) return;
-    haptic.medium();
+  const currentScope = useCallback(
+    () => mounted.current && useStore.getState().currentUser?.id === viewerId,
+    [viewerId],
+  );
 
-    // Refund amount validation for the return topic — checked against the
-    // paid order total before anything is submitted. When the order hasn't
-    // loaded, fall back to parse-only validation; the server enforces the
-    // bound regardless.
-    let requestedAmountGbp: number | undefined;
-    if (selectedTopic === 'return') {
-      if (order) {
-        const result = validateRequestedRefundAmount(refundAmountText, order.totalGbp);
-        if (result.error) {
-          setRefundAmountError(
-            result.error === 'exceeds_total'
-              ? t('orderSupport.refundAmountExceeds', {
-                  amount: formatFromFiat(order.totalGbp, 'GBP', { displayMode: 'fiat' }) })
-              : result.error === 'required'
-                ? t('orderSupport.refundAmountRequired')
-                : t('orderSupport.refundAmountInvalid')
-          );
-          haptic.light();
-          return;
-        }
-        requestedAmountGbp = result.amountGbp ?? undefined;
-      } else {
-        const parsed = validateRequestedRefundAmount(refundAmountText, Number.MAX_SAFE_INTEGER);
-        if (parsed.error && parsed.error !== 'exceeds_total') {
-          setRefundAmountError(
-            parsed.error === 'required'
-              ? t('orderSupport.refundAmountRequired')
-              : t('orderSupport.refundAmountInvalid')
-          );
-          haptic.light();
-          return;
-        }
-        requestedAmountGbp = parsed.amountGbp ?? undefined;
-      }
-    }
-
-    setIsSubmitting(true);
+  const runAttempt = useCallback(async (attempt: OrderSupportAttempt, checkReturnFirst = false) => {
+    if (busy.current || !currentScope()) return;
+    busy.current = true;
+    setSubmission(null);
+    setFormError(null);
+    setActiveAttempt(attempt);
 
     try {
-      const topic = ALL_SUPPORT_TOPICS.find((tp) => tp.id === selectedTopic)!;
+      const result = await submitOrderSupportAttempt(attempt, {
+        requestReturn,
+        readReturn: getOrderReturnCase,
+        createTicket: (draft, key) => {
+          if (!currentScope()) return Promise.reject(new ApiRequestError('Order form closed', 409));
+          return createSupportTicketOnApi(draft, key);
+        },
+        readTickets: listSupportTicketsForOrder,
+      }, {
+        checkReturnFirst,
+        onReturnConfirmed: (confirmed) => {
+          if (currentScope()) {
+            setActiveAttempt(confirmed);
+            setReturnOnFile(confirmed.confirmedReturn ?? null);
+          }
+        },
+      });
 
-      // A return request opens a real return case — the authoritative record
-      // the seller and platform act on — before the support ticket that
-      // tracks the conversation. A 409 means a case already exists for this
-      // order; that is a valid state, so the ticket still proceeds.
-      let existingReturn = false;
-      if (selectedTopic === 'return') {
-        if (returnReason === null) {
-          // canSubmit already refuses this submission. The guard stays because a case is
-          // never opened with a reason invented here: the category is chosen or nothing
-          // is sent at all.
-          setIsSubmitting(false);
-          haptic.light();
-          return;
-        }
-        try {
-          await requestReturn(orderId, {
-            // The category the buyer chose, not a word this screen invented. The route
-            // validates it before it touches the order row, and the buyer's own account
-            // travels beside it in description — which is what the case is decided on.
-            reason: returnReason,
-            description: details.trim(),
-            evidenceMediaUrls: evidence.uploadedUrls.length > 0 ? evidence.uploadedUrls : undefined,
-            requestedAmountGbp });
-        } catch (returnError) {
-          const alreadyOpen =
-            returnError instanceof ApiRequestError && returnError.status === 409;
-          if (!alreadyOpen) throw returnError;
-          existingReturn = true;
-        }
+      if (!currentScope()) return;
+      if (result.kind === 'rejected' && !result.attempt.confirmedReturn) {
+        setFormError(parseApiError(result.error, t('help.loadError')).message);
+        return;
       }
-
-      // The requested amount is stored on the ticket as the reader's own
-      // currency string — the same formatter every other money readout on
-      // this screen uses — not a hand-assembled "£" + toFixed.
-      const ticketDetails =
-        selectedTopic === 'return' && requestedAmountGbp !== undefined
-          ? `${details.trim()}\n\n${t('orderSupport.requestedRefund', { amount: formatFromFiat(requestedAmountGbp, 'GBP', { displayMode: 'fiat' }) })}`
-          : details.trim();
-
-      const ticketId = await createSupportTicketOnApi({
-        orderId,
-        topicId: topic.id,
-        topicLabel: topic.label,
-        details: ticketDetails,
-        evidenceMediaUrls: evidence.uploadedUrls.length > 0 ? evidence.uploadedUrls : undefined });
-
-      setIsSubmitting(false);
-      setIsSubmitted(true);
-      setReturnAlreadyOpen(existingReturn);
-      setSubmittedTicketId(ticketId);
-      show(t('orderSupport.submittedToast'), 'success');
-    } catch (err) {
-      setIsSubmitting(false);
-      const parsed = parseApiError(err);
-      show(parsed.message, 'error');
+      setSubmission(result);
+      if (result.kind === 'complete') {
+        void loadSupportTicketsForOrderFromApi(attempt.ticket.orderId).catch(() => {});
+        show(t('orderSupport.submittedToast'), 'success');
+      }
+    } finally {
+      busy.current = false;
+      if (currentScope()) setActiveAttempt(null);
     }
-  }, [canSubmit, returnReason, haptic, createSupportTicketOnApi, orderId, selectedTopic, details, evidence.uploadedUrls, show, order, refundAmountText, formatFromFiat, t]);
+  }, [createSupportTicketOnApi, currentScope, loadSupportTicketsForOrderFromApi, show, t]);
+
+  const handleSubmit = () => {
+    if (!canSubmit || busy.current || !orderId || !viewerId) return;
+    const topic = availableTopics.find((candidate) => candidate.id === selectedTopic);
+    if (!topic) return;
+
+    const description = details.trim();
+    const evidenceMediaUrls = evidence.uploadedUrls.length > 0 ? [...evidence.uploadedUrls] : undefined;
+    const confirmedReturn = topic.id === 'return' ? returnOnFile ?? undefined : undefined;
+    let returnInput: OrderSupportAttempt['returnInput'];
+    let ticketDetails = description;
+
+    if (topic.id === 'return' && !confirmedReturn) {
+      if (!returnReason || !order) return;
+      const result = validateRequestedRefundAmount(refundAmountText, order.totalGbp);
+      if (result.error) {
+        setRefundAmountError(
+          result.error === 'exceeds_total'
+            ? t('orderSupport.refundAmountExceeds', { amount: formatFiatAmount(order.totalGbp, 'GBP') })
+            : t(result.error === 'required' ? 'orderSupport.refundAmountRequired' : 'orderSupport.refundAmountInvalid'),
+        );
+        haptic.light();
+        return;
+      }
+      const requestedAmountGbp = result.amountGbp ?? undefined;
+      returnInput = { reason: returnReason, description, evidenceMediaUrls, requestedAmountGbp };
+      if (requestedAmountGbp !== undefined) {
+        const requested = t('orderSupport.requestedRefund', { amount: formatFiatAmount(requestedAmountGbp, 'GBP') });
+        ticketDetails = `${description}\n\n${requested}`;
+      }
+    }
+
+    void runAttempt({
+      ticket: { orderId, topicId: topic.id, topicLabel: topic.label, details: ticketDetails, evidenceMediaUrls },
+      idempotencyKey: createStableId(),
+      confirmedReturn,
+      returnInput,
+    });
+  };
+
+  const showForm = !submission && !activeAttempt;
+  const activeReturn = showForm ? returnOnFile : submission?.attempt.confirmedReturn ?? activeAttempt?.confirmedReturn;
+  const requiresNewReturn = selectedTopic === 'return' && !returnOnFile;
+  const stepInAt = activeReturn?.stepInEligibleAt;
+  const openReturn = (reference: ConfirmedOrderReturn) => {
+    navigation.navigate('OrderDetail', { orderId, returnCaseId: reference.id });
+  };
+  const openSupportTicket = (ticketId: string) => {
+    navigation.navigate('SupportTicketDetail', { ticketId });
+  };
+  const resume = () => {
+    if (!submission || submission.kind === 'complete') return;
+    void runAttempt(submission.attempt, submission.kind === 'unconfirmed' && submission.stage === 'return');
+  };
+  const editDetails = () => {
+    setSubmission(null);
+    setFormError(null);
+  };
+  const topic = availableTopics.find((candidate) => candidate.id === selectedTopic);
+  const openTicketTopicKey = openTicket && orderSupportTopicLabelKey(openTicket.topicId);
+  const projection = order?.moneyProjection;
+  const escrowOnFile = !!projection && (
+    projection.escrowState === 'awaiting_delivery' ||
+    projection.escrowState === 'release_not_scheduled' ||
+    projection.escrowState === 'protection_window'
+  ) && resolveEscrowReleaseState(projection) !== null;
 
   return (
     <FlagshipScreen
@@ -344,282 +384,265 @@ export default function OrderSupportScreen({ navigation, route }: Props) {
         keyboardDismissMode="on-drag"
         showsVerticalScrollIndicator={false}
       >
-          {/* Order Context — flat section, no card chrome */}
-          {order && (
-            <View style={styles.orderCard}>
-              <View style={styles.orderRow}>
-                {order.listingImageUrl && (
-                  <CachedImage
-                    uri={getListingCoverUri([order.listingImageUrl], '')}
-                    style={styles.orderThumb}
-                    contentFit="cover"
-                  />
-                )}
-                <View style={styles.orderInfo}>
-                  <Text style={styles.orderTitle} numberOfLines={2}>{order.listingTitle}</Text>
-                  <Text style={styles.orderMeta}>Order #{orderId.slice(-8).toUpperCase()}</Text>
-                  <Text style={styles.orderStatus}>{order.status.replace(/_/g, ' ').replace(/\b\w/g, (c) => c.toUpperCase())}</Text>
-                </View>
+        {order ? (
+          <View style={styles.orderCard}>
+            <View style={styles.orderRow}>
+              {order.listingImageUrl && (
+                <CachedImage
+                  uri={getListingCoverUri([order.listingImageUrl], '')}
+                  style={styles.orderThumb}
+                  contentFit="cover"
+                />
+              )}
+              <View style={styles.orderInfo}>
+                <Text style={styles.orderTitle} numberOfLines={2}>{order.listingTitle}</Text>
+                <Text style={styles.orderMeta}>Order #{orderId.slice(-8).toUpperCase()}</Text>
+                <Text style={styles.orderStatus}>{humaniseStatus(order.status)}</Text>
               </View>
             </View>
-          )}
-
-          {/* Existing Open Ticket — flat section */}
-          {openTicket && !isSubmitted && (
-            <View style={styles.existingTicketCard}>
-              <View style={styles.existingTicketRow}>
-                <AppIcon name="help-circle-outline" size="md" color="brand" decorative />
-                <View style={{ flex: 1, marginLeft: Space.smMd }}>
-                  <Text style={styles.existingTicketLabel}>{t('orderSupport.openTicketTitle')}</Text>
-                  <Caption color={colors.textMuted}>{openTicket.topicLabel}</Caption>
-                </View>
-              </View>
+          </View>
+        ) : (
+          <View style={styles.contextState}>
+            <Caption color={colors.textSecondary} accessibilityLiveRegion="polite">
+              {orderLoad === 'failed' ? t('orderSupport.orderContextUnavailable') : t('common:states.loading')}
+            </Caption>
+            {orderLoad === 'failed' && (
               <AppButton
-                title={t('orderSupport.viewTicket')}
-                variant="secondary"
-                size="sm"
-                onPress={() => navigation.navigate('SupportTicketDetail', { ticketId: openTicket.id })}
+                title={t('help.retry')}
+                variant="ghost"
+                onPress={() => setOrderReload((value) => value + 1)}
+              />
+            )}
+          </View>
+        )}
+
+        {activeReturn && (
+          <View style={styles.returnSummary}>
+            <AppIcon name="return-down-back-outline" size="standard" color="textPrimary" decorative />
+            <View style={styles.orderInfo}>
+              <Text style={styles.resultTitle} accessibilityRole="header">{t('orderSupport.returnOnFile')}</Text>
+              <Caption color={colors.textSecondary}>{t('orderSupport.returnTrackBody')}</Caption>
+              {stepInAt && Number.isFinite(Date.parse(stepInAt)) && (
+                <Caption color={colors.textMuted}>
+                  {t('orderSupport.escalationAvailableFrom', { date: formatDeadlineDateTime(stepInAt) })}
+                </Caption>
+              )}
+              <AppButton
+                title={t('orderSupport.viewReturn')}
+                variant={submission?.kind === 'complete' ? 'primary' : 'secondary'}
+                onPress={() => openReturn(activeReturn)}
               />
             </View>
-          )}
+          </View>
+        )}
 
-          <View>
-            <View style={styles.topicsCard}>
-              {availableTopics.map((topic, index) => {
-                const isActive = selectedTopic === topic.id;
-                const isLast = index === availableTopics.length - 1;
+        {showForm ? (
+          <>
+            {openTicket && (
+              <View style={styles.existingTicketCard}>
+                <View style={styles.existingTicketRow}>
+                  <AppIcon concept="help" size="md" color="brand" decorative />
+                  <View style={styles.orderInfo}>
+                    <Text style={styles.existingTicketLabel}>{t('orderSupport.openTicketTitle')}</Text>
+                    <Caption color={colors.textMuted}>{openTicketTopicKey ? t(openTicketTopicKey) : openTicket.topicLabel}</Caption>
+                  </View>
+                </View>
+                <AppButton
+                  title={t('orderSupport.viewTicket')}
+                  variant="secondary"
+                  size="sm"
+                  onPress={() => openSupportTicket(openTicket.id)}
+                />
+              </View>
+            )}
+
+            {topic && !topicPickerOpen ? (
+              <AnimatedPressable
+                style={[styles.topicRow, styles.topicRowSeparator]}
+                onPress={() => setTopicPickerOpen(true)}
+                hapticFeedback="selection"
+                // The topic row declares its own `Control.row` box, so the clearance is computed
+                // from that box rather than written as a zero.
+                hitSlop={HitSlop.around(Control.row)}
+                accessibilityRole="button"
+                accessibilityState={{ expanded: false }}
+                accessibilityLabel={t(orderSupportTopicLabelKey(topic.id) ?? 'orderSupport.topicOther')}
+                accessibilityHint={t('orders:issueSelector.subtitle')}
+              >
+                <AppIcon name={topic.icon} size="standard" color="textPrimary" decorative />
+                <Text style={[styles.topicLabel, styles.topicText]}>
+                  {t(orderSupportTopicLabelKey(topic.id) ?? 'orderSupport.topicOther')}
+                </Text>
+                <Text style={styles.topicChange}>{t('commerce:checkout.change')}</Text>
+              </AnimatedPressable>
+            ) : (
+            <View style={styles.topicsCard} accessibilityRole="radiogroup">
+              {availableTopics.map((item, index) => {
+                const selected = selectedTopic === item.id;
+                const label = t(orderSupportTopicLabelKey(item.id) ?? 'orderSupport.topicOther');
+                const description = t(TOPIC_DESC_KEY[item.id] ?? 'orderSupport.topicOtherDesc');
                 return (
                   <AnimatedPressable
-                    key={topic.id}
+                    key={item.id}
+                    style={[
+                      styles.topicRow,
+                      index < availableTopics.length - 1 && styles.topicRowSeparator,
+                      selected && styles.topicRowActive,
+                    ]}
                     onPress={() => {
-                      haptic.light();
-                      setSelectedTopic(topic.id);
+                      setSelectedTopic(item.id);
+                      setTopicPickerOpen(false);
+                      setFormError(null);
                     }}
-                    activeOpacity={0.7}
-                    scaleValue={0.985}
+                    hapticFeedback="selection"
+                    hitSlop={HitSlop.around(Control.row)}
                     accessibilityRole="radio"
-                    accessibilityState={{ checked: isActive }}
-                    accessibilityLabel={t(TOPIC_LABEL_KEY[topic.id] ?? 'orderSupport.topicOther')}
+                    accessibilityState={{ checked: selected }}
+                    accessibilityLabel={label}
+                    accessibilityHint={description}
                   >
-                    <View style={[styles.topicRow, !isLast && styles.topicRowSeparator, isActive && styles.topicRowActive]}>
-                      <View style={styles.topicText}>
-                        <Text style={[styles.topicLabel, isActive && styles.topicLabelActive]}>
-                          {t(TOPIC_LABEL_KEY[topic.id] ?? 'orderSupport.topicOther')}
-                        </Text>
-                        <Caption
-                          color={isActive ? colors.brand : colors.textMuted}
-                          numberOfLines={2}
-                        >
-                          {t(TOPIC_DESC_KEY[topic.id] ?? 'orderSupport.topicOtherDesc')}
-                        </Caption>
-                      </View>
-                      {isActive && (
-                        <AppIcon name="checkmark" size="md" color="brand" decorative />
-                      )}
+                    <AppIcon name={item.icon} size="standard" color={selected ? 'brand' : 'textMuted'} decorative />
+                    <View style={styles.topicText}>
+                      <Text style={styles.topicLabel}>{label}</Text>
+                      <Text style={styles.topicDesc}>{description}</Text>
                     </View>
+                    <AppIcon
+                      name={selected ? 'radio-button-on' : 'radio-button-off'}
+                      size="sm"
+                      color={selected ? 'brand' : 'textMuted'}
+                      decorative
+                    />
                   </AnimatedPressable>
                 );
               })}
             </View>
-          </View>
+            )}
 
-          {/* What happens next — contextual guidance after topic selection */}
-          {selectedTopic && !isSubmitted && (() => {
-            const topic = ALL_SUPPORT_TOPICS.find((tp) => tp.id === selectedTopic);
-            if (!topic) return null;
-            // Mirrors the escrow truth used across the order surfaces:
-            // funds are held from payment capture until delivery is
-            // confirmed or the case resolves — which includes the
-            // inspection window ('delivered') and carrier-failure states
-            // where the parcel stopped moving but the money is still in
-            // flight ('delivery failed'/'returned').
-            const isEscrowHeld =
-              orderStatus === 'paid' || orderStatus === 'shipped'
-              || orderStatus === 'in transit' || orderStatus === 'out for delivery'
-              || orderStatus === 'delivered'
-              || orderStatus === 'delivery failed' || orderStatus === 'returned';
-            return (
-              <View>
-                <View style={styles.guidanceCard}>
-                  <View style={styles.guidanceHeader}>
-                    <AppIcon name="information-circle-outline" size="sm" color="brand" decorative />
-                    <Text style={styles.guidanceTitle}>{t('orderSupport.whatHappensNext')}</Text>
-                  </View>
-                  <Text style={styles.guidanceBody}>
-                    {t(GUIDANCE_KEY[topic.id] ?? 'orderSupport.guidanceOther')}
-                  </Text>
-                  {isEscrowHeld && (
-                    <View style={styles.escrowNoticeRow}>
-                      <AppIcon name="lock-closed" size="micro" color="successText" decorative />
-                      <Text style={styles.escrowNoticeText}>
-                        {t('orderSupport.escrowHeld')}
-                      </Text>
-                    </View>
-                  )}
+            {topic && !(topic.id === 'return' && returnOnFile) && (
+              <View style={styles.guidanceCard}>
+                <View style={styles.guidanceHeader}>
+                  <AppIcon concept="info" size="sm" color="brand" decorative />
+                  <Text style={styles.guidanceTitle}>{t('orderSupport.whatHappensNext')}</Text>
                 </View>
+                <Text style={styles.guidanceBody}>{t(GUIDANCE_KEY[topic.id] ?? 'orderSupport.guidanceOther')}</Text>
+                {escrowOnFile && (
+                  <View style={styles.escrowNoticeRow}>
+                    <AppIcon name="lock-closed" size="micro" color="successText" decorative />
+                    <Text style={styles.escrowNoticeText}>{t('commerce:order.escrowTitle')}</Text>
+                  </View>
+                )}
               </View>
-            );
-          })()}
+            )}
 
-          {/* Why the return was opened, asked before anything that describes it. The
-              category is what the record carries and what the seller is told; the
-              buyer's own account of what happened is the description below. Both are
-              facts and neither stands in for the other. */}
-          {!isSubmitted && selectedTopic === 'return' && (
-            <ReturnReasonChoice question={t('orderSupport.returnReason')} selected={returnReason} onSelect={setReturnReason} />
-          )}
-
-          <View>
+            {requiresNewReturn && (
+              <ReturnReasonChoice question={t('orderSupport.returnReason')} selected={returnReason} onSelect={setReturnReason} />
+            )}
             <View style={styles.detailsCard}>
               <AppInput
                 value={details}
-                onChangeText={setDetails}
+                onChangeText={(value) => {
+                  setDetails(value);
+                  setFormError(null);
+                }}
                 placeholder={t('orderSupport.detailsPlaceholder')}
                 multiline
                 maxLength={800}
-                inputContainerStyle={styles.textArea}
+                minRows={4}
+        maxRows={8}
                 accessibilityLabel={t('orderSupport.detailsA11y')}
               />
               <Text style={styles.charCount}>{details.length}/800</Text>
             </View>
-          </View>
 
-          {/* Refund amount — partial refund request, return topic only.
-              Prefilled with the paid total; validated against it. */}
-          {!isSubmitted && selectedTopic === 'return' && (
-            <View>
-              <Meta color={colors.textMuted} style={styles.sectionLabel}>
-                {t('orderSupport.refundAmount')}
-              </Meta>
-              <View style={styles.detailsCard}>
-                <AppInput
-                  value={refundAmountText}
-                  onChangeText={(text) => {
-                    setRefundAmountText(text);
-                    setRefundAmountError(null);
-                  }}
-                  placeholder="0.00"
-                  keyboardType="decimal-pad"
-                  prefix={<Text style={styles.currencyPrefix}>£</Text>}
-                  errorText={refundAmountError ?? undefined}
-                  helperText={
-                    order
-                      ? t('orderSupport.refundAmountPaid', {
-                          amount: formatFromFiat(order.totalGbp, 'GBP', { displayMode: 'fiat' }) })
-                      : t('orderSupport.refundAmountFallback')
-                  }
-                  accessibilityLabel={t('orderSupport.refundAmountA11y')}
-                />
-              </View>
-            </View>
-          )}
-
-          {/* What a claim needs as evidence is the claim's own business, and it is asked for
-              by components/support/OrderSupportEvidenceSection: by the reason a return is
-              opened under, or by a ticket topic's guidance. The section renders nothing when
-              there is nothing to ask. */}
-          {!isSubmitted && (
-            <OrderSupportEvidenceSection
-              topic={selectedTopic}
-              returnReason={returnReason}
-              evidence={evidence}
-            />
-          )}
-
-          {isSubmitted && submittedTicketId && (
-            <View style={styles.timeline}>
-              <View style={styles.timelineStep}>
-                <View style={styles.timelineMarker}>
-                  <View style={styles.timelineCheck}>
-                    <AppIcon name="checkmark" size="sm" color="surface" decorative />
-                  </View>
-                </View>
-                <View style={styles.timelineStepContent}>
-                  <Text style={styles.timelineStepTitle}>{t('orderSupport.submittedTitle')}</Text>
-                  <Caption color={colors.textSecondary} style={styles.timelineStepSub}>
-                    {t('orderSupport.submittedTicket', {
-                      id: submittedTicketId.slice(-8).toUpperCase() })}
-                  </Caption>
-                  <Caption color={colors.textMuted} style={styles.timelineStepSub}>
-                    {t('orderSupport.submittedNote')}
-                  </Caption>
-                </View>
-              </View>
-
-              {/* The seller-response window only exists on a return case —
-                  SELLER_RESPONSE_WINDOW_HOURS (72h) is enforced server-side
-                  in the returns route. Other topics go straight to support,
-                  so no fabricated next-step theatre is rendered for them. */}
-              {selectedTopic === 'return' && (
-                <>
-                  <View style={styles.timelineConnector} />
-
-                  <View style={styles.timelineStep}>
-                    <View style={styles.timelineMarker}>
-                      <View style={styles.timelineDot} />
-                    </View>
-                    <View style={styles.timelineStepContent}>
-                      <Text style={styles.timelineStepLabel}>
-                        {t(returnAlreadyOpen ? 'orderSupport.existingReturnTitle' : 'orderSupport.sellerResponseTitle')}
-                      </Text>
-                      <Caption color={colors.textMuted} style={styles.timelineStepSub}>
-                        {t(returnAlreadyOpen ? 'orderSupport.existingReturnBody' : 'orderSupport.sellerResponseBody')}
-                      </Caption>
-                    </View>
-                  </View>
-                </>
-              )}
-
-              <View style={styles.timelineActions}>
-                {returnAlreadyOpen ? (
-                  <AppButton
-                    title={t('orderSupport.viewReturn')}
-                    variant="primary"
-                    size="md"
-                    onPress={() => navigation.navigate('OrderDetail', { orderId })}
+            {requiresNewReturn && (
+              <View>
+                <Meta color={colors.textMuted} style={styles.sectionLabel}>{t('orderSupport.refundAmount')}</Meta>
+                <View style={styles.detailsCard}>
+                  <AppInput
+                    value={refundAmountText}
+                    onChangeText={(text) => {
+                      setRefundAmountText(text);
+                      setRefundAmountError(null);
+                      setFormError(null);
+                    }}
+                    placeholder="0.00"
+                    keyboardType="decimal-pad"
+                    prefix={<Text style={styles.currencyPrefix}>£</Text>}
+                    errorText={refundAmountError ?? undefined}
+                    helperText={order
+                      ? t('orderSupport.refundAmountPaid', { amount: formatFiatAmount(order.totalGbp, 'GBP') })
+                      : t('orderSupport.refundAmountFallback')}
+                    accessibilityLabel={t('orderSupport.refundAmountA11y')}
                   />
-                ) : null}
-                <AppButton
-                  title={t('orderSupport.viewCaseDetails')}
-                  variant="secondary"
-                  size="md"
-                  onPress={() => navigation.navigate('SupportTicketDetail', { ticketId: submittedTicketId })}
-                />
+                </View>
               </View>
-            </View>
-          )}
+            )}
 
-          {!isSubmitted && selectedTopic && (
-            <View style={styles.outcomePreview}>
-              <Caption color={colors.textMuted} style={styles.outcomePreviewText}>
-                {t(OUTCOME_KEY[selectedTopic] ?? 'orderSupport.outcomeOther')}
-              </Caption>
+            <OrderSupportEvidenceSection topic={selectedTopic} returnReason={returnReason} evidence={evidence} />
+            {formError && <Text style={styles.formError} accessibilityRole="alert">{formError}</Text>}
+            <View style={styles.footer}>
+              <AppButton
+                title={t('orderSupport.submit')}
+                variant="primary"
+                size="lg"
+                disabled={!canSubmit}
+                onPress={handleSubmit}
+                accessibilityLabel={t('orderSupport.submit')}
+              />
             </View>
-          )}
-
-        <View style={styles.footer}>
-          {isSubmitted ? (
-            <AppButton
-              title={t('orderSupport.done')}
-              onPress={() => navigation.goBack()}
-              variant="primary"
-              size="lg"
-              hapticFeedback="medium"
-              accessibilityLabel={t('orderSupport.doneA11y')}
-            />
-          ) : (
-            <AppButton
-              title={isSubmitting ? t('orderSupport.submitting') : t('orderSupport.submit')}
-              onPress={handleSubmit}
-              disabled={!canSubmit}
-              variant="primary"
-              size="lg"
-              style={[!canSubmit && styles.btnDisabled]}
-              hapticFeedback="medium"
-              accessibilityLabel={t('orderSupport.submit')}
-            />
-          )}
-        </View>
+          </>
+        ) : (
+          <View style={styles.resultSection} accessibilityLiveRegion="polite">
+            {activeAttempt && (
+              <AppButton title={t('orderSupport.submitting')} loading disabled />
+            )}
+            {submission?.kind === 'complete' && (
+              <>
+                <Text style={styles.resultTitle} accessibilityRole="header">{t('orderSupport.submittedTitle')}</Text>
+                <Caption color={colors.textSecondary}>
+                  {t('orderSupport.submittedTicket', { id: submission.ticketId.slice(-8).toUpperCase() })}
+                </Caption>
+                <AppButton
+                  title={t('orderSupport.viewTicket')}
+                  variant={activeReturn ? 'secondary' : 'primary'}
+                  onPress={() => openSupportTicket(submission.ticketId)}
+                />
+                <AppButton title={t('orderSupport.done')} variant="ghost" onPress={() => navigation.goBack()} />
+              </>
+            )}
+            {submission?.kind === 'unconfirmed' && (
+              <>
+                <Text style={styles.resultTitle} accessibilityRole="header">
+                  {t(submission.stage === 'return' ? 'orderSupport.returnUnconfirmedTitle' : 'orderSupport.ticketUnconfirmedTitle')}
+                </Text>
+                <Caption color={colors.textSecondary}>
+                  {t(submission.stage === 'return' ? 'orderSupport.returnUnconfirmedBody' : 'orderSupport.ticketUnconfirmedBody')}
+                </Caption>
+                <AppButton title={t(submission.stage === 'return' ? 'orderSupport.retryReturn' : 'orderSupport.retryTicket')} onPress={resume} />
+              </>
+            )}
+            {submission?.kind === 'blocked' && (
+              <>
+                <Text style={styles.resultTitle} accessibilityRole="header">{t('orderSupport.openTicketTitle')}</Text>
+                <Caption color={colors.textSecondary}>{t('orderSupport.ticketBlockedBody')}</Caption>
+                {submission.ticketId && (
+                  <AppButton title={t('orderSupport.viewTicket')} onPress={() => openSupportTicket(submission.ticketId!)} />
+                )}
+                <AppButton title={t('orderSupport.retryTicket')} variant={submission.ticketId ? 'secondary' : 'primary'} onPress={resume} />
+              </>
+            )}
+            {submission?.kind === 'return-on-file' && (
+              <AppButton title={t('orderSupport.editDetails')} variant="secondary" onPress={editDetails} />
+            )}
+            {submission?.kind === 'rejected' && (
+              <>
+                <Text style={styles.resultTitle} accessibilityRole="header">{t('orderSupport.ticketRejectedTitle')}</Text>
+                <Text style={styles.formError} accessibilityRole="alert">{parseApiError(submission.error, t('help.loadError')).message}</Text>
+                <AppButton title={t('orderSupport.editDetails')} onPress={editDetails} />
+              </>
+            )}
+          </View>
+        )}
       </KeyboardAwareScrollView>
     </FlagshipScreen>
   );
@@ -671,9 +694,9 @@ function createStyles(colors: ThemeColors) {
     flexDirection: 'row',
     alignItems: 'center',
     gap: Space.smMd,
-    paddingVertical: Space.md,
-    paddingHorizontal: Space.md,
-    minHeight: Control.hit },
+    paddingVertical: Space.sm,
+    paddingHorizontal: Space.sm,
+    minHeight: Control.row },
   topicRowSeparator: {
     borderBottomWidth: StyleSheet.hairlineWidth,
     borderBottomColor: colors.border },
@@ -687,7 +710,14 @@ function createStyles(colors: ThemeColors) {
     color: colors.textPrimary,
     letterSpacing: TypographyV2.body.letterSpacing,
     marginBottom: Space.xxs },
-  topicLabelActive: {
+  topicDesc: {
+    fontSize: TypographyV2.meta.size,
+    lineHeight: TypographyV2.meta.lineHeight,
+    fontFamily: TypographyV2.meta.fontFamily,
+    color: colors.textSecondary },
+  topicChange: {
+    fontSize: TypographyV2.meta.size,
+    fontFamily: TypographyV2.bodyStrong.fontFamily,
     color: colors.brand },
   detailsCard: {
     padding: Space.md },
@@ -696,73 +726,41 @@ function createStyles(colors: ThemeColors) {
     fontFamily: TypographyV2.body.fontFamily,
     color: colors.textSecondary,
     marginRight: Space.xs },
-  textArea: {
-    minHeight: Space.xxl + Space.xxl + Space.xxl + Space.xxl + Space.xxl + 4,
-    textAlignVertical: 'top' },
   charCount: {
     fontSize: TypographyV2.meta.size,
     fontFamily: TypographyV2.meta.fontFamily,
     color: colors.textMuted,
     textAlign: 'right',
     marginTop: Space.xs },
-  outcomePreview: {
-    paddingHorizontal: Space.sm },
-  outcomePreviewText: {
-    lineHeight: TypographyV2.meta.lineHeight + 2 },
   footer: {
     paddingHorizontal: Space.md,
     paddingVertical: Space.md,
     borderTopWidth: StyleSheet.hairlineWidth,
     borderTopColor: colors.border },
-  btnDisabled: {
-    opacity: 0.45 },
-  timeline: {
-    paddingHorizontal: Space.sm,
-    paddingVertical: Space.sm },
-  timelineStep: {
+  returnSummary: {
     flexDirection: 'row',
     alignItems: 'flex-start',
-    gap: Space.sm },
-  timelineMarker: {
-    width: 28,
-    alignItems: 'center' },
-  timelineCheck: {
-    width: 28,
-    height: 28,
-    borderRadius: Radius.full,
-    backgroundColor: colors.success,
-    justifyContent: 'center',
-    alignItems: 'center' },
-  timelineDot: {
-    width: 12,
-    height: 12,
-    borderRadius: Radius.full,
-    backgroundColor: colors.border,
-    marginTop: Space.sm },
-  timelineStepContent: {
-    flex: 1,
-    paddingTop: Space.xxs },
-  timelineStepTitle: {
-    fontSize: TypographyV2.body.size,
-    fontFamily: TypographyV2.body.fontFamily,
-    color: colors.textPrimary,
-    marginBottom: Space.xxs },
-  timelineStepLabel: {
-    fontSize: TypographyV2.body.size,
-    fontFamily: TypographyV2.body.fontFamily,
-    color: colors.textSecondary,
-    marginBottom: Space.xxs },
-  timelineStepSub: {
-    lineHeight: TypographyV2.meta.lineHeight + 2 },
-  timelineConnector: {
-    marginLeft: Space.md,
-    width: StyleSheet.hairlineWidth,
-    height: Space.md,
-    backgroundColor: colors.border },
-  timelineActions: {
-    marginTop: Space.lg,
+    gap: Space.sm,
+    paddingBottom: Space.md,
+    borderBottomWidth: StyleSheet.hairlineWidth,
+    borderBottomColor: colors.border },
+  resultSection: {
+    gap: Space.sm,
+    paddingBottom: Space.md },
+  resultTitle: {
+    fontSize: TypographyV2.sectionTitle.size,
+    lineHeight: TypographyV2.sectionTitle.lineHeight,
+    fontFamily: TypographyV2.sectionTitle.fontFamily,
+    color: colors.textPrimary },
+  contextState: {
     flexDirection: 'row',
+    flexWrap: 'wrap',
+    alignItems: 'center',
     gap: Space.sm },
+  formError: {
+    fontSize: TypographyV2.body.size,
+    lineHeight: TypographyV2.body.lineHeight,
+    color: colors.dangerText },
   orderCard: {
     padding: Space.md,
     borderBottomWidth: StyleSheet.hairlineWidth,
@@ -798,7 +796,8 @@ function createStyles(colors: ThemeColors) {
     borderBottomColor: colors.border },
   existingTicketRow: {
     flexDirection: 'row',
-    alignItems: 'center' },
+    alignItems: 'center',
+    gap: Space.sm },
   existingTicketLabel: {
     fontSize: TypographyV2.body.size,
     fontFamily: TypographyV2.body.fontFamily,

@@ -28,7 +28,7 @@ export { CreatorIconButton } from './CreatorIconButton';
 export type { CreatorIconButtonProps } from './CreatorIconButton';
 
 export { CreatorToolButton } from './CreatorToolButton';
-export type { CreatorToolButtonProps, SelectedStyle } from './CreatorToolButton';
+export type { CreatorToolButtonProps } from './CreatorToolButton';
 
 export { CreatorPrimaryButton } from './CreatorPrimaryButton';
 export type { CreatorPrimaryButtonProps } from './CreatorPrimaryButton';

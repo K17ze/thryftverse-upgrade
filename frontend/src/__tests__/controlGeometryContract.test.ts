@@ -147,6 +147,11 @@ const LAYOUT_FLOOR_REGISTER: Record<string, number> = {
   // cannot scroll. Every control in that sheet names its own box elsewhere in
   // the same file; this rule is not one of them.
   'creator/tools/text/textEditorStyles.ts': 1,
+  // The notifications feed's scroll container: `feed: { flex: 1, minHeight: 0 }` is the overflow guard that
+  // lets a flex child shrink below its content instead of pushing the parent open. It is not a control floor
+  // and no control in that screen declares its box through this rule. Named 2026-11-21 after reading the
+  // one-line StyleSheet.create in its own file.
+  'screens/NotificationsScreen.tsx': 1,
 };
 
 /**
@@ -167,12 +172,30 @@ const LAYOUT_FLOOR_REGISTER: Record<string, number> = {
  * that is new debt, and it fails at the ceiling-of-zero it gets implicitly.
  */
 const UN_TOKENIZED_CEILINGS: Record<number, number> = {
-  52: 28, 56: 20, 40: 8, 72: 7, 68: 6, 38: 5, 64: 5, 80: 4, 88: 4, 50: 3, 104: 3,
-  24: 2, 74: 2, 76: 2, 100: 2, 120: 2, 148: 2, 200: 2,
-  // No entry for 0, on purpose: a zero min-height is a layout floor and is
-  // named or refused through LAYOUT_FLOOR_REGISTER, not counted as a family.
+  // Re-measured 2026-11-21 with this file's own reader (.flagship/ops/wave72GrownFamilies.cjs reads the
+  // remaining families site by site). Two families closed to zero the same day they were named and their
+  // entries are gone: `minHeight: 52`, registered at 28 on 2026-11-04, and `minHeight: 68`, named at eight
+  // sites on 2026-11-21 (ChatAgentPicker ×2, InboxConversationRow, AddCardSheet, CheckoutDeliverySelector,
+  // CoOwnMarketControls, InboxList, InboxRow) and then closed by wave 73 after the compiled layouts of
+  // coinbase/depop/ebay/pinterest/robinhood were read (.flagship/ops/wave73ReferenceRowGeometry.cjs →
+  // .flagship/metrics/reference-row-geometry-wave73.json): across 2,960 layout files those apps name as rows
+  // there are 213 literal heights in total against 571 that resolve to a dimen, and the only
+  // fixed two-line row in any of them is the platform's own 58dp box around a 48dp image. This app's rows
+  // now declare `RowGeometry.target` or `RowGeometry.withMedia` and take the rest from their own content.
+  // 148, 168 and 280 closed the same way. 56 fell from 20 to 1, 50 from 3 to 2, 72 from 7 to 5, 38 from 5 to 4.
+  // One family rose, and it is named here rather than laundered into a number:
+  //   104 ×4 - EditGroupFieldsSection:90 (textarea), textEditorStyles:55 (preview),
+  //            EditProfileScreen:1178 (fieldSurfaceMultiline), EditProfileScreen:1337 (skeletonField).
+  //            The multiline-composer class: 20 field-shaped declarations spread across 40/72/80/96/100/104/
+  //            120 with no published shape for a field that grows with content (wave-71 measurement,
+  //            .flagship/metrics/field-height-owners-wave71.json). Naming the sites keeps them visible until
+  //            that shape exists; it does not make the debt smaller.
+  40: 8, 56: 1, 72: 5, 64: 5, 38: 4, 80: 4, 88: 4, 104: 4, 50: 2, 24: 2, 74: 2, 76: 2, 100: 2,
+  120: 2, 200: 2,
+  // No entry for 0, on purpose: a zero min-height is a layout floor and is named or refused through
+  // LAYOUT_FLOOR_REGISTER, not counted as a family.
   14: 1, 20: 1, 22: 1, 26: 1, 28: 1, 34: 1, 54: 1, 90: 1, 96: 1, 156: 1,
-  168: 1, 228: 1, 280: 1, 520: 1,
+  228: 1, 520: 1,
 };
 
 describe('a Control value at a call site is named or it is on the register', () => {

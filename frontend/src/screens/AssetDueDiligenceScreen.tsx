@@ -50,7 +50,8 @@ import {
   CoOwnSupplySheet,
   CoOwnStateCanvas,
   CoOwnAssetDetailSkeleton,
-  CANONICAL_RIGHTS_LABELS,
+  buildCoOwnRightsRows,
+  COOWN_RIGHTS_ROW_IDS,
   type CoOwnRightsRow,
 } from '../components/coown';
 import { ScreenHeader } from '../components/ui/ScreenHeader';
@@ -201,44 +202,14 @@ export default function AssetDueDiligenceScreen() {
   // hasn't published per-label rights answers.
   const rightsTbcReason = asset.rights?.tbcReason ?? null;
   const rightsTbcEtaDate = asset.rights?.tbcEtaDate ?? null;
-  const structuredRightsMap: Record<string, string | null> = {
-    'Distributions': asset.rights?.economicRights ?? null,
-    'Voting rights': asset.rights?.votingRights ?? null,
-    'Exit & proceeds': asset.rights?.exitRights ?? null,
-    'Operating costs': asset.rights?.feeRights ?? null,
-  };
-  const RIGHTS_LABEL_KEYS: Record<string, string> = {
-    'Title holder': 'diligence.rightsLabels.titleHolder',
-    'Your interest': 'diligence.rightsLabels.yourInterest',
-    'Voting rights': 'diligence.rightsLabels.votingRights',
-    'Distributions': 'diligence.rightsLabels.distributions',
-    'Operating costs': 'diligence.rightsLabels.operatingCosts',
-    'Reserve': 'diligence.rightsLabels.reserve',
-    'Borrowing': 'diligence.rightsLabels.borrowing',
-    'Dilution / pre-emption': 'diligence.rightsLabels.dilution',
-    'Transfer eligibility': 'diligence.rightsLabels.transferEligibility',
-    'Use / access rights': 'diligence.rightsLabels.useAccess',
-    'Exit & proceeds': 'diligence.rightsLabels.exitProceeds',
-    'If costs exceed reserves': 'diligence.rightsLabels.costsExceedReserves',
-    'Insolvency priority': 'diligence.rightsLabels.insolvencyPriority',
-  };
-  const rightsLabelText = (canonical: string) => {
-    const key = RIGHTS_LABEL_KEYS[canonical];
-    return key ? t(key) : canonical;
-  };
-  const rightsRows: CoOwnRightsRow[] = CANONICAL_RIGHTS_LABELS.map((label) => {
-    const structured = structuredRightsMap[label] ?? null;
-    const displayLabel = rightsLabelText(label);
-    if (structured) {
-      return { label: displayLabel, answer: structured, isTbc: false };
-    }
-    return {
-      label: displayLabel,
-      answer: rightsTbcReason ?? t('diligence.rights.tbc'),
-      isTbc: true,
-      tbcReason: rightsTbcReason,
-      tbcEtaDate: rightsTbcEtaDate,
-    };
+  // Rights rows — built by the shared owner layer so this surface and the
+  // asset detail surface cannot diverge. A row whose answer the backend has
+  // not published fails closed to "To be confirmed" with its reason attached.
+  const rightsRows: CoOwnRightsRow[] = buildCoOwnRightsRows({
+    answers: asset.rights,
+    tbcReason: rightsTbcReason,
+    tbcEtaDate: rightsTbcEtaDate,
+    translate: t,
   });
 
   const hasProvenance = Boolean(asset.provenance?.length);
@@ -773,7 +744,7 @@ export default function AssetDueDiligenceScreen() {
           />
           <CommerceDetailDisclosureRow
             label={t('diligence.sections.rights')}
-            count={CANONICAL_RIGHTS_LABELS.length}
+            count={COOWN_RIGHTS_ROW_IDS.length}
             summary={
               asset.rights
                 ? asset.rights.version
@@ -845,7 +816,7 @@ export default function AssetDueDiligenceScreen() {
           )}
           <CommerceDetailDisclosureRow
             label={t('diligence.rightsSection.fullTable')}
-            count={CANONICAL_RIGHTS_LABELS.length}
+            count={COOWN_RIGHTS_ROW_IDS.length}
             summary={
               asset.rights
                 ? asset.rights.version

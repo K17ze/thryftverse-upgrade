@@ -142,6 +142,10 @@ export function useOrderDetailActions({
   const handleIssueCategorySelect = useCallback((category: IssueCategory) => {
     setIssueSelectorVisible(false);
     haptics.tap();
+    if (category.id === 'track_return') {
+      navigation.navigate('MyReturns');
+      return;
+    }
     navigation.navigate('OrderSupport', {
       orderId,
       categoryId: category.id,

@@ -72,7 +72,7 @@ function ExploreFooterImpl({ loading, loadingMore, error, hasItems, hasMore, onR
         accessibilityRole="button"
         accessibilityLabel={t('explore.retryMore')}
       >
-        <AppIcon name="refresh-outline" size={IconSize.sm} color={colors.textSecondary} accessible={false} />
+        <AppIcon concept="refresh" size={IconSize.sm} color={colors.textSecondary} accessible={false} />
         <Text style={styles.exploreRetryText}>{t('explore.retryMoreText')}</Text>
       </Pressable>
     );
@@ -113,7 +113,7 @@ function ExploreEmptyImpl({ loading, error, onRetry }: ExploreEmptyProps) {
   if (error) {
     return (
       <View style={styles.exploreEmpty}>
-        <AppIcon name="cloud-offline-outline" size={IconSize.hero} color={colors.textMuted} accessible={false} />
+        <AppIcon concept="offline" size={IconSize.hero} color={colors.textMuted} accessible={false} />
         <Text style={styles.exploreEmptyTitle}>{t('explore.loadFailedTitle')}</Text>
         <Text style={styles.exploreEmptySub}>{t('error.subtitle')}</Text>
         <Pressable
@@ -129,7 +129,7 @@ function ExploreEmptyImpl({ loading, error, onRetry }: ExploreEmptyProps) {
   }
   return (
     <View style={styles.exploreEmpty}>
-      <AppIcon name="search-outline" size={IconSize.hero} color="textMuted" opticalCenter accessible={false} />
+      <AppIcon concept="search" size={IconSize.hero} color="textMuted" opticalCenter accessible={false} />
       <Text style={styles.exploreEmptyTitle}>{t('explore.emptyTitle')}</Text>
       <Text style={styles.exploreEmptySub}>{t('explore.emptySub')}</Text>
     </View>

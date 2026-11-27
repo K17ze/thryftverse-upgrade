@@ -1,5 +1,5 @@
 import React from 'react';
-import { View, Text, StyleSheet, type TextStyle } from 'react-native';
+import { View, Text, StyleSheet } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
 import { useNavigation } from '@react-navigation/native';
 import { NativeStackNavigationProp } from '@react-navigation/native-stack';
@@ -8,14 +8,21 @@ import { CachedImage } from '../CachedImage';
 import { AnimatedPressable } from '../AnimatedPressable';
 import { AppIcon } from '../common/AppIcon';
 import { useAppTheme, type ThemeColors } from '../../theme/ThemeContext';
-import { Space, Radius, FontFamily } from '../../theme/designTokens';
+import { Space, FontFamily } from '../../theme/designTokens';
 import { TypographyV2, MAX_FONT_SCALE } from '../../theme/typography.v2';
 import { useHaptic } from '../../hooks/useHaptic';
 import { useFormattedPrice } from '../../hooks/useFormattedPrice';
 import { openProductDetail } from '../../platform/product/openProductDetail';
+import {
+  TILE_PRICE_PLACEMENT,
+  createOnMediaPriceStyles,
+  ON_MEDIA_PRICE_SCRIM,
+  type PricePlacement,
+} from '../commerce/priceSlot';
+import { COMMERCE_GRID_GEOMETRY } from '../commerce/tileGridGeometry';
 
-export const RAIL_TILE_WIDTH = 148;
-const RAIL_TILE_IMAGE_HEIGHT = 185;
+export const RAIL_TILE_WIDTH = COMMERCE_GRID_GEOMETRY.rail.tileWidth;
+const RAIL_TILE_IMAGE_HEIGHT = COMMERCE_GRID_GEOMETRY.rail.mediaHeight;
 
 export interface HomeRailTileData {
   id: string;
@@ -43,6 +50,10 @@ export function HomeRailTile({ item }: HomeRailTileProps) {
   const haptic = useHaptic();
   const { formatFromFiat } = useFormattedPrice();
   const formattedPrice = formatFromFiat(item.price, 'GBP');
+  // Declared slot: the home rail places money on the media via the one
+  // shared role; its fixed 148×185 geometry stays from the named contract.
+  const pricePlacement: PricePlacement = TILE_PRICE_PLACEMENT.HomeRailTile;
+  const priceStyles = React.useMemo(() => createOnMediaPriceStyles(colors), [colors]);
 
   const handlePress = React.useCallback(() => {
     haptic.light();
@@ -75,20 +86,23 @@ export function HomeRailTile({ item }: HomeRailTileProps) {
             <AppIcon concept="image" size="md" color="textMuted" decorative />
           </View>
         )}
-        {/* Bottom scrim + on-image price — DEP-008/011/014 grammar shared with
-            HomeDiscoveryCard: the price never reserves text height below the
-            media; it rides a bottom gradient in fixed on-scrim ink. */}
-        <LinearGradient
-          colors={['transparent', colors.mediaOverlayScrim]}
-          locations={[0.5, 1]}
-          style={styles.bottomScrim}
-          pointerEvents="none"
-        />
-        <View style={styles.priceOverlay} pointerEvents="none">
-          <Text style={styles.priceOnMedia} numberOfLines={1} maxFontSizeMultiplier={MAX_FONT_SCALE.financial}>
-            {formattedPrice}
-          </Text>
-        </View>
+        {/* Bottom scrim + on-image price — the one declared `onMedia` slot,
+            sharing the same role and gradient stops as every feed tile. */}
+        {pricePlacement === 'onMedia' ? (
+        <>
+          <LinearGradient
+            colors={ON_MEDIA_PRICE_SCRIM.colorsFrom(colors)}
+            locations={ON_MEDIA_PRICE_SCRIM.locations}
+            style={priceStyles.bottomScrim}
+            pointerEvents="none"
+          />
+          <View style={priceStyles.priceOverlay} pointerEvents="none">
+            <Text style={priceStyles.priceOnMedia} numberOfLines={1} maxFontSizeMultiplier={MAX_FONT_SCALE.financial}>
+              {formattedPrice}
+            </Text>
+          </View>
+        </>
+        ) : null}
       </View>
       <Text style={styles.title} numberOfLines={1} maxFontSizeMultiplier={MAX_FONT_SCALE.heading}>
         {item.title}
@@ -109,7 +123,7 @@ const createStyles = (colors: ThemeColors) =>
     mediaWrap: {
       width: RAIL_TILE_WIDTH,
       height: RAIL_TILE_IMAGE_HEIGHT,
-      borderRadius: Radius.xl,
+      borderRadius: COMMERCE_GRID_GEOMETRY.rail.mediaRadius,
       overflow: 'hidden',
       backgroundColor: colors.surfaceAlt },
     media: {
@@ -119,27 +133,8 @@ const createStyles = (colors: ThemeColors) =>
       ...StyleSheet.absoluteFill,
       alignItems: 'center',
       justifyContent: 'center' },
-    bottomScrim: {
-      ...StyleSheet.absoluteFill },
-    // Same measured inset as the feed card: Space.sm side rails, Space.smPlus
-    // off the bottom edge — both published rungs, scaled for the rail tile.
-    priceOverlay: {
-      position: 'absolute',
-      left: Space.sm,
-      right: Space.sm,
-      bottom: Space.smPlus },
-    // priceGrid role (15/21/600 tabular) in fixed on-scrim ink over the
-    // bottom gradient — one price voice across home cards.
-    priceOnMedia: {
-      fontSize: TypographyV2.priceGrid.size,
-      lineHeight: TypographyV2.priceGrid.lineHeight,
-      fontFamily: FontFamily.semibold,
-      color: colors.scrimTextPrimary,
-      fontVariant: ['tabular-nums'],
-      letterSpacing: TypographyV2.priceGrid.letterSpacing,
-      textShadowColor: colors.overlay,
-      textShadowOffset: { width: 0, height: 1 },
-      textShadowRadius: 3 } as TextStyle,
+    // Money is NOT defined here — the rail consumes the one shared on-media
+    // role in `commerce/priceSlot.ts` (no local scrim/price duplicates).
     // Identity line — the card's 14sp medium identity role, clamped to one
     // line so rail tiles keep a uniform measure.
     title: {

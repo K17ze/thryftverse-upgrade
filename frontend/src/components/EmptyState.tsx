@@ -8,6 +8,10 @@ import { AppIcon } from './common/AppIcon';
 import { IconSize } from '../theme/iconTokens';
 import { AppEmptyState, AppEmptyStateChips } from './primitives/AppEmptyState';
 import { EN_TRANSLATIONS, t, type TranslationKey } from '../i18n';
+// Side-effect import: initializes i18next so namespaced copy resolves even
+// when this view mounts outside the app shell (tests, previews).
+import '../i18n/i18n';
+import { useAppTranslation } from '../i18n/useAppTranslation';
 
 interface SuggestedAction {
   label: string;
@@ -232,11 +236,12 @@ export function EmptyState({
   graphic,
   density = 'default' }: Props) {
   const { colors } = useAppTheme();
+  const { t: commonT } = useAppTranslation('common');
   const styles = React.useMemo(() => createStyles(colors), [colors]);
   const compact = density === 'compact';
   const resolvedPreset = preset ? resolveEmptyStatePreset(preset, { query: presetQuery }) : undefined;
   const resolvedIcon = icon ?? resolvedPreset?.icon;
-  const resolvedIconColor = iconColor ?? colors.brand;
+  const resolvedIconColor = iconColor ?? colors.textSecondary;
   const resolvedTitle = title ?? resolvedPreset?.title ?? '';
   const resolvedSubtitle = subtitle ?? resolvedPreset?.subtitle;
 
@@ -259,7 +264,7 @@ export function EmptyState({
           hapticFeedback="selection"
           accessibilityRole="button"
           accessibilityLabel={ctaLabel}
-          accessibilityHint={`Activates ${ctaLabel}`}
+          accessibilityHint={commonT('accessibility.actionHint', { label: ctaLabel })}
         >
           <Text style={styles.ctaText}>{ctaLabel}</Text>
         </AnimatedPressable>
@@ -271,7 +276,7 @@ export function EmptyState({
           hapticFeedback="light"
           accessibilityRole="button"
           accessibilityLabel={secondaryCtaLabel}
-          accessibilityHint={`Activates ${secondaryCtaLabel}`}
+          accessibilityHint={commonT('accessibility.actionHint', { label: secondaryCtaLabel })}
         >
           <Text style={styles.ctaSecondaryText}>{secondaryCtaLabel}</Text>
         </AnimatedPressable>

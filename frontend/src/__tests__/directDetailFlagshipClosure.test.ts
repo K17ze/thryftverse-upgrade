@@ -70,10 +70,11 @@ describe('direct-listing-detail flagship closure (spec 04_DIRECT)', () => {
     });
 
     it('retains truthful price insight rows', () => {
-      // Owner layer: itemDetailDerived builds priceInsightRows.
-      expect(derived).toContain('Price drop');
-      expect(derived).toContain('similar sold');
-      expect(derived).toContain('Time on market');
+      // Owner layer: itemDetailDerived builds priceInsightRows. Labels go
+      // through the flat catalogue so all locales resolve them.
+      expect(derived).toContain("product.priceDrop");
+      expect(derived).toContain("product.similarSoldCount");
+      expect(derived).toContain("product.timeOnMarket");
     });
   });
 

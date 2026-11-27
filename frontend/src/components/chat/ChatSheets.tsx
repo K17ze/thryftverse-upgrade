@@ -177,12 +177,12 @@ export function ChatSheets({
     const reportKey = `rpt_${conversationId}_${message.id}`;
     reportConversationOnApi(conversationId, reason, undefined, message.id, reportKey)
       .then(() => {
-        show("Report submitted. Thank you.", "success");
+        show(t("messaging:conversation.reportSubmitted"), "success");
       })
       .catch(() => {
-        show("Failed to submit report. Please try again.", "error");
+        show(t("messaging:conversation.reportFailed"), "error");
       });
-  }, [conversationId, reportTarget, show]);
+  }, [conversationId, reportTarget, show, t]);
 
   // Forward is only honest for payloads we can re-send faithfully —
   // offers, polls, documents and commerce cards have no cross-thread

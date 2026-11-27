@@ -14,7 +14,7 @@ import type { IoniconsGlyphName, IconSizeKey } from '../../theme/iconTokens';
 import { CachedImage } from '../CachedImage';
 import { AnimatedPressable } from '../AnimatedPressable';
 import { Control, FontFamily, Radius, Space, Stroke } from '../../theme/designTokens';
-import { TypographyV2 } from '../../theme/typography.v2';
+import { MAX_FONT_SCALE, TypographyV2 } from '../../theme/typography.v2';
 import type { NotificationEventV2 } from '../../services/notificationsApi';
 
 // ---------------------------------------------------------------------------
@@ -25,29 +25,6 @@ import type { NotificationEventV2 } from '../../services/notificationsApi';
 // structural skeleton; the presenter fills in the role-specific icon, image,
 // and action button.
 // ---------------------------------------------------------------------------
-
-/**
- * Resolve a timestamp color based on recency.
- *
- * The color desaturates as time passes, drawing the eye to fresh activity:
- *   < 1 hour   → colors.brand         (fresh / active — the "spark")
- *   1–24 hours → colors.textSecondary (slightly elevated)
- *   1–7 days   → colors.textMuted     (neutral — current behaviour)
- *   7+ days    → colors.textMuted     (stays neutral)
- *
- * Edge cases:
- *   - Missing/invalid timestamp → textMuted (safe default)
- *   - Future timestamp          → brand (treat as fresh)
- */
-function resolveTimestampColor(createdAt: string | null | undefined, colors: ThemeColors): string {
-  if (!createdAt) return colors.textMuted;
-  const then = new Date(createdAt).getTime();
-  if (Number.isNaN(then)) return colors.textMuted;
-  const hours = (Date.now() - then) / 36e5;
-  if (hours < 1) return colors.brand;            // fresh (also covers future)
-  if (hours < 24) return colors.textSecondary;   // recent
-  return colors.textMuted;                       // 1–7 days and 7+ days
-}
 
 /**
  * A bound inline action verb for a notification row (RN-report G2). The
@@ -70,8 +47,8 @@ export interface NotificationRowBaseProps {
   time: string;
   /** Whether this row represents an aggregated group (count > 1). */
   aggregatedCount?: number;
-  /** Whether this row is in the "Needs attention" section. */
-  inAttentionSection?: boolean;
+  /** The feed supplies its current read state, including optimistic updates and grouped events. */
+  isUnread?: boolean;
   /** Press handler for the row body. */
   onPress: () => void;
   /**
@@ -96,6 +73,8 @@ export interface NotificationRowBaseProps {
   onAccessibilityAction?: (event: AccessibilityActionEvent) => void;
   /** Leading visual — avatar, status icon, or thumbnail (rendered by presenter). */
   leading: React.ReactNode;
+  /** A profile action is a separate control from the notification destination. */
+  leadingAction?: { label: string; onPress: () => void };
   /** Main content — title + body (rendered by presenter). */
   children: React.ReactNode;
   /** Optional trailing element (e.g. action button). */
@@ -109,7 +88,7 @@ export function NotificationRowBase({
   event,
   time,
   aggregatedCount,
-  inAttentionSection = false,
+  isUnread = !event.readAt,
   onPress,
   actionLabel,
   onActionPress,
@@ -117,6 +96,7 @@ export function NotificationRowBase({
   accessibilityActions,
   onAccessibilityAction,
   leading,
+  leadingAction,
   children,
   trailing,
   accessibilityLabel,
@@ -124,96 +104,80 @@ export function NotificationRowBase({
   const { colors } = useAppTheme();
   const { t } = useAppTranslation('notifications');
   const styles = useMemo(() => createStyles(colors), [colors]);
-  const isUnread = !event.readAt;
-  const timeColor = resolveTimestampColor(event.createdAt, colors);
+  const leadingVisual = (
+    <View style={styles.leading} accessible={false} importantForAccessibility="no-hide-descendants">
+      {leading}
+      {isUnread ? <View style={styles.unreadDot} testID="notification-unread-indicator" /> : null}
+    </View>
+  );
+  const actions = inlineActions?.length
+    ? inlineActions.slice(0, 2)
+    : actionLabel && onActionPress ? [{ id: 'open', label: actionLabel, onPress: onActionPress }] : [];
+  const label = aggregatedCount && aggregatedCount > 1
+    ? [accessibilityLabel, t('a11y.aggregated', { count: aggregatedCount })].join('. ')
+    : accessibilityLabel;
 
   return (
-    <AnimatedPressable
-      style={[
-        styles.row,
-        isUnread && styles.rowUnread,
-        inAttentionSection && styles.rowAttention,
-        style,
-      ]}
-      onPress={onPress}
-      activeOpacity={0.7}
-      accessibilityRole="button"
-      accessibilityLabel={accessibilityLabel}
-      accessibilityActions={accessibilityActions}
-      onAccessibilityAction={onAccessibilityAction}
-      hapticFeedback="light"
-    >
-      {/* Leading visual slot — avatar/icon with unread dot at bottom-right */}
-      <View style={styles.leadingWrap}>
-        {leading}
-        {isUnread ? <View style={styles.unreadDot} /> : null}
-      </View>
-
-      {/* Body — title + description + aggregated badge */}
-      <View style={styles.body}>
-        <View style={styles.contentHeaderRow}>
-          <View style={styles.textContentWrap}>
-            {children}
-          </View>
-          {/* Timestamp — right-aligned, top-right of the body column */}
-          <Text
-            style={[styles.time, { color: timeColor }]}
-            accessibilityLabel={t('a11y.time', { time })}
-          >
-            {time}
-          </Text>
-        </View>
-        {inlineActions && inlineActions.length > 0 ? (
-          <View style={styles.inlineActionsRow}>
-            {inlineActions.slice(0, 2).map((action) => (
-              <AnimatedPressable
-                key={action.id}
-                style={[styles.actionButton, styles.inlineActionButton]}
-                onPress={action.onPress}
-                accessibilityRole="button"
-                accessibilityLabel={action.label}
-                hapticFeedback="light"
-              >
-                <Text
-                  style={[
-                    styles.actionLabel,
-                    action.destructive ? styles.actionLabelDestructive : null,
-                  ]}
-                  numberOfLines={1}
-                >
-                  {action.label}
-                </Text>
-              </AnimatedPressable>
-            ))}
-          </View>
-        ) : actionLabel && onActionPress ? (
+    <View style={[styles.rowShell, style]}>
+      <View style={styles.rowMain}>
+        {leadingAction ? (
           <AnimatedPressable
-            style={styles.actionButton}
-            onPress={onActionPress}
+            style={styles.profileTarget}
+            onPress={leadingAction.onPress}
             accessibilityRole="button"
-            accessibilityLabel={actionLabel}
+            accessibilityLabel={leadingAction.label}
             hapticFeedback="light"
           >
-            <Text style={styles.actionLabel} numberOfLines={1}>
-              {actionLabel}
-            </Text>
+            {leadingVisual}
           </AnimatedPressable>
         ) : null}
-        {aggregatedCount && aggregatedCount > 1 ? (
-          <View style={styles.metaRow}>
-            <View
-              style={styles.aggregatedBadge}
-              accessibilityLabel={t('a11y.aggregated', { count: aggregatedCount })}
-            >
-              <Text style={styles.aggregatedText}>+{aggregatedCount - 1}</Text>
+        <AnimatedPressable
+          style={styles.openTarget}
+          onPress={onPress}
+          activeOpacity={0.72}
+          accessibilityRole="button"
+          accessibilityLabel={label}
+          accessibilityActions={accessibilityActions}
+          onAccessibilityAction={onAccessibilityAction}
+          hapticFeedback="light"
+        >
+          {leadingAction ? null : leadingVisual}
+          <View style={styles.body}>
+            {children}
+            <View style={styles.metadata}>
+              <Text style={styles.metadataText} maxFontSizeMultiplier={MAX_FONT_SCALE.content}>{time}</Text>
+              {/* The aggregation count is NOT repeated here as visible copy:
+                  the row body already carries it ("Alex and 2 others liked
+                  your item"), so a second "N similar notifications" line was
+                  a restated label — the duplicate-heading tell. It stays in
+                  the row's accessibilityLabel via `aggregatedCount` above. */}
             </View>
           </View>
-        ) : null}
+          {trailing ? <View style={styles.trailing}>{trailing}</View> : null}
+        </AnimatedPressable>
       </View>
-
-      {/* Trailing slot — action button or item thumbnail */}
-      {trailing ? <View style={styles.trailing}>{trailing}</View> : null}
-    </AnimatedPressable>
+      {actions.length > 0 ? (
+        <View style={styles.actions}>
+          {actions.map((action: NotificationInlineAction) => (
+            <AnimatedPressable
+              key={action.id}
+              style={styles.actionButton}
+              onPress={action.onPress}
+              accessibilityRole="button"
+              accessibilityLabel={action.label}
+              hapticFeedback="light"
+            >
+              <Text
+                style={[styles.actionLabel, action.destructive && styles.actionLabelDestructive]}
+                maxFontSizeMultiplier={MAX_FONT_SCALE.content}
+              >
+                {action.label}
+              </Text>
+            </AnimatedPressable>
+          ))}
+        </View>
+      ) : null}
+    </View>
   );
 }
 
@@ -293,121 +257,69 @@ export function NotificationStatusIcon({
 
 function createStyles(colors: ThemeColors) {
   return StyleSheet.create({
-    row: {
+    rowShell: {
+      paddingHorizontal: Space.md,
+      borderBottomWidth: StyleSheet.hairlineWidth,
+      borderBottomColor: colors.borderSubtle,
+    },
+    rowMain: { flexDirection: 'row', alignItems: 'flex-start', gap: Space.sm },
+    openTarget: {
+      flex: 1,
+      minWidth: 0,
+      minHeight: 64,
       flexDirection: 'row',
       alignItems: 'flex-start',
-      gap: Space.smPlus,
+      gap: Space.sm,
       paddingVertical: Space.smMd,
-      paddingHorizontal: Space.md,
-      minHeight: 64,
-      backgroundColor: 'transparent',
-      borderBottomWidth: StyleSheet.hairlineWidth,
-      borderBottomColor: colors.border },
-    // Unread is signalled ONLY by the unread dot on the leading element +
-    // semibold title weight (applied by the presenter). No row tint —
-    // a 6% grey wash across all unread rows creates "single grey background
-    // slop" when every row is unread. Linear/Instagram/iOS Mail all use
-    // dot + weight only, never a full-row tint.
-    rowUnread: {},
-    // Attention rows (action-required: outbid, dispute, ship order) use a
-    // danger left border to distinguish them from plain unread rows.
-    rowAttention: {
-      borderLeftWidth: 2,
-      borderLeftColor: colors.danger,
-      paddingLeft: Space.md - 2 },
-    leadingWrap: {
-      position: 'relative',
+    },
+    profileTarget: { width: Control.row, minHeight: Control.row, marginTop: Space.smMd },
+    leading: {
+      width: Control.row,
+      height: Control.row,
       alignItems: 'center',
-      justifyContent: 'center',
-      paddingTop: Space.xxs },
+      justifyContent: 'flex-start',
+    },
     unreadDot: {
       position: 'absolute',
       top: 0,
-      right: 0,
+      end: Space.xxs,
       width: Space.xsSm,
       height: Space.xsSm,
       borderRadius: Radius.full,
       backgroundColor: colors.brand,
-      // Functional contrast ring — separates the dot from the underlying
-      // avatar/image. Without this, a dark dot on a dark avatar area is
-      // invisible. This is not decoration; it is contrast separation.
       borderWidth: Stroke.standard,
-      borderColor: colors.background },
-    body: {
-      flex: 1,
-      gap: Space.xxs },
-    contentHeaderRow: {
-      flexDirection: 'row',
-      alignItems: 'flex-start',
-      justifyContent: 'space-between',
-      gap: Space.sm },
-    textContentWrap: {
-      flex: 1,
-      flexDirection: 'column',
-      gap: Space.xxs },
-    metaRow: {
-      flexDirection: 'row',
-      alignItems: 'center',
-      gap: Space.sm,
-      marginTop: Space.xxs },
-    time: {
+      borderColor: colors.background,
+    },
+    body: { flex: 1, minWidth: 0, gap: Space.xxs },
+    metadata: { flexDirection: 'row', flexWrap: 'wrap', columnGap: Space.sm, alignItems: 'baseline' },
+    metadataText: {
       fontSize: TypographyV2.meta.size,
+      lineHeight: TypographyV2.meta.lineHeight,
       fontFamily: FontFamily.regular,
-      color: colors.textMuted,
-      flexShrink: 0,
-      marginTop: Space.xxs },
-    aggregatedBadge: {
-      minWidth: Space.mdLg,
-      height: Space.mdLg,
-      borderRadius: Radius.full,
-      paddingHorizontal: Space.xsSm,
-      backgroundColor: colors.brand,
+      color: colors.textSecondary,
+    },
+    trailing: { alignItems: 'center', justifyContent: 'center' },
+    actions: {
+      flexDirection: 'row',
+      flexWrap: 'wrap',
       alignItems: 'center',
-      justifyContent: 'center' },
-    aggregatedText: {
-      // Small badge text — no dedicated token below meta; meta - 2 gives ~9px.
-      fontSize: TypographyV2.meta.size - 2,
-      fontFamily: FontFamily.bold,
-      color: colors.background },
-    // Quiet action affordance — a text button, not a pill (AGENTS.md §4).
-    // Sits under the body copy so the row keeps its list silhouette. The box it
-    // declares is the inline-control box `Control.hit` names after the
-    // references' own dimen for this exact control — Pinterest's
-    // `closeup_action_button_size` = 44dp, declared 25 times across 7 layouts —
-    // so the action is pressable on its own geometry instead of borrowing the
-    // row's. Padding gives the label a real target on all four sides rather
-    // than reaching outside a 24pt box with a hitSlop.
+      columnGap: Space.md,
+      paddingStart: Control.row + Space.sm,
+      paddingBottom: Space.xs,
+    },
     actionButton: {
-      alignSelf: 'flex-start',
-      marginTop: Space.xxs,
-      minHeight: Control.hit,
-      paddingVertical: Space.xs,
-      paddingHorizontal: Space.sm,
-      alignItems: 'center',
-      justifyContent: 'center' },
+      minHeight: Control.row,
+      minWidth: Control.row,
+      justifyContent: 'center',
+    },
     actionLabel: {
       fontSize: TypographyV2.meta.size,
+      lineHeight: TypographyV2.meta.lineHeight,
       fontFamily: FontFamily.semibold,
       color: colors.brand,
- },
-    // Inline action verbs — same quiet text affordance as actionLabel, two
-    // max side by side. No pill chrome (AGENTS.md anti-pattern); destructive
-    // verbs take the danger ink so Decline never reads as a peer of Accept.
-    inlineActionsRow: {
-      flexDirection: 'row',
-      alignItems: 'center',
-      gap: Space.md,
-      marginTop: Space.xxs },
-    inlineActionButton: {
-      marginTop: 0,
-      paddingHorizontal: Space.md },
-    actionLabelDestructive: {
-      color: colors.dangerText },
-    trailing: {
-      alignItems: 'center',
-      justifyContent: 'center',
-      minWidth: Control.hit,
-      minHeight: Control.hit } });
+    },
+    actionLabelDestructive: { color: colors.dangerText },
+  });
 }
 
 function createThumbnailStyles(colors: ThemeColors, size: number) {

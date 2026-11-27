@@ -198,7 +198,18 @@ export function useUserProfileData(
   const isFetchingNextPage = activeQuery.isFetchingNextPage;
   const reviewSummary: SellerReviewSummary | null = reviewsQuery.data?.pages?.[0]?.summary ?? null;
 
-  const handleLoadMore = useCallback(() => { if (hasNextPage && !isFetchingNextPage) activeQuery.fetchNextPage(); }, [hasNextPage, isFetchingNextPage, activeQuery]);
+  // Two ways to reach the next page, kept apart on purpose. Scrolling to the end
+  // of what is already on screen is not a request to re-run a page that just
+  // failed; that is something the reader asks for by hand. Left as one path,
+  // every scroll after a failure re-issued the same failing request, and the
+  // retry the list offers stopped meaning anything.
+  const handleLoadMore = useCallback(() => {
+    if (activeQuery.isFetchNextPageError) return;
+    if (hasNextPage && !isFetchingNextPage) activeQuery.fetchNextPage();
+  }, [activeQuery, hasNextPage, isFetchingNextPage]);
+  const retryNextPage = useCallback(() => {
+    if (hasNextPage && !isFetchingNextPage) activeQuery.fetchNextPage();
+  }, [activeQuery, hasNextPage, isFetchingNextPage]);
   const handleRefresh = useCallback(() => { activeQuery.refetch(); publicProfileQuery.refetch(); }, [activeQuery, publicProfileQuery]);
   const refetchProfile = useCallback(() => { publicProfileQuery.refetch(); }, [publicProfileQuery]);
   const refetchReviews = useCallback(() => { reviewsQuery.refetch(); }, [reviewsQuery]);
@@ -235,6 +246,7 @@ export function useUserProfileData(
     isFetchingNextPage,
     reviewSummary,
     handleLoadMore,
+    retryNextPage,
     handleRefresh,
     refetchProfile,
     refetchReviews,

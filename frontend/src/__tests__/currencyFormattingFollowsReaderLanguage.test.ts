@@ -334,8 +334,8 @@ describe('a chart says the same numbers it draws', () => {
    * setFractionDigits(RoundingType, int, int) and configure(..., Notation, CompactDisplay) on it. Grouping and
    * decimal control for Intl.NumberFormat are native in this app, so the digits are not being shaped by a
    * string trick. The quotes themselves are two-decimal by storage - coOwn.ts reads open_gbp_minor,
-   * high_gbp_minor, low_gbp_minor, close_gbp_minor from coown_price_history and aggregates open/high/close
-   * from unit_price_gbp - which is why Coinbase's magnitude ladder (p022c9.b.c raising maximumFractionDigits
+   * high_gbp_minor, low_gbp_minor, close_gbp_minor from settled trades through the co-own history helper,
+   * aggregating unit_price_gbp in minor units. Coinbase's magnitude ladder (p022c9.b.c raising maximumFractionDigits
    * to 4, 6, 8, 10 below 0.1, 0.001, 1e-5, 1e-8) is deliberately not copied: it exists for sub-cent crypto
    * prices, which this market does not have. */
   it('groups the quotes a chart renders instead of writing them with a fixed dot', () => {
@@ -374,14 +374,19 @@ describe('a chart says the same numbers it draws', () => {
     expect(priceChart).toContain('formatCoOwnIze(periodHigh)');
     expect(priceChart).toContain('formatCoOwnIze(periodLow)');
     // The trade count in the summary is the count drawn in the footer.
-    expect(priceChart.match(/formatFullCount\(Math\.max\(0, tradeCount\)\)/g)!.length).toBe(2);
+    expect(priceChart).toContain('const trades = Math.max(0, tradeCount);');
+    expect(priceChart).toContain('formatFullCount(trades)');
     expect(priceChart).not.toMatch(/\$\{Math\.max\(0, tradeCount\)\} trades/);
-    expect(priceChart).toContain("1ZE last ${groupedNumber(unitPriceGbp)}");
+    // The sentence is assembled from copy-registry clauses so a reader in another
+    // language hears the whole sentence, not English clauses glued onto numbers.
+    expect(priceChart).toContain("t('priceChart.summaryOpen', { price: groupedNumber(unitPriceGbp) })");
+    expect(priceChart).toContain("t('priceChart.summaryTrades', { count: trades, formatted: formatFullCount(trades) })");
     // The badge beside the chart states direction three ways - the trending icon, its colour, and the
     // caption under it - so its digits are a magnitude, and the sentence that stands in for the chart
-    // says the same figure in words rather than a symbol.
+    // says the same figure in words rather than a symbol. The word is the reader's, not a welded English one.
     expect(priceChart).toContain('formatRatePercent(marketMovePct24h! / 100, 1)');
-    expect(priceChart).toContain('ratePercentSpoken(formatRatePercent(marketMovePct24h! / 100, 1))');
+    expect(priceChart).toContain('ratePercentSpoken(formatRatePercent(marketMovePct24h! / 100, 1), percentWord)');
+    expect(priceChart).toContain("t('chart.summary.percentWord')");
     expect(priceChart).not.toMatch(/marketMovePct24h!\.toFixed\(/);
     expect(priceChart).not.toMatch(/\{isPositive \? '\+' : ''\}/);
   });

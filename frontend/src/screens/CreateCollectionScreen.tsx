@@ -29,6 +29,8 @@ import { KeyboardAwareScrollView } from '../platform/keyboard/KeyboardProvider';
 import type { Listing } from '../domain';
 import { IconSize } from '../theme/iconTokens';
 import { getAccountScope, isAccountScopeCurrent } from '../lib/accountScope';
+import { isRequestNotSent } from '../lib/requestOutcome';
+import { useAppTranslation } from '../i18n/useAppTranslation';
 
 type NavT = NativeStackNavigationProp<RootStackParamList>;
 
@@ -39,6 +41,7 @@ export default function CreateCollectionScreen() {
   const { colors } = useAppTheme();
   const styles = useMemo(() => createStyles(colors), [colors]);
   const { show } = useToast();
+  const { t } = useAppTranslation('collection');
   const haptic = useHaptic();
   const { formatFromFiat } = useFormattedPrice();
   const createCollectionOnApi = useStore((state) => state.createCollectionOnApi);
@@ -117,24 +120,22 @@ export default function CreateCollectionScreen() {
       track('collection_created', { collection_id: newId });
       if (mountedRef.current && isAccountScopeCurrent(scope)) {
         show(unconfirmedItems > 0
-          ? `Collection created. Check ${unconfirmedItems} ${unconfirmedItems === 1 ? 'item' : 'items'} that could not be confirmed.`
-          : 'Collection created', unconfirmedItems > 0 ? 'info' : 'success');
+          ? t('create.toastUnconfirmed', { count: unconfirmedItems })
+          : t('create.toastCreated'), unconfirmedItems > 0 ? 'info' : 'success');
         navigation.replace('CollectionDetail', { collectionId: newId });
       }
     } catch (error) {
       if (mountedRef.current && isAccountScopeCurrent(scope)) {
-        const details = error instanceof Error && 'details' in error ? error.details : undefined;
-        const notSent = typeof details === 'object' && details !== null &&
-          'status' in details && details.status === 'not_sent';
+        const notSent = isRequestNotSent(error);
         show(notSent
-          ? 'You are offline. The collection was not created. Reconnect and try again.'
-          : 'Could not confirm collection creation. Check your collections before trying again.', 'error');
+          ? t('create.toastNotSent')
+          : t('create.toastUnknown'), 'error');
       }
     } finally {
       submittingRef.current = false;
       if (mountedRef.current) setIsSubmitting(false);
     }
-  }, [canSubmit, haptic, name, description, isPrivate, selectedIds, createCollectionOnApi, addToCollectionOnApi, show, navigation]);
+  }, [canSubmit, haptic, name, description, isPrivate, selectedIds, createCollectionOnApi, addToCollectionOnApi, show, t, navigation]);
 
   const renderMosaic = () => {
     if (mosaicImages.length === 0) return null;
@@ -168,7 +169,7 @@ export default function CreateCollectionScreen() {
     <FlagshipScreen
       header={
         <FlagshipHeader
-          title="New Collection"
+          title={t('create.title')}
           onBack={() => navigation.goBack()}
           rightAction={
             <AnimatedPressable
@@ -177,12 +178,12 @@ export default function CreateCollectionScreen() {
               activeOpacity={0.7}
               scaleValue={0.97}
               hapticFeedback="light"
-              accessibilityLabel="Create collection"
+              accessibilityLabel={t('create.actionA11y')}
               accessibilityRole="button"
               accessibilityState={{ disabled: !canSubmit, busy: isSubmitting }}
             >
               <Text style={[styles.headerAction, !canSubmit && styles.headerActionDisabled]}>
-                Create
+                {t('create.action')}
               </Text>
             </AnimatedPressable>
           }
@@ -206,30 +207,30 @@ export default function CreateCollectionScreen() {
         ) : null}
 
         <View style={styles.flatSection}>
-          <Text style={styles.label}>Name</Text>
+          <Text style={styles.label}>{t('form.nameLabel')}</Text>
           <AppInput
             value={name}
             onChangeText={setName}
-            placeholder="Collection name"
+            placeholder={t('form.namePlaceholder')}
             autoFocus
             maxLength={40}
             editable={!isSubmitting}
-            accessibilityLabel="Collection name input"
+            accessibilityLabel={t('form.nameA11y')}
           />
           <Text style={styles.charCount}>{name.length}/40</Text>
         </View>
 
         <View style={styles.flatSection}>
-          <Text style={styles.label}>Description</Text>
+          <Text style={styles.label}>{t('form.descriptionLabel')}</Text>
           <AppInput
             value={description}
             onChangeText={setDescription}
-            placeholder="Describe your collection"
+            placeholder={t('form.descriptionPlaceholder')}
             multiline
             maxLength={200}
             editable={!isSubmitting}
-            inputContainerStyle={styles.textArea}
-            accessibilityLabel="Collection description input"
+            minRows={3}
+            accessibilityLabel={t('form.descriptionA11y')}
           />
           <Text style={styles.charCount}>{description.length}/200</Text>
         </View>
@@ -238,7 +239,7 @@ export default function CreateCollectionScreen() {
           <View style={styles.toggleRow}>
             <AppIcon name={isPrivate ? 'lock' : 'lockOpen'} size="md" color="textSecondary" decorative />
             <View style={styles.toggleText}>
-              <Text style={styles.toggleLabel}>Private collection</Text>
+              <Text style={styles.toggleLabel}>{t('form.privateLabel')}</Text>
             </View>
             <AnimatedPressable
               onPress={() => {
@@ -248,7 +249,7 @@ export default function CreateCollectionScreen() {
               disabled={isSubmitting}
               activeOpacity={0.7}
               scaleValue={0.97}
-              accessibilityLabel="Toggle private collection"
+              accessibilityLabel={t('form.privateA11y')}
               accessibilityRole="switch"
               accessibilityState={{ checked: isPrivate, disabled: isSubmitting }}
               hitSlop={HitSlop.around(IconSize.compact)}
@@ -263,10 +264,10 @@ export default function CreateCollectionScreen() {
         {/* Item selection from saved items */}
         <View>
           <View style={styles.itemSectionHeader}>
-            <Text style={styles.label}>Select items</Text>
+            <Text style={styles.label}>{t('create.selectItems')}</Text>
             {selectedIds.size > 0 && (
               <Text style={[styles.itemCount, { color: colors.textMuted }]}>
-                {selectedIds.size} selected
+                {t('create.selectedCount', { count: selectedIds.size })}
               </Text>
             )}
           </View>
@@ -274,15 +275,15 @@ export default function CreateCollectionScreen() {
           {savedListings.length === 0 ? (
             <View style={styles.emptyItems}>
               <Text style={[styles.emptyItemsTitle, { color: colors.textSecondary }]}>
-                No saved items yet
+                {t('create.emptySavedTitle')}
               </Text>
               <AppButton
-                title="Browse listings"
+                title={t('create.browseCta')}
                 variant="secondary"
                 size="sm"
                 onPress={() => navigation.navigate('Browse', { categoryId: 'all', title: 'Browse' })}
                 hapticFeedback="light"
-                accessibilityLabel="Browse listings to save items"
+                accessibilityLabel={t('create.browseCtaA11y')}
               />
             </View>
           ) : (
@@ -299,7 +300,7 @@ export default function CreateCollectionScreen() {
                     onPress={() => toggleItem(item.id)}
                     disabled={isSubmitting}
                     accessibilityRole="button"
-                    accessibilityLabel={`${isSelected ? 'Remove' : 'Add'} ${item.title} ${isSelected ? 'from' : 'to'} collection`}
+                    accessibilityLabel={t(isSelected ? 'create.itemRemoveA11y' : 'create.itemAddA11y', { title: item.title })}
                     accessibilityState={{ selected: isSelected, disabled: isSubmitting }}
                   >
                     <View style={[
@@ -336,7 +337,7 @@ export default function CreateCollectionScreen() {
 
         <View style={styles.footer}>
           <AppButton
-            title={isSubmitting ? 'Creating...' : 'Create collection'}
+            title={isSubmitting ? t('create.submitting') : t('create.submit')}
             onPress={handleCreate}
             disabled={!canSubmit}
             loading={isSubmitting}
@@ -344,7 +345,7 @@ export default function CreateCollectionScreen() {
             size="lg"
             style={[!canSubmit && styles.btnDisabled]}
             hapticFeedback="medium"
-            accessibilityLabel="Create collection"
+            accessibilityLabel={t('create.actionA11y')}
           />
         </View>
       </KeyboardAwareScrollView>
@@ -402,9 +403,6 @@ function createStyles(colors: ThemeColors) {
     color: colors.textMuted,
     letterSpacing: TypographyV2.meta.letterSpacing,
     marginBottom: Space.sm },
-  textArea: {
-    minHeight: Space.xl + Space.xxl,
-    textAlignVertical: 'top' },
   charCount: {
     fontSize: TypographyV2.meta.size,
     fontFamily: TypographyV2.meta.fontFamily,

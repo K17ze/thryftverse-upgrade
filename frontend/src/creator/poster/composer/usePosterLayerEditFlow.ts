@@ -8,7 +8,7 @@
  * routes each interactive sticker type to its dedicated picker in edit
  * mode via LAYER_TYPE_TO_PICKER_MODE.
  */
-import { useCallback, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 
 import type { CreatorLayer } from '../../core/projectStore/composition';
 import type { AssetPickerMode } from '../../shared/assetPickerModes';
@@ -16,6 +16,7 @@ import type { CreatorInitialMedia } from '../../../navigation/types';
 import type { ToastOptions, ToastType } from '../../../context/ToastContext';
 import { LAYER_TYPE_TO_PICKER_MODE } from '../../shared/layerEditModes';
 import { buildReplacedMediaLayer } from './replaceMediaLayer';
+import { subscribePosterMediaIntake } from './posterMediaIntake';
 import { useAppTranslation } from '../../../i18n/useAppTranslation';
 
 // ── Types ────────────────────────────────────────────────────────────
@@ -55,6 +56,16 @@ export function usePosterLayerEditFlow({
   const { t } = useAppTranslation('creator');
   const [pickerMode, setPickerMode] = useState<AssetPickerMode | null>(null);
   const [editingLayer, setEditingLayer] = useState<CreatorLayer | null>(null);
+
+  // Canvas empty-state CTA → media picker. The request arrives through
+  // posterMediaIntake because PosterCanvasStage cannot reach setPickerMode
+  // through props (the surfaces between them are shared chrome). "Add
+  // media" always means a NEW layer — clear any edit target so the pick
+  // adds rather than replaces.
+  useEffect(() => subscribePosterMediaIntake(() => {
+    setEditingLayer(null);
+    setPickerMode('media');
+  }), []);
 
   // Memoized asset picker callbacks (audit item-29 §5.5). These were
   // inline arrows in the JSX, creating new function references on every

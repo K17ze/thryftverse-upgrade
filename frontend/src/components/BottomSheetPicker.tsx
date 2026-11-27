@@ -6,7 +6,7 @@ import Reanimated, {
   runOnJS,
   withTiming } from 'react-native-reanimated';
 import { Gesture, GestureDetector } from 'react-native-gesture-handler';
-import { Elevation, LetterSpacing, Radius, Space, ZIndex } from '../theme/designTokens';
+import { ChromeGeometry, Elevation, LetterSpacing, Radius, Space, ZIndex } from '../theme/designTokens';
 import { SheetChrome, sheetContentWidthFor, sheetFrameFor } from '../theme/sheetChrome';
 import { AppIcon } from './common/AppIcon';
 import { Motion } from '../theme/motionTokens';
@@ -219,7 +219,9 @@ const createStyles = (colors: ThemeColors, contentWidth: number, height: number)
     borderColor: colors.border,
     marginHorizontal: Space.mdLg,
     paddingHorizontal: Space.md,
-    height: 50,
+    // A search capsule is a published shape, not a number. The 50 here was the same capsule one step off the
+    // rung every other search field in the app sits on.
+    height: ChromeGeometry.searchField,
     borderRadius: Radius.full,
     marginBottom: Space.md },
   searchInput: { flex: 1, marginLeft: Space.smPlus, color: colors.textPrimary, fontFamily: TypographyV2.body.fontFamily, fontSize: TypographyV2.body.size, },

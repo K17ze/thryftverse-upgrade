@@ -50,7 +50,6 @@ export default function SavedSearchesScreen({ navigation }: Props) {
   const toggleSavedSearchAlerts = useStore((s) => s.toggleSavedSearchAlerts);
   const markAllSavedSearchesSeen = useStore((s) => s.markAllSavedSearchesSeen);
   const updateSavedSearchMeta = useStore((s) => s.updateSavedSearchMeta);
-  const updateBrowseFiltersForContext = useStore((s) => s.updateBrowseFiltersForContext);
   const hydrateSavedSearches = useStore((s) => s.hydrateSavedSearches);
   const addSavedSearch = useStore((s) => s.addSavedSearch);
   const savedWriteIds = useOfflineQueue((s) => {
@@ -139,9 +138,7 @@ export default function SavedSearchesScreen({ navigation }: Props) {
       lastMatchCount: 0,
     });
     const categoryId = search.filters.category ?? 'search';
-    // Write the destination context's bucket directly — the pushed Browse
-    // screen activates `browse:<category>` on mount and replays this set.
-    updateBrowseFiltersForContext(`browse:${categoryId}`, {
+    const initialFilters: NonNullable<RootStackParamList['Browse']['initialFilters']> = {
       query: search.query,
       brands: search.filters.brands ?? [],
       sizes: search.filters.sizes ?? [],
@@ -157,11 +154,13 @@ export default function SavedSearchesScreen({ navigation }: Props) {
         typeof search.filters.minSellerRating === 'number'
           ? search.filters.minSellerRating
           : null,
-    });
+    };
     navigation.navigate('Browse', {
       categoryId,
-      title: search.query,
-      searchQuery: categoryId === 'search' ? search.query : undefined });
+      title: search.query || t('searches.filteredSearch', { defaultValue: 'Filtered search' }),
+      searchQuery: search.query,
+      initialFilters,
+    });
   };
 
   const handleDiscoverSellers = () => {
@@ -456,6 +455,7 @@ export default function SavedSearchesScreen({ navigation }: Props) {
               </View>
             ) : filteredSearches.map((search) => {
               const newCount = newMatchesMap.get(search.id) ?? 0;
+              const searchLabel = search.query || t('searches.filteredSearch', { defaultValue: 'Filtered search' });
               const checkedLabel = relativeTime(search.lastCheckedAt, t);
               // Rows persisted before syncStatus was introduced have not yet
               // been reconciled against the server, so their delivery state
@@ -478,8 +478,8 @@ export default function SavedSearchesScreen({ navigation }: Props) {
                     hitSlop={HitSlop.around(Control.chrome)}
                     accessibilityLabel={
                       newCount > 0
-                        ? t('searches.openSearchNewA11y', { query: search.query, count: newCount })
-                        : t('searches.openSearchA11y', { query: search.query })
+                        ? t('searches.openSearchNewA11y', { query: searchLabel, count: newCount })
+                        : t('searches.openSearchA11y', { query: searchLabel })
                     }
                     accessibilityRole="button"
                   >
@@ -492,7 +492,7 @@ export default function SavedSearchesScreen({ navigation }: Props) {
                     />
                     <View style={styles.searchTextWrap}>
                       <View style={styles.searchQueryRow}>
-                        <Text style={styles.searchQuery} numberOfLines={1}>{search.query}</Text>
+                        <Text style={styles.searchQuery} numberOfLines={1}>{searchLabel}</Text>
                         {newCount > 0 && (
                           <View style={styles.newBadge}>
                             <Text style={styles.newBadgeText}>{t('searches.newBadge', { count: newCount })}</Text>
@@ -519,7 +519,7 @@ export default function SavedSearchesScreen({ navigation }: Props) {
                       <AnimatedPressable
                         style={styles.actionBtn}
                         onPress={() => { void handleRetrySave(search); }}
-                        accessibilityLabel={t('searches.retrySyncA11y', { defaultValue: 'Retry syncing {{query}}', query: search.query })}
+                        accessibilityLabel={t('searches.retrySyncA11y', { defaultValue: 'Retry syncing {{query}}', query: searchLabel })}
                         accessibilityRole="button"
                       >
                         <AppIcon name="refresh-outline" size="md" color="textMuted" decorative />

@@ -67,7 +67,7 @@ export function CoOwnDossierRibbon({ asset, onOpenDossier }: CoOwnDossierRibbonP
       accessibilityHint="Opens the asset dossier with provenance, condition, custody, appraisal, fees, documents, and risk disclosure."
     >
       <AppIcon
-        name="document-text-outline"
+        concept="document"
         size={IconSize.md}
         color={colors.textMuted}
         decorative
@@ -79,7 +79,7 @@ export function CoOwnDossierRibbon({ asset, onOpenDossier }: CoOwnDossierRibbonP
         </Text>
       </View>
       <AppIcon
-        name="chevron-forward"
+        concept="forward"
         size={IconSize.md}
         color={colors.textMuted}
         decorative

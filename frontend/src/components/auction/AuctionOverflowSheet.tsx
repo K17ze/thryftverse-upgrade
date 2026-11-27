@@ -78,7 +78,7 @@ export function AuctionOverflowSheet({
         accessibilityRole="button"
         accessibilityLabel="Share auction"
       >
-        <AppIcon name="share-outline" size={IconSize.md} color="textPrimary" decorative />
+        <AppIcon concept="share" size={IconSize.md} color="textPrimary" decorative />
         <Text style={[styles.overflowRowText, { color: colors.textPrimary }]}>Share auction</Text>
       </Pressable>
       <Pressable

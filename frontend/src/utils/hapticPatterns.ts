@@ -1,88 +1,20 @@
-import { haptics } from './haptics';
-
 /**
- * Compound haptic patterns — "haptics-as-language" sequences that
- * communicate specific UI events through timed tactile gestures.
+ * Compound haptic patterns — "haptics-as-language" sequences that name a
+ * product moment through a timed tactile gesture (like, purchase, bid, outbid,
+ * save, delete, end-of-feed, …).
  *
- * Each pattern composes the primitive haptic helpers (light / medium /
- * heavy / success / error / warning / selection) into a short gesture
- * that maps to a real product moment. Per AGENTS.md §13 the haptic
- * level for every primitive is chosen deliberately, and per §4 the
- * resulting interaction feels native rather than a single blunt buzz.
+ * Re-exported from `platform/haptics/hapticVocabulary.ts`, which is the only
+ * implementation. This module used to *define* these patterns on top of the
+ * legacy `utils/haptics.ts` primitives, which meant the compound patterns the
+ * app actually fires — the ones behind a save, a like, a purchase — bypassed
+ * the platform capability check and the Reduce Motion policy that the primitive
+ * levels honoured, and warned on the console where haptics were unavailable.
  *
- * Patterns are fire-and-forget; the underlying primitives swallow
- * errors on unsupported platforms so callers never need to await.
+ * Every pattern now carries the same gates as every primitive, and each step is
+ * classified on its own: under Reduce Motion a pattern keeps the step that says
+ * *what happened* and drops the step that says *how it moved*.
+ *
+ * @see theme/HAPTIC_GRAMMAR.md
  */
-export const HapticPatterns = {
-  // Like / double-tap: two quick light taps — a tactile "heartbeat"
-  like: () => {
-    haptics.tap();
-    setTimeout(() => haptics.tap(), 60);
-  },
 
-  // Purchase complete: medium impact → success notification
-  purchaseComplete: () => {
-    haptics.press();
-    setTimeout(() => haptics.success(), 100);
-  },
-
-  // Bid placed: selection → light tap (commitment then confirmation)
-  bidPlaced: () => {
-    haptics.selection();
-    setTimeout(() => haptics.tap(), 50);
-  },
-
-  // Outbid: warning notification — urgency without alarm
-  outbid: () => {
-    haptics.warning();
-  },
-
-  // Swipe-to-delete: heavy impact → error notification
-  delete: () => {
-    haptics.heavyPress();
-    setTimeout(() => haptics.error(), 80);
-  },
-
-  // Reach end of feed: subtle selection tick
-  feedEnd: () => {
-    haptics.selection();
-  },
-
-  // Pull-to-refresh trigger: medium impact
-  refresh: () => {
-    haptics.press();
-  },
-
-  // Tab switch: selection tick
-  tabSwitch: () => {
-    haptics.selection();
-  },
-
-  // Toggle: light tap
-  toggle: () => {
-    haptics.tap();
-  },
-
-  // Long-press reveal: heavy impact
-  longPress: () => {
-    haptics.heavyPress();
-  },
-
-  // Co-Own unit purchased: success → light tap
-  coOwnUnit: () => {
-    haptics.success();
-    setTimeout(() => haptics.tap(), 120);
-  },
-
-  // Auction won: success → success (double celebration)
-  auctionWon: () => {
-    haptics.success();
-    setTimeout(() => haptics.success(), 200);
-  },
-
-  // Save / bookmark: light tap → selection
-  save: () => {
-    haptics.tap();
-    setTimeout(() => haptics.selection(), 40);
-  },
-};
+export { HapticPatterns } from '../platform/haptics/hapticVocabulary';

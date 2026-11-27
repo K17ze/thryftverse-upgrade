@@ -5,11 +5,10 @@ import { IconSize } from '../../theme/iconTokens';
 // Side-effect import: initializes i18next so namespaced copy resolves even
 // when this menu mounts outside the app shell (tests, previews).
 import '../../i18n/i18n';
-import { useAppTranslation } from '../../i18n/useAppTranslation';
+import { useContextualSortOptions } from '../filters/useContextualSortOptions';
 import type { ThemeColors } from '../../theme/ThemeContext';
 import { MAX_FONT_SCALE } from '../../theme/typography.v2';
 import { HitSlop } from '../../theme/designTokens';
-import { getSortOptions } from './sortOptions';
 import type { BrowseStyles } from './browseStyles';
 
 interface BrowseSortMenuProps {
@@ -28,8 +27,10 @@ export function BrowseSortMenu({
   searchQuery,
   activeSort,
   onSelect }: BrowseSortMenuProps) {
-  const { t } = useAppTranslation('browse');
-  const sortOptions = getSortOptions(categoryId, searchQuery);
+  // Words come from the shared sort vocabulary, so this menu, the filter
+  // sheet's sort section and the category menu can never show three names
+  // for one sort.
+  const sortOptions = useContextualSortOptions(categoryId, searchQuery);
   return (
     <View style={styles.sortMenu}>
       {sortOptions.map((opt, idx) => {
@@ -41,7 +42,7 @@ export function BrowseSortMenu({
             style={[styles.sortMenuItem, idx === sortOptions.length - 1 && { borderBottomWidth: 0 }]}
             hitSlop={HitSlop.around(IconSize.sm)}
             accessibilityRole="radio"
-            accessibilityLabel={t('sortMenu.sortByA11y', { label: opt.label })}
+            accessibilityLabel={opt.accessibilityLabel}
             // Radios report through `checked`; VoiceOver only voices
             // `selected` for tab roles, so the active sort was silent.
             accessibilityState={{ checked: isActive }}
@@ -49,7 +50,7 @@ export function BrowseSortMenu({
             <Text style={[styles.sortMenuItemText, isActive && styles.sortMenuItemTextActive]} maxFontSizeMultiplier={MAX_FONT_SCALE.content}>
               {opt.label}
             </Text>
-            {isActive ? <AppIcon name="checkmark" size={IconSize.sm} color="brand" accessible={false} /> : null}
+            {isActive ? <AppIcon concept="check" size={IconSize.sm} color="brand" accessible={false} /> : null}
           </Pressable>
         );
       })}

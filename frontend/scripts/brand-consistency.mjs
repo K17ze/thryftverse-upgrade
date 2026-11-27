@@ -32,6 +32,10 @@ export const LOCKUP_EXCEPTIONS = [
     file: 'src/components/BrandedSplash.tsx',
     reason: 'Per-letter animated wordmark. Its accessibilityLabel carries the readable name.',
   },
+  {
+    file: 'src/__tests__/notificationFeedSectioning.test.ts',
+    reason: 'Provenance comment citing the report file by its real name, whose filename carries the lockup. Not a rendered surface.',
+  },
 ];
 // Runtime identifiers such as __THRYFTVERSE_THEME_OVERRIDE__ and __THRYFTVERSE_ACCENT_OVERRIDE__ are
 // not listed here: they are underscore-joined, so they are not standalone occurrences of the name and
@@ -43,7 +47,9 @@ const SKIP = new Set(['node_modules', 'android', 'build', '__snapshots__', 'gene
 const EXTENSIONS = /\.(ts|tsx|js|mjs|cjs|json)$/;
 const COPY_CATALOGUES = [/^src\/i18n\/locales\/[a-z-]+\.json$/, /^src\/i18n\/index\.ts$/];
 // A lowercase form in copy is fine when it is part of an address or a handle, never as a name.
-const IDENTIFIER_IN_TEXT = /(https?:\/\/|www\.|\.com|\.app|\.dev|@thryftverse|thryftverse:\/\/|thryftverse\.|-upgrade|_[tT]hryftverse_|"slug"|"scheme"|"package"|bundleIdentifier)/;
+// A hashtag carries a tag the person is typing, not the product's name, so `#thryftverse` is the
+// same case as `@thryftverse`: the sigil is what distinguishes a token from a name.
+const IDENTIFIER_IN_TEXT = /(https?:\/\/|www\.|\.com|\.app|\.dev|@thryftverse|#thryftverse|thryftverse:\/\/|thryftverse\.|-upgrade|_[tT]hryftverse_|"slug"|"scheme"|"package"|bundleIdentifier)/;
 
 const walk = (target, out = []) => {
   if (!fs.existsSync(target)) return out;

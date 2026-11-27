@@ -331,10 +331,17 @@ export function resolveCapabilities(ctx: OrderCapabilityContext): OrderCapabilit
   // semantic hint id, the tone, and the formatted ETA window.
   const core = resolveOrderCapabilityCore(ctx);
   const { nextActionHintId, etaMinDays, etaMaxDays, ...rest } = core;
+  // The status vocabulary the API persists is `delivery_failed`; the tone resolver
+  // reads the normalised form (`delivery failed`), the same form the shared core
+  // normalises to at its own entry point. Feeding it the raw string quietly
+  // resolved every carrier-failure order to 'muted', so the chat strip painted a
+  // failed delivery in grey — the opposite of the rule its own comment states.
+  // `humaniseStatus` normalises internally; the tone must not be the exception.
+  const statusKey = normaliseOrderStatus(ctx.status);
   return {
     ...rest,
     statusLabel: humaniseStatus(ctx.status),
-    statusTone: getStatusTone(ctx.status),
+    statusTone: getStatusTone(statusKey),
     nextActionHint: nextActionHintId == null
       ? null
       : namespaceT('orders')(`hint.${nextActionHintId}`),

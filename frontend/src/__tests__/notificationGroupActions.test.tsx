@@ -4,14 +4,14 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { useNotificationActions } from '../hooks/notifications/useNotificationActions';
 import type { NotificationCard } from '../components/notifications/notificationViewModels';
 
-const mocks = vi.hoisted(() => ({ userId: 'a' as string | null, count: 2, mark: vi.fn(), remove: vi.fn(), setCount: vi.fn(), show: vi.fn() }));
+const mocks = vi.hoisted(() => ({ userId: 'a' as string | null, count: 2, mark: vi.fn(), bulkRead: vi.fn(), remove: vi.fn(), setCount: vi.fn(), show: vi.fn() }));
 vi.mock('@react-navigation/native', () => ({ useNavigation: () => ({ navigate: vi.fn() }) }));
 vi.mock('../context/ToastContext', () => ({ useToast: () => ({ show: mocks.show }) }));
 vi.mock('../store/useStore', () => {
   const state = () => ({ currentUser: mocks.userId ? { id: mocks.userId } : null, notificationCount: mocks.count, setNotificationCount: mocks.setCount });
   return { useStore: Object.assign((select: (s: ReturnType<typeof state>) => unknown) => select(state()), { getState: state }) };
 });
-vi.mock('../services/notificationsApi', () => ({ markNotificationRead: mocks.mark, markAllNotificationsRead: vi.fn(), deleteNotificationEvent: mocks.remove }));
+vi.mock('../services/notificationsApi', () => ({ markNotificationRead: mocks.mark, markAllNotificationsRead: mocks.bulkRead, deleteNotificationEvent: mocks.remove }));
 vi.mock('../lib/apiClient', () => ({ ApiRequestError: class extends Error {} }));
 vi.mock('../utils/notificationRouting', () => ({ resolveNotificationRoute: () => null }));
 vi.mock('../i18n/i18n', () => ({ namespaceT: () => (key: string) => key }));
@@ -22,6 +22,34 @@ const group = { ...card('agg:one'), aggregatedIds: ['one', 'two', 'three'], aggr
 
 describe('notification group mutations', () => {
   beforeEach(() => { mocks.userId = 'a'; mocks.count = 2; vi.clearAllMocks(); });
+
+  it('coalesces repeated mark-all presses and restores failed optimistic reads', async () => {
+    let reject!: (error: Error) => void;
+    mocks.bulkRead.mockReturnValue(new Promise<void>((_, fail) => { reject = fail; }));
+    let actions!: ReturnType<typeof useNotificationActions>;
+    let rows!: NotificationCard[];
+    function Harness() {
+      const [notifications, setNotifications] = React.useState([card('one'), card('two', true)]);
+      rows = notifications;
+      actions = useNotificationActions({ notifications, setNotifications, hasUnread: true });
+      return null;
+    }
+    let renderer!: ReturnType<typeof create>;
+    await act(async () => { renderer = create(<Harness />); });
+    let pending!: Promise<void>;
+    await act(async () => {
+      pending = actions.handleMarkAllAsRead();
+      await actions.handleMarkAllAsRead();
+    });
+    expect(mocks.bulkRead).toHaveBeenCalledOnce();
+    expect(actions.isMarkingAllRead).toBe(true);
+    expect(rows.map((row) => row.read)).toEqual([true, true]);
+    await act(async () => { reject(new Error('offline')); await pending; });
+    expect(actions.isMarkingAllRead).toBe(false);
+    expect(rows.map((row) => row.read)).toEqual([false, true]);
+    expect(mocks.show).toHaveBeenCalledWith('toasts.markAllFailed', 'error');
+    await act(async () => { renderer.unmount(); });
+  });
   it('marks the underlying unread members and preserves already-read members', async () => {
     mocks.mark.mockResolvedValue(undefined);
     let actions!: ReturnType<typeof useNotificationActions>;

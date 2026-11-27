@@ -74,7 +74,7 @@ function VisualSearchRefinementBarBase({
     <View style={styles.refinementWrap}>
       <Text style={styles.refinementLabel}>{t('refine.describeLabel')}</Text>
       <View style={styles.textInputWrap}>
-        <AppIcon name="search-outline" size={IconSize.compact} color={colors.textMuted} style={styles.textInputIcon} accessible={false} />
+        <AppIcon concept="search" size={IconSize.compact} color={colors.textMuted} style={styles.textInputIcon} accessible={false} />
         <TextInput autoCorrect={false} autoCapitalize="none"
           style={styles.textInput}
           value={description}

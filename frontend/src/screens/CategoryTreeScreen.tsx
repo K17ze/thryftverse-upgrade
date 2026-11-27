@@ -1,6 +1,5 @@
 import React, { useMemo } from 'react';
-import {
-  AnimatedPressable } from '../components/AnimatedPressable';
+import { AnimatedPressable } from '../components/AnimatedPressable';
 import { View,
   Text,
   StyleSheet,
@@ -11,19 +10,27 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { useAppTheme, type ThemeColors } from '../theme/ThemeContext';
 import { AppIcon } from '../components/common/AppIcon';
 import { RootStackParamList } from '../navigation/types';
-import { useToast } from '../context/ToastContext';
 import { useTaxonomy } from '../context/TaxonomyContext';
-import { ChromeGeometry, Space, Radius, Control, Stroke, LetterSpacing } from '../theme/designTokens';
+import { useBackendData } from '../context/BackendDataContext';
+import { type TaxonomyNode } from '../contracts/taxonomy';
+import { buildCategoryIndex,
+  childrenOf,
+  findRowByToken,
+  parentOf,
+  rootOf,
+  rowForListing } from '../utils/categoryTree';
+import { ChromeGeometry, Space, Radius, Control, LetterSpacing } from '../theme/designTokens';
 import { TypographyV2 } from '../theme/typography.v2';
 import { VisualCategoryTile } from '../components/discover/VisualCategoryTile';
-import { DiscoverySectionHeader } from '../components/discover/DiscoverySectionHeader';
+import '../i18n/i18n';
+import { useAppTranslation } from '../i18n/useAppTranslation';
 
 type RouteT = RouteProp<RootStackParamList, 'CategoryTree'>;
 
 /**
  * How many CategoryTree screens one drill-down may stack. The taxonomy is
  * top-level → section → subcategory; past three copies the stack stops adding
- * tree pages to peel back, and the tile opens the category's detail page
+ * tree pages to peel back, and the tile opens the category's listings page
  * instead.
  *
  * The level travels as a route param rather than being counted from
@@ -40,13 +47,34 @@ type CategoryTreeParams = {
   depth?: number;
 };
 
+/**
+ * The category index.
+ *
+ * This page answers one question — "which category do I want?" — so it is an
+ * index of categories and nothing else. Every tile carries the category's own
+ * photography where the app already has it, because a wall of grey panels with
+ * a grid glyph on each is a scaffold, not a marketplace. The count under a tile
+ * is the number of sections the taxonomy actually has, which is knowable; the
+ * number of items inside a category is not knowable from this page, so it is
+ * not shown.
+ *
+ * Drilling into a section opens that section's listings page. It used to open
+ * the parent category instead, which meant a tile named "Clothing" and a tile
+ * named "Shoes" both landed on the same wall of everything — the control did
+ * not do the thing it said. Deeper levels are then chosen on the listings page
+ * itself, whose section rail walks the branch in place.
+ */
 export default function CategoryTreeScreen() {
   const navigation = useNavigation<any>();
   const route = useRoute<RouteT>();
-  const { show } = useToast();
   const { colors, isDark } = useAppTheme();
   const { categories, isLoading } = useTaxonomy();
+  // The listings the app already holds. Read, never re-requested: this is the
+  // same pool the feed, Browse and the category pages share.
+  const { listings } = useBackendData();
+  const { t } = useAppTranslation('browse');
   const styles = useMemo(() => createStyles(colors), [colors]);
+
   // The Browse header's "All categories" row, Filter's category context, and
   // the command palette all open this screen with no params. That means "the
   // root index", not a missing category — destructuring `route.params` directly
@@ -57,38 +85,88 @@ export default function CategoryTreeScreen() {
   const isRoot = categoryPrefix === '';
   const canPushTree = depth < MAX_TREE_DEPTH;
 
-  const tree = useMemo(() => {
-    const topLevel = categories.filter((c) => c.parentId === null);
-    const map: Record<string, { title: string; subs: string[] }[]> = {};
-    for (const top of topLevel) {
-      const children = categories.filter((c) => c.parentId === top.id);
-      map[top.name] = children.map((child) => ({
-        title: child.name,
-        subs: categories
-          .filter((c) => c.parentId === child.id)
-          .map((c) => c.name) }));
+  // The category tree as one structure, walked by the shared owner so a tile
+  // here is never a dead end on the listings page.
+  const categoryIndex = useMemo(() => buildCategoryIndex(categories), [categories]);
+
+  const topLevel = categoryIndex.topLevel;
+
+  // A prefix arrives either as a row id or as a display name, depending on
+  // which surface opened this page, and it resolves up to the root that owns
+  // it: this page indexes a category's children, whichever name was used to
+  // reach it.
+  const prefixNode = useMemo(() => {
+    if (isRoot) return undefined;
+    const named = findRowByToken(categoryIndex, categoryPrefix);
+    return named ? rootOf(categoryIndex, named) : undefined;
+  }, [categoryPrefix, categoryIndex, isRoot]);
+
+  const sections = prefixNode ? childrenOf(categoryIndex, prefixNode) : [];
+
+  /**
+   * A category tile's photograph, taken from the listings that belong to it.
+   *
+   * One pass over the pool the app already has: a listing speaks for its own
+   * row and for every category above it, because that is what a category tile
+   * represents. A row with no image in its branch gets nothing and keeps the
+   * tile's placeholder — no invented artwork, no reused stock cover for
+   * eleven different categories.
+   */
+  const coverByRow = useMemo(() => {
+    const covers = new Map<string, string>();
+    if (categories.length === 0) return covers;
+    for (const listing of listings) {
+      // The same cover preference the feed cards use: the sized media record
+      // when the row carries one, the plain image list otherwise.
+      const uri = listing.media?.[0]?.uri ?? listing.images?.[0];
+      if (!uri) continue;
+      const row = rowForListing(categoryIndex, listing.category, listing.subcategory ?? undefined);
+      if (!row) continue;
+      const visited = new Set<string>();
+      let cursor: TaxonomyNode | undefined = row;
+      while (cursor && !visited.has(cursor.id)) {
+        visited.add(cursor.id);
+        if (!covers.has(cursor.id)) covers.set(cursor.id, uri);
+        cursor = parentOf(categoryIndex, cursor);
+      }
     }
-    return map;
-  }, [categories]);
+    return covers;
+  }, [categoryIndex, categories.length, listings]);
 
-  const hasPrefix = Boolean(tree[categoryPrefix]);
-  const sections = tree[categoryPrefix] ?? [];
-  const topLevelNames = Object.keys(tree);
-
-  // Leaf selections push CategoryDetail instead of navigating to Browse:
-  // `navigate('Browse')` pops back to the tab's existing Browse root and
-  // silently discards this tree, so Back no longer returns to it. `push` keeps
-  // the tree underneath and Back walks back through it.
-  const openCategoryDetail = (categoryName: string) => {
-    // CategoryDetail resolves first-level categories only, so every leaf on the
-    // category page opens the tree's top-level prefix (the page's own
-    // subcategory rail narrows the listings from there). The root tiles pass
-    // the tile's top-level name through the same helper when the depth cap is
-    // reached.
-    navigation.push('CategoryDetail', { categoryId: categoryName });
+  const openCategoryDetail = (category: TaxonomyNode, subcategoryId?: string) => {
+    // Section selections push CategoryDetail instead of navigating to Browse:
+    // `navigate('Browse')` pops back to the tab's existing Browse root and
+    // silently discards this index, so Back no longer returns to it. `push`
+    // keeps the index underneath and Back walks back through it.
+    navigation.push('CategoryDetail', {
+      categoryId: category.id,
+      subcategoryId });
   };
 
-  if (isRoot || (!hasPrefix && isLoading)) {
+  // The count a tile may honestly carry: how many rows the taxonomy actually
+  // has under this one. A section-less category is not "0 sections" — the
+  // title is the label. Item counts are not knowable from this page, so no
+  // tile carries one.
+  const countChildren = (row: TaxonomyNode, labelKey: 'category.sectionCount' | 'category.subcategoryCount') => {
+    const count = childrenOf(categoryIndex, row).length;
+    if (count === 0) return undefined;
+    return t(labelKey, { count });
+  };
+
+  const browseMarketplaceCta = (
+    <AnimatedPressable
+      style={styles.errorCta}
+      onPress={() => navigation.replace('Browse', { categoryId: 'all', title: 'Browse' })}
+      activeOpacity={0.92}
+      accessibilityRole="button"
+      accessibilityLabel={t('category.unavailableCta')}
+    >
+      <Text style={styles.errorCtaText}>{t('category.unavailableCta')}</Text>
+      <AppIcon concept="forward" variant="filled" size="md" color="background" decorative />
+    </AnimatedPressable>
+  );
+
+  if (isRoot || (!prefixNode && isLoading)) {
     return (
       <SafeAreaView style={styles.container} edges={['top']}>
         <StatusBar barStyle={!isDark ? 'dark-content' : 'light-content'} backgroundColor={colors.background} />
@@ -98,55 +176,49 @@ export default function CategoryTreeScreen() {
               style={styles.backBtn}
               onPress={() => navigation.goBack()}
               accessibilityRole="button"
-              accessibilityLabel="Back"
+              accessibilityLabel={t('category.backA11y')}
             >
               <AppIcon concept="back" variant="filled" size="lg" color="textPrimary" decorative />
             </AnimatedPressable>
             <Text style={styles.editorialTitle} accessibilityRole="header">
-              {isRoot ? 'Categories' : categoryPrefix}
+              {t('category.rootTitle')}
             </Text>
           </View>
-          {isLoading && topLevelNames.length === 0 ? (
-            <View style={styles.errorWrap} accessibilityLiveRegion="polite">
-              <Text style={styles.errorText}>Loading categories…</Text>
-            </View>
-          ) : isRoot && topLevelNames.length > 0 ? (
+
+          {topLevel.length > 0 ? (
             <View style={styles.gridWrap}>
               <View style={styles.grid}>
-                {topLevelNames.map((name) => (
+                {topLevel.map((row) => (
                   <VisualCategoryTile
-                    key={name}
-                    title={name}
-                    subtitle={`${tree[name].length} sections`}
+                    key={row.id}
+                    title={row.name}
+                    imageUri={coverByRow.get(row.id)}
+                    subtitle={countChildren(row, 'category.sectionCount')}
+                    accessibilityLabel={t('category.tileA11y', { category: row.name })}
                     onPress={() => {
                       if (canPushTree) {
                         navigation.push('CategoryTree', {
-                          categoryPrefix: name,
-                          depth: depth + 1,
-                        });
+                          categoryPrefix: row.id,
+                          depth: depth + 1 });
                         return;
                       }
                       // Depth cap reached: open the category's listings rather
-                      // than stacking another copy of the tree.
-                      openCategoryDetail(name);
+                      // than stacking another copy of the index.
+                      openCategoryDetail(row);
                     }}
                     size="medium"
                   />
                 ))}
               </View>
             </View>
+          ) : isLoading ? (
+            <View style={styles.errorWrap} accessibilityLiveRegion="polite">
+              <Text style={styles.errorText}>{t('category.loading')}</Text>
+            </View>
           ) : (
             <View style={styles.errorWrap}>
-              <Text style={styles.errorText}>Categories couldn’t load. Browse the marketplace instead.</Text>
-              <AnimatedPressable
-                style={styles.errorCta}
-                onPress={() => navigation.replace('Browse', { categoryId: 'all', title: 'Browse' })}
-                activeOpacity={0.92}
-                accessibilityRole="button"
-              >
-                <Text style={styles.errorCtaText}>Browse marketplace</Text>
-                <AppIcon concept="forward" variant="filled" size="md" color="background" decorative />
-              </AnimatedPressable>
+              <Text style={styles.errorText}>{t('category.loadFailedBody')}</Text>
+              {browseMarketplaceCta}
             </View>
           )}
         </ScrollView>
@@ -154,7 +226,7 @@ export default function CategoryTreeScreen() {
     );
   }
 
-  if (!hasPrefix) {
+  if (!prefixNode) {
     return (
       <SafeAreaView style={styles.container} edges={['top']}>
         <StatusBar barStyle={!isDark ? 'dark-content' : 'light-content'} backgroundColor={colors.background} />
@@ -163,24 +235,15 @@ export default function CategoryTreeScreen() {
             style={styles.backBtn}
             onPress={() => navigation.goBack()}
             accessibilityRole="button"
-            accessibilityLabel="Back"
+            accessibilityLabel={t('category.backA11y')}
           >
             <AppIcon concept="back" variant="filled" size="lg" color="textPrimary" decorative />
           </AnimatedPressable>
-          <Text style={styles.editorialTitle}>Category unavailable</Text>
+          <Text style={styles.editorialTitle}>{t('category.unavailableTitle')}</Text>
         </View>
         <View style={styles.errorWrap}>
-          <Text style={styles.errorText}>
-            This category may have moved. Browse the current marketplace categories instead.
-          </Text>
-          <AnimatedPressable
-            style={styles.errorCta}
-            onPress={() => navigation.replace('Browse', { categoryId: 'all', title: 'Browse' })}
-            activeOpacity={0.92}
-          >
-            <Text style={styles.errorCtaText}>Browse marketplace</Text>
-            <AppIcon concept="forward" variant="filled" size="md" color="background" decorative />
-          </AnimatedPressable>
+          <Text style={styles.errorText}>{t('category.unavailableBody')}</Text>
+          {browseMarketplaceCta}
         </View>
       </SafeAreaView>
     );
@@ -197,67 +260,44 @@ export default function CategoryTreeScreen() {
             style={styles.backBtn}
             onPress={() => navigation.goBack()}
             accessibilityRole="button"
-            accessibilityLabel="Back"
+            accessibilityLabel={t('category.backA11y')}
           >
             <AppIcon concept="back" variant="filled" size="lg" color="textPrimary" decorative />
           </AnimatedPressable>
-          <Text style={styles.editorialTitle}>{categoryPrefix}</Text>
+          <Text style={styles.editorialTitle}>{prefixNode.name}</Text>
         </View>
 
-        {/* Premium full-width View All */}
+        {/* The whole category, which no section tile can show */}
         <View>
           <AnimatedPressable
             style={styles.viewAllRow}
-            onPress={() => openCategoryDetail(categoryPrefix)}
+            onPress={() => openCategoryDetail(prefixNode)}
             activeOpacity={0.92}
+            accessibilityRole="button"
+            accessibilityLabel={t('category.viewAll', { category: prefixNode.name })}
           >
-            <Text style={styles.viewAllText}>View All {categoryPrefix}</Text>
+            <Text style={styles.viewAllText}>{t('category.viewAll', { category: prefixNode.name })}</Text>
             <AppIcon concept="forward" variant="filled" size="md" color="background" decorative />
           </AnimatedPressable>
         </View>
 
-        {/* 2-column VisualCategoryTile grid */}
-        <View style={styles.gridWrap}>
-          <View style={styles.grid}>
-            {sections.map((section, index) => (
-              <VisualCategoryTile
-                key={section.title}
-                title={section.title}
-                subtitle={`${section.subs.length} subcategories`}
-                onPress={() => openCategoryDetail(categoryPrefix)}
-                size="medium"
-              />
-            ))}
+        {sections.length > 0 ? (
+          <View style={styles.gridWrap}>
+            <View style={styles.grid}>
+              {sections.map((row) => (
+                <VisualCategoryTile
+                  key={row.id}
+                  title={row.name}
+                  imageUri={coverByRow.get(row.id)}
+                  subtitle={countChildren(row, 'category.subcategoryCount')}
+                  accessibilityLabel={t('category.tileA11y', { category: row.name })}
+                  onPress={() => openCategoryDetail(prefixNode, row.id)}
+                  size="medium"
+                />
+              ))}
+            </View>
           </View>
-        </View>
-
-        {/* Sections with DiscoverySectionHeader and refined pills */}
-        {sections.map((section, index) => (
-          <View
-            key={section.title}
-            style={styles.section}
-          >
-            <DiscoverySectionHeader
-              title={section.title}
-              actionLabel="Explore"
-              onAction={() => openCategoryDetail(categoryPrefix)}
-            />
-            {section.subs.length > 0 && (
-              <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.subsScroll}>
-                {section.subs.map(sub => (
-                  <AnimatedPressable
-                    key={sub}
-                    style={styles.subPill}
-                    activeOpacity={0.85}
-                    onPress={() => openCategoryDetail(categoryPrefix)}
-                  >
-                    <Text style={styles.subPillText}>{sub}</Text>
-                  </AnimatedPressable>
-                ))}
-              </ScrollView>
-            )}
-          </View>
-        ))}
+        ) : null}
 
         <View style={{ height: 60 }} />
       </ScrollView>
@@ -313,25 +353,7 @@ function createStyles(colors: ThemeColors) {
     // Explore-tab nested: the tab bar floats over this page (scroll-bottom
     // contract, ChromeGeometry docs).
     pageContent: { paddingBottom: ChromeGeometry.scrollBottomInset },
-    section: {
-      marginTop: Space.md,
-      paddingHorizontal: Space.md },
 
-    subsScroll: {
-      paddingTop: Space.sm,
-      paddingBottom: Space.sm,
-      gap: Space.sm },
-    subPill: {
-      backgroundColor: colors.surface,
-      paddingHorizontal: Space.md - 2,
-      paddingVertical: Space.sm,
-      borderRadius: Radius.full,
-      borderWidth: Stroke.standard,
-      borderColor: colors.border },
-    subPillText: {
-      color: colors.textPrimary,
-      fontSize: TypographyV2.meta.size,
-      fontFamily: TypographyV2.meta.fontFamily },
     errorWrap: {
       flex: 1,
       paddingHorizontal: Space.md,

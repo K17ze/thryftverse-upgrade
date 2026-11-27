@@ -209,7 +209,7 @@ export default function CoOwnIssueScreen({ navigation, route }: Props) {
                       >
                         {catLabel}
                       </Text>
-                      {active ? <AppIcon name="checkmark" size="sm" color="textPrimary" decorative /> : null}
+                      {active ? <AppIcon concept="check" size="sm" color="textPrimary" decorative /> : null}
                     </Pressable>
                   );
                 })}

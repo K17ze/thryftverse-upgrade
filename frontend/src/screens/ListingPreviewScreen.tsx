@@ -19,12 +19,18 @@ import { useStore } from '../store/useStore';
 import { haptics } from '../utils/haptics';
 import { AppIcon } from '../components/common/AppIcon';
 import { IconSize } from '../theme/iconTokens';
-import { ImageViewer } from '../components/ImageViewer';
+import { MediaStage } from '../components/media/MediaStage';
+import { mediaStageFromUris } from '../contracts/mediaStage';
 import { CommerceSpecTable, type CommerceSpecRowItem } from '../components/commerce/detail/CommerceSpecTable';
 import { ListingIdentityBlock } from '../components/listing/ListingIdentityBlock';
 import { ListingPreviewFooter } from '../components/listing/ListingPreviewFooter';
 import { CachedImage } from '../components/CachedImage';
 import { t } from '../i18n';
+import { namespaceT } from '../i18n/i18n';
+import {
+  describeListingPostage,
+  resolveListingPurchaseTerms,
+} from '../platform/product/listingPurchaseTerms';
 
 
 type Props = NativeStackScreenProps<RootStackParamList, 'ListingPreview'>;
@@ -120,7 +126,10 @@ export default function ListingPreviewScreen({ navigation, route }: Props) {
   const HERO_HEIGHT = SCREEN_H * 0.65;
   const styles = useMemo(() => createStyles(colors, SCREEN_W, HERO_HEIGHT), [colors, SCREEN_W, HERO_HEIGHT]);
 
-  const photos = preview?.photos ?? [];
+  // A draft carries uploaded URLs only — no media records, so no placeholder,
+  // ladder or focal point is claimed for it.
+  const draftPhotos = preview?.photos;
+  const heroMedia = useMemo(() => mediaStageFromUris(draftPhotos), [draftPhotos]);
   const title = preview?.title?.trim() || t('preview.untitled');
   const hasRealTitle = !!preview?.title?.trim();
   const isAuction = preview?.listingMode === 'auction';
@@ -138,29 +147,57 @@ export default function ListingPreviewScreen({ navigation, route }: Props) {
     () => buildPreviewAuctionRows(preview, formatFromFiat, t),
     [preview, formatFromFiat]);
 
-  const shippingRows = useMemo<CommerceSpecRowItem[]>(() => [
-    {
-      key: 'shippingMethod',
-      label: t('preview.spec.shippingMethod'),
-      value: preview?.shippingMethod
-        ? preview.shippingMethod.charAt(0).toUpperCase() + preview.shippingMethod.slice(1)
-        : t('preview.checkoutConfirmed'),
-    },
-    {
+  // The preview's postage rows read the same resolver the item page does, so
+  // the seller is shown the terms their listing actually publishes, in the
+  // words the buyer will read them in. These rows used to be written by hand
+  // here: the service name was the wire key with its first letter capitalised
+  // ('standard' → "Standard"), which is not the label the listing publishes
+  // and stays English whatever language the buyer reads in.
+  //
+  // The route carries `shipping_payer` as a loose string; the term has two
+  // real values, so anything else is treated as not stated rather than
+  // guessed at. Narrowed once, here, so the rows and the resolver agree.
+  const statedPayer = preview?.shippingPayer === 'seller' || preview?.shippingPayer === 'buyer'
+    ? preview.shippingPayer
+    : null;
+  const postageTerms = useMemo(() => resolveListingPurchaseTerms({
+    itemPrice: preview?.price ?? null,
+    currency: 'GBP',
+    shippingMethod: preview?.shippingMethod ?? null,
+    shippingPayer: statedPayer,
+  }), [preview, statedPayer]);
+
+  const shippingRows = useMemo<CommerceSpecRowItem[]>(() => {
+    const fiat = (price: number) => formatFromFiat(price, 'GBP', { displayMode: 'fiat' });
+    const rows: CommerceSpecRowItem[] = [];
+    // A service name appears only when the listing publishes one — the same
+    // rule the item page follows. A name the seller never chose would be a
+    // term the buyer sees that nobody agreed to.
+    if (postageTerms.advertisedService) {
+      rows.push({
+        key: 'shippingMethod',
+        label: t('preview.spec.shippingMethod'),
+        value: postageTerms.advertisedService,
+      });
+    }
+    rows.push({
       key: 'shippingCost',
       label: t('preview.spec.shippingCost'),
-      value: preview?.shippingPayer === 'seller'
-        ? t('preview.freeShipping')
-        : preview?.shippingPayer === 'buyer'
-        ? t('preview.buyerPays')
-        : t('preview.checkoutConfirmed'),
-    },
-    {
+      value: statedPayer == null
+        // No postage term was authored, so none is published. Naming the
+        // absence is the honest row; "Confirmed at checkout" would describe
+        // terms nobody set. The words are the sell sheet's own for this state,
+        // so the same absence reads the same way on both sides of the flow.
+        ? namespaceT('listing')('shipping.notStated')
+        : describeListingPostage(postageTerms, fiat, namespaceT('listing')).checkout,
+    });
+    rows.push({
       key: 'payment',
       label: t('preview.spec.payment'),
       value: t('preview.paymentVia'),
-    },
-  ], [preview]);
+    });
+    return rows;
+  }, [postageTerms, statedPayer, formatFromFiat, t]);
 
   const description = preview?.description?.trim();
   const sellerName = currentUser?.displayName || currentUser?.username || t('preview.you');
@@ -179,10 +216,17 @@ export default function ListingPreviewScreen({ navigation, route }: Props) {
       >
         {/* ── 1. EDGE-TO-EDGE MEDIA HERO ── */}
         <View style={styles.heroWrap}>
-          {photos.length > 0 ? (
-            <ImageViewer
-              images={photos}
-              height={HERO_HEIGHT}
+          {heroMedia.length > 0 ? (
+            // The same media engine the published product page uses: zoom,
+            // per-frame load failure with retry, position dots. A draft hero
+            // is not a lesser surface.
+            <MediaStage
+              items={heroMedia}
+              presentation="inline"
+              pageWidth={SCREEN_W}
+              pageHeight={HERO_HEIGHT}
+              chrome="dots"
+              canvasColor={colors.background}
             />
           ) : (
             <View style={styles.heroEmpty}>
@@ -241,14 +285,10 @@ export default function ListingPreviewScreen({ navigation, route }: Props) {
         </View>
 
         {/* ── 3. PURCHASE CONTEXT ── */}
-        <View>
-          <View style={styles.contextRow}>
-            <AppIcon name="info" size={IconSize.xs} color="textMuted" opticalCenter accessible={false} />
-            <Text style={styles.contextText}>
-              {t('preview.checkoutNote')}
-            </Text>
-          </View>
-        </View>
+        {/* Removed: a standing line saying "payment and delivery options are
+            confirmed at checkout". The payment row and the postage rows below
+            state both facts exactly, and the line contradicted them for every
+            seller who had just authored delivery terms. */}
 
         {/* ── 3b. AUCTION ECONOMICS ──
             Only for listingMode === 'auction': what the seller actually
@@ -398,18 +438,6 @@ function createStyles(colors: ThemeColors, screenWidth: number, heroHeight: numb
     fontStyle: 'italic',
     paddingHorizontal: Space.md,
     paddingBottom: Space.sm },
-  contextRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: Space.xsSm,
-    paddingHorizontal: Space.md,
-    paddingVertical: Space.sm },
-  contextText: {
-    flex: 1,
-    fontSize: TypographyV2.metaCopy.size,
-    fontFamily: TypographyV2.metaCopy.fontFamily,
-    lineHeight: TypographyV2.metaCopy.lineHeight,
-    color: colors.textMuted },
   sectionGroup: {
     paddingHorizontal: Space.md,
     paddingTop: Space.lg },

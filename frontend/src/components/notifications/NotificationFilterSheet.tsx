@@ -5,9 +5,8 @@ import { useAppTranslation } from '../../i18n/useAppTranslation';
 import { useAppTheme, type ThemeColors } from '../../theme/ThemeContext';
 import { AnimatedPressable } from '../AnimatedPressable';
 import { BottomSheet } from '../BottomSheet';
-import { haptics } from '../../utils/haptics';
-import { Radius, Space, Control, FontFamily, HitSlop } from '../../theme/designTokens';
-import { TypographyV2 } from '../../theme/typography.v2';
+import { Space, Control, FontFamily } from '../../theme/designTokens';
+import { MAX_FONT_SCALE, TypographyV2 } from '../../theme/typography.v2';
 import {
   OVERFLOW_FILTERS,
   filterLabelForKey,
@@ -41,22 +40,26 @@ export function NotificationFilterSheet({
     <BottomSheet
       visible={visible}
       onDismiss={onDismiss}
-      snapPoint={0.65}
-    >
-      <View style={styles.overflowSheetContent}>
+      snapPoint={0.68}
+      variant="transaction"
+      header={(
         <View style={styles.overflowSheetHeader}>
-          <Text style={styles.overflowSheetTitle}>{t('filters.sheetTitle')}</Text>
+          <Text style={styles.overflowSheetTitle} accessibilityRole="header" maxFontSizeMultiplier={MAX_FONT_SCALE.heading}>
+            {t('filters.sheetTitle')}
+          </Text>
           <AnimatedPressable
             onPress={onDismiss}
             style={styles.overflowCloseBtn}
             accessibilityRole="button"
             accessibilityLabel={t('filters.closeSheetA11y')}
-            hitSlop={{ top: HitSlop.around(Control.iconCompact), bottom: HitSlop.around(Control.iconCompact), left: 8, right: 8 }}
+            hapticFeedback="light"
           >
             <AppIcon name="close" size={Control.iconCompact} color="textSecondary" decorative />
           </AnimatedPressable>
         </View>
-        <View style={styles.overflowList}>
+      )}
+    >
+      <View style={styles.overflowSheetContent} accessibilityRole="radiogroup">
           {OVERFLOW_FILTERS.map((filter) => {
             const isActive = activeFilter === filter.key;
             const count = filterCounts[filter.key] ?? 0;
@@ -68,22 +71,20 @@ export function NotificationFilterSheet({
                   styles.overflowRow,
                   isActive && styles.overflowRowActive,
                 ]}
-                onPress={() => {
-                  haptics.tap();
-                  onSelect(filter.key);
-                }}
+                onPress={() => onSelect(filter.key)}
                 activeOpacity={0.7}
                 scaleValue={0.985}
                 hapticFeedback="light"
-                accessibilityRole="button"
+                accessibilityRole="radio"
                 accessibilityLabel={
                   count > 0
                     ? t('filters.rowA11yWithCount', { label, count })
                     : t('filters.rowA11y', { label })
                 }
-                accessibilityState={{ selected: isActive }}
+                accessibilityState={{ checked: isActive }}
               >
                 <Text
+                  maxFontSizeMultiplier={MAX_FONT_SCALE.content}
                   style={[
                     styles.overflowRowText,
                     isActive && styles.overflowRowTextActive,
@@ -96,13 +97,12 @@ export function NotificationFilterSheet({
                     <Text style={styles.overflowCountText}>{count}</Text>
                   ) : null}
                   {isActive ? (
-                    <AppIcon name="checkmark" size="sm" color="brand" decorative />
+                    <AppIcon concept="check" size="sm" color="brand" decorative />
                   ) : null}
                 </View>
               </AnimatedPressable>
             );
           })}
-        </View>
       </View>
     </BottomSheet>
   );
@@ -118,21 +118,19 @@ function createStyles(colors: ThemeColors) {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    marginBottom: Space.md,
-    paddingHorizontal: Space.xs },
+    borderBottomWidth: StyleSheet.hairlineWidth,
+    borderBottomColor: colors.borderSubtle,
+    paddingHorizontal: Space.md },
   overflowSheetTitle: {
-    fontSize: TypographyV2.screenTitle.size,
+    flex: 1,
+    fontSize: TypographyV2.sectionTitle.size,
     fontFamily: FontFamily.bold,
     color: colors.textPrimary },
   overflowCloseBtn: {
-    width: 32,
-    height: 32,
-    borderRadius: Radius.full,
-    backgroundColor: colors.surfaceAlt,
+    width: Control.row,
+    height: Control.row,
     alignItems: 'center',
     justifyContent: 'center' },
-  overflowList: {
-    gap: Space.xs },
   // Selection row — the row IS the 44pt touch target. No icon container,
   // no count pill: label left, count + checkmark right (Telegram/Instagram
   // filter-sheet grammar). Count is quiet tabular metadata, not a badge.
@@ -143,11 +141,14 @@ function createStyles(colors: ThemeColors) {
     minHeight: Control.row,
     paddingVertical: Space.sm,
     paddingHorizontal: Space.smPlus,
-    borderRadius: Radius.lg,
+    borderBottomWidth: StyleSheet.hairlineWidth,
+    borderBottomColor: colors.borderSubtle,
     backgroundColor: 'transparent' },
   overflowRowActive: {
     backgroundColor: colors.surfaceAlt },
   overflowRowText: {
+    flex: 1,
+    minWidth: 0,
     fontSize: TypographyV2.body.size,
     fontFamily: FontFamily.regular,
     color: colors.textPrimary },

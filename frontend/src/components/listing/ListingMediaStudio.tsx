@@ -341,7 +341,7 @@ export function ListingMediaStudio({
           accessibilityRole="button"
           accessibilityLabel="Add photos from library"
         >
-          <AppIcon name="image-outline" size={IconSize.xl} color="textMuted" accessible={false} style={styles.emptyGlyph} />
+          <AppIcon concept="image" size={IconSize.xl} color="textMuted" accessible={false} style={styles.emptyGlyph} />
           <Text style={styles.emptyLabel}>Add photos</Text>
         </Pressable>
 

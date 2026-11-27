@@ -4,7 +4,7 @@ import { AppIcon } from '../common/AppIcon';
 import { IconSize } from '../../theme/iconTokens';
 import { useAppTheme } from '../../theme/ThemeContext';
 import { AnimatedPressable } from '../AnimatedPressable';
-import { t } from '../../i18n';
+import { useAppTranslation } from '../../i18n/useAppTranslation';
 import { ListingModeSelector } from './ListingModeSelector';
 import type { ListingMode } from '../../constants/listingModes';
 import AuctionFieldsSection from './AuctionFieldsSection';
@@ -102,6 +102,11 @@ export function SellPricingSection({
 }: SellPricingSectionProps) {
   const { colors } = useAppTheme();
   const themed = useSellFormThemedStyles();
+  const { t } = useAppTranslation('listing');
+  // Sold-comparable captions are shared with the edit-listing and product
+  // detail surfaces, so they come from the `comps` namespace rather than a
+  // pricing-local copy.
+  const { t: tComps } = useAppTranslation('comps');
   // Currency truth for this block: the sell-now `price` persists verbatim
   // into `priceGbp`/`originalPriceGbp`, and sold comps + the proceeds
   // estimate are GBP-denominated — so the glyphs here name GBP, not the
@@ -111,7 +116,7 @@ export function SellPricingSection({
   const compsSymbol = CURRENCIES[soldComps.currency].symbol;
   return (
     <View style={styles.sectionGroup} onLayout={onSectionLayout}>
-      <Text style={[styles.sectionHeading, themed.sectionHeading]}>{t('listing.create.priceAndCondition')}</Text>
+      <Text style={[styles.sectionHeading, themed.sectionHeading]}>{t('create.priceAndCondition')}</Text>
 
       {/* Selling format — compact disclosure row opening the format picker.
           Grouped with the deal terms it switches (audit 04: progressive
@@ -120,9 +125,9 @@ export function SellPricingSection({
       <SellHairline />
 
       <SellPickerRow
-        label={t('listing.create.condition')}
+        label={t('create.condition')}
         value={condition}
-        placeholder={t('listing.create.selectCondition')}
+        placeholder={t('create.selectCondition')}
         status={condition ? 'filled' : 'required'}
         onPress={onOpenConditionPicker}
         accessibilityLabel="Select condition"
@@ -132,7 +137,7 @@ export function SellPricingSection({
 
       {listingMode === 'sell_now' ? (
         <View style={styles.fieldGroup}>
-          <Text style={[styles.fieldLabel, themed.fieldLabel]}>{t('listing.create.price')}</Text>
+          <Text style={[styles.fieldLabel, themed.fieldLabel]}>{t('create.price')}</Text>
           {/* Shared money entry (VNT-043/044): currency glyph inside the
               field, tabular figures, declared 44pt box. `currencyCode="GBP"`
               because the value persists verbatim as `priceGbp`. */}
@@ -143,7 +148,7 @@ export function SellPricingSection({
             onChangeText={onChangePrice}
             placeholder="0"
             maxLength={8}
-            accessibilityLabel={t('listing.create.price')}
+            accessibilityLabel={t('create.price')}
           />
           {errors.price ? <Text style={[styles.fieldError, themed.fieldError]}>{errors.price}</Text> : null}
 
@@ -151,11 +156,11 @@ export function SellPricingSection({
           {soldComps.hasComps && soldComps.minPrice != null && soldComps.maxPrice != null ? (
             <View style={styles.priceSuggestionBlock}>
               <View style={styles.soldCompsHint}>
-                <AppIcon name="bag-handle-outline" size={IconSize.micro} color="textMuted" opticalCenter accessible={false} />
+                <AppIcon concept="cart" size={IconSize.micro} color="textMuted" opticalCenter accessible={false} />
                 <Text style={[styles.soldCompsText, themed.soldCompsText]}>
                   {soldCompsWindow
-                    ? t('comps.soldRangeWindow', { min: `${compsSymbol}${groupedNumber(soldComps.minPrice, 0)}`, max: `${compsSymbol}${soldComps.maxPrice.toFixed(0)}`, count: soldComps.sampleSize, window: soldCompsWindow })
-                    : t('listing.create.soldCompsRange', { min: `${compsSymbol}${groupedNumber(soldComps.minPrice, 0)}`, max: `${compsSymbol}${soldComps.maxPrice.toFixed(0)}`, count: soldComps.sampleSize })}
+                    ? tComps('soldRangeWindow', { min: `${compsSymbol}${groupedNumber(soldComps.minPrice, 0)}`, max: `${compsSymbol}${soldComps.maxPrice.toFixed(0)}`, count: soldComps.sampleSize, window: soldCompsWindow })
+                    : t('create.soldCompsRange', { min: `${compsSymbol}${groupedNumber(soldComps.minPrice, 0)}`, max: `${compsSymbol}${soldComps.maxPrice.toFixed(0)}`, count: soldComps.sampleSize })}
                 </Text>
               </View>
               {soldComps.medianPrice != null ? (
@@ -173,10 +178,10 @@ export function SellPricingSection({
                 >
                   <AppIcon concept="sparkle" size={IconSize.micro} color="brand" opticalCenter accessible={false} />
                   <Text style={[styles.soldCompsText, themed.priceSuggestion]}>
-                    {t('listing.create.suggestedPrice', { amount: `${compsSymbol}${groupedNumber(soldComps.medianPrice, 0)}` })}
+                    {t('create.suggestedPrice', { amount: `${compsSymbol}${groupedNumber(soldComps.medianPrice, 0)}` })}
                   </Text>
                   {!price ? (
-                    <Text style={[styles.soldCompsAction, themed.soldCompsAction]}>{t('listing.create.tapToSet')}</Text>
+                    <Text style={[styles.soldCompsAction, themed.soldCompsAction]}>{t('create.tapToSet')}</Text>
                   ) : null}
                 </AnimatedPressable>
               ) : null}
@@ -184,7 +189,7 @@ export function SellPricingSection({
                 <View style={styles.soldCompsHint}>
                   <AppIcon name="trending-up-outline" size={IconSize.micro} color="warningText" opticalCenter accessible={false} />
                   <Text style={[styles.soldCompsText, themed.priceMarketHigh]}>
-                    {t('listing.create.pricedAboveRange')}
+                    {t('create.pricedAboveRange')}
                   </Text>
                 </View>
               ) : null}
@@ -192,7 +197,7 @@ export function SellPricingSection({
                 <View style={styles.soldCompsHint}>
                   <AppIcon name="trending-up-outline" size={IconSize.micro} color="textMuted" opticalCenter accessible={false} />
                   <Text style={[styles.soldCompsText, themed.priceMarketLow]}>
-                    {t('listing.create.pricedBelowRange')}
+                    {t('create.pricedBelowRange')}
                   </Text>
                 </View>
               ) : null}
@@ -200,16 +205,16 @@ export function SellPricingSection({
                 <View style={styles.soldCompsHint}>
                   <AppIcon name="checkmark-circle" size={IconSize.micro} color="successText" opticalCenter accessible={false} />
                   <Text style={[styles.soldCompsText, themed.priceMarketGood]}>
-                    {t('listing.create.pricedInRange')}
+                    {t('create.pricedInRange')}
                   </Text>
                 </View>
               ) : null}
             </View>
           ) : (
             <View style={styles.soldCompsHint}>
-              <AppIcon name="information-circle-outline" size={IconSize.micro} color="textMuted" opticalCenter accessible={false} />
+              <AppIcon concept="info" size={IconSize.micro} color="textMuted" opticalCenter accessible={false} />
               <Text style={[styles.soldCompsText, themed.priceNoCompsHint]}>
-                {t('listing.create.priceCompetitively')}
+                {t('create.priceCompetitively')}
               </Text>
             </View>
           )}
@@ -222,9 +227,9 @@ export function SellPricingSection({
           {hasValidPrice && numericPrice > 0 ? (
             <View style={styles.proceedsRow}>
               <View style={styles.proceedsLeft}>
-                <AppIcon name="card-outline" size={IconSize.sm} color="textSecondary" opticalCenter accessible={false} />
+                <AppIcon concept="card" size={IconSize.sm} color="textSecondary" opticalCenter accessible={false} />
                 <Text style={[styles.proceedsLabel, themed.fieldHelper]}>
-                  {t('listing.create.youReceive')}
+                  {t('create.youReceive')}
                 </Text>
               </View>
               <View style={styles.proceedsRight}>
@@ -232,7 +237,7 @@ export function SellPricingSection({
                   {gbpSymbol}{(numericPrice - calculatePlatformChargeGbp(numericPrice)).toFixed(2)}
                 </Text>
                 <Text style={[styles.proceedsFeeHint, themed.fieldHelper]}>
-                  {t('listing.create.afterFee', { amount: `${gbpSymbol}${calculatePlatformChargeGbp(numericPrice).toFixed(2)}` })}
+                  {t('create.afterFee', { amount: `${gbpSymbol}${calculatePlatformChargeGbp(numericPrice).toFixed(2)}` })}
                 </Text>
               </View>
             </View>

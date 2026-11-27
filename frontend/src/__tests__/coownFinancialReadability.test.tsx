@@ -303,17 +303,6 @@ function renderIdentity(overrides: Record<string, unknown> = {}) {
     dominantPriceTimestamp: null,
     movePct24h: null,
     isInitialOffering: false,
-    allocatedPct: 60,
-    availableUnits: 400,
-    reconciliationActive: false,
-    dataStale: false,
-    dataStaleAgeLabel: null,
-    lifecycleState: 'secondaryTrading',
-    bestBidGbp: null,
-    bestAskGbp: null,
-    issuerUsername: 'issuer-1',
-    issuerTrust: null,
-    onPressIssuer: noop,
     ...overrides,
   }));
 }
@@ -505,6 +494,74 @@ describe('CoOwnOrderBook — imbalance gauge', () => {
     expect(gauge).toBeDefined();
     expect(gauge.props.accessibilityLabel).toContain('71% bids');
     expect(gauge.props.accessibilityLabel).toContain('29% asks');
+  });
+});
+
+// ═══════════════════════════════════════════════════════════════════
+// B2. AssetMarketSection — the snapshot's own session state reaches the book
+// ═══════════════════════════════════════════════════════════════════
+describe('AssetMarketSection — a snapshot that reports its session closed', () => {
+  /* CoOwnMarketSnapshot.connectionStatus is served as 'live' | 'stale' | 'closed' |
+   * 'degraded'. Two of those four were read (the staleness derivation in
+   * AssetDetailScreen); 'closed' was read by nothing in the app. The order book
+   * had full halted/closed render branches that the live screen could never
+   * reach, because its mode came from the asset lifecycle instead of the market:
+   * a market the backend declared closed drew a live, tappable ladder. */
+  const closedSnapshot = {
+    version: 2,
+    asOf: new Date().toISOString(),
+    sourceAsOf: new Date().toISOString(),
+    connectionStatus: 'closed' as const,
+    lastExecutionPriceGbp: 10,
+    lastExecutionAt: null,
+    volume24hGbp: null,
+    marketMovePct24h: null,
+    bestBidGbp: 10,
+    bestAskGbp: 10.5,
+  };
+
+  function renderClosedMarket() {
+    return renderMarket({
+      // The asset record still says the venue is open. The snapshot outranks it.
+      asset: makeAsset({ isOpen: true, marketSnapshot: closedSnapshot }),
+      orderBook: {
+        bids: [{ side: 'buy', unitPriceGbp: 10, units: 150, orderCount: 1 }],
+        asks: [{ side: 'sell', unitPriceGbp: 10.5, units: 40, orderCount: 1 }],
+        snapshotSequence: 1,
+        eventSequence: 1,
+        serverTimestamp: null,
+        lastExecutionTimestamp: null,
+        stalenessThresholdSeconds: 15,
+        reconciliationState: 'reconciled',
+        source: 'live',
+      },
+      bestBid: { side: 'buy', unitPriceGbp: 10, units: 150, orderCount: 1 },
+      bestAsk: { side: 'sell', unitPriceGbp: 10.5, units: 40, orderCount: 1 },
+      spreadGbp: 0.5,
+    });
+  }
+
+  it('states the closed session and draws the book frozen instead of live', async () => {
+    const renderer = renderClosedMarket();
+    await act(async () => {});
+    expect(hasText(renderer, 'Market closed')).toBe(true);
+    expect(hasText(renderer, 'Order book frozen. No new orders are accepted.')).toBe(true);
+    // The depth is still worth reading when the venue is closed: the ladder is
+    // drawn at reduced opacity, not replaced by a notice.
+    expect(hasText(renderer, '10.00')).toBe(true);
+    expect(hasText(renderer, '10.50')).toBe(true);
+    // And it is not the "no bids or asks" branch — the book has depth.
+    expect(hasText(renderer, 'No bids or asks on the book')).toBe(false);
+  });
+
+  it('does not claim the venue is open when the book request failed', async () => {
+    const renderer = renderMarket({
+      asset: makeAsset({ isOpen: true, marketSnapshot: { ...closedSnapshot, connectionStatus: 'degraded' } }),
+      orderBookError: true,
+    });
+    await act(async () => {});
+    expect(hasText(renderer, 'Quote error')).toBe(true);
+    expect(hasText(renderer, 'Market open')).toBe(false);
   });
 });
 
@@ -820,10 +877,19 @@ describe('CoOwnOrderBook — the spread band states a gap in basis points', () =
     const renderer = renderWideBook();
     const band = renderer.root.findAll(
       (n) => typeof n.props.accessibilityLabel === 'string'
-        && n.props.accessibilityLabel.startsWith('Best bid'),
+        && n.props.accessibilityLabel.startsWith('Bid price'),
     )[0];
     expect(band).toBeDefined();
-    expect(band.props.accessibilityLabel).toContain('spread 2.40 GBP');
+    /* The sentence is no longer built in code from commas and conditionals. Each
+     * part is a catalogue fragment carrying its own slots (market.bidPriceA11y,
+     * market.askPriceA11y, market.spreadBpsA11y, market.lastTradeAgeA11y), so a
+     * reader in another language hears the band in their own grammar instead of
+     * an English sentence with numbers dropped into it. The unit test is
+     * unchanged: the spoken form names the unit as a word, at the precision the
+     * band drew. */
+    expect(band.props.accessibilityLabel).toContain('Bid price 10.00 GBP');
+    expect(band.props.accessibilityLabel).toContain('Ask price 12.40 GBP');
+    expect(band.props.accessibilityLabel).toContain('Spread 2.40 GBP');
     expect(band.props.accessibilityLabel).toContain('2,143 basis points');
     // An abbreviation is for the eye; a sentence says the unit.
     expect(band.props.accessibilityLabel).not.toContain('bps');

@@ -11,6 +11,13 @@ export const walletScreenStyles = StyleSheet.create({
   content: {
     paddingHorizontal: Space.md,
     paddingTop: Space.md },
+  activityHeaderButton: {
+    width: Control.hit,
+    height: Control.hit,
+    alignItems: 'center',
+    justifyContent: 'center' },
+  walletNavigationRow: {
+    paddingHorizontal: 0 },
 
   // ── Balance hero — flat, no card (spec 17 viewport 1) ──
   balanceHero: {
@@ -48,6 +55,29 @@ export const walletScreenStyles = StyleSheet.create({
     fontSize: TypographyV2.priceList.size,
     lineHeight: TypographyV2.priceList.lineHeight,
     fontFamily: Typography.family.semibold },
+  // Incoming positions sit directly under the spendable amount.
+  balanceDeltaGroup: {
+    marginTop: Space.sm },
+  balanceDeltaRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    borderTopWidth: StyleSheet.hairlineWidth,
+    paddingVertical: Space.sm,
+    gap: Space.sm },
+  balanceDeltaText: {
+    flex: 1,
+    fontSize: TypographyV2.meta.size,
+    lineHeight: TypographyV2.meta.lineHeight,
+    fontFamily: TypographyV2.meta.fontFamily,
+    letterSpacing: TypographyV2.meta.letterSpacing },
+  balanceDeltaValue: {
+    flexShrink: 1,
+    textAlign: 'right',
+    fontSize: TypographyV2.meta.size,
+    lineHeight: TypographyV2.meta.lineHeight,
+    fontFamily: Typography.family.semibold,
+    letterSpacing: TypographyV2.meta.letterSpacing,
+    fontVariant: ['tabular-nums'] },
   localFiatRow: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -77,20 +107,16 @@ export const walletScreenStyles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     gap: Space.xxsXs,
-    paddingVertical: Space.sm },
+    paddingVertical: Space.sm,
+    paddingHorizontal: Space.xxs },
   actionBtnPrimary: {
     borderWidth: 0 },
-  actionBtnSecondary: {
-    borderWidth: StyleSheet.hairlineWidth },
   actionBtnLabel: {
+    textAlign: 'center',
     fontSize: TypographyV2.meta.size,
     lineHeight: TypographyV2.meta.lineHeight,
     fontFamily: TypographyV2.meta.fontFamily,
     letterSpacing: TypographyV2.meta.letterSpacing },
-
-  // ── Pending attention row (now FlagshipNavigationRow) ──
-
-  // ── Seller earnings summary row (now FlagshipNavigationRow) ──
 
   // ── Sub-balance flat rows (restrained — muted, smaller) ──
   breakdownSection: {
@@ -104,20 +130,19 @@ export const walletScreenStyles = StyleSheet.create({
     paddingVertical: Space.smPlus,
     gap: Space.md },
   subBalanceLabel: {
+    flex: 1,
     fontSize: TypographyV2.body.size,
     lineHeight: TypographyV2.body.lineHeight,
     fontFamily: TypographyV2.body.fontFamily,
     letterSpacing: TypographyV2.body.letterSpacing },
   subBalanceValue: {
+    flexShrink: 1,
     fontSize: TypographyV2.body.size,
     lineHeight: TypographyV2.body.lineHeight,
     fontFamily: TypographyV2.body.fontFamily,
     fontVariant: ['tabular-nums'],
+    textAlign: 'right',
     letterSpacing: TypographyV2.body.letterSpacing },
-  subBalanceUnit: {
-    fontSize: TypographyV2.meta.size,
-    fontFamily: TypographyV2.meta.fontFamily },
-
   // ── Withdrawable (restrained — muted) ──
   withdrawableRow: {
     flexDirection: 'row',
@@ -130,19 +155,23 @@ export const walletScreenStyles = StyleSheet.create({
     gap: Space.md,
     marginTop: Space.lg },
   withdrawableLeft: {
+    flex: 1,
     flexDirection: 'row',
     alignItems: 'center',
     gap: Space.xs },
   withdrawableLabel: {
+    flex: 1,
     fontSize: TypographyV2.body.size,
     lineHeight: TypographyV2.body.lineHeight,
     fontFamily: TypographyV2.body.fontFamily,
     letterSpacing: TypographyV2.body.letterSpacing },
   withdrawableValue: {
+    flexShrink: 1,
     fontSize: TypographyV2.body.size,
     lineHeight: TypographyV2.body.lineHeight,
     fontFamily: TypographyV2.body.fontFamily,
     fontVariant: ['tabular-nums'],
+    textAlign: 'right',
     letterSpacing: TypographyV2.body.letterSpacing },
 
   // ── Transaction history ──

@@ -47,7 +47,7 @@ const listing = { id: 'listing-1', price: 45 } as Listing;
 
 function quote(overrides: Partial<ShippingQuoteItem> = {}): ShippingQuoteItem {
   return {
-    quoteId: 'quote-1', quoteHash: 'hash-1', expiresAt: '2026-10-20T12:00:00.000Z',
+    quoteId: 'quote-1', quoteHash: 'hash-1', expiresAt: new Date(Date.now() + 60_000).toISOString(),
     carrierId: 'carrier-a', label: 'Carrier A tracked', priceFromGbp: 4.5, buyerPostageGbp: 4.5,
     shippingPayer: 'buyer', etaMinDays: 2, etaMaxDays: 4, tracking: true, live: true,
     source: 'live', metadata: {}, ...overrides,
@@ -68,7 +68,7 @@ function deferred<T>() {
   return { promise, resolve, reject };
 }
 
-function renderHydration() {
+function renderHydration(savedAddressId: number | undefined = address.id) {
   const result = { current: undefined as unknown as ReturnType<typeof useCheckoutHydration> };
   const saveAddress = vi.fn();
   const clearSavedAddress = vi.fn();
@@ -76,7 +76,7 @@ function renderHydration() {
   const clearSavedPaymentMethod = vi.fn();
   function TestComponent() {
     result.current = useCheckoutHydration({
-      itemId: listing.id, item: listing, userId: 'buyer-1', savedAddressId: address.id,
+      itemId: listing.id, item: listing, userId: 'buyer-1', savedAddressId,
       savedAddressPostcode: address.postalCode, savedPaymentMethodId: paymentMethod.id,
       saveAddress, clearSavedAddress, savePaymentMethod, clearSavedPaymentMethod,
     });
@@ -84,7 +84,7 @@ function renderHydration() {
   }
   let renderer!: TestRenderer.ReactTestRenderer;
   act(() => { renderer = TestRenderer.create(<TestComponent />); });
-  return { result, unmount: () => act(() => renderer.unmount()) };
+  return { result, saveAddress, unmount: () => act(() => renderer.unmount()) };
 }
 
 async function flushMicrotasks() {
@@ -108,6 +108,17 @@ beforeEach(() => {
 });
 
 describe('useCheckoutHydration shipping quote refresh', () => {
+  it('requests a quote for the fallback address checkout actually selected', async () => {
+    services.getShippingQuote.mockResolvedValueOnce(response([quote()]));
+    const { result, saveAddress, unmount } = renderHydration(999);
+
+    await act(async () => { await result.current.handleRefreshCheckout(); });
+    expect(saveAddress).toHaveBeenCalledWith(expect.objectContaining({ id: address.id, postalCode: address.postalCode }));
+    expect(services.getShippingQuote).toHaveBeenCalledWith(expect.objectContaining({
+      addressId: address.id, destinationPostcode: address.postalCode,
+    }));
+    unmount();
+  });
   it('lets the newer overlapping refresh win and keeps its loading state authoritative', async () => {
     const olderQuote = deferred<ShippingQuoteResponse>();
     const newerQuote = deferred<ShippingQuoteResponse>();

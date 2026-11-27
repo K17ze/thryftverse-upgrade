@@ -74,6 +74,22 @@ describe('discovery to detail photo continuity', () => {
     await hook.close();
   });
 
+  it('follows the canonical media id after a URL rotates and preserves the nearest page if it is withdrawn', async () => {
+    const hook = await mount({ listing: item, listingId: 'jacket' });
+    await act(async () => hook.current.openViewer(1));
+    const cover = record('cover.jpg', 0);
+    const detail = record('detail.jpg', 1);
+    const rotated = record('new-label-url.jpg', 2, { id: 'label.jpg' });
+    await hook.update({ listing: { ...item, media: [cover, detail, rotated] }, listingId: 'jacket' });
+    expect(hook.current.activeIndex).toBe(2);
+    expect(hook.current.isViewerVisible).toBe(true);
+    await hook.update({ listing: { ...item, media: [cover, detail] }, listingId: 'jacket' });
+    expect(hook.current.activeIndex).toBe(1);
+    await hook.update({ listing: { ...item, media: [record('new-label-url.jpg', 0, { id: 'label.jpg' }), cover, record('detail.jpg', 2)] }, listingId: 'jacket' });
+    expect(hook.current.activeIndex).toBe(2);
+    await hook.close();
+  });
+
   it('closes the viewer on route changes and prevents stale listing data or empty galleries from opening it', async () => {
     const hook = await mount({ listing: item, listingId: 'jacket' });
     await act(async () => hook.current.openViewer(999));

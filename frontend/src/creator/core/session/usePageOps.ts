@@ -9,6 +9,7 @@ import { makeStableId } from '../../../utils/createStableId';
 import { duplicatePageGraph } from '../projectStore/composition/duplicatePage';
 import { MAX_PAGES } from './constants';
 import { layerEditHistoryKey, type HistoryCoalescing } from '../projectStore/history';
+import { namespaceT } from '../../../i18n/i18n';
 
 export interface UsePageOpsOptions {
   document: CreatorDocument;
@@ -53,7 +54,7 @@ export function usePageOps({
         pages: [...prev.pages, { id: makeStableId('page'), layers: [] }],
         updatedAt: new Date().toISOString(),
       };
-      pushHistory(doc, 'Add page', false);
+      pushHistory(doc, namespaceT('creator')('composer.history.addPage'), false);
       setIsDirty(true);
       return doc;
     });
@@ -92,7 +93,7 @@ export function usePageOps({
         ...reflowOverlayTimeRanges(prev, { ...prev, pages: newPages }),
         updatedAt: new Date().toISOString(),
       };
-      pushHistory(doc, 'Duplicate page', false);
+      pushHistory(doc, namespaceT('creator')('composer.history.duplicatePage'), false);
       setIsDirty(true);
       return doc;
     });
@@ -112,7 +113,7 @@ export function usePageOps({
         ...reflowOverlayTimeRanges(prev, { ...prev, pages: newPages }),
         updatedAt: new Date().toISOString(),
       };
-      pushHistory(doc, 'Reorder pages', false);
+      pushHistory(doc, namespaceT('creator')('composer.history.reorderPages'), false);
       setIsDirty(true);
       return doc;
     });
@@ -126,7 +127,7 @@ export function usePageOps({
       if (!newPages[index]) return prev;
       newPages[index] = { ...newPages[index], durationMs };
       const doc = { ...prev, pages: newPages, updatedAt: new Date().toISOString() };
-      pushHistory(doc, 'Update duration', JSON.stringify(['duration', prev.pages[index]?.id]));
+      pushHistory(doc, namespaceT('creator')('composer.history.updateDuration'), JSON.stringify(['duration', prev.pages[index]?.id]));
       setIsDirty(true);
       return doc;
     });
@@ -142,7 +143,7 @@ export function usePageOps({
       const newPages = [...prev.pages];
       newPages.splice(clampedIndex, 0, page);
       const doc = { ...prev, pages: newPages, updatedAt: new Date().toISOString() };
-      pushHistory(doc, 'Insert page', false);
+      pushHistory(doc, namespaceT('creator')('composer.history.insertPage'), false);
       setIsDirty(true);
       return doc;
     });
@@ -161,7 +162,7 @@ export function usePageOps({
       const page = prev.pages[pageIndex];
       if (!page?.layers.some((layer) => layer.id === layerId)) return prev;
       const doc = updateLayerInPage(prev, pageIndex, layerId, updates);
-      pushHistory(doc, label ?? 'Update layer on page', layerEditHistoryKey(page.id, layerId, updates));
+      pushHistory(doc, label ?? namespaceT('creator')('composer.history.updateLayerOnPage'), layerEditHistoryKey(page.id, layerId, updates));
       setIsDirty(true);
       return doc;
     });
@@ -175,7 +176,7 @@ export function usePageOps({
         pages: prev.pages.filter((_, i) => i !== index),
         updatedAt: new Date().toISOString(),
       };
-      pushHistory(doc, 'Remove page', false);
+      pushHistory(doc, namespaceT('creator')('composer.history.removePage'), false);
       setIsDirty(true);
       return doc;
     });

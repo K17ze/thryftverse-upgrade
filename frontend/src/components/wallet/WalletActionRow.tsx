@@ -4,6 +4,7 @@ import { useAppTheme } from '../../theme/ThemeContext';
 import { AnimatedPressable } from '../AnimatedPressable';
 import { AppIcon } from '../common/AppIcon';
 import { useAppTranslation } from '../../i18n/useAppTranslation';
+import { MAX_FONT_SCALE } from '../../theme/typography.v2';
 import { walletScreenStyles as styles } from './walletScreenStyles';
 
 export interface WalletActionRowProps {
@@ -20,8 +21,8 @@ export interface WalletActionRowProps {
 /**
  * WalletActionRow — 3 equal-width buttons in a row (spec 17 viewport 1):
  * Add money (primary), Withdraw (secondary), Convert (secondary, needs a
- * positive spendable balance). Markup, disabled logic and a11y strings are
- * lifted verbatim from WalletScreen.
+ * positive spendable balance). Secondary controls share the same geometry
+ * and keep the canvas visible.
  */
 export function WalletActionRow({
   isWalletOperational,
@@ -48,13 +49,13 @@ export function WalletActionRow({
         accessibilityHint={t('commerce:wallet.a11y.opensAddMoneyFlow')}
       >
         <AppIcon name="deposit" size="standard" color="background" decorative />
-        <Text style={[styles.actionBtnLabel, { color: colors.background }]}>{t('commerce:wallet.addMoney')}</Text>
+        <Text style={[styles.actionBtnLabel, { color: colors.background }]} maxFontSizeMultiplier={MAX_FONT_SCALE.content}>
+          {t('commerce:wallet.addMoney')}
+        </Text>
       </AnimatedPressable>
       <AnimatedPressable
         style={[
           styles.actionBtn,
-          styles.actionBtnSecondary,
-          { borderColor: colors.border },
           !isWalletOperational && { opacity: 0.5 },
         ]}
         onPress={onWithdraw}
@@ -64,13 +65,13 @@ export function WalletActionRow({
         accessibilityHint={t('commerce:wallet.a11y.opensWithdrawFlow')}
       >
         <AppIcon name="withdraw" size="standard" color="textPrimary" decorative />
-        <Text style={[styles.actionBtnLabel, { color: colors.textPrimary }]}>{t('commerce:wallet.withdraw')}</Text>
+        <Text style={[styles.actionBtnLabel, { color: colors.textPrimary }]} maxFontSizeMultiplier={MAX_FONT_SCALE.content}>
+          {t('commerce:wallet.withdraw')}
+        </Text>
       </AnimatedPressable>
       <AnimatedPressable
         style={[
           styles.actionBtn,
-          styles.actionBtnSecondary,
-          { borderColor: colors.border },
           (available <= 0 || !isWalletOperational) && { opacity: 0.5 },
         ]}
         onPress={onConvert}
@@ -80,7 +81,9 @@ export function WalletActionRow({
         accessibilityHint={t('commerce:wallet.a11y.opensConvertScreen')}
       >
         <AppIcon name="trade" size="standard" color="textPrimary" decorative />
-        <Text style={[styles.actionBtnLabel, { color: colors.textPrimary }]}>{t('commerce:wallet.convert')}</Text>
+        <Text style={[styles.actionBtnLabel, { color: colors.textPrimary }]} maxFontSizeMultiplier={MAX_FONT_SCALE.content}>
+          {t('commerce:wallet.convert')}
+        </Text>
       </AnimatedPressable>
     </View>
   );

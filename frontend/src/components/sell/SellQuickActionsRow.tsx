@@ -4,7 +4,6 @@ import { AppIcon } from '../common/AppIcon';
 import { IconSize } from '../../theme/iconTokens';
 import { useAppTheme } from '../../theme/ThemeContext';
 import { AnimatedPressable } from '../AnimatedPressable';
-import { t } from '../../i18n';
 import { useAppTranslation } from '../../i18n/useAppTranslation';
 import { sellFormStyles as styles } from './sellFormStyles';
 
@@ -26,11 +25,12 @@ export function SellQuickActionsRow({
 }: SellQuickActionsRowProps) {
   const { colors } = useAppTheme();
   const { t: tSell } = useAppTranslation('sell');
+  const { t } = useAppTranslation('listing');
   const actions = [
     {
       key: 'bulk',
       icon: 'copy',
-      label: t('listing.create.bulkList'),
+      label: t('create.bulkList'),
       onPress: onBulkListing,
       a11yLabel: tSell('quickActions.bulkA11y'),
       a11yHint: tSell('quickActions.bulkHint'),
@@ -38,7 +38,7 @@ export function SellQuickActionsRow({
     {
       key: 'inventory',
       icon: 'grid',
-      label: t('listing.create.inventory'),
+      label: t('create.inventory'),
       onPress: onInventory,
       a11yLabel: tSell('quickActions.inventoryA11y'),
       a11yHint: tSell('quickActions.inventoryHint'),
@@ -46,7 +46,7 @@ export function SellQuickActionsRow({
     {
       key: 'hub',
       icon: 'storefront',
-      label: t('listing.create.hub'),
+      label: t('create.hub'),
       onPress: onSellerHub,
       a11yLabel: tSell('quickActions.hubA11y'),
       a11yHint: tSell('quickActions.hubHint'),

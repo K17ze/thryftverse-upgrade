@@ -65,7 +65,8 @@ export interface CreatorIconButtonProps {
   size?: number;
   /**
    * Stroke weight for the custom CreatorGlyph path (24-grid units). Defaults to
-   * `IONICONS_MATCH_STROKE` (1.5), not the house weight (1.9): this button offers a
+   * `IONICONS_MATCH_STROKE` (1.5), not the house weight (`STROKE_WIDTH` = 2.0 at
+   * glyphs/glyphShared.ts:16): this button offers a
    * `glyph` channel and an `icon` channel, and a control group that can hold both
    * carries one optical weight — see creator/controls/glyphs/glyphShared.ts:36 and
    * AGENTS.md §4 (stroke grammar) with §29 (glyph optical compensation across families).

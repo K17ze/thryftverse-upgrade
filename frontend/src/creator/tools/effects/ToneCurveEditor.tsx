@@ -1,364 +1,329 @@
-/**
- * ToneCurveEditor — point-drag tone curve editor (G8).
- *
- * Edits the four channels of a persisted `curves` recipe node
- * (master/r/g/b, [input,output] pairs in 0..1) carried by the dedicated
- * `CURVES_EFFECT_ID` filter node — see colorRecipeNodes.ts for the
- * contract. The curve path is sampled through `evalCurve`, the same
- * Fritsch–Carlson evaluator every renderer uses, so what the editor
- * draws is what preview/export/bknd produce.
- *
- * Interaction grammar (mirrors SpeedCurveEditor semantics, simplified):
- *   tap empty canvas  → add a point at that position
- *   drag a point      → move it (live preview per frame)
- *   tap a point       → select it
- *   "Remove point"    → delete the selection (channels may empty to
- *                       identity — evalCurve returns x for empty)
- *
- * Commit granularity: discrete ops (add/delete/channel init) commit
- * immediately; a drag streams `onPreview` per move and commits once on
- * release — one history entry per gesture, matching the adjust-slider
- * live/commit split.
- */
-import React, { useCallback, useMemo, useRef, useState } from 'react';
-import { View, Text, StyleSheet, PanResponder, LayoutChangeEvent } from 'react-native';
-import {
-  Canvas,
-  Path as SkiaPath,
-  Skia,
-  Circle as SkiaCircle,
-  Group,
-} from '@shopify/react-native-skia';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
+import { View, Text, StyleSheet, type AccessibilityActionEvent } from 'react-native';
+import { Gesture, GestureDetector } from 'react-native-gesture-handler';
+import { Canvas, Circle, Path, Skia } from '@shopify/react-native-skia';
 import { evalCurve } from '../../../../modules/thryft-media-export/src/colorPipeline';
-import { Space, FontFamily, Radius } from '../../../theme/designTokens';
+import { Control, HitSlop, Radius, Space } from '../../../theme/designTokens';
 import { TypographyV2 } from '../../../theme/typography.v2';
 import { useAppTheme } from '../../../theme/ThemeContext';
 import { useHaptic } from '../../../hooks/useHaptic';
 import { AnimatedPressable } from '../../../components/AnimatedPressable';
 import { useAppTranslation } from '../../../i18n/useAppTranslation';
 import type { ToneChannels, ToneCurvePoints } from './colorRecipeNodes';
+import { IDENTITY_TONE_POINTS, addTonePoint, closestTonePoint, moveTonePoint, tonePointAt } from './toneCurveGeometry';
 
-const CURVE_HEIGHT = 180;
-const POINT_HIT_RADIUS = 22;
+const PLOT_HEIGHT = 164;
+const INSET = 12;
+const POINT_RADIUS = Control.hit / 2;
 const SAMPLE_COUNT = 64;
-const MIN_POINT_GAP = 0.015;
-
-type ChannelId = 'master' | 'r' | 'g' | 'b';
-const CHANNELS: readonly ChannelId[] = ['master', 'r', 'g', 'b'];
+const ACCESSIBLE_STEP = 0.05;
+const CHANNELS = [
+  ['master', 'effects.curves.master'],
+  ['r', 'effects.curves.red'],
+  ['g', 'effects.curves.green'],
+  ['b', 'effects.curves.blue'],
+] as const;
+type Channel = typeof CHANNELS[number][0];
 
 export interface ToneCurveEditorProps {
-  /** Current persisted channels (null = identity). */
   channels: ToneChannels | null;
-  /** Live (no-history) preview during drags. */
-  onPreview?: (channels: ToneChannels) => void;
-  /** History commit — discrete ops and drag release. Null clears curves. */
+  onPreview: (channels: ToneChannels | null) => void;
+  onClearPreview: () => void;
   onCommit: (channels: ToneChannels | null) => void;
 }
 
-interface DraftState {
-  master: ToneCurvePoints;
-  r: ToneCurvePoints;
-  g: ToneCurvePoints;
-  b: ToneCurvePoints;
+interface Drag {
+  index: number;
+  base: ToneChannels | null;
+  channel: Channel;
+  initial: ToneCurvePoints;
+  points: ToneCurvePoints;
+  offsetX: number;
+  offsetY: number;
 }
 
-function toDraft(channels: ToneChannels | null): DraftState {
-  return {
-    master: channels?.master ? [...channels.master] : [],
-    r: channels?.r ? [...channels.r] : [],
-    g: channels?.g ? [...channels.g] : [],
-    b: channels?.b ? [...channels.b] : [],
-  };
+function withChannel(channels: ToneChannels | null, channel: Channel, points: ToneCurvePoints): ToneChannels | null {
+  const next = { ...channels, [channel]: points };
+  const neutralAnchors = points.length === 2 && points.every(([input, output], index) => input === index && output === index);
+  if (!points.length || neutralAnchors) delete next[channel];
+  return Object.keys(next).length > 0 ? next : null;
 }
 
-function draftToChannels(draft: DraftState): ToneChannels | null {
-  const out: ToneChannels = {};
-  if (draft.master.length) out.master = draft.master;
-  if (draft.r.length) out.r = draft.r;
-  if (draft.g.length) out.g = draft.g;
-  if (draft.b.length) out.b = draft.b;
-  return out.master || out.r || out.g || out.b ? out : null;
-}
-
-export function ToneCurveEditor({ channels, onPreview, onCommit }: ToneCurveEditorProps) {
-  const { colors } = useAppTheme();
+/** Shared by Look and Poster. The persisted recipe evaluator also draws the plot. */
+export function ToneCurveEditor({ channels, onPreview, onClearPreview, onCommit }: ToneCurveEditorProps) {
+  const { colors, isDark } = useAppTheme();
   const { t } = useAppTranslation('creator');
   const haptic = useHaptic();
-  const [draft, setDraft] = useState<DraftState>(() => toDraft(channels));
-  const [active, setActive] = useState<ChannelId>('master');
+  const [active, setActive] = useState<Channel>('master');
   const [selected, setSelected] = useState<number | null>(null);
   const [width, setWidth] = useState(0);
-  const dragRef = useRef<{ index: number } | null>(null);
+  const [draft, setDraft] = useState<Drag | null>(null);
+  const [comparedChannels, setComparedChannels] = useState<ToneChannels | null>(null);
+  const drag = useRef<Drag | null>(null);
+  const isMounted = useRef(false);
+  const plotWidth = width - 2 * INSET;
+  const channelColors = {
+    master: colors.textPrimary,
+    r: colors.dangerText,
+    g: colors.successText,
+    b: isDark ? '#8FBEFF' : '#215C9E',
+  };
+  const channelColor = channelColors[active];
+  const storedPoints = channels?.[active];
+  const initial = storedPoints?.length ? storedPoints : IDENTITY_TONE_POINTS;
+  const points = draft?.base === channels && draft.channel === active ? draft.points : initial;
+  const selectedPoint = selected == null ? undefined : points[selected];
+  const isComparing = comparedChannels != null && comparedChannels === channels;
+  const canRemove = selectedPoint != null && selectedPoint[0] > 0 && selectedPoint[0] < 1;
 
-  const points = draft[active];
-  const channelColor =
-    active === 'master' ? colors.textPrimary
-    : active === 'r' ? '#FF5A5A'
-    : active === 'g' ? '#5AFF8A'
-    : '#5AB8FF';
+  useEffect(() => {
+    isMounted.current = true;
+    setDraft(null);
+    setComparedChannels(null);
+    return () => {
+      isMounted.current = false;
+      drag.current = null;
+      onClearPreview();
+    };
+  }, [onClearPreview]);
 
-  const commit = useCallback(
-    (next: DraftState) => {
-      onCommit(draftToChannels(next));
-    },
-    [onCommit],
-  );
+  const stopCompare = () => {
+    if (!isComparing) return;
+    setComparedChannels(null);
+    onClearPreview();
+  };
+  const cancelDrag = () => {
+    if (!drag.current) return;
+    drag.current = null;
+    setDraft(null);
+    onClearPreview();
+  };
+  const startPoint = (x: number, y: number): Drag | null => {
+    if (!isMounted.current || plotWidth <= 0) return null;
+    stopCompare();
+    const hit = closestTonePoint(initial, x, y, plotWidth, PLOT_HEIGHT, INSET, POINT_RADIUS);
+    const point = tonePointAt(x, y, plotWidth, PLOT_HEIGHT, INSET);
+    const added = hit == null ? addTonePoint(initial, point) : null;
+    const index = hit ?? added?.index;
+    if (index == null) return null;
+    setSelected(index);
+    haptic.selection();
+    const anchored = hit == null ? null : initial[hit];
+    return {
+      index, base: channels, channel: active, initial, points: added?.points ?? initial,
+      offsetX: anchored ? x - (INSET + anchored[0] * plotWidth) : 0,
+      offsetY: anchored ? y - (INSET + (1 - anchored[1]) * PLOT_HEIGHT) : 0,
+    };
+  };
+  const showDrag = (next: Drag) => {
+    drag.current = next;
+    setDraft(next);
+    onPreview(withChannel(next.base, next.channel, next.points));
+  };
+  const move = (x: number, y: number) => {
+    const current = drag.current;
+    if (!current || current.base !== channels || current.channel !== active || plotWidth <= 0) return;
+    const next = moveTonePoint(current.points, current.index,
+      tonePointAt(x - current.offsetX, y - current.offsetY, plotWidth, PLOT_HEIGHT, INSET));
+    if (next !== current.points) showDrag({ ...current, points: next });
+  };
+  const finish = (x: number, y: number, success: boolean) => {
+    if (!success) {
+      cancelDrag();
+      return;
+    }
+    move(x, y);
+    const current = drag.current;
+    cancelDrag();
+    if (current && current.base === channels && current.channel === active && current.points !== current.initial) {
+      const changed = current.points.length !== current.initial.length ||
+        current.points.some(([input, output], index) => {
+          const original = current.initial[index];
+          return !original || original[0] !== input || original[1] !== output;
+        });
+      if (changed) onCommit(withChannel(current.base, current.channel, current.points));
+    }
+  };
 
-  const preview = useCallback(
-    (next: DraftState) => {
-      const c = draftToChannels(next);
-      if (c) onPreview?.(c);
-    },
-    [onPreview],
-  );
+  const handlers = useRef({ startPoint, showDrag, move, finish, cancelDrag, onCommit });
+  handlers.current = { startPoint, showDrag, move, finish, cancelDrag, onCommit };
+  const graphGesture = useMemo(() => Gesture.Race(
+    Gesture.Pan().minDistance(3).maxPointers(1).runOnJS(true)
+      .onStart(({ x, y, translationX, translationY }) => {
+        const started = handlers.current.startPoint(x - translationX, y - translationY);
+        if (started) {
+          drag.current = started;
+          if (started.initial !== started.points) handlers.current.showDrag(started);
+        }
+      })
+      .onUpdate(({ x, y }) => handlers.current.move(x, y))
+      .onEnd(({ x, y }, success) => handlers.current.finish(x, y, success))
+      .onFinalize((_event, success) => { if (!success) handlers.current.cancelDrag(); }),
+    Gesture.Tap().runOnJS(true).onEnd(({ x, y }, success) => {
+      if (!success) return;
+      const started = handlers.current.startPoint(x, y);
+      if (started && started.initial !== started.points) {
+        handlers.current.onCommit(withChannel(started.base, started.channel, started.points));
+      }
+    }),
+  ), []);
 
-  const sortedPoints = useMemo(
-    () => [...points].map((p, i) => ({ p, i })).sort((a, b) => a.p[0] - b.p[0]),
-    [points],
-  );
-
-  // Curve path through evalCurve — the renderer's own evaluator.
-  const curvePath = useMemo(() => {
-    if (width <= 0) return null;
+  const gridPath = useMemo(() => {
     const path = Skia.Path.Make();
-    const sorted = [...points].sort((a, b) => a[0] - b[0]);
-    for (let i = 0; i <= SAMPLE_COUNT; i++) {
-      const x = i / SAMPLE_COUNT;
-      const y = evalCurve(sorted, x);
-      const px = x * width;
-      const py = (1 - y) * CURVE_HEIGHT;
-      if (i === 0) path.moveTo(px, py);
-      else path.lineTo(px, py);
+    if (plotWidth <= 0) return path;
+    path.moveTo(INSET, INSET + PLOT_HEIGHT).lineTo(INSET + plotWidth, INSET);
+    for (const fraction of [0, 0.25, 0.5, 0.75, 1]) {
+      const x = INSET + fraction * plotWidth;
+      const y = INSET + fraction * PLOT_HEIGHT;
+      path.moveTo(x, INSET).lineTo(x, INSET + PLOT_HEIGHT);
+      path.moveTo(INSET, y).lineTo(INSET + plotWidth, y);
     }
     return path;
-  }, [points, width]);
+  }, [plotWidth]);
+  const curvePath = useMemo(() => {
+    const path = Skia.Path.Make();
+    if (plotWidth <= 0) return path;
+    for (let step = 0; step <= SAMPLE_COUNT; step++) {
+      const input = step / SAMPLE_COUNT;
+      const x = INSET + input * plotWidth;
+      const y = INSET + (1 - evalCurve(points, input)) * PLOT_HEIGHT;
+      if (step === 0) path.moveTo(x, y);
+      else path.lineTo(x, y);
+    }
+    return path;
+  }, [points, plotWidth]);
 
-  const handleLayout = useCallback((e: LayoutChangeEvent) => {
-    setWidth(e.nativeEvent.layout.width);
-  }, []);
-
-  const hitTest = useCallback(
-    (x: number, y: number): number | null => {
-      // Points are stored unsorted; hit-test in stored order so `selected`
-      // stays an index into `points`, not the sorted view.
-      for (let i = 0; i < points.length; i++) {
-        const p = points[i]!;
-        const px = p[0] * width;
-        const py = (1 - p[1]) * CURVE_HEIGHT;
-        if (Math.hypot(px - x, py - y) <= POINT_HIT_RADIUS) return i;
+  const handleAccessibleAction = (event: AccessibilityActionEvent) => {
+    const action = event.nativeEvent.actionName;
+    const ordered = points.map(([input], index) => ({ input, index })).sort((a, b) => a.input - b.input);
+    const position = ordered.findIndex(({ index }) => index === selected);
+    if (action === 'nextPoint' || action === 'previousPoint') {
+      const next = action === 'nextPoint' ? position + 1 : position < 0 ? ordered.length - 1 : position - 1;
+      if (ordered[next]) setSelected(ordered[next].index);
+      return;
+    }
+    stopCompare();
+    if (action === 'addPoint') {
+      const inputs = [0, ...ordered.map(({ input }) => input), 1];
+      let gap = 0;
+      let input = 0;
+      for (let index = 1; index < inputs.length; index++) {
+        const length = inputs[index] - inputs[index - 1];
+        if (length > gap) {
+          gap = length;
+          input = inputs[index - 1] + length / 2;
+        }
       }
-      return null;
-    },
-    [points, width],
-  );
-
-  const panResponder = useMemo(
-    () =>
-      PanResponder.create({
-        onStartShouldSetPanResponder: () => true,
-        onMoveShouldSetPanResponder: () => true,
-        onPanResponderGrant: (e) => {
-          const { locationX, locationY } = e.nativeEvent;
-          const hit = hitTest(locationX, locationY);
-          if (hit != null) {
-            dragRef.current = { index: hit };
-            setSelected(hit);
-            haptic.selection();
-          } else if (width > 0) {
-            // Tap empty canvas → add a point (clamped inside neighbours).
-            const x = Math.min(1, Math.max(0, locationX / width));
-            const y = Math.min(1, Math.max(0, 1 - locationY / CURVE_HEIGHT));
-            const tooClose = points.some(
-              (p) => Math.abs(p[0] - x) < MIN_POINT_GAP,
-            );
-            if (tooClose) return;
-            const nextPoints = [...points, [x, y] as [number, number]];
-            const next: DraftState = { ...draft, [active]: nextPoints };
-            setDraft(next);
-            setSelected(points.length);
-            haptic.selection();
-            preview(next);
-          }
-        },
-        onPanResponderMove: (e) => {
-          const drag = dragRef.current;
-          if (!drag || width <= 0) return;
-          const x = Math.min(1, Math.max(0, e.nativeEvent.locationX / width));
-          const y = Math.min(1, Math.max(0, 1 - e.nativeEvent.locationY / CURVE_HEIGHT));
-          // Keep x-order: clamp between neighbours in sorted space.
-          const sortedIdx = sortedPoints.findIndex((s) => s.i === drag.index);
-          let clampedX = x;
-          const prev = sortedIdx > 0 ? sortedPoints[sortedIdx - 1]!.p[0] : -1;
-          const nextX = sortedIdx < sortedPoints.length - 1 ? sortedPoints[sortedIdx + 1]!.p[0] : 2;
-          if (clampedX < prev + MIN_POINT_GAP) clampedX = prev + MIN_POINT_GAP;
-          if (clampedX > nextX - MIN_POINT_GAP) clampedX = nextX - MIN_POINT_GAP;
-          const nextPoints = points.map((p, i) =>
-            i === drag.index ? [clampedX, y] as [number, number] : p,
-          );
-          const next: DraftState = { ...draft, [active]: nextPoints };
-          setDraft(next);
-          preview(next);
-        },
-        onPanResponderRelease: () => {
-          if (dragRef.current) {
-            dragRef.current = null;
-            haptic.light();
-            commit(draft);
-          }
-        },
-        onPanResponderTerminate: () => {
-          dragRef.current = null;
-        },
-      }),
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-    [points, sortedPoints, draft, active, width, hitTest, haptic, preview, commit],
-  );
-
-  const handleChannelSelect = useCallback(
-    (channel: ChannelId) => {
-      if (channel === active) return;
-      // Leaving a channel mid-drag is impossible (pan owns the touch), so
-      // any pending drag already committed on release.
-      setActive(channel);
-      setSelected(null);
-      haptic.selection();
-    },
-    [active, haptic],
-  );
-
-  const handleRemovePoint = useCallback(() => {
-    if (selected == null) return;
-    const nextPoints = points.filter((_, i) => i !== selected);
-    const next: DraftState = { ...draft, [active]: nextPoints };
-    setDraft(next);
-    setSelected(null);
-    haptic.medium();
-    commit(next);
-  }, [selected, points, draft, active, haptic, commit]);
-
-  const handleReset = useCallback(() => {
-    const next: DraftState = { master: [], r: [], g: [], b: [] };
-    setDraft(next);
-    setSelected(null);
-    haptic.medium();
-    commit(next);
-  }, [haptic, commit]);
-
-  const channelLabel = (c: ChannelId) =>
-    c === 'master' ? t('effects.curves.master')
-    : c === 'r' ? t('effects.curves.red')
-    : c === 'g' ? t('effects.curves.green')
-    : t('effects.curves.blue');
+      const added = addTonePoint(initial, [input, evalCurve(initial, input)]);
+      if (added) {
+        setSelected(added.index);
+        onCommit(withChannel(channels, active, added.points));
+      }
+    } else if (selected != null && selectedPoint) {
+      const [input, output] = selectedPoint;
+      const shiftX = action === 'moveLeft' ? -ACCESSIBLE_STEP : action === 'moveRight' ? ACCESSIBLE_STEP : 0;
+      const shiftY = action === 'increment' ? ACCESSIBLE_STEP : action === 'decrement' ? -ACCESSIBLE_STEP : 0;
+      const next = moveTonePoint(initial, selected, [input + shiftX, output + shiftY]);
+      if (next !== initial) onCommit(withChannel(channels, active, next));
+    }
+  };
+  const activeLabel = t(CHANNELS.find(([key]) => key === active)![1]);
+  const pointLabel = selectedPoint
+    ? t('effects.curves.pointValue', { input: Math.round(selectedPoint[0] * 100), output: Math.round(selectedPoint[1] * 100) })
+    : activeLabel;
 
   return (
     <View>
-      {/* Channel tabs */}
-      <View style={styles.channelRow}>
-        {CHANNELS.map((c) => (
-          <AnimatedPressable
-            key={c}
-            onPress={() => handleChannelSelect(c)}
-            style={[
-              styles.channelBtn,
-              { borderColor: c === active ? channelColor : colors.border },
-            ]}
-            accessibilityRole="button"
-            accessibilityLabel={channelLabel(c)}
-            accessibilityState={{ selected: c === active }}
-            hitSlop={8}
-          >
-            <Text
-              style={[
-                styles.channelText,
-                { color: c === active ? channelColor : colors.textSecondary },
-              ]}
-            >
-              {channelLabel(c)}
-            </Text>
+      <View style={[styles.channels, { borderBottomColor: colors.border }]}>
+        {CHANNELS.map(([channel, label]) => (
+          <AnimatedPressable key={channel} style={[styles.channelBtn, { borderBottomColor: active === channel ? channelColors[channel] : 'transparent' }]}
+            hitSlop={HitSlop.around(Control.hit, HitSlop.floor)} accessibilityRole="tab" accessibilityState={{ selected: active === channel }} accessibilityLabel={t(label)}
+            onPress={() => {
+              if (active === channel) return;
+              cancelDrag();
+              stopCompare();
+              setActive(channel);
+              setSelected(null);
+              haptic.selection();
+            }}>
+            <Text style={[styles.channelText, { color: active === channel ? colors.textPrimary : colors.textSecondary }]}>{t(label)}</Text>
           </AnimatedPressable>
         ))}
       </View>
-
-      {/* Curve canvas */}
-      <View style={styles.canvasWrap} onLayout={handleLayout} {...panResponder.panHandlers}>
-        {width > 0 && (
-          <Canvas style={{ width, height: CURVE_HEIGHT }}>
-            {/* Diagonal identity grid */}
-            <SkiaPath
-              path={Skia.Path.Make().moveTo(0, CURVE_HEIGHT).lineTo(width, 0)}
-              style="stroke"
-              strokeWidth={1}
-              color={colors.border}
-            />
-            {/* Quarter grid lines */}
-            {[0.25, 0.5, 0.75].map((f) => (
-              <Group key={f}>
-                <SkiaPath
-                  path={Skia.Path.Make()
-                    .moveTo(f * width, 0)
-                    .lineTo(f * width, CURVE_HEIGHT)}
-                  style="stroke"
-                  strokeWidth={0.5}
-                  color={colors.border}
-                />
-                <SkiaPath
-                  path={Skia.Path.Make()
-                    .moveTo(0, (1 - f) * CURVE_HEIGHT)
-                    .lineTo(width, (1 - f) * CURVE_HEIGHT)}
-                  style="stroke"
-                  strokeWidth={0.5}
-                  color={colors.border}
-                />
-              </Group>
-            ))}
-            {curvePath && (
-              <SkiaPath
-                path={curvePath}
-                style="stroke"
-                strokeWidth={2}
-                color={channelColor}
-                strokeCap="round"
-                strokeJoin="round"
-              />
-            )}
-            {points.map((p, i) => (
-              <SkiaCircle
-                key={i}
-                cx={p[0] * width}
-                cy={(1 - p[1]) * CURVE_HEIGHT}
-                r={i === selected ? 7 : 5}
-                color={channelColor}
-              />
-            ))}
-          </Canvas>
-        )}
-      </View>
-
-      {/* Point actions */}
-      <View style={styles.actionsRow}>
-        <AnimatedPressable
-          onPress={handleRemovePoint}
-          disabled={selected == null}
-          style={[styles.actionBtn, { opacity: selected == null ? 0.4 : 1 }]}
-          accessibilityRole="button"
-          accessibilityLabel={t('effects.curves.removePoint')}
-          accessibilityState={{ disabled: selected == null }}
-          hitSlop={8}
+      <GestureDetector gesture={graphGesture}>
+        <View
+          collapsable={false}
+          onLayout={(event) => setWidth(event.nativeEvent.layout.width)}
+          style={[styles.plot, { backgroundColor: colors.surfaceAlt }]}
+          accessible
+          accessibilityRole="adjustable"
+          accessibilityLabel={t('effects.curves.a11y')}
+          accessibilityValue={{ text: pointLabel }}
+          accessibilityActions={[
+            { name: 'addPoint', label: t('effects.curves.addPoint') },
+            { name: 'previousPoint', label: t('effects.curves.previousPoint') },
+            { name: 'nextPoint', label: t('effects.curves.nextPoint') },
+            ...(selectedPoint ? [{ name: 'increment' }, { name: 'decrement' }] : []),
+            ...(canRemove ? [
+              { name: 'moveLeft', label: t('effects.curves.moveLeft') },
+              { name: 'moveRight', label: t('effects.curves.moveRight') },
+            ] : []),
+          ]}
+          onAccessibilityAction={handleAccessibleAction}
         >
-          <Text style={[styles.actionText, { color: colors.textSecondary }]}>
-            {t('effects.curves.removePoint')}
+          {plotWidth > 0 && (
+            <Canvas pointerEvents="none" style={{ width, height: PLOT_HEIGHT + 2 * INSET }}>
+              <Path path={gridPath} style="stroke" strokeWidth={StyleSheet.hairlineWidth} color={colors.border} />
+              <Path path={curvePath} style="stroke" strokeWidth={2} color={channelColor} strokeCap="round" strokeJoin="round" />
+              {points.map(([input, output], index) => {
+                const cx = INSET + input * plotWidth;
+                const cy = INSET + (1 - output) * PLOT_HEIGHT;
+                return (
+                  <React.Fragment key={index}>
+                    <Circle cx={cx} cy={cy} r={index === selected ? 7 : 4} color={channelColor} />
+                    {index === selected && <Circle cx={cx} cy={cy} r={3} color={colors.surfaceAlt} />}
+                  </React.Fragment>
+                );
+              })}
+            </Canvas>
+          )}
+        </View>
+      </GestureDetector>
+      <View style={styles.readout}>
+        <Text style={[styles.channelText, styles.readoutText, { color: colors.textSecondary }]}>{pointLabel}</Text>
+        <AnimatedPressable hitSlop={HitSlop.around(Control.hit, HitSlop.floor)} style={styles.actionBtn} hapticFeedback="selection" accessibilityRole="button"
+          accessibilityState={{ selected: isComparing, disabled: channels == null }} disabled={channels == null}
+          onPress={() => {
+            if (isComparing) stopCompare();
+            else if (channels) {
+              setComparedChannels(channels);
+              onPreview(null);
+            }
+          }}>
+          <Text style={[styles.channelText, { color: isComparing ? colors.brand : channels ? colors.textPrimary : colors.textMuted }]}>
+            {t('effects.curves.compare')}
           </Text>
         </AnimatedPressable>
-        <AnimatedPressable
-          onPress={handleReset}
-          style={styles.actionBtn}
-          accessibilityRole="button"
-          accessibilityLabel={t('effects.curves.reset')}
-          hitSlop={8}
-        >
-          <Text style={[styles.actionText, { color: colors.textSecondary }]}>
-            {t('effects.curves.reset')}
-          </Text>
+      </View>
+      <View style={styles.actions}>
+        <AnimatedPressable hitSlop={HitSlop.around(Control.hit, HitSlop.floor)} style={styles.actionBtn} accessibilityRole="button"
+          accessibilityState={{ disabled: !canRemove }} disabled={!canRemove}
+          onPress={() => {
+            stopCompare();
+            setSelected(null);
+            const kept = initial.filter((_, index) => index !== selected);
+            onCommit(withChannel(channels, active, kept));
+          }}>
+          <Text style={[styles.channelText, { color: canRemove ? colors.textPrimary : colors.textMuted }]}>{t('effects.curves.removePoint')}</Text>
+        </AnimatedPressable>
+        <AnimatedPressable hitSlop={HitSlop.around(Control.hit, HitSlop.floor)} style={styles.actionBtn} accessibilityRole="button"
+          accessibilityState={{ disabled: channels == null }} disabled={channels == null}
+          onPress={() => {
+            stopCompare();
+            setSelected(null);
+            onCommit(null);
+          }}>
+          <Text style={[styles.channelText, { color: channels ? colors.textPrimary : colors.textMuted }]}>{t('effects.curves.reset')}</Text>
         </AnimatedPressable>
       </View>
     </View>
@@ -366,38 +331,18 @@ export function ToneCurveEditor({ channels, onPreview, onCommit }: ToneCurveEdit
 }
 
 const styles = StyleSheet.create({
-  channelRow: {
-    flexDirection: 'row',
-    gap: Space.xs,
-    marginBottom: Space.sm,
-  },
-  channelBtn: {
-    paddingHorizontal: Space.sm,
-    paddingVertical: Space.xxs,
-    borderRadius: Radius.sm,
-    borderWidth: 1,
-  },
+  channels: { flexDirection: 'row', borderBottomWidth: StyleSheet.hairlineWidth, marginBottom: Space.sm },
+  channelBtn: { flex: 1, minHeight: Control.hit, minWidth: Control.hit, borderBottomWidth: 2, alignItems: 'center', justifyContent: 'center', padding: Space.xxs },
   channelText: {
-    fontFamily: FontFamily.semibold,
+    fontFamily: TypographyV2.meta.fontFamily,
     fontSize: TypographyV2.meta.size,
+    lineHeight: TypographyV2.meta.lineHeight,
+    textAlign: 'center',
+    fontVariant: ['tabular-nums'],
   },
-  canvasWrap: {
-    borderRadius: Radius.sm,
-    overflow: 'hidden',
-    backgroundColor: 'rgba(127,127,127,0.08)',
-  },
-  actionsRow: {
-    flexDirection: 'row',
-    justifyContent: 'flex-end',
-    gap: Space.sm,
-    marginTop: Space.xs,
-  },
-  actionBtn: {
-    paddingHorizontal: Space.sm,
-    paddingVertical: Space.xxs,
-  },
-  actionText: {
-    fontFamily: FontFamily.medium,
-    fontSize: TypographyV2.meta.size,
-  },
+  plot: { height: PLOT_HEIGHT + 2 * INSET, borderRadius: Radius.sm, overflow: 'hidden' },
+  readout: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between' },
+  readoutText: { flexShrink: 1, textAlign: 'left' },
+  actionBtn: { minHeight: Control.hit, minWidth: Control.hit, paddingHorizontal: Space.sm, justifyContent: 'center', flexShrink: 1 },
+  actions: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'flex-end' },
 });

@@ -6,6 +6,10 @@
 
 import type { CoOwnPositionVM } from '../../services/coOwnPortfolio';
 import type { SupportedCurrencyCode } from '../../constants/currencies';
+import { POSITION_STATUS_KEYS } from '../coown/marketSessionState';
+
+/** The holder-facing status vocabulary, owned by `marketSessionState`. */
+export type CoOwnPositionStatusLabelKey = (typeof POSITION_STATUS_KEYS)[keyof typeof POSITION_STATUS_KEYS];
 
 /** Matches `useFormattedPrice().formatFromFiat` for the call sites this
  *  feature uses (fiat amount + source currency → display string). */
@@ -143,17 +147,9 @@ export function computePerformers(positions: CoOwnPositionVM[]): PortfolioPerfor
   };
 }
 
-/** U39: Format the sale quote age from the saleProceedsAsOf timestamp. */
-export function formatQuoteAge(isoTimestamp: string): string {
-  const ageMs = Date.now() - new Date(isoTimestamp).getTime();
-  if (isNaN(ageMs) || ageMs < 0) return 'unknown';
-  const mins = Math.floor(ageMs / 60000);
-  if (mins < 60) return `${mins}m`;
-  const hours = Math.floor(mins / 60);
-  if (hours < 24) return `${hours}h`;
-  const days = Math.floor(hours / 24);
-  return `${days}d`;
-}
+/** U39: The age of a sale quote is rendered by utils/quoteAge from the timestamp
+ *  the backend returns; the portfolio row derives it there so it cannot disagree
+ *  with the card it feeds. */
 
 /** Market state — the authoritative VM field. `availableUnits` is the
  *  viewer's sellable quantity (excludes reserved units), NOT market state:
@@ -162,10 +158,12 @@ export function formatPositionStatus(p: CoOwnPositionVM): 'open' | 'closed' | 'p
   return p.status ?? (p.isOpen ? 'open' : 'closed');
 }
 
-/** Display label for the position status — single source of truth for
- *  row cards and the position action sheet (FRESH-05). Matches the
- *  vocabulary CoOwnPositionCard renders: Active / Paused / Closed. */
-export function formatPositionStatusLabel(p: CoOwnPositionVM): string {
-  const status = formatPositionStatus(p);
-  return status === 'open' ? 'Active' : status === 'paused' ? 'Paused' : 'Closed';
+/** Display label key for the position status — single source of truth for
+ *  row cards and the position action sheet (FRESH-05). The words live in the
+ *  maintained copy system via `POSITION_STATUS_KEYS`; this function maps the
+ *  market state to the key and never to an English string, because a label
+ *  chosen here is a label no reader can translate later. A `paused` market is
+ *  mapped to its own key, never collapsed into `closed`. */
+export function formatPositionStatusLabelKey(p: CoOwnPositionVM): CoOwnPositionStatusLabelKey {
+  return POSITION_STATUS_KEYS[formatPositionStatus(p)];
 }

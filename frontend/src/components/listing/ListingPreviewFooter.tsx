@@ -37,7 +37,7 @@ export function ListingPreviewFooter({
         accessibilityRole="button"
         accessibilityLabel={t('footer.backToEdit')}
       >
-        <AppIcon name="chevron-back" size={IconSize.sm} color="textPrimary" accessible={false} />
+        <AppIcon concept="back" size={IconSize.sm} color="textPrimary" accessible={false} />
         <Text style={styles.secondaryText}>{t('footer.backToEdit')}</Text>
       </Pressable>
 

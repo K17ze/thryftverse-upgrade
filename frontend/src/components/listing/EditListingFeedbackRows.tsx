@@ -23,7 +23,7 @@ export function EditListingInlineError({
   saveStage: EditListingSaveStage;
 }) {
   const themed = useEditListingThemedStyles();
-  if (!errorMsg || saveStage === 'idle') return null;
+  if (!errorMsg || saveStage === 'idle' || saveStage === 'unconfirmed') return null;
   return (
     <View style={styles.inlineErrorRow}>
       <AppIcon name="alert-circle" size={IconSize.sm} color="dangerText" opticalCenter accessible={false} />

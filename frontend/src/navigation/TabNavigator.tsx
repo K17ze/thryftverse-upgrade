@@ -4,11 +4,10 @@ import { createBottomTabNavigator, BottomTabBar } from '@react-navigation/bottom
 import type { BottomTabBarButtonProps, BottomTabBarProps } from '@react-navigation/bottom-tabs';
 import { Ionicons } from '@expo/vector-icons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { LiquidGlassBackdrop } from '../components/LiquidGlassBackdrop';
 import { useNavigation } from '@react-navigation/native';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { TabParamList, RootStackParamList } from './types';
-import { Space, Radius, Typography, Stroke, Elevation, IconSize, Control, HitSlop, ChromeGeometry } from '../theme/designTokens';
+import { Space, Radius, Typography, Stroke, Elevation, Control, HitSlop, ChromeGeometry } from '../theme/designTokens';
 import { TypographyV2, MAX_FONT_SCALE } from '../theme/typography.v2';
 import { useAppTheme } from '../theme/ThemeContext';
 import { useHaptic } from '../hooks/useHaptic';
@@ -47,9 +46,7 @@ const NAV_HEIGHT = ChromeGeometry.tabBar;
 // declares (`HitSlop.target` — the touch dimension all four references name),
 // around the unchanged 40pt visible control.
 const CREATE_HIT_SIZE = HitSlop.target;
-const CREATE_CONTROL_SIZE = 40;
-// Profile avatar geometry is owned by TAB_SELECTION_CHROME; its 28pt focused
-// footprint (24pt avatar + 2pt ring on each side) fits the 32pt icon band.
+const CREATE_CONTROL_SIZE = 36;
 interface TabSelectionIndicatorProps {
   color: string;
   focused: boolean;
@@ -78,6 +75,7 @@ const TabLabel = ({ focused, color, label }: TabLabelProps) => (
   <Text
     accessible={false}
     numberOfLines={1}
+    maxFontSizeMultiplier={MAX_FONT_SCALE.utility}
     style={[tabStyles.tabLabel, getTabLabelTypography(focused), { color }]}
   >
     {label}
@@ -128,7 +126,7 @@ const TabIcon = ({ name, color, focused, badgeCount }: TabIconProps) => {
         focused={focused}
       />
       <View style={tabStyles.tabGlyphWrap}>
-        <AppIcon name={name} size={IconSize.lg} color={color} focused={focused} accessible={false} />
+        <AppIcon name={name} size={TAB_SELECTION_CHROME.iconSize} color={color} focused={focused} accessible={false} />
         {displayBadge && (
           // A status marker, not a control: the count is announced as part of the
           // tab button it sits inside, and it has no action to hint. The a11y
@@ -136,10 +134,10 @@ const TabIcon = ({ name, color, focused, badgeCount }: TabIconProps) => {
           // be read out for an element that cannot be activated.
           // eslint-disable-next-line react-native-a11y/has-accessibility-hint
           <View
-            style={[tabStyles.badge, { backgroundColor: colors.danger, borderColor: colors.surface }]}
+            style={[tabStyles.badge, { backgroundColor: colors.danger, borderColor: colors.background }]}
             accessibilityLabel={`${badgeLabel} unread`}
           >
-            <Text style={[tabStyles.badgeText, { color: colors.surface }]} maxFontSizeMultiplier={MAX_FONT_SCALE.utility}>{badgeLabel}</Text>
+            <Text style={[tabStyles.badgeText, { color: colors.onDanger }]} maxFontSizeMultiplier={MAX_FONT_SCALE.utility}>{badgeLabel}</Text>
           </View>
         )}
       </View>
@@ -184,7 +182,7 @@ const ProfileTabIcon = ({ color, focused }: ProfileTabIconProps) => {
         <View style={tabStyles.tabGlyphWrap}>
           <AppIcon
             name="profile"
-            size={IconSize.lg}
+            size={TAB_SELECTION_CHROME.iconSize}
             color={color}
             focused={focused}
             accessible={false}
@@ -283,7 +281,7 @@ const CreateTabButton = ({
       testID={testID}
     >
       <View style={[tabStyles.createControl, { backgroundColor: brandColor }]}>
-        <AppIcon name="plus" size={IconSize.lg} color={surfaceColor} accessible={false} />
+        <AppIcon name="plus" size={TAB_SELECTION_CHROME.iconSize} color={surfaceColor} accessible={false} />
       </View>
     </AnimatedPressableRe>
   );
@@ -295,9 +293,7 @@ const CreateTabButton = ({
  * bar's `translateY` with a bounce-free spring. When the value is `false`
  * the bar slides down by its full height; when `true` it returns to 0.
  *
- * The inner `BottomTabBar` retains all existing styling, badges, and the
- * Liquid Glass backdrop — this wrapper only adds the scroll-driven
- * hide/show transform on an absolutely-positioned container.
+ * The wrapper animates the rail without changing the screen insets.
  */
 function AnimatedTabBar(props: BottomTabBarProps) {
   const { tabBarVisible } = useTabScroll();
@@ -327,7 +323,7 @@ export default function TabNavigator() {
   const insets = useSafeAreaInsets();
   const haptic = useHaptic();
   const navigation = useNavigation<NativeStackNavigationProp<RootStackParamList>>();
-  const { colors, isDark } = useAppTheme();
+  const { colors } = useAppTheme();
   const currentUser = useStore((s) => s.currentUser);
   const isGuest = useIsGuest();
   const { requireAuth } = useSignupWall();
@@ -341,6 +337,12 @@ export default function TabNavigator() {
     return unreadNonRequestCount + requestIds.size;
   }, [conversations, requestIds]);
   const lastTabRef = useRef<string>('Home');
+  const [activeTab, setActiveTab] = useState<string>('Home');
+
+  const setActiveTabName = useCallback((tab: string) => {
+    lastTabRef.current = tab;
+    setActiveTab(tab);
+  }, []);
 
   // P4-02: Persist the user's last-used creation mode (Look / Poster) so the
   // Create action reopens in that mode instead of silently defaulting to Look.
@@ -376,12 +378,12 @@ export default function TabNavigator() {
   const gatedTabs = isGuest ? new Set(['Inbox', 'Profile']) : undefined;
   const tabSwipeGesture = useTabSwipe({
     tabs: navigableTabs,
-    activeTab: lastTabRef.current,
+    activeTab,
     navigateToTab: useCallback((tab: string) => {
       haptic.patterns.tabSwitch();
-      lastTabRef.current = tab;
+      setActiveTabName(tab);
       navigation.navigate('MainTabs' as any, { screen: tab });
-    }, [haptic, navigation]),
+    }, [haptic, navigation, setActiveTabName]),
     gatedTabs,
   });
 
@@ -396,28 +398,27 @@ export default function TabNavigator() {
           // Create stays label-less via its custom tabBarButton (no label prop).
           tabBarShowLabel: true,
           tabBarHideOnKeyboard: true,
-          // Per-state label sizes come from each tab's tabBarLabel renderer.
-          // Active/inactive tint remains controlled by the library's colors.
-          // The backdrop owns platform material: opaque Android canvas,
-          // supported iOS glass, and an opaque accessibility fallback.
           tabBarStyle: {
             borderTopWidth: StyleSheet.hairlineWidth,
-            borderTopColor: colors.border,
-            backgroundColor: 'transparent',
+            borderTopColor: colors.borderSubtle,
+            backgroundColor: colors.background,
+            paddingHorizontal: Space.sm,
             height: NAV_HEIGHT + insets.bottom,
             paddingBottom: insets.bottom,
             ...Elevation.none },
-          tabBarBackground: () => (
-            <LiquidGlassBackdrop
-              intensity={isDark ? 70 : 90}
-              tint={isDark ? 'dark' : 'light'}
-              style={StyleSheet.absoluteFill}
-            />
-          ),
           tabBarItemStyle: tabStyles.tabBarItem,
           tabBarActiveTintColor: colors.textPrimary,
-          tabBarInactiveTintColor: colors.textMuted }}
+          tabBarInactiveTintColor: colors.textSecondary }}
         screenListeners={{
+          // Keep swipe navigation anchored to the navigator's actual route,
+          // including deep-link and cross-stack entries that do not emit a
+          // tabPress event. This prevents a programmatic Profile/Inbox entry
+          // from being treated as if Home were still active.
+          state: (event: { data?: { state?: { index?: number; routes?: Array<{ name?: string }> } } }) => {
+            const state = event.data?.state;
+            const routeName = state?.routes?.[state.index ?? -1]?.name;
+            if (routeName && routeName !== 'Create') setActiveTabName(routeName);
+          },
           tabPress: (e: { target?: string; preventDefault?: () => void }) => {
             const currentTab = e.target?.split('-')[0] ?? '';
             // P4-02: Create is an action, not a navigation destination. Do not
@@ -437,7 +438,7 @@ export default function TabNavigator() {
             }
             if (currentTab !== lastTabRef.current) {
               haptic.patterns.tabSwitch();
-              lastTabRef.current = currentTab;
+              setActiveTabName(currentTab);
             }
           } }}
       >
@@ -473,7 +474,7 @@ export default function TabNavigator() {
                 onLongPress={props.onLongPress}
                 testID={props.testID}
                 brandColor={colors.brand}
-                surfaceColor={colors.surface}
+                surfaceColor={colors.textInverse}
               />
             ) }}
           // P4-02: Prevent the tab navigator from ever navigating to the
@@ -566,10 +567,6 @@ const tabStyles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     paddingVertical: 0,
-    // The box every reference names for a control (mtrl_min_touch_target_size /
-    // min_touch_target_unit = 48dp). The item's own content — a 32pt indicator
-    // band, the 4pt label gap and a 16pt line — already stands taller than
-    // this, so the floor changes nothing that was rendering.
     minHeight: Control.row },
   tabIconWrap: {
     alignItems: 'center',
@@ -586,14 +583,14 @@ const tabStyles = StyleSheet.create({
   selectionIndicator: {
     position: 'absolute',
     left: TAB_SELECTION_CHROME.indicatorMarginHorizontal,
-    top: 0,
+    top: -TAB_SELECTION_CHROME.indicatorHeight,
     width: TAB_SELECTION_CHROME.indicatorWidth,
     height: TAB_SELECTION_CHROME.indicatorHeight,
     borderRadius: TAB_SELECTION_CHROME.indicatorRadius },
   badge: {
     position: 'absolute',
-    top: -7,
-    right: -11,
+    top: -3,
+    right: -9,
     // The 18pt badge box every icon control in the app shares
     // (`Control.iconCompact` — the same box `AppIconButton`'s count draws).
     minWidth: Control.iconCompact,
@@ -618,12 +615,12 @@ const tabStyles = StyleSheet.create({
   createControl: {
     width: CREATE_CONTROL_SIZE,
     height: CREATE_CONTROL_SIZE,
-    borderRadius: Radius.full,
+    borderRadius: Radius.md,
     alignItems: 'center',
     justifyContent: 'center' },
   avatarWrap: {
-    width: TAB_SELECTION_CHROME.profileAvatarSize,
-    height: TAB_SELECTION_CHROME.profileAvatarSize,
+    width: TAB_SELECTION_CHROME.profileAvatarSize + TAB_SELECTION_CHROME.profileFocusRingWidth * 2,
+    height: TAB_SELECTION_CHROME.profileAvatarSize + TAB_SELECTION_CHROME.profileFocusRingWidth * 2,
     borderRadius: Radius.full,
     overflow: 'hidden',
     alignItems: 'center',

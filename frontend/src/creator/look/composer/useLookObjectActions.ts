@@ -11,6 +11,7 @@ import { LAYER_TYPE_TO_PICKER_MODE } from '../../shared/layerEditModes';
 import type { CreatorContextValue } from '../../core/session/CreatorContext';
 import type { LookComposerStateResult } from './useLookComposerState';
 import type { HapticApi } from './useLookMultiSelectActions';
+import { normalizedPointInsideCanvas } from '../../engine/canvasGeometry';
 
 export function useLookObjectActions({
   cs,
@@ -21,7 +22,7 @@ export function useLookObjectActions({
   creator: CreatorContextValue;
   haptic: HapticApi;
 }) {
-  const { setEditingLayer, setPickerMode, canvasLayoutRef } = cs;
+  const { setEditingLayer, setPickerMode, canvasViewRef } = cs;
   const { removeLayer, duplicateLayer, reorderLayer, addLookProduct } = creator;
 
   // ── Object action handlers (context toolbar) ─────────────────────────
@@ -77,32 +78,24 @@ export function useLookObjectActions({
   }, [addLookProduct]);
 
   // ── Source tray: drag-to-canvas product drop ──
-  // When the user drags a product from the source tray and releases over
-  // the canvas, the product is placed at the drop position (normalized to
-  // 0–1 canvas coordinates). Falls back to center placement if the canvas
-  // layout hasn't been measured yet.
-  const handleDropProduct = useCallback((item: {
+  // Gesture coordinates are in window space. Measure the mounted canvas
+  // when the gesture ends so a dock resize cannot leave stale hit bounds.
+  const handleDropProduct = useCallback(async (item: {
     listingId: string;
     snapshotTitle: string;
     snapshotImageUrl?: string;
     snapshotPriceGbp?: number;
-  }, dropPosition: { x: number; y: number }) => {
-    const layout = canvasLayoutRef.current;
-    let x = 0.5;
-    let y = 0.5;
-    if (layout && layout.width > 0 && layout.height > 0) {
-      x = Math.max(0, Math.min(1, (dropPosition.x - layout.x) / layout.width));
-      y = Math.max(0, Math.min(1, (dropPosition.y - layout.y) / layout.height));
-    }
-    addLookProduct({
-      listingId: item.listingId,
-      snapshotTitle: item.snapshotTitle,
-      snapshotImageUrl: item.snapshotImageUrl,
-      snapshotPriceGbp: item.snapshotPriceGbp,
-      x,
-      y });
-    haptic.light();
-  }, [addLookProduct, haptic, canvasLayoutRef]);
+  }, dropPosition: { x: number; y: number }): Promise<boolean> => {
+    const canvas = canvasViewRef.current;
+    if (!canvas) return false;
+    const frame = await new Promise<{ x: number; y: number; width: number; height: number }>((resolve) => {
+      canvas.measureInWindow((x, y, width, height) => resolve({ x, y, width, height }));
+    });
+    const point = normalizedPointInsideCanvas(dropPosition, frame);
+    if (canvasViewRef.current !== canvas || !point) return false;
+    addLookProduct({ ...item, ...point });
+    return true;
+  }, [addLookProduct, canvasViewRef]);
 
   return {
     handleDeleteLayer,

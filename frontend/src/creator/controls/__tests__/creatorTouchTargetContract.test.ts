@@ -41,7 +41,13 @@ describe('creator touch-target contract', () => {
     const toolButton = read('creator/controls/CreatorToolButton.tsx');
     expect(toolButton).toContain('const targetSize = Math.max(HIT_TARGET, HIT_MIN)');
     expect(toolButton).toContain('width: targetSize');
-    expect(toolButton).toContain('hitSlop={0}');
+    // The control draws the full preferred target itself, so it must ask for no
+    // extra slop: the default 12pt expansion would overlap adjacent tools. The
+    // call site expresses that as the remainder of the target rather than as a
+    // typed zero, and the remainder of a 48pt box is zero — asserted here so the
+    // number is a property of the geometry, not a literal someone must remember.
+    expect(HitSlop.around(HitSlop.target)).toBe(0);
+    expect(toolButton).toContain('hitSlop={HitSlop.around(targetSize)}');
     expect(read('components/AnimatedPressable.tsx')).toContain('hitSlop={hitSlop ?? DEFAULT_HIT_SLOP}');
   });
 

@@ -80,6 +80,14 @@ import {
   type CompositionTimelinePosition,
   type TimelineVideoSourcePosition,
 } from '@/lib/creator/compositionPreviewModel';
+// The drawing contract is one contract: the shared module the native app, the web authoring preview and the
+// export all read. This surface used to carry its own ports of the same scale, curve and stamp walk.
+import {
+  drawingWidthScale,
+  emojiStrokeFields,
+  traceDrawingPath,
+} from '../../../../../frontend/modules/thryft-media-export/src/drawingGeometry';
+import { layoutEmojiStamps } from '../../../../../frontend/modules/thryft-media-export/src/emojiStampLayout';
 
 export interface CompositionTimelinePreview extends CompositionTimelinePosition {
   /** Incremented by an explicit timeline seek, not by normal playback ticks. */
@@ -692,28 +700,19 @@ function TextContent({ layer, canvasWidth }: { layer: Extract<CreatorLayer, { ty
 
 type DrawStroke = Extract<CreatorLayer, { type: 'draw' }>['payload']['strokes'][number];
 
-function drawingWidthScale(sourceWidth: number | undefined, renderedWidth: number): number {
-  return sourceWidth && Number.isFinite(sourceWidth) && sourceWidth > 0
-    ? renderedWidth / sourceWidth
-    : 1;
-}
-
+/**
+ * The shared Catmull-Rom trace, emitted as an SVG path string instead of a Skia path. Same control points,
+ * same single-tap case, same two-point case: a curve the browser drew differently from the curve the device
+ * drew was a defect, not a platform difference.
+ */
 function tracePathD(points: Array<{ x: number; y: number }>, tension = 0.5): string {
   if (points.length === 0) return '';
-  const [p0] = points;
-  if (points.length === 1) {
-    // A round-capped, nonzero segment makes a tap visible.
-    return `M ${p0.x} ${p0.y} L ${p0.x + 0.001} ${p0.y + 0.001}`;
-  }
-  let d = `M ${p0.x} ${p0.y}`;
-  if (points.length === 2) return `${d} L ${points[1].x} ${points[1].y}`;
-  for (let i = 0; i < points.length - 1; i++) {
-    const pPrev = points[i - 1] ?? points[i];
-    const p1 = points[i];
-    const p2 = points[i + 1];
-    const p3 = points[i + 2] ?? p2;
-    d += ` C ${p1.x + ((p2.x - pPrev.x) * tension) / 6} ${p1.y + ((p2.y - pPrev.y) * tension) / 6}, ${p2.x - ((p3.x - p1.x) * tension) / 6} ${p2.y - ((p3.y - p1.y) * tension) / 6}, ${p2.x} ${p2.y}`;
-  }
+  let d = '';
+  traceDrawingPath({
+    moveTo: (x, y) => { d += `M ${x} ${y}`; },
+    lineTo: (x, y) => { d += ` L ${x} ${y}`; },
+    cubicTo: (x1, y1, x2, y2, x, y) => { d += ` C ${x1} ${y1}, ${x2} ${y2}, ${x} ${y}`; },
+  }, points, tension);
   return d;
 }
 
@@ -738,52 +737,6 @@ function drawingPaintPasses(tool: DrawStroke['tool'], opacity = 1): PaintPass[] 
   return [{ width: 1, alpha, blend: 'normal' }];
 }
 
-// layoutEmojiStamps port — deterministic stamp walk shared with the
-// authoring preview, canvas replay and export (emojiStampLayout.ts).
-function seededJitter(seed: number): number {
-  const x = Math.sin(seed * 12.9898) * 43758.5453;
-  return x - Math.floor(x);
-}
-
-function layoutEmojiStamps(
-  points: { x: number; y: number }[],
-  spacing: number,
-  jitter: number,
-  stampSize: number,
-  seedBase = 0,
-  rotationRange = 15,
-): { x: number; y: number; rotation: number }[] {
-  if (points.length === 0 || spacing <= 0 || stampSize <= 0) return [];
-  const stamps: { x: number; y: number; rotation: number }[] = [];
-  const jitterRange = jitter * stampSize * 0.5;
-  const makeStamp = (x: number, y: number, j: number) => ({
-    x: x + (seededJitter(seedBase * 997 + j * 13) - 0.5) * jitterRange,
-    y: y + (seededJitter(seedBase * 997 + j * 29) - 0.5) * jitterRange,
-    rotation: rotationRange === 0 ? 0 : (seededJitter(seedBase * 997 + j * 41) - 0.5) * rotationRange * 2,
-  });
-  stamps.push(makeStamp(points[0].x, points[0].y, 0));
-  if (points.length === 1) return stamps;
-  let accumulated = 0;
-  let stampIndex = 0;
-  for (let i = 1; i < points.length && stamps.length < 4096; i++) {
-    const prev = points[i - 1];
-    const curr = points[i];
-    const dx = curr.x - prev.x;
-    const dy = curr.y - prev.y;
-    const segLen = Math.sqrt(dx * dx + dy * dy);
-    if (segLen === 0) continue;
-    accumulated += segLen;
-    while (accumulated >= spacing) {
-      const overshoot = accumulated - spacing;
-      const t = 1 - overshoot / segLen;
-      stampIndex += 1;
-      stamps.push(makeStamp(prev.x + dx * t, prev.y + dy * t, stampIndex));
-      accumulated -= spacing;
-    }
-  }
-  return stamps;
-}
-
 function DrawContent({ layer }: { layer: Extract<CreatorLayer, { type: 'draw' }> }) {
   const { payload } = layer;
   // Layer box px (draw layers scale content via the outer transform —
@@ -803,15 +756,16 @@ function DrawContent({ layer }: { layer: Extract<CreatorLayer, { type: 'draw' }>
         if (stroke.points.length === 0) return null;
         if (stroke.tool === 'emoji') {
           const scale = drawingWidthScale(stroke.sourceWidth, vb);
-          const size = stroke.emojiSize * scale;
-          const spacing = stroke.emojiSpacing * scale;
+          const fields = emojiStrokeFields(stroke);
+          const size = fields.size * scale;
+          const spacing = fields.spacing * scale;
           const stamps = layoutEmojiStamps(
             stroke.points.map((p) => ({ x: p.x * vb, y: p.y * vb })),
             spacing,
-            stroke.emojiJitter,
+            fields.jitter,
             size,
             index,
-            stroke.emojiRotation ?? 15,
+            fields.rotationRange,
           );
           return stamps.map((stamp, i) => (
             <text
@@ -824,7 +778,7 @@ function DrawContent({ layer }: { layer: Extract<CreatorLayer, { type: 'draw' }>
               transform={`rotate(${stamp.rotation} ${stamp.x} ${stamp.y})`}
               opacity={stroke.opacity ?? 1}
             >
-              {stroke.emoji ?? ''}
+              {fields.emoji}
             </text>
           ));
         }

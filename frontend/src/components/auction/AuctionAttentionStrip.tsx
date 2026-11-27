@@ -1,7 +1,7 @@
 import React from 'react';
 import { View, Text, StyleSheet } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
-import { Control, LetterSpacing, Radius, Space, Stroke, Typography } from '../../theme/designTokens';
+import { Control, LetterSpacing, Radius, Space, Stroke, Typography, ThumbSize } from '../../theme/designTokens';
 import { TypographyV2 } from '../../theme/typography.v2';
 import { CachedImage } from '../CachedImage';
 import { AnimatedPressable } from '../AnimatedPressable';
@@ -120,8 +120,8 @@ const styles = StyleSheet.create({
     borderWidth: StyleSheet.hairlineWidth,
     overflow: 'hidden' },
   thumb: {
-    width: 48,
-    height: 48 },
+    width: ThumbSize.row,
+    height: ThumbSize.row },
   content: {
     flex: 1,
     gap: Space.xxs },

@@ -1,12 +1,9 @@
 import React from 'react';
 import { View, Text, StyleSheet, Pressable } from 'react-native';
-import { Ionicons } from '@expo/vector-icons';
 import { useAppTheme, type ThemeColors } from '../../theme/ThemeContext';
 import { AppIcon } from '../common/AppIcon';
 import { Control, Space, Typography } from '../../theme/designTokens';
 import { TypographyV2, MAX_FONT_SCALE } from '../../theme/typography.v2';
-
-type IoniconName = React.ComponentProps<typeof Ionicons>['name'];
 
 interface Props {
   label: string;
@@ -19,9 +16,8 @@ interface Props {
   accessibilityLabel?: string;
   accessibilityHint?: string;
   rightElement?: React.ReactNode;
-  /** Icon name from Ionicons — displayed as a direct glyph (no decorative
-   *  circle). Brand-tinted when filled, muted when empty. */
-  icon?: IoniconName;
+  /** Direct glyph, brand-tinted when filled and muted when empty. */
+  icon?: React.ComponentProps<typeof AppIcon>['name'];
   /** Whether the row has a value selected (affects icon tint and action style) */
   isFilled?: boolean;
   testID?: string;
@@ -43,15 +39,18 @@ function CheckoutSelectionRowBase({
   testID }: Props) {
   const { colors } = useAppTheme();
   const styles = React.useMemo(() => createStyles(colors), [colors]);
+  const spokenLabel = [accessibilityLabel ?? `${label}: ${title}`, warningText, errorText]
+    .filter(Boolean)
+    .join('. ');
 
   return (
     <View style={styles.wrapper}>
       <Pressable
-        onPress={onPress ?? (() => {})}
+        onPress={onPress}
         disabled={!onPress}
         style={({ pressed }) => [styles.row, pressed && styles.rowPressed]}
         accessibilityRole={onPress ? 'button' : undefined}
-        accessibilityLabel={accessibilityLabel ?? `${label}: ${title}`}
+        accessibilityLabel={spokenLabel}
         accessibilityHint={accessibilityHint}
         testID={testID}
       
@@ -71,13 +70,13 @@ function CheckoutSelectionRowBase({
             <Text style={[styles.title, !isFilled && styles.titleEmpty]} maxFontSizeMultiplier={MAX_FONT_SCALE.content}>{title}</Text>
             {subtitle ? <Text style={styles.subtitle} maxFontSizeMultiplier={MAX_FONT_SCALE.content}>{subtitle}</Text> : null}
             {warningText ? (
-              <View style={styles.alertRow}>
+              <View style={styles.alertRow} accessibilityLiveRegion="polite">
                 <AppIcon concept="warning" size="micro" color="warningText" decorative />
                 <Text style={styles.warningText} maxFontSizeMultiplier={MAX_FONT_SCALE.content}>{warningText}</Text>
               </View>
             ) : null}
             {errorText ? (
-              <View style={styles.alertRow}>
+              <View style={styles.alertRow} accessibilityLiveRegion="polite">
                 <AppIcon concept="error" size="micro" color="dangerText" decorative />
                 <Text style={styles.errorText} maxFontSizeMultiplier={MAX_FONT_SCALE.content}>{errorText}</Text>
               </View>
@@ -90,12 +89,9 @@ function CheckoutSelectionRowBase({
             <Text style={[styles.actionLabel, !isFilled && styles.actionLabelAdd]} maxFontSizeMultiplier={MAX_FONT_SCALE.financial}>
               {actionLabel}
             </Text>
-            <AppIcon
-              concept="chevron-right"
-              size="xs"
-              color={isFilled ? 'textMuted' : 'brand'}
-              decorative
-            />
+            {onPress ? (
+              <AppIcon concept="chevron-right" size="xs" color={isFilled ? 'textMuted' : 'brand'} decorative />
+            ) : null}
           </View>
         </View>
       </Pressable>
@@ -127,12 +123,14 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'flex-start',
+    gap: Space.sm,
     paddingVertical: Space.md,
     minHeight: CHECKOUT_SELECTION_ROW_MIN_HEIGHT },
   rowPressed: {
     opacity: 0.6 },
   left: {
     flex: 1,
+    minWidth: 0,
     flexDirection: 'row',
     alignItems: 'flex-start',
     gap: Space.smPlus },
@@ -143,6 +141,7 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
     marginTop: Space.xs },
   textCol: {
     flex: 1,
+    minWidth: 0,
     gap: Space.xxs },
   title: {
     // The selected value is the row's primary datum — bodyStrong keeps it one
@@ -164,26 +163,31 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
     gap: Space.xs,
     marginTop: Space.xs },
   warningText: {
+    flexShrink: 1,
     fontSize: TypographyV2.meta.size,
     fontFamily: TypographyV2.meta.fontFamily,
     color: colors.warningText },
   errorText: {
+    flexShrink: 1,
     fontSize: TypographyV2.meta.size,
     fontFamily: TypographyV2.meta.fontFamily,
     color: colors.dangerText },
   right: {
     flexDirection: 'row',
     alignItems: 'center',
+    maxWidth: '42%',
     gap: Space.sm,
     paddingTop: Space.xs },
   actionRow: {
     flexDirection: 'row',
     alignItems: 'center',
+    flexShrink: 1,
     gap: Space.xxs },
   actionLabel: {
     // Trailing slot carries money as often as verbs (delivery price, "Free"),
     // so figures stay tabular against the rows above and below.
     fontSize: TypographyV2.bodyStrong.size,
+    flexShrink: 1,
     fontFamily: TypographyV2.bodyStrong.fontFamily,
     fontVariant: ['tabular-nums'],
     color: colors.textPrimary },

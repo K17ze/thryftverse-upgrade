@@ -21,9 +21,12 @@ export function CheckoutSellerPolicies({ snapshot, reviewing = true }: CheckoutS
 
   if (!snapshot || !hasPolicyText) return null;
 
+  // Policies are evidence the buyer reads BEFORE committing, including while
+  // reviewing a live quote (the old `!reviewing` collapsed exactly then).
+  // Always start expanded; the disclosure still owns its own collapse control.
   return (
     <View style={styles.container}>
-      <SellerPolicyDisclosure policies={policies} initiallyExpanded={!reviewing} />
+      <SellerPolicyDisclosure policies={policies} initiallyExpanded />
       <Text style={[styles.provenance, { color: colors.textMuted }]}>
         {t(reviewing ? 'sellerPolicies.quoteSource' : 'sellerPolicies.orderSource')}
       </Text>

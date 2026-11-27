@@ -327,6 +327,14 @@ export const config = {
   openAiAgentMaxOutputTokens: asNumber(process.env.OPENAI_AGENT_MAX_OUTPUT_TOKENS, 900),
   openAiAgentTimeoutMs: asNumber(process.env.OPENAI_AGENT_TIMEOUT_MS, 30_000),
   /**
+   * Creator-document speech-to-text (creator_transcription queue). Uses the
+   * OpenAI-compatible /audio/transcriptions endpoint at openAiBaseUrl with
+   * openAiApiKey — the same credentials as the agent runtime; deployments
+   * without OPENAI_API_KEY honestly report transcription as unavailable.
+   */
+  creatorTranscriptionModel: process.env.CREATOR_TRANSCRIPTION_MODEL?.trim() || 'whisper-1',
+  creatorTranscriptionTimeoutMs: asNumber(process.env.CREATOR_TRANSCRIPTION_TIMEOUT_MS, 180_000),
+  /**
    * AES-256-GCM vault key for provider_connections.encrypted_key. This is a
    * dedicated secret — it must never fall back to OPENAI_API_KEY (rotating or
    * leaking the provider key would silently corrupt every stored credential).

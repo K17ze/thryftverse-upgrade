@@ -285,7 +285,7 @@ export default function InviteFriendsScreen({ navigation }: Props) {
         <Text style={styles.sectionLabel}>{t('codeLabel')}</Text>
         {codeUnavailable ? (
           <View style={styles.statsUnavailableRow}>
-            <AppIcon name="cloud-offline-outline" size="md" color={MUTED} decorative />
+            <AppIcon concept="offline" size="md" color={MUTED} decorative />
             <Text style={styles.statsUnavailableText}>
               {t('codeUnavailable')}
             </Text>
@@ -348,7 +348,7 @@ export default function InviteFriendsScreen({ navigation }: Props) {
         </View>
         {statsUnavailable ? (
           <View style={styles.statsUnavailableRow}>
-            <AppIcon name="cloud-offline-outline" size="md" color={MUTED} decorative />
+            <AppIcon concept="offline" size="md" color={MUTED} decorative />
             <Text style={styles.statsUnavailableText}>
               {t('statsUnavailable')}
             </Text>
@@ -396,7 +396,7 @@ export default function InviteFriendsScreen({ navigation }: Props) {
             <Text style={styles.rewardsTitle}>{t('historyTitle')}</Text>
           </View>
           <View style={styles.statsUnavailableRow}>
-            <AppIcon name="cloud-offline-outline" size="md" color={MUTED} decorative />
+            <AppIcon concept="offline" size="md" color={MUTED} decorative />
             <Text style={styles.statsUnavailableText}>
               {t('historyUnavailable')}
             </Text>

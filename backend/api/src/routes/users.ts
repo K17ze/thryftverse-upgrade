@@ -1,4 +1,4 @@
-﻿import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
+import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
 import type { Pool, PoolClient } from 'pg';
 import { z } from 'zod';
 import { getOrCreateComplianceProfile } from '../lib/compliance.js';
@@ -70,6 +70,35 @@ type UserRouteDependencies = {
     idempotencyKey?: string;
   }) => Promise<string | null>;
 };
+
+// ── /users/search window cursor ──────────────────────────────────────
+// People search is ordered on (match tier, username): the tier IS the ranking,
+// and usernames interleave across tiers. A cursor carrying only the username
+// therefore seeks correctly inside one tier and incorrectly across them — page 2
+// silently drops every match that ranks in a later tier with a username sorting
+// below the last row of page 1. The cursor carries the same pair the ORDER BY
+// uses, encoded as base64 JSON like every other windowed list in this API.
+type UserSearchCursor = { tier: number; username: string };
+
+function decodeUserSearchCursor(raw: string | undefined): UserSearchCursor | null {
+  if (!raw) return null;
+  try {
+    const decoded = JSON.parse(Buffer.from(raw, 'base64').toString('utf-8')) as {
+      tier?: unknown;
+      username?: unknown;
+    };
+    if (typeof decoded.tier !== 'number' || typeof decoded.username !== 'string') return null;
+    return { tier: decoded.tier, username: decoded.username };
+  } catch {
+    // An unreadable cursor is not a partial window. Re-reading the first page
+    // is the only answer that cannot show the user a slice of nothing.
+    return null;
+  }
+}
+
+function encodeUserSearchCursor(row: { match_tier: number; username: string }): string {
+  return Buffer.from(JSON.stringify({ tier: row.match_tier, username: row.username })).toString('base64');
+}
 
 export const registerUserRoutes = ({
   app,
@@ -2728,50 +2757,69 @@ app.get('/users/search', async (request, reply) => {
   });
   const { q, limit, cursor } = querySchema.parse(request.query ?? {});
 
-  const result = await db.query<{ id: string; username: string; display_name: string | null; avatar: string | null; is_following: boolean }>(
+  const seek = decodeUserSearchCursor(cursor);
+
+  // The match tier is computed once per candidate row and then used twice — as
+  // the ordering and as the seek key. Writing it in both places is the only way
+  // the next page can resume exactly where this one ended.
+  const result = await db.query<{ id: string; username: string; display_name: string | null; avatar: string | null; is_following: boolean; match_tier: number }>(
     `
-      WITH params AS (SELECT $1::text AS q)
+      WITH params AS (SELECT $1::text AS q),
+      matched AS (
+        SELECT
+          u.id,
+          u.username,
+          u.display_name,
+          u.avatar,
+          CASE
+            WHEN LOWER(u.username) = LOWER(params.q) THEN 1
+            WHEN LOWER(u.username) LIKE LOWER(params.q) || '%' THEN 2
+            WHEN LOWER(u.display_name) LIKE LOWER(params.q) || '%' THEN 3
+            WHEN LOWER(u.username) LIKE '%' || LOWER(params.q) || '%' THEN 4
+            ELSE 5
+          END AS match_tier
+        FROM users u, params
+        WHERE u.id <> $2
+          AND u.id NOT IN (SELECT blocked_id FROM user_blocks WHERE blocker_id = $2)
+          AND u.is_erased = FALSE
+          AND u.deleted_at IS NULL
+          AND u.search_visibility = 'visible'
+          AND (u.username ILIKE '%' || params.q || '%' OR u.display_name ILIKE '%' || params.q || '%')
+      )
       SELECT
-        u.id,
-        u.username,
-        u.display_name,
-        u.avatar,
+        m.id,
+        m.username,
+        m.display_name,
+        m.avatar,
+        m.match_tier,
         EXISTS (
           SELECT 1 FROM user_follows f
-          WHERE f.follower_id = $2 AND f.following_id = u.id
+          WHERE f.follower_id = $2 AND f.following_id = m.id
         ) AS is_following
-      FROM users u, params
-      WHERE u.id <> $2
-        AND u.id NOT IN (SELECT blocked_id FROM user_blocks WHERE blocker_id = $2)
-        AND u.is_erased = FALSE
-        AND u.deleted_at IS NULL
-        AND u.search_visibility = 'visible'
-        AND (u.username ILIKE '%' || params.q || '%' OR u.display_name ILIKE '%' || params.q || '%')
-        AND ($3::text IS NULL OR u.username > $3)
-      ORDER BY
-        CASE
-          WHEN LOWER(u.username) = LOWER(params.q) THEN 1
-          WHEN LOWER(u.username) LIKE LOWER(params.q) || '%' THEN 2
-          WHEN LOWER(u.display_name) LIKE LOWER(params.q) || '%' THEN 3
-          WHEN LOWER(u.username) LIKE '%' || LOWER(params.q) || '%' THEN 4
-          ELSE 5
-        END,
-        u.username ASC
-      LIMIT $4
+      FROM matched m
+      WHERE ($3::text IS NULL OR (m.match_tier, m.username) > ($4::int, $3::text))
+      ORDER BY m.match_tier ASC, m.username ASC
+      LIMIT $5
     `,
-    [q, request.authUser.userId, cursor ?? null, limit]
+    [q, request.authUser.userId, seek ? seek.username : null, seek ? seek.tier : null, limit + 1]
   );
+
+  // The extra row is asked for so "is there another page" is a finding rather
+  // than an inference from a full page, and it is never serialised.
+  const hasMore = result.rows.length > limit;
+  const rows = hasMore ? result.rows.slice(0, limit) : result.rows;
+  const lastRow = rows[rows.length - 1];
 
   return {
     ok: true,
-    items: result.rows.map((row) => ({
+    items: rows.map((row) => ({
       id: row.id,
       username: row.username,
       displayName: row.display_name,
       avatar: row.avatar,
       isFollowing: row.is_following,
     })),
-    nextCursor: result.rows.length === limit ? result.rows[result.rows.length - 1].username : undefined,
+    nextCursor: hasMore && lastRow ? encodeUserSearchCursor(lastRow) : null,
   };
 });
 

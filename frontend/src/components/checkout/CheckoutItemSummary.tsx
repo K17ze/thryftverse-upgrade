@@ -23,6 +23,7 @@ interface Props {
   imageUrl: string;
   seller: SellerInfo;
   priceLabel: string;
+  quantity?: number;
   onPressSeller?: () => void;
   onPressMessage?: () => void;
 }
@@ -32,6 +33,7 @@ function CheckoutItemSummaryBase({
   imageUrl,
   seller,
   priceLabel,
+  quantity,
   onPressSeller,
   onPressMessage }: Props) {
   const { colors } = useAppTheme();
@@ -91,6 +93,11 @@ function CheckoutItemSummaryBase({
         ) : null}
 
         <Text style={styles.price} maxFontSizeMultiplier={MAX_FONT_SCALE.financial}>{priceLabel}</Text>
+        {typeof quantity === 'number' && quantity > 1 ? (
+          <Text style={styles.sellerMeta} maxFontSizeMultiplier={MAX_FONT_SCALE.content}>
+            {t('orders:list.quantity', { count: quantity })}
+          </Text>
+        ) : null}
       </View>
     </View>
   );
@@ -118,10 +125,10 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
     justifyContent: 'center',
     gap: Space.xs },
   title: {
-    fontSize: TypographyV2.body.size,
-    fontFamily: TypographyV2.body.fontFamily,
+    fontSize: TypographyV2.bodyStrong.size,
+    fontFamily: TypographyV2.bodyStrong.fontFamily,
     color: colors.textPrimary,
-    lineHeight: TypographyV2.body.lineHeight },
+    lineHeight: TypographyV2.bodyStrong.lineHeight },
   sellerRow: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -136,9 +143,9 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
     fontVariant: ['tabular-nums'],
     color: colors.textMuted },
   price: {
-    // Item price is the card's money datum — priceList is the role the design
-    // system reserves for money on cards/listings, so it dominates the
-    // 15/12 supporting text instead of matching body size.
+    // The review price confirms the item, but it must NOT compete with the
+    // authoritative total in the sticky footer. priceList (20pt) sits below
+    // priceHero (28pt), so the single dominant figure is the total.
     fontSize: TypographyV2.priceList.size,
     fontFamily: TypographyV2.priceList.fontFamily,
     fontVariant: ['tabular-nums'],

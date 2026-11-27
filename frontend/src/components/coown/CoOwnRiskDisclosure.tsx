@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import { View, Text, StyleSheet, Pressable, ActivityIndicator } from 'react-native';
 import { AppIcon } from '../common/AppIcon';
 import { useAppTheme } from '../../theme/ThemeContext';
+import { useAppTranslation } from '../../i18n/useAppTranslation';
 import { Control, HitSlop, LetterSpacing, Radius, Space } from '../../theme/designTokens';
 import { TypographyV2, MAX_FONT_SCALE } from '../../theme/typography.v2';
 import { useHaptic } from '../../hooks/useHaptic';
@@ -28,40 +29,58 @@ export interface CoOwnRiskDisclosureProps {
   acknowledging?: boolean;
 }
 
-const DEFAULT_RISKS = [
-  'Co-Own units are not guaranteed to increase in value. You could receive less than you paid.',
-  'Liquidity is not guaranteed. Selling units depends on buyer demand.',
-  'You own units in a shared asset, not the physical item itself.',
-  // Buyouts are live (co-own buyout offers) — the honest risk is that a
-  // bid is an offer, not a guarantee: holders may decline or accept only
-  // in part, so full acquisition is never assured.
-  'A buyout offer is not guaranteed to be accepted by all holders.',
-  'Fees apply to both buying and selling transactions.',
-];
+type Translate = ReturnType<typeof useAppTranslation>['t'];
+
+/** What the reader is asked to accept when the issuer has published nothing.
+ *  This is the one surface where agreement is the action, so the wording has
+ *  to be the reader's own language rather than a constant in a module. */
+function defaultRisks(t: Translate): string[] {
+  return [
+    t('riskDisclosure.defaults.market'),
+    t('riskDisclosure.defaults.liquidity'),
+    t('riskDisclosure.defaults.ownership'),
+    t('riskDisclosure.defaults.buyout'),
+    t('riskDisclosure.defaults.fees'),
+  ];
+}
+
+/** The category prefix is ours. The detail is the issuer's published risk text
+ *  and is never rewritten. */
+function structuredRisks(t: Translate, disclosures: CoOwnRiskDisclosures): string[] {
+  const published: Array<[string, string | null | undefined]> = [
+    ['market', disclosures.marketRisk],
+    ['liquidity', disclosures.liquidityRisk],
+    ['custody', disclosures.custodyRisk],
+    ['regulatory', disclosures.regulatoryRisk],
+    ['counterparty', disclosures.counterpartyRisk],
+    ['other', disclosures.otherRisks],
+  ];
+  return published
+    .filter((entry): entry is [string, string] => Boolean(entry[1]))
+    .map(([id, detail]) => t('riskDisclosure.structuredRow', {
+      category: t(`riskDisclosure.category.${id}`),
+      detail,
+    }));
+}
 
 const PREVIEW_COUNT = 2;
 
 /** Builds the risk list from structured disclosures, falling back to
- * the generic defaults when the backend hasn't published any. */
-function buildRisks(disclosures: CoOwnRiskDisclosures | null | undefined): string[] {
-  if (!disclosures) return DEFAULT_RISKS;
-  const structured: string[] = [];
-  if (disclosures.marketRisk) structured.push(`Market: ${disclosures.marketRisk}`);
-  if (disclosures.liquidityRisk) structured.push(`Liquidity: ${disclosures.liquidityRisk}`);
-  if (disclosures.custodyRisk) structured.push(`Custody: ${disclosures.custodyRisk}`);
-  if (disclosures.regulatoryRisk) structured.push(`Regulatory: ${disclosures.regulatoryRisk}`);
-  if (disclosures.counterpartyRisk) structured.push(`Counterparty: ${disclosures.counterpartyRisk}`);
-  if (disclosures.otherRisks) structured.push(`Other: ${disclosures.otherRisks}`);
-  return structured.length > 0 ? structured : DEFAULT_RISKS;
+ * the catalogue defaults when the backend hasn't published any. */
+function buildRisks(t: Translate, disclosures: CoOwnRiskDisclosures | null | undefined): string[] {
+  if (!disclosures) return defaultRisks(t);
+  const structured = structuredRisks(t, disclosures);
+  return structured.length > 0 ? structured : defaultRisks(t);
 }
 
 export function CoOwnRiskDisclosure({ disclosures, risks, onReportIssue, acknowledged, onAcknowledge, acknowledging }: CoOwnRiskDisclosureProps) {
   const { colors } = useAppTheme();
+  const { t } = useAppTranslation('coOwn');
   const haptic = useHaptic();
   const reducedMotion = useReducedMotion();
   const [expanded, setExpanded] = useState(false);
 
-  const resolvedRisks = risks ?? buildRisks(disclosures);
+  const resolvedRisks = risks ?? buildRisks(t, disclosures);
   const visibleRisks = expanded ? resolvedRisks : resolvedRisks.slice(0, PREVIEW_COUNT);
   const hiddenCount = Math.max(0, resolvedRisks.length - PREVIEW_COUNT);
 
@@ -75,7 +94,7 @@ export function CoOwnRiskDisclosure({ disclosures, risks, onReportIssue, acknowl
       <View style={styles.headerRow}>
         <AppIcon concept="info" size="sm" color="textSecondary" decorative />
         <Text style={[styles.title, { color: colors.textPrimary }]}>
-          {resolvedRisks.length} key risks
+          {t('riskDisclosure.title', { count: resolvedRisks.length })}
         </Text>
       </View>
 
@@ -92,12 +111,14 @@ export function CoOwnRiskDisclosure({ disclosures, risks, onReportIssue, acknowl
         <Pressable
           onPress={toggleExpanded}
           style={({ pressed }) => [styles.expandBtn, pressed && styles.pressed]}
-          accessibilityLabel={expanded ? 'Hide remaining risks' : `View all ${resolvedRisks.length} risks`}
+          accessibilityLabel={expanded
+            ? t('riskDisclosure.hideA11y')
+            : t('riskDisclosure.viewAllA11y', { count: resolvedRisks.length })}
           accessibilityRole="button"
           hitSlop={HitSlop.around(IconSize.xs)}
         >
           <Text style={[styles.expandText, { color: colors.textSecondary }]}>
-            {expanded ? 'Show fewer' : `View all risks`}
+            {expanded ? t('riskDisclosure.showFewer') : t('riskDisclosure.viewAll')}
           </Text>
           <AppIcon
             concept={expanded ? 'chevron-up' : 'chevron-down'}
@@ -113,11 +134,11 @@ export function CoOwnRiskDisclosure({ disclosures, risks, onReportIssue, acknowl
           onPress={onReportIssue}
           style={({ pressed }) => [styles.reportBtn, pressed && styles.pressed]}
           accessibilityRole="button"
-          accessibilityLabel="Report an issue with this Co-Own asset"
+          accessibilityLabel={t('riskDisclosure.reportA11y')}
           hitSlop={HitSlop.around(IconSize.xs)}
         >
           <AppIcon concept="flag" size="xs" color="textSecondary" decorative />
-          <Text style={[styles.reportText, { color: colors.textSecondary }]}>Report an issue</Text>
+          <Text style={[styles.reportText, { color: colors.textSecondary }]}>{t('riskDisclosure.report')}</Text>
         </Pressable>
       ) : null}
 
@@ -135,7 +156,7 @@ export function CoOwnRiskDisclosure({ disclosures, risks, onReportIssue, acknowl
               decorative
             />
             <Text style={[styles.acknowledgedText, { color: colors.textMuted }]} maxFontSizeMultiplier={MAX_FONT_SCALE.utility}>
-              Risk disclosure acknowledged
+              {t('riskDisclosure.acknowledged')}
             </Text>
           </View>
         ) : (
@@ -148,7 +169,7 @@ export function CoOwnRiskDisclosure({ disclosures, risks, onReportIssue, acknowl
               (pressed || acknowledging === true) && { opacity: 0.85 },
             ]}
             accessibilityRole="button"
-            accessibilityLabel="I understand — continue"
+            accessibilityLabel={t('riskDisclosure.acknowledge')}
             accessibilityState={{ disabled: acknowledging === true, busy: acknowledging === true }}
           >
             {acknowledging === true ? (

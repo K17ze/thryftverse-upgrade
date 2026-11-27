@@ -13,6 +13,12 @@ function readComponent(relPath: string): string {
   return readFileSync(resolve(COMPONENTS, relPath), 'utf-8');
 }
 
+/** The English catalogue, read so a test can assert the string a reader is
+ *  actually shown instead of a literal frozen in the component source. */
+const EN_CATALOGUE = JSON.parse(
+  readFileSync(resolve(__dirname, '../i18n/locales/en.json'), 'utf-8').replace(/^\uFEFF/, ''),
+) as { coOwn: { money: { dock: Record<string, string> } } };
+
 /**
  * Structural architecture checks.
  *
@@ -367,12 +373,17 @@ describe('structural architecture checks', () => {
 
     it('fully allocated state has a real primary action', () => {
       // Per acceptance matrix: "Fully allocated state has a real action"
-      // Dock logic was extracted to AssetDetailDock.tsx
+      // Dock logic was extracted to AssetDetailDock.tsx. The label is catalogue
+      // copy, so the check names the key the dock asks for and the string the
+      // reader is shown — asserting the literal in the source would only prove
+      // the source still contains its own sentence.
       const dockSrc = readComponent('coown/asset-detail/AssetDetailDock.tsx');
-      const fullyAllocatedMatch = dockSrc.match(/availableUnits === 0 && !isHolder[\s\S]*?Browse secondary/);
+      const fullyAllocatedMatch = dockSrc.match(
+        /availableUnits === 0 && !isHolder[\s\S]*?label: t\('money\.dock\.browseSecondary'\)/,
+      );
       expect(fullyAllocatedMatch).toBeTruthy();
       expect(fullyAllocatedMatch![0]).toContain('primaryAction');
-      expect(fullyAllocatedMatch![0]).toContain('Browse secondary');
+      expect(EN_CATALOGUE.coOwn.money.dock.browseSecondary).toBe('Browse secondary');
     });
   });
 

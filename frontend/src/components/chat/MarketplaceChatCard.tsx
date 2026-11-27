@@ -1,6 +1,6 @@
 import React, { useState, useEffect, useCallback, useMemo } from 'react';
 import { View, Text, StyleSheet } from 'react-native';
-import { Control, FontFamily, LetterSpacing, Radius, Space, Stroke, Typography } from '../../theme/designTokens';
+import { Control, FontFamily, LetterSpacing, Radius, Space, Stroke, Typography, ThumbSize } from '../../theme/designTokens';
 import { IconSize, type IoniconsGlyphName } from '../../theme/iconTokens';
 import { AppIcon } from '../common/AppIcon';
 import { TypographyV2, MAX_FONT_SCALE } from '../../theme/typography.v2';
@@ -571,7 +571,7 @@ export function MarketplaceChatCard({
       <View style={styles.purchaseReceiptCard}>
         <View style={styles.purchaseReceiptHeader}>
           <View style={[styles.receiptIconCircle, { backgroundColor: colors.successSubtle }]}>
-            <AppIcon name="checkmark" size={IconSize.sm} color={colors.successText} decorative />
+            <AppIcon concept="check" size={IconSize.sm} color={colors.successText} decorative />
           </View>
           <View style={styles.receiptTitleWrap}>
             <Text style={styles.receiptTitle}>{headerTitle}</Text>
@@ -690,8 +690,8 @@ const createStyles = (colors: ThemeColors) =>
       borderBottomColor: colors.borderSubtle,
     },
     offerItemThumb: {
-      width: 48,
-      height: 48,
+      width: ThumbSize.row,
+      height: ThumbSize.row,
       borderRadius: Radius.md - 2,
     },
     offerItemThumbFallback: {

@@ -122,7 +122,7 @@ function LookHotspotsImpl({
                     <Text style={styles.tagTooltipPrice}>{formatPrice(tag.price, tag.currency ?? currencyCode)}</Text>
                   ) : null}
                 </View>
-                <AppIcon name="chevron-forward" size={IconSize.xs} color={colors.scrimTextSecondary} accessible={false} />
+                <AppIcon concept="forward" size={IconSize.xs} color={colors.scrimTextSecondary} accessible={false} />
               </View>
             )}
           </Pressable>

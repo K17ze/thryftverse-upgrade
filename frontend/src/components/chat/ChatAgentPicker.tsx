@@ -19,7 +19,7 @@
  */
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { View, Text, StyleSheet, ScrollView, ActivityIndicator } from 'react-native';
-import { Space, Radius, Control } from '../../theme/designTokens';
+import { Space, Radius, Control, RowGeometry } from '../../theme/designTokens';
 import { TypographyV2 } from '../../theme/typography.v2';
 import { useAppTheme, type ThemeColors } from '../../theme/ThemeContext';
 import { AnimatedPressable } from '../AnimatedPressable';
@@ -382,7 +382,9 @@ const createStyles = (colors: ThemeColors) =>
       flexDirection: 'row',
       alignItems: 'center',
       gap: Space.sm,
-      minHeight: 68,
+      // RowGeometry.target: the row's height is its 44pt icon target plus its label and description lines
+      // plus Space.sm padding, which is 60 by itself. 68 was 8pt of slack above that.
+      minHeight: RowGeometry.target,
       paddingVertical: Space.sm,
       borderBottomWidth: StyleSheet.hairlineWidth },
     iconTarget: {
@@ -416,7 +418,8 @@ const createStyles = (colors: ThemeColors) =>
       flexDirection: 'row',
       alignItems: 'center',
       gap: Space.sm,
-      minHeight: 68,
+      // Same floor as the real row above it, so the skeleton is the row's height rather than a taller placeholder.
+      minHeight: RowGeometry.target,
       paddingVertical: Space.sm },
     skeletonCopy: {
       flex: 1 },

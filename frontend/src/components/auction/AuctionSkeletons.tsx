@@ -3,6 +3,7 @@ import { View, StyleSheet, useWindowDimensions } from 'react-native';
 import { useAppTheme } from '../../theme/ThemeContext';
 import { Space, Radius, AspectRatio, Control } from '../../theme/designTokens';
 import { TypographyV2 } from '../../theme/typography.v2';
+import { SkeletonGeometry } from '../../theme/skeletonGeometry';
 
 // Static placeholders by design (same choice as CoOwnSkeletons and
 // ProductDetailSkeleton): geometry-matched `surfaceAlt` blocks, shimmer
@@ -84,13 +85,16 @@ const createStyles = (colors: ReturnType<typeof useAppTheme>['colors']) => {
     marginBottom: Space.xs,
   },
   skeletonTitle: {
-    width: 120,
+    // A leading line, not 120px of it: the header's remaining width belongs to its actions.
+    width: SkeletonGeometry.width.long,
     height: TypographyV2.screenTitle.lineHeight,
     borderRadius: Radius.sm,
     backgroundColor: SKELETON_BG,
   },
   skeletonHeaderActions: {
-    width: 140,
+    // The band the header's action targets occupy: each one is a Control.hit target, so the
+    // placeholder reserves three of them rather than typing 140.
+    width: Control.hit * 3,
     height: Control.hit,
     borderRadius: Radius.sm,
     backgroundColor: SKELETON_BG,
@@ -108,7 +112,8 @@ const createStyles = (colors: ReturnType<typeof useAppTheme>['colors']) => {
     paddingVertical: Space.sm,
   },
   segmentSkeleton: {
-    width: 80,
+    // A segment in the rail: the rail's width is a fact about the device, a segment's share of it is not.
+    width: SkeletonGeometry.width.minimal,
     // Mirrors the live rail's construction (label baseline + symmetric
     // padding), which its own file describes the same way.
     height: TypographyV2.body.lineHeight + Space.xl,

@@ -64,7 +64,7 @@ export function ListingModeSelector({ mode, onChange }: ListingModeSelectorProps
         </View>
         <View style={styles.formatRowRight}>
           <Text style={styles.formatChange}>Change</Text>
-          <AppIcon name="chevron-forward" size={IconSize.sm} color="textMuted" opticalCenter accessible={false} />
+          <AppIcon concept="forward" size={IconSize.sm} color="textMuted" opticalCenter accessible={false} />
         </View>
       </Pressable>
       {description ? (

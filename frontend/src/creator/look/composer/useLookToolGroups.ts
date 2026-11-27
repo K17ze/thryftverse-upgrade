@@ -14,8 +14,8 @@ import { useAppTranslation } from '../../../i18n/useAppTranslation';
 import type { CreatorLayer } from '../../core/projectStore/composition';
 import {
   type ToolContext,
+  type ToolDefinition,
   type ToolGroup,
-  getOverflowTools,
 } from '../../core/toolRegistry';
 import { deriveLookToolContext, buildLookToolGroups } from '../lookToolRailConfig';
 import type { CreatorContextValue } from '../../core/session/CreatorContext';
@@ -23,6 +23,7 @@ import type { LookComposerStateResult } from './useLookComposerState';
 import type { useLookObjectActions } from './useLookObjectActions';
 import type { useLookSurfaceActions } from './useLookSurfaceActions';
 import type { useLookTextActions } from './useLookTextActions';
+import { useContextToolRailModel } from '../../controls/ContextToolRail';
 import type { useLookMultiSelectActions } from './useLookMultiSelectActions';
 import type { useMultiSelect } from '../../shared/useMultiSelect';
 import type { useLookEffects } from '../useLookEffects';
@@ -156,16 +157,40 @@ export function useLookToolGroups({
     ],
   );
 
-  // ── Context overflow tools ───────────────────────────────────────────
-  // Resolved from the active context's tool group — these are the
-  // selection-specific actions (Effects, Cutout, Front, Back, Duplicate,
-  // Delete, etc.) that belong in the "More" menu ahead of the global
-  // editor tools. Each tool's `onPress` is already wired in
-  // buildLookToolGroups; we wrap it to also dismiss the overflow menu.
-  const contextOverflowTools = useMemo(
-    () => getOverflowTools(activeToolContext, toolGroups),
-    [activeToolContext, toolGroups],
-  );
+  // ── Look Layers action (moved from LookBottomSurfaces) ───────────────
+  const { setShowLayers } = cs;
 
-  return { activeToolContext, toolGroups, contextOverflowTools };
+  // ── Inject Layers into look-default group at index 3 ─────────────────
+  const injectedToolGroups = useMemo(() => {
+    return toolGroups.map((group): ToolGroup => {
+      if (group.context !== 'look-default') return group;
+      const layersLabel = t('look.overflow.layers', { defaultValue: 'Layers' });
+      const layersAction: ToolDefinition = {
+        id: 'look-layers',
+        label: layersLabel,
+        accessibilityLabel: layersLabel,
+        icon: 'layers-outline',
+        glyph: 'layers',
+        weight: 'secondary',
+        onPress: () => setShowLayers(true),
+      };
+      return {
+        ...group,
+        primary: [
+          ...group.primary.slice(0, 3),
+          layersAction,
+          ...group.primary.slice(3),
+        ],
+      };
+    });
+  }, [t, toolGroups, setShowLayers]);
+
+  // ── Shared context tool rail model ───────────────────────────────────
+  const railModel = useContextToolRailModel({
+    context: activeToolContext,
+    groups: injectedToolGroups,
+    primaryLimit: cs.bottomSurface === 'tools' ? undefined : 0,
+  });
+
+  return { railModel };
 }

@@ -58,7 +58,7 @@ export function DiscoveryPeopleResultRow({
           </Text>
         )}
       </View>
-      <AppIcon name="chevron-forward" size={IconSize.sm} color="textMuted" accessible={false} />
+      <AppIcon concept="forward" size={IconSize.sm} color="textMuted" accessible={false} />
     </AnimatedPressable>
   );
 }

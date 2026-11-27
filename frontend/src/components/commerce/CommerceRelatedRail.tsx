@@ -1,7 +1,7 @@
 import React from 'react';
 import { View, Text, StyleSheet, Pressable, ScrollView } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
-import { CommerceLayout, FontFamily, LetterSpacing, PressScale, Radius, Space } from '../../theme/designTokens';
+import { CommerceLayout, FieldGeometry, FontFamily, LetterSpacing, PressScale, Radius, Space } from '../../theme/designTokens';
 import { TypographyV2 } from '../../theme/typography.v2';
 import { useAppTheme, type ThemeColors } from '../../theme/ThemeContext';
 import { CachedImage } from '../CachedImage';
@@ -179,7 +179,9 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
   cardBody: {
     paddingTop: Space.sm },
   cardTitle: {
-    minHeight: 36,
+    // Two lines of meta, exactly what numberOfLines={2} above allows. The 36 this carried was four points more
+    // than two lines of this type, so a one-line title sat in a two-line hole and the rail missed its grid.
+    minHeight: FieldGeometry.text(2, TypographyV2.meta),
     marginBottom: Space.xs,
     fontSize: TypographyV2.meta.size,
     lineHeight: TypographyV2.meta.lineHeight,

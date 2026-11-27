@@ -1,136 +1,143 @@
 import React, { useMemo } from 'react';
-import { View, Text, StyleSheet } from 'react-native';
-import { useAppTheme, type ThemeColors } from '../../theme/ThemeContext';
+import { StyleSheet, Text, View } from 'react-native';
+import { AppIcon } from '../common/AppIcon';
 import { AnimatedPressable } from '../AnimatedPressable';
-import { haptics } from '../../utils/haptics';
-import { Typography, Radius, Space, Control } from '../../theme/designTokens';
-import { TypographyV2 } from '../../theme/typography.v2';
+import { useAppTheme, type ThemeColors } from '../../theme/ThemeContext';
+import { Control, Space, Stroke } from '../../theme/designTokens';
+import { MAX_FONT_SCALE, TypographyV2 } from '../../theme/typography.v2';
 import { useAppTranslation } from '../../i18n/useAppTranslation';
-import {
-  PRIMARY_FILTERS,
-  primaryFilterLabelForKey,
-  type NotificationFilter } from './notificationViewModels';
+import { filterLabelForKey, PRIMARY_FILTERS, type NotificationFilter } from './notificationViewModels';
 
 export interface NotificationFilterTabsProps {
   activeFilter: NotificationFilter;
-  filterCounts: Record<NotificationFilter, number>;
+  unreadCount: number;
   onSelect: (filter: NotificationFilter) => void;
+  onOpenFilters: () => void;
 }
 
-/**
- * Primary pill-style filter tabs — always visible at the top of the list.
- * The most useful commerce/social filters get direct one-tap access; the
- * remaining filters stay behind the overflow funnel icon.
- */
-export function NotificationFilterTabs({
-  activeFilter,
-  filterCounts,
-  onSelect,
-}: NotificationFilterTabsProps) {
+export function NotificationFilterTabs({ activeFilter, unreadCount, onSelect, onOpenFilters }: NotificationFilterTabsProps) {
   const { colors } = useAppTheme();
   const { t } = useAppTranslation('notifications');
+  const { t: tc } = useAppTranslation('common');
   const styles = useMemo(() => createStyles(colors), [colors]);
+  const category = PRIMARY_FILTERS.some(({ key }) => key === activeFilter) ? null : filterLabelForKey(activeFilter);
+
   return (
-    <View
-      style={styles.filterTabRow}
-      accessibilityRole="tablist"
-      accessibilityLabel={t('filters.tabListA11y')}
-    >
-      {PRIMARY_FILTERS.map((filter) => {
-        const isActive = activeFilter === filter.key;
-        const count = filterCounts[filter.key] ?? 0;
-        const label = primaryFilterLabelForKey(filter.key);
-        return (
+    <View style={styles.filterBar}>
+      <View style={styles.filterControls}>
+        <View style={styles.tabs} accessibilityRole="tablist" accessibilityLabel={t('filters.tabListA11y')}>
+          {PRIMARY_FILTERS.map(({ key }) => {
+            const selected = activeFilter === key;
+            const label = filterLabelForKey(key);
+            // Counts are a server-owned trust signal. Only the unread tab carries a
+            // badge, sourced from the feed's unread total. All/Orders stay as
+            // text-only categories so pagination cannot make badges drift.
+            const count = key === 'unread' ? unreadCount : undefined;
+            return (
+              <AnimatedPressable
+                key={key}
+                style={[styles.tab, selected && styles.tabSelected]}
+                onPress={() => onSelect(key)}
+                accessibilityRole="tab"
+                accessibilityState={{ selected }}
+                accessibilityLabel={count !== undefined && count > 0
+                  ? t('filters.tabA11yWithCount', { label, count })
+                  : t('filters.tabA11y', { label })}
+                hapticFeedback="light"
+              >
+                <Text style={[styles.label, selected && styles.selectedLabel]} maxFontSizeMultiplier={MAX_FONT_SCALE.content}>
+                  {label}
+                </Text>
+                {count !== undefined && count > 0 ? (
+                  <Text style={styles.count} maxFontSizeMultiplier={MAX_FONT_SCALE.content}>{count > 99 ? '99+' : count}</Text>
+                ) : null}
+              </AnimatedPressable>
+            );
+          })}
+        </View>
+        <AnimatedPressable
+          style={styles.filterButton}
+          onPress={onOpenFilters}
+          accessibilityRole="button"
+          accessibilityLabel={t('header.filterA11y')}
+          hapticFeedback="light"
+        >
+          <AppIcon name="filter" size="standard" color={category ? 'brand' : 'textSecondary'} focused={!!category} decorative />
+        </AnimatedPressable>
+      </View>
+      {category ? (
+        <View style={styles.currentCategoryRow}>
           <AnimatedPressable
-            key={filter.key}
-            style={[
-              styles.filterTab,
-              isActive && styles.filterTabActive,
-            ]}
-            onPress={() => { haptics.tap(); onSelect(filter.key); }}
-            activeOpacity={0.7}
-            scaleValue={0.97}
+            style={styles.currentCategory}
+            onPress={onOpenFilters}
+            accessibilityRole="button"
+            accessibilityLabel={t('filters.rowA11y', { label: category })}
+            accessibilityHint={t('header.filterA11y')}
             hapticFeedback="light"
-            accessibilityRole="tab"
-            accessibilityState={{ selected: isActive }}
-            accessibilityLabel={
-              count > 0
-                ? t('filters.tabA11yWithCount', { label, count })
-                : t('filters.tabA11y', { label })
-            }
           >
-            <Text
-              style={[
-                styles.filterTabText,
-                isActive && styles.filterTabTextActive,
-              ]}
-              numberOfLines={1}
-            >
-              {label}
-            </Text>
-            {count > 0 ? (
-              <Text style={[styles.filterTabCount, isActive && styles.filterTabCountActive]}>
-                {count > 99 ? '99+' : count}
-              </Text>
-            ) : null}
+            <Text style={styles.selectedLabel} maxFontSizeMultiplier={MAX_FONT_SCALE.content}>{category}</Text>
+            <AppIcon concept="chevron-down" size="sm" color="brand" decorative />
           </AnimatedPressable>
-        );
-      })}
+          <AnimatedPressable
+            style={styles.filterButton}
+            onPress={() => onSelect('all')}
+            accessibilityRole="button"
+            accessibilityLabel={tc('buttons.clearFilters')}
+            hapticFeedback="light"
+          >
+            <AppIcon concept="close" size="sm" color="textSecondary" decorative />
+          </AnimatedPressable>
+        </View>
+      ) : null}
     </View>
   );
 }
 
 function createStyles(colors: ThemeColors) {
   return StyleSheet.create({
-  filterTabRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: Space.xsSm,
-    paddingHorizontal: Space.md,
-    paddingTop: Space.smPlus,
-    paddingBottom: Space.xs },
-  // The pill's box is declared, not inferred from its text. The sibling inbox
-  // chips measured 28.6 dp tall on device (1080x2400 px @420 dpi) while they
-  // relied on label height plus literal padding; `Control.hit` is this
-  // codebase's 44 dp secondary/inline control token (the value Pinterest
-  // publishes as `closeup_action_button_size`) and 22 components already use it
-  // this way. Content is centred inside the drawn box, and no `hitSlop` is
-  // needed to reach the standard.
-  filterTab: {
-    minHeight: Control.hit,
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: Space.xs,
-    paddingHorizontal: Space.smMd,
-    borderRadius: Radius.full,
-    borderWidth: StyleSheet.hairlineWidth,
-    borderColor: 'transparent' },
-  // Active filter tab uses a solid brand fill, not brandSubtle (a 6% grey
-  // wash). A solid fill creates a clear visual anchor at the top of the
-  // screen and makes the selected state unmistakable at thumbnail scale.
-  filterTabActive: {
-    backgroundColor: colors.brand,
-    borderColor: 'transparent' },
-  filterTabText: {
-    fontSize: TypographyV2.meta.size,
-    fontFamily: TypographyV2.meta.fontFamily,
-    color: colors.textMuted,
-    letterSpacing: TypographyV2.meta.letterSpacing },
-  filterTabTextActive: {
-    fontFamily: Typography.family.semibold,
-    color: colors.textInverse },
-  // The count used to ride `TypographyV2.meta.size - 1`, i.e. an 11 sp size no
-  // token in the type scale declares. It takes the 12 sp label/meta tier and
-  // stays subordinate to the filter label through colour and `tabular-nums`
-  // rather than through a one-point decrement, so the scale has no orphan size.
-  filterTabCount: {
-    fontSize: TypographyV2.label.size,
-    fontFamily: TypographyV2.meta.fontFamily,
-    color: colors.textMuted,
-    fontVariant: ['tabular-nums'] },
-  filterTabCountActive: {
-    color: colors.textInverse,
-    opacity: 0.7 },
+    filterBar: {
+      paddingHorizontal: Space.md,
+      borderBottomWidth: StyleSheet.hairlineWidth,
+      borderBottomColor: colors.borderSubtle,
+    },
+    filterControls: { flexDirection: 'row', alignItems: 'stretch', columnGap: Space.sm },
+    tabs: { flex: 1, minWidth: 0, flexDirection: 'row', columnGap: Space.xs },
+    tab: {
+      flex: 1,
+      minHeight: Control.row,
+      flexDirection: 'row',
+      flexWrap: 'wrap',
+      alignItems: 'center',
+      justifyContent: 'center',
+      columnGap: Space.xs,
+      paddingVertical: Space.xs,
+      borderBottomWidth: Stroke.emphasis,
+      borderBottomColor: 'transparent',
+    },
+    tabSelected: { borderBottomColor: colors.brand },
+    label: {
+      flexShrink: 1,
+      textAlign: 'center',
+      color: colors.textSecondary,
+      fontSize: TypographyV2.meta.size,
+      lineHeight: TypographyV2.meta.lineHeight,
+      fontFamily: TypographyV2.meta.fontFamily,
+    },
+    selectedLabel: {
+      flexShrink: 1,
+      color: colors.textPrimary,
+      fontSize: TypographyV2.meta.size,
+      lineHeight: TypographyV2.meta.lineHeight,
+      fontFamily: TypographyV2.bodyStrong.fontFamily,
+    },
+    count: {
+      color: colors.brand,
+      fontVariant: ['tabular-nums'],
+      fontFamily: TypographyV2.meta.fontFamily,
+      fontSize: TypographyV2.meta.size,
+    },
+    filterButton: { minWidth: Control.row, minHeight: Control.row, alignItems: 'center', justifyContent: 'center' },
+    currentCategoryRow: { flexDirection: 'row', alignItems: 'center', columnGap: Space.xs },
+    currentCategory: { flex: 1, minWidth: 0, minHeight: Control.row, flexDirection: 'row', alignItems: 'center', columnGap: Space.xs },
   });
 }

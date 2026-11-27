@@ -19,7 +19,7 @@ import { StyleSheet, Text, View } from 'react-native';
 import { NativeStackScreenProps } from '@react-navigation/native-stack';
 import { RootStackParamList } from '../navigation/types';
 import { useAppTheme, type ThemeColors } from '../theme/ThemeContext';
-import { Space, FontFamily, Radius } from '../theme/designTokens';
+import { FieldGeometry, FontFamily, Radius, Space } from '../theme/designTokens';
 import { TypographyV2, MAX_FONT_SCALE } from '../theme/typography.v2';
 import { CachedImage } from '../components/CachedImage';
 import {
@@ -201,7 +201,9 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
     marginBottom: Space.lg,
   },
   skeletonTitle: {
-    height: 28,
+    // One line of the headline this bar stands in for: `title` is editorialDisplay, line height 36. A skeleton
+    // bar shorter than the text it replaces is a layout shift waiting to happen.
+    height: FieldGeometry.text(1, TypographyV2.editorialDisplay),
     borderRadius: Radius.sm,
     backgroundColor: colors.surfaceAlt,
     marginBottom: Space.md,

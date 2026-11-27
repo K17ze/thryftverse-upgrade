@@ -9,9 +9,8 @@ import { usePosterToolRail, type UsePosterToolRailInput, type PosterToolRail } f
 vi.mock('../usePosterDraftExport', () => ({
   usePosterDraftExport: () => ({ canExportDraft: false, handleExportDraftImage: vi.fn() }),
 }));
-vi.mock('../composer/PosterOverflowSurface', () => ({
-  buildPosterOverflowSections: () => [],
-}));
+const pinState = vi.hoisted(() => ({ pinned: [] as Array<{ toolId: string }>, recordUse: vi.fn() }));
+vi.mock('../../core/personalization/usePinnedTools', () => ({usePinnedTools: () => pinState}));
 
 function fixture(
   haptic: UsePosterToolRailInput['haptic'],
@@ -68,4 +67,63 @@ describe('poster tool rail plugin integration', () => {
     expect(rail?.activeOverflowTools.find((tool) => tool.id === 'safe-zone')?.active).toBe(true);
     await act(async () => renderer.unmount());
   });
+});
+
+it('removes layers from rail and adds to overflow after pinning', async () => {
+  let rail!: PosterToolRail;
+  let input!: UsePosterToolRailInput;
+
+  const Probe = ({dock}:{dock:'tools'|'effects'}) => {
+    const haptic = useHaptic();
+    const navigation = useNavigation<UsePosterToolRailInput['navigation']>();
+    const hooks = { haptic, navigation };
+    input ??= fixture(hooks.haptic, hooks.navigation);
+    rail = usePosterToolRail({...input,bottomSurface:dock});
+    return null;
+  };
+
+  let tree!: TestRenderer.ReactTestRenderer;
+  await act(async () => {
+    tree = TestRenderer.create(<Probe dock="tools" />);
+  });
+  try {
+    const initialOverflowTools = rail.overflowSections.flatMap(section=>section.tools).map(t=>t.id);
+    expect(rail.railModel.contract.cells.map(cell => cell.id)).toContain('layers');
+    expect(initialOverflowTools).not.toContain('layers');
+
+    pinState.pinned = [{ toolId: 'effects' }, { toolId: 'draw' }];
+    await act(async () => {
+      tree.update(<Probe dock="tools" />);
+    });
+
+    expect(rail.railModel.contract.cells.map(cell => cell.id)).not.toContain('layers');
+    const overflowTools = rail.overflowSections.flatMap(section=>section.tools).map(t=>t.id);
+    expect(overflowTools.filter(id => id === 'layers')).toHaveLength(1);
+    expect(rail.railModel.contract.cells.map(cell => cell.id)).toContain('effects');
+
+    expect(overflowTools).not.toContain('effects');
+
+    const layersTool = rail.overflowSections.flatMap(section => section.tools).find(t => t.id === 'layers');
+    expect(layersTool).toBeDefined();
+    await act(async () => {
+      layersTool!.onPress();
+    });
+    expect(input.openSheet).toHaveBeenCalledWith('layers');
+
+    expect(rail.moreSummary.count).toBe(rail.activeOverflowTools.length);
+
+    await act(async () => {
+      tree.update(<Probe dock="effects" />);
+    });
+
+    expect(rail.railModel.contract.cells.length).toBe(0);
+    const hiddenDockTools = rail.overflowSections.flatMap(section => section.tools).map(t => t.id);
+    expect(hiddenDockTools.filter(id => id === 'effects')).toHaveLength(1);
+    expect(hiddenDockTools.filter(id => id === 'layers')).toHaveLength(1);
+  } finally {
+    pinState.pinned = [];
+    await act(async () => {
+      tree.unmount();
+    });
+  }
 });

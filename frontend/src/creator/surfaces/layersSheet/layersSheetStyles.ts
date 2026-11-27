@@ -6,39 +6,28 @@
 import { StyleSheet } from 'react-native';
 import { Space, Radius, Typography, Control, Stroke } from '../../../theme/designTokens';
 import { TypographyV2 } from '../../../theme/typography.v2';
+import { SheetChrome } from '../../../theme/sheetChrome';
 import { THUMB, ROW_HEIGHT } from './layersSheetShared';
 
 export const styles = StyleSheet.create({
   header: {
     flexDirection: 'row',
     alignItems: 'center',
-    justifyContent: 'space-between',
-    paddingHorizontal: Space.md,
+    gap: Space.sm,
+    paddingHorizontal: Space.lg,
     paddingVertical: Space.sm },
   title: {
     flex: 1,
-    textAlign: 'center',
     fontFamily: Typography.family.semibold,
     fontSize: TypographyV2.sectionTitle.size },
-  closeBtn: {
-    width: Control.hit,
-    height: Control.hit,
-    justifyContent: 'center',
-    alignItems: 'center' },
   doneBtn: {
-    width: Control.hit,
-    height: Control.hit,
+    minWidth: SheetChrome.done.minWidth,
+    minHeight: SheetChrome.done.minHeight,
     justifyContent: 'center',
     alignItems: 'center' },
   doneBtnText: {
     fontFamily: Typography.family.semibold,
     fontSize: TypographyV2.bodyStrong.size },
-  reorderHint: {
-    fontFamily: Typography.family.regular,
-    fontSize: TypographyV2.meta.size,
-    textAlign: 'center',
-    paddingVertical: Space.xs,
-    marginBottom: Space.sm },
   scrollBody: {
     paddingHorizontal: Space.md },
   scrollContent: {
@@ -70,8 +59,6 @@ export const styles = StyleSheet.create({
     justifyContent: 'center',
     alignItems: 'center',
     overflow: 'hidden' },
-  thumbnailHidden: {
-    opacity: 0.5 },
   thumbnailImage: {
     width: '100%',
     height: '100%' },
@@ -106,9 +93,24 @@ export const styles = StyleSheet.create({
     height: Control.hit,
     justifyContent: 'center',
     alignItems: 'center' },
-  actionBtnLarge: {
-    width: 48,
-    height: 48,
-    justifyContent: 'center',
+  orderBar: {
+    flexDirection: 'row',
     alignItems: 'center',
-    borderRadius: Radius.md } });
+    minHeight: Control.row,
+    paddingHorizontal: Space.lg,
+    paddingVertical: Space.xxs,
+    gap: Space.xxs,
+    borderTopWidth: Stroke.hairline,
+  },
+  orderBarTarget: {
+    flex: 1,
+  },
+  orderBarName: {
+    fontFamily: Typography.family.semibold,
+    fontSize: TypographyV2.body.size,
+  },
+  orderBarPosition: {
+    fontFamily: Typography.family.regular,
+    fontSize: TypographyV2.meta.size,
+  },
+});

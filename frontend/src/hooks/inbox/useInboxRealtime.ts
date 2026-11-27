@@ -7,6 +7,7 @@ import {
   useInboxReadEvent,
   useInboxTypingEvents,
   realtimePayloadToMessage,
+  getActiveChatConversation,
 } from '../../services/realtimeClient';
 
 /**
@@ -35,10 +36,16 @@ export function useInboxRealtime(loadConversations: () => Promise<void>) {
         }
 
         // Skip messages the current user just sent — the sending surface
-        // already optimistically updated the row.
+        // already optimistically updated the row. Also skip the badge for
+        // the thread currently open on screen: the reader is looking at it,
+        // and handler ordering between this subscription and the chat
+        // screen's own is not guaranteed, so the tracker — not arrival
+        // order — decides.
         const isOwnMessage = Boolean(
           currentUser?.id && payload.senderType === 'user' && payload.senderUserId === currentUser.id,
         );
+        const isActiveThread = payload.conversationId === getActiveChatConversation();
+        const suppressBadge = isOwnMessage || isActiveThread;
 
         // Deduplicate — the store may already hold this message after an
         // optimistic send or a prior realtime event.
@@ -61,8 +68,8 @@ export function useInboxRealtime(loadConversations: () => Promise<void>) {
           ...existing,
           lastMessage: nextLastMessage,
           lastMessageTime: domainMessage.timestamp,
-          unread: isOwnMessage ? existing.unread : true,
-          unreadCount: isOwnMessage || alreadyStored
+          unread: suppressBadge ? existing.unread : true,
+          unreadCount: suppressBadge || alreadyStored
             ? (existing.unreadCount ?? 0)
             : (existing.unreadCount ?? 0) + 1,
           messages: alreadyStored ? existing.messages : [...existing.messages, domainMessage],

@@ -73,7 +73,7 @@ export function ReportDetailsSection({
             accessibilityRole="button"
             accessibilityLabel={t('accessibility.takeEvidenceCamera')}
           >
-            <AppIcon name="camera-outline" size="md" color="textPrimary" decorative />
+            <AppIcon concept="camera" size="md" color="textPrimary" decorative />
             <Text style={styles.evidenceUploadText}>{t('evidence.camera')}</Text>
           </AnimatedPressable>
           <AnimatedPressable

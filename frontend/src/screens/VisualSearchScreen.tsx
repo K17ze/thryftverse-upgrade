@@ -38,7 +38,7 @@ export default function VisualSearchScreen({ navigation, route }: Props) {
   const isSavedProduct = useStore((state) => state.isSavedProduct);
   // Two-tier save: tap = quick-save, long-press = file to a collection.
   // The hook also owns the one-shot "Add to a list" teaching toast.
-  const { savePickerItemId, handleQuickSave, handleSaveLongPress, closeSavePicker } = useSaveToCollectionPicker();
+  const { savePickerItemId, savePickerPreview, handleQuickSave, handleSaveLongPress, closeSavePicker } = useSaveToCollectionPicker();
   const styles = useMemo(() => createVisualSearchStyles(colors), [colors]);
   const initialImageUri = route.params?.initialImageUri;
 
@@ -270,6 +270,7 @@ export default function VisualSearchScreen({ navigation, route }: Props) {
       <SaveToCollectionModal
         visible={savePickerItemId !== null}
         itemId={savePickerItemId ?? ''}
+        itemPreview={savePickerPreview}
         onClose={closeSavePicker}
       />
     </FlagshipScreen>

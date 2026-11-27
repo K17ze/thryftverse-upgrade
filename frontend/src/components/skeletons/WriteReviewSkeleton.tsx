@@ -2,7 +2,7 @@ import React from 'react';
 import { View, StyleSheet } from 'react-native';
 import { SkeletonLoader } from '../SkeletonLoader';
 import { useAppTheme } from '../../theme/ThemeContext';
-import { Space, Radius, Control } from '../../theme/designTokens';
+import { FieldGeometry, Space, Radius, Control } from '../../theme/designTokens';
 import { TypographyV2 } from '../../theme/typography.v2';
 
 // Mirrors WriteReviewScreen layout: order context card (thumbnail + title + meta),
@@ -86,7 +86,10 @@ const styles = StyleSheet.create({
   inputCard: {
     borderRadius: Radius.lg,
     padding: Space.md,
-    minHeight: 120,
+    // The same expression as the field this skeleton stands in for (WriteReviewScreen.textInput): four lines of
+    // body at the same padding. A skeleton that reserves a different height moves the screen when the real field
+    // arrives.
+    minHeight: FieldGeometry.multiline(4, TypographyV2.body, Space.md),
     gap: Space.xxs,
   },
   photoAddBtn: {

@@ -115,7 +115,7 @@ export function CommerceDetailMediaRail({
     >
       <RailControl onPress={onBack} label="Go back">
         <AppIcon
-          name="chevron-back"
+          concept="back"
           size={IconSize.standard}
           color="textPrimary"
           decorative
@@ -153,7 +153,7 @@ export function CommerceDetailMediaRail({
             label="More actions"
           >
             <AppIcon
-              name="ellipsis-horizontal"
+              concept="more"
               size={IconSize.standard}
               color="textPrimary"
                   decorative

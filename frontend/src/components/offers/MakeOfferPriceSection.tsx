@@ -151,7 +151,7 @@ export function MakeOfferPriceSection({
       {isOfferBelowFloor && offerFloorGbp != null && (
         <View>
           <View style={styles.contextRow}>
-            <AppIcon name="information-circle-outline" size="sm" color="textSecondary" accessible={false} />
+            <AppIcon concept="info" size="sm" color="textSecondary" accessible={false} />
             <Text style={[styles.contextText, { color: colors.textSecondary }]}>
               {t('offers:make.floor.belowMinimum', { amount: formatFromFiat(offerFloorGbp, 'GBP') })}
             </Text>
@@ -163,11 +163,11 @@ export function MakeOfferPriceSection({
             accessibilityLabel={t('offers:make.floor.a11yMessageSeller')}
             accessibilityHint={t('offers:make.a11y.opensChatSeller')}
           >
-            <AppIcon name="chatbubble-ellipses-outline" size="md" color="brand" accessible={false} />
+            <AppIcon concept="inbox" size="md" color="brand" accessible={false} />
             <Text style={[styles.messageActionText, { color: colors.brand }]}>
               {t('offers:make.action.messageSeller')}
             </Text>
-            <AppIcon name="chevron-forward" size="sm" color="brand" accessible={false} />
+            <AppIcon concept="forward" size="sm" color="brand" accessible={false} />
           </Pressable>
         </View>
       )}

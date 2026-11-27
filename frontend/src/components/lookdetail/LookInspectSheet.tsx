@@ -63,7 +63,7 @@ function LookInspectSheetImpl({ tag, lookId, formatPrice, onClose, onViewDetails
                       />
                     ) : (
                       <View style={styles.inspectImgEmpty}>
-                        <AppIcon name="bag-handle-outline" size={IconSize.xl} color="textMuted" opticalCenter accessible={false} />
+                        <AppIcon concept="cart" size={IconSize.xl} color="textMuted" opticalCenter accessible={false} />
                       </View>
                     )}
                     {tag.isSold && <View style={styles.inspectSoldScrim} />}

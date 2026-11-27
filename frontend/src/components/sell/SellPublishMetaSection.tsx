@@ -6,7 +6,7 @@ import { useAppTheme } from '../../theme/ThemeContext';
 import { ListingCompletenessBar } from '../listing/ListingCompletenessBar';
 import { formatReviewSummary } from '../../utils/sellScreenLogic';
 import { formatShortDateTime } from '../../utils/dateFormat';
-import { getI18nLocale } from '../../i18n';
+import { getI18nLocale } from '../../i18n/i18n';
 import type { ListingMode } from '../../constants/listingModes';
 import { SellHairline, SellPickerRow } from './SellFieldChrome';
 import type { SellSheetPickerRequest } from './sellSectionTargets';

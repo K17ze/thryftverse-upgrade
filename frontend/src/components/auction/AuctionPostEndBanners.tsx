@@ -46,7 +46,7 @@ export function AuctionPostEndBanners({
         accessibilityLiveRegion="polite"
         accessibilityLabel="Reserve not met"
       >
-        <AppIcon name="information-circle-outline" size={IconSize.sm} color="warningText" decorative />
+        <AppIcon concept="info" size={IconSize.sm} color="warningText" decorative />
         <Text
           style={[styles.countdownBarText, { color: colors.textPrimary }]}
           numberOfLines={2}
@@ -79,7 +79,7 @@ export function AuctionPostEndBanners({
             on-fill white ink (8.74:1) — the same rung the live countdown bar uses. */}
         <AppIcon
           decorative
-          name="time-outline"
+          concept="clock"
           size={IconSize.sm}
           color={isUrgent ? colors.onDanger : colors.warningText}
         />
@@ -106,7 +106,7 @@ export function AuctionPostEndBanners({
         accessibilityLiveRegion="polite"
         accessibilityLabel="Awaiting buyer payment"
       >
-        <AppIcon name="time-outline" size={IconSize.sm} color="warningText" decorative />
+        <AppIcon concept="clock" size={IconSize.sm} color="warningText" decorative />
         <Text
           style={[styles.countdownBarText, { color: colors.textPrimary }]}
           numberOfLines={1}
@@ -124,7 +124,7 @@ export function AuctionPostEndBanners({
         accessibilityLiveRegion="polite"
         accessibilityLabel="Payment expired"
       >
-        <AppIcon name="information-circle-outline" size={IconSize.sm} color="warningText" decorative />
+        <AppIcon concept="info" size={IconSize.sm} color="warningText" decorative />
         <Text
           style={[styles.countdownBarText, { color: colors.textPrimary }]}
           numberOfLines={1}

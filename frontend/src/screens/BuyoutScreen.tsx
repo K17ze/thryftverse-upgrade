@@ -11,7 +11,7 @@ import { useStore } from '../store/useStore';
 import { useFormattedPrice } from '../hooks/useFormattedPrice';
 import { useToast } from '../context/ToastContext';
 import { parseApiError } from '../lib/apiClient';
-import { fetchCoOwnAssetById, fetchCoOwnHoldings, createCoOwnBuyoutOffer, listCoOwnBuyoutOffers, acceptCoOwnBuyoutOffer, MarketCoOwnAsset, MarketCoOwnBuyoutOffer } from '../services/marketApi';
+import { fetchCoOwnAssetById, fetchCoOwnHoldings, createCoOwnBuyoutOffer, listCoOwnBuyoutOffers, lookupCoOwnBuyoutOfferByKey, acceptCoOwnBuyoutOffer, MarketCoOwnAsset, MarketCoOwnBuyoutOffer } from '../services/marketApi';
 import { AppButton } from '../components/ui/AppButton';
 import { PriceInput } from '../components/ui/PriceInput';
 import { CachedImage } from '../components/CachedImage';
@@ -72,6 +72,7 @@ export default function BuyoutScreen() {
   const pendingResolveAttemptRef = React.useRef<{ key: string; token: number } | null>(null);
   const pendingResolveTokenRef = React.useRef(0);
   const [acceptingOfferId, setAcceptingOfferId] = React.useState<string | null>(null);
+  const acceptingScopeRef = React.useRef<string | null>(null);
   // Units the holder commits when accepting an offer. Defaults to their
   // full holding; the input lets them commit a partial quantity.
   const [acceptUnits, setAcceptUnits] = React.useState<Record<string, string>>({});
@@ -80,6 +81,7 @@ export default function BuyoutScreen() {
   const [offerPrice, setOfferPrice] = React.useState('');
   const [targetUnits, setTargetUnits] = React.useState('');
   const [submitting, setSubmitting] = React.useState(false);
+  const submittingScopeRef = React.useRef<string | null>(null);
   // U45: durable operation identity. A lost create response leaves the
   // user uncertain whether the offer was created. We persist an
   // idempotency key so a retry/relaunch resolves the same offer rather
@@ -88,13 +90,18 @@ export default function BuyoutScreen() {
   const [pendingIdempotencyKey, setPendingIdempotencyKey] = React.useState<string | null>(null);
   const [submitUncertain, setSubmitUncertain] = React.useState(false);
   const [pendingIntent, setPendingIntent] = React.useState<string | null>(null);
+  const [checkedPendingKey, setCheckedPendingKey] = React.useState<string | null>(null);
 
-  // Asset-only records from older builds have no provable owner. Leave them
-  // untouched; only versioned records carrying this authenticated owner load.
   React.useEffect(() => {
     const ownerId = accountScope.ownerId;
-    if (!ownerId || !buyoutAssetId) {
-      setSubmitting(false);
+    setSubmitting(false);
+    setAcceptingOfferId(null);
+    setAcceptUnits({});
+    setCheckedPendingKey(null);
+    setOfferPrice('');
+    setTargetUnits('');
+    setConfirmSheet(sheet => ({ ...sheet, visible: false }));
+    if (!ownerId || !buyoutAssetId || ownerId !== currentUser?.id) {
       setPendingIdempotencyKey(null);
       setPendingIntent(null);
       setSubmitUncertain(false);
@@ -105,7 +112,12 @@ export default function BuyoutScreen() {
     setPendingIdempotencyKey(pending?.idempotencyKey ?? null);
     setPendingIntent(pending?.intent ?? null);
     setSubmitUncertain(Boolean(pending));
-  }, [accountScope.ownerId, accountScope.generation, buyoutAssetId]);
+    if (pending) {
+      const [price, units] = pending.intent.split(':');
+      setOfferPrice(price);
+      setTargetUnits(units === 'all-available' ? '' : units ?? '');
+    }
+  }, [accountScope.ownerId, accountScope.generation, buyoutAssetId, currentUser?.id]);
   const [confirmSheet, setConfirmSheet] = React.useState<{
     visible: boolean;
     title: string;
@@ -194,16 +206,13 @@ export default function BuyoutScreen() {
     }
   }, [buyoutAssetId, offersScopeKey]);
 
-  // U45: Resolve a pending (uncertain) buyout offer by matching the persisted
-  // idempotency key against existing offers for this asset. Called on mount
-  // when an uncertain state was left from a prior session, and by the retry
-  // button. A lost create response may have succeeded — this confirms it.
+  // The owner-scoped receipt remains available after an offer leaves the book.
   const resolvePendingOffer = React.useCallback(async () => {
     if (!buyoutAssetId) return;
     const requestScope = getAccountScope();
     const requestScopeKey = offersScopeKey;
     if (!isAccountScopeCurrent(requestScope) || requestScopeKey !== offersScopeKeyRef.current) return;
-    if (pendingResolveAttemptRef.current?.key === requestScopeKey) return;
+    if (pendingResolveAttemptRef.current?.key === requestScopeKey || submittingScopeRef.current === requestScopeKey) return;
     const token = ++pendingResolveTokenRef.current;
     pendingResolveAttemptRef.current = { key: requestScopeKey, token };
     const isCurrentRequest = () => pendingResolveAttemptRef.current?.token === token
@@ -212,41 +221,30 @@ export default function BuyoutScreen() {
     const key = pendingIdempotencyKey;
     setOffersLoadingScope(requestScopeKey);
     try {
-      const offers = await listCoOwnBuyoutOffers(buyoutAssetId, { limit: 60 });
+      if (!key || !requestScope.ownerId || requestScope.ownerId !== currentUser?.id) return;
+      const resolved = await lookupCoOwnBuyoutOfferByKey(buyoutAssetId, key);
       if (!isCurrentRequest()) return;
-      setBuyoutOffers(offers.filter((o) => o.status === 'open'));
-      setOffersUnavailableScope(null);
-      if (key) {
-        const resolved = offers.find((o) => {
-          const meta = o.metadata as Record<string, unknown> | null;
-          return meta?.idempotencyKey === key;
-        });
-        if (resolved && isCurrentRequest()) {
-          // The lost response did create the offer — clear the pending
-          // operation and navigate to the asset detail.
-          const ownerId = requestScope.ownerId;
-          if (ownerId) sessionStorage.remove(buyoutPendingStorageKey(ownerId, buyoutAssetId));
-          setPendingIdempotencyKey(null);
-          setSubmitUncertain(false);
-          haptics.success();
-          show(t('buyout.toast.confirmed'), 'success');
-          navigation.replace('AssetDetail', { assetId: buyoutAssetId });
-        }
+      if (resolved) {
+        sessionStorage.remove(buyoutPendingStorageKey(requestScope.ownerId, buyoutAssetId));
+        setPendingIdempotencyKey(null);
+        setPendingIntent(null);
+        setSubmitUncertain(false);
+        haptics.success();
+        show(t('buyout.toast.confirmed'), 'success');
+        navigation.replace('AssetDetail', { assetId: buyoutAssetId });
+      } else {
+        setCheckedPendingKey(key);
       }
     } catch {
-      // Unable to resolve — keep the uncertain state so the user can
-      // retry the check.
+      if (isCurrentRequest()) setCheckedPendingKey(null);
     } finally {
       if (isCurrentRequest()) {
         pendingResolveAttemptRef.current = null;
         setOffersLoadingScope(null);
       }
     }
-  }, [buyoutAssetId, offersScopeKey, pendingIdempotencyKey, show, navigation]);
+  }, [buyoutAssetId, offersScopeKey, pendingIdempotencyKey, show, navigation, currentUser?.id]);
 
-  // U45: On mount, check whether a previously-submitted offer (whose
-  // response was lost) can be resolved by matching the persisted
-  // idempotency key against existing offers for this asset.
   React.useEffect(() => {
     if (!buyoutAssetId || !submitUncertain) return;
     void resolvePendingOffer();
@@ -259,17 +257,19 @@ export default function BuyoutScreen() {
   }, [navigation, buyoutAssetId]);
 
   const handleCreateBuyoutOffer = React.useCallback(async () => {
-    if (!asset || !currentUser?.id) return;
-    const priceNum = parseFloat(offerPrice);
-    if (!priceNum || priceNum <= 0) {
+    if (!asset || asset.id !== buyoutAssetId || !currentUser?.id || submittingScopeRef.current === offersScopeKey) return;
+    const priceNum = Number(offerPrice);
+    if (!Number.isFinite(priceNum) || priceNum <= 0) {
       show(t('buyout.errors.validPrice'), 'error');
       return;
     }
-    const unitsNum = targetUnits.trim() ? parseInt(targetUnits, 10) : undefined;
-    if (targetUnits.trim() && (!unitsNum || unitsNum <= 0)) {
+    const unitsNum = targetUnits.trim() ? Number(targetUnits) : undefined;
+    if (unitsNum !== undefined && (!Number.isSafeInteger(unitsNum) || unitsNum <= 0)) {
       show(t('buyout.errors.validTargetUnits'), 'error');
       return;
     }
+    const intent = buyoutIntent(priceNum, unitsNum);
+    if (submitUncertain && (checkedPendingKey !== pendingIdempotencyKey || pendingIntent !== intent)) return;
 
     // U44: explicit per-unit / total / target / expiry / settlement
     // denomination breakdown shown in the confirmation step.
@@ -293,29 +293,25 @@ export default function BuyoutScreen() {
       confirmLabel: t('buyout.confirm.submit'),
       cancelLabel: t('buyout.confirm.cancel'),
       onConfirm: async () => {
-        setSubmitting(true);
-        // U45: generate (or reuse) a durable idempotency key for this
-        // operation so a lost response can be resolved on retry/relaunch.
         const requestScope = getAccountScope();
-        const storageKey = requestScope.ownerId ? buyoutPendingStorageKey(requestScope.ownerId, asset.id) : null;
-        if (!storageKey || !isAccountScopeCurrent(requestScope) || requestScope.ownerId !== currentUser.id) {
-          setSubmitting(false);
-          return;
-        }
-        const intent = buyoutIntent(priceNum, unitsNum);
-        let idempotencyKey = pendingIntent === intent ? pendingIdempotencyKey : null;
-        if (!idempotencyKey) {
-          // Crypto-backed stable id (same generator the order ticket uses)
-          // — no Math.random/Date.now collision risk on the identity that
-          // dedupes a real money commitment.
-          idempotencyKey = `buyout-${asset.id}-${makeStableId('key')}`;
-          sessionStorage.set(storageKey, serializeBuyoutPendingOperation({
-            version: 1, ownerId: requestScope.ownerId, assetId: asset.id, intent, idempotencyKey,
-          }));
+        const isCurrentRequest = () => isAccountScopeCurrent(requestScope)
+          && requestScope.ownerId === currentUser.id && offersScopeKeyRef.current === offersScopeKey;
+        if (!isCurrentRequest() || !requestScope.ownerId || submittingScopeRef.current === offersScopeKey) return;
+        const storageKey = buyoutPendingStorageKey(requestScope.ownerId, asset.id);
+        const saved = readBuyoutPendingOperation(sessionStorage.getString(storageKey), requestScope.ownerId, asset.id);
+        if (saved && (saved.idempotencyKey !== checkedPendingKey || saved.intent !== intent)) return;
+        const idempotencyKey = saved?.idempotencyKey ?? `buyout-${asset.id}-${makeStableId('key')}`;
+        const retirePending = () => {
+          const pending = readBuyoutPendingOperation(sessionStorage.getString(storageKey), currentUser.id, asset.id);
+          if (pending?.idempotencyKey === idempotencyKey && isCurrentRequest()) sessionStorage.remove(storageKey);
+        };
+        submittingScopeRef.current = offersScopeKey;
+        setSubmitting(true);
+        setCheckedPendingKey(null);
+        try {
+          sessionStorage.set(storageKey, serializeBuyoutPendingOperation({ version: 1, ownerId: requestScope.ownerId, assetId: asset.id, intent, idempotencyKey }));
           setPendingIdempotencyKey(idempotencyKey);
           setPendingIntent(intent);
-        }
-        try {
           await createCoOwnBuyoutOffer(asset.id, {
             bidderUserId: currentUser.id,
             offerPriceGbp: priceNum,
@@ -323,10 +319,10 @@ export default function BuyoutScreen() {
             idempotencyKey,
             metadata: { idempotencyKey },
           });
-          // Success — clear the durable operation identity.
-          sessionStorage.remove(storageKey);
-          if (!isAccountScopeCurrent(requestScope) || offersScopeKeyRef.current !== offersScopeKey) return;
+          retirePending();
+          if (!isCurrentRequest()) return;
           setPendingIdempotencyKey(null);
+          setPendingIntent(null);
           setSubmitUncertain(false);
           haptics.success();
           show(t('buyout.toast.submitted'), 'success');
@@ -334,24 +330,27 @@ export default function BuyoutScreen() {
           setTargetUnits('');
           navigation.replace('AssetDetail', { assetId: asset.id });
         } catch (err) {
-          if (!isAccountScopeCurrent(requestScope) || offersScopeKeyRef.current !== offersScopeKey) return;
-          const isNetworkError = isOffline || (err instanceof Error && /network|fetch|timeout/i.test(err.message));
-          if (isNetworkError) {
-            // U45: a lost response means the offer may have been created.
-            // Do not claim failure — tell the user to check, and keep the
-            // idempotency key so a retry/relaunch resolves the same offer.
+          const parsed = parseApiError(err, t('buyout.errors.submitFallback'));
+          const ambiguous = isOffline || parsed.isNetworkError || parsed.status === undefined
+            || parsed.status >= 500 || parsed.code === 'IDEMPOTENCY_KEY_REUSED'
+            || Boolean(saved && (parsed.status === 401 || parsed.status === 429));
+          if (!ambiguous) retirePending();
+          if (!isCurrentRequest()) return;
+          if (ambiguous) {
             setSubmitUncertain(true);
             show(t('buyout.toast.unconfirmedInfo'), 'info');
           } else {
-            const parsed = parseApiError(err, t('buyout.errors.submitFallback'));
+            setPendingIdempotencyKey(null);
+            setPendingIntent(null);
             show(parsed.message, 'error');
           }
         } finally {
-          setSubmitting(false);
+          if (submittingScopeRef.current === offersScopeKey) submittingScopeRef.current = null;
+          if (isCurrentRequest()) setSubmitting(false);
         }
       },
       variant: 'default' });
-  }, [asset, currentUser?.id, offerPrice, targetUnits, navigation, show, holdingsUnavailable, sharesOwned, pendingIdempotencyKey, pendingIntent, isOffline, offersScopeKey]);
+  }, [asset, buyoutAssetId, checkedPendingKey, currentUser?.id, haptics, holdingsUnavailable, isOffline, navigation, offerPrice, offersScopeKey, pendingIdempotencyKey, pendingIntent, sharesOwned, show, submitUncertain, t, targetUnits]);
 
   if (isLoading) {
     return (
@@ -531,21 +530,21 @@ export default function BuyoutScreen() {
 
         {/* U45: uncertain-submit banner — a lost response means the offer
             may already be live. The user can retry to resolve it. */}
-        {submitUncertain && !ownsAll && (
+        {submitUncertain && (
           <View style={[styles.uncertainSection, { borderBottomColor: colors.borderSubtle }]}>
             <AppIcon name="cloud-offline-outline" size="lg" color="warningText" decorative />
             <Text style={[styles.uncertainTitle, { color: colors.textPrimary }]}>
               {t('buyout.uncertain.title')}
             </Text>
             <Text style={[styles.uncertainBody, { color: colors.textSecondary }]}>
-              {t('buyout.uncertain.body')}
+              {t(checkedPendingKey && checkedPendingKey === pendingIdempotencyKey ? 'buyout.uncertain.retryBody' : 'buyout.uncertain.body')}
             </Text>
             <AppButton
               title={offersLoading ? t('buyout.uncertain.checking') : t('buyout.uncertain.retry')}
               onPress={() => { haptics.tap(); void resolvePendingOffer(); }}
               variant="secondary"
               size="md"
-              disabled={offersLoading}
+              disabled={offersLoading || submitting}
               accessibilityLabel={t('buyout.uncertain.retryA11y')}
               style={{ marginTop: Space.sm, alignSelf: 'stretch' }}
             />
@@ -666,17 +665,16 @@ export default function BuyoutScreen() {
                             haptics.press();
                             void (async () => {
                               if (!currentUser?.id) return;
-                              const acceptScope = getAccountScope();
-                              const acceptScopeKey = offersScopeKey;
-                              const isCurrentAccept = () => isAccountScopeCurrent(acceptScope)
-                                && acceptScope.ownerId === currentUser.id
-                                && offersScopeKeyRef.current === acceptScopeKey;
-                              if (!isCurrentAccept()) return;
-                              const commit = unitsStr.trim() ? parseInt(unitsStr, 10) : maxAccept;
-                              if (!commit || commit <= 0 || commit > maxAccept) {
+                              const requestScope = getAccountScope();
+                              const isCurrentAccept = () => requestScope.ownerId === currentUser.id
+                                && isAccountScopeCurrent(requestScope) && offersScopeKeyRef.current === offersScopeKey;
+                              if (!isCurrentAccept() || acceptingScopeRef.current === offersScopeKey) return;
+                              const commit = unitsStr.trim() ? Number(unitsStr) : maxAccept;
+                              if (!Number.isSafeInteger(commit) || commit <= 0 || commit > maxAccept) {
                                 show(t('buyout.errors.validUnitCount'), 'error');
                                 return;
                               }
+                              acceptingScopeRef.current = offersScopeKey;
                               setAcceptingOfferId(offer.id);
                               try {
                                 await acceptCoOwnBuyoutOffer(offer.id, {
@@ -710,13 +708,14 @@ export default function BuyoutScreen() {
                                 const parsed = parseApiError(err, t('buyout.errors.acceptFallback'));
                                 show(parsed.message, 'error');
                               } finally {
+                                if (acceptingScopeRef.current === offersScopeKey) acceptingScopeRef.current = null;
                                 if (isCurrentAccept()) setAcceptingOfferId(null);
                               }
                             })();
                           }}
                           variant="primary"
                           size="md"
-                          disabled={acceptingOfferId === offer.id}
+                          disabled={acceptingOfferId !== null}
                           style={{ marginTop: Space.sm, alignSelf: 'stretch' }}
                           accessibilityLabel={t('buyout.offers.acceptSubmitA11y', { id: offer.id })}
                         />
@@ -765,7 +764,10 @@ export default function BuyoutScreen() {
               onPress={() => { haptics.press(); void handleCreateBuyoutOffer(); }}
               variant="primary"
               size="lg"
-              disabled={submitting || submitUncertain || !offerPrice}
+              disabled={submitting || offersLoading || !offerPrice || (submitUncertain && (
+                !checkedPendingKey || checkedPendingKey !== pendingIdempotencyKey
+                || pendingIntent !== buyoutIntent(Number(offerPrice), targetUnits.trim() ? Number(targetUnits) : undefined)
+              ))}
               icon={submitting ? <ActivityIndicator size="small" color={colors.textInverse} /> : <AppIcon concept="send" size="sm" color="textInverse" decorative />}
               accessibilityLabel={t('buyout.dock.submitA11y')}
               style={{ flex: 2 }}

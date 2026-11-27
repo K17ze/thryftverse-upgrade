@@ -16,6 +16,7 @@ import type {
 } from '../../contracts/listingCategoryPolicy';
 import type { SoldCompsResult } from '../../hooks/useSoldComps';
 import { t } from '../../i18n';
+import { namespaceT } from '../../i18n/i18n';
 
 /* ── shared types ── */
 
@@ -24,8 +25,10 @@ export type EditListingSaveStage =
   | 'idle'
   | 'uploading_media'
   | 'updating_listing'
+  | 'checking_revision'
   | 'completed'
-  | 'failed_recoverable';
+  | 'failed_recoverable'
+  | 'unconfirmed';
 /** Deep-linkable section anchors (ManageListing → EditListing focus param). */
 export type EditListingSectionFocus = 'price' | 'shipping' | 'format';
 
@@ -378,7 +381,7 @@ export function validateEditListingFields(
   if (trimmedWeight !== '') {
     const w = Number(sanitizeDecimalInput(trimmedWeight));
     if (!Number.isFinite(w) || w <= 0 || w > 1000) {
-      return t('listing.create.errorValidWeight');
+      return namespaceT('listing')('create.errorValidWeight');
     }
   }
   return '';

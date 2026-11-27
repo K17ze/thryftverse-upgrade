@@ -13,7 +13,7 @@ import { AppButton } from './AppButton';
 import { AppInput } from './AppInput';
 import { CachedImage } from '../CachedImage';
 import { Meta, Headline } from './Text';
-import { Control, HitSlop, LetterSpacing, Radius, Space } from '../../theme/designTokens';
+import { Control, HitSlop, LetterSpacing, Radius, Space, ThumbSize } from '../../theme/designTokens';
 import { TypographyV2 } from '../../theme/typography.v2';
 import { useAppTheme } from '../../theme/ThemeContext';
 import {
@@ -567,7 +567,7 @@ export function BidSheet({
             />
           ) : (
             <View style={styles.itemThumbPlaceholder}>
-              <AppIcon name="image-outline" size={IconSize.md} color={themed.textMuted} decorative />
+              <AppIcon concept="image" size={IconSize.md} color={themed.textMuted} decorative />
             </View>
           )}
           <View style={styles.itemHeaderText}>
@@ -607,7 +607,7 @@ export function BidSheet({
                 already moved it. */}
             {(auction.extensionState === 'may_extend' || auction.extensionState === 'extended') && (
               <View style={styles.extensionNoticeRow}>
-                <AppIcon name="time-outline" size={IconSize.xs} color={themed.textSecondary} accessible={false} />
+                <AppIcon concept="clock" size={IconSize.xs} color={themed.textSecondary} accessible={false} />
                 <Text style={styles.extensionNoticeText}>
                   {auction.extensionState === 'extended'
                     ? t('auction.extended')
@@ -816,19 +816,19 @@ export function BidSheet({
                 terms before committing to a near-irreversible action. */}
             <View style={styles.commitmentBlock}>
               <View style={styles.commitmentRow}>
-                <AppIcon name="information-circle-outline" size={IconSize.xs} color={themed.textSecondary} decorative />
+                <AppIcon concept="info" size={IconSize.xs} color={themed.textSecondary} decorative />
                 <Text style={styles.commitmentText}>
                   {t('bidSheet.commitment.binding')}
                 </Text>
               </View>
               <View style={styles.commitmentRow}>
-                <AppIcon name="time-outline" size={IconSize.xs} color={themed.textSecondary} decorative />
+                <AppIcon concept="clock" size={IconSize.xs} color={themed.textSecondary} decorative />
                 <Text style={styles.commitmentText}>
                   {t('bidSheet.commitment.payment')}
                 </Text>
               </View>
               <View style={styles.commitmentRow}>
-                <AppIcon name="lock-closed-outline" size={IconSize.xs} color={themed.textSecondary} decorative />
+                <AppIcon concept="lock" size={IconSize.xs} color={themed.textSecondary} decorative />
                 <Text style={styles.commitmentText}>
                   {t('bidSheet.commitment.retraction')}
                 </Text>
@@ -916,7 +916,7 @@ export function BidSheet({
                 capped bids. */}
             {bidExtension && (
               <View style={styles.extensionSuccessRow} accessibilityLiveRegion="polite">
-                <AppIcon name="time-outline" size={IconSize.xs} color={themed.textSecondary} accessible={false} />
+                <AppIcon concept="clock" size={IconSize.xs} color={themed.textSecondary} accessible={false} />
                 <Text style={styles.extensionSuccessText}>
                   {bidExtension.endsAt
                     ? t('auction.biddingExtendedWithTime', { time: formatTime(bidExtension.endsAt) })
@@ -940,7 +940,7 @@ export function BidSheet({
         {stage === 'recoverable_conflict' && error && error.kind === 'buy_now_review_required' && (
           <View style={styles.stageContent}>
             <View style={styles.conflictIconRow}>
-              <AppIcon name="information-circle-outline" size={IconSize.xl} color={themed.brand} decorative />
+              <AppIcon concept="info" size={IconSize.xl} color={themed.brand} decorative />
             </View>
             <Text style={styles.conflictHeading}>{t('bidSheet.conflict.heading')}</Text>
             <Text style={styles.conflictExplanation}>{transactionErrorText(t, error)}</Text>
@@ -1022,22 +1022,24 @@ const createStyles = (themed: {
   container: {
     paddingHorizontal: Space.md,
     paddingBottom: Space.md },
+  // Item summary row around a ThumbSize.row thumbnail: 48 + Space.xs x2 = RowGeometry.withMedia, the same
+  // media-row height the inbox rows use.
   itemHeader: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: Space.sm,
-    paddingVertical: Space.sm },
+    paddingVertical: Space.xs },
   itemThumb: {
-    width: 44,
-    height: 44,
+    width: ThumbSize.row,
+    height: ThumbSize.row,
     borderRadius: Radius.md },
   itemThumbContainer: {
-    width: 44,
-    height: 44,
+    width: ThumbSize.row,
+    height: ThumbSize.row,
     borderRadius: Radius.md },
   itemThumbPlaceholder: {
-    width: 44,
-    height: 44,
+    width: ThumbSize.row,
+    height: ThumbSize.row,
     borderRadius: Radius.md,
     backgroundColor: themed.surfaceAlt,
     alignItems: 'center',

@@ -2,7 +2,7 @@
  * Card-level watch toggle.
  *
  * eBay pins a heart on its saved-feed cell (32dp glyph, 8dp insets), because watch
- * is a browsing action â€” burying it in a detail overflow sheet loses the intent at
+ * is a browsing action — burying it in a detail overflow sheet loses the intent at
  * exactly the moment it forms. `/auctions/home` already emits a per-card
  * `isWatched`, so the card can render the control truthfully.
  *

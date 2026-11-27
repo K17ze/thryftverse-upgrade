@@ -1,4 +1,5 @@
 import type { HomeDiscoveryItemVM } from './homeDiscoveryViewModel';
+import type { ViewToken } from 'react-native';
 
 export interface LookFeedMarker {
   id: string;
@@ -12,6 +13,22 @@ export function isLookMarker(item: FeedDataItem): item is LookFeedMarker {
 }
 export function isSupportMarker(item: FeedDataItem): item is FeedSupportMarker {
   return 'type' in item && item.type === 'support';
+}
+
+export function homeFeedPlaybackKey(item: FeedDataItem): string | null {
+  if (isLookMarker(item) || isSupportMarker(item) || item.media.kind !== 'video' || !item.media.uri) return null;
+  return JSON.stringify([item.id, item.media.uri]);
+}
+
+export function firstViewableHomeClip(tokens: readonly ViewToken[], data: readonly FeedDataItem[]): string | null {
+  for (const { item: reportedItem, index, isViewable } of tokens) {
+    if (!isViewable || index == null) continue;
+    const item = data[index];
+    if (!item || item.id !== reportedItem?.id) continue;
+    const key = homeFeedPlaybackKey(item);
+    if (key != null && homeFeedPlaybackKey(reportedItem) === key) return key;
+  }
+  return null;
 }
 
 /** Preserve product order; optional rails follow real products, never mask an empty feed. */

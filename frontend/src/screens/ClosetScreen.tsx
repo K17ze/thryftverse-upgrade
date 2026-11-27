@@ -20,7 +20,7 @@ import { OfflineBanner } from '../components/OfflineBanner';
 import { RefreshIndicator } from '../components/RefreshIndicator';
 import { useHaptic } from '../hooks/useHaptic';
 import { ConfirmationSheet } from '../components/ConfirmationSheet';
-import { Space, DockConstants } from '../theme/designTokens';
+import { Control, Space, DockConstants } from '../theme/designTokens';
 import { Motion } from '../theme/motionTokens';
 import { useAppTranslation } from '../i18n/useAppTranslation';
 import {
@@ -43,6 +43,7 @@ import { ClosetCollectionsSection } from '../components/closet/ClosetCollections
 import { ClosetOutfitsSection } from '../components/closet/ClosetOutfitsSection';
 import { SaveToCollectionModal } from '../components/ui/SaveToCollectionModal';
 import { useSaveToCollectionPicker } from '../hooks/useSaveToCollectionPicker';
+import type { Listing } from '../domain';
 
 type NavT = NativeStackNavigationProp<RootStackParamList>;
 
@@ -104,7 +105,7 @@ export default function ClosetScreen() {
   const { scrollY, scrollHandler, headerBgStyle } = useClosetScroll();
   const { confirmSheet, confirmDeleteOutfit, dismissConfirmSheet, handleShareCloset } =
     useClosetActions();
-  const { savePickerItemId, handleSaveLongPress, closeSavePicker, teachLongPressHint } =
+  const { savePickerItemId, savePickerPreview, handleSaveLongPress, closeSavePicker, teachLongPressHint } =
     useSaveToCollectionPicker();
 
   // Teach the hold-to-file gesture once — the Saved tab has no quick-save
@@ -127,6 +128,19 @@ export default function ClosetScreen() {
   const handleBrowse = useCallback(() => {
     navigation.navigate('UnifiedDiscovery');
   }, [navigation]);
+
+  // Stable tile press handlers. In a recycled grid an inline
+  // `(item) => openProductDetail(...)` is a new prop identity on every
+  // render, which re-renders every visible tile; the tile binds the item
+  // itself so the handler can stay stable.
+  const handleOpenSavedItem = useCallback(
+    (item: Listing) => openProductDetail(navigation, { referenceKind: 'listing', canonicalId: item.id, sourceSurface: 'ClosetSaved' }),
+    [navigation],
+  );
+  const handleOpenWishlistItem = useCallback(
+    (item: Listing) => openProductDetail(navigation, { referenceKind: 'listing', canonicalId: item.id, sourceSurface: 'ClosetWishlist' }),
+    [navigation],
+  );
 
   const handleCreateCollection = useCallback(() => {
     haptic.medium();
@@ -154,6 +168,170 @@ export default function ClosetScreen() {
   const savedHydratePending =
     !savedListsLoaded && savedItems.length === 0 && wishlistItems.length === 0;
 
+  const tabSwitchEnter = reducedMotion ? undefined : FadeIn.duration(Motion.transitions.tabSwitch.duration);
+
+  const refreshControlNode = (
+    <AppRefreshControl
+      refreshing={refreshing}
+      onRefresh={handleRefresh}
+      tintColor="transparent"
+      colors={['transparent']}
+      progressBackgroundColor="transparent"
+    />
+  );
+
+  /* Tab chrome — banners, tabs, search/sort toolbar, filter panels, signal
+     chips and the identity strip. ONE copy, shared by every tab: the
+     SAVED/WISHLIST grid takes it as its list header, COLLECTIONS/OUTFITS
+     render it directly in the screen's scroll view. Either way the chrome
+     scrolls inside the tab's single scroller rather than beside a second one. */
+  const closetChrome = (
+    <>
+      {/* Offline banner */}
+      <OfflineBanner onRetry={() => void handleRefresh()} />
+
+      {/* Error banner — honest about WHICH slice failed and whether the
+          grid is a stale copy. A failed saved-list hydrate with cached
+          items is "couldn't refresh", not "unavailable". */}
+      {(lastError || collectionsSyncError || savedListsError) && (
+        <View style={{ paddingHorizontal: Space.md, marginBottom: Space.sm }}>
+          <SyncRetryBanner
+            message={
+              savedListsError
+                ? translate('errors.savedRefreshFailed')
+                : collectionsSyncError
+                  ? translate('errors.collectionsUnavailable')
+                  : translate('errors.listingsUnavailable')
+            }
+            onRetry={() => void handleRefresh()}
+            isRetrying={isSyncing || refreshing}
+            telemetryContext="closet_sync"
+          />
+        </View>
+      )}
+
+      {/* Tabs — immediately after header, before any stats/filters */}
+      <ClosetTabBar
+        activeTab={activeTab}
+        counts={{
+          SAVED: savedItems.length,
+          WISHLIST: wishlistItems.length,
+          COLLECTIONS: collections.length,
+          OUTFITS: outfits.length }}
+        onTabChange={handleTabChange}
+      />
+
+      {activeTab === 'WISHLIST' && wishlistIntents.length > 0 ? (() => {
+        const hasConflicts = wishlistIntents.some((intent) => intent.conflict);
+        const applyConflicts = hasConflicts || (wishlistSyncing && wishlistSyncIncludesConflicts);
+        return (
+          <View style={{ paddingHorizontal: Space.md, marginTop: Space.xs }}>
+            <SyncRetryBanner
+              message={translate(applyConflicts ? 'wishlistSync.conflictMessage' : 'wishlistSync.pendingMessage')}
+              onRetry={() => void syncWishlistChanges(applyConflicts)}
+              isRetrying={wishlistSyncing}
+              disabled={wishlistSyncing}
+              retryLabel={translate(applyConflicts ? 'wishlistSync.apply' : 'wishlistSync.retry')}
+              retryingLabel={translate(applyConflicts ? 'wishlistSync.applying' : 'wishlistSync.retrying')}
+              telemetryContext="closet_wishlist_sync"
+            />
+            {applyConflicts ? (
+              <Pressable
+                onPress={() => { haptic.light(); dismissWishlistConflicts(); }}
+                disabled={wishlistSyncing}
+                accessibilityRole="button"
+                accessibilityLabel={translate('wishlistSync.keepCurrent')}
+                accessibilityHint={translate('wishlistSync.keepCurrentHint')}
+                accessibilityState={{ disabled: wishlistSyncing }}
+                style={{ alignSelf: 'flex-end', minHeight: Control.hit, justifyContent: 'center', paddingHorizontal: Space.sm }}
+              >
+                <Text style={{ color: colors.textSecondary, fontSize: 14 }}>
+                  {translate('wishlistSync.keepCurrent')}
+                </Text>
+              </Pressable>
+            ) : null}
+          </View>
+        );
+      })() : null}
+
+      {/* Compact search + sort/filter toolbar — single icons, not chip walls */}
+      <ClosetToolbar
+        searchQuery={searchQuery}
+        onSearchChange={setSearchQuery}
+        placeholder={searchPlaceholder}
+        showItemControls={isItemTab}
+        sortBy={sortBy}
+        onToggleSortMenu={() => setShowSortMenu((v) => !v)}
+        showFilters={showFilters}
+        onToggleFilters={() => { haptic.light(); setShowFilters((v) => !v); }}
+        brandFilterActive={activeBrand != null}
+      />
+
+      {/* Sort menu — compact dropdown */}
+      {showSortMenu && isItemTab ? (
+        <ClosetSortMenu
+          sortBy={sortBy}
+          onSelect={(opt) => {
+            haptic.light();
+            setSortBy(opt);
+            setShowSortMenu(false);
+          }}
+        />
+      ) : null}
+
+      {/* Brand filter panel — only visible when filter icon is tapped */}
+      {showFilters && isItemTab && availableBrands.length > 1 ? (
+        <ClosetBrandFilterRow
+          brands={availableBrands}
+          activeBrand={activeBrand}
+          onSelectBrand={(brand) => {
+            haptic.light();
+            setActiveBrand((prev) => (prev === brand ? null : brand));
+          }}
+        />
+      ) : null}
+
+      {/* Signal filter chips — one shared row. Price drops: Wishlist
+          only (originalPrice > price is a real field). Ending soon: any
+          item tab, but only while a live auctionEndsAt exists — the
+          control disappears with the data rather than filtering to a
+          false empty. */}
+      {isItemTab &&
+      ((activeTab === 'WISHLIST' && priceDropCount > 0) || endingSoonCount > 0) ? (
+        <View style={closetStyles.filterChipRow}>
+          {activeTab === 'WISHLIST' && priceDropCount > 0 ? (
+            <ClosetPriceDropChip
+              count={priceDropCount}
+              active={showPriceDropsOnly}
+              onToggle={() => {
+                haptic.light();
+                setShowPriceDropsOnly((v) => !v);
+              }}
+            />
+          ) : null}
+          {endingSoonCount > 0 ? (
+            <SavedEndingSoonChip
+              count={endingSoonCount}
+              active={endingSoonOnly}
+              onToggle={() => {
+                haptic.light();
+                setEndingSoonOnly((v) => !v);
+              }}
+            />
+          ) : null}
+        </View>
+      ) : null}
+
+      {/* Closet identity strip — flat canvas + hairline dividers, no card.
+          This is the closet's headline (value, items, collections, savings),
+          promoted to the first viewport so the surface reads as an identity
+          moment, not a footer (AGENTS.md §4 — no card-on-card, hierarchy). */}
+      {closetStats.totalItems > 0 ? (
+        <ClosetIdentityStrip stats={closetStats} />
+      ) : null}
+    </>
+  );
+
   return (
     <SafeAreaView style={[closetStyles.container, t.container]} edges={['top']}>
       <StatusBar barStyle={!isDark ? 'dark-content' : 'light-content'} backgroundColor={colors.background} />
@@ -176,218 +354,86 @@ export default function ClosetScreen() {
 
       <RefreshIndicator scrollY={scrollY} isRefreshing={refreshing} topInset={20} />
 
-      <Reanimated.ScrollView
-        contentContainerStyle={closetStyles.scrollContent}
-        showsVerticalScrollIndicator={false}
-        onScroll={scrollHandler}
-        scrollEventThrottle={16}
-        refreshControl={
-          <AppRefreshControl
-            refreshing={refreshing}
-            onRefresh={handleRefresh}
-            tintColor="transparent"
-            colors={['transparent']}
-            progressBackgroundColor="transparent"
-          />
-        }
-      >
-        {/* Offline banner */}
-        <OfflineBanner onRetry={() => void handleRefresh()} />
-
-        {/* Error banner — honest about WHICH slice failed and whether the
-            grid is a stale copy. A failed saved-list hydrate with cached
-            items is "couldn't refresh", not "unavailable". */}
-        {(lastError || collectionsSyncError || savedListsError) && (
-          <View style={{ paddingHorizontal: Space.md, marginBottom: Space.sm }}>
-            <SyncRetryBanner
-              message={
-                savedListsError
-                  ? translate('errors.savedRefreshFailed')
-                  : collectionsSyncError
-                    ? translate('errors.collectionsUnavailable')
-                    : translate('errors.listingsUnavailable')
-              }
-              onRetry={() => void handleRefresh()}
-              isRetrying={isSyncing || refreshing}
-              telemetryContext="closet_sync"
-            />
-          </View>
-        )}
-
-        {/* Tabs — immediately after header, before any stats/filters */}
-        <ClosetTabBar
-          activeTab={activeTab}
-          counts={{
-            SAVED: savedItems.length,
-            WISHLIST: wishlistItems.length,
-            COLLECTIONS: collections.length,
-            OUTFITS: outfits.length }}
-          onTabChange={handleTabChange}
-        />
-
-        {activeTab === 'WISHLIST' && wishlistIntents.length > 0 ? (() => {
-          const hasConflicts = wishlistIntents.some((intent) => intent.conflict);
-          const applyConflicts = hasConflicts || (wishlistSyncing && wishlistSyncIncludesConflicts);
-          return (
-            <View style={{ paddingHorizontal: Space.md, marginTop: Space.xs }}>
-              <SyncRetryBanner
-                message={translate(applyConflicts ? 'wishlistSync.conflictMessage' : 'wishlistSync.pendingMessage')}
-                onRetry={() => void syncWishlistChanges(applyConflicts)}
-                isRetrying={wishlistSyncing}
-                disabled={wishlistSyncing}
-                retryLabel={translate(applyConflicts ? 'wishlistSync.apply' : 'wishlistSync.retry')}
-                retryingLabel={translate(applyConflicts ? 'wishlistSync.applying' : 'wishlistSync.retrying')}
-                telemetryContext="closet_wishlist_sync"
-              />
-              {applyConflicts ? (
-                <Pressable
-                  onPress={() => { haptic.light(); dismissWishlistConflicts(); }}
-                  disabled={wishlistSyncing}
-                  accessibilityRole="button"
-                  accessibilityLabel={translate('wishlistSync.keepCurrent')}
-                  accessibilityHint={translate('wishlistSync.keepCurrentHint')}
-                  accessibilityState={{ disabled: wishlistSyncing }}
-                  style={{ alignSelf: 'flex-end', minHeight: 44, justifyContent: 'center', paddingHorizontal: Space.sm }}
-                >
-                  <Text style={{ color: colors.textSecondary, fontSize: 14 }}>
-                    {translate('wishlistSync.keepCurrent')}
-                  </Text>
-                </Pressable>
-              ) : null}
-            </View>
-          );
-        })() : null}
-
-        {/* Compact search + sort/filter toolbar — single icons, not chip walls */}
-        <ClosetToolbar
-          searchQuery={searchQuery}
-          onSearchChange={setSearchQuery}
-          placeholder={searchPlaceholder}
-          showItemControls={isItemTab}
-          sortBy={sortBy}
-          onToggleSortMenu={() => setShowSortMenu((v) => !v)}
-          showFilters={showFilters}
-          onToggleFilters={() => { haptic.light(); setShowFilters((v) => !v); }}
-          brandFilterActive={activeBrand != null}
-        />
-
-        {/* Sort menu — compact dropdown */}
-        {showSortMenu && isItemTab ? (
-          <ClosetSortMenu
-            sortBy={sortBy}
-            onSelect={(opt) => {
-              haptic.light();
-              setSortBy(opt);
-              setShowSortMenu(false);
-            }}
-          />
-        ) : null}
-
-        {/* Brand filter panel — only visible when filter icon is tapped */}
-        {showFilters && isItemTab && availableBrands.length > 1 ? (
-          <ClosetBrandFilterRow
-            brands={availableBrands}
-            activeBrand={activeBrand}
-            onSelectBrand={(brand) => {
-              haptic.light();
-              setActiveBrand((prev) => (prev === brand ? null : brand));
-            }}
-          />
-        ) : null}
-
-        {/* Signal filter chips — one shared row. Price drops: Wishlist
-            only (originalPrice > price is a real field). Ending soon: any
-            item tab, but only while a live auctionEndsAt exists — the
-            control disappears with the data rather than filtering to a
-            false empty. */}
-        {isItemTab &&
-        ((activeTab === 'WISHLIST' && priceDropCount > 0) || endingSoonCount > 0) ? (
-          <View style={closetStyles.filterChipRow}>
-            {activeTab === 'WISHLIST' && priceDropCount > 0 ? (
-              <ClosetPriceDropChip
-                count={priceDropCount}
-                active={showPriceDropsOnly}
-                onToggle={() => {
-                  haptic.light();
-                  setShowPriceDropsOnly((v) => !v);
-                }}
-              />
-            ) : null}
-            {endingSoonCount > 0 ? (
-              <SavedEndingSoonChip
-                count={endingSoonCount}
-                active={endingSoonOnly}
-                onToggle={() => {
-                  haptic.light();
-                  setEndingSoonOnly((v) => !v);
-                }}
-              />
-            ) : null}
-          </View>
-        ) : null}
-
-        {/* Closet identity strip — flat canvas + hairline dividers, no card.
-            This is the closet's headline (value, items, collections, savings),
-            promoted to the first viewport so the surface reads as an identity
-            moment, not a footer (AGENTS.md §4 — no card-on-card, hierarchy). */}
-        {closetStats.totalItems > 0 ? (
-          <ClosetIdentityStrip stats={closetStats} />
-        ) : null}
-
-        {activeTab === 'SAVED' && (
-          <Reanimated.View key="SAVED" entering={reducedMotion ? undefined : FadeIn.duration(Motion.transitions.tabSwitch.duration)}>
+      {isItemTab ? (
+        /* SAVED / WISHLIST — the user's inventory, so the tab body IS a
+           virtualized grid: it owns this tab's scroll and recycles tiles,
+           instead of mounting every saved media tile inside the screen's
+           ScrollView (AGENTS.md §16). The chrome above becomes the grid's
+           list header, so the tab still has exactly one scroller and the
+           chrome scrolls away with the tiles exactly as it did before. */
+        <Reanimated.View key={activeTab} entering={tabSwitchEnter} style={{ flex: 1 }}>
+          {activeTab === 'SAVED' ? (
             <ClosetListingSection
               variant="saved"
               showSkeleton={(isSyncing && listings.length === 0) || savedHydratePending}
               syncFailed={savedListsError && savedItems.length === 0}
               onRetry={() => void handleRefresh()}
               items={filteredSaved}
-              onPressItem={(item) => openProductDetail(navigation, { referenceKind: 'listing', canonicalId: item.id, sourceSurface: 'ClosetSaved' })}
+              onPressItem={handleOpenSavedItem}
               onItemLongPress={handleSaveLongPress}
               onBrowse={handleBrowse}
+              listHeader={closetChrome}
+              scrollHandler={scrollHandler}
+              refreshControl={refreshControlNode}
+              bottomClearance={DockConstants.singleActionHeight}
             />
-          </Reanimated.View>
-        )}
-        {activeTab === 'WISHLIST' && (
-          <Reanimated.View key="WISHLIST" entering={reducedMotion ? undefined : FadeIn.duration(Motion.transitions.tabSwitch.duration)}>
+          ) : (
             <ClosetListingSection
               variant="wishlist"
               showSkeleton={(isSyncing && listings.length === 0) || savedHydratePending}
               syncFailed={savedListsError && wishlistItems.length === 0}
               onRetry={() => void handleRefresh()}
               items={filteredWishlist}
-              onPressItem={(item) => openProductDetail(navigation, { referenceKind: 'listing', canonicalId: item.id, sourceSurface: 'ClosetWishlist' })}
+              onPressItem={handleOpenWishlistItem}
               onBrowse={handleBrowse}
+              listHeader={closetChrome}
+              scrollHandler={scrollHandler}
+              refreshControl={refreshControlNode}
+              bottomClearance={DockConstants.singleActionHeight}
             />
-          </Reanimated.View>
-        )}
-        {activeTab === 'COLLECTIONS' && (
-          <Reanimated.View key="COLLECTIONS" entering={reducedMotion ? undefined : FadeIn.duration(Motion.transitions.tabSwitch.duration)}>
-            <ClosetCollectionsSection
-              showSkeleton={collectionsLoading && collections.length === 0}
-              showSyncError={collectionsSyncError && collections.length === 0}
-              boards={collectionBoards}
-              onRetry={() => void handleRefresh()}
-              onCreateCollection={handleCreateCollection}
-              onPressBoard={(id) => navigation.navigate('CollectionDetail', { collectionId: id })}
-            />
-          </Reanimated.View>
-        )}
-        {activeTab === 'OUTFITS' && (
-          <Reanimated.View key="OUTFITS" entering={reducedMotion ? undefined : FadeIn.duration(Motion.transitions.tabSwitch.duration)}>
-            <ClosetOutfitsSection
-              outfits={outfitCards}
-              hasAnyOutfits={outfits.length > 0}
-              searchQuery={searchQuery}
-              onCreateOutfit={handleCreateOutfit}
-              onPressOutfit={() => navigation.navigate('OutfitBuilder')}
-              onLongPressOutfit={confirmDeleteOutfit}
-            />
-          </Reanimated.View>
-        )}
+          )}
+        </Reanimated.View>
+      ) : (
+        /* COLLECTIONS / OUTFITS — composed boards and outfit cards, not a
+           media inventory. These tabs stay in the screen's scroll view, with
+           the same chrome and the same single scroller. */
+        <Reanimated.ScrollView
+          contentContainerStyle={closetStyles.scrollContent}
+          showsVerticalScrollIndicator={false}
+          onScroll={scrollHandler}
+          scrollEventThrottle={16}
+          refreshControl={refreshControlNode}
+        >
+          {closetChrome}
 
-        <View style={{ height: DockConstants.singleActionHeight }} />
-      </Reanimated.ScrollView>
+          {activeTab === 'COLLECTIONS' && (
+            <Reanimated.View key="COLLECTIONS" entering={tabSwitchEnter}>
+              <ClosetCollectionsSection
+                showSkeleton={collectionsLoading && collections.length === 0}
+                showSyncError={collectionsSyncError && collections.length === 0}
+                boards={collectionBoards}
+                onRetry={() => void handleRefresh()}
+                onCreateCollection={handleCreateCollection}
+                onPressBoard={(id) => navigation.navigate('CollectionDetail', { collectionId: id })}
+              />
+            </Reanimated.View>
+          )}
+          {activeTab === 'OUTFITS' && (
+            <Reanimated.View key="OUTFITS" entering={tabSwitchEnter}>
+              <ClosetOutfitsSection
+                outfits={outfitCards}
+                hasAnyOutfits={outfits.length > 0}
+                searchQuery={searchQuery}
+                onCreateOutfit={handleCreateOutfit}
+                onPressOutfit={() => navigation.navigate('OutfitBuilder')}
+                onLongPressOutfit={confirmDeleteOutfit}
+              />
+            </Reanimated.View>
+          )}
+
+          <View style={{ height: DockConstants.singleActionHeight }} />
+        </Reanimated.ScrollView>
+      )}
 
       <ConfirmationSheet
         visible={confirmSheet.visible}
@@ -403,6 +449,7 @@ export default function ClosetScreen() {
       <SaveToCollectionModal
         visible={savePickerItemId !== null}
         itemId={savePickerItemId ?? ''}
+        itemPreview={savePickerPreview}
         onClose={closeSavePicker}
       />
     </SafeAreaView>

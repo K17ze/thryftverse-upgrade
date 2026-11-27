@@ -191,6 +191,8 @@ const FLOOR_REGISTER = [
   'creator/studio/folderOrganize/folderOrganizeStyles.ts quickChip', // chip
   'creator/tools/effects/AutoAdjustButton.tsx touch', // square glyph-only touch target
   'creator/tools/effects/EffectPreviewThumb.tsx touch', // square glyph-only touch target
+  'creator/tools/effects/ToneCurveEditor.tsx channelBtn', // compact channel-tab chip in the curves editor toolbar; 44pt box matches Pinterest's closeup_action_button_size = 44dp
+  'creator/tools/effects/ToneCurveEditor.tsx actionBtn', // compact editor action chip (remove point / reset); same 44pt chip family as channelBtn
   'creator/tools/text/InlineTextColorControls.tsx targetPill', // compact color-target pill; its 44pt box matches Pinterest's closeup_action_button_size = 44dp and anket_inline_survey_btn_height = 44dp
   'creator/tools/text/InlineTextEditor.tsx fontPresetTarget', // compact font-preset target; minWidth/minHeight are both 44pt, matching Pinterest's closeup_action_button_size = 44dp
   'screens/ConversationalSearchScreen.tsx suggestionChip', // chip
@@ -290,7 +292,6 @@ const FLOOR_REGISTER = [
   'components/orders/OrderActionsSheet.tsx header', // sheet header band; actions own their targets
   'components/orders/OrdersFilterSheet.tsx header', // sheet header band; actions own their targets
   'components/orders/OrderTrackingTimeline.tsx connector', // timeline connector, not an interactive target
-  'screens/SuccessScreen.tsx connector', // the success flow's timeline connector — same kind as the one above: a 20 pt decorative line, not an interactive target. Its value was `Space.md + 4`, which this file's reader could not resolve; the alias codemod (wave-33-A) renamed it to the rung it already equalled (`Space.mdLg`, 20), and only then did this gate see it. Registration of an existing decision, not a new concession.
   'creator/publish/CreatorPublishStyles.ts cancelUploadBtn', // upload-cancel pill in the publish sheet — the 44 pt Control.hit box, the compact-action reference floor (Pinterest closeup_action_button_size); surfaced 2026-11-03 by the sell-flow work
   'creator/publish/CreatorPublishStyles.ts saveDraftLink', // draft-save link beside publish metadata — a 44 pt inline text action inside a sheet that owns its rows
   'creator/publish/CreatorPublishStyles.ts viewLink', // link-view action in the publish sheet — same inline-text family as saveDraftLink
@@ -334,6 +335,8 @@ const FLOOR_REGISTER = [
   // from being borrowed without a reason.
   'components/verification/KycFlowCard.tsx closeButton', // transparent 44×44 target (minWidth and minHeight both Control.hit) drawn around a 20pt `close` glyph, with accessibilityRole/label/hint on the Pressable: the hit area is separated from the visible shape exactly as the registered SyndicateHubScreen refreshRetry and OfflineBanner retryBtn do, and no visible container is added to earn it
   'components/support/SupportEvidenceFileList.tsx failedOverlay', // the retry target is the scrim over a 72pt failed-upload tile, not the glyph inside it; the comment at that style states the floor is declared so the tap box is provably ≥44 without hitSlop reaching into the neighbouring tile. Same grammar as the registered overlay surfaces: the drawn surface is already larger than the glyph it carries
+  // 2026-11-27 (publish surface): the help row on ListingSuccessScreen.
+  'screens/ListingSuccessScreen.tsx supportLink', // a text-and-glyph row whose press target is 44pt while nothing is drawn around it: opacity is the only press state, which is the shape §4 prescribes for utility controls and §13 requires for targets. The box is named at the floor instead of borrowed through hitSlop, the same grammar as the KycFlowCard close button above it
  ].map((entry) => {
   const [file, styleKey] = entry.split(' ');
   return { file: file.replace(/^components\/screens\//, 'screens/'), styleKey };

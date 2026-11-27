@@ -45,7 +45,7 @@ import {
 import { useConnectivity } from '../hooks/useConnectivity';
 import { useReducedMotion } from '../hooks/useReducedMotion';
 import { useFormattedPrice } from '../hooks/useFormattedPrice';
-import { useStore, DEFAULT_BROWSE_FILTERS, type BrowseFilterState } from '../store/useStore';
+import type { BrowseFilterState } from '../store/useStore';
 import { RootStackParamList } from '../navigation/types';
 import {
   ChatMessage,
@@ -71,9 +71,6 @@ export default function ConversationalSearchScreen({ navigation }: Props) {
   const reducedMotion = useReducedMotion();
   const insets = useSafeAreaInsets();
   const { t } = useAppTranslation('conversationalSearch');
-
-  // ── Store (for Browse filter hand-off) ──
-  const updateBrowseFiltersForContext = useStore((state) => state.updateBrowseFiltersForContext);
 
   // ── Local state ──
   const [input, setInput] = useState('');
@@ -219,17 +216,14 @@ export default function ConversationalSearchScreen({ navigation }: Props) {
         filters.styles?.join(' ') ||
         '';
       if (queryText) updates.query = queryText;
-      // Target the destination's context bucket directly — the pushed
-      // Browse(search) screen activates `browse:search` on mount and loads
-      // exactly this filter set.
-      updateBrowseFiltersForContext('browse:search', { ...DEFAULT_BROWSE_FILTERS, ...updates });
-
       navigation.navigate('Browse', {
         categoryId: 'search',
         title: t('browseTitle'),
-        searchQuery: queryText || undefined });
+        searchQuery: queryText || undefined,
+        initialFilters: updates,
+      });
     },
-    [navigation, updateBrowseFiltersForContext, t],
+    [navigation, t],
   );
 
   // ── Render a filter chip inside an assistant message ──

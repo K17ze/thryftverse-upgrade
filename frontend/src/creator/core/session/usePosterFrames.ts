@@ -8,6 +8,7 @@ import { MAX_PAGES } from './constants';
 import { createMediaLayer, posterNaturalFitBox } from '../projectStore/composition';
 import { localizeEntryMedia } from './entryMediaLocalize';
 import { buildReplacedMediaLayer } from '../projectStore/composition/replaceMediaLayer';
+import { namespaceT } from '../../../i18n/i18n';
 
 // Video frames seed their page duration from the capture's real clip
 // length. Without it serialiseToPosterPayload falls back to 5000ms and a
@@ -103,7 +104,7 @@ export function usePosterFrames({
             pages: hasOnlyEmptyPage ? [newPage] : [...prev.pages, newPage],
             updatedAt: new Date().toISOString(),
           };
-          pushHistory(doc, 'Add frame');
+          pushHistory(doc, namespaceT('creator')('composer.history.addFrame'));
           setIsDirty(true);
           return doc;
         });
@@ -159,7 +160,7 @@ export function usePosterFrames({
           pages: [...basePages, ...newPages],
           updatedAt: new Date().toISOString(),
         };
-        pushHistory(doc, `Add ${newPages.length} frame${newPages.length > 1 ? 's' : ''}`);
+        pushHistory(doc, namespaceT('creator')('composer.history.addFrames', { count: newPages.length }));
         setIsDirty(true);
         return doc;
       });
@@ -194,7 +195,7 @@ export function usePosterFrames({
         }
         pages[pageIndex] = page;
         const doc = { ...prev, pages, updatedAt: new Date().toISOString() };
-        pushHistory(doc, 'Replace frame media');
+        pushHistory(doc, namespaceT('creator')('composer.history.replaceFrameMedia'));
         setIsDirty(true);
         return doc;
       });

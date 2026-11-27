@@ -16,11 +16,9 @@
       "refresh": "Actualiser",
       "follow": "Suivre",
       "unfollow": "Ne plus suivre",
-      "message": "Message",
       "buy": "Acheter",
       "bid": "Enchérir",
       "sell": "Vendre",
-      "ok": "OK",
       "confirm": "Confirmer",
       "verify": "Vérifier"
     },
@@ -43,7 +41,6 @@
     "actions": {
       "follow": "Suivre",
       "unfollow": "Ne plus suivre",
-      "message": "Message",
       "buy": "Acheter",
       "bid": "Enchérir",
       "sell": "Vendre"
@@ -65,6 +62,14 @@
     "on": "Activé",
     "off": "Désactivé",
     "none": "Aucun",
+    "mediaUpload": {
+      "processing": "Traitement",
+      "uploadComplete": "Envoi terminé",
+      "video": "vidéo"
+    },
+    "listingMedia": {
+      "coverTag": "Couverture"
+    },
     "accessibility": {
       "closePicker": "Fermer le sélecteur",
       "closePickerHint": "Fermer la feuille du sélecteur",
@@ -81,7 +86,6 @@
       "sizeMatch": "Taille {{size}}",
       "following": "Abonné"
     },
-    "brandTitle": "Thryftverse",
     "tabs": {
       "foryou": "Pour vous",
       "following": "Abonnements"
@@ -89,9 +93,6 @@
     "looks": {
       "shopLabel": "Looks à acheter",
       "itemsCount": "{{count}} articles"
-    },
-    "poster": {
-      "fallback": "Poster"
     },
     "newListings": {
       "bannerSingular": "{{count}} nouveau drop prêt",
@@ -117,6 +118,77 @@
     "peek": {
       "closeButton": "Fermer",
       "viewListing": "Voir l'annonce"
+    }
+  },
+  "feed": {
+    "hide": {
+      "undo": "Annuler"
+    },
+    "pills": {
+      "refresh": "Actualiser"
+    },
+    "grid": {
+      "endOfList": "Vous avez atteint la fin",
+      "emptyTitle": "Rien ici pour le moment"
+    }
+  },
+  "browse": {
+    "results": {
+      "tryAgain": "Réessayer",
+      "emptyTitle": "Rien ici pour le moment"
+    },
+    "filterBar": {
+      "filter": "Filtre",
+      "brandSelectedHint": "{{count}} sélectionné(s)",
+      "brand": "Marque",
+      "sizesSelectedHint": "{{count}} sélectionné(s)",
+      "size": "Taille",
+      "condition": "État",
+      "saved": "Enregistré",
+      "retryToast": "Réessayer"
+    }
+  },
+  "filters": {
+    "reset": "Réinitialiser",
+    "apply": "Appliquer",
+    "sections": {
+      "sortBy": "Trier par",
+      "brand": "Marque",
+      "size": "Taille",
+      "condition": "État",
+      "priceRange": "Prix",
+      "sellerRating": "Note du vendeur",
+      "advanced": "Avancé"
+    },
+    "brands": {
+      "clear": "Effacer"
+    },
+    "sizes": {
+      "searchPlaceholder": "Rechercher des tailles",
+      "clearA11y": "Effacer la recherche de tailles",
+      "actionSave": "Enregistrer",
+      "actionRemove": "Retirer"
+    },
+    "sellerRating": {
+      "any": "Toutes",
+      "anyA11y": "Toute note de vendeur",
+      "fourAndUp": "4★ et plus",
+      "fourAndUpA11y": "Note du vendeur de 4 sur 5 ou plus",
+      "fourPointEightAndUp": "4.8★ et plus",
+      "fourPointEightAndUpA11y": "Note du vendeur de 4.8 sur 5 ou plus",
+      "unratedNote": "Les vendeurs sans note ne sont pas affichés."
+    },
+    "price": {
+      "clear": "Effacer"
+    },
+    "presets": {
+      "save": "Enregistrer",
+      "cancel": "Annuler"
+    },
+    "clearAll": "Tout effacer",
+    "applied": {
+      "sellerRating": "{{rating}}★ et plus",
+      "clearAll": "Tout effacer"
     }
   },
   "search": {
@@ -151,6 +223,11 @@
       "category": "Catégorie",
       "item": "Article",
       "search": "Rechercher"
+    },
+    "autocomplete": {
+      "clearRecent": "Effacer les recherches récentes",
+      "clearQueryA11y": "Effacer le texte de recherche",
+      "visualSearchA11y": "Recherche par image"
     },
     "typeahead": {
       "searchFor": "Rechercher “{{query}}”",
@@ -191,30 +268,35 @@
     "follow": {
       "following": "Abonnements",
       "follow": "Suivre"
-    }
-  },
-  "filters": {
-    "sizes": {
-      "searchPlaceholder": "Rechercher des tailles",
-      "clearA11y": "Effacer la recherche de tailles"
     },
-    "sections": {
-      "sellerRating": "Note du vendeur"
+    "navigation": {
+      "backHint": "Revient à l'écran précédent"
     },
-    "sellerRating": {
-      "any": "Toutes",
-      "anyA11y": "Toute note de vendeur",
-      "fourAndUp": "4★ et plus",
-      "fourAndUpA11y": "Note du vendeur de 4 sur 5 ou plus",
-      "fourPointEightAndUp": "4.8★ et plus",
-      "fourPointEightAndUpA11y": "Note du vendeur de 4.8 sur 5 ou plus",
-      "unratedNote": "Les vendeurs sans note ne sont pas affichés."
-    },
-    "applied": {
-      "sellerRating": "{{rating}}★ et plus"
+    "saveSearch": {
+      "retry": "Réessayer"
     }
   },
   "settings": {
+    "dataPrivacy": {
+      "title": "Données & confidentialité",
+      "accountTitle": "Compte"
+    },
+    "dataExport": {
+      "title": "Télécharger mes données",
+      "groups": {
+        "account": {
+          "title": "Votre compte"
+        }
+      },
+      "categories": {
+        "paymentMethods": "Moyens de paiement",
+        "orders": "Commandes",
+        "orderReviews": "Avis",
+        "savedSearches": "Recherches enregistrées",
+        "notificationPreferences": "Préférences de notifications",
+        "emailPreferences": "Préférences e-mail"
+      }
+    },
     "header": {
       "title": "Paramètres"
     },
@@ -222,7 +304,107 @@
       "placeholder": "Rechercher des paramètres",
       "results": "Résultats",
       "allSettings": "Tous les paramètres",
-      "noMatching": "Aucun paramètre correspondant"
+      "noMatching": "Aucun paramètre correspondant",
+      "sections": {
+        "yourAccount": "Votre compte",
+        "buyingSelling": "Achat & vente",
+        "experience": "Expérience",
+        "connectedServices": "Services connectés",
+        "helpLegal": "Aide & juridique",
+        "advanced": "Avancé"
+      },
+      "routes": {
+        "EditProfile": {
+          "label": "Modifier le profil et le compte"
+        },
+        "ChangePassword": {
+          "label": "Modifier le mot de passe"
+        },
+        "ConnectedAccounts": {
+          "label": "Comptes connectés"
+        },
+        "AccountSecurity": {
+          "label": "Appareils & sessions"
+        },
+        "AccountControl": {
+          "label": "Contrôle du compte"
+        },
+        "DataExport": {
+          "label": "Télécharger mes données"
+        },
+        "DeleteAccount": {
+          "label": "Supprimer le compte"
+        },
+        "PrivacySettings": {
+          "label": "Confidentialité & sécurité"
+        },
+        "DataPrivacy": {
+          "label": "Données & confidentialité"
+        },
+        "BlockedUsers": {
+          "label": "Utilisateurs bloqués"
+        },
+        "SavedAddresses": {
+          "label": "Adresses enregistrées"
+        },
+        "Payments": {
+          "label": "Moyens de paiement"
+        },
+        "Wallet": {
+          "label": "Compte de paiement"
+        },
+        "BalanceHistory": {
+          "label": "Historique des paiements"
+        },
+        "Postage": {
+          "label": "Préférences de livraison"
+        },
+        "CoOwnPriceAlerts": {
+          "label": "Alertes de prix"
+        },
+        "ResolutionCentre": {
+          "label": "Centre de résolution"
+        },
+        "NotificationPreferences": {
+          "label": "Préférences de notifications"
+        },
+        "PushNotifications": {
+          "label": "Notifications push sur cet appareil"
+        },
+        "EmailNotifications": {
+          "label": "Préférences e-mail"
+        },
+        "Personalisation": {
+          "label": "Préférences de contenu"
+        },
+        "AIPreferences": {
+          "label": "Recommandations"
+        },
+        "YourAlgorithm": {
+          "label": "Votre fil"
+        },
+        "SustainabilityPreferences": {
+          "label": "Durabilité"
+        },
+        "AccessibilitySettings": {
+          "label": "Accessibilité"
+        },
+        "AIAgentIntegration": {
+          "label": "Connexions"
+        },
+        "CustomBots": {
+          "label": "Vos agents"
+        },
+        "HelpSupport": {
+          "label": "Centre d'aide"
+        },
+        "About": {
+          "label": "À propos de Thryftverse"
+        },
+        "RuntimeSmokeTest": {
+          "label": "Test de runtime"
+        }
+      }
     },
     "verification": {
       "promptTitle": "Vérifiez votre identité",
@@ -234,7 +416,6 @@
     },
     "health": {
       "verified": "Vérifié",
-      "twoFA": "2FA",
       "biometric": "Biométrie",
       "payment": "Paiement",
       "address": "Adresse",
@@ -243,7 +424,6 @@
     "sections": {
       "yourAccount": "Votre compte",
       "buyingSelling": "Achat & vente",
-      "notifications": "Notifications",
       "experience": "Expérience",
       "connectedServices": "Services connectés",
       "helpLegal": "Aide & juridique",
@@ -264,10 +444,27 @@
       "sellerTools": "Outils du vendeur",
       "aboutSupport": "À propos et assistance"
     },
+    "sync": {
+      "discardConfirm": "Annuler",
+      "review": "Récapitulatif",
+      "collectionReviewBody_one": "Une création de collection conservée a peut-être déjà réussi. Vérifiez vos collections avant de la supprimer. D’autres actions en échec peuvent encore être réessayées.",
+      "collectionReviewBody_other": "{{count}} créations de collection conservées ont peut-être déjà réussi. Vérifiez vos collections avant de les supprimer. D’autres actions en échec peuvent encore être réessayées.",
+      "collectionReviewOnlyBody_one": "Une création de collection conservée a peut-être déjà réussi. Vérifiez vos collections avant de la supprimer.",
+      "collectionReviewOnlyBody_other": "{{count}} créations de collection conservées ont peut-être déjà réussi. Vérifiez vos collections avant de les supprimer.",
+      "reviewBody_one": "Une écriture de liste de souhaits ou de collection conservée a peut-être déjà réussi. Vérifiez votre liste de souhaits et vos collections avant de la supprimer. D’autres actions en échec peuvent encore être réessayées.",
+      "reviewBody_other": "{{count}} écritures de liste de souhaits ou de collection conservées ont peut-être déjà réussi. Vérifiez votre liste de souhaits et vos collections avant de les supprimer. D’autres actions en échec peuvent encore être réessayées.",
+      "reviewOnlyBody_one": "Une écriture de liste de souhaits ou de collection conservée a peut-être déjà réussi. Vérifiez votre liste de souhaits et vos collections avant de la supprimer.",
+      "reviewOnlyBody_other": "{{count}} écritures de liste de souhaits ou de collection conservées ont peut-être déjà réussi. Vérifiez votre liste de souhaits et vos collections avant de les supprimer.",
+      "collectionDiscardConfirmBody_one": "Cette action supprimera définitivement {{count}} action. Vérifiez d’abord vos collections ; sa création de collection conservée a peut-être déjà réussi. Cette action est irréversible.",
+      "collectionDiscardConfirmBody_other": "Cette action supprimera définitivement {{count}} actions. Vérifiez d’abord vos collections ; une création de collection conservée parmi elles a peut-être déjà réussi. Cette action est irréversible.",
+      "reviewDiscardConfirmBody_one": "Cette action supprimera définitivement {{count}} action. Vérifiez d’abord votre liste de souhaits et vos collections ; une écriture conservée a peut-être déjà réussi. Cette action est irréversible.",
+      "reviewDiscardConfirmBody_other": "Cette action supprimera définitivement {{count}} actions. Vérifiez d’abord votre liste de souhaits et vos collections ; une écriture conservée a peut-être déjà réussi. Cette action est irréversible."
+    },
     "rows": {
       "verification": "Vérification",
       "changePassword": "Modifier le mot de passe",
       "twoFAEnabled": "2FA activé",
+      "twoFADisabled": "2FA désactivée",
       "passwordOnly": "Mot de passe uniquement",
       "biometricLock": "Verrouillage biométrique",
       "biometricNotAvailable": "Indisponible sur cet appareil",
@@ -287,6 +484,7 @@
       "dataPrivacy": "Données & confidentialité",
       "dataPrivacySubtitle": "Contrôles de confidentialité et conservation",
       "blockedUsers": "Utilisateurs bloqués",
+      "blockedUsersSubtitle": "Gérer les comptes bloqués",
       "blockedCount": "{{count}} bloqués",
       "savedAddresses": "Adresses enregistrées",
       "oneSaved": "1 enregistrée",
@@ -299,10 +497,6 @@
       "shippingPreferences": "Préférences de livraison",
       "priceAlerts": "Alertes de prix",
       "priceAlertsSubtitle": "Notifications sur les seuils de prix",
-      "autoInvestPlans": "Plans d'investissement automatique",
-      "autoInvestPlansSubtitle": "Programmes d'achat récurrents",
-      "taxDocuments": "Documents fiscaux",
-      "taxDocumentsSubtitle": "Relevés annuels & compte de résultat",
       "resolutionCentre": "Centre de résolution",
       "resolutionCentreSubtitle": "Litiges et résolutions",
       "enableNotifications": "Activer les notifications",
@@ -331,7 +525,6 @@
       "searchCommandsSubtitle": "Accéder aux écrans, actions et réglages",
       "dataSharing": "Partage des données",
       "dataSharingSubtitle": "Analyse et personnalisation",
-      "agents": "Agents",
       "agentsSubtitle": "Parcourir et gérer les permissions des agents",
       "connections": "Connexions",
       "connectionsSubtitle": "Clés de fournisseur et points de terminaison",
@@ -353,13 +546,16 @@
       "notificationPreferencesSubtitle": "Heures tranquilles, aperçu",
       "pushThisDevice": "Notifications push sur cet appareil",
       "pushThisDeviceSubtitle": "Distribution et enregistrement",
-      "featureFlags": "Feature flags",
       "featureFlagsSubtitle": "Valeurs actuelles des flags pour QA",
       "autoTranslate": "Traduire automatiquement les messages",
       "autoTranslateEnabled": "Messages etrangeres traduits automatiquement",
       "autoTranslateDisabled": "Appuyez pour traduire manuellement les messages etrangeres",
-      "twoFADisabled": "2FA désactivée",
-      "blockedUsersSubtitle": "Gérer les comptes bloqués"
+      "emailOn": "Activé",
+      "emailOff": "Désactivé",
+      "autoInvestPlans": "Plans d'investissement automatique",
+      "autoInvestPlansSubtitle": "Programmes d'achat récurrents",
+      "taxDocuments": "Documents fiscaux",
+      "taxDocumentsSubtitle": "Relevés annuels & compte de résultat"
     },
     "toast": {
       "themeApplying": "Application du thème {{theme}}…",
@@ -385,34 +581,291 @@
       "themeSystem": "Système",
       "themeLight": "Clair",
       "themeDark": "Sombre"
+    },
+    "identity": {
+      "notSignedIn": "Non connecté"
+    },
+    "balance": {
+      "wallet": "Portefeuille",
+      "unavailable": "Indisponible"
+    },
+    "connectedAccounts": {
+      "emailPasswordActive": "Actif",
+      "retry": "Réessayer"
+    },
+    "accountControl": {
+      "title": "Contrôle du compte",
+      "twoFactorRow": "Authentification à deux facteurs"
+    },
+    "accessibilitySettings": {
+      "title": "Accessibilité",
+      "preview": "Aperçu"
+    },
+    "aiPreferences": {
+      "title": "Recommandations"
+    },
+    "sustainability": {
+      "title": "Durabilité",
+      "targetNone": "Aucun"
+    },
+    "resolutionCentre": {
+      "filterAll": "Tout",
+      "dateDaysAgo": "il y a {{days}} jours",
+      "errorSubtitle": "Vérifiez votre connexion et réessayez.",
+      "retry": "Réessayer"
+    },
+    "accountDeletion": {
+      "title": "Supprimer le compte",
+      "fields": {
+        "passwordPlaceholder": "Mot de passe"
+      },
+      "oauth": {
+        "missingToken": "Jeton d’identité Apple manquant",
+        "change": "Changer"
+      }
+    },
+    "security": {
+      "retry": "Réessayer",
+      "time": {
+        "unknown": "Inconnu",
+        "minutesAgo": "il y a {{count}} min",
+        "hoursAgo": "il y a {{count}} h",
+        "daysAgo": "il y a {{count}} j"
+      },
+      "sessions": {
+        "revoked": "Révoqué",
+        "otherCount_one": "{{count}} autre session",
+        "otherCount_other": "{{count}} autres sessions",
+        "revokedCount_one": "{{count}} session révoquée",
+        "revokedCount_other": "{{count}} sessions révoquées"
+      },
+      "passkeys": {
+        "emptyHint": "Utilisez Face ID, Touch ID ou une clé de sécurité pour vous connecter",
+        "remove": "Retirer",
+        "removeSheet": {
+          "confirm": "Retirer"
+        },
+        "count_one": "{{count}} clé d’accès enregistrée",
+        "count_other": "{{count}} clés d’accès enregistrées"
+      }
     }
   },
   "profile": {
+    "shop": {
+      "newest": "Plus récent"
+    },
+    "hero": {
+      "messageSellerA11y": "Envoyer un message au vendeur",
+      "moreOptionsA11y": "Plus d’options",
+      "follow": "Suivre",
+      "following": "Abonnements",
+      "more": "plus"
+    },
     "userProfile": "Profil de {{name}}",
+    "connections": {
+      "titleFollowers": "Abonnés",
+      "titleFollowing": "Abonnements",
+      "fallbackName": "Utilisateur Thryft",
+      "following": "Abonnements"
+    },
     "tabs": {
-      "boards": "Boards"
+      "listings": "Boutique",
+      "about": "À propos",
+      "reviews": "Avis"
+    },
+    "segments": {
+      "sold": "Vendu"
+    },
+    "shopRail": {
+      "title": "Boutique"
+    },
+    "tile": {
+      "sold": "Vendu",
+      "hasVideo": "vidéo"
     },
     "states": {
+      "tapToRetry": "Appuyez pour réessayer",
+      "goBackA11y": "Retour",
+      "shareProfileA11y": "Partager le profil",
       "loadingBoards": "Chargement des Boards",
       "loadErrorBoards": "Impossible de charger les Boards",
+      "emptyForSaleBody": "Photographiez un article et publiez-le quand vous êtes prêt.",
       "emptyBoardsTitle": "{{username}} n'a pas encore créé de Boards…",
-      "emptyBoardsBody": ""
+      "emptyBoardsBody": "Photographiez un article et publiez-le quand vous êtes prêt.",
+      "emptyLooksBody": "Photographiez un article et publiez-le quand vous êtes prêt.",
+      "emptyReviewsBody": "Photographiez un article et publiez-le quand vous êtes prêt."
+    },
+    "about": {
+      "website": "Site web",
+      "payments": "Paiements",
+      "paymentsValue": "Paiement sécurisé avec protection de l'acheteur",
+      "shipping": "Livraison",
+      "shippingDispatch": "Vendeur {{label}}. Suivi fourni à l'expédition.",
+      "shippingFallback": "Suivi fourni à l'expédition.",
+      "returns": "Retours",
+      "returnsFallback": "Retours acceptés pour les articles non conformes à la description.",
+      "responseRate": "Taux de réponse",
+      "response": "Réponse",
+      "responseTime": "Le vendeur répond généralement {{label}}.",
+      "responseFallback": "Le vendeur s'efforce de répondre rapidement."
+    },
+    "edit": {
+      "title": "Modifier le profil",
+      "signedOut": {
+        "title": "Non connecté",
+        "cta": "Se connecter"
+      },
+      "save": {
+        "text": "Enregistrer"
+      },
+      "actions": {
+        "retry": "Réessayer",
+        "discard": "Annuler"
+      },
+      "a11y": {
+        "retryCover": "Réessayer le téléversement de la couverture"
+      },
+      "sections": {
+        "shop": "Boutique",
+        "account": "Compte"
+      },
+      "fields": {
+        "location": {
+          "label": "Lieu"
+        },
+        "website": {
+          "label": "Site web"
+        }
+      },
+      "shop": {
+        "status": {
+          "draft": {
+            "label": "Brouillon"
+          },
+          "paused": {
+            "label": "En pause"
+          }
+        },
+        "action": {
+          "pause": "Pause",
+          "publish": "Publier"
+        }
+      },
+      "private": {
+        "gender": {
+          "custom": "Personnalisé"
+        },
+        "email": {
+          "label": "E-mail"
+        },
+        "verified": "Vérifié",
+        "notAvailable": "Non disponible"
+      },
+      "security": {
+        "verification": {
+          "title": "Vérification"
+        },
+        "password": {
+          "title": "Mot de passe"
+        },
+        "twofa": {
+          "title": "Authentification à deux facteurs",
+          "on": "Activé",
+          "off": "Désactivé"
+        }
+      },
+      "account": {
+        "control": {
+          "title": "Contrôle du compte"
+        }
+      },
+      "confirm": {
+        "discard": {
+          "title": "Modifications non enregistrées",
+          "confirm": "Annuler"
+        },
+        "default": "Confirmer"
+      }
     }
   },
   "listing": {
+    "sellerPolicies": {
+      "shipping": "Livraison",
+      "returns": "Retours"
+    },
+    "edit": {
+      "couldNotLoad": "Impossible de charger cette annonce",
+      "retryLoad": "Réessayer",
+      "loadMoreLoading": "Chargement de conversations supplémentaires",
+      "loadMoreFailed": "Impossible de charger plus de conversations",
+      "loadMoreRetry": "Charger plus de conversations",
+      "discardTitle": "Annuler les modifications ?",
+      "discardMessage": "Vos modifications n'ont pas encore été enregistrées.",
+      "discard": "Annuler",
+      "keepEditing": "Continuer la modification",
+      "unsaved": "Modifications non enregistrées",
+      "updated": "Annonce mise à jour",
+      "updateFailed": "Impossible de mettre à jour l'annonce. Réessayez.",
+      "titlePlaceholder": "p. ex. Veste en jean Levi's 501 vintage",
+      "descriptionPlaceholder": "Décrivez l'état, la taille et les détails de l'article",
+      "selectCategory": "Sélectionner une catégorie",
+      "selectSubcategory": "Sélectionner un type",
+      "sustainability": "Durabilité",
+      "materialComposition": "Composition des matériaux",
+      "materialPlaceholder": "p. ex. 80 % coton, 20 % polyester",
+      "weight": "Poids (kg)",
+      "weightPlaceholder": "p. ex. 0,45",
+      "impactHelper": "Sert à estimer l'impact environnemental de l'article.",
+      "selectCondition": "Sélectionner un état",
+      "selectSize": "Sélectionner une taille",
+      "selectBrand": "Sélectionner une marque",
+      "select": "Sélectionner",
+      "remove": "Retirer",
+      "pricing": "Tarification",
+      "formatFixedPrice": "Prix fixe",
+      "formatHelper": "Choisissez comment les acheteurs peuvent acquérir cet article",
+      "restricted": "Certaines catégories ne peuvent pas encore être mises en vente",
+      "shipping": "Livraison",
+      "shippingMethod": "Mode d'expédition",
+      "shippingStandard": "Standard",
+      "selectMethod": "Sélectionner un mode",
+      "whoPays": "Qui paie la livraison ?",
+      "selectPayer": "Sélectionner le payeur",
+      "payerSeller": "Vous payez",
+      "payerBuyer": "L'acheteur paie",
+      "toggleShippingMethod": "Changer le mode d'expédition",
+      "toggleShippingPayer": "Changer le payeur de la livraison",
+      "expandPhotoTips": "Conseils photo",
+      "collapsePhotoTips": "Masquer les conseils photo",
+      "showTips": "Afficher les conseils",
+      "hideTips": "Masquer les conseils",
+      "tipsToImprove": "Conseils pour améliorer votre annonce",
+      "listingQuality": "Qualité de l'annonce",
+      "allowCamera": "Autoriser l'accès à la caméra",
+      "allowGallery": "Autoriser l'accès à la photothèque",
+      "noPermission": "L'accès à la caméra est désactivé. Activez-le dans les Réglages.",
+      "couldNotOpenCamera": "Impossible d'ouvrir la caméra",
+      "couldNotOpenLibrary": "Impossible d'ouvrir votre photothèque",
+      "mediaFailedRetry": "Une photo n'a pas pu être chargée. Réessayez.",
+      "retry": "Réessayer",
+      "lockedPhotos": "Photos verrouillées pendant la modification",
+      "statusDraft": "Brouillon",
+      "statusActive": "Actif",
+      "statusPaused": "En pause",
+      "statusSold": "Vendu"
+    },
     "create": {
       "title": "Vendre",
       "createListing": "Créer une annonce",
       "editTitle": "Modifier l'annonce",
       "errorValidWeight": "Saisissez un poids valide jusqu'à 1000 kg.",
       "listingTitle": "Titre",
-      "description": "Description",
       "price": "Prix",
       "category": "Catégorie",
+      "selectSubcategory": "Sélectionner un type",
       "condition": "État",
       "size": "Taille",
       "brand": "Marque",
-      "photos": "Photos",
       "publish": "Publier",
       "saveDraft": "Enregistrer le brouillon",
       "saved": "Enregistré",
@@ -456,71 +909,67 @@
       "priceDropAlertsDisabled": "Alertes de baisse de prix désactivées",
       "couldNotUpdatePriceAlert": "Impossible de mettre à jour l'alerte de prix. Réessayez.",
       "browseSimilar": "Voir les similaires",
+      "follow": "Suivre",
+      "following": "Abonnements",
+      "thisSeller": "ce vendeur",
       "manageListing": "Gérer l'annonce",
+      "shareListing": "Partager l'annonce",
+      "itemDetails": {
+        "conditionA11y": "État : {{condition}}"
+      },
+      "buying": {
+        "listedShippingFrom": "Livraison annoncée dès {{price}}",
+        "listedShipping": "Livraison annoncée {{price}}",
+        "checkoutPostage": "Frais de port au paiement",
+        "listedServices": "Services annoncés par le vendeur",
+        "sellerListsFree": "Le vendeur annonce la livraison gratuite",
+        "sellerDispatch": "Délai d’expédition indiqué par le vendeur",
+        "sellerListsPickup": "Le vendeur propose un retrait sur place",
+        "sellerReturnsDeclined": "Le vendeur n’accepte pas les retours",
+        "sellerReturnPolicy": "Conditions de retour",
+        "perItem": "par article",
+        "protectionUnavailable": "Protection des acheteurs indisponible",
+        "availableCount": "{{count}} disponibles",
+        "dispatchDays_one": "Sous {{days}} jour ouvré",
+        "dispatchDays_other": "Sous {{days}} jours ouvrés"
+      },
+      "priceMarket": {
+        "retryAlertStatus": "Réessayer"
+      },
       "sheets": {
+        "buyerProtectionFee": "Frais de protection de l’acheteur",
+        "shipping": "Livraison",
+        "buyerProtection": "Protection de l'acheteur",
+        "returns": "Retours",
+        "accepted": "Acceptée",
         "returnWindow_one": "{{count}} jour",
-        "returnWindow_other": "{{count}} jours"
+        "returnWindow_other": "{{count}} jours",
+        "verified": "Vérifié",
+        "reportListing": "Signaler l'annonce",
+        "conditionTitle": "État"
       }
     },
-    "edit": {
-      "couldNotLoad": "Impossible de charger cette annonce",
-      "retryLoad": "Réessayer",
-      "discardTitle": "Annuler les modifications ?",
-      "discardMessage": "Vos modifications n'ont pas encore été enregistrées.",
-      "discard": "Annuler",
-      "keepEditing": "Continuer la modification",
-      "unsaved": "Modifications non enregistrées",
-      "updated": "Annonce mise à jour",
-      "updateFailed": "Impossible de mettre à jour l'annonce. Réessayez.",
-      "titlePlaceholder": "p. ex. Veste en jean Levi's 501 vintage",
-      "descriptionPlaceholder": "Décrivez l'état, la taille et les détails de l'article",
-      "selectCategory": "Sélectionner une catégorie",
-      "selectSubcategory": "Sélectionner un type",
-      "sustainability": "Durabilité",
-      "materialComposition": "Composition des matériaux",
-      "materialPlaceholder": "p. ex. 80 % coton, 20 % polyester",
-      "weight": "Poids (kg)",
-      "weightPlaceholder": "p. ex. 0,45",
-      "impactHelper": "Sert à estimer l'impact environnemental de l'article.",
-      "selectCondition": "Sélectionner un état",
-      "selectSize": "Sélectionner une taille",
-      "selectBrand": "Sélectionner une marque",
-      "select": "Sélectionner",
-      "remove": "Retirer",
-      "pricing": "Tarification",
-      "format": "Format",
-      "formatFixedPrice": "Prix fixe",
-      "formatHelper": "Choisissez comment les acheteurs peuvent acquérir cet article",
-      "restricted": "Certaines catégories ne peuvent pas encore être mises en vente",
-      "shipping": "Livraison",
-      "shippingMethod": "Mode d'expédition",
-      "shippingStandard": "Standard",
-      "shippingExpress": "Express",
-      "selectMethod": "Sélectionner un mode",
-      "whoPays": "Qui paie la livraison ?",
-      "selectPayer": "Sélectionner le payeur",
-      "payerSeller": "Vous payez",
-      "payerBuyer": "L'acheteur paie",
-      "toggleShippingMethod": "Changer le mode d'expédition",
-      "toggleShippingPayer": "Changer le payeur de la livraison",
-      "expandPhotoTips": "Conseils photo",
-      "collapsePhotoTips": "Masquer les conseils photo",
-      "showTips": "Afficher les conseils",
-      "hideTips": "Masquer les conseils",
-      "tipsToImprove": "Conseils pour améliorer votre annonce",
-      "listingQuality": "Qualité de l'annonce",
-      "allowCamera": "Autoriser l'accès à la caméra",
-      "allowGallery": "Autoriser l'accès à la photothèque",
-      "noPermission": "L'accès à la caméra est désactivé. Activez-le dans les Réglages.",
-      "couldNotOpenCamera": "Impossible d'ouvrir la caméra",
-      "couldNotOpenLibrary": "Impossible d'ouvrir votre photothèque",
-      "mediaFailedRetry": "Une photo n'a pas pu être chargée. Réessayez.",
+    "shipping": {
+      "title": "Livraison",
+      "standard": "Standard",
+      "buyerPays": "L'acheteur paie"
+    },
+    "qa": {
       "retry": "Réessayer",
-      "lockedPhotos": "Photos verrouillées pendant la modification",
-      "statusDraft": "Brouillon",
-      "statusActive": "Actif",
-      "statusPaused": "En pause",
-      "statusSold": "Vendu"
+      "sellerFallback": "Vendeur",
+      "cancel": "Annuler",
+      "time": {
+        "justNow": "à l’instant",
+        "minutesAgo": "il y a {{count}} min",
+        "hoursAgo": "il y a {{count}} h",
+        "daysAgo": "il y a {{count}} j"
+      },
+      "report": {
+        "cancel": "Annuler",
+        "confirm": "Signaler"
+      },
+      "viewAll_one": "Voir {{count}} question",
+      "viewAll_other": "Voir {{count}} questions"
     }
   },
   "messaging": {
@@ -534,13 +983,12 @@
       "dismissSafetyWarning": "Masquer l'avertissement de sécurité",
       "dismissCautionWarning": "Masquer l'avertissement de prudence",
       "removeAttachment": "Supprimer la pièce jointe",
+      "attachmentPreviewA11y": "Aperçu de la pièce jointe {{index}}",
       "addAttachment": "Ajouter une pièce jointe",
       "openCamera": "Ouvrir l'appareil photo",
-      "quickReply": "Réponse rapide : {{label}}",
-      "attachmentPreviewA11y": "Aperçu de la pièce jointe {{index}}"
+      "quickReply": "Réponse rapide : {{label}}"
     },
     "conversation": {
-      "title": "Messages",
       "empty": "Pas encore de messages",
       "startChatting": "Envoyez un message ci-dessous pour commencer.",
       "startConversation": "Lancer la conversation",
@@ -549,46 +997,56 @@
       "lastActive": "Dernière activité : {{time}}",
       "newMessages": "Nouveaux messages",
       "undo": "Annuler",
-      "message": "Message",
       "messageSent": "Message envoyé",
       "sending": "Envoi…",
       "draft": "Brouillon",
-      "ai": "AI",
+      "ai": "IA",
       "retryDraft": "Appuyez pour réessayer",
       "sendDraft": "Envoyer",
       "memberCount": "{{count}} membres",
       "loadError": "Impossible de charger les messages. Vérifiez votre connexion et réessayez.",
       "offlineMessage": "Vous êtes hors ligne. Les messages seront envoyés lors de votre reconnexion.",
-      "messageDeleted": "Ce message a été supprimé",
-      "youDeletedMessage": "Vous avez supprimé ce message",
       "copied": "Copié",
       "reportSubmitted": "Signalement envoyé. Merci.",
       "reportFailed": "Échec de l'envoi du signalement. Veuillez réessayer.",
       "exitSelectionMode": "Quitter le mode sélection",
       "exitSelectionModeHint": "Ferme la barre d'outils de sélection des messages",
+      "selectedCount": "{{count}} sélectionné(s)",
       "deleteSelected": "Supprimer les messages sélectionnés",
       "deleteSelectedHint": "Supprime définitivement les messages sélectionnés de cette conversation",
       "undoMessageDeletion": "Annuler la suppression du message",
       "reactWith": "Réagir avec {{emoji}}",
       "openLink": "Ouvrir le lien vers {{domain}}",
-      "typingIndicator": "En train d’écrire..."
+      "typingIndicator": "En train d’écrire...",
+      "savedInChat": "Enregistré",
+      "tapToRetry": "Appuyez pour réessayer",
+      "messageDeleted": "Ce message a été supprimé",
+      "youDeletedMessage": "Vous avez supprimé ce message"
     },
     "inbox": {
       "primary": "Principal",
       "buying": "Achats",
       "selling": "Ventes",
-      "tabBadge": "Onglet {{label}}{{plural}}",
       "newBadge": ", {{count}} nouveau",
       "openConversation": "Ouvrir {{title}}",
-      "performAction": "{{action}} {{title}}",
-      "performSecondaryAction": "{{action}} {{title}}",
+      "boughtBefore": "Vous avez déjà acheté à ce vendeur",
+      "soldBefore": "Vous avez déjà vendu à cet acheteur",
       "linkedListing": "Annonce liée : {{title}}, {{price}}, {{availability}}",
       "listingHint": "Ouvre la page de détail de l'annonce",
       "scrollToBottom": "Défiler vers le bas{{unread}}",
       "scrollToBottomHint": "Fait défiler jusqu'au dernier message",
       "unread": ", {{count}} non lu",
-      "boughtBefore": "Vous avez déjà acheté à ce vendeur",
-      "soldBefore": "Vous avez déjà vendu à cet acheteur"
+      "all": "Tout",
+      "searchPlaceholder": "Rechercher dans la discussion",
+      "badgeUnread": ", {{count}} non lu",
+      "tabA11y": "Onglet {{label}}{{badge}}",
+      "filterA11y": "Filtre {{label}}",
+      "offers": "Offres",
+      "syncErrorSub": "Vérifiez votre connexion et réessayez.",
+      "viewAll": "Voir tout",
+      "unmute": "Réactiver",
+      "offlineBanner": "Vous êtes hors ligne",
+      "listingFallback": "Produit"
     },
     "requests": {
       "title": "Demandes de message",
@@ -623,7 +1081,8 @@
       "removed": "Conversation supprimée",
       "removeError": "Impossible de supprimer cette conversation. Vérifiez votre connexion et réessayez.",
       "cleared": "Archive effacée",
-      "clearError": "{{deleted}} supprimé(s) · {{failed}} échec(s)"
+      "clearError": "{{deleted}} supprimé(s) · {{failed}} échec(s)",
+      "loadErrorSubtitle": "Vérifiez votre connexion et réessayez."
     },
     "muted": {
       "title": "Conversations en sourdine",
@@ -631,7 +1090,32 @@
       "noMuted": "Aucune conversation en sourdine",
       "noMutedSubtitle": "Vous n'avez mis aucune discussion en sourdine. Les conversations en sourdine apparaîtront ici.",
       "unmute": "Réactiver",
-      "unmuteError": "Impossible de réactiver cette conversation. Vérifiez votre connexion et réessayez."
+      "unmuteError": "Impossible de réactiver cette conversation. Vérifiez votre connexion et réessayez.",
+      "loadErrorSubtitle": "Vérifiez votre connexion et réessayez."
+    },
+    "chatSettings": {
+      "none": "Aucun",
+      "sections": {
+        "requests": "Demandes de message"
+      },
+      "rows": {
+        "yourAgents": "Vos agents",
+        "pendingRequestsCount": "{{count}} en attente"
+      }
+    },
+    "restricted": {
+      "loadErrorSubtitle": "Vérifiez votre connexion et réessayez."
+    },
+    "quickReplies": {
+      "add": "Ajouter",
+      "save": "Enregistrer",
+      "closeEditorA11y": "Fermer l’éditeur",
+      "loadErrorSubtitle": "Vérifiez votre connexion et réessayez."
+    },
+    "mediaPreview": {
+      "closeA11y": "Fermer l’aperçu",
+      "saved": "Enregistré dans la pellicule",
+      "savePermission": "Autorisez l'accès aux photos pour enregistrer"
     },
     "sharedMedia": {
       "title": "Médias partagés",
@@ -640,14 +1124,15 @@
       "videoThumbnail": "Vignette de la vidéo",
       "deleteSelected": "Supprimer les médias sélectionnés",
       "summary": "{{photoCount}} photo{{photoPlural}} · {{videoCount}} vidéo{{videoPlural}}",
-      "selectItem": "{{action}} {{type}}",
       "select": "Sélectionner",
       "deselect": "Désélectionner",
-      "photo": "photo",
       "video": "vidéo",
       "selectedCount": "{{count}} sélectionné(s)",
-      "removeSelectedHint": "Supprime {{count}} élément(s) sélectionné(s){{plural}}",
-      "filter": "Filtre {{label}}"
+      "removeSelectedHint": "Supprime les médias sélectionnés",
+      "filter": "Filtre {{label}}",
+      "you": "Vous",
+      "filterAll": "Tout",
+      "loadErrorSubtitle": "Vérifiez votre connexion et réessayez."
     },
     "attachments": {
       "reviewTitle": "Réviser la pièce jointe",
@@ -666,8 +1151,7 @@
       "priceQuote": "Devis de prix",
       "shareListing": "Partager l'annonce",
       "orderStatus": "Statut de la commande",
-      "payment": "Paiement",
-      "agent": "Agent"
+      "payment": "Paiement"
     },
     "offers": {
       "declineOffer": "Refuser l'offre",
@@ -683,7 +1167,11 @@
       "verified": "Vérifié",
       "verifiedSystemUpdate": "Mise à jour système vérifiée",
       "counterRound": "Contre-offre n°{{round}}",
-      "expiresIn": "Expire dans {{time}}"
+      "expiresIn": "Expire dans {{time}}",
+      "withdraw": "Retirer"
+    },
+    "listingShare": {
+      "sold": "Vendu"
     },
     "agentPicker": {
       "title": "Ajouter un agent AI",
@@ -701,15 +1189,15 @@
       "addAssistantDescription": "Déployez un assistant AI dans cette discussion",
       "addAgent": "Ajouter l'agent {{name}}",
       "alreadyAdded": "{{name}} déjà ajouté",
+      "activeAgents_one": "{{name}} est actif. Touchez pour gérer les agents.",
+      "activeAgents_other": "{{count}} agents sont actifs. Touchez pour gérer les agents.",
       "openManagement": "Ouvrir la gestion des agents",
       "activeOne": "{{name}} est actif. Appuyez pour gérer les agents.",
       "activeMany": "{{count}} agents sont actifs. Appuyez pour gérer les agents.",
       "activeShortOne": "{{name}} actif",
       "activeShortMany": "{{count}} agents actifs",
       "retryDraft": "Réessayer l'envoi du brouillon de l'agent",
-      "sendDraft": "Envoyer le brouillon de l'agent",
-      "activeAgents_one": "{{name}} est actif. Touchez pour gérer les agents.",
-      "activeAgents_other": "{{count}} agents sont actifs. Touchez pour gérer les agents."
+      "sendDraft": "Envoyer le brouillon de l'agent"
     },
     "suggestedReplies": {
       "title": "Réponses suggérées",
@@ -770,6 +1258,10 @@
       "cancelledBody": "Cette commande a été annulée.",
       "refunded": "Remboursé",
       "refundedBody": "Votre paiement a été remboursé.",
+      "extensionRequestedBody_one": "Le vendeur a demandé {{count}} jour de délai d'expédition en plus.",
+      "extensionRequestedBody_other": "Le vendeur a demandé {{count}} jours de délai d'expédition en plus.",
+      "repeatBuyer_one": "Vous avez déjà vendu à cet acheteur.",
+      "repeatBuyer_other": "Vous avez vendu à cet acheteur {{count}} fois.",
       "orderPreview": "{{title}}. {{subtitle}}. {{orderId}}. {{timestamp}}. Appuyez pour voir les détails de la commande.",
       "viewDetails": "Voir les détails",
       "dispatchItem": "Expédier l'article",
@@ -780,11 +1272,7 @@
       "eta": "Livraison estimée {{window}}",
       "etaWindow": "{{min}}–{{max}} jours",
       "etaDay": "{{count}} jour",
-      "orderStatusAccessibility": "Commande {{status}}{{deadline}}{{cta}}",
-      "extensionRequestedBody_one": "Le vendeur a demandé {{count}} jour de délai d'expédition en plus.",
-      "extensionRequestedBody_other": "Le vendeur a demandé {{count}} jours de délai d'expédition en plus.",
-      "repeatBuyer_one": "Vous avez déjà vendu à cet acheteur.",
-      "repeatBuyer_other": "Vous avez vendu à cet acheteur {{count}} fois."
+      "orderStatusAccessibility": "Commande {{status}}{{deadline}}{{cta}}"
     },
     "safety": {
       "title": "Gardez les paiements sur Thryftverse",
@@ -808,10 +1296,6 @@
       "cancel": "Annuler",
       "goBack": "Retour",
       "verifiedUser": "Utilisateur vérifié",
-      "thryftUser": "Utilisateur Thryft",
-      "you": "Vous",
-      "systemSender": "Système",
-      "untitledGroup": "Groupe sans titre",
       "retry": "Réessayer",
       "delete": "Supprimer",
       "block": "Bloquer",
@@ -820,12 +1304,20 @@
       "clearAll": "Tout effacer",
       "restore": "Restaurer",
       "blockWithName": "Bloquer {{name}}",
-      "reportWithName": "Signaler {{name}}"
+      "reportWithName": "Signaler {{name}}",
+      "accept": "Accepter",
+      "confirm": "Confirmer",
+      "thryftUser": "Utilisateur Thryft",
+      "you": "Vous",
+      "systemSender": "Système",
+      "untitledGroup": "Groupe sans titre",
+      "noMessages": "Pas encore de messages"
     },
     "messageActions": {
       "dismissReply": "Masquer la réponse",
       "scrollToOriginal": "Fait défiler jusqu'au message d'origine",
-      "quotedReply": "Réponse citée de {{sender}}"
+      "quotedReply": "Réponse citée de {{sender}}",
+      "edit": "Modifier"
     },
     "translation": {
       "translate": "Traduire",
@@ -833,16 +1325,302 @@
       "translating": "Traduction...",
       "translationFailed": "Traduction indisponible",
       "translatedFrom": "Traduit du {{language}}"
+    },
+    "newMessage": {
+      "browseListings": "Parcourir les annonces",
+      "searchErrorSubtitle": "Vérifiez votre connexion et réessayez.",
+      "noUsersSubtitle": "Essayez un autre nom ou nom d'utilisateur.",
+      "requests": "Demandes de message",
+      "requestsPending": "{{count}} en attente",
+      "startError": "Impossible de démarrer la conversation. Réessayez."
+    },
+    "blockedUsers": {
+      "subtitleCount": "{{count}} bloqués",
+      "loadErrorSub": "Vérifiez votre connexion et réessayez."
+    },
+    "conversationInfo": {
+      "profile": "Profil",
+      "media": "Média"
+    }
+  },
+  "offers": {
+    "header": {
+      "title": "Offres"
+    },
+    "role": {
+      "seller": "Vendeur",
+      "buyer": "Acheteur"
+    },
+    "status": {
+      "pending": "En attente",
+      "accepted": "Acceptée",
+      "declined": "Refusée",
+      "expired": "Expirée",
+      "cancelled": "Annulé"
+    },
+    "row": {
+      "orderPlaced": "Commande passée",
+      "listingFallback": "Produit"
+    },
+    "action": {
+      "accept": "Accepter",
+      "counter": "Contre",
+      "withdraw": "Retirer"
+    },
+    "error": {
+      "subtitle": "Vérifiez votre connexion et réessayez.",
+      "retry": "Réessayer",
+      "offlineTitle": "Vous êtes hors ligne"
+    },
+    "toast": {
+      "acceptedTitle": "Offre acceptée",
+      "declinedTitle": "Offre refusée"
+    },
+    "make": {
+      "header": {
+        "makeOffer": "Faire une offre",
+        "counterOffer": "Contre-offre"
+      },
+      "summary": {
+        "platformCharge": "Frais de protection de l’acheteur"
+      },
+      "footer": {
+        "loading": "Chargement…"
+      },
+      "action": {
+        "messageSeller": "Envoyer un message au vendeur",
+        "back": "Retour",
+        "sending": "Envoi…",
+        "retry": "Réessayer"
+      },
+      "a11y": {
+        "offerAmount": "Montant de l'offre"
+      }
+    },
+    "likers": {
+      "close": "Fermer",
+      "summaryShipping": "Livraison",
+      "summaryShippingFree": "Gratuit"
     }
   },
   "commerce": {
+    "deliverySelector": {
+      "destination": "Livraison à {{destination}}",
+      "apply": "Confirmer la livraison",
+      "current": "Sélection actuelle",
+      "estimated": "Estimé"
+    },
+    "auction": {
+      "create": {
+        "emptyTitle": "Aucune annonce disponible",
+        "emptySubtitle": "Créez d'abord une annonce pour lancer une vente aux enchères.",
+        "emptyCta": "Créer une annonce",
+        "selectListingError": "Sélectionnez une annonce à mettre aux enchères.",
+        "invalidStartingBid": "Saisissez une mise de départ valide.",
+        "invalidReserve": "Saisissez un prix de réserve valide.",
+        "reserveBelowBid": "Le prix de réserve doit être au moins égal à la mise de départ.",
+        "buyNowBelowBid": "Le prix « Achat immédiat » doit être supérieur à la mise de départ.",
+        "reserveAboveBuyNow": "La réserve doit être inférieure ou égale au prix « Achat immédiat ».",
+        "live": "La vente aux enchères est en direct.",
+        "scheduled": "Vente aux enchères programmée.",
+        "launchFailed": "Impossible de lancer la vente aux enchères. Réessayez.",
+        "scheduledStart": "Commence le {{date}} à {{time}}",
+        "launchCta": "Lancer la vente en direct",
+        "scheduleCta": "Programmer la vente",
+        "launchingCta": "Lancement…",
+        "schedulingCta": "Programmation…",
+        "resultLiveTitle": "La vente aux enchères est en direct",
+        "resultScheduledTitle": "Votre vente est programmée",
+        "enterLiveRoom": "Entrer dans la salle de vente en direct",
+        "viewAuction": "Voir la vente",
+        "instantDropInsight": "Drop instantané — votre pièce apparaît maintenant sur le podium en direct.",
+        "scheduledDropInsight": "Les drops programmés préviennent les collectionneurs qui suivent la pièce avant le début du compte à rebours.",
+        "headerTitle": "Lancer un drop aux enchères",
+        "headerSubtitle": "Studio d'archives en direct",
+        "phaseTiming": "Drop et timing",
+        "phaseEconomics": "Économie et paliers",
+        "selectionEyebrow": "Sélection d'archives",
+        "selectionHeading": "Pièce programmée pour le drop",
+        "noPieceSelected": "Aucune pièce sélectionnée",
+        "catalogValuation": "Estimation catalogue",
+        "switchPiece": "Changer de pièce ({{count}} disponibles)",
+        "scheduleEyebrow": "Calendrier du drop",
+        "scheduleHeading": "Fenêtre de lancement",
+        "durationEyebrow": "Limite de temps",
+        "durationHeading": "Durée du drop",
+        "window": {
+          "m0": "Drop en direct maintenant",
+          "m30": "Dans 30 minutes",
+          "m60": "Dans 1 heure",
+          "m180": "Dans 3 heures"
+        },
+        "windowBadge": {
+          "m0": "Instantané",
+          "m30": "Teaser",
+          "m60": "Heure de pointe",
+          "m180": "Trafic maximal"
+        },
+        "duration": {
+          "h3": "Éclair 3 h",
+          "h6": "Prime 6 h",
+          "h12": "Soirée 12 h",
+          "h24": "Journée complète 24 h",
+          "h72": "Archive 3 j"
+        },
+        "durationSub": {
+          "h3": "Haute intensité",
+          "h6": "Fenêtre standard",
+          "h12": "Tous fuseaux horaires",
+          "h24": "Portée maximale",
+          "h72": "Pièce de collection"
+        },
+        "liveNow": "En direct maintenant",
+        "liveImmediately": "En direct immédiatement",
+        "editTiming": "Modifier le timing",
+        "startsInMinutes": "Commence dans {{minutes}} min",
+        "durationFallback": "{{hours}} h",
+        "durationDays": "{{days}} jours",
+        "floorEyebrow": "Plancher de départ",
+        "floorHeading": "Mise d'ouverture",
+        "startingBidA11y": "Mise de départ",
+        "equivalentTo": "Équivalent à {{amount}}",
+        "quickPresets": "Préréglages rapides :",
+        "presetFloor50": "50 % du plancher",
+        "presetValue70": "70 % de la valeur",
+        "presetRetail90": "90 % proche du prix public",
+        "minBidStep": "Pas de mise minimal",
+        "minBidStepHint": "Chaque nouvelle mise doit dépasser la précédente d'au moins ce montant.",
+        "minBidStepA11y": "Pas de mise minimal",
+        "invalidIncrement": "Saisissez un pas de mise valide.",
+        "incrementTooLarge": "Le pas de mise est trop grand.",
+        "reserveEyebrow": "Protection de sauvegarde",
+        "confidentialPill": "Confidentiel",
+        "reserveHeading": "Prix de réserve (facultatif)",
+        "reserveDesc": "Masqué aux enchérisseurs. Si les enchères n'atteignent pas votre réserve, vous n'êtes pas obligé de vendre.",
+        "reserveA11y": "Prix de réserve",
+        "reservePlaceholder": "0,00 (laissez vide pour aucune réserve)",
+        "protectedAt": "Protégé à {{amount}}",
+        "setReserve": "Définir la réserve :",
+        "presetReserve20": "+20 % au-dessus du départ",
+        "presetReserveRetail": "Prix catalogue",
+        "clearReserve": "Effacer",
+        "buyNowEyebrow": "Déblocage instantané",
+        "buyNowHeading": "Option « Achat immédiat »",
+        "buyNowTitle": "Activer le paiement instantané",
+        "buyNowDesc": "Permet à un acheteur décidé de mettre fin à la vente et d'acheter instantanément.",
+        "buyNowA11y": "Prix « Achat immédiat »",
+        "instantBuyoutAt": "Achat instantané à {{amount}}",
+        "invalidBuyNow": "Saisissez un prix « Achat immédiat » valide.",
+        "settlementHeading": "Garantie du protocole d'enchères",
+        "protocolFeeLabel": "Frais de protocole",
+        "protocolFeeValue": "3 % sur la vente réussie",
+        "escrowLabel": "Libération du séquestre",
+        "escrowValue": "Libéré une fois la livraison confirmée",
+        "antiSnipingLabel": "Protection anti-sniping",
+        "antiSnipingValue": "+5 min sur les enchères dans les 5 dernières minutes",
+        "antiSnipingHeading": "Protection anti-sniping",
+        "antiSnipingMode": {
+          "standard": "Standard",
+          "off": "Désactivé"
+        },
+        "continueCta": "Configurer l'économie du drop →",
+        "continueA11y": "Continuer vers l'économie",
+        "backToTiming": "Calendrier du drop",
+        "launchA11y": "Lancer le drop aux enchères",
+        "resultOpeningBid": "Mise d'ouverture",
+        "resultReserve": "Réserve (confidentielle)",
+        "resultBuyNow": "Plafond « Achat immédiat »",
+        "returnToStudio": "Retour au studio vendeur",
+        "picker": {
+          "title": "Choisissez une pièce",
+          "search": "Recherchez dans vos annonces",
+          "noMatches": "Aucune annonce ne correspond à votre recherche",
+          "empty": "Aucune annonce disponible",
+          "rowA11y": "Sélectionner {{title}}"
+        }
+      },
+      "activity": {
+        "browseAuctions": "Parcourir les enchères"
+      },
+      "dock": {
+        "terminal": {
+          "viewOrder": "Voir la commande"
+        },
+        "value": {
+          "secondChance": "Seconde chance"
+        },
+        "actions": {
+          "payNow": "Payer maintenant",
+          "more": "Plus",
+          "notifyMe": "Me notifier",
+          "buyNow": "Acheter maintenant"
+        },
+        "live": {
+          "bidsSoFar_one": "{{count}} enchère jusqu’ici",
+          "bidsSoFar_other": "{{count}} enchères jusqu’ici"
+        }
+      },
+      "detail": {
+        "payConfirmed": "Paiement confirmé",
+        "payFailed": "Paiement échoué",
+        "auctionCancelled": "Vente aux enchères annulée"
+      },
+      "presentation": {
+        "state": {
+          "scheduled": "Teaser",
+          "cancelled": "Annulé",
+          "settled": "Réglée",
+          "awaitingPayment": "En attente de paiement",
+          "paymentExpired": "Paiement expiré",
+          "secondChance": "Seconde chance",
+          "reserveNotMet": "Prix de réserve non atteint"
+        },
+        "action": {
+          "payNow": "Payer maintenant",
+          "viewAuction": "Voir la vente",
+          "share": "Partager",
+          "notifyMe": "Me notifier",
+          "buyNow": "Acheter maintenant",
+          "placeBid": "Enchérir"
+        },
+        "price": {
+          "starting": "Enchère de départ",
+          "current": "Enchère actuelle"
+        },
+        "count": {
+          "expired": "Expirée"
+        },
+        "misc": {
+          "sold": "Vendu"
+        },
+        "bidder": {
+          "you": "Vous"
+        },
+        "time": {
+          "justNow": "à l’instant",
+          "minutesAgo": "il y a {{count}} min",
+          "hoursAgo": "il y a {{count}} h",
+          "daysAgo": "il y a {{count}} j"
+        },
+        "a11y": {
+          "mediaType": {
+            "video": "vidéo"
+          },
+          "bids_one": ", {{count}} enchère",
+          "bids_other": ", {{count}} enchères"
+        },
+        "msg": {
+          "soldWithBidsAwaiting_one": "Vendu avec {{count}} enchère · en attente de paiement",
+          "soldWithBidsAwaiting_other": "Vendu avec {{count}} enchères · en attente de paiement"
+        }
+      }
+    },
     "checkout": {
       "title": "Paiement",
       "subtotal": "Sous-total",
       "shipping": "Livraison",
       "tax": "Taxe",
       "vatIncluded": "TVA incluse",
-      "total": "Total",
       "payNow": "Payer maintenant",
       "paymentMethod": "Moyen de paiement",
       "deliveryAddress": "Adresse de livraison",
@@ -892,6 +1670,19 @@
       "paymentInProgressBody": "La confirmation du paiement peut se compléter après votre départ. Vérifiez vos commandes avant de réessayer.",
       "stay": "Rester",
       "leave": "Quitter",
+      "reservationHeldUntil": "Article réservé jusqu'à {{time}} — payez avant pour conserver cette commande",
+      "orderLoadFailedBody": "Vérifiez votre connexion et réessayez.",
+      "checkingPayment": "Vérification du paiement",
+      "payAmount": "Payer {{amount}}",
+      "postage": {
+        "pendingPrice": "En attente",
+        "addressForQuote": "Ajoutez une adresse pour voir les options de livraison.",
+        "sellerCovered": "Livraison offerte — payée par le vendeur",
+        "sellerCoveredValue": "Payée par le vendeur",
+        "etaUnavailable": "Indisponible",
+        "shippingAtCheckout": "Frais de livraison calculés au paiement",
+        "defaultLabel": "Livraison standard"
+      },
       "a11y": {
         "addDeliveryAddress": "Ajouter une adresse de livraison",
         "addPaymentMethod": "Ajouter un moyen de paiement",
@@ -938,72 +1729,6 @@
       "capabilityVerifyError": "Impossible de vérifier les capacités de paiement de votre région.",
       "cardTender": "Carte",
       "checkoutRefreshError": "Le paiement n’a pas pu être actualisé. Réessayez avant de payer.",
-      "free": "Gratuit",
-      "itemSummary": {
-        "fromSeller": "de {{seller}}",
-        "messageSellerA11y": "Envoyer un message au vendeur",
-        "sellerFallback": "Vendeur",
-        "viewProfileA11y": "Voir le profil de {{name}}"
-      },
-      "messageSellerError": "Impossible de démarrer la conversation. Réessayez.",
-      "onezeAvailable": "{{amount}} 1ZE disponibles",
-      "onezeOption": {
-        "a11y": "Payer avec le portefeuille 1ZE. {{balance}} 1ZE disponibles. {{needed}} 1ZE nécessaires.",
-        "hint": "Passer au paiement avec le solde de votre portefeuille 1ZE",
-        "subtitle": "{{balance}} 1ZE · {{needed}} 1ZE nécessaires"
-      },
-      "onezeWallet": "Portefeuille 1ZE",
-      "orderItemFallback": "Article commandé",
-      "orderedItem": "Article commandé",
-      "paymentRefreshAfterAddError": "Les moyens de paiement n’ont pas pu être actualisés après l’ajout de la carte.",
-      "paymentRefreshError": "Les moyens de paiement n’ont pas pu être actualisés.",
-      "paymentSelector": {
-        "addCard": "Ajouter une nouvelle carte",
-        "addCardA11y": "Ajouter une nouvelle carte",
-        "defaultBadge": "Par défaut",
-        "selected": "sélectionnée",
-        "title": "Sélectionner un moyen de paiement",
-        "trustFooter": "Les données de la carte sont collectées en toute sécurité"
-      },
-      "postage": {
-        "defaultLabel": "Livraison standard",
-        "sellerCovered": "Livraison offerte — payée par le vendeur",
-        "sellerCoveredValue": "Payée par le vendeur",
-        "shippingAtCheckout": "Frais de livraison calculés au paiement"
-      },
-      "progress": {
-        "a11y": "Progression du paiement : Livraison {{delivery}}, Paiement {{payment}}, Récapitulatif {{review}}",
-        "payment": "Paiement",
-        "review": "Récapitulatif",
-        "stateComplete": "terminée",
-        "statePending": "en attente",
-        "stateReady": "prête"
-      },
-      "sellerAwayShipsAfter": "Vendeur absent jusqu’au {{date}} — expédition à son retour",
-      "sellerAwayShipsAfterNoDate": "Vendeur absent — expédition à son retour",
-      "shippingQuoteStale": "Aucun tarif de livraison actuel disponible. Actualisez avant de payer.",
-      "terms": "En appuyant sur « Payer », vous acceptez nos Conditions de vente et notre Politique de confidentialité.",
-      "verification": {
-        "a11yHint": "Demandez à Thryft de vérifier les photos et les détails de cet article pour détecter toute contrefaçon",
-        "enabled": "Vérification demandée — un enregistrement est ajouté à votre commande",
-        "label": "Vérification de l’article",
-        "subtitle": "Thryft vérifie les photos et les détails de cet article pour détecter toute contrefaçon"
-      },
-      "footer": {
-        "buyerProtectionShort": "Protection de l’acheteur",
-        "completePurchaseHint": "Finalisez votre achat",
-        "payA11y": "Payer {{amount}}",
-        "payApplePayA11y": "Payer {{amount}} avec Apple Pay",
-        "payApplePayHint": "Finalisez le paiement avec Apple Pay",
-        "payCardA11y": "Payer {{amount}} par carte",
-        "payGooglePayA11y": "Payer {{amount}} avec Google Pay",
-        "payGooglePayHint": "Finalisez le paiement avec Google Pay",
-        "summaryA11y": "Récapitulatif de la commande. Article {{item}}, Livraison {{delivery}}, {{vatLabel}} {{vatValue}}, Protection de l’acheteur {{protection}}. Total {{total}}. Voir le détail complet.",
-        "summaryA11yWithVerification": "Récapitulatif de la commande. Article {{item}}, Livraison {{delivery}}, {{vatLabel}} {{vatValue}}, Protection de l’acheteur {{protection}}, Vérification {{verification}}. Total {{total}}. Voir le détail complet.",
-        "summaryHint": "Ouvrir le détail complet des coûts et la politique de retour",
-        "totalA11y": "Total {{total}}",
-        "verification": "Vérification"
-      },
       "error": {
         "cannotChangeSelectionBody": "La commande existante est toujours active.",
         "cannotChangeSelectionTitle": "Impossible de modifier la sélection",
@@ -1042,6 +1767,65 @@
         "totalChangedLock": "Le total a changé lors du verrouillage de la commande — vérifiez le nouveau montant puis appuyez sur Payer pour confirmer.",
         "totalChangedPrepare": "Le total a changé pendant la préparation du paiement — vérifiez le nouveau montant puis appuyez sur Payer pour confirmer.",
         "totalChangedReprice": "Le total a changé pendant l’actualisation de la commande — vérifiez le nouveau montant puis appuyez sur Payer pour confirmer."
+      },
+      "footer": {
+        "buyerProtectionShort": "Protection de l’acheteur",
+        "completePurchaseHint": "Finalisez votre achat",
+        "payA11y": "Payer {{amount}}",
+        "payApplePayA11y": "Payer {{amount}} avec Apple Pay",
+        "payApplePayHint": "Finalisez le paiement avec Apple Pay",
+        "payCardA11y": "Payer {{amount}} par carte",
+        "payGooglePayA11y": "Payer {{amount}} avec Google Pay",
+        "payGooglePayHint": "Finalisez le paiement avec Google Pay",
+        "summaryA11y": "Récapitulatif de la commande. Article {{item}}, Livraison {{delivery}}, {{vatLabel}} {{vatValue}}, Protection de l’acheteur {{protection}}. Total {{total}}. Voir le détail complet.",
+        "summaryA11yWithVerification": "Récapitulatif de la commande. Article {{item}}, Livraison {{delivery}}, {{vatLabel}} {{vatValue}}, Protection de l’acheteur {{protection}}, Vérification {{verification}}. Total {{total}}. Voir le détail complet.",
+        "summaryHint": "Ouvrir le détail complet des coûts et la politique de retour",
+        "verification": "Vérification"
+      },
+      "free": "Gratuit",
+      "itemSummary": {
+        "fromSeller": "de {{seller}}",
+        "messageSellerA11y": "Envoyer un message au vendeur",
+        "sellerFallback": "Vendeur",
+        "viewProfileA11y": "Voir le profil de {{name}}"
+      },
+      "messageSellerError": "Impossible de démarrer la conversation. Réessayez.",
+      "onezeAvailable": "{{amount}} 1ZE disponibles",
+      "onezeOption": {
+        "a11y": "Payer avec le portefeuille 1ZE. {{balance}} 1ZE disponibles. {{needed}} 1ZE nécessaires.",
+        "hint": "Passer au paiement avec le solde de votre portefeuille 1ZE",
+        "subtitle": "{{balance}} 1ZE · {{needed}} 1ZE nécessaires"
+      },
+      "onezeWallet": "Portefeuille 1ZE",
+      "orderItemFallback": "Article commandé",
+      "orderedItem": "Article commandé",
+      "paymentRefreshAfterAddError": "Les moyens de paiement n’ont pas pu être actualisés après l’ajout de la carte.",
+      "paymentRefreshError": "Les moyens de paiement n’ont pas pu être actualisés.",
+      "paymentSelector": {
+        "addCard": "Ajouter une nouvelle carte",
+        "addCardA11y": "Ajouter une nouvelle carte",
+        "defaultBadge": "Par défaut",
+        "selected": "sélectionnée",
+        "title": "Sélectionner un moyen de paiement",
+        "trustFooter": "Les données de la carte sont collectées en toute sécurité"
+      },
+      "progress": {
+        "a11y": "Progression du paiement : Livraison {{delivery}}, Paiement {{payment}}, Récapitulatif {{review}}",
+        "payment": "Paiement",
+        "review": "Récapitulatif",
+        "stateComplete": "terminée",
+        "statePending": "en attente",
+        "stateReady": "prête"
+      },
+      "sellerAwayShipsAfter": "Vendeur absent jusqu’au {{date}} — expédition à son retour",
+      "sellerAwayShipsAfterNoDate": "Vendeur absent — expédition à son retour",
+      "shippingQuoteStale": "Aucun tarif de livraison actuel disponible. Actualisez avant de payer.",
+      "terms": "En appuyant sur « Payer », vous acceptez nos Conditions de vente et notre Politique de confidentialité.",
+      "verification": {
+        "a11yHint": "Demandez à Thryft de vérifier les photos et les détails de cet article pour détecter toute contrefaçon",
+        "enabled": "Vérification demandée — un enregistrement est ajouté à votre commande",
+        "label": "Vérification de l’article",
+        "subtitle": "Thryft vérifie les photos et les détails de cet article pour détecter toute contrefaçon"
       }
     },
     "offer": {
@@ -1061,8 +1845,8 @@
       "winning": "En tête"
     },
     "wallet": {
-      "depositPending": "Dépôt de {{amount}} 1ZE en attente",
       "proceedsUnsettled": "Revenus non réglés de {{amount}} 1ZE",
+      "depositPending": "Dépôt de {{amount}} 1ZE en attente",
       "a11y": {
         "activateEyeToReveal": "Activez l'icône Œil pour afficher votre solde disponible",
         "addMoneyToWallet": "Ajouter de l'argent à votre portefeuille",
@@ -1139,11 +1923,9 @@
         "loadMoreRetry": "Impossible de charger plus · Réessayer",
         "loadMoreRetryA11y": "Réessayer de charger plus d'activité",
         "loadingMore": "Chargement…",
-        "rowA11y": "{{label}}, {{direction}} {{amount}}, {{time}}",
         "title": "Activité",
         "subtitle": "Mouvements d'argent du portefeuille",
         "filterAll": "Tout",
-        "filter1ze": "1ZE",
         "filterFiat": "Fiduciaire",
         "filterAllA11y": "Afficher toute l'activité",
         "filter1zeA11y": "Afficher l'activité en 1ZE",
@@ -1160,8 +1942,6 @@
           "settled": "Réglée",
           "reversed": "Annulée"
         },
-        "date": "Date",
-        "type": "Type",
         "asset": "Actif",
         "amount": "Montant",
         "balanceAfter": "Solde après",
@@ -1171,6 +1951,19 @@
         "anchor": "Valeur de référence (INR)",
         "rate": "Taux de l'or (INR/g)",
         "copy": "Copier {{value}}"
+      },
+      "send": {
+        "removeRecipient": "Retirer",
+        "cancelAction": "Annuler"
+      },
+      "transfer": {
+        "status": {
+          "processing": "Traitement",
+          "delivered": "Livré",
+          "refunded": "Remboursé",
+          "cancelled": "Annulé",
+          "failed": "Échec"
+        }
       }
     },
     "order": {
@@ -1228,7 +2021,6 @@
         "receivedTitle": "Paiement reçu",
         "receiptNumber": "Reçu n° {{id}}",
         "copyIdA11y": "Copier l’ID de commande {{id}}",
-        "rowDate": "Date",
         "rowPaid": "Payé",
         "rowFunds": "Fonds",
         "rowInspectionEnds": "Fin de l’inspection",
@@ -1237,7 +2029,6 @@
         "combinedPostage": "Livraison combinée",
         "sellerCoveredDelivery": "Livraison offerte — prise en charge par le vendeur",
         "rowDeliverTo": "Livrer à",
-        "rowService": "Service",
         "rowCarrier": "Transporteur",
         "rowEta": "Délai",
         "rowShipBy": "Expédier avant le",
@@ -1251,128 +2042,219 @@
         "printA11y": "Imprimer le reçu"
       }
     },
-    "auction": {
-      "create": {
-        "emptyTitle": "Aucune annonce disponible",
-        "emptySubtitle": "Créez d'abord une annonce pour lancer une vente aux enchères.",
-        "emptyCta": "Créer une annonce",
-        "selectListingError": "Sélectionnez une annonce à mettre aux enchères.",
-        "invalidStartingBid": "Saisissez une mise de départ valide.",
-        "invalidReserve": "Saisissez un prix de réserve valide.",
-        "reserveBelowBid": "Le prix de réserve doit être au moins égal à la mise de départ.",
-        "buyNowBelowBid": "Le prix « Achat immédiat » doit être supérieur à la mise de départ.",
-        "live": "La vente aux enchères est en direct.",
-        "scheduled": "Vente aux enchères programmée.",
-        "launchFailed": "Impossible de lancer la vente aux enchères. Réessayez.",
-        "reserveAboveBuyNow": "La réserve doit être inférieure ou égale au prix « Achat immédiat ».",
-        "scheduledStart": "Commence le {{date}} à {{time}}",
-        "launchCta": "Lancer la vente en direct",
-        "scheduleCta": "Programmer la vente",
-        "launchingCta": "Lancement…",
-        "schedulingCta": "Programmation…",
-        "resultLiveTitle": "La vente aux enchères est en direct",
-        "resultScheduledTitle": "Votre vente est programmée",
-        "enterLiveRoom": "Entrer dans la salle de vente en direct",
-        "viewAuction": "Voir la vente",
-        "instantDropInsight": "Drop instantané — votre pièce apparaît maintenant sur le podium en direct.",
-        "scheduledDropInsight": "Les drops programmés préviennent les collectionneurs qui suivent la pièce avant le début du compte à rebours.",
-        "headerTitle": "Lancer un drop aux enchères",
-        "headerSubtitle": "Studio d'archives en direct",
-        "phaseTiming": "Drop et timing",
-        "phaseEconomics": "Économie et paliers",
-        "selectionEyebrow": "Sélection d'archives",
-        "selectionHeading": "Pièce programmée pour le drop",
-        "noPieceSelected": "Aucune pièce sélectionnée",
-        "catalogValuation": "Estimation catalogue",
-        "switchPiece": "Changer de pièce ({{count}} disponibles)",
-        "scheduleEyebrow": "Calendrier du drop",
-        "scheduleHeading": "Fenêtre de lancement",
-        "durationEyebrow": "Limite de temps",
-        "durationHeading": "Durée du drop",
-        "window": {
-          "m0": "Drop en direct maintenant",
-          "m30": "Dans 30 minutes",
-          "m60": "Dans 1 heure",
-          "m180": "Dans 3 heures"
+    "bidSheet": {
+      "context": {
+        "currentBid": "Enchère actuelle"
+      },
+      "review": {
+        "seller": "Vendeur"
+      },
+      "actions": {
+        "cancel": "Annuler"
+      },
+      "success": {
+        "title": "Enchère placée",
+        "done": "Terminé"
+      },
+      "error": {
+        "tryAgain": "Réessayer",
+        "close": "Fermer"
+      }
+    },
+    "preBidSheet": {
+      "entry": {
+        "withdraw": "Retirer",
+        "cancel": "Annuler"
+      },
+      "review": {
+        "seller": "Vendeur"
+      },
+      "success": {
+        "done": "Terminé"
+      },
+      "error": {
+        "tryAgain": "Réessayer",
+        "close": "Fermer"
+      },
+      "context": {
+        "preBidWord_one": "pré-enchère",
+        "preBidWord_other": "pré-enchères"
+      }
+    },
+    "buyNowSheet": {
+      "review": {
+        "cancel": "Annuler"
+      },
+      "success": {
+        "done": "Terminé"
+      },
+      "error": {
+        "checkResult": "Vérifier le résultat",
+        "tryAgain": "Réessayer",
+        "close": "Fermer"
+      }
+    },
+    "offerSheet": {
+      "field": {
+        "a11y": "Montant de l'offre"
+      },
+      "review": {
+        "platformCharge": "Frais de plateforme"
+      },
+      "footer": {
+        "sending": "Envoi…",
+        "back": "Retour"
+      },
+      "errors": {
+        "offline": "Vous semblez hors ligne. Vérifiez votre connexion et réessayez."
+      }
+    },
+    "bag": {
+      "sellerItems_one": "{{count}} article de {{seller}}",
+      "sellerItems_other": "{{count}} articles de {{seller}}",
+      "subtotal_one": "Sous-total ({{count}} article)",
+      "subtotal_other": "Sous-total ({{count}} articles)",
+      "addMore_one": "Ajoutez {{count}} article de plus à -{{pct}} %",
+      "addMore_other": "Ajoutez {{count}} articles de plus à -{{pct}} %"
+    }
+  },
+  "orders": {
+    "confirmation": {
+      "orderNumber": "Commande #{{id}}"
+    },
+    "status": {
+      "created": {
+        "label": "En attente de paiement"
+      },
+      "paid": {
+        "label": "Payé"
+      },
+      "processing": {
+        "label": "Traitement"
+      },
+      "shipped": {
+        "label": "Expédié",
+        "explanation": "Le colis a été expédié."
+      },
+      "in transit": {
+        "label": "En transit"
+      },
+      "delivered": {
+        "label": "Livré",
+        "explanation": "La livraison a été confirmée."
+      },
+      "cancelled": {
+        "label": "Annulé"
+      },
+      "refunded": {
+        "label": "Remboursé"
+      }
+    },
+    "detail": {
+      "retry": "Réessayer",
+      "moreOptionsA11y": "Plus d’options",
+      "loadErrorBody": "Vérifiez votre connexion et réessayez.",
+      "viewRoleProfileA11y": "Voir le profil de {{role}}",
+      "actionTrackParcel": "Suivre le colis",
+      "overflowBuyerProtection": "Protection de l'acheteur",
+      "toastCancelled": "Commande annulée",
+      "toastConversationFailed": "Impossible de démarrer la conversation. Réessayez."
+    },
+    "list": {
+      "title": "Commandes",
+      "signInCta": "Se connecter",
+      "clearFilters": "Effacer les filtres",
+      "offlineTitle": "Vous êtes hors ligne",
+      "offlineSubtitle": "Vérifiez votre connexion et réessayez.",
+      "retry": "Réessayer",
+      "loadingMore": "Chargement…",
+      "returns": "Retours",
+      "filter": "Filtre",
+      "clear": "Effacer",
+      "clearA11y": "Effacer les filtres",
+      "filterClassification": {
+        "active": "Actif",
+        "cancelled": "Annulé"
+      },
+      "tabs": {
+        "all": "Tout",
+        "buying": "Achats",
+        "selling": "Vente"
+      },
+      "orderedItem": "Article commandé",
+      "contextSold": "Vendu",
+      "deadlineBy": "Expédier avant le {{date}}"
+    },
+    "hint": {
+      "sellerDelivered": "Commande terminée",
+      "etaDay_one": "{{count}} jour",
+      "etaDay_other": "{{count}} jours",
+      "etaDaysRange": "{{min}}–{{max}} jours"
+    },
+    "eta": {
+      "window": {
+        "range": "{{min}}–{{max}} jours",
+        "day_one": "{{count}} jour",
+        "day_other": "{{count}} jours"
+      }
+    },
+    "verification": {
+      "acceptConfirm": "Accepter"
+    },
+    "tracking": {
+      "justNow": "à l’instant",
+      "minutesAgo": "il y a {{minutes}} min",
+      "hoursAgo": "il y a {{hours}} h",
+      "daysAgo": "il y a {{days}} j",
+      "event": {
+        "in_transit": {
+          "label": "En transit"
         },
-        "windowBadge": {
-          "m0": "Instantané",
-          "m30": "Teaser",
-          "m60": "Heure de pointe",
-          "m180": "Trafic maximal"
-        },
-        "duration": {
-          "h3": "Éclair 3 h",
-          "h6": "Prime 6 h",
-          "h12": "Soirée 12 h",
-          "h24": "Journée complète 24 h",
-          "h72": "Archive 3 j"
-        },
-        "durationSub": {
-          "h3": "Haute intensité",
-          "h6": "Fenêtre standard",
-          "h12": "Tous fuseaux horaires",
-          "h24": "Portée maximale",
-          "h72": "Pièce de collection"
-        },
-        "liveNow": "En direct maintenant",
-        "liveImmediately": "En direct immédiatement",
-        "editTiming": "Modifier le timing",
-        "startsInMinutes": "Commence dans {{minutes}} min",
-        "durationFallback": "{{hours}} h",
-        "floorEyebrow": "Plancher de départ",
-        "floorHeading": "Mise d'ouverture",
-        "startingBidA11y": "Mise de départ",
-        "equivalentTo": "Équivalent à {{amount}}",
-        "quickPresets": "Préréglages rapides :",
-        "presetFloor50": "50 % du plancher",
-        "presetValue70": "70 % de la valeur",
-        "presetRetail90": "90 % proche du prix public",
-        "minBidStep": "Pas de mise minimal",
-        "minBidStepHint": "Chaque nouvelle mise doit dépasser la précédente d'au moins ce montant.",
-        "minBidStepA11y": "Pas de mise minimal",
-        "invalidIncrement": "Saisissez un pas de mise valide.",
-        "incrementTooLarge": "Le pas de mise est trop grand.",
-        "reserveEyebrow": "Protection de sauvegarde",
-        "confidentialPill": "Confidentiel",
-        "reserveHeading": "Prix de réserve (facultatif)",
-        "reserveDesc": "Masqué aux enchérisseurs. Si les enchères n'atteignent pas votre réserve, vous n'êtes pas obligé de vendre.",
-        "reserveA11y": "Prix de réserve",
-        "reservePlaceholder": "0,00 (laissez vide pour aucune réserve)",
-        "protectedAt": "Protégé à {{amount}}",
-        "setReserve": "Définir la réserve :",
-        "presetReserve20": "+20 % au-dessus du départ",
-        "presetReserveRetail": "Prix catalogue",
-        "clearReserve": "Effacer",
-        "buyNowEyebrow": "Déblocage instantané",
-        "buyNowHeading": "Option « Achat immédiat »",
-        "buyNowTitle": "Activer le paiement instantané",
-        "buyNowDesc": "Permet à un acheteur décidé de mettre fin à la vente et d'acheter instantanément.",
-        "buyNowA11y": "Prix « Achat immédiat »",
-        "instantBuyoutAt": "Achat instantané à {{amount}}",
-        "invalidBuyNow": "Saisissez un prix « Achat immédiat » valide.",
-        "settlementHeading": "Garantie du protocole d'enchères",
-        "protocolFeeLabel": "Frais de protocole",
-        "protocolFeeValue": "3 % sur la vente réussie",
-        "escrowLabel": "Libération du séquestre",
-        "escrowValue": "Libéré une fois la livraison confirmée",
-        "antiSnipingLabel": "Protection anti-sniping",
-        "antiSnipingValue": "+5 min sur les enchères dans les 5 dernières minutes",
-        "continueCta": "Configurer l'économie du drop →",
-        "continueA11y": "Continuer vers l'économie",
-        "backToTiming": "Timing",
-        "launchA11y": "Lancer le drop aux enchères",
-        "resultOpeningBid": "Mise d'ouverture",
-        "resultReserve": "Réserve (confidentielle)",
-        "resultBuyNow": "Plafond « Achat immédiat »",
-        "returnToStudio": "Retour au studio vendeur",
-        "picker": {
-          "title": "Choisissez une pièce",
-          "search": "Recherchez dans vos annonces",
-          "noMatches": "Aucune annonce ne correspond à votre recherche",
-          "empty": "Aucune annonce disponible",
-          "rowA11y": "Sélectionner {{title}}"
+        "delivered": {
+          "label": "Livré"
         }
+      }
+    },
+    "filter": {
+      "apply": "Appliquer"
+    },
+    "returnCase": {
+      "approve": "Approuver",
+      "withdrawReason": {
+        "other": "Autre chose"
+      },
+      "submitAppeal": "Soumettre l'appel",
+      "actor": {
+        "you": "Vous"
+      },
+      "account": {
+        "special": {
+          "attachmentsRemoved": {
+            "acted_one": "a retiré {{count}} pièce jointe de ce retour",
+            "acted_other": "a retiré {{count}} pièces jointes de ce retour",
+            "unnamed_one": "{{count}} pièce jointe a été retirée de ce retour",
+            "unnamed_other": "{{count}} pièces jointes ont été retirées de ce retour"
+          }
+        }
+      },
+      "evidenceShortfall": {
+        "unit_one": "photo",
+        "unit_other": "photos",
+        "aux_one": "a été jointe",
+        "aux_other": "ont été jointes"
+      }
+    },
+    "timeline": {
+      "paid": {
+        "label": "Paiement confirmé"
+      },
+      "shipped": {
+        "label": "Expédié",
+        "subtitle": "Le colis a été expédié."
+      },
+      "delivered": {
+        "label": "Livré",
+        "subtitle": "La livraison a été confirmée."
       }
     }
   },
@@ -1403,8 +2285,6 @@
     },
     "tabs": {
       "shop": "Boutique",
-      "looks": "Looks",
-      "boards": "Boards",
       "about": "À propos",
       "reviews": "Avis"
     },
@@ -1415,7 +2295,9 @@
       "bringOverListings": "Importer vos annonces existantes",
       "viewAll": "Voir tout",
       "sold": "VENDU",
-      "listingsCount": "{{count}} annonces"
+      "listingsCount": "{{count}} annonces",
+      "editOrder": "Modifier",
+      "done": "Terminé"
     },
     "looks": {
       "errorTitle": "Impossible de charger vos Looks",
@@ -1432,6 +2314,10 @@
       "emptyTitle": "Pas encore de Boards",
       "emptySubtitle": "Créez votre premier Board pour rassembler votre inspiration.",
       "createBoard": "Créer un Board"
+    },
+    "reviews": {
+      "errorSubtitle": "Vérifiez votre connexion et réessayez.",
+      "tryAgain": "Réessayer"
     },
     "about": {
       "coOwnPortfolio": "PORTEFEUILLE CO-PROPRIÉTÉ",
@@ -1559,6 +2445,44 @@
       "featuredCollection": "Collection en vedette : {{title}}",
       "asset": "{{title}}, valeur {{value}}",
       "assetHint": "Ouvre le détail de l'actif"
+    },
+    "desk": {
+      "guest": {
+        "signIn": "Se connecter"
+      },
+      "alert": {
+        "withdraw": "Retirer"
+      },
+      "composer": {
+        "saveDraft": "Enregistrer le brouillon",
+        "publish": "Publier",
+        "blocks": {
+          "remove": "Retirer"
+        },
+        "meta": {
+          "words_one": "{{count}} mot",
+          "words_other": "{{count}} mots",
+          "readSuffix_one": " · environ {{count}} minute de lecture",
+          "readSuffix_other": " · environ {{count}} minutes de lecture"
+        }
+      },
+      "list": {
+        "tryAgain": "Réessayer",
+        "status": {
+          "published": "Publié",
+          "draft": "Brouillon"
+        },
+        "actions": {
+          "edit": "Modifier",
+          "withdraw": "Retirer"
+        },
+        "counts": {
+          "drafts_one": "{{count}} brouillon",
+          "drafts_other": "{{count}} brouillons",
+          "published_one": "{{count}} story",
+          "published_other": "{{count}} stories"
+        }
+      }
     }
   },
   "agentLedger": {
@@ -1639,7 +2563,6 @@
       "loadError": "Impossible de charger la trace",
       "retry": "Réessayer",
       "empty": "Aucune étape enregistrée pour cette exécution",
-      "approvalLine": "{{tool}} · {{status}}",
       "status": {
         "pending": "En attente",
         "running": "En cours",
@@ -1719,7 +2642,9 @@
     },
     "chat": {
       "seller": "VENDEUR",
-      "placeholder": "Envoyer un message…"
+      "placeholder": "Envoyer un message…",
+      "reportSuccess": "Signalement envoyé. Merci.",
+      "reportFailed": "Échec de l'envoi du signalement. Veuillez réessayer."
     },
     "product": {
       "bids": "enchères"
@@ -1751,9 +2676,6 @@
       "label": "EN DIRECT",
       "demo": "DÉMO"
     },
-    "header": {
-      "title": "Live"
-    },
     "sections": {
       "liveNow": "En direct maintenant",
       "comingUp": "À venir",
@@ -1764,6 +2686,9 @@
       "replay_other": "{{count}} rediffusions"
     },
     "featured": {
+      "currentBid": "Enchère actuelle"
+    },
+    "card": {
       "currentBid": "Enchère actuelle"
     },
     "replay": {
@@ -1779,8 +2704,7 @@
     },
     "scheduled": {
       "inMinutes": "Dans {{minutes}} min · {{time}}",
-      "inHours": "Dans {{hours}} h {{minutes}} min · {{time}}",
-      "inDays": "{{day}} · {{time}}"
+      "inHours": "Dans {{hours}} h {{minutes}} min · {{time}}"
     },
     "noLive": {
       "text": "Personne n'est en direct pour le moment"
@@ -1795,6 +2719,19 @@
       "title": "Pas de sessions live pour le moment",
       "subtitle": "Revenez bientôt, ou lancez votre propre session depuis l'Espace vendeur.",
       "goToSellerHub": "Aller à l'Espace vendeur"
+    }
+  },
+  "liveReplay": {
+    "error": {
+      "subtitle": "Vérifiez votre connexion et réessayez.",
+      "retry": "Réessayer",
+      "goBack": "Retour"
+    },
+    "playbackError": {
+      "retry": "Réessayer"
+    },
+    "meta": {
+      "justEnded": "Vient de se terminer"
     }
   },
   "conversationalSearch": {
@@ -1865,7 +2802,6 @@
   },
   "aiAgent": {
     "header": {
-      "title": "Agent Studio",
       "subtitle": "Gérez les agents, connexions et clés"
     },
     "demo": {
@@ -1877,14 +2813,17 @@
       "deviceLocalKeys": "CLÉS LOCALES À L'APPAREIL"
     },
     "status": {
-      "agents": " agent(s)",
       "connections": "connexions",
-      "pendingApprovals": "{{count}} approbation(s) en attente",
-      "viewPending": "Voir {{count}} approbation(s) en attente",
       "subtitleNone": "Créez un agent et connectez un fournisseur pour commencer",
       "subtitleNoAgents": "Connectez un fournisseur, puis créez votre premier agent",
       "subtitleNoConnections": "Connectez un fournisseur côté serveur pour alimenter l'exécution des agents",
-      "subtitleReady": "Les agents s'exécutent sur vos clés côté serveur connectées"
+      "subtitleReady": "Les agents s'exécutent sur vos clés côté serveur connectées",
+      "resources": {
+        "connections": "Connexions"
+      },
+      "agents": " agent(s)",
+      "pendingApprovals": "{{count}} approbation(s) en attente",
+      "viewPending": "Voir {{count}} approbation(s) en attente"
     },
     "agentStatus": {
       "draft": "Brouillon",
@@ -1904,12 +2843,13 @@
     },
     "agents": {
       "empty": "Pas encore d'agents. Créez-en un pour lui donner une spécialité, des limites et du contexte.",
+      "retry": "Réessayer",
       "create": "Créer un agent",
       "pauseAll": "Mettre tous les agents en pause",
       "noSessionsRunning": "Aucune session d'agent en cours",
-      "sessionsRunning": "{{count}} session(s) d'agent en cours",
       "activity": "Activité des agents",
-      "activitySub": "Journal serveur des exécutions et approbations d'agents"
+      "activitySub": "Journal serveur des exécutions et approbations d'agents",
+      "sessionsRunning": "{{count}} session(s) d'agent en cours"
     },
     "connect": {
       "cancel": "Annuler",
@@ -1931,10 +2871,11 @@
       "verifying": "Vérification…",
       "remove": "Supprimer",
       "removing": "Suppression…",
+      "retry": "Réessayer",
       "verified": "Vérifié {{time}}",
       "notVerified": "Pas encore vérifié",
-      "modelsCount": "{{count}} modèle(s)",
-      "more": "plus"
+      "more": "plus",
+      "modelsCount": "{{count}} modèle(s)"
     },
     "health": {
       "healthy": "Sain",
@@ -1953,7 +2894,6 @@
     "provider": {
       "soon": "Bientôt",
       "comingSoon": "Bientôt disponible — pas encore disponible sur ce déploiement.",
-      "modelsAvailable": "{{count}} modèle(s) disponible(s)",
       "discoveringModels": "Découverte des modèles…",
       "storedLocally": "Stocké localement · {{storage}}",
       "secureStorage": "Stockage sécurisé",
@@ -1967,16 +2907,17 @@
       "noModelsReturned": "Aucun modèle renvoyé par {{name}}.",
       "modelsAfterConnect": "Les modèles sont découverts depuis {{name}} après connexion.",
       "testing": "Test…",
-      "testSave": "Tester et enregistrer"
+      "testSave": "Tester et enregistrer",
+      "modelsAvailable": "{{count}} modèle(s) disponible(s)"
     },
     "toast": {
       "connectionSaved": "Connexion vérifiée et enregistrée.",
       "verifyFailed": "Impossible de vérifier la clé. Vérifiez la clé et réessayez.",
       "reverified": "Connexion revérifiée.",
       "reverifyFailed": "Échec de la revérification.",
-      "removedWithAgents": "Supprimé. {{count}} agent(s) mis à jour.",
       "connectionRemoved": "Connexion supprimée.",
-      "removeFailed": "Impossible de supprimer la connexion."
+      "removeFailed": "Impossible de supprimer la connexion.",
+      "removedWithAgents": "Supprimé. {{count}} agent(s) mis à jour."
     },
     "help": {
       "title": "Ce que les agents peuvent et ne peuvent pas faire",
@@ -1994,6 +2935,32 @@
     "offline": {
       "banner": "Vous êtes hors ligne. Affichage du dernier profil enregistré."
     },
+    "empty": {
+      "title": "Pas encore de sujets",
+      "subtitle": "Votre fil est basé sur la popularité générale. Ajoutez un sujet ci-dessous pour commencer à façonner vos recommandations."
+    },
+    "topics": {
+      "title": "Sujets qui influencent votre fil",
+      "removeTopic": "Supprimer le sujet",
+      "lockHint": "Conservé pour la confiance et la comptabilité. Vous pouvez suspendre son influence sur votre fil.",
+      "caption": "Appuyez sur un sujet pour ajuster son poids ou le supprimer.",
+      "influenceWeight": "Poids d'influence"
+    },
+    "addTopic": {
+      "placeholder": "ex. Montres vintage",
+      "addBtn": "Ajouter le sujet",
+      "title": "Ajouter un sujet",
+      "caption": "Dites-nous ce qui vous intéresse."
+    },
+    "error": {
+      "title": "Impossible de charger votre algorithme",
+      "subtitle": "Nous n'avons pas pu récupérer votre profil d'algorithme. Vérifiez votre connexion et réessayez.",
+      "retry": "Réessayer",
+      "dismiss": "Masquer"
+    },
+    "suggested": {
+      "sustainability": "Durabilité"
+    },
     "summary": {
       "activeTopics": "Sujets actifs",
       "signals": "Signaux",
@@ -2002,31 +2969,9 @@
     "howItWorks": {
       "title": "Comment ça marche"
     },
-    "empty": {
-      "title": "Pas encore de sujets",
-      "subtitle": "Votre fil est basé sur la popularité générale. Ajoutez un sujet ci-dessous pour commencer à façonner vos recommandations."
-    },
-    "topics": {
-      "title": "Sujets qui influencent votre fil",
-      "caption": "Appuyez sur un sujet pour ajuster son poids ou le supprimer.",
-      "influenceWeight": "Poids d'influence",
-      "removeTopic": "Supprimer le sujet",
-      "lockHint": "Conservé pour la confiance et la comptabilité. Vous pouvez suspendre son influence sur votre fil."
-    },
     "signals": {
       "title": "Signaux récents",
       "caption": "Les dernières actions qui ont façonné votre fil."
-    },
-    "addTopic": {
-      "title": "Ajouter un sujet",
-      "caption": "Dites-nous ce qui vous intéresse.",
-      "placeholder": "ex. Montres vintage",
-      "addBtn": "Ajouter le sujet"
-    },
-    "error": {
-      "title": "Impossible de charger votre algorithme",
-      "subtitle": "Nous n'avons pas pu récupérer votre profil d'algorithme. Vérifiez votre connexion et réessayez.",
-      "retry": "Réessayer"
     }
   },
   "aiListing": {
@@ -2036,10 +2981,10 @@
     },
     "fields": {
       "title": "Titre",
-      "description": "Description",
       "category": "Catégorie",
       "brand": "Marque",
       "condition": "État",
+      "size": "Taille",
       "price": "Prix (GBP)",
       "tags": "Étiquettes",
       "materialComposition": "Composition des matériaux",
@@ -2170,14 +3115,12 @@
     },
     "details": {
       "label": "Détails supplémentaires (optionnel)",
-      "placeholder": "Décrivez ce qui s'est passé",
-      "characterCount": "{{current}}/{{max}}"
+      "placeholder": "Décrivez ce qui s'est passé"
     },
     "evidence": {
       "label": "Photos de preuve (optionnel)",
       "camera": "Appareil photo",
-      "gallery": "Galerie",
-      "count": "{{count}}/3 photos"
+      "gallery": "Galerie"
     },
     "accessibility": {
       "blockUser": "Bloquer cet utilisateur",
@@ -2188,7 +3131,6 @@
       "chooseEvidenceGallery": "Choisir des photos de preuve depuis la galerie"
     },
     "reasons": {
-      "spam": "Spam",
       "spamDesc": "Promotion indésirable, arnaques ou messages répétitifs",
       "harassment": "Harcèlement",
       "harassmentDesc": "Menaces, propos abusifs ou contact indésirable ciblé",
@@ -2213,18 +3155,32 @@
       "other": "Autre chose",
       "otherDesc": "Expliquez à l'équipe de modération ce qui s'est passé"
     },
+    "userSheet": {
+      "moreTitle": "Plus d’options",
+      "share": "Partager",
+      "report": "Signaler",
+      "block": "Bloquer",
+      "reportTitle": "Signaler",
+      "detailsRequired": "Détails",
+      "blockTitle": "Bloquer {{handle}} ?",
+      "cancel": "Annuler",
+      "actions": {
+        "unfollow": "Ne plus suivre",
+        "cancel": "Annuler"
+      }
+    },
     "toast": {
       "attachUpTo3": "Joignez jusqu'à 3 photos.",
       "offline": "Vous semblez être hors ligne. Vérifiez votre connexion et réessayez.",
       "allowPhotoAccess": "Autorisez l'accès aux photos pour téléverser des preuves.",
       "allowCameraAccess": "Autorisez l'accès à l'appareil photo pour prendre des photos de preuve.",
-      "photosAttached": "{{count}} photo(s) jointe(s).",
       "uploadFailed": "Impossible de téléverser la/les photo(s). Réessayez.",
       "singleUploadFailed": "Impossible de téléverser la photo. Réessayez.",
       "photoAttached": "Photo jointe.",
       "reportFailed": "Le signalement n'a pas pu être envoyé. Vérifiez votre connexion et réessayez.",
       "accountBlocked": "Compte bloqué",
-      "blockFailed": "Impossible de bloquer ce compte. Réessayez."
+      "blockFailed": "Impossible de bloquer ce compte. Réessayez.",
+      "photosAttached": "{{count}} photo(s) jointe(s)."
     }
   },
   "appeal": {
@@ -2261,7 +3217,6 @@
       "done": "Terminé"
     },
     "duration": {
-      "permanent": "Permanent",
       "until": "Jusqu'au {{date}}"
     },
     "decision": {
@@ -2272,14 +3227,12 @@
     },
     "grounds": {
       "label": "Pourquoi pensez-vous que cette décision est erronée ?",
-      "placeholder": "Expliquez pourquoi la décision devrait être réexaminée",
-      "characterCount": "{{current}}/{{max}}"
+      "placeholder": "Expliquez pourquoi la décision devrait être réexaminée"
     },
     "evidence": {
       "label": "Photos de preuve (optionnel)",
       "camera": "Appareil photo",
-      "gallery": "Galerie",
-      "count": "{{count}}/3 photos"
+      "gallery": "Galerie"
     },
     "accessibility": {
       "groundsInput": "Motifs de l'appel",
@@ -2296,11 +3249,11 @@
       "offline": "Vous semblez être hors ligne. Vérifiez votre connexion et réessayez.",
       "allowPhotoAccess": "Autorisez l'accès aux photos pour téléverser des preuves.",
       "allowCameraAccess": "Autorisez l'accès à l'appareil photo pour prendre des photos de preuve.",
-      "photosAttached": "{{count}} photo(s) jointe(s).",
       "uploadFailed": "Impossible de téléverser la/les photo(s). Réessayez.",
       "singleUploadFailed": "Impossible de téléverser la photo. Réessayez.",
       "photoAttached": "Photo jointe.",
-      "appealFailed": "L'appel n'a pas pu être soumis. Vérifiez votre connexion et réessayez."
+      "appealFailed": "L'appel n'a pas pu être soumis. Vérifiez votre connexion et réessayez.",
+      "photosAttached": "{{count}} photo(s) jointe(s)."
     }
   },
   "coOwn": {
@@ -2311,29 +3264,45 @@
         "noData": "Aucune donnée de bougie pour cette période.",
         "lastTrade": ", dernière transaction {{age}}",
         "changeUnavailable": "variation en pourcentage indisponible",
-        "change": "{{direction}} {{percent}}",
         "percentWord": "pour cent",
-        "direction": { "up": "en hausse", "down": "en baisse", "unchanged": "sans changement" }
+        "direction": {
+          "up": "en hausse",
+          "down": "en baisse",
+          "unchanged": "sans changement"
+        }
       },
       "range": {
-        "1D": "un jour", "1W": "une semaine", "1M": "un mois",
-        "3M": "trois mois", "1Y": "un an", "ALL": "depuis le début"
+        "1D": "un jour",
+        "1W": "une semaine",
+        "1M": "un mois",
+        "3M": "trois mois",
+        "1Y": "un an",
+        "ALL": "depuis le début",
+        "5Y": "cinq ans"
       },
       "rangeA11y": "Période du graphique en bougies : {{range}}",
       "unknownTime": "Heure inconnue",
-      "typeLabel": "Type de graphique", "typeA11y": "Type de graphique : {{type}}",
-      "type": { "line": "Ligne", "candle": "Bougies", "area": "Aire" },
+      "typeLabel": "Type de graphique",
+      "typeA11y": "Type de graphique : {{type}}",
+      "type": {
+        "line": "Ligne",
+        "candle": "Bougies",
+        "area": "Aire"
+      },
       "crosshair": {
         "selected": "Graphique des prix. Bougie {{stamp}}. Ouverture {{open}}, plus haut {{high}}, plus bas {{low}}, clôture {{close}}{{volume}}.",
-        "volume": ", volume {{volume}}", "unselected": "Graphique des prix. Touchez ou faites glisser pour consulter les valeurs des bougies.",
+        "unselected": "Graphique des prix. Touchez ou faites glisser pour consulter les valeurs des bougies.",
         "hint": "Touchez ou faites glisser votre doigt sur le graphique pour consulter une bougie, ou utilisez les actions d’accessibilité pour passer à la bougie précédente ou suivante.",
-        "previous": "Bougie précédente", "next": "Bougie suivante",
+        "previous": "Bougie précédente",
+        "next": "Bougie suivante",
         "noneAvailable": "Aucune bougie sélectionnée ; {{count}} bougies disponibles",
         "position": "Bougie {{current}} sur {{count}}"
       },
-      "empty": { "title": "Aucune transaction sur cette période", "body": "Aucune transaction réglée n’est disponible. Essayez une autre période." },
-      "lastPrice": "Dernier",
-      "age": { "now": "à l’instant", "minutes_one": "il y a {{count}} minute", "minutes_other": "il y a {{count}} minutes", "hours_one": "il y a {{count}} heure", "hours_other": "il y a {{count}} heures", "days_one": "il y a {{count}} jour", "days_other": "il y a {{count}} jours" }
+      "empty": {
+        "title": "Aucune transaction sur cette période",
+        "body": "Aucune transaction réglée n’est disponible. Essayez une autre période."
+      },
+      "lastPrice": "Dernier"
     },
     "assetOverview": {
       "history": {
@@ -2357,15 +3326,272 @@
       "irrevocable": "Engagement irrévocable"
     },
     "detail": {
+      "price": {
+        "reference": "Prix de référence",
+        "offering": "Prix de l’offre",
+        "lastTrade": "Dernière transaction"
+      },
       "issuerTrust": "Émetteur",
       "sharePrice": "Prix par part",
       "totalValue": "Valeur totale de l'actif",
       "ownershipPercent": "Votre part de propriété",
-      "distributions": "Distributions"
+      "share": {
+        "share": "Partager"
+      },
+      "issuerFallback": "Émetteur",
+      "identity": {
+        "units_one": "{{formatted}} part",
+        "units_other": "{{formatted}} parts"
+      },
+      "related": {
+        "unitsLeft_one": "{{count}} restante",
+        "unitsLeft_other": "{{count}} restantes"
+      }
+    },
+    "hub": {
+      "menu": {
+        "orders": "Commandes",
+        "priceAlerts": "Alertes de prix"
+      },
+      "positions": {
+        "retry": "Réessayer"
+      }
+    },
+    "ownership": {
+      "status": {
+        "paused": "En pause"
+      },
+      "viewer": {
+        "settled": "Réglée"
+      },
+      "distStatus": {
+        "settled": "Réglée",
+        "paid": "Payé",
+        "scheduled": "Teaser",
+        "pending": "En attente"
+      },
+      "unavailable": "Indisponible",
+      "buyout": {
+        "review": "Récapitulatif"
+      },
+      "unitsLabel_one": "{{formatted}} part",
+      "unitsLabel_other": "{{formatted}} parts"
+    },
+    "reportIssue": {
+      "itemUnavailable": "Article indisponible",
+      "itemLoading": "Chargement…"
+    },
+    "priceAlerts": {
+      "sections": {
+        "active": "Actif",
+        "paused": "En pause"
+      }
     },
     "recurring": {
       "runs_one": "{{count}} exécution",
-      "runs_other": "{{count}} exécutions"
+      "runs_other": "{{count}} exécutions",
+      "statusActive": "Actif",
+      "statusCancelled": "Annulé"
+    },
+    "create": {
+      "a11y": {
+        "selectListingItem": "Sélectionner {{title}}"
+      },
+      "errorState": {
+        "action": "Réessayer"
+      },
+      "emptyState": {
+        "noListings": {
+          "action": "Créer une annonce"
+        },
+        "signIn": {
+          "action": "Se connecter"
+        }
+      },
+      "kyc": {
+        "unavailable": {
+          "retry": "Réessayer"
+        }
+      },
+      "form": {
+        "unitsSuffix": "unités"
+      },
+      "vehicle": {
+        "none": "Aucun"
+      },
+      "review": {
+        "splitSuffix": "Scinder",
+        "listing": "Produit"
+      },
+      "leaveConfirm": {
+        "confirm": "Quitter"
+      }
+    },
+    "buyout": {
+      "position": {
+        "unavailable": "Indisponible"
+      },
+      "breakdown": {
+        "accepted": "Acceptée"
+      },
+      "confirm": {
+        "submit": "Envoyer l'offre",
+        "cancel": "Annuler",
+        "confirmLabel": "Confirmer",
+        "cancelLabel": "Annuler"
+      },
+      "offers": {
+        "retry": "Réessayer",
+        "retrying": "Chargement…",
+        "expired": "Expirée",
+        "acceptCta": "Accepter l'offre"
+      },
+      "dock": {
+        "back": "Retour",
+        "backA11y": "Retour",
+        "submitOffer": "Envoyer l'offre"
+      }
+    },
+    "diligence": {
+      "error": {
+        "back": "Retour"
+      },
+      "sections": {
+        "evidence": "Preuve"
+      },
+      "rightsLabels": {
+        "reserve": "Protection de sauvegarde"
+      },
+      "states": {
+        "active": "Actif",
+        "notAvailable": "Non disponible"
+      },
+      "custody": {
+        "location": "Lieu"
+      },
+      "appraisal": {
+        "cancel": "Annuler"
+      },
+      "rightsSection": {
+        "published": "Publié"
+      },
+      "costs": {
+        "safeguarded": "Protégé",
+        "viewSafeguardingA11y": "Voir les attestations de protection",
+        "viewSafeguarding": "Voir les attestations de protection",
+        "settlementHours_one": "~{{count}} heure",
+        "settlementHours_other": "~{{count}} heures"
+      },
+      "ownership": {
+        "holders_one": "{{count}} détenteur",
+        "holders_other": "{{count}} détenteurs"
+      }
+    },
+    "dossier": {
+      "sections": {
+        "condition": "État"
+      },
+      "fields": {
+        "location": "Lieu",
+        "safeguarded": "Protégé",
+        "buyerProtection": "Protection de l'acheteur"
+      },
+      "values": {
+        "safeguarded": "Protégé"
+      }
+    },
+    "distributions": {
+      "actions": {
+        "retry": "Réessayer"
+      },
+      "summary": {
+        "pending": "En attente",
+        "reversed": "Annulée",
+        "settledCount_one": "{{count}} distribution réglée",
+        "settledCount_other": "{{count}} distributions réglées"
+      },
+      "fallbacks": {
+        "asset": "Actif"
+      },
+      "details": {
+        "reference": "Référence"
+      },
+      "aggregate": {
+        "paymentsLine_one": "{{count}} paiement · dernier {{date}}",
+        "paymentsLine_other": "{{count}} paiements · dernier {{date}}"
+      }
+    },
+    "corporateAction": {
+      "retry": "Réessayer",
+      "details": "Détails",
+      "statuses": {
+        "pending": "En attente",
+        "cancelled": "Annulé"
+      },
+      "rows": {
+        "amount": "Montant"
+      },
+      "dock": {
+        "back": "Retour",
+        "backA11y": "Retour"
+      },
+      "deadline": {
+        "closesIn_one": "{{date}} · clôture dans {{count}} jour",
+        "closesIn_other": "{{date}} · clôture dans {{count}} jours"
+      }
+    },
+    "pools": {
+      "tryAgain": "Réessayer",
+      "errors": {
+        "generic": "Une erreur est survenue"
+      },
+      "withdraw": {
+        "confirm": "Retirer"
+      },
+      "members": {
+        "you": "Vous"
+      },
+      "executions": {
+        "time": {
+          "justNow": "à l’instant",
+          "minutesAgo": "il y a {{count}} min",
+          "hoursAgo": "il y a {{count}} h",
+          "daysAgo": "il y a {{count}} j"
+        }
+      }
+    },
+    "prospectus": {
+      "statusOffering": {
+        "failed": "Échec"
+      },
+      "statusMarket": {
+        "paused": "En pause"
+      },
+      "statusListingTier": {
+        "preview": "Aperçu"
+      },
+      "sections": {
+        "issuer": "Émetteur"
+      },
+      "rows": {
+        "issuer": "Émetteur",
+        "verification": "Vérification"
+      },
+      "docs": {
+        "buyerProtection": "Protection de l'acheteur"
+      }
+    },
+    "quoteAge": {
+      "minutesShort": "il y a {{count}} min",
+      "hoursShort": "il y a {{count}} h",
+      "daysShort": "il y a {{count}} j",
+      "now": "à l’instant",
+      "minutes_one": "il y a {{count}} minute",
+      "minutes_other": "il y a {{count}} minutes",
+      "hours_one": "il y a {{count}} heure",
+      "hours_other": "il y a {{count}} heures",
+      "days_one": "il y a {{count}} jour",
+      "days_other": "il y a {{count}} jours"
     }
   },
   "stateCopy": {
@@ -2417,13 +3643,17 @@
         "body": "Aucun ordre actif dans un sens. Utilisez des ordres à cours limité ou demandez un devis."
       }
     },
-    "actions": {
-      "goBack": "Retour",
-      "tryAgain": "Réessayer",
-      "refresh": "Actualiser",
-      "browseListings": "Parcourir les annonces",
-      "addListing": "Ajouter une annonce",
-      "clearFilters": "Effacer les filtres"
+    "conversations": {
+      "errorRecovery": "Vérifiez votre connexion et réessayez."
+    },
+    "listings": {
+      "errorRecovery": "Vérifiez votre connexion et réessayez."
+    },
+    "inventory": {
+      "errorRecovery": "Vérifiez votre connexion et réessayez."
+    },
+    "orders": {
+      "errorRecovery": "Vérifiez votre connexion et réessayez."
     },
     "wallet": {
       "loading": "Chargement de votre portefeuille",
@@ -2433,9 +3663,348 @@
       "errorRecovery": "Vérifiez votre connexion et réessayez.",
       "offline": "Vous êtes hors connexion. Votre solde se synchronisera au retour de la connexion.",
       "stale": "Votre solde est peut-être obsolète. Actualisez pour voir les dernières opérations."
+    },
+    "sellerHub": {
+      "errorRecovery": "Vérifiez votre connexion et réessayez."
+    },
+    "profile": {
+      "errorRecovery": "Vérifiez votre connexion et réessayez."
+    },
+    "actions": {
+      "goBack": "Retour",
+      "tryAgain": "Réessayer",
+      "refresh": "Actualiser",
+      "browseListings": "Parcourir les annonces",
+      "addListing": "Ajouter une annonce",
+      "clearFilters": "Effacer les filtres"
+    },
+    "contextual": {
+      "domains": {
+        "inbox": {
+          "empty": {
+            "actionLabel": "Parcourir les annonces"
+          },
+          "error": {
+            "body": "Vérifiez votre connexion et réessayez.",
+            "actionLabel": "Réessayer"
+          },
+          "offline": {
+            "actionLabel": "Réessayer"
+          }
+        },
+        "chat": {
+          "empty": {
+            "headline": "Lancer la conversation"
+          },
+          "error": {
+            "body": "Vérifiez votre connexion et réessayez.",
+            "actionLabel": "Réessayer"
+          },
+          "offline": {
+            "headline": "Vous êtes hors ligne"
+          }
+        },
+        "discovery": {
+          "empty": {
+            "actionLabel": "Parcourir les catégories"
+          },
+          "error": {
+            "actionLabel": "Réessayer"
+          }
+        },
+        "pdp": {
+          "error": {
+            "actionLabel": "Réessayer"
+          },
+          "unavailable": {
+            "actionLabel": "Voir les similaires"
+          }
+        },
+        "checkout": {
+          "empty": {
+            "actionLabel": "Parcourir les annonces"
+          },
+          "error": {
+            "actionLabel": "Réessayer"
+          },
+          "offline": {
+            "actionLabel": "Réessayer"
+          }
+        },
+        "settings": {
+          "error": {
+            "actionLabel": "Réessayer"
+          }
+        },
+        "sellerHub": {
+          "error": {
+            "actionLabel": "Réessayer"
+          }
+        },
+        "analytics": {
+          "error": {
+            "actionLabel": "Réessayer"
+          },
+          "partial": {
+            "actionLabel": "Réessayer"
+          }
+        },
+        "inventory": {
+          "empty": {
+            "actionLabel": "Ajouter une annonce"
+          },
+          "error": {
+            "actionLabel": "Réessayer"
+          }
+        },
+        "orders": {
+          "empty": {
+            "actionLabel": "Parcourir les annonces"
+          },
+          "error": {
+            "actionLabel": "Réessayer"
+          }
+        },
+        "wallet": {
+          "empty": {
+            "headline": "Aucune transaction pour le moment"
+          },
+          "error": {
+            "actionLabel": "Réessayer"
+          }
+        },
+        "profile": {
+          "empty": {
+            "actionLabel": "Parcourir les annonces"
+          },
+          "error": {
+            "actionLabel": "Réessayer"
+          }
+        },
+        "search": {
+          "empty": {
+            "headline": "Aucun résultat",
+            "actionLabel": "Parcourir les catégories"
+          },
+          "error": {
+            "actionLabel": "Réessayer"
+          }
+        }
+      },
+      "screens": {
+        "homeFeed": {
+          "firstUse": {
+            "actionLabel": "Parcourir les catégories"
+          },
+          "cleared": {
+            "actionLabel": "Effacer les filtres"
+          }
+        },
+        "searchResults": {
+          "firstUse": {
+            "actionLabel": "Parcourir les catégories"
+          },
+          "cleared": {
+            "headline": "Aucun résultat",
+            "actionLabel": "Effacer les filtres"
+          }
+        },
+        "inbox": {
+          "firstUse": {
+            "actionLabel": "Parcourir les annonces"
+          },
+          "cleared": {
+            "actionLabel": "Parcourir les annonces"
+          }
+        },
+        "myListings": {
+          "firstUse": {
+            "actionLabel": "Ajouter une annonce"
+          },
+          "cleared": {
+            "actionLabel": "Ajouter une annonce"
+          }
+        },
+        "orders": {
+          "firstUse": {
+            "actionLabel": "Parcourir les annonces"
+          },
+          "cleared": {
+            "actionLabel": "Effacer les filtres"
+          }
+        },
+        "offers": {
+          "firstUse": {
+            "actionLabel": "Parcourir les annonces"
+          },
+          "cleared": {
+            "actionLabel": "Parcourir les annonces"
+          }
+        },
+        "watchlist": {
+          "firstUse": {
+            "actionLabel": "Parcourir les annonces"
+          },
+          "cleared": {
+            "actionLabel": "Parcourir les annonces"
+          }
+        },
+        "reviews": {
+          "firstUse": {
+            "actionLabel": "Parcourir les annonces"
+          },
+          "cleared": {
+            "actionLabel": "Parcourir les annonces"
+          }
+        },
+        "checkoutCart": {
+          "firstUse": {
+            "actionLabel": "Parcourir les annonces"
+          },
+          "cleared": {
+            "actionLabel": "Parcourir les annonces"
+          }
+        }
+      },
+      "errors": {
+        "network": {
+          "headline": "Impossible de charger",
+          "body": "Vérifiez votre connexion et réessayez.",
+          "actionLabel": "Réessayer"
+        },
+        "rateLimited": {
+          "actionLabel": "Réessayer"
+        }
+      }
     }
   },
   "creator": {
+    "shortcuts": {
+      "title": "Raccourcis de la barre d’outils",
+      "summary": "{{count}} sur {{limit}} enregistrés sur cet appareil",
+      "limit": "Supprimez un raccourci pour faire de la place.",
+      "unavailable": "Raccourci indisponible {{position}}",
+      "loadError": "Impossible de charger les raccourcis.",
+      "saveError": "Impossible d’enregistrer le raccourci. Réessayez.",
+      "empty": "Aucun raccourci n’est disponible ici."
+    },
+    "layersSheet": {
+      "cancel": "Annuler",
+      "cancelA11y": "Annuler les modifications des calques",
+      "cancelHint": "Quitter le panneau sans modifier les calques",
+      "closeA11y": "Fermer le panneau des calques",
+      "closeActionsA11y": "Fermer les actions du calque",
+      "closeActionsHint": "Masquer le menu des actions du calque",
+      "closeHint": "Fermer le panneau des calques",
+      "delete": "Supprimer",
+      "done": "Terminé",
+      "doneA11y": "Terminer la modification des calques",
+      "doneReorderingA11y": "Terminer la réorganisation des calques",
+      "dragHandleHint": "Appuyez longuement et faites glisser pour déplacer ce calque",
+      "dragToReorder": "Faites glisser pour réorganiser",
+      "empty": "Pas encore de calques sur cette page.",
+      "exitReorderHint": "Terminez pour quitter le mode de réorganisation",
+      "hideA11y": "Masquer ce calque",
+      "lock": "Verrouiller",
+      "moreA11y": "Plus d’actions pour ce calque",
+      "moreHint": "Ouvrir les actions de ce calque",
+      "moveDownA11y": "Reculer ce calque",
+      "moveDownHint": "Faire reculer ce calque d’un cran",
+      "moveUpA11y": "Faire avancer ce calque",
+      "moveUpHint": "Avancer ce calque d’un cran",
+      "overflowBack": "Envoyer vers l’arrière",
+      "overflowBackHint": "Reculer ce calque d’un cran",
+      "overflowDelete": "Supprimer le calque",
+      "overflowDeleteHint": "Retirer ce calque",
+      "overflowDuplicate": "Dupliquer le calque",
+      "overflowDuplicateHint": "Ajouter une copie de ce calque",
+      "overflowFront": "Avancer",
+      "overflowFrontHint": "Avancer ce calque d’un cran",
+      "reorderA11y": "Réorganiser les calques {{name}}",
+      "reorderLayerA11y": "Réorganiser ce calque",
+      "reorderTitle": "Réorganiser les calques",
+      "rowA11y": "Calque",
+      "rowHint": "Ouvrir ce calque",
+      "rowHintReorder": "Appuyez longuement pour déplacer ce calque",
+      "showA11y": "Afficher ce calque",
+      "swipeHint": "Balayez pour les actions du calque",
+      "swipeHintReorder": "Utilisez les actions de déplacement pour réorganiser ce calque",
+      "title": "Calques",
+      "unlock": "Déverrouiller",
+      "visibilityHint": "Modifier la visibilité de ce calque"
+    },
+    "layerLabel": {
+      "poster": {
+        "media": "Média",
+        "product": "Produit"
+      },
+      "look": {
+        "media": "Photo",
+        "product": "Article",
+        "default": "Objet"
+      },
+      "text": "Texte",
+      "mention": "Mention",
+      "lookType": "Look",
+      "vote": "Sondage",
+      "quiz": "Quiz",
+      "question": "Question",
+      "emojiSlider": "Curseur",
+      "countdown": "Compte à rebours",
+      "decorative": "Forme",
+      "draw": "Dessin",
+      "gif": "GIF",
+      "music": "Musique",
+      "link": "Lien",
+      "location": "Lieu",
+      "hashtag": "Hashtag",
+      "time": "Heure",
+      "weather": "Météo",
+      "mediaPhoto": "Photo",
+      "mediaVideo": "Vidéo",
+      "product": "Produit",
+      "default": "Calque"
+    },
+    "export": {
+      "quality": {
+        "label": "Qualité",
+        "standard": "Standard",
+        "hd": "HD",
+        "standardCaption": "Résolution standard — fichier plus léger, partage plus rapide",
+        "hdCaption": "Résolution supérieure — fichier plus lourd, exportation plus longue"
+      },
+      "imageSave": {
+        "background": "L’arrière-plan de cette image n’est plus sur cet appareil — ajoutez-le à nouveau pour enregistrer une copie.",
+        "media": "Une photo de cette image n’est plus sur cet appareil — ajoutez-la à nouveau pour enregistrer une copie.",
+        "mask": "Le détourage de cette image est encore en préparation — réessayez dans un instant.",
+        "artwork": "La pochette de cet album de cette image est encore en cours de chargement — réessayez dans un instant.",
+        "videoFrame": "Cette image est une vidéo — utilisez Enregistrer la vidéo pour la conserver comme telle.",
+        "unsupportedLayers": "Cette image contient des calques que l’export sur l’appareil ne peut pas dessiner{{kinds}} — rien dans votre image n’a été modifié.",
+        "kindsSuffix": " ({{names}})",
+        "kindsMore_one": ", +{{count}} de plus",
+        "kindsMore_other": ", +{{count}} de plus"
+      },
+      "exportability": {
+        "noPages": "Il n’y a encore rien à exporter.",
+        "pageNotFound": "Cette image ne fait plus partie de la composition.",
+        "noMedia": "Il n’y a aucun clip à exporter en vidéo.",
+        "durationTooShort": "Ce clip est trop court pour être exporté.",
+        "durationTooLong": "Les clips peuvent durer au maximum {{seconds}} secondes — rognez ce clip pour l’exporter."
+      },
+      "serverFrame": {
+        "notSignedIn": "Vous êtes déconnecté — connectez-vous et réessayez d’enregistrer.",
+        "documentMissing": "Ce brouillon est introuvable sur le serveur — enregistrez-le à nouveau et réessayez.",
+        "noPage": "Cette page ne fait plus partie du brouillon — rouvrez-la et réessayez.",
+        "videoPage": "Cette image est une vidéo — utilisez Enregistrer la vidéo pour la conserver comme telle.",
+        "mediaUnbound": "La photo de cette image est inaccessible au serveur — réessayez dans un instant.",
+        "mediaNotReady": "Votre photo est encore en cours de traitement — réessayez dans un instant.",
+        "documentInvalid": "Ce brouillon est dans un format que le serveur ne peut pas encore lire — réessayez une fois la synchronisation terminée.",
+        "renderFailed": "Le serveur n’a pas pu rendre cette image — réessayez dans un instant.",
+        "noCacheDirectory": "Cet appareil n’a pas pu préparer l’enregistrement — vérifiez l’espace libre et réessayez.",
+        "noMedia": "Toutes les photos de cette image sont masquées — affichez-en une et réessayez.",
+        "mediaLocal": "La photo de cette image n’existe que sur cet appareil — le serveur ne peut pas l’encadrer."
+      }
+    },
     "effects": {
       "title": "Effets",
       "closeHint": "Ferme le panneau des effets",
@@ -2456,7 +4025,190 @@
       "autoLabel": "Correction automatique des couleurs",
       "autoRemoveHint": "Supprime la correction automatique des couleurs",
       "autoApplyHint": "Applique une correction des couleurs en un geste",
-      "empty": "Sélectionnez une photo"
+      "empty": "Sélectionnez une photo",
+      "item": {
+        "autoEnhance": {
+          "name": "Amélioration auto",
+          "desc": "Amélioration en un geste. Ajuste prudemment l’exposition, le contraste, la saturation et la balance des blancs pour un rendu équilibré et corrigé."
+        },
+        "skinSmooth": {
+          "name": "Adoucir la peau",
+          "desc": "Adoucit les tons de peau des portraits avec un léger adoucissement global et une préservation des tons chauds. Un filtre d’adoucissement déterministe."
+        },
+        "bgBlur": {
+          "name": "Flou de profondeur",
+          "desc": "Un flou progressif avec vignettage qui approxime une faible profondeur de champ. Un filtre d’adoucissement de toute l’image, pas une séparation sujet-arrière-plan."
+        },
+        "bgRemove": {
+          "name": "Suppression du vert",
+          "desc": "Supprime les zones dominées par le vert et désature l’arrière-plan. Un filtre couleur déterministe — il ne peut ni supprimer l’arrière-plan ni produire un détourage."
+        },
+        "skyReplace": {
+          "name": "Améliorer le ciel",
+          "desc": "Enrichit les zones bleues existantes vers un ciel turquoise vif via une sélection de plage de couleurs avec rehaussement du contraste. Améliore le ciel plutôt que de le remplacer."
+        },
+        "colorPop": {
+          "name": "Pop de couleur",
+          "desc": "Une désaturation partielle boostée par le contraste qui souligne les zones déjà saturées pour un pop vif. Un filtre couleur déterministe."
+        },
+        "vintageFilm": {
+          "name": "Film vintage",
+          "desc": "Grain de film, étalonnage chaud et vignettage doux pour un rendu rétro analogique."
+        },
+        "glitch": {
+          "name": "Glitch",
+          "desc": "Effet glitch numérique avec décalage des canaux RVB et bruit de lignes de balayage pour une esthétique rétro-tech."
+        },
+        "prism": {
+          "name": "Prisme",
+          "desc": "Superposition prisme et fuite de lumière avec étalonnage split-tone et doux bloom pour un rendu rêveur et réfractif."
+        },
+        "dreamy": {
+          "name": "Rêveur",
+          "desc": "Lueur douce et bloom avec exposition relevée et contraste réduit pour une ambiance éthérée et romantique."
+        },
+        "noir": {
+          "name": "Noir",
+          "desc": "Noir et blanc à fort contraste avec grain de film pour un rendu monochrome dramatique."
+        },
+        "cinematic": {
+          "name": "Cinématographique",
+          "desc": "Étalonnage turquoise-orange cinématographique avec rehaussement du contraste et vignettage pour un rendu filmique."
+        }
+      },
+      "tabs": {
+        "all": "Tout",
+        "portrait": "Portrait",
+        "creative": "Créatif",
+        "color": "Couleur",
+        "atmospheric": "Atmosphérique"
+      },
+      "tabA11y": "Effets {{name}}",
+      "tabHint": "Affiche cette catégorie d’effets",
+      "emptyTitle": "Aucun effet dans cette catégorie",
+      "emptyHint": "Changez de catégorie pour parcourir plus d’effets.",
+      "appliedHint": "Appliqué à ce média",
+      "badgeA11y": "Capacité {{name}}",
+      "badgeHint": "Affiche le niveau de capacité de cet effet",
+      "badge": {
+        "filter": "Filtre",
+        "manual": "Manuel",
+        "ml": "ML",
+        "ai": "IA",
+        "hintMl": "Le ML sur l’appareil est indisponible ; un filtre déterministe est utilisé en secours.",
+        "hintGen": "Le modèle génératif sur l’appareil est indisponible ; un filtre déterministe est utilisé en secours."
+      },
+      "cap": {
+        "filter": "Filtre",
+        "manual": "Manuel",
+        "ml": "Assisté par IA",
+        "generative": "Génératif",
+        "unavailable": "Indisponible"
+      },
+      "browser": {
+        "closeA11y": "Fermer le navigateur d’effets",
+        "closeHint": "Ferme la feuille du navigateur d’effets",
+        "aiNote": "Assisté par IA",
+        "sliderLabel": "Intensité",
+        "sliderA11y": "Intensité de l’effet",
+        "sliderHint": "Ajuste la force de l’effet",
+        "remove": "Retirer",
+        "removeA11y": "Retirer l’effet",
+        "removeHint": "Retire l’effet sélectionné",
+        "apply": "Appliquer",
+        "applyA11y": "Appliquer l’effet",
+        "applyHint": "Applique {{name}} à {{percent}} % d’intensité",
+        "applyHintEmpty": "Sélectionnez d’abord un effet",
+        "theEffect": "l’effet"
+      },
+      "motion": {
+        "railA11y": "Effets de mouvement",
+        "railHint": "Parcourez les effets de mouvement animés de ce média",
+        "none": "Aucun",
+        "noneA11y": "Aucun effet de mouvement",
+        "noneHint": "Retire l’effet de mouvement de ce média",
+        "selectHint": "Applique l’effet de mouvement {{name}}",
+        "sliderA11y": "Intensité du mouvement",
+        "sliderHint": "Ajuste la force de l’effet de mouvement",
+        "preset": {
+          "handheld": {
+            "name": "Caméra à main",
+            "desc": "Tremblement de caméra à main"
+          },
+          "kenBurns": {
+            "name": "Ken Burns",
+            "desc": "Lente dérive et zoom"
+          },
+          "zoomBlur": {
+            "name": "Zoom burst",
+            "desc": "Pulsations de zoom synchronisées au rythme"
+          },
+          "swerve": {
+            "name": "Virage",
+            "desc": "Balayage oscillant avec rotation"
+          },
+          "roulette": {
+            "name": "Roulette",
+            "desc": "Rotation oscillante qui se stabilise"
+          },
+          "gridZoom": {
+            "name": "Zoom en grille",
+            "desc": "S’ouvre en grille 3×3 et zoome sur la case centrale"
+          }
+        }
+      },
+      "grid": {
+        "railA11y": "Mises en page de collage en grille",
+        "railHint": "Parcourez les mises en page en grille en mosaïque de ce média",
+        "none": "Aucun",
+        "noneA11y": "Pas de collage en grille",
+        "noneHint": "Retire la mise en page en grille de ce média",
+        "thumbA11y": "Collage en grille {{name}}",
+        "thumbSelectHint": "Dispose ce média en grille {{name}}",
+        "introOn": "Intro {{duration}}",
+        "introOff": "Intro désactivée",
+        "sliderA11y": "Durée de l’intro en grille",
+        "sliderHint": "Durée de la révélation par zoom arrière vers la grille"
+      },
+      "curves": {
+        "compare": "Voir sans les courbes",
+        "addPoint": "Ajouter un point",
+        "previousPoint": "Point précédent",
+        "nextPoint": "Point suivant",
+        "moveLeft": "Déplacer le point à gauche",
+        "moveRight": "Déplacer le point à droite",
+        "pointValue": "Entrée {{input}} % · sortie {{output}} %",
+        "entry": "Courbes",
+        "entryHint": "Ajuste le ton avec des courbes à points",
+        "title": "Courbes de tonalité",
+        "master": "Maître",
+        "red": "Rouge",
+        "green": "Vert",
+        "blue": "Bleu",
+        "removePoint": "Supprimer le point",
+        "reset": "Réinitialiser",
+        "back": "Effets",
+        "hint": "Touchez pour ajouter un point. Faites glisser les points pour façonner la courbe.",
+        "a11y": "Éditeur de courbes de tonalité"
+      },
+      "lut": {
+        "entry": "Importer un LUT",
+        "entryHint": "Applique un fichier .cube de recherche de couleur",
+        "importing": "Importation…",
+        "appliedRow": "LUT personnalisé · {{size}}³",
+        "remove": "Supprimer le LUT",
+        "removeHint": "Supprime le LUT importé",
+        "errors": {
+          "invalid": "Ce fichier n’est pas un LUT .cube valide",
+          "unsupported1d": "Les LUT 1D ne sont pas pris en charge — utilisez un fichier .cube 3D",
+          "domain": "Ce LUT utilise un domaine de couleur personnalisé non pris en charge",
+          "tooLarge": "Ce fichier LUT est trop volumineux pour être importé",
+          "identity": "Ce LUT ne modifie pas les couleurs",
+          "generic": "Impossible d’importer ce LUT"
+        }
+      },
+      "applyToAll": "Appliquer à tous les clips",
+      "applyToAllHint": "Copie les effets de ce clip sur tous les clips"
     },
     "adjust": {
       "exposure": "Exposition",
@@ -2493,7 +4245,421 @@
       "forestWash": "Dégradé de forêt",
       "wineWash": "Dégradé de vin"
     },
+    "composer": {
+      "closeEditor": "Fermer l’éditeur",
+      "closeEditorHint": "Fermer et enregistrer le brouillon",
+      "next": "Suivant",
+      "nextHint": "Vérifier et publier",
+      "textColorPicker": {
+        "title": "Couleur du texte",
+        "label": "Couleur du texte",
+        "hint": "Choisissez une couleur pour le texte sélectionné",
+        "doneHint": "Applique cette couleur au texte"
+      },
+      "undo": "Annuler",
+      "undoNamed": "Annuler {{label}}",
+      "undoHint": "Annuler la dernière modification",
+      "redo": "Rétablir",
+      "redoNamed": "Rétablir {{label}}",
+      "redoHint": "Rétablir la dernière modification",
+      "saveDraft": "Enregistrer le brouillon",
+      "saveDraftHint": "Enregistre un brouillon de cette composition sur cet appareil",
+      "autosaved": "Enregistré automatiquement",
+      "autosavedHint": "Vos modifications viennent d’être enregistrées sur cet appareil",
+      "muteAudio": "Couper le son",
+      "unmuteAudio": "Rétablir le son",
+      "audioMuteHint": "Active ou coupe le son de cette composition",
+      "moreOptions": "Plus d’options",
+      "moreOptionsHint": "Ouvrir plus d’options",
+      "deselectHint": "Désélectionner l’objet",
+      "selectAll": "Tout sélectionner",
+      "selectAllHint": "Sélectionner tous les objets",
+      "selectedCount": "{{count}} sélectionné(s)",
+      "exitMultiSelectHint": "Quitter la sélection multiple",
+      "instantCut": "Instant Cut",
+      "instantCutHint": "Composez et publiez instantanément",
+      "frameLabel": "Image {{index}}",
+      "frameHint": "Bascule sur cette image. Appui long pour les options de l’image.",
+      "addFrame": "Ajouter une image",
+      "addFrameHint": "Ajoute une nouvelle image à la story",
+      "shareStory": "Partager la story",
+      "shareStoryHint": "Ouvre la feuille de publication pour partager votre story",
+      "previewPost": "Aperçu",
+      "previewPostHint": "Aperçu plein écran de cette publication",
+      "previewPreparing": "Préparation de l’aperçu…",
+      "previewError": "Impossible de rendre l’aperçu",
+      "closePreview": "Fermer l’aperçu",
+      "goBack": "Retour",
+      "goBackHint": "Retour à l’éditeur",
+      "emptyPreview": "Ajoutez du contenu pour voir un aperçu.",
+      "publish": "Publier",
+      "publishHint": "Ouvre le flux de publication",
+      "sendTo": "Envoyer",
+      "sendToHint": "Ouvre la feuille de partage",
+      "offlinePreview": "Hors ligne — aperçu uniquement, publiez une fois connecté.",
+      "timelineToolbar": "Outils de timeline",
+      "toolRail": "Outils d’édition",
+      "toolRailHint": "Outils d’édition sur le bord droit du canevas",
+      "toolRailBottomHint": "Balayez vers la gauche ou la droite pour parcourir les outils d’édition",
+      "framePosition": "Image {{position}} sur {{total}}",
+      "timelinePlay": "Lire",
+      "timelinePause": "Pause",
+      "playbackHint": "Lit ou met en pause la timeline",
+      "collapseTimelineHint": "Réduit la timeline et revient aux outils du canevas",
+      "trimClip": "Rogner le clip",
+      "splitClip": "Scinder",
+      "duplicateClip": "Dupliquer",
+      "replaceClip": "Remplacer",
+      "lockClip": "Verrouiller",
+      "unlockClip": "Déverrouiller",
+      "deleteClip": "Supprimer",
+      "speed": "Vitesse",
+      "volume": "Volume",
+      "speedCurve": "Courbe de vitesse variable",
+      "speedCurveHint": "Ouvre l’éditeur de rampe de vitesse pour ce clip",
+      "toolHint": "Active cet outil de timeline",
+      "sliderHint": "Faites glisser pour ajuster la valeur",
+      "addFirstClip": "Ajoutez votre premier clip",
+      "add": "Ajouter",
+      "addMedia": "Ajouter un média",
+      "addMediaHint": "Ouvre la bibliothèque pour ajouter votre premier clip",
+      "addMediaSubtitle": "Ajoutez des clips ou enregistrez une vidéo pour commencer le montage",
+      "loading": "Chargement…",
+      "draftErrorTitle": "Impossible de charger le brouillon",
+      "draftRetry": "Réessayer de charger le brouillon",
+      "draftRetryHint": "Recharge le brouillon",
+      "closeTools": "Fermer les outils",
+      "closeToolsHint": "Ferme le débordement des outils",
+      "overflowAdvanced": "Montage avancé",
+      "overflowAccessibility": "Accessibilité",
+      "overflowProject": "Projet",
+      "movePrecisely": "Déplacer avec précision",
+      "arrangePrecisely": "Organiser avec précision",
+      "resizeRotate": "Redimensionner et pivoter",
+      "helpShortcuts": "Aide et raccourcis",
+      "clipLabel": "Clip, {{time}}",
+      "selectClipHint": "Sélectionne ce clip",
+      "clipLocked": "Clip verrouillé",
+      "clipLockedHint": "Indique que le clip ne peut pas être modifié",
+      "speedLabel": "Vitesse {{speed}}×",
+      "speedHint": "Affiche la vitesse de lecture du clip",
+      "reversedLabel": "Lecture inversée",
+      "reversedHint": "Indique que le clip est lu à l’envers",
+      "freezeLabel": "Image figée",
+      "freezeHint": "Indique que le clip contient une image figée",
+      "mutedLabel": "Son coupé",
+      "mutedHint": "Indique que le son du clip est coupé",
+      "volumeLabel": "Volume {{pct}} pour cent",
+      "volumeHint": "Affiche le volume audio du clip",
+      "slipLabel": "Déplacer la fenêtre source du clip",
+      "slipHint": "Faites glisser à gauche ou à droite pour changer la partie de la source lue",
+      "trimStartLabel": "Rogner le début",
+      "trimStartHint": "Faites glisser pour changer le début du clip",
+      "trimEndLabel": "Rogner la fin",
+      "trimEndHint": "Faites glisser pour changer la fin du clip",
+      "playhead": "Tête de lecture",
+      "playheadHint": "Faites glisser pour parcourir la timeline",
+      "timelineRuler": "Règle de timeline — faites glisser pour parcourir",
+      "timelineRulerHint": "Faites glisser pour déplacer la tête de lecture",
+      "timelineRulerValue": "Faites glisser horizontalement pour déplacer la tête de lecture",
+      "timelineClipTrack": "Piste de clips de la timeline",
+      "timelineClipTrackHint": "Contient les clips vidéo",
+      "transitionSet": "Transition {{preset}}, touchez pour changer",
+      "addTransition": "Ajouter une transition entre les clips",
+      "transitionHint": "Ouvre le sélecteur de transitions pour cette limite de clip",
+      "overlayTrack": "Piste de superposition",
+      "overlayTrackHint": "Ligne de timeline pour les éléments de superposition",
+      "overlayBarLabel": "Superposition {{type}} : {{label}}",
+      "overlayBarHint": "Touchez pour sélectionner ; faites glisser pour repositionner",
+      "waveformTrack": "Piste de forme d’onde audio",
+      "waveformExtracting": "Piste de forme d’onde audio, extraction de la forme d’onde",
+      "waveformError": "Piste de forme d’onde audio, impossible de charger la forme d’onde",
+      "waveformEmpty": "Piste de forme d’onde audio, pas de forme d’onde audio",
+      "waveformHint": "Affiche la forme d’onde audio du clip",
+      "waveformErrorText": "Impossible de charger la forme d’onde",
+      "waveformRetry": "Réessayer l’extraction de la forme d’onde",
+      "waveformRetryHint": "Réessaie de charger la forme d’onde",
+      "backGuard": {
+        "title": "Enregistrer le brouillon ?",
+        "message": "Modifications non publiées.",
+        "confirm": "Enregistrer le brouillon",
+        "errorTitle": "Impossible d’enregistrer le brouillon",
+        "errorMessage": "Réessayez."
+      },
+      "history": {
+        "applyFilter": "Appliquer le filtre",
+        "adjustFilterIntensity": "Ajuster l’intensité du filtre",
+        "adjustPhoto": "Ajuster la photo",
+        "resetAdjustments": "Réinitialiser les réglages",
+        "applyAutoAdjust": "Appliquer l’ajustement auto",
+        "removeAutoAdjust": "Retirer l’ajustement auto",
+        "applyAiEffect": "Appliquer l’effet IA",
+        "removeAiEffect": "Retirer l’effet IA",
+        "changeFontStyle": "Changer le style de police",
+        "changeAlignment": "Changer l’alignement",
+        "applyLayoutNamed": "Appliquer la mise en page {{name}}",
+        "adjustSpacing": "Ajuster l’espacement",
+        "trimClip": "Rogner le clip",
+        "slipClip": "Déplacer le clip",
+        "changeSpeed": "Changer la vitesse",
+        "changeVolume": "Changer le volume",
+        "splitClip": "Scinder le clip",
+        "duplicateClip": "Dupliquer le clip",
+        "deleteClip": "Supprimer le clip",
+        "editSpeedCurve": "Modifier la courbe de vitesse",
+        "lockClip": "Verrouiller le clip",
+        "unlockClip": "Déverrouiller le clip",
+        "moveOverlay": "Déplacer la superposition",
+        "applyTransition": "Appliquer la transition",
+        "clearTransition": "Effacer la transition",
+        "addKeyframe": "Ajouter une image clé",
+        "updateKeyframe": "Mettre à jour l’image clé",
+        "removeKeyframe": "Supprimer l’image clé",
+        "replaceClipMedia": "Remplacer le média du clip",
+        "editLayer": "Modifier le calque",
+        "transformObject": "Déplacer l’objet",
+        "moveObject": "Déplacer l’objet",
+        "resizeRotateObject": "Redimensionner ou pivoter l’objet",
+        "cropMedia": "Rogner le média",
+        "changeTextColor": "Changer la couleur du texte",
+        "applyToAll": "Appliquer les effets à tous les clips",
+        "autoCutBeats": "Découpe auto au rythme",
+        "editCurves": "Modifier les courbes de tonalité",
+        "importLut": "Importer un LUT",
+        "removeLut": "Supprimer le LUT",
+        "addFrames_one": "Ajouter {{count}} image",
+        "addFrames_other": "Ajouter {{count}} images",
+        "uploadsResumed_one": "{{count}} envoi repris",
+        "uploadsResumed_other": "{{count}} envois repris"
+      },
+      "exporting": "Exportation…",
+      "exportingA11y": "Exportation de l’image",
+      "playPauseHint": "Lit ou met en pause la timeline",
+      "overflowManageFrames": "Gérer les images",
+      "overflowManageFramesHint": "Ouvre l’organiseur d’images",
+      "overflowExportImage": "Exporter l’image",
+      "overflowExportImageHint": "Enregistre l’image actuelle dans votre pellicule",
+      "autoCut": "Découpe auto",
+      "autoCutHint": "Scinde les clips sur la grille de rythme détectée",
+      "autoCutNone": "Aucun rythme sur lequel couper",
+      "autoCutApplied_one": "{{count}} clip coupé sur le rythme",
+      "autoCutApplied_other": "{{count}} clips coupés sur le rythme"
+    },
+    "drawing": {
+      "finishingStroke": "Fin du dessin…",
+      "finishStrokeFirst": "Terminez d’abord votre trait",
+      "snapshotFailed": "Impossible de terminer le dessin. Réessayez",
+      "retrySnapshotHint": "Relance l’action de dessin une fois le trait terminé",
+      "saving": "Enregistrement du dessin…",
+      "saved": "Enregistré sur cet appareil",
+      "saveFailed": "Le dernier enregistrement du dessin a échoué",
+      "discardFailed": "L’enregistrement de l’abandon a échoué",
+      "retrySave": "Réessayer l’enregistrement",
+      "retrySaveHint": "Nouvelle tentative d’enregistrement du dessin sur cet appareil",
+      "changed": "Cette image a changé. Fermez et rouvrez le dessin pour continuer.",
+      "done": "Terminé",
+      "doneHint": "Conserve le dessin dans votre composition et ferme",
+      "canvasUnavailable": "Votre canevas est indisponible. Fermez et rouvrez le dessin.",
+      "close": "Fermer le dessin",
+      "closeHint": "Retourne à la composition",
+      "unavailable": "Dessin indisponible",
+      "retry": "Réessayer",
+      "retryHint": "Recharge le moteur de dessin",
+      "preparing": "Préparation du canevas",
+      "hiddenPreview": "Aperçu masqué",
+      "hiddenPreviewHint": "Cette calque est affichée pour l’édition mais n’est pas visible dans la composition à cette image.",
+      "discardTitle": "Abandonner les modifications du dessin ?",
+      "discardMessage": "Les modifications faites depuis l’ouverture du dessin seront perdues.",
+      "discard": "Abandonner",
+      "brushPen": "Stylo",
+      "brushMarker": "Marqueur",
+      "brushHighlighter": "Surligneur",
+      "brushNeon": "Néon",
+      "brushGlow": "Lueur",
+      "brushChalk": "Craie",
+      "brushWiggle": "Gigue",
+      "brushElectric": "Électrique",
+      "brushGlitter": "Pailletés",
+      "brushWater": "Eau",
+      "brushPixel": "Pixel",
+      "brushEraser": "Gomme",
+      "brushEmoji": "Emoji",
+      "brushA11y": "Pinceau {{name}}",
+      "brushHint": "Sélectionne ce style de pinceau",
+      "paletteDefault": "Par défaut",
+      "palettePastel": "Pastel",
+      "paletteVibrant": "Vibrant",
+      "paletteMono": "Mono",
+      "paletteEarth": "Terre",
+      "paletteNeon": "Néon",
+      "paletteSkin": "Peau",
+      "paletteCustom": "Personnalisé",
+      "paletteA11y": "Palette {{name}}",
+      "paletteBarA11y": "Palette de couleur de trait",
+      "paletteBarHint": "Choisissez une couleur de trait",
+      "paletteColorsA11y": "Couleurs de la palette actuelle",
+      "paletteColorsHint": "Balayez horizontalement pour parcourir les couleurs de la palette",
+      "paletteHint": "Applique cette palette",
+      "paletteEmpty": "Pas encore de couleurs enregistrées",
+      "palettesTitle": "Palettes",
+      "colorA11y": "Couleur {{color}}",
+      "colorHint": "Sélectionne cette couleur",
+      "customPickerA11y": "Sélecteur de couleur personnalisé",
+      "customPickerHint": "Affiche le sélecteur de couleur personnalisé",
+      "customColorA11y": "Couleur de dessin personnalisée",
+      "customColorHint": "Choisissez une couleur personnalisée",
+      "saveCustomA11y": "Enregistrer la couleur dans la palette personnalisée",
+      "saveCustomHint": "Ajoute la couleur actuelle aux personnalisées",
+      "saveCustomLabel": "Enregistrer dans Personnalisé",
+      "switchPaletteA11y": "Changer de palette",
+      "switchPaletteHint": "Ouvre la liste des palettes",
+      "closePalettesA11y": "Fermer les palettes",
+      "closePalettesHint": "Ferme la liste des palettes",
+      "gradientSpectrum": "Spectre",
+      "gradientSpectrumLower": "spectre",
+      "gradientBright": "Vif",
+      "gradientBrightLower": "vif",
+      "gradientGrayscale": "Niveaux de gris",
+      "gradientGrayscaleLower": "niveaux de gris",
+      "gradientMore": "Plus",
+      "gradientLess": "Moins",
+      "gradientBarA11y": "Barre de couleur {{name}}",
+      "gradientBarHint": "Faites glisser pour choisir une couleur {{name}}",
+      "gradientValue": "{{name}} {{percent}} pour cent",
+      "gradientBarsA11y": "Barres de couleur de dégradé",
+      "gradientBarsHint": "Affiche les barres de couleur spectre, vif et niveaux de gris",
+      "sizeLabel": "Taille",
+      "sizeDownA11y": "Réduire la taille du pinceau",
+      "sizeDownHint": "Réduit la taille du pinceau de 1 point, minimum {{min}} points",
+      "sizeUpA11y": "Augmenter la taille du pinceau",
+      "sizeUpHint": "Augmente la taille du pinceau de 1 point, maximum {{max}} points",
+      "sizeA11y": "Taille du pinceau",
+      "sizeHint": "Ajuste la largeur du trait",
+      "opacityLabel": "Opacité",
+      "opacityA11y": "Opacité du pinceau",
+      "opacityHint": "Ajuste l’opacité du trait",
+      "clearTitle": "Effacer le dessin ?",
+      "clearMessage": "Effacer tous les traits ? Annulable.",
+      "clear": "Effacer",
+      "clearA11y": "Effacer le dessin",
+      "clearHint": "Efface tous les traits",
+      "dismissMenuA11y": "Fermer le menu",
+      "dismissMenuHint": "Ferme le menu débordant",
+      "emojiCatA11y": "Catégorie d’emoji {{name}}",
+      "emojiCatHint": "Affiche les emojis de cette catégorie",
+      "emojiSelectA11y": "Sélectionner l’emoji {{emoji}}",
+      "emojiSelectHint": "Définit cet emoji comme tampon",
+      "emojiSizeA11y": "Taille du tampon emoji",
+      "emojiSizeHint": "Ajuste la taille du tampon emoji",
+      "spacingA11y": "Espacement",
+      "spacingHint": "Marque le curseur d’espacement des tampons ci-dessous",
+      "emojiSpacingA11y": "Espacement des tampons emoji",
+      "emojiSpacingHint": "Ajuste l’espace entre les tampons emoji",
+      "emojiCat": {
+        "faces": "Visages",
+        "hearts": "Cœurs",
+        "hands": "Mains",
+        "animals": "Animaux",
+        "food": "Nourriture",
+        "symbols": "Symboles"
+      },
+      "toolbar": {
+        "brushTool": "Outil pinceau",
+        "brushToolHint": "Bascule sur l’outil pinceau",
+        "eraserTool": "Outil gomme",
+        "eraserToolHint": "Bascule sur l’outil gomme",
+        "colorPicker": "Sélecteur de couleur",
+        "colorPickerHint": "Affiche les options de couleur de trait",
+        "undo": "Annuler",
+        "undoHint": "Annule le dernier trait",
+        "redo": "Rétablir",
+        "redoHint": "Rétablit le dernier trait annulé",
+        "moreOptions": "Plus d’options",
+        "overflowHint": "Affiche le menu débordant"
+      }
+    },
+    "audio": {
+      "title": "Musique",
+      "closeA11y": "Fermer le navigateur audio",
+      "closeHint": "Ferme la feuille de sélection audio",
+      "doneHint": "Applique la configuration audio et ferme la feuille",
+      "tabUpload": "Importer",
+      "tabOriginal": "Original",
+      "tabHint": "Affiche cet onglet audio",
+      "volumeLabel": "Volume",
+      "startLabel": "Début",
+      "fadeInLabel": "Fondu entrant",
+      "fadeOutLabel": "Fondu sortant",
+      "trimInLabel": "Rogner l’entrée",
+      "trimOutLabel": "Rogner la sortie",
+      "noTrack": "Aucune piste",
+      "yourAudioTitle": "Votre audio",
+      "uploadEmptyHint": "Importez un fichier audio que vous êtes autorisé à utiliser.",
+      "uploadA11yUploading": "Importation audio",
+      "uploadA11yReplace": "Remplacer le fichier audio",
+      "uploadA11yChoose": "Importer un fichier audio",
+      "uploadHint": "Choisissez un fichier audio et importez-le pour cette composition.",
+      "uploadBtnUploading": "Importation audio…",
+      "uploadBtnReplace": "Remplacer le fichier audio",
+      "uploadBtnChoose": "Choisir un fichier audio",
+      "uploadFailed": "L’import audio n’a pas pu aboutir. Réessayez.",
+      "uploadTooLarge": "Choisissez un fichier audio inférieur à 16 Mio.",
+      "uploadInvalidSize": "La taille du fichier audio sélectionné n’a pas pu être vérifiée. Choisissez à nouveau le fichier.",
+      "uploadUnsupported": "Choisissez un fichier audio M4A/MP4, AAC, OGG ou WebM.",
+      "artworkUploadFailed": "L’import de la pochette n’a pas pu aboutir. Réessayez.",
+      "titlePlaceholder": "Titre du morceau",
+      "titleA11y": "Titre du morceau",
+      "titleHint": "Modifiez le titre affiché sur le calque musique.",
+      "artistPlaceholder": "Artiste (facultatif)",
+      "artistA11y": "Artiste",
+      "artistHint": "Ajoutez ou modifiez le nom de l’artiste affiché sur le calque musique.",
+      "artworkPreviewA11y": "Pochette importée",
+      "artworkPreviewHint": "Pochette de ce morceau audio.",
+      "artworkA11yReplace": "Remplacer la pochette",
+      "artworkA11yAdd": "Ajouter une pochette",
+      "artworkHint": "Choisissez un fichier image et importez-le comme pochette du morceau.",
+      "artworkBtnUploading": "Importation de la pochette…",
+      "artworkBtnReplace": "Remplacer la pochette",
+      "artworkBtnAdd": "Ajouter une pochette",
+      "removeArtworkA11y": "Retirer la pochette",
+      "removeArtworkHint": "Retire la pochette importée de ce calque musique.",
+      "removeLabel": "Retirer",
+      "previewPlay": "Aperçu",
+      "voiceover": {
+        "discard": "Annuler"
+      }
+    },
+    "keyframe": {
+      "propOpacity": "Opacité",
+      "timeLabel": "Heure"
+    },
+    "speedCurve": {
+      "speedLabel": "Vitesse"
+    },
+    "crop": {
+      "done": "Terminé",
+      "reset": "Réinitialiser",
+      "close": "Fermer",
+      "straighten": "Redresser",
+      "rotate": "Faire pivoter",
+      "flipHorizontal": "Miroir horizontal",
+      "flipVertical": "Miroir vertical",
+      "focalPoint": "Point focal",
+      "processing": "Traitement",
+      "loadError": "Impossible de charger cette image.",
+      "retry": "Réessayer",
+      "undoA11y": "Annuler la dernière modification",
+      "aspectOriginal": "Original",
+      "safeZonesOn": "activé",
+      "safeZonesOff": "désactivé"
+    },
     "publish": {
+      "sharing": "Publication…",
+      "saveAsDraft": "Enregistrer comme brouillon",
+      "saveAsDraftHint": "Conserve votre travail dans le studio pour le publier plus tard",
+      "sharedTitle": "Publié",
+      "publishNow": "Publier maintenant",
+      "scheduledTitle": "Teaser",
       "veto": {
         "uploadsInFlight": "Un envoi est encore en cours. Attends sa fin, puis réessaie.",
         "uploadsUnresolved": "Un envoi précédent demande ton attention. Reprends-le ou supprime-le, puis réessaie.",
@@ -2545,47 +4711,19 @@
         "saveDraft": "Enregistrer comme brouillon",
         "saveDraftHint": "Conserve votre travail dans le studio pour le publier plus tard",
         "pickFutureTime": "Choisissez une heure au moins cinq minutes après maintenant."
+      },
+      "tools": {
+        "remove": "Retirer",
+        "closeSharing": "Fermer"
+      },
+      "uploadError": {
+        "generic": "Une erreur est survenue. Réessayez.",
+        "network": "Vérifiez votre connexion et réessayez."
       }
     },
-    "drawing": {
-      "finishingStroke": "Fin du dessin…",
-      "finishStrokeFirst": "Terminez d’abord votre trait",
-      "snapshotFailed": "Impossible de terminer le dessin. Réessayez",
-      "retrySnapshotHint": "Relance l’action de dessin une fois le trait terminé",
-      "saving": "Enregistrement du dessin…",
-      "saved": "Enregistré sur cet appareil",
-      "saveFailed": "Le dernier enregistrement du dessin a échoué",
-      "discardFailed": "L’enregistrement de l’abandon a échoué",
-      "retrySave": "Réessayer l’enregistrement",
-      "retrySaveHint": "Nouvelle tentative d’enregistrement du dessin sur cet appareil",
-      "changed": "Cette image a changé. Fermez et rouvrez le dessin pour continuer.",
-      "done": "Terminé",
-      "doneHint": "Conserve le dessin dans votre composition et ferme",
-      "canvasUnavailable": "Votre canevas est indisponible. Fermez et rouvrez le dessin.",
-      "close": "Fermer le dessin",
-      "closeHint": "Retourne à la composition",
-      "unavailable": "Dessin indisponible",
-      "retry": "Réessayer",
-      "retryHint": "Recharge le moteur de dessin",
-      "preparing": "Préparation du canevas",
-      "hiddenPreview": "Aperçu masqué",
-      "hiddenPreviewHint": "Cette calque est affichée pour l’édition mais n’est pas visible dans la composition à cette image.",
-      "discardTitle": "Abandonner les modifications du dessin ?",
-      "discardMessage": "Les modifications faites depuis l’ouverture du dessin seront perdues.",
-      "discard": "Abandonner"
-    },
-    "crop": {
-      "done": "Terminé",
-      "reset": "Réinitialiser",
-      "close": "Fermer",
-      "straighten": "Redresser",
-      "rotate": "Faire pivoter",
-      "flipHorizontal": "Miroir horizontal",
-      "flipVertical": "Miroir vertical",
-      "focalPoint": "Point focal",
-      "processing": "Traitement",
-      "loadError": "Impossible de charger cette image.",
-      "retry": "Réessayer"
+    "credentials": {
+      "verified": "Vérifié",
+      "unverified": "Non vérifié"
     },
     "capture": {
       "reviewRetake": "Reprendre",
@@ -2607,11 +4745,9 @@
       "reviewCaptionHintA11y": "Ouvre l'éditeur avec l'outil de légende prêt",
       "railFlip": "Changer de caméra",
       "railFlipHint": "Bascule entre la caméra avant et arrière",
-      "railFlash": "Flash {{state}}",
       "railFlashHint": "Fait défiler le flash entre désactivé, activé et auto",
       "flashOff": "désactivé",
       "flashOn": "activé",
-      "flashAuto": "auto",
       "railMore": "Plus",
       "railMoreHint": "Ouvre les outils de minuterie, grille, mains libres, vitesse, fond vert et multicapture",
       "countdownPhoto": "Photo",
@@ -2624,7 +4760,31 @@
       "stagingRemoveHint": "Retire cette capture du lot",
       "stagingDone": "Terminé ({{count}})",
       "stagingDoneA11y": "Terminé, {{count}} captures sélectionnées",
-      "stagingDoneHint": "Termine la multicapture et ouvre l'éditeur avec toutes les captures"
+      "stagingDoneHint": "Termine la multicapture et ouvre l'éditeur avec toutes les captures",
+      "modeLook": "Look",
+      "modeSearch": "Rechercher"
+    },
+    "camera": {
+      "toolsClose": "Fermer les outils",
+      "toolsTimerOff": "Désactivé",
+      "toolsEffects": "Effets",
+      "toolsSpeed": "Vitesse",
+      "toolsOn": "Activé",
+      "toolsOff": "Désactivé",
+      "effectsNone": "Aucun",
+      "effectsNoir": "Noir",
+      "effectsFade": "Décoloration",
+      "greenScreen": {
+        "remove": "Retirer",
+        "colorGreen": "Vert",
+        "colorBlue": "Bleu",
+        "colorRed": "Rouge",
+        "apply": "Appliquer",
+        "photoAccessTitle": "Accès aux photos requis",
+        "confirmFallback": "Confirmer"
+      },
+      "initErrorRetry": "Réessayer",
+      "permDeniedTitle": "Accès à l'appareil photo requis"
     },
     "text": {
       "emphasis": "Emphase",
@@ -2642,7 +4802,14 @@
       "colorTargetBox": "Cadre",
       "colorTargetHint": "Peint le {{target}} avec la couleur choisie",
       "colorTargetA11y": "Couleur {{target}}",
-      "colorScopeCaptionBox": "Cadre de légende"
+      "colorScopeCaptionBox": "Cadre de légende",
+      "shapeLabel": "Forme",
+      "shapeBlock": "Cadre",
+      "textColorA11y": "Couleur du texte",
+      "animNone": "Aucun",
+      "animFade": "Décoloration",
+      "treatmentNone": "Aucun",
+      "treatmentBlock": "Bloquer"
     },
     "upload": {
       "phase": {
@@ -2669,6 +4836,638 @@
         "pendingDeletion": "Ce brouillon est en cours de suppression et ne peut pas être ouvert pour le moment."
       },
       "resumeRepaired": "Brouillon ouvert avec une partie du contenu supprimée"
+    },
+    "stickers": {
+      "link": {
+        "defaultCta": "Lien",
+        "colorLabel": "Couleur"
+      },
+      "shared": {
+        "closeA11y": "Fermer le sélecteur"
+      },
+      "hashtag": {
+        "sectionLabel": "Hashtag",
+        "inputA11y": "Hashtag"
+      },
+      "location": {
+        "previewFallback": "Lieu"
+      },
+      "time": {
+        "formatTime": "Heure"
+      },
+      "shape": {
+        "shapeLine": "Ligne",
+        "colorSection": "Couleur"
+      },
+      "countdown": {
+        "sheetTitle": "Compte à rebours",
+        "colorSection": "Couleur"
+      },
+      "emojiSlider": {
+        "emojiSection": "Emoji"
+      },
+      "weather": {
+        "conditionSection": "État",
+        "tempLabel": "Température",
+        "tempA11y": "Température",
+        "locationLabel": "Lieu"
+      },
+      "gif": {
+        "catAnimals": "Animaux",
+        "sheetTitle": "GIF"
+      },
+      "mention": {
+        "retryA11y": "Réessayer la recherche"
+      },
+      "quiz": {
+        "emojiSection": "Emoji"
+      },
+      "vote": {
+        "questionSection": "Question"
+      },
+      "product": {
+        "tabSearch": "Rechercher",
+        "tabSaved": "Enregistré",
+        "tabRecent": "Récent",
+        "selectA11y": "Sélectionner {{name}}"
+      },
+      "media": {
+        "selectTitle": "Sélectionner",
+        "openSettingsCta": "Ouvrir les paramètres",
+        "catRecent": "Récent",
+        "cameraLabel": "Appareil photo",
+        "cameraAccessTitle": "Accès à l'appareil photo requis",
+        "openCameraA11y": "Ouvrir l'appareil photo",
+        "openCamera": "Ouvrir l'appareil photo",
+        "selectA11y": "Sélectionner {{type}}"
+      },
+      "cat": {
+        "auto": "Auto",
+        "emoji": "Emoji",
+        "symbols": "Symboles"
+      },
+      "item": {
+        "symbol-question": {
+          "name": "Question"
+        },
+        "photo-overlay": {
+          "name": "Photo"
+        },
+        "poll": {
+          "name": "Sondage"
+        },
+        "product": {
+          "name": "Article"
+        },
+        "look": {
+          "name": "Look"
+        },
+        "quiz": {
+          "name": "Quiz"
+        },
+        "emoji-slider": {
+          "name": "Curseur"
+        },
+        "countdown": {
+          "name": "Compte à rebours"
+        },
+        "time": {
+          "name": "Heure"
+        },
+        "weather": {
+          "name": "Météo"
+        },
+        "location": {
+          "name": "Lieu"
+        },
+        "hashtag": {
+          "name": "Hashtag"
+        },
+        "link": {
+          "name": "Lien"
+        },
+        "music": {
+          "name": "Musique"
+        },
+        "auto-water": {
+          "name": "Eau"
+        }
+      },
+      "browser": {
+        "done": "Terminé",
+        "searchPlaceholder": "Rechercher"
+      },
+      "auto": {
+        "eyebrow": "Suggéré"
+      }
+    },
+    "draftList": {
+      "back": "Retour",
+      "backHint": "Revient à l'écran précédent",
+      "sort": {
+        "recent": "Récent"
+      },
+      "selectedCount_one": "{{count}} sélectionné(s)",
+      "selectedCount_other": "{{count}} sélectionné(s)",
+      "retry": "Réessayer",
+      "actionDuplicate": "Dupliquer",
+      "toastUndo": "Annuler",
+      "toastDismissA11y": "Masquer",
+      "confirmDelete": "Supprimer",
+      "cancelA11y": "Annuler",
+      "cancel": "Annuler",
+      "typeLook": "Look",
+      "selectedCount": "{{count}} sélectionné(s)"
+    },
+    "pageMenu": {
+      "title": "Image {{index}}",
+      "duration": "Durée",
+      "order": "Commande",
+      "duplicate": "Dupliquer",
+      "delete": "Supprimer"
+    },
+    "frameTray": {
+      "addA11y": "Ajouter une image",
+      "addHint": "Ajoute une nouvelle image à la story",
+      "frameA11y": "Image {{index}}"
+    },
+    "overflowMenu": {
+      "layers": "Calques",
+      "look": "Look",
+      "mention": "Mention",
+      "preview": "Aperçu",
+      "redo": "Rétablir",
+      "settings": "Paramètres",
+      "undo": "Annuler"
+    },
+    "entry": {
+      "refreshList": "Actualiser",
+      "timeDaysAgo": "il y a {{count}} j",
+      "timeHoursAgo": "il y a {{count}} h",
+      "timeJustNow": "à l’instant",
+      "timeMinutesAgo": "il y a {{count}} min",
+      "tryAgain": "Réessayer"
+    },
+    "settingsSheet": {
+      "title": "Paramètres",
+      "sectionTitle": "Titre",
+      "sectionCaption": "Légende",
+      "captionPlaceholder": "Ajouter une légende…",
+      "captionA11y": "Légende",
+      "repliesA11y": "Autoriser les réponses",
+      "reactionsA11y": "Autoriser les réactions",
+      "bg": {
+        "dark": "Sombre",
+        "plum": "Prune"
+      },
+      "draft": "Brouillon",
+      "autosaveSaved": "Enregistré",
+      "retrySaveA11y": "Réessayer l’enregistrement",
+      "retry": "Réessayer",
+      "save": "Enregistrer"
+    },
+    "a11yCanvas": {
+      "layerKind": {
+        "text": "Texte",
+        "drawing": "Dessin",
+        "gif": "GIF"
+      },
+      "colorName": {
+        "red": "Rouge",
+        "green": "Vert",
+        "blue": "Bleu"
+      },
+      "tool": {
+        "media": "Ajouter un média",
+        "effects": "Effets",
+        "trim": "Rogner le clip",
+        "speed": "Vitesse",
+        "volume": "Volume",
+        "color": "Sélecteur de couleur",
+        "undo": "Annuler",
+        "redo": "Rétablir",
+        "delete": "Supprimer",
+        "duplicate": "Dupliquer",
+        "split": "Scinder le clip",
+        "play": "Lire",
+        "pause": "Pause",
+        "layers": "Calques"
+      }
+    },
+    "a11yMove": {
+      "title": "Déplacer avec précision",
+      "up": "en hausse",
+      "down": "en baisse",
+      "apply": "Appliquer"
+    },
+    "a11yTransform": {
+      "title": "Redimensionner et pivoter",
+      "rotate": "Faire pivoter",
+      "apply": "Appliquer",
+      "reset": "Réinitialiser"
+    },
+    "a11yZOrder": {
+      "title": "Organiser avec précision",
+      "bringForward": "Avancer",
+      "sendBackward": "Envoyer vers l’arrière"
+    },
+    "cutoutSheet": {
+      "cancel": "Annuler",
+      "processing": "Traitement",
+      "eraserToolA11y": "Outil gomme",
+      "preview": "Aperçu",
+      "undo": "Annuler",
+      "clear": "Effacer"
+    },
+    "folderOrganize": {
+      "save": "Enregistrer",
+      "cancel": "Annuler",
+      "cancelA11y": "Annuler",
+      "itemDragA11y": "{{title}} dans {{folder}}"
+    },
+    "instantCut": {
+      "title": "Instant Cut",
+      "edit": "Modifier",
+      "publish": "Publier"
+    },
+    "helpShortcuts": {
+      "title": "Aide et raccourcis"
+    },
+    "color": {
+      "picker": "Sélecteur de couleur",
+      "advanced": "Avancé"
+    },
+    "controls": {
+      "on": "Activé",
+      "off": "Désactivé",
+      "sliderFallback": "Curseur",
+      "confirmLabel": "Confirmer"
+    },
+    "shared": {
+      "done": "Terminé",
+      "retry": "Réessayer",
+      "tryAgain": "Réessayer"
+    },
+    "layers": {
+      "linkName": "Lien",
+      "locationName": "Lieu",
+      "listingFallback": "Produit",
+      "soldBadge": "Vendu",
+      "timeName": "Heure",
+      "stateSelected": "sélectionnée"
+    },
+    "templateBrowser": {
+      "replaceConfirm": "Remplacer"
+    },
+    "templates": {
+      "category": {
+        "all": "Tout"
+      }
+    },
+    "look": {
+      "background": {
+        "photoAccessTitle": "Accès aux photos requis"
+      },
+      "canvas": {
+        "retryDraftHint": "Recharge le brouillon"
+      },
+      "export": {
+        "allowPhotoAccess": "Autorisez l'accès aux photos pour enregistrer",
+        "savedToCameraRoll": "Enregistré dans la pellicule"
+      },
+      "floatingMenu": {
+        "duplicate": "Dupliquer",
+        "lock": "Verrouiller",
+        "unlock": "Déverrouiller",
+        "delete": "Supprimer"
+      },
+      "layout": {
+        "spacing": "Espacement"
+      },
+      "overflow": {
+        "preview": "Aperçu",
+        "exportImage": "Exporter l’image",
+        "settings": "Paramètres",
+        "layers": "Calques",
+        "resizeRotate": "Redimensionner et pivoter"
+      },
+      "sourceTray": {
+        "tabDiscover": "Découvrir",
+        "tabCloset": "Vestiaire",
+        "tabSearch": "Rechercher",
+        "items": "Articles",
+        "itemsErrorSubtitle": "Vérifiez votre connexion et réessayez."
+      },
+      "toolRail": {
+        "text": "Texte",
+        "items": "Articles",
+        "photo": "Photo",
+        "addPhotoA11y": "Ajouter une photo",
+        "gif": "GIF",
+        "shape": "Forme",
+        "effects": "Effets",
+        "replace": "Remplacer",
+        "auto": "Auto",
+        "back": "Retour",
+        "bringForwardA11y": "Avancer",
+        "sendBackwardA11y": "Envoyer vers l’arrière",
+        "duplicate": "Dupliquer",
+        "delete": "Supprimer",
+        "edit": "Modifier",
+        "color": "Couleur",
+        "item": "Article"
+      }
+    },
+    "poster": {
+      "export": {
+        "allowPhotoAccess": "Autorisez l'accès aux photos pour enregistrer",
+        "savedToCameraRoll": "Enregistré dans la pellicule"
+      },
+      "layerMenu": {
+        "duplicate": "Dupliquer",
+        "lock": "Verrouiller",
+        "unlock": "Déverrouiller",
+        "delete": "Supprimer"
+      },
+      "timeline": {
+        "kindText": "Texte",
+        "kindListing": "Produit",
+        "kindMusic": "Musique",
+        "kindDrawing": "Dessin"
+      },
+      "tools": {
+        "freezeFrame": {
+          "duration": "Durée",
+          "clear": "Effacer"
+        },
+        "audioFade": {
+          "fadeIn": "Fondu entrant",
+          "fadeOut": "Fondu sortant"
+        }
+      },
+      "topBar": {
+        "audioMuted": "Son coupé"
+      },
+      "toolRail": {
+        "layers": "Calques",
+        "preview": "Aperçu",
+        "settings": "Paramètres",
+        "addFrameA11y": "Ajouter une image",
+        "listing": "Produit",
+        "text": "Texte",
+        "effects": "Effets",
+        "gif": "GIF",
+        "music": "Musique",
+        "shape": "Forme",
+        "replace": "Remplacer",
+        "duplicateClipA11y": "Dupliquer le clip",
+        "deleteClipA11y": "Supprimer le clip",
+        "auto": "Auto",
+        "back": "Retour",
+        "bringForwardA11y": "Avancer",
+        "sendBackwardA11y": "Envoyer vers l’arrière",
+        "duplicate": "Dupliquer",
+        "delete": "Supprimer",
+        "edit": "Modifier",
+        "color": "Couleur",
+        "item": "Article",
+        "price": "Prix"
+      },
+      "transitions": {
+        "name": {
+          "fade": "Décoloration",
+          "glitch": "Glitch",
+          "light-wipe": "Clair",
+          "shape-wipe": "Forme"
+        }
+      }
+    },
+    "history": {
+      "changeTextColor": "Changer la couleur du texte"
+    },
+    "mediaBrowser": {
+      "closeA11y": "Fermer",
+      "next": "Suivant",
+      "retry": "Réessayer",
+      "albumCount_other": "{{count}} articles",
+      "type": {
+        "video": "vidéo"
+      },
+      "itemA11y": "Sélectionner {{type}}",
+      "permDenied": {
+        "title": "Accès aux photos requis",
+        "cta": "Ouvrir les paramètres"
+      },
+      "nextCount_one": "Suivant ({{count}})",
+      "nextCount_other": "Suivant ({{count}})",
+      "nextA11y_one": "Suivant, {{count}} sélectionné",
+      "nextA11y_other": "Suivant, {{count}} sélectionnés",
+      "albumA11y_one": "Album {{title}}, {{count}} élément",
+      "albumA11y_other": "Album {{title}}, {{count}} éléments",
+      "albumCount_one": "{{count}} élément"
+    }
+  },
+  "cutout": {
+    "retry": "Réessayer",
+    "modes": {
+      "restore": "Restaurer"
+    },
+    "controls": {
+      "reset": "Réinitialiser",
+      "refine": "Affiner"
+    },
+    "onboarding": {
+      "start": "Début"
+    },
+    "footer": {
+      "cancel": "Annuler",
+      "apply": "Appliquer"
+    }
+  },
+  "visualSearch": {
+    "frame": {
+      "reset": "Réinitialiser"
+    },
+    "query": {
+      "retake": "Reprendre",
+      "retakeLabel": "Reprendre la photo",
+      "swap": "Galerie",
+      "removePhoto": "Supprimer la photo"
+    },
+    "results": {
+      "errorKicker": "Recherche indisponible",
+      "clearFilters": "Effacer les filtres",
+      "errorSubtitle": "Vérifiez votre connexion et réessayez.",
+      "retry": "Réessayer",
+      "items": "{{count}} articles",
+      "saved": "Enregistré",
+      "retryToast": "Réessayer"
+    },
+    "camera": {
+      "permissionTitle": "Accès à l'appareil photo requis",
+      "gallery": "Galerie"
+    },
+    "refine": {
+      "all": "Tout",
+      "brandLabel": "Marque",
+      "maxPlaceholder": "Toutes",
+      "clear": "Effacer"
+    }
+  },
+  "walletFx": {
+    "retry": "Réessayer",
+    "amountPlaceholder": "0,00",
+    "expired": "Expirée",
+    "refresh": "Actualiser",
+    "ctaConfirm": "Confirmer",
+    "ctaDone": "Terminé",
+    "authCancel": "Annuler",
+    "receiptFee": "Frais",
+    "errorTryAgain": "Réessayer",
+    "errorCancel": "Annuler",
+    "stepAmount": "Montant",
+    "stepReview": "Récapitulatif",
+    "stepDone": "Terminé",
+    "a11y": {
+      "selectCurrency": "Sélectionner {{currency}}"
+    }
+  },
+  "bulkListing": {
+    "pickerSubcategory": "Sélectionner le type",
+    "a11y": {
+      "selectSubcategory": "Sélectionner le type"
+    }
+  },
+  "closet": {
+    "title": "Vestiaire",
+    "errors": {
+      "loadFailedBody": "Vérifiez votre connexion et réessayez."
+    },
+    "wishlistSync": {
+      "retry": "Réessayer"
+    },
+    "signals": {
+      "reserved": "Réservée",
+      "paused": "En pause",
+      "sold": "Vendu"
+    },
+    "searches": {
+      "openSearchA11y": "Rechercher {{query}}",
+      "newBadge": "{{count}} nouveau",
+      "timeMinutesAgo_one": "il y a {{count}} min",
+      "timeMinutesAgo_other": "il y a {{count}} min",
+      "timeHoursAgo_one": "il y a {{count}} h",
+      "timeHoursAgo_other": "il y a {{count}} h",
+      "timeDaysAgo_one": "il y a {{count}} j",
+      "timeDaysAgo_other": "il y a {{count}} j",
+      "updateFailedBody": "Vérifiez votre connexion et réessayez.",
+      "removeFailedBody": "Vérifiez votre connexion et réessayez."
+    }
+  },
+  "exploreCollection": {
+    "items": "{{count}} articles",
+    "empty": {
+      "title": "Rien ici pour le moment",
+      "browseAll": "Tout parcourir"
+    }
+  },
+  "looks": {
+    "tabs": {
+      "forYou": "Pour vous",
+      "following": "Abonnements"
+    },
+    "tile": {
+      "fallbackTitle": "Look",
+      "verified": "Vérifié"
+    },
+    "error": {
+      "subtitle": "Vérifiez votre connexion et réessayez."
+    },
+    "actions": {
+      "retry": "Réessayer"
+    },
+    "detail": {
+      "confirm": "Confirmer",
+      "audioMuted": "Son coupé",
+      "pageOf": "Page {{page}} sur {{total}}",
+      "tryAgain": "Réessayer",
+      "profileA11y": "Profil de {{name}}",
+      "follow": "Suivre",
+      "following": "Abonnements",
+      "verified": "Vérifié",
+      "more": "Plus",
+      "less": "Moins",
+      "offlineTitle": "Vous êtes hors ligne"
+    },
+    "nav": {
+      "back": "Retour",
+      "options": "Plus d’options"
+    },
+    "overflow": {
+      "report": "Signaler"
+    },
+    "inspect": {
+      "viewDetails": "Voir les détails",
+      "soldBadge": "Vendu",
+      "unavailable": "Indisponible"
+    },
+    "comments": {
+      "tapRetry": "Appuyez pour réessayer",
+      "emptySub": "Lancer la conversation",
+      "cancelMenu": "Annuler",
+      "verified": "Vérifié",
+      "copied": "Copié",
+      "reportAction": "Signaler"
+    },
+    "social": {
+      "save": "Enregistrer",
+      "share": "Partager"
+    },
+    "hotspot": {
+      "sold": "Vendu"
+    },
+    "composer": {
+      "allowLibrary": "Autoriser l'accès à la photothèque",
+      "allowCamera": "Autoriser l'accès à la caméra",
+      "removePhoto": "Supprimer la photo",
+      "gallery": "Galerie",
+      "camera": "Appareil photo",
+      "change": "Changer"
+    },
+    "hooks": {
+      "savedCameraRoll": "Enregistré dans la pellicule",
+      "allowPhotoAccess": "Autorisez l'accès aux photos pour enregistrer",
+      "loadConnection": "Vérifiez votre connexion et réessayez."
+    }
+  },
+  "pulseFeed": {
+    "sections": {
+      "liveNow": "En direct maintenant"
+    },
+    "event": {
+      "item": "Article"
+    },
+    "actions": {
+      "bid": "Enchérir",
+      "seeAll": "Voir tout",
+      "viewAll": "Voir tout"
+    },
+    "empty": {
+      "browseAll": "Tout parcourir"
+    },
+    "filter": {
+      "all": "Tout",
+      "auction_live": "Enchères en direct",
+      "fresh_drop": "Drops récents",
+      "price_drop": "Démarques",
+      "emptyTitle": "Rien ici pour le moment",
+      "emptySubtitle": "Aucun élément de ce type pour l'instant."
+    },
+    "type": {
+      "auction_live": "Enchères en direct",
+      "fresh_drop": "Drop récent",
+      "price_drop": "Démarque",
+      "sold": "Vendu"
     }
   },
   "auth": {
@@ -2699,6 +5498,9 @@
       "devBypass": "Connexion développeur (seed_u1)",
       "devBypassHint": "Ouvre une session avec le compte développeur préchargé pour les tests d’interface"
     },
+    "onboarding": {
+      "tryAgain": "Réessayer"
+    },
     "legal": {
       "terms": "conditions",
       "privacy": "politique de confidentialité",
@@ -2723,7 +5525,22 @@
       "recoveryLabelOptional": "Code de récupération (facultatif)",
       "lostAccessHint": "Vous n'y avez plus accès ? Utilisez plutôt un code de récupération ci-dessous.",
       "cancelLabel": "Annuler l'authentification à deux facteurs",
-      "cancelToOtpHint": "Revient au champ du code"
+      "cancelToOtpHint": "Revient au champ du code",
+      "setup": {
+        "confirm": {
+          "authenticatorLabel": "Code de l’authentificateur",
+          "recoveryLabel": "Code de récupération"
+        },
+        "enroll": {
+          "retry": "Réessayer"
+        },
+        "verify": {
+          "verifying": "Vérification…"
+        },
+        "recovery": {
+          "copied": "Copié"
+        }
+      }
     },
     "errors": {
       "googleTokenUnavailable": "Impossible d’obtenir le jeton d’identité Google.",
@@ -2758,14 +5575,41 @@
       "verifyOtpAction": "Vérifier le code et se connecter",
       "verifying": "Vérification en cours…",
       "otpRequired": "Saisissez le code envoyé par e-mail.",
-      "twoFactorContinue": "Saisissez votre code d'authentification (ou un code de récupération) pour continuer.",
-      "twoFactorRequired": "L'authentification à deux facteurs est requise. Saisissez le code de votre application d'authentification pour continuer.",
-      "failedWithAttempts": "{{message}} Tentatives restantes : {{count}}.",
-      "otpVerifyFailed": "Impossible de vérifier le code pour le moment.",
       "otpSent": "Un code a été envoyé par e-mail. Saisissez-le ci-dessous.",
+      "otpVerifyFailed": "Impossible de vérifier le code pour le moment.",
+      "failedWithAttempts": "{{message}} Tentatives restantes : {{count}}.",
       "sendOtpFailed": "Impossible d'envoyer le code pour le moment.",
       "sendMagicFailed": "Impossible d'envoyer le lien par e-mail pour le moment.",
-      "loginFailed": "Impossible de vous connecter pour le moment."
+      "loginFailed": "Impossible de vous connecter pour le moment.",
+      "twoFactorContinue": "Saisissez votre code d'authentification (ou un code de récupération) pour continuer.",
+      "twoFactorRequired": "L'authentification à deux facteurs est requise. Saisissez le code de votre application d'authentification pour continuer."
+    },
+    "signUp": {
+      "social": {
+        "missingToken": "Jeton d’identité Apple manquant"
+      },
+      "validation": {
+        "emailRequired": "L'e-mail est obligatoire.",
+        "emailInvalid": "Saisissez une adresse e-mail valide.",
+        "passwordRequired": "Le mot de passe est obligatoire."
+      },
+      "a11y": {
+        "goBack": "Retour",
+        "backScreen": "Revient à l'écran précédent",
+        "dismissError": "Masquer l'erreur"
+      },
+      "fields": {
+        "email": "E-mail",
+        "password": "Mot de passe"
+      },
+      "terms": {
+        "termsLink": "Conditions d'utilisation",
+        "privacyLink": "Politique de confidentialité"
+      },
+      "actions": {
+        "continue": "Continuer",
+        "createAccountA11y": "Créer un compte"
+      }
     },
     "validation": {
       "fillBoth": "Renseignez l'e-mail et le mot de passe.",
@@ -2793,51 +5637,58 @@
       "sendFailed": "Impossible d'envoyer le lien de réinitialisation pour le moment.",
       "resentConfirm": "Lien de réinitialisation renvoyé. Vérifiez votre boîte de réception et votre dossier de courriers indésirables.",
       "resendFailed": "Renvoi impossible pour le moment. Réessayez dans un instant."
-    }
-  },
-  "groups": {
-    "members": {
-      "totalCount_one": "{{count}} membre",
-      "addedCount_one": "{{count}} membre ajouté",
-      "totalCount_other": "{{count}} membres",
-      "addedCount_other": "{{count}} membres ajoutés"
-    }
-  },
-  "ageGate": {
-    "statement": "Vous devez avoir 18 ans ou plus pour utiliser Thryftverse.",
-    "declaration": "Il s’agit d’une autodéclaration enregistrée sur votre appareil. Certaines fonctions pourront nécessiter une vérification de l’âge plus tard.",
-    "confirm": "J’ai 18 ans ou plus",
-    "confirmLabel": "Confirmer que j’ai 18 ans ou plus",
-    "confirmHint": "Confirme que vous avez au moins 18 ans et continue vers la place de marché",
-    "under": "J’ai moins de 18 ans",
-    "underLabel": "Indiquer que j’ai moins de 18 ans",
-    "underHint": "Indique que vous êtes en dessous de l’âge requis",
-    "deniedTitle": "Thryftverse est réservé aux 18 ans et plus",
-    "deniedBody": "Cette application est réservée aux personnes âgées de 18 ans ou plus.",
-    "close": "Fermer l’application",
-    "iosCloseHint": "Balayez depuis le bas de l’écran pour fermer l’application."
-  },
-  "pulseFeed": {
-    "filter": {
-      "all": "Tout",
-      "auction_live": "Enchères en direct",
-      "fresh_drop": "Drops récents",
-      "price_drop": "Démarques",
-      "emptyTitle": "Rien ici pour le moment",
-      "emptySubtitle": "Aucun élément de ce type pour l'instant."
     },
-    "type": {
-      "auction_live": "Enchères en direct",
-      "fresh_drop": "Drop récent",
-      "price_drop": "Démarque",
-      "sold": "Vendu"
+    "changePassword": {
+      "cta": "Modifier le mot de passe",
+      "twoFactorRowTitleOn": "Authentification à deux facteurs",
+      "twoFactorRowA11y": "Authentification à deux facteurs",
+      "forgotLink": "Mot de passe oublié ?"
+    },
+    "resetPassword": {
+      "errorRateLimited": "Trop de tentatives. Patientez un instant puis réessayez.",
+      "errorOffline": "Vous êtes hors ligne. Connectez-vous à internet puis réessayez."
     }
   },
   "notifications": {
+    "filters": {
+      "all": "Tout",
+      "order": "Commandes",
+      "new_item": "Articles",
+      "review": "Avis",
+      "auction": "Enchères",
+      "tabA11y": "Filtre {{label}}",
+      "system": "Système"
+    },
+    "states": {
+      "retry": "Réessayer"
+    },
+    "swipe": {
+      "clear": "Effacer"
+    },
+    "actions": {
+      "completeCheckout": "Finaliser le paiement",
+      "review": "Récapitulatif",
+      "placeBid": "Enchérir",
+      "viewAuction": "Voir la vente",
+      "acceptExtension": "Accepter"
+    },
     "rows": {
       "commerce": {
+        "paid": "Payé",
+        "inTransit": "En transit",
+        "delivered": "Livré",
+        "cancelled": "Annulé",
+        "refunded": "Remboursé",
+        "offerAccepted": "Offre acceptée",
+        "offerDeclined": "Offre refusée",
+        "offerExpired": "Offre expirée",
         "smartSell": "Mise à jour Smart Sell",
-        "caseOpened": "Dossier ouvert"
+        "caseOpened": "Dossier ouvert",
+        "lifecycle": {
+          "paid": "Payé",
+          "shipped": "Expédié",
+          "delivered": "Livré"
+        }
       },
       "auction": {
         "secondChance": "Seconde chance",
@@ -2846,9 +5697,13 @@
         "reserveNotMet": "Prix de réserve non atteint",
         "awaitingPayment": "En attente de paiement",
         "paymentExpired": "Paiement expiré",
-        "sold": "Vendu"
+        "sold": "Vendu",
+        "yourBid": "Votre enchère",
+        "currentBid": "Enchère actuelle"
       },
       "financial": {
+        "paymentFailed": "Paiement échoué",
+        "verification": "Vérification",
         "buyoutAccepted": "Rachat accepté",
         "verificationResponded": "Réponse de vérification",
         "priceAlert": "Alerte de prix",
@@ -2868,15 +5723,448 @@
         "opsAlert": "Alerte de service",
         "safetyOutcome": "Contrôle de sécurité terminé"
       }
+    },
+    "prefs": {
+      "delivery": "Livraison",
+      "categories": "Catégories",
+      "previewOptions": {
+        "hidden": "Confidentiel"
+      },
+      "openSettings": "Ouvrir les paramètres",
+      "category": {
+        "messages": {
+          "label": "Nouveaux messages"
+        }
+      }
+    },
+    "email": {
+      "retry": "Réessayer"
     }
   },
-  "bulkListing": {
-    "pickerSubcategory": "Sélectionner le type",
-    "field": {
-      "subcategory": "Type"
+  "liveSeller": {
+    "setup": {
+      "done": "Terminé",
+      "nowLabel": "Maintenant",
+      "presetIn1h": "Dans 1 heure",
+      "presetIn3h": "Dans 3 heures",
+      "retry": "Réessayer"
     },
-    "a11y": {
-      "selectSubcategory": "Sélectionner le type"
+    "live": {
+      "badgeLabel": "EN DIRECT"
+    },
+    "lot": {
+      "cancel": "Annuler",
+      "statusScheduled": "Teaser",
+      "statusOpen": "Ouvert aux enchères",
+      "statusSold": "Vendu",
+      "statusCancelled": "Annulé",
+      "settlePaymentFailed": "Paiement échoué"
+    },
+    "summary": {
+      "viewers": "Spectateurs",
+      "done": "Terminé"
+    },
+    "moderation": {
+      "cancelAction": "Annuler"
+    },
+    "broadcast": {
+      "allowCameraA11y": "Autoriser l'accès à la caméra"
+    }
+  },
+  "support": {
+    "state": {
+      "queued": "En file d'attente"
+    },
+    "event": {
+      "case_created": "Dossier ouvert",
+      "message_sent": "Message envoyé",
+      "case_resolved": "Dossier résolu"
+    },
+    "case": {
+      "errorSub": "Vérifiez votre connexion et réessayez.",
+      "retry": "Réessayer",
+      "goBack": "Retour",
+      "send": "Envoyer",
+      "appealAction": "Faire appel de la décision",
+      "appealConfirm": "Soumettre l'appel",
+      "appealToast": "Appel soumis",
+      "contextOrder": "Commande",
+      "contextListing": "Produit",
+      "confirm": "Confirmer"
+    },
+    "ticket": {
+      "orderLabel": "Commande",
+      "details": "Détails",
+      "evidence": "Preuve",
+      "closeConfirm": "Fermer",
+      "viewOrder": "Voir la commande",
+      "confirm": "Confirmer"
+    },
+    "actor": {
+      "agentHuman": "Assistance",
+      "customer": "Vous",
+      "system": "Système"
+    },
+    "conversation": {
+      "screenTitle": "Assistance",
+      "tryAgain": "Réessayer",
+      "emptyTitle": "Rien ici pour le moment",
+      "emptySubtitle": "Envoyez un message ci-dessous pour commencer.",
+      "tapToRetry": "Appuyez pour réessayer"
+    },
+    "context": {
+      "order": "Commande",
+      "listing": "Produit",
+      "report": "Signaler",
+      "auction": "Enchères"
+    },
+    "help": {
+      "searchErrorHint": "Vérifiez votre connexion et réessayez.",
+      "categoryBuying": "Achats",
+      "categorySelling": "Vente",
+      "categoryPayments": "Paiements",
+      "categoryAccount": "Compte",
+      "terms": "Conditions d'utilisation",
+      "privacy": "Politique de confidentialité",
+      "accessibilityStatement": "Accessibilité",
+      "retry": "Réessayer"
+    },
+    "orderSupport": {
+      "returnOnFile": "Retour enregistré",
+      "returnTrackBody": "Suivez le retour depuis votre commande.",
+      "returnUnconfirmedTitle": "Statut du retour en attente",
+      "returnUnconfirmedBody": "Nous n’avons pas pu confirmer la création du retour. Vérifiez avant de lancer une autre demande.",
+      "ticketUnconfirmedTitle": "Demande d’assistance en attente",
+      "ticketUnconfirmedBody": "Nous n’avons pas pu confirmer le ticket d’assistance. Réessayez pour vérifier cet envoi.",
+      "retryReturn": "Vérifier et réessayer",
+      "retryTicket": "Réessayer le ticket d’assistance",
+      "ticketBlockedBody": "Un ticket d’assistance est déjà ouvert pour cette commande. Poursuivez dans celui-ci.",
+      "ticketRejectedTitle": "Impossible de créer le ticket d’assistance",
+      "editDetails": "Modifier les détails de la demande",
+      "escalationAvailableFrom": "Demandez l’aide de l’assistance à partir du {{date}}.",
+      "orderContextUnavailable": "Impossible de charger les détails de la commande.",
+      "evidence": "Preuve",
+      "addPhoto": "Ajouter une photo",
+      "maxPhotosToast": "Joignez jusqu'à 3 photos.",
+      "photoUploadError": "Impossible de téléverser la/les photo(s). Réessayez.",
+      "whatHappensNext": "Et ensuite",
+      "done": "Terminé"
+    },
+    "buyerProtection": {
+      "cancel": "Annuler",
+      "retry": "Réessayer"
+    }
+  },
+  "discovery": {
+    "modes": {
+      "discover": "Découvrir"
+    },
+    "feedback": {
+      "undo": "Annuler",
+      "retry": "Réessayer"
+    },
+    "feed": {
+      "pillAll": "Tout",
+      "browseAll": "Tout parcourir"
+    },
+    "collection": {
+      "a11y": "Collection : {{title}}"
+    },
+    "filterNav": {
+      "title": "Rechercher"
+    }
+  },
+  "moodboard": {
+    "history": {
+      "undo": "Annuler",
+      "redo": "Rétablir"
+    },
+    "home": {
+      "itemPlural": "articles",
+      "discover": "Découvrir",
+      "itemCount_other": "{{count}} articles",
+      "relHr": "{{count}} h"
+    },
+    "import": {
+      "stageQueued": "En file d'attente",
+      "stageFailed": "Réessayer"
+    },
+    "selection": {
+      "cancelVisible": "Annuler",
+      "selectedCount_one": "{{count}} sélectionné(s)",
+      "selectedCount_other": "{{count}} sélectionné(s)"
+    },
+    "source": {
+      "retry": "Réessayer"
+    },
+    "sync": {
+      "retry": "Réessayer"
+    },
+    "sheets": {
+      "retry": "Réessayer",
+      "remove": "Retirer",
+      "send": "Envoyer",
+      "restore": "Restaurer",
+      "dismiss": "Masquer"
+    }
+  },
+  "verification": {
+    "title": "Vérification",
+    "status": {
+      "loadErrorBody": "Vérifiez votre connexion et réessayez.",
+      "retry": "Réessayer",
+      "signInAction": "Se connecter"
+    },
+    "banner": {
+      "verifiedTitle": "Vérifié",
+      "unverifiedTitle": "Non vérifié"
+    },
+    "steps": {
+      "emailValuePending": "En attente",
+      "identityValueVerified": "Vérifié",
+      "identityValuePending": "En attente",
+      "identityValueStart": "Début"
+    },
+    "kyc": {
+      "reviewTitle": "Récapitulatif",
+      "continueToReview": "Continuer",
+      "back": "Retour",
+      "submit": "Vérifier l'identité"
+    },
+    "kycScreen": {
+      "goBack": "Retour",
+      "done": "Terminé",
+      "tryAgain": "Réessayer",
+      "retry": "Réessayer",
+      "offlineTitle": "Vous êtes hors ligne",
+      "offlineBody": "Vérifiez votre connexion et réessayez."
+    },
+    "dac7": {
+      "cancelA11y": "Annuler",
+      "countrySelectA11y": "Sélectionner {{code}}",
+      "cancel": "Annuler",
+      "save": "Enregistrer",
+      "reviewTitle": "Récapitulatif"
+    },
+    "statusScreen": {
+      "offlineFallback": "Vous semblez hors ligne. Vérifiez votre connexion et réessayez.",
+      "hero": {
+        "verified": {
+          "title": "Vérifié"
+        }
+      },
+      "timeline": {
+        "emailLabel": "E-mail confirmé",
+        "emailVerified": "Vérifié",
+        "documentApproved": "Approuvée",
+        "documentRejected": "Rejetée",
+        "finalApproved": "Approuvée",
+        "finalDeclined": "Refusée",
+        "finalExpired": "Expirée"
+      }
+    }
+  },
+  "poster": {
+    "viewer": {
+      "close": "Fermer",
+      "deleteConfirm": "Supprimer",
+      "frameOfTotal": "Image {{index}} sur {{total}}",
+      "hoursAgo": "il y a {{count}} h",
+      "loadFailedBody": "Vérifiez votre connexion et réessayez.",
+      "minutesAgo": "il y a {{count}} min",
+      "moreOptions": "Plus d’options",
+      "offlineTitle": "Vous êtes hors ligne",
+      "paused": "En pause",
+      "retryMedia": "Réessayer",
+      "savedToCameraRoll": "Enregistré dans la pellicule",
+      "savedToast": "Enregistré",
+      "tryAgain": "Réessayer"
+    },
+    "activity": {
+      "backHint": "Revient à l'écran précédent",
+      "backLabel": "Retour",
+      "frameLabel": "Image {{index}}",
+      "loadFailedHint": "Vérifiez votre connexion et réessayez.",
+      "timeHours": "{{count}} h",
+      "viewersTab": "Spectateurs",
+      "viewedFramesA11y_one": "{{user}} a vu {{count}} image",
+      "viewedFramesA11y_other": "{{user}} a vu {{count}} images"
+    },
+    "archive": {
+      "backHint": "Revient à l'écran précédent",
+      "backLabel": "Retour",
+      "daysAgo": "il y a {{count}} j",
+      "expiredPill": "Expirée",
+      "hoursAgo": "il y a {{count}} h",
+      "justNow": "à l’instant",
+      "loadFailedHint": "Vérifiez votre connexion et réessayez.",
+      "minutesAgo": "il y a {{count}} min"
+    },
+    "highlight": {
+      "frameA11y": "Image {{index}} sur {{total}}"
+    },
+    "highlightCreate": {
+      "coverBadge": "Couverture",
+      "discardConfirm": "Annuler",
+      "discardMessage": "Vos modifications n'ont pas encore été enregistrées.",
+      "discardTitle": "Annuler les modifications ?",
+      "loadFailedHint": "Vérifiez votre connexion et réessayez.",
+      "textFrame": "Texte"
+    },
+    "replyBar": {
+      "activity": "Activité",
+      "quickReplyA11y": "Réponse rapide : {{text}}",
+      "shareLabel": "Partager la story"
+    },
+    "stickers": {
+      "poll": "Sondage",
+      "question": "Question",
+      "quiz": "Quiz"
+    },
+    "stickerLayer": {
+      "duplicate": "Dupliquer",
+      "lock": "Verrouiller"
+    }
+  },
+  "groups": {
+    "media": {
+      "removePhoto": "Supprimer la photo"
+    },
+    "create": {
+      "recent": "Récent",
+      "suggested": "Suggéré",
+      "selectA11y": "Sélectionner {{name}}",
+      "uploading": "Envoi en cours…",
+      "retrySearch": "Réessayer la recherche"
+    },
+    "edit": {
+      "checkResult": "Vérifier le résultat"
+    },
+    "infoScreen": {
+      "themeLoading": "Chargement…",
+      "searchAction": "Rechercher",
+      "add": "Ajouter",
+      "reportGroup": "Signaler le groupe",
+      "themeShort": "Thème",
+      "all": "Tout",
+      "sectionMedia": "Média",
+      "noneDetail": "Aucun",
+      "sectionSettings": "Paramètres",
+      "confirmFallback": "Confirmer",
+      "cancelFallback": "Annuler"
+    },
+    "members": {
+      "totalCount_one": "{{count}} membre",
+      "totalCount_other": "{{count}} membres",
+      "you": "Vous",
+      "removeConfirm": "Retirer",
+      "leaveShort": "Quitter",
+      "addedCount_one": "{{count}} membre ajouté",
+      "addedCount_other": "{{count}} membres ajoutés"
+    }
+  },
+  "agents": {
+    "builder": {
+      "titleCreate": "Créer un agent",
+      "publish": {
+        "ready": "Prêt à publier",
+        "saveDraft": "Enregistrer le brouillon",
+        "saveDraftOnly": "Enregistrer comme brouillon",
+        "action": "Publier"
+      },
+      "loadFailedSub": "Vérifiez votre connexion et réessayez.",
+      "fields": {
+        "category": "Catégorie"
+      },
+      "capabilities": {
+        "search": {
+          "run": "Rechercher"
+        },
+        "auction": {
+          "buy_now": "Acheter maintenant"
+        }
+      }
+    },
+    "detail": {
+      "loadFailedSub": "Vérifiez votre connexion et réessayez.",
+      "connected": "Connecté",
+      "removeFromChat": "Retirer",
+      "removeConfirm": "Retirer",
+      "running": "En cours",
+      "memberCount": "{{count}} membres",
+      "tokensBreakdown": "{{input}} entrée · {{output}} sortie",
+      "clear": "Effacer"
+    },
+    "directory": {
+      "yourAgents": "Vos agents",
+      "loadFailed": "Impossible de charger les agents",
+      "loadFailedSub": "Vérifiez votre connexion et réessayez.",
+      "categories": {
+        "all": "Tout"
+      }
+    },
+    "groupMgmt": {
+      "sectionConnected": "Connecté"
+    },
+    "myBots": {
+      "title": "Vos agents",
+      "createA11y": "Créer un agent",
+      "sections": {
+        "published": "Publié",
+        "disabled": "Désactivé"
+      },
+      "emptyCta": "Créer un agent",
+      "offlineNote": "Vous êtes hors ligne",
+      "loadFailedSub": "Vérifiez votre connexion et réessayez.",
+      "rowDraft": "Brouillon"
+    }
+  },
+  "supportMedia": {
+    "addPhoto": "Ajouter une photo",
+    "uploading": "Envoi en cours…",
+    "galleryPermission": "Autorisez l'accès aux photos pour téléverser des preuves.",
+    "camera": "Appareil photo",
+    "errors": {
+      "network": "Vérifiez votre connexion et réessayez."
+    }
+  },
+  "photoEnhance": {
+    "offline": {
+      "applyError": "Vous semblez hors ligne. Vérifiez votre connexion et réessayez."
+    },
+    "error": {
+      "title": "Une erreur est survenue",
+      "retry": "Réessayer"
+    },
+    "outcomeUnknown": {
+      "title": "Vérifier le résultat"
+    },
+    "actions": {
+      "cancel": "Annuler",
+      "goBack": "Retour"
+    },
+    "sceneCategoryA11y": "Catégorie : {{category}}",
+    "compareView": {
+      "center": "Scinder"
+    }
+  },
+  "ageGate": {
+    "statement": "Vous devez avoir 18 ans ou plus pour utiliser Thryftverse.",
+    "declaration": "Il s’agit d’une autodéclaration enregistrée sur votre appareil. Certaines fonctions pourront nécessiter une vérification de l’âge plus tard.",
+    "confirm": "J’ai 18 ans ou plus",
+    "confirmLabel": "Confirmer que j’ai 18 ans ou plus",
+    "confirmHint": "Confirme que vous avez au moins 18 ans et continue vers la place de marché",
+    "under": "J’ai moins de 18 ans",
+    "underLabel": "Indiquer que j’ai moins de 18 ans",
+    "underHint": "Indique que vous êtes en dessous de l’âge requis",
+    "deniedTitle": "Thryftverse est réservé aux 18 ans et plus",
+    "deniedBody": "Cette application est réservée aux personnes âgées de 18 ans ou plus.",
+    "close": "Fermer l’application",
+    "iosCloseHint": "Balayez depuis le bas de l’écran pour fermer l’application."
+  },
+  "lookDetail": {
+    "explore": {
+      "filterAll": "Tout"
     }
   },
   "preview": {
@@ -2900,25 +6188,61 @@
       "abovePct": "Accepte les offres à partir de {{pct}} % du prix"
     }
   },
+  "inventory": {
+    "tabs": {
+      "all": "Tout",
+      "active": "Actif",
+      "offers": "Offres",
+      "paused": "En pause",
+      "draft": "Brouillon",
+      "sold": "Vendu"
+    },
+    "search": {
+      "a11yLabel": "Recherchez dans vos annonces"
+    },
+    "summary": {
+      "items": "Articles",
+      "active": "Actif",
+      "sold": "Vendu",
+      "paused": "En pause"
+    },
+    "retry": "Réessayer",
+    "bulk": {
+      "done": "Terminé",
+      "edit": "Modifier",
+      "pause": "Pause",
+      "delete": "Supprimer"
+    },
+    "actions": {
+      "edit": "Modifier",
+      "pause": "Pause"
+    },
+    "bulkEdit": {
+      "priceSection": "Prix",
+      "shippingMethodSection": "Mode d'expédition",
+      "optStandard": "Standard",
+      "optBuyer": "Acheteur",
+      "optSeller": "Vendeur",
+      "cancel": "Annuler",
+      "done": "Terminé"
+    }
+  },
   "sell": {
     "form": {
       "fields": {
         "title": "titre",
-        "description": "description",
         "price": "prix",
         "category": "catégorie",
         "subcategory": "sous-catégorie",
         "brand": "marque",
         "size": "taille",
         "condition": "état",
-        "images": "photos",
         "shippingMethod": "mode de livraison",
         "shippingPayer": "payeur des frais de port"
       },
       "ready": "Prêt à publier",
       "missing": "Manquant : {{fields}}",
-      "suggested": "Suggéré : {{fields}}",
-      "counter": "{{count}}/{{max}}"
+      "suggested": "Suggéré : {{fields}}"
     },
     "templates": {
       "label": "Modèles d'annonces",
@@ -2948,13 +6272,211 @@
       "addHint": "Ouvre la photothèque",
       "remove": "Supprimer la photo d'authentification",
       "photoA11y": "Photo d'authentification {{index}}"
+    },
+    "specifics": {
+      "requiredGroup": "Requis",
+      "selectValue": "Sélectionner {{name}}"
+    },
+    "fees": {
+      "close": "Fermer",
+      "basis": {
+        "price": "Prix",
+        "startingBid": "Enchère de départ",
+        "totalValuation": "Valorisation totale"
+      }
     }
   },
-  "orders": {
-    "hint": {
-      "etaDay_one": "{{count}} jour",
-      "etaDay_other": "{{count}} jours",
-      "etaDaysRange": "{{min}}–{{max}} jours"
+  "personalisation": {
+    "audience": {
+      "all": {
+        "label": "Tout"
+      }
+    },
+    "options": {
+      "brands": {
+        "any": "Toutes"
+      }
+    },
+    "reset": {
+      "sheetConfirm": "Réinitialiser"
+    },
+    "onboarding": {
+      "continue": "Continuer"
+    }
+  },
+  "withdraw": {
+    "error": {
+      "tryAgain": "Réessayer"
+    }
+  },
+  "addBank": {
+    "errorSubtitle": "Vérifiez votre connexion et réessayez.",
+    "tryAgain": "Réessayer",
+    "gateBack": "Retour"
+  },
+  "returns": {
+    "title": "Retours",
+    "tryAgain": "Réessayer",
+    "retry": "Réessayer"
+  },
+  "addresses": {
+    "title": "Adresses enregistrées",
+    "edit": "Modifier",
+    "emptyCta": "Ajouter une adresse",
+    "errorSubtitle": "Vérifiez votre connexion et réessayez.",
+    "errorRetry": "Réessayer",
+    "remove": "Retirer",
+    "cancel": "Annuler",
+    "form": {
+      "title": {
+        "add": "Ajouter une adresse"
+      },
+      "intro": {
+        "heading": {
+          "add": "Ajouter une adresse de livraison"
+        }
+      },
+      "signedOut": {
+        "cta": "Se connecter"
+      },
+      "discard": {
+        "title": "Annuler les modifications ?",
+        "confirm": "Annuler",
+        "cancel": "Continuer la modification"
+      },
+      "removeSheet": {
+        "confirm": "Retirer"
+      },
+      "postcode": {
+        "usePrefix": "Utiliser"
+      }
+    }
+  },
+  "reviews": {
+    "title": "Récapitulatif",
+    "loadErrorSub": "Vérifiez votre connexion et réessayez."
+  },
+  "commandPalette": {
+    "chrome": {
+      "emptyTitle": "Aucun résultat",
+      "resultCount": {
+        "singular": "{{count}} résultat",
+        "plural": "{{count}} résultats"
+      }
+    },
+    "sections": {
+      "recent": "Récent",
+      "search": "Rechercher",
+      "settings": "Paramètres"
+    },
+    "commands": {
+      "nav-home": {
+        "label": "Accueil"
+      },
+      "nav-search": {
+        "label": "Rechercher"
+      },
+      "nav-sell": {
+        "label": "Vendre"
+      },
+      "nav-wallet": {
+        "label": "Portefeuille"
+      },
+      "nav-profile": {
+        "label": "Profil"
+      },
+      "nav-settings": {
+        "label": "Paramètres"
+      },
+      "nav-closet": {
+        "label": "Vestiaire"
+      },
+      "nav-auctions": {
+        "label": "Enchères"
+      },
+      "nav-sellerhub": {
+        "label": "Espace vendeur"
+      },
+      "action-create-listing": {
+        "label": "Créer une annonce"
+      },
+      "search-saved": {
+        "label": "Recherches enregistrées"
+      },
+      "settings-agent-activity": {
+        "label": "Activité des agents"
+      },
+      "settings-notifications": {
+        "label": "Préférences de notifications"
+      },
+      "settings-privacy": {
+        "label": "Confidentialité et données"
+      },
+      "settings-accessibility": {
+        "label": "Accessibilité"
+      },
+      "settings-payments": {
+        "label": "Paiements et versements"
+      },
+      "help-buyer-protection": {
+        "label": "Protection de l'acheteur"
+      },
+      "help-about": {
+        "label": "À propos de Thryftverse"
+      }
+    }
+  },
+  "promotions": {
+    "shopBoost": {
+      "status": {
+        "on": "Activé",
+        "line_one": "{{formatted}} annonce boostée · {{price}}/jour pièce · jusqu’à {{total}}/jour",
+        "line_other": "{{formatted}} annonces boostées · {{price}}/jour pièce · jusqu’à {{total}}/jour"
+      },
+      "enrolment": {
+        "paused": "En pause",
+        "fallbackTitle": "Produit"
+      },
+      "actions": {
+        "retry": "Réessayer",
+        "cancel": "Annuler"
+      },
+      "spend": {
+        "impressions_one": "{{formatted}} impression",
+        "impressions_other": "{{formatted}} impressions",
+        "taps_one": "{{formatted}} tap",
+        "taps_other": "{{formatted}} taps"
+      },
+      "sheet": {
+        "estimate_one": "{{count}} annonce en ligne — jusqu’à {{amount}}/jour au total",
+        "estimate_other": "{{count}} annonces en ligne — jusqu’à {{amount}}/jour au total"
+      },
+      "confirm": {
+        "message_one": "{{boosted}} annonce boostée quitte les emplacements Sponsorisé et ne génère plus de frais quotidiens. Les dépenses déjà facturées restent sur votre grand livre.",
+        "message_other": "{{boosted}} annonces boostées quittent les emplacements Sponsorisé et ne génèrent plus de frais quotidiens. Les dépenses déjà facturées restent sur votre grand livre."
+      }
+    }
+  },
+  "analytics": {
+    "listingDetail": {
+      "status": {
+        "unknown": "Inconnu"
+      },
+      "a11y": {
+        "viewHint": "Ouvre la page de détail de l'annonce"
+      },
+      "actions": {
+        "retry": "Réessayer"
+      },
+      "stats": {
+        "offers": "Offres"
+      }
+    }
+  },
+  "referrals": {
+    "share": {
+      "email": "E-mail",
+      "more": "Plus"
     }
   }
 }

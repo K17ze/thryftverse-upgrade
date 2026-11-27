@@ -1,4 +1,5 @@
 import React from 'react';
+import type { View } from 'react-native';
 import TestRenderer, { act } from 'react-test-renderer';
 import { describe, expect, it, vi } from 'vitest';
 import { useSharedValue } from 'react-native-reanimated';
@@ -27,7 +28,7 @@ vi.mock('../../../controls/LayerFloatingMenu', () => ({ LayerFloatingMenu: () =>
 vi.mock('../../../surfaces/TrashZone', () => ({ TrashZone: () => null }));
 vi.mock('../../../tools/text/InlineTextEditor', () => ({ InlineTextEditor: () => null }));
 
-async function mount(multiSelectMode = false, selectedLayerIds: string[] = []) {
+async function mount(multiSelectMode = false, selectedLayerIds: string[] = [], editingTextLayerId: string | null = null) {
   const document = goldenLookFixture();
   const handleEditLayer = vi.fn();
   const setEditingTextLayerId = vi.fn();
@@ -38,7 +39,7 @@ async function mount(multiSelectMode = false, selectedLayerIds: string[] = []) {
     const manipulation = useSharedValue(0);
     const trash = useSharedValue(0);
     return <LookCanvasStage
-      canvasVerticalOffset={0} canvasHorizontalOffset={0} handleCanvasLayout={vi.fn()}
+      canvasVerticalOffset={0} canvasHorizontalOffset={0} canvasViewRef={React.createRef<View>()}
       document={document} page={document.pages[0]} canvasWidth={320} canvasHeight={400}
       selectedLayerId={selectedLayerIds[0] ?? null} selectedLayerIds={selectedLayerIds} handleLayerPress={vi.fn()}
       handleCanvasPress={vi.fn()} commitLayerTransform={vi.fn()} multiSelectMode={multiSelectMode}
@@ -49,7 +50,7 @@ async function mount(multiSelectMode = false, selectedLayerIds: string[] = []) {
       showSafeZone={false} insets={{ top: 0, bottom: 0, left: 0, right: 0 }}
       manipulationActiveSV={manipulation} setIsManipulating={vi.fn()} isInTrashZoneSV={trash}
       floatingMenuVisible={false} isManipulating={false} floatingMenuActions={[]}
-      floatingMenuPos={{ x: 0, y: 0 }} editingTextLayerId={null} updateLayer={vi.fn()} addLayer={vi.fn()}
+      floatingMenuPos={{ x: 0, y: 0 }} editingTextLayerId={editingTextLayerId} updateLayer={vi.fn()} addLayer={vi.fn()}
       screenWidth={390} screenHeight={844} isLoadingSourceLook={false} isLoadingDraft={false}
       draftError={null} sourceLookError={false} handleRetrySourceLook={vi.fn()} colors={LIGHT_COLORS}
     />;
@@ -93,6 +94,13 @@ describe('Look canvas double-tap-to-edit', () => {
     expect(t.setEditingTextLayerId).toHaveBeenCalledWith('text_headline');
     // Text never reaches the picker — the inline editor owns it.
     expect(t.handleEditLayer).not.toHaveBeenCalled();
+    t.unmount();
+  });
+
+  it('displays the live editor without drawing the committed caption underneath', async () => {
+    const t = await mount(false, ['text_headline'], 'text_headline');
+    expect(canvas.props?.layerContentOverrides?.get('text_headline')).toBeNull();
+    expect(canvas.props?.layerContentOverrides?.has('media_primary')).toBe(false);
     t.unmount();
   });
 

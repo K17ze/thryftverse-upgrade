@@ -3,9 +3,11 @@ import { View, Text, StyleSheet, Pressable, useWindowDimensions } from 'react-na
 import { Motion } from '../../theme/motionTokens';
 import { AppIcon } from '../common/AppIcon';
 import { useAppTheme, type ThemeColors } from '../../theme/ThemeContext';
-import { LetterSpacing, Radius, Space, Stroke } from '../../theme/designTokens';
+import { FieldGeometry, LetterSpacing, Radius, Space, Stroke } from '../../theme/designTokens';
 import { TypographyV2 } from '../../theme/typography.v2';
 import { CachedImage } from '../CachedImage';
+import { useAppTranslation } from '../../i18n/useAppTranslation';
+import { ASSET_MARKET_STATUS_KEYS, type CoOwnAssetMarketStatus } from './marketSessionState';
 
 export interface CoOwnDiscoveryCardProps {
   imageUri?: string | null;
@@ -13,7 +15,7 @@ export interface CoOwnDiscoveryCardProps {
   unitPrice: string;
   availableUnits: number;
   totalUnits: number;
-  status: 'open' | 'closed' | 'paused';
+  status: CoOwnAssetMarketStatus;
   onPress?: () => void;
   index?: number;
 }
@@ -29,6 +31,7 @@ export function CoOwnDiscoveryCard({
   index = 0,
 }: CoOwnDiscoveryCardProps) {
   const { colors } = useAppTheme();
+  const { t } = useAppTranslation('coOwn');
   const styles = React.useMemo(() => createStyles(colors), [colors]);
   const { width } = useWindowDimensions();
   const cardWidth = (width - Space.lg) / 2;
@@ -37,8 +40,7 @@ export function CoOwnDiscoveryCard({
   const allocatedPct = totalUnits > 0 ? Math.round(((totalUnits - availableUnits) / totalUnits) * 100) : 0;
   const statusColor =
     status === 'open' ? colors.successText : status === 'paused' ? colors.textSecondary : colors.textMuted;
-  const statusLabel =
-    status === 'open' ? 'Available' : status === 'paused' ? 'Paused' : 'Allocated';
+  const statusLabel = t(ASSET_MARKET_STATUS_KEYS[status]);
 
   return (
     <View>
@@ -117,7 +119,9 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
     fontFamily: TypographyV2.body.fontFamily,
     color: colors.textPrimary,
     lineHeight: TypographyV2.body.lineHeight,
-    minHeight: 36,
+    // Two lines of body, which is what numberOfLines={2} allows. 36 was four points short, so a wrapped title
+    // overflowed its own reservation and the discovery grid shifted between cards.
+    minHeight: FieldGeometry.text(2, TypographyV2.body),
   },
   priceRow: {
     flexDirection: 'row',

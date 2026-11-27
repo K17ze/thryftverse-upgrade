@@ -28,6 +28,7 @@ import { styles } from './lookSourceTrayStyles';
 interface TrayExpandedContentProps {
   colors: ThemeColors;
   expanded: boolean;
+  availableHeight?: number;
   contentAnimStyle: StyleProp<AnimatedStyle<ViewStyle>>;
   tabs: { key: TabKey; label: string; icon: keyof typeof Ionicons.glyphMap; hint: string }[];
   activeTab: TabKey;
@@ -59,6 +60,7 @@ interface TrayExpandedContentProps {
 export function TrayExpandedContent({
   colors,
   expanded,
+  availableHeight,
   contentAnimStyle,
   tabs,
   activeTab,
@@ -94,11 +96,17 @@ export function TrayExpandedContent({
   return (
     /* ── Expanded content ── */
     <Reanimated.View
-      style={[styles.content, contentAnimStyle]}
+      style={[styles.content, availableHeight == null ? undefined : { height: availableHeight }, contentAnimStyle]}
       pointerEvents={expanded ? 'auto' : 'none'}
     >
       {/* Tab bar */}
-      <View style={[styles.tabBar, { borderBottomColor: colors.border }]}>
+      <ScrollView
+        horizontal
+        keyboardShouldPersistTaps="handled"
+        showsHorizontalScrollIndicator={false}
+        style={[styles.tabBar, { borderBottomColor: colors.border }]}
+        contentContainerStyle={styles.tabBarContent}
+      >
         {tabs.map((tab) => {
           const isActive = activeTab === tab.key;
           return (
@@ -132,7 +140,7 @@ export function TrayExpandedContent({
             </AnimatedPressable>
           );
         })}
-      </View>
+      </ScrollView>
 
       {/* Search input (only on search tab) */}
       {activeTab === 'search' && (
@@ -162,6 +170,7 @@ export function TrayExpandedContent({
         </View>
       )}
 
+      <ScrollView nestedScrollEnabled keyboardShouldPersistTaps="handled" style={styles.resultScroll}>
       {/* Loading state — compact FlagshipState grammar (wave-38): an
           inline shimmer beside the line it belongs to. */}
       {(isSearching || (feedBusy && currentItems.length === 0)) && (
@@ -222,6 +231,7 @@ export function TrayExpandedContent({
       {!isSearching && !feedBusy && !isEmpty && !(lastError && activeTab !== 'search' && currentItems.length === 0) && !searchErrored && (
         <ScrollView keyboardShouldPersistTaps="handled"
           horizontal
+          nestedScrollEnabled
           showsHorizontalScrollIndicator={false}
           contentContainerStyle={styles.itemScroll}
         >
@@ -242,6 +252,7 @@ export function TrayExpandedContent({
           ))}
         </ScrollView>
       )}
+      </ScrollView>
     </Reanimated.View>
   );
 }

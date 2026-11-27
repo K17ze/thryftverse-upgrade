@@ -1,7 +1,45 @@
 import type { Listing, ListingSeller } from '../domain';
-import { fetchJson } from '../lib/apiClient';
+import { fetchJson, classifyNetworkError, type NetworkErrorType } from '../lib/apiClient';
 import { mapBackendListings, friendlyBackendError } from './listingMapper';
+import { appendListingFacetSelections } from './listingFacetParams';
 
+/**
+ * Typed failure metadata preserved to the UI boundary.
+ *
+ * The reference keeps error kind as data (a typed `NoticeType` drives
+ * presentation; the RPC bus retains `MessageTimeoutException` /
+ * `MessageIsErrorException`). Flattening to a string forced every screen to
+ * re-guess the failure from copy. These fields are purely additive: the
+ * existing `error?: string` remains the display string for every caller.
+ */
+export interface FeedErrorInfo {
+  /** Classified transport/API category. `'cancelled'` is never a failure the
+   *  user needs to recover from — a superseded/unmounted request. */
+  errorKind: NetworkErrorType;
+  /** True only when an immediate Retry can plausibly succeed. A caller
+   *  cancellation, an offline device and a deterministic 4xx are not
+   *  immediately retryable; they need a different recovery action. */
+  retryable: boolean;
+  /** Original error retained for diagnostics; never rendered as copy. */
+  cause?: unknown;
+}
+
+const RETRYABLE_FEED_ERROR_KINDS: ReadonlySet<NetworkErrorType> = new Set<NetworkErrorType>([
+  'timeout',
+  'network',
+  'server_error',
+]);
+
+/** Single classification point for all feed adapters. */
+function describeFeedError(error: unknown): { error: string } & FeedErrorInfo {
+  const errorKind = classifyNetworkError(error);
+  return {
+    error: friendlyBackendError(error),
+    errorKind,
+    retryable: RETRYABLE_FEED_ERROR_KINDS.has(errorKind),
+    cause: error,
+  };
+}
 interface FeedListingRow {
   id: string;
   sellerId: string;
@@ -83,6 +121,11 @@ export interface HomeFeedResult {
    *  whether last-good content should be kept (FRESH-02). */
   failed?: boolean;
   nextCursor?: string | null;
+  /** Typed failure metadata. Present only on a caught failure; a successful
+   *  empty feed carries no errorKind even when `error` holds soft copy. */
+  errorKind?: NetworkErrorType;
+  retryable?: boolean;
+  cause?: unknown;
 }
 
 export async function fetchHomeFeed(
@@ -129,7 +172,7 @@ export async function fetchHomeFeed(
       lookIds: [],
       source: 'api',
       nextCursor: null,
-      error: friendlyBackendError(error),
+      ...describeFeedError(error),
       failed: true,
     };
   }
@@ -153,6 +196,11 @@ export interface SearchApiResult {
     size?: string | null;
     condition?: string | null;
     category?: string | null;
+    /** Who pays postage — `listings.shipping_payer`, projected by the search
+     *  route beside the other row facts. A card may state the seller-covered
+     *  promise and must state nothing for a buyer-paid row: the search index
+     *  carries no priced delivery service, so an amount would be invented. */
+    shippingPayer?: string | null;
     /** Native media pixel width, when the backend exposes it. Used to derive
      *  the tile aspect ratio instead of forcing a square crop. */
     mediaWidth?: number;
@@ -172,6 +220,8 @@ export interface SearchApiResult {
      *  tap-through. Absent on organic rows. */
     promotionId?: string | null;
   }>;
+  /** Authoritative count of matching catalogue items before paging. */
+  total?: number;
   fallback?: boolean;
   /**
    * Retrieval capability metadata from the backend — which method produced
@@ -185,6 +235,9 @@ export interface SearchApiResult {
     searchEngineVersion?: string;
   };
   error?: string;
+  errorKind?: NetworkErrorType;
+  retryable?: boolean;
+  cause?: unknown;
 }
 
 export type SearchAutocompleteSuggestionType = 'query' | 'item' | 'brand' | 'category';
@@ -200,6 +253,9 @@ export interface SearchAutocompleteResult {
   fromCache?: boolean;
   responseTimeMs?: number;
   error?: string;
+  errorKind?: NetworkErrorType;
+  retryable?: boolean;
+  cause?: unknown;
 }
 
 /**
@@ -257,7 +313,7 @@ export async function fetchSearchAutocomplete(
   } catch (error) {
     return {
       suggestions: [],
-      error: friendlyBackendError(error),
+      ...describeFeedError(error),
     };
   }
 }
@@ -313,8 +369,7 @@ export async function searchListingsFromApi(
   if (options.category) params.set('category', options.category);
   if (options.condition) params.set('condition', options.condition);
   if (options.size) params.set('size', options.size);
-  if (options.brands && options.brands.length > 0) params.set('brands', options.brands.join(','));
-  if (options.sizes && options.sizes.length > 0) params.set('sizes', options.sizes.join(','));
+  appendListingFacetSelections(params, options);
   if (options.priceMin != null) params.set('priceMin', String(options.priceMin));
   if (options.priceMax != null) params.set('priceMax', String(options.priceMax));
   if (options.acceptsOffers) params.set('acceptsOffers', '1');
@@ -327,19 +382,22 @@ export async function searchListingsFromApi(
       ok: boolean;
       query: string;
       fallback?: boolean;
+      total?: number;
       retrievalMeta?: SearchApiResult['retrievalMeta'];
       items: SearchApiResult['items'] }>(
       `/search/listings?${params.toString()}`
     );
     return {
       items: payload.items ?? [],
+      ...(typeof payload.total === 'number' && Number.isSafeInteger(payload.total) && payload.total >= 0
+        ? { total: payload.total } : {}),
       fallback: payload.fallback ?? false,
       retrievalMeta: payload.retrievalMeta,
     };
   } catch (error) {
     return {
       items: [],
-      error: friendlyBackendError(error),
+      ...describeFeedError(error),
     };
   }
 }
@@ -356,13 +414,13 @@ export interface TrendingSearchItem {
  */
 export async function fetchTrendingSearches(
   limit: number = 6,
-): Promise<{ items: TrendingSearchItem[]; error?: string }> {
+): Promise<{ items: TrendingSearchItem[]; error?: string } & Partial<FeedErrorInfo>> {
   try {
     const payload = await fetchJson<{ ok: boolean; items: TrendingSearchItem[] }>(
       `/search/trending?limit=${Math.min(Math.max(limit, 1), 20)}`
     );
     return { items: (payload.items ?? []).filter((i) => typeof i.query === 'string' && i.query.length > 0) };
   } catch (error) {
-    return { items: [], error: friendlyBackendError(error) };
+    return { items: [], ...describeFeedError(error) };
   }
 }

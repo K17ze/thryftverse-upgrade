@@ -171,6 +171,7 @@ dock-geometry:
 
 visual-geometry:
   minimum-hit-target: "44px"
+  touch-area-derivation: "A call site states **the box the control draws** and derives what is left: `HitSlop.around(<box>)` against the preferred 48pt target; `HitSlop.around(<box>, HitSlop.floor)` where the band says out loud that it cannot grow and 44px is what the row affords; `HitSlop.around(Control.iconCompact)` for a control with no visible box at all, which is the same guarantee the fifteen text controls already carry. A bare `hitSlop={0}` is a demand for no clearance with no reason attached — a control whose own box is already 48px writes `HitSlop.around(Control.row)`, which computes the same zero and carries the reason. Where a control needs a larger target, grow the box (`Control.hit`, `Control.row`) rather than pad around it; horizontal growth is a device decision. Measured 2026-11-23 across the compiled layouts of all eight reference packages (.flagship/ops/wave77ReferenceControlBoxes.cjs → .flagship/metrics/reference-control-boxes-wave77.json): 43,561 layout files, 232,782 elements, 1,036 elements of a control class (Button, AppCompatButton, ImageButton, RadioButton, SwitchCompat, SearchView) and 1,564 controls counting `android:clickable` as well — **1,461 of them declare no box in the layout at all**, because the box lives in the widget's own style in the resource table. The 56 that do state one state it as a shared named dimen (depop `Button` ×9 and `SwitchCompat` ×1 on a single reference id, eBay `ImageButton` ×3 sharing another with its own `SearchView`, Snapchat `RadioButton` across three) or as a literal, and the only literal box values present anywhere in the eight binaries are 48dp ×5, 40dp ×5 (AndroidX's own `AppCompatButton` default) and 80dp ×5. App-side before this pass (the app's own gate `src/__tests__/hitAreaDerivationContract.test.ts`, re-measured in .flagship/ops/wave77AppHitSlopSites.cjs): 45 hand-authored equal-sided `hitSlop` values — 41 of them `{0}` sitting on a control that declares `Control.hit`, `Control.row`, `SearchLayout.suggestionRowHeight` or `SheetChrome.done` a few lines away, plus four invented numbers (12, 16, 16, 24). After: 1, kept deliberately, on the full-bleed editorial hero whose media object is itself the target; 44 sites now compute their clearance from the box they draw, and the derived total moves 455 → 499 call sites. The only rendered change is the camera shutter, which asked for 24px around an 80px target it already owned and now takes 0."
   standard-visible-icon: "20-24px"
   metadata-icon: "14-18px"
   compact-contained-control: "32px visible chrome inside 44px hit target"
@@ -188,9 +189,12 @@ visual-geometry:
   top-bar-edge-inset: "16px from the content edge after safe-area resolution"
   navigation-glyph-frame: "20-24px optical glyph inside a 44px minimum target; do not scale the visible circle to the target"
   compact-icon-chrome: "32-36px visible circle/capsule inside a 44px target when contrast, state or commitment requires containment"
-  search-field-height: "44-48px; the field may dominate a search header but must not become a second page title"
+  search-field-height: "Declare ChromeGeometry.searchField (48px) for a search capsule. 44px only where the capsule shares a bar with other controls, and then 44 is its interaction box (Control.hit), not a smaller capsule. 36-40px is not a search field height - that is the filter-chip band (32-36px) and it reads as a chip. Measured 2026-11-21 across 2,526 source files (.flagship/ops/wave71FieldHeightOwners.cjs): six search fields existed, one declared the rung, five wrote their own number (36, 36, 38, 40, 44) - three of them below the 44-48 band this file already published. The field may dominate a search header but must not become a second page title."
+  field-line-height: "A field that grows is authored in **lines**, not pixels. `FieldGeometry.multiline(rows, role, padding)` = `rows × the line height of the type the field is set in + the padding that field itself declares`, never below `ChromeGeometry.formField`; `FieldGeometry.cap(rows, role, padding)` is the ceiling that keeps the controls under a field reachable; `FieldGeometry.text(rows, role)` is a block of fixed-height text (a card title in a grid) and must equal **exactly** the lines it reserves. A field declares no height at all when the surface around it lets it grow — that is the default, not an omission. A single-line field keeps the published rung above it (`form-field` 52, `search-field-height` 48, `Control.hit` 44 inside a bar, `Control.row` 48 in the wrapped `AppInput` box, which is measured from coinbase's `comp_textfield_min_height_no_label`). The line count belongs to the screen that knows what the field is for: `AppInput` takes `minRows` / `maxRows` and derives the box from the type and padding it already owns, and a multiline field must declare its `lineHeight` or the reservation is not the render. Measured 2026-11-22 across the compiled layouts of all eight reference packages (.flagship/ops/wave76ReferenceFieldGeometry.cjs → .flagship/metrics/reference-field-geometry-wave76.json): 278 input elements in 44,793 layout files, **277 of which author no height** — no `layout_height`, no `minHeight`; what they author is a line count (coinbase 17 fields as `lines=1` in its own `pi2_ui_*_field.xml` components, depop 23 as `maxLines=1` behind one shared `minHeight` resource reused on 34 fields, eBay a message field as `lines=6 maxLines=6` on three product screens). Only two packages author a fixed product field height anywhere (Pinterest 121dp ×2 and 112dp, Snapchat 80dp); every other literal height on an input sits in a library layout. App-side before this pass (.flagship/ops/wave76AppFieldHeights.cjs → .flagship/metrics/app-field-heights-wave76.json, 2,542 source files): 88 field-shaped style blocks stated a height and 18 of them stated it as a bare number across 14 values (40 ×4, 36 ×2, 80 ×2, 120 ×2, 28 ×2, then 34, 38, 44, 50, 100), and of 30 multiline inputs 11 declared a height while 19 grew freely. The field primitive carried an invented `120` as the fallback floor for a multiline field — its 21 current callers all use the wrapped box, so nothing inherits it today, but that is the number the next field would have got. Three card titles reserved a height that did not match the two lines they declared (36 against 40, 38 against 42, 36 against 32): a reservation that is not the lines it reserves is exactly the grid shift it was written to prevent."
   filter-chip-height: "32-36px visible chrome inside a 44px interaction band"
-  flat-data-row-height: "52-64px depending on media and metadata; keep price/status baselines stable"
+  flat-data-row-height: "A row declares its media or its target, never a total. A row carrying the 48px `AvatarSize.thread` block declares `RowGeometry.withMedia` (56px) - the media is the row and the padding is whatever is left around it. A row carrying no media declares `RowGeometry.target` (44px) and takes its height from its own copy. A row carrying larger media declares the media and leaves the row height to it. 52-64px stays the band a finished row lands inside; keep price/status baselines stable. Measured 2026-11-21 across 2,960 layout files that the reference apps themselves name as rows/items/cells/threads/conversations/orders (.flagship/ops/wave73ReferenceRowGeometry.cjs -> .flagship/metrics/reference-row-geometry-wave73.json): 213 literal height values exist in total against 571 that resolve to a dimen in their resource tables (eBay ~230, Depop ~150, Pinterest ~110); where a literal does exist it is 48dp; and the only two-line row any of them fixes is the platform's own - `abc_search_dropdown_item_icons_2line.xml` declares a 58dp box around a 48dp ImageView, present in coinbase, depop, eBay, Pinterest and Robinhood alike. This app lands on 56 rather than 58 because its spacing scale has no 5pt step: 48 + Space.xs x2 is the expressible form, 2pt tighter than the measured row and inside the published band."
+  row-media-rung: "A row's media declares its rung, never its own number. Product and asset media inside a row or a sheet item summary is `ThumbSize.row` (48px); a person in a row, sheet list or party strip is `AvatarSize.thread` (48px); media-led cards step up through `ThumbSize.sm` (64), `.md` (72), `.lg` (80); anything at or below 32px is an icon, not row media (`IconSize`). A row then takes its height from that rung - `RowGeometry.withMedia` is 48 + `Space.xs` x2 - so a component never states a media size and a row height that have to be reconciled by hand. Measured 2026-11-21 in the compiled row layouts of coinbase, depop, eBay, Pinterest and Robinhood: 48dp is the media size that repeats inside their rows (eBay `ImageView 48dp` as a literal while its larger media resolves to a dimen at 70/100/136/160; coinbase `ImageView`/`ImageButton 48dp`; depop 48dp and 50dp; Pinterest 48dp beside its 80x47 card tiles), and the platform's own two-line item is a 48dp image in a 58dp row. App-side before this pass (.flagship/ops/wave74AppRowMedia.cjs -> .flagship/metrics/app-row-media-wave74.json): 1,266 media-named style blocks, 151 writing their own size (44px x41 - a value no ladder step and no reference row has - plus 28, 30, 34, 36, 42, 46, 52, 56, 76, 84), against only 40 call sites naming a published rung. 44px was the tell: it is neither a rung nor a reference size, it is one component's guess copied into thirteen others. After (.flagship/ops/wave74ApplyRowMediaRungs.cjs): 115 self-sized blocks and 123 rung-named sites. The remaining 115 are listed by value and role, not averaged away; where a box is a control wearing a media name (a switch knob, a preview button) it belongs to `Control.*` and stays out of this ladder."
+  media-tile-rungs: "A media tile - the media a user looks at rather than the media a row carries - declares its rung too: `MediaTile.xs` 64x80 (a picker or settings tile), `.sm` 96x120 (a compact management hero, an order-summary item), `.md` 120x150 (a tile in a wrapping grid: two columns survive a 360pt viewport with `Space.md` gaps), `.lg` 160x200 (the horizontal rail tile: two visible across a phone, a third is the scroll cue). Every rung is `MediaAspect.productPortrait` (5:4 taller than wide). Square media stays on `ThumbSize` via `components.row-media-rung`; `MediaAspect.tallTile` (3:2) is reserved for a full-bleed masonry grid and nothing in this app renders one. Where an image carries its own dimensions the server's ratio owns the height and these rungs only bound the width - this ladder is for sizes a component invents. Measured 2026-11-21 on both sides. App-side (.flagship/ops/wave75AppMediaAspect.cjs -> .flagship/metrics/app-media-aspect-wave75-before.json): 50 style blocks declared a fixed media pair across 20 distinct sizes - 38 square, 11 taller-than-wide split three ways (4:5 at 96x120, 160x200, 140x175, 90x110, 64x80; 3:4 at 160x213; 13:15 at 52x60), 2 wider-than-tall - and the two rails on the Product Detail screen drew 160x200 and 160x213 side by side, the same tile at two ratios for no stated reason. Reference-side (.flagship/ops/wave75ReferenceRowMediaPairs.cjs -> .flagship/metrics/reference-row-media-pairs-wave75.json, 2,960 row-named layout files in coinbase, depop, eBay, Pinterest and Robinhood, every file walked to its end): 333 media elements author both dimensions, 250 of them as a reference into their own resource table, and the literals that do exist are square - 48x48 appears in all five packages, then 128x128, 150x150, 136, 100, 70 - while non-square media appears in exactly one package, the media-led one, at 80x47 x9, 100x150 (2:3) x4, 50x64 (4:5) x3 and 44x68. 3:4 exists in none of them. Aspect changes only where the media is the subject, and there it is portrait. After (.flagship/ops/wave75ApplyMediaRungs.cjs): fixed media pairs 50 -> 32 across 14 sizes, declared portrait pairs 11 -> 0, and 57 media blocks now name a published rung (12 of them `MediaTile`). 17 fixed pairs remain off-rung and are listed by value with their reason in the wave record - editor tiles and poster layers whose geometry belongs to their document, control previews wearing a media name, grid thumbs derived from viewport width, and four analytics/seller surfaces that need the same read."
   bottom-navigation-height: "49-56px visible navigation plus safe-area inset; never consume a second toolbar row"
   bottom-sheet-context: "Default detent leaves enough parent media visible to preserve cause and effect; expand only for search, keyboard or long results"
   media-overlay-scrim: "Use the minimum local contrast treatment around controls; never wash the entire image unless a modal state requires it"
@@ -216,23 +220,38 @@ components:
     typography: "{typography.body-strong}"
     rounded: "{rounded.full}"
     height: "52px"
+    implementation: "`theme/designTokens.ts` `DockConstants.primaryButtonHeight` (52) + `Radius.full` + `TypographyV2.bodyStrong`. New dominant CTAs go through `creator/controls/CreatorPrimaryButton`, which draws exactly this component."
+    anti-pattern: "`ButtonGeometry.lg` (48pt, radius 16) is Pinterest Gestalt's contained labelled button — follow buttons, modal secondary confirms, actions beside content — not this component. A surface uses one of the two for its primary action. `components/ui/AppButton.tsx`, `ActionDock` and the profile surfaces draw `ButtonGeometry`; the auth flow, checkout, commerce dock, seller hub, catalogue import and the creator publish sheet draw this one. `components/profile/ProfileSheets.tsx` settled 2026-11-20: the sheet's full-width CTA keeps this rung (52px + `{rounded.full}` at :464) and its two companion buttons now draw the control rung as a pair — 48px with `{rounded.xl}` — instead of this rung's corner on that rung's height."
+    measured-basis: "Read 2026-11-20 from the compiled layouts of the eight reference packages: each attribute value is a typed Res_value inside `ResXMLTree_attribute`, so a literal `android:layout_height` is readable without resolving an id (.flagship/ops/wave68ReferenceLayoutMetrics.cjs → .flagship/metrics/reference-layout-geometry-wave68.json). For elements that name a control class, 48dp is the only height present in every package that exposes them — depop 15 heights and 10 `minHeight`, coinbase 4 and 3, ebay 2, snapchat 3, robinhood 1 — with 40/44/50 as lower variants. 52dp appears in none of the eight packages' top-20 literal dimension values; where a package does draw a taller bar action it draws 54-60dp (ebay 54, snapchat 56, robinhood 60 ×30). So: 48px is a measured rung and `ButtonGeometry.lg` matches it; 52px is this product's own choice for the one dominant CTA, deliberately below the 54-60dp band the references use, and it needs a device pass before it moves."
   button-quiet:
     backgroundColor: "transparent"
     textColor: "{colors.current-runtime.text-primary}"
     typography: "{typography.body-strong}"
     rounded: "{rounded.full}"
     height: "44px"
+    open-decision: "Three numbers describe the quiet button today: this spec says 44px; `DockConstants.secondaryButtonHeight` and `Control.row` are 48 and are used by dock companions (e.g. the sign-up wall's Later action, unchanged at 48 in the 2026-11-20 pass); `ButtonGeometry.sm` is 36. 44 is the platform floor and this spec's value; 48 is what the dock arithmetic uses. Which one the quiet button is needs a device pass before the number moves — until then do not add a fourth."
   form-field:
     backgroundColor: "{colors.current-runtime.input}"
     textColor: "{colors.current-runtime.input-text}"
     typography: "{typography.body}"
     rounded: "{rounded.xl}"
     height: "52px"
+    implementation: "`ChromeGeometry.formField` in `frontend/src/theme/designTokens.ts` is the owner of this height. Added 2026-11-21: the value was published in this file while nothing owned it, so every screen that wanted a text entry wrote 52 by hand (`EditProfileScreen` twice, `creator/surfaces/pickers/pickerShared.tsx`), and `controlHeightLedger` had held text inputs in an undecided list since 2026-11-04 for the same reason. A search capsule declares `ChromeGeometry.searchField` (48) instead; a field sharing a bar with other controls declares `Control.hit` (44) for its box."
+    measured-basis: "52 is this product's deliberate height for a committed text entry, above the measured field rung the references use: Pinterest's `comp_searchfield_minimum_height` 48dp and eBay's 48dp home search capsule, both already cited on `ChromeGeometry.searchField`. It carries the same status as the dock's 52px primary CTA — a product decision recorded as pending a device pass, not a reference claim. Fresh scan 2026-11-21: 29 field-shaped height declarations across 2,526 files spread over 13 different numbers (40×7, 104×3, 80×3, 72×3, 52×3, 44×2, 36×2, 120×2, then 38/48/96/100), which is the actual state of field geometry in this app and the reason a field height needed a single owner before it can be converged."
   settings-row:
     backgroundColor: "transparent inside one optional grouped surface"
     textColor: "{colors.current-runtime.text-primary}"
     typography: "{typography.body-strong}"
     height: "56-64px"
+  screen-chrome:
+    description: "The bar at the top of a pushed or modal screen — back/close affordance, title, optional subtitle, optional right action. One implementation for the whole app; added 2026-11-21 because this component had no spec while three implementations existed."
+    backgroundColor: "transparent on page canvas; a hairline bottom edge only where content scrolls under it"
+    textColor: "{colors.current-runtime.text-primary}"
+    typography: "{typography.section-title} for a normal bar; {typography.screen-title} only for a large title that collapses into it"
+    height: "56px row, 44px transparent action boxes"
+    implementation: "`components/flagship/FlagshipHeader.tsx` is the only screen-chrome implementation: `Control.topBar` (56pt) with `Space.md` horizontal and `Space.xs` vertical padding, 44pt (`Control.hit`) transparent back/close boxes, `IconSize.standard` glyph, title/subtitle centred between the two boxes. `components/ui/ScreenHeader.tsx` is now an adapter over it so the order, returns, offers, receipt, saved-search, due-diligence and settings call sites keep their variant vocabulary while drawing the same bar. `components/primitives/AppHeader.tsx` was deleted: it declared itself the unifier of the other two, had zero importers, and typed its back glyph as a raw Ionicons name outside the icon registry."
+    measured-basis: "Read 2026-11-21 from the compiled layouts of the eight reference packages (.flagship/ops/wave69ReferenceNavigationChrome.cjs → .flagship/metrics/reference-navigation-chrome-wave69.json; 21,748 AXML files across both instruments). The references author chrome once and reference it: depop declares its own widget `com.depop.depop_toolbar.DepopToolbar` in 42 layouts (with `AppBarLayout` ×24, `MaterialToolbar` ×14, `TabLayout` ×8), ebay declares `MaterialToolbar` ×41, `AppBarLayout` ×30 and `NavigationRailView` ×10, snapchat declares `com.snap.component.tabs.SnapTabLayout` ×8 and writes its bar heights as literal **56dp ×4**, robinhood names `RhToolbar`/`RhTabLayout` and puts **24dp** glyphs in its chrome. Where a chrome file contains literal dimensions at all they are 24dp glyphs and 12–16sp labels; everything else is `@dimen/…` references — depop 112 chrome-named layout files, ebay 257, robinhood 132 — so a bar height is never a number per widget. instagram, pinterest and tiktok expose no chrome classes in the sampled layouts (obfuscated custom views), so no numeric claim is made for them. The app's 56pt bar is therefore kept: it matches the only literal bar height the references write and the 56–64dp band `settings-row` sits in, and `Control.topBar` already carries its own reference citation."
+    anti-pattern: "A second header component in another folder; a screen that re-types a bar height or its own paddings instead of drawing this one; a variant name that changes nothing (`ScreenHeader` used to declare `minimal` and a `modal` that rendered identically to `standard`); an action box sized to the glyph instead of the 44pt target; a new capability invented because a deleted file once had it (`leftAction` had no caller)."
   media-card:
     backgroundColor: "transparent"
     rounded: "{rounded.lg}"
@@ -686,7 +705,7 @@ Use for Instagram/Depop-style feeds.
 - Story rail (optional): horizontal scroll of story avatars, 64pt rings, 8px spacing, seen/unseen ring states.
 - Post/listing unit:
   - avatar `36–40px`, username, optional seller/trust chip, three-dot menu;
-  - media area in `4:5`, `3:4`, or natural aspect; square only when intentional;
+  - media area in `4:5` or the media's natural aspect; a tile size a component invents comes from `components.media-tile-rungs`; square only when intentional;
   - double-tap like for media — heart animation 80–120pt, spring scale, haptic medium;
   - action row: like, comment/message, share, save/bookmark — fixed left-to-right order, 44pt hit areas, 24pt icons, 8px spacing;
   - caption/trust/price summary; truncate long captions at 2–3 lines; username bold inline; price on separate line if listing.
@@ -797,7 +816,7 @@ Do not expose rearrangement/pinning controls unless the order persists server-si
 
 ### Grid and tabs
 
-- Profile archive/storefront grid: three columns on phone, preferably 3:4 thumbnails for media identity; square allowed for dense product comparison.
+- Profile archive/storefront grid: three columns on phone; tile width comes from the column count and tile height from the media's own dimensions, falling back to 4:5 when no dimensions are available. A tile whose size the app declares takes `components.media-tile-rungs` instead. Square is allowed where dense product comparison is the point. Measured 2026-11-21: 3:4 appears in none of the reference binaries; where they author a portrait tile it is 4:5 (Pinterest 50x64) or 2:3 (100x150).
 - Looks may use masonry or authored rails.
 - Tabs: Listings / Looks / About / Reviews only when the underlying content exists.
 - Tab transition may crossfade or directionally slide; reduced motion uses instant/fade.
@@ -901,6 +920,7 @@ Use for AuctionHome, AuctionDetail, bids, Co-Own asset detail, portfolio, trade.
 
 - Financial UI must be truthful and legible.
 - No fake price charts, no fabricated liquidity, no speculative performance metrics.
+- Co-Own price history uses UTC buckets from settled trades. The plot spans the requested window, leaves missing periods blank, and moves the inspection readout to the selected bucket without changing the price basis.
 - Trading actions require clear confirmation and haptics.
 
 ## Component Micro Specs
@@ -911,7 +931,7 @@ These specs define the exact token-level details that separate a functional comp
 
 - Image radius: usually `Radius.lg` (12pt); `Radius.xl` for editorial cards.
 - Background while loading: current canvas `colors.surface`, with exact aspect-ratio parity.
-- Image aspect: real/native in discovery; 4:5 or 3:4 in feed; 3:4 or square in profile archive by surface intent.
+- Image aspect: real/native in discovery; 4:5 in feed and wherever a surface declares its own tile (`components.media-tile-rungs`); taller-than-4:5 ratios only from the media's own dimensions; square only where comparison is the point.
 - Two-column discovery title: `Type.body` or `Type.captionElevated`, max 1–2 lines.
 - Two-column discovery price: `Type.bodyEmphasis`; do **not** force 20pt `Type.priceList` into every compact card.
 - List/ledger card price: `Type.priceList` when comparison/totals require dominance.
@@ -1219,6 +1239,19 @@ Focused screens refetch stale data via `useFocusEffect` or `useIsFocused`:
 3. **Skip-first-focus is the default.** Don't refetch on mount — the initial fetch already covers it.
 4. **Dead keys are fixed.** `['coown','assets']` → `coOwn.holdings(issuerId)` — always use the canonical query key.
 5. **Unknown-outcome reconciliation is shared.** `useUnknownOutcomeReconciliation` + `lookupOfferByIdempotencyKey` are used on both `MakeOfferScreen` and `MakeOfferSheet`.
+
+### Failure metadata and retry truth
+
+Source-verified 2026-11-20 (wave 9/10). A classified failure is data, not a string: `NetworkErrorType` includes `cancelled`, `classifyNetworkError` is the single classifier, and feed adapters spread `errorKind` / `retryable` / `cause` alongside the unchanged display string. The UI boundary must carry that metadata to the recovery surface; a banner that offers Retry for a caller cancellation, a deterministic 4xx or an offline device is asserting a recovery that cannot work.
+
+- A transport adapter may flatten an error to copy only after it has preserved the typed cause. `friendlyBackendError` is display copy, never a classification source.
+- Retryability is a closed set (`timeout`, `network`, `server_error`). Cancellation, offline and client errors get a status row with the same message and no Retry; the action never claims success or queues an optimistic write.
+- The consumer of the metadata is the surface that already owns the recovery action. In Home that is `HomeFeedHeader`; the shared sync banner stays a dumb presentation primitive.
+- A retry on media must be a real re-request with a stable per-media identity and the exact final geometry. A keyed remount is required for sources whose cache identity cannot be changed by a query fragment; success is still only `onLoad`.
+
+### Tool rail contract
+
+Source-verified 2026-11-20 (wave 9). One declared rail contract owns the cap, deduplication, pinned promotion, lane and selected state of the Poster/Look context rail. Components render typed cells; they do not slice arrays, split by weight or carry deprecated selection variants. More reveals the next tool named in its accessibility hint, and selection is one boolean grammar (`accessibilityState.selected` plus one plate), never a colour- or indicator-variant family.
 
 ## Visual Search Facets
 
@@ -1960,6 +1993,8 @@ contrast: local scrim only when media makes the glyph unreadable
 accessibility: role + state-aware label
 ```
 
+Measured 2026-11-20 against the reference packages, and it corroborates the 20–24pt band above rather than restating it: Instagram declares its icons as a resource type — `com.facebook.fbui.drawable.custom.AppFbIconDrawable` ×1525 and `AppIkonDrawable` ×885 across 6,468 compiled files — and each declaration carries its own optical size and its filled counterpart. `size_dp` is 24 on 839 of the ~885 sized drawables, with 32 ×11 and 96 ×30 as the larger bands; `variant_filled` appears ×1525, each resolving to a separate drawable resource id. A named glyph, an explicit size, and a declared outline→filled pair: that is the shipped shape of the rule this app implements in `components/common/AppIcon.tsx`. Instrument: `.flagship/ops/wave68IconGrammar.cjs` → `.flagship/metrics/reference-icon-grammar-wave68.json`.
+
 #### Contained compact control
 
 Use only for selection, spatial state, media contrast, carousel continuation or a genuinely distinct committed action:
@@ -2196,6 +2231,7 @@ Do not substitute ADB poking for design implementation.
 - AccountSettings is compatibility-only, not a competing editor.
 - Seller profile supports curation/pinning/rearrangement only when persistence is real.
 - Utility surfaces remain neutral; premium accent is not required.
+- **One account gateway, one status line** (2026-11-20, wave 9). Fresh Coinbase settings REA `ev_e6b5ac70e3f217a2db2e2da8bb9d8fa4198d4472e7049974b2d52c7fb97a2b3e` is OBSERVED class naming only; 2026 HIG settings/list guidance is DOCUMENTED. In the Settings first viewport compose identity row → one hairline-bounded balance row with a single tabular value → one middot-separated account-health line → list sections. Do not stack a filled balance card, a nested wallet pill and a wall of status pills above the first section; that silhouette reads as assembled utility chrome, not an authored account gateway. The balance row remains one 44pt button to Wallet and the health line is fail-closed from the same store facts.
 
 ### Discovery and Home
 
@@ -2251,6 +2287,226 @@ Neither reference contains an engine or persistence package importing a feature 
   (`transitionTiming.ts` → `creator/core/playback/`, because `TimelineProjector` and `posterPlayback` fold its
   windows into the timeline); a feature may draw a contract but may not own it. Edit both copies of a vendored
   file with identical text — the mirror gate is a byte comparison.
+- **A default value is a persisted-contract value, and it needs the same single owner as a type.** Added
+  2026-11-18 (wave 55). The draw-stroke defaults — emoji stamp size 32, spacing 24, jitter 0, rotation range 15,
+  the default character, plus tool `pen`, width 4 and `#ffffff` — were written out at eleven places across the two
+  app trees (both `DrawStrokeSchema`s, the export renderer, the web authoring preview, the web poster canvas, the
+  canvas replay, a stamp component's prop default, both halves of the save/restore adapter, the payload migrator and
+  both authoring tools' initial brush state). No gate catches this kind of drift, because a default is not an enum
+  member and the drift gate only compares tool ids. What that cost was behaviour, not tidiness: one stored emoji
+  stroke with no character drew a flame on the web preview, threw on canvas replay and in live authoring, laid out
+  stamps and drew nothing on the poster canvas, and was refused by both exporters. Now: the values live in
+  `modules/thryft-media-export/src/drawingDefaults.ts` (import-free, so the store and the migration seam can read it
+  without pulling `brushGraph`), the recovery rule lives in `emojiStrokeFields()` next to the `DrawingStroke` type it
+  reads, and every surface calls it. Two rules follow from it. **A renderer or a component may not supply a value the
+  record does not contain** — that is how one record meant five different drawings; `EmojiStroke` now takes
+  `rotation` as required. **An authoring default and a recovery default are different decisions and must be stated
+  separately** — a brush the author is about to draw with starts unrotated (0), a stroke that truly never declared a
+  rotation recovers to 15. And **a surface may not keep its own port of shared geometry**:
+  `PosterCompositionCanvas.tsx` held copies of `drawingWidthScale`, `tracePathD`, `seededJitter` and
+  `layoutEmojiStamps` under a comment claiming they were shared, and line by line they were the same scale
+  expression, the same Catmull-Rom control points and the same hash, seed multipliers and stamp cap. A byte-identity
+  mirror test now exists for nine contract files (`creator/__tests__/*Mirror.test.ts`), the ninth being
+  `drawingDefaultsMirror.test.ts` over `modules/thryft-media-export/src/drawingDefaults.ts` and
+  `backend/api/src/lib/media/drawingDefaults.ts`; the server's renderer and stamp layout import the copy rather than
+  restating numbers. **Copy-plus-gate is this repository's answer for a value that must exist in two build trees** —
+  the eight older mirrors predate it and the backend does import `packages/domain` in production
+  (`lib/coOwnProtection.ts:1`). The open decision, not made here: whether a Nitrogen module may import
+  `packages/domain`, which would let the copy be deleted instead of gated. Verified-agreed and deliberately left as
+  written: the backend's 13-tool list matches `CREATOR_DRAW_TOOL_IDS` in content and order, and its `pathData` is the
+  same Catmull-Rom as `traceDrawingPath`.
+- **Words a user reads are contract values too, and their owner is the namespace, not the caller.** Added
+  2026-11-19 (wave 57). The moodboard feature kept its copy in two tables at once: its twelve components ask
+  `useAppTranslation('moodboard')`, and its three hooks — `useMoodboardBoard`, `useMoodboardImport`,
+  `useMoodboardMutations` — asked the flat table in `src/i18n/index.ts`, which carries its own wording for the same
+  key paths. One failure then had two sentences in English ("Board not found" against "This moodboard could not be
+  found."), and the two messages a collaborative board raises were **typed out as literals** twice each in
+  `useMoodboardBoard.ts` while the namespace already held them verbatim under `hooks.conflictUpdated` and
+  `hooks.forbidden`, unused. Two rules, both already enforced by this repository's own code and tests: **copy for a
+  feature comes from that feature's namespace** (`moodboard:hooks.*` in `src/i18n/locales/<lang>.json`), and **a hook
+  or a view model reaches it through `namespaceT('<ns>')`, called where the copy is needed** (`i18n/i18n.ts:403`;
+  `checkoutViewModels.ts`, `loginViewModels.ts` and `editListingViewModels.ts` all do this, and
+  `loginFlowCopy.test.ts:386` with `signInFrontDoorCopy.test.ts:222` fail a module-scope capture, because a translator
+  bound at import time answers in whatever language the app happened to be in when the module loaded). The flat table
+  is legacy: it holds its own English for keys the namespaces already own, and it is English in ten of thirteen
+  languages. After the move: the 14 dead rows in that table are gone (verified unreferenced across `frontend/`,
+  `web/`, `packages/` and `backend/`), the duplicated literals are gone, the two orphan keys are used,
+  `npm run i18n:check`'s legacy-catalogue-only migration list dropped from 33 files to 30, and its
+  literal-in-a-file-that-already-translates count dropped from 147 across 60 files to 145 across 59. What was not done
+  here: those keys are still English-only in the twelve non-English catalogues — giving a string the right owner is not
+  translating it, and translation coverage is its own queue item.
+- **A string the catalogues already hold is a call-site bug, and copy is not memo-safe unless the language is in its
+  dependencies.** Added 2026-11-19 (wave 58). `npm run i18n:check` reports a category that can only be read as a
+  contradiction — text a user reads, written as a literal, *in a file that already translates other copy* — and inside it
+  a count of sites where a translated key exists that the code never asks for: 50 of them. Ten files were checked one
+  literal at a time and 21 such sites were moved (About screen header and its Terms/Privacy/Help rows; the group chat's
+  offline banner, its error retry, both report-result toasts and its copy toast — the identical report action in
+  `ChatSheets.tsx` holding the identical two literals; the signed-out, failed and cleared auction-browse CTAs; the
+  seller-earnings title and withdraw row; two header screen-reader labels; a gender fallback value; a moderation-block
+  toast in `useConversationMessages.ts`). Two rules carry it. **Substitute only on exact value equality with all thirteen
+  catalogues holding it** — that is what makes such a change safe rather than plausible, and it is why no wording a user
+  reads changed in any language while twelve gained it; `.flagship/scripts/copy-index.cjs` answers "which keys hold this
+  exact English, in how many locales" and is the tool to run before typing a sentence into JSX. **Copy cannot be
+  captured in a memo whose dependencies exclude the language**: a `useMemo` or `useCallback` that builds user-facing
+  strings without `t` in its array keeps the language that happened to be active when it first ran, so four call sites
+  here came with `t` added to `ScopeComposition.tsx`'s empty-state memo, `GroupChatScreen.tsx`'s two callbacks and
+  `ChatSheets.tsx`'s report callback — the same shape `LiveSellerSetupPhase.tsx:178`, `AuctionNotificationRow.tsx:195`
+  and `MediaPicker.tsx:387` already use. Cross-namespace asks are existing practice, not invention: 55 of them ship
+  today (`MarketplaceChatCard` asks `commerce:`, `CheckoutItemSummary` asks `orders:`) and `useAppTranslation`'s own
+  header documents `t('common:buttons.save')` for shared controls.
+- **Do not author a private twin of a word the shared vocabulary already owns.** Measured 2026-11-19 (wave 58) across the
+  thirteen catalogues: 13 450 English keys, 3 848 of them present in all thirteen languages, and **530 distinct English
+  strings each held by two or more separate keys, across 62 namespaces** — "Retry" 71 times in 33 namespaces, "Check your
+  connection and try again." 57 in 23, "Try again" 42 in 24, "Cancel" 40 in 24, "Go back" 20 in 17. A shared control
+  vocabulary (`common`) exists in this app and is largely unused: each namespace keeps its own copy of the same word,
+  already translated, and screens call their private twin. So the order is — look for the key that already holds the
+  wording, prefer the shared owner for a control word, and only then write copy. The 37 remaining uncalled-but-keyed
+  sites are call-site redirection, not translation work.
+- **A contract that only a test declares is not a contract.** Measured 2026-11-19 (wave 59) in the notification row
+  family: five presenters each declared their own union of `ThemeColors` members for the accent a row's state reads as
+  (25 literals across five declarations, **four different member sets** — only one admitted `textSecondary`, only one
+  admitted `commerceTrust`), and all five resolved it the same way — `colors[visual.accentKey] ?? colors.brand`, so a
+  typo or a renamed palette token was not an error anywhere: it rendered brand ink on a surface whose whole job is to make
+  a state legible. The only place the family used the word "contract" was `VALID_ACCENT_KEYS` inside a test, which failed
+  rows for violating something the shipped code never declared. Fix the owner, not the assertion: one declared map with
+  `as const satisfies Record<Accent, keyof ThemeColors>` plus a frozen key list makes an undeclared accent a compile
+  error and lets the test read the contract from where it lives. Two things that look like one contract are not: the
+  theme's `IconColorRoleMap` maps roles to **fill** tokens for glyphs on a flat surface, while a `StatusIconChip` tints
+  its own disc at 14 % of the accent it is handed, which needs the ink-tuned `*Text` members. That gap — not carelessness —
+  is why five private vocabularies grew, and naming it is the work.
+- **A gate that truncates its own findings is not a gate.** `scripts/check-icon-grammar.mjs` reports 36 mixed-family
+  notes, then "… and 11 more files with violations", and the notes carry no line, no control group, and no answer to the
+  one question the rule asks (do the two families render inside **one** control group at different stroke weights?). It
+  does surface actionable facts — `SettingsRow` has 20 calls with no glyph channel selected against 131 font-channel
+  calls, and `CreatorPrimaryButton` is listed as a dual-channel primitive whose channels no call site exercises — but a
+  finding you cannot read is not enforceable. Fix the report before trusting the number.
+- **A missing-media stand-in draws through the primitive the department already has.** Measured 2026-11-19 (wave 59b):
+  15 files across the app carry an `avatarFallback` style; 13 use a flat `colors.surfaceAlt` fill and 2 render initials, and
+  one — `SocialNotificationRow` — drew its own 40px circle with a 2pt `colors.border` outline (the only 2pt outline in that
+  list, where the stroke grammar reserves 2pt for focus and selection) around a 20pt glyph, while every other row presenter
+  in the same column rendered its leading glyph at 24pt through `NotificationStatusIcon`. Two optical bands and one spare
+  outline in a single vertical column is the same defect `SettingsRow` documents it closed for the settings region ("One
+  leading-icon slot, one optical band"). The fix is not a new style: it is the shared disc, whose own doc says it exists to
+  give rows "a coloured category badge instead of a floating outline". Verify the geometry it claims (`Space.xlXxl` is 40, the
+  same box the avatar path draws) before trusting the primitive.
+- **Read the reason a divergence documents before calling it a defect.** Three authored glyph families draw different
+  strokes below 16pt (1.00 / 1.05 / 1.25pt at 12pt) and that looks like three owners of one rule. It is not: the token
+  layer states why a borrowed family's 1.25pt floor and the house layer's 1.35pt floor "are not the same claim", and
+  `houseStrokeFor`'s ceiling exists because knockout gaps close at small sizes. The same file says plainly that nothing in
+  it was validated on a device and the render check is pending. A documented, reasoned divergence whose own text names the
+  missing measurement is a measurement task, not a cleanup — and under a no-unnecessary-render constraint it waits.
+- **A name that looks borrowed is not evidence of a borrowed drawing.** Measured 2026-11-19 (wave 60): the previous
+  wave's record claimed three notification presenters bypass the house glyph registry for `protection`, `withdraw`,
+  `deposit` and `box`. All four are house nouns, and those two families already resolve them through the drawn layer —
+  14 and 11 house marks. `AppIcon` consults `HOUSE_GLYPHS` before the semantic table (`AppIcon.tsx:264`, then
+  `:295`), so the string in a call site says nothing about which layer draws it. Count what each resolver can actually
+  return, per family, against both real registries: that measurement is what found the real gap (one family, 1 house
+  mark across 18 resolvers) instead of a gap that would have sent the next pass to two correct files. A wrong gap in the
+  ledger costs more work than a missed one.
+- **When state is carried in two channels, the subject is what is missing.** The system notification family drew the
+  state inside the glyph — a checkmark for a resolved case, a help mark for an information request, a document for a
+  case whose status changed, a chat bubble for a reply inside a case — while its own `accentKey` field carried the same
+  state, and the thing the row was about never appeared, although this product draws a case file and the sibling family
+  uses it for the same subject. Its suite already records the correct rule for two other families, with the reference
+  receipt ("one mark per category with the state carried by accent and copy", `notificationRowIconCoverage.test.ts:137-149`),
+  and its own comment said this family "is not there yet". Then write the assertion: the literal-universal allow-list
+  written for this pass failed on the first run on three marks the code genuinely uses — `play-circle-outline`,
+  `pause-circle-outline`, `stop-circle-outline` — which is how the code stated its real set and how those three earned a
+  documented reason instead of an assumption.
+- **A placeholder is derived from the thing it stands in for, never restated by hand.** Measured 2026-11-19 (wave 61):
+  the settings-row skeleton carried a 44pt round circle where the row reserves a 28×28 slot for a 24pt glyph, bars at the
+  type roles' *font sizes* (15, 12) instead of the line boxes those roles occupy (21, 18), a 12pt gap where the row uses
+  8pt, no row floor, and `meta` where the row uses `captionElevated`. A placeholder row measured 68pt against a live row
+  of 52pt or 64pt, and every title started 72pt from the edge until data arrived, then 52 — a 20pt sideways jump on four
+  screens. The fix is not a corrected copy; it is `SETTINGS_ROW_LAYOUT`, declared in the row and read by the row's own
+  styles and by the skeleton, so the two cannot disagree. Where a loading state and its final layout are written twice, the
+  distance between them is the defect §14 asks a skeleton to avoid.
+- **A loading state and the layout it stands in for are one object, and the reference packages do not write them
+  twice.** Measured 2026-11-23 (wave 78) against the eight reference APKs (`reverse-engineer-anything`, compiled
+  AXML read of 22,250 layouts). Of the five packages whose resource names survive (coinbase, depop, ebay,
+  pinterest, robinhood — 5,516 layout resources), 95 layouts are placeholders, empty states or loading states, and
+  **84 of them declare no hand-typed dimension at all**: every `layout_width`/`layout_height` is either
+  `0dp` inside a constraint system or a named `@dimen` reference. The eleven exceptions carry 13 literals
+  (`height=0dp` ×16, `minWidth=0dp`, 16dp ×2, 3dp, 8dp, 20dp, 60dp, 120dp, and Robinhood's 44/48/70dp in
+  `include_generic_actionable_info_loading.xml`); four of those exceptions are *shared ids* whose value is exactly
+  what the live layout uses — Depop's `include_receipts_empty_state` marginTop is the value 9 that live Depop
+  layouts use, eBay's `xo_pudo_store_location_empty_view` paddings are 15 and 11. **41 of the 95 sit in the same
+  name family as the live surface they preview** (`myebay_saved_feed_empty` next to `myebay_saved_feed`), and the
+  state component is from the same design-system family as the live surface:
+  `com.pinterest.component.legacy.grid.GridPlaceholderLoadingLayout`, `com.pinterest.design.empty.PinterestEmptyStateLayout`,
+  `com.depop.view.EmptyContainerView`, `com.robinhood.android.designsystem.progress.RdsProgressBar`.
+  Instagram, Snapchat and TikTok ship no readable layout names at all (resource paths are obfuscated), so they were
+  classified by parsed content: Snapchat draws its loading state through `LoadingSpinnerView` ×94,
+  `PausableLoadingSpinnerView` ×56 and `facebook.shimmer.ShimmerFrameLayout` — the only shimmer found in any
+  package — and TikTok's only "skeleton"-named class, `IMSkeletonConstraintLayout`, is named for the chat surface
+  it previews. Instrument: `.flagship/ops/wave78ReferencePlaceholderGeometry.cjs` →
+  `.flagship/metrics/reference-placeholder-geometry-wave78.json`.
+- **The app had the opposite grammar, and the measurement said so before any screen was opened.** 49 placeholder
+  components carried 48 hand-typed ≥2-digit dimensions, and 478 of 674 `Skeleton*` props were literal numbers
+  against 196 derived ones — no placeholder in the app expressed a length as a proportion of its row
+  (`.flagship/ops/wave78AppSkeletonGeometry.cjs`, `.flagship/ops/wave78SkeletonCallSites.cjs`). The concrete cost
+  was the pair a user actually sees: `ConversationManagementRow` is a 74pt row with a 46pt avatar and two 52pt
+  action cells, and Archived and Muted conversations drew a placeholder with a 50pt circle the screen never
+  renders and bars 12pt and 10pt tall for text that renders at 20pt and 16pt — no reservation for the row at all.
+  The message-request row draws `AvatarSize.thread` (48) with a `bodyStrong` line and two `meta` lines, and its
+  placeholder drew 52pt of avatar, bars at the roles' *font sizes*, and a 36pt block the row does not contain.
+  `SkeletonTextLine` defaulted to a 14pt bar, which is the line height of no role in this type system.
+- **The fix is a named pair per surface and one owner for placeholder lengths, not corrected copies.** Now:
+  `theme/skeletonGeometry.ts` (text placeholder heights are `TypographyV2[role].lineHeight`; lengths are a named
+  proportion ladder — `full/long/mid/short/brief/minimal/micro` — because a placeholder block cannot know a
+  device width); `ConversationManagementRowGeometry` declared in the row and read by both screens' loading state
+  (`components/chat/ConversationManagementRowSkeleton.tsx`, which replaced a duplicate `ConversationListSkeleton`
+  living in `SkeletonLoader.tsx`); `ExchangeLayout.relatedRailChipWidth` / `relatedRailMediaHeight`, read by
+  `RelatedAssetsRail` and its skeleton — the pair used to be typed 140 × 84 in both files independently, and 84 is
+  a landscape box, the only media in this app drawn wider than tall against a published portrait ratio;
+  `DockConstants.primaryActionMinWidth` so the commerce dock's loading silhouette reserves the 120 × 52 box its
+  button actually takes instead of 112 × 40. `SkeletonTextLine` takes a `role`. The gate
+  `skeletonReservedGeometry` fell 22 → 0 measured hand-typed dimensions and its ceiling was retightened 21 → 0;
+  app-wide the instrument's count fell 48 → 5 (the remaining five are live control styles in two screens —
+  a 22pt checkbox, a 24pt tab underline, a 112pt field-label column — queued for the control-geometry pass, not
+  placeholder geometry). Two `ConversationListSkeleton` implementations became one paired implementation; three
+  placeholder composites with no consumers were removed from `SkeletonLoader`, whose shimmer now delegates to
+  `SkeletonBlock` instead of running its own three-animation sweep: one placeholder engine, not two.
+- **A local component named after a shared primitive is read as that primitive by every instrument that classifies by
+  name.** The settings skeleton declared its own `function SettingsRow()`; the icon-grammar gate resolves calls to a
+  dual-channel primitive by element name, and so reported 20 channel-less calls to the real settings row where 19 rows
+  genuinely draw no glyph and one was the placeholder. Renaming it moved the gate's own number 20 → 19. Before acting on a
+  classification count, ask what the instrument is actually matching: a shadowed name is not a defect in the thing it
+  shadows, and a bucket that mixes "draws nothing" with "did not choose" is not a queue of work.
+- **A calendar day is not 86,400,000 milliseconds.** Measured 2026-11-19 (wave 62) in the notification feed: today's
+  boundary was local midnight built as a calendar day, and yesterday's was that instant minus a fixed 24-hour step. A local day
+  is 23 or 25 hours at the two transitions of a daylight-saving year, so on the day after each one the boundary sits an hour
+  off — 30 March 2026 showed an event created 28 March 23:30 (two calendar days back) under "Yesterday", and 26 October 2026
+  hid an event created 25 October 00:30 (genuinely yesterday) under "Earlier". A duration and a boundary are different
+  questions, and only one of them is answered by subtracting milliseconds. Where a section is named after a day, build the day.
+- **A test guard that skips its own case is the failure mode that looks like a pass.** The first zone guard for that boundary
+  test compared the offset of 15 January with that of 26 October — standard time in every European zone — so it reported "no
+  clock change" and skipped the transition cases on the machine they were written for. Compare the two dates that must differ if
+  the condition exists at all (January with July), and when a test skips, make it say why.
+- **A registry noun that no concept can reach is dead vocabulary, and the call sites go back to naming the font.**
+  Measured 2026-11-20 (wave 63): `SemanticIconMap` declared 96 nouns, 35 of them unreachable through
+  `ConceptAliasMap`, and 22 of those were being asked for at 103 call sites by their vendor glyph name —
+  `cloud-offline-outline` typed out 32 times where the registry already had the word `offline`. A registry nobody can
+  ask is a private table, not a system. 349 call sites in 179 files now ask by concept, the owner carries the words,
+  and the reachable set is guarded by a contract test that renders the facade itself. In a second pass the same measurement
+  showed 187 distinct raw vendor strings at 820 AppIcon call sites, 385 of them naming a glyph an existing concept
+  already resolved to byte-identically. [icon-concept-vocabulary-wave63.txt](<.flagship/metrics/icon-concept-vocabulary-wave63.txt>)
+- **Migrate a name only where the resolved glyph is byte-identical: a concept word is a claim about meaning, not a
+  rename.** The same wave refused `trade` and `deposit`. `HouseGlyphs` owns those words and AppIcon resolves a house
+  noun before the icon registry, so the rename would have put the app’s own money marks on five creator-tool surfaces
+  naming a generic Ionicons swap arrow and two surfaces naming `arrow-down-circle-outline` — a visual change wearing a
+  refactor’s clothes. Where two layers own the same word, the drawing changes with the word; one owner per word is a
+  decision to make on purpose, and the refusals are documented where the next reader will hit them.
+- **A check that has been red since the commit that introduced it enforces nothing, and a ledger that quotes its
+  pass count without reading which branch failed records the absence of a check as a pass.** Measured 2026-11-20
+  (wave 64) in the creator composition drift gate: 13 of 14 green, failing on its backend branch because the gate
+  looked for one literal shape while the API boundary had *deliberately* been re-shaped into
+  `z.union([KnownLayerSchema, OpaqueLayerSchema])` by an earlier wave — a contract change made without aligning
+  the instrument that reads it. The product was correct: 20 of 20 layer kinds, a known-kind guard derived from the
+  union it guards. The fix was at the instrument: read the split, assert the known half equals the vocabulary,
+  assert the opaque half cannot accept a known kind, assert the guard is derived and not hand-listed — then mutate
+  the contract four ways and show the gate goes red each time. When the product is right and the check is wrong,
+  fix the check, and prove it bites before you call it green.
 - **Do not put an engine inside a feature while the department has an engine layer.**
   `creator/poster/transitions/engine/` imported upward by `creator/core/playback` was that shape; it is closed
   (2026-11-10, wave 19). What remains in that directory is the Poster's own compositor UI, which is correct.
@@ -2263,9 +2519,10 @@ Neither reference contains an engine or persistence package importing a feature 
 
 ### Creator control placement
 
-- Keep Poster frame navigation below the top bar and More outside the horizontally scrolling
-  tool strip. Next opens the share sheet in the default composer. Selection modes retain a share
-  shortcut when their controls replace Next.
+- Fit Look and Poster inside the workspace rails at the document's authored aspect ratio.
+  Keep frame navigation below the top bar. Use the shared labeled bottom rail for context tools
+  and keep More outside its scrolling strip. Next stays at the trailing edge of the top bar
+  in every selection mode. Disable it while text has an uncommitted inline edit.
 - Loading, compare and mask editing use the same centered cutout frame once the image dimensions
   are known. Brush points use the fitted rectangle the user sees.
 
@@ -2713,6 +2970,7 @@ The Poster composer (Instagram/Snapchat Stories equivalent) is a **media-first, 
 
 - Poster has one immutable **9:16 authored canvas**. Capture, editor, exact preview, export and viewer use the same normalized coordinates. Physical screen height, safe areas, tool rails and full-bleed media never redefine the canvas.
 - Fit the full authored canvas inside the available editor viewport. Any residual device area is neutral/media-continuous presentation space outside document bounds; it is never serialized. Do not crop the authored canvas merely to fill a taller handset.
+- Look and Poster fit against the active lower surface's measured height, plus the safe-area inset and a small gap. Expanded controls scroll within a bounded panel. The frame organizer follows the active dock edge, and changing tools never changes a document's aspect ratio.
 - Media may be full bleed **inside the authored canvas**. There is no card, decorative border or padding around that authored object.
 - Chrome floats above or immediately outside the authored object. Transparent controls are the default. Use the smallest local contrast scrim around a control; a full-width top gradient is allowed only when varied media makes the whole control group unreadable. `LiquidGlassBackdrop` is not mandatory and must not become the editor's visual identity.
 - Entry is camera-first. The user opens the camera immediately, captures or selects from gallery, and the media becomes the canvas instantly. There is no "upload" step, no "start blank" button, no intermediate screen.
@@ -3783,9 +4041,13 @@ Where a pattern is already at parity, preserve it — do not rebuild.
   each expose a `glyph` channel (the department's own nouns) and an `icon` channel (Ionicons); where a
   group can hold both families the custom glyph draws at `IONICONS_MATCH_STROKE` (1.5,
   `creator/controls/glyphs/glyphShared.ts:36`), and where a group is entirely the department's nouns the
-  house weight (1.9) is correct and stays. Enforced by `check-icon-grammar.mjs`
-  [control-primitive-glyph-weight], which resolves a call's family from the channel it uses — a control
-  primitive rendering both families must declare its glyph's `strokeWidth`. Recorded 2026-11-13.
+  house weight (`STROKE_WIDTH` = 2.0, `creator/controls/glyphs/glyphShared.ts:16`) is correct and
+  stays. This contract named that weight 1.9 until 2026-11-18, and the same stale number had reached
+  two components and the gate's own rule text; no constant in either tree draws 1.9. Enforced by
+  `check-icon-grammar.mjs` [control-primitive-glyph-weight], which resolves a call's family from the
+  channel it uses — a control primitive rendering both families must declare its glyph's `strokeWidth`
+  — and since 2026-11-18 by [creator-glyph-weight-claim], which reports a comment in that family
+  naming a weight its own constants do not declare. Recorded 2026-11-13.
 - A ported glyph grammar's numbers are one decision, and they belong in the file that carries them. The
   house noun layer exists in two trees — `components/common/HouseGlyphs.tsx` and its web port — on the
   same 24 grid, with the same path data for every noun both trees draw, and different base weights: 2.0 on the app side,
@@ -3898,3 +4160,112 @@ Where a pattern is already at parity, preserve it — do not rebuild.
   that moved moved by two findings, named in `.flagship/editor-creator-audit.md` rather than smoothed into one
   figure. Recorded 2026-11-15 as wave 32, the number `.flagship/campaign.json` twice called owed; enforced
   2026-11-15.
+### Creator engine boundary — evidenced 2026-11-20 (REA parity, wave 6)
+
+The creator engine has a **named contract**, not just a pure function. Reference evidence:
+TikTok — OBSERVED — `ev_92493b5b…` (`com.bytedance.ies.nle.*` with `INLEApplyPatchCallback` /
+`INLECompileListenerWrapper` seam types); Snapchat — OBSERVED — `ev_07d613c8…`
+(`com.snap.modules.snap_editor_api` interface package, `SnapEditorVersion` boundary type).
+
+- `creator/engine/contract.ts` owns `CREATOR_ENGINE_VERSION`, `CreatorEngine` (`version`,
+  `evaluate`, `resolveProfile`) and `UnsupportedEngineVersionError`. No `compile` member is
+  declared: declaring a capability no implementation provides would be a fabrication.
+- Every `ResolvedScene` carries `engineVersion`. A document declaring an unsupported
+  `renderVersion` is refused by `assertSupportedEngineVersion` **before** evaluation —
+  fail-closed, never a partially populated scene; legacy documents omitting the field stay valid.
+- The five render profiles still evaluate through one implementation
+  (`evaluateScene.ts:381`), and a test asserts each result carries the contract version.
+  Static verification only: `tsc` clean, 28 engine tests pass. No native render was claimed.
+- Robustness: the API client detaches caller-abort and backoff listeners when the operation
+  settles (GAP-ROB-07), so a long-lived signal retains no per-request listeners.
+
+Evidence and gap entries: `.flagship/reports/2026-11-20-rea-parity/`.
+### Search field reachability — evidenced 2026-11-20 (REA campaign wave 7)
+
+Fresh REA: Pinterest feed classes (`ev_71d6c98f…`, 251 matches, 72,495 classes
+scanned); `searchfield` query returned 0 matches (bounded negative — the APK's
+field naming is not class-visible, so the naming claim is UNVERIFIED). Public
+HIG search fields (accessed 2026-11-20) confirms search is an editable field
+with a clear affordance and scoped refinement; Pinterest P1/P4 keep the query
+editable and visual refinement reachable.
+
+- `AppSearchBar` keeps the camera action mounted while a query is present:
+  clear and visual search are both reachable in committed search mode. The
+  former mutually-exclusive `value.length > 0 ? clear : camera` branch made
+  visual re-rooting unreachable as soon as the user typed (a real capability
+  loss, §8).
+- The three hardcoded English a11y strings are gone: labels resolve from keys
+  present in all 13 catalogues (`search:autocomplete.clearRecent`,
+  `common:states.searching`). Input focus stroke stays at the documented
+  1pt→1.5pt input weight (`Stroke.soft`), not 2pt — 2pt is reserved for
+  selection rings.
+- Static verification: `tsc --noEmit` 0 errors. No render claimed.
+### Fresh REA uplift wave 7 — 2026-11-20 (four surfaces + shared search primitive)
+
+Fresh dissections only: Pinterest `feed` classes (`ev_71d6c98f…`, 251 matches,
+72,495 classes) and Pinterest `search` (`ev_1cec387c…`); TikTok editor
+(`ev_6d455d05…`) and Snapchat toolbar (`ev_d2e16a4f…`) — class naming is
+OBSERVED only, no runtime geometry or behaviour claimed. eBay/Depop product
+and Depop profile probes returned `unreadable_output` envelopes (0 countable
+evidence); those surfaces were upgraded against this document's gates alone.
+Public 2026 guidance: Apple HIG search-fields (2026-06-08) and sheets
+(2026-03-24), Instagram Edits multi-track timeline reporting — URLs and access
+date in `.flagship/reports/2026-11-20-uplift/*.md`.
+
+Registered rules (source-verified, not visually accepted):
+
+- **Search mode has one intent band.** Back + one field + Refine occupy the
+  44-48pt header band; scope, count, sort and applied filters collapse into a
+  single horizontal 44pt band with 32-36pt visible chips; media begins within
+  12pt of it. `UnifiedDiscoveryScreen` / `DiscoverySearchResultsView` /
+  `DiscoverySearchHeader` / `unifiedDiscoveryStyles`.
+- **Visual search stays reachable while typing.** `AppSearchBar` mounts Clear
+  and camera simultaneously; the old exclusive branch removed a real
+  capability in committed search mode. Shared a11y labels use keys present in
+  all 13 catalogues (`search:autocomplete.clearRecent`,
+  `common:states.searching`); `common:navigation.search` types as a method and
+  must not be passed to `t()`.
+- **Trust is before commitment, not after discovery rails.** `ItemDetailScreen`
+  mounts `ItemDetailTrustBlock` directly under price/title; the footer keeps
+  notices only. Missing-media tiles use the aspect-correct `ImageEmptyGraphic`
+  primitive already owned by discovery.
+- **One selected-state grammar per control family.** `CreatorToolButton`
+  draws a single translucent filled plate for `active`; the former
+  `selectedStyle='accent'|'indicator'` variants are deprecated no-ops so
+  selection never depends on colour alone. Disabled controls guard the
+  callback as well as the animation.
+- **Storefront media leads.** `UserProfileHeader` orders hero → tab rail →
+  controls → backend-pinned 3:4 ShopRail → policy copy → grid; the DSA trader
+  disclosure reflows to one backend-sourced line; skeleton geometry imports
+  the grid's own `SHOP_COLS` / `CARD_ASPECT` so placeholder and final tiles
+  cannot drift.
+
+Verification: `tsc --noEmit` 0 errors; 307 targeted tests pass; 1,179/1,180
+broader tests pass (the single failure is a pre-existing, prior-wave URL
+encoding assertion in `searchFilterContract.test.ts`); visual-gates P1 0, P0
+13 all pre-existing placeholder baselines / SaveToCollectionModal hitSlop.
+No native render, no live endpoint. Status: `IMPLEMENTED — NATIVE DEVICE
+VALIDATION PENDING`.
+
+
+#### Cold-review closure (2026-11-20, wave 7)
+
+An independent read-only review of the four surface diffs confirmed the
+search band, trust-before-payment, one-selected-state and storefront-media
+claims, and found six defects, all fixed:
+
+- P1: `AppSearchBar`'s camera action was labelled with the busy-state string;
+  new `search.autocomplete.visualSearchA11y` / `clearQueryA11y` keys were added
+  to all 13 catalogues (localised, not English placeholders) and wired in.
+- P2: an unused `onOpenFilters` prop was removed from
+  `DiscoverySearchResultsView` and its call site — the header Refine action is
+  the single owner of that route.
+- P2: scope chips had `role=tab` without a tablist; they are buttons with
+  `accessibilityState.selected`.
+- P2: stale result-count, selected-style, pin-indicator and `LookEdgeToolRail`
+  comments were aligned with the shipped one-grammar runtime.
+
+Verification after fixes: `tsc --noEmit` 0 errors; 30 files / 1,031 tests
+pass; visual gates P1 0 with 13 pre-existing P0 placeholder baselines; i18n
+check has one pre-existing unrelated dead key (`listing:edit.savingButton` in
+`EditListingScreen.tsx`). No render/live endpoint — status unchanged.

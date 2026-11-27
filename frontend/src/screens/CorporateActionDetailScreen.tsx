@@ -498,11 +498,11 @@ export default function CorporateActionDetailScreen() {
                 accessibilityRole="link"
                 accessibilityLabel={t('corporateAction.documents.openA11y', { title: doc.title })}
               >
-                <AppIcon name="document-text-outline" size="md" color="textSecondary" decorative />
+                <AppIcon concept="document" size="md" color="textSecondary" decorative />
                 <Text maxFontSizeMultiplier={MAX_FONT_SCALE.heading} style={[styles.docTitle, { color: colors.textPrimary }]} numberOfLines={1}>
                   {doc.title}
                 </Text>
-                <AppIcon name="chevron-forward" size="sm" color="textMuted" decorative />
+                <AppIcon concept="forward" size="sm" color="textMuted" decorative />
               </Pressable>
             ))}
           </View>
@@ -580,7 +580,7 @@ export default function CorporateActionDetailScreen() {
             )}
             {!voteOpen && (
               <View style={[styles.note, { backgroundColor: colors.surfaceAlt }]}>
-                <AppIcon name="lock-closed-outline" size="sm" color="textMuted" accessible={false} />
+                <AppIcon concept="lock" size="sm" color="textMuted" accessible={false} />
                 <Text maxFontSizeMultiplier={MAX_FONT_SCALE.heading} style={[styles.noteText, { color: colors.textPrimary }]}>
                   {t('corporateAction.voting.closed')}
                 </Text>
@@ -588,7 +588,7 @@ export default function CorporateActionDetailScreen() {
             )}
             {voteOpen && eligibility && !eligibility.eligible && (
               <View style={[styles.note, { backgroundColor: colors.warningSubtle }]}>
-                <AppIcon name="lock-closed-outline" size="sm" color="warningText" accessible={false} />
+                <AppIcon concept="lock" size="sm" color="warningText" accessible={false} />
                 <Text maxFontSizeMultiplier={MAX_FONT_SCALE.heading} style={[styles.noteText, { color: colors.textPrimary }]}>
                   {eligibility.reason || t('corporateAction.voting.notEligible')}
                 </Text>

@@ -1,17 +1,14 @@
 import React, { useMemo } from 'react';
-import { View, Text, StyleSheet } from 'react-native';
+import { View, StyleSheet } from 'react-native';
 import { AppIcon } from '../common/AppIcon';
 import { useAppTheme, type ThemeColors } from '../../theme/ThemeContext';
-import { AnimatedPressable } from '../AnimatedPressable';
 import { EmptyState } from '../EmptyState';
 import { SkeletonLoader } from '../SkeletonLoader';
-import { Control, HitSlop, Radius, Space } from '../../theme/designTokens';
-import { TypographyV2 } from '../../theme/typography.v2';
+import { Radius, Space } from '../../theme/designTokens';
 import { useAppTranslation } from '../../i18n/useAppTranslation';
-import {
+import {
   filterLabelForKey,
   type NotificationFilter } from './notificationViewModels';
-import { IconSize } from '../../theme/iconTokens';
 
 function NotificationSkeletonRows({ count }: { count: number }) {
   const { colors } = useAppTheme();
@@ -56,52 +53,6 @@ export function NotificationListFooter() {
     </View>
   );
 }
-
-/** Pagination failure footer — a failed page-2 must not silently swallow;
- *  the user gets a retry affordance instead of a list that just stops. */
-export function NotificationListLoadMoreError({ onRetry }: { onRetry: () => void }) {
-  const { colors } = useAppTheme();
-  const { t } = useAppTranslation('notifications');
-  return (
-    <View style={footerErrorStyles.row}>
-      <Text style={[footerErrorStyles.message, { color: colors.textMuted }]} numberOfLines={1}>
-        {t('states.loadMoreFailed')}
-      </Text>
-      <AnimatedPressable
-        onPress={onRetry}
-        style={footerErrorStyles.retry}
-        accessibilityRole="button"
-        accessibilityLabel={t('states.retry')}
-        hapticFeedback="light"
-        hitSlop={HitSlop.around(IconSize.compact)}
-      >
-        <Text style={[footerErrorStyles.retryText, { color: colors.brand }]}>
-          {t('states.retry')}
-        </Text>
-      </AnimatedPressable>
-    </View>
-  );
-}
-
-const footerErrorStyles = StyleSheet.create({
-  row: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    minHeight: Control.row,
-    paddingHorizontal: Space.md,
-    paddingVertical: Space.sm },
-  message: {
-    flex: 1,
-    fontSize: TypographyV2.meta.size,
-    fontFamily: TypographyV2.meta.fontFamily },
-  retry: {
-    minHeight: Control.row,
-    justifyContent: 'center',
-    paddingHorizontal: Space.sm },
-  retryText: {
-    fontSize: TypographyV2.meta.size,
-    fontFamily: TypographyV2.meta.fontFamily } });
 
 export interface NotificationListEmptyProps {
   isLoading: boolean;

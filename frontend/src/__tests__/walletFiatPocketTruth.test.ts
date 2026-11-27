@@ -24,6 +24,8 @@
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
+import { getNonZeroWalletPockets, hasWallet1zePosition } from '../components/wallet/walletViewModels';
+import type { CurrencyBalancesResponse } from '../services/fxApi';
 
 const source = (relative: string) =>
   readFileSync(fileURLToPath(new URL(relative, import.meta.url)), 'utf8');
@@ -31,7 +33,8 @@ const source = (relative: string) =>
 const hook = source('../hooks/wallet/useWalletData.ts');
 const sheet = source('../components/wallet/AddMoneySheet.tsx');
 const screen = source('../screens/WalletScreen.tsx');
-const pockets = source('../components/wallet/WalletCurrencyBalances.tsx');
+const pocketView = source('../components/wallet/WalletCurrencyBalances.tsx');
+const states = source('../components/wallet/WalletStates.tsx');
 
 describe('P0-1 — fiat funding reads the wallet fiat pocket, not seller_payable', () => {
   it('useWalletData fetches getCurrencyBalances alongside position + seller balances', () => {
@@ -90,12 +93,64 @@ describe('P0-3 — exceptionHeldGbp prevents a false empty wallet', () => {
 });
 
 describe('P1 — currency pocket merge stays authoritative', () => {
-  it('the default pocket is upserted from top-level fiat fields', () => {
-    expect(pockets).toContain('payload.fiatBalanceMinor');
-    expect(pockets).toContain('payload.fiatCurrency');
+  const payload: CurrencyBalancesResponse = {
+    ok: true,
+    walletId: 'wallet',
+    onezeBalanceUnits: 0,
+    fiatCurrency: 'gbp',
+    fiatBalanceMinor: 2100,
+    balances: [
+      { currency: 'GBP', balanceMinor: 7100, version: 1 },
+      { currency: 'eur', balanceMinor: 1200, version: 2 },
+      { currency: 'USD', balanceMinor: 0, version: 3 },
+    ],
+  };
+
+  it('uses the canonical top-level fiat balance and keeps cash-only wallets visible', () => {
+    expect(getNonZeroWalletPockets(payload)).toEqual([
+      { currency: 'GBP', balanceMinor: 2100, version: 1 },
+      { currency: 'EUR', balanceMinor: 1200, version: 2 },
+    ]);
+    expect(getNonZeroWalletPockets({ ...payload, balances: [] })).toEqual([
+      { currency: 'GBP', balanceMinor: 2100, version: 0 },
+    ]);
   });
 
-  it('pocket codes are case-normalized before the default/non-default split', () => {
-    expect(pockets).toContain('toUpperCase()');
+  it('lets an authoritative zero override an older duplicate without discarding foreign funds', () => {
+    expect(getNonZeroWalletPockets({ ...payload, fiatBalanceMinor: 0 })).toEqual([
+      { currency: 'EUR', balanceMinor: 1200, version: 2 },
+    ]);
+  });
+
+  it('keeps one fetch owner and uses the same pockets for rendering and the empty gate', () => {
+    expect(pocketView).not.toContain('getCurrencyBalances');
+    expect(screen).toContain('const pockets = getNonZeroWalletPockets(currencyBalances)');
+    expect(screen).toContain('pockets={pockets}');
+    expect(screen).toContain('pockets.length === 0');
+  });
+});
+
+describe('wallet statuses and activity at a zero spendable balance', () => {
+  const zero = {
+    available: 0,
+    pendingDeposit: 0,
+    unsettledSaleProceeds: 0,
+    reservedForOrders: 0,
+    redemptionInProgress: 0,
+    otherHolds: 0,
+  } as Parameters<typeof hasWallet1zePosition>[0];
+
+  it.each([
+    'available', 'pendingDeposit', 'unsettledSaleProceeds',
+    'reservedForOrders', 'redemptionInProgress', 'otherHolds',
+  ] as const)('keeps Wallet populated when only %s contains funds', (position) => {
+    expect(hasWallet1zePosition({ ...zero, [position]: 1 })).toBe(true);
+  });
+
+  it('shows the empty canvas only after reads are known and keeps Activity in its header', () => {
+    expect(hasWallet1zePosition(zero)).toBe(false);
+    expect(screen).toContain('isWalletOperational && balancesKnown && !hasWallet1zePosition(balance)');
+    expect(screen).toContain('activityAction={activityAction}');
+    expect(states).toContain('rightAction={activityAction}');
   });
 });

@@ -8,6 +8,7 @@ import { uploadMedia } from '../../../services/mediaUpload';
 import { uploadAudioSelection, audioUploadErrorText } from './audioUpload';
 import type { VoiceoverRecording } from './useVoiceoverRecorder';
 import { useAppTranslation } from '../../../i18n/useAppTranslation';
+import { namespaceT } from '../../../i18n/i18n';
 import { type AudioConfig, type AudioTrack, DEFAULT_AUDIO_CONFIG } from './AudioTypes';
 
 export type AudioBrowserTabKey = 'library' | 'original';
@@ -266,7 +267,7 @@ function trackFromConfig(config?: AudioConfig): AudioTrack | null {
   if (!config?.previewUrl) return null;
   return {
     id: config.trackId ?? config.previewMediaAssetId ?? config.previewFinalizationId ?? config.previewUrl,
-    title: config.trackName ?? 'Uploaded audio',
+    title: config.trackName ?? namespaceT('creator')('audio.uploadedAudio'),
     artist: config.artistName,
     durationMs: config.durationMs,
     uri: config.previewUrl,

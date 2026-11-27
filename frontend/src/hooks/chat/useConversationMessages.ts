@@ -169,6 +169,10 @@ export function useConversationMessages({
   const [newestCursor, setNewestCursor] = useState<string | undefined>(undefined);
   const [isLoadingOlder, setIsLoadingOlder] = useState(false);
   const [hasMoreOlder, setHasMoreOlder] = useState(true);
+  // One page of history failed. The messages already read stay on screen and
+  // stay true; what stopped is the older window. The list header says so where
+  // the reader ran out of history, and its retry is what re-reads that page.
+  const [olderHistoryError, setOlderHistoryError] = useState(false);
   const [recentlyDeleted, setRecentlyDeleted] = useState<Message[]>([]);
   const [confirmation, setConfirmation] = useState<ConversationConfirmationRequest | null>(null);
   const clearConfirmation = useCallback(() => setConfirmation(null), []);
@@ -206,6 +210,10 @@ export function useConversationMessages({
   // events can both pass the isLoadingOlder state gate before it commits,
   // and only the newest page fetch may write state.
   const olderPageRequestIdRef = useRef(0);
+  // The cursor whose older page already failed. The near-top scroll handler is
+  // a passive ask and fires on every scroll event in that region; without this
+  // a dropped connection turns reading a thread into a request loop.
+  const failedOlderCursorRef = useRef<string | null>(null);
   useEffect(() => {
     conversationEpochRef.current += 1;
     // Pagination cursors and sync flags are per-conversation — carrying them
@@ -216,6 +224,8 @@ export function useConversationMessages({
     setNewestCursor(undefined);
     setHasMoreOlder(true);
     setIsLoadingOlder(false);
+    setOlderHistoryError(false);
+    failedOlderCursorRef.current = null;
     setIsSyncing(false);
     setSyncError(false);
   }, [conversationId]);
@@ -266,6 +276,8 @@ export function useConversationMessages({
         setHasMoreOlder(Boolean(hasMore));
         setOldestCursor(oc);
         setNewestCursor(nc);
+        setOlderHistoryError(false);
+        failedOlderCursorRef.current = null;
         return;
       }
       const syncedMessages = apiMessages.map(
@@ -338,10 +350,14 @@ export function useConversationMessages({
       // true oldest loaded message — adopting page-1's cursor would make
       // the next loadOlder refetch the preserved span.
       if (preservedHistory.length) {
-        // keep oldestCursor/hasMoreOlder as-is — the tail didn't move
+        // keep oldestCursor/hasMoreOlder as-is — the tail didn't move, and
+        // neither does the fact that the page beyond it failed.
       } else {
         setOldestCursor(oc);
         setHasMoreOlder(hasMore ?? Boolean(oc));
+        // A fresh window from the top supersedes any older page that failed.
+        setOlderHistoryError(false);
+        failedOlderCursorRef.current = null;
       }
       setNewestCursor(nc);
     } catch {
@@ -391,8 +407,14 @@ export function useConversationMessages({
   // P0.6: Incremental older-history load using the oldestCursor. Prepends
   // older messages to the list without losing scroll position. The caller
   // (onScroll handler) is responsible for preserving the visual anchor.
-  const loadOlderMessages = useCallback(async () => {
+  //
+  // Two asks, because they are not the same ask. The near-top scroll handler
+  // continues the history passively and is refused while the page at that
+  // cursor has already failed. The header row's retry is deliberate and re-reads
+  // that same cursor.
+  const requestOlderPage = useCallback(async (explicitRetry: boolean) => {
     if (!conversationId || !oldestCursor || !hasMoreOlder || isLoadingOlder) return;
+    if (!explicitRetry && failedOlderCursorRef.current === oldestCursor) return;
     // Same ordering contract as syncMessagesFromApi: capture the page id and
     // the conversation epoch — a response that resolves after a newer page
     // fetch started, or after the conversation switched, is dropped so it
@@ -411,6 +433,8 @@ export function useConversationMessages({
       if (!isLatestPage()) return;
       if (!olderMessages.length) {
         setHasMoreOlder(hasMore ?? false);
+        failedOlderCursorRef.current = null;
+        setOlderHistoryError(false);
         return;
       }
       const mapped = olderMessages.map(
@@ -424,8 +448,17 @@ export function useConversationMessages({
       });
       setOldestCursor(oc);
       setHasMoreOlder(hasMore ?? Boolean(oc));
+      // A page that landed answered: nothing is outstanding at that cursor.
+      failedOlderCursorRef.current = null;
+      setOlderHistoryError(false);
     } catch {
-      // Silently fail — the user can retry by scrolling up again.
+      // The history the reader already has stays on screen and stays true.
+      // What failed is one page: the list header says so, and its retry
+      // re-reads that cursor.
+      if (isLatestPage()) {
+        failedOlderCursorRef.current = oldestCursor;
+        setOlderHistoryError(true);
+      }
     } finally {
       // Only the newest page fetch owns the loading flag — a stale
       // completion must not clear it while a newer fetch is in flight.
@@ -434,6 +467,10 @@ export function useConversationMessages({
       }
     }
   }, [conversationId, oldestCursor, hasMoreOlder, isLoadingOlder, currentUser?.id]);
+
+  const loadOlderMessages = useCallback(() => requestOlderPage(false), [requestOlderPage]);
+  /** The header row's deliberate retry of the history page that failed. */
+  const retryOlderMessages = useCallback(() => requestOlderPage(true), [requestOlderPage]);
 
   // AppState listener — sync on foreground
   useEffect(() => {
@@ -514,12 +551,17 @@ export function useConversationMessages({
       );
     } else {
       const localId = makeStableId('offer', 7);
+      const sentAt = new Date().toISOString();
       const offerMsg: Message = {
         id: localId,
         type: "offer",
         sender: "me",
         senderId: currentUser?.id ?? 'me',
-        timestamp: new Date().toISOString(),
+        timestamp: sentAt,
+        // `date` is the alias every renderer/separator path reads — an
+        // optimistic row without it shows no time and no day separator
+        // until the next full resync.
+        date: sentAt,
         senderLabel: describeChatSenderName(namespaceT("messaging"), { sender: "me", knownLabel: currentUser?.username }),
         text:
           (counterRound ?? 0) > 0
@@ -621,6 +663,10 @@ export function useConversationMessages({
                       ...m,
                       id: payload.id,
                       status: "sent" as const,
+                      // The server's createdAt is authoritative — adopt it
+                      // so the bubble's time/separator matches every other
+                      // client instead of the local optimistic clock.
+                      date: confirmed.date ?? payload.createdAt ?? m.date,
                       text: confirmed.text ?? m.text,
                       type: confirmed.type ?? m.type,
                       senderId: confirmed.senderId ?? m.senderId,
@@ -663,8 +709,13 @@ export function useConversationMessages({
 
         // Mark the incoming message as read immediately — the user is
         // viewing the conversation and the message arrived live. Only mark
-        // messages from others (not our own echoed back).
+        // messages from others (not our own echoed back). The local
+        // markConversationRead matters as much as the batch API: the inbox
+        // tab stays mounted and its realtime handler flags the row unread
+        // for the same event — clearing here makes the open thread the
+        // last writer so the badge stays honest while reading.
         if (conversationId && localMessage.sender === 'other' && !showScrollToBottom) {
+          markConversationRead(conversationId);
           void markConversationReadBatchOnApi(conversationId, {
             upToMessageId: payload.id,
           }).catch(() => undefined);
@@ -690,7 +741,7 @@ export function useConversationMessages({
           scheduleScrollToEnd();
         }
       },
-      [conversationId, currentUser?.id, appendConversationMessage, scheduleScrollToEnd, showScrollToBottom],
+      [conversationId, currentUser?.id, appendConversationMessage, scheduleScrollToEnd, showScrollToBottom, markConversationRead],
     ),
   );
 
@@ -1029,8 +1080,11 @@ export function useConversationMessages({
         originalPrice: next.offer?.originalPrice,
         offerStatus: next.offer?.status === "countered" ? "pending" : next.offer?.status,
         isSystem: senderIdOverride === "system",
-        timestamp: "just now",
-        date: next.date ?? "just now",
+        timestamp: next.timestamp ?? next.date ?? "just now",
+        // Carry the message's real timestamps through — hardcoding
+        // "just now" here discarded the ISO send time, which poisoned
+        // `lastMessageTime` ordering and the hydrated `date` alias.
+        date: next.date ?? next.timestamp ?? "just now",
         type:
           next.type === "offer"
             ? "offer"
@@ -1147,12 +1201,14 @@ export function useConversationMessages({
       // original message, so a dropped response followed by retry cannot
       // create a duplicate row.
       const clientMessageId = createStableId('cmsg');
+      const sentAt = new Date().toISOString();
       const outgoing: Message = {
         id: localId,
         type: "text",
         sender: "me",
         senderId: currentUser?.id ?? 'me',
-        timestamp: new Date().toISOString(),
+        timestamp: sentAt,
+        date: sentAt,
         senderLabel: describeChatSenderName(namespaceT("messaging"), { sender: "me", knownLabel: currentUser?.username }),
         text: trimmed,
         status: "sending",
@@ -1183,19 +1239,29 @@ export function useConversationMessages({
           // than relabelling it as a delivered message.
           setMessages((prev) =>
             prev.map((m) =>
-              m.id === localId ? { ...m, id: serverMsg.id, status: "sent" as const, moderationState: serverMsg.moderationState } : m,
+              m.id === localId
+                ? {
+                    ...m,
+                    id: serverMsg.id,
+                    status: "sent" as const,
+                    // Adopt the server's authoritative send time — the
+                    // optimistic local clock can drift from createdAt.
+                    date: serverMsg.date ?? m.date,
+                    moderationState: serverMsg.moderationState,
+                  }
+                : m,
             ),
           );
           patchStoreMessage(
             { clientMessageId },
-            { id: serverMsg.id, status: "sent", readStatus: "sent", moderationState: serverMsg.moderationState },
+            { id: serverMsg.id, status: "sent", readStatus: "sent", date: serverMsg.date, moderationState: serverMsg.moderationState },
           );
           performance.mark("chat:delivered");
         })
         .catch((err: unknown) => {
           if (err instanceof ApiRequestError && err.status === 400) {
             show(
-              "This message was blocked to protect you from potential scams. Keep payments on the platform.",
+              namespaceT('messaging')('safety.scamBlockToast'),
               "error",
             );
             setMessages((prev) =>
@@ -1329,12 +1395,22 @@ export function useConversationMessages({
         .then((serverMsg) => {
           setMessages((prev) =>
             prev.map((m) =>
-              m.id === msgId ? { ...m, id: serverMsg.id, uploadStatus: "sent" as const, mediaUri: canonicalUrl, moderationState: serverMsg.moderationState } : m,
+              m.id === msgId
+                ? {
+                    ...m,
+                    id: serverMsg.id,
+                    status: "sent" as const,
+                    uploadStatus: "sent" as const,
+                    mediaUri: canonicalUrl,
+                    date: serverMsg.date ?? m.date,
+                    moderationState: serverMsg.moderationState,
+                  }
+                : m,
             ),
           );
           patchStoreMessage(
             { id: msgId, clientMessageId },
-            { id: serverMsg.id, status: "sent", uploadStatus: "sent", mediaUri: canonicalUrl, moderationState: serverMsg.moderationState },
+            { id: serverMsg.id, status: "sent", uploadStatus: "sent", mediaUri: canonicalUrl, date: serverMsg.date, moderationState: serverMsg.moderationState },
           );
         })
         .catch((err: unknown) => {
@@ -1451,13 +1527,21 @@ export function useConversationMessages({
           setMessages((prev) =>
             prev.map((m) =>
               m.id === msgId
-                ? { ...m, id: serverMsg.id, uploadStatus: "sent" as const, status: "sent" as const, documentUri: canonicalUrl, moderationState: serverMsg.moderationState }
+                ? {
+                    ...m,
+                    id: serverMsg.id,
+                    uploadStatus: "sent" as const,
+                    status: "sent" as const,
+                    documentUri: canonicalUrl,
+                    date: serverMsg.date ?? m.date,
+                    moderationState: serverMsg.moderationState,
+                  }
                 : m,
             ),
           );
           patchStoreMessage(
             { id: msgId, clientMessageId },
-            { id: serverMsg.id, status: "sent", uploadStatus: "sent", documentUri: canonicalUrl, moderationState: serverMsg.moderationState },
+            { id: serverMsg.id, status: "sent", uploadStatus: "sent", documentUri: canonicalUrl, date: serverMsg.date, moderationState: serverMsg.moderationState },
           );
         })
         .catch((err: unknown) => {
@@ -1557,12 +1641,22 @@ export function useConversationMessages({
         .then((serverMsg) => {
           setMessages((prev) =>
             prev.map((m) =>
-              m.id === msgId ? { ...m, id: serverMsg.id, uploadStatus: "sent" as const, voiceUri: canonicalUrl, moderationState: serverMsg.moderationState } : m,
+              m.id === msgId
+                ? {
+                    ...m,
+                    id: serverMsg.id,
+                    status: "sent" as const,
+                    uploadStatus: "sent" as const,
+                    voiceUri: canonicalUrl,
+                    date: serverMsg.date ?? m.date,
+                    moderationState: serverMsg.moderationState,
+                  }
+                : m,
             ),
           );
           patchStoreMessage(
             { id: msgId, clientMessageId },
-            { id: serverMsg.id, status: "sent", uploadStatus: "sent", voiceUri: canonicalUrl, moderationState: serverMsg.moderationState },
+            { id: serverMsg.id, status: "sent", uploadStatus: "sent", voiceUri: canonicalUrl, date: serverMsg.date, moderationState: serverMsg.moderationState },
           );
         })
         .catch((err: unknown) => {
@@ -1616,12 +1710,14 @@ export function useConversationMessages({
       // bubble so retry reuses the same id — the server dedups on
       // (conversation_id, sender_user_id, client_message_id).
       const clientMessageId = createStableId('cmsg');
+      const sentAt = new Date().toISOString();
       return {
         id: makeStableId('msg_voice', 7),
         type: 'voice',
         sender: 'me',
         senderId: currentUser?.id ?? 'me',
-        timestamp: new Date().toISOString(),
+        timestamp: sentAt,
+        date: sentAt,
         senderLabel: describeChatSenderName(namespaceT("messaging"), { sender: "me", knownLabel: currentUser?.username }),
         text: '',
         voiceUri: draft.uri,
@@ -1677,6 +1773,30 @@ export function useConversationMessages({
           );
         }
 
+        // Document retry: same upload-or-reuse-canonical contract as voice.
+        // Without this branch a failed document send had a retry affordance
+        // that silently did nothing (no mediaUri/mediaType on the row).
+        if (msg.type === 'document') {
+          const docUri = msg.documentUri ?? msg.mediaUri;
+          if (!docUri) return prev;
+          const alreadyUploaded = docUri.startsWith('http');
+          setTimeout(() => {
+            sendDocumentMessage(
+              msgId,
+              {
+                uri: docUri,
+                name: msg.documentName ?? 'Document',
+                mimeType: msg.documentMimeType,
+              },
+              alreadyUploaded ? docUri : undefined,
+              msg.clientMessageId,
+            );
+          }, 0);
+          return prev.map((m) =>
+            m.id === msgId ? { ...m, uploadStatus: "uploading" as const } : m,
+          );
+        }
+
         if (!msg.mediaUri || !msg.mediaType) return prev;
         // P0.7: If the media was already uploaded (canonical URL exists),
         // pass it so sendMediaMessage skips re-upload and only retries the
@@ -1699,65 +1819,177 @@ export function useConversationMessages({
       });
       haptic.light();
     },
-    [sendMediaMessage, sendVoiceMessage, haptic],
+    [sendMediaMessage, sendVoiceMessage, sendDocumentMessage, haptic],
   );
 
   const handleRetrySendMessage = useCallback(
     (msgId: string) => {
       if (!conversationId) return;
-      setMessages((prev) => {
-        const msg = prev.find((m) => m.id === msgId);
-        if (!msg?.text || msg.status === "sending") return prev;
-        // P0-MSG-2: reuse the same clientMessageId so the backend replays the
-        // original message if the previous request actually succeeded.
-        const clientMessageId = msg.clientMessageId ?? createStableId('cmsg');
-        // Trigger send after state update
-        setTimeout(() => {
-          sendConversationMessageOnApi(conversationId, msg.text!, undefined, clientMessageId, undefined, currentUser?.id)
+      // Resolve the live row from the ref mirror — side effects (the resend
+      // dispatch) must NOT live inside a setState updater, where React is
+      // free to invoke them during render at an uncontrolled time.
+      const msg = messagesRef.current.find((m) => m.id === msgId);
+      if (!msg || msg.status === "sending" || msg.uploadStatus === "uploading") return;
+      // P0-MSG-2: reuse the same clientMessageId so the backend replays the
+      // original message if the previous request actually succeeded.
+      const clientMessageId = msg.clientMessageId ?? createStableId('cmsg');
+
+      // Typed resends: a status-'failed' media/voice/document row already
+      // has its canonical upload URL — only the message-send step failed.
+      // Routing these through the plain-text path would silently drop the
+      // attachment (media caption re-sent as text) or no-op entirely
+      // (voice/document carry no `text`, so the old `!msg.text` guard
+      // returned without retrying). The typed senders re-enter their own
+      // lifecycle: terminal rejections fail visibly, unknown outcomes
+      // reconcile + re-queue the outbox.
+      if (msg.type === 'voice' && msg.voiceUri && msg.voiceDurationMs != null) {
+        const canonical = msg.voiceUri.startsWith('http') ? msg.voiceUri : undefined;
+        setMessages((prev) =>
+          prev.map((m) =>
+            m.id === msgId
+              ? { ...m, status: "sending" as const, clientMessageId }
+              : m,
+          ),
+        );
+        patchStoreMessage({ id: msgId }, { status: "sending" });
+        void sendVoiceMessage(
+          msgId,
+          {
+            uri: msg.voiceUri,
+            fileName: `voice_retry_${Date.now()}.m4a`,
+            contentType: 'audio/m4a',
+            durationMs: msg.voiceDurationMs,
+            sizeBytes: 0,
+          },
+          canonical,
+          clientMessageId,
+        );
+        haptic.light();
+        return;
+      }
+
+      if (msg.type === 'document') {
+        const docUri = msg.documentUri ?? msg.mediaUri;
+        if (!docUri) return;
+        const canonical = docUri.startsWith('http') ? docUri : undefined;
+        setMessages((prev) =>
+          prev.map((m) =>
+            m.id === msgId
+              ? { ...m, status: "sending" as const, clientMessageId }
+              : m,
+          ),
+        );
+        patchStoreMessage({ id: msgId }, { status: "sending" });
+        void sendDocumentMessage(
+          msgId,
+          {
+            uri: docUri,
+            name: msg.documentName ?? 'Document',
+            mimeType: msg.documentMimeType,
+          },
+          canonical,
+          clientMessageId,
+        );
+        haptic.light();
+        return;
+      }
+
+      if (msg.mediaUri && msg.mediaType && (msg.type === 'media' || msg.type === 'text')) {
+        const canonical = msg.mediaUri.startsWith('http') ? msg.mediaUri : undefined;
+        setMessages((prev) =>
+          prev.map((m) =>
+            m.id === msgId
+              ? { ...m, status: "sending" as const, clientMessageId }
+              : m,
+          ),
+        );
+        patchStoreMessage({ id: msgId }, { status: "sending" });
+        void sendMediaMessage(
+          msgId,
+          msg.mediaUri,
+          msg.mediaType,
+          msg.text || undefined,
+          canonical,
+          clientMessageId,
+        );
+        haptic.light();
+        return;
+      }
+
+      // Text (and text-like) resend — the original contract.
+      if (!msg.text) return;
+      const retryText = msg.text;
+      setMessages((prev) =>
+        prev.map((m) =>
+          m.id === msgId
+            ? { ...m, status: "sending" as const, clientMessageId }
+            : m,
+        ),
+      );
+      patchStoreMessage({ id: msgId }, { status: "sending" });
+      sendConversationMessageOnApi(conversationId, retryText, undefined, clientMessageId, undefined, currentUser?.id)
             .then((serverMsg) => {
               setMessages((p) =>
                 p.map((m) =>
                   m.id === msgId
-                    ? { ...m, id: serverMsg.id, status: "sent" as const, moderationState: serverMsg.moderationState }
+                    ? { ...m, id: serverMsg.id, status: "sent" as const, date: serverMsg.date ?? m.date, moderationState: serverMsg.moderationState }
                     : m,
                 ),
               );
               patchStoreMessage(
                 { id: msgId, clientMessageId },
-                { id: serverMsg.id, status: "sent", readStatus: "sent", moderationState: serverMsg.moderationState },
+                { id: serverMsg.id, status: "sent", readStatus: "sent", date: serverMsg.date, moderationState: serverMsg.moderationState },
               );
             })
-            .catch(() => {
+            .catch((err: unknown) => {
+              // Mirror the first-send contract: terminal rejections (scam
+              // block 400, recipient-block/membership loss 403) fail
+              // visibly; a dropped response is an UNKNOWN outcome and goes
+              // back to reconciling + the durable outbox, not a hard fail.
+              if (err instanceof ApiRequestError && (err.status === 400 || err.status === 403)) {
+                show(
+                  err.status === 400
+                    ? namespaceT('messaging')('safety.scamBlockToast')
+                    : "You can't send messages in this conversation.",
+                  "error",
+                );
+                setMessages((p) =>
+                  p.map((m) =>
+                    m.id === msgId ? { ...m, status: "failed" as const } : m,
+                  ),
+                );
+                patchStoreMessage({ id: msgId, clientMessageId }, { status: "failed" });
+                return;
+              }
               setMessages((p) =>
                 p.map((m) =>
-                  m.id === msgId ? { ...m, status: "failed" as const } : m,
+                  m.id === msgId ? { ...m, status: "reconciling" as const } : m,
                 ),
               );
-              patchStoreMessage({ id: msgId, clientMessageId }, { status: "failed" });
-              show("Message failed to send. Tap to retry.", "error");
+              patchStoreMessage({ id: msgId, clientMessageId }, { status: "reconciling" });
+              enqueueChatMessage({
+                conversationId,
+                clientMessageId,
+                text: retryText,
+                replyToMessageId: msg.replyToMessageId,
+              }).catch(() => undefined);
             });
-        }, 0);
-        return prev.map((m) =>
-          m.id === msgId
-            ? { ...m, status: "sending" as const, clientMessageId }
-            : m,
-        );
-      });
-      patchStoreMessage({ id: msgId }, { status: "sending" });
       haptic.light();
     },
-    [conversationId, show, haptic, currentUser?.id, patchStoreMessage],
+    [conversationId, show, haptic, currentUser?.id, patchStoreMessage, sendMediaMessage, sendVoiceMessage, sendDocumentMessage],
   );
 
   const createMediaMessage = useCallback(
     (uri: string): Message => {
       const mediaType = isVideoUri(uri) ? "video" : "image";
+      const sentAt = new Date().toISOString();
       return {
         id: makeStableId(`msg_${mediaType}`, 7),
         type: "media",
         sender: "me",
         senderId: currentUser?.id ?? 'me',
-        timestamp: new Date().toISOString(),
+        timestamp: sentAt,
+        date: sentAt,
         senderLabel: describeChatSenderName(namespaceT("messaging"), { sender: "me", knownLabel: currentUser?.username }),
         text: "",
         mediaUri: uri,
@@ -1799,12 +2031,14 @@ export function useConversationMessages({
       setPendingDocument: (v: null) => void,
     ) => {
       if (!pendingDocument || !conversationId) return;
+      const sentAt = new Date().toISOString();
       const outgoing: Message = {
         id: makeStableId('msg_doc', 7),
         type: 'document',
         sender: 'me',
         senderId: currentUser?.id ?? 'me',
-        timestamp: new Date().toISOString(),
+        timestamp: sentAt,
+        date: sentAt,
         senderLabel: describeChatSenderName(namespaceT("messaging"), { sender: "me", knownLabel: currentUser?.username }),
         text: '',
         documentUri: pendingDocument.uri,
@@ -1848,12 +2082,14 @@ export function useConversationMessages({
       const localId = makeStableId('msg_share', 7);
       const clientMessageId = createStableId('cmsg');
       const image = listing.image ?? listing.images?.[0] ?? null;
+      const sentAt = new Date().toISOString();
       const outgoing: Message = {
         id: localId,
         type: 'listing_share',
         sender: 'me',
         senderId: currentUser?.id ?? 'me',
-        timestamp: new Date().toISOString(),
+        timestamp: sentAt,
+        date: sentAt,
         senderLabel: describeChatSenderName(namespaceT("messaging"), { sender: "me", knownLabel: currentUser?.username }),
         text: `Shared a listing: ${listing.title}`,
         listing: {
@@ -1899,21 +2135,52 @@ export function useConversationMessages({
         .then((serverMsg) => {
           setMessages((prev) =>
             prev.map((m) =>
-              m.id === localId ? { ...m, id: serverMsg.id, status: 'sent' as const, moderationState: serverMsg.moderationState } : m,
+              m.id === localId
+                ? { ...m, id: serverMsg.id, status: 'sent' as const, date: serverMsg.date ?? m.date, moderationState: serverMsg.moderationState }
+                : m,
             ),
           );
           patchStoreMessage(
             { clientMessageId },
-            { id: serverMsg.id, status: 'sent', readStatus: 'sent', moderationState: serverMsg.moderationState },
+            { id: serverMsg.id, status: 'sent', readStatus: 'sent', date: serverMsg.date, moderationState: serverMsg.moderationState },
           );
         })
-        .catch(() => {
+        .catch((err: unknown) => {
+          // Terminal rejections mirror the text/media/document/voice paths —
+          // a scam block (400) or recipient-block/membership loss (403) can
+          // never succeed on retry, so the card must fail visibly instead of
+          // sitting in 'reconciling' and promising an impossible delivery.
+          if (err instanceof ApiRequestError && (err.status === 400 || err.status === 403)) {
+            show(
+              err.status === 400
+                ? "This message was blocked to protect you from potential scams. Keep payments on the platform."
+                : "You can't send messages in this conversation.",
+              "error",
+            );
+            setMessages((prev) =>
+              prev.map((m) =>
+                m.id === localId ? { ...m, status: "failed" as const } : m,
+              ),
+            );
+            patchStoreMessage({ clientMessageId }, { status: "failed" });
+            return;
+          }
+          // Dropped response — unknown outcome. The server may have created
+          // the card; reconcile via clientMessageId and queue the durable
+          // outbox replay exactly like a text send (the listingShare
+          // snapshot rides in metadata, which the drain replays verbatim).
           setMessages((prev) =>
             prev.map((m) =>
               m.id === localId ? { ...m, status: 'reconciling' as const } : m,
             ),
           );
           patchStoreMessage({ clientMessageId }, { status: 'reconciling' });
+          enqueueChatMessage({
+            conversationId,
+            clientMessageId,
+            text: outgoing.text ?? '',
+            metadata: { listingShare: { listingId: listing.id } },
+          }).catch(() => undefined);
           show('Listing share may not have sent. Check your connection.', 'error');
         });
     },
@@ -2344,7 +2611,11 @@ export function useConversationMessages({
     handleMessageListScroll,
     syncMessagesFromApi,
     loadOlderMessages,
+    retryOlderMessages,
     isLoadingOlder,
     hasMoreOlder,
+    /** An older history page failed. The loaded thread is still truthful; the
+     *  list header states the failure and `retryOlderMessages` re-reads it. */
+    olderHistoryError,
   };
 }

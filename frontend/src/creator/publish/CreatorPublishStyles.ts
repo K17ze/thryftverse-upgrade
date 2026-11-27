@@ -1,5 +1,5 @@
 import { StyleSheet } from 'react-native';
-import { Space, Radius, Typography, Stroke, Control } from '../../theme/designTokens';
+import { Space, Radius, Typography, Stroke, Control, DockConstants, MediaTile } from '../../theme/designTokens';
 import { TypographyV2 } from '../../theme/typography.v2';
 import { useAppTheme } from '../../theme/ThemeContext';
 import { ScrimChrome } from '../shared/scrimChrome';
@@ -168,29 +168,20 @@ function createCoverPublishStyles(colors: ThemeColorsType) {
       alignItems: 'center',
       justifyContent: 'center',
       gap: Space.xs,
-      height: 44,
+      height: Control.hit,
       borderRadius: Radius.full },
     draftBtnText: {
       fontFamily: Typography.family.medium,
       fontSize: TypographyV2.body.size,
       color: colors.textSecondary },
-    publishBtn: {
-      width: '100%',
-      // The house primary-CTA rung — DockConstants.primaryButtonHeight (52)
-      // is what Design.md publishes and what doneBtn on this same sheet
-      // already draws; the send CTA joins the same rung.
-      height: 52,
-      borderRadius: Radius.full,
-      backgroundColor: colors.brand,
-      justifyContent: 'center',
-      alignItems: 'center' },
+    // The publish CTA is not styled here any more. It is CreatorPrimaryButton, which
+    // draws DockConstants.primaryButtonHeight on Radius.full like every other primary
+    // CTA in the app; a local 52pt pill here was a second copy of that grammar.
+    // This one key stays because the publish sheet's retry control reads it as its
+    // disabled state (CreatorPublishStates.tsx:333). Retiring it means giving that
+    // control its own named disabled rung, which is that file's decision to make.
     publishBtnDisabled: {
       opacity: 0.4 },
-    publishBtnText: {
-      color: colors.textInverse,
-      fontFamily: Typography.family.semibold,
-      fontSize: TypographyV2.bodyStrong.size,
-      letterSpacing: TypographyV2.bodyStrong.letterSpacing },
   });
 }
 
@@ -310,7 +301,10 @@ function createErrorStateStyles(colors: ThemeColorsType) {
       alignItems: 'center',
       justifyContent: 'center',
       width: '100%',
-      height: 50,
+      // A retry after a failed publish is that state's primary action, so it draws the
+      // published primary-CTA rung (52pt) rather than a 50pt box of its own. The sheet
+      // already draws 52 elsewhere; 50 was a third height inside one flow.
+      height: DockConstants.primaryButtonHeight,
       borderRadius: Radius.full,
       backgroundColor: colors.brand,
       marginTop: Space.sm },
@@ -349,7 +343,7 @@ function createSuccessStateStyles(colors: ThemeColorsType) {
       color: colors.textPrimary },
     doneBtn: {
       width: '100%',
-      height: 52,
+      height: DockConstants.primaryButtonHeight,
       borderRadius: Radius.full,
       backgroundColor: colors.brand,
       justifyContent: 'center',
@@ -383,7 +377,7 @@ function createSuccessStateStyles(colors: ThemeColorsType) {
       marginTop: Space.md },
     viewBtn: {
       width: '100%',
-      height: 50,
+      height: DockConstants.primaryButtonHeight,
       borderRadius: Radius.full,
       backgroundColor: colors.brand,
       justifyContent: 'center',
@@ -399,7 +393,7 @@ function createSuccessStateStyles(colors: ThemeColorsType) {
       justifyContent: 'center',
       gap: Space.xs,
       width: '100%',
-      height: 44,
+      height: Control.hit,
       borderRadius: Radius.full,
       borderWidth: Stroke.standard,
       borderColor: colors.brand },
@@ -421,7 +415,7 @@ function createScheduleFailedStyles(colors: ThemeColorsType) {
       paddingHorizontal: Space.md },
     scheduleFailedViewBtn: {
       width: '100%',
-      height: 44,
+      height: Control.hit,
       borderRadius: Radius.full,
       justifyContent: 'center',
       alignItems: 'center' },
@@ -472,8 +466,8 @@ function createReviewStyles(colors: ThemeColorsType) {
       color: colors.textPrimary },
     coverPreview: {
       alignSelf: 'center',
-      width: 160,
-      height: 200,
+      width: MediaTile.lg.width,
+      height: MediaTile.lg.height,
       borderRadius: Radius.md,
       overflow: 'hidden' },
     pageCountBadge: {

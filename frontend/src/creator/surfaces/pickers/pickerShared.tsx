@@ -11,7 +11,7 @@ import {
   Typography,
   Stroke,
   Elevation,
-  HitSlop, Control } from '../../../theme/designTokens';
+  HitSlop, Control, ChromeGeometry, ButtonGeometry } from '../../../theme/designTokens';
 import { TypographyV2 } from '../../../theme/typography.v2';
 import {
   useAppTheme,
@@ -164,9 +164,9 @@ function createHeaderStyles(colors: ThemeColors) {
   return StyleSheet.create({
     header: { flexDirection: 'row', alignItems: 'center', paddingHorizontal: Space.md, paddingVertical: Space.sm },
     title: { flex: 1, textAlign: 'center', fontFamily: TypographyV2.sectionTitle.fontFamily, fontSize: TypographyV2.sectionTitle.size, color: colors.textPrimary },
-    closeBtn: { width: 44, height: 44, justifyContent: 'center', alignItems: 'center' },
+    closeBtn: { width: Control.hit, height: Control.hit, justifyContent: 'center', alignItems: 'center' },
     headerSpacer: { width: 44, height: 44 },
-    doneBtn: { width: 44, height: 44, justifyContent: 'center', alignItems: 'center' },
+    doneBtn: { width: Control.hit, height: Control.hit, justifyContent: 'center', alignItems: 'center' },
     doneBtnText: { fontFamily: TypographyV2.bodyStrong.fontFamily, fontSize: TypographyV2.bodyStrong.size },
     albumPickerDropdown: {
       marginHorizontal: Space.md,
@@ -324,9 +324,6 @@ function createMediaGridStyles(colors: ThemeColors, THUMB_SIZE: number) {
       borderRadius: Radius.full,
       justifyContent: 'center',
       alignItems: 'center' },
-    mediaGridFooter: {
-      paddingVertical: Space.md,
-      alignItems: 'center' },
     mediaEmptyState: {
       paddingVertical: Space.xxl,
       alignItems: 'center',
@@ -420,8 +417,8 @@ function createTextPickerStyles(colors: ThemeColors) {
     sectionLabel: { fontFamily: TypographyV2.meta.fontFamily, fontSize: TypographyV2.meta.size, color: colors.textSecondary, textTransform: 'uppercase', letterSpacing: TypographyV2.label.letterSpacing },
     textInput: {
       borderWidth: Stroke.standard, borderColor: colors.border, borderRadius: Radius.lg,
-      paddingHorizontal: Space.md, paddingVertical: Space.md, fontSize: TypographyV2.body.size, color: colors.textPrimary, minHeight: 52 },
-    saveBtn: { height: 48, borderRadius: Radius.lg, backgroundColor: colors.brand, justifyContent: 'center', alignItems: 'center' },
+      paddingHorizontal: Space.md, paddingVertical: Space.md, fontSize: TypographyV2.body.size, color: colors.textPrimary, minHeight: ChromeGeometry.formField }, // Design.md `components.form-field` 52, now owned by `ChromeGeometry.formField` instead of being re-typed per surface
+    saveBtn: { height: ButtonGeometry.lg.minHeight, borderRadius: Radius.lg, backgroundColor: colors.brand, justifyContent: 'center', alignItems: 'center' },
     saveBtnDisabled: { opacity: 0.35 },
     saveBtnText: { color: colors.textInverse, fontFamily: TypographyV2.bodyStrong.fontFamily, fontSize: TypographyV2.bodyStrong.size, letterSpacing: 0.3 },
     pickerSectionLabel: { fontFamily: TypographyV2.meta.fontFamily, fontSize: TypographyV2.meta.size, color: colors.textSecondary, textTransform: 'uppercase', letterSpacing: TypographyV2.label.letterSpacing, marginTop: Space.xs },

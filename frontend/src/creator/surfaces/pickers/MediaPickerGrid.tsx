@@ -1,11 +1,15 @@
 /**
  * MediaPickerGrid — the media grid content area of the picker sheet.
  *
- * Owns the three content branches: the loading skeleton, the empty state,
- * and the populated grid (limited-access banner, ordered selection
- * preview rail, virtualized FlashList with camera hero header).
+ * Owns the four content branches: the loading skeleton, the unreadable-library
+ * state, the empty state, and the populated grid (limited-access banner, ordered
+ * selection preview rail, virtualized FlashList with camera hero header).
  *
- * Extracted from MediaPicker.tsx (pure move — no behavior change).
+ * Extracted from MediaPicker.tsx (pure move — no behavior change). The one
+ * exception: the grid used to render a spinner of its own and nothing when a
+ * page failed, and its empty branch was the only non-loading branch, so a
+ * library that could not be read was described as a camera-permission problem.
+ * Both are corrected here; the states themselves are decided by MediaPicker.
  */
 import React from 'react';
 import {
@@ -14,7 +18,6 @@ import {
   View,
   Text,
   ScrollView,
-  ActivityIndicator,
   type ImageStyle,
 } from 'react-native';
 import { Image } from 'expo-image';
@@ -33,9 +36,15 @@ import { MediaPickerSkeleton } from './MediaPickerStates';
 import type { MediaAsset } from './mediaPickerTypes';
 import { IconSize } from '../../../theme/iconTokens';
 import { AnimatedPressable } from '../../../components/AnimatedPressable';
+import {
+  ListPaginationFooter,
+  type ListPaginationFooterState } from '../../../components/ListPaginationFooter';
+import { MAX_FONT_SCALE } from '../../../theme/typography.v2';
 
 export function MediaPickerGrid({
   isLoading,
+  loadError,
+  onRetryLoad,
   isEmpty,
   isLimitedAccess,
   onManageLimitedAccess,
@@ -48,11 +57,15 @@ export function MediaPickerGrid({
   onEndReached,
   onRefresh,
   isRefreshing,
-  loadingMore,
+  paginationState,
+  onRetryPage,
   header,
   colors,
   styles }: {
   isLoading: boolean;
+  /** The library could not be read at all — not the same as having no media. */
+  loadError: boolean;
+  onRetryLoad: () => void;
   isEmpty: boolean;
   /** iOS 14+ / Android 14+ limited photo access — shows the banner. */
   isLimitedAccess: boolean;
@@ -65,10 +78,13 @@ export function MediaPickerGrid({
   onTakePhoto: () => void;
   gridData: MediaAsset[];
   renderItem: ListRenderItem<MediaAsset>;
-  onEndReached: () => void;
+  /** Omitted when the next page already failed — scrolling must not re-fire it. */
+  onEndReached: (() => void) | undefined;
   onRefresh: () => void;
   isRefreshing: boolean;
-  loadingMore: boolean;
+  /** Null when the window is idle: nothing is on its way and nothing failed. */
+  paginationState: ListPaginationFooterState | null;
+  onRetryPage: () => void;
   /** ListHeaderComponent — the full-width camera hero. */
   header: React.ReactElement;
   colors: ThemeColors;
@@ -79,13 +95,54 @@ export function MediaPickerGrid({
     return <MediaPickerSkeleton colors={colors} styles={styles} />;
   }
 
+  if (loadError) {
+    // A library this picker could not read is not a library with nothing in it,
+    // and it is not a permission problem either — permission was granted, the
+    // read failed. Saying so is what keeps "Try again" meaningful here.
+    return (
+      <View style={styles.mediaEmptyState}>
+        <Text
+          style={[styles.mediaEmptyTitle, { color: colors.textPrimary }]}
+          maxFontSizeMultiplier={MAX_FONT_SCALE.content}
+        >
+          {t('stickers.media.loadFailedTitle')}
+        </Text>
+        <Text
+          style={[styles.mediaEmptySubtitle, { color: colors.textSecondary }]}
+          maxFontSizeMultiplier={MAX_FONT_SCALE.content}
+        >
+          {t('stickers.media.loadFailedBody')}
+        </Text>
+        <AnimatedPressable
+          onPress={onRetryLoad}
+          accessibilityLabel={t('stickers.media.loadFailedRetryA11y')}
+          accessibilityHint={t('stickers.media.loadFailedRetryHint')}
+          accessibilityRole="button"
+        >
+          <Text
+            style={[styles.mediaEmptyLink, { color: colors.brand }]}
+            maxFontSizeMultiplier={MAX_FONT_SCALE.utility}
+          >
+            {t('stickers.media.loadFailedRetry')}
+          </Text>
+        </AnimatedPressable>
+      </View>
+    );
+  }
+
   if (isEmpty) {
     return (
       <View style={styles.mediaEmptyState}>
-        <Text style={[styles.mediaEmptyTitle, { color: colors.textPrimary }]}>
+        <Text
+          style={[styles.mediaEmptyTitle, { color: colors.textPrimary }]}
+          maxFontSizeMultiplier={MAX_FONT_SCALE.content}
+        >
           {t('stickers.media.cameraAccessTitle')}
         </Text>
-        <Text style={[styles.mediaEmptySubtitle, { color: colors.textSecondary }]}>
+        <Text
+          style={[styles.mediaEmptySubtitle, { color: colors.textSecondary }]}
+          maxFontSizeMultiplier={MAX_FONT_SCALE.content}
+        >
           {t('stickers.media.cameraAccessMessage')}
         </Text>
         <AnimatedPressable
@@ -95,7 +152,10 @@ export function MediaPickerGrid({
           accessibilityHint={t('stickers.media.cameraHint')}
           accessibilityRole="button"
         >
-          <Text style={[styles.mediaEmptyLink, { color: colors.brand }]}>
+          <Text
+            style={[styles.mediaEmptyLink, { color: colors.brand }]}
+            maxFontSizeMultiplier={MAX_FONT_SCALE.utility}
+          >
             {t('stickers.media.openCamera')}
           </Text>
         </AnimatedPressable>
@@ -114,7 +174,7 @@ export function MediaPickerGrid({
           accessibilityHint={t('stickers.media.limitedAccessHint')}
           accessibilityRole="button"
         >
-          <AppIcon name="image-outline" size={IconGrammar.metadata} color="textSecondary" opticalCenter={true} accessible={false} />
+          <AppIcon concept="image" size={IconGrammar.metadata} color="textSecondary" opticalCenter={true} accessible={false} />
           <Text style={[styles.limitedAccessText, { color: colors.textSecondary }]}>
             {t('stickers.media.limitedAccessText')}
           </Text>
@@ -174,14 +234,21 @@ export function MediaPickerGrid({
         numColumns={GRID_COLUMNS}
         contentContainerStyle={styles.mediaGridContent}
         ListHeaderComponent={header}
-        onEndReached={onEndReached}
+        onEndReached={paginationState === 'error' ? undefined : onEndReached}
         onEndReachedThreshold={ListPrefetch.feed}
         onRefresh={onRefresh}
         refreshing={isRefreshing}
-        ListFooterComponent={loadingMore ? (
-          <View style={styles.mediaGridFooter}>
-            <ActivityIndicator size="small" color={colors.textMuted} />
-          </View>
+        ListFooterComponent={paginationState ? (
+          <ListPaginationFooter
+            state={paginationState}
+            labels={{
+              loading: t('stickers.media.pagination.loadingMore'),
+              failed: t('stickers.media.pagination.loadMoreFailed'),
+              retry: t('stickers.media.pagination.retry'),
+              end: t('stickers.media.pagination.end'),
+            }}
+            onRetry={onRetryPage}
+          />
         ) : null}
       />
     </>

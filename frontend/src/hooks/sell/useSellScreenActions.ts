@@ -26,7 +26,7 @@ import {
   type MediaUploadAsset,
   type MediaValidationOptions,
 } from '../../utils/mediaUploadAsset';
-import { t } from '../../i18n';
+import { useAppTranslation } from '../../i18n/useAppTranslation';
 import {
   getListingModeFromLabel,
   getListingModeLabel,
@@ -146,6 +146,7 @@ function processValidatedAssets(
  */
 export function useSellScreenActions(params: SellScreenActionsParams): SellScreenActionsResult {
   const { data, form } = params;
+  const { t: tListing } = useAppTranslation('listing');
   const {
     values, setters, photos, mediaDraftItems, setMediaDraftItems,
     uploadQueueRef, setErrors, setErrorMsg,
@@ -157,7 +158,7 @@ export function useSellScreenActions(params: SellScreenActionsParams): SellScree
 
   const {
     title, desc, price, originalPrice, minOfferPct, acceptsOffers, tags, sustainabilityTags, tagInput, category, subcategory, brand, size, condition,
-    shippingMethod, shippingPayer, listingMode, coOwnEnabled,
+    shippingMethod, shippingPayer, dispatchDays, deliveryEstimate, localPickup, returnPolicy, listingMode, coOwnEnabled,
     shareCountInput, sharePriceInput, offeringWindowHours, authPhotos,
     startingBid, reservePrice, auctionDurationHours,
     attributes, scheduledAt, autoRelist,
@@ -268,7 +269,7 @@ export function useSellScreenActions(params: SellScreenActionsParams): SellScree
     try {
       const permission = await ImagePicker.requestMediaLibraryPermissionsAsync();
       if (!permission.granted) {
-        setErrorMsg(t('listing.create.errorGalleryAccess'));
+        setErrorMsg(tListing('create.errorGalleryAccess'));
         return;
       }
       // The spec drives what the picker even offers — a policy that accepts
@@ -294,9 +295,9 @@ export function useSellScreenActions(params: SellScreenActionsParams): SellScree
         }
       }
     } catch (e) {
-      setErrorMsg(t('listing.create.errorPhotoLibrary'));
+      setErrorMsg(tListing('create.errorPhotoLibrary'));
     }
-  }, [appendPhotoAsset, mediaDraftItems, mediaSpec, setErrorMsg]);
+  }, [appendPhotoAsset, mediaDraftItems, mediaSpec, setErrorMsg, tListing]);
 
   const handlePickFromCamera = useCallback(async () => {
     // No ImagePicker camera pre-request here: ListingCameraSheet's inner
@@ -408,6 +409,10 @@ export function useSellScreenActions(params: SellScreenActionsParams): SellScree
     authPhotos,
     shippingMethod,
     shippingPayer,
+    dispatchDays,
+    deliveryEstimate,
+    localPickup,
+    returnPolicy,
     attributes,
     scheduledAt,
     autoRelist,

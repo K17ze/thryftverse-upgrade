@@ -52,9 +52,13 @@ describe('product gallery entry and scrolling', () => {
     expect(scrollToIndex).toHaveBeenLastCalledWith({ index: 2, animated: false });
     await act(async () => gallery().props.onScrollToIndexFailed({ index: 2 }));
     expect(scrollToOffset).toHaveBeenLastCalledWith({ offset: layout.offset, animated: false });
+    gallery().props.onScrollBeginDrag();
     await act(async () => gallery().props.onViewableItemsChanged({ viewableItems: [{ index: 1 }] }));
     expect(onActiveIndexChange).toHaveBeenLastCalledWith(1);
+    const callsBeforeEcho = frameId;
     await act(async () => tree.update(<Screen initialIndex={1} />));
+    expect(frameId).toBe(callsBeforeEcho);
+    await act(async () => tree.update(<Screen initialIndex={2} />));
     const pendingFrame = frameId;
     await act(async () => tree.unmount());
     expect(cancel).toHaveBeenCalledWith(pendingFrame);
@@ -66,10 +70,11 @@ describe('product gallery entry and scrolling', () => {
     const pagerScroll = vi.fn();
     const thumbnailScroll = vi.fn();
     const onActiveIndexChange = vi.fn();
+    const onOpenFullscreen = vi.fn();
     function Screen({ images }: { images: string[] }) {
       const scrollY = useSharedValue(0);
       return <CommerceMediaStage objectId="inspection-item" topInset={0} scrollY={scrollY} images={images}
-        onBack={vi.fn()} onShare={vi.fn()} onOpenFullscreen={vi.fn()}
+        onBack={vi.fn()} onShare={vi.fn()} onOpenFullscreen={onOpenFullscreen}
         showDefaultControls={false} showPageIndicator={false} showThumbnailStrip
         thumbnailPlacement="below" onActiveIndexChange={onActiveIndexChange} />;
     }
@@ -85,6 +90,7 @@ describe('product gallery entry and scrolling', () => {
     const pager = () => tree.root.findAllByType('detail-gallery' as never).find(node => node.props.pagingEnabled)!;
     const rail = () => tree.root.findAllByType('detail-gallery' as never).find(node => node.props.testID === 'commerce-photo-thumbnails')!;
     expect(pager().parent!.findAllByProps({ testID: 'commerce-photo-thumbnails' })).toHaveLength(0);
+    expect(pager().parent!.findAllByProps({ accessibilityLabel: 'Open gallery, 12 photos' })).toHaveLength(0);
     const lastThumbnail = () => rail().props.renderItem({ item: rail().props.data[11], index: 11 });
     expect(lastThumbnail().props.accessibilityState.selected).toBe(false);
     await act(async () => lastThumbnail().props.onPress());
@@ -92,10 +98,32 @@ describe('product gallery entry and scrolling', () => {
     await act(async () => pager().props.onViewableItemsChanged({ viewableItems: [{ index: 11 }] }));
     expect(onActiveIndexChange).toHaveBeenLastCalledWith(11);
     expect(lastThumbnail().props.accessibilityState.selected).toBe(true);
+    const open = tree.root.findAllByProps({ accessibilityLabel: 'Open gallery, 12 photos' }).find(node => typeof node.props.onPress === 'function');
+    await act(async () => open!.props.onPress());
+    expect(onOpenFullscreen).toHaveBeenCalledWith(11);
     expect(thumbnailScroll).toHaveBeenLastCalledWith({ index: 11, viewPosition: 0.5, animated: false });
     expect(rail().props.getItemLayout(null, 11)).toEqual({ length: 60, offset: 660, index: 11 });
     await act(async () => tree.update(<Screen images={['only.jpg']} />));
     expect(tree.root.findAllByProps({ testID: 'commerce-photo-thumbnails' })).toHaveLength(0);
+    await act(async () => tree.unmount());
+  });
+  it('reserves playback for the covering viewer while retaining the inline clip', async () => {
+    vi.stubGlobal('requestAnimationFrame', vi.fn(() => 1));
+    vi.stubGlobal('cancelAnimationFrame', vi.fn());
+    function Screen({ suspended }: { suspended: boolean }) {
+      return <CommerceMediaStage objectId="inspection-item" topInset={0} scrollY={useSharedValue(0)}
+        media={[{ id: 'clip', uri: 'opaque-url', kind: 'video' }]} playbackSuspended={suspended}
+        onBack={vi.fn()} onShare={vi.fn()} onOpenFullscreen={vi.fn()} />;
+    }
+    let tree!: TestRenderer.ReactTestRenderer;
+    await act(async () => { tree = TestRenderer.create(<Screen suspended={false} />); });
+    const active = () => {
+      const gallery = tree.root.findByType('detail-gallery' as never);
+      return gallery.props.renderItem({ item: gallery.props.data[0], index: 0 }).props.isActive;
+    };
+    expect(active()).toBe(true);
+    await act(async () => tree.update(<Screen suspended />));
+    expect(active()).toBe(false);
     await act(async () => tree.unmount());
   });
 });

@@ -12,7 +12,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import {
   fetchImportItems,
-  CatalogImportError,
 } from '../services/catalogImportApi';
 import type {
   ImportItemDTO,
@@ -32,9 +31,14 @@ export interface UseCatalogImportItemsResult {
   summary: ItemListSummary | null;
   loading: boolean;
   loadingMore: boolean;
-  error: string | null;
+  /** The batch's item list could not be read at all. */
+  error: boolean;
+  /** A later page failed. The rows already reviewed stay, the cursor stays, and
+   *  this is deliberately a different fact from `error`. */
+  pageError: boolean;
   hasMore: boolean;
   loadMore: () => Promise<void>;
+  retryPage: () => Promise<void>;
   refresh: () => Promise<void>;
   filter: ImportItemsFilter;
   setFilter: (filter: ImportItemsFilter) => void;
@@ -50,7 +54,8 @@ export function useCatalogImportItems(
   const [summary, setSummary] = useState<ItemListSummary | null>(null);
   const [loading, setLoading] = useState<boolean>(Boolean(batchId));
   const [loadingMore, setLoadingMore] = useState<boolean>(false);
-  const [error, setError] = useState<string | null>(null);
+  const [error, setError] = useState<boolean>(false);
+  const [pageError, setPageError] = useState<boolean>(false);
   const [hasMore, setHasMore] = useState<boolean>(false);
   const [filter, setFilterState] = useState<ImportItemsFilter>(initialFilter ?? {});
 
@@ -61,6 +66,10 @@ export function useCatalogImportItems(
   filterRef.current = filter;
   const cursorRef = useRef<string | null>(null);
   const loadingMoreRef = useRef<boolean>(false);
+  // The cursor whose page could not be read. Reaching the bottom of the workbench
+  // repeatedly must not keep re-reading the page that just failed; only the
+  // seller asking for it again does that.
+  const failedCursorRef = useRef<string | null>(null);
 
   const fetchPage = useCallback(
     async (cursor: string | null): Promise<FetchItemsResult> => {
@@ -87,11 +96,14 @@ export function useCatalogImportItems(
       setSummary(null);
       setHasMore(false);
       setLoading(false);
-      setError(null);
+      setError(false);
+      setPageError(false);
       return;
     }
     setLoading(true);
-    setError(null);
+    setError(false);
+    setPageError(false);
+    failedCursorRef.current = null;
     cursorRef.current = null;
     try {
       const result = await fetchPage(null);
@@ -100,11 +112,11 @@ export function useCatalogImportItems(
       setSummary(result.summary);
       cursorRef.current = result.nextCursor;
       setHasMore(result.nextCursor !== null);
-    } catch (cause) {
+    } catch {
       if (!isMountedRef.current) return;
-      const message =
-        cause instanceof CatalogImportError ? cause.message : 'Failed to load import items.';
-      setError(message);
+      // Nothing of this batch is readable: that is a load failure, not a page
+      // failure, and it is the only case where the reviewed rows are dropped.
+      setError(true);
       setItems([]);
       setHasMore(false);
     } finally {
@@ -128,15 +140,25 @@ export function useCatalogImportItems(
     void loadFirstPage();
   }, [loadFirstPage]);
 
-  const loadMore = useCallback(async (): Promise<void> => {
+  // `explicitRetry` is the difference between the seller scrolling on and the
+  // seller asking for the failed page again. A page that could not be read keeps
+  // every row already reviewed, keeps the cursor and keeps `hasMore` — the rest
+  // of the batch is still owed — and records only that this page failed.
+  const requestMorePage = useCallback(async (explicitRetry: boolean): Promise<void> => {
     const id = batchIdRef.current;
     if (!id) return;
     if (loadingMoreRef.current) return;
-    if (cursorRef.current === null) return;
+    const pendingCursor = cursorRef.current;
+    if (pendingCursor === null) return;
+    if (!explicitRetry && failedCursorRef.current === pendingCursor) return;
+    if (explicitRetry) {
+      failedCursorRef.current = null;
+      setPageError(false);
+    }
     loadingMoreRef.current = true;
     setLoadingMore(true);
     try {
-      const result = await fetchPage(cursorRef.current);
+      const result = await fetchPage(pendingCursor);
       if (!isMountedRef.current || !result) return;
       setItems((prev) => {
         // De-duplicate by item id in case the backend cursor overlaps.
@@ -153,16 +175,21 @@ export function useCatalogImportItems(
       setSummary(result.summary);
       cursorRef.current = result.nextCursor;
       setHasMore(result.nextCursor !== null);
-    } catch (cause) {
+      failedCursorRef.current = null;
+      setPageError(false);
+    } catch {
       if (!isMountedRef.current) return;
-      const message =
-        cause instanceof CatalogImportError ? cause.message : 'Failed to load more items.';
-      setError(message);
+      failedCursorRef.current = pendingCursor;
+      setPageError(true);
     } finally {
       loadingMoreRef.current = false;
       if (isMountedRef.current) setLoadingMore(false);
     }
   }, [fetchPage]);
+
+  const loadMore = useCallback((): Promise<void> => requestMorePage(false), [requestMorePage]);
+
+  const retryPage = useCallback((): Promise<void> => requestMorePage(true), [requestMorePage]);
 
   const refresh = useCallback(async (): Promise<void> => {
     await loadFirstPage();
@@ -174,8 +201,10 @@ export function useCatalogImportItems(
     loading,
     loadingMore,
     error,
+    pageError,
     hasMore,
     loadMore,
+    retryPage,
     refresh,
     filter,
     setFilter,

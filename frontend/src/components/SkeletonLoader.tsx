@@ -1,22 +1,37 @@
 import React from 'react';
-import { View, StyleSheet, ViewStyle, StyleProp, DimensionValue } from 'react-native';
-import {  Space, Radius, Stroke } from '../theme/designTokens';
+import { ViewStyle, StyleProp, DimensionValue } from 'react-native';
+import { Radius } from '../theme/designTokens';
 import { useReducedMotion } from '../hooks/useReducedMotion';
 import { useAppTheme } from '../theme/ThemeContext';
-import { ShimmerSweepOverlay } from './flagship/skeleton/shimmerSweep';
+import { SkeletonBlock } from './flagship/skeleton/SkeletonPrimitives';
 
-// ── Shimmer grammar (UX-polish audit P1-2 convergence) ────────────────────────
-// SkeletonLoader historically ran the heaviest shimmer in the app: a primary
-// white sweep + a delayed brand-tinted sweep + a whole-block breathing pulse,
-// with hand-typed travel constants (-400→500). It now delegates the highlight
-// to `ShimmerSweepOverlay` — the ONE directional sweep grammar shared by
-// FlagshipState, SkeletonBlock and every flagship layout (see
-// `flagship/skeleton/shimmerSweep.tsx` for the documented decision and the
-// EBAY-011/Vinted evidence trail). This wrapper keeps its legacy base color
-// (`colors.surface`) and its public props/geometry so no consumer regresses;
-// only the sweep animation is unified. Reduced motion still parks the band
-// off-block — both via the `reducedMotion` prop and the overlay's own
-// system-level guard.
+// ── One placeholder implementation, one legacy entry point ────────────────────
+// `SkeletonLoader` is the app's oldest placeholder. It used to run its own shimmer
+// (a primary white sweep + a delayed brand-tinted sweep + a whole-block breathing pulse, with hand-typed
+// travel constants) and its own set of composite placeholders. Both are gone.
+//
+// The sweep now comes from `SkeletonBlock`, which draws the single directional sweep grammar shared by
+// FlagshipState, every flagship layout and this entry point (see `flagship/skeleton/shimmerSweep.tsx` for the
+// EBAY-011/Vinted evidence trail). The props, the base colour (`colors.surface`) and the geometry of every
+// consumer are unchanged — one implementation, not two placeholder engines.
+//
+// The composites were retired in Wave 78 (2026-11-23) against the reference measurement in
+// `.flagship/ops/wave78ReferencePlaceholderGeometry.cjs` → `.flagship/metrics/reference-placeholder-geometry-wave78.json`:
+// of 95 placeholder/empty/loading layouts across the five reference packages whose resource names survive, 84
+// declare no hand-typed dimension, and the state each one draws is a component from the same design-system
+// family as the live surface (`com.pinterest.design.empty.PinterestEmptyStateLayout`,
+// `com.pinterest.component.legacy.grid.GridPlaceholderLoadingLayout`, `com.depop.view.EmptyContainerView`).
+// These composites were the opposite: `ProductGridSkeleton` reserved 180pt of media and 12pt/10pt text bars
+// while the masonry grid it previewed reserves media by aspect ratio and renders titles at 24pt line height;
+// `ConversationListSkeleton` drew a 50pt circle for lists that carry no avatar at all (`ArchivedConversationsScreen`,
+// `MutedConversationsScreen` — both now render `components/chat/ConversationManagementRowSkeleton`, which reads
+// `ConversationManagementRow`'s own geometry); `ProfileSkeleton` duplicated `components/profile/ProfileSkeleton`,
+// which is what the profile screens import; `StoriesRowSkeleton` had no consumer. `.flagship/ops/wave78AppSkeletonGeometry.cjs`
+// is the instrument that read each placeholder against the surface previewed in the same file — the numbers are
+// in `.flagship/metrics/app-skeleton-geometry-wave78.json`.
+//
+// Reduced motion still parks the sweep off-block, both through the `reducedMotion` prop and through the
+// overlay's own system-level guard.
 
 interface SkeletonProps {
   width: number | `${number}%`;
@@ -35,116 +50,13 @@ export function SkeletonLoader({ width, height, borderRadius = Radius.md, style,
   const reducedMotion = reducedMotionProp || systemReducedMotion;
 
   return (
-    <View
-      style={[
-        {
-          width: width as DimensionValue,
-          height,
-          borderRadius,
-          backgroundColor: colors.surface,
-          overflow: 'hidden',
-        },
-        style,
-      ]}
-    >
-      {reducedMotion ? null : <ShimmerSweepOverlay />}
-    </View>
+    <SkeletonBlock
+      width={width}
+      height={height}
+      radius={borderRadius}
+      backgroundColor={colors.surface}
+      style={style}
+      shimmer={!reducedMotion}
+    />
   );
 }
-
-/** Skeleton composite: a grid of product card placeholders */
-export function ProductGridSkeleton({ columns = 2, count = 6 }: { columns?: number; count?: number }) {
-  const items = Array.from({ length: count }, (_, i) => i);
-  return (
-    <View style={gridStyles.container}>
-      {items.map((i) => (
-        <View key={i} style={[gridStyles.card, { width: `${(100 / columns) - 3}%` }]}>
-          <SkeletonLoader width="100%" height={180} borderRadius={Radius.lg} />
-          <SkeletonLoader width="60%" height={12} borderRadius={Radius.sm} style={{ marginTop: Space.smMd }} />
-          <SkeletonLoader width="40%" height={10} borderRadius={Radius.sm} style={{ marginTop: Space.sm }} />
-        </View>
-      ))}
-    </View>
-  );
-}
-
-/** Skeleton composite: stories row placeholder */
-export function StoriesRowSkeleton({ count = 5 }: { count?: number }) {
-  const items = Array.from({ length: count }, (_, i) => i);
-  return (
-    <View style={storiesStyles.container}>
-      {items.map((i) => (
-        <View key={i} style={storiesStyles.item}>
-          <SkeletonLoader width={68} height={68} borderRadius={Radius.full} />
-          <SkeletonLoader width={48} height={8} borderRadius={Radius.sm} style={{ marginTop: Space.sm }} />
-        </View>
-      ))}
-    </View>
-  );
-}
-
-/** Skeleton composite: conversation list placeholder */
-export function ConversationListSkeleton({ count = 6 }: { count?: number }) {
-  const items = Array.from({ length: count }, (_, i) => i);
-  return (
-    <View>
-      {items.map((i) => (
-        <View key={i} style={convoStyles.row}>
-          <SkeletonLoader width={50} height={50} borderRadius={Radius.full} />
-          <View style={convoStyles.textCol}>
-            <SkeletonLoader width="55%" height={12} borderRadius={Radius.sm} />
-            <SkeletonLoader width="80%" height={10} borderRadius={Radius.sm} style={{ marginTop: Space.sm }} />
-          </View>
-          <SkeletonLoader width={36} height={10} borderRadius={Radius.sm} />
-        </View>
-      ))}
-    </View>
-  );
-}
-
-/** Skeleton composite: profile hero placeholder */
-export function ProfileSkeleton() {
-  const { colors } = useAppTheme();
-  const profileStyles = React.useMemo(() => createProfileStyles(colors), [colors]);
-  return (
-    <View style={profileStyles.container}>
-      <SkeletonLoader width="100%" height={160} borderRadius={Radius.none} />
-      <View style={profileStyles.avatarRow}>
-        <SkeletonLoader width={84} height={84} borderRadius={Radius.full} style={profileStyles.avatar} />
-      </View>
-      <View style={profileStyles.info}>
-        <SkeletonLoader width={140} height={16} borderRadius={Radius.md} />
-        <SkeletonLoader width={100} height={12} borderRadius={Radius.sm} style={{ marginTop: Space.smMd }} />
-        <View style={profileStyles.statsRow}>
-          <SkeletonLoader width={60} height={28} borderRadius={Radius.md} />
-          <SkeletonLoader width={60} height={28} borderRadius={Radius.md} />
-          <SkeletonLoader width={60} height={28} borderRadius={Radius.md} />
-          <SkeletonLoader width={60} height={28} borderRadius={Radius.md} />
-        </View>
-      </View>
-    </View>
-  );
-}
-
-const gridStyles = StyleSheet.create({
-  container: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', paddingHorizontal: Space.md },
-  card: { marginBottom: Space.lg },
-});
-
-const storiesStyles = StyleSheet.create({
-  container: { flexDirection: 'row', paddingHorizontal: Space.md, gap: Space.md, paddingVertical: Space.smMd },
-  item: { alignItems: 'center' },
-});
-
-const convoStyles = StyleSheet.create({
-  row: { flexDirection: 'row', alignItems: 'center', paddingHorizontal: Space.md, paddingVertical: Space.md, gap: Space.smMd },
-  textCol: { flex: 1 },
-});
-
-const createProfileStyles = (colors: ReturnType<typeof useAppTheme>['colors']) => StyleSheet.create({
-  container: {},
-  avatarRow: { alignItems: 'flex-start', paddingHorizontal: Space.lg, marginTop: -42 },
-  avatar: { borderWidth: Stroke.mediaRing, borderColor: colors.background },
-  info: { paddingHorizontal: Space.lg, marginTop: Space.smMd },
-  statsRow: { flexDirection: 'row', gap: Space.md, marginTop: Space.md },
-});

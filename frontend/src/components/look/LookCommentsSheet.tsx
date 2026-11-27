@@ -1100,7 +1100,7 @@ export function LookCommentsSheet({
             )}
             {menuComment && currentUserId !== menuComment.authorId && isAuthenticated && (
               <Pressable style={styles.menuItem} onPress={handleMenuReport} accessibilityRole="button" accessibilityLabel={t('comments.report')} accessibilityHint={t('comments.reportHint')}>
-                <AppIcon name="flag-outline" size={IconSize.md} color={colors.textPrimary} accessible={false} />
+                <AppIcon concept="flag" size={IconSize.md} color={colors.textPrimary} accessible={false} />
                 <Text style={styles.menuItemText}>{t('comments.reportAction')}</Text>
               </Pressable>
             )}

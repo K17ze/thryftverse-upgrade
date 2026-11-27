@@ -24,8 +24,9 @@
 import type { Listing } from '../domain';
 import type { ListingMediaDerivative } from '../contracts/listingMedia';
 import { findListingMediaRecord, isVideoUri, getCategoryFocalPoint } from '../utils/media';
-import { resolveListingMediaHeightRatio } from '../utils/listingMediaGeometry';
+import { DEFAULT_LISTING_MEDIA_ASPECT_RATIO, resolvePrimaryListingMediaAspectRatio } from '../utils/listingMediaGeometry';
 import { namespaceT } from '../i18n/i18n';
+import { describeListingCardPostage } from '../platform/product/listingPurchaseTerms';
 import { discoveryGallery, type DiscoveryPhoto } from './discoveryGallery';
 
 // ============================================================================
@@ -40,6 +41,8 @@ export interface HomeDiscoveryItemVM {
     posterUri?: string;
     width?: number;
     height?: number;
+    /** Absent when the chosen cover already has geometry or is a video. */
+    measurementKey?: string;
     focalPoint?: { x: number; y: number };
     /**
      * Decodable BlurHash placeholder from the media pipeline — rendered by
@@ -71,6 +74,7 @@ export interface HomeDiscoveryItemVM {
     | { kind: 'price_drop'; text: string }
     | { kind: 'size_match'; text: string }
     | { kind: 'followed_seller'; text: string; avatarUrl?: string }
+    | { kind: 'free_delivery'; text: string }
     | { kind: 'ending_soon'; text: string }
     | { kind: 'reason'; text: string };
   badges: Array<'boosted' | 'authenticated'>;
@@ -241,7 +245,7 @@ interface ToVMOptions {
 
 /**
  * Derives at most ONE context fact for a discovery card.
- * Priority: price_drop > size_match > followed_seller
+ * Priority: price_drop > size_match > followed_seller > free_delivery
  */
 function deriveContext(
   listing: Listing,
@@ -273,6 +277,16 @@ function deriveContext(
     };
   }
 
+  // Free delivery: the seller's own postage promise, from `shipping_payer`.
+  // It sits below every personalisation reason on purpose — on a personalised
+  // wall "because you follow this seller" outranks a fact that is true of the
+  // item for everyone. It is stated, not inferred: a buyer-paid or unstated
+  // row renders nothing, because this projection carries no priced service and
+  // "shipping extra" would be invented. (components/ProductCard.tsx states the
+  // same promise on the browse walls, through this same owner.)
+  const freeDelivery = describeListingCardPostage(listing.shippingPayer);
+  if (freeDelivery) return { kind: 'free_delivery', text: freeDelivery };
+
   return undefined;
 }
 
@@ -287,7 +301,7 @@ export function toHomeDiscoveryItemVM(
   listing: Listing,
   opts: ToVMOptions,
 ): HomeDiscoveryItemVM {
-  const primaryMediaUri = listing.images?.[0] ?? '';
+  const primaryMediaUri = listing.images?.find((uri) => typeof uri === 'string' && uri.trim().length > 0) ?? '';
   const coverRecord = findListingMediaRecord(listing.media, primaryMediaUri);
   const isVideo = coverRecord ? coverRecord.kind === 'video' : isVideoUri(primaryMediaUri);
   const posterUri = isVideo
@@ -311,9 +325,8 @@ export function toHomeDiscoveryItemVM(
     badges.push('boosted');
   }
 
-  const aspectRatio = primaryMediaUri
-    ? resolveListingMediaHeightRatio(listing)
-    : 0.78; // MISSING_MEDIA_HEIGHT_RATIO fallback
+  const serverRatio = resolvePrimaryListingMediaAspectRatio(listing, primaryMediaUri);
+  const aspectRatio = primaryMediaUri ? 1 / (serverRatio ?? DEFAULT_LISTING_MEDIA_ASPECT_RATIO) : 0.78;
 
   return {
     id: `item_${listing.id}`,
@@ -321,8 +334,11 @@ export function toHomeDiscoveryItemVM(
       uri: primaryMediaUri,
       kind: isVideo ? 'video' : 'image',
       posterUri,
-      width: listing.mediaWidth ?? undefined,
-      height: listing.mediaHeight ?? undefined,
+      width: primaryMedia?.width ?? (serverRatio != null ? listing.mediaWidth ?? undefined : undefined),
+      height: primaryMedia?.height ?? (serverRatio != null ? listing.mediaHeight ?? undefined : undefined),
+      measurementKey: serverRatio == null && primaryMediaUri && !isVideo
+        ? JSON.stringify(['home-cover', listing.id, primaryMediaUri])
+        : undefined,
       // Authored focal point from the media contract wins over the
       // category heuristic; the heuristic is the honest fallback when the
       // record carries none.

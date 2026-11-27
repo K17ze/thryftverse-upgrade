@@ -78,11 +78,11 @@ describe('Co-Own sell availability', () => {
     expect(src).toContain('getCoOwnSellOrderCap(');
     expect(src).toContain('sellableUnits={sellableUnits}');
     expect(src).toContain('formatFullCount(currentOwnedUnits)');
-    expect(src).toContain("currentOwnedUnits == null ? 'Unavailable'");
+    expect(src).toContain("currentOwnedUnits == null ? t('money.composer.unavailable')");
     expect(src).toContain('useFocusEffect(React.useCallback');
     expect(src).toContain('setSellableUnits(null)');
     expect(src).toContain('onPress={() => { void refreshSellAvailability(); }}');
-    expect(src).toContain('accessibilityLabel="Retry loading sell availability"');
+    expect(src).toContain("accessibilityLabel={t('trade.retry.sellA11y')}");
     expect(src).toContain('void refreshSellAvailability();');
   });
 
@@ -101,7 +101,9 @@ describe('Co-Own sell availability', () => {
 
   it('keeps unknown availability distinct from zero in the sell composer', () => {
     const src = readFileSync(resolve(__dirname, '../components/coown/CoOwnTradeComposer.tsx'), 'utf8');
-    expect(src).toContain("isBuy ? 'Executable now' : 'Available to sell'");
-    expect(src).toContain("sellableUnits == null ? 'Unavailable' : formatFullCount(sellableUnits)");
+    const en = JSON.parse(readFileSync(resolve(__dirname, '../i18n/locales/en.json'), 'utf8'));
+    expect(src).toContain("isBuy ? t('money.composer.availableNow') : t('money.composer.availableToSell')");
+    expect(src).toContain("sellableUnits == null ? t('money.composer.unavailable') : formatFullCount(sellableUnits)");
+    expect(en.coOwn.money.composer.unavailable).toBe('Unavailable');
   });
 });

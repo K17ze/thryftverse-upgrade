@@ -3,7 +3,7 @@ import { View, Text, StyleSheet, Pressable } from 'react-native';
 import { AppIcon } from '../../common/AppIcon';
 import { useAppTheme } from '../../../theme/ThemeContext';
 import { TypographyV2 } from '../../../theme/typography.v2';
-import { Control, Radius, Space } from '../../../theme/designTokens';
+import { Control, Radius, Space, ThumbSize, RowGeometry } from '../../../theme/designTokens';
 import { CachedImage } from '../../CachedImage';
 import { getCategoryFocalPoint } from '../../../utils/media';
 import type { MarketCoOwnAsset, Syndicate } from '../../../services/marketApi';
@@ -79,16 +79,17 @@ export function SyndicateRow({
 }
 
 const styles = StyleSheet.create({
+  // Pool row around a ThumbSize.row thumbnail: 48 + Space.xs x2 = RowGeometry.withMedia. The floor was Control.row (44) under a 56 thumbnail, so the thumbnail decided the height while the floor claimed otherwise.
   row: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: Space.smPlus,
-    paddingVertical: Space.smPlus,
-    minHeight: Control.row,
+    paddingVertical: Space.xs,
+    minHeight: RowGeometry.withMedia,
   },
   thumb: {
-    width: 56,
-    height: 56,
+    width: ThumbSize.row,
+    height: ThumbSize.row,
     borderRadius: Radius.md,
   },
   body: {

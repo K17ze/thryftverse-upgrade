@@ -26,6 +26,7 @@ import { FlashList, type ListRenderItem } from '@shopify/flash-list';
 import { useAppTheme, type ThemeColors } from '../theme/ThemeContext';
 import { Control, FontFamily, Radius, Space, Stroke } from '../theme/designTokens';
 import { TypographyV2 } from '../theme/typography.v2';
+import { SkeletonGeometry } from '../theme/skeletonGeometry';
 import { AnimatedPressable } from '../components/AnimatedPressable';
 import { BottomSheet } from '../components/BottomSheet';
 import { EmptyState } from '../components/EmptyState';
@@ -551,12 +552,15 @@ const createSkeletonStyles = (colors: ThemeColors) =>
       paddingVertical: Space.smMd,
       minHeight: Control.row + Space.md,
       justifyContent: 'center' },
+    // The two lines the artifact row actually draws (`itemTitle` then `meta`), reserved at their own line
+    // heights: a 10pt bar under a 24pt title is a jump the moment the row lands.
     line: {
-      height: 10,
+      height: TypographyV2.itemTitle.lineHeight,
       borderRadius: Radius.sm,
       backgroundColor: colors.surfaceAlt },
     lineShort: {
-      width: '55%' } });
+      height: TypographyV2.meta.lineHeight,
+      width: SkeletonGeometry.width.mid } });
 
 // ── Detail sheet — lineage fields + lifecycle actions ────────────────────────
 type DetailStyles = ReturnType<typeof createStyles>;

@@ -1,13 +1,15 @@
 import React, { useCallback } from 'react';
-import { View, Text, StyleSheet, LayoutChangeEvent } from 'react-native';
+import { View, Text, StyleSheet, LayoutChangeEvent, TextInput, type TextInputProps } from 'react-native';
 import { Image as ExpoImage } from 'expo-image';
 import { AppIcon } from '../../../components/common/AppIcon';
 import { Gesture, GestureDetector } from 'react-native-gesture-handler';
 import Reanimated, {
   useSharedValue,
   useAnimatedStyle,
+  useAnimatedProps,
   runOnJS,
   withSpring,
+  withTiming,
   scrollTo,
   type SharedValue,
 } from 'react-native-reanimated';
@@ -29,6 +31,19 @@ import {
 } from './trimSnap';
 import { beginTimelineGesture, endTimelineGesture } from './TimelineGestureRegistry';
 import { AnimatedPressable } from '../../../components/AnimatedPressable';
+import {
+  CLIP_EDIT_IDLE,
+  CLIP_EDIT_SLIP,
+  CLIP_EDIT_TRIM_END,
+  CLIP_EDIT_TRIM_START,
+  clipLiveBoundaryMs,
+  formatClipLiveTimecode,
+} from './clipGestureValue';
+
+// Animated TextInput — the live trim/slip readout renders on the UI thread
+// via animated props, so no runOnJS/setState per frame while dragging.
+// Same pattern as Playhead's scrub timecode.
+const AnimatedClipTimecode = Reanimated.createAnimatedComponent(TextInput);
 
 // ───────────────────────────────────────────────────────────────────────────
 // ClipThumb — a single clip thumbnail on the timeline track.
@@ -241,6 +256,14 @@ export const ClipThumb = React.memo(function ClipThumb({
 
   const slipDeltaSV = useSharedValue(0); // px, clamped to available headroom
 
+  // ── Live edit readout (UI thread) ─────────────────────────────────
+  // Which gesture is currently driving this clip — CLIP_EDIT_* from
+  // clipGestureValue. Each gesture sets it onStart and clears it in
+  // onFinalize; the floating badge's opacity + text read it directly, so
+  // the readout appears/disappears with the gesture and tracks the finger
+  // with no JS hop.
+  const liveEditKindSV = useSharedValue(CLIP_EDIT_IDLE);
+
   // ── Trim gestures ───────────────────────────────────────────────────
   // Each gesture accumulates the pixel delta in trimDeltaSV on the UI
   // thread. The animated style resizes the clip visually. On end, the
@@ -280,6 +303,7 @@ export const ClipThumb = React.memo(function ClipThumb({
       })
       .onStart(() => {
         'worklet';
+        liveEditKindSV.value = CLIP_EDIT_TRIM_START;
         runOnJS(beginTimelineGesture)(`trim-start:${clip.id}`);
       })
       .onEnd(() => {
@@ -295,10 +319,11 @@ export const ClipThumb = React.memo(function ClipThumb({
         // a failed/cancelled trim must also restore the preview delta so
         // the clip never renders displaced from its committed bounds.
         trimDeltaSV.value = 0;
+        liveEditKindSV.value = CLIP_EDIT_IDLE;
         runOnJS(endTimelineGesture)(`trim-start:${clip.id}`);
       }),
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [pxToMs, onTrimCommit, haptic, trimDeltaSV, edgeScroll, clip.id, trimSnapStartSV, activeSnapIdxSV]
+    [pxToMs, onTrimCommit, haptic, trimDeltaSV, liveEditKindSV, edgeScroll, clip.id, trimSnapStartSV, activeSnapIdxSV]
   );
 
   const endTrimGesture = React.useMemo(() =>
@@ -332,6 +357,7 @@ export const ClipThumb = React.memo(function ClipThumb({
       })
       .onStart(() => {
         'worklet';
+        liveEditKindSV.value = CLIP_EDIT_TRIM_END;
         runOnJS(beginTimelineGesture)(`trim-end:${clip.id}`);
       })
       .onEnd(() => {
@@ -346,10 +372,11 @@ export const ClipThumb = React.memo(function ClipThumb({
         // Same cancel-restore as the start handle — a cancelled trim
         // restores committed bounds and clears the mid-gesture flag.
         trimDeltaSV.value = 0;
+        liveEditKindSV.value = CLIP_EDIT_IDLE;
         runOnJS(endTimelineGesture)(`trim-end:${clip.id}`);
       }),
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [pxToMs, onTrimCommit, haptic, trimDeltaSV, edgeScroll, clip.id, trimSnapEndSV, activeSnapIdxSV]
+    [pxToMs, onTrimCommit, haptic, trimDeltaSV, liveEditKindSV, edgeScroll, clip.id, trimSnapEndSV, activeSnapIdxSV]
   );
 
   // ── Slip gesture (dedicated chip, selected video clips only) ────────
@@ -383,6 +410,7 @@ export const ClipThumb = React.memo(function ClipThumb({
       })
       .onStart(() => {
         'worklet';
+        liveEditKindSV.value = CLIP_EDIT_SLIP;
         runOnJS(beginTimelineGesture)(`slip:${clip.id}`);
       })
       .onChange((e) => {
@@ -410,16 +438,53 @@ export const ClipThumb = React.memo(function ClipThumb({
       .onFinalize(() => {
         'worklet';
         slipDeltaSV.value = 0;
+        liveEditKindSV.value = CLIP_EDIT_IDLE;
         runOnJS(endTimelineGesture)(`slip:${clip.id}`);
       });
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [canSlip, width, pxPerMs, sourceWindowMs, clip.durationMs, slipHeadStartMs, slipHeadEndMs, onSlipCommit, haptic, slipDeltaSV, lastSlipTickSV, clip.id]);
+  }, [canSlip, width, pxPerMs, sourceWindowMs, clip.durationMs, slipHeadStartMs, slipHeadEndMs, onSlipCommit, haptic, slipDeltaSV, liveEditKindSV, lastSlipTickSV, clip.id]);
 
   // The thumbnail slides opposite the finger while slipping — the clip
   // rect is the fixed window, the media moves beneath it.
   const slipThumbStyle = useAnimatedStyle(() => ({
     transform: [{ translateX: -slipDeltaSV.value }],
   }));
+
+  // ── Live trim/slip readout (UI thread) ─────────────────────────────
+  // The chip's text is the boundary the gesture is driving toward, in
+  // source ms — the same value the commit path writes (pre-snap/quantize,
+  // which only land on release). clipLiveBoundaryMs mirrors handleTrim /
+  // handleSlip math exactly; formatClipLiveTimecode matches the core
+  // m:ss.t format. Both run inside the animated-props worklet, so the
+  // readout tracks the finger with no runOnJS per frame (Playhead's scrub
+  // bubble uses the identical pattern).
+  const liveEditTextProps = useAnimatedProps<TextInputProps & { text?: string }>(() => ({
+    text: formatClipLiveTimecode(clipLiveBoundaryMs({
+      kind: liveEditKindSV.value,
+      trimDeltaPx: trimDeltaSV.value,
+      slipDeltaPx: slipDeltaSV.value,
+      trimStartMs: clip.trimStartMs,
+      trimEndMs: clip.trimEndMs,
+      durationMs: clip.durationMs,
+      widthPx: width,
+      pxPerMs,
+      speed: trimSpeed,
+      sourceWindowMs,
+      sourceDurationMs,
+    }) ?? 0),
+  }));
+
+  // Badge + meta-badge chrome fade on the same kind signal. withTiming
+  // keeps the appear/disappear gentle for motion-tolerant users; reduced
+  // motion collapses it to an instant state change (AGENTS.md §17).
+  const liveBadgeStyle = useAnimatedStyle(() => {
+    const target = liveEditKindSV.value !== CLIP_EDIT_IDLE ? 1 : 0;
+    return { opacity: reducedMotion ? target : withTiming(target, { duration: Motion.duration.fast }) };
+  });
+  const metaBadgesDimStyle = useAnimatedStyle(() => {
+    const target = liveEditKindSV.value !== CLIP_EDIT_IDLE ? 0 : 1;
+    return { opacity: reducedMotion ? target : withTiming(target, { duration: Motion.duration.fast }) };
+  });
 
   // ── Reorder drag gesture (long-press + horizontal pan) ─────────────
   // Snapchat-style direct manipulation: long-press lifts the clip, then a
@@ -596,6 +661,11 @@ export const ClipThumb = React.memo(function ClipThumb({
           </Text>
         )}
 
+        {/* Metadata badges dim while a trim/slip readout is live — the
+            floating value chip owns the top edge during the gesture and
+            the badges return on release. absoluteFill keeps every child's
+            coordinates identical; the layer is visual-only. */}
+        <Reanimated.View style={[StyleSheet.absoluteFill, metaBadgesDimStyle]} pointerEvents="none">
         {clip.locked && width > 44 && (
           <View style={clipStyles.badgeRow} accessibilityLabel={t('composer.clipLocked')} accessibilityHint={t('composer.clipLockedHint')}>
             <View style={[clipStyles.badge, { backgroundColor: ScrimChrome.chip }]}>
@@ -654,6 +724,7 @@ export const ClipThumb = React.memo(function ClipThumb({
             )}
           </View>
         )}
+        </Reanimated.View>
 
         {isSelected && canSlip && slipGesture && width > 72 && (
           <GestureDetector gesture={slipGesture}>
@@ -721,6 +792,22 @@ export const ClipThumb = React.memo(function ClipThumb({
             </GestureDetector>
           </View>
         )}
+
+        {/* Live trim/slip readout — the source-ms boundary the gesture is
+            driving toward, formatted and updated on the UI thread. It is
+            chrome only: pointerEvents="none", and screen readers keep the
+            committed values on the adjustable handles. */}
+        <Reanimated.View style={[clipStyles.liveBadge, liveBadgeStyle]} pointerEvents="none">
+          <View style={[clipStyles.liveBadgePill, { backgroundColor: ScrimChrome.chip, borderColor: ScrimChrome.hairline, borderWidth: StyleSheet.hairlineWidth }]}>
+            <AnimatedClipTimecode
+              style={[clipStyles.liveBadgeText, { color: colors.scrimTextPrimary }]}
+              animatedProps={liveEditTextProps}
+              defaultValue="0:00.0"
+              editable={false}
+              pointerEvents="none"
+            />
+          </View>
+        </Reanimated.View>
       </AnimatedPressable>
     </Reanimated.View>
   );
@@ -843,5 +930,30 @@ const clipStyles = StyleSheet.create({
     // numericMeta rung (13/16 semibold) is exactly that role; 11/12 sat
     // under the scale.
     ...TypographyV2.numericMeta,
+  },
+  // Live trim/slip readout — a compact scrim chip centered on the clip's
+  // top edge while a gesture drives it (same chip grammar as the slip
+  // affordance and GestureBadge's pill).
+  liveBadge: {
+    position: 'absolute',
+    top: Space.xs,
+    left: 0,
+    right: 0,
+    alignItems: 'center',
+  },
+  liveBadgePill: {
+    borderRadius: Radius.full,
+    paddingHorizontal: Space.sm,
+    paddingVertical: Space.xxs,
+    justifyContent: 'center',
+    alignItems: 'center',
+  },
+  liveBadgeText: {
+    fontFamily: FontFamily.semibold,
+    fontSize: TypographyV2.meta.size,
+    lineHeight: TypographyV2.meta.lineHeight,
+    // Tabular figures keep the chip's width steady as digits change —
+    // a proportional readout would jitter every frame of the drag.
+    fontVariant: ['tabular-nums'],
   },
 });

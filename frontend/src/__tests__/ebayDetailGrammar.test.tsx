@@ -31,9 +31,7 @@ vi.mock('../hooks/useReducedMotion', () => ({ useReducedMotion: () => true }));
 vi.mock('../hooks/useFormattedPrice', () => ({
   useFormattedPrice: () => ({ currencyCode: 'GBP', formatFromFiat: (value: number) => `£${value.toFixed(2)}` }),
 }));
-vi.mock('../i18n/useAppTranslation', () => ({
-  useAppTranslation: () => ({ t: (key: string) => key }),
-}));
+import '../i18n/i18n';
 // The commerce/detail barrel transitively loads heavier modules (media
 // rails, offer sheets) that are not exercisable in the node test
 // environment. The components under test stay real.
@@ -143,7 +141,7 @@ describe('shipping & returns at-a-glance — eBay icon-led fact rows', () => {
     const renderer = renderTree(<ShippingReturnsInfo commerce={commerce} />);
     // eBay reads "£3.49 Royal Mail" and "30-day returns" as two icon-led
     // rows — visible before the buyer expands the disclosure.
-    expect(hasText(renderer, 'Shipping: £3.49 · Royal Mail')).toBe(true);
+    expect(hasText(renderer, 'Listed shipping £3.49 · Royal Mail')).toBe(true);
     expect(hasText(renderer, '30-day returns')).toBe(true);
     act(() => renderer.unmount());
   });
@@ -160,39 +158,29 @@ describe('shipping & returns at-a-glance — eBay icon-led fact rows', () => {
   });
 });
 
-describe('trust dossier — eBay at-a-glance ordering', () => {
+describe('seller dossier — measured seller facts', () => {
   const baseSeller = { id: 's1', username: 'seller' };
 
-  it('elevates a positive returns fact and buyer protection with transactional icons', () => {
+  it('shows measured feedback, handling and response', () => {
     const renderer = renderTree(
       <CommerceTrustDossier
-        seller={baseSeller}
-        commerce={{
-          itemPrice: 45,
-          currency: 'GBP',
-          returnPolicy: { accepted: true, windowDays: 14 },
-          protectionPolicy: { available: true, label: 'Buyer Protection', summary: 'x' },
+        seller={{
+          ...baseSeller, rating: 4.8, reviewCount: 21, dispatchTimeLabel: 'Ships in 2 days',
+          avgResponseHours: 2, responseTimeLabel: 'in 2h',
         }}
       />,
     );
-    expect(hasText(renderer, '14-day returns')).toBe(true);
-    expect(hasText(renderer, 'Buyer Protection')).toBe(true);
+    // Reputation is owned by the seller strip above the purchase terms —
+    // the dossier must not repeat the same rating phrase a second time.
+    expect(hasText(renderer, '4.8 · 21 reviews')).toBe(false);
+    expect(hasText(renderer, 'Ships in 2 days')).toBe(true);
+    expect(hasText(renderer, 'Usually responds in 2h')).toBe(true);
     act(() => renderer.unmount());
   });
 
-  it('does not elevate a returns refusal — it is a fact, not a trust signal', () => {
-    const renderer = renderTree(
-      <CommerceTrustDossier
-        seller={baseSeller}
-        commerce={{
-          itemPrice: 45,
-          currency: 'GBP',
-          returnPolicy: { accepted: false },
-        }}
-      />,
-    );
-    expect(hasText(renderer, 'No returns')).toBe(false);
-    expect(hasText(renderer, 'returns')).toBe(false);
+  it('omits the dossier when there are no measured seller facts', () => {
+    const renderer = renderTree(<CommerceTrustDossier seller={baseSeller} />);
+    expect(renderer.toJSON()).toBeNull();
     act(() => renderer.unmount());
   });
 });

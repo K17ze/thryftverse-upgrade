@@ -13,6 +13,8 @@ import { TypographyV2 } from '../../theme/typography.v2';
 import { AnimatedPressable } from '../AnimatedPressable';
 import { AppIcon } from '../common/AppIcon';
 import { IconSize } from '../../theme/iconTokens';
+import { useAppTranslation } from '../../i18n/useAppTranslation';
+import '../../i18n/i18n';
 
 interface AppSearchBarProps {
   placeholder?: string;
@@ -44,6 +46,7 @@ export const AppSearchBar = forwardRef<TextInput, AppSearchBarProps>(function Ap
   ref
 ) {
   const { colors } = useAppTheme();
+  const { t } = useAppTranslation('search');
   const styles = React.useMemo(() => createStyles(colors), [colors]);
   const [isFocused, setIsFocused] = useState(false);
 
@@ -88,46 +91,50 @@ export const AppSearchBar = forwardRef<TextInput, AppSearchBarProps>(function Ap
         <ActivityIndicator
           size="small"
           color={colors.textMuted}
-          accessibilityLabel="Searching"
+          accessibilityLabel={t('common:states.searching')}
         />
-      ) : value.length > 0 ? (
-        <AnimatedPressable
-          onPress={handleClear}
-          disabled={disabled}
-          hapticFeedback="light"
-          scaleValue={0.97}
-          activeOpacity={0.65}
-          hitSlop={HitSlop.around(IconSize.md)}
-          accessibilityLabel="Clear search"
-          accessibilityRole="button"
-          accessibilityState={{ disabled }}
-        >
-          <AppIcon
-            name="closeCircle"
-            size={IconSize.md}
-            color={colors.textMuted}
-            focused={true}
-            accessible={false}
-          />
-        </AnimatedPressable>
-      ) : onCameraPress ? (
-        <AnimatedPressable
-          onPress={onCameraPress}
-          disabled={disabled}
-          hapticFeedback="light"
-          scaleValue={0.97}
-          activeOpacity={0.7}
-          hitSlop={HitSlop.around(IconSize.md)}
-          accessibilityLabel="Visual camera search"
-          accessibilityRole="button"
-          accessibilityState={{ disabled }}
-          accessibilityHint="Open camera to search for items visually"
-        >
-          <AppIcon concept="camera" size="md" color="textSecondary" decorative />
-        </AnimatedPressable>
-      ) : rightNode ? (
-        rightNode
-      ) : null}
+      ) : (
+        <>
+          {value.length > 0 ? (
+            <AnimatedPressable
+              onPress={handleClear}
+              disabled={disabled}
+              hapticFeedback="light"
+              scaleValue={0.97}
+              activeOpacity={0.65}
+              hitSlop={HitSlop.around(IconSize.md)}
+              accessibilityLabel={t('autocomplete.clearQueryA11y')}
+              accessibilityRole="button"
+              accessibilityState={{ disabled }}
+            >
+              <AppIcon
+                name="closeCircle"
+                size={IconSize.md}
+                color={colors.textMuted}
+                focused={true}
+                accessible={false}
+              />
+            </AnimatedPressable>
+          ) : null}
+          {onCameraPress ? (
+            <AnimatedPressable
+              onPress={onCameraPress}
+              disabled={disabled}
+              hapticFeedback="light"
+              scaleValue={0.97}
+              activeOpacity={0.7}
+              hitSlop={HitSlop.around(IconSize.md)}
+              accessibilityLabel={t('autocomplete.visualSearchA11y')}
+              accessibilityRole="button"
+              accessibilityState={{ disabled }}
+            >
+              <AppIcon concept="camera" size="md" color="textSecondary" decorative />
+            </AnimatedPressable>
+          ) : rightNode ? (
+            rightNode
+          ) : null}
+        </>
+      )}
     </View>
   );
 })

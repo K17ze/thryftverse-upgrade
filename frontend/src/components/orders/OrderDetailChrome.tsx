@@ -116,7 +116,7 @@ export function OrderDetailLoadError({ onRetry }: OrderDetailLoadErrorProps) {
 
   return (
     <View style={styles.errorContainer}>
-      <AppIcon name="cloud-offline-outline" size="xl" color="textMuted" decorative />
+      <AppIcon concept="offline" size="xl" color="textMuted" decorative />
       <Text style={[styles.errorTitle, themed.errorTitle]}>{t('detail.loadErrorTitle')}</Text>
       <Text style={[styles.errorBody, themed.errorBody]}>{t('detail.loadErrorBody')}</Text>
       <Pressable

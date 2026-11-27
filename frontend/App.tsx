@@ -56,6 +56,7 @@ import {
 } from './src/theme/themePreference';
 import { restoreAuthSession } from './src/services/authApi';
 import { resumeCreatorUploads } from './src/creator/core/upload';
+import { reconcilePublicationAttempts } from './src/creator/publish/publicationAttemptStore';
 import { getAuthStoreGeneration, useStore } from './src/store/useStore';
 import { joinGroupByInviteOnApi } from './src/services/chatApi';
 import { initChatOutboxDrain, drainChatOutbox } from './src/services/chatOutbox';
@@ -485,12 +486,16 @@ export default function App() {
   // flush pending messages; an AppState listener re-drains on foreground.
   React.useEffect(() => {
     resumeCreatorUploads().catch(() => undefined);
+    // Publication attempts are durable and ambiguous by design: reconcile at
+    // startup too, not only when the publish sheet happens to mount again.
+    reconcilePublicationAttempts().catch(() => undefined);
     initChatOutboxDrain();
     drainChatOutbox().catch(() => undefined);
     initOutboxDrain();
     const subscription = AppState.addEventListener('change', (state) => {
       if (state === 'active') {
         resumeCreatorUploads().catch(() => undefined);
+        reconcilePublicationAttempts().catch(() => undefined);
         drainChatOutbox().catch(() => undefined);
         runSyncListingDraft();
         void useStore.getState().syncWishlistChanges().catch(() => undefined);

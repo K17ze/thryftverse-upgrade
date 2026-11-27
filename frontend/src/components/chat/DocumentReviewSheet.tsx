@@ -9,7 +9,7 @@ import {
 import Reanimated, {
   useSharedValue,
   useAnimatedStyle } from 'react-native-reanimated';
-import { Space, Radius, HitSlop } from '../../theme/designTokens';
+import { FieldGeometry, Space, Radius, HitSlop } from '../../theme/designTokens';
 import { SheetChrome } from '../../theme/sheetChrome';
 import { TypographyV2 } from '../../theme/typography.v2';
 import { useAppTheme } from '../../theme/ThemeContext';
@@ -197,11 +197,14 @@ const styles = StyleSheet.create({
     paddingTop: Space.xs },
   captionInput: {
     flex: 1,
-    minHeight: 40,
-    maxHeight: 100,
+    // A caption is a sentence: two lines of body visible from the first keystroke, capped at four so the sheet's
+    // send control stays on screen. Both numbers are rows × the line height of the type this field is set in plus
+    // its own Space.sm padding. The 40pt floor this field carried held 1.2 lines of the text it renders.
     borderRadius: Radius.md,
     paddingHorizontal: Space.md,
     paddingVertical: Space.sm,
+    minHeight: FieldGeometry.multiline(2, TypographyV2.body, Space.sm),
+    maxHeight: FieldGeometry.cap(4, TypographyV2.body, Space.sm),
     fontSize: TypographyV2.body.size,
     lineHeight: TypographyV2.body.lineHeight,
     fontFamily: TypographyV2.body.fontFamily },

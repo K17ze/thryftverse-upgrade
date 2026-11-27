@@ -30,6 +30,14 @@ export interface RecommendationItemVM {
   candidateSources: CandidateLineage[];
   selectionPropensity: number | null;
   explanationToken: string | null;
+  /**
+   * The `request_id` of the serve that emitted this item. A paginated feed
+   * accumulates items from several serves, and the backend attributes an
+   * impression or feedback row to the serve that produced the item
+   * (`request_id` + `listing_id`). Carrying it on the item keeps attribution
+   * correct across pages instead of pointing everything at the first serve.
+   */
+  serveRequestId?: string;
 }
 
 export interface RecommendationPage {

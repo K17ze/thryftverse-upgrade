@@ -1,6 +1,6 @@
 import React, { useState, useMemo, useCallback } from 'react';
 import { View, Text, StyleSheet, Pressable, ScrollView, TextInput, Switch } from 'react-native';
-import { Control, LetterSpacing, Radius, Space, Stroke } from '../../theme/designTokens';
+import { Control, HitSlop, LetterSpacing, Radius, Space, Stroke, ThumbSize } from '../../theme/designTokens';
 import { TypographyV2 } from '../../theme/typography.v2';
 import { useAppTheme } from '../../theme/ThemeContext';
 import { AnimatedPressable } from '../AnimatedPressable';
@@ -166,7 +166,7 @@ export function OfferToLikersSheet({
           <View style={styles.header}>
             <View style={styles.headerLeft}>
               <View style={styles.headerIconWrap}>
-                <AppIcon name="heart-outline" size="md" color="brand" accessible={false} />
+                <AppIcon concept="heart" size="md" color="brand" accessible={false} />
               </View>
               <View>
                 <Text style={styles.title}>{t('offers:likers.title')}</Text>
@@ -177,7 +177,7 @@ export function OfferToLikersSheet({
             </View>
             <Pressable
               onPress={onClose}
-              hitSlop={16}
+              hitSlop={HitSlop.around(Control.iconCompact)}
               accessibilityRole="button"
               accessibilityLabel={t('offers:likers.closeA11y')}
             >
@@ -245,7 +245,7 @@ export function OfferToLikersSheet({
               accessibilityLabel={t('offers:likers.customPriceA11y')}
             >
               <View style={styles.customPriceToggleLeft}>
-                <AppIcon name="create-outline" size="sm" color="textSecondary" accessible={false} />
+                <AppIcon concept="edit" size="sm" color="textSecondary" accessible={false} />
                 <Text style={styles.customPriceToggleLabel}>{t('offers:likers.customPrice')}</Text>
               </View>
               {useCustomPrice && (
@@ -336,7 +336,7 @@ export function OfferToLikersSheet({
 
             {/* Info note */}
             <View style={styles.infoNote}>
-              <AppIcon name="lock-closed-outline" size="xs" color="textMuted" accessible={false} />
+              <AppIcon concept="lock" size="xs" color="textMuted" accessible={false} />
               <Text style={styles.infoNoteText}>
                 {t('offers:likers.infoNote')}
               </Text>
@@ -424,12 +424,12 @@ const createStyles = (themed: {
     padding: Space.md,
     marginBottom: Space.lg },
   itemImage: {
-    width: 56,
-    height: 56,
+    width: ThumbSize.row,
+    height: ThumbSize.row,
     borderRadius: Radius.md },
   itemImageFallback: {
-    width: 56,
-    height: 56,
+    width: ThumbSize.row,
+    height: ThumbSize.row,
     borderRadius: Radius.md,
     backgroundColor: themed.surfaceAlt,
     alignItems: 'center',

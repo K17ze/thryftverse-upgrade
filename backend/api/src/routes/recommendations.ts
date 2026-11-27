@@ -221,11 +221,45 @@ const analyticsSchema = z.object({
 
 const ANALYTICS_ENVELOPE_VERSION = '1.0';
 
+// Bounded feed depth. The first serve keeps the historical 24-item slate so
+// nothing about the default behaviour changes; deeper pages page from the same
+// deterministic ranking. Capping the windowable depth at RECOMMENDATION_MAX_DEPTH
+// keeps the decision-service request and the fallback ranking bounded, and a
+// served feed reports a truthful `hasMore` only when the ranked pool genuinely
+// continues past the current window.
+const RECOMMENDATION_PAGE_DEFAULT = 24;
+const RECOMMENDATION_PAGE_MAX = 48;
+const RECOMMENDATION_MAX_DEPTH = 120;
+
 const recommendationParamsSchema = z.object({ userId: z.string().min(2) });
 const recommendationQuerySchema = z.object({
   surface: z.string().min(2).max(60).default('home_feed'),
   sessionId: z.string().min(4).max(160).optional(),
+  // Opaque window cursor. `after` is the count of already-served ranked items;
+  // `limit` is the requested page size. Both default to the historical single
+  // 24-item serve, so a request that does not paginate is byte-for-byte the
+  // behaviour that exists today.
+  after: z.coerce.number().int().min(0).max(RECOMMENDATION_MAX_DEPTH).default(0),
+  limit: z.coerce.number().int().min(1).max(RECOMMENDATION_PAGE_MAX).default(RECOMMENDATION_PAGE_DEFAULT),
 });
+
+/**
+ * Slice a bounded window out of an already-ranked recommendation list and
+ * report honestly whether the ranked pool continues beyond it. Pure and
+ * dependency-free so the pagination contract is testable in isolation: it
+ * never invents `hasMore`, and it never returns items past the requested
+ * window.
+ */
+export function applyRecommendationWindow<T>(
+  ranked: readonly T[],
+  after: number,
+  limit: number,
+): { items: T[]; hasMore: boolean } {
+  const start = Math.max(0, Math.trunc(after));
+  const size = Math.max(1, Math.trunc(limit));
+  const items = ranked.slice(start, start + size);
+  return { items, hasMore: ranked.length > start + size };
+}
 
 const impressionConfirmationSchema = z.object({
   requestId: z.string().min(8).max(120),
@@ -396,7 +430,11 @@ function fallbackDecision(
       };
     })
     .sort((left, right) => right.score - left.score || left.listing_id.localeCompare(right.listing_id))
-    .slice(0, 24)
+    // Rank the bounded slate, not a single page: the served response is a
+    // window of this ranking. `applyRecommendationWindow` slices the page and
+    // reports `hasMore` from the true ranked length, so a paginated feed ends
+    // only when the ranking genuinely runs out.
+    .slice(0, RECOMMENDATION_MAX_DEPTH)
     .map((item, index) => ({ ...item, position: index + 1 }));
 
   return {
@@ -947,7 +985,7 @@ export function registerRecommendationRoutes({
   app.get('/recommendations/:userId', async (request, reply) => {
     const { userId: requestedUserId } = recommendationParamsSchema.parse(request.params);
     const userId = resolveAuthenticatedUserId(request, requestedUserId);
-    const { surface, sessionId } = recommendationQuerySchema.parse(request.query);
+    const { surface, sessionId, after, limit } = recommendationQuerySchema.parse(request.query);
     const intentEpoch = await resolveIntentEpoch(redis, userId, request.log);
 
     let dbIntentVersion = 0;
@@ -1472,7 +1510,7 @@ export function registerRecommendationRoutes({
             user_id: userId,
             request_id: requestId,
             as_of: generatedAt,
-            result_limit: 24,
+            result_limit: RECOMMENDATION_MAX_DEPTH,
             // A consent-suppressed serve sends ranking no behaviour-derived
             // input: with no interaction history the decision service scores
             // on quality/popularity/freshness only and reports cold_start —
@@ -1630,6 +1668,23 @@ export function registerRecommendationRoutes({
       latencyMs = Date.now() - startedAt;
     }
 
+    // Serve one window of the ranked slate (R20 — feed pagination). The
+    // window is applied before diagnostics, serve recording and media
+    // projection so impressions, positions and every diagnostic describe the
+    // items actually emitted. `hasMore` is derived from the ranked length the
+    // decision service or fallback actually produced — never assumed.
+    const { items: windowedRecommendations, hasMore } = applyRecommendationWindow(
+      result.recommendations,
+      after,
+      limit,
+    );
+    result.recommendations = windowedRecommendations;
+    // The serve row must describe the emitted page, not the internal ranked
+    // slate it was sliced from: candidate_count and eligible_count stay the
+    // full pool, result_count becomes what was actually served.
+    result.decision.result_count = windowedRecommendations.length;
+    const nextCursor = windowedRecommendations.length > 0 ? after + windowedRecommendations.length : after;
+
     // Observability: how many candidates the user's own controls removed
     // before ranking — the honest answer to "did my feedback do anything".
     result.decision.diagnostics.user_control_suppressed =
@@ -1745,6 +1800,15 @@ export function registerRecommendationRoutes({
         diagnostics: result.decision.diagnostics,
       },
       items,
+      // Additive pagination contract (R20). A client that does not paginate
+      // ignores this and keeps its existing single-serve behaviour; a
+      // paginating client continues only while `hasMore` is true. `hasMore`
+      // reflects the ranked slate that was actually produced, never a guess.
+      pagination: {
+        hasMore,
+        nextCursor,
+        limit,
+      },
     };
   });
 }

@@ -27,7 +27,8 @@ import { CreatorSettingsSheet } from '../surfaces/CreatorSettingsSheet';
 import { CreatorPreviewOverlay } from '../surfaces/CreatorPreviewOverlay';
 import { ConfirmationSheet } from '../../components/ConfirmationSheet';
 import { HelpShortcutsSheet } from '../surfaces/HelpShortcutsSheet';
-import type { AdjustNode, ToneChannels } from '../tools/effects';
+import type { AdjustNode, LutRecipeNode } from '../tools/effects';
+import type { BoundToneCurve } from '../tools/effects/useToneCurvePreview';
 import type { Keyframe } from './keyframes/KeyframeTypes';
 import {
   type CreatorColor,
@@ -44,6 +45,7 @@ import { CropCutoutSheets } from './sheetStack/CropCutoutSheets';
 import { TemplatePickerSheets } from './sheetStack/TemplatePickerSheets';
 import { PageMenuSheet } from './sheetStack/PageMenuSheet';
 import { EffectsSheets } from './sheetStack/EffectsSheets';
+import { CaptionsSheet } from './sheetStack/CaptionsSheet';
 import type { DrawingScene } from '../tools/drawing/DrawingCompositionStage';
 
 // ── Types ────────────────────────────────────────────────────────────
@@ -93,6 +95,9 @@ export interface PosterSheetStackProps {
   // ── Simple visibility flags ──
   showPreview: boolean;
   showLayers: boolean;
+  showCaptions: boolean;
+  /** Live playhead (absolute timeline ms) — seeds the add-cue window. */
+  playheadMs: number;
   showPublish: boolean;
   showSettings: boolean;
   showHelp: boolean;
@@ -173,9 +178,11 @@ export interface PosterSheetStackProps {
   handleEffectAdjustCommit: (parameter: string, value: number) => void;
   handleEffectReset: () => void;
   /** Tone-curve channels on the selected layer (null = identity). */
-  currentToneChannels: ToneChannels | null;
-  handleToneChannelsPreview: (channels: ToneChannels) => void;
-  handleToneChannelsCommit: (channels: ToneChannels | null) => void;
+  toneCurve: BoundToneCurve;
+  /** Imported .cube LUT node on the selected layer (null = none). */
+  currentLut: LutRecipeNode | null;
+  handleLutImport: () => Promise<void>;
+  handleLutRemove: () => void;
   /** Current filter intensity 0..1 (null = preset default). */
   filterAmount: number;
   handleEffectIntensityChange: (value: number) => void;
@@ -212,6 +219,8 @@ export function PosterSheetStack(props: PosterSheetStackProps) {
     reorderLayer,
     showPreview,
     showLayers,
+    showCaptions,
+    playheadMs,
     showPublish,
     showSettings,
     showHelp,
@@ -269,9 +278,10 @@ export function PosterSheetStack(props: PosterSheetStackProps) {
     handleEffectAdjustChange,
     handleEffectAdjustCommit,
     handleEffectReset,
-    currentToneChannels,
-    handleToneChannelsPreview,
-    handleToneChannelsCommit,
+    toneCurve,
+    currentLut,
+    handleLutImport,
+    handleLutRemove,
     filterAmount,
     handleEffectIntensityChange,
     handleEffectIntensityCommit,
@@ -343,6 +353,13 @@ export function PosterSheetStack(props: PosterSheetStackProps) {
         colorRecents={colorRecents}
         commitRecentColor={commitRecentColor}
       />
+      {showCaptions && (
+        <CaptionsSheet
+          sheetPaddingBottom={sheetPaddingBottom}
+          onClose={closeSheet}
+          playheadMs={playheadMs}
+        />
+      )}
       <CropCutoutSheets
         cropMode={cropMode}
         setCropMode={setCropMode}
@@ -394,9 +411,10 @@ export function PosterSheetStack(props: PosterSheetStackProps) {
         handleEffectAdjustChange={handleEffectAdjustChange}
         handleEffectAdjustCommit={handleEffectAdjustCommit}
         handleEffectReset={handleEffectReset}
-        currentToneChannels={currentToneChannels}
-        handleToneChannelsPreview={handleToneChannelsPreview}
-        handleToneChannelsCommit={handleToneChannelsCommit}
+        toneCurve={toneCurve}
+        currentLut={currentLut}
+        handleLutImport={handleLutImport}
+        handleLutRemove={handleLutRemove}
         setBottomSurface={setBottomSurface}
         activeAIEffectId={activeAIEffectId}
         handleAIEffectApply={handleAIEffectApply}

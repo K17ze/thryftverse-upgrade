@@ -8,10 +8,13 @@ import { PriceInput } from '../ui/PriceInput';
 import type { SoldCompsResult } from '../../hooks/useSoldComps';
 import type { PriceVsMarket } from './editListingViewModels';
 import { t, getI18nLocale } from '../../i18n';
+import { namespaceT } from '../../i18n/i18n';
 import { formatDateRange } from '../../utils/dateFormat';
 import { EditListingHairline, EditListingFieldLabel } from './EditListingFieldChrome';
 import { editListingStyles as styles, useEditListingThemedStyles } from './editListingStyles';
 import { groupedNumber } from '../../utils/currency';
+
+const listingT = namespaceT('listing');
 
 interface EditListingPricingSectionProps {
   price: string;
@@ -73,11 +76,11 @@ export function EditListingPricingSection({
 
   return (
     <View style={styles.sectionGroup} onLayout={onSectionLayout}>
-      <Text style={[styles.sectionHeading, themed.sectionHeading]}>{t('listing.edit.pricing')}</Text>
+      <Text style={[styles.sectionHeading, themed.sectionHeading]}>{listingT('edit.pricing')}</Text>
 
       <View style={styles.fieldGroup}>
         <EditListingFieldLabel
-          label={t('listing.create.price')}
+          label={listingT('create.price')}
           status={hasValidPrice ? 'filled' : 'required'}
         />
         {/* GBP-denominated entry — the value PATCHes `priceGbp` verbatim.
@@ -91,7 +94,7 @@ export function EditListingPricingSection({
             onChangeText={onChangePrice}
             placeholder="0.00"
             editable={!isEditingRestricted}
-            accessibilityLabel={t('listing.create.price')}
+            accessibilityLabel={listingT('create.price')}
           />
         </View>
         {hasDiscount && (

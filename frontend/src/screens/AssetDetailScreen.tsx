@@ -1,5 +1,5 @@
 import React from 'react';
-import { Alert, View, Text, StyleSheet } from 'react-native';
+import { View, Text, StyleSheet } from 'react-native';
 import { AppRefreshControl } from '../components/AppRefreshControl';
 import { StatusBar } from 'expo-status-bar';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -44,9 +44,9 @@ import {
 } from '../platform/server/useCoOwnQueries';
 import { formatCoOwnFeeDisclosure } from '../utils/coOwnFeeEvidence';
 import { formatCoOwnGbp } from '../utils/currency';
+import { formatQuoteAge } from '../utils/quoteAge';
 import {
   CommerceMediaStage,
-  CommerceStateCanvas,
 } from '../components/commerce';
 import {
   CommerceDetailHeader,
@@ -59,7 +59,8 @@ import {
 } from '../platform/product';
 import {
   CoOwnStateCanvas,
-  CANONICAL_RIGHTS_LABELS,
+  CoOwnAssetDetailSkeleton,
+  buildCoOwnRightsRows,
   type CoOwnRightsRow,
   type CoOwnCandleRange,
   type CoOwnChartType,
@@ -71,6 +72,7 @@ import {
   AssetOwnershipSection,
   AssetDetailDock,
   AssetDetailIdentity,
+  AssetDetailIssuer,
   RelatedAssetsRail,
   CoOwnSegmentNav,
   CoOwnScrollContext,
@@ -86,6 +88,7 @@ import { useBreakpoint, useWindowGutter } from '../hooks/useBreakpoint';
 import { useSignupWall } from '../hooks/useSignupWall';
 import { useAssetDetailSheets } from '../hooks/useAssetDetailSheets';
 import { usePriceAlertForm } from '../hooks/usePriceAlertForm';
+import { useConfirmation } from '../hooks/useConfirmation';
 import { useScreenCaptureProtection } from '../platform/screenCapture';
 import { useCoOwnOrderBookStream } from '../hooks/useCoOwnOrderBookStream';
 import { AppButton } from '../components/ui/AppButton';
@@ -112,7 +115,7 @@ export default function AssetDetailScreen() {
   const { isOffline } = useConnectivity();
   const reducedMotion = useReducedMotion();
   const insets = useSafeAreaInsets();
-  const { isCommerceCompact: isCompact, isVeryCompact } = useBreakpoint();
+  const { isVeryCompact } = useBreakpoint();
   // Window-size content gutter (eBay EBAY-003): body children self-pad at
   // the 16pt keyline; the scroll container adds only the delta to the
   // resolved window gutter while the media stage counter-margins back to
@@ -125,6 +128,8 @@ export default function AssetDetailScreen() {
   const { show } = useToast();
   const { t } = useAppTranslation('coOwn');
   const [signingRecourse, setSigningRecourse] = React.useState(false);
+  // One confirmation surface for the screen's consequential actions.
+  const confirmation = useConfirmation();
   const { requireAuth } = useSignupWall();
 
   const assetId = route.params?.assetId;
@@ -145,22 +150,30 @@ export default function AssetDetailScreen() {
 
   const signPreviewRecourse = React.useCallback(() => {
     if (!asset || asset.listingTier !== 'preview' || asset.issuerId !== currentUser?.id || signingRecourse) return;
-    Alert.alert(
-      t('detail.recourse.alertTitle'),
-      t('detail.recourse.alertBody'),
-      [
-        { text: t('detail.recourse.reviewLater'), style: 'cancel' },
-        { text: t('detail.recourse.sign'), onPress: () => {
-          setSigningRecourse(true);
-          void signRecourseAgreement(asset.id, { personalGuarantee: true })
-            .then(() => { show(t('detail.recourse.signed'), 'success'); return assetQuery.refetch(); })
-            .catch((error) => show(parseApiError(error, t('detail.recourse.signError')).message, 'error'))
-            .finally(() => setSigningRecourse(false));
-        } },
-      ],
-      { cancelable: true },
-    );
-  }, [asset, assetQuery, currentUser?.id, show, signingRecourse, t]);
+    // Signing a recourse agreement puts a personal guarantee behind the asset,
+    // so it is confirmed on the app's own consequence surface rather than the
+    // platform dialog — and a rejected request stays open with its reason and
+    // the same action, because a guarantee that failed to register is a thing
+    // the issuer has to be able to finish.
+    confirmation.ask({
+      title: t('detail.recourse.alertTitle'),
+      message: t('detail.recourse.alertBody'),
+      confirmLabel: t('detail.recourse.sign'),
+      cancelLabel: t('detail.recourse.reviewLater'),
+      failureCopy: t('detail.recourse.signError'),
+      onConfirm: async () => {
+        setSigningRecourse(true);
+        try {
+          await signRecourseAgreement(asset.id, { personalGuarantee: true });
+          show(t('detail.recourse.signed'), 'success');
+          // The agreement changes the tier the dossier and the card both read.
+          await assetQuery.refetch();
+        } finally {
+          setSigningRecourse(false);
+        }
+      },
+    });
+  }, [asset, assetQuery, confirmation, currentUser?.id, show, signingRecourse, t]);
 
   const [lastDistribution, setLastDistribution] = React.useState<CoOwnDistribution | null>(null);
   const [distributionList, setDistributionList] = React.useState<CoOwnDistribution[]>([]);
@@ -194,6 +207,8 @@ export default function AssetDetailScreen() {
   // double-tap can't submit twice while the server records consent.
   const [riskAckSubmitting, setRiskAckSubmitting] = React.useState(false);
   const [candleRange, setCandleRange] = React.useState<CoOwnCandleRange>('1W');
+  // Overview leads with the simpler price story; the Market tab keeps the
+  // candle/order-book tools available for users who want trading detail.
   const [chartType, setChartType] = React.useState<CoOwnChartType>('candle');
   const [showVolume, setShowVolume] = React.useState(false);
   const [activeTab, setActiveTab] = React.useState<CoOwnDetailTab>('overview');
@@ -589,13 +604,7 @@ export default function AssetDetailScreen() {
         && !orderBookStreaming
         && ageSeconds > STALENESS_THRESHOLD_SECONDS);
     if (!stale) return { dataStale: false, dataStaleAgeLabel: undefined };
-    const ageLabel = !Number.isFinite(ageSeconds)
-      ? t('detail.staleness.ageUnavailable')
-      : ageSeconds > 86400 * 2
-      ? t('detail.staleness.ageDaysAgo', { count: Math.floor(ageSeconds / 86400) })
-      : ageSeconds > 3600
-        ? t('detail.staleness.ageHoursAgo', { count: Math.floor(ageSeconds / 3600) })
-        : t('detail.staleness.ageMinutesAgo', { count: Math.floor(ageSeconds / 60) });
+    const ageLabel = formatQuoteAge(ageSeconds, t);
     return { dataStale: true, dataStaleAgeLabel: ageLabel };
   }, [asset, dataLoadedAt, orderBookStreaming, t]);
 
@@ -658,7 +667,10 @@ export default function AssetDetailScreen() {
     return (
       <View style={[styles.container, { backgroundColor: colors.background }]}>
         <StatusBar style={isDark ? 'light' : 'dark'} />
-        <CommerceStateCanvas state="loading" family="coown" />
+        {/* Geometry-matched skeleton — media stage + identity + issuer +
+            price rows mirror the populated first viewport so the
+            loading → populated swap introduces no layout jump. */}
+        <CoOwnAssetDetailSkeleton />
       </View>
     );
   }
@@ -768,7 +780,9 @@ export default function AssetDetailScreen() {
   const movePct24h = marketSnapshot?.marketMovePct24h ?? asset.marketMovePct24h ?? null;
   const bestBidGbp = marketSnapshot?.bestBidGbp ?? asset.bestBidGbp ?? null;
   const bestAskGbp = marketSnapshot?.bestAskGbp ?? asset.bestAskGbp ?? null;
-  const lastExecutionPriceGbp = marketSnapshot?.lastExecutionPriceGbp ?? null;
+  const executionPrice = marketSnapshot?.lastExecutionPriceGbp;
+  const lastExecutionPriceGbp = executionPrice != null && Number.isFinite(executionPrice) && executionPrice > 0
+    ? executionPrice : null;
   // Reference-vs-appraisal percentage — the signed delta between the
   // last settled trade price and the per-unit appraisal. Null when
   // either value is missing. Positive = premium, negative = discount.
@@ -776,25 +790,28 @@ export default function AssetDetailScreen() {
     lastExecutionPriceGbp != null && appraisedValuePerUnitGbp && appraisedValuePerUnitGbp > 0
       ? ((lastExecutionPriceGbp - appraisedValuePerUnitGbp) / appraisedValuePerUnitGbp) * 100
       : null;
-  const lastExecutionAgeSeconds = marketSnapshot?.lastExecutionAt
-    ? Math.max(0, Math.floor((Date.now() - new Date(marketSnapshot.lastExecutionAt).getTime()) / 1000))
+  const executionTime = marketSnapshot?.lastExecutionAt ? Date.parse(marketSnapshot.lastExecutionAt) : NaN;
+  const lastExecutionAgeSeconds = Number.isFinite(executionTime)
+    ? Math.max(0, Math.floor((Date.now() - executionTime) / 1000))
     : null;
   const hasTrades = lastExecutionPriceGbp != null;
   // ── Dominant price ──
   // ONE price display in the header. During initial offering the
   // offering price dominates. Once secondary trades exist, the last
-  // trade price with timestamp dominates. Falls back to offering
-  // price when no trades have occurred.
+  // trade price with timestamp dominates. The original unit price remains a
+  // reference once the offering has closed.
   const dominantPriceLabel = isInitialOffering
     ? t('detail.price.offering')
     : hasTrades
       ? t('detail.price.lastTrade')
-      : t('detail.price.offering');
+      : t('detail.price.reference');
   const dominantPriceValue = isInitialOffering || lastExecutionPriceGbp == null
     ? asset.unitPriceGbp
     : lastExecutionPriceGbp;
-  const dominantPriceTimestamp = hasTrades && !isInitialOffering && marketSnapshot?.lastExecutionAt
-    ? new Date(marketSnapshot.lastExecutionAt).toLocaleDateString(readerLocale(), { day: 'numeric', month: 'short' })
+  const dominantPriceTimestamp = hasTrades && !isInitialOffering && Number.isFinite(executionTime)
+    ? new Intl.DateTimeFormat(readerLocale(), {
+        day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit',
+      }).format(executionTime)
     : null;
 
   // ── Holder P&L (spec 09 upgrade) ──
@@ -820,6 +837,7 @@ export default function AssetDetailScreen() {
   const apiCandles = asset.candles ?? [];
   const candleData = apiCandles.map((c) => ({
     t: new Date(c.timestamp).getTime(),
+    ...(c.periodStart && c.periodEnd ? { periodStart: Date.parse(c.periodStart), periodEnd: Date.parse(c.periodEnd) } : {}),
     o: c.openGbp,
     h: c.highGbp,
     l: c.lowGbp,
@@ -998,24 +1016,11 @@ export default function AssetDetailScreen() {
   // (economic/voting/exit/fee), use them instead of forcing every row
   // to TBC. The structured fields map to the canonical labels so the
   // user sees real answers, not boilerplate "To be confirmed."
-  const structuredRightsMap: Record<string, string | null> = {
-    'Distributions': asset.rights?.economicRights ?? null,
-    'Voting rights': asset.rights?.votingRights ?? null,
-    'Exit & proceeds': asset.rights?.exitRights ?? null,
-    'Operating costs': asset.rights?.feeRights ?? null,
-  };
-  const rightsRows: CoOwnRightsRow[] = CANONICAL_RIGHTS_LABELS.map((label) => {
-    const structured = structuredRightsMap[label] ?? null;
-    if (structured) {
-      return { label, answer: structured, isTbc: false };
-    }
-    return {
-      label,
-      answer: rightsTbcReason ?? t('detail.rights.tbc'),
-      isTbc: true,
-      tbcReason: rightsTbcReason,
-      tbcEtaDate: rightsTbcEtaDate,
-    };
+  const rightsRows: CoOwnRightsRow[] = buildCoOwnRightsRows({
+    answers: asset.rights,
+    tbcReason: rightsTbcReason,
+    tbcEtaDate: rightsTbcEtaDate,
+    translate: t,
   });
   const hasIncompleteRights = rightsRows.some((r) => r.isTbc);
 
@@ -1048,7 +1053,7 @@ export default function AssetDetailScreen() {
         onScroll={scrollHandler}
         scrollEventThrottle={16}
         contentContainerStyle={{ paddingBottom: scrollBottomPadding, paddingHorizontal: gutterDelta }}
-        stickyHeaderIndices={[3]}
+        stickyHeaderIndices={[1]}
         refreshControl={
           <AppRefreshControl
             refreshing={refreshing}
@@ -1059,97 +1064,89 @@ export default function AssetDetailScreen() {
           />
         }
       >
-        {/* ── Zone A — Media stage (unobstructed) ──
-            Spec 14 V3: media breathes first. No identity, no family
-            badge, no taxonomy overlaid on photography. Back/share/save
-            controls float via CommerceDetailMediaRail. State appears
-            only when actionability requires it (below, on clean canvas). */}
-        <View style={{ marginHorizontal: -gutterDelta }}>
-        <CommerceMediaStage
-          images={images}
-          objectId={asset.id}
-          topInset={insets.top}
-          scrollY={scrollY}
-          onBack={() => navigation.goBack()}
-          onShare={social.openShare}
-          onSave={guardedOpenCollectionPicker}
-          onToggleFav={guardedToggleLike}
-          isFav={social.isLiked}
-          isSaved={social.isSavedToCollection}
-          showDefaultControls={false}
-          thumbnailPlacement="below"
-          showThumbnailStrip={images.length > 1}
-          showPageIndicator={false}
-          heightFraction={isVeryCompact ? 0.42 : isCompact ? 0.40 : 0.38}
-          initialIndex={fullscreenIndex}
-          onActiveIndexChange={setFullscreenIndex}
-          onOpenFullscreen={handleOpenFullscreen}
-          mediaLabel={asset.title}
-        />
-        </View>
-        <CommerceDetailMediaRail
-          onBack={() => navigation.goBack()}
-          topInset={insets.top}
-          rightActions={[
-            {
-              icon: 'share-outline',
-              label: t('detail.share.share'),
-              onPress: social.openShare,
-            },
-            {
-              // 'bookmark' is a state-grammar pair — `isActive` resolves its
-              // outline/filled members via AppIcon's `focused` in the rail.
-              icon: 'bookmark',
-              label: social.isSavedToCollection ? t('detail.share.saved') : t('detail.share.save'),
-              onPress: guardedOpenCollectionPicker,
-              isActive: social.isSavedToCollection,
-            },
-          ]}
-          onOverflow={() => openSheet('overflow')}
-          showOverflow
-        />
-
-        {/* ════════════════════════════════════════════════════════════
-            Viewport 1 — Collectible-first identity on clean canvas
-            Spec 14 V3: title, one context line, issuer, one-unit
-            price, availability, and market state live BELOW media on
-            clean canvas — not overlaid on photography. No Co-Own
-            family badge (redundant inside Co-Own). No card surface.
-            Uses the shared CommerceDetailIdentity primitive with
-            family="co_own" for structural consistency across all
-            commerce detail surfaces.
-            ════════════════════════════════════════════════════════════ */}
-        <AssetDetailIdentity
-          asset={asset}
-          isVeryCompact={isVeryCompact}
-          dominantPriceValue={dominantPriceValue}
-          dominantPriceLabel={dominantPriceLabel}
-          dominantPriceTimestamp={dominantPriceTimestamp}
-          movePct24h={movePct24h}
-          isInitialOffering={isInitialOffering}
-          allocatedPct={allocatedPct}
-          availableUnits={availableUnits}
-          reconciliationActive={reconciliationActive}
-          dataStale={dataStale}
-          dataStaleAgeLabel={dataStaleAgeLabel}
-          lifecycleState={lifecycleState}
-          bestBidGbp={bestBidGbp}
-          bestAskGbp={bestAskGbp}
-          issuerUsername={issuerUsername}
-          issuerTrust={issuerTrust}
-          currentUserId={currentUser?.id}
-          onPressIssuer={() => openProfile(navigation, asset.issuerId, currentUser?.id)}
-        />
-
-        {asset.listingTier === 'preview' && asset.issuerId === currentUser?.id ? (
-          <View style={[styles.previewIssuanceNotice, { borderColor: colors.borderSubtle }]}>
-            <View style={styles.previewIssuanceCopy}>
-              <Text style={[styles.previewIssuanceTitle, { color: colors.textPrimary }]}>{t('detail.preview.title')}</Text>
-              <Text style={[styles.previewIssuanceBody, { color: colors.textSecondary }]}>{t('detail.preview.body')}</Text>
-            </View>
-            <AppButton title={signingRecourse ? t('detail.preview.signing') : t('detail.preview.review')} loading={signingRecourse} disabled={signingRecourse} onPress={signPreviewRecourse} />
+        <View>
+          {/* ── Zone A — Media stage (unobstructed) ──
+              Spec 14 V3: media breathes first. No identity, no family
+              badge, no taxonomy overlaid on photography. Back/share/save
+              controls float via CommerceDetailMediaRail. State appears
+              only when actionability requires it (below, on clean canvas). */}
+          <View style={{ marginHorizontal: -gutterDelta }}>
+          <CommerceMediaStage
+            images={images}
+            objectId={asset.id}
+            topInset={insets.top}
+            scrollY={scrollY}
+            onBack={() => navigation.goBack()}
+            onShare={social.openShare}
+            onSave={guardedOpenCollectionPicker}
+            onToggleFav={guardedToggleLike}
+            isFav={social.isLiked}
+            isSaved={social.isSavedToCollection}
+            showDefaultControls={false}
+            thumbnailPlacement="below"
+            showThumbnailStrip={images.length > 1}
+            showPageIndicator={false}
+            heightFraction={isInitialOffering ? 0.40 : isVeryCompact ? 0.30 : 0.32}
+            capIntrinsicHeight
+            initialIndex={fullscreenIndex}
+            onActiveIndexChange={setFullscreenIndex}
+            onOpenFullscreen={handleOpenFullscreen}
+            playbackSuspended={fullscreenVisible}
+            mediaLabel={asset.title}
+          />
           </View>
-        ) : null}
+          <CommerceDetailMediaRail
+            onBack={() => navigation.goBack()}
+            topInset={insets.top}
+            rightActions={[
+              {
+                icon: 'share-outline',
+                label: t('detail.share.share'),
+                onPress: social.openShare,
+              },
+              {
+                // 'bookmark' is a state-grammar pair — `isActive` resolves its
+                // outline/filled members via AppIcon's `focused` in the rail.
+                icon: 'bookmark',
+                label: social.isSavedToCollection ? t('detail.share.saved') : t('detail.share.save'),
+                onPress: guardedOpenCollectionPicker,
+                isActive: social.isSavedToCollection,
+              },
+            ]}
+            onOverflow={() => openSheet('overflow')}
+            showOverflow
+          />
+
+          {/* ════════════════════════════════════════════════════════════
+              Viewport 1 — Collectible-first identity on clean canvas
+              Spec 14 V3: title, one context line, issuer, one-unit
+              price, availability, and market state live BELOW media on
+              clean canvas — not overlaid on photography. No Co-Own
+              family badge (redundant inside Co-Own). No card surface.
+              Uses the shared CommerceDetailIdentity primitive with
+              family="co_own" for structural consistency across all
+              commerce detail surfaces.
+              ════════════════════════════════════════════════════════════ */}
+          <AssetDetailIdentity
+            asset={asset}
+            isVeryCompact={isVeryCompact}
+            dominantPriceValue={dominantPriceValue}
+            dominantPriceLabel={dominantPriceLabel}
+            dominantPriceTimestamp={dominantPriceTimestamp}
+            movePct24h={movePct24h}
+            isInitialOffering={isInitialOffering}
+          />
+
+          {asset.listingTier === 'preview' && asset.issuerId === currentUser?.id ? (
+            <View style={[styles.previewIssuanceNotice, { borderColor: colors.borderSubtle }]}>
+              <View style={styles.previewIssuanceCopy}>
+                <Text style={[styles.previewIssuanceTitle, { color: colors.textPrimary }]}>{t('detail.preview.title')}</Text>
+                <Text style={[styles.previewIssuanceBody, { color: colors.textSecondary }]}>{t('detail.preview.body')}</Text>
+              </View>
+              <AppButton title={signingRecourse ? t('detail.preview.signing') : t('detail.preview.review')} loading={signingRecourse} disabled={signingRecourse} onPress={signPreviewRecourse} />
+            </View>
+          ) : null}
+        </View>
 
         {/* ════════════════════════════════════════════════════════════
             Viewer-aware composition (spec P1-B §5)
@@ -1178,16 +1175,16 @@ export default function AssetDetailScreen() {
           />
         </View>
 
-        {activeTab === 'overview' && (
+        {(activeTab === 'overview' || activeTab === 'market') && (
           <AssetOverviewSection
             asset={asset}
             candleData={candleData}
             candleRange={candleRange}
             onCandleRangeChange={setCandleRange}
-            chartType={chartType}
-            onChartTypeChange={setChartType}
-            showVolume={showVolume}
-            onToggleVolume={() => setShowVolume((v) => !v)}
+            chartType={activeTab === 'market' ? chartType : 'line'}
+            onChartTypeChange={activeTab === 'market' ? setChartType : undefined}
+            showVolume={activeTab === 'market' && showVolume}
+            onToggleVolume={activeTab === 'market' ? () => setShowVolume((v) => !v) : undefined}
             lastExecutionPriceGbp={lastExecutionPriceGbp}
             lastExecutionAgeSeconds={lastExecutionAgeSeconds}
             marketDataStale={dataStale}
@@ -1198,6 +1195,7 @@ export default function AssetDetailScreen() {
             onOpenProspectus={() => openSheet('prospectus')}
             onOpenRiskDisclosure={() => openSheet('riskDisclosure')}
             lifecycleState={lifecycleState}
+            marketChartOnly={activeTab === 'market'}
           />
         )}
 
@@ -1292,6 +1290,13 @@ export default function AssetDetailScreen() {
             assetId={asset.id}
           />
         )}
+
+        <AssetDetailIssuer
+          asset={asset}
+          issuerUsername={issuerUsername}
+          issuerTrust={issuerTrust}
+          onPressIssuer={() => openProfile(navigation, asset.issuerId, currentUser?.id)}
+        />
 
         {/* ════════════════════════════════════════════════════════════
             Related Assets — same issuer, compact horizontal rail.
@@ -1420,6 +1425,11 @@ export default function AssetDetailScreen() {
           openSheet('riskDisclosure');
         }}
       />
+
+      {/* Mounted at the screen root, not inside a section: the confirmation
+          overlay spans the viewport, and a section inside the scroll surface
+          cannot host one. */}
+      {confirmation.node}
     </View>
   );
 }

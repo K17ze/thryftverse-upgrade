@@ -81,7 +81,7 @@ export function ImportIssueNavigator({
               accessibilityLabel="Previous issue"
               accessibilityState={{ disabled: !canGoBack }}
             >
-              <AppIcon name="chevron-back" size={Control.iconCompact} color={canGoBack ? colors.textPrimary : colors.textMuted} accessible={false} />
+              <AppIcon concept="back" size={Control.iconCompact} color={canGoBack ? colors.textPrimary : colors.textMuted} accessible={false} />
             </AnimatedPressable>
 
             <AnimatedPressable
@@ -94,7 +94,7 @@ export function ImportIssueNavigator({
               accessibilityLabel="Next issue"
               accessibilityState={{ disabled: !canGoForward }}
             >
-              <AppIcon name="chevron-forward" size={Control.iconCompact} color={canGoForward ? colors.textPrimary : colors.textMuted} accessible={false} />
+              <AppIcon concept="forward" size={Control.iconCompact} color={canGoForward ? colors.textPrimary : colors.textMuted} accessible={false} />
             </AnimatedPressable>
           </View>
         </View>

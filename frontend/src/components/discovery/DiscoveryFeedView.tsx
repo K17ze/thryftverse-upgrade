@@ -61,6 +61,8 @@ export function DiscoveryFeedView({
   hasMore,
   isLoadingMore,
   onEndReached,
+  pageError,
+  onRetryPage,
   scrollRef,
   onItemSaveToggle,
   onItemSaveLongPress,
@@ -103,6 +105,9 @@ export function DiscoveryFeedView({
   /** Loads the next page; undefined when the feed is a fixed recommendation
    *  page (the grid then shows its honest end-of-list state). */
   onEndReached?: () => void;
+  /** A continuation page failed. Held passively and retried explicitly. */
+  pageError?: boolean;
+  onRetryPage?: () => void;
   scrollRef: React.MutableRefObject<any>;
   onItemSaveToggle?: (listing: DiscoveryListingSummary) => void;
   onItemSaveLongPress?: (listing: DiscoveryListingSummary) => void;
@@ -246,7 +251,7 @@ export function DiscoveryFeedView({
               style={styles.categoryPill}
               // Band-to-band gap is only 4pt — slop would merge neighbouring
               // targets, and the band already declares the 44pt floor itself.
-              hitSlop={0}
+              hitSlop={HitSlop.around(Control.hit, HitSlop.floor)}
               accessibilityRole="button"
               accessibilityLabel={t('feed.categoryFilterA11y', { label: pillLabel, personalized: chip.isPersonalized ? t('feed.personalized') : '' })}
               accessibilityState={{ selected: isSelected }}
@@ -355,8 +360,7 @@ export function DiscoveryFeedView({
     <View style={styles.headerBleed}>
       {isOffline && <OfflineBanner onRetry={onRefresh} />}
 
-      {/* Hero editorial — editorial media, not a banner card: edge-to-edge
-          bleed at a 3:2 crop with the title and byline set over a scrim.
+      {/* Compact editorial lead, then listing tiles in the same viewport.
           FRESH-08 + S21-02: the hero navigates to the piece's own article
           screen (ID-bound) when a handler is provided; without one it
           renders non-interactive — no fake affordance.
@@ -375,6 +379,7 @@ export function DiscoveryFeedView({
             activeOpacity={0.9}
             scaleValue={0.99}
             hapticFeedback="light"
+            // Full-bleed media hero: the object itself is the target, so there is no control box to derive clearance from.
             hitSlop={0}
           >
             {heroMedia}
@@ -436,6 +441,8 @@ export function DiscoveryFeedView({
       hasMore={hasMore}
       isLoadingMore={isLoadingMore}
       onEndReached={onEndReached}
+      pageError={pageError}
+      onRetryPage={onRetryPage}
       refreshControl={
         <AppRefreshControl
           refreshing={isRefreshing}

@@ -1,15 +1,18 @@
 import React from 'react';
 import { View, Text, StyleSheet, Pressable } from 'react-native';
+import { AnimatedPressable } from '../AnimatedPressable';
 import { AppIcon } from '../common/AppIcon';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useAppTheme, type ThemeColors } from '../../theme/ThemeContext';
 import { Control, Space, FontFamily, Stroke, Elevation } from '../../theme/designTokens';
 import { TypographyV2, MAX_FONT_SCALE } from '../../theme/typography.v2';
 import { RadiusRoleValue } from '../../theme/surfaceRadiusRules';
+import { IconSize } from '../../theme/iconTokens';
 import { PulsingDot } from './PulsingDot';
 import { haptics } from '../../utils/haptics';
 import { useAppTranslation } from '../../i18n/useAppTranslation';
 import { UK_VAT_STANDARD_RATE } from './vatDisclosure';
+import type { CheckoutCommitState } from './checkoutViewModels';
 
 interface Props {
   /** Formatted line-item labels for the compact summary rows. */
@@ -32,6 +35,16 @@ interface Props {
    *  styling for every CTA in the column. */
   payDisabled: boolean;
   isSubmitting: boolean;
+  /** The single commit action's state. Drives SHAPE (fill/border/icon and
+   *  pressability); the label arrives separately as `payLabel`. */
+  commitState?: CheckoutCommitState;
+  /** Evidence-gated trust facts for the flat strip immediately ABOVE the
+   *  commit action. Each flag is backed by a resolved order/quote fact. */
+  protectionConfirmed?: boolean;
+  returnsLabel?: string | null;
+  cardBackedTender?: boolean;
+  /** iOS keyboard inset — lifts the sticky dock so the CTA is never covered. */
+  keyboardInset?: number;
   /** Whether a digital wallet (Apple Pay / Google Pay) is available as a
    *  one-tap primary CTA. When true the card button renders secondary. */
   walletAvailable: boolean;
@@ -56,14 +69,11 @@ interface Props {
   onHeightChange?: (height: number) => void;
 }
 
-// Sticky compact order summary + Pay footer.
-// Pay button column — digital wallet buttons stacked ABOVE the card
-// Pay button. Per 2026 UX research: "Reorder the payment list so
-// Apple Pay sits above 'Pay with card' — a 15-25% lift in mobile
-// checkout completion." The wallet button is the primary one-tap
-// biometric CTA; the card button is the secondary fallback.
-// Order-specific trust details are presented in the selection section above.
-// Do not duplicate them or assert payment-hold terms in the footer.
+// Sticky order summary + flat trust strip + Pay dock.
+// Composition: ONE dominant figure (the authoritative total), one commit
+// action, and a single evidence-gated trust row above it. Line items are
+// quiet, right-constrained and tabular. Trust marks use the 16pt status floor.
+// No card-on-card stack, no restated headings, no fabricated assurance.
 function CheckoutFooterBase({
   itemLabel,
   deliveryLabel,
@@ -76,6 +86,11 @@ function CheckoutFooterBase({
   payLabel,
   payDisabled,
   isSubmitting,
+  commitState = 'ready',
+  protectionConfirmed = false,
+  returnsLabel,
+  cardBackedTender = false,
+  keyboardInset = 0,
   walletAvailable,
   showApplePay,
   showGooglePay,
@@ -88,19 +103,78 @@ function CheckoutFooterBase({
   const { colors } = useAppTheme();
   const { t } = useAppTranslation('commerce');
   const walletPress = onWalletPay;
-  const walletDisabled = walletPayDisabled ?? payDisabled;
+  // Terminal and in-flight states are not pressable: an unknown outcome must
+  // never read as a retryable payment. This only removes an affordance — the
+  // handlers and the idempotency/unknown-outcome flow remain untouched.
+  const actionLocked = commitState === 'committed'
+    || commitState === 'unknown'
+    || commitState === 'pending';
+  const cardDisabled = payDisabled || actionLocked;
+  const walletDisabled = (walletPayDisabled ?? payDisabled) || actionLocked;
   const insets = useSafeAreaInsets();
   const styles = React.useMemo(() => createStyles(colors), [colors]);
   // Disclosure only: the VAT component (when the caller has formatted it)
   // or the applicable standard rate. Never part of the total or a charge.
   const vatIncludedRowLabel = t('checkout.vatIncluded');
   const vatIncludedValue = vatIncludedLabel ?? `${Math.round(UK_VAT_STANDARD_RATE * 100)}%`;
+  const showTrust = protectionConfirmed || cardBackedTender
+    || (returnsLabel != null && returnsLabel.length > 0);
+  const commitIcon = (() => {
+    if (isSubmitting || commitState === 'pending') {
+      return <PulsingDot color={colors.textInverse} reducedMotion={reducedMotion} />;
+    }
+    if (commitState === 'committed') {
+      return <AppIcon name="checkmark-circle" size={IconSize.sm} color="successText" decorative />;
+    }
+    if (commitState === 'failed') {
+      return <AppIcon name="alert-circle" size={IconSize.sm} color="textInverse" decorative />;
+    }
+    if (commitState === 'unknown') {
+      return <AppIcon name="clock" size={IconSize.sm} color="textPrimary" decorative />;
+    }
+    return <AppIcon concept="lock" variant="filled" size="sm" color="textInverse" decorative />;
+  })();
 
   return (
     <View
-      style={[styles.footer, { paddingBottom: insets.bottom > 0 ? insets.bottom : Space.md }]}
+      style={[
+        styles.footer,
+        { paddingBottom: Math.max(insets.bottom, Space.md) + keyboardInset },
+      ]}
       onLayout={(e) => onHeightChange?.(e.nativeEvent.layout.height)}
     >
+      {/* Evidence-gated trust, one flat row directly above the commit action.
+          Only facts already resolved from the order/quote are shown; no badge
+          is fabricated and no legal block crowds the CTA. */}
+      {showTrust ? (
+        <View style={styles.trustStrip} accessibilityRole="text">
+          {protectionConfirmed ? (
+            <View style={styles.trustItem}>
+              <AppIcon name="protection" variant="filled" size={IconSize.sm} color="successText" decorative />
+              <Text style={styles.trustTextProtection} maxFontSizeMultiplier={MAX_FONT_SCALE.content}>
+                {t('checkout.footer.buyerProtectionShort')}
+              </Text>
+            </View>
+          ) : null}
+          {cardBackedTender ? (
+            <View style={styles.trustItem}>
+              <AppIcon concept="lock" variant="filled" size={IconSize.sm} color="textMuted" decorative />
+              <Text style={styles.trustTextMuted} maxFontSizeMultiplier={MAX_FONT_SCALE.content}>
+                {t('checkout.securePayment')}
+              </Text>
+            </View>
+          ) : null}
+          {returnsLabel != null && returnsLabel.length > 0 ? (
+            <View style={styles.trustItem}>
+              <AppIcon name="return-down-back-outline" size={IconSize.sm} color="textMuted" decorative />
+              <Text style={styles.trustTextMuted} maxFontSizeMultiplier={MAX_FONT_SCALE.content}>
+                {returnsLabel}
+              </Text>
+            </View>
+          ) : null}
+        </View>
+      ) : null}
+
       {/* Compact cost breakdown — inline above the CTA (2026 checkout UX) */}
       <Pressable
         style={({ pressed }) => [styles.compactSummary, pressed && styles.compactSummaryPressed]}
@@ -128,33 +202,33 @@ function CheckoutFooterBase({
       >
         <View style={styles.compactSummaryRow}>
           <Text style={styles.compactSummaryLabel} maxFontSizeMultiplier={MAX_FONT_SCALE.financial}>{t('checkout.item')}</Text>
-          <Text style={styles.compactSummaryVal} maxFontSizeMultiplier={MAX_FONT_SCALE.financial}>{itemLabel}</Text>
+          <Text style={styles.moneyValue} maxFontSizeMultiplier={MAX_FONT_SCALE.financial}>{itemLabel}</Text>
         </View>
         <View style={styles.compactSummaryRow}>
           <Text style={styles.compactSummaryLabel} maxFontSizeMultiplier={MAX_FONT_SCALE.financial}>{t('checkout.delivery')}</Text>
-          <Text style={styles.compactSummaryVal} maxFontSizeMultiplier={MAX_FONT_SCALE.financial}>{deliveryLabel}</Text>
+          <Text style={styles.moneyValue} maxFontSizeMultiplier={MAX_FONT_SCALE.financial}>{deliveryLabel}</Text>
         </View>
         {/* eBay order-summary taxonomy: VAT/sales tax is a first-class row
             directly after shipping and before discounts/total. The amount is
             a disclosure of VAT already inside the prices — never a charge. */}
         <View style={styles.compactSummaryRow}>
           <Text style={styles.compactSummaryLabel} maxFontSizeMultiplier={MAX_FONT_SCALE.financial}>{vatIncludedRowLabel}</Text>
-          <Text style={styles.compactSummaryVal} maxFontSizeMultiplier={MAX_FONT_SCALE.financial}>{vatIncludedValue}</Text>
+          <Text style={styles.moneyValue} maxFontSizeMultiplier={MAX_FONT_SCALE.financial}>{vatIncludedValue}</Text>
         </View>
         <View style={styles.compactSummaryRow}>
-          <Text style={styles.compactSummaryLabel} maxFontSizeMultiplier={MAX_FONT_SCALE.financial}>{t('checkout.buyerProtection')}</Text>
-          <Text style={styles.compactSummaryVal} maxFontSizeMultiplier={MAX_FONT_SCALE.financial}>{protectionLabel}</Text>
+          <Text style={styles.compactSummaryLabel} maxFontSizeMultiplier={MAX_FONT_SCALE.financial}>{t('checkout.breakdown.buyerProtectionFee')}</Text>
+          <Text style={styles.moneyValue} maxFontSizeMultiplier={MAX_FONT_SCALE.financial}>{protectionLabel}</Text>
         </View>
         {verificationLabel ? (
           <View style={styles.compactSummaryRow}>
             <Text style={styles.compactSummaryLabel} maxFontSizeMultiplier={MAX_FONT_SCALE.financial}>{t('checkout.footer.verification')}</Text>
-            <Text style={styles.compactSummaryVal} maxFontSizeMultiplier={MAX_FONT_SCALE.financial}>{verificationLabel}</Text>
+            <Text style={styles.moneyValue} maxFontSizeMultiplier={MAX_FONT_SCALE.financial}>{verificationLabel}</Text>
           </View>
         ) : null}
         {walletAppliedLabel ? (
           <View style={styles.compactSummaryRow}>
             <Text style={styles.compactSummaryLabel} maxFontSizeMultiplier={MAX_FONT_SCALE.financial}>{t('checkout.walletApplied')}</Text>
-            <Text style={styles.compactSummaryVal} maxFontSizeMultiplier={MAX_FONT_SCALE.financial}>-{walletAppliedLabel}</Text>
+            <Text style={styles.moneyValue} maxFontSizeMultiplier={MAX_FONT_SCALE.financial}>-{walletAppliedLabel}</Text>
           </View>
         ) : null}
         <View style={styles.compactSummaryDivider} />
@@ -162,7 +236,7 @@ function CheckoutFooterBase({
           <View style={styles.compactSummaryTotalLeft}>
             <Text style={styles.compactSummaryTotalLabel} maxFontSizeMultiplier={MAX_FONT_SCALE.financial}>{t('checkout.total')}</Text>
             <Text
-              style={styles.compactSummaryTotalValue}
+              style={styles.authoritativeTotal}
               accessibilityLiveRegion="polite"
               accessibilityLabel={t('checkout.footer.totalA11y', { total: totalLabel })}
               maxFontSizeMultiplier={MAX_FONT_SCALE.financial}
@@ -180,11 +254,12 @@ function CheckoutFooterBase({
       <View style={styles.footerPayRow}>
         {/* Apple Pay as primary CTA on iOS when enabled */}
         {showApplePay && (
-          <Pressable
-            onPress={() => { haptics.press(); walletPress(); }}
-            style={({ pressed }) => [
+          <AnimatedPressable
+            onPress={walletPress}
+            hapticFeedback="medium"
+            scaleValue={0.98}
+            style={[
               styles.walletBtn,
-              pressed && styles.payBtnPressed,
               walletDisabled && styles.payBtnDisabled,
             ]}
             disabled={walletDisabled}
@@ -195,16 +270,17 @@ function CheckoutFooterBase({
           >
             <AppIcon name="logo-apple" size="standard" color="textInverse" decorative />
             <Text style={styles.walletBtnText} maxFontSizeMultiplier={MAX_FONT_SCALE.financial}>{t('checkout.payWithApplePay')}</Text>
-          </Pressable>
+          </AnimatedPressable>
         )}
 
         {/* Google Pay as primary CTA on Android when enabled */}
         {showGooglePay && (
-          <Pressable
-            onPress={() => { haptics.press(); walletPress(); }}
-            style={({ pressed }) => [
+          <AnimatedPressable
+            onPress={walletPress}
+            hapticFeedback="medium"
+            scaleValue={0.98}
+            style={[
               styles.walletBtn,
-              pressed && styles.payBtnPressed,
               walletDisabled && styles.payBtnDisabled,
             ]}
             disabled={walletDisabled}
@@ -215,18 +291,22 @@ function CheckoutFooterBase({
           >
             <AppIcon name="logo-google" size="standard" color="textInverse" decorative />
             <Text style={styles.walletBtnText} maxFontSizeMultiplier={MAX_FONT_SCALE.financial}>{t('checkout.payWithGooglePay')}</Text>
-          </Pressable>
+          </AnimatedPressable>
         )}
 
-        <Pressable
-          style={({ pressed }) => [
+        <AnimatedPressable
+          style={[
             styles.payBtn,
             walletAvailable && styles.payBtnSecondary,
             payDisabled && styles.payBtnDisabled,
-            pressed && !payDisabled && styles.payBtnPressed,
+            commitState === 'committed' && styles.payBtnCommitted,
+            commitState === 'unknown' && styles.payBtnUnknown,
+            commitState === 'disabled' && styles.payBtnDisabledShape,
           ]}
-          onPress={() => { haptics.press(); onPay(); }}
-          disabled={payDisabled}
+          onPress={onPay}
+          hapticFeedback="medium"
+          scaleValue={0.98}
+          disabled={cardDisabled}
           accessibilityRole="button"
           accessibilityLabel={
             walletAvailable
@@ -235,32 +315,22 @@ function CheckoutFooterBase({
           }
           accessibilityHint={t('checkout.footer.completePurchaseHint')}
           accessibilityState={{
-            disabled: payDisabled,
+            disabled: cardDisabled,
             busy: isSubmitting,
           }}
-        
           hitSlop={Control.glyphHitSlop}>
-          {isSubmitting ? (
-            <PulsingDot color={colors.textInverse} reducedMotion={reducedMotion} />
-          ) : (
-            <AppIcon
-              concept="lock"
-              variant="filled"
-              size="sm"
-              color={walletAvailable ? 'textPrimary' : 'textInverse'}
-              decorative
-            />
-          )}
+          {commitIcon}
           <Text
             style={[
               styles.payBtnText,
-              walletAvailable && styles.payBtnTextSecondary,
+              (walletAvailable || commitState === 'committed' || commitState === 'unknown' || commitState === 'disabled')
+                && styles.payBtnTextOnLight,
             ]}
             maxFontSizeMultiplier={MAX_FONT_SCALE.financial}
           >
             {payLabel}
           </Text>
-        </Pressable>
+        </AnimatedPressable>
       </View>
     </View>
   );
@@ -293,6 +363,33 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
     backgroundColor: colors.background,
     ...Elevation.floating,
   },
+  // One flat trust row — no nested cards. Wraps at large text rather than
+  // clipping; each item stays a single short line (Design.md:956,1012).
+  trustStrip: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    alignItems: 'center',
+    gap: Space.smPlus,
+    paddingBottom: Space.xs,
+  },
+  trustItem: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: Space.xxs,
+    flexShrink: 1,
+  },
+  trustTextProtection: {
+    fontSize: TypographyV2.meta.size,
+    fontFamily: FontFamily.medium,
+    lineHeight: TypographyV2.meta.lineHeight,
+    color: colors.successText,
+  },
+  trustTextMuted: {
+    fontSize: TypographyV2.meta.size,
+    fontFamily: FontFamily.medium,
+    lineHeight: TypographyV2.meta.lineHeight,
+    color: colors.textMuted,
+  },
   compactSummary: {
     paddingVertical: Space.sm,
   },
@@ -316,8 +413,10 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
     fontVariant: ['tabular-nums'],
     color: colors.textSecondary,
   },
-  compactSummaryVal: {
-    flexShrink: 1,
+  // Right-constrained money column: tabular figures, hard-right alignment and
+  // no shrink so a reprice never reflows the label column.
+  moneyValue: {
+    flexShrink: 0,
     textAlign: 'right',
     fontSize: TypographyV2.body.size,
     lineHeight: TypographyV2.body.lineHeight,
@@ -352,7 +451,11 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
     fontVariant: ['tabular-nums'],
     color: colors.textPrimary,
   },
-  compactSummaryTotalValue: {
+  // The ONE dominant figure on the surface. Nothing else above the fold uses
+  // the priceHero role any more (the item price was demoted to priceList).
+  authoritativeTotal: {
+    flexShrink: 0,
+    textAlign: 'right',
     fontSize: TypographyV2.priceHero.size,
     lineHeight: TypographyV2.priceHero.lineHeight,
     fontFamily: FontFamily.bold,
@@ -417,6 +520,26 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
   payBtnDisabled: {
     opacity: 0.5,
   },
+  // Committed / unknown / disabled are NOT opacity variants: fill, border and
+  // foreground all change so the states are distinct in the thumbnail test.
+  payBtnCommitted: {
+    backgroundColor: colors.surfaceAlt,
+    borderWidth: Stroke.standard,
+    borderColor: colors.successText,
+    opacity: 1,
+  },
+  payBtnUnknown: {
+    backgroundColor: colors.surfaceAlt,
+    borderWidth: Stroke.standard,
+    borderColor: colors.border,
+    opacity: 1,
+  },
+  payBtnDisabledShape: {
+    backgroundColor: colors.surfaceAlt,
+    borderWidth: Stroke.standard,
+    borderColor: colors.border,
+    opacity: 1,
+  },
   payBtnPressed: {
     opacity: 0.85,
     transform: [{ scale: 0.97 }],
@@ -429,7 +552,7 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
     fontVariant: ['tabular-nums'],
     color: colors.textInverse,
   },
-  payBtnTextSecondary: {
+  payBtnTextOnLight: {
     color: colors.textPrimary,
   },
 });

@@ -43,7 +43,7 @@ import type { RefreshControlProps } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { FlagshipScreen, FlagshipScreenProps } from './FlagshipScreen';
 import { useAppTheme } from '../../theme/ThemeContext';
-import { Control, FontFamily, Radius, Space, Stroke, Type, ZIndex } from '../../theme/designTokens';
+import { ChromeGeometry, Control, FontFamily, Radius, Space, Stroke, Type, ZIndex } from '../../theme/designTokens';
 import { TypographyV2 } from '../../theme/typography.v2';
 import {
   Density,
@@ -355,7 +355,7 @@ export function SettingsCanvasScreen({
                 },
               ]}
             >
-              <AppIcon name="search-outline" size={IconSize.compact} color={colors.textMuted} decorative style={styles.searchIcon} />
+              <AppIcon concept="search" size={IconSize.compact} color={colors.textMuted} decorative style={styles.searchIcon} />
               <TextInput
                 style={[styles.searchInput, { color: colors.textPrimary }]}
                 placeholder={searchPlaceholder}
@@ -583,7 +583,8 @@ const styles = StyleSheet.create({
   searchField: {
     flexDirection: 'row',
     alignItems: 'center',
-    height: 44,
+    height: ChromeGeometry.searchField, // the app's published search capsule (Pinterest `comp_searchfield_minimum_height` 48dp, eBay's home search capsule 48dp): every search capsule declares this rung instead of inventing one per page
+
     borderRadius: Radius.lg,
     borderWidth: Stroke.standard,
     paddingHorizontal: Space.sm,

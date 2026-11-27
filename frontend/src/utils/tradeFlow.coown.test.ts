@@ -11,7 +11,11 @@ describe('Co-Own policy order cap', () => {
       orderMode: 'market', side: 'buy', quantityInput: '8', limitPriceInput: '',
       marketPrice: 10, assetFound: true, eligibility: { ok: true }, maxSellUnits: 0, maxUnits: 7,
     });
-    expect(result).toMatchObject({ ok: false, kind: 'error', message: 'Quantity must be between 1 and 7' });
+    expect(result).toMatchObject({
+      ok: false,
+      kind: 'execute',
+      reason: { key: 'trade.blocked.quantityRange', params: { max: 7 } },
+    });
   });
 
   it('keeps the shared four-decimal Co-Own price precision', () => {

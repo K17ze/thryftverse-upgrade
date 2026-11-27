@@ -20,14 +20,12 @@
  */
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { View, Text, StyleSheet, type ViewStyle } from 'react-native';
-import {
-  Space,
+import { Control, ButtonGeometry, Space,
   Radius,
   Stroke,
   FontFamily,
   FontSize,
-  HitSlop
-} from '../../../theme/designTokens';
+  HitSlop } from '../../../theme/designTokens';
 import { TypographyV2 } from '../../../theme/typography.v2';
 import { useAppTheme, type ThemeColors } from '../../../theme/ThemeContext';
 import { SheetContainer } from '../../shared/CreatorAnimations';
@@ -307,7 +305,7 @@ function useSheetStyles(colors: ThemeColors) {
           lineHeight: TypographyV2.screenTitle.lineHeight,
           letterSpacing: TypographyV2.screenTitle.letterSpacing } as ViewStyle,
         closeBtn: {
-          width: 44,
+          width: Control.hit,
           height: 44,
           alignItems: 'center',
           justifyContent: 'center' } as ViewStyle,
@@ -363,7 +361,7 @@ function useSheetStyles(colors: ThemeColors) {
           fontFamily: FontFamily.medium,
           fontSize: TypographyV2.bodyStrong.size } as ViewStyle,
         applyBtn: {
-          height: 50,
+          height: ButtonGeometry.lg.minHeight, // ButtonGeometry.lg (48): this button's radius and label already match that rung - only the height was off-grid at 50,
           borderRadius: Radius.lg,
           alignItems: 'center',
           justifyContent: 'center' } as ViewStyle,

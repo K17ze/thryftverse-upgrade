@@ -15,7 +15,8 @@ vi.mock('../theme/ThemeContext', () => ({ useAppTheme: () => ({ colors }) }));
 vi.mock('../hooks/useFormattedPrice', () => ({ useFormattedPrice: () => ({ formatFromFiat: (value: number) => `£${value.toFixed(2)}` }) }));
 vi.mock('../i18n/useAppTranslation', () => ({ useAppTranslation: () => ({ t: (key: string) => ({
   'deliverySelector.title': 'Delivery options', 'deliverySelector.close': 'Close',
-  'deliverySelector.choose': 'Choose this delivery option', 'deliverySelector.updatesTotal': 'Delivery price updates the order total',
+  'deliverySelector.apply': 'Confirm delivery', 'deliverySelector.current': 'Current selection',
+  'checkout.error.deliveryChangedBody': 'Choose one of the refreshed options.',
   'deliverySelector.tracked': 'Tracked', 'deliverySelector.live': 'Live quote', 'deliverySelector.estimated': 'Estimated',
   'deliverySelector.updating': 'Updating delivery…', 'deliverySelector.empty': 'No delivery options are available. Refresh to check again.',
   'deliverySelector.retry': 'Retry delivery options',
@@ -25,8 +26,15 @@ vi.mock('../i18n', () => ({ t: (key: string) => ({
 }[key] ?? key), EN_TRANSLATIONS: {}, ES_TRANSLATION_PATCH: {}, FR_TRANSLATION_PATCH: {}, DE_TRANSLATION_PATCH: {}, maintainedOverridesFor: () => ({}) }));
 vi.mock('../components/BottomSheet', () => {
   const ReactModule = require('react');
-  return { BottomSheet: ({ children, ...props }: { children: React.ReactNode }) => ReactModule.createElement('BottomSheet', props, children) };
+  return { BottomSheet: ({ children, header, footer, ...props }: {
+    children: React.ReactNode; header?: React.ReactNode; footer?: React.ReactNode;
+  }) => ReactModule.createElement('BottomSheet', props, header, children, footer) };
 });
+vi.mock('../components/ui/AppButton', () => ({
+  AppButton: ({ title, onPress, disabled, loading }: {
+    title: string; onPress?: () => void; disabled?: boolean; loading?: boolean;
+  }) => <Pressable accessibilityLabel={title} disabled={disabled || loading} onPress={onPress} />,
+}));
 vi.mock('@expo/vector-icons', () => {
   const ReactModule = require('react');
   return { Ionicons: ({ name }: { name: string }) => ReactModule.createElement('Icon', { name }) };
@@ -43,13 +51,14 @@ const quote = (overrides: Partial<ShippingQuoteItem> = {}): ShippingQuoteItem =>
 });
 
 function renderSelector(options: { quotes?: ShippingQuoteItem[]; selectedQuoteId?: string | null; busy?: boolean;
+  applying?: boolean;
   onSelect?: (value: ShippingQuoteItem) => void; onDismiss?: () => void;
   error?: string; onRefresh?: () => void | Promise<void> } = {}) {
   const onSelect = options.onSelect ?? vi.fn();
   const onDismiss = options.onDismiss ?? vi.fn();
   let renderer!: TestRenderer.ReactTestRenderer;
   act(() => { renderer = TestRenderer.create(<CheckoutDeliverySelector visible onDismiss={onDismiss} quotes={options.quotes ?? [quote()]}
-    selectedQuoteId={options.selectedQuoteId ?? null} onSelect={onSelect} busy={options.busy}
+    selectedQuoteId={options.selectedQuoteId ?? null} onSelect={onSelect} busy={options.busy} applying={options.applying}
     error={options.error} onRefresh={options.onRefresh} />); });
   return { renderer, onSelect, onDismiss };
 }
@@ -65,50 +74,51 @@ function press(node: TestRenderer.ReactTestInstance): void {
 }
 
 describe('CheckoutDeliverySelector', () => {
-  it('shows quote metadata and invokes the original quote callback on selection', () => {
+  it('stages delivery and only invokes the original quote callback after confirmation', () => {
     const currentQuote = quote();
     const { renderer, onSelect } = renderSelector({ quotes: [currentQuote] });
     expect(textContents(renderer.root)).toContain('Delivery options');
     expect(textContents(renderer.root)).toContain('Royal Mail Tracked');
-    expect(textContents(renderer.root)).toContain('2-4 working days · Tracked · Live quote');
+    expect(textContents(renderer.root)).toContain('2-4 working days');
+    expect(textContents(renderer.root)).toContain('Tracked');
     expect(textContents(renderer.root)).toContain('£3.75');
     const row = renderer.root.findAllByType(Pressable).find((node) => node.props.accessibilityRole === 'radio')!;
     expect(row.props.accessibilityState).toEqual({ checked: false, disabled: false });
     press(row);
+    expect(onSelect).not.toHaveBeenCalled();
+    expect(row.props.accessibilityState.checked).toBe(true);
+    const confirm = renderer.root.findAllByType(Pressable).find((node) => node.props.accessibilityLabel === 'Confirm delivery')!;
+    press(confirm);
     expect(onSelect).toHaveBeenCalledTimes(1);
     expect(onSelect).toHaveBeenCalledWith(currentQuote);
     act(() => renderer.unmount());
   });
 
-  it('exposes checked/disabled radio state and blocks selection while busy or without a quote id', () => {
+  it('exposes checked/disabled radio state while busy and hides non-persisted choices', () => {
     const onSelect = vi.fn();
     const { renderer } = renderSelector({ quotes: [quote(), quote({ quoteId: '', label: 'Unpersisted option' })],
       selectedQuoteId: 'quote-live-1', busy: true, onSelect });
     const rows = renderer.root.findAllByType(Pressable).filter((node) => node.props.accessibilityRole === 'radio');
     expect(rows[0].props.accessibilityState).toEqual({ checked: true, disabled: true });
-    expect(rows[1].props.accessibilityState).toEqual({ checked: false, disabled: true });
+    expect(rows).toHaveLength(1);
     press(rows[0]);
-    press(rows[1]);
     expect(onSelect).not.toHaveBeenCalled();
     act(() => renderer.unmount());
 
     const invalidOnly = renderSelector({ quotes: [quote({ quoteId: null, label: 'Legacy option' })], onSelect });
-    const legacy = invalidOnly.renderer.root.findAllByType(Pressable).find((node) => node.props.accessibilityRole === 'radio')!;
-    expect(legacy.props.disabled).toBe(true);
-    expect(legacy.props.accessibilityState.disabled).toBe(true);
-    press(legacy);
+    expect(invalidOnly.renderer.root.findAllByProps({ accessibilityRole: 'radio' })).toHaveLength(0);
     expect(onSelect).not.toHaveBeenCalled();
     act(() => invalidOnly.renderer.unmount());
   });
 
-  it('keeps seller-covered wording intact and lets the price wrap in the info cluster', () => {
+  it('keeps seller-covered wording intact and lets the price wrap in the option headline', () => {
     const { renderer } = renderSelector({ quotes: [quote({ shippingPayer: 'seller', buyerPostageGbp: 0 })] });
     expect(renderer.root.findByType(BottomSheet).props.scrollable).toBeUndefined();
     expect(renderer.root.findAll((node) => typeof node.type === 'string' && String(node.type) === 'ScrollView')).toHaveLength(0);
     const price = renderer.root.findAllByType(Text).find((node) => node.children.includes('Free delivery — covered by seller'))!;
     const info = price.parent!;
     expect(price.props.numberOfLines).toBeUndefined();
-    expect(info.props.style).toMatchObject({ flex: 1, minWidth: 0 });
+    expect(info.props.style).toMatchObject({ flexWrap: 'wrap' });
     expect(textContents(info)).toContain('Free delivery — covered by seller');
     act(() => renderer.unmount());
   });
@@ -129,13 +139,45 @@ describe('CheckoutDeliverySelector', () => {
     const { renderer, onDismiss, onSelect } = renderSelector({ quotes: [],
       error: 'Shipping could not be refreshed.', onRefresh });
     expect(textContents(renderer.root)).toContain('Shipping could not be refreshed.');
-    const retry = renderer.root.findAllByType(Pressable).find((node) => node.props.accessibilityLabel === 'Retry delivery options')!;
+    const retry = renderer.root.findAllByType(Pressable).find((node) => textContents(node).includes('Retry delivery options'))!;
     press(retry);
     expect(onRefresh).toHaveBeenCalledTimes(1);
     act(() => renderer.update(<CheckoutDeliverySelector visible onDismiss={onDismiss}
       quotes={[quote()]} selectedQuoteId="quote-live-1" onSelect={onSelect} onRefresh={onRefresh} />));
     expect(textContents(renderer.root)).not.toContain('Shipping could not be refreshed.');
     expect(textContents(renderer.root)).toContain('Royal Mail Tracked');
+    act(() => renderer.unmount());
+  });
+
+  it('requires a fresh choice when the draft quote disappears or expires', () => {
+    const existing = quote();
+    const alternative = quote({ quoteId: 'option-2', carrierId: 'carrier-2' });
+    const { renderer, onDismiss, onSelect } = renderSelector({ quotes: [existing, alternative], selectedQuoteId: existing.quoteId });
+    const radios = () => renderer.root.findAllByType(Pressable).filter((node) => node.props.accessibilityRole === 'radio');
+    const confirm = () => renderer.root.findAllByType(Pressable).find((node) => node.props.accessibilityLabel === 'Confirm delivery')!;
+    press(radios()[1]);
+    expect(confirm().props.disabled).toBe(false);
+    act(() => renderer.update(<CheckoutDeliverySelector visible onDismiss={onDismiss}
+      quotes={[existing, { ...alternative, expiresAt: '2025-01-01T00:00:00.000Z' }]}
+      selectedQuoteId={existing.quoteId} onSelect={onSelect} />));
+    expect(radios()).toHaveLength(1);
+    expect(radios()[0].props.accessibilityState.checked).toBe(false);
+    expect(confirm().props.disabled).toBe(true);
+    expect(textContents(renderer.root)).toContain('Choose one of the refreshed options.');
+    press(confirm());
+    expect(onSelect).not.toHaveBeenCalled();
+    act(() => renderer.unmount());
+  });
+
+  it('locks quote controls while applying and keeps the Close target reachable', () => {
+    const { renderer, onDismiss, onSelect } = renderSelector({ selectedQuoteId: 'quote-live-1', applying: true });
+    const buttons = renderer.root.findAllByType(Pressable);
+    expect(buttons.filter((button) => button.props.accessibilityLabel !== 'Close').every((button) => button.props.disabled)).toBe(true);
+    press(buttons.find((button) => button.props.accessibilityLabel === 'Close')!);
+    const sheet = renderer.root.findByType(BottomSheet);
+    act(() => sheet.props.onDismiss());
+    expect(onDismiss).toHaveBeenCalledTimes(2);
+    expect(onSelect).not.toHaveBeenCalled();
     act(() => renderer.unmount());
   });
 

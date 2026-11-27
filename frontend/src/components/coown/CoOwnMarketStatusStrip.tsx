@@ -15,6 +15,8 @@ import { useAppTheme } from '../../theme/ThemeContext';
 import { ExchangeLayout, HitSlop, LetterSpacing, Radius, Space } from '../../theme/designTokens';
 import { TypographyV2 } from '../../theme/typography.v2';
 import { MARKET_COLORS, type CoOwnMarketMode } from '../../constants/colors';
+import { useAppTranslation } from '../../i18n/useAppTranslation';
+import { MARKET_MODE_KEYS } from './marketSessionState';
 
 export interface CoOwnMarketStatusStripProps {
   mode: CoOwnMarketMode;
@@ -40,14 +42,10 @@ function formatCountdown(totalSeconds: number): string {
   return `${s}s`;
 }
 
-/** Human-readable mode label. */
-const MODE_LABEL: Record<CoOwnMarketMode, string> = {
-  continuous: 'Continuous',
-  call_auction: 'Call auction',
-  rfq: 'RFQ',
-  halted: 'Halted',
-  closed: 'Closed',
-};
+/** Venue mode labels resolve through the shared market-session vocabulary
+ *  (`coOwn.market.mode*`). This strip is documented as the canonical market
+ *  state row, so it names the modes the same way every other market surface
+ *  is meant to — one vocabulary, not a private map that can drift from it. */
 
 export function CoOwnMarketStatusStrip({
   mode,
@@ -61,7 +59,9 @@ export function CoOwnMarketStatusStrip({
   dataStaleAgeLabel,
 }: CoOwnMarketStatusStripProps) {
   const { colors } = useAppTheme();
+  const { t } = useAppTranslation('coOwn');
   const marketColor = MARKET_COLORS[mode === 'call_auction' ? 'auction' : mode];
+  const modeLabel = t(MARKET_MODE_KEYS[mode]);
   const [remaining, setRemaining] = useState(countdownSeconds ?? null);
 
   // Tick countdown once per second — factual, no pulse animation.
@@ -88,7 +88,7 @@ export function CoOwnMarketStatusStrip({
   if (mode === 'halted' && haltReason) {
     subtitle = haltReason;
   } else if (mode === 'closed' && nextSessionAt) {
-    subtitle = `Next session ${nextSessionAt}`;
+    subtitle = t('market.nextSessionAt', { date: nextSessionAt });
   }
 
   // Diamond shape for auction/rfq, circle for others
@@ -101,7 +101,11 @@ export function CoOwnMarketStatusStrip({
         { backgroundColor: colors.surface, borderBottomColor: colors.border },
       ]}
       accessibilityRole="header"
-      accessibilityLabel={`${MODE_LABEL[mode]} market. ${subtitle}${remaining != null ? `. ${formatCountdown(remaining)} remaining` : ''}`}
+      accessibilityLabel={
+        remaining != null
+          ? t('market.statusCountdownA11y', { mode: modeLabel, detail: subtitle, countdown: formatCountdown(remaining) })
+          : t('market.statusA11y', { mode: modeLabel, detail: subtitle })
+      }
       accessibilityLiveRegion="polite"
     >
       {/* Status dot — shape differentiator for accessibility */}
@@ -115,7 +119,7 @@ export function CoOwnMarketStatusStrip({
 
       {/* Mode label */}
       <Text style={[styles.modeLabel, { color: colors.textPrimary }]}>
-        {MODE_LABEL[mode]}
+        {modeLabel}
       </Text>
 
       {/* Separator */}
@@ -149,11 +153,17 @@ export function CoOwnMarketStatusStrip({
       {dataStale && (
         <View
           style={[styles.staleBadge, { backgroundColor: colors.warningSubtle, borderColor: colors.warningBorder }]}
-          accessibilityLabel={`Data stale${dataStaleAgeLabel ? `, last updated ${dataStaleAgeLabel}` : ''}`}
+          accessibilityLabel={
+            dataStaleAgeLabel
+              ? t('market.dataStaleA11y', { age: dataStaleAgeLabel })
+              : t('market.dataStaleBadge')
+          }
         >
           <AppIcon concept="pending" size="micro" color="warningText" decorative />
           <Text style={[styles.staleBadgeText, { color: colors.warningText }]} numberOfLines={1}>
-            Data stale{dataStaleAgeLabel ? ` · ${dataStaleAgeLabel}` : ''}
+            {dataStaleAgeLabel
+              ? t('market.dataStaleBadgeWithAge', { age: dataStaleAgeLabel })
+              : t('market.dataStaleBadge')}
           </Text>
         </View>
       )}

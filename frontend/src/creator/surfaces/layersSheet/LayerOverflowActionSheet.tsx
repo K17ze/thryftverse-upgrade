@@ -1,10 +1,11 @@
 /**
  * LayerOverflowActionSheet — per-layer overflow action sheet for
- * CreatorLayersSheet (bring to front / send to back / duplicate /
+ * CreatorLayersSheet (bring to front / send to back / lock / duplicate /
  * delete). Extracted verbatim from CreatorLayersSheet.tsx.
  */
 import React, { useEffect, useRef } from 'react';
-import { View, Text, StyleSheet, useWindowDimensions } from 'react-native';
+import { AccessibilityInfo, findNodeHandle, Modal, Platform, ScrollView, View, Text, StyleSheet, useWindowDimensions } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { AnimatedPressable } from '../../../components/AnimatedPressable';
 import { Ionicons } from '@expo/vector-icons';
 import Reanimated, {
@@ -18,7 +19,7 @@ import { AppIcon } from '../../../components/common/AppIcon';
 import { CreatorGlyph, IONICONS_MATCH_STROKE, type CreatorGlyphName } from '../../controls/CreatorGlyph';
 import type { ThemeColors } from '../../../theme/ThemeContext';
 import { Motion } from '../../../theme/motionTokens';
-import { SheetChrome } from '../../../theme/sheetChrome';
+import { SheetChrome, sheetFrameFor } from '../../../theme/sheetChrome';
 import type { CreatorLayer } from '../../core/projectStore/composition';
 import type { OverflowAction } from './layersSheetShared';
 import { getLayerDisplayName } from './layersSheetShared';
@@ -31,6 +32,7 @@ interface LayerOverflowActionSheetProps {
   colors: ThemeColors;
   reduceMotion: boolean;
   onClose: () => void;
+  onRestoreFocus: () => void;
   onAction: (action: OverflowAction) => void;
 }
 
@@ -41,40 +43,38 @@ export function LayerOverflowActionSheet({
   colors,
   reduceMotion,
   onClose,
+  onRestoreFocus,
   onAction }: LayerOverflowActionSheetProps) {
   const { t } = useAppTranslation('creator');
-  // The sheet renders nested inside CreatorLayersSheet's own SheetContainer,
-  // so it deliberately does not adopt SheetContainer (a second swipe-to-
-  // dismiss pan would fight the parent's). It still follows the same
-  // chrome tokens and the same motion grammar: slide-up with the shared
-  // deliberate entrance/exit timing, themed overlay scrim, SheetChrome
-  // radius and grabber.
-  const { height: windowHeight } = useWindowDimensions();
+  const { height: windowHeight, width } = useWindowDimensions();
+  const { bottom } = useSafeAreaInsets();
   const translateY = useSharedValue(windowHeight);
   const backdropOpacity = useSharedValue(0);
-  const mounted = useRef(false);
+  const titleRef = useRef<Text>(null);
+  const visible = layer !== null;
+  const wasVisible = useRef(false);
 
   useEffect(() => {
-    if (layer) {
-      mounted.current = true;
-      if (reduceMotion) {
-        translateY.value = 0;
-        backdropOpacity.value = 1;
-      } else {
-        // Same entrance as SheetContainer: 280ms ease-out timing, no spring.
-        translateY.value = withTiming(0, { duration: Motion.duration.slow, easing: Motion.easing.entrance });
-        backdropOpacity.value = withTiming(1, { duration: Motion.duration.normal, easing: Motion.easing.entrance });
-      }
-    } else if (mounted.current) {
-      if (reduceMotion) {
-        translateY.value = windowHeight;
-        backdropOpacity.value = 0;
-      } else {
-        translateY.value = withTiming(windowHeight, { duration: Motion.duration.slow, easing: Motion.easing.exit });
-        backdropOpacity.value = withTiming(0, { duration: Motion.duration.normal });
-      }
+    const closed = wasVisible.current && !visible;
+    wasVisible.current = visible;
+    if (visible || !closed || Platform.OS === 'ios') return;
+    const frame = requestAnimationFrame(onRestoreFocus);
+    return () => cancelAnimationFrame(frame);
+  }, [visible, onRestoreFocus]);
+
+  const handleShow = () => {
+    translateY.value = reduceMotion ? 0 : withTiming(0, { duration: Motion.duration.slow, easing: Motion.easing.entrance });
+    backdropOpacity.value = reduceMotion ? 1 : withTiming(1, { duration: Motion.duration.normal });
+    const node = titleRef.current && findNodeHandle(titleRef.current);
+    if (node) AccessibilityInfo.setAccessibilityFocus(node);
+  };
+
+  useEffect(() => {
+    if (!visible) {
+      translateY.value = windowHeight;
+      backdropOpacity.value = 0;
     }
-  }, [layer, reduceMotion, translateY, backdropOpacity, windowHeight]);
+  }, [visible, windowHeight, translateY, backdropOpacity]);
 
   const sheetStyle = useAnimatedStyle(() => ({
     transform: [{ translateY: translateY.value }] }));
@@ -82,25 +82,45 @@ export function LayerOverflowActionSheet({
   const backdropStyle = useAnimatedStyle(() => ({
     opacity: backdropOpacity.value }));
 
-  if (!layer && !mounted.current) return null;
-
-  const options: { key: OverflowAction; label: string; hint: string; icon: React.ComponentProps<typeof Ionicons>['name']; glyph?: CreatorGlyphName; danger?: boolean; disabled?: boolean }[] = [
-    { key: 'front', label: t('layersSheet.overflowFront'), hint: t('layersSheet.overflowFrontHint'), icon: 'arrow-up-outline', glyph: 'bring-forward', disabled: !canBringToFront },
-    { key: 'back', label: t('layersSheet.overflowBack'), hint: t('layersSheet.overflowBackHint'), icon: 'arrow-down-outline', glyph: 'bring-back', disabled: !canSendToBack },
+  const options: { key: OverflowAction; label: string; hint?: string; icon: React.ComponentProps<typeof Ionicons>['name']; glyph?: CreatorGlyphName; danger?: boolean; disabled?: boolean }[] = [
+    { key: 'front', label: t('a11yZOrder.bringToFront'), hint: t('a11yZOrder.bringToFrontHint'), icon: 'arrow-up-outline', glyph: 'bring-forward', disabled: !canBringToFront },
+    { key: 'back', label: t('a11yZOrder.sendToBack'), hint: t('a11yZOrder.sendToBackHint'), icon: 'arrow-down-outline', glyph: 'bring-back', disabled: !canSendToBack },
+    { key: 'toggleLock', label: t(layer?.locked ? 'layersSheet.unlock' : 'layersSheet.lock'), icon: layer?.locked ? 'lock-open-outline' : 'lock-closed-outline' },
     { key: 'duplicate', label: t('layersSheet.overflowDuplicate'), hint: t('layersSheet.overflowDuplicateHint'), icon: 'copy-outline' },
     { key: 'delete', label: t('layersSheet.overflowDelete'), hint: t('layersSheet.overflowDeleteHint'), icon: 'trash-outline', danger: true, disabled: layer?.locked ?? false },
   ];
 
   return (
-    <View style={[StyleSheet.absoluteFill, { zIndex: 400 }]} pointerEvents={layer ? 'auto' : 'none'}>
-      <Reanimated.View style={[StyleSheet.absoluteFill, backdropStyle, { backgroundColor: colors.overlay }]}>
-        <AnimatedPressable style={StyleSheet.absoluteFill} onPress={onClose}  accessibilityLabel={t('layersSheet.closeActionsA11y')} accessibilityHint={t('layersSheet.closeActionsHint')} accessibilityRole="button" />
+    <Modal
+      visible={visible}
+      transparent
+      presentationStyle="overFullScreen"
+      statusBarTranslucent
+      navigationBarTranslucent
+      onRequestClose={onClose}
+      onDismiss={onRestoreFocus}
+      onShow={handleShow}
+    >
+    {layer && (
+    <View
+      style={StyleSheet.absoluteFill}
+      accessibilityViewIsModal
+      onAccessibilityEscape={onClose}
+    >
+      <Reanimated.View
+        style={[StyleSheet.absoluteFill, backdropStyle, { backgroundColor: colors.overlay }]}
+        accessibilityElementsHidden
+        importantForAccessibility="no-hide-descendants"
+      >
+        <AnimatedPressable style={StyleSheet.absoluteFill} onPress={onClose} accessible={false} focusable={false} />
       </Reanimated.View>
       <Reanimated.View
         style={[
           overflowStyles.sheet,
           {
             backgroundColor: colors.surfaceElevated,
+            ...sheetFrameFor(width),
+            paddingBottom: Math.max(bottom, Space.lg),
             borderTopLeftRadius: SheetChrome.radius,
             borderTopRightRadius: SheetChrome.radius },
           sheetStyle,
@@ -114,8 +134,9 @@ export function LayerOverflowActionSheet({
         <View style={overflowStyles.handleContainer} accessible={false} importantForAccessibility="no-hide-descendants">
           <View style={[overflowStyles.handle, { backgroundColor: colors.textMuted }]} />
         </View>
-        <Text style={[overflowStyles.title, { color: colors.textPrimary }]} numberOfLines={1}>
-          {layer ? getLayerDisplayName(layer) : ''}
+        <ScrollView style={{ maxHeight: windowHeight * 0.72 }} keyboardShouldPersistTaps="handled">
+        <Text ref={titleRef} accessibilityRole="header" style={[overflowStyles.title, { color: colors.textPrimary }]} numberOfLines={1}>
+          {getLayerDisplayName(layer)}
         </Text>
         {options.map((opt) => (
           <AnimatedPressable
@@ -154,8 +175,11 @@ export function LayerOverflowActionSheet({
         >
           <Text style={[overflowStyles.cancelText, { color: colors.textSecondary }]}>{t('layersSheet.cancel')}</Text>
         </AnimatedPressable>
+        </ScrollView>
       </Reanimated.View>
     </View>
+    )}
+    </Modal>
   );
 }
 

@@ -137,7 +137,7 @@ function ScheduleChoiceRow({
       </View>
       {selected ? (
         <View style={[styles.lotOrderMark, { borderColor: colors.brand }]}>
-          <AppIcon name="checkmark" size={IconSize.xs} color="brand" accessible={false} />
+          <AppIcon concept="check" size={IconSize.xs} color="brand" accessible={false} />
         </View>
       ) : (
         <View style={[styles.lotOrderMark, { borderColor: colors.border }]} />

@@ -28,10 +28,10 @@ export function createBrowseStyles(colors: ThemeColors, gutter: number = Space.m
       alignItems: 'center',
       justifyContent: 'space-between',
       paddingHorizontal: gutter,
-      paddingTop: Space.xs,
-      paddingBottom: Space.sm,
+      paddingTop: Space.xxs,
+      paddingBottom: Space.xs,
       gap: Space.xs },
-    headerActions: { flexDirection: 'row', alignItems: 'center', gap: Space.xs },
+    headerActions: { flexDirection: 'row', alignItems: 'center' },
 
     titleContainer: {
       flex: 1,
@@ -49,14 +49,14 @@ export function createBrowseStyles(colors: ThemeColors, gutter: number = Space.m
       fontVariant: ['tabular-nums'],
       marginTop: Space.xs },
 
-    filterBar: { paddingBottom: Space.sm },
+    filterBar: { paddingBottom: Space.xs },
     filterRow: { paddingHorizontal: gutter, gap: Space.xsSm, alignItems: 'center' },
     filterPill: {
       flexDirection: 'row',
       alignItems: 'center',
       gap: Space.xsSm,
       paddingHorizontal: Space.smPlus,
-      paddingVertical: Space.sm,
+      minHeight: Control.row,
       borderRadius: Radius.full,
       borderWidth: StyleSheet.hairlineWidth,
       borderColor: colors.border,
@@ -64,19 +64,14 @@ export function createBrowseStyles(colors: ThemeColors, gutter: number = Space.m
     filterPillActive: {
       borderColor: colors.textPrimary },
     filterPillTextActive: { color: colors.textPrimary, fontSize: TypographyV2.meta.size, fontFamily: TypographyV2.bodyStrong.fontFamily },
-    filterPillOutline: {
+    saveSearchAction: {
       flexDirection: 'row',
       alignItems: 'center',
       gap: Space.xsSm,
       paddingHorizontal: Space.smPlus,
-      paddingVertical: Space.sm,
-      borderRadius: Radius.full,
-      borderWidth: StyleSheet.hairlineWidth,
-      borderColor: colors.border,
+      minHeight: Control.row,
       backgroundColor: 'transparent' },
     filterPillText: { color: colors.textSecondary, fontSize: TypographyV2.meta.size, fontFamily: TypographyV2.meta.fontFamily },
-    saveSearchPillActive: {
-      borderColor: colors.brand },
     saveSearchTextActive: {
       color: colors.brand,
       fontFamily: Typography.family.semibold },
@@ -85,13 +80,11 @@ export function createBrowseStyles(colors: ThemeColors, gutter: number = Space.m
       alignItems: 'center',
       gap: Space.xsSm,
       paddingHorizontal: Space.smPlus,
-      paddingVertical: Space.sm,
-      borderRadius: Radius.full,
-      borderWidth: StyleSheet.hairlineWidth,
-      borderColor: colors.border,
+      minHeight: Control.row,
       backgroundColor: 'transparent' },
     sortTriggerActive: {
-      borderColor: colors.textPrimary },
+      backgroundColor: colors.surfaceAlt,
+      borderRadius: Radius.md },
     sortTriggerText: { color: colors.textSecondary, fontSize: TypographyV2.meta.size, fontFamily: TypographyV2.meta.fontFamily },
     sortTriggerTextActive: { color: colors.textPrimary, fontFamily: TypographyV2.meta.fontFamily },
     sortMenu: {

@@ -144,7 +144,7 @@ export function RelatedItemsRail({
         </View>
         <View style={styles.emptyWrap}>
           <AppIcon
-            name="grid-outline"
+            concept="dashboard"
             size={IconSize.md}
             color={colors.textMuted}
             decorative
@@ -170,7 +170,7 @@ export function RelatedItemsRail({
             <View style={styles.seeAllRow}>
               <Text style={styles.seeAll}>See all</Text>
               <AppIcon
-                name="chevron-forward"
+                concept="forward"
                 size={IconSize.xs}
                 color={colors.textMuted}
                 decorative

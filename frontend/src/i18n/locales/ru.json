@@ -65,6 +65,15 @@
     "on": "Вкл",
     "off": "Выкл",
     "none": "Нет",
+    "mediaUpload": {
+      "processing": "Обработка",
+      "uploadComplete": "Загрузка завершена",
+      "photo": "фото",
+      "video": "видео"
+    },
+    "listingMedia": {
+      "coverTag": "Обложка"
+    },
     "accessibility": {
       "closePicker": "Закрыть выбор",
       "closePickerHint": "Закрыть панель выбора",
@@ -81,7 +90,6 @@
       "sizeMatch": "Размер {{size}}",
       "following": "Подписка"
     },
-    "brandTitle": "Thryftverse",
     "tabs": {
       "foryou": "Для вас",
       "following": "Подписки"
@@ -119,6 +127,78 @@
       "viewListing": "Посмотреть объявление"
     }
   },
+  "feed": {
+    "hide": {
+      "undo": "Отменить"
+    },
+    "pills": {
+      "refresh": "Обновить"
+    },
+    "grid": {
+      "endOfList": "Вы дошли до конца",
+      "emptyTitle": "Здесь пока пусто"
+    }
+  },
+  "browse": {
+    "results": {
+      "tryAgain": "Попробовать снова",
+      "emptyTitle": "Здесь пока пусто"
+    },
+    "filterBar": {
+      "filter": "Фильтр",
+      "brandSelectedHint": "{{count}} выбрано",
+      "brand": "Бренд",
+      "sizesSelectedHint": "{{count}} выбрано",
+      "size": "Размер",
+      "condition": "Состояние",
+      "saved": "Сохранено",
+      "retryToast": "Повторить"
+    }
+  },
+  "filters": {
+    "reset": "Сбросить",
+    "liveData": "Эфир",
+    "apply": "Применить",
+    "sections": {
+      "sortBy": "Сортировка",
+      "brand": "Бренд",
+      "size": "Размер",
+      "condition": "Состояние",
+      "priceRange": "Цена",
+      "sellerRating": "Рейтинг продавца",
+      "advanced": "Дополнительно"
+    },
+    "brands": {
+      "clear": "Очистить"
+    },
+    "sizes": {
+      "searchPlaceholder": "Поиск размеров",
+      "clearA11y": "Очистить поиск размеров",
+      "actionSave": "Сохранить",
+      "actionRemove": "Удалить"
+    },
+    "sellerRating": {
+      "any": "Любой",
+      "anyA11y": "Любой рейтинг продавца",
+      "fourAndUp": "4★ и выше",
+      "fourAndUpA11y": "Рейтинг продавца 4 из 5 или выше",
+      "fourPointEightAndUp": "4.8★ и выше",
+      "fourPointEightAndUpA11y": "Рейтинг продавца 4.8 из 5 или выше",
+      "unratedNote": "Продавцы без рейтинга не показываются."
+    },
+    "price": {
+      "clear": "Очистить"
+    },
+    "presets": {
+      "save": "Сохранить",
+      "cancel": "Отмена"
+    },
+    "clearAll": "Очистить всё",
+    "applied": {
+      "sellerRating": "{{rating}}★ и выше",
+      "clearAll": "Очистить всё"
+    }
+  },
   "search": {
     "placeholder": "Поиск товаров, продавцов, стилей",
     "scope": {
@@ -151,6 +231,11 @@
       "category": "Категория",
       "item": "Товар",
       "search": "Поиск"
+    },
+    "autocomplete": {
+      "clearRecent": "Очистить недавние запросы",
+      "clearQueryA11y": "Очистить текст поиска",
+      "visualSearchA11y": "Поиск по изображению"
     },
     "typeahead": {
       "searchFor": "Искать «{{query}}»",
@@ -191,30 +276,43 @@
     "follow": {
       "following": "Вы подписаны",
       "follow": "Подписаться"
-    }
-  },
-  "filters": {
-    "sizes": {
-      "searchPlaceholder": "Поиск размеров",
-      "clearA11y": "Очистить поиск размеров"
     },
-    "sections": {
-      "sellerRating": "Рейтинг продавца"
+    "navigation": {
+      "backHint": "Возвращает к предыдущему экрану"
     },
-    "sellerRating": {
-      "any": "Любой",
-      "anyA11y": "Любой рейтинг продавца",
-      "fourAndUp": "4★ и выше",
-      "fourAndUpA11y": "Рейтинг продавца 4 из 5 или выше",
-      "fourPointEightAndUp": "4.8★ и выше",
-      "fourPointEightAndUpA11y": "Рейтинг продавца 4.8 из 5 или выше",
-      "unratedNote": "Продавцы без рейтинга не показываются."
-    },
-    "applied": {
-      "sellerRating": "{{rating}}★ и выше"
+    "saveSearch": {
+      "retry": "Повторить"
     }
   },
   "settings": {
+    "dataPrivacy": {
+      "title": "Данные и конфиденциальность",
+      "accountTitle": "Аккаунт"
+    },
+    "dataRetention": {
+      "classes": {
+        "chat_messages": {
+          "title": "Сообщения"
+        }
+      }
+    },
+    "dataExport": {
+      "title": "Скачать мои данные",
+      "groups": {
+        "account": {
+          "title": "Ваш аккаунт"
+        }
+      },
+      "categories": {
+        "paymentMethods": "Способы оплаты",
+        "orders": "Заказы",
+        "chatMessages": "Сообщения",
+        "orderReviews": "Отзывы",
+        "savedSearches": "Сохранённые запросы",
+        "notificationPreferences": "Настройки уведомлений",
+        "emailPreferences": "Настройки email"
+      }
+    },
     "header": {
       "title": "Настройки"
     },
@@ -222,7 +320,111 @@
       "placeholder": "Поиск по настройкам",
       "results": "Результаты",
       "allSettings": "Все настройки",
-      "noMatching": "Нет подходящих настроек"
+      "noMatching": "Нет подходящих настроек",
+      "sections": {
+        "yourAccount": "Ваш аккаунт",
+        "buyingSelling": "Покупки и продажи",
+        "notifications": "Уведомления",
+        "experience": "Оформление",
+        "connectedServices": "Подключённые сервисы",
+        "helpLegal": "Помощь и право",
+        "advanced": "Дополнительно"
+      },
+      "routes": {
+        "EditProfile": {
+          "label": "Изменить профиль и аккаунт"
+        },
+        "ChangePassword": {
+          "label": "Сменить пароль"
+        },
+        "ConnectedAccounts": {
+          "label": "Подключённые аккаунты"
+        },
+        "AccountSecurity": {
+          "label": "Устройства и сессии"
+        },
+        "AccountControl": {
+          "label": "Управление аккаунтом"
+        },
+        "DataExport": {
+          "label": "Скачать мои данные"
+        },
+        "DeleteAccount": {
+          "label": "Удалить аккаунт"
+        },
+        "PrivacySettings": {
+          "label": "Конфиденциальность и безопасность"
+        },
+        "DataPrivacy": {
+          "label": "Данные и конфиденциальность"
+        },
+        "BlockedUsers": {
+          "label": "Заблокированные пользователи"
+        },
+        "SavedAddresses": {
+          "label": "Сохранённые адреса"
+        },
+        "Payments": {
+          "label": "Способы оплаты"
+        },
+        "Wallet": {
+          "label": "Счёт выплат"
+        },
+        "BalanceHistory": {
+          "label": "История выплат"
+        },
+        "Postage": {
+          "label": "Настройки доставки"
+        },
+        "CoOwnPriceAlerts": {
+          "label": "Оповещения о ценах"
+        },
+        "ResolutionCentre": {
+          "label": "Центр разрешения споров"
+        },
+        "NotificationPreferences": {
+          "label": "Настройки уведомлений"
+        },
+        "PushNotifications": {
+          "label": "Push-уведомления на этом устройстве"
+        },
+        "EmailNotifications": {
+          "label": "Настройки email"
+        },
+        "Personalisation": {
+          "label": "Настройки контента"
+        },
+        "AIPreferences": {
+          "label": "Рекомендации"
+        },
+        "YourAlgorithm": {
+          "label": "Ваша лента"
+        },
+        "SustainabilityPreferences": {
+          "label": "Устойчивое развитие"
+        },
+        "AccessibilitySettings": {
+          "label": "Специальные возможности"
+        },
+        "BotDirectory": {
+          "label": "Агенты"
+        },
+        "AIAgentIntegration": {
+          "label": "Подключения"
+        },
+        "CustomBots": {
+          "label": "Ваши агенты"
+        },
+        "HelpSupport": {
+          "label": "Центр поддержки"
+        },
+        "About": {
+          "label": "О Thryftverse"
+        },
+        "RuntimeSmokeTest": {
+          "label": "Тест среды выполнения"
+        }
+      }
     },
     "verification": {
       "promptTitle": "Подтвердите личность",
@@ -234,7 +436,6 @@
     },
     "health": {
       "verified": "Проверен",
-      "twoFA": "2FA",
       "biometric": "Биометрия",
       "payment": "Оплата",
       "address": "Адрес",
@@ -264,10 +465,38 @@
       "sellerTools": "Инструменты продавца",
       "aboutSupport": "О приложении и поддержка"
     },
+    "sync": {
+      "discardConfirm": "Отклонить",
+      "collectionReviewBody_one": "Одно сохранённое создание коллекции могло уже выполниться. Проверьте свои коллекции перед удалением. Остальные неудачные действия по-прежнему можно повторить.",
+      "collectionReviewBody_few": "{{count}} сохранённых создания коллекций могли уже выполниться. Проверьте свои коллекции перед удалением. Остальные неудачные действия по-прежнему можно повторить.",
+      "collectionReviewBody_many": "{{count}} сохранённых созданий коллекций могли уже выполниться. Проверьте свои коллекции перед удалением. Остальные неудачные действия по-прежнему можно повторить.",
+      "collectionReviewOnlyBody_one": "Одно сохранённое создание коллекции могло уже выполниться. Проверьте свои коллекции перед удалением.",
+      "collectionReviewOnlyBody_few": "{{count}} сохранённых создания коллекций могли уже выполниться. Проверьте свои коллекции перед удалением.",
+      "collectionReviewOnlyBody_many": "{{count}} сохранённых созданий коллекций могли уже выполниться. Проверьте свои коллекции перед удалением.",
+      "reviewBody_one": "Одна сохранённая запись вишлиста или коллекции могла уже выполниться. Проверьте свой вишлист и коллекции перед удалением. Остальные неудачные действия по-прежнему можно повторить.",
+      "reviewBody_few": "{{count}} сохранённых записи вишлиста или коллекций могли уже выполниться. Проверьте свой вишлист и коллекции перед удалением. Остальные неудачные действия по-прежнему можно повторить.",
+      "reviewBody_many": "{{count}} сохранённых записей вишлиста или коллекций могли уже выполниться. Проверьте свой вишлист и коллекции перед удалением. Остальные неудачные действия по-прежнему можно повторить.",
+      "reviewOnlyBody_one": "Одна сохранённая запись вишлиста или коллекции могла уже выполниться. Проверьте свой вишлист и коллекции перед удалением.",
+      "reviewOnlyBody_few": "{{count}} сохранённых записи вишлиста или коллекций могли уже выполниться. Проверьте свой вишлист и коллекции перед удалением.",
+      "reviewOnlyBody_many": "{{count}} сохранённых записей вишлиста или коллекций могли уже выполниться. Проверьте свой вишлист и коллекции перед удалением.",
+      "collectionDiscardConfirmBody_one": "Это безвозвратно удалит {{count}} действие. Сначала проверьте свои коллекции; её сохранённое создание коллекции могло уже выполниться. Это нельзя отменить.",
+      "collectionDiscardConfirmBody_few": "Это безвозвратно удалит {{count}} действия. Сначала проверьте свои коллекции; сохранённое среди них создание коллекции могло уже выполниться. Это нельзя отменить.",
+      "collectionDiscardConfirmBody_many": "Это безвозвратно удалит {{count}} действий. Сначала проверьте свои коллекции; сохранённое среди них создание коллекции могло уже выполниться. Это нельзя отменить.",
+      "reviewDiscardConfirmBody_one": "Это безвозвратно удалит {{count}} действие. Сначала проверьте свой вишлист и коллекции; сохранённая запись могла уже выполниться. Это нельзя отменить.",
+      "reviewDiscardConfirmBody_few": "Это безвозвратно удалит {{count}} действия. Сначала проверьте свой вишлист и коллекции; сохранённая запись могла уже выполниться. Это нельзя отменить.",
+      "reviewDiscardConfirmBody_many": "Это безвозвратно удалит {{count}} действий. Сначала проверьте свой вишлист и коллекции; сохранённая запись могла уже выполниться. Это нельзя отменить.",
+      "collectionDiscardConfirmBody_other": "Это безвозвратно удалит {{count}} действия. Сначала проверьте свои коллекции; сохранённое среди них создание коллекции могло уже выполниться. Это нельзя отменить.",
+      "collectionReviewBody_other": "{{count}} сохранённых создания коллекций могли уже выполниться. Проверьте свои коллекции перед удалением. Остальные неудачные действия по-прежнему можно повторить.",
+      "collectionReviewOnlyBody_other": "{{count}} сохранённых создания коллекций могли уже выполниться. Проверьте свои коллекции перед удалением.",
+      "reviewBody_other": "{{count}} сохранённых записи вишлиста или коллекций могли уже выполниться. Проверьте свой вишлист и коллекции перед удалением. Остальные неудачные действия по-прежнему можно повторить.",
+      "reviewDiscardConfirmBody_other": "Это безвозвратно удалит {{count}} действия. Сначала проверьте свой вишлист и коллекции; сохранённая запись могла уже выполниться. Это нельзя отменить.",
+      "reviewOnlyBody_other": "{{count}} сохранённых записи вишлиста или коллекций могли уже выполниться. Проверьте свой вишлист и коллекции перед удалением."
+    },
     "rows": {
       "verification": "Проверка",
       "changePassword": "Сменить пароль",
       "twoFAEnabled": "2FA включена",
+      "twoFADisabled": "2FA отключена",
       "passwordOnly": "Только пароль",
       "biometricLock": "Биометрическая блокировка",
       "biometricNotAvailable": "Недоступно на этом устройстве",
@@ -287,6 +516,7 @@
       "dataPrivacy": "Данные и конфиденциальность",
       "dataPrivacySubtitle": "Управление конфиденциальностью и хранение данных",
       "blockedUsers": "Заблокированные пользователи",
+      "blockedUsersSubtitle": "Управление заблокированными аккаунтами",
       "blockedCount": "{{count}} заблокировано",
       "savedAddresses": "Сохранённые адреса",
       "oneSaved": "1 сохранён",
@@ -299,10 +529,6 @@
       "shippingPreferences": "Настройки доставки",
       "priceAlerts": "Оповещения о ценах",
       "priceAlertsSubtitle": "Уведомлять о порогах цены",
-      "autoInvestPlans": "Планы автоинвестирования",
-      "autoInvestPlansSubtitle": "Регулярные графики покупок",
-      "taxDocuments": "Налоговые документы",
-      "taxDocumentsSubtitle": "Годовые отчёты и P&L",
       "resolutionCentre": "Центр разрешения споров",
       "resolutionCentreSubtitle": "Споры и решения",
       "enableNotifications": "Включить уведомления",
@@ -358,8 +584,12 @@
       "autoTranslate": "Автоматически переводить сообщения",
       "autoTranslateEnabled": "Иностранные сообщения переводятся автоматически",
       "autoTranslateDisabled": "Нажмите, чтобы переводить вручную",
-      "twoFADisabled": "2FA отключена",
-      "blockedUsersSubtitle": "Управление заблокированными аккаунтами"
+      "emailOn": "Вкл",
+      "emailOff": "Выкл",
+      "autoInvestPlans": "Планы автоинвестирования",
+      "autoInvestPlansSubtitle": "Регулярные графики покупок",
+      "taxDocuments": "Налоговые документы",
+      "taxDocumentsSubtitle": "Годовые отчёты и P&L"
     },
     "toast": {
       "themeApplying": "Применяется тема {{theme}}…",
@@ -385,88 +615,234 @@
       "themeSystem": "Системная",
       "themeLight": "Светлая",
       "themeDark": "Тёмная"
+    },
+    "identity": {
+      "notSignedIn": "Не выполнен вход"
+    },
+    "balance": {
+      "wallet": "Кошелёк",
+      "unavailable": "Недоступно"
+    },
+    "connectedAccounts": {
+      "emailPasswordActive": "Активно",
+      "retry": "Повторить"
+    },
+    "accountControl": {
+      "title": "Управление аккаунтом",
+      "twoFactorRow": "Двухфакторная аутентификация"
+    },
+    "accessibilitySettings": {
+      "title": "Специальные возможности",
+      "preview": "Предпросмотр"
+    },
+    "aiPreferences": {
+      "title": "Рекомендации"
+    },
+    "sustainability": {
+      "title": "Устойчивое развитие",
+      "targetNone": "Нет"
+    },
+    "resolutionCentre": {
+      "filterAll": "Все",
+      "errorSubtitle": "Проверьте соединение и попробуйте ещё раз.",
+      "retry": "Попробовать снова"
+    },
+    "accountDeletion": {
+      "title": "Удалить аккаунт",
+      "fields": {
+        "passwordPlaceholder": "Пароль"
+      },
+      "oauth": {
+        "missingToken": "Отсутствует токен личности Apple",
+        "change": "Изменить"
+      }
+    },
+    "security": {
+      "retry": "Попробовать снова",
+      "time": {
+        "unknown": "Неизвестно",
+        "minutesAgo": "{{count}} мин назад",
+        "hoursAgo": "{{count}} ч назад",
+        "daysAgo": "{{count}} д назад"
+      },
+      "sessions": {
+        "revoked": "Отозван",
+        "otherCount_one": "{{count}} другой сеанс",
+        "otherCount_few": "{{count}} других сеанса",
+        "otherCount_many": "{{count}} других сеансов",
+        "revokedCount_one": "{{count}} сеанс отозван",
+        "revokedCount_few": "{{count}} сеанса отозвано",
+        "revokedCount_many": "{{count}} сеансов отозвано",
+        "otherCount_other": "{{count}} других сеанса",
+        "revokedCount_other": "{{count}} сеанса отозвано"
+      },
+      "passkeys": {
+        "emptyHint": "Войти с помощью Face ID, Touch ID или ключа безопасности",
+        "remove": "Удалить",
+        "removeSheet": {
+          "confirm": "Удалить"
+        },
+        "count_one": "{{count}} ключ доступа зарегистрирован",
+        "count_few": "{{count}} ключа доступа зарегистрировано",
+        "count_many": "{{count}} ключей доступа зарегистрировано",
+        "count_other": "{{count}} ключа доступа зарегистрировано"
+      }
     }
   },
   "profile": {
+    "shop": {
+      "newest": "Новейшие"
+    },
+    "hero": {
+      "moreOptionsA11y": "Другие параметры",
+      "follow": "Подписаться",
+      "following": "Подписки",
+      "message": "Сообщение",
+      "more": "ещё"
+    },
     "userProfile": "Профиль {{name}}",
+    "connections": {
+      "titleFollowers": "Подписчики",
+      "titleFollowing": "Подписки",
+      "fallbackName": "Пользователь Thryft",
+      "following": "Подписки"
+    },
     "tabs": {
-      "boards": "Доски"
+      "listings": "Магазин",
+      "looks": "Образы",
+      "boards": "Доски",
+      "about": "О приложении",
+      "reviews": "Отзывы"
+    },
+    "segments": {
+      "sold": "Продано"
+    },
+    "shopRail": {
+      "title": "Магазин"
+    },
+    "tile": {
+      "sold": "Продано",
+      "hasVideo": "видео"
     },
     "states": {
+      "tapToRetry": "Нажмите, чтобы повторить",
+      "goBackA11y": "Назад",
+      "shareProfileA11y": "Поделиться профилем",
       "loadingBoards": "Загрузка досок",
       "loadErrorBoards": "Не удалось загрузить доски",
+      "emptyForSaleBody": "Сфотографируйте товар и опубликуйте его, когда будете готовы.",
       "emptyBoardsTitle": "{{username}} пока не создал доски…",
-      "emptyBoardsBody": ""
+      "emptyBoardsBody": "Сфотографируйте товар и опубликуйте его, когда будете готовы.",
+      "emptyLooksBody": "Сфотографируйте товар и опубликуйте его, когда будете готовы.",
+      "emptyReviewsBody": "Сфотографируйте товар и опубликуйте его, когда будете готовы."
+    },
+    "about": {
+      "website": "Сайт",
+      "payments": "Оплата",
+      "paymentsValue": "Безопасное оформление с защитой покупателя",
+      "shipping": "Доставка",
+      "shippingDispatch": "Продавец {{label}}. Отслеживание предоставляется при отправке.",
+      "shippingFallback": "Отслеживание предоставляется при отправке.",
+      "returns": "Возврат",
+      "returnsFallback": "Возврат принимается за товары, не соответствующие описанию.",
+      "responseRate": "Скорость ответа",
+      "response": "Ответ",
+      "responseTime": "Продавец обычно отвечает {{label}}.",
+      "responseFallback": "Продавец старается отвечать оперативно."
+    },
+    "edit": {
+      "title": "Редактировать профиль",
+      "signedOut": {
+        "title": "Не выполнен вход",
+        "cta": "Войти"
+      },
+      "save": {
+        "text": "Сохранить"
+      },
+      "actions": {
+        "retry": "Повторить",
+        "discard": "Отклонить"
+      },
+      "a11y": {
+        "retryCover": "Повторить загрузку обложки"
+      },
+      "sections": {
+        "shop": "Магазин",
+        "account": "Аккаунт"
+      },
+      "fields": {
+        "location": {
+          "label": "Местоположение"
+        },
+        "website": {
+          "label": "Сайт"
+        }
+      },
+      "shop": {
+        "status": {
+          "draft": {
+            "label": "Черновик"
+          },
+          "published": {
+            "label": "Эфир"
+          },
+          "paused": {
+            "label": "Приостановлено"
+          }
+        },
+        "action": {
+          "pause": "Пауза",
+          "publish": "Опубликовать"
+        }
+      },
+      "private": {
+        "gender": {
+          "custom": "Свой"
+        },
+        "email": {
+          "label": "Электронная почта"
+        },
+        "verified": "Проверен",
+        "notAvailable": "Недоступно"
+      },
+      "security": {
+        "verification": {
+          "title": "Проверка"
+        },
+        "password": {
+          "title": "Пароль"
+        },
+        "twofa": {
+          "title": "Двухфакторная аутентификация",
+          "on": "Вкл",
+          "off": "Выкл"
+        }
+      },
+      "account": {
+        "control": {
+          "title": "Управление аккаунтом"
+        }
+      },
+      "confirm": {
+        "discard": {
+          "title": "Несохранённые изменения",
+          "confirm": "Отклонить"
+        },
+        "default": "Подтвердить"
+      }
     }
   },
   "listing": {
-    "create": {
-      "title": "Продать",
-      "createListing": "Создать объявление",
-      "editTitle": "Изменить объявление",
-      "errorValidWeight": "Введите допустимый вес до 1000 кг.",
-      "listingTitle": "Название",
-      "description": "Описание",
-      "price": "Цена",
-      "category": "Категория",
-      "condition": "Состояние",
-      "size": "Размер",
-      "brand": "Бренд",
-      "photos": "Фото",
-      "publish": "Опубликовать",
-      "saveDraft": "Сохранить черновик",
-      "saved": "Сохранено",
-      "details": "Подробности",
-      "priceAndCondition": "Цена и состояние",
-      "required": "Обязательно",
-      "optional": "Необязательно",
-      "addPhotosTitle": "Добавьте фото, чтобы начать",
-      "addPhotosSubtitle": "Хорошо освещённые фото с разных ракурсов продаются быстрее.",
-      "photoTips": "Советы по фото",
-      "photoTipsMin": "Минимум 3 фото рекомендуется",
-      "photoTipLighting": "Хорошее освещение",
-      "photoTipAngles": "Покажите все ракурсы",
-      "photoTipBackground": "Естественный фон",
-      "titlePlaceholder": "напр. Винтажная джинсовая куртка Levi's 501",
-      "descriptionHelper": "Добавьте подробностей, чтобы покупателям было проще найти товар",
-      "suggestedDetails": "Рекомендуемые подробности",
-      "applyToEmptyFields": "Применить к пустым полям",
-      "startingBid": "Начальная ставка",
-      "reservePriceOptional": "Резервная цена (необязательно)",
-      "duration": "Длительность",
-      "totalValuation": "Итоговая оценка",
-      "originalPriceHelper": "Добавьте первоначальную цену, чтобы показать ценность",
-      "readyToPublish": "Готово к публикации",
-      "bulkList": "Массовое размещение",
-      "inventory": "Инвентарь",
-      "hub": "Хаб",
-      "tapToSet": "Нажмите, чтобы задать"
-    },
-    "detail": {
-      "addToCart": "В корзину",
-      "buyNow": "Купить сейчас",
-      "makeOffer": "Сделать предложение",
-      "seller": "Продавец",
-      "itemCondition": "Состояние",
-      "itemSize": "Размер",
-      "itemBrand": "Бренд",
-      "postedOn": "Опубликовано {{date}}",
-      "addedToWishlist": "Добавлено в избранное",
-      "priceDropAlertsEnabled": "Оповещения о снижении цены включены для этого товара",
-      "priceDropAlertsDisabled": "Оповещения о снижении цены отключены",
-      "couldNotUpdatePriceAlert": "Не удалось обновить оповещение о цене. Попробуйте снова.",
-      "browseSimilar": "Похожие товары",
-      "manageListing": "Управлять объявлением",
-      "sheets": {
-        "returnWindow_one": "{{count}} день",
-        "returnWindow_few": "{{count}} дня",
-        "returnWindow_many": "{{count}} дней",
-        "returnWindow_other": "{{count}} дня"
-      }
+    "sellerPolicies": {
+      "shipping": "Доставка",
+      "returns": "Возврат"
     },
     "edit": {
       "couldNotLoad": "Не удалось загрузить это объявление",
       "retryLoad": "Повторить",
+      "loadMoreLoading": "Загружаются дополнительные диалоги",
+      "loadMoreFailed": "Не удалось загрузить больше диалогов",
+      "loadMoreRetry": "Загрузить ещё диалоги",
       "discardTitle": "Отклонить изменения?",
       "discardMessage": "Ваши изменения ещё не сохранены.",
       "discard": "Отклонить",
@@ -523,6 +899,132 @@
       "statusActive": "Активно",
       "statusPaused": "Приостановлено",
       "statusSold": "Продано"
+    },
+    "create": {
+      "title": "Продать",
+      "createListing": "Создать объявление",
+      "editTitle": "Изменить объявление",
+      "errorValidWeight": "Введите допустимый вес до 1000 кг.",
+      "listingTitle": "Название",
+      "description": "Описание",
+      "price": "Цена",
+      "category": "Категория",
+      "subcategory": "Тип",
+      "selectSubcategory": "Выбрать тип",
+      "condition": "Состояние",
+      "size": "Размер",
+      "brand": "Бренд",
+      "photos": "Фото",
+      "publish": "Опубликовать",
+      "saveDraft": "Сохранить черновик",
+      "saved": "Сохранено",
+      "details": "Подробности",
+      "priceAndCondition": "Цена и состояние",
+      "required": "Обязательно",
+      "optional": "Необязательно",
+      "addPhotosTitle": "Добавьте фото, чтобы начать",
+      "addPhotosSubtitle": "Хорошо освещённые фото с разных ракурсов продаются быстрее.",
+      "photoTips": "Советы по фото",
+      "photoTipsMin": "Минимум 3 фото рекомендуется",
+      "photoTipLighting": "Хорошее освещение",
+      "photoTipAngles": "Покажите все ракурсы",
+      "photoTipBackground": "Естественный фон",
+      "titlePlaceholder": "напр. Винтажная джинсовая куртка Levi's 501",
+      "descriptionHelper": "Добавьте подробностей, чтобы покупателям было проще найти товар",
+      "suggestedDetails": "Рекомендуемые подробности",
+      "applyToEmptyFields": "Применить к пустым полям",
+      "startingBid": "Начальная ставка",
+      "reservePriceOptional": "Резервная цена (необязательно)",
+      "duration": "Длительность",
+      "totalValuation": "Итоговая оценка",
+      "originalPriceHelper": "Добавьте первоначальную цену, чтобы показать ценность",
+      "readyToPublish": "Готово к публикации",
+      "bulkList": "Массовое размещение",
+      "inventory": "Инвентарь",
+      "hub": "Хаб",
+      "tapToSet": "Нажмите, чтобы задать"
+    },
+    "detail": {
+      "addToCart": "В корзину",
+      "buyNow": "Купить сейчас",
+      "makeOffer": "Сделать предложение",
+      "seller": "Продавец",
+      "itemCondition": "Состояние",
+      "itemSize": "Размер",
+      "itemBrand": "Бренд",
+      "postedOn": "Опубликовано {{date}}",
+      "addedToWishlist": "Добавлено в избранное",
+      "priceDropAlertsEnabled": "Оповещения о снижении цены включены для этого товара",
+      "priceDropAlertsDisabled": "Оповещения о снижении цены отключены",
+      "couldNotUpdatePriceAlert": "Не удалось обновить оповещение о цене. Попробуйте снова.",
+      "browseSimilar": "Похожие товары",
+      "follow": "Подписаться",
+      "following": "Подписки",
+      "messageSeller": "Сообщение",
+      "thisSeller": "этого продавца",
+      "manageListing": "Управлять объявлением",
+      "shareListing": "Поделиться объявлением",
+      "itemDetails": {
+        "conditionA11y": "Состояние: {{condition}}"
+      },
+      "buying": {
+        "listedShippingFrom": "Заявленная доставка от {{price}}",
+        "listedShipping": "Заявленная доставка {{price}}",
+        "checkoutPostage": "Доставка при оформлении",
+        "listedServices": "Услуги, заявленные продавцом",
+        "sellerListsFree": "Продавец указывает бесплатную доставку",
+        "sellerDispatch": "Срок отправки по оценке продавца",
+        "sellerListsPickup": "Продавец указал самовывоз",
+        "sellerReturnsDeclined": "Продавец не принимает возвраты",
+        "sellerReturnPolicy": "Условия возврата",
+        "perItem": "за товар",
+        "protectionUnavailable": "Защита покупателя недоступна",
+        "availableCount": "доступно {{count}}",
+        "dispatchDays_one": "В течение {{days}} рабочего дня",
+        "dispatchDays_few": "В течение {{days}} рабочих дней",
+        "dispatchDays_many": "В течение {{days}} рабочих дней",
+        "dispatchDays_other": "В течение {{days}} рабочих дней"
+      },
+      "priceMarket": {
+        "retryAlertStatus": "Повторить"
+      },
+      "sheets": {
+        "shipping": "Доставка",
+        "buyerProtection": "Защита покупателя",
+        "returns": "Возврат",
+        "accepted": "Принято",
+        "returnWindow_one": "{{count}} день",
+        "verified": "Проверен",
+        "reportListing": "Пожаловаться на листинг",
+        "conditionTitle": "Состояние",
+        "returnWindow_few": "{{count}} дня",
+        "returnWindow_many": "{{count}} дней",
+        "returnWindow_other": "{{count}} дня"
+      }
+    },
+    "shipping": {
+      "title": "Доставка",
+      "standard": "Стандарт",
+      "express": "Экспресс",
+      "buyerPays": "Покупатель платит"
+    },
+    "qa": {
+      "retry": "Повторить",
+      "sellerFallback": "Продавец",
+      "cancel": "Отмена",
+      "time": {
+        "minutesAgo": "{{count}} мин назад",
+        "hoursAgo": "{{count}} ч назад",
+        "daysAgo": "{{count}} д назад"
+      },
+      "report": {
+        "cancel": "Отмена",
+        "confirm": "Пожаловаться"
+      },
+      "viewAll_one": "Посмотреть все {{count}} вопрос",
+      "viewAll_few": "Посмотреть все {{count}} вопроса",
+      "viewAll_many": "Посмотреть все {{count}} вопросов",
+      "viewAll_other": "Посмотреть все {{count}} вопроса"
     }
   },
   "messaging": {
@@ -536,10 +1038,10 @@
       "dismissSafetyWarning": "Скрыть предупреждение о безопасности",
       "dismissCautionWarning": "Скрыть предупреждение",
       "removeAttachment": "Удалить вложение",
+      "attachmentPreviewA11y": "Предпросмотр вложения {{index}}",
       "addAttachment": "Добавить вложение",
       "openCamera": "Открыть камеру",
-      "quickReply": "Быстрый ответ: {{label}}",
-      "attachmentPreviewA11y": "Предпросмотр вложения {{index}}"
+      "quickReply": "Быстрый ответ: {{label}}"
     },
     "conversation": {
       "title": "Сообщения",
@@ -555,42 +1057,53 @@
       "messageSent": "Сообщение отправлено",
       "sending": "Отправка…",
       "draft": "Черновик",
-      "ai": "AI",
+      "ai": "ИИ",
       "retryDraft": "Нажмите, чтобы повторить",
       "sendDraft": "Отправить",
       "memberCount": "{{count}} участников",
       "loadError": "Не удалось загрузить сообщения. Проверьте подключение и попробуйте снова.",
       "offlineMessage": "Вы не в сети. Сообщения будут отправлены при подключении.",
-      "messageDeleted": "Это сообщение удалено",
-      "youDeletedMessage": "Вы удалили это сообщение",
       "copied": "Скопировано",
       "reportSubmitted": "Жалоба отправлена. Спасибо.",
       "reportFailed": "Не удалось отправить жалобу. Попробуйте снова.",
       "exitSelectionMode": "Выйти из режима выбора",
       "exitSelectionModeHint": "Закрывает панель выбора сообщений",
+      "selectedCount": "{{count}} выбрано",
       "deleteSelected": "Удалить выбранные сообщения",
       "deleteSelectedHint": "Безвозвратно удаляет выбранные сообщения из этой беседы",
       "undoMessageDeletion": "Отменить удаление сообщения",
       "reactWith": "Реакция {{emoji}}",
       "openLink": "Открыть ссылку на {{domain}}",
-      "typingIndicator": "Печатает..."
+      "typingIndicator": "Печатает...",
+      "savedInChat": "Сохранено",
+      "tapToRetry": "Нажмите, чтобы повторить",
+      "messageDeleted": "Это сообщение удалено",
+      "youDeletedMessage": "Вы удалили это сообщение"
     },
     "inbox": {
       "primary": "Основные",
       "buying": "Покупки",
       "selling": "Продажи",
-      "tabBadge": "Вкладка {{label}}{{plural}}",
       "newBadge": ", {{count}} новых",
       "openConversation": "Открыть {{title}}",
-      "performAction": "{{action}} {{title}}",
-      "performSecondaryAction": "{{action}} {{title}}",
+      "boughtBefore": "Вы уже покупали у этого продавца",
+      "soldBefore": "Вы уже продавали этому покупателю",
       "linkedListing": "Связанное объявление: {{title}}, {{price}}, {{availability}}",
       "listingHint": "Открывает страницу объявления",
       "scrollToBottom": "Прокрутить вниз{{unread}}",
       "scrollToBottomHint": "Прокручивает к последнему сообщению",
       "unread": ", {{count}} непрочитанных",
-      "boughtBefore": "Вы уже покупали у этого продавца",
-      "soldBefore": "Вы уже продавали этому покупателю"
+      "all": "Все",
+      "searchPlaceholder": "Поиск в чате",
+      "badgeUnread": ", {{count}} непрочитанных",
+      "tabA11y": "Вкладка {{label}}{{badge}}",
+      "filterA11y": "Фильтр {{label}}",
+      "offers": "Предложения",
+      "syncErrorSub": "Проверьте соединение и попробуйте ещё раз.",
+      "viewAll": "Показать все",
+      "unmute": "Включить уведомления",
+      "offlineBanner": "Вы не в сети",
+      "listingFallback": "Товар"
     },
     "requests": {
       "title": "Запросы на сообщения",
@@ -625,7 +1138,8 @@
       "removed": "Беседа удалена",
       "removeError": "Не удалось удалить беседу. Проверьте подключение и попробуйте снова.",
       "cleared": "Архив очищен",
-      "clearError": "{{deleted}} удалено · {{failed}} не удалось"
+      "clearError": "{{deleted}} удалено · {{failed}} не удалось",
+      "loadErrorSubtitle": "Проверьте соединение и попробуйте ещё раз."
     },
     "muted": {
       "title": "Отключённые беседы",
@@ -633,7 +1147,33 @@
       "noMuted": "Нет отключённых бесед",
       "noMutedSubtitle": "Вы не отключили ни один чат. Отключённые беседы появятся здесь.",
       "unmute": "Включить уведомления",
-      "unmuteError": "Не удалось включить уведомления для беседы. Проверьте подключение и попробуйте снова."
+      "unmuteError": "Не удалось включить уведомления для беседы. Проверьте подключение и попробуйте снова.",
+      "loadErrorSubtitle": "Проверьте соединение и попробуйте ещё раз."
+    },
+    "chatSettings": {
+      "none": "Нет",
+      "sections": {
+        "requests": "Запросы на сообщения",
+        "notifications": "Уведомления"
+      },
+      "rows": {
+        "yourAgents": "Ваши агенты",
+        "pendingRequestsCount": "в ожидании {{count}}"
+      }
+    },
+    "restricted": {
+      "loadErrorSubtitle": "Проверьте соединение и попробуйте ещё раз."
+    },
+    "quickReplies": {
+      "add": "Добавить",
+      "save": "Сохранить",
+      "closeEditorA11y": "Закрыть редактор",
+      "loadErrorSubtitle": "Проверьте соединение и попробуйте ещё раз."
+    },
+    "mediaPreview": {
+      "closeA11y": "Закрыть предпросмотр",
+      "saved": "Сохранено в фотоплёнку",
+      "savePermission": "Разрешите доступ к фото для сохранения"
     },
     "sharedMedia": {
       "title": "Общие медиа",
@@ -642,14 +1182,17 @@
       "videoThumbnail": "Миниатюра видео",
       "deleteSelected": "Удалить выбранные медиа",
       "summary": "{{photoCount}} фото{{photoPlural}} · {{videoCount}} видео{{videoPlural}}",
-      "selectItem": "{{action}} {{type}}",
       "select": "Выбрать",
       "deselect": "Снять выбор",
       "photo": "фото",
       "video": "видео",
       "selectedCount": "{{count}} выбрано",
-      "removeSelectedHint": "Удаляет {{count}} выбранных элементов{{plural}}",
-      "filter": "Фильтр {{label}}"
+      "removeSelectedHint": "Удаляет выбранные медиа",
+      "filter": "Фильтр {{label}}",
+      "you": "Вы",
+      "filterAll": "Все",
+      "filterPhotos": "Фото",
+      "loadErrorSubtitle": "Проверьте соединение и попробуйте ещё раз."
     },
     "attachments": {
       "reviewTitle": "Просмотр вложения",
@@ -685,7 +1228,11 @@
       "verified": "Проверено",
       "verifiedSystemUpdate": "Проверенное системное обновление",
       "counterRound": "Встречное #{{round}}",
-      "expiresIn": "Истекает через {{time}}"
+      "expiresIn": "Истекает через {{time}}",
+      "withdraw": "Вывести"
+    },
+    "listingShare": {
+      "sold": "Продано"
     },
     "agentPicker": {
       "title": "Добавить AI-агента",
@@ -703,6 +1250,7 @@
       "addAssistantDescription": "Развёртывание AI-ассистента в этом чате",
       "addAgent": "Добавить агента {{name}}",
       "alreadyAdded": "{{name}} уже добавлен",
+      "activeAgents_one": "{{name}} активен. Нажмите, чтобы управлять агентами.",
       "openManagement": "Открыть управление агентами",
       "activeOne": "{{name}} активен. Нажмите, чтобы управлять агентами.",
       "activeMany": "{{count}} агентов активно. Нажмите, чтобы управлять агентами.",
@@ -710,7 +1258,6 @@
       "activeShortMany": "{{count}} агентов активно",
       "retryDraft": "Повторить отправку черновика агента",
       "sendDraft": "Отправить черновик агента",
-      "activeAgents_one": "{{name}} активен. Нажмите, чтобы управлять агентами.",
       "activeAgents_few": "{{count}} агента активны. Нажмите, чтобы управлять агентами.",
       "activeAgents_many": "{{count}} агентов активны. Нажмите, чтобы управлять агентами.",
       "activeAgents_other": "{{count}} агент активен. Нажмите, чтобы управлять агентами."
@@ -774,6 +1321,8 @@
       "cancelledBody": "Этот заказ отменён.",
       "refunded": "Возврат выполнен",
       "refundedBody": "Ваш платёж возвращён.",
+      "extensionRequestedBody_one": "Продавец запросил {{count}} дополнительный день на отправку.",
+      "repeatBuyer_one": "Вы уже продавали этому покупателю.",
       "orderPreview": "{{title}}. {{subtitle}}. {{orderId}}. {{timestamp}}. Нажмите, чтобы посмотреть детали заказа.",
       "viewDetails": "Посмотреть детали",
       "dispatchItem": "Отправить товар",
@@ -785,13 +1334,11 @@
       "etaWindow": "{{min}}–{{max}} дней",
       "etaDay": "{{count}} день",
       "orderStatusAccessibility": "Заказ {{status}}{{deadline}}{{cta}}",
-      "extensionRequestedBody_one": "Продавец запросил {{count}} дополнительный день на отправку.",
       "extensionRequestedBody_few": "Продавец запросил {{count}} дополнительных дня на отправку.",
       "extensionRequestedBody_many": "Продавец запросил {{count}} дополнительных дней на отправку.",
-      "extensionRequestedBody_other": "Продавец запросил дополнительные дни на отправку ({{count}}).",
-      "repeatBuyer_one": "Вы уже продавали этому покупателю.",
       "repeatBuyer_few": "Вы продавали этому покупателю {{count}} раза.",
       "repeatBuyer_many": "Вы продавали этому покупателю {{count}} раз.",
+      "extensionRequestedBody_other": "Продавец запросил дополнительные дни на отправку ({{count}}).",
       "repeatBuyer_other": "Вы продавали этому покупателю в общей сложности {{count}} раз."
     },
     "safety": {
@@ -816,10 +1363,6 @@
       "cancel": "Отмена",
       "goBack": "Назад",
       "verifiedUser": "Проверенный пользователь",
-      "thryftUser": "Пользователь Thryft",
-      "you": "Вы",
-      "systemSender": "Система",
-      "untitledGroup": "Группа без названия",
       "retry": "Повторить",
       "delete": "Удалить",
       "block": "Заблокировать",
@@ -828,12 +1371,20 @@
       "clearAll": "Очистить всё",
       "restore": "Восстановить",
       "blockWithName": "Заблокировать {{name}}",
-      "reportWithName": "Пожаловаться на {{name}}"
+      "reportWithName": "Пожаловаться на {{name}}",
+      "accept": "Принять",
+      "confirm": "Подтвердить",
+      "thryftUser": "Пользователь Thryft",
+      "you": "Вы",
+      "systemSender": "Система",
+      "untitledGroup": "Группа без названия",
+      "noMessages": "Сообщений пока нет"
     },
     "messageActions": {
       "dismissReply": "Скрыть ответ",
       "scrollToOriginal": "Прокручивает к исходному сообщению",
-      "quotedReply": "Цитата ответа от {{sender}}"
+      "quotedReply": "Цитата ответа от {{sender}}",
+      "edit": "Изменить"
     },
     "translation": {
       "translate": "Перевести",
@@ -841,19 +1392,302 @@
       "translating": "Перевод...",
       "translationFailed": "Перевод недоступен",
       "translatedFrom": "Переведено с {{language}}"
+    },
+    "newMessage": {
+      "browseListings": "Смотреть объявления",
+      "searchErrorSubtitle": "Проверьте соединение и попробуйте ещё раз.",
+      "noUsersSubtitle": "Попробуйте другое имя или имя пользователя.",
+      "requests": "Запросы на сообщения",
+      "requestsPending": "в ожидании {{count}}"
+    },
+    "blockedUsers": {
+      "subtitleCount": "{{count}} заблокировано",
+      "loadErrorSub": "Проверьте соединение и попробуйте ещё раз."
+    },
+    "conversationInfo": {
+      "profile": "Профиль",
+      "media": "Медиа"
+    }
+  },
+  "offers": {
+    "header": {
+      "title": "Предложения"
+    },
+    "role": {
+      "seller": "Продавец"
+    },
+    "status": {
+      "pending": "Ожидает",
+      "accepted": "Принято",
+      "declined": "Отклонено",
+      "expired": "Истекло",
+      "cancelled": "Отменён"
+    },
+    "row": {
+      "orderPlaced": "Заказ размещён",
+      "listingFallback": "Товар"
+    },
+    "action": {
+      "accept": "Принять",
+      "counter": "Встречное",
+      "withdraw": "Вывести"
+    },
+    "error": {
+      "subtitle": "Проверьте соединение и попробуйте ещё раз.",
+      "retry": "Попробовать снова",
+      "offlineTitle": "Вы не в сети"
+    },
+    "toast": {
+      "acceptedTitle": "Предложение принято",
+      "declinedTitle": "Предложение отклонено"
+    },
+    "make": {
+      "header": {
+        "makeOffer": "Сделать предложение",
+        "counterOffer": "Встречное предложение"
+      },
+      "summary": {
+        "total": "Итого"
+      },
+      "footer": {
+        "loading": "Загрузка…"
+      },
+      "action": {
+        "back": "Назад",
+        "sending": "Отправка…",
+        "retry": "Попробовать снова"
+      },
+      "a11y": {
+        "offerAmount": "Сумма предложения"
+      }
+    },
+    "likers": {
+      "close": "Закрыть",
+      "summaryShipping": "Доставка"
     }
   },
   "commerce": {
+    "deliverySelector": {
+      "destination": "Доставка: {{destination}}",
+      "apply": "Подтвердить доставку",
+      "current": "Текущий выбор",
+      "estimated": "Ориентировочно"
+    },
+    "auction": {
+      "create": {
+        "emptyTitle": "Нет доступных объявлений",
+        "emptySubtitle": "Сначала создайте объявление, чтобы начать аукцион.",
+        "emptyCta": "Создать объявление",
+        "selectListingError": "Выберите объявление, чтобы начать аукцион.",
+        "invalidStartingBid": "Введите корректную начальную ставку.",
+        "invalidReserve": "Введите корректную резервную цену.",
+        "reserveBelowBid": "Резервная цена должна быть не ниже начальной ставки.",
+        "buyNowBelowBid": "Цена «Купить сейчас» должна быть выше начальной ставки.",
+        "reserveAboveBuyNow": "Резервная цена не должна превышать цену «Купить сейчас».",
+        "live": "Аукцион начинается прямо сейчас.",
+        "scheduled": "Аукцион успешно запланирован.",
+        "launchFailed": "Не удалось начать аукцион. Попробуйте ещё раз.",
+        "scheduledStart": "Начало {{date}} в {{time}}",
+        "launchCta": "Запустить аукцион в прямом эфире",
+        "scheduleCta": "Запланировать аукцион",
+        "launchingCta": "Запуск…",
+        "schedulingCta": "Планирование…",
+        "resultLiveTitle": "Аукцион идёт",
+        "resultScheduledTitle": "Ваш аукцион запланирован",
+        "enterLiveRoom": "Войти в аукционный зал",
+        "viewAuction": "Открыть аукцион",
+        "instantDropInsight": "Мгновенный дроп — ваш лот появится на живом подиуме прямо сейчас.",
+        "scheduledDropInsight": "Запланированные дропы уведомляют наблюдающих коллекционеров до начала обратного отсчёта.",
+        "headerTitle": "ЗАПУСК АУКЦИОННОГО ДРОПА",
+        "headerSubtitle": "Архивная живая студия",
+        "phaseTiming": "ДРОП И ВРЕМЯ",
+        "phaseEconomics": "ЭКОНОМИКА И ЛЕСЕНКА",
+        "selectionEyebrow": "ВЫБОР ИЗ АРХИВА",
+        "selectionHeading": "Лот, запланированный на дроп",
+        "noPieceSelected": "Лот не выбран",
+        "catalogValuation": "Каталожная оценка",
+        "switchPiece": "Сменить лот (доступно: {{count}})",
+        "scheduleEyebrow": "РАСПИСАНИЕ ДРОПА",
+        "scheduleHeading": "Окно запуска",
+        "durationEyebrow": "ОГРАНИЧЕНИЕ ПО ВРЕМЕНИ",
+        "durationHeading": "Длительность дропа",
+        "window": {
+          "m0": "Живой дроп сейчас",
+          "m30": "Через 30 минут",
+          "m60": "Через 1 час",
+          "m180": "Через 3 часа"
+        },
+        "windowBadge": {
+          "m0": "Мгновенно",
+          "m30": "Тизер",
+          "m60": "Прайм-тайм",
+          "m180": "Пиковый трафик"
+        },
+        "duration": {
+          "h3": "3 часа — блиц",
+          "h6": "6 часов — прайм",
+          "h12": "12 часов — вечер",
+          "h24": "24 часа — целый день",
+          "h72": "3 дня — архив"
+        },
+        "durationSub": {
+          "h3": "Высокая интенсивность",
+          "h6": "Стандартное окно",
+          "h12": "Через часовые пояса",
+          "h24": "Максимальный охват",
+          "h72": "Коллекционный лот"
+        },
+        "liveNow": "Сейчас в эфире",
+        "liveImmediately": "Сразу в эфир",
+        "editTiming": "Изменить время",
+        "startsInMinutes": "Начало через {{minutes}} мин",
+        "durationFallback": "{{hours}} ч",
+        "durationDays": "{{days}} дня",
+        "floorEyebrow": "СТАРТОВЫЙ МИНИМУМ",
+        "floorHeading": "Открывающая ставка молотка",
+        "startingBidA11y": "Начальная ставка",
+        "equivalentTo": "Эквивалентно {{amount}}",
+        "quickPresets": "Быстрые пресеты:",
+        "presetFloor50": "50% от минимума",
+        "presetValue70": "70% от оценки",
+        "presetRetail90": "90% почти розница",
+        "minBidStep": "Минимальный шаг ставки",
+        "minBidStepHint": "Каждая новая ставка должна превышать предыдущую минимум на эту сумму.",
+        "minBidStepA11y": "Минимальный шаг ставки",
+        "invalidIncrement": "Введите корректный шаг ставки.",
+        "incrementTooLarge": "Шаг ставки слишком велик.",
+        "reserveEyebrow": "ЗАЩИТА ПРОДАВЦА",
+        "confidentialPill": "КОНФИДЕНЦИАЛЬНО",
+        "reserveHeading": "Резервная цена (необязательно)",
+        "reserveDesc": "Скрыта от участников. Если ставки не достигнут резервной цены, вы не обязаны продавать.",
+        "reserveA11y": "Резервная цена",
+        "reservePlaceholder": "0,00 (оставьте пустым — без резерва)",
+        "protectedAt": "Защита на {{amount}}",
+        "setReserve": "Установить резерв:",
+        "presetReserve20": "+20% к старту",
+        "presetReserveRetail": "Каталожная цена",
+        "clearReserve": "Очистить",
+        "buyNowEyebrow": "МГНОВЕННАЯ ПОКУПКА",
+        "buyNowHeading": "Опция «Купить сейчас»",
+        "buyNowTitle": "Включить мгновенное оформление",
+        "buyNowDesc": "Позволяет решительному покупателю завершить аукцион и купить мгновенно.",
+        "buyNowA11y": "Цена «Купить сейчас»",
+        "instantBuyoutAt": "Мгновенный выкуп за {{amount}}",
+        "invalidBuyNow": "Введите корректную цену «Купить сейчас».",
+        "settlementHeading": "ГАРАНТИЯ АУКЦИОННОГО ПРОТОКОЛА",
+        "protocolFeeLabel": "Комиссия протокола",
+        "protocolFeeValue": "3% при успешной продаже",
+        "escrowLabel": "Освобождение эскроу",
+        "escrowValue": "Средства переводятся после подтверждения доставки",
+        "antiSnipingLabel": "Защита от снайпинга",
+        "antiSnipingValue": "+5 мин к ставкам в последние 5 минут",
+        "antiSnipingHeading": "Защита от снайпинга",
+        "antiSnipingMode": {
+          "standard": "Стандарт",
+          "off": "Выкл"
+        },
+        "continueCta": "Настроить экономику дропа →",
+        "continueA11y": "Перейти к экономике",
+        "backToTiming": "Время",
+        "launchA11y": "Запустить аукционный дроп",
+        "resultOpeningBid": "СТАРТОВАЯ СТАВКА",
+        "resultReserve": "РЕЗЕРВ (КОНФИДЕНЦИАЛЬНО)",
+        "resultBuyNow": "ПОТОЛОК «КУПИТЬ СЕЙЧАС»",
+        "returnToStudio": "Вернуться в студию продавца",
+        "picker": {
+          "title": "Выберите лот",
+          "search": "Поиск по вашим объявлениям",
+          "noMatches": "Нет объявлений по вашему запросу",
+          "empty": "Нет доступных объявлений",
+          "rowA11y": "Выбрать {{title}}"
+        }
+      },
+      "activity": {
+        "browseAuctions": "Просмотр аукционов"
+      },
+      "dock": {
+        "terminal": {
+          "viewOrder": "Посмотреть заказ"
+        },
+        "value": {
+          "secondChance": "Второй шанс"
+        },
+        "actions": {
+          "payNow": "Оплатить сейчас",
+          "more": "Ещё",
+          "notifyMe": "Уведомить меня",
+          "buyNow": "Купить сейчас"
+        },
+        "live": {
+          "bidsSoFar_one": "{{count}} ставка пока",
+          "bidsSoFar_few": "{{count}} ставки пока",
+          "bidsSoFar_many": "{{count}} ставок пока",
+          "bidsSoFar_other": "{{count}} ставки пока"
+        }
+      },
+      "detail": {
+        "payConfirmed": "Оплата подтверждена",
+        "auctionCancelled": "Аукцион отменён"
+      },
+      "presentation": {
+        "state": {
+          "scheduled": "Тизер",
+          "live": "Эфир",
+          "cancelled": "Отменён",
+          "settled": "Расчёт завершён",
+          "awaitingPayment": "Ожидается оплата",
+          "paymentExpired": "Срок оплаты истёк",
+          "secondChance": "Второй шанс",
+          "reserveNotMet": "Резервная цена не достигнута"
+        },
+        "action": {
+          "payNow": "Оплатить сейчас",
+          "viewAuction": "Открыть аукцион",
+          "share": "Поделиться",
+          "notifyMe": "Уведомить меня",
+          "buyNow": "Купить сейчас",
+          "placeBid": "Сделать ставку"
+        },
+        "price": {
+          "starting": "Начальная ставка",
+          "current": "Текущая ставка"
+        },
+        "count": {
+          "expired": "Истекло"
+        },
+        "misc": {
+          "sold": "Продано"
+        },
+        "bidder": {
+          "you": "Вы"
+        },
+        "time": {
+          "minutesAgo": "{{count}} мин назад",
+          "hoursAgo": "{{count}} ч назад",
+          "daysAgo": "{{count}} д назад"
+        },
+        "a11y": {
+          "mediaType": {
+            "video": "видео"
+          },
+          "bids_one": ", {{count}} ставка",
+          "bids_few": ", {{count}} ставки",
+          "bids_many": ", {{count}} ставок",
+          "bids_other": ", {{count}} ставки"
+        },
+        "msg": {
+          "soldWithBidsAwaiting_one": "Продано со {{count}} ставкой · ожидает оплаты",
+          "soldWithBidsAwaiting_few": "Продано со {{count}} ставками · ожидает оплаты",
+          "soldWithBidsAwaiting_many": "Продано со {{count}} ставками · ожидает оплаты",
+          "soldWithBidsAwaiting_other": "Продано со {{count}} ставками · ожидает оплаты"
+        }
+      }
+    },
     "checkout": {
       "title": "Оформление заказа",
       "subtotal": "Подытог",
       "shipping": "Доставка",
       "tax": "Налог",
-      "postage": {
-        "sellerCovered": "Бесплатная доставка — за счёт продавца",
-        "sellerCoveredValue": "За счёт продавца",
-        "shippingAtCheckout": "Стоимость доставки рассчитывается при оформлении"
-      },
       "vatIncluded": "НДС включён",
       "total": "Итого",
       "payNow": "Оплатить сейчас",
@@ -904,7 +1738,36 @@
       "paymentInProgress": "Платёж выполняется",
       "paymentInProgressBody": "Подтверждение платежа может завершиться даже после вашего ухода. Проверьте раздел «Заказы» перед повторной попыткой.",
       "stay": "Остаться",
-      "leave": "Уйти"
+      "leave": "Уйти",
+      "reservationHeldUntil": "Товар зарезервирован до {{time}} — оплатите до этого времени, чтобы сохранить заказ",
+      "orderLoadFailedBody": "Проверьте соединение и попробуйте ещё раз.",
+      "postage": {
+        "pendingPrice": "Ожидается",
+        "addressForQuote": "Добавьте адрес, чтобы увидеть варианты доставки.",
+        "sellerCovered": "Бесплатная доставка — за счёт продавца",
+        "sellerCoveredValue": "За счёт продавца",
+        "etaUnavailable": "Недоступно",
+        "shippingAtCheckout": "Стоимость доставки рассчитывается при оформлении"
+      },
+      "balance": {
+        "available": "доступно {{amount}}"
+      },
+      "error": {
+        "offline": "Похоже, вы не в сети. Проверьте подключение и попробуйте снова."
+      },
+      "footer": {
+        "buyerProtectionShort": "Защита покупателя",
+        "verification": "Проверка"
+      },
+      "itemSummary": {
+        "sellerFallback": "Продавец"
+      },
+      "paymentSelector": {
+        "defaultBadge": "По умолчанию"
+      },
+      "progress": {
+        "payment": "Оплата"
+      }
     },
     "offer": {
       "makeOffer": "Сделать предложение",
@@ -923,8 +1786,8 @@
       "winning": "Выигрываете"
     },
     "wallet": {
-      "depositPending": "Ожидаемый депозит {{amount}} 1ZE",
       "proceedsUnsettled": "Нераспределённые поступления {{amount}} 1ZE",
+      "depositPending": "Ожидаемый депозит {{amount}} 1ZE",
       "a11y": {
         "activateEyeToReveal": "Нажмите на значок глаза, чтобы показать доступный для вывода баланс",
         "addMoneyToWallet": "Пополнить кошелёк",
@@ -1005,7 +1868,6 @@
         "title": "Активность",
         "subtitle": "Движение денег в кошельке",
         "filterAll": "Все",
-        "filter1ze": "1ZE",
         "filterFiat": "Фиат",
         "filterAllA11y": "Показать всю активность",
         "filter1zeA11y": "Показать активность в 1ZE",
@@ -1033,6 +1895,19 @@
         "anchor": "Якорная стоимость (INR)",
         "rate": "Курс золота (INR/г)",
         "copy": "Копировать {{value}}"
+      },
+      "send": {
+        "removeRecipient": "Удалить",
+        "cancelAction": "Отмена"
+      },
+      "transfer": {
+        "status": {
+          "processing": "Обработка",
+          "delivered": "Доставлено",
+          "refunded": "Возврат выполнен",
+          "cancelled": "Отменён",
+          "failed": "Ошибка"
+        }
       }
     },
     "order": {
@@ -1065,135 +1940,246 @@
           "deliver": "Перевозчик доставит по вашему адресу",
           "confirm_review": "Вы подтверждаете получение и можете оставить отзыв"
         },
+        "offlineTitle": "Вы не в сети",
+        "loadErrorSubtitle": "Проверьте соединение и попробуйте ещё раз.",
         "etaDay_one": "{{count}} день",
+        "etaDaysRange": "{{min}}–{{max}} дня",
+        "roleSeller": "Продавец",
+        "unknownUser": "Неизвестно",
+        "rowDate": "Дата",
+        "sellerCoveredDelivery": "Бесплатная доставка — за счёт продавца",
+        "rowShipped": "Отправлен",
+        "rowDelivered": "Доставлено",
         "etaDay_few": "{{count}} дня",
         "etaDay_many": "{{count}} дней",
-        "etaDay_other": "{{count}} дня",
-        "etaDaysRange": "{{min}}–{{max}} дня"
+        "etaDay_other": "{{count}} дня"
       }
     },
-    "auction": {
-      "create": {
-        "emptyTitle": "Нет доступных объявлений",
-        "emptySubtitle": "Сначала создайте объявление, чтобы начать аукцион.",
-        "emptyCta": "Создать объявление",
-        "selectListingError": "Выберите объявление, чтобы начать аукцион.",
-        "invalidStartingBid": "Введите корректную начальную ставку.",
-        "invalidReserve": "Введите корректную резервную цену.",
-        "reserveBelowBid": "Резервная цена должна быть не ниже начальной ставки.",
-        "buyNowBelowBid": "Цена «Купить сейчас» должна быть выше начальной ставки.",
-        "live": "Аукцион начинается прямо сейчас.",
-        "scheduled": "Аукцион успешно запланирован.",
-        "launchFailed": "Не удалось начать аукцион. Попробуйте ещё раз.",
-        "reserveAboveBuyNow": "Резервная цена не должна превышать цену «Купить сейчас».",
-        "scheduledStart": "Начало {{date}} в {{time}}",
-        "launchCta": "Запустить аукцион в прямом эфире",
-        "scheduleCta": "Запланировать аукцион",
-        "launchingCta": "Запуск…",
-        "schedulingCta": "Планирование…",
-        "resultLiveTitle": "Аукцион идёт",
-        "resultScheduledTitle": "Ваш аукцион запланирован",
-        "enterLiveRoom": "Войти в аукционный зал",
-        "viewAuction": "Открыть аукцион",
-        "instantDropInsight": "Мгновенный дроп — ваш лот появится на живом подиуме прямо сейчас.",
-        "scheduledDropInsight": "Запланированные дропы уведомляют наблюдающих коллекционеров до начала обратного отсчёта.",
-        "headerTitle": "ЗАПУСК АУКЦИОННОГО ДРОПА",
-        "headerSubtitle": "Архивная живая студия",
-        "phaseTiming": "ДРОП И ВРЕМЯ",
-        "phaseEconomics": "ЭКОНОМИКА И ЛЕСЕНКА",
-        "selectionEyebrow": "ВЫБОР ИЗ АРХИВА",
-        "selectionHeading": "Лот, запланированный на дроп",
-        "noPieceSelected": "Лот не выбран",
-        "catalogValuation": "Каталожная оценка",
-        "switchPiece": "Сменить лот (доступно: {{count}})",
-        "scheduleEyebrow": "РАСПИСАНИЕ ДРОПА",
-        "scheduleHeading": "Окно запуска",
-        "durationEyebrow": "ОГРАНИЧЕНИЕ ПО ВРЕМЕНИ",
-        "durationHeading": "Длительность дропа",
-        "window": {
-          "m0": "Живой дроп сейчас",
-          "m30": "Через 30 минут",
-          "m60": "Через 1 час",
-          "m180": "Через 3 часа"
+    "bidSheet": {
+      "context": {
+        "currentBid": "Текущая ставка"
+      },
+      "review": {
+        "seller": "Продавец"
+      },
+      "actions": {
+        "cancel": "Отмена"
+      },
+      "success": {
+        "title": "Ставка сделана",
+        "done": "Готово"
+      },
+      "error": {
+        "tryAgain": "Попробовать снова",
+        "close": "Закрыть"
+      }
+    },
+    "preBidSheet": {
+      "entry": {
+        "withdraw": "Вывести",
+        "cancel": "Отмена"
+      },
+      "review": {
+        "seller": "Продавец"
+      },
+      "success": {
+        "done": "Готово"
+      },
+      "error": {
+        "tryAgain": "Попробовать снова",
+        "close": "Закрыть"
+      },
+      "context": {
+        "preBidWord_one": "представка",
+        "preBidWord_few": "представки",
+        "preBidWord_many": "представок",
+        "preBidWord_other": "представки"
+      }
+    },
+    "buyNowSheet": {
+      "review": {
+        "cancel": "Отмена"
+      },
+      "success": {
+        "done": "Готово"
+      },
+      "error": {
+        "checkResult": "Проверить результат",
+        "tryAgain": "Попробовать снова",
+        "close": "Закрыть"
+      }
+    },
+    "offerSheet": {
+      "field": {
+        "a11y": "Сумма предложения"
+      },
+      "review": {
+        "total": "Итого"
+      },
+      "footer": {
+        "sending": "Отправка…",
+        "back": "Назад"
+      },
+      "errors": {
+        "offline": "Похоже, вы не в сети. Проверьте подключение и попробуйте снова."
+      }
+    },
+    "bag": {
+      "sellerItems_one": "{{count}} товар от {{seller}}",
+      "sellerItems_few": "{{count}} товара от {{seller}}",
+      "sellerItems_many": "{{count}} товаров от {{seller}}",
+      "subtotal_one": "Промежуточный итог ({{count}} товар)",
+      "subtotal_few": "Промежуточный итог ({{count}} товара)",
+      "subtotal_many": "Промежуточный итог ({{count}} товаров)",
+      "addMore_one": "Добавьте ещё {{count}} товар со скидкой {{pct}}%",
+      "addMore_few": "Добавьте ещё {{count}} товара со скидкой {{pct}}%",
+      "addMore_many": "Добавьте ещё {{count}} товаров со скидкой {{pct}}%",
+      "addMore_other": "Добавьте ещё {{count}} товара со скидкой {{pct}}%",
+      "sellerItems_other": "{{count}} товара от {{seller}}",
+      "subtotal_other": "Промежуточный итог ({{count}} товара)"
+    }
+  },
+  "orders": {
+    "confirmation": {
+      "orderNumber": "Заказ №{{id}}"
+    },
+    "status": {
+      "created": {
+        "label": "Ожидается оплата"
+      },
+      "processing": {
+        "label": "Обработка"
+      },
+      "shipped": {
+        "label": "Отправлен",
+        "explanation": "Посылка передана в доставку."
+      },
+      "in transit": {
+        "label": "В пути"
+      },
+      "delivered": {
+        "label": "Доставлено",
+        "explanation": "Доставка подтверждена."
+      },
+      "cancelled": {
+        "label": "Отменён"
+      },
+      "refunded": {
+        "label": "Возврат выполнен"
+      }
+    },
+    "detail": {
+      "retry": "Повторить",
+      "moreOptionsA11y": "Другие параметры",
+      "loadErrorBody": "Проверьте соединение и попробуйте ещё раз.",
+      "actionTrackParcel": "Отследить посылку",
+      "overflowBuyerProtection": "Защита покупателя",
+      "toastCancelled": "Заказ отменён"
+    },
+    "list": {
+      "title": "Заказы",
+      "signInCta": "Войти",
+      "clearFilters": "Сбросить фильтры",
+      "offlineTitle": "Вы не в сети",
+      "offlineSubtitle": "Проверьте соединение и попробуйте ещё раз.",
+      "retry": "Повторить",
+      "loadingMore": "Загружаем ещё…",
+      "returns": "Возврат",
+      "filter": "Фильтр",
+      "clear": "Очистить",
+      "clearA11y": "Сбросить фильтры",
+      "filterClassification": {
+        "active": "Активно",
+        "cancelled": "Отменён"
+      },
+      "tabs": {
+        "all": "Все",
+        "buying": "Покупки",
+        "selling": "Продажи"
+      },
+      "contextSold": "Продано",
+      "deadlineBy": "Отправить до {{date}}"
+    },
+    "hint": {
+      "etaDay_one": "{{count}} день",
+      "etaDaysRange": "{{min}}–{{max}} дня",
+      "etaDay_few": "{{count}} дня",
+      "etaDay_many": "{{count}} дней",
+      "etaDay_other": "{{count}} дня"
+    },
+    "eta": {
+      "window": {
+        "range": "{{min}}–{{max}} дней",
+        "day_one": "{{count}} день",
+        "day_few": "{{count}} дня",
+        "day_many": "{{count}} дней",
+        "day_other": "{{count}} дня"
+      }
+    },
+    "verification": {
+      "acceptConfirm": "Принять"
+    },
+    "tracking": {
+      "minutesAgo": "{{minutes}} мин назад",
+      "hoursAgo": "{{hours}} ч назад",
+      "daysAgo": "{{days}} д назад",
+      "event": {
+        "in_transit": {
+          "label": "В пути"
         },
-        "windowBadge": {
-          "m0": "Мгновенно",
-          "m30": "Тизер",
-          "m60": "Прайм-тайм",
-          "m180": "Пиковый трафик"
-        },
-        "duration": {
-          "h3": "3 часа — блиц",
-          "h6": "6 часов — прайм",
-          "h12": "12 часов — вечер",
-          "h24": "24 часа — целый день",
-          "h72": "3 дня — архив"
-        },
-        "durationSub": {
-          "h3": "Высокая интенсивность",
-          "h6": "Стандартное окно",
-          "h12": "Через часовые пояса",
-          "h24": "Максимальный охват",
-          "h72": "Коллекционный лот"
-        },
-        "liveNow": "Сейчас в эфире",
-        "liveImmediately": "Сразу в эфир",
-        "editTiming": "Изменить время",
-        "startsInMinutes": "Начало через {{minutes}} мин",
-        "durationFallback": "{{hours}} ч",
-        "floorEyebrow": "СТАРТОВЫЙ МИНИМУМ",
-        "floorHeading": "Открывающая ставка молотка",
-        "startingBidA11y": "Начальная ставка",
-        "equivalentTo": "Эквивалентно {{amount}}",
-        "quickPresets": "Быстрые пресеты:",
-        "presetFloor50": "50% от минимума",
-        "presetValue70": "70% от оценки",
-        "presetRetail90": "90% почти розница",
-        "minBidStep": "Минимальный шаг ставки",
-        "minBidStepHint": "Каждая новая ставка должна превышать предыдущую минимум на эту сумму.",
-        "minBidStepA11y": "Минимальный шаг ставки",
-        "invalidIncrement": "Введите корректный шаг ставки.",
-        "incrementTooLarge": "Шаг ставки слишком велик.",
-        "reserveEyebrow": "ЗАЩИТА ПРОДАВЦА",
-        "confidentialPill": "КОНФИДЕНЦИАЛЬНО",
-        "reserveHeading": "Резервная цена (необязательно)",
-        "reserveDesc": "Скрыта от участников. Если ставки не достигнут резервной цены, вы не обязаны продавать.",
-        "reserveA11y": "Резервная цена",
-        "reservePlaceholder": "0,00 (оставьте пустым — без резерва)",
-        "protectedAt": "Защита на {{amount}}",
-        "setReserve": "Установить резерв:",
-        "presetReserve20": "+20% к старту",
-        "presetReserveRetail": "Каталожная цена",
-        "clearReserve": "Очистить",
-        "buyNowEyebrow": "МГНОВЕННАЯ ПОКУПКА",
-        "buyNowHeading": "Опция «Купить сейчас»",
-        "buyNowTitle": "Включить мгновенное оформление",
-        "buyNowDesc": "Позволяет решительному покупателю завершить аукцион и купить мгновенно.",
-        "buyNowA11y": "Цена «Купить сейчас»",
-        "instantBuyoutAt": "Мгновенный выкуп за {{amount}}",
-        "invalidBuyNow": "Введите корректную цену «Купить сейчас».",
-        "settlementHeading": "ГАРАНТИЯ АУКЦИОННОГО ПРОТОКОЛА",
-        "protocolFeeLabel": "Комиссия протокола",
-        "protocolFeeValue": "3% при успешной продаже",
-        "escrowLabel": "Освобождение эскроу",
-        "escrowValue": "Средства переводятся после подтверждения доставки",
-        "antiSnipingLabel": "Защита от снайпинга",
-        "antiSnipingValue": "+5 мин к ставкам в последние 5 минут",
-        "continueCta": "Настроить экономику дропа →",
-        "continueA11y": "Перейти к экономике",
-        "backToTiming": "Время",
-        "launchA11y": "Запустить аукционный дроп",
-        "resultOpeningBid": "СТАРТОВАЯ СТАВКА",
-        "resultReserve": "РЕЗЕРВ (КОНФИДЕНЦИАЛЬНО)",
-        "resultBuyNow": "ПОТОЛОК «КУПИТЬ СЕЙЧАС»",
-        "returnToStudio": "Вернуться в студию продавца",
-        "picker": {
-          "title": "Выберите лот",
-          "search": "Поиск по вашим объявлениям",
-          "noMatches": "Нет объявлений по вашему запросу",
-          "empty": "Нет доступных объявлений",
-          "rowA11y": "Выбрать {{title}}"
+        "delivered": {
+          "label": "Доставлено"
         }
+      }
+    },
+    "filter": {
+      "apply": "Применить"
+    },
+    "returnCase": {
+      "approve": "Одобрить",
+      "withdrawReason": {
+        "other": "Другое"
+      },
+      "submitAppeal": "Подать апелляцию",
+      "actor": {
+        "you": "Вы"
+      },
+      "account": {
+        "special": {
+          "attachmentsRemoved": {
+            "acted_one": "убрал {{count}} вложение из этого возврата",
+            "acted_few": "убрал {{count}} вложения из этого возврата",
+            "acted_many": "убрал {{count}} вложений из этого возврата",
+            "unnamed_one": "{{count}} вложение было удалено из этого возврата",
+            "unnamed_few": "{{count}} вложения были удалены из этого возврата",
+            "unnamed_many": "{{count}} вложений были удалены из этого возврата",
+            "acted_other": "убрал {{count}} вложения из этого возврата",
+            "unnamed_other": "{{count}} вложения были удалены из этого возврата"
+          }
+        }
+      },
+      "evidenceShortfall": {
+        "unit_one": "фотография",
+        "unit_few": "фото",
+        "unit_many": "фото",
+        "aux_one": "фото было прикреплено",
+        "aux_few": "фото были прикреплены",
+        "aux_many": "фото были прикреплены",
+        "aux_other": "фото были прикреплены",
+        "unit_other": "фото"
+      }
+    },
+    "timeline": {
+      "paid": {
+        "label": "Оплата подтверждена"
+      },
+      "shipped": {
+        "label": "Отправлен",
+        "subtitle": "Посылка передана в доставку."
+      },
+      "delivered": {
+        "label": "Доставлено",
+        "subtitle": "Доставка подтверждена."
       }
     }
   },
@@ -1236,7 +2222,9 @@
       "bringOverListings": "Перенесите существующие объявления",
       "viewAll": "Показать все",
       "sold": "ПРОДАНО",
-      "listingsCount": "{{count}} объявлений"
+      "listingsCount": "{{count}} объявлений",
+      "editOrder": "Изменить",
+      "done": "Готово"
     },
     "looks": {
       "errorTitle": "Не удалось загрузить ваши образы",
@@ -1253,6 +2241,10 @@
       "emptyTitle": "Досок пока нет",
       "emptySubtitle": "Создайте первую доску, чтобы собрать своё вдохновение.",
       "createBoard": "Создать доску"
+    },
+    "reviews": {
+      "errorSubtitle": "Проверьте соединение и попробуйте ещё раз.",
+      "tryAgain": "Попробовать снова"
     },
     "about": {
       "coOwnPortfolio": "ПОРТФЕЛЬ CO-OWN",
@@ -1275,8 +2267,7 @@
       "noDetails": "Дополнительные сведения недоступны."
     },
     "completion": {
-      "title": "Заполните профиль",
-      "progress": "{{percent}}% · {{done}}/{{total}}"
+      "title": "Заполните профиль"
     },
     "growth": {
       "title": "Развивайтесь на Thryftverse",
@@ -1380,6 +2371,52 @@
       "featuredCollection": "Избранная коллекция: {{title}}",
       "asset": "{{title}}, оценочная стоимость {{value}}",
       "assetHint": "Открывает детали актива"
+    },
+    "desk": {
+      "guest": {
+        "signIn": "Войти"
+      },
+      "alert": {
+        "withdraw": "Вывести"
+      },
+      "composer": {
+        "saveDraft": "Сохранить черновик",
+        "publish": "Опубликовать",
+        "blocks": {
+          "remove": "Удалить"
+        },
+        "meta": {
+          "words_one": "{{count}} слово",
+          "words_few": "{{count}} слова",
+          "words_many": "{{count}} слов",
+          "readSuffix_one": " · около {{count}} минуты чтения",
+          "readSuffix_few": " · около {{count}} минут чтения",
+          "readSuffix_many": " · около {{count}} минут чтения",
+          "readSuffix_other": " · около {{count}} минут чтения",
+          "words_other": "{{count}} слова"
+        }
+      },
+      "list": {
+        "tryAgain": "Попробовать снова",
+        "status": {
+          "published": "Опубликован",
+          "draft": "Черновик"
+        },
+        "actions": {
+          "edit": "Изменить",
+          "withdraw": "Вывести"
+        },
+        "counts": {
+          "drafts_one": "{{count}} черновик",
+          "drafts_few": "{{count}} черновика",
+          "drafts_many": "{{count}} черновиков",
+          "published_one": "{{count}} история",
+          "published_few": "{{count}} истории",
+          "published_many": "{{count}} историй",
+          "drafts_other": "{{count}} черновика",
+          "published_other": "{{count}} истории"
+        }
+      }
     }
   },
   "agentLedger": {
@@ -1460,7 +2497,6 @@
       "loadError": "Не удалось загрузить трассировку",
       "retry": "Повторить",
       "empty": "Для этого запуска нет записанных шагов",
-      "approvalLine": "{{tool}} · {{status}}",
       "status": {
         "pending": "Ожидание",
         "running": "Выполняется",
@@ -1540,7 +2576,9 @@
     },
     "chat": {
       "seller": "ПРОДАВЕЦ",
-      "placeholder": "Отправить сообщение..."
+      "placeholder": "Отправить сообщение...",
+      "reportSuccess": "Жалоба отправлена. Спасибо.",
+      "reportFailed": "Не удалось отправить жалобу. Попробуйте снова."
     },
     "product": {
       "bids": "ставок"
@@ -1582,11 +2620,14 @@
       "streaming": "{{count}} в эфире",
       "scheduled": "{{count}} запланировано",
       "replay_one": "{{count}} повтор",
-      "replay_other": "{{count}} повторов",
       "replay_few": "{{count}} повтора",
-      "replay_many": "{{count}} повторов"
+      "replay_many": "{{count}} повторов",
+      "replay_other": "{{count}} повторов"
     },
     "featured": {
+      "currentBid": "Текущая ставка"
+    },
+    "card": {
       "currentBid": "Текущая ставка"
     },
     "replay": {
@@ -1602,8 +2643,7 @@
     },
     "scheduled": {
       "inMinutes": "Через {{minutes}} мин · {{time}}",
-      "inHours": "Через {{hours}} ч {{minutes}} мин · {{time}}",
-      "inDays": "{{day}} · {{time}}"
+      "inHours": "Через {{hours}} ч {{minutes}} мин · {{time}}"
     },
     "noLive": {
       "text": "Сейчас никто не в эфире"
@@ -1618,6 +2658,19 @@
       "title": "Сейчас нет эфиров",
       "subtitle": "Загляните позже или начните свой эфир из Хаба продавца.",
       "goToSellerHub": "Перейти в Хаб продавца"
+    }
+  },
+  "liveReplay": {
+    "error": {
+      "subtitle": "Проверьте соединение и попробуйте ещё раз.",
+      "retry": "Повторить",
+      "goBack": "Назад"
+    },
+    "playbackError": {
+      "retry": "Повторить"
+    },
+    "meta": {
+      "justEnded": "Только что завершился"
     }
   },
   "conversationalSearch": {
@@ -1700,14 +2753,18 @@
       "deviceLocalKeys": "КЛЮЧИ НА УСТРОЙСТВЕ"
     },
     "status": {
-      "agents": " агент(ов)",
       "connections": "подключения",
-      "pendingApprovals": "{{count}} ожидающих одобрения",
-      "viewPending": "Просмотреть {{count}} ожидающих одобрения",
       "subtitleNone": "Создайте агента и подключите провайдера, чтобы начать",
       "subtitleNoAgents": "Подключите провайдера, затем создайте первого агента",
       "subtitleNoConnections": "Подключите провайдера на стороне сервера для выполнения агентов",
-      "subtitleReady": "Агенты работают на ваших серверных ключах"
+      "subtitleReady": "Агенты работают на ваших серверных ключах",
+      "resources": {
+        "agents": "Агенты",
+        "connections": "Подключения"
+      },
+      "agents": " агент(ов)",
+      "pendingApprovals": "{{count}} ожидающих одобрения",
+      "viewPending": "Просмотреть {{count}} ожидающих одобрения"
     },
     "agentStatus": {
       "draft": "Черновик",
@@ -1727,12 +2784,13 @@
     },
     "agents": {
       "empty": "Агентов пока нет. Создайте агента, чтобы задать ему специализацию, границы и контекст.",
+      "retry": "Повторить",
       "create": "Создать агента",
       "pauseAll": "Приостановить всех агентов",
       "noSessionsRunning": "Нет запущенных сессий агентов",
-      "sessionsRunning": "{{count}} сессий агентов запущено",
       "activity": "Активность агента",
-      "activitySub": "Серверная запись запусков и подтверждений агентов"
+      "activitySub": "Серверная запись запусков и подтверждений агентов",
+      "sessionsRunning": "{{count}} сессий агентов запущено"
     },
     "connect": {
       "cancel": "Отмена",
@@ -1754,10 +2812,11 @@
       "verifying": "Проверка…",
       "remove": "Удалить",
       "removing": "Удаление…",
+      "retry": "Повторить",
       "verified": "Проверено {{time}}",
       "notVerified": "Ещё не проверено",
-      "modelsCount": "{{count}} моделей",
-      "more": "ещё"
+      "more": "ещё",
+      "modelsCount": "{{count}} моделей"
     },
     "health": {
       "healthy": "Исправно",
@@ -1776,7 +2835,6 @@
     "provider": {
       "soon": "Скоро",
       "comingSoon": "Скоро — пока недоступно в этом развёртывании.",
-      "modelsAvailable": "{{count}} моделей доступно",
       "discoveringModels": "Обнаружение моделей…",
       "storedLocally": "Хранится локально · {{storage}}",
       "secureStorage": "Безопасное хранилище",
@@ -1790,16 +2848,17 @@
       "noModelsReturned": "{{name}} не вернул моделей.",
       "modelsAfterConnect": "Модели обнаруживаются от {{name}} после подключения.",
       "testing": "Тестирование…",
-      "testSave": "Тест и сохранить"
+      "testSave": "Тест и сохранить",
+      "modelsAvailable": "{{count}} моделей доступно"
     },
     "toast": {
       "connectionSaved": "Подключение проверено и сохранено.",
       "verifyFailed": "Не удалось проверить ключ. Проверьте ключ и попробуйте снова.",
       "reverified": "Подключение перепроверено.",
       "reverifyFailed": "Повторная проверка не удалась.",
-      "removedWithAgents": "Удалено. {{count}} агент(ов) обновлено.",
       "connectionRemoved": "Подключение удалено.",
-      "removeFailed": "Не удалось удалить подключение."
+      "removeFailed": "Не удалось удалить подключение.",
+      "removedWithAgents": "Удалено. {{count}} агент(ов) обновлено."
     },
     "help": {
       "title": "Что агенты могут и не могут делать",
@@ -1817,6 +2876,32 @@
     "offline": {
       "banner": "Вы не в сети. Показан последний сохранённый профиль."
     },
+    "empty": {
+      "title": "Тем пока нет",
+      "subtitle": "Ваша лента основана на общей популярности. Добавьте тему ниже, чтобы начать формировать рекомендации."
+    },
+    "topics": {
+      "title": "Темы, влияющие на вашу ленту",
+      "removeTopic": "Удалить тему",
+      "lockHint": "Сохраняется для доверия и учёта. Вы можете приостановить её влияние на ленту.",
+      "caption": "Нажмите на тему, чтобы изменить её вес или удалить.",
+      "influenceWeight": "Вес влияния"
+    },
+    "addTopic": {
+      "placeholder": "напр. Винтажные часы",
+      "addBtn": "Добавить тему",
+      "title": "Добавить тему",
+      "caption": "Расскажите, что вам интересно."
+    },
+    "error": {
+      "title": "Не удалось загрузить ваш алгоритм",
+      "subtitle": "Мы не смогли получить ваш профиль алгоритма. Проверьте подключение и попробуйте снова.",
+      "retry": "Повторить",
+      "dismiss": "Закрыть"
+    },
+    "suggested": {
+      "sustainability": "Устойчивое развитие"
+    },
     "summary": {
       "activeTopics": "Активные темы",
       "signals": "Сигналы",
@@ -1825,31 +2910,9 @@
     "howItWorks": {
       "title": "Как это работает"
     },
-    "empty": {
-      "title": "Тем пока нет",
-      "subtitle": "Ваша лента основана на общей популярности. Добавьте тему ниже, чтобы начать формировать рекомендации."
-    },
-    "topics": {
-      "title": "Темы, влияющие на вашу ленту",
-      "caption": "Нажмите на тему, чтобы изменить её вес или удалить.",
-      "influenceWeight": "Вес влияния",
-      "removeTopic": "Удалить тему",
-      "lockHint": "Сохраняется для доверия и учёта. Вы можете приостановить её влияние на ленту."
-    },
     "signals": {
       "title": "Недавние сигналы",
       "caption": "Последние действия, сформировавшие вашу ленту."
-    },
-    "addTopic": {
-      "title": "Добавить тему",
-      "caption": "Расскажите, что вам интересно.",
-      "placeholder": "напр. Винтажные часы",
-      "addBtn": "Добавить тему"
-    },
-    "error": {
-      "title": "Не удалось загрузить ваш алгоритм",
-      "subtitle": "Мы не смогли получить ваш профиль алгоритма. Проверьте подключение и попробуйте снова.",
-      "retry": "Повторить"
     }
   },
   "aiListing": {
@@ -1863,6 +2926,7 @@
       "category": "Категория",
       "brand": "Бренд",
       "condition": "Состояние",
+      "size": "Размер",
       "price": "Цена (GBP)",
       "tags": "Теги",
       "materialComposition": "Состав материала",
@@ -1874,7 +2938,6 @@
       "selectCategory": "Выберите категорию",
       "brand": "Бренд",
       "selectCondition": "Выберите состояние",
-      "price": "0.00",
       "addTag": "Добавить тег",
       "material": "напр. хлопок, полиэстер, шерсть...",
       "weight": "напр. 0.45"
@@ -1993,8 +3056,7 @@
     },
     "details": {
       "label": "Дополнительные подробности (необязательно)",
-      "placeholder": "Опишите, что произошло",
-      "characterCount": "{{current}}/{{max}}"
+      "placeholder": "Опишите, что произошло"
     },
     "evidence": {
       "label": "Фотографии-доказательства (необязательно)",
@@ -2036,18 +3098,32 @@
       "other": "Другое",
       "otherDesc": "Расскажите команде модерации, что произошло"
     },
+    "userSheet": {
+      "moreTitle": "Другие параметры",
+      "share": "Поделиться",
+      "report": "Пожаловаться",
+      "block": "Заблокировать",
+      "reportTitle": "Пожаловаться",
+      "detailsRequired": "Подробности",
+      "blockTitle": "Заблокировать {{handle}}?",
+      "cancel": "Отмена",
+      "actions": {
+        "unfollow": "Отписаться",
+        "cancel": "Отмена"
+      }
+    },
     "toast": {
       "attachUpTo3": "Прикрепите до 3 фото.",
       "offline": "Похоже, вы не в сети. Проверьте подключение и попробуйте снова.",
       "allowPhotoAccess": "Разрешите доступ к фото для загрузки доказательств.",
       "allowCameraAccess": "Разрешите доступ к камере для съёмки фото-доказательств.",
-      "photosAttached": "{{count}} фото прикреплено.",
       "uploadFailed": "Не удалось загрузить фото. Попробуйте снова.",
       "singleUploadFailed": "Не удалось загрузить фото. Попробуйте снова.",
       "photoAttached": "Фото прикреплено.",
       "reportFailed": "Не удалось отправить жалобу. Проверьте подключение и попробуйте снова.",
       "accountBlocked": "Аккаунт заблокирован",
-      "blockFailed": "Не удалось заблокировать этот аккаунт. Попробуйте снова."
+      "blockFailed": "Не удалось заблокировать этот аккаунт. Попробуйте снова.",
+      "photosAttached": "{{count}} фото прикреплено."
     }
   },
   "appeal": {
@@ -2095,8 +3171,7 @@
     },
     "grounds": {
       "label": "Почему вы считаете это решение ошибочным?",
-      "placeholder": "Объясните, почему решение следует пересмотреть",
-      "characterCount": "{{current}}/{{max}}"
+      "placeholder": "Объясните, почему решение следует пересмотреть"
     },
     "evidence": {
       "label": "Фотографии-доказательства (необязательно)",
@@ -2119,31 +3194,328 @@
       "offline": "Похоже, вы не в сети. Проверьте подключение и попробуйте снова.",
       "allowPhotoAccess": "Разрешите доступ к фото для загрузки доказательств.",
       "allowCameraAccess": "Разрешите доступ к камере для съёмки фото-доказательств.",
-      "photosAttached": "{{count}} фото прикреплено.",
       "uploadFailed": "Не удалось загрузить фото. Попробуйте снова.",
       "singleUploadFailed": "Не удалось загрузить фото. Попробуйте снова.",
       "photoAttached": "Фото прикреплено.",
-      "appealFailed": "Не удалось подать апелляцию. Проверьте подключение и попробуйте снова."
+      "appealFailed": "Не удалось подать апелляцию. Проверьте подключение и попробуйте снова.",
+      "photosAttached": "{{count}} фото прикреплено."
     }
   },
   "coOwn": {
+    "assetOverview": {
+      "history": {
+        "retry": "Повторить"
+      }
+    },
     "tradeComposer": {
       "riskDisclosure": "Долевое владение неотзывно. Доли подвержены корпоративным действиям и рыночной волатильности. Прошлая доходность не гарантирует будущих результатов. Вы можете потерять часть или все инвестиции.",
       "noGuarantee": "Без гарантии доходности",
       "irrevocable": "Безотзывное обязательство"
     },
     "detail": {
+      "price": {
+        "reference": "Справочная цена",
+        "offering": "Цена размещения",
+        "lastTrade": "Последняя сделка"
+      },
       "issuerTrust": "Эмитент",
       "sharePrice": "Цена за долю",
       "totalValue": "Общая стоимость актива",
       "ownershipPercent": "Ваша доля",
-      "distributions": "Распределения"
+      "distributions": "Распределения",
+      "share": {
+        "share": "Поделиться"
+      },
+      "issuerFallback": "Эмитент",
+      "identity": {
+        "units_one": "{{formatted}} доля",
+        "units_few": "{{formatted}} доли",
+        "units_many": "{{formatted}} долей",
+        "units_other": "{{formatted}} доли"
+      },
+      "related": {
+        "unitsLeft_one": "осталась {{count}}",
+        "unitsLeft_few": "осталось {{count}}",
+        "unitsLeft_many": "осталось {{count}}",
+        "unitsLeft_other": "осталось {{count}}"
+      }
+    },
+    "hub": {
+      "menu": {
+        "orders": "Заказы",
+        "priceAlerts": "Оповещения о ценах"
+      },
+      "positions": {
+        "retry": "Повторить"
+      }
+    },
+    "ownership": {
+      "status": {
+        "paused": "Приостановлено"
+      },
+      "viewer": {
+        "settled": "Расчёт завершён"
+      },
+      "distStatus": {
+        "settled": "Расчёт завершён",
+        "scheduled": "Тизер",
+        "pending": "Ожидает"
+      },
+      "unavailable": "Недоступно",
+      "distributions": {
+        "title": "Распределения"
+      },
+      "unitsLabel_one": "{{formatted}} доля",
+      "unitsLabel_few": "{{formatted}} доли",
+      "unitsLabel_many": "{{formatted}} долей",
+      "unitsLabel_other": "{{formatted}} доли"
+    },
+    "reportIssue": {
+      "itemUnavailable": "Товар недоступен",
+      "itemLoading": "Загрузка…",
+      "descriptionLabel": "Описание"
+    },
+    "priceAlerts": {
+      "sections": {
+        "active": "Активно",
+        "paused": "Приостановлено"
+      }
     },
     "recurring": {
       "runs_one": "{{count}} исполнение",
+      "statusActive": "Активно",
+      "statusCancelled": "Отменён",
       "runs_few": "{{count}} исполнения",
       "runs_many": "{{count}} исполнений",
       "runs_other": "{{count}} исполнений"
+    },
+    "statements": {
+      "distributions": "Распределения"
+    },
+    "create": {
+      "a11y": {
+        "selectListingItem": "Выбрать {{title}}"
+      },
+      "errorState": {
+        "action": "Попробовать снова"
+      },
+      "emptyState": {
+        "noListings": {
+          "action": "Создать объявление"
+        },
+        "signIn": {
+          "action": "Войти"
+        }
+      },
+      "kyc": {
+        "unavailable": {
+          "retry": "Повторить"
+        }
+      },
+      "form": {
+        "unitsSuffix": "единиц"
+      },
+      "vehicle": {
+        "none": "Нет"
+      },
+      "review": {
+        "splitSuffix": "Разделить",
+        "listing": "Товар"
+      },
+      "leaveConfirm": {
+        "confirm": "Уйти"
+      }
+    },
+    "buyout": {
+      "position": {
+        "unavailable": "Недоступно"
+      },
+      "breakdown": {
+        "accepted": "Принято"
+      },
+      "confirm": {
+        "submit": "Отправить предложение",
+        "cancel": "Отмена",
+        "confirmLabel": "Подтвердить",
+        "cancelLabel": "Отмена"
+      },
+      "offers": {
+        "retry": "Попробовать снова",
+        "retrying": "Загрузка…",
+        "expired": "Истекло",
+        "acceptCta": "Принять предложение"
+      },
+      "dock": {
+        "back": "Назад",
+        "backA11y": "Назад",
+        "submitOffer": "Отправить предложение"
+      }
+    },
+    "diligence": {
+      "error": {
+        "back": "Назад"
+      },
+      "sections": {
+        "evidence": "Доказательства"
+      },
+      "rightsLabels": {
+        "distributions": "Распределения",
+        "reserve": "ЗАЩИТА ПРОДАВЦА"
+      },
+      "states": {
+        "active": "Активно",
+        "notAvailable": "Недоступно"
+      },
+      "custody": {
+        "location": "Местоположение"
+      },
+      "appraisal": {
+        "cancel": "Отмена"
+      },
+      "rightsSection": {
+        "published": "Опубликован"
+      },
+      "costs": {
+        "safeguarded": "Под защитой",
+        "viewSafeguardingA11y": "Показать подтверждения защиты",
+        "viewSafeguarding": "Показать подтверждения защиты",
+        "settlementHours_one": "~{{count}} час",
+        "settlementHours_few": "~{{count}} часа",
+        "settlementHours_many": "~{{count}} часов",
+        "settlementHours_other": "~{{count}} часа"
+      },
+      "ownership": {
+        "holders_one": "{{count}} владелец",
+        "holders_few": "{{count}} владельца",
+        "holders_many": "{{count}} владельцев",
+        "holders_other": "{{count}} владельца"
+      }
+    },
+    "dossier": {
+      "sections": {
+        "condition": "Состояние"
+      },
+      "fields": {
+        "location": "Местоположение",
+        "safeguarded": "Под защитой",
+        "buyerProtection": "Защита покупателя"
+      },
+      "values": {
+        "safeguarded": "Под защитой"
+      }
+    },
+    "distributions": {
+      "title": "Распределения",
+      "actions": {
+        "retry": "Повторить"
+      },
+      "summary": {
+        "pending": "Ожидает",
+        "reversed": "Отменено",
+        "settledCount_one": "{{count}} расчётное распределение",
+        "settledCount_few": "{{count}} расчётных распределения",
+        "settledCount_many": "{{count}} расчётных распределений",
+        "settledCount_other": "{{count}} расчётных распределения"
+      },
+      "fallbacks": {
+        "asset": "Актив"
+      },
+      "details": {
+        "reference": "Референс"
+      },
+      "aggregate": {
+        "paymentsLine_one": "{{count}} платёж · последний {{date}}",
+        "paymentsLine_few": "{{count}} платежа · последний {{date}}",
+        "paymentsLine_many": "{{count}} платежей · последний {{date}}",
+        "paymentsLine_other": "{{count}} платежа · последний {{date}}"
+      }
+    },
+    "corporateAction": {
+      "retry": "Повторить",
+      "details": "Подробности",
+      "statuses": {
+        "pending": "Ожидает",
+        "cancelled": "Отменён"
+      },
+      "rows": {
+        "amount": "Сумма"
+      },
+      "dock": {
+        "back": "Назад",
+        "backA11y": "Назад"
+      },
+      "deadline": {
+        "closesIn_one": "{{date}} · закрывается через {{count}} день",
+        "closesIn_few": "{{date}} · закрывается через {{count}} дня",
+        "closesIn_many": "{{date}} · закрывается через {{count}} дней",
+        "closesIn_other": "{{date}} · закрывается через {{count}} дня"
+      }
+    },
+    "pools": {
+      "tryAgain": "Попробовать снова",
+      "errors": {
+        "generic": "Что-то пошло не так"
+      },
+      "withdraw": {
+        "confirm": "Вывести"
+      },
+      "members": {
+        "you": "Вы"
+      },
+      "executions": {
+        "time": {
+          "minutesAgo": "{{count}} мин назад",
+          "hoursAgo": "{{count}} ч назад",
+          "daysAgo": "{{count}} д назад"
+        }
+      }
+    },
+    "prospectus": {
+      "statusOffering": {
+        "failed": "Ошибка"
+      },
+      "statusMarket": {
+        "paused": "Приостановлено"
+      },
+      "statusListingTier": {
+        "preview": "Предпросмотр"
+      },
+      "sections": {
+        "issuer": "Эмитент"
+      },
+      "rows": {
+        "issuer": "Эмитент",
+        "verification": "Проверка"
+      },
+      "docs": {
+        "buyerProtection": "Защита покупателя"
+      }
+    },
+    "chart": {
+      "summary": {
+        "template_one": "График {{currency}} {{range}}: {{count}} свеча, открытие {{opened}}, максимум {{high}}, минимум {{low}}, последнее закрытие {{close}}, {{change}}, объём {{volume}}{{age}}.",
+        "template_few": "График {{currency}} {{range}}: {{count}} свечи, открытие {{opened}}, максимум {{high}}, минимум {{low}}, последнее закрытие {{close}}, {{change}}, объём {{volume}}{{age}}.",
+        "template_many": "График {{currency}} {{range}}: {{count}} свечей, открытие {{opened}}, максимум {{high}}, минимум {{low}}, последнее закрытие {{close}}, {{change}}, объём {{volume}}{{age}}.",
+        "template_other": "График {{currency}} {{range}}: {{count}} свечи, открытие {{opened}}, максимум {{high}}, минимум {{low}}, последнее закрытие {{close}}, {{change}}, объём {{volume}}{{age}}."
+      }
+    },
+    "quoteAge": {
+      "minutesShort": "{{count}} мин назад",
+      "hoursShort": "{{count}} ч назад",
+      "daysShort": "{{count}} д назад",
+      "days_one": "{{count}} день назад",
+      "days_few": "{{count}} дня назад",
+      "days_many": "{{count}} дней назад",
+      "hours_one": "{{count}} час назад",
+      "hours_few": "{{count}} часа назад",
+      "hours_many": "{{count}} часов назад",
+      "minutes_one": "{{count}} минуту назад",
+      "minutes_few": "{{count}} минуты назад",
+      "minutes_many": "{{count}} минут назад",
+      "days_other": "{{count}} дня назад",
+      "hours_other": "{{count}} часа назад",
+      "minutes_other": "{{count}} минуты назад",
+      "now": "только что"
     }
   },
   "stateCopy": {
@@ -2195,13 +3567,17 @@
         "body": "На одной из сторон нет активных заявок. Используйте лимитные заявки или запросите котировку."
       }
     },
-    "actions": {
-      "goBack": "Назад",
-      "tryAgain": "Повторить",
-      "refresh": "Обновить",
-      "browseListings": "Смотреть объявления",
-      "addListing": "Добавить объявление",
-      "clearFilters": "Сбросить фильтры"
+    "conversations": {
+      "errorRecovery": "Проверьте соединение и попробуйте ещё раз."
+    },
+    "listings": {
+      "errorRecovery": "Проверьте соединение и попробуйте ещё раз."
+    },
+    "inventory": {
+      "errorRecovery": "Проверьте соединение и попробуйте ещё раз."
+    },
+    "orders": {
+      "errorRecovery": "Проверьте соединение и попробуйте ещё раз."
     },
     "wallet": {
       "loading": "Загружается ваш кошелёк",
@@ -2211,9 +3587,348 @@
       "errorRecovery": "Проверьте подключение и повторите попытку.",
       "offline": "Вы офлайн. Баланс синхронизируется после восстановления подключения.",
       "stale": "Баланс мог устареть. Обновите, чтобы увидеть последние операции."
+    },
+    "sellerHub": {
+      "errorRecovery": "Проверьте соединение и попробуйте ещё раз."
+    },
+    "profile": {
+      "errorRecovery": "Проверьте соединение и попробуйте ещё раз."
+    },
+    "actions": {
+      "goBack": "Назад",
+      "tryAgain": "Повторить",
+      "refresh": "Обновить",
+      "browseListings": "Смотреть объявления",
+      "addListing": "Добавить объявление",
+      "clearFilters": "Сбросить фильтры"
+    },
+    "contextual": {
+      "domains": {
+        "inbox": {
+          "empty": {
+            "actionLabel": "Смотреть объявления"
+          },
+          "error": {
+            "body": "Проверьте соединение и попробуйте ещё раз.",
+            "actionLabel": "Повторить"
+          },
+          "offline": {
+            "actionLabel": "Повторить"
+          }
+        },
+        "chat": {
+          "empty": {
+            "headline": "Начать беседу"
+          },
+          "error": {
+            "body": "Проверьте соединение и попробуйте ещё раз.",
+            "actionLabel": "Повторить"
+          },
+          "offline": {
+            "headline": "Вы не в сети"
+          }
+        },
+        "discovery": {
+          "empty": {
+            "actionLabel": "Просмотр категорий"
+          },
+          "error": {
+            "actionLabel": "Повторить"
+          }
+        },
+        "pdp": {
+          "error": {
+            "actionLabel": "Повторить"
+          },
+          "unavailable": {
+            "actionLabel": "Похожие товары"
+          }
+        },
+        "checkout": {
+          "empty": {
+            "actionLabel": "Смотреть объявления"
+          },
+          "error": {
+            "actionLabel": "Повторить"
+          },
+          "offline": {
+            "actionLabel": "Повторить"
+          }
+        },
+        "settings": {
+          "error": {
+            "actionLabel": "Повторить"
+          }
+        },
+        "sellerHub": {
+          "error": {
+            "actionLabel": "Повторить"
+          }
+        },
+        "analytics": {
+          "error": {
+            "actionLabel": "Повторить"
+          },
+          "partial": {
+            "actionLabel": "Повторить"
+          }
+        },
+        "inventory": {
+          "empty": {
+            "actionLabel": "Добавить объявление"
+          },
+          "error": {
+            "actionLabel": "Повторить"
+          }
+        },
+        "orders": {
+          "empty": {
+            "actionLabel": "Смотреть объявления"
+          },
+          "error": {
+            "actionLabel": "Повторить"
+          }
+        },
+        "wallet": {
+          "empty": {
+            "headline": "Пока нет транзакций"
+          },
+          "error": {
+            "actionLabel": "Повторить"
+          }
+        },
+        "profile": {
+          "empty": {
+            "actionLabel": "Смотреть объявления"
+          },
+          "error": {
+            "actionLabel": "Повторить"
+          }
+        },
+        "search": {
+          "empty": {
+            "headline": "Нет результатов",
+            "actionLabel": "Просмотр категорий"
+          },
+          "error": {
+            "actionLabel": "Повторить"
+          }
+        }
+      },
+      "screens": {
+        "homeFeed": {
+          "firstUse": {
+            "actionLabel": "Просмотр категорий"
+          },
+          "cleared": {
+            "actionLabel": "Сбросить фильтры"
+          }
+        },
+        "searchResults": {
+          "firstUse": {
+            "actionLabel": "Просмотр категорий"
+          },
+          "cleared": {
+            "headline": "Нет результатов",
+            "actionLabel": "Сбросить фильтры"
+          }
+        },
+        "inbox": {
+          "firstUse": {
+            "actionLabel": "Смотреть объявления"
+          },
+          "cleared": {
+            "actionLabel": "Смотреть объявления"
+          }
+        },
+        "myListings": {
+          "firstUse": {
+            "actionLabel": "Добавить объявление"
+          },
+          "cleared": {
+            "actionLabel": "Добавить объявление"
+          }
+        },
+        "orders": {
+          "firstUse": {
+            "actionLabel": "Смотреть объявления"
+          },
+          "cleared": {
+            "actionLabel": "Сбросить фильтры"
+          }
+        },
+        "offers": {
+          "firstUse": {
+            "actionLabel": "Смотреть объявления"
+          },
+          "cleared": {
+            "actionLabel": "Смотреть объявления"
+          }
+        },
+        "watchlist": {
+          "firstUse": {
+            "actionLabel": "Смотреть объявления"
+          },
+          "cleared": {
+            "actionLabel": "Смотреть объявления"
+          }
+        },
+        "reviews": {
+          "firstUse": {
+            "actionLabel": "Смотреть объявления"
+          },
+          "cleared": {
+            "actionLabel": "Смотреть объявления"
+          }
+        },
+        "checkoutCart": {
+          "firstUse": {
+            "actionLabel": "Смотреть объявления"
+          },
+          "cleared": {
+            "actionLabel": "Смотреть объявления"
+          }
+        }
+      },
+      "errors": {
+        "network": {
+          "headline": "Не удалось загрузить",
+          "body": "Проверьте соединение и попробуйте ещё раз.",
+          "actionLabel": "Повторить"
+        },
+        "rateLimited": {
+          "actionLabel": "Повторить"
+        }
+      }
     }
   },
   "creator": {
+    "shortcuts": {
+      "title": "Ярлыки панели инструментов",
+      "summary": "Сохранено {{count}} из {{limit}} на этом устройстве",
+      "limit": "Удалите ярлык, чтобы освободить место.",
+      "unavailable": "Недоступный ярлык {{position}}",
+      "loadError": "Не удалось загрузить ярлыки.",
+      "saveError": "Не удалось сохранить ярлык. Попробуйте снова.",
+      "empty": "Здесь нет доступных ярлыков."
+    },
+    "layersSheet": {
+      "cancel": "Отмена",
+      "cancelA11y": "Отменить изменения слоёв",
+      "cancelHint": "Закрыть панель без изменения слоёв",
+      "closeA11y": "Закрыть панель слоёв",
+      "closeActionsA11y": "Закрыть действия со слоем",
+      "closeActionsHint": "Скрыть меню действий со слоем",
+      "closeHint": "Закрыть панель слоёв",
+      "delete": "Удалить",
+      "done": "Готово",
+      "doneA11y": "Завершить редактирование слоёв",
+      "doneReorderingA11y": "Завершить изменение порядка слоёв",
+      "dragHandleHint": "Нажмите и удерживайте, затем перетащите, чтобы переместить этот слой",
+      "dragToReorder": "Перетащите для изменения порядка",
+      "empty": "На этой странице пока нет слоёв.",
+      "exitReorderHint": "Нажмите «Готово», чтобы выйти из режима изменения порядка",
+      "hideA11y": "Скрыть этот слой",
+      "lock": "Заблокировать",
+      "moreA11y": "Другие действия для этого слоя",
+      "moreHint": "Открыть действия для этого слоя",
+      "moveDownA11y": "Переместить этот слой назад",
+      "moveDownHint": "Переместить этот слой на шаг назад",
+      "moveUpA11y": "Переместить этот слой вперёд",
+      "moveUpHint": "Переместить этот слой на шаг вперёд",
+      "overflowBack": "Отправить назад",
+      "overflowBackHint": "Переместить этот слой на шаг назад",
+      "overflowDelete": "Удалить слой",
+      "overflowDeleteHint": "Удалить этот слой",
+      "overflowDuplicate": "Дублировать слой",
+      "overflowDuplicateHint": "Добавить копию этого слоя",
+      "overflowFront": "Переместить вперёд",
+      "overflowFrontHint": "Переместить этот слой на шаг вперёд",
+      "reorderA11y": "Изменить порядок слоёв {{name}}",
+      "reorderLayerA11y": "Изменить порядок этого слоя",
+      "reorderTitle": "Изменить порядок слоёв",
+      "rowA11y": "Слой",
+      "rowHint": "Открыть этот слой",
+      "rowHintReorder": "Нажмите и удерживайте, чтобы переместить этот слой",
+      "showA11y": "Показать этот слой",
+      "swipeHint": "Проведите для действий со слоем",
+      "swipeHintReorder": "Используйте действия перемещения, чтобы изменить порядок этого слоя",
+      "title": "Слои",
+      "unlock": "Разблокировать",
+      "visibilityHint": "Изменить видимость этого слоя"
+    },
+    "layerLabel": {
+      "poster": {
+        "media": "Медиа",
+        "product": "Товар"
+      },
+      "look": {
+        "media": "Фото",
+        "product": "Товар",
+        "default": "Объект"
+      },
+      "text": "Текст",
+      "mention": "Упоминание",
+      "lookType": "Образ",
+      "vote": "Опрос",
+      "quiz": "Викторина",
+      "question": "Вопрос",
+      "emojiSlider": "Слайдер",
+      "countdown": "Обратный отсчёт",
+      "decorative": "Фигура",
+      "draw": "Рисунок",
+      "gif": "GIF",
+      "music": "Музыка",
+      "link": "Ссылка",
+      "location": "Местоположение",
+      "hashtag": "Хэштег",
+      "time": "Время",
+      "weather": "Погода",
+      "mediaPhoto": "Фото",
+      "mediaVideo": "Видео",
+      "product": "Товар",
+      "default": "Слой"
+    },
+    "export": {
+      "quality": {
+        "label": "Качество",
+        "standard": "Стандарт",
+        "hd": "HD",
+        "standardCaption": "Стандартное разрешение — файл меньше, отправка быстрее",
+        "hdCaption": "Более высокое разрешение — файл больше, экспорт дольше"
+      },
+      "imageSave": {
+        "background": "Фон этого кадра больше не на этом устройстве — добавьте его снова, чтобы сохранить копию.",
+        "media": "Фото в этом кадре больше нет на этом устройстве — добавьте его снова, чтобы сохранить копию.",
+        "mask": "Вырезка для этого кадра ещё готовится — повторите попытку через мгновение.",
+        "artwork": "Обложка альбома в этом кадре ещё загружается — повторите попытку через мгновение.",
+        "videoFrame": "Этот кадр — видео. Используйте «Сохранить видео», чтобы сохранить его как видео.",
+        "unsupportedLayers": "В этом кадре есть слои, которые экспорт на устройстве не может отрисовать{{kinds}} — ничего в вашем кадре не изменилось.",
+        "kindsSuffix": " ({{names}})",
+        "kindsMore_one": ", +ещё {{count}}",
+        "kindsMore_other": ", +ещё {{count}}"
+      },
+      "exportability": {
+        "noPages": "Пока нечего экспортировать.",
+        "pageNotFound": "Этот кадр больше не входит в композицию.",
+        "noMedia": "Нет клипа для экспорта в видео.",
+        "durationTooShort": "Этот клип слишком короткий для экспорта.",
+        "durationTooLong": "Клипы могут быть не длиннее {{seconds}} секунд — обрежьте этот клип для экспорта."
+      },
+      "serverFrame": {
+        "notSignedIn": "Вы вышли из аккаунта — войдите и попробуйте сохранить снова.",
+        "documentMissing": "Этот черновик не найден на сервере — сохраните его снова и повторите попытку.",
+        "noPage": "Эта страница больше не входит в черновик — откройте её снова и повторите попытку.",
+        "videoPage": "Этот кадр — видео. Используйте «Сохранить видео», чтобы сохранить его как видео.",
+        "mediaUnbound": "Сервер не может получить доступ к фото в этом кадре — повторите попытку через мгновение.",
+        "mediaNotReady": "Ваше фото ещё обрабатывается — повторите попытку через мгновение.",
+        "documentInvalid": "Этот черновик в формате, который сервер пока не может прочитать — повторите попытку после завершения синхронизации.",
+        "renderFailed": "Сервер не смог отрисовать этот кадр — повторите попытку через мгновение.",
+        "noCacheDirectory": "Это устройство не смогло подготовить сохранение — проверьте свободное место и повторите попытку.",
+        "noMedia": "Все фото в этом кадре скрыты — покажите одно и повторите попытку.",
+        "mediaLocal": "Фото этого кадра существует только на этом устройстве — сервер не может вставить его в кадр."
+      }
+    },
     "effects": {
       "title": "Эффекты",
       "closeHint": "Закрывает панель эффектов",
@@ -2234,7 +3949,190 @@
       "autoLabel": "Автоматическая цветокоррекция",
       "autoRemoveHint": "Убирает автоматическую цветокоррекцию",
       "autoApplyHint": "Применяет цветокоррекцию в одно касание",
-      "empty": "Выберите фотографию"
+      "empty": "Выберите фотографию",
+      "item": {
+        "autoEnhance": {
+          "name": "Автоулучшение",
+          "desc": "Улучшение в один тап. Сдержанно регулирует экспозицию, контраст, насыщенность и баланс белого для сбалансированного, исправленного вида."
+        },
+        "skinSmooth": {
+          "name": "Смягчение кожи",
+          "desc": "Смягчает оттенки кожи на портретах мягким общим смягчением с сохранением тёплых тонов. Детерминированный фильтр сглаживания."
+        },
+        "bgBlur": {
+          "name": "Размытие по глубине",
+          "desc": "Размытие с затуханием по глубине и виньеткой, приближающее малую глубину резкости. Фильтр смягчения всего кадра, а не отделение объекта от фона."
+        },
+        "bgRemove": {
+          "name": "Подавление зелёного",
+          "desc": "Подавляет области с преобладанием зелёного и обесцвечивает фон. Детерминированный цветовой фильтр — он не может удалить фон или создать вырезку."
+        },
+        "skyReplace": {
+          "name": "Улучшение неба",
+          "desc": "Обогащает существующие синие области до яркого бирюзового неба через выбор цветового диапазона с подъёмом контраста. Улучшает небо, а не заменяет его."
+        },
+        "colorPop": {
+          "name": "Цветной поп",
+          "desc": "Частичное обесцвечивание с усиленным контрастом, выделяющее уже насыщенные области для яркого колор-попа. Детерминированный цветовой фильтр."
+        },
+        "vintageFilm": {
+          "name": "Винтажная плёнка",
+          "desc": "Зерно плёнки, тёплая цветокоррекция и мягкая виньетка для ретро-аналогового вида."
+        },
+        "glitch": {
+          "name": "Глитч",
+          "desc": "Цифровой глитч-эффект со сдвигом RGB-каналов и шумом развёртки для ретро-технологичной эстетики."
+        },
+        "prism": {
+          "name": "Призма",
+          "desc": "Наложение призмы и утечки света со сплит-тонированием и мягким свечением для мечтательного преломляющего вида."
+        },
+        "dreamy": {
+          "name": "Мечтательный",
+          "desc": "Мягкое свечение и блум с приподнятой экспозицией и сниженным контрастом для эфирного, романтичного настроения."
+        },
+        "noir": {
+          "name": "Нуар",
+          "desc": "Высококонтрастное чёрно-белое изображение с зерном плёнки для драматичного монохромного вида."
+        },
+        "cinematic": {
+          "name": "Кинематографичный",
+          "desc": "Кинематографичная бирюзово-оранжевая цветокоррекция с подъёмом контраста и виньеткой для киношного вида."
+        }
+      },
+      "tabs": {
+        "all": "Все",
+        "portrait": "Портрет",
+        "creative": "Креатив",
+        "color": "Цвет",
+        "atmospheric": "Атмосферный"
+      },
+      "tabA11y": "Эффекты {{name}}",
+      "tabHint": "Показывает эту категорию эффектов",
+      "emptyTitle": "В этой категории нет эффектов",
+      "emptyHint": "Переключите категорию, чтобы посмотреть больше эффектов.",
+      "appliedHint": "Применено к этому медиа",
+      "badgeA11y": "Возможность {{name}}",
+      "badgeHint": "Показывает уровень возможностей этого эффекта",
+      "badge": {
+        "filter": "Фильтр",
+        "manual": "Вручную",
+        "ml": "ML",
+        "ai": "ИИ",
+        "hintMl": "ML на устройстве недоступен; используется детерминированный фильтр в качестве запасного варианта.",
+        "hintGen": "Генеративная модель на устройстве недоступна; используется детерминированный фильтр в качестве запасного варианта."
+      },
+      "cap": {
+        "filter": "Фильтр",
+        "manual": "Вручную",
+        "ml": "С ИИ",
+        "generative": "Генеративный",
+        "unavailable": "Недоступно"
+      },
+      "browser": {
+        "closeA11y": "Закрыть браузер эффектов",
+        "closeHint": "Закрывает панель браузера эффектов",
+        "aiNote": "С ИИ",
+        "sliderLabel": "Интенсивность",
+        "sliderA11y": "Интенсивность эффекта",
+        "sliderHint": "Регулирует силу эффекта",
+        "remove": "Удалить",
+        "removeA11y": "Удалить эффект",
+        "removeHint": "Удаляет выбранный эффект",
+        "apply": "Применить",
+        "applyA11y": "Применить эффект",
+        "applyHint": "Применяет {{name}} с интенсивностью {{percent}}%",
+        "applyHintEmpty": "Сначала выберите эффект",
+        "theEffect": "эффект"
+      },
+      "motion": {
+        "railA11y": "Эффекты движения",
+        "railHint": "Прокрутите анимированные эффекты движения для этого медиа",
+        "none": "Нет",
+        "noneA11y": "Без эффекта движения",
+        "noneHint": "Удаляет эффект движения с этого медиа",
+        "selectHint": "Применяет эффект движения {{name}}",
+        "sliderA11y": "Интенсивность движения",
+        "sliderHint": "Регулирует силу эффекта движения",
+        "preset": {
+          "handheld": {
+            "name": "От руки",
+            "desc": "Дрожание съёмки с рук"
+          },
+          "kenBurns": {
+            "name": "Кен Бёрнс",
+            "desc": "Медленный дрейф и зум"
+          },
+          "zoomBlur": {
+            "name": "Зум-вспышка",
+            "desc": "Зум-импульсы в такт биту"
+          },
+          "swerve": {
+            "name": "Вираж",
+            "desc": "Качающееся движение с вращением"
+          },
+          "roulette": {
+            "name": "Рулетка",
+            "desc": "Колеблющееся вращение, которое затихает"
+          },
+          "gridZoom": {
+            "name": "Зум-сетка",
+            "desc": "Открывается сеткой 3×3 и наезжает на центральную ячейку"
+          }
+        }
+      },
+      "grid": {
+        "railA11y": "Макеты сеточного коллажа",
+        "railHint": "Прокрутите мозаичные сеточные макеты для этого медиа",
+        "none": "Нет",
+        "noneA11y": "Без сеточного коллажа",
+        "noneHint": "Удаляет сеточный макет с этого медиа",
+        "thumbA11y": "Сеточный коллаж {{name}}",
+        "thumbSelectHint": "Раскладывает это медиа в сетку {{name}}",
+        "introOn": "Интро {{duration}}",
+        "introOff": "Без интро",
+        "sliderA11y": "Длительность сеточного интро",
+        "sliderHint": "Сколько длится раскрытие с отдалением в сетку"
+      },
+      "curves": {
+        "compare": "Показать без кривых",
+        "addPoint": "Добавить точку",
+        "previousPoint": "Предыдущая точка",
+        "nextPoint": "Следующая точка",
+        "moveLeft": "Сдвинуть точку влево",
+        "moveRight": "Сдвинуть точку вправо",
+        "pointValue": "Вход {{input}}% · выход {{output}}%",
+        "entry": "Кривые",
+        "entryHint": "Настройте тон точечными кривыми",
+        "title": "Тональные кривые",
+        "master": "Основной",
+        "red": "Красный",
+        "green": "Зелёный",
+        "blue": "Синий",
+        "removePoint": "Удалить точку",
+        "reset": "Сбросить",
+        "back": "Эффекты",
+        "hint": "Нажмите, чтобы добавить точку. Перетащите точки, чтобы сформировать кривую.",
+        "a11y": "Редактор тональных кривых"
+      },
+      "lut": {
+        "entry": "Импорт LUT",
+        "entryHint": "Примените файл цветовой таблицы .cube",
+        "importing": "Импорт…",
+        "appliedRow": "Пользовательский LUT · {{size}}³",
+        "remove": "Удалить LUT",
+        "removeHint": "Убирает импортированный LUT",
+        "errors": {
+          "invalid": "Этот файл не является допустимым LUT .cube",
+          "unsupported1d": "1D LUT не поддерживаются — используйте файл .cube 3D",
+          "domain": "Этот LUT использует неподдерживаемый пользовательский цветовой диапазон",
+          "tooLarge": "Этот файл LUT слишком велик для импорта",
+          "identity": "Этот LUT не изменяет цвета",
+          "generic": "Не удалось импортировать этот LUT"
+        }
+      },
+      "applyToAll": "Применить ко всем клипам",
+      "applyToAllHint": "Копирует эффекты этого клипа на все клипы"
     },
     "adjust": {
       "exposure": "Экспозиция",
@@ -2271,7 +4169,426 @@
       "forestWash": "Растёжка леса",
       "wineWash": "Винная растёжка"
     },
+    "composer": {
+      "closeEditor": "Закрыть редактор",
+      "closeEditorHint": "Закрыть и сохранить черновик",
+      "next": "Далее",
+      "nextHint": "Проверить и опубликовать",
+      "textColorPicker": {
+        "title": "Цвет текста",
+        "label": "Цвет текста",
+        "hint": "Выберите цвет для выделенного текста",
+        "doneHint": "Применяет этот цвет к тексту"
+      },
+      "undo": "Отменить",
+      "undoNamed": "Отменить {{label}}",
+      "undoHint": "Отменить последнее изменение",
+      "redo": "Повторить",
+      "redoNamed": "Повторить {{label}}",
+      "redoHint": "Повторить последнее изменение",
+      "saveDraft": "Сохранить черновик",
+      "saveDraftHint": "Сохраняет черновик этой композиции на этом устройстве",
+      "autosaved": "Сохранено автоматически",
+      "autosavedHint": "Ваши изменения только что сохранены на этом устройстве",
+      "muteAudio": "Выключить звук",
+      "unmuteAudio": "Включить звук",
+      "audioMuteHint": "Переключает звук в этой композиции",
+      "moreOptions": "Другие параметры",
+      "moreOptionsHint": "Открыть другие параметры",
+      "deselectHint": "Снять выбор с объекта",
+      "selectAll": "Выбрать все",
+      "selectAllHint": "Выбрать все объекты",
+      "selectedCount": "{{count}} выбрано",
+      "exitMultiSelectHint": "Выйти из режима множественного выбора",
+      "instantCut": "Instant Cut",
+      "instantCutHint": "Автоматически соберите и опубликуйте мгновенно",
+      "frameLabel": "Кадр {{index}}",
+      "frameHint": "Переключается на этот кадр. Удерживайте для опций кадра.",
+      "addFrame": "Добавить кадр",
+      "addFrameHint": "Добавляет новый кадр в историю",
+      "shareStory": "Поделиться историей",
+      "shareStoryHint": "Открывает панель публикации, чтобы поделиться вашей историей",
+      "previewPost": "Предпросмотр",
+      "previewPostHint": "Полноэкранный предпросмотр этой публикации",
+      "previewPreparing": "Подготовка предпросмотра…",
+      "previewError": "Не удалось отрисовать предпросмотр",
+      "closePreview": "Закрыть предпросмотр",
+      "goBack": "Назад",
+      "goBackHint": "Возврат к редактору",
+      "emptyPreview": "Добавьте контент, чтобы увидеть предпросмотр.",
+      "publish": "Опубликовать",
+      "publishHint": "Открывает процесс публикации",
+      "sendTo": "Отправить",
+      "sendToHint": "Открывает панель отправки",
+      "offlinePreview": "Офлайн — только предпросмотр, публикация при подключении.",
+      "timelineToolbar": "Инструменты таймлайна",
+      "toolRail": "Инструменты редактирования",
+      "toolRailHint": "Инструменты редактирования на правом краю холста",
+      "toolRailBottomHint": "Смахните влево или вправо, чтобы просмотреть инструменты редактирования",
+      "framePosition": "Кадр {{position}} из {{total}}",
+      "timelinePlay": "Воспроизвести",
+      "timelinePause": "Пауза",
+      "playbackHint": "Воспроизводит или ставит на паузу таймлайн",
+      "collapseTimelineHint": "Сворачивает таймлайн и возвращает к инструментам холста",
+      "trimClip": "Обрезать клип",
+      "splitClip": "Разделить",
+      "duplicateClip": "Дублировать",
+      "replaceClip": "Заменить",
+      "lockClip": "Заблокировать",
+      "unlockClip": "Разблокировать",
+      "deleteClip": "Удалить",
+      "speed": "Скорость",
+      "volume": "Громкость",
+      "speedCurve": "Кривая переменной скорости",
+      "speedCurveHint": "Открывает редактор рампы скорости для этого клипа",
+      "toolHint": "Активирует этот инструмент таймлайна",
+      "sliderHint": "Перетащите, чтобы изменить значение",
+      "addFirstClip": "Добавьте свой первый клип",
+      "add": "Добавить",
+      "addMedia": "Добавить медиа",
+      "addMediaHint": "Открывает библиотеку, чтобы добавить ваш первый клип",
+      "addMediaSubtitle": "Добавьте клипы или запишите видео, чтобы начать редактирование",
+      "loading": "Загрузка…",
+      "draftErrorTitle": "Не удалось загрузить черновик",
+      "draftRetry": "Повторить загрузку черновика",
+      "draftRetryHint": "Перезагружает черновик",
+      "closeTools": "Закрыть инструменты",
+      "closeToolsHint": "Закрывает переполнение инструментов",
+      "overflowAdvanced": "Расширенное редактирование",
+      "overflowAccessibility": "Специальные возможности",
+      "overflowProject": "Проект",
+      "movePrecisely": "Точное перемещение",
+      "arrangePrecisely": "Точное размещение",
+      "resizeRotate": "Изменить размер и повернуть",
+      "helpShortcuts": "Справка и сочетания клавиш",
+      "clipLabel": "Клип, {{time}}",
+      "selectClipHint": "Выбирает этот клип",
+      "clipLocked": "Клип заблокирован",
+      "clipLockedHint": "Указывает, что клип нельзя редактировать",
+      "speedLabel": "Скорость {{speed}}×",
+      "speedHint": "Показывает скорость воспроизведения клипа",
+      "reversedLabel": "Обратное воспроизведение",
+      "reversedHint": "Указывает, что клип воспроизводится в обратном порядке",
+      "freezeLabel": "Стоп-кадр",
+      "freezeHint": "Указывает, что в клипе есть стоп-кадр",
+      "mutedLabel": "Звук выключен",
+      "mutedHint": "Указывает, что звук клипа выключен",
+      "volumeLabel": "Громкость {{pct}} процентов",
+      "volumeHint": "Показывает громкость аудио клипа",
+      "slipLabel": "Сдвиг исходного окна клипа",
+      "slipHint": "Перетащите влево или вправо, чтобы изменить воспроизводимую часть исходного медиа",
+      "trimStartLabel": "Обрезать начало",
+      "trimStartHint": "Перетащите, чтобы изменить начало клипа",
+      "trimEndLabel": "Обрезать конец",
+      "trimEndHint": "Перетащите, чтобы изменить конец клипа",
+      "playhead": "Ползунок воспроизведения",
+      "playheadHint": "Перетащите, чтобы перемотать таймлайн",
+      "timelineRuler": "Линейка таймлайна — перетащите для перемотки",
+      "timelineRulerHint": "Перетащите, чтобы переместить ползунок",
+      "timelineRulerValue": "Перетащите горизонтально, чтобы переместить ползунок",
+      "timelineClipTrack": "Дорожка клипов таймлайна",
+      "timelineClipTrackHint": "Содержит видеоклипы",
+      "transitionSet": "Переход {{preset}}, нажмите для изменения",
+      "addTransition": "Добавить переход между клипами",
+      "transitionHint": "Открывает выбор перехода для этой границы клипа",
+      "overlayTrack": "Дорожка наложения",
+      "overlayTrackHint": "Строка таймлайна для элементов наложения",
+      "overlayBarLabel": "Наложение {{type}}: {{label}}",
+      "overlayBarHint": "Нажмите для выбора; перетащите для перемещения",
+      "waveformTrack": "Дорожка звуковой волны",
+      "waveformExtracting": "Дорожка звуковой волны, извлечение волны",
+      "waveformError": "Дорожка звуковой волны, не удалось загрузить волну",
+      "waveformEmpty": "Дорожка звуковой волны, нет звуковой волны",
+      "waveformHint": "Отображает звуковую волну клипа",
+      "waveformErrorText": "Не удалось загрузить волну",
+      "waveformRetry": "Повторить извлечение волны",
+      "waveformRetryHint": "Повторяет загрузку волны",
+      "backGuard": {
+        "title": "Сохранить черновик?",
+        "message": "Неопубликованные изменения.",
+        "confirm": "Сохранить черновик",
+        "errorTitle": "Не удалось сохранить черновик",
+        "errorMessage": "Повторите попытку."
+      },
+      "history": {
+        "applyFilter": "Применить фильтр",
+        "adjustFilterIntensity": "Настроить интенсивность фильтра",
+        "adjustPhoto": "Настроить фото",
+        "resetAdjustments": "Сбросить настройки",
+        "applyAutoAdjust": "Применить автонастройку",
+        "removeAutoAdjust": "Убрать автонастройку",
+        "applyAiEffect": "Применить ИИ-эффект",
+        "removeAiEffect": "Убрать ИИ-эффект",
+        "changeFontStyle": "Изменить стиль шрифта",
+        "changeAlignment": "Изменить выравнивание",
+        "applyLayoutNamed": "Применить макет {{name}}",
+        "adjustSpacing": "Настроить отступы",
+        "trimClip": "Обрезать клип",
+        "slipClip": "Сдвинуть клип",
+        "changeSpeed": "Изменить скорость",
+        "changeVolume": "Изменить громкость",
+        "splitClip": "Разделить клип",
+        "duplicateClip": "Дублировать клип",
+        "deleteClip": "Удалить клип",
+        "editSpeedCurve": "Изменить кривую скорости",
+        "lockClip": "Заблокировать клип",
+        "unlockClip": "Разблокировать клип",
+        "moveOverlay": "Переместить наложение",
+        "applyTransition": "Применить переход",
+        "clearTransition": "Убрать переход",
+        "addKeyframe": "Добавить ключевой кадр",
+        "updateKeyframe": "Обновить ключевой кадр",
+        "removeKeyframe": "Удалить ключевой кадр",
+        "replaceClipMedia": "Заменить медиа клипа",
+        "editLayer": "Изменить слой",
+        "transformObject": "Переместить объект",
+        "moveObject": "Переместить объект",
+        "resizeRotateObject": "Изменить размер или повернуть объект",
+        "cropMedia": "Обрезать медиа",
+        "changeTextColor": "Изменить цвет текста",
+        "applyToAll": "Применить эффекты ко всем клипам",
+        "autoCutBeats": "Автонарезка по биту",
+        "editCurves": "Изменить тональные кривые",
+        "importLut": "Импорт LUT",
+        "removeLut": "Удалить LUT",
+        "addFrames_one": "Добавить {{count}} кадр",
+        "addFrames_few": "Добавить {{count}} кадра",
+        "addFrames_many": "Добавить {{count}} кадров",
+        "uploadsResumed_one": "Возобновлена {{count}} загрузка",
+        "uploadsResumed_few": "Возобновлены {{count}} загрузки",
+        "uploadsResumed_many": "Возобновлено {{count}} загрузок",
+        "addFrames_other": "Добавить {{count}} кадра",
+        "uploadsResumed_other": "Возобновлены {{count}} загрузки"
+      },
+      "exporting": "Экспорт…",
+      "exportingA11y": "Экспорт изображения",
+      "playPauseHint": "Воспроизводит или ставит на паузу таймлайн",
+      "overflowManageFrames": "Управление кадрами",
+      "overflowManageFramesHint": "Открывает органайзер кадров",
+      "overflowExportImage": "Экспортировать изображение",
+      "overflowExportImageHint": "Сохраняет текущий кадр в фотоплёнку",
+      "autoCut": "Автонарезка",
+      "autoCutHint": "Разделяет клипы по обнаруженной битовой сетке",
+      "autoCutNone": "Нет битов для нарезки",
+      "autoCutApplied_one": "{{count}} клип нарезан по биту",
+      "autoCutApplied_few": "Вырезано {{count}} клипа по биту",
+      "autoCutApplied_many": "Вырезано {{count}} клипов по биту",
+      "autoCutApplied_other": "Вырезано {{count}} клипа по биту"
+    },
+    "drawing": {
+      "finishingStroke": "Завершаю рисунок…",
+      "finishStrokeFirst": "Сначала завершите линию",
+      "snapshotFailed": "Не удалось завершить рисунок. Повторите попытку",
+      "retrySnapshotHint": "Повторяет действие с рисунком после завершения линии",
+      "saving": "Сохраняю рисунок…",
+      "saved": "Сохранено на этом устройстве",
+      "saveFailed": "Последнее сохранение рисунка не удалось",
+      "discardFailed": "Не удалось сохранить отмену изменений",
+      "retrySave": "Повторить сохранение",
+      "retrySaveHint": "Повторяет сохранение рисунка на этом устройстве",
+      "changed": "Этот кадр изменился. Закройте и снова откройте рисунок, чтобы продолжить.",
+      "done": "Готово",
+      "doneHint": "Сохраняет рисунок в вашей композиции и выходит",
+      "canvasUnavailable": "Холст недоступен. Закройте и снова откройте рисунок.",
+      "close": "Закрыть рисунок",
+      "closeHint": "Возвращает к композиции",
+      "unavailable": "Рисунок недоступен",
+      "retry": "Повторить попытку",
+      "retryHint": "Снова загружает движок рисования",
+      "preparing": "Готовлю холст",
+      "hiddenPreview": "Скрытый предпросмотр",
+      "hiddenPreviewHint": "Этот слой показан для редактирования, но в этой композиции на этом кадре не отображается.",
+      "discardTitle": "Отменить изменения рисунка?",
+      "discardMessage": "Изменения, сделанные после открытия рисунка, будут потеряны.",
+      "discard": "Не сохранять",
+      "brushPen": "Ручка",
+      "brushMarker": "Маркер",
+      "brushHighlighter": "Маркер-выделитель",
+      "brushNeon": "Неон",
+      "brushGlow": "Свечение",
+      "brushChalk": "Мел",
+      "brushWiggle": "Виляние",
+      "brushElectric": "Электрический",
+      "brushGlitter": "Блёстки",
+      "brushWater": "Вода",
+      "brushPixel": "Пиксель",
+      "brushEraser": "Ластик",
+      "brushEmoji": "Эмодзи",
+      "brushA11y": "Кисть {{name}}",
+      "brushHint": "Выбирает этот стиль кисти",
+      "paletteDefault": "По умолчанию",
+      "palettePastel": "Пастель",
+      "paletteVibrant": "Яркий",
+      "paletteMono": "Моно",
+      "paletteEarth": "Земля",
+      "paletteNeon": "Неон",
+      "paletteSkin": "Кожа",
+      "paletteCustom": "Свой",
+      "paletteA11y": "Палитра {{name}}",
+      "paletteBarA11y": "Палитра цвета штриха",
+      "paletteBarHint": "Выберите цвет штриха",
+      "paletteColorsA11y": "Текущие цвета палитры",
+      "paletteColorsHint": "Смахивайте горизонтально, чтобы просмотреть цвета палитры",
+      "paletteHint": "Применяет эту палитру",
+      "paletteEmpty": "Пока нет сохранённых цветов",
+      "palettesTitle": "Палитры",
+      "colorA11y": "Цвет: {{color}}",
+      "colorHint": "Выбирает этот цвет",
+      "customPickerA11y": "Выбор пользовательского цвета",
+      "customPickerHint": "Показывает выбор пользовательского цвета",
+      "customColorA11y": "Пользовательский цвет рисования",
+      "customColorHint": "Выберите пользовательский цвет",
+      "saveCustomA11y": "Сохранить цвет в пользовательской палитре",
+      "saveCustomHint": "Добавляет текущий цвет в пользовательские",
+      "saveCustomLabel": "Сохранить в «Свой»",
+      "switchPaletteA11y": "Сменить палитру",
+      "switchPaletteHint": "Открывает список палитр",
+      "closePalettesA11y": "Закрыть палитры",
+      "closePalettesHint": "Закрывает список палитр",
+      "gradientSpectrum": "Спектр",
+      "gradientSpectrumLower": "спектр",
+      "gradientBright": "Яркий",
+      "gradientBrightLower": "яркий",
+      "gradientGrayscale": "Оттенки серого",
+      "gradientGrayscaleLower": "оттенки серого",
+      "gradientMore": "Ещё",
+      "gradientLess": "Меньше",
+      "gradientBarA11y": "Цветовая полоса {{name}}",
+      "gradientBarHint": "Перетащите, чтобы выбрать цвет {{name}}",
+      "gradientValue": "{{name}} {{percent}} процентов",
+      "gradientBarsA11y": "Цветовые полосы градиента",
+      "gradientBarsHint": "Показывает цветовые полосы спектра, яркого и оттенков серого",
+      "sizeLabel": "Размер",
+      "sizeDownA11y": "Уменьшить размер кисти",
+      "sizeDownHint": "Уменьшает размер кисти на 1 пункт, минимум {{min}} пунктов",
+      "sizeUpA11y": "Увеличить размер кисти",
+      "sizeUpHint": "Увеличивает размер кисти на 1 пункт, максимум {{max}} пунктов",
+      "sizeA11y": "Размер кисти",
+      "sizeHint": "Регулирует ширину штриха",
+      "opacityLabel": "Непрозрачность",
+      "opacityA11y": "Непрозрачность кисти",
+      "opacityHint": "Регулирует непрозрачность штриха",
+      "clearTitle": "Очистить рисунок?",
+      "clearMessage": "Очистить все штрихи? Можно отменить.",
+      "clear": "Очистить",
+      "clearA11y": "Очистить рисунок",
+      "clearHint": "Стирает все штрихи",
+      "dismissMenuA11y": "Закрыть меню",
+      "dismissMenuHint": "Закрывает переполненное меню",
+      "emojiCatA11y": "Категория эмодзи {{name}}",
+      "emojiCatHint": "Показывает эмодзи этой категории",
+      "emojiSelectA11y": "Выбрать эмодзи {{emoji}}",
+      "emojiSelectHint": "Устанавливает этот эмодзи как штамп",
+      "emojiSizeA11y": "Размер штампа эмодзи",
+      "emojiSizeHint": "Регулирует размер штампа эмодзи",
+      "spacingA11y": "Интервал",
+      "spacingHint": "Отмечает ползунок интервала штампов ниже",
+      "emojiSpacingA11y": "Интервал штампов эмодзи",
+      "emojiSpacingHint": "Регулирует расстояние между штампами эмодзи",
+      "emojiCat": {
+        "faces": "Лица",
+        "hearts": "Сердца",
+        "hands": "Руки",
+        "animals": "Животные",
+        "symbols": "Символы"
+      },
+      "toolbar": {
+        "brushTool": "Инструмент кисти",
+        "brushToolHint": "Переключается на инструмент кисти",
+        "eraserTool": "Инструмент ластика",
+        "eraserToolHint": "Переключается на инструмент ластика",
+        "colorPicker": "Выбор цвета",
+        "colorPickerHint": "Показывает варианты цвета штриха",
+        "undo": "Отменить",
+        "undoHint": "Отменить последний штрих",
+        "redo": "Повторить",
+        "redoHint": "Повторить последний отменённый штрих",
+        "moreOptions": "Другие параметры",
+        "overflowHint": "Показывает переполненное меню"
+      }
+    },
+    "audio": {
+      "title": "Музыка",
+      "closeA11y": "Закрыть браузер аудио",
+      "closeHint": "Закрывает панель выбора аудио",
+      "doneHint": "Применяет конфигурацию аудио и закрывает панель",
+      "tabUpload": "Загрузить",
+      "tabOriginal": "Оригинал",
+      "tabHint": "Показывает эту аудио-вкладку",
+      "volumeLabel": "Громкость",
+      "startLabel": "Начало",
+      "fadeInLabel": "Нарастание",
+      "fadeOutLabel": "Затухание",
+      "trimInLabel": "Обрезать начало",
+      "trimOutLabel": "Обрезать конец",
+      "noTrack": "Нет дорожки",
+      "yourAudioTitle": "Ваше аудио",
+      "uploadEmptyHint": "Загрузите аудиофайл, который вам разрешено использовать.",
+      "uploadA11yUploading": "Загрузка аудио",
+      "uploadA11yReplace": "Заменить аудиофайл",
+      "uploadA11yChoose": "Загрузить аудиофайл",
+      "uploadHint": "Выберите аудиофайл и загрузите его для этой композиции.",
+      "uploadBtnUploading": "Загрузка аудио…",
+      "uploadBtnReplace": "Заменить аудиофайл",
+      "uploadBtnChoose": "Выбрать аудиофайл",
+      "uploadFailed": "Не удалось завершить загрузку аудио. Повторите попытку.",
+      "uploadTooLarge": "Выберите аудиофайл размером меньше 16 МиБ.",
+      "uploadInvalidSize": "Не удалось проверить размер выбранного аудиофайла. Выберите файл снова.",
+      "uploadUnsupported": "Выберите аудиофайл M4A/MP4, AAC, OGG или WebM.",
+      "artworkUploadFailed": "Не удалось завершить загрузку обложки. Повторите попытку.",
+      "titlePlaceholder": "Название трека",
+      "titleA11y": "Название трека",
+      "titleHint": "Измените название, отображаемое на музыкальном слое.",
+      "artistPlaceholder": "Исполнитель (необязательно)",
+      "artistA11y": "Исполнитель",
+      "artistHint": "Добавьте или измените имя исполнителя, отображаемое на музыкальном слое.",
+      "artworkPreviewA11y": "Загруженная обложка",
+      "artworkPreviewHint": "Обложка для этого аудиотрека.",
+      "artworkA11yReplace": "Заменить обложку",
+      "artworkA11yAdd": "Добавить обложку",
+      "artworkHint": "Выберите файл изображения и загрузите его как обложку трека.",
+      "artworkBtnUploading": "Загрузка обложки…",
+      "artworkBtnReplace": "Заменить обложку",
+      "artworkBtnAdd": "Добавить обложку",
+      "removeArtworkA11y": "Удалить обложку",
+      "removeArtworkHint": "Удаляет загруженную обложку с этого музыкального слоя.",
+      "removeLabel": "Удалить",
+      "previewPlay": "Предпросмотр",
+      "voiceover": {
+        "discard": "Отклонить"
+      }
+    },
+    "keyframe": {
+      "propOpacity": "Непрозрачность",
+      "timeLabel": "Время"
+    },
+    "speedCurve": {
+      "speedLabel": "Скорость"
+    },
+    "crop": {
+      "done": "Готово",
+      "reset": "Сбросить",
+      "close": "Закрыть",
+      "straighten": "Выпрямить",
+      "rotate": "Повернуть",
+      "flipHorizontal": "Отразить по горизонтали",
+      "flipVertical": "Отразить по вертикали",
+      "focalPoint": "Точка фокуса",
+      "processing": "Обработка",
+      "loadError": "Не удалось загрузить это изображение.",
+      "retry": "Повторить попытку",
+      "undoA11y": "Отменить последнее изменение",
+      "aspectOriginal": "Оригинал",
+      "safeZonesOn": "вкл",
+      "safeZonesOff": "выкл"
+    },
     "publish": {
+      "sharing": "Публикация…",
+      "saveAsDraft": "Сохранить как черновик",
+      "saveAsDraftHint": "Сохраняет вашу работу в студии, чтобы опубликовать её позже",
+      "sharedTitle": "Опубликован",
+      "publishNow": "Опубликовать сейчас",
+      "scheduledTitle": "Тизер",
       "review": {
         "captionErrorRequired": "Добавьте подпись, прежде чем опубликовать этот Look.",
         "captionOptional": "Подпись",
@@ -2317,47 +4634,19 @@
         "saveDraft": "Сохранить как черновик",
         "saveDraftHint": "Сохраняет вашу работу в студии, чтобы опубликовать её позже",
         "pickFutureTime": "Выберите время не менее чем через пять минут после текущего."
+      },
+      "tools": {
+        "remove": "Удалить",
+        "closeSharing": "Закрыть"
+      },
+      "uploadError": {
+        "generic": "Что-то пошло не так. Попробуйте снова.",
+        "network": "Проверьте соединение и попробуйте ещё раз."
       }
     },
-    "drawing": {
-      "finishingStroke": "Завершаю рисунок…",
-      "finishStrokeFirst": "Сначала завершите линию",
-      "snapshotFailed": "Не удалось завершить рисунок. Повторите попытку",
-      "retrySnapshotHint": "Повторяет действие с рисунком после завершения линии",
-      "saving": "Сохраняю рисунок…",
-      "saved": "Сохранено на этом устройстве",
-      "saveFailed": "Последнее сохранение рисунка не удалось",
-      "discardFailed": "Не удалось сохранить отмену изменений",
-      "retrySave": "Повторить сохранение",
-      "retrySaveHint": "Повторяет сохранение рисунка на этом устройстве",
-      "changed": "Этот кадр изменился. Закройте и снова откройте рисунок, чтобы продолжить.",
-      "done": "Готово",
-      "doneHint": "Сохраняет рисунок в вашей композиции и выходит",
-      "canvasUnavailable": "Холст недоступен. Закройте и снова откройте рисунок.",
-      "close": "Закрыть рисунок",
-      "closeHint": "Возвращает к композиции",
-      "unavailable": "Рисунок недоступен",
-      "retry": "Повторить попытку",
-      "retryHint": "Снова загружает движок рисования",
-      "preparing": "Готовлю холст",
-      "hiddenPreview": "Скрытый предпросмотр",
-      "hiddenPreviewHint": "Этот слой показан для редактирования, но в этой композиции на этом кадре не отображается.",
-      "discardTitle": "Отменить изменения рисунка?",
-      "discardMessage": "Изменения, сделанные после открытия рисунка, будут потеряны.",
-      "discard": "Не сохранять"
-    },
-    "crop": {
-      "done": "Готово",
-      "reset": "Сбросить",
-      "close": "Закрыть",
-      "straighten": "Выпрямить",
-      "rotate": "Повернуть",
-      "flipHorizontal": "Отразить по горизонтали",
-      "flipVertical": "Отразить по вертикали",
-      "focalPoint": "Точка фокуса",
-      "processing": "Обработка",
-      "loadError": "Не удалось загрузить это изображение.",
-      "retry": "Повторить попытку"
+    "credentials": {
+      "verified": "Проверен",
+      "unverified": "Не проверен"
     },
     "capture": {
       "reviewRetake": "Переснять",
@@ -2396,7 +4685,32 @@
       "stagingRemoveHint": "Убирает этот снимок из серии",
       "stagingDone": "Готово ({{count}})",
       "stagingDoneA11y": "Готово, выбрано снимков: {{count}}",
-      "stagingDoneHint": "Завершает мультисъёмку и открывает редактор со всеми снимками"
+      "stagingDoneHint": "Завершает мультисъёмку и открывает редактор со всеми снимками",
+      "modeLook": "Образ",
+      "modePoster": "Постер",
+      "modeSearch": "Поиск"
+    },
+    "camera": {
+      "toolsClose": "Закрыть инструменты",
+      "toolsTimerOff": "Выкл",
+      "toolsEffects": "Эффекты",
+      "toolsSpeed": "Скорость",
+      "toolsOn": "Вкл",
+      "toolsOff": "Выкл",
+      "effectsNone": "Нет",
+      "effectsNoir": "Нуар",
+      "effectsFade": "Выцветание",
+      "greenScreen": {
+        "remove": "Удалить",
+        "colorGreen": "Зелёный",
+        "colorBlue": "Синий",
+        "colorRed": "Красный",
+        "apply": "Применить",
+        "photoAccessTitle": "Требуется доступ к фото",
+        "confirmFallback": "Подтвердить"
+      },
+      "initErrorRetry": "Попробовать снова",
+      "permDeniedTitle": "Требуется доступ к камере"
     },
     "text": {
       "emphasis": "Начертание",
@@ -2414,7 +4728,15 @@
       "colorTargetBox": "Плашка",
       "colorTargetHint": "Окрашивает {{target}} в выбранный цвет",
       "colorTargetA11y": "Цвет: {{target}}",
-      "colorScopeCaptionBox": "Плашка подписи"
+      "colorScopeCaptionBox": "Плашка подписи",
+      "shapeLabel": "Фигура",
+      "shapeBlock": "Плашка",
+      "textColorA11y": "Цвет текста",
+      "animNone": "Нет",
+      "animFade": "Выцветание",
+      "animType": "Тип",
+      "treatmentNone": "Нет",
+      "treatmentBlock": "Заблокировать"
     },
     "upload": {
       "phase": {
@@ -2441,6 +4763,654 @@
         "pendingDeletion": "Этот черновик удаляется и сейчас не может быть открыт."
       },
       "resumeRepaired": "Черновик открыт, часть содержимого удалена"
+    },
+    "stickers": {
+      "link": {
+        "defaultCta": "Ссылка",
+        "colorLabel": "Цвет"
+      },
+      "shared": {
+        "closeA11y": "Закрыть выбор"
+      },
+      "hashtag": {
+        "sectionLabel": "Хэштег",
+        "inputA11y": "Хэштег"
+      },
+      "location": {
+        "previewFallback": "Местоположение"
+      },
+      "time": {
+        "sectionLabel": "Формат",
+        "formatTime": "Время",
+        "formatDate": "Дата"
+      },
+      "shape": {
+        "colorSection": "Цвет"
+      },
+      "countdown": {
+        "sheetTitle": "Обратный отсчёт",
+        "colorSection": "Цвет"
+      },
+      "emojiSlider": {
+        "emojiSection": "Эмодзи"
+      },
+      "weather": {
+        "conditionSection": "Состояние",
+        "tempLabel": "Цветовая температура",
+        "tempA11y": "Цветовая температура",
+        "locationLabel": "Местоположение"
+      },
+      "gif": {
+        "catAnimals": "Животные",
+        "sheetTitle": "GIF"
+      },
+      "mention": {
+        "retryA11y": "Повторить поиск"
+      },
+      "quiz": {
+        "emojiSection": "Эмодзи"
+      },
+      "vote": {
+        "questionSection": "Вопрос"
+      },
+      "product": {
+        "tabSearch": "Поиск",
+        "tabSaved": "Сохранено",
+        "tabRecent": "Недавние",
+        "selectA11y": "Выбрать {{name}}"
+      },
+      "media": {
+        "selectTitle": "Выбрать",
+        "openSettingsCta": "Открыть настройки",
+        "catRecent": "Недавние",
+        "catPhotos": "Фото",
+        "cameraLabel": "Камера",
+        "cameraAccessTitle": "Требуется доступ к камере",
+        "openCameraA11y": "Открыть камеру",
+        "openCamera": "Открыть камеру",
+        "selectA11y": "Выбрать {{type}}"
+      },
+      "cat": {
+        "auto": "Авто",
+        "emoji": "Эмодзи",
+        "symbols": "Символы"
+      },
+      "item": {
+        "symbol-question": {
+          "name": "Вопрос"
+        },
+        "photo-overlay": {
+          "name": "Фото"
+        },
+        "poll": {
+          "name": "Опрос"
+        },
+        "product": {
+          "name": "Товар"
+        },
+        "look": {
+          "name": "Образ"
+        },
+        "quiz": {
+          "name": "Викторина"
+        },
+        "emoji-slider": {
+          "name": "Слайдер"
+        },
+        "countdown": {
+          "name": "Обратный отсчёт"
+        },
+        "time": {
+          "name": "Время"
+        },
+        "weather": {
+          "name": "Погода"
+        },
+        "location": {
+          "name": "Местоположение"
+        },
+        "hashtag": {
+          "name": "Хэштег"
+        },
+        "link": {
+          "name": "Ссылка"
+        },
+        "music": {
+          "name": "Музыка"
+        },
+        "auto-water": {
+          "name": "Вода"
+        }
+      },
+      "browser": {
+        "done": "Готово",
+        "searchPlaceholder": "Поиск"
+      },
+      "auto": {
+        "eyebrow": "Предложено"
+      }
+    },
+    "draftList": {
+      "back": "Назад",
+      "backHint": "Возвращает к предыдущему экрану",
+      "sort": {
+        "recent": "Недавние",
+        "type": "Тип"
+      },
+      "selectedCount_one": "{{count}} выбрано",
+      "retry": "Повторить",
+      "actionDuplicate": "Дублировать",
+      "toastUndo": "Отменить",
+      "toastDismissA11y": "Закрыть",
+      "confirmDelete": "Удалить",
+      "cancelA11y": "Отмена",
+      "cancel": "Отмена",
+      "typeLook": "Образ",
+      "typePoster": "Постер",
+      "selectedCount": "{{count}} выбрано",
+      "selectedCount_other": "{{count}} выбрано"
+    },
+    "pageMenu": {
+      "title": "Кадр {{index}}",
+      "duration": "Длительность",
+      "order": "Заказ",
+      "duplicate": "Дублировать",
+      "delete": "Удалить"
+    },
+    "frameTray": {
+      "addA11y": "Добавить кадр",
+      "addHint": "Добавляет новый кадр в историю",
+      "frameA11y": "Кадр {{index}}"
+    },
+    "overflowMenu": {
+      "layers": "Слои",
+      "look": "Образ",
+      "mention": "Упоминание",
+      "preview": "Предпросмотр",
+      "redo": "Повторить",
+      "settings": "Настройки",
+      "undo": "Отменить"
+    },
+    "entry": {
+      "refreshList": "Обновить",
+      "timeDaysAgo": "{{count}} д назад",
+      "timeHoursAgo": "{{count}} ч назад",
+      "timeMinutesAgo": "{{count}} мин назад",
+      "tryAgain": "Попробовать снова"
+    },
+    "settingsSheet": {
+      "title": "Настройки",
+      "sectionTitle": "Название",
+      "sectionCaption": "Подпись",
+      "captionPlaceholder": "Добавить подпись...",
+      "captionA11y": "Подпись",
+      "public": "Публично",
+      "repliesA11y": "Разрешить ответы",
+      "reactionsA11y": "Разрешить реакции",
+      "bg": {
+        "dark": "Тёмная",
+        "plum": "Слива"
+      },
+      "draft": "Черновик",
+      "autosaveSaved": "Сохранено",
+      "retrySaveA11y": "Повторить сохранение",
+      "retry": "Повторить",
+      "save": "Сохранить"
+    },
+    "a11yCanvas": {
+      "layerKind": {
+        "text": "Текст",
+        "drawing": "Рисунок",
+        "gif": "GIF"
+      },
+      "colorName": {
+        "red": "Красный",
+        "green": "Зелёный",
+        "blue": "Синий"
+      },
+      "tool": {
+        "media": "Добавить медиа",
+        "effects": "Эффекты",
+        "trim": "Обрезать клип",
+        "speed": "Скорость",
+        "volume": "Громкость",
+        "color": "Выбор цвета",
+        "undo": "Отменить",
+        "redo": "Повторить",
+        "delete": "Удалить",
+        "duplicate": "Дублировать",
+        "split": "Разделить клип",
+        "play": "Воспроизвести",
+        "pause": "Пауза",
+        "layers": "Слои"
+      }
+    },
+    "a11yMove": {
+      "title": "Точное перемещение",
+      "apply": "Применить"
+    },
+    "a11yTransform": {
+      "title": "Изменить размер и повернуть",
+      "rotate": "Повернуть",
+      "apply": "Применить",
+      "reset": "Сбросить"
+    },
+    "a11yZOrder": {
+      "title": "Точное размещение",
+      "bringForward": "Переместить вперёд",
+      "sendBackward": "Отправить назад"
+    },
+    "cutoutSheet": {
+      "cancel": "Отмена",
+      "processing": "Обработка",
+      "eraserToolA11y": "Инструмент ластика",
+      "preview": "Предпросмотр",
+      "undo": "Отменить",
+      "clear": "Очистить"
+    },
+    "folderOrganize": {
+      "save": "Сохранить",
+      "cancel": "Отмена",
+      "cancelA11y": "Отмена",
+      "itemDragA11y": "{{title}} через {{folder}}"
+    },
+    "instantCut": {
+      "title": "Instant Cut",
+      "photo": "фото",
+      "photos": "фото",
+      "edit": "Изменить",
+      "publish": "Опубликовать"
+    },
+    "helpShortcuts": {
+      "title": "Справка и сочетания клавиш"
+    },
+    "color": {
+      "picker": "Выбор цвета",
+      "advanced": "Дополнительно"
+    },
+    "controls": {
+      "on": "Вкл",
+      "off": "Выкл",
+      "sliderFallback": "Слайдер",
+      "confirmLabel": "Подтвердить"
+    },
+    "shared": {
+      "done": "Готово",
+      "retry": "Повторить",
+      "tryAgain": "Попробовать снова"
+    },
+    "layers": {
+      "linkName": "Ссылка",
+      "locationName": "Местоположение",
+      "listingFallback": "Товар",
+      "soldBadge": "ПРОДАНО",
+      "timeName": "Время"
+    },
+    "templateBrowser": {
+      "replaceConfirm": "Заменить"
+    },
+    "templates": {
+      "category": {
+        "all": "Все"
+      }
+    },
+    "look": {
+      "background": {
+        "photoAccessTitle": "Требуется доступ к фото"
+      },
+      "canvas": {
+        "retryDraftHint": "Перезагружает черновик"
+      },
+      "export": {
+        "allowPhotoAccess": "Разрешите доступ к фото для сохранения",
+        "savedToCameraRoll": "Сохранено в фотоплёнку"
+      },
+      "floatingMenu": {
+        "duplicate": "Дублировать",
+        "lock": "Заблокировать",
+        "unlock": "Разблокировать",
+        "delete": "Удалить"
+      },
+      "layout": {
+        "spacing": "Интервал"
+      },
+      "overflow": {
+        "preview": "Предпросмотр",
+        "exportImage": "Экспортировать изображение",
+        "settings": "Настройки",
+        "layers": "Слои",
+        "resizeRotate": "Изменить размер и повернуть"
+      },
+      "sourceTray": {
+        "tabDiscover": "Обзор",
+        "tabCloset": "Гардероб",
+        "tabSearch": "Поиск",
+        "items": "Товары",
+        "itemsErrorSubtitle": "Проверьте соединение и попробуйте ещё раз."
+      },
+      "toolRail": {
+        "text": "Текст",
+        "items": "Товары",
+        "photo": "Фото",
+        "addPhotoA11y": "Добавить фото",
+        "gif": "GIF",
+        "shape": "Фигура",
+        "effects": "Эффекты",
+        "replace": "Заменить",
+        "auto": "Авто",
+        "back": "Назад",
+        "bringForwardA11y": "Переместить вперёд",
+        "sendBackwardA11y": "Отправить назад",
+        "duplicate": "Дублировать",
+        "delete": "Удалить",
+        "edit": "Изменить",
+        "color": "Цвет",
+        "item": "Товар"
+      }
+    },
+    "poster": {
+      "export": {
+        "allowPhotoAccess": "Разрешите доступ к фото для сохранения",
+        "savedToCameraRoll": "Сохранено в фотоплёнку"
+      },
+      "layerMenu": {
+        "duplicate": "Дублировать",
+        "lock": "Заблокировать",
+        "unlock": "Разблокировать",
+        "delete": "Удалить"
+      },
+      "timeline": {
+        "kindText": "Текст",
+        "kindListing": "Товар",
+        "kindMusic": "Музыка",
+        "kindDrawing": "Рисунок"
+      },
+      "tools": {
+        "freezeFrame": {
+          "duration": "Длительность",
+          "clear": "Очистить"
+        },
+        "audioFade": {
+          "fadeIn": "Нарастание",
+          "fadeOut": "Затухание"
+        }
+      },
+      "topBar": {
+        "audioMuted": "Звук выключен"
+      },
+      "toolRail": {
+        "layers": "Слои",
+        "preview": "Предпросмотр",
+        "settings": "Настройки",
+        "addFrameA11y": "Добавить кадр",
+        "listing": "Товар",
+        "text": "Текст",
+        "effects": "Эффекты",
+        "gif": "GIF",
+        "music": "Музыка",
+        "shape": "Фигура",
+        "replace": "Заменить",
+        "duplicateClipA11y": "Дублировать клип",
+        "deleteClipA11y": "Удалить клип",
+        "auto": "Авто",
+        "back": "Назад",
+        "bringForwardA11y": "Переместить вперёд",
+        "sendBackwardA11y": "Отправить назад",
+        "duplicate": "Дублировать",
+        "delete": "Удалить",
+        "edit": "Изменить",
+        "color": "Цвет",
+        "item": "Товар",
+        "price": "Цена"
+      },
+      "transitions": {
+        "name": {
+          "fade": "Выцветание",
+          "glitch": "Глитч",
+          "light-wipe": "Светлая",
+          "shape-wipe": "Фигура"
+        }
+      }
+    },
+    "history": {
+      "changeTextColor": "Изменить цвет текста"
+    },
+    "mediaBrowser": {
+      "closeA11y": "Закрыть",
+      "next": "Далее",
+      "retry": "Повторить",
+      "tab": {
+        "photos": "Фото"
+      },
+      "type": {
+        "image": "фото",
+        "video": "видео"
+      },
+      "itemA11y": "Выбрать {{type}}",
+      "permDenied": {
+        "title": "Требуется доступ к фото",
+        "cta": "Открыть настройки"
+      },
+      "nextCount_one": "Далее ({{count}})",
+      "nextCount_few": "Далее ({{count}})",
+      "nextCount_many": "Далее ({{count}})",
+      "nextA11y_one": "Далее, выбрано {{count}}",
+      "nextA11y_few": "Далее, выбрано {{count}}",
+      "nextA11y_many": "Далее, выбрано {{count}}",
+      "albumA11y_one": "Альбом {{title}}, {{count}} элемент",
+      "albumA11y_few": "Альбом {{title}}, {{count}} элемента",
+      "albumA11y_many": "Альбом {{title}}, {{count}} элементов",
+      "albumCount_one": "{{count}} элемент",
+      "albumCount_few": "{{count}} элемента",
+      "albumCount_many": "{{count}} элементов",
+      "albumA11y_other": "Альбом {{title}}, {{count}} элемента",
+      "albumCount_other": "{{count}} элемента",
+      "nextA11y_other": "Далее, выбрано {{count}}",
+      "nextCount_other": "Далее ({{count}})"
+    }
+  },
+  "cutout": {
+    "retry": "Попробовать снова",
+    "modes": {
+      "restore": "Восстановить"
+    },
+    "controls": {
+      "reset": "Сбросить",
+      "refine": "Уточнить"
+    },
+    "onboarding": {
+      "start": "Начало"
+    },
+    "footer": {
+      "cancel": "Отмена",
+      "apply": "Применить"
+    }
+  },
+  "visualSearch": {
+    "frame": {
+      "reset": "Сбросить"
+    },
+    "query": {
+      "retake": "Переснять",
+      "retakeLabel": "Переснять фото",
+      "swap": "Галерея",
+      "removePhoto": "Удалить фото"
+    },
+    "results": {
+      "errorKicker": "Поиск недоступен",
+      "clearFilters": "Сбросить фильтры",
+      "errorSubtitle": "Проверьте соединение и попробуйте ещё раз.",
+      "retry": "Попробовать снова",
+      "items": "{{count}} товаров",
+      "saved": "Сохранено",
+      "retryToast": "Повторить"
+    },
+    "camera": {
+      "permissionTitle": "Требуется доступ к камере",
+      "gallery": "Галерея"
+    },
+    "refine": {
+      "all": "Все",
+      "brandLabel": "Бренд",
+      "maxPlaceholder": "Любой",
+      "clear": "Очистить"
+    }
+  },
+  "walletFx": {
+    "retry": "Повторить",
+    "expired": "Истекло",
+    "refresh": "Обновить",
+    "ctaConfirm": "Подтвердить",
+    "ctaDone": "Готово",
+    "authCancel": "Отмена",
+    "receiptFee": "Комиссия",
+    "errorTryAgain": "Попробовать снова",
+    "errorCancel": "Отмена",
+    "stepAmount": "Сумма",
+    "stepDone": "Готово",
+    "a11y": {
+      "selectCurrency": "Выбрать {{currency}}"
+    }
+  },
+  "bulkListing": {
+    "pickerSubcategory": "Выбрать тип",
+    "field": {
+      "subcategory": "Тип"
+    },
+    "a11y": {
+      "selectSubcategory": "Выбрать тип"
+    }
+  },
+  "closet": {
+    "title": "Гардероб",
+    "errors": {
+      "loadFailedBody": "Проверьте соединение и попробуйте ещё раз."
+    },
+    "wishlistSync": {
+      "retry": "Повторить"
+    },
+    "signals": {
+      "reserved": "Зарезервировано",
+      "paused": "Приостановлено",
+      "sold": "Продано"
+    },
+    "searches": {
+      "openSearchA11y": "Искать {{query}}",
+      "newBadge": "{{count}} новых",
+      "timeMinutesAgo_one": "{{count}} мин назад",
+      "timeHoursAgo_one": "{{count}} ч назад",
+      "timeDaysAgo_one": "{{count}} д назад",
+      "updateFailedBody": "Проверьте соединение и попробуйте ещё раз.",
+      "removeFailedBody": "Проверьте соединение и попробуйте ещё раз.",
+      "timeDaysAgo_other": "{{count}} д назад",
+      "timeHoursAgo_other": "{{count}} ч назад",
+      "timeMinutesAgo_other": "{{count}} мин назад"
+    }
+  },
+  "exploreCollection": {
+    "items": "{{count}} товаров",
+    "empty": {
+      "title": "Здесь пока пусто",
+      "browseAll": "Смотреть все"
+    }
+  },
+  "looks": {
+    "tabs": {
+      "forYou": "Для вас",
+      "following": "Подписки"
+    },
+    "tile": {
+      "fallbackTitle": "Образ",
+      "verified": "Проверен"
+    },
+    "error": {
+      "subtitle": "Проверьте соединение и попробуйте ещё раз."
+    },
+    "actions": {
+      "retry": "Повторить"
+    },
+    "detail": {
+      "confirm": "Подтвердить",
+      "audioMuted": "Звук выключен",
+      "pageOf": "Страница {{page}} из {{total}}",
+      "tryAgain": "Попробовать снова",
+      "profileA11y": "Профиль {{name}}",
+      "follow": "Подписаться",
+      "following": "Подписки",
+      "verified": "Проверен",
+      "more": "Ещё",
+      "less": "Меньше",
+      "offlineTitle": "Вы не в сети"
+    },
+    "nav": {
+      "back": "Назад",
+      "options": "Другие параметры"
+    },
+    "overflow": {
+      "report": "Пожаловаться"
+    },
+    "inspect": {
+      "viewDetails": "Посмотреть детали",
+      "soldBadge": "Продано",
+      "unavailable": "Недоступно"
+    },
+    "comments": {
+      "tapRetry": "Нажмите, чтобы повторить",
+      "emptySub": "Начать беседу",
+      "cancelMenu": "Отмена",
+      "verified": "Проверен",
+      "copied": "Скопировано",
+      "reportAction": "Пожаловаться"
+    },
+    "social": {
+      "save": "Сохранить",
+      "share": "Поделиться"
+    },
+    "hotspot": {
+      "sold": "Продано"
+    },
+    "composer": {
+      "allowLibrary": "Разрешить доступ к библиотеке фото",
+      "allowCamera": "Разрешить доступ к камере",
+      "removePhoto": "Удалить фото",
+      "gallery": "Галерея",
+      "camera": "Камера",
+      "change": "Изменить"
+    },
+    "hooks": {
+      "savedCameraRoll": "Сохранено в фотоплёнку",
+      "allowPhotoAccess": "Разрешите доступ к фото для сохранения",
+      "loadConnection": "Проверьте соединение и попробуйте ещё раз."
+    }
+  },
+  "pulseFeed": {
+    "sections": {
+      "liveNow": "Сейчас в эфире"
+    },
+    "event": {
+      "item": "Товар"
+    },
+    "actions": {
+      "bid": "Ставка",
+      "seeAll": "Показать все",
+      "viewAll": "Показать все"
+    },
+    "empty": {
+      "browseAll": "Смотреть все"
+    },
+    "filter": {
+      "all": "Все",
+      "auction_live": "Живые аукционы",
+      "fresh_drop": "Свежие дропы",
+      "price_drop": "Снижения цены",
+      "emptyTitle": "Здесь пока пусто",
+      "emptySubtitle": "Сейчас нет элементов этого типа."
+    },
+    "type": {
+      "auction_live": "ЖИВОЙ АУКЦИОН",
+      "fresh_drop": "СВЕЖИЙ ДРОП",
+      "price_drop": "СНИЖЕНИЕ ЦЕНЫ",
+      "sold": "ПРОДАНО"
     }
   },
   "auth": {
@@ -2471,6 +5441,9 @@
       "devBypass": "Вход для разработчика (seed_u1)",
       "devBypassHint": "Выполняет вход под заранее созданным аккаунтом разработчика для тестирования интерфейса"
     },
+    "onboarding": {
+      "tryAgain": "Попробовать снова"
+    },
     "legal": {
       "terms": "условия",
       "privacy": "политика конфиденциальности",
@@ -2495,7 +5468,22 @@
       "recoveryLabelOptional": "Код восстановления (необязательно)",
       "lostAccessHint": "Нет доступа? Используйте ниже код восстановления.",
       "cancelLabel": "Отменить двухфакторную аутентификацию",
-      "cancelToOtpHint": "Возвращает к полю кода"
+      "cancelToOtpHint": "Возвращает к полю кода",
+      "setup": {
+        "confirm": {
+          "authenticatorLabel": "Код аутентификатора",
+          "recoveryLabel": "Код восстановления"
+        },
+        "enroll": {
+          "retry": "Попробовать снова"
+        },
+        "verify": {
+          "verifying": "Проверка…"
+        },
+        "recovery": {
+          "copied": "Скопировано"
+        }
+      }
     },
     "errors": {
       "googleTokenUnavailable": "Не удалось получить токен личности Google.",
@@ -2530,14 +5518,41 @@
       "verifyOtpAction": "Подтвердить код и войти",
       "verifying": "Проверка…",
       "otpRequired": "Введите код, отправленный на почту.",
-      "twoFactorContinue": "Введите код из аутентификатора (или код восстановления), чтобы продолжить.",
-      "twoFactorRequired": "Требуется двухфакторная аутентификация. Введите код из приложения-аутентификатора, чтобы продолжить.",
-      "failedWithAttempts": "{{message}} Осталось попыток: {{count}}.",
-      "otpVerifyFailed": "Не удалось подтвердить код сейчас.",
       "otpSent": "Код отправлен на вашу почту. Введите его ниже.",
+      "otpVerifyFailed": "Не удалось подтвердить код сейчас.",
+      "failedWithAttempts": "{{message}} Осталось попыток: {{count}}.",
       "sendOtpFailed": "Не удалось отправить код сейчас.",
       "sendMagicFailed": "Не удалось отправить магическую ссылку сейчас.",
-      "loginFailed": "Не удалось войти сейчас."
+      "loginFailed": "Не удалось войти сейчас.",
+      "twoFactorContinue": "Введите код из аутентификатора (или код восстановления), чтобы продолжить.",
+      "twoFactorRequired": "Требуется двухфакторная аутентификация. Введите код из приложения-аутентификатора, чтобы продолжить."
+    },
+    "signUp": {
+      "social": {
+        "missingToken": "Отсутствует токен личности Apple"
+      },
+      "validation": {
+        "emailRequired": "Электронная почта обязательна.",
+        "emailInvalid": "Введите корректный адрес электронной почты.",
+        "passwordRequired": "Пароль обязателен."
+      },
+      "a11y": {
+        "goBack": "Назад",
+        "backScreen": "Возвращает к предыдущему экрану",
+        "dismissError": "Закрыть ошибку"
+      },
+      "fields": {
+        "email": "Электронная почта",
+        "password": "Пароль"
+      },
+      "terms": {
+        "termsLink": "Условия использования",
+        "privacyLink": "Политика конфиденциальности"
+      },
+      "actions": {
+        "continue": "Продолжить",
+        "createAccountA11y": "Создать аккаунт"
+      }
     },
     "validation": {
       "fillBoth": "Заполните электронную почту и пароль.",
@@ -2545,13 +5560,13 @@
       "passwordRequired": "Пароль обязателен.",
       "emailInvalid": "Введите корректный адрес электронной почты.",
       "passwordMin_one": "Пароль должен содержать не менее {{count}} символа.",
-      "passwordMin_other": "Пароль должен содержать не менее {{count}} символов.",
       "emailFirstForOtp": "Сначала введите электронную почту, чтобы получить код.",
       "emailInvalidForOtp": "Введите корректный адрес почты перед запросом кода.",
       "emailFirstForMagic": "Сначала введите почту, чтобы запросить магическую ссылку.",
       "emailInvalidForMagic": "Введите корректный адрес почты перед запросом магической ссылки.",
       "passwordMin_few": "Пароль должен содержать не менее {{count}} символов.",
-      "passwordMin_many": "Пароль должен содержать не менее {{count}} символов."
+      "passwordMin_many": "Пароль должен содержать не менее {{count}} символов.",
+      "passwordMin_other": "Пароль должен содержать не менее {{count}} символов."
     },
     "reset": {
       "title": "Сброс пароля",
@@ -2567,55 +5582,59 @@
       "sendFailed": "Не удалось отправить ссылку для сброса пароля.",
       "resentConfirm": "Ссылка отправлена повторно. Проверьте входящие и папку «Спам».",
       "resendFailed": "Не удалось отправить ссылку повторно. Попробуйте через минуту."
-    }
-  },
-  "groups": {
-    "members": {
-      "totalCount_one": "{{count}} участник",
-      "addedCount_one": "Добавлен {{count}} участник",
-      "totalCount_few": "{{count}} участника",
-      "addedCount_few": "Добавлено {{count}} участника",
-      "totalCount_many": "{{count}} участников",
-      "addedCount_many": "Добавлено {{count}} участников",
-      "totalCount_other": "{{count}} участника",
-      "addedCount_other": "Добавлено {{count}} участника"
-    }
-  },
-  "ageGate": {
-    "statement": "Вам должно быть 18 лет или больше, чтобы пользоваться Thryftverse.",
-    "declaration": "Это самостоятельное заявление, которое хранится на вашем устройстве. Для некоторых функций может потребоваться подтверждение возраста позже.",
-    "confirm": "Мне 18 лет или больше",
-    "confirmLabel": "Подтвердить, что мне 18 лет или больше",
-    "confirmHint": "Подтверждает, что вам не меньше 18 лет, и продолжает работу на маркетплейсе",
-    "under": "Мне меньше 18",
-    "underLabel": "Сообщить, что мне меньше 18 лет",
-    "underHint": "Указывает, что вы младше требуемого возраста",
-    "deniedTitle": "Thryftverse предназначен для людей от 18 лет",
-    "deniedBody": "Это приложение доступно только людям от 18 лет.",
-    "close": "Закрыть приложение",
-    "iosCloseHint": "Проведите снизу вверх по экрану, чтобы закрыть приложение."
-  },
-  "pulseFeed": {
-    "filter": {
-      "all": "Все",
-      "auction_live": "Живые аукционы",
-      "fresh_drop": "Свежие дропы",
-      "price_drop": "Снижения цены",
-      "emptyTitle": "Здесь пока пусто",
-      "emptySubtitle": "Сейчас нет элементов этого типа."
     },
-    "type": {
-      "auction_live": "ЖИВОЙ АУКЦИОН",
-      "fresh_drop": "СВЕЖИЙ ДРОП",
-      "price_drop": "СНИЖЕНИЕ ЦЕНЫ",
-      "sold": "ПРОДАНО"
+    "changePassword": {
+      "cta": "Сменить пароль",
+      "twoFactorRowTitleOn": "Двухфакторная аутентификация",
+      "twoFactorRowA11y": "Двухфакторная аутентификация",
+      "forgotLink": "Забыли пароль?"
+    },
+    "resetPassword": {
+      "errorRateLimited": "Слишком много попыток. Подождите немного и повторите попытку.",
+      "errorOffline": "Вы офлайн. Подключитесь к интернету и повторите попытку."
     }
   },
   "notifications": {
+    "screen": {
+      "title": "Уведомления"
+    },
+    "filters": {
+      "all": "Все",
+      "order": "Заказы",
+      "new_item": "Товары",
+      "review": "Отзывы",
+      "auction": "Аукционы",
+      "tabA11y": "Фильтр {{label}}",
+      "messages": "Сообщения",
+      "system": "Системная"
+    },
+    "states": {
+      "retry": "Повторить"
+    },
+    "swipe": {
+      "clear": "Очистить"
+    },
+    "actions": {
+      "completeCheckout": "Завершить оформление",
+      "placeBid": "Сделать ставку",
+      "viewAuction": "Открыть аукцион",
+      "acceptExtension": "Принять"
+    },
     "rows": {
       "commerce": {
+        "inTransit": "В пути",
+        "delivered": "Доставлено",
+        "cancelled": "Отменён",
+        "refunded": "Возврат выполнен",
+        "offerAccepted": "Предложение принято",
+        "offerDeclined": "Предложение отклонено",
+        "offerExpired": "Предложение истекло",
         "smartSell": "Обновление Smart Sell",
-        "caseOpened": "Обращение открыто"
+        "caseOpened": "Обращение открыто",
+        "lifecycle": {
+          "shipped": "Отправлен",
+          "delivered": "Доставлено"
+        }
       },
       "auction": {
         "secondChance": "Второй шанс",
@@ -2624,9 +5643,12 @@
         "reserveNotMet": "Резервная цена не достигнута",
         "awaitingPayment": "Ожидается оплата",
         "paymentExpired": "Срок оплаты истёк",
-        "sold": "Продано"
+        "sold": "Продано",
+        "yourBid": "Ваша ставка",
+        "currentBid": "Текущая ставка"
       },
       "financial": {
+        "verification": "Проверка",
         "buyoutAccepted": "Выкуп принят",
         "verificationResponded": "Ответ по проверке",
         "priceAlert": "Ценовое оповещение",
@@ -2646,15 +5668,463 @@
         "opsAlert": "Сервисное оповещение",
         "safetyOutcome": "Проверка безопасности завершена"
       }
+    },
+    "prefs": {
+      "delivery": "Доставка",
+      "categories": "Категории",
+      "previewOptions": {
+        "hidden": "КОНФИДЕНЦИАЛЬНО"
+      },
+      "openSettings": "Открыть настройки",
+      "category": {
+        "messages": {
+          "label": "Новые сообщения"
+        }
+      }
+    },
+    "email": {
+      "retry": "Повторить",
+      "categories": {
+        "messageNotifications": "Сообщения"
+      }
     }
   },
-  "bulkListing": {
-    "pickerSubcategory": "Выбрать тип",
-    "field": {
-      "subcategory": "Тип"
+  "liveSeller": {
+    "setup": {
+      "done": "Готово",
+      "nowLabel": "Сейчас",
+      "presetIn1h": "Через 1 час",
+      "presetIn3h": "Через 3 часа",
+      "retry": "Попробовать снова"
     },
-    "a11y": {
-      "selectSubcategory": "Выбрать тип"
+    "live": {
+      "badgeLabel": "ЭФИР"
+    },
+    "lot": {
+      "cancel": "Отмена",
+      "statusScheduled": "Тизер",
+      "statusOpen": "Открыто для ставок",
+      "statusSold": "Продано",
+      "statusCancelled": "Отменён"
+    },
+    "summary": {
+      "viewers": "Зрители",
+      "done": "Готово"
+    },
+    "moderation": {
+      "cancelAction": "Отмена"
+    },
+    "broadcast": {
+      "allowCameraA11y": "Разрешить доступ к камере"
+    }
+  },
+  "support": {
+    "state": {
+      "queued": "В очереди"
+    },
+    "event": {
+      "case_created": "Обращение открыто",
+      "message_sent": "Сообщение отправлено",
+      "case_resolved": "Обращение решено"
+    },
+    "case": {
+      "errorSub": "Проверьте соединение и попробуйте ещё раз.",
+      "retry": "Повторить",
+      "goBack": "Назад",
+      "send": "Отправить",
+      "appealAction": "Обжаловать решение",
+      "appealConfirm": "Подать апелляцию",
+      "appealToast": "Апелляция подана",
+      "contextOrder": "Заказ",
+      "contextListing": "Товар",
+      "confirm": "Подтвердить"
+    },
+    "ticket": {
+      "orderLabel": "Заказ",
+      "dateLabel": "Дата",
+      "details": "Подробности",
+      "evidence": "Доказательства",
+      "closeConfirm": "Закрыть",
+      "viewOrder": "Посмотреть заказ",
+      "confirm": "Подтвердить"
+    },
+    "actor": {
+      "agentHuman": "Поддержка",
+      "customer": "Вы",
+      "system": "Системная"
+    },
+    "conversation": {
+      "screenTitle": "Поддержка",
+      "tryAgain": "Попробовать снова",
+      "emptyTitle": "Здесь пока пусто",
+      "emptySubtitle": "Отправьте сообщение ниже, чтобы начать.",
+      "tapToRetry": "Нажмите, чтобы повторить"
+    },
+    "context": {
+      "order": "Заказ",
+      "listing": "Товар",
+      "report": "Пожаловаться",
+      "auction": "Аукцион"
+    },
+    "help": {
+      "searchErrorHint": "Проверьте соединение и попробуйте ещё раз.",
+      "categoryBuying": "Покупки",
+      "categorySelling": "Продажи",
+      "categoryPayments": "Оплата",
+      "categoryAccount": "Аккаунт",
+      "terms": "Условия использования",
+      "privacy": "Политика конфиденциальности",
+      "accessibilityStatement": "Специальные возможности",
+      "retry": "Повторить"
+    },
+    "orderSupport": {
+      "returnOnFile": "Возврат зарегистрирован",
+      "returnTrackBody": "Следите за возвратом в заказе.",
+      "returnUnconfirmedTitle": "Статус возврата не подтверждён",
+      "returnUnconfirmedBody": "Не удалось подтвердить создание возврата. Проверьте ещё раз перед новым запросом.",
+      "ticketUnconfirmedTitle": "Обращение в поддержку не подтверждено",
+      "ticketUnconfirmedBody": "Не удалось подтвердить обращение. Повторите попытку, чтобы проверить отправку.",
+      "retryReturn": "Проверить и повторить",
+      "retryTicket": "Повторить обращение в поддержку",
+      "ticketBlockedBody": "По этому заказу уже открыто обращение в поддержку. Продолжите там.",
+      "ticketRejectedTitle": "Не удалось создать обращение в поддержку",
+      "editDetails": "Изменить описание обращения",
+      "escalationAvailableFrom": "Попросить поддержку подключиться можно после {{date}}.",
+      "orderContextUnavailable": "Не удалось загрузить сведения о заказе.",
+      "evidence": "Доказательства",
+      "addPhoto": "Добавить фото",
+      "maxPhotosToast": "Прикрепите до 3 фото.",
+      "photoUploadError": "Не удалось загрузить фото. Попробуйте снова.",
+      "whatHappensNext": "Что дальше",
+      "done": "Готово"
+    },
+    "buyerProtection": {
+      "descLabel": "Описание",
+      "cancel": "Отмена",
+      "retry": "Попробовать снова"
+    }
+  },
+  "discovery": {
+    "modes": {
+      "discover": "Обзор",
+      "looks": "Образы"
+    },
+    "feedback": {
+      "undo": "Отменить",
+      "retry": "Повторить"
+    },
+    "feed": {
+      "pillAll": "Все",
+      "moduleLooks": "Образы",
+      "browseAll": "Смотреть все"
+    },
+    "collection": {
+      "a11y": "Коллекция: {{title}}"
+    },
+    "filterNav": {
+      "title": "Поиск"
+    }
+  },
+  "moodboard": {
+    "history": {
+      "undo": "Отменить",
+      "redo": "Повторить"
+    },
+    "home": {
+      "itemPlural": "товаров",
+      "discover": "Обзор",
+      "relHr": "{{count}} ч",
+      "itemCount_other": "{{count}} товаров"
+    },
+    "import": {
+      "stageQueued": "В очереди",
+      "stageFailed": "Повторить"
+    },
+    "selection": {
+      "cancelVisible": "Отмена",
+      "selectedCount_one": "{{count}} выбрано",
+      "selectedCount_other": "{{count}} выбрано"
+    },
+    "source": {
+      "retry": "Повторить",
+      "tabLooks": "Образы",
+      "tabPhotos": "Фото"
+    },
+    "sync": {
+      "retry": "Повторить",
+      "ok": "ОК"
+    },
+    "sheets": {
+      "retry": "Повторить",
+      "remove": "Удалить",
+      "send": "Отправить",
+      "restore": "Восстановить",
+      "dismiss": "Закрыть"
+    }
+  },
+  "verification": {
+    "title": "Проверка",
+    "status": {
+      "loadErrorBody": "Проверьте соединение и попробуйте ещё раз.",
+      "retry": "Попробовать снова",
+      "signInAction": "Войти"
+    },
+    "banner": {
+      "verifiedTitle": "Проверен",
+      "unverifiedTitle": "Не проверен"
+    },
+    "steps": {
+      "emailValuePending": "Ожидает",
+      "identityValueVerified": "Проверен",
+      "identityValuePending": "Ожидает",
+      "identityValueStart": "Начало"
+    },
+    "kyc": {
+      "continueToReview": "Продолжить",
+      "back": "Назад",
+      "submit": "Подтвердить личность"
+    },
+    "kycScreen": {
+      "goBack": "Назад",
+      "done": "Готово",
+      "tryAgain": "Попробовать снова",
+      "retry": "Повторить",
+      "offlineTitle": "Вы не в сети",
+      "offlineBody": "Проверьте соединение и попробуйте ещё раз."
+    },
+    "dac7": {
+      "cancelA11y": "Отмена",
+      "countrySelectA11y": "Выбрать {{code}}",
+      "cancel": "Отмена",
+      "save": "Сохранить"
+    },
+    "statusScreen": {
+      "offlineFallback": "Похоже, вы не в сети. Проверьте подключение и попробуйте снова.",
+      "hero": {
+        "verified": {
+          "title": "Проверен"
+        }
+      },
+      "timeline": {
+        "emailLabel": "Email подтверждён",
+        "emailVerified": "Проверен",
+        "documentApproved": "Одобрено",
+        "documentRejected": "Отклонено",
+        "finalApproved": "Одобрено",
+        "finalDeclined": "Отклонено",
+        "finalExpired": "Истекло"
+      }
+    }
+  },
+  "poster": {
+    "viewer": {
+      "close": "Закрыть",
+      "deleteConfirm": "Удалить",
+      "frameOfTotal": "Кадр {{index}} из {{total}}",
+      "hoursAgo": "{{count}} ч назад",
+      "loadFailedBody": "Проверьте соединение и попробуйте ещё раз.",
+      "minutesAgo": "{{count}} мин назад",
+      "moreOptions": "Другие параметры",
+      "offlineTitle": "Вы не в сети",
+      "paused": "Приостановлено",
+      "retryMedia": "Попробовать снова",
+      "savedToCameraRoll": "Сохранено в фотоплёнку",
+      "savedToast": "Сохранено",
+      "tryAgain": "Попробовать снова"
+    },
+    "activity": {
+      "backHint": "Возвращает к предыдущему экрану",
+      "backLabel": "Назад",
+      "frameLabel": "Кадр {{index}}",
+      "loadFailedHint": "Проверьте соединение и попробуйте ещё раз.",
+      "timeHours": "{{count}} ч",
+      "viewersTab": "Зрители",
+      "viewedFramesA11y_one": "{{user}} просмотрел {{count}} кадр",
+      "viewedFramesA11y_few": "{{user}} просмотрел {{count}} кадра",
+      "viewedFramesA11y_many": "{{user}} просмотрел {{count}} кадров",
+      "viewedFramesA11y_other": "{{user}} просмотрел {{count}} кадра"
+    },
+    "archive": {
+      "backHint": "Возвращает к предыдущему экрану",
+      "backLabel": "Назад",
+      "daysAgo": "{{count}} д назад",
+      "expiredPill": "Истекло",
+      "hoursAgo": "{{count}} ч назад",
+      "loadFailedHint": "Проверьте соединение и попробуйте ещё раз.",
+      "minutesAgo": "{{count}} мин назад"
+    },
+    "highlight": {
+      "frameA11y": "Кадр {{index}} из {{total}}"
+    },
+    "highlightCreate": {
+      "coverBadge": "Обложка",
+      "discardConfirm": "Отклонить",
+      "discardMessage": "Ваши изменения ещё не сохранены.",
+      "discardTitle": "Отклонить изменения?",
+      "loadFailedHint": "Проверьте соединение и попробуйте ещё раз.",
+      "textFrame": "Текст"
+    },
+    "replyBar": {
+      "activity": "Активность",
+      "quickReplyA11y": "Быстрый ответ: {{text}}",
+      "shareLabel": "Поделиться историей"
+    },
+    "stickers": {
+      "poll": "Опрос",
+      "question": "Вопрос",
+      "quiz": "Викторина"
+    },
+    "stickerLayer": {
+      "duplicate": "Дублировать",
+      "lock": "Заблокировать"
+    }
+  },
+  "groups": {
+    "media": {
+      "removePhoto": "Удалить фото"
+    },
+    "create": {
+      "recent": "Недавние",
+      "suggested": "Предложено",
+      "selectA11y": "Выбрать {{name}}",
+      "uploading": "Загрузка…",
+      "retrySearch": "Повторить поиск"
+    },
+    "edit": {
+      "descriptionSection": "Описание",
+      "checkResult": "Проверить результат"
+    },
+    "infoScreen": {
+      "themeLoading": "Загрузка…",
+      "notifications": "Уведомления",
+      "searchAction": "Поиск",
+      "add": "Добавить",
+      "reportGroup": "Пожаловаться на группу",
+      "themeShort": "Тема",
+      "all": "Все",
+      "sectionMedia": "Медиа",
+      "noneDetail": "Нет",
+      "sectionSettings": "Настройки",
+      "confirmFallback": "Подтвердить",
+      "cancelFallback": "Отмена"
+    },
+    "members": {
+      "totalCount_one": "{{count}} участник",
+      "you": "Вы",
+      "removeConfirm": "Удалить",
+      "leaveShort": "Уйти",
+      "addedCount_one": "Добавлен {{count}} участник",
+      "totalCount_few": "{{count}} участника",
+      "addedCount_few": "Добавлено {{count}} участника",
+      "totalCount_many": "{{count}} участников",
+      "addedCount_many": "Добавлено {{count}} участников",
+      "addedCount_other": "Добавлено {{count}} участника",
+      "totalCount_other": "{{count}} участника"
+    }
+  },
+  "agents": {
+    "builder": {
+      "titleCreate": "Создать агента",
+      "publish": {
+        "ready": "Готово к публикации",
+        "saveDraft": "Сохранить черновик",
+        "saveDraftOnly": "Сохранить как черновик",
+        "action": "Опубликовать"
+      },
+      "loadFailedSub": "Проверьте соединение и попробуйте ещё раз.",
+      "fields": {
+        "category": "Категория"
+      },
+      "capabilities": {
+        "search": {
+          "run": "Поиск"
+        },
+        "auction": {
+          "buy_now": "Купить сейчас"
+        }
+      }
+    },
+    "detail": {
+      "loadFailedSub": "Проверьте соединение и попробуйте ещё раз.",
+      "connected": "Подключено",
+      "removeFromChat": "Удалить",
+      "removeConfirm": "Удалить",
+      "running": "Выполняется",
+      "memberCount": "{{count}} участников",
+      "tokensBreakdown": "{{input}} вх · {{output}} вых",
+      "clear": "Очистить"
+    },
+    "directory": {
+      "title": "Агенты",
+      "yourAgents": "Ваши агенты",
+      "loadFailed": "Не удалось загрузить агентов",
+      "loadFailedSub": "Проверьте соединение и попробуйте ещё раз.",
+      "categories": {
+        "all": "Все"
+      }
+    },
+    "groupMgmt": {
+      "sectionConnected": "Подключено"
+    },
+    "myBots": {
+      "title": "Ваши агенты",
+      "createA11y": "Создать агента",
+      "sections": {
+        "published": "Опубликован",
+        "disabled": "Отключён"
+      },
+      "emptyCta": "Создать агента",
+      "offlineNote": "Вы не в сети",
+      "loadFailedSub": "Проверьте соединение и попробуйте ещё раз.",
+      "rowDraft": "Черновик"
+    }
+  },
+  "supportMedia": {
+    "addPhoto": "Добавить фото",
+    "uploading": "Загрузка…",
+    "galleryPermission": "Разрешите доступ к фото для загрузки доказательств.",
+    "camera": "Камера",
+    "errors": {
+      "network": "Проверьте соединение и попробуйте ещё раз."
+    }
+  },
+  "photoEnhance": {
+    "offline": {
+      "applyError": "Похоже, вы не в сети. Проверьте подключение и попробуйте снова."
+    },
+    "error": {
+      "title": "Что-то пошло не так",
+      "retry": "Попробовать снова"
+    },
+    "outcomeUnknown": {
+      "title": "Проверить результат"
+    },
+    "actions": {
+      "cancel": "Отмена",
+      "goBack": "Назад"
+    },
+    "sceneCategoryA11y": "Категория: {{category}}",
+    "compareView": {
+      "center": "Разделить"
+    }
+  },
+  "ageGate": {
+    "statement": "Вам должно быть 18 лет или больше, чтобы пользоваться Thryftverse.",
+    "declaration": "Это самостоятельное заявление, которое хранится на вашем устройстве. Для некоторых функций может потребоваться подтверждение возраста позже.",
+    "confirm": "Мне 18 лет или больше",
+    "confirmLabel": "Подтвердить, что мне 18 лет или больше",
+    "confirmHint": "Подтверждает, что вам не меньше 18 лет, и продолжает работу на маркетплейсе",
+    "under": "Мне меньше 18",
+    "underLabel": "Сообщить, что мне меньше 18 лет",
+    "underHint": "Указывает, что вы младше требуемого возраста",
+    "deniedTitle": "Thryftverse предназначен для людей от 18 лет",
+    "deniedBody": "Это приложение доступно только людям от 18 лет.",
+    "close": "Закрыть приложение",
+    "iosCloseHint": "Проведите снизу вверх по экрану, чтобы закрыть приложение."
+  },
+  "lookDetail": {
+    "explore": {
+      "filterAll": "Все"
     }
   },
   "preview": {
@@ -2678,6 +6148,45 @@
       "abovePct": "Принимает предложения от {{pct}}% цены"
     }
   },
+  "inventory": {
+    "tabs": {
+      "all": "Все",
+      "active": "Активно",
+      "offers": "Предложения",
+      "paused": "Приостановлено",
+      "draft": "Черновик",
+      "sold": "Продано"
+    },
+    "search": {
+      "a11yLabel": "Поиск по вашим объявлениям"
+    },
+    "summary": {
+      "items": "Товары",
+      "active": "Активно",
+      "sold": "Продано",
+      "paused": "Приостановлено"
+    },
+    "retry": "Повторить",
+    "bulk": {
+      "done": "Готово",
+      "edit": "Изменить",
+      "pause": "Пауза",
+      "delete": "Удалить"
+    },
+    "actions": {
+      "edit": "Изменить",
+      "pause": "Пауза"
+    },
+    "bulkEdit": {
+      "priceSection": "Цена",
+      "shippingMethodSection": "Способ доставки",
+      "optStandard": "Стандарт",
+      "optExpress": "Экспресс",
+      "optSeller": "Продавец",
+      "cancel": "Отмена",
+      "done": "Готово"
+    }
+  },
   "sell": {
     "form": {
       "fields": {
@@ -2695,8 +6204,7 @@
       },
       "ready": "Готово к публикации",
       "missing": "Не заполнено: {{fields}}",
-      "suggested": "Рекомендуется: {{fields}}",
-      "counter": "{{count}}/{{max}}"
+      "suggested": "Рекомендуется: {{fields}}"
     },
     "templates": {
       "label": "Шаблоны объявлений",
@@ -2726,15 +6234,218 @@
       "addHint": "Открывает библиотеку фото",
       "remove": "Удалить фото подлинности",
       "photoA11y": "Фото подлинности {{index}}"
+    },
+    "specifics": {
+      "requiredGroup": "Обязательно",
+      "selectValue": "Выбрать {{name}}"
+    },
+    "fees": {
+      "close": "Закрыть",
+      "basis": {
+        "price": "Цена",
+        "startingBid": "Начальная ставка",
+        "totalValuation": "Итоговая оценка"
+      }
     }
   },
-  "orders": {
-    "hint": {
-      "etaDay_one": "{{count}} день",
-      "etaDay_few": "{{count}} дня",
-      "etaDay_many": "{{count}} дней",
-      "etaDay_other": "{{count}} дня",
-      "etaDaysRange": "{{min}}–{{max}} дня"
+  "personalisation": {
+    "audience": {
+      "all": {
+        "label": "Все"
+      }
+    },
+    "options": {
+      "brands": {
+        "any": "Любой"
+      }
+    },
+    "reset": {
+      "sheetConfirm": "Сбросить"
+    },
+    "onboarding": {
+      "continue": "Продолжить"
+    }
+  },
+  "withdraw": {
+    "error": {
+      "tryAgain": "Попробовать снова"
+    }
+  },
+  "addBank": {
+    "errorSubtitle": "Проверьте соединение и попробуйте ещё раз.",
+    "tryAgain": "Попробовать снова",
+    "gateBack": "Назад"
+  },
+  "returns": {
+    "title": "Возврат",
+    "tryAgain": "Попробовать снова",
+    "retry": "Повторить"
+  },
+  "addresses": {
+    "title": "Сохранённые адреса",
+    "edit": "Изменить",
+    "emptyCta": "Добавить адрес",
+    "errorSubtitle": "Проверьте соединение и попробуйте ещё раз.",
+    "errorRetry": "Повторить",
+    "remove": "Удалить",
+    "cancel": "Отмена",
+    "form": {
+      "title": {
+        "add": "Добавить адрес"
+      },
+      "signedOut": {
+        "cta": "Войти"
+      },
+      "discard": {
+        "title": "Отклонить изменения?",
+        "confirm": "Отклонить",
+        "cancel": "Продолжить редактирование"
+      },
+      "removeSheet": {
+        "confirm": "Удалить"
+      },
+      "postcode": {
+        "usePrefix": "Использовать"
+      }
+    }
+  },
+  "reviews": {
+    "loadErrorSub": "Проверьте соединение и попробуйте ещё раз."
+  },
+  "commandPalette": {
+    "chrome": {
+      "emptyTitle": "Нет результатов",
+      "resultCount": {
+        "singular": "{{count}} результат",
+        "plural": "{{count}} результатов"
+      }
+    },
+    "sections": {
+      "recent": "Недавние",
+      "search": "Поиск",
+      "settings": "Настройки"
+    },
+    "commands": {
+      "nav-home": {
+        "label": "Главная"
+      },
+      "nav-search": {
+        "label": "Поиск"
+      },
+      "nav-sell": {
+        "label": "Продать"
+      },
+      "nav-wallet": {
+        "label": "Кошелёк"
+      },
+      "nav-profile": {
+        "label": "Профиль"
+      },
+      "nav-settings": {
+        "label": "Настройки"
+      },
+      "nav-notifications": {
+        "label": "Уведомления"
+      },
+      "nav-closet": {
+        "label": "Гардероб"
+      },
+      "nav-auctions": {
+        "label": "Аукционы"
+      },
+      "nav-sellerhub": {
+        "label": "Хаб продавца"
+      },
+      "action-create-listing": {
+        "label": "Создать объявление"
+      },
+      "search-saved": {
+        "label": "Сохранённые запросы"
+      },
+      "settings-agent-activity": {
+        "label": "Активность агента"
+      },
+      "settings-notifications": {
+        "label": "Настройки уведомлений"
+      },
+      "settings-privacy": {
+        "label": "Конфиденциальность и данные"
+      },
+      "settings-accessibility": {
+        "label": "Специальные возможности"
+      },
+      "settings-payments": {
+        "label": "Платежи и выплаты"
+      },
+      "help-buyer-protection": {
+        "label": "Защита покупателя"
+      },
+      "help-about": {
+        "label": "О Thryftverse"
+      }
+    }
+  },
+  "promotions": {
+    "shopBoost": {
+      "status": {
+        "on": "Вкл",
+        "line_one": "{{formatted}} продвигаемое объявление · {{price}}/день каждое · до {{total}}/день",
+        "line_few": "{{formatted}} продвигаемых объявления · {{price}}/день каждое · до {{total}}/день",
+        "line_many": "{{formatted}} продвигаемых объявлений · {{price}}/день каждое · до {{total}}/день",
+        "line_other": "{{formatted}} продвигаемых объявления · {{price}}/день каждое · до {{total}}/день"
+      },
+      "enrolment": {
+        "paused": "Приостановлено",
+        "fallbackTitle": "Товар"
+      },
+      "actions": {
+        "retry": "Попробовать снова",
+        "cancel": "Отмена"
+      },
+      "spend": {
+        "impressions_one": "{{formatted}} показ",
+        "impressions_few": "{{formatted}} показа",
+        "impressions_many": "{{formatted}} показов",
+        "taps_one": "{{formatted}} нажатие",
+        "taps_few": "{{formatted}} нажатия",
+        "taps_many": "{{formatted}} нажатий",
+        "impressions_other": "{{formatted}} показа",
+        "taps_other": "{{formatted}} нажатия"
+      },
+      "sheet": {
+        "estimate_one": "{{count}} активное объявление — до {{amount}}/день всего",
+        "estimate_few": "{{count}} активных объявления — до {{amount}}/день всего",
+        "estimate_many": "{{count}} активных объявлений — до {{amount}}/день всего",
+        "estimate_other": "{{count}} активных объявления — до {{amount}}/день всего"
+      },
+      "confirm": {
+        "message_one": "{{boosted}} продвигаемое объявление покидает спонсорские размещения, и дальнейшие дневные сборы не начисляются. Уже списанные расходы остаются в вашей книге.",
+        "message_few": "{{boosted}} продвигаемых объявления покидают спонсорские размещения, и дальнейшие дневные сборы не начисляются. Уже списанные расходы остаются в вашей книге.",
+        "message_many": "{{boosted}} продвигаемых объявлений покидают спонсорские размещения, и дальнейшие дневные сборы не начисляются. Уже списанные расходы остаются в вашей книге.",
+        "message_other": "{{boosted}} продвигаемых объявления покидают спонсорские размещения, и дальнейшие дневные сборы не начисляются. Уже списанные расходы остаются в вашей книге."
+      }
+    }
+  },
+  "analytics": {
+    "listingDetail": {
+      "status": {
+        "unknown": "Неизвестно"
+      },
+      "a11y": {
+        "viewHint": "Открывает страницу объявления"
+      },
+      "actions": {
+        "retry": "Повторить"
+      },
+      "stats": {
+        "offers": "Предложения"
+      }
+    }
+  },
+  "referrals": {
+    "share": {
+      "email": "Электронная почта",
+      "more": "Ещё"
     }
   }
 }

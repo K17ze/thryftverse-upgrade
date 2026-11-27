@@ -47,6 +47,7 @@ export interface PosterTopBarProps {
   isManipulating: boolean;
   /** Whether a layer is currently selected (switches to selection chrome). */
   hasSelection: boolean;
+  isEditingText?: boolean;
   /** Haptic engine (for press feedback on Done / More / Next). */
   haptic: Haptic;
   /** Deselects the current layer (Done button). */
@@ -101,6 +102,7 @@ export function PosterTopBar({
   chromeFadeStyle,
   isManipulating,
   hasSelection,
+  isEditingText,
   haptic,
   selectLayer,
   openSheet,
@@ -126,6 +128,7 @@ export function PosterTopBar({
 }: PosterTopBarProps) {
   const { t } = useAppTranslation('creator');
   const mode = multiSelectCount != null ? 'multiSelect' : hasSelection ? 'selection' : 'default';
+  const showSavedCheck = lastAutosaveAt !== null && Date.now() - lastAutosaveAt < 5000;
 
   return (
     <ComposerTopBar
@@ -159,19 +162,18 @@ export function PosterTopBar({
           <ComposerIconButton
             onPress={handleQuickSaveDraft}
             disabled={isQuickSaving}
+            busy={isAutosaving || isQuickSaving}
             style={{ opacity: isQuickSaving ? 0.5 : 1 }}
             label={t('composer.saveDraft')}
-            hint={t('composer.saveDraftHint')}
+            hint={showSavedCheck ? t('composer.autosaved') : t('composer.saveDraftHint')}
           >
             <AppIcon concept="bookmark" size="standard" color="scrimTextPrimary" decorative />
+            <ComposerAutosaveAffordance
+              isSaving={isAutosaving}
+              showSavedCheck={showSavedCheck}
+              colors={colors}
+            />
           </ComposerIconButton>
-
-          {/* Subtle autosave indicator — silent, no toast (anti-AI: no motion) */}
-          <ComposerAutosaveAffordance
-            isSaving={isAutosaving}
-            showSavedCheck={lastAutosaveAt !== null && Date.now() - lastAutosaveAt < 5000}
-            colors={colors}
-          />
         </>
       }
       onUndo={handleUndo}
@@ -191,6 +193,7 @@ export function PosterTopBar({
       onSelectAll={onSelectAll ? () => { haptic.light(); onSelectAll(); } : undefined}
       primaryLabel={t('composer.next')}
       primaryHint={t('composer.nextHint')}
+      primaryDisabled={isEditingText}
       onPrimary={() => { haptic.medium(); openSheet('publish'); }}
     />
   );

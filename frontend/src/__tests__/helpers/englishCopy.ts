@@ -32,9 +32,13 @@ const fill = (template: string, params: Params) =>
 
 /** `namespace` is the namespace the call site asked the hook for. */
 export function englishCopy(namespace: string, key: string, params: Params = {}): string {
+  // i18next accepts `namespace:key` through its `nsSeparator`, so a surface that
+  // reads another owner's copy — `t('orders:shipment.trackingNumber')` from a
+  // `messaging`-bound hook — is written that way. The remainder after the
+  // separator is an ordinary dotted key path, so it resolves the same way.
   const [scope, ...rest] = key.split(':');
   const ns = rest.length ? scope : namespace;
-  const path = rest.length ? rest : key.split('.');
+  const path = (rest.length ? rest.join('.') : key).split('.');
   const last = path[path.length - 1];
   if (typeof params.count === 'number') {
     const pluralised = walk([ns, ...path.slice(0, -1), `${last}_${params.count === 1 ? 'one' : 'other'}`]);

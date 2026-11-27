@@ -30,7 +30,7 @@ import { useBackendData } from '../context/BackendDataContext';
 import { EmptyState } from '../components/EmptyState';
 import { useCollectionMembers } from '../hooks/useCollectionMembers';
 import { RefreshIndicator } from '../components/RefreshIndicator';
-import { ClosetMediaMosaic } from '../components/closet/ClosetMediaMosaic';
+import { ClosetMediaGrid } from '../components/closet/ClosetMediaGrid';
 import { AnimatedPressable } from '../components/AnimatedPressable';
 import { CachedImage } from '../components/CachedImage';
 import { useHaptic } from '../hooks/useHaptic';
@@ -140,38 +140,45 @@ export default function CollectionDetailScreen() {
     }
   }, [navigation]);
 
+  // Stable tile press handler: in a recycled grid an inline arrow is a new
+  // prop identity on every render, which re-renders every visible tile.
+  const handleOpenCollectionItem = useCallback(
+    (item: Listing) => openProductDetail(navigation, { referenceKind: 'listing', canonicalId: item.id, sourceSurface: 'CollectionDetail' }),
+    [navigation],
+  );
+
   const handleDelete = useCallback(async () => {
     haptic.heavy();
     setConfirmSheet({
       visible: true,
-      title: 'Delete Collection',
-      message: `Are you sure you want to delete "${collection?.name}"? Items will remain in your Saved.`,
-      confirmLabel: 'Delete',
-      cancelLabel: 'Cancel',
+      title: t('deleteConfirmTitle'),
+      message: t('deleteConfirmBody', { name: collection?.name ?? '' }),
+      confirmLabel: t('common:buttons.delete'),
+      cancelLabel: t('common:buttons.cancel'),
       variant: 'danger',
       onConfirm: async () => {
         if (collectionId) {
           try {
             await deleteCollectionOnApi(collectionId);
-            show('Collection deleted', 'info');
+            show(t('toastDeleted'), 'info');
             handleGoBack();
           } catch {
-            show('Unable to delete collection. Try again.', 'error');
+            show(t('deleteFailed'), 'error');
           }
         }
       } });
-  }, [collection, collectionId, deleteCollectionOnApi, haptic, show, handleGoBack]);
+  }, [collection, collectionId, deleteCollectionOnApi, haptic, show, t, handleGoBack]);
 
   const handleShare = useCallback(() => {
     haptic.light();
     // Private collections have no public read route — sharing would emit a
     // link that 403s for the recipient. Say so instead of leaking a dead URL.
     if (collection?.isPrivate) {
-      show('Private collections can\u2019t be shared yet.', 'info');
+      show(t('detail.privateNotShareable'), 'info');
       return;
     }
     setShareVisible(true);
-  }, [haptic, collection?.isPrivate, show]);
+  }, [haptic, collection?.isPrivate, show, t]);
 
   const scrollHandler = useAnimatedScrollHandler({
     onScroll: (event) => {
@@ -191,9 +198,9 @@ export default function CollectionDetailScreen() {
       <SafeAreaView style={styles.container} edges={['top']}>
         <EmptyState
           icon="alert-circle-outline"
-          title="Collection not found"
-          subtitle="This collection may have been deleted."
-          ctaLabel="Go Back"
+          title={t('notFoundTitle')}
+          subtitle={t('notFoundBody')}
+          ctaLabel={t('common:accessibility.goBack')}
           onCtaPress={handleGoBack}
         />
       </SafeAreaView>
@@ -213,7 +220,7 @@ export default function CollectionDetailScreen() {
         <View style={styles.headerInner}>
           <AnimatedPressable style={styles.backBtn} onPress={handleGoBack} activeOpacity={0.85}
             accessibilityRole="button"
-            accessibilityLabel="Go back"
+            accessibilityLabel={t('common:accessibility.goBack')}
           >
             <AppIcon concept="back" variant="filled" size="standard" color="textPrimary" decorative />
           </AnimatedPressable>
@@ -229,7 +236,7 @@ export default function CollectionDetailScreen() {
         <AnimatedPressable style={styles.backBtnOverlay} onPress={handleGoBack} activeOpacity={0.85}
           hitSlop={HitSlop.around(IconSize.standard)}
           accessibilityRole="button"
-          accessibilityLabel="Go back"
+          accessibilityLabel={t('common:accessibility.goBack')}
         >
           <AppIcon concept="back" variant="filled" size="standard" color="scrimTextPrimary" style={styles.backBtnGlyph} decorative />
         </AnimatedPressable>
@@ -237,11 +244,16 @@ export default function CollectionDetailScreen() {
 
       <RefreshIndicator scrollY={scrollY} isRefreshing={refreshing} topInset={20} />
 
-      <Reanimated.ScrollView
-        contentContainerStyle={styles.listContent}
-        showsVerticalScrollIndicator={false}
-        onScroll={scrollHandler}
-        scrollEventThrottle={16}
+      {/* The collection's items ARE the scroll. The board header, the manage
+          row and the offline notice become the grid's list header so this
+          screen has one scroller and the tiles behind it are virtualized —
+          a board of several hundred saved items no longer mounts several
+          hundred media views before the first one scrolls off screen
+          (AGENTS.md §16). */}
+      <ClosetMediaGrid
+        items={collectionItems}
+        onPressItem={handleOpenCollectionItem}
+        scrollHandler={scrollHandler}
         refreshControl={
           <AppRefreshControl
             refreshing={refreshing}
@@ -251,7 +263,36 @@ export default function CollectionDetailScreen() {
             progressBackgroundColor="transparent"
           />
         }
-      >
+        bottomClearance={Space.xxl * 2 + Space.xl}
+        listEmpty={count === 0 ? (
+          <EmptyState
+            graphic={<BoardEmptyGraphic icon="folder-open-outline" size={140} />}
+            title={t('detail.emptyTitle')}
+            subtitle={t('detail.emptyBody')}
+            ctaLabel={t('detail.emptyCta')}
+            onCtaPress={() => navigation.navigate('Browse', { categoryId: 'all', title: 'Browse' })}
+          />
+        ) : null}
+        listFooter={(
+          <>
+            {(members.loading || members.unavailableIds.length > 0) && (
+              <Pressable
+                accessibilityRole="button"
+                accessibilityLabel={t('common:buttons.retry')}
+                onPress={() => void members.refresh()}
+              >
+                <Text style={styles.partialNotice}>
+                  {members.loading ? t('detail.loadingItems') : t('unavailableItems', { count: members.unavailableIds.length })}
+                </Text>
+              </Pressable>
+            )}
+            {/* More like this */}
+            <MoreLikeThisRow collectionItems={collectionItems} listings={listings} navigation={navigation} formatFromFiat={formatFromFiat} />
+
+            <View style={{ height: DockConstants.singleActionHeight }} />
+          </>
+        )}
+        listHeader={<>
         {/* Cover Image Hero — 2x2 mosaic from first 2-4 items */}
         {coverImages.length > 0 && (
           <View style={styles.coverWrap}>
@@ -284,7 +325,7 @@ export default function CollectionDetailScreen() {
                 {collection.isPrivate && (
                   <View style={styles.privacyBadge}>
                     <AppIcon concept="lock" variant="filled" size="micro" color="scrimTextPrimary" decorative />
-                    <Text style={styles.privacyText}>Private</Text>
+                    <Text style={styles.privacyText}>{t('privateBadge')}</Text>
                   </View>
                 )}
               </View>
@@ -292,11 +333,11 @@ export default function CollectionDetailScreen() {
                 <Text style={styles.coverDesc} numberOfLines={2}>{collection.description}</Text>
               ) : null}
               <View style={styles.coverMetaRow}>
-                <Text style={styles.coverMeta}>{count} {count === 1 ? 'item' : 'items'}</Text>
+                <Text style={styles.coverMeta}>{t('count', { count })}</Text>
                 {collection.updatedAt ? (
                   <>
                     <Text style={styles.coverMetaDot}>·</Text>
-                    <Text style={styles.coverMetaUpdated}>Updated {formatRelativeTime(collection.updatedAt)}</Text>
+                    <Text style={styles.coverMetaUpdated}>{t('detail.updatedAt', { time: formatRelativeTime(collection.updatedAt) })}</Text>
                   </>
                 ) : null}
               </View>
@@ -311,7 +352,7 @@ export default function CollectionDetailScreen() {
                   onPress={handleShare}
                   activeOpacity={0.85}
                   hitSlop={HitSlop.around(Space.xl + 4)}
-                  accessibilityLabel="Share collection"
+                  accessibilityLabel={t('detail.shareA11y')}
                   accessibilityRole="button"
                 >
                   <AppIcon concept="share" size="compact" color="scrimTextPrimary" decorative />
@@ -322,7 +363,7 @@ export default function CollectionDetailScreen() {
                   onPress={() => { haptic.light(); navigation.navigate('EditCollection', { collectionId }); }}
                   activeOpacity={0.85}
                   hitSlop={HitSlop.around(Space.xl + 4)}
-                  accessibilityLabel="Edit collection"
+                  accessibilityLabel={t('detail.editA11y')}
                   accessibilityRole="button"
                 >
                   <AppIcon concept="settings" size="compact" color="scrimTextPrimary" decorative />
@@ -341,7 +382,7 @@ export default function CollectionDetailScreen() {
                 {collection.isPrivate && (
                   <View style={styles.privacyBadgeOutline}>
                     <AppIcon concept="lock" variant="filled" size="micro" color="textMuted" decorative />
-                    <Text style={styles.privacyTextOutline}>Private</Text>
+                    <Text style={styles.privacyTextOutline}>{t('privateBadge')}</Text>
                   </View>
                 )}
               </View>
@@ -349,11 +390,11 @@ export default function CollectionDetailScreen() {
                 <Text style={styles.noCoverDesc} numberOfLines={2}>{collection.description}</Text>
               ) : null}
               <View style={styles.noCoverMetaRow}>
-                <Text style={styles.noCoverMeta}>{count} {count === 1 ? 'item' : 'items'}</Text>
+                <Text style={styles.noCoverMeta}>{t('count', { count })}</Text>
                 {collection.updatedAt ? (
                   <>
                     <Text style={styles.noCoverMetaDot}>·</Text>
-                    <Text style={styles.noCoverMetaUpdated}>Updated {formatRelativeTime(collection.updatedAt)}</Text>
+                    <Text style={styles.noCoverMetaUpdated}>{t('detail.updatedAt', { time: formatRelativeTime(collection.updatedAt) })}</Text>
                   </>
                 ) : null}
               </View>
@@ -365,7 +406,7 @@ export default function CollectionDetailScreen() {
                 onPress={handleShare}
                 activeOpacity={0.85}
                 hitSlop={HitSlop.around(Space.xl + Space.xs + 4)}
-                accessibilityLabel="Share collection"
+                accessibilityLabel={t('detail.shareA11y')}
                 accessibilityRole="button"
               >
                 <AppIcon concept="share" size="md" color="textPrimary" decorative />
@@ -376,7 +417,7 @@ export default function CollectionDetailScreen() {
                 onPress={() => { haptic.light(); navigation.navigate('EditCollection', { collectionId }); }}
                 activeOpacity={0.85}
                 hitSlop={HitSlop.around(Space.xl + Space.xs + 4)}
-                accessibilityLabel="Edit collection"
+                accessibilityLabel={t('detail.editA11y')}
                 accessibilityRole="button"
               >
                 <AppIcon concept="settings" size="md" color="textPrimary" decorative />
@@ -393,11 +434,11 @@ export default function CollectionDetailScreen() {
             activeOpacity={0.85}
             hapticFeedback="light"
             hitSlop={{ top: 6, bottom: 6, left: 0, right: 0 }}
-            accessibilityLabel="Manage collection items"
+            accessibilityLabel={t('detail.manageA11y')}
             accessibilityRole="button"
           >
             <AppIcon name="list-outline" size="compact" color="textSecondary" decorative />
-            <Text style={styles.manageRowText}>Manage items</Text>
+            <Text style={styles.manageRowText}>{t('manageItems')}</Text>
             <AppIcon concept="chevron-right" size="compact" color="textMuted" decorative />
           </AnimatedPressable>
         )}
@@ -407,36 +448,11 @@ export default function CollectionDetailScreen() {
           <OfflineBanner onRetry={() => void handleRefresh()} />
         ) : null}
 
-        {/* Grid — 3-column media mosaic with 3:4 portrait thumbnails.
-            Multi-category boards render as labeled sections (Pinterest
-            board-section reps): quiet header + the same mosaic, hairline
-            separators instead of cards. */}
-        {count > 0 && (
-          <View style={{ marginTop: Space.md }}>
-            <ClosetMediaMosaic
-              items={collectionItems}
-              onPressItem={(item) => openProductDetail(navigation, { referenceKind: 'listing', canonicalId: item.id, sourceSurface: 'CollectionDetail' })}
-            />
-          </View>
-        )}
-        {count === 0 && (
-          <EmptyState
-            graphic={<BoardEmptyGraphic title="" subtitle="" icon="folder-open-outline" size={140} />}
-            title="This collection is empty"
-            subtitle="Save items to this collection."
-            ctaLabel="Browse items"
-            onCtaPress={() => navigation.navigate('Browse', { categoryId: 'all', title: 'Browse' })}
-          />
-        )}
-
-        {(members.loading || members.unavailableIds.length>0) && <Pressable accessibilityRole="button" onPress={()=>void members.refresh()}>
-          <Text style={{color:colors.textMuted,padding:Space.md}}>{members.loading?'Loading collection items…':`${members.unavailableIds.length} saved items are currently unavailable. Tap to retry.`}</Text>
-        </Pressable>}
-        {/* More like this */}
-        <MoreLikeThisRow collectionItems={collectionItems} listings={listings} navigation={navigation} formatFromFiat={formatFromFiat} />
-
-        <View style={{ height: DockConstants.singleActionHeight }} />
-      </Reanimated.ScrollView>
+        {/* Separate the board header from the first row of tiles — the 16pt
+            gap the mosaic used to carry as its own top margin. */}
+        {count > 0 ? <View style={{ height: Space.md }} /> : null}
+        </>}
+      />
 
       {/* Share sheet */}
       <ShareSheet
@@ -476,6 +492,10 @@ function MoreLikeThisRow({
   formatFromFiat: ReturnType<typeof useFormattedPrice>['formatFromFiat'];
 }) {
   const { colors } = useAppTheme();
+  // The heading and the tiles are the same module the product detail already
+  // speaks for, so the rail borrows the listing namespace's copy and its tile
+  // label grammar rather than inventing a second vocabulary for the same thing.
+  const { t } = useAppTranslation('listing');
   const { width: SCREEN_W } = useWindowDimensions();
   const styles = useMemo(() => createStyles(colors, SCREEN_W), [colors, SCREEN_W]);
   const similarItems = React.useMemo(() => {
@@ -492,14 +512,20 @@ function MoreLikeThisRow({
 
   return (
     <View style={{ marginTop: Space.xl, paddingBottom: Space.sm }}>
-      <Text style={styles.moreTitle}>More like this</Text>
+      <Text style={styles.moreTitle}>{t('detail.similar.moreLikeThis')}</Text>
       <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: Space.xsSm, paddingHorizontal: Space.md, paddingRight: Space.lg }}>
-        {similarItems.map((item) => (
+        {similarItems.map((item) => {
+          const price = formatFromFiat(item.price, 'GBP', { displayMode: 'fiat' });
+          return (
           <AnimatedPressable
             key={item.id}
             style={styles.moreCard}
             onPress={() => openProductDetail(navigation, { referenceKind: 'listing', canonicalId: item.id, sourceSurface: 'CollectionMoreLikeThis' })}
             activeOpacity={0.9}
+            accessibilityRole="button"
+            accessibilityLabel={t('detail.similar.viewItemA11y', {
+              title: `${item.title}${price ? `, ${price}` : ''}${item.brand ? `, ${item.brand}` : ''}`,
+            })}
           >
             <SharedTransitionView
               style={styles.moreMediaWrap}
@@ -512,9 +538,10 @@ function MoreLikeThisRow({
                 contentFit="cover"
               />
             </SharedTransitionView>
-            <Text style={styles.morePrice}>{formatFromFiat(item.price, 'GBP', { displayMode: 'fiat' })}</Text>
+            <Text style={styles.morePrice}>{price}</Text>
           </AnimatedPressable>
-        ))}
+          );
+        })}
       </ScrollView>
     </View>
   );
@@ -614,6 +641,16 @@ function createStyles(colors: ThemeColors, screenWidth: number) {
     fontSize: TypographyV2.meta.size,
     fontFamily: TypographyV2.meta.fontFamily,
     color: colors.scrimTextSecondary },
+  // Partial-data row inside the grid footer: some saved members could not be
+  // resolved, and the row re-issues that load. It is a control, so it takes the
+  // same 48pt row box every other tappable row in the app declares.
+  partialNotice: {
+    minHeight: Control.row,
+    paddingHorizontal: Space.md,
+    paddingVertical: Space.sm,
+    fontSize: TypographyV2.meta.size,
+    fontFamily: TypographyV2.meta.fontFamily,
+    color: colors.textMuted },
   coverMetaUpdated: {
     fontSize: TypographyV2.meta.size,
     fontFamily: TypographyV2.meta.fontFamily,

@@ -376,10 +376,24 @@ export function mapPublishErrorToState(err: unknown, ctx: PublishErrorContext): 
   // surface the schedule-check reconciliation and let the server's
   // push notification cover late completion.
   if (flow.reason === 'publication_timeout') {
+    // Record the ambiguous outcome before returning. The write is
+    // fire-and-forget: persistence is best-effort, so a persistence failure
+    // must not be allowed to turn the outcome into a failure or a success.
+    // Startup reconciliation remains the authority for a stale 'sending' row.
+    const timedOutAttemptId = schedAttemptId || attemptId;
+    if (publicationRequestStarted && timedOutAttemptId) {
+      void updatePublicationAttemptState(timedOutAttemptId, {
+        state: 'unknown',
+        failureCode: 'PUBLICATION_TIMEOUT',
+        lastCheckedAt: new Date().toISOString(),
+      });
+    }
     setPublishState({
       tag: 'scheduleUnknown',
       reason: flow.reason,
-      detail: t('publish.stillProcessing'),
+      // A plain timeout and a server-reported-but-unverified publication
+      // carry different messageKeys; never replace either with invented copy.
+      detail: flow.messageKey ? t(flow.messageKey) : t('publish.stillProcessing'),
     });
     CreatorAnalytics.publishUnknown(document.type);
     return;

@@ -10,7 +10,7 @@ import { IconSize } from '../../theme/iconTokens';
 import { AppButton } from './AppButton';
 import { CachedImage } from '../CachedImage';
 import { Meta, Body, Headline } from './Text';
-import { HitSlop, LetterSpacing, Radius, Space } from '../../theme/designTokens';
+import { HitSlop, LetterSpacing, Radius, Space, ThumbSize } from '../../theme/designTokens';
 import { TypographyV2 } from '../../theme/typography.v2';
 import { useAppTheme } from '../../theme/ThemeContext';
 import { useAppTranslation } from '../../i18n/useAppTranslation';
@@ -283,7 +283,7 @@ export function BuyNowSheet({
             />
           ) : (
             <View style={styles.itemThumbPlaceholder}>
-              <AppIcon name="image-outline" size={IconSize.md} color="textMuted" decorative />
+              <AppIcon concept="image" size={IconSize.md} color="textMuted" decorative />
             </View>
           )}
           <View style={styles.itemHeaderText}>
@@ -335,19 +335,19 @@ export function BuyNowSheet({
                 user acknowledges the irreversible nature before acting. */}
             <View style={styles.commitmentBlock}>
               <View style={styles.commitmentRow}>
-                <AppIcon name="information-circle-outline" size={IconSize.xs} color="textSecondary" decorative />
+                <AppIcon concept="info" size={IconSize.xs} color="textSecondary" decorative />
                 <Text style={styles.commitmentText}>
                   {t('buyNowSheet.review.commitmentBinding')}
                 </Text>
               </View>
               <View style={styles.commitmentRow}>
-                <AppIcon name="time-outline" size={IconSize.xs} color="textSecondary" decorative />
+                <AppIcon concept="clock" size={IconSize.xs} color="textSecondary" decorative />
                 <Text style={styles.commitmentText}>
                   {t('buyNowSheet.review.commitmentPayment')}
                 </Text>
               </View>
               <View style={styles.commitmentRow}>
-                <AppIcon name="lock-closed-outline" size={IconSize.xs} color="textSecondary" decorative />
+                <AppIcon concept="lock" size={IconSize.xs} color="textSecondary" decorative />
                 <Text style={styles.commitmentText}>
                   {t('buyNowSheet.review.commitmentNoCancel')}
                 </Text>
@@ -475,22 +475,24 @@ function createStyles(colors: ReturnType<typeof useAppTheme>['colors']) {
     paddingHorizontal: Space.md,
     paddingTop: Space.sm,
     paddingBottom: Space.md },
+  // Item summary row around a ThumbSize.row thumbnail: 48 + Space.xs x2 = RowGeometry.withMedia, the same
+  // media-row height the inbox rows use.
   itemHeader: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: Space.sm,
-    paddingVertical: Space.sm },
+    paddingVertical: Space.xs },
   itemThumb: {
-    width: 44,
-    height: 44,
+    width: ThumbSize.row,
+    height: ThumbSize.row,
     borderRadius: Radius.md },
   itemThumbContainer: {
-    width: 44,
-    height: 44,
+    width: ThumbSize.row,
+    height: ThumbSize.row,
     borderRadius: Radius.md },
   itemThumbPlaceholder: {
-    width: 44,
-    height: 44,
+    width: ThumbSize.row,
+    height: ThumbSize.row,
     borderRadius: Radius.md,
     backgroundColor: colors.surfaceAlt,
     alignItems: 'center',

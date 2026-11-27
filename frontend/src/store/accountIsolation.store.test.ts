@@ -228,7 +228,13 @@ describe('actual store account isolation', () => {
       if (outcome === 'resolve') resolveA();
       else rejectA(new Error('late A failure'));
 
-      await expect(updateA).resolves.toBe(false);
+      // The answer belongs to a session the reader has left: it resolves
+      // quietly, or its failure is handed back without touching this account.
+      if (outcome === 'resolve') {
+        await expect(updateA).resolves.toBeUndefined();
+      } else {
+        await expect(updateA).rejects.toThrow('late A failure');
+      }
       expect(useStore.getState().personalisationPreferences.brandsPref).toBe('B current');
     },
   );
@@ -246,7 +252,7 @@ describe('actual store account isolation', () => {
     useStore.setState({ accountPreferences: { holidayMode: false, privateProfile: true } });
 
     rejectA(new Error('late A failure'));
-    await expect(updateA).resolves.toBe(false);
+    await expect(updateA).rejects.toThrow('late A failure');
     expect(useStore.getState().accountPreferences).toEqual({ holidayMode: false, privateProfile: true });
   });
 });

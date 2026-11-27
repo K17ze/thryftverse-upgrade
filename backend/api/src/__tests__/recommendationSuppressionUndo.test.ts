@@ -763,3 +763,115 @@ describe('S5 — item-to-item lineage reports the actual retrieval method', () =
     expect(i2iDiag.degraded_reasons).toEqual(['dimension_mismatch']);
   });
 });
+
+// R20 — feed pagination. The For You feed previously hard-stopped at a single
+// 24-item slate with an "end of list" footer while every reference feed scrolls
+// continuously. These cover the contract that makes the feed continuous: the
+// window helper, the cursor serve, disjoint pages, and a truthful terminal state.
+describe('For You feed pagination', () => {
+  const poolSize = 40;
+
+  function rankedPool(): ListingRow[] {
+    return Array.from({ length: poolSize }, (_, index) =>
+      // Interaction count varies so the deterministic fallback produces a
+      // stable ranking; the assertions never depend on the specific order.
+      listing(`page_${String(index).padStart(2, '0')}`, {
+        interaction_count: String(100 - index),
+      }),
+    );
+  }
+
+  async function servePage(after: number, limit: number) {
+    const state = makeState({ listings: rankedPool() });
+    const app = await buildApp(state);
+    try {
+      const response = await app.inject({
+        method: 'GET',
+        url: `/recommendations/user_1?after=${after}&limit=${limit}`,
+      });
+      expect(response.statusCode).toBe(200);
+      return {
+        state,
+        body: response.json() as {
+          items: { listing: { id: string }; position: number }[];
+          pagination: { hasMore: boolean; nextCursor: number; limit: number };
+        },
+      };
+    } finally {
+      await app.close();
+    }
+  }
+
+  it('the window helper never invents hasMore and never serves past the window', async () => {
+    const { applyRecommendationWindow } = await import('../routes/recommendations.js');
+    const ranked = Array.from({ length: 30 }, (_, index) => index);
+
+    const first = applyRecommendationWindow(ranked, 0, 10);
+    expect(first.items).toEqual([0, 1, 2, 3, 4, 5, 6, 7, 8, 9]);
+    expect(first.hasMore).toBe(true);
+
+    const last = applyRecommendationWindow(ranked, 20, 10);
+    expect(last.items).toEqual([20, 21, 22, 23, 24, 25, 26, 27, 28, 29]);
+    // Ranked length (30) is not greater than 20 + 10 → honest end of feed.
+    expect(last.hasMore).toBe(false);
+
+    const past = applyRecommendationWindow(ranked, 30, 10);
+    expect(past.items).toEqual([]);
+    expect(past.hasMore).toBe(false);
+  });
+
+  it('pages the served feed through a real cursor with no overlap and a truthful end', async () => {
+    const first = await servePage(0, 24);
+    expect(first.body.items).toHaveLength(24);
+    expect(first.body.pagination.hasMore).toBe(true);
+    expect(first.body.pagination.nextCursor).toBe(24);
+    expect(first.body.pagination.limit).toBe(24);
+    expect(first.body.items.map((item) => item.position)).toEqual(
+      Array.from({ length: 24 }, (_, index) => index + 1),
+    );
+    // Media is projected for the served page only, not the full ranked pool.
+    expect(first.state.mediaQueries).toHaveLength(1);
+    expect(first.state.mediaQueries[0]).toHaveLength(24);
+
+    const second = await servePage(first.body.pagination.nextCursor, 24);
+    const firstIds = new Set(first.body.items.map((item) => item.listing.id));
+    const secondIds = second.body.items.map((item) => item.listing.id);
+    expect(second.body.items).toHaveLength(poolSize - 24);
+    expect(secondIds.every((id) => !firstIds.has(id))).toBe(true);
+    // Positions continue the global ranking rather than restarting.
+    expect(second.body.items[0].position).toBe(25);
+    // Only 40 candidates were ranked: the feed honestly reports an end.
+    expect(second.body.pagination.hasMore).toBe(false);
+    expect(second.body.pagination.nextCursor).toBe(poolSize);
+
+    const ids = new Set([...firstIds, ...secondIds]);
+    expect(ids.size).toBe(poolSize);
+  });
+
+  it('a cursor past the ranked pool serves an empty page and reports no more', async () => {
+    const beyond = await servePage(poolSize + 5, 24);
+    expect(beyond.body.items).toHaveLength(0);
+    expect(beyond.body.pagination.hasMore).toBe(false);
+    // Nothing served → no media batch issued at all.
+    expect(beyond.state.mediaQueries).toHaveLength(0);
+  });
+
+  it('keeps the default single-serve behaviour when no cursor is sent', async () => {
+    const state = makeState({ listings: rankedPool() });
+    const app = await buildApp(state);
+    try {
+      const response = await app.inject({ method: 'GET', url: '/recommendations/user_1' });
+      expect(response.statusCode).toBe(200);
+      const body = response.json() as {
+        items: unknown[];
+        pagination: { hasMore: boolean; nextCursor: number };
+      };
+      // Unchanged page size; the additive field simply reports that more exists.
+      expect(body.items).toHaveLength(24);
+      expect(body.pagination.hasMore).toBe(true);
+      expect(body.pagination.nextCursor).toBe(24);
+    } finally {
+      await app.close();
+    }
+  });
+});

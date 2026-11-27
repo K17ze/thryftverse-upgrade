@@ -235,7 +235,7 @@ export function StickerBrowserSheet({
         {/* Search */}
         <View style={styles.searchRow}>
           <AppIcon
-            name="search-outline"
+            concept="search"
             size={IconSize.sm}
             color="textMuted"
             opticalCenter={true}
@@ -531,7 +531,7 @@ function createStyles(colors: ThemeColors, contentWidth: number, columns: number
       paddingRight: Space.md,
       gap: Space.xs } as ViewStyle,
     categoryPill: {
-      height: 36,
+      height: Control.chrome,
       paddingHorizontal: Space.md,
       alignItems: 'center',
       justifyContent: 'center',

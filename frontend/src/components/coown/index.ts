@@ -100,7 +100,12 @@ export { CoOwnValueStrip } from './CoOwnValueStrip';
 export type { CoOwnValueStripProps } from './CoOwnValueStrip';
 export { CoOwnAssetDossier } from './CoOwnAssetDossier';
 export type { CoOwnAssetDossierProps, CoOwnDossierProvenanceEvent, CoOwnDossierCondition, CoOwnDossierStorage, CoOwnDossierAppraisal } from './CoOwnAssetDossier';
-export { CoOwnRightsSheet, CANONICAL_RIGHTS_LABELS } from './CoOwnRightsSheet';
+export {
+  CoOwnRightsSheet,
+  COOWN_RIGHTS_ROW_IDS,
+  buildCoOwnRightsRows,
+  coOwnRightsLabelKey,
+} from './CoOwnRightsSheet';
 export type { CoOwnRightsSheetProps, CoOwnRightsRow } from './CoOwnRightsSheet';
 export { CoOwnWalletBreakdown } from './CoOwnWalletBreakdown';
 export type { CoOwnWalletBreakdownProps, CoOwn1ZeBalance } from './CoOwnWalletBreakdown';

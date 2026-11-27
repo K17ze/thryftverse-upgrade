@@ -1,4 +1,5 @@
 import { resolveCreatorAudioContentType } from '../../../../../packages/domain/creatorAudioContract';
+import { namespaceT } from '../../../i18n/i18n';
 
 export {
   CREATOR_AUDIO_CONTENT_TYPES,
@@ -98,7 +99,7 @@ export const resolveAudioContentType = resolveCreatorAudioContentType;
 export function titleFromAudioFileName(fileName: string): string {
   const basename = fileName.split(/[\\/]/).pop() ?? '';
   const withoutExtension = basename.replace(/\.[^.]+$/, '').replace(/[\u0000-\u001f\u007f]/g, '').trim();
-  return (withoutExtension || 'Uploaded audio').slice(0, 120);
+  return (withoutExtension || namespaceT('creator')('audio.uploadedAudio')).slice(0, 120);
 }
 
 export function trackFromAudioUpload(

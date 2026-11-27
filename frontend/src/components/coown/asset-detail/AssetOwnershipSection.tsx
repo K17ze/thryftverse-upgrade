@@ -414,7 +414,7 @@ export function AssetOwnershipSection({
             <View style={styles.offerCta}>
               <Text style={[styles.offerCtaText, { color: colors.textPrimary }]}>{t('ownership.buyout.review')}</Text>
               <AppIcon
-                name="chevron-forward"
+                concept="forward"
                 size={IconSize.compact}
                 color={colors.textMuted}
                 decorative

@@ -25,6 +25,7 @@ import {
 import { useCheckoutCapabilities } from './useCheckoutCapabilities';
 import { namespaceT } from '../../i18n/i18n';
 import type { Listing } from '../../domain';
+import { resolveCheckoutSubtotalGbp } from '../../utils/checkoutFlow';
 
 // Store's SavedAddress/SavedPaymentMethod shapes are not exported — these
 // structural types mirror the exact fields hydrateCheckout writes back.
@@ -58,6 +59,10 @@ export interface UseCheckoutHydrationOptions {
    */
   orderId?: string;
   item: Listing | undefined;
+  /** Selected units for listing-bound shipping value. */
+  quantity?: number;
+  /** Bundle pricing remains server-authoritative before an order exists. */
+  bundleListingIds?: readonly string[];
   userId: string | undefined;
   savedAddressId: number | undefined;
   savedAddressPostcode: string | undefined;
@@ -80,6 +85,8 @@ export function useCheckoutHydration({
   itemId,
   orderId,
   item,
+  quantity,
+  bundleListingIds,
   userId,
   savedAddressId,
   savedAddressPostcode,
@@ -125,7 +132,7 @@ export function useCheckoutHydration({
   const hydrateCheckout = useCallback(async () => {
     const generation = ++requestGeneration.current;
     const isCurrent = () => mountedRef.current && requestGeneration.current === generation;
-    const context = JSON.stringify([userId, orderId, item?.id ?? itemId]);
+    const context = JSON.stringify([userId, orderId, item?.id ?? itemId, quantity ?? 1, bundleListingIds ?? []]);
     if (contextRef.current !== context) {
       contextRef.current = context;
       setBoundOrder(null);
@@ -172,7 +179,12 @@ export function useCheckoutHydration({
       // The order's stored listing/totals win over the param listing — never
       // fabricate prices from the listing when an orderId is given.
       const quoteListingId = boundOrderRow?.listingId ?? item?.id;
-      const declaredValueGbp = boundOrderRow?.subtotalGbp ?? item?.price;
+      const declaredValueGbp = resolveCheckoutSubtotalGbp({
+        boundOrderSubtotalGbp: boundOrderRow?.subtotalGbp,
+        unitPriceGbp: item?.price,
+        quantity,
+        isBundle: (bundleListingIds?.length ?? 0) > 1 || (boundOrderRow?.bundleListingIds?.length ?? 0) > 1,
+      });
       // Resume fidelity: an already-bound order carries the buyer's earlier
       // address/payment selections — prefer them over store defaults.
       const preferredAddressId = boundOrderRow?.addressId ?? savedAddressId;
@@ -191,9 +203,10 @@ export function useCheckoutHydration({
       if (!isCurrent()) return;
 
       // --- Address result ---
-      let addresses: CommerceAddress[] = [];
+      let quoteAddressId: number | undefined;
+      let quotePostcode: string | undefined;
       if (addressResult.status === 'fulfilled') {
-        addresses = addressResult.value;
+        const addresses = addressResult.value;
         setBackendAddresses(addresses);
 
         if (addresses.length > 0) {
@@ -201,6 +214,8 @@ export function useCheckoutHydration({
             ? addresses.find((a) => a.id === preferredAddressId)
             : null;
           const preferred = matchingAddr ?? addresses.find((a) => a.isDefault) ?? addresses[0];
+          quoteAddressId = preferred.id;
+          quotePostcode = preferred.postalCode;
           saveAddress({
             id: preferred.id,
             name: preferred.name,
@@ -222,6 +237,8 @@ export function useCheckoutHydration({
         }
       } else {
         // Address request failed — preserve existing local address
+        quoteAddressId = preferredAddressId;
+        quotePostcode = preferredAddressId === savedAddressId ? savedAddressPostcode : undefined;
         setAddressError(namespaceT('commerce')('checkout.addressRefreshError'));
       }
 
@@ -273,6 +290,7 @@ export function useCheckoutHydration({
         if (!primaryCarrier) {
           setPostageOption(unavailableRegionPostageOption());
           setShippingQuotes([]);
+          setShippingError(namespaceT('commerce')('checkout.shippingNotAvailable'));
         } else {
           const fallbackOption: CheckoutPostageOption = {
             quoteId: null,
@@ -284,17 +302,13 @@ export function useCheckoutHydration({
             tracking: primaryCarrier.tracking,
           };
 
-          const addrForQuote = preferredAddressId
-            ? addresses.find((a) => a.id === preferredAddressId)
-            : addresses.find((a) => a.isDefault) ?? addresses[0];
-
-          if (quoteListingId && (addrForQuote?.id || savedAddressPostcode)) {
+          if (quoteListingId && quoteAddressId) {
             try {
               const quoteResponse = await getShippingQuote({
                 buyerId: userId,
                 listingId: quoteListingId,
-                addressId: addrForQuote?.id ?? preferredAddressId,
-                destinationPostcode: addrForQuote?.postalCode ?? savedAddressPostcode,
+                addressId: quoteAddressId,
+                destinationPostcode: quotePostcode,
                 preferredCarrierId: primaryCarrier.id,
                 declaredValueGbp,
               });
@@ -336,7 +350,7 @@ export function useCheckoutHydration({
     } finally {
       if (isCurrent()) setIsHydrating(false);
     }
-  }, [userId, orderId, itemId, item, savedAddressId, savedAddressPostcode, saveAddress, clearSavedAddress, savePaymentMethod, clearSavedPaymentMethod, savedPaymentMethodId, setCheckoutCapabilities, setCapabilityError]);
+  }, [userId, orderId, itemId, item, quantity, bundleListingIds, savedAddressId, savedAddressPostcode, saveAddress, clearSavedAddress, savePaymentMethod, clearSavedPaymentMethod, savedPaymentMethodId, setCheckoutCapabilities, setCapabilityError]);
 
   // Single focus-based hydration — no duplicate mount effect
   useFocusEffect(

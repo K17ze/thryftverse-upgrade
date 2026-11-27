@@ -146,7 +146,10 @@ export function Eyedropper({
         accessibilityHint={t('color.eyedropperHint')}
         accessibilityRole="button"
       >
-        <CreatorGlyph name="eyedropper" size={IconGrammar.standard} color={colors.textSecondary} strokeWidth={IONICONS_MATCH_STROKE} />
+        {/* Truthfulness: this control opens a dominant-colour swatch panel,
+            not a spatial pixel sampler. The palette glyph and EN label name
+            the real outcome (REA parity NEW-3). */}
+        <CreatorGlyph name="palette" size={IconGrammar.standard} color={colors.textSecondary} strokeWidth={IONICONS_MATCH_STROKE} />
       </AnimatedPressable>
     );
   }

@@ -57,6 +57,8 @@ export interface SwipeableRowProps {
   accessibilityLabel: string;
   /** Optional hint describing what activating the row does. */
   accessibilityHint?: string;
+  /** Native accessible row to return focus to after a row action sheet closes. */
+  focusTargetRef?: React.Ref<View>;
   /** Optional press handler for the row body (tap). */
   onPress?: () => void;
   /** Additional actions for content whose controls are grouped into this accessible row. */
@@ -96,6 +98,7 @@ export function SwipeableRow({
   swipeThreshold = DEFAULT_THRESHOLD,
   accessibilityLabel,
   accessibilityHint,
+  focusTargetRef,
   onPress,
   extraAccessibilityActions,
   style }: SwipeableRowProps) {
@@ -349,6 +352,7 @@ export function SwipeableRow({
 
   return (
     <View
+      ref={focusTargetRef}
       style={[styles.container, style]}
       accessible
       accessibilityRole={onPress || onLongPress ? 'button' : undefined}

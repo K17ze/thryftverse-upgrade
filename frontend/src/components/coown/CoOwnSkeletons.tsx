@@ -1,8 +1,9 @@
 import React from 'react';
 import { View, StyleSheet, useWindowDimensions, type ViewStyle } from 'react-native';
 import { useAppTheme } from '../../theme/ThemeContext';
-import { ButtonGeometry, Space, Radius, ExchangeLayout, Stroke } from '../../theme/designTokens';
+import { ButtonGeometry, Control, ExchangeLayout, Radius, Space, Stroke } from '../../theme/designTokens';
 import { TypographyV2 } from '../../theme/typography.v2';
+import { SkeletonGeometry } from '../../theme/skeletonGeometry';
 import { SkeletonBlock as FlagshipSkeletonBlock } from '../flagship/skeleton/SkeletonPrimitives';
 
 // ── Shared shimmer-free skeleton primitives ──
@@ -553,7 +554,9 @@ const styles = StyleSheet.create({
   },
   hubHeadingSkeleton: {
     width: '100%',
-    height: 28,
+    // The hub's real section header is a row whose action cell takes `Control.row`, and that cell is what
+    // sets the row's height — the placeholder reserves the same rung so the header does not move on arrival.
+    height: Control.row,
     paddingHorizontal: Space.md,
     flexDirection: 'row',
     alignItems: 'center',
@@ -567,7 +570,8 @@ const styles = StyleSheet.create({
   },
   hubIndicatorSkeleton: {
     width: '100%',
-    height: 28,
+    // Same pairing as the heading above: the live hub row this stands in for is a `Control.row` row.
+    height: Control.row,
     paddingHorizontal: Space.md,
     justifyContent: 'center',
   },
@@ -660,7 +664,8 @@ const styles = StyleSheet.create({
     paddingRight: Space.md,
   },
   relatedRailChipSkeleton: {
-    width: 140,
+    // The rail's own column rung — the same `ExchangeLayout` value `RelatedAssetsRail` draws its chips at.
+    width: ExchangeLayout.relatedRailChipWidth,
     gap: Space.xs,
   },
   relatedRailStatusSkeleton: {

@@ -308,10 +308,55 @@ function resolveOrderCapabilityCore(ctx) {
   };
 }
 
+/**
+ * An ETA window from the two day bounds a fulfilment snapshot carries.
+ *
+ * Ten call sites across the two clients converted these bounds by hand, under
+ * three different rules: one required both bounds and so said nothing when the
+ * seller quoted a single number; one accepted either bound; one built English
+ * text with a template literal — `3 days`, untranslated — on the surface every
+ * seller opens to dispatch. The same order could therefore read differently on
+ * the buyer's detail screen and the seller's fulfilment screen.
+ *
+ * The rule is one rule. Only the wording belongs to a client, so this returns a
+ * shape and never a string: `{ kind: 'single', days }`, `{ kind: 'range',
+ * minDays, maxDays }`, or null when nothing is stated. A client with no window
+ * to state renders no window — it does not invent one.
+ *
+ * Day bounds are promises about a parcel, so a fractional quote rounds up: a
+ * quoted 2.5 days must never render as "2 days", because that promises a
+ * delivery the data does not support.
+ */
+function resolveEtaWindow(args) {
+  const quotedMin = usableDayBound(args && args.minDays);
+  const quotedMax = usableDayBound(args && args.maxDays);
+  if (quotedMin === null && quotedMax === null) return null;
+
+  // Both bounds present but inverted — a bad carrier quote or a hand-edited
+  // postage profile — states the window the seller meant, not a broken string.
+  const low = quotedMin !== null && quotedMax !== null
+    ? Math.min(quotedMin, quotedMax)
+    : (quotedMin !== null ? quotedMin : quotedMax);
+  const high = quotedMin !== null && quotedMax !== null
+    ? Math.max(quotedMin, quotedMax)
+    : low;
+
+  if (low === high) return { kind: 'single', days: low };
+  return { kind: 'range', minDays: low, maxDays: high };
+}
+
+/** A number the data actually states as a day count, or null for "unstated". */
+function usableDayBound(value) {
+  if (typeof value !== 'number' || !Number.isFinite(value)) return null;
+  const whole = Math.ceil(value);
+  return whole < 0 ? null : whole;
+}
+
 module.exports = {
   NEXT_ACTION_HINT_IDS,
   EXPLANATION_IDS,
   resolveNextActionHintId,
   resolveExplanationId,
+  resolveEtaWindow,
   resolveOrderCapabilityCore,
 };

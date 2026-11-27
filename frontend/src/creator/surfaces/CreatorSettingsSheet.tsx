@@ -9,10 +9,15 @@ import {
 } from 'react-native';
 import { AppIcon } from '../../components/common/AppIcon';
 import { LinearGradient } from 'expo-linear-gradient';
-import { Space, Radius, Typography, Control, Stroke } from '../../theme/designTokens';
+import { ButtonGeometry, FieldGeometry, Space, Radius, Typography, Control, Stroke, MediaTile} from '../../theme/designTokens';
 import { TypographyV2 } from '../../theme/typography.v2';
 import { useAppTheme, type ThemeColors } from '../../theme/ThemeContext';
 import { useCreatorSelector, type CreatorContextValue } from '../core/session/CreatorContext';
+import {
+  CANVAS_FORMATS,
+  LOOK_CANVAS_FORMATS,
+  POSTER_CANVAS_FORMATS,
+} from '../core/projectStore/composition';
 import { shallow } from 'zustand/shallow';
 import { SheetContainer } from '../shared/CreatorAnimations';
 import { useHaptic } from '../../hooks/useHaptic';
@@ -54,13 +59,14 @@ const selectSettingsSheetState = (v: CreatorContextValue) => ({
 const selectSettingsSheetOps = (v: CreatorContextValue) => ({
   updateMetadata: v.updateMetadata,
   updateCanvas: v.updateCanvas,
+  resizeCanvasAspect: v.resizeCanvasAspect,
   saveDraft: v.saveDraft,
   retryAutosave: v.retryAutosave,
 });
 
 export function CreatorSettingsSheet({ visible, onClose }: CreatorSettingsSheetProps) {
   const { document, isDirty, autosaveStatus } = useCreatorSelector(selectSettingsSheetState, shallow);
-  const { updateMetadata, updateCanvas, saveDraft, retryAutosave } = useCreatorSelector(selectSettingsSheetOps, shallow);
+  const { updateMetadata, updateCanvas, resizeCanvasAspect, saveDraft, retryAutosave } = useCreatorSelector(selectSettingsSheetOps, shallow);
   const { colors } = useAppTheme();
   const { t } = useAppTranslation('creator');
   const haptic = useHaptic();
@@ -351,23 +357,18 @@ export function CreatorSettingsSheet({ visible, onClose }: CreatorSettingsSheetP
             })}
           </ScrollView>
 
-          {/* Shared: Canvas ratio */}
+          {/* Shared: Canvas ratio. The offered formats are the composition layer's; choosing one
+              re-authors the composition into the new frame rather than stretching it. */}
           <Text style={styles.sectionLabel}>{t('settingsSheet.canvasRatio')}</Text>
           <View style={styles.ratioRow}>
-            {isLook ? (
-              <>
-                <RatioButton label="3:4" ratio={0.75} current={document.canvas.aspectRatio} onSelect={(r) => updateCanvas({ aspectRatio: r })} />
-                <RatioButton label="1:1" ratio={1} current={document.canvas.aspectRatio} onSelect={(r) => updateCanvas({ aspectRatio: r })} />
-                <RatioButton label="4:5" ratio={0.8} current={document.canvas.aspectRatio} onSelect={(r) => updateCanvas({ aspectRatio: r })} />
-                <RatioButton label="9:16" ratio={0.5625} current={document.canvas.aspectRatio} onSelect={(r) => updateCanvas({ aspectRatio: r })} />
-              </>
-            ) : (
-              <>
-                <RatioButton label="9:16" ratio={0.5625} current={document.canvas.aspectRatio} onSelect={(r) => updateCanvas({ aspectRatio: r })} />
-                <RatioButton label="1:1" ratio={1} current={document.canvas.aspectRatio} onSelect={(r) => updateCanvas({ aspectRatio: r })} />
-                <RatioButton label="4:5" ratio={0.8} current={document.canvas.aspectRatio} onSelect={(r) => updateCanvas({ aspectRatio: r })} />
-              </>
-            )}
+            {(isLook ? LOOK_CANVAS_FORMATS : POSTER_CANVAS_FORMATS).map((formatId) => (
+              <RatioButton
+                key={formatId}
+                format={CANVAS_FORMATS[formatId]}
+                current={document.canvas.aspectRatio}
+                onSelect={resizeCanvasAspect}
+              />
+            ))}
           </View>
 
           {/* Draft save */}
@@ -403,11 +404,16 @@ export function CreatorSettingsSheet({ visible, onClose }: CreatorSettingsSheetP
   );
 }
 
-function RatioButton({ label, ratio, current, onSelect }: { label: string; ratio: number; current: number; onSelect: (r: number) => void }) {
+function RatioButton({ format, current, onSelect }: {
+  format: { ratio: number; label: string };
+  current: number;
+  onSelect: (ratio: number) => void;
+}) {
   const { colors } = useAppTheme();
   const { t } = useAppTranslation('creator');
   const styles = React.useMemo(() => createStyles(colors), [colors]);
-  const isActive = Math.abs(current - ratio) < 0.01;
+  const isActive = Math.abs(current - format.ratio) < 0.01;
+  const { ratio } = format;
   // Visual preview: a rectangle showing the aspect ratio shape
   // Max dimensions: 32x40 box
   const previewW = ratio <= 1 ? Math.floor(28 * ratio) : 28;
@@ -419,7 +425,7 @@ function RatioButton({ label, ratio, current, onSelect }: { label: string; ratio
         styles.ratioBtn,
         { borderColor: isActive ? colors.brand : colors.border, borderWidth: isActive ? Stroke.emphasis : Stroke.standard, backgroundColor: isActive ? withAlpha(colors.brand, 0.06) : 'transparent' },
       ]}
-      accessibilityLabel={t(isActive ? 'settingsSheet.ratioA11yCurrent' : 'settingsSheet.ratioA11y', { label })}
+      accessibilityLabel={t(isActive ? 'settingsSheet.ratioA11yCurrent' : 'settingsSheet.ratioA11y', { label: format.label })}
       accessibilityHint={t('settingsSheet.ratioHint')}
       accessibilityRole="button"
     >
@@ -427,7 +433,7 @@ function RatioButton({ label, ratio, current, onSelect }: { label: string; ratio
         styles.ratioPreview,
         { width: previewW, height: previewH, backgroundColor: isActive ? colors.brand : colors.textMuted },
       ]} />
-      <Text style={[styles.ratioBtnText, { color: isActive ? colors.brand : colors.textSecondary }]}>{label}</Text>
+      <Text style={[styles.ratioBtnText, { color: isActive ? colors.brand : colors.textSecondary }]}>{format.label}</Text>
     </AnimatedPressable>
   );
 }
@@ -475,7 +481,10 @@ function createStyles(colors: ThemeColors) {
     borderColor: colors.brand,
     borderWidth: Stroke.emphasis },
   textArea: {
-    minHeight: 80,
+    // The multiline variant of `input` (above), which owns this field's Space.sm padding and its body type.
+    // Three lines of that type visible, top-aligned: one style owns the height instead of two.
+    minHeight: FieldGeometry.multiline(3, TypographyV2.body, Space.sm),
+    lineHeight: TypographyV2.body.lineHeight,
     textAlignVertical: 'top' },
   row: {
     flexDirection: 'row',
@@ -538,7 +547,7 @@ function createStyles(colors: ThemeColors) {
     alignItems: 'center',
     justifyContent: 'center',
     gap: Space.sm,
-    minHeight: 50,
+    minHeight: ButtonGeometry.lg.minHeight, // ButtonGeometry.lg (48): this button's radius and label already match that rung - only the height was off-grid at 50,
     paddingVertical: Space.md,
     borderRadius: Radius.lg,
     backgroundColor: colors.brand },
@@ -578,8 +587,8 @@ function createStyles(colors: ThemeColors) {
     alignItems: 'center',
     gap: Space.xs },
   bgTile: {
-    width: 64,
-    height: 80,
+    width: MediaTile.xs.width,
+    height: MediaTile.xs.height,
     borderRadius: Radius.lg,
     borderWidth: Stroke.emphasis,
     overflow: 'hidden' },

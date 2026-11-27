@@ -16,9 +16,20 @@ const STAGE_LABELS: Record<CountdownStage, string | null> = {
   upcoming: 'Scheduled',
   plenty: null,
   moderate: 'Ending soon',
-  urgent: 'Ending soon',
+  urgent: 'Closing now',
   final: 'Final moments',
   ended: null,
+};
+
+// Shape, not just colour, distinguishes the stages. Each glyph is a different
+// silhouette at thumbnail size; the word beside it carries the same fact.
+const STAGE_ICONS: Record<CountdownStage, React.ComponentProps<typeof AppIcon>['name']> = {
+  upcoming: 'calendar-outline',
+  plenty: 'time-outline',
+  moderate: 'hourglass-outline',
+  urgent: 'alert-circle-outline',
+  final: 'flash-outline',
+  ended: 'checkmark-done-outline',
 };
 
 // ── Accessibility threshold labels ──
@@ -173,7 +184,7 @@ export function AuctionCountdown({ text, urgent, compact, progress, stage, showP
       <View style={styles.row}>
         <AppIcon
           decorative
-          name={resolvedStage === 'ended' ? 'checkmark-done-outline' : 'time-outline'}
+          name={STAGE_ICONS[resolvedStage]}
           size={iconSize}
           color={colors2.icon}
         />
@@ -185,9 +196,9 @@ export function AuctionCountdown({ text, urgent, compact, progress, stage, showP
               fontSize: timerRole.size,
               lineHeight: timerRole.lineHeight,
               letterSpacing: timerRole.letterSpacing,
+              flexShrink: 1,
             },
           ]}
-          numberOfLines={1}
         >
           {text}
         </Text>
@@ -227,6 +238,7 @@ const createStyles = (colors: ReturnType<typeof useAppTheme>['colors']) => Style
   row: {
     flexDirection: 'row',
     alignItems: 'center',
+    flexWrap: 'wrap',
     gap: Space.xs,
   },
   stageLabel: {

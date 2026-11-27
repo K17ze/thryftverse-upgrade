@@ -368,7 +368,13 @@ type TranslationParams = Record<string, string | number | boolean>;
  *
  * @example
  * t('auctions.bid.count', { count: 5 })
- * t('checkout.postage.eta.single', { days: 3, plural: 's' })
+ *
+ * A `{plural}` slot in legacy copy is filled from a `plural` argument the caller
+ * computes. That is English grammar computed in app code, so copy being retired from
+ * this table moves to i18next plural forms (`key_one` / `key_other`) in the
+ * maintained namespaces instead. Only the legacy rows that still have live call
+ * sites carry a `{plural}` slot; a `{plural}` row nobody reads is deleted, not
+ * migrated.
  */
 export function t(key: TranslationKey, params?: TranslationParams): string {
   if (!initialized) initI18n();

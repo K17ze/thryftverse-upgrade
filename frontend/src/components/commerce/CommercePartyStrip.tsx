@@ -2,7 +2,7 @@ import React from 'react';
 import { View, Text, StyleSheet, Pressable } from 'react-native';
 import { AppIcon } from '../common/AppIcon';
 import { useAppTheme, type ThemeColors } from '../../theme/ThemeContext';
-import { LetterSpacing, Radius, Space, Typography } from '../../theme/designTokens';
+import { LetterSpacing, Radius, Space, Typography, AvatarSize } from '../../theme/designTokens';
 import { TypographyV2 } from '../../theme/typography.v2';
 import { CachedImage } from '../CachedImage';
 import { AnimatedPressable } from '../AnimatedPressable';
@@ -185,12 +185,12 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
   avatarWrap: {
     flexShrink: 0 },
   avatar: {
-    width: 48,
-    height: 48,
+    width: AvatarSize.thread,
+    height: AvatarSize.thread,
     borderRadius: Radius.xxl },
   avatarFallback: {
-    width: 48,
-    height: 48,
+    width: AvatarSize.thread,
+    height: AvatarSize.thread,
     borderRadius: Radius.xxl,
     backgroundColor: colors.surfaceAlt,
     alignItems: 'center',

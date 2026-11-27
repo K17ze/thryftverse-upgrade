@@ -10,7 +10,7 @@ import Reanimated, {
   useAnimatedStyle,
   interpolate,
   Extrapolation } from 'react-native-reanimated';
-import { Radius, Space, FontFamily } from '../../../theme/designTokens';
+import { Control, ButtonGeometry, Radius, Space, FontFamily } from '../../../theme/designTokens';
 import { useAppTheme, type ThemeColors } from '../../../theme/ThemeContext';
 import { useAppTranslation } from '../../../i18n/useAppTranslation';
 
@@ -172,7 +172,7 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
     textAlign: 'center' },
   btn: {
     marginTop: Space.md,
-    height: 50,
+    height: ButtonGeometry.lg.minHeight, // ButtonGeometry.lg (48): this button's radius and label already match that rung - only the height was off-grid at 50,
     paddingHorizontal: Space.xl,
     borderRadius: Radius.lg,
     backgroundColor: colors.brand,
@@ -184,7 +184,7 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
     color: colors.textInverse },
   galleryFallbackBtn: {
     marginTop: Space.sm,
-    height: 44,
+    height: Control.hit,
     paddingHorizontal: Space.md,
     alignItems: 'center',
     justifyContent: 'center' },

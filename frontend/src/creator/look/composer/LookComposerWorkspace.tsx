@@ -17,6 +17,7 @@ import { useAppTranslation } from '../../../i18n/useAppTranslation';
 import { CreatorEntryScreen } from '../../studio/CreatorEntryScreen';
 import { CreatorEntryEditorCrossfade } from '../../canvas/CreatorEntryEditorCrossfade';
 import { lookComposerStyles as styles } from '../LookComposerStyles';
+import { useToneCurvePreview } from '../../tools/effects/useToneCurvePreview';
 import { LookRecoveryBanner } from './LookRecoveryBanner';
 import { LookCanvasStage } from './LookCanvasStage';
 import { LookTopBar } from './LookTopBar';
@@ -43,6 +44,8 @@ export function LookComposerWorkspace({
     canvasHeight,
     canvasVerticalOffset,
     canvasHorizontalOffset,
+    maxDockHeight,
+    onDockLayout,
     page,
     selectedLayer,
     showEntryScreen,
@@ -106,7 +109,7 @@ export function LookComposerWorkspace({
     setConfirmSheet,
     multiSelectMode,
     setMultiSelectMode,
-    handleCanvasLayout,
+    canvasViewRef,
     setShowLayers,
     setShowPreview,
     setShowPublish,
@@ -161,9 +164,9 @@ export function LookComposerWorkspace({
     handleEffectAdjustChange,
     handleEffectAdjustCommit,
     handleEffectReset,
-    currentToneChannels,
-    handleToneChannelsPreview,
-    handleToneChannelsCommit,
+    currentLut,
+    handleLutImport,
+    handleLutRemove,
     autoAdjustActive,
     handleAutoAdjust,
     handleAIEffectApply,
@@ -172,8 +175,8 @@ export function LookComposerWorkspace({
     handleMultiDragCommit,
     handleOverlapCycle,
     handleEditLayer,
-    activeToolContext,
-    toolGroups,
+    railModel,
+    moreSummary,
     overflowContextTools,
     globalOverflowGroups,
     exportQuality,
@@ -199,6 +202,7 @@ export function LookComposerWorkspace({
   // ── Quick save draft — the same ghost save affordance Poster carries
   // in its top bar. One persistence path (creator.saveDraft) and the
   // same haptic + toast grammar as usePosterTopBarActions. ─────────────
+  const toneCurve = useToneCurvePreview(page, selectedMediaLayer, updateLayer);
   const { show } = useToast();
   const { t } = useAppTranslation('creator');
   const [isQuickSaving, setIsQuickSaving] = React.useState(false);
@@ -251,9 +255,9 @@ export function LookComposerWorkspace({
       <LookCanvasStage
         canvasVerticalOffset={canvasVerticalOffset}
         canvasHorizontalOffset={canvasHorizontalOffset}
-        handleCanvasLayout={handleCanvasLayout}
+        canvasViewRef={canvasViewRef}
         document={document}
-        page={page}
+        page={toneCurve.previewPage ?? page}
         layoutPreviewPage={vm.layoutPreviewPage}
         canvasWidth={canvasWidth}
         canvasHeight={canvasHeight}
@@ -308,6 +312,7 @@ export function LookComposerWorkspace({
         selectLayers={selectLayers}
         haptic={haptic}
         selectedLayer={selectedLayer}
+        isEditingText={!!editingTextLayerId}
         selectLayer={selectLayer}
         setShowOverflow={setShowOverflow}
         handleBack={handleBack}
@@ -331,12 +336,14 @@ export function LookComposerWorkspace({
       <LookBottomSurfaces
         bottomSurface={bottomSurface}
         insets={insets}
+        maxDockHeight={maxDockHeight}
+        onDockLayout={onDockLayout}
         chromeFadeStyle={chromeFadeStyle}
         isManipulating={isManipulating}
         sourcePeekThumbs={sourcePeekThumbs}
         handleOpenItems={handleOpenItems}
-        activeToolContext={activeToolContext}
-        toolGroups={toolGroups}
+        railModel={railModel}
+        moreSummary={moreSummary}
         haptic={haptic}
         setShowOverflow={setShowOverflow}
         handleCloseSurface={handleCloseSurface}
@@ -371,9 +378,10 @@ export function LookComposerWorkspace({
         handleEffectAdjustChange={handleEffectAdjustChange}
         handleEffectAdjustCommit={handleEffectAdjustCommit}
         handleEffectReset={handleEffectReset}
-        currentToneChannels={currentToneChannels}
-        handleToneChannelsPreview={handleToneChannelsPreview}
-        handleToneChannelsCommit={handleToneChannelsCommit}
+        toneCurve={toneCurve.editor}
+        currentLut={currentLut}
+        handleLutImport={handleLutImport}
+        handleLutRemove={handleLutRemove}
       />
 
       {/* ── Overflow menu (context tools, then grouped global tools) ── */}
@@ -384,6 +392,7 @@ export function LookComposerWorkspace({
         overflowContextTools={overflowContextTools}
         globalOverflowGroups={globalOverflowGroups}
         exportQuality={exportQuality}
+        shortcuts={railModel.shortcuts}
         onExportQualityChange={setExportQuality}
         showExportQuality={canExportDraft || canSaveVideo}
         setShowOverflow={setShowOverflow}

@@ -77,7 +77,7 @@ export function ListingPreviewCard({
     >
       {/* Context label */}
       <View style={styles.labelRow}>
-        <AppIcon name="eye-outline" size={Control.iconCompact} color="textMuted" accessible={false} />
+        <AppIcon concept="eye" size={Control.iconCompact} color="textMuted" accessible={false} />
         <Text style={styles.labelText}>
           This is how buyers will see your listing
         </Text>

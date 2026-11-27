@@ -24,7 +24,8 @@ import { getOrder, type CommerceOrder } from '../services/commerceApi';
 import { CachedImage } from '../components/CachedImage';
 import { SkeletonLoader } from '../components/SkeletonLoader';
 import { normaliseOrderStatus, humaniseStatus, isTerminalStatus, getStatusBadgeColors } from '../components/orders/orderCapabilities';
-import { resolveOrderHoldNotice, resolveReceiptNextSteps, type ReceiptNextStep } from '../utils/orderDetailLogic';
+import { OrderTrackingTimeline, type TimelineEntry } from '../components/orders/OrderTrackingTimeline';
+import { resolveOrderHoldNotice, resolveReceiptNextSteps } from '../utils/orderDetailLogic';
 import { getReservationNoticeState } from '../utils/reservationNotice';
 import { useAppTranslation } from '../i18n/useAppTranslation';
 import { ScreenHeader } from '../components/ui/ScreenHeader';
@@ -81,12 +82,8 @@ export default function OrderReceiptScreen() {
     totalValue: { color: colors.textPrimary },
     immutableText: { color: colors.textMuted },
     pendingText: { color: colors.textMuted },
-    nextStepsCard: { borderTopColor: colors.border },
+    nextStepsBlock: { borderTopColor: colors.border },
     nextStepsTitle: { color: colors.textPrimary },
-    nextStepDotActive: { backgroundColor: colors.brand },
-    nextStepDotPending: { backgroundColor: colors.border },
-    nextStepText: { color: colors.textPrimary },
-    nextStepTextMuted: { color: colors.textMuted },
     viewDetailBtnText: { color: colors.brand } }), [colors]);
 
   const { orderId } = route.params ?? {};
@@ -249,7 +246,7 @@ export default function OrderReceiptScreen() {
           style={{ paddingTop: insets.top, borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: colors.border }}
         />
         <View style={styles.errorContainer}>
-          <AppIcon name="document-text-outline" size={IconSize.hero} color="textMuted" decorative />
+          <AppIcon concept="document" size={IconSize.hero} color="textMuted" decorative />
           <Text style={[styles.errorTitle, themed.errorTitle]} maxFontSizeMultiplier={MAX_FONT_SCALE.content}>{t('order.receipt.notFoundTitle')}</Text>
           <Text style={[themed.pendingText, { color: colors.textMuted, marginTop: Space.xs }]} maxFontSizeMultiplier={MAX_FONT_SCALE.content}>{t('order.receipt.notFoundSubtitle')}</Text>
         </View>
@@ -267,7 +264,7 @@ export default function OrderReceiptScreen() {
           style={{ paddingTop: insets.top, borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: colors.border }}
         />
         <View style={styles.errorContainer}>
-          <AppIcon name="lock-closed-outline" size={IconSize.hero} color="textMuted" decorative />
+          <AppIcon concept="lock" size={IconSize.hero} color="textMuted" decorative />
           <Text style={[styles.errorTitle, themed.errorTitle]}>{t('order.receipt.noAccess')}</Text>
         </View>
       </View>
@@ -357,7 +354,7 @@ export default function OrderReceiptScreen() {
               </Pressable>
             )}
             <Pressable style={({ pressed }) => [styles.headerBtn, pressed && styles.headerBtnPressed]} onPress={handleShare} accessibilityRole="button" accessibilityLabel={t('order.receipt.shareCta')}>
-              <AppIcon name="share-outline" size={IconGrammar.standard} color="textPrimary" decorative />
+              <AppIcon concept="share" size={IconGrammar.standard} color="textPrimary" decorative />
             </Pressable>
           </View>
         }
@@ -382,7 +379,7 @@ export default function OrderReceiptScreen() {
         {showConfirmationHero ? (
           <View style={styles.successHeader}>
             <View style={[styles.successIconWrap, themed.successIconWrap]}>
-              <AppIcon name="checkmark" size={IconSize.xl} color="successText" decorative />
+              <AppIcon concept="check" size={IconSize.xl} color="successText" decorative />
             </View>
             <Text style={[styles.successTitle, themed.successTitle]}>
               {tOrders('confirmation.title')}
@@ -402,7 +399,7 @@ export default function OrderReceiptScreen() {
         {!showConfirmationHero && isReceiptFinal && normalisedStatus !== 'cancelled' && normalisedStatus !== 'refunded' ? (
           <View style={styles.successHeader}>
             <View style={[styles.successIconWrap, themed.successIconWrap]}>
-              <AppIcon name="checkmark" size={IconSize.xl} color="successText" decorative />
+              <AppIcon concept="check" size={IconSize.xl} color="successText" decorative />
             </View>
             <Text style={[styles.successTitle, themed.successTitle]}>
               {isBuyer ? t('order.receipt.completeTitle') : t('order.receipt.receivedTitle')}
@@ -480,7 +477,7 @@ export default function OrderReceiptScreen() {
                 />
               ) : (
                 <View style={[styles.itemThumb, styles.itemThumbPlaceholder]}>
-                  <AppIcon name="image-outline" size={IconSize.md} color="textMuted" decorative />
+                  <AppIcon concept="image" size={IconSize.md} color="textMuted" decorative />
                 </View>
               )}
               <View style={styles.itemizedInfo}>
@@ -563,7 +560,7 @@ export default function OrderReceiptScreen() {
           <View style={[styles.receiptDivider, themed.receiptDivider]} />
 
           <View style={styles.immutableNotice}>
-            <AppIcon name="lock-closed-outline" size={IconSize.micro} color="textMuted" decorative />
+            <AppIcon concept="lock" size={IconSize.micro} color="textMuted" decorative />
             <Text style={[styles.immutableText, themed.immutableText]}>
               {t('order.receipt.immutableNotice')}
             </Text>
@@ -571,7 +568,7 @@ export default function OrderReceiptScreen() {
 
           {!isReceiptFinal && (
             <View style={styles.pendingNotice}>
-              <AppIcon name="time-outline" size={IconSize.micro} color="textMuted" decorative />
+              <AppIcon concept="clock" size={IconSize.micro} color="textMuted" decorative />
               <Text style={[styles.pendingText, themed.pendingText]}>
                 {t('order.receipt.pendingNotice')}
               </Text>
@@ -581,26 +578,21 @@ export default function OrderReceiptScreen() {
           {/* What happens next — the forward path this order is actually
               on. resolveReceiptNextSteps returns null for refunding,
               carrier-failure and unknown states so the receipt never
-              promises a dispatch pipeline that no longer applies. */}
+              promises a dispatch pipeline that no longer applies.
+              The rows are rendered by the same component OrderDetail and the
+              purchase confirmation use: one step grammar, one icon set, one
+              connector rule across every order surface. */}
           {!isReceiptFinal && isBuyer && (() => {
             const plan = resolveReceiptNextSteps(normalisedStatus);
             if (!plan) return null;
+            const entries: TimelineEntry[] = plan.steps.map((step, index) => ({
+              id: `next-${step}`,
+              label: t(`order.receipt.next.${step}`),
+              state: index === plan.activeIndex ? 'active' : 'pending' }));
             return (
-              <View style={[styles.nextStepsCard, themed.nextStepsCard]}>
+              <View style={[styles.nextStepsBlock, themed.nextStepsBlock]}>
                 <Text style={[styles.nextStepsTitle, themed.nextStepsTitle]}>{t('order.receipt.nextTitle')}</Text>
-                {plan.steps.map((step: ReceiptNextStep, index: number) => {
-                  const active = index === plan.activeIndex;
-                  return (
-                    <View key={step} style={styles.nextStepItem}>
-                      <View style={[styles.nextStepDot, active ? themed.nextStepDotActive : themed.nextStepDotPending]} />
-                      <Text style={active
-                        ? [styles.nextStepText, themed.nextStepText]
-                        : [styles.nextStepTextMuted, themed.nextStepTextMuted]}>
-                        {t(`order.receipt.next.${step}`)}
-                      </Text>
-                    </View>
-                  );
-                })}
+                <OrderTrackingTimeline entries={entries} />
               </View>
             );
           })()}
@@ -613,7 +605,7 @@ export default function OrderReceiptScreen() {
           accessibilityLabel={t('order.receipt.viewDetails')}
         >
           <Text style={[styles.viewDetailBtnText, themed.viewDetailBtnText]}>{t('order.receipt.viewDetails')}</Text>
-          <AppIcon name="chevron-forward" size={IconSize.sm} color="brand" decorative />
+          <AppIcon concept="forward" size={IconSize.sm} color="brand" decorative />
         </Pressable>
 
         <Pressable
@@ -625,6 +617,21 @@ export default function OrderReceiptScreen() {
         >
           <AppIcon name="share-social-outline" size={IconSize.compact} color="brand" decorative />
           <Text style={[styles.saveBtnText, themed.viewDetailBtnText]}>{t('order.receipt.shareCta')}</Text>
+        </Pressable>
+
+        {/* The receipt used to be a dead end: back to the item page, or into the
+            order. A purchase is not the end of a browse session, and this is the
+            exit that lets the receipt stand as the post-purchase surface instead
+            of needing a second confirmation screen beside it. */}
+        <Pressable
+          style={({ pressed }) => [styles.saveBtn, pressed && styles.saveBtnPressed]}
+          onPress={() => navigation.navigate('MainTabs')}
+          hitSlop={{ top: 8, bottom: 8 }}
+          accessibilityRole="button"
+          accessibilityLabel={tOrders('confirmation.continueShopping')}
+        >
+          <AppIcon concept="store" size={IconSize.compact} color="brand" decorative />
+          <Text style={[styles.saveBtnText, themed.viewDetailBtnText]}>{tOrders('confirmation.continueShopping')}</Text>
         </Pressable>
       </ScrollView>
     </View>
@@ -814,7 +821,7 @@ const styles = StyleSheet.create({
     fontSize: TypographyV2.meta.size,
     fontFamily: TypographyV2.meta.fontFamily,
     lineHeight: TypographyV2.meta.lineHeight },
-  nextStepsCard: {
+  nextStepsBlock: {
     marginTop: Space.md,
     paddingTop: Space.md,
     borderTopWidth: StyleSheet.hairlineWidth },
@@ -823,27 +830,6 @@ const styles = StyleSheet.create({
     fontFamily: TypographyV2.meta.fontFamily,
     marginBottom: Space.sm,
     letterSpacing: TypographyV2.body.letterSpacing },
-  nextStepItem: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: Space.sm,
-    paddingVertical: Space.xs },
-  nextStepDot: {
-    width: Space.sm,
-    height: Space.sm,
-    borderRadius: Radius.full },
-  nextStepDotActive: {},
-  nextStepDotPending: {},
-  nextStepText: {
-    flex: 1,
-    fontSize: TypographyV2.meta.size,
-    fontFamily: TypographyV2.meta.fontFamily,
-    lineHeight: TypographyV2.meta.lineHeight },
-  nextStepTextMuted: {
-    flex: 1,
-    fontSize: TypographyV2.meta.size,
-    fontFamily: TypographyV2.meta.fontFamily,
-    lineHeight: TypographyV2.meta.lineHeight },
   viewDetailBtn: {
     flexDirection: 'row',
     alignItems: 'center',

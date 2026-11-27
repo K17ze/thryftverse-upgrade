@@ -8,6 +8,7 @@ import { BoardEmptyGraphic } from '../profile/BoardEmptyGraphic';
 import { ClosetBoardSkeleton } from './ClosetSkeletons';
 import type { ClosetBoard } from '../../domain/closet';
 import { closetStyles } from './closetStyles';
+import { useAppTranslation } from '../../i18n/useAppTranslation';
 
 interface ClosetCollectionsSectionProps {
   /** collectionsLoading && no cached collections. */
@@ -33,14 +34,15 @@ export function ClosetCollectionsSection({
   onPressBoard,
 }: ClosetCollectionsSectionProps) {
   const { colors } = useAppTheme();
+  const { t } = useAppTranslation('closet');
   if (showSkeleton) return <ClosetBoardSkeleton />;
   if (showSyncError) {
     return (
       <EmptyState
         icon="cloud-offline-outline"
-        title="Couldn't load collections"
-        subtitle="Your collections couldn't be synced. Check your connection and try again."
-        ctaLabel="Retry"
+        title={t('collections.syncTitle')}
+        subtitle={t('collections.syncBody')}
+        ctaLabel={t('common:buttons.retry')}
         onCtaPress={onRetry}
       />
     );
@@ -48,10 +50,10 @@ export function ClosetCollectionsSection({
   if (boards.length === 0) {
     return (
       <EmptyState
-        graphic={<BoardEmptyGraphic title="No collections" subtitle="Create your first board" icon="folder-open-outline" size={140} />}
-        title="No collections yet"
-        subtitle="Group saved items by style, season, or vibe."
-        ctaLabel="Create collection"
+        graphic={<BoardEmptyGraphic icon="folder-open-outline" size={140} />}
+        title={t('collections.emptyTitle')}
+        subtitle={t('collections.emptyBody')}
+        ctaLabel={t('collections.emptyCta')}
         onCtaPress={onCreateCollection}
       />
     );
@@ -64,7 +66,7 @@ export function ClosetCollectionsSection({
       />
       {/* FAB-style create button on Collections tab */}
       <AppButton
-        title="Create Collection"
+        title={t('collections.create')}
         icon={<AppIcon concept="add" size="sm" color={colors.background} decorative />}
         onPress={onCreateCollection}
         style={closetStyles.createCollectionBtn}

@@ -54,9 +54,36 @@ function flattenStyle<T extends object>(style: import('react-native').StyleProp<
   return flattened as T;
 }
 
+// One density number for the whole surface. The window, the pixel ratio and
+// the hairline are the same fact about a device, and a surface that states it
+// three times lets them disagree.
+const DEVICE_PIXEL_RATIO = 3;
+
+// RN's hairline is the thinnest line the device can draw: one device pixel,
+// i.e. 1 / pixelRatio. It is NOT the app's `Stroke.hairline` token (0.5pt) —
+// production code uses both, and a test surface that leaves this undefined
+// silently drops every separator in the app, because `borderWidth:
+// StyleSheet.hairlineWidth` becomes `borderWidth: undefined`.
+const hairlineWidth = 1 / DEVICE_PIXEL_RATIO;
+
+// `absoluteFill` is the platform's inset-every-edge style. Production code
+// reaches for it hundreds of times (card overlays, media stages, camera
+// veils, chat bubbles). As an undefined value it deletes the layer it is
+// applied to, so tests of an overlay measured no overlay at all.
+const absoluteFillObject = {
+  position: 'absolute' as const,
+  left: 0,
+  right: 0,
+  top: 0,
+  bottom: 0,
+};
+
 const StyleSheet = {
   create: <T extends object>(styles: T): T => styles,
   flatten: flattenStyle,
+  hairlineWidth,
+  absoluteFill: absoluteFillObject,
+  absoluteFillObject,
 };
 
 const Platform = {
@@ -75,9 +102,9 @@ const useWindowDimensions = windowSize;
 // export rather than as an incomplete test surface. `get` is the long-standing
 // name for the same value and is the one third-party code calls.
 const PixelRatio = {
-  get: () => 3,
-  getDevicePixelRatio: () => 3,
-  getPixelRatioForLength: (length?: number) => (length === undefined ? 3 : 1),
+  get: () => DEVICE_PIXEL_RATIO,
+  getDevicePixelRatio: () => DEVICE_PIXEL_RATIO,
+  getPixelRatioForLength: (length?: number) => (length === undefined ? DEVICE_PIXEL_RATIO : 1),
   getFontScale: () => 1,
 };
 

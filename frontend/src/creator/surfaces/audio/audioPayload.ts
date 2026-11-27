@@ -1,12 +1,13 @@
 import type { CreatorLayer } from '../../core/projectStore/composition';
 import type { AudioConfig } from './AudioTypes';
+import { namespaceT } from '../../../i18n/i18n';
 
 export type MusicLayerPayload = Extract<CreatorLayer, { type: 'music' }>['payload'];
 
 /** Convert the confirmed uploaded source and authored mix into canonical music-layer fields. */
 export function audioConfigToMusicPayload(config: AudioConfig): MusicLayerPayload {
   return {
-    trackName: config.trackName ?? (config.previewUrl ? 'Uploaded audio' : 'Original audio'),
+    trackName: config.trackName ?? (config.previewUrl ? namespaceT('creator')('audio.uploadedAudio') : namespaceT('creator')('audio.originalAudio')),
     artistName: config.artistName ?? '',
     previewUrl: config.previewUrl,
     previewFinalizationId: config.previewFinalizationId,

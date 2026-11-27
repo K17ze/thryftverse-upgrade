@@ -188,6 +188,12 @@ test("GET /notifications/events returns per-filter counts keyed by frontend filt
     review: 4,
     price: 1,
     auction: 2,
+    // chat_message is the messages bucket; the fixture emits no social or
+    // system events, so those are stated as zero rather than omitted — every
+    // filter the client can select has a count.
+    messages: 5,
+    social: 0,
+    system: 0,
   });
 
   await app.close();
@@ -258,6 +264,9 @@ test("GET /notifications/events applies eventType filter and returns filteredCou
     review: 0,
     price: 7,
     auction: 0,
+    messages: 0,
+    social: 0,
+    system: 0,
   });
   // The ANY($n::text[]) param carries the requested type list.
   assert.ok(
@@ -306,6 +315,9 @@ test("GET /notifications/events?unread=true restricts to unread rows", async () 
     review: 0,
     price: 0,
     auction: 0,
+    messages: 0,
+    social: 0,
+    system: 0,
   });
 
   await app.close();
@@ -488,12 +500,20 @@ test("POST /notifications/read-all marks every unread event for the auth user", 
 // ── Registry mirror + unknown-event semantics ────────────────────────────────
 
 test("NOTIFICATION_FILTER_EVENT_TYPES covers exactly the frontend buckets", () => {
+  // The client's `NotificationFilter` (frontend
+  // src/components/notifications/notificationViewModels.ts) selects these
+  // eight type buckets plus the structural 'all'/'unread'. A bucket here that
+  // the client cannot select, or a bucket the client can select that is not
+  // here, shows up as a filter tab whose badge disagrees with its own list.
   assert.deepEqual(Object.keys(NOTIFICATION_FILTER_EVENT_TYPES).sort(), [
     "auction",
+    "messages",
     "new_item",
     "order",
     "price",
     "review",
+    "social",
+    "system",
   ]);
 });
 
@@ -628,3 +648,84 @@ test("POST /notifications/preferences requires auth", async () => {
 
   await app.close();
 });
+
+// ── The events window ─────────────────────────────────────────────────────
+// The feed's "load more" is driven by whether a cursor came back. Asking the
+// database for exactly `limit` rows made a feed that ended precisely on a page
+// boundary look like it continued: the client fetched another page, got nothing,
+// and the user waited for rows that did not exist.
+
+test("a feed that ends exactly at the requested limit stops offering a next page", async () => {
+  const queries: { text: string; params: unknown[] }[] = [];
+  const db = createMockDb((text, params) => {
+    queries.push({ text, params });
+    if (isListQuery(text)) {
+      return rows([
+        eventRow({ id: "notif_2", created_at: "2026-01-02T00:00:00.000Z" }),
+        eventRow({ id: "notif_1", created_at: "2026-01-01T00:00:00.000Z" }),
+      ]);
+    }
+    return undefined;
+  });
+  const app = await createTestApp(db);
+
+  const response = await app.inject({
+    method: "GET",
+    url: "/notifications/events?limit=2",
+    headers: authHeaders("user_1"),
+  });
+
+  assert.equal(response.statusCode, 200);
+  const payload = response.json();
+  assert.equal(payload.items.length, 2);
+  // Both rows were real and the database has nothing past them. The honest
+  // answer is no cursor, not a cursor that leads to an empty page.
+  assert.equal(payload.nextCursor, null);
+
+  // The query was still issued with the probe row, so the "no more" is a
+  // finding rather than an assumption.
+  const listQuery = queries.find((q) => isListQuery(q.text));
+  assert.equal(listQuery?.params?.[1], 3);
+
+  await app.close();
+});
+
+test("the probe row is asked for but never serialized, and the cursor names the last row that was", async () => {
+  const queries: { text: string; params: unknown[] }[] = [];
+  const db = createMockDb((text, params) => {
+    queries.push({ text, params });
+    if (isListQuery(text)) {
+      return rows([
+        eventRow({ id: "notif_3", created_at: "2026-01-03T00:00:00.000Z" }),
+        eventRow({ id: "notif_2", created_at: "2026-01-02T00:00:00.000Z" }),
+        eventRow({ id: "notif_1", created_at: "2026-01-01T00:00:00.000Z" }),
+      ]);
+    }
+    return undefined;
+  });
+  const app = await createTestApp(db);
+
+  const response = await app.inject({
+    method: "GET",
+    url: "/notifications/events?limit=2",
+    headers: authHeaders("user_1"),
+  });
+
+  assert.equal(response.statusCode, 200);
+  const payload = response.json();
+  assert.equal(payload.items.length, 2);
+  assert.deepEqual(payload.items.map((item: { id: string }) => item.id), ["notif_3", "notif_2"]);
+
+  // The cursor is the keyset of the last row the client received, so the next
+  // request resumes where this one stopped rather than re-reading a row.
+  assert.equal(
+    payload.nextCursor,
+    Buffer.from("2026-01-02T00:00:00.000Z|notif_2").toString("base64"),
+  );
+
+  const listQuery = queries.find((q) => isListQuery(q.text));
+  assert.equal(listQuery?.params?.[1], 3);
+
+  await app.close();
+});
+

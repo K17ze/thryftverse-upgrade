@@ -14,7 +14,7 @@ import Reanimated, {
 } from 'react-native-reanimated';
 import { useHaptic } from '../hooks/useHaptic';
 import { useMotionConfig } from '../hooks/useMotionConfig';
-import { hapticForScale, triggerHaptic } from '../utils/haptics';
+import { hapticForScale } from '../utils/haptics';
 import { HapticPatterns } from '../utils/hapticPatterns';
 import { State } from '../theme/designTokens';
 
@@ -103,32 +103,42 @@ export function AnimatedPressable({
     };
   }, [scale, opacity]);
 
+  /**
+   * Press feedback.
+   *
+   * Silent unless the surface asks for it: AGENTS.md §27.9 reserves a haptic for
+   * a meaningful action rather than every pressable, and this is the press
+   * primitive underneath the whole app. Both opt-in paths resolve through the
+   * same vocabulary, so a `medium` here is the same touch as a `medium` in a
+   * sheet footer.
+   *
+   * `autoHaptic` is the weaker of the two paths — it can only read how deep the
+   * press looks, which is a visual property and not a significance. It is kept
+   * for surfaces that deliberately want the tactile weight to follow the motion;
+   * a surface that knows what its press means should name `hapticFeedback`.
+   */
   const triggerHapticFeedback = React.useCallback(() => {
     if (autoHaptic && scaleValue < 1) {
-      triggerHaptic(hapticForScale(scaleValue));
+      haptic.fireLevel(hapticForScale(scaleValue));
       return;
     }
 
-    if (hapticFeedback === 'none') {
-      return;
+    switch (hapticFeedback) {
+      case 'none':
+        return;
+      case 'selection':
+        haptic.selection();
+        return;
+      case 'heavy':
+        haptic.heavy();
+        return;
+      case 'medium':
+        haptic.medium();
+        return;
+      case 'light':
+        haptic.light();
+        return;
     }
-
-    if (hapticFeedback === 'selection') {
-      haptic.selection();
-      return;
-    }
-
-    if (hapticFeedback === 'heavy') {
-      haptic.heavy();
-      return;
-    }
-
-    if (hapticFeedback === 'medium') {
-      haptic.medium();
-      return;
-    }
-
-    haptic.light();
   }, [haptic, hapticFeedback, autoHaptic, scaleValue]);
 
   const animStyle = useAnimatedStyle(() => {

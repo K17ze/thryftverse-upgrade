@@ -14,7 +14,7 @@ import {
   StyleSheet } from 'react-native';
 import { useAppTheme, type ThemeColors } from '../../theme/ThemeContext';
 import { Space, Control, FontFamily } from '../../theme/designTokens';
-import { TypographyV2 } from '../../theme/typography.v2';
+import { TypographyV2, MAX_FONT_SCALE } from '../../theme/typography.v2';
 import { useAppTranslation } from '../../i18n/useAppTranslation';
 import type { FeedHideReason } from '../../services/hideFeedbackApi';
 import { BottomSheet } from '../BottomSheet';
@@ -49,15 +49,15 @@ export function FeedHideReasonSheet({
     <BottomSheet visible={visible} onDismiss={onClose} snapPoint={0.55} scrollable={false}>
         <View style={styles.content}>
 
-          <Text style={styles.title} maxFontSizeMultiplier={1.8}>
+          <Text style={styles.title} maxFontSizeMultiplier={MAX_FONT_SCALE.content}>
             {t('hide.sheetTitle')}
           </Text>
           {itemTitle ? (
-            <Text style={styles.subtitle} numberOfLines={1} maxFontSizeMultiplier={1.8}>
+            <Text style={styles.subtitle} numberOfLines={1} maxFontSizeMultiplier={MAX_FONT_SCALE.content}>
               {itemTitle}
             </Text>
           ) : null}
-          <Text style={styles.prompt} maxFontSizeMultiplier={1.8}>
+          <Text style={styles.prompt} maxFontSizeMultiplier={MAX_FONT_SCALE.content}>
             {t('hide.sheetSubtitle')}
           </Text>
 
@@ -74,7 +74,7 @@ export function FeedHideReasonSheet({
                 accessibilityRole="button"
                 accessibilityLabel={t(row.labelKey)}
               >
-                <Text style={styles.reasonText} maxFontSizeMultiplier={1.8}>
+                <Text style={styles.reasonText} maxFontSizeMultiplier={MAX_FONT_SCALE.content}>
                   {t(row.labelKey)}
                 </Text>
               </Pressable>
@@ -87,7 +87,7 @@ export function FeedHideReasonSheet({
             accessibilityRole="button"
             accessibilityLabel={t('common:buttons.cancel')}
           >
-            <Text style={styles.cancelText} maxFontSizeMultiplier={1.8}>
+            <Text style={styles.cancelText} maxFontSizeMultiplier={MAX_FONT_SCALE.content}>
               {t('common:buttons.cancel')}
             </Text>
           </Pressable>

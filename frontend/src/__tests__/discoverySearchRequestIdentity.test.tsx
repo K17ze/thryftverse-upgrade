@@ -16,10 +16,14 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import React from 'react';
 import TestRenderer, { act } from 'react-test-renderer';
+import type { BrowseFilterState } from '../store/useStore';
+import { DEFAULT_BROWSE_FILTERS } from '../store/browseFilterContexts';
 
 // ── Store mock — a mutable bag the test edits to simulate filter edits ──
 const storeState = vi.hoisted(() => ({
   currentUser: { id: 'u1' } as { id: string } | null,
+  browseContextKey: 'discovery',
+  browseFiltersByContext: {} as Record<string, BrowseFilterState>,
   browseFilters: {
     brands: [] as string[],
     sizes: [] as string[],
@@ -28,7 +32,7 @@ const storeState = vi.hoisted(() => ({
     priceMax: null as number | null,
     sort: 'Recommended',
   },
-  updateBrowseFilters: vi.fn(),
+  updateBrowseFiltersForContext: vi.fn(),
   activateBrowseContext: vi.fn(),
   isSavedProduct: () => false,
   savedSearches: [] as unknown[],
@@ -44,7 +48,11 @@ vi.mock('../store/useStore', () => {
 const searchListings = vi.hoisted(() => vi.fn());
 vi.mock('../services/feedApi', () => ({ searchListingsFromApi: searchListings }));
 
-vi.mock('../services/profileApi', () => ({ searchUsers: vi.fn(async () => []) }));
+vi.mock('../services/profileApi', () => ({
+  searchUsers: vi.fn(async () => []),
+  searchUsersPage: vi.fn(async () => ({ items: [], nextCursor: null })),
+  USER_SEARCH_PAGE_LIMIT: 20,
+}));
 vi.mock('../services/searchHistory', () => ({
   recordRecentSearch: vi.fn(async () => undefined),
 }));
@@ -52,7 +60,7 @@ vi.mock('../hooks/useHaptic', () => ({
   useHaptic: () => ({ light: vi.fn(), medium: vi.fn(), selection: vi.fn(), success: vi.fn() }),
 }));
 import { useDiscoverySearch } from '../hooks/discovery/useDiscoverySearch';
-import { searchUsers } from '../services/profileApi';
+import { searchUsersPage, type UserSearchResult } from '../services/profileApi';
 
 const DEBOUNCE_MS = 180;
 
@@ -82,8 +90,8 @@ const pageOf = (prefix: string, count: number) =>
   Array.from({ length: count }, (_, i) => apiItem(`${prefix}${i}`));
 
 let latest!: HookValue;
-const Probe = ({ onRender }: { onRender?: (value: HookValue) => void }) => {
-  latest = useDiscoverySearch();
+const Probe = ({ onRender, initialQuery }: { onRender?: (value: HookValue) => void; initialQuery?: string }) => {
+  latest = useDiscoverySearch(initialQuery);
   onRender?.(latest);
   return null;
 };
@@ -102,6 +110,8 @@ describe('useDiscoverySearch — request identity (FRESH-02)', () => {
   beforeEach(() => {
     vi.useFakeTimers();
     vi.clearAllMocks();
+    storeState.browseContextKey = 'discovery';
+    storeState.browseFiltersByContext = {};
     storeState.browseFilters = {
       brands: [],
       sizes: [],
@@ -114,6 +124,50 @@ describe('useDiscoverySearch — request identity (FRESH-02)', () => {
 
   afterEach(() => {
     vi.useRealTimers();
+  });
+
+  it('keeps a mounted search bound to its own filters while another browse context is active', async () => {
+    storeState.browseContextKey = 'category:bags';
+    storeState.browseFiltersByContext = {
+      discovery: { ...DEFAULT_BROWSE_FILTERS, brands: ['Levi, Strauss'], sort: 'Newest' },
+    };
+    storeState.browseFilters = { ...storeState.browseFilters, brands: ['Other bag brand'] };
+    searchListings.mockResolvedValueOnce({ items: [] });
+    const renderer = await mount();
+    await act(async () => {
+      latest.setQuery('coats');
+    });
+    await act(async () => { vi.advanceTimersByTime(DEBOUNCE_MS + 20); });
+    expect(searchListings).toHaveBeenLastCalledWith('coats', expect.objectContaining({
+      brands: ['Levi, Strauss'],
+      sort: 'recent',
+    }));
+    act(() => latest.clearSearchFilters());
+    expect(storeState.updateBrowseFiltersForContext).toHaveBeenLastCalledWith('discovery', expect.not.objectContaining({ sort: expect.anything() }));
+    act(() => latest.setSort('Price: Low to High'));
+    expect(storeState.updateBrowseFiltersForContext).toHaveBeenLastCalledWith('discovery', { sort: 'Price: Low to High' });
+    act(() => renderer.unmount());
+  });
+
+  it('uses the server total to stop at a full last page and replaces the total on a new route query', async () => {
+    searchListings
+      .mockResolvedValueOnce({ items: pageOf('coat', 50), total: 50 })
+      .mockResolvedValueOnce({ items: pageOf('boot', 1), total: 1 });
+    let renderer!: TestRenderer.ReactTestRenderer;
+    await act(async () => { renderer = TestRenderer.create(<Probe initialQuery="coats" />); });
+    await act(async () => { vi.advanceTimersByTime(DEBOUNCE_MS + 20); });
+    expect(latest.searchResultTotal).toBe(50);
+    expect(latest.searchHasMore).toBe(false);
+    act(() => latest.loadMoreSearch());
+    expect(searchListings).toHaveBeenCalledTimes(1);
+
+    await act(async () => renderer.update(<Probe initialQuery="boots" />));
+    expect(latest.searchResultTotal).toBeUndefined();
+    await act(async () => { vi.advanceTimersByTime(DEBOUNCE_MS + 20); });
+    expect(searchListings).toHaveBeenLastCalledWith('boots', expect.anything());
+    expect(latest.searchResultTotal).toBe(1);
+    expect(unitIds()).toEqual(['listing:boot0']);
+    act(() => renderer.unmount());
   });
 
   it('drops a page response issued under a previous query identity', async () => {
@@ -437,26 +491,29 @@ describe('useDiscoverySearch — people search pending state', () => {
   afterEach(() => vi.useRealTimers());
 
   it('shows loading during debounce and only shows empty after the response', async () => {
-    const request = deferred<Awaited<ReturnType<typeof searchUsers>>>();
-    vi.mocked(searchUsers).mockReturnValueOnce(request.promise);
+    const request = deferred<{ items: UserSearchResult[]; nextCursor: string | null }>();
+    vi.mocked(searchUsersPage).mockReturnValueOnce(request.promise);
     const renderer = await mount();
     act(() => { latest.setQuery('sam'); latest.setSearchScope('people'); });
     expect(latest.isSearchingPeople).toBe(true);
-    expect(searchUsers).not.toHaveBeenCalled();
+    expect(searchUsersPage).not.toHaveBeenCalled();
     act(() => { vi.advanceTimersByTime(300); });
-    expect(searchUsers).toHaveBeenCalledWith('sam', 20);
+    expect(searchUsersPage).toHaveBeenCalledWith({ query: 'sam', limit: 20 });
     expect(latest.isSearchingPeople).toBe(true);
-    await act(async () => { request.resolve([]); });
+    await act(async () => { request.resolve({ items: [], nextCursor: null }); });
     expect(latest.isSearchingPeople).toBe(false);
     expect(latest.peopleResults).toEqual([]);
     expect(latest.peopleError).toBeNull();
+    // An empty first window with no cursor is an honest zero, not a page the
+    // client was invited to continue.
+    expect(latest.peopleHasMore).toBe(false);
     act(() => { renderer.unmount(); });
   });
 
   it('clears an old error immediately on retry and preserves the pending state', async () => {
-    vi.mocked(searchUsers).mockRejectedValueOnce(new Error('offline'));
-    const retry = deferred<Awaited<ReturnType<typeof searchUsers>>>();
-    vi.mocked(searchUsers).mockReturnValueOnce(retry.promise);
+    vi.mocked(searchUsersPage).mockRejectedValueOnce(new Error('offline'));
+    const retry = deferred<{ items: UserSearchResult[]; nextCursor: string | null }>();
+    vi.mocked(searchUsersPage).mockReturnValueOnce(retry.promise);
     const renderer = await mount();
     act(() => { latest.setQuery('sam'); latest.setSearchScope('people'); });
     await act(async () => { vi.advanceTimersByTime(300); });
@@ -466,13 +523,13 @@ describe('useDiscoverySearch — people search pending state', () => {
     expect(latest.peopleError).toBeNull();
     expect(latest.isSearchingPeople).toBe(true);
     act(() => { vi.advanceTimersByTime(300); });
-    await act(async () => { retry.resolve([]); });
+    await act(async () => { retry.resolve({ items: [], nextCursor: null }); });
     expect(latest.isSearchingPeople).toBe(false);
     act(() => { renderer.unmount(); });
   });
 
   it('keys people loading and errors to query, scope, retry, and account before effects run', async () => {
-    vi.mocked(searchUsers).mockRejectedValueOnce(new Error('offline'));
+    vi.mocked(searchUsersPage).mockRejectedValueOnce(new Error('offline'));
     const renderer = await mount();
     act(() => { latest.setQuery('sam'); latest.setSearchScope('people'); });
     act(() => { vi.advanceTimersByTime(300); });
@@ -508,20 +565,188 @@ describe('useDiscoverySearch — people search pending state', () => {
   });
 
   it('hides account-scoped people results immediately when the active account changes', async () => {
-    const results = [{ id: 'user-a', username: 'sam' }] as Awaited<ReturnType<typeof searchUsers>>;
-    vi.mocked(searchUsers).mockResolvedValueOnce(results);
+    const window = {
+      items: [{ id: 'user-a', username: 'sam' }] as UserSearchResult[],
+      nextCursor: 'cursor-1',
+    };
+    vi.mocked(searchUsersPage).mockResolvedValueOnce(window);
     const renderer = await mount();
     act(() => { latest.setQuery('sam'); latest.setSearchScope('people'); });
     act(() => { vi.advanceTimersByTime(300); });
     await act(async () => { await Promise.resolve(); await Promise.resolve(); });
-    expect(latest.peopleResults).toEqual(results);
+    expect(latest.peopleResults).toEqual(window.items);
+    expect(latest.peopleHasMore).toBe(true);
 
     storeState.currentUser = { id: 'u2' };
     act(() => { renderer.update(<Probe />); });
     expect(latest.peopleResults).toEqual([]);
     expect(latest.peopleError).toBeNull();
+    // A cursor earned under the previous account must not page this one.
+    expect(latest.peopleHasMore).toBe(false);
     expect(latest.isSearchingPeople).toBe(true);
     act(() => { renderer.unmount(); });
     storeState.currentUser = { id: 'u1' };
+  });
+});
+
+const person = (id: string): UserSearchResult => ({
+  id,
+  username: `@${id}`,
+  displayName: null,
+  avatar: null,
+  isFollowing: false,
+} as UserSearchResult);
+
+describe('useDiscoverySearch — the people window (FRESH-02 for people)', () => {
+  beforeEach(() => {
+    vi.useFakeTimers();
+    vi.clearAllMocks();
+    storeState.currentUser = { id: 'u1' };
+    storeState.browseContextKey = 'discovery';
+    storeState.browseFiltersByContext = {};
+    storeState.browseFilters = {
+      brands: [],
+      sizes: [],
+      condition: 'Any',
+      priceMin: null,
+      priceMax: null,
+      sort: 'Recommended',
+    };
+  });
+  afterEach(() => vi.useRealTimers());
+
+  // The window path answers through a `.then`/`.finally` chain, so a single
+  // microtask turn is not enough to see its effect on the hook's state.
+  const settle = async () => {
+    await act(async () => {
+      for (let turn = 0; turn < 8; turn += 1) await Promise.resolve();
+    });
+  };
+
+  const openPeopleSearch = async (query: string) => {
+    const renderer = await mount();
+    act(() => { latest.setQuery(query); latest.setSearchScope('people'); });
+    act(() => { vi.advanceTimersByTime(300); });
+    await settle();
+    return renderer;
+  };
+
+  it('pages the people rail from the cursor the server returned and keeps both windows', async () => {
+    vi.mocked(searchUsersPage).mockResolvedValueOnce({
+      items: [person('sam'), person('sana')],
+      nextCursor: 'PEOPLE_CURSOR_2',
+    });
+    const renderer = await openPeopleSearch('sa');
+    expect(latest.peopleResults.map((user) => user.id)).toEqual(['sam', 'sana']);
+    expect(latest.peopleHasMore).toBe(true);
+
+    const second = deferred<{ items: UserSearchResult[]; nextCursor: string | null }>();
+    vi.mocked(searchUsersPage).mockReturnValueOnce(second.promise);
+    act(() => { latest.loadMorePeople(); });
+    expect(searchUsersPage).toHaveBeenLastCalledWith({ query: 'sa', limit: 20, cursor: 'PEOPLE_CURSOR_2' });
+    expect(latest.peopleIsLoadingMore).toBe(true);
+    // A short first window with a cursor still means there is more to read.
+    expect(latest.peopleResults).toHaveLength(2);
+
+    await act(async () => { second.resolve({ items: [person('sana'), person('saul')], nextCursor: null }); });
+    await settle();
+    // Appended in order, deduped by id — 'sana' came back in both windows.
+    expect(latest.peopleResults.map((user) => user.id)).toEqual(['sam', 'sana', 'saul']);
+    expect(latest.peopleHasMore).toBe(false);
+    expect(latest.peopleIsLoadingMore).toBe(false);
+    act(() => { renderer.unmount(); });
+  });
+
+  it('a null cursor is the end of the matches, so the rail stops asking', async () => {
+    vi.mocked(searchUsersPage).mockResolvedValueOnce({
+      items: [person('sam')],
+      nextCursor: null,
+    });
+    const renderer = await openPeopleSearch('sam');
+    expect(latest.peopleHasMore).toBe(false);
+
+    act(() => { latest.loadMorePeople(); });
+    expect(searchUsersPage).toHaveBeenCalledTimes(1);
+    expect(latest.peopleIsLoadingMore).toBe(false);
+    act(() => { renderer.unmount(); });
+  });
+
+  it('a new query cannot be paged by the previous query’s cursor', async () => {
+    vi.mocked(searchUsersPage).mockResolvedValueOnce({
+      items: [person('sam')],
+      nextCursor: 'PEOPLE_CURSOR_2',
+    });
+    const renderer = await openPeopleSearch('sam');
+    expect(latest.peopleHasMore).toBe(true);
+
+    act(() => { latest.setQuery('sami'); });
+    expect(latest.peopleHasMore).toBe(false);
+    expect(latest.peopleResults).toEqual([]);
+    act(() => { latest.loadMorePeople(); });
+    expect(searchUsersPage).toHaveBeenCalledTimes(1);
+    // The new query gets its own request, with no cursor carried over.
+    act(() => { vi.advanceTimersByTime(300); });
+    await settle();
+    expect(searchUsersPage).toHaveBeenCalledTimes(2);
+    expect(searchUsersPage).toHaveBeenLastCalledWith({ query: 'sami', limit: 20 });
+    act(() => { renderer.unmount(); });
+  });
+
+  it('a failed page keeps the people already on screen and retries the same cursor', async () => {
+    vi.mocked(searchUsersPage).mockResolvedValueOnce({
+      items: [person('sam')],
+      nextCursor: 'PEOPLE_CURSOR_2',
+    });
+    const renderer = await openPeopleSearch('sam');
+
+    vi.mocked(searchUsersPage).mockRejectedValueOnce(new Error('offline'));
+    act(() => { latest.loadMorePeople(); });
+    await settle();
+
+    // A failed page is not a failed search: the window already read stays, and
+    // the rail does not collapse into the full-screen people error.
+    expect(latest.peopleResults.map((user) => user.id)).toEqual(['sam']);
+    expect(latest.peopleError).toBeNull();
+    expect(latest.peoplePageError).toBeTruthy();
+    expect(latest.peopleIsLoadingMore).toBe(false);
+    // The cursor did not move: a page only advances when it succeeded.
+    expect(latest.peopleHasMore).toBe(true);
+
+    // Scrolling past the end must not keep hammering a page that already
+    // failed: only the explicit retry the footer offers is allowed to re-issue.
+    act(() => { latest.loadMorePeople(); });
+    expect(searchUsersPage).toHaveBeenCalledTimes(2);
+
+    // Queue the answer before the request that must receive it.
+    vi.mocked(searchUsersPage).mockResolvedValueOnce({
+      items: [person('sana')],
+      nextCursor: null,
+    });
+    act(() => { latest.retryPeoplePage(); });
+    expect(searchUsersPage).toHaveBeenLastCalledWith({ query: 'sam', limit: 20, cursor: 'PEOPLE_CURSOR_2' });
+    await settle();
+    expect(latest.peopleResults.map((user) => user.id)).toEqual(['sam', 'sana']);
+    expect(latest.peoplePageError).toBeNull();
+    act(() => { renderer.unmount(); });
+  });
+
+  it('does not stack a second page request behind one still in flight', async () => {
+    vi.mocked(searchUsersPage).mockResolvedValueOnce({
+      items: [person('sam')],
+      nextCursor: 'PEOPLE_CURSOR_2',
+    });
+    const renderer = await openPeopleSearch('sam');
+
+    const pending = deferred<{ items: UserSearchResult[]; nextCursor: string | null }>();
+    vi.mocked(searchUsersPage).mockReturnValueOnce(pending.promise);
+    act(() => { latest.loadMorePeople(); });
+    act(() => { latest.loadMorePeople(); });
+    act(() => { latest.loadMorePeople(); });
+    expect(searchUsersPage).toHaveBeenCalledTimes(2);
+
+    await act(async () => { pending.resolve({ items: [person('sana')], nextCursor: null }); });
+    await settle();
+    expect(latest.peopleResults.map((user) => user.id)).toEqual(['sam', 'sana']);
+    act(() => { renderer.unmount(); });
   });
 });

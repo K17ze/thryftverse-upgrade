@@ -1,6 +1,7 @@
 import React, { useMemo } from 'react';
 import { View, Text, StyleSheet, AccessibilityActionEvent, AccessibilityActionInfo } from 'react-native';
 import type { IoniconsGlyphName } from '../../theme/iconTokens';
+import { resolveStatusAccent, type StatusAccent } from '../../theme/statusAccents';
 import { useAppTheme, type ThemeColors } from '../../theme/ThemeContext';
 import { useAppTranslation } from '../../i18n/useAppTranslation';
 import {
@@ -34,7 +35,7 @@ export interface CommerceNotificationRowProps {
   event: NotificationEventV2;
   time: string;
   aggregatedCount?: number;
-  inAttentionSection?: boolean;
+  isUnread?: boolean;
   onPress: () => void;
   /** Quiet action affordance — rendered under the body when the event
    *  requires action and a route resolved (e.g. "Dispatch now"). */
@@ -49,7 +50,7 @@ export interface CommerceNotificationRowProps {
 
 interface CommerceVisual {
   icon: IoniconsGlyphName;
-  accentKey: 'successText' | 'warningText' | 'dangerText' | 'brand' | 'commerceTrust';
+  accentKey: StatusAccent;
   statusLabel: string;
 }
 
@@ -240,7 +241,7 @@ export function CommerceNotificationRow({
   event,
   time,
   aggregatedCount,
-  inAttentionSection = false,
+  isUnread = !event.readAt,
   onPress,
   actionLabel,
   onActionPress,
@@ -253,8 +254,7 @@ export function CommerceNotificationRow({
   const styles = useMemo(() => createStyles(colors), [colors]);
 
   const visual = useMemo(() => resolveCommerceVisual(event.eventType, t), [event.eventType, t]);
-  const accentColor = colors[visual.accentKey] ?? colors.brand;
-  const isUnread = !event.readAt;
+  const accentColor = resolveStatusAccent(colors, visual.accentKey);
 
   const objectLabel = event.objectRef?.label ?? t('rows.commerce.yourOrder');
   const objectImage = event.objectRef?.imageUrl ?? event.imageUrl ?? undefined;
@@ -300,9 +300,9 @@ export function CommerceNotificationRow({
   return (
     <NotificationRowBase
       event={event}
+      isUnread={isUnread}
       time={time}
       aggregatedCount={aggregatedCount}
-      inAttentionSection={inAttentionSection}
       onPress={onPress}
       actionLabel={actionLabel}
       onActionPress={onActionPress}
@@ -313,7 +313,7 @@ export function CommerceNotificationRow({
       trailing={trailing}
       accessibilityLabel={accessibilityLabel}
     >
-      <Text style={[styles.title, isUnread && styles.titleUnread]} numberOfLines={1}>
+      <Text style={[styles.title, isUnread && styles.titleUnread]} numberOfLines={2}>
         {event.title || visual.statusLabel}
       </Text>
       <Text style={styles.body} numberOfLines={showProgress ? 1 : 2}>

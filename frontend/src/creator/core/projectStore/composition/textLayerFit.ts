@@ -22,6 +22,7 @@
 // paragraph wraps to.
 import { TEXT_BOX_DEFAULTS } from '../../../../../modules/thryft-media-export/src/textTypography';
 import type { CreatorLayer, TextLayer } from './layers';
+import { namespaceT } from '../../../../i18n/i18n';
 
 /** Content padding (in unitScale units) TextLayerContent renders around
     the glyph block. Shared so a commit-time fit sizes the box to wrap
@@ -162,6 +163,6 @@ export function commitTextEdit({
     type: 'text',
     payload: { ...layer.payload, text: trimmed, ...styleUpdates },
     ...size,
-  } as Partial<CreatorLayer>, 'Edit text');
+  } as Partial<CreatorLayer>, namespaceT('creator')('composer.history.editText'));
   return 'updated';
 }

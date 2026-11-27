@@ -16,10 +16,10 @@
  */
 import React, { useState, useMemo, useRef } from 'react';
 import { View, Text, StyleSheet, ViewStyle, useWindowDimensions, PanResponder, Pressable } from 'react-native';
-import { Canvas, Rect, Line, Path, Skia, LinearGradient, DashPathEffect, vec } from '@shopify/react-native-skia';
+import { Canvas, Circle, Rect, Line, Path, Skia, LinearGradient, DashPathEffect, vec } from '@shopify/react-native-skia';
 import { useAppTheme } from '../../theme/ThemeContext';
 import { useAppTranslation } from '../../i18n/useAppTranslation';
-import { LetterSpacing, Radius, Space } from '../../theme/designTokens'
+import { Control, HitSlop, LetterSpacing, Radius, Space } from '../../theme/designTokens'
 import { TypographyV2 } from '../../theme/typography.v2';
 import { DIRECTION_COLORS } from '../../constants/colors';
 import { withAlpha } from '../../utils/color';
@@ -27,10 +27,12 @@ import { AnimatedPressable } from '../AnimatedPressable';
 import { haptics } from '../../utils/haptics';
 import { formatFullCount } from '../../utils/numberFormat';
 import { readerLocale } from '../../utils/readerLocale';
-import { formatRatePercent, groupedNumber } from '../../utils/currency';
+import { formatCoOwnGbp, formatRatePercent, groupedNumber } from '../../utils/currency';
+import { formatQuoteAge } from '../../utils/quoteAge';
 import { ChartTypeGlyph } from '../charts/chartTypeGlyphs';
 import type { ChartType } from '../charts/types';
 import { buildCandleChartSummary, candleChangeRatio, nextCandleInspectionIndex, speakFormattedPercent } from './candleChartAccessibility';
+import { candleAxisPosition, candleRuns, candleTimeAxis, nearestCandleIndex, type CandleWindow } from './candleTimeAxis';
 
 export type CoOwnCandleRange = '1D' | '1W' | '1M' | '3M' | '1Y' | 'ALL';
 
@@ -43,6 +45,8 @@ export type CoOwnChartType = ChartType;
 
 export interface CoOwnCandle {
   t: number;   // timestamp (ms)
+  periodStart?: number;
+  periodEnd?: number;
   o: number;   // open
   h: number;   // high
   l: number;   // low
@@ -53,6 +57,7 @@ export interface CoOwnCandle {
 export interface CoOwnCandleChartProps {
   candles: CoOwnCandle[];
   range: CoOwnCandleRange;
+  window?: CandleWindow;
   onRangeChange: (r: CoOwnCandleRange) => void;
   /** Active chart type. Defaults to 'candle' when omitted. */
   chartType?: CoOwnChartType;
@@ -61,6 +66,7 @@ export interface CoOwnCandleChartProps {
   onChartTypeChange?: (type: CoOwnChartType) => void;
   showVolume: boolean;
   lastPrice?: number;
+  lastPriceAt?: string | null;
   lastAgeSeconds?: number | null;
   /** Title shown when the chart has no candles (loading/empty/error states).
    *  The chart is always mounted (F12) so range controls survive state changes. */
@@ -78,13 +84,15 @@ const CHART_PADDING = 8;
 const PRICE_AXIS_WIDTH = 52;
 
 export function CoOwnCandleChart({
-  candles,
+  candles: samples,
   range,
+  window,
   onRangeChange,
   chartType = 'candle',
   onChartTypeChange,
   showVolume,
   lastPrice,
+  lastPriceAt,
   lastAgeSeconds,
   emptyStateTitle,
   emptyStateBody,
@@ -93,10 +101,14 @@ export function CoOwnCandleChart({
   const { colors } = useAppTheme();
   const { t } = useAppTranslation('coOwn');
   const { width: screenWidth } = useWindowDimensions();
+  const candles = useMemo(() => samples
+    .filter(({ t, o, h, l, c, v }) => [t, o, h, l, c, v].every(Number.isFinite)
+      && (!window || (t < window.to && t + window.bucketMs > window.from)))
+    .sort((a, b) => a.t - b.t), [samples, window]);
   // Per spec 03_COOWN §4: chart is width-responsive.
   const [measuredWidth, setMeasuredWidth] = useState<number | null>(null);
   const CHART_WIDTH = measuredWidth ?? Math.max(screenWidth - 64, 160);
-  const [crosshairIndex, setCrosshairIndex] = useState<number | null>(null);
+  const [selection, setSelection] = useState<{ stamp: number; range: CoOwnCandleRange } | null>(null);
 
   // Compute price range across all candles
   const { minPrice, maxPrice, maxVolume } = useMemo(() => {
@@ -118,32 +130,42 @@ export function CoOwnCandleChart({
   // so the price scale is stable whether or not volume is rendered.
   const chartH = CHART_HEIGHT - VOLUME_HEIGHT;
   const chartW = CHART_WIDTH - PRICE_AXIS_WIDTH - CHART_PADDING * 2;
-  // Keep every requested range visible inside the viewport. The previous
-  // fixed 8pt slot clipped 3M histories (90 candles) after the first 52.
-  const candleSlot = candles.length > 0 ? chartW / candles.length : chartW;
-  // Dense ranges can be narrower than 2pt per observation. Never let the
-  // visible body exceed its slot: overlap hides the actual event density.
-  const candleWidth = Math.min(6, candleSlot * 0.72);
-
-  // X position for a candle index
-  const xForIndex = (i: number) => {
-    if (candles.length === 0) return CHART_PADDING;
-    return CHART_PADDING + i * candleSlot;
-  };
+  const { centers, bodyWidth: candleWidth } = useMemo(
+    () => candleTimeAxis(candles.map((candle) => candleAxisPosition(candle, window)), CHART_PADDING, chartW, window),
+    [candles, chartW, window],
+  );
+  const xForIndex = (i: number) => (centers[i] ?? CHART_PADDING) - candleWidth / 2;
 
   // Refs for PanResponder callbacks to avoid stale closures when candles
-  // change identity but not length/slot (e.g. range switch with same count).
+  // change identity (e.g. a range switch with the same candle count).
   const candlesRef = useRef(candles);
   candlesRef.current = candles;
-  const candleSlotRef = useRef(candleSlot);
-  candleSlotRef.current = candleSlot;
+  const centersRef = useRef(centers);
+  centersRef.current = centers;
+  const rangeRef = useRef(range);
+  rangeRef.current = range;
 
-  const updateCrosshairFromTouch = (locationX: number) => {
-    const currentCandles = candlesRef.current;
-    if (currentCandles.length === 0) return;
-    const x = locationX - CHART_PADDING;
-    const index = Math.max(0, Math.min(currentCandles.length - 1, Math.round(x / candleSlotRef.current)));
-    setCrosshairIndex(index);
+  // Long-press inspection guard: RN fires onPress again on release after
+  // onLongPress, which would immediately toggle the just-selected candle
+  // back off. Remember the stamp a long-press selected so the release
+  // press keeps it instead of clearing it.
+  const longPressStampRef = useRef<{ stamp: number; at: number } | null>(null);
+
+  const candleAtTouch = (locationX: number): CoOwnCandle | null => {
+    const index = nearestCandleIndex(centersRef.current, locationX);
+    return index == null ? null : candlesRef.current[index] ?? null;
+  };
+
+  const updateCrosshairFromTouch = (locationX: number, toggle = false) => {
+    const index = nearestCandleIndex(centersRef.current, locationX);
+    const candle = index == null ? null : candlesRef.current[index];
+    if (candle) {
+      const currentRange = rangeRef.current;
+      setSelection((previous) => {
+        if (previous?.stamp === candle.t && previous.range === currentRange) return toggle ? null : previous;
+        return { stamp: candle.t, range: currentRange };
+      });
+    }
   };
 
   // Drag/pan inspection: only claim the responder for horizontal drags so
@@ -189,6 +211,7 @@ export function CoOwnCandleChart({
       top: groupedNumber(maxPrice, 2),
       mid: groupedNumber((maxPrice + minPrice) / 2, 2),
       bottom: groupedNumber(minPrice, 2),
+      flat: maxPrice === minPrice,
     };
   }, [candles.length, minPrice, maxPrice]);
 
@@ -196,16 +219,17 @@ export function CoOwnCandleChart({
   // themselves without tapping. For longer ranges, also show a midpoint.
   const dateAxisLabels = useMemo(() => {
     if (candles.length === 0) return null;
-    const first = candles[0];
-    const last = candles[candles.length - 1];
+    const first = window?.from ?? candles[0].t;
+    const last = window?.to ?? candles[candles.length - 1].t;
     return {
-      start: formatCandleDate(first.t, range),
-      end: formatCandleDate(last.t, range),
+      start: formatCandleDate(first, range),
+      end: formatCandleDate(last, range),
     };
-  }, [candles, range]);
+  }, [candles, range, window]);
 
   // Y position for a price — maps [minPrice, maxPrice] to [chartH - PAD, PAD]
   const yForPrice = (price: number) => {
+    if (maxPrice === minPrice) return chartH / 2;
     const usableH = chartH - CHART_PADDING * 2;
     return CHART_PADDING + usableH * (1 - (price - minPrice) / priceRange);
   };
@@ -216,8 +240,10 @@ export function CoOwnCandleChart({
   // range against the last print without reading the footer. Only drawn
   // when the last trade falls inside the visible range — a ray pinned
   // to the edge would look like a data artifact.
+  const lastPriceTime = Date.parse(lastPriceAt ?? '');
   const lastPriceY =
     lastPrice != null && lastPrice >= minPrice && lastPrice <= maxPrice
+      && (!window || (lastPriceTime >= window.from && lastPriceTime < window.to))
       ? yForPrice(lastPrice)
       : null;
 
@@ -225,33 +251,39 @@ export function CoOwnCandleChart({
   // Line and area modes use candle closes connected over event-time x
   // positions. Direction color follows the overall move (last vs first
   // close), matching broker convention (Robinhood / TradingView mobile).
-  const { linePath, areaPath, lineColor } = useMemo(() => {
-    if (candles.length < 2) return { linePath: null, areaPath: null, lineColor: DIRECTION_COLORS.up };
+  const { linePath, areaPath, lineColor, isolated } = useMemo(() => {
+    if (candles.length === 0) return { linePath: null, areaPath: null, lineColor: colors.textSecondary, isolated: [] };
     const firstClose = candles[0].c;
     const lastClose = candles[candles.length - 1].c;
-    const color = lastClose >= firstClose ? DIRECTION_COLORS.up : DIRECTION_COLORS.down;
+    const color = lastClose === firstClose ? colors.textSecondary
+      : lastClose > firstClose ? DIRECTION_COLORS.up : DIRECTION_COLORS.down;
     const stroke = Skia.Path.Make();
-    candles.forEach((c, i) => {
-      const x = xForIndex(i) + candleWidth / 2;
-      const y = yForPrice(c.c);
-      if (i === 0) stroke.moveTo(x, y);
-      else stroke.lineTo(x, y);
-    });
-    // Area = stroke path closed down to the price-plot baseline.
     const area = Skia.Path.Make();
-    candles.forEach((c, i) => {
-      const x = xForIndex(i) + candleWidth / 2;
-      const y = yForPrice(c.c);
-      if (i === 0) area.moveTo(x, y);
-      else area.lineTo(x, y);
+    const isolated: number[] = [];
+    const baselineY = chartH - CHART_PADDING;
+    candleRuns(candles.map((candle) => candle.t), window?.bucketMs).forEach((run) => {
+      if (run.length === 1) {
+        isolated.push(run[0]);
+        return;
+      }
+      run.forEach((i, position) => {
+        const x = centers[i];
+        const y = yForPrice(candles[i].c);
+        if (position === 0) {
+          stroke.moveTo(x, y);
+          area.moveTo(x, y);
+        } else {
+          stroke.lineTo(x, y);
+          area.lineTo(x, y);
+        }
+      });
+      area.lineTo(centers[run[run.length - 1]], baselineY);
+      area.lineTo(centers[run[0]], baselineY);
+      area.close();
     });
-    const baselineY = yForPrice(minPrice);
-    area.lineTo(xForIndex(candles.length - 1) + candleWidth / 2, baselineY);
-    area.lineTo(xForIndex(0) + candleWidth / 2, baselineY);
-    area.close();
-    return { linePath: stroke, areaPath: area, lineColor: color };
+    return { linePath: stroke, areaPath: area, lineColor: color, isolated };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [candles, chartH, chartW, candleSlot, candleWidth, minPrice, maxPrice, priceRange]);
+  }, [candles, chartH, centers, minPrice, maxPrice, priceRange, window?.bucketMs, colors.textSecondary]);
 
   // Textual summary for screen readers — the chart's data fallback. It
   // reports only real candle data for the visible range: first open,
@@ -281,7 +313,7 @@ export function CoOwnCandleChart({
           percent: spokenRatePercent(changeRatio, t),
         });
     return buildCandleChartSummary({
-      range: t(`chart.range.${range}`),
+      range: range === 'ALL' ? t('chart.range.5Y', { defaultValue: 'five years' }) : t(`chart.range.${range}`),
       count: candles.length,
       opened: openedText,
       high: highText,
@@ -289,12 +321,12 @@ export function CoOwnCandleChart({
       close: closeText,
       change: changeDescription,
       volume: formatFullCount(totalVolume),
-      age: lastAgeSeconds != null ? formatAge(lastAgeSeconds, t) : undefined,
+      age: lastAgeSeconds != null ? formatQuoteAge(lastAgeSeconds, t, 'long') : undefined,
     }, t);
   }, [candles, range, lastAgeSeconds, minPrice, maxPrice, t]);
 
   const handleRangeChange = (r: CoOwnCandleRange) => {
-    setCrosshairIndex(null);
+    setSelection(null);
     onRangeChange(r);
     haptics.tap();
   };
@@ -342,13 +374,12 @@ export function CoOwnCandleChart({
    * both as the tag on the price axis and as the value in the Last row. Each is formatted once, in the
    * reader's grouping, and shared - the same rule the order book and the depth chart follow. Volume is
    * written the way the drawn volume line writes it, through the app's count formatter, rather than raw. */
-  const inspectionIndex = crosshairIndex == null
-    ? null
-    : Math.min(crosshairIndex, candles.length - 1);
+  const selectedIndex = selection?.range === range ? candles.findIndex((candle) => candle.t === selection.stamp) : -1;
+  const inspectionIndex = selectedIndex >= 0 ? selectedIndex : null;
   const crosshairCandle = inspectionIndex != null ? candles[inspectionIndex] ?? null : null;
   const crosshairQuotes = crosshairCandle
     ? {
-        stamp: formatCandleTimestamp(crosshairCandle.t, t('chart.unknownTime')),
+        stamp: formatCandleTimestamp(candleDisplayStart(crosshairCandle, window), range, t('chart.unknownTime')),
         open: groupedNumber(crosshairCandle.o, 2),
         high: groupedNumber(crosshairCandle.h, 2),
         low: groupedNumber(crosshairCandle.l, 2),
@@ -357,6 +388,7 @@ export function CoOwnCandleChart({
       }
     : null;
   const lastPriceText = lastPrice != null ? groupedNumber(lastPrice, 2) : null;
+  const readout = crosshairCandle ?? candles[candles.length - 1];
 
   return (
     <View onLayout={(event) => setMeasuredWidth(event.nativeEvent.layout.width)} style={[styles.container, style]}>
@@ -372,15 +404,17 @@ export function CoOwnCandleChart({
         {textualSummary}
       </Text>
 
-      {/* Range chips + chart-type switcher */}
+      {/* The price readout keeps its position during scrubbing. The same selected
+          values are exposed through the adjustable plot below. */}
       <View style={styles.headerRow}>
-        <RangeChips
-          ranges={RANGES}
-          activeRange={range}
-          onRangeChange={handleRangeChange}
-          colors={colors}
-          t={t}
-        />
+        <View style={styles.readout} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
+          <Text style={[styles.readoutValue, { color: colors.textPrimary }]}>
+            {formatCoOwnGbp(readout.c)}
+          </Text>
+          <Text style={[styles.readoutStamp, { color: colors.textSecondary }]}>
+            {t(crosshairCandle ? 'chart.readout.selectedClose' : 'chart.readout.rangeClose')} · {formatCandleTimestamp(candleDisplayStart(readout, window), range, t('chart.unknownTime'))}
+          </Text>
+        </View>
         {onChartTypeChange && (
           <ChartTypeSegments
             chartType={chartType}
@@ -393,14 +427,25 @@ export function CoOwnCandleChart({
           />
         )}
       </View>
+      <View style={styles.readoutMetrics} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
+        <Text style={[styles.readoutStamp, { color: colors.textSecondary }]}>
+          O {groupedNumber(readout.o, 2)}   H {groupedNumber(readout.h, 2)}   L {groupedNumber(readout.l, 2)}
+        </Text>
+        {showVolume && (
+          <Text style={[styles.readoutStamp, { color: colors.textSecondary }]}>
+            {t('chart.readout.volume', { volume: formatFullCount(readout.v) })}
+          </Text>
+        )}
+      </View>
 
       {/* Candle chart with price axis and date axis */}
       <View style={styles.chartWrap}>
         {/* Price axis labels (left side) */}
         {priceAxisLabels && (
-          <View style={[styles.priceAxis, { height: chartH }]} pointerEvents="none">            <Text style={[styles.priceAxisLabel, { color: colors.textMuted }]}>{priceAxisLabels.top}</Text>
+          <View style={[styles.priceAxis, { height: chartH }, priceAxisLabels.flat && styles.flatPriceAxis]} pointerEvents="none">
+            {!priceAxisLabels.flat && <Text style={[styles.priceAxisLabel, { color: colors.textMuted }]}>{priceAxisLabels.top}</Text>}
             <Text style={[styles.priceAxisLabel, { color: colors.textMuted }]}>{priceAxisLabels.mid}</Text>
-            <Text style={[styles.priceAxisLabel, { color: colors.textMuted }]}>{priceAxisLabels.bottom}</Text>
+            {!priceAxisLabels.flat && <Text style={[styles.priceAxisLabel, { color: colors.textMuted }]}>{priceAxisLabels.bottom}</Text>}
             {/* Last-price axis tag — sits at the ray's Y so the mark is
                 anchored on the scale (TradingView convention). */}
             {lastPrice != null && lastPriceY != null && (
@@ -423,12 +468,15 @@ export function CoOwnCandleChart({
         {/* Chart canvas + interaction layer */}
         <View style={styles.canvasContainer}>
           <Canvas style={{ width: CHART_WIDTH - PRICE_AXIS_WIDTH, height: showVolume ? CHART_HEIGHT : chartH }}>
+            <Line p1={{ x: 0, y: chartH / 2 }} p2={{ x: CHART_WIDTH - PRICE_AXIS_WIDTH, y: chartH / 2 }}
+              color={colors.borderSubtle} strokeWidth={StyleSheet.hairlineWidth} />
             {/* Candles (only in candle mode) */}
             {chartType === 'candle' && candles.map((candle, i) => {
               const x = xForIndex(i);
-              const isUp = candle.c >= candle.o;
-              const color = isUp ? DIRECTION_COLORS.up : DIRECTION_COLORS.down;
-              const fillColor = isUp ? DIRECTION_COLORS.upFill : DIRECTION_COLORS.downFill;
+              const color = candle.c === candle.o ? colors.textSecondary
+                : candle.c > candle.o ? DIRECTION_COLORS.up : DIRECTION_COLORS.down;
+              const fillColor = candle.c === candle.o ? colors.textSecondary
+                : candle.c > candle.o ? DIRECTION_COLORS.upFill : DIRECTION_COLORS.downFill;
 
               const bodyTop = yForPrice(Math.max(candle.o, candle.c));
               const bodyBottom = yForPrice(Math.min(candle.o, candle.c));
@@ -479,12 +527,15 @@ export function CoOwnCandleChart({
                 color={lineColor}
               />
             )}
+            {chartType !== 'candle' && isolated.map((i) => (
+              <Circle key={candles[i].t} cx={centers[i]} cy={yForPrice(candles[i].c)} r={2.5} color={lineColor} />
+            ))}
 
             {/* Volume bars */}
             {showVolume && candles.map((candle, i) => {
               const x = xForIndex(i);
-              const isUp = candle.c >= candle.o;
-              const volColor = isUp ? DIRECTION_COLORS.upFill : DIRECTION_COLORS.downFill;
+              const volColor = candle.c === candle.o ? colors.textMuted
+                : candle.c > candle.o ? DIRECTION_COLORS.upFill : DIRECTION_COLORS.downFill;
               const volH = (candle.v / maxVolume) * (VOLUME_HEIGHT - 4);
               const volY = CHART_HEIGHT - volH;
 
@@ -531,10 +582,27 @@ export function CoOwnCandleChart({
           <Pressable
             style={StyleSheet.absoluteFill}
             onPress={(evt) => {
-              updateCrosshairFromTouch(evt.nativeEvent.locationX);
+              const candle = candleAtTouch(evt.nativeEvent.locationX);
+              const longPress = longPressStampRef.current;
+              longPressStampRef.current = null;
+              if (
+                candle != null
+                && longPress != null
+                && longPress.stamp === candle.t
+                && Date.now() - longPress.at < 800
+              ) {
+                // Release after a long-press inspect — keep the selection.
+                haptics.selection();
+                return;
+              }
+              updateCrosshairFromTouch(evt.nativeEvent.locationX, true);
               haptics.selection();
             }}
             onLongPress={(evt) => {
+              const candle = candleAtTouch(evt.nativeEvent.locationX);
+              if (candle != null) {
+                longPressStampRef.current = { stamp: candle.t, at: Date.now() };
+              }
               updateCrosshairFromTouch(evt.nativeEvent.locationX);
               haptics.selection();
             }}
@@ -570,7 +638,8 @@ export function CoOwnCandleChart({
                 event.nativeEvent.actionName,
               );
               if (nextIndex !== inspectionIndex) {
-                setCrosshairIndex(nextIndex);
+                const candle = nextIndex == null ? null : candles[nextIndex];
+                setSelection(candle ? { stamp: candle.t, range } : null);
                 haptics.selection();
               }
             }}
@@ -590,28 +659,14 @@ export function CoOwnCandleChart({
         </View>
       )}
 
-      {/* Crosshair info */}
-      {crosshairQuotes != null && (
-        <View
-          style={[styles.crosshairInfo, { borderColor: colors.border }]}
-          // The adjustable chart control already announces these selected
-          // values. Keep this visual readout out of the tree to avoid a
-          // duplicate OHLCV announcement after the control.
-          accessibilityElementsHidden
-          importantForAccessibility="no-hide-descendants"
-        >
-          <Text style={[styles.crosshairLabel, { color: colors.textMuted }]} numberOfLines={2}>
-            {crosshairQuotes.stamp} · O {crosshairQuotes.open} · H {crosshairQuotes.high} · L {crosshairQuotes.low} · C {crosshairQuotes.close}
-          </Text>
-          {showVolume && (
-            <Text style={[styles.crosshairVol, { color: colors.textMuted }]}>
-              Vol {crosshairQuotes.volume}
-            </Text>
-          )}
-        </View>
-      )}
+      <RangeChips ranges={RANGES} activeRange={range} onRangeChange={handleRangeChange} colors={colors} t={t} />
 
       {/* Last price line */}
+      {/* Keep the authoritative current quote visible while inspecting an
+          historical window. The selected range may intentionally exclude the
+          latest execution, but hiding the current quote makes price/range
+          selection look like a quote mutation and breaks the next action's
+          context. */}
       {lastPrice != null && (
         <View style={styles.lastPriceRow}>
           <Text style={[styles.lastPriceLabel, { color: colors.textMuted }]}>{t('chart.lastPrice')}</Text>
@@ -620,7 +675,7 @@ export function CoOwnCandleChart({
           </Text>
           {lastAgeSeconds != null && (
             <Text style={[styles.lastPriceAge, { color: colors.textMuted }]}>
-              · {formatAge(lastAgeSeconds, t)}
+              · {formatQuoteAge(lastAgeSeconds, t, 'long')}
             </Text>
           )}
         </View>
@@ -650,16 +705,15 @@ function RangeChips({
         return (
           <AnimatedPressable
             key={r}
-            style={[
-              styles.rangeChip,
-              { borderColor: 'transparent' },
-              isActive && { backgroundColor: colors.brandSubtle, borderColor: colors.brand },
-            ]}
+            style={styles.rangeChip}
             onPress={() => onRangeChange(r)}
             activeOpacity={0.8}
             scaleValue={0.97}
+            hitSlop={HitSlop.around(Control.hit, HitSlop.floor)}
             accessibilityRole="button"
-            accessibilityLabel={t('chart.rangeA11y', { range: t(`chart.range.${r}`) })}
+            accessibilityLabel={t('chart.rangeA11y', {
+              range: r === 'ALL' ? t('chart.range.5Y', { defaultValue: 'five years' }) : t(`chart.range.${r}`),
+            })}
             accessibilityState={{ selected: isActive }}
           >
             <Text
@@ -669,8 +723,9 @@ function RangeChips({
                 isActive && { color: colors.brand },
               ]}
             >
-              {r}
+              {r === 'ALL' ? '5Y' : r}
             </Text>
+            {isActive && <View style={[styles.rangeIndicator, { backgroundColor: colors.brand }]} />}
           </AnimatedPressable>
         );
       })}
@@ -710,7 +765,6 @@ function ChartTypeSegments({
           <Pressable
             key={type}
             onPress={() => onChartTypeChange(type)}
-            hitSlop={{ top: 8, bottom: 8, left: 6, right: 6 }}
             style={[
               styles.typeSegment,
               i > 0 && [styles.typeSegmentDivider, { borderLeftColor: colors.border }],
@@ -732,17 +786,6 @@ function ChartTypeSegments({
   );
 }
 
-/** Format age in seconds to a human-readable string. */
-function formatAge(ageSeconds: number, t: (key: string, options?: Record<string, string | number>) => string): string {
-  if (ageSeconds < 60) return t('chart.age.now');
-  const mins = Math.floor(ageSeconds / 60);
-  if (mins < 60) return t('chart.age.minutes', { count: mins });
-  const hours = Math.floor(mins / 60);
-  if (hours < 24) return t('chart.age.hours', { count: hours });
-  const days = Math.floor(hours / 24);
-  return t('chart.age.days', { count: days });
-}
-
 function spokenRatePercent(
   ratio: number,
   t: (key: string) => string,
@@ -750,14 +793,18 @@ function spokenRatePercent(
   return speakFormattedPercent(formatRatePercent(ratio, 1), t('chart.summary.percentWord'));
 }
 
-function formatCandleTimestamp(timestampMs: number, unknownTime: string): string {
+function candleDisplayStart(candle: CoOwnCandle, window?: CandleWindow): number {
+  const start = candle.periodStart ?? candle.t;
+  return window ? Math.max(window.from, start) : start;
+}
+
+function formatCandleTimestamp(timestampMs: number, range: CoOwnCandleRange, unknownTime: string): string {
   const date = new Date(timestampMs);
   if (!Number.isFinite(date.getTime())) return unknownTime;
   return date.toLocaleString(readerLocale(), {
     day: '2-digit',
     month: 'short',
-    hour: '2-digit',
-    minute: '2-digit',
+    ...(range === '1D' || range === '1W' ? { hour: '2-digit', minute: '2-digit' } : { year: 'numeric' }),
   });
 }
 
@@ -790,11 +837,32 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     gap: Space.xs,
     flexWrap: 'wrap',
-    flex: 1,
   },
   headerRow: {
     flexDirection: 'row',
     alignItems: 'flex-start',
+    justifyContent: 'space-between',
+    gap: Space.sm,
+  },
+  readout: {
+    flex: 1,
+    minWidth: 0,
+    gap: Space.xxs,
+  },
+  readoutValue: {
+    fontSize: TypographyV2.priceList.size,
+    lineHeight: TypographyV2.priceList.lineHeight,
+    fontFamily: TypographyV2.priceList.fontFamily,
+    fontVariant: ['tabular-nums'],
+  },
+  readoutStamp: {
+    fontSize: TypographyV2.meta.size,
+    fontFamily: TypographyV2.meta.fontFamily,
+    fontVariant: ['tabular-nums'],
+  },
+  readoutMetrics: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
     justifyContent: 'space-between',
     gap: Space.xs,
   },
@@ -810,25 +878,28 @@ const styles = StyleSheet.create({
     alignSelf: 'flex-start',
   },
   typeSegment: {
-    width: 34,
-    height: 30,
+    width: 44,
+    height: 44,
     alignItems: 'center',
     justifyContent: 'center',
   },
   typeSegmentDivider: {
     borderLeftWidth: StyleSheet.hairlineWidth,
   },
-  // Range chips keep a compact visible box (~30pt); the 44pt touch
-  // target comes from AnimatedPressable's default 12pt hitSlop —
-  // separate hit area from visible shape (AGENTS.md §4).
+  // The 44pt cell stays flat. Selection is drawn as an underline.
   rangeChip: {
-    paddingVertical: Space.sm,
-    paddingHorizontal: Space.sm,
-    borderRadius: Radius.sm,
-    borderWidth: StyleSheet.hairlineWidth,
-    minWidth: 44,
+    minHeight: Control.hit, // Control.hit (44): the segment cell's target box, named rather than re-typed
+    minWidth: Control.hit, // same target box on the other axis: 44pt minimum, named
+    flexGrow: 1,
     alignItems: 'center',
     justifyContent: 'center',
+  },
+  rangeIndicator: {
+    position: 'absolute',
+    bottom: Space.xs,
+    height: 2,
+    width: 16,
+    borderRadius: Radius.full, // a 2pt x 16pt selection underline: radius >= half the thickness is a fully rounded cap, and Radius.full renders the same pixels without hand-typing a corner
   },
   rangeChipText: {
     fontSize: TypographyV2.meta.size,
@@ -850,6 +921,9 @@ const styles = StyleSheet.create({
     fontFamily: TypographyV2.meta.fontFamily,
     fontVariant: ['tabular-nums'],
     textAlign: 'right',
+  },
+  flatPriceAxis: {
+    justifyContent: 'center',
   },
   // Last-price axis tag — sits on the scale at the ray's Y. Subtle fill
   // so it reads over the mid label when they coincide.
@@ -891,25 +965,6 @@ const styles = StyleSheet.create({
   emptySubtext: {
     fontSize: TypographyV2.meta.size,
     fontFamily: TypographyV2.meta.fontFamily,
-  },
-  crosshairInfo: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    paddingTop: Space.xs,
-    borderTopWidth: StyleSheet.hairlineWidth,
-    gap: Space.sm,
-  },
-  crosshairLabel: {
-    flex: 1,
-    fontSize: TypographyV2.meta.size,
-    fontFamily: TypographyV2.meta.fontFamily,
-    fontVariant: ['tabular-nums'],
-  },
-  crosshairVol: {
-    fontSize: TypographyV2.meta.size,
-    fontFamily: TypographyV2.meta.fontFamily,
-    fontVariant: ['tabular-nums'],
   },
   lastPriceRow: {
     flexDirection: 'row',

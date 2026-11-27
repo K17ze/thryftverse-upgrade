@@ -13,7 +13,7 @@ import { AppIcon } from '../common/AppIcon';
 import { Caption } from '../ui/Text';
 import { useAppTheme } from '../../theme/ThemeContext';
 import { useAppTranslation } from '../../i18n/useAppTranslation';
-import { Control, FontFamily, HitSlop, LetterSpacing, Radius, Space, Stroke } from '../../theme/designTokens';
+import { ChromeGeometry, Control, FontFamily, HitSlop, LetterSpacing, Radius, Space, Stroke } from '../../theme/designTokens';
 import { TypographyV2 } from '../../theme/typography.v2';
 import { GroupInfoRow } from './GroupInfoRow';
 import { GroupMemberRow, type GroupMemberRole } from './GroupMemberRow';
@@ -154,7 +154,7 @@ export function GroupMembersDirectory({
               accessibilityRole="button"
               accessibilityLabel={t('invite.clearSearch')}
             >
-              <AppIcon name="close-circle-outline" size="xs" color="textMuted" accessible={false} />
+              <AppIcon concept="close-circle" size="xs" color="textMuted" accessible={false} />
             </Pressable>
           ) : null}
         </View>
@@ -307,7 +307,8 @@ const styles = StyleSheet.create({
     borderRadius: Radius.md,
     borderWidth: Stroke.standard,
     paddingHorizontal: Space.sm,
-    height: 36,
+    height: ChromeGeometry.searchField, // the published search capsule (48: Pinterest `comp_searchfield_minimum_height`, eBay's home search capsule). This directory drew 36 — below the 44–48 band Design.md publishes for a search field, and 12pt short of the rung this app already cites
+
     marginHorizontal: Space.md,
     marginBottom: Space.sm,
     gap: Space.xs,

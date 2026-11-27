@@ -1,4 +1,5 @@
 import type { CreatorDocument, CreatorLayer } from './composition';
+import { namespaceT } from '../../../i18n/i18n';
 
 export type DrawingLayer = Extract<CreatorLayer, { type: 'draw' }>;
 
@@ -74,7 +75,7 @@ export class DrawingEditSession {
     this.preview(layer);
     await this.checkpoint();
     if (!this.isCurrent()) throw new Error('Drawing target changed');
-    this.owner.commit(this.owner.read(), this.original ? 'Edit drawing' : 'Add drawing');
+    this.owner.commit(this.owner.read(), namespaceT('creator')(this.original ? 'composer.history.editDrawing' : 'composer.history.addDrawing'));
     this.closed = true;
   }
 

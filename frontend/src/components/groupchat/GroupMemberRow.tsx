@@ -94,7 +94,7 @@ export function GroupMemberRow({
       </View>
 
       <AppIcon
-        name="chevron-forward"
+        concept="forward"
         size="sm"
         color="textMuted"
         accessible={false}

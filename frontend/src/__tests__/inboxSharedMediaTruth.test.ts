@@ -135,7 +135,8 @@ describe('deriveInboxDeliveryStatus', () => {
     expect(deriveInboxDeliveryStatus(mine({ status: 'sending' }))).toBe('sending');
     expect(deriveInboxDeliveryStatus(mine({ readStatus: 'read' }))).toBe('read');
     expect(deriveInboxDeliveryStatus(mine({ readStatus: 'delivered' }))).toBe('delivered');
-    expect(deriveInboxDeliveryStatus(mine({}))).toBe('sent');
+    expect(deriveInboxDeliveryStatus(mine({}))).toBeUndefined();
+    expect(deriveInboxDeliveryStatus(mine({ status: 'sent' }))).toBe('sent');
   });
 });
 

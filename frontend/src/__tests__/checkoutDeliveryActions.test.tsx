@@ -63,6 +63,17 @@ beforeEach(() => {
 });
 
 describe('useCheckoutSelectionActions delivery lifecycle', () => {
+  it('rejects an expired confirmation before cancelling the current order', async () => {
+    const expired = { ...quote('quote-new'), expiresAt: '2025-01-01T00:00:00.000Z' };
+    const harness = mount([expired]);
+    await act(async () => { await harness.api.current!.handleSelectDeliveryOption(expired); });
+
+    expect(harness.cancelStaleOrder).not.toHaveBeenCalled();
+    expect(harness.setPostageOption).not.toHaveBeenCalled();
+    expect(mocks.showInfo).toHaveBeenCalledTimes(1);
+    act(() => harness.renderer.unmount());
+  });
+
   it('coalesces rapid taps during stale-order cancellation, then applies the quote', async () => {
     const cancellation = deferred<boolean>();
     const picked = quote('quote-new');

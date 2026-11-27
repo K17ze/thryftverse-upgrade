@@ -19,14 +19,9 @@
  *   `VARIANT_COPY`  ten entries, one per variant, holding catalogue keys
  *                   (`stateCopy.variants.*` / `stateCopy.actions.*`) and icon
  *                   concepts. No English strings.
- *   `SURFACE_COPY`  the per-surface i18n keys the theme registry used
- *                   (`conversations.loading`, …), unchanged in wording.
  *   `resolveVariantCopy(variant, t)`
  *                   the one generic resolution path; `namespaceT` callers and
  *                   the legacy flagship registry both use it.
- *   `getStateCopy` / `useStateCopy`
- *                   the surface resolution path `StateCopyView` already used,
- *                   moved here so its old module can be a re-export.
  *
  * Not moved here yet, on purpose: the flagship registry's 14 domain blocks and
  * 12 screen blocks of contextual English (`DOMAIN_COPY`, `SCREEN_EMPTY_COPY`,
@@ -38,8 +33,8 @@
  *
  * `emptyFiltered` and `permissionDenied` have no generic catalogue entry
  * (`stateCopy.variants.*` carries loading/empty/error/offline/unavailable/
- * partial/conflict/stale/halted/restricted/thin); their wording is per surface
- * and therefore lives in `SURFACE_COPY`. Their `VARIANT_COPY` entries are
+ * partial/conflict/stale/halted/restricted/thin); their wording belongs to the
+ * surface rendering them, not to a generic entry. Their `VARIANT_COPY` entries are
  * marked `surfaceScoped` rather than pointing at a generic string that would
  * say something else.
  */
@@ -137,7 +132,7 @@ export interface StateVariantCopy {
   secondaryActionIcon?: IconConcept;
   /**
    * True when the catalogue has no generic wording for this variant: its copy
-   * exists per surface in `SURFACE_COPY`, which is more specific than a generic
+   * exists per surface, which is more specific than a generic
    * message. The resolver returns no headline/body for these rather than
    * inventing one.
    */
@@ -238,7 +233,7 @@ export interface ResolvedVariantCopy {
  * Resolve a variant's generic copy through the given translator.
  *
  * Surface-scoped variants (`emptyFiltered`, `permissionDenied`) return no
- * headline/body: their wording is per surface, in `SURFACE_COPY`.
+ * headline/body: their wording belongs to the surface rendering them.
  */
 export function resolveVariantCopy(
   variant: StateVariant,
@@ -255,202 +250,3 @@ export function resolveVariantCopy(
     secondaryActionIcon: entry.secondaryActionIcon,
   };
 }
-
-// ── Surface copy ───────────────────────────────────────────────────────────
-
-/**
- * A surface's state copy. Each field is an i18n key relative to the `stateCopy`
- * namespace, exactly as the theme registry declared it.
- */
-export interface StateCopyEntry {
-  /** Registry key identifying this entry (e.g. "conversations"). */
-  key: string;
-  /** i18n key for the loading state message. */
-  loading: string;
-  /** i18n key for the empty state message. */
-  empty: string;
-  /** i18n key for the empty-after-filtering message. */
-  emptyFiltered?: string;
-  /** i18n key for the error state message. */
-  error: string;
-  /** i18n key for the error recovery action label. */
-  errorRecovery?: string;
-  /** i18n key for the offline state message. */
-  offline?: string;
-  /** i18n key for the stale data message. */
-  stale?: string;
-  /** i18n key for the permission denied message. */
-  permissionDenied?: string;
-}
-
-/**
- * Per-surface copy. This is the theme registry's table, moved without changing
- * a single key: `messages` still has no `emptyFiltered`, `conversations` is
- * still the only surface with `permissionDenied`.
- */
-const SURFACE_COPY: Record<string, StateCopyEntry> = {
-  conversations: {
-    key: 'conversations',
-    loading: 'conversations.loading',
-    empty: 'conversations.empty',
-    emptyFiltered: 'conversations.emptyFiltered',
-    error: 'conversations.error',
-    errorRecovery: 'conversations.errorRecovery',
-    offline: 'conversations.offline',
-    stale: 'conversations.stale',
-    permissionDenied: 'conversations.permissionDenied',
-  },
-  messages: {
-    key: 'messages',
-    loading: 'messages.loading',
-    empty: 'messages.empty',
-    error: 'messages.error',
-    errorRecovery: 'messages.errorRecovery',
-    offline: 'messages.offline',
-    stale: 'messages.stale',
-  },
-  listings: {
-    key: 'listings',
-    loading: 'listings.loading',
-    empty: 'listings.empty',
-    emptyFiltered: 'listings.emptyFiltered',
-    error: 'listings.error',
-    errorRecovery: 'listings.errorRecovery',
-    offline: 'listings.offline',
-    stale: 'listings.stale',
-  },
-  inventory: {
-    key: 'inventory',
-    loading: 'inventory.loading',
-    empty: 'inventory.empty',
-    emptyFiltered: 'inventory.emptyFiltered',
-    error: 'inventory.error',
-    errorRecovery: 'inventory.errorRecovery',
-    offline: 'inventory.offline',
-    stale: 'inventory.stale',
-  },
-  orders: {
-    key: 'orders',
-    loading: 'orders.loading',
-    empty: 'orders.empty',
-    emptyFiltered: 'orders.emptyFiltered',
-    error: 'orders.error',
-    errorRecovery: 'orders.errorRecovery',
-    offline: 'orders.offline',
-    stale: 'orders.stale',
-  },
-  analytics: {
-    key: 'analytics',
-    loading: 'analytics.loading',
-    empty: 'analytics.empty',
-    emptyFiltered: 'analytics.emptyFiltered',
-    error: 'analytics.error',
-    errorRecovery: 'analytics.errorRecovery',
-    offline: 'analytics.offline',
-    stale: 'analytics.stale',
-  },
-  wallet: {
-    key: 'wallet',
-    loading: 'wallet.loading',
-    empty: 'wallet.empty',
-    emptyFiltered: 'wallet.emptyFiltered',
-    error: 'wallet.error',
-    errorRecovery: 'wallet.errorRecovery',
-    offline: 'wallet.offline',
-    stale: 'wallet.stale',
-  },
-  search: {
-    key: 'search',
-    loading: 'search.loading',
-    empty: 'search.empty',
-    emptyFiltered: 'search.emptyFiltered',
-    error: 'search.error',
-    errorRecovery: 'search.errorRecovery',
-    offline: 'search.offline',
-    stale: 'search.stale',
-  },
-  sellerHub: {
-    key: 'sellerHub',
-    loading: 'sellerHub.loading',
-    empty: 'sellerHub.empty',
-    emptyFiltered: 'sellerHub.emptyFiltered',
-    error: 'sellerHub.error',
-    errorRecovery: 'sellerHub.errorRecovery',
-    offline: 'sellerHub.offline',
-    stale: 'sellerHub.stale',
-  },
-  profile: {
-    key: 'profile',
-    loading: 'profile.loading',
-    empty: 'profile.empty',
-    emptyFiltered: 'profile.emptyFiltered',
-    error: 'profile.error',
-    errorRecovery: 'profile.errorRecovery',
-    offline: 'profile.offline',
-    stale: 'profile.stale',
-  },
-};
-
-/**
- * Returns the state copy entry (i18n key references) for the given surface
- * key. Use for non-component access or when the raw keys are needed.
- */
-export function getStateCopy(key: string): StateCopyEntry {
-  const entry = SURFACE_COPY[key];
-  if (!entry) {
-    if (__DEV__) {
-      console.warn(`[stateCopy] Unknown surface key: "${key}". Falling back to "conversations".`);
-    }
-    return SURFACE_COPY.conversations;
-  }
-  return entry;
-}
-
-/** A surface's copy with its i18n keys resolved to translated strings. */
-export interface ResolvedStateCopy {
-  /** Registry key. */
-  key: string;
-  /** Translated loading message. */
-  loading: string;
-  /** Translated empty state message. */
-  empty: string;
-  /** Translated empty-after-filtering message. */
-  emptyFiltered?: string;
-  /** Translated error message. */
-  error: string;
-  /** Translated error recovery action label. */
-  errorRecovery?: string;
-  /** Translated offline message. */
-  offline?: string;
-  /** Translated stale data message. */
-  stale?: string;
-  /** Translated permission denied message. */
-  permissionDenied?: string;
-}
-
-/**
- * Returns translated state copy for the given surface key. Re-renders when the
- * locale changes.
- */
-export function useStateCopy(key: string): ResolvedStateCopy {
-  const { t } = useAppTranslation('stateCopy');
-  const entry = getStateCopy(key);
-
-  return {
-    key: entry.key,
-    loading: t(entry.loading),
-    empty: t(entry.empty),
-    emptyFiltered: entry.emptyFiltered ? t(entry.emptyFiltered) : undefined,
-    error: t(entry.error),
-    errorRecovery: entry.errorRecovery ? t(entry.errorRecovery) : undefined,
-    offline: entry.offline ? t(entry.offline) : undefined,
-    stale: entry.stale ? t(entry.stale) : undefined,
-    permissionDenied: entry.permissionDenied ? t(entry.permissionDenied) : undefined,
-  };
-}
-
-/** All valid surface keys. */
-export const STATE_COPY_KEYS = Object.keys(SURFACE_COPY) as readonly string[];
-
-/** Type-safe surface key. */
-export type StateCopyKey = keyof typeof SURFACE_COPY;

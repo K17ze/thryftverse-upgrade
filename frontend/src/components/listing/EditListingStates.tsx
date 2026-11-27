@@ -33,7 +33,7 @@ export function EditListingErrorState({ onRetry }: { onRetry: () => void }) {
   const themed = useEditListingThemedStyles();
   return (
     <View style={styles.errorContainer}>
-      <AppIcon name="cloud-offline-outline" size={IconSize.xl} color="textMuted" opticalCenter accessible={false} />
+      <AppIcon concept="offline" size={IconSize.xl} color="textMuted" opticalCenter accessible={false} />
       <Text style={[styles.errorTitle, themed.errorTitle]}>{t('listing:edit.couldNotLoad')}</Text>
       <Pressable
         style={({ pressed }) => [styles.retryBtn, themed.retryBtn, pressed && { opacity: 0.85 }]}

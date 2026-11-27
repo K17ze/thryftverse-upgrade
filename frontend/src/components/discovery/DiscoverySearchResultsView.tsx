@@ -1,16 +1,23 @@
-import React, { useMemo, useRef } from 'react';
-import { View, Text, ScrollView, StyleSheet, useWindowDimensions } from 'react-native';
+import React, { useCallback, useMemo, useRef, useState } from 'react';
+import { View, Text, ScrollView, StyleSheet, Pressable, useWindowDimensions } from 'react-native';
+import { FlashList } from '@shopify/flash-list';
 import { useAppTheme, type ThemeColors } from '../../theme/ThemeContext';
 import { AnimatedPressable } from '../AnimatedPressable';
 import { FlagshipState } from '../flagship';
 import { AppIcon } from '../common/AppIcon';
+import { ModalBottomSheet } from '../ModalBottomSheet';
+import { FilterOptionRow } from '../filters/FilterOptionRow';
+import type { SortOption } from '../filters/filterTypes';
+import { useContextualSortOptions } from '../filters/useContextualSortOptions';
 import { IconSize } from '../../theme/iconTokens';
 import { PinterestMasonryGrid } from '../discover/PinterestMasonryGrid';
 import { MasonrySkeleton } from '../skeletons/MasonrySkeleton';
 import { DiscoveryPeopleResultRow } from './DiscoveryPeopleResultRow';
 import { DiscoveryPeopleSkeleton } from './DiscoveryPeopleSkeleton';
-import { createUnifiedDiscoveryStyles, DISCOVERY_GRID_PADDING } from '../../presentation/unifiedDiscoveryStyles';
-import { Control, FeedLayout, FontFamily, Radius, Space, HitSlop } from '../../theme/designTokens';
+import { ListPaginationFooter } from '../ListPaginationFooter';
+import { ListPrefetch } from '../../constants/listPrefetch';
+import { createUnifiedDiscoveryStyles } from '../../presentation/unifiedDiscoveryStyles';
+import { Control, FeedLayout, FontFamily, HitSlop, Space } from '../../theme/designTokens';
 import { TypographyV2, MAX_FONT_SCALE } from '../../theme/typography.v2';
 import { useFormattedPrice } from '../../hooks/useFormattedPrice';
 import { useHaptic } from '../../hooks/useHaptic';
@@ -25,6 +32,10 @@ import type { UserSearchResult } from '../../services/profileApi';
 // ============================================================================
 // SEARCH RESULTS VIEW
 // ============================================================================
+
+// ListPaginationFooter requires a retry handler in every state; a rail that is
+// still loading has nothing to retry.
+const NOOP = () => undefined;
 
 // Failed-page retry strip — same grammar as the stale-note/active-filters
 // rows (hairline edge, meta-size copy, brand text action). Anchored at the
@@ -51,37 +62,15 @@ const createPageFailureStyles = (colors: ThemeColors) => StyleSheet.create({
     fontFamily: FontFamily.semibold,
     color: colors.brand } });
 
-// Applied-filter chip rail — hairline outline chips, one per active filter
-// dimension, each fully removable (eBay grammar: every applied filter is a
-// visible, individually dismissable chip — never a read-only "N applied"
-// line). The rail scrolls horizontally; a trailing text action clears all.
+// Shared refinement-chip typography for the single intent band. The visible
+// chip shape/height lives in `unifiedDiscoveryStyles.intentChipVisual`; only
+// the type roles are kept here so there is one chip text grammar on the
+// surface (scope, sort, applied filters and Clear all all read the same).
 const createFilterChipStyles = (colors: ThemeColors) => StyleSheet.create({
-  chipRailContent: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: Space.xs,
-    paddingHorizontal: DISCOVERY_GRID_PADDING,
-    paddingVertical: Space.sm },
-  chipRailWrap: {
-    borderBottomWidth: StyleSheet.hairlineWidth,
-    borderBottomColor: colors.border },
-  chip: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: Space.xsSm,
-    paddingHorizontal: Space.smPlus,
-    minHeight: Control.chromeCompact,
-    borderRadius: Radius.full,
-    borderWidth: StyleSheet.hairlineWidth,
-    borderColor: colors.border },
   chipText: {
     fontSize: TypographyV2.meta.size,
     fontFamily: FontFamily.medium,
     color: colors.textSecondary },
-  clearAll: {
-    paddingHorizontal: Space.xs,
-    minHeight: Control.chromeCompact,
-    justifyContent: 'center' },
   clearAllText: {
     fontSize: TypographyV2.meta.size,
     fontFamily: FontFamily.semibold,
@@ -94,6 +83,11 @@ export function DiscoverySearchResultsView({
   peopleResults,
   peopleError,
   onRetryPeople,
+  peopleHasMore,
+  peopleIsLoadingMore,
+  peoplePageError,
+  onEndReachedPeople,
+  onRetryPeoplePage,
   searchScope,
   searchError,
   pageError,
@@ -101,12 +95,15 @@ export function DiscoverySearchResultsView({
   onRetry,
   onScopeChange,
   activeFilterCount,
-  onOpenFilters,
   onClearFilters,
   appliedFilters,
   onRemoveFilter,
   usedFallback,
   resultCount,
+  resultCountExact = false,
+  searchQuery,
+  sort,
+  onSortChange,
   hasMore,
   isLoadingMore,
   onEndReached,
@@ -129,6 +126,16 @@ export function DiscoverySearchResultsView({
    *  disguised as "No people found". */
   peopleError?: string | null;
   onRetryPeople?: () => void;
+  /** Whether the server still has more people for this query. Only a cursor
+   *  from the window can set it — a short page is not an end. */
+  peopleHasMore?: boolean;
+  /** An append-page request is in flight for the people rail. */
+  peopleIsLoadingMore?: boolean;
+  /** A later page failed. The people already on screen are still true; only
+   *  the missing page is retried. */
+  peoplePageError?: string | null;
+  onEndReachedPeople?: () => void;
+  onRetryPeoplePage?: () => void;
   searchScope: 'items' | 'people';
   /** Initial-load failure — renders the full error state when no results
    *  are on screen. */
@@ -142,7 +149,6 @@ export function DiscoverySearchResultsView({
   onRetry: () => void;
   onScopeChange: (s: 'items' | 'people') => void;
   activeFilterCount: number;
-  onOpenFilters: () => void;
   onClearFilters: () => void;
   /** Applied facet values — with `onRemoveFilter`, renders each active
    *  dimension as an individually removable chip (eBay grammar) instead of
@@ -162,9 +168,14 @@ export function DiscoverySearchResultsView({
   /** True when the backend reported a retrieval fallback (typo-tolerant /
    *  substring path) — surfaces the honest "similar items" note. */
   usedFallback?: boolean;
-  /** Loaded result count — displayed with a trailing "+" while more pages
-   *  may exist (the search API is page-based and reports no total). */
+  /** Loaded result count. A trailing "+" is shown only when the backend did
+   *  not report an exact total; `resultCountExact` marks a server-provided
+   *  total, which is displayed without the qualifier. */
   resultCount?: number;
+  resultCountExact?: boolean;
+  searchQuery?: string;
+  sort?: SortOption;
+  onSortChange?: (next: SortOption) => void;
   hasMore?: boolean;
   isLoadingMore?: boolean;
   onEndReached?: () => void;
@@ -189,7 +200,27 @@ export function DiscoverySearchResultsView({
   const styles = useMemo(() => createUnifiedDiscoveryStyles(colors), [colors]);
   const pageFailureStyles = useMemo(() => createPageFailureStyles(colors), [colors]);
   const chipStyles = useMemo(() => createFilterChipStyles(colors), [colors]);
+  const renderPeopleRow = useCallback(
+    ({ item }: { item: UserSearchResult }) => (
+      <DiscoveryPeopleResultRow user={item} onPress={() => onUserPress(item.id)} />
+    ),
+    [onUserPress],
+  );
+  // The people rail's end-of-window copy. `end` is deliberately absent: a
+  // search that has served every match simply stops, exactly like the items
+  // scope, and an invented "no more results" line would be decoration.
+  const peopleFooterLabels = useMemo(() => ({
+    loading: t('results.loadingMore'),
+    failed: t('errors.loadMoreFailed'),
+    retry: t('results.retryMore'),
+  }), [t]);
   const scrollRef = useRef<any>(null);
+  const sortTriggerRef = useRef<View>(null);
+  const [sortOpen, setSortOpen] = useState(false);
+  // Same vocabulary as the browse bar, the category menu and the filter
+  // sheet, so a sort named in one surface is named the same way here.
+  const sortOptions = useContextualSortOptions('search', searchQuery, sort);
+  const sortLabel = sortOptions.find(option => option.value === sort)?.label ?? sort;
   // Columns come from the published ladder (FeedLayout.columnsFor — the
   // same rung the feed assembly authors spans against), so search results
   // hold the same column count as the discovery grid they replace.
@@ -262,25 +293,18 @@ export function DiscoverySearchResultsView({
     return chips;
   }, [appliedFilters, onRemoveFilter, activeFilterCount, t, formatFromFiat]);
 
-  // Quiet results meta — count (partial-labelled while more pages may exist)
-  // plus the retrieval-fallback note when the backend widened the match.
-  const resultsHeader =
-    (resultCount ?? 0) > 0 || usedFallback ? (
+  const countLabel = (resultCount ?? 0) > 0
+    ? hasMore && !resultCountExact
+      ? t('results.countMore', { count: resultCount })
+      : resultCount === 1
+        ? t('resultCount.singular', { count: resultCount })
+        : t('resultCount.plural', { count: resultCount })
+    : null;
+  const resultsHeader = usedFallback ? (
       <View style={styles.resultsMetaWrap}>
-        {usedFallback ? (
-          <Text style={styles.resultsMetaText} numberOfLines={2}>
-            {t('results.fallbackNote')}
-          </Text>
-        ) : null}
-        {(resultCount ?? 0) > 0 ? (
-          <Text style={styles.resultsMetaText} numberOfLines={1}>
-            {hasMore
-              ? t('results.countMore', { count: resultCount })
-              : resultCount === 1
-                ? t('resultCount.singular', { count: resultCount })
-                : t('resultCount.plural', { count: resultCount })}
-          </Text>
-        ) : null}
+        <Text style={styles.resultsMetaText} numberOfLines={2}>
+          {t('results.fallbackNote')}
+        </Text>
       </View>
     ) : undefined;
 
@@ -305,41 +329,107 @@ export function DiscoverySearchResultsView({
 
   return (
     <View style={styles.searchResultsWrap}>
-      {/* Scope tabs — Items | People. Each tab declares the 48pt row box
-          (`scopeTab`); hitSlop stays off so the wide targets never reach
-          under the save/filter actions beside them. */}
-      <View style={styles.scopeBar}>
-        <AnimatedPressable
-          onPress={() => onScopeChange('items')}
-          style={[styles.scopeTab, searchScope === 'items' && styles.scopeTabActive]}
-          accessibilityRole="button"
-          accessibilityState={{ selected: searchScope === 'items' }}
-          activeOpacity={0.7}
-          // The scope tab draws the 48pt row box its style declares
-          // (unifiedDiscoveryStyles.ts:183-188); its clearance is computed from that box.
-          hitSlop={HitSlop.around(Control.row)}
+      {/* ONE intent band — scope, sort and applied filters are refinement
+          chips in a single 44pt horizontal row (Pinterest refinement grammar;
+          HIG: "include a scope bar in the search results content area"). The
+          count is quiet meta at the head, save-search is pinned at the tail so
+          its truthful state stays reachable while chips scroll, and the
+          masonry grid begins on the next line — no stacked chrome bands. */}
+      <View style={styles.intentBand}>
+        <ScrollView
+          style={styles.intentScroll}
+          horizontal
+          showsHorizontalScrollIndicator={false}
+          keyboardShouldPersistTaps="handled"
+          contentContainerStyle={styles.intentBandContent}
         >
-          <Text style={[styles.scopeTabText, searchScope === 'items' && styles.scopeTabTextActive]} maxFontSizeMultiplier={MAX_FONT_SCALE.utility}>
-            {t('scope.items')}
-          </Text>
-          {searchScope === 'items' && <View style={styles.scopeIndicator} />}
-        </AnimatedPressable>
-        <AnimatedPressable
-          onPress={() => onScopeChange('people')}
-          style={[styles.scopeTab, searchScope === 'people' && styles.scopeTabActive]}
-          accessibilityRole="button"
-          accessibilityState={{ selected: searchScope === 'people' }}
-          activeOpacity={0.7}
-          hitSlop={HitSlop.around(Control.row)}
-        >
-          <Text style={[styles.scopeTabText, searchScope === 'people' && styles.scopeTabTextActive]} maxFontSizeMultiplier={MAX_FONT_SCALE.utility}>
-            {t('scope.people')}
-          </Text>
-          {searchScope === 'people' && <View style={styles.scopeIndicator} />}
-        </AnimatedPressable>
-
-        {/* Save-search — persist the current query + filters with match
-            alerts. Quiet glyph button; filled when already saved. */}
+          {countLabel ? (
+            <Text style={styles.intentCount} numberOfLines={1} accessibilityLiveRegion="polite" maxFontSizeMultiplier={MAX_FONT_SCALE.utility}>
+              {countLabel}
+            </Text>
+          ) : null}
+          <AnimatedPressable
+            onPress={() => onScopeChange('items')}
+            style={styles.categoryPill}
+            accessibilityRole="tab"
+            accessibilityState={{ selected: searchScope === 'items' }}
+            accessibilityLabel={t('scope.items')}
+            activeOpacity={0.7}
+            hitSlop={HitSlop.around(Control.hit, HitSlop.floor)}
+          >
+            <View style={[styles.intentChipVisual, searchScope === 'items' && styles.intentChipVisualActive]}>
+              <Text style={[chipStyles.chipText, searchScope === 'items' && styles.intentChipTextActive]} maxFontSizeMultiplier={MAX_FONT_SCALE.utility}>
+                {t('scope.items')}
+              </Text>
+            </View>
+          </AnimatedPressable>
+          <AnimatedPressable
+            onPress={() => onScopeChange('people')}
+            style={styles.categoryPill}
+            accessibilityRole="tab"
+            accessibilityState={{ selected: searchScope === 'people' }}
+            accessibilityLabel={t('scope.people')}
+            activeOpacity={0.7}
+            hitSlop={HitSlop.around(Control.hit, HitSlop.floor)}
+          >
+            <View style={[styles.intentChipVisual, searchScope === 'people' && styles.intentChipVisualActive]}>
+              <Text style={[chipStyles.chipText, searchScope === 'people' && styles.intentChipTextActive]} maxFontSizeMultiplier={MAX_FONT_SCALE.utility}>
+                {t('scope.people')}
+              </Text>
+            </View>
+          </AnimatedPressable>
+          {searchScope === 'items' && onSortChange && sortLabel ? (
+            <Pressable
+              ref={sortTriggerRef}
+              onPress={() => setSortOpen(true)}
+              style={({ pressed }) => [styles.categoryPill, pressed && styles.searchControlPressed]}
+              accessibilityRole="button"
+              accessibilityLabel={t('filters:sortOptions.currentA11y', { label: sortLabel })}
+              accessibilityHint={t('filters:sortOptions.openA11y')}
+              accessibilityState={{ expanded: sortOpen }}
+            >
+              <View style={styles.intentChipVisual}>
+                <AppIcon name="sort" size="compact" color="textPrimary" decorative />
+                <Text style={chipStyles.chipText} numberOfLines={1} maxFontSizeMultiplier={MAX_FONT_SCALE.utility}>{sortLabel}</Text>
+              </View>
+            </Pressable>
+          ) : null}
+          {searchScope === 'items' ? filterChips.map((chip) => (
+            <AnimatedPressable
+              key={chip.key}
+              onPress={() => {
+                haptic.light();
+                chip.onRemove();
+              }}
+              style={styles.categoryPill}
+              accessibilityRole="button"
+              accessibilityLabel={chip.a11y}
+              hitSlop={HitSlop.around(Control.hit, HitSlop.floor)}
+              activeOpacity={0.7}
+            >
+              <View style={styles.intentChipVisual}>
+                <Text style={chipStyles.chipText} numberOfLines={1} maxFontSizeMultiplier={MAX_FONT_SCALE.utility}>{chip.label}</Text>
+                <AppIcon name="close" size={IconSize.micro} color="textSecondary" accessible={false} />
+              </View>
+            </AnimatedPressable>
+          )) : null}
+          {searchScope === 'items' && filterChips.length > 0 ? (
+            <AnimatedPressable
+              onPress={onClearFilters}
+              style={styles.categoryPill}
+              accessibilityRole="button"
+              accessibilityLabel={t('common:filters.clearAllA11y')}
+              hitSlop={HitSlop.around(Control.hit, HitSlop.floor)}
+              activeOpacity={0.7}
+            >
+              <View style={styles.intentChipVisual}>
+                <Text style={chipStyles.clearAllText} numberOfLines={1} maxFontSizeMultiplier={MAX_FONT_SCALE.utility}>
+                  {t('common:buttons.clearAll')}
+                </Text>
+              </View>
+            </AnimatedPressable>
+          ) : null}
+        </ScrollView>
         {searchScope === 'items' && onSaveSearch ? (
           <AnimatedPressable
             onPress={onSaveSearch}
@@ -348,102 +438,44 @@ export function DiscoverySearchResultsView({
             accessibilityLabel={isSearchSaved ? t('saveSearch.saved') : t('saveSearch.save')}
             accessibilityHint={t('saveSearch.hint')}
             accessibilityState={{ selected: isSearchSaved === true }}
-            hitSlop={HitSlop.around(IconSize.sm)}
+            hitSlop={HitSlop.around(Control.row)}
             activeOpacity={0.6}
           >
             <AppIcon
               name="bookmark"
               focused={isSearchSaved}
-              size={IconSize.sm}
+              size="standard"
               color={isSearchSaved ? 'brand' : 'textSecondary'}
               accessible={false}
             />
           </AnimatedPressable>
         ) : null}
-
-        {/* Filter entry point — only meaningful for item results. */}
-        {searchScope === 'items' && (
-          <AnimatedPressable
-            onPress={onOpenFilters}
-            style={styles.filterTrigger}
-            accessibilityRole="button"
-            accessibilityLabel={activeFilterCount > 0 ? t('filters.a11yTriggerWithCount', { count: activeFilterCount }) : t('filters.a11yTrigger')}
-            accessibilityHint={t('filters.openSheetHint')}
-            hitSlop={HitSlop.around(IconSize.sm)}
-            activeOpacity={0.7}
-          >
-            <AppIcon name="options-outline" size={IconSize.sm} color={activeFilterCount > 0 ? 'brand' : 'textSecondary'} accessible={false} />
-            <Text style={[styles.filterTriggerText, activeFilterCount > 0 && styles.filterTriggerTextActive]}>
-              {activeFilterCount > 0 ? t('filters.triggerWithCount', { count: activeFilterCount }) : t('filters.trigger')}
-            </Text>
-          </AnimatedPressable>
-        )}
       </View>
 
-      {/* Applied filters — when the caller supplies the values + remover,
-          every dimension is an individually removable chip (a tap on a chip
-          removes exactly that filter); otherwise a read-only summary row
-          with a clear-all action. Either way the row only exists while
-          filters are applied. */}
-      {searchScope === 'items' && activeFilterCount > 0 ? (
-        filterChips.length > 0 ? (
-          <View style={chipStyles.chipRailWrap}>
-            <ScrollView
-              horizontal
-              showsHorizontalScrollIndicator={false}
-              keyboardShouldPersistTaps="handled"
-              contentContainerStyle={chipStyles.chipRailContent}
-            >
-              {filterChips.map((chip) => (
-                <AnimatedPressable
-                  key={chip.key}
-                  style={chipStyles.chip}
-                  onPress={() => {
-                    haptic.light();
-                    chip.onRemove();
-                  }}
-                  accessibilityRole="button"
-                  accessibilityLabel={chip.a11y}
-                  hitSlop={HitSlop.around(IconSize.micro)}
-                  activeOpacity={0.7}
-                >
-                  <Text style={chipStyles.chipText} numberOfLines={1} maxFontSizeMultiplier={MAX_FONT_SCALE.utility}>
-                    {chip.label}
-                  </Text>
-                  <AppIcon name="close" size={IconSize.micro} color="textSecondary" accessible={false} />
-                </AnimatedPressable>
-              ))}
-              <AnimatedPressable
-                style={chipStyles.clearAll}
-                onPress={onClearFilters}
-                accessibilityRole="button"
-                accessibilityLabel={t('common:filters.clearAllA11y')}
-                hitSlop={HitSlop.around(IconSize.micro)}
-                activeOpacity={0.7}
-              >
-                <Text style={chipStyles.clearAllText} maxFontSizeMultiplier={MAX_FONT_SCALE.utility}>
-                  {t('common:buttons.clearAll')}
-                </Text>
-              </AnimatedPressable>
-            </ScrollView>
+      {searchScope === 'items' && onSortChange ? (
+        <ModalBottomSheet
+          visible={sortOpen}
+          onDismiss={() => setSortOpen(false)}
+          triggerRef={sortTriggerRef}
+          header={<Text accessibilityRole="header" style={styles.searchSortTitle}>{t('filters:sections.sortBy')}</Text>}
+        >
+          <View accessibilityRole="radiogroup">
+            {sortOptions.map((option, index) => (
+              <FilterOptionRow
+                key={option.value}
+                label={option.label}
+                role="radio"
+                selected={option.value === sort}
+                showDivider={index < sortOptions.length - 1}
+                onPress={() => { onSortChange(option.value); setSortOpen(false); }}
+              />
+            ))}
           </View>
-        ) : (
-          <View style={styles.activeFiltersRow}>
-            <Text style={styles.activeFiltersText} numberOfLines={1}>
-              {t('filters.a11yTriggerWithCount', { count: activeFilterCount })}
-            </Text>
-            <AnimatedPressable
-              onPress={onClearFilters}
-              accessibilityRole="button"
-              accessibilityLabel={t('common:filters.clearAllA11y')}
-              hitSlop={HitSlop.around(IconSize.micro)}
-              activeOpacity={0.7}
-            >
-              <Text style={styles.clearFiltersText}>{t('common:buttons.clearAll')}</Text>
-            </AnimatedPressable>
-          </View>
-        )
+        </ModalBottomSheet>
       ) : null}
+
+      {/* Applied filters live in the single intent band above — no second
+          chip rail here. Media begins immediately below that one band. */}
 
       {searchScope === 'items' ? (
         isSearching && units.length === 0 ? (
@@ -530,24 +562,37 @@ export function DiscoverySearchResultsView({
         ) : (
           // People results scroll independently of the scope bar. The screen
           // mounts with scrollEnabled={false}, so a plain View here clipped
-          // every row past the first viewport — up to 20 matches returned,
-          // ~9 reachable. The list is bounded (searchUsers caps at 20), so a
-          // ScrollView keeps the row grammar without a second virtualized
-          // list beside the items grid.
-          <ScrollView
+          // every row past the first viewport. It is now a real windowed rail —
+          // the server answers page by page and the list grows as it scrolls —
+          // so it is virtualized like every other people rail in the app
+          // (PublicProfileConnectionsSheet) rather than rendering every match.
+          <FlashList
+            data={peopleResults}
+            keyExtractor={(user) => user.id}
+            renderItem={renderPeopleRow}
+            onEndReached={onEndReachedPeople}
+            onEndReachedThreshold={ListPrefetch.roster}
+            ListFooterComponent={peoplePageError ? (
+              <ListPaginationFooter
+                state="error"
+                // The reason the window actually gave, when it gave one — the
+                // same rule the items rail follows. The locale copy is only the
+                // fallback for a failure that carried no words.
+                labels={{ ...peopleFooterLabels, failed: peoplePageError }}
+                onRetry={onRetryPeoplePage ?? NOOP}
+              />
+            ) : peopleIsLoadingMore ? (
+              <ListPaginationFooter
+                state="loading"
+                labels={peopleFooterLabels}
+                onRetry={NOOP}
+              />
+            ) : null}
             style={styles.peopleScroll}
             contentContainerStyle={styles.peopleList}
             showsVerticalScrollIndicator={false}
             keyboardShouldPersistTaps="handled"
-          >
-            {peopleResults.map((user) => (
-              <DiscoveryPeopleResultRow
-                key={user.id}
-                user={user}
-                onPress={() => onUserPress(user.id)}
-              />
-            ))}
-          </ScrollView>
+          />
         )
       )}
     </View>

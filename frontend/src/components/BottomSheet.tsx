@@ -116,7 +116,7 @@ interface BottomSheetProps {
    * row that opened the sheet so the user returns to their place in
    * the document, not to an arbitrary element (U63).
    */
-  triggerRef?: React.RefObject<View>;
+  triggerRef?: React.RefObject<View | null>;
   /**
    * When false, children render directly in the sheet body without the
    * internal KeyboardAwareScrollView. Required when the content owns its

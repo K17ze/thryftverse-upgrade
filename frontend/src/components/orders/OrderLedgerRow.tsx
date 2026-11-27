@@ -321,7 +321,7 @@ function OrderLedgerRowImpl({ order, formattedTotal, onPress }: OrderLedgerRowPr
         )}
       </View>
 
-      <AppIcon name="chevron-forward" size={IconSize.sm} color="textMuted" style={styles.chevron} accessible={false} />
+      <AppIcon concept="forward" size={IconSize.sm} color="textMuted" style={styles.chevron} accessible={false} />
     </Pressable>
   );
 }

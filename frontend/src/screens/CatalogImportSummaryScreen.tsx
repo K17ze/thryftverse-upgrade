@@ -348,7 +348,7 @@ function BackButton({
       accessibilityLabel="Go back"
       style={backHitStyle}
     >
-      <AppIcon name="chevron-back" size={Control.icon} color="textPrimary" accessible={false} />
+      <AppIcon concept="back" size={Control.icon} color="textPrimary" accessible={false} />
     </AnimatedPressable>
   );
 }

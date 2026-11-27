@@ -45,6 +45,17 @@ export const INVENTORY_SORT_OPTIONS: { key: InventorySortOption; labelKey: strin
   { key: 'oldest', labelKey: 'sort.oldest' },
 ];
 
+/**
+ * The Sold bucket's membership predicate — the ONE place the "sold files
+ * reserved too" rule lives. A 'reserved' listing is a sale pending payment;
+ * eBay files it under Orders/Sold. The filter rail, the fallback summary
+ * counts and any future sold-bucket consumer must agree through this helper
+ * or the tab count and the revealed rows diverge.
+ */
+export function isSoldBucketStatus(status: string | undefined | null): boolean {
+  return status === 'sold' || status === 'reserved';
+}
+
 export interface InventorySummary {
   total: number;
   active: number;

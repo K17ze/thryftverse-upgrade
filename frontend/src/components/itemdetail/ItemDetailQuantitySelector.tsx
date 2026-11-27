@@ -81,7 +81,7 @@ export function ItemDetailQuantitySelector({
           ]}
         >
           <AppIcon
-            name="remove-outline"
+            concept="remove"
             size={IconSize.compact}
             colorRole={decrementDisabled ? 'disabled' : 'default'}
             decorative

@@ -43,7 +43,7 @@ export function InventorySortMenu({
           accessibilityRole="button"
           accessibilityLabel={t('a11y.sortBy', { option: activeLabel })}
         >
-          <AppIcon name="swap-vertical-outline" size={IconSize.xs} color="textMuted" accessible={false} />
+          <AppIcon concept="sort" size={IconSize.xs} color="textMuted" accessible={false} />
           <Text style={styles.sortTriggerText} numberOfLines={1}>
             {activeLabel}
           </Text>
@@ -74,7 +74,7 @@ export function InventorySortMenu({
                 >
                   {label}
                 </Text>
-                {isActive ? <AppIcon name="checkmark" size={IconSize.sm} color="brand" accessible={false} /> : null}
+                {isActive ? <AppIcon concept="check" size={IconSize.sm} color="brand" accessible={false} /> : null}
               </Pressable>
             );
           })}

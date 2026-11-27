@@ -6,8 +6,7 @@ import {
   Pressable,
   useWindowDimensions,
   AccessibilityInfo,
-  AppState,
-  type ViewToken } from 'react-native';
+  AppState } from 'react-native';
 import Reanimated, {
   useSharedValue,
   useAnimatedStyle,
@@ -39,9 +38,10 @@ import { useReducedMotion } from '../../hooks/useReducedMotion';
 import { Motion } from '../../theme/motionTokens';
 import type { ProductMediaItem } from '../../platform/product/productDetailViewModel';
 import { clamp, rubberBand as applyRubberBand } from '../../utils/posterPhysics';
+import { commerceMediaPageKey, useCommerceMediaPager } from '../../hooks/useCommerceMediaPager';
+import { useCommercePhotoZoom } from '../../hooks/useCommercePhotoZoom';
 
 const MAX_ZOOM = 4;
-const MIN_ZOOM = 1;
 
 const createSubComponentStyles = (colors: ThemeColors) => StyleSheet.create({
   page: {
@@ -78,6 +78,8 @@ interface MediaPageProps {
   sharedTransitionTag?: string;
   onZoomStart?: () => void;
   onOpenFullscreen?: () => void;
+  setZoomLock: (key: string, locked: boolean) => void;
+  pageKey: string;
 }
 
 function MediaPage({
@@ -89,50 +91,18 @@ function MediaPage({
   onLongPress,
   sharedTransitionTag,
   onZoomStart,
-  onOpenFullscreen }: MediaPageProps) {
+  onOpenFullscreen,
+  pageKey,
+  setZoomLock }: MediaPageProps) {
   const reducedMotion = useReducedMotion();
   const { colors } = useAppTheme();
   const subComponentStyles = useMemo(() => createSubComponentStyles(colors), [colors]);
   const [failed, setFailed] = useState(false);
   // Retry key — incrementing forces CachedImage to remount and re-fetch.
   const [retryKey, setRetryKey] = useState(0);
-  // Track zoom state in React state so the pan gesture can be
-  // disabled when not zoomed. This is critical: when the pan gesture
-  // is always active, it captures horizontal swipes and prevents the
-  // parent FlatList from paging between images. By only enabling pan
-  // when zoomed > 1x, horizontal swipes pass through to the FlatList
-  // for carousel pagination, and the user can pan the zoomed image
-  // once they've pinched or double-tapped to zoom in.
-  const [isZoomed, setIsZoomed] = useState(false);
-  const scale = useSharedValue(1);
-  const savedScale = useSharedValue(1);
-  const translateX = useSharedValue(0);
-  const translateY = useSharedValue(0);
-  const savedTranslateX = useSharedValue(0);
-  const savedTranslateY = useSharedValue(0);
-
-  const pinch = Gesture.Pinch()
-    .onUpdate((e) => {
-      const ns = savedScale.value * e.scale;
-      scale.value = Math.min(Math.max(ns, MIN_ZOOM), MAX_ZOOM);
-    })
-    .onStart(() => {
-      if (onZoomStart) runOnJS(onZoomStart)();
-    })
-    .onEnd(() => {
-      if (scale.value < MIN_ZOOM) {
-        scale.value = withSpring(MIN_ZOOM);
-        translateX.value = withSpring(0);
-        translateY.value = withSpring(0);
-        savedScale.value = MIN_ZOOM;
-        savedTranslateX.value = 0;
-        savedTranslateY.value = 0;
-        runOnJS(setIsZoomed)(false);
-      } else {
-        savedScale.value = scale.value;
-        runOnJS(setIsZoomed)(true);
-      }
-    });
+  const {
+    isZoomed, pinch, updateZoomMode, scale, savedScale, translateX, translateY, savedTranslateX, savedTranslateY,
+  } = useCommercePhotoZoom(pageKey, MAX_ZOOM, setZoomLock, onZoomStart);
 
   // Pan is only enabled when zoomed in. When not zoomed, horizontal
   // swipes pass through to the parent FlatList for carousel pagination.
@@ -173,7 +143,8 @@ function MediaPage({
   // Inline zoom-in stays on pinch + the fullscreen viewer (single tap).
   const doubleTap = Gesture.Tap()
     .numberOfTaps(2)
-    .onEnd(() => {
+    .onEnd((_event, success) => {
+      if (!success) return;
       if (scale.value > 1) {
         scale.value = withSpring(1, Motion.spring.press);
         translateX.value = withSpring(0);
@@ -181,7 +152,7 @@ function MediaPage({
         savedScale.value = 1;
         savedTranslateX.value = 0;
         savedTranslateY.value = 0;
-        runOnJS(setIsZoomed)(false);
+        runOnJS(updateZoomMode)(false);
       } else if (onDoubleTap) {
         runOnJS(onDoubleTap)();
       }
@@ -189,7 +160,8 @@ function MediaPage({
 
   const singleTap = Gesture.Tap()
     .numberOfTaps(1)
-    .onEnd(() => {
+    .onEnd((_event, success) => {
+      if (!success) return;
       if (onOpenFullscreen) runOnJS(onOpenFullscreen)();
     });
 
@@ -532,7 +504,7 @@ function VideoPage({
       <Pressable
         style={StyleSheet.absoluteFill}
         onPress={handleVideoTap}
-        accessibilityLabel={isPlaying ? 'Pause video' : 'Play video'}
+        accessibilityLabel={controlsVisible ? 'Hide video controls' : 'Show video controls'}
         accessibilityRole="button"
       />
 
@@ -751,6 +723,8 @@ export interface CommerceMediaStageProps {
    * backward compatibility. */
   showDefaultControls?: boolean;
   heightFraction?: number;
+  /** Keep the decision area reachable on detail routes with an inline purchase dock. */
+  capIntrinsicHeight?: boolean;
   bigHeartOpacity?: SharedValue<number>;
   bigHeartScale?: SharedValue<number>;
   overlayTopContent?: React.ReactNode;
@@ -790,6 +764,8 @@ export interface CommerceMediaStageProps {
    * Optional — callers without a title get the positional fallback.
    */
   mediaLabel?: string;
+  /** The detail viewer or another covering surface owns playback while open. */
+  playbackSuspended?: boolean;
 }
 
 export function CommerceMediaStage({
@@ -815,6 +791,7 @@ export function CommerceMediaStage({
   showFavControl = true,
   showDefaultControls = true,
   heightFraction = 0.62,
+  capIntrinsicHeight = false,
   bigHeartOpacity,
   bigHeartScale,
   overlayTopContent,
@@ -825,13 +802,12 @@ export function CommerceMediaStage({
   initialIndex = 0,
   showPageIndicator = true,
   category,
-  mediaLabel }: CommerceMediaStageProps) {
+  mediaLabel,
+  playbackSuspended = false }: CommerceMediaStageProps) {
   const { colors } = useAppTheme();
   const styles = React.useMemo(() => createStyles(colors), [colors]);
   const { width: screenWidth, height: screenHeight } = useWindowDimensions();
   const reducedMotion = useReducedMotion();
-  const [activeIndex, setActiveIndex] = useState(initialIndex);
-  const listRef = useRef<FlatList<ProductMediaItem>>(null);
   const thumbnailListRef = useRef<FlatList<ProductMediaItem>>(null);
   // Zoom hint — shows a subtle magnifying glass on first view, fades out
   // after 2.5s or on first zoom interaction. Airbnb pattern: one-time
@@ -867,15 +843,9 @@ export function CommerceMediaStage({
     return () => clearTimeout(timer);
   }, [reducedMotion, mediaItems.length, zoomHintOpacity, dismissZoomHint]);
 
-  React.useEffect(() => {
-    if (mediaItems.length === 0) return;
-    const nextIndex = Math.min(Math.max(initialIndex, 0), mediaItems.length - 1);
-    setActiveIndex(nextIndex);
-    const frame = requestAnimationFrame(() => {
-      listRef.current?.scrollToIndex({ index: nextIndex, animated: false });
-    });
-    return () => cancelAnimationFrame(frame);
-  }, [initialIndex, mediaItems.length, screenWidth]);
+  const { activeIndex, seedIndex, listRef, onViewableItemsChanged, onScrollBeginDrag, jumpTo, scrollEnabled, setZoomLock } = useCommerceMediaPager({
+    items: mediaItems, initialIndex, pageWidth: screenWidth, followIndex: true, onIndexChange: onActiveIndexChange,
+  });
 
   // ── Preload adjacent media ──
   // Per audit 03 P0: "preload next image and video poster, not every full
@@ -903,11 +873,11 @@ export function CommerceMediaStage({
     const firstMedia = mediaItems[0];
     const width = firstMedia?.width;
     const height = firstMedia?.height;
-    if (width && height && width > 0 && height > 0) {
-      return Math.min(screenWidth * (height / width), screenWidth * 1.35);
-    }
-    return Math.min(screenHeight * heightFraction, screenWidth * 1.35);
-  }, [heightFraction, mediaItems, screenHeight, screenWidth]);
+    const fallbackHeight = Math.min(screenHeight * heightFraction, screenWidth * 1.35);
+    if (!width || !height || width <= 0 || height <= 0) return fallbackHeight;
+    const authoredHeight = Math.min(screenWidth * (height / width), screenWidth * 1.35);
+    return capIntrinsicHeight ? Math.min(authoredHeight, fallbackHeight) : authoredHeight;
+  }, [capIntrinsicHeight, heightFraction, mediaItems, screenHeight, screenWidth]);
 
   const heroStyle = useAnimatedStyle(() => {
     if (reducedMotion) {
@@ -947,24 +917,28 @@ export function CommerceMediaStage({
       display: hidden ? 'none' : 'flex' };
   });
 
-  // FlatList requires onViewableItemsChanged to have a stable identity —
-  // changing it between renders throws "Changing onViewableItemsChanged on
-  // the fly is not supported". Use a ref to hold the latest onActiveIndexChange
-  // so the callback identity never changes.
-  const onActiveIndexChangeRef = useRef(onActiveIndexChange);
-  onActiveIndexChangeRef.current = onActiveIndexChange;
-  const onViewableItemsChanged = useCallback(({ viewableItems }: { viewableItems: ViewToken[] }) => {
-    if (viewableItems.length > 0) {
-      const next = viewableItems[0].index ?? 0;
-      setActiveIndex(next);
-      onActiveIndexChangeRef.current?.(next);
-    }
-  }, []);
   const viewabilityConfig = useRef({ viewAreaCoveragePercentThreshold: 50 });
-
-  const scrollToIndex = (index: number) => {
-    listRef.current?.scrollToIndex({ index, animated: !reducedMotion });
-  };
+  const belowMedia = thumbnailPlacement === 'below';
+  const showGalleryInRail = belowMedia && showThumbnailStrip;
+  const hasVideo = mediaItems.some((mediaItem) => mediaItem.kind === 'video');
+  const galleryCount = mediaItems.length;
+  const openGalleryControl = galleryCount > 1 ? (
+    <AnimatedPressable
+      style={showGalleryInRail ? styles.galleryEntry : [styles.countBadge, { top: Math.max(topInset, Space.sm) + Control.hit }]}
+      scaleValue={PressScale.tap}
+      activeOpacity={0.85}
+      hitSlop={HitSlop.around(Control.hit, HitSlop.floor)}
+      onPress={() => { dismissZoomHint(); onOpenFullscreen(activeIndex); }}
+      accessibilityRole="button"
+      accessibilityLabel={`Open gallery, ${galleryCount} ${hasVideo ? 'media items' : 'photos'}`}
+      accessibilityHint={`Opens fullscreen at item ${activeIndex + 1}`}
+    >
+      {showGalleryInRail && <AppIcon name="expand-outline" size={IconSize.sm} color="textPrimary" decorative />}
+      <Text style={[styles.countBadgeText, showGalleryInRail && { color: colors.textPrimary }]}>
+        {activeIndex + 1} / {galleryCount}
+      </Text>
+    </AnimatedPressable>
+  ) : null;
 
   const announceMedia = (index: number) => {
     AccessibilityInfo.announceForAccessibility(
@@ -978,9 +952,10 @@ export function CommerceMediaStage({
   }, [activeIndex, showThumbnailStrip, mediaItems.length, reducedMotion, thumbnailPlacement]);
 
   const thumbnailRail = showThumbnailStrip && mediaItems.length > 1 ? (
-    <View style={[styles.thumbnailStrip, thumbnailPlacement === 'below' && styles.thumbnailStripBelow]} pointerEvents="box-none">
+    <View style={[styles.thumbnailStrip, belowMedia && styles.thumbnailStripBelow]} pointerEvents="box-none">
       <FlatList
         ref={thumbnailListRef}
+        style={belowMedia ? styles.thumbnailListBelow : undefined}
         testID="commerce-photo-thumbnails"
         data={mediaItems}
         keyExtractor={(item, i) => item.id ?? `${item.uri}-${i}`}
@@ -995,7 +970,7 @@ export function CommerceMediaStage({
           return (
             <AnimatedPressable
               onPress={() => {
-                scrollToIndex(index);
+                jumpTo(index, !reducedMotion);
                 announceMedia(index);
               }}
               scaleValue={PressScale.tap}
@@ -1041,6 +1016,7 @@ export function CommerceMediaStage({
           );
         }}
       />
+      {belowMedia && openGalleryControl}
     </View>
   ) : null;
 
@@ -1061,10 +1037,12 @@ export function CommerceMediaStage({
         keyExtractor={(item, i) => item.id ?? `${item.uri}-${i}`}
         horizontal
         pagingEnabled
-        initialScrollIndex={Math.min(Math.max(initialIndex, 0), mediaItems.length - 1)}
+        initialScrollIndex={seedIndex}
         getItemLayout={(_, index) => ({ length: screenWidth, offset: screenWidth * index, index })}
         showsHorizontalScrollIndicator={false}
         onViewableItemsChanged={onViewableItemsChanged}
+        onScrollBeginDrag={onScrollBeginDrag}
+        scrollEnabled={scrollEnabled}
         viewabilityConfig={viewabilityConfig.current}
         renderItem={({ item, index }) =>
           item.kind === 'video' ? (
@@ -1072,12 +1050,14 @@ export function CommerceMediaStage({
               item={item}
               width={screenWidth}
               height={heroHeight}
-              isActive={index === activeIndex}
+              isActive={!playbackSuspended && index === activeIndex}
               mediaLabel={mediaLabel ? `${mediaLabel} video ${index + 1} of ${mediaItems.length}` : `Video ${index + 1} of ${mediaItems.length}`}
               onOpenFullscreen={() => { dismissZoomHint(); onOpenFullscreen(index); }}
             />
           ) : (
             <MediaPage
+              key={`${commerceMediaPageKey(item, index)}:${screenWidth}:${heroHeight}`}
+              pageKey={commerceMediaPageKey(item, index)}
               item={item}
               width={screenWidth}
               height={heroHeight}
@@ -1086,6 +1066,7 @@ export function CommerceMediaStage({
               onLongPress={onMediaLongPress ? () => onMediaLongPress(item) : undefined}
               sharedTransitionTag={index === 0 && objectId ? `image-${objectId}-0` : undefined}
               onZoomStart={() => { dismissZoomHint(); onZoomStart?.(); }}
+              setZoomLock={setZoomLock}
               onOpenFullscreen={() => { dismissZoomHint(); onOpenFullscreen(index); }}
             />
           )
@@ -1117,24 +1098,7 @@ export function CommerceMediaStage({
           page makes its photo count a button ("See all 11 photos"). The badge
           keeps its visual size and grows its target to the 44dp floor instead of
           gaining hitSlop. */}
-      {mediaItems.length > 1 && (
-        <AnimatedPressable
-          style={[
-            styles.countBadge,
-            { top: Math.max(topInset, Space.sm) + Control.hit },
-          ]}
-          scaleValue={PressScale.tap}
-          activeOpacity={0.85}
-          onPress={() => onOpenFullscreen(activeIndex)}
-          accessibilityRole="button"
-          accessibilityLabel={`See all ${mediaItems.length} photos`}
-          accessibilityHint={`Opens the full-screen gallery at photo ${activeIndex + 1}`}
-        >
-          <Text style={styles.countBadgeText}>
-            {activeIndex + 1}/{mediaItems.length}
-          </Text>
-        </AnimatedPressable>
-      )}
+      {!showGalleryInRail && openGalleryControl}
 
       {overlayBottomContent ? (
         <Reanimated.View style={[styles.bottomScrim, bottomScrimStyle]} pointerEvents="none">
@@ -1479,10 +1443,23 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
     marginHorizontal: -Space.md,
     marginBottom: Space.sm },
   thumbnailStripBelow: {
+    flexDirection: 'row',
+    alignItems: 'center',
     marginHorizontal: 0,
     marginBottom: 0,
     paddingVertical: Space.sm,
     backgroundColor: colors.background,
+  },
+  thumbnailListBelow: { flex: 1 },
+  galleryEntry: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: Space.xs,
+    minHeight: Control.row,
+    minWidth: Control.hit,
+    paddingHorizontal: Space.sm,
+    marginEnd: Space.sm,
   },
   thumbnailBelow: {
     width: 52,

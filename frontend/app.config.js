@@ -16,6 +16,7 @@
  */
 const DEFAULT_API_BASE_URL = 'http://localhost:4000';
 const DEFAULT_ENVIRONMENT = 'development';
+const { readBuildSource } = require('./scripts/build-source.cjs');
 /**
  * The OTA code-signing certificate that is embedded in the binary.
  *
@@ -441,6 +442,7 @@ module.exports = function ({ config }) {
     },
     extra: {
       ...config.extra,
+      buildSource: readBuildSource(),
       // Public runtime config — readable via Constants.expoConfig.extra.
       // These are NOT secrets; secrets live in EAS secrets, never in the repo.
       apiUrl,

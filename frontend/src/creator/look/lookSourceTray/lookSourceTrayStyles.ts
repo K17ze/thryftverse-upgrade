@@ -5,7 +5,7 @@
  * lookSourceTray/.
  */
 import { StyleSheet, type TextStyle } from 'react-native';
-import { Space, Radius, Typography, Elevation, Stroke } from '../../../theme/designTokens';
+import { Control, Space, Radius, Typography, Elevation, Stroke } from '../../../theme/designTokens';
 import { TypographyV2 } from '../../../theme/typography.v2';
 import { RadiusRoleValue } from '../../../theme/surfaceRadiusRules';
 import { PEEK_HEIGHT, CONTENT_HEIGHT, PREVIEW_SIZE } from './lookSourceTrayShared';
@@ -44,17 +44,20 @@ export const styles = StyleSheet.create({
     height: CONTENT_HEIGHT },
   // ── Tab bar ──
   tabBar: {
+    flexGrow: 0,
+    flexShrink: 0,
+    borderBottomWidth: StyleSheet.hairlineWidth,
+    height: Control.hit },
+  tabBarContent: {
     flexDirection: 'row',
     alignItems: 'center',
-    paddingHorizontal: Space.md,
-    borderBottomWidth: StyleSheet.hairlineWidth,
-    height: 44 },
+    paddingHorizontal: Space.md },
   tabBtn: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: Space.xs,
     paddingHorizontal: Space.sm,
-    height: 44,
+    height: Control.hit,
     position: 'relative' },
   tabLabel: {
     fontFamily: Typography.family.medium,
@@ -96,6 +99,8 @@ export const styles = StyleSheet.create({
     gap: Space.sm,
     alignItems: 'center',
     paddingVertical: Space.sm },
+  resultScroll: {
+    flexShrink: 1 },
   // ── Item card — media-first gallery, no card background or border ──
   // Image is the dominant element; name + price sit below as flat text.
   itemCard: {

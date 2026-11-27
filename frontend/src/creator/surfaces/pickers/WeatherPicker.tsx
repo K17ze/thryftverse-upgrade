@@ -82,7 +82,7 @@ export const WeatherPicker = React.memo(function WeatherPicker({ onClose, onAddL
           </View>
           {locationName.trim().length > 0 && (
             <View style={styles.weatherPreviewLocation}>
-              <AppIcon name="location-outline" size="micro" color={withAlpha(colors.textInverse, 0.72)} decorative />
+              <AppIcon concept="location" size="micro" color={withAlpha(colors.textInverse, 0.72)} decorative />
               <Text style={styles.weatherPreviewLocationText} numberOfLines={1}>{locationName.trim()}</Text>
             </View>
           )}
@@ -127,7 +127,7 @@ export const WeatherPicker = React.memo(function WeatherPicker({ onClose, onAddL
         </View>
         <Text style={styles.inputCardLabel}>{t('stickers.weather.locationLabel')}</Text>
         <View style={styles.inputCard}>
-          <AppIcon name="location-outline" size="sm" color="textMuted" decorative />
+          <AppIcon concept="location" size="sm" color="textMuted" decorative />
           <TextInput
             style={styles.inputCardText}
             placeholder={t('stickers.weather.locationPlaceholder')}

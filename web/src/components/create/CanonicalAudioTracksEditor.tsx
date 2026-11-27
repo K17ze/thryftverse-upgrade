@@ -204,7 +204,7 @@ export function CanonicalAudioTracksEditor({
       updateLayer(pageIndex, layerId, {
         artworkUrl: receipt.publicUrl,
         artworkFinalizationId: receipt.finalizationId,
-        artworkMediaAssetId: receipt.mediaAssetId,
+        artworkMediaAssetId: receipt.mediaAssetId ?? undefined,
       });
       show("Music card artwork added", "success");
     } catch (error) {

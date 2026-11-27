@@ -131,13 +131,13 @@ describe('conversation mediaCount contract', () => {
       ok: true,
       items: [{ ...basePayload, mediaCount: 42 }],
     });
-    const [conversation] = await fetchConversationsFromApi();
+    const [conversation] = (await fetchConversationsFromApi()).items;
     expect(conversation.mediaCount).toBe(42);
   });
 
   it('leaves mediaCount absent when the payload does not emit it', async () => {
     fetchJsonMock.mockResolvedValueOnce({ ok: true, items: [{ ...basePayload }] });
-    const [conversation] = await fetchConversationsFromApi();
+    const [conversation] = (await fetchConversationsFromApi()).items;
     expect(conversation.mediaCount).toBeUndefined();
   });
 

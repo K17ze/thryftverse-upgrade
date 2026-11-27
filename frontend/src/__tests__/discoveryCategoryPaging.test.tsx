@@ -49,11 +49,20 @@ it('guards duplicate page requests, preserves rows on failure, and retries the s
   expect(value.listings.map(item => item.id)).toEqual(['one']);
   expect(value.hasMore).toBe(true);
   expect(value.error).toBe('Network failed');
+  // A page that already failed is not re-read by passive scrolling. The window
+  // still says more data exists, so without this the wall would re-request the
+  // same failing page on every further scroll.
+  vi.mocked(fetchFilteredListings).mockClear();
+  act(() => { void value.loadMore(); void value.loadMore(); });
+  expect(fetchFilteredListings).not.toHaveBeenCalled();
+  expect(value.pageError).toBe(true);
+  // The deliberate affordance re-reads the identical cursor.
   vi.mocked(fetchFilteredListings).mockResolvedValueOnce(result(['one', 'two', 'two']));
-  await act(async () => { await value.loadMore(); });
+  await act(async () => { await value.retryPage(); });
   expect(fetchFilteredListings).toHaveBeenLastCalledWith({ category: 'shoes', limit: 30, cursor: 'next' });
   expect(value.listings.map(item => item.id)).toEqual(['one', 'two']);
   expect(value.error).toBeUndefined();
+  expect(value.pageError).toBe(false);
   expect(value.hasMore).toBe(false);
 });
 

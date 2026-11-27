@@ -23,9 +23,11 @@ function getConfig(colors: ReturnType<typeof useAppTheme>['colors']): Record<Auc
   return {
     live: { label: 'LIVE', bg: colors.dangerSubtle, fg: colors.dangerText, dot: true },
     upcoming: { label: 'UPCOMING', bg: colors.borderSubtle, fg: colors.textSecondary, icon: 'time-outline' },
-    ended: { label: 'ENDED', bg: colors.borderSubtle, fg: colors.textMuted },
-    cancelled: { label: 'CANCELLED', bg: colors.dangerSubtle, fg: colors.dangerText },
-    settled: { label: 'SETTLED', bg: colors.successSubtle, fg: colors.successText },
+    // Every terminal state carries its own silhouette — ended/cancelled/
+    // settled must not be distinguishable by tint and word alone.
+    ended: { label: 'ENDED', bg: colors.borderSubtle, fg: colors.textMuted, icon: 'stop-circle-outline' },
+    cancelled: { label: 'CANCELLED', bg: colors.dangerSubtle, fg: colors.dangerText, icon: 'close-circle-outline' },
+    settled: { label: 'SETTLED', bg: colors.successSubtle, fg: colors.successText, icon: 'checkmark-circle-outline' },
   };
 }
 

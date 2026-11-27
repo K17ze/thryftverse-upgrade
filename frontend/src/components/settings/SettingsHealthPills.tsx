@@ -31,38 +31,33 @@ export function SettingsHealthPills() {
 
   if (!currentUser) return null;
 
+  // One authored status line instead of five equal pills: the signals are
+  // real store facts, so they stay visible, but they should not dominate the
+  // first viewport of a utility surface.
+  const labels = [
+    currentUser.emailVerified ? ts('health.emailConfirmed') : null,
+    twoFactorEnabled ? ts('health.twoFA') : null,
+    biometricEnabled && isBiometricAvailable ? ts('health.biometric') : null,
+    savedPaymentMethod ? ts('health.payment') : null,
+    savedAddress ? ts('health.address') : null,
+  ].filter((label): label is string => Boolean(label));
+
+  if (labels.length === 0) return null;
+
   return (
-    <View style={styles.healthRow}>
-      {currentUser.emailVerified ? (
-        <View style={[styles.healthPill, { backgroundColor: colors.successSubtle }]}>
-          <AppIcon name="checkmark-circle" size={IconSize.xs} color="successText" opticalCenter accessible={false} />
-          <Text style={[styles.healthPillText, { color: colors.successText }]} maxFontSizeMultiplier={MAX_FONT_SCALE.content}>{ts('health.emailConfirmed')}</Text>
-        </View>
-      ) : null}
-      {twoFactorEnabled ? (
-        <View style={[styles.healthPill, { backgroundColor: colors.successSubtle }]}>
-          <AppIcon name="checkmark-circle" size={IconSize.xs} color="successText" opticalCenter accessible={false} />
-          <Text style={[styles.healthPillText, { color: colors.successText }]} maxFontSizeMultiplier={MAX_FONT_SCALE.content}>{ts('health.twoFA')}</Text>
-        </View>
-      ) : null}
-      {biometricEnabled && isBiometricAvailable ? (
-        <View style={[styles.healthPill, { backgroundColor: colors.successSubtle }]}>
-          <AppIcon name="checkmark-circle" size={IconSize.xs} color="successText" opticalCenter accessible={false} />
-          <Text style={[styles.healthPillText, { color: colors.successText }]} maxFontSizeMultiplier={MAX_FONT_SCALE.content}>{ts('health.biometric')}</Text>
-        </View>
-      ) : null}
-      {savedPaymentMethod ? (
-        <View style={[styles.healthPill, { backgroundColor: colors.successSubtle }]}>
-          <AppIcon name="checkmark-circle" size={IconSize.xs} color="successText" opticalCenter accessible={false} />
-          <Text style={[styles.healthPillText, { color: colors.successText }]} maxFontSizeMultiplier={MAX_FONT_SCALE.content}>{ts('health.payment')}</Text>
-        </View>
-      ) : null}
-      {savedAddress ? (
-        <View style={[styles.healthPill, { backgroundColor: colors.successSubtle }]}>
-          <AppIcon name="checkmark-circle" size={IconSize.xs} color="successText" opticalCenter accessible={false} />
-          <Text style={[styles.healthPillText, { color: colors.successText }]} maxFontSizeMultiplier={MAX_FONT_SCALE.content}>{ts('health.address')}</Text>
-        </View>
-      ) : null}
+    <View
+      style={styles.healthRow}
+      accessible
+      accessibilityRole="text"
+      accessibilityLabel={labels.join(', ')}
+    >
+      <AppIcon name="checkmark-circle" size={IconSize.xs} color="successText" opticalCenter accessible={false} />
+      <Text
+        style={[styles.healthText, { color: colors.successText }]}
+        maxFontSizeMultiplier={MAX_FONT_SCALE.content}
+      >
+        {labels.join(' · ')}
+      </Text>
     </View>
   );
 }

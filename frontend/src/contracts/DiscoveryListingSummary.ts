@@ -133,6 +133,17 @@ export interface DiscoveryListingSummary {
   subcategory?: string | null;
   /** Creation timestamp (ISO). */
   createdAt?: string;
+  /**
+   * Who pays postage on this listing — `listings.shipping_payer`, projected on
+   * the feed, search, browse, promoted and sync row queries alike.
+   *
+   * Narrowed at the boundary: the two values the column can hold, or `null`.
+   * A summary carries the payer but not the priced services (those live on the
+   * detail contract), so a surface may state that the seller covers postage
+   * and must state nothing about a buyer-paid row — `buyer` is not "shipping
+   * costs extra", it is an amount this projection never carries.
+   */
+  shippingPayer?: 'buyer' | 'seller' | null;
   /** Backend-computed sustainability grade (A/B/C/D). Null when no impact data available (fail-closed). */
   sustainabilityGrade?: 'A' | 'B' | 'C' | 'D' | null;
 }
@@ -233,6 +244,12 @@ export function mapListingToDiscoverySummary(
     category: source.category,
     subcategory: source.subcategory ?? null,
     createdAt: source.createdAt,
+    // Narrowed here rather than passed through as a loose string: the summary
+    // is the contract every card reads, and a card is only allowed to act on
+    // the two states the column can actually hold.
+    shippingPayer: source.shippingPayer === 'seller' || source.shippingPayer === 'buyer'
+      ? source.shippingPayer
+      : null,
     sustainabilityGrade: source.sustainabilityGrade ?? null,
   };
 }

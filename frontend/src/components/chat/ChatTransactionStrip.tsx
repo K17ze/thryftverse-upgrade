@@ -243,7 +243,9 @@ function createStyles(colors: ThemeColors) {
       gap: Space.xs,
       paddingHorizontal: Space.sm,
       paddingVertical: Space.xs + 1,
-      borderRadius: Radius.full,
+      // Small-card radius + hairline stroke, shared with the commerce cards
+      // in the message list. A full pill here read as a different system.
+      borderRadius: Radius.md,
       borderWidth: StyleSheet.hairlineWidth },
     ctaText: {
       fontSize: TypographyV2.meta.size,

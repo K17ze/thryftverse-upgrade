@@ -13,6 +13,7 @@ import { KeyboardAwareScrollView, KeyboardStickyView } from '../../platform/keyb
 import { createPublishStyles as createStyles } from './CreatorPublishStyles';
 import { useAppTranslation } from '../../i18n/useAppTranslation';
 import { CreatorPublicationTools } from './CreatorPublicationTools';
+import { CreatorPrimaryButton } from '../controls/CreatorPrimaryButton';
 export function PublishReview({
   document, onPublish, onSaveDraft, onOpenPreview,
 }: {
@@ -260,17 +261,17 @@ export function PublishReview({
       <KeyboardStickyView>
         <View style={styles.stickyFooter} onLayout={(event) => setFooterHeight(event.nativeEvent.layout.height)}>
           {isOffline && <Text style={styles.offlineBannerText} accessibilityLiveRegion="polite">{t('publish.review.offlineBanner')}</Text>}
-          <AnimatedPressable
+          {/* The publish CTA is the department's canonical primary action: it carries the
+              haptic, the press spring from the canonical scale, and the button role the
+              hand-rolled version left out. The contextual hint stays here because this
+              surface knows what the button will do — publish now, or go live at a time. */}
+          <CreatorPrimaryButton
+            label={isScheduled ? t('publish.review.schedule') : t('common:buttons.share')}
             onPress={handlePublish}
             disabled={isOffline}
-            style={[styles.publishBtn, isOffline ? styles.publishBtnDisabled : {}]}
             accessibilityLabel={isScheduled ? t('publish.review.schedulePost') : t('common:buttons.share')}
             accessibilityHint={isScheduled ? t('publish.review.schedulePostHint', { time: formattedSchedule }) : (audience === 'public' ? t('publish.review.sharePublicHint') : t('publish.review.sharePrivateHint'))}
-            accessibilityState={{ disabled: isOffline }}
-            scaleValue={0.98}
-          >
-            <Text style={styles.publishBtnText}>{isScheduled ? t('publish.review.schedule') : t('common:buttons.share')}</Text>
-          </AnimatedPressable>
+          />
           <AnimatedPressable onPress={() => { Keyboard.dismiss(); void onSaveDraft(); }} style={styles.draftBtn} accessibilityLabel={t('publish.review.saveDraft')} accessibilityHint={t('publish.review.saveDraftHint')} accessibilityRole="button">
             <Text style={styles.draftBtnText}>{t('publish.review.saveDraft')}</Text>
           </AnimatedPressable>

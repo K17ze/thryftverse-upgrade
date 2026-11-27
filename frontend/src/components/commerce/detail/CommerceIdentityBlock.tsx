@@ -3,23 +3,15 @@ import { AppIcon } from '../../common/AppIcon';
 import { IconSize } from '../../../theme/iconTokens';
 import { View, StyleSheet, Text } from 'react-native';
 import { useAppTheme, type ThemeColors } from '../../../theme/ThemeContext';
-import { Space, Control, Stroke } from '../../../theme/designTokens';;
+import { Space, Control } from '../../../theme/designTokens';
 import { FontFamily } from '../../../theme/fontFamily';
 import { TypographyV2, MAX_FONT_SCALE } from '../../../theme/typography.v2';
-import { RadiusRoleValue } from '../../../theme/surfaceRadiusRules';
 import { AnimatedPressable } from '../../AnimatedPressable';
 import { CommerceDetailIdentity } from './CommerceDetailIdentity';
 import type { Listing } from '../../../services/listingsApi';
 import { resolveSizeGuide } from '../../../domain/sizeGuide';
 
-/**
- * Editorial identity block — title, condition chip, attribute row,
- * size-guide link, and price/ize text.
- *
- * This is the Zone B identity seam: media establishes desire first,
- * then the stable editorial canvas owns brand, identity and price.
- * The dock is the only actionable repetition of that price.
- */
+/** Item identity and inspectable condition/size facts directly below the photo. */
 export interface CommerceIdentityBlockProps {
   item: Listing;
   displayTitle: string;
@@ -27,15 +19,12 @@ export interface CommerceIdentityBlockProps {
   formattedOriginal: string | null;
   hasDiscount: boolean;
   discountPercent: number | null;
-  secondaryLine: string | undefined;
   priceIzeText: string | null;
   attributeLine: string;
   socialProofLine: string | undefined;
-  conditionMeta: { color: string; definition: string } | null;
   isCompactScreen: boolean;
   onConditionPress: () => void;
   onSizeGuidePress: () => void;
-  onPriceDetailsPress: () => void;
 }
 
 export function CommerceIdentityBlock({
@@ -45,14 +34,12 @@ export function CommerceIdentityBlock({
   formattedOriginal,
   hasDiscount,
   discountPercent,
-  secondaryLine,
   priceIzeText,
   attributeLine,
   socialProofLine,
   isCompactScreen,
   onConditionPress,
   onSizeGuidePress,
-  onPriceDetailsPress,
 }: CommerceIdentityBlockProps) {
   const { colors } = useAppTheme();
   const styles = React.useMemo(() => createStyles(colors), [colors]);
@@ -71,49 +58,28 @@ export function CommerceIdentityBlock({
         discountBadge={hasDiscount && discountPercent ? `-${Math.round(discountPercent)}%` : undefined}
       />
 
-      {secondaryLine ? (
-        <AnimatedPressable onPress={onPriceDetailsPress} style={styles.priceDetailsRow}
-          accessibilityRole="button" accessibilityLabel={`Price breakdown, ${secondaryLine}`}
-          accessibilityHint="Shows item price, fees and shipping details" scaleValue={0.98} hapticFeedback="light">
-          <Text style={[styles.priceDetailsText, { color: colors.textSecondary }]}>{secondaryLine}</Text>
-          <AppIcon
-            name="chevron-forward"
-            size={IconSize.compact}
-            color={colors.textMuted}
-            decorative
-          />
-        </AnimatedPressable>
+      {priceIzeText ? (
+        <Text style={styles.izeText} maxFontSizeMultiplier={MAX_FONT_SCALE.content}>{priceIzeText}</Text>
       ) : null}
 
-      {/* Condition and dimensions wrap independently of demand and price. */}
       {(item.condition || attributeLine) ? (
         <View style={styles.attributeRow}>
           <View style={styles.attributeLeftCluster}>
-            {/* Condition chip — condition gets a distinct visual
-                treatment instead of blending into muted text. It
-                is the most important attribute for second-hand
-                buyers, so it earns its own affordance and a tap
-                target that opens the definition. */}
             {item.condition ? (
               <AnimatedPressable
                 onPress={onConditionPress}
-                style={[
-                  styles.conditionChip,
-                  {
-                    borderColor: colors.borderSubtle,
-                  },
-                ]}
+                style={styles.conditionTarget}
                 scaleValue={0.98}
                 hapticFeedback="light"
                 accessibilityLabel={`Condition: ${item.condition}. Tap for definition.`}
                 accessibilityRole="button"
               >
-                <Text style={[styles.conditionChipText, { color: colors.textPrimary }]} maxFontSizeMultiplier={MAX_FONT_SCALE.content}>
+                <Text style={[styles.conditionText, { color: colors.textPrimary }]} maxFontSizeMultiplier={MAX_FONT_SCALE.content}>
                   {item.condition}
                 </Text>
                 <AppIcon
-                  name="chevron-forward"
-                  size={IconSize.xs}
+                  name="information-circle-outline"
+                  size={IconSize.sm}
                   color={colors.textMuted}
                   decorative
                 />
@@ -146,14 +112,7 @@ export function CommerceIdentityBlock({
         {socialProofLine}
       </Text> : null}
 
-      {/* izeText — quiet 1ZE-equivalent value on its own line
-          below the attribute row. Kept separate because it is a
-          price-adjacent fact, not an attribute. */}
-      {priceIzeText ? (
-        <Text style={[styles.izeText, { color: colors.textSecondary }]} maxFontSizeMultiplier={MAX_FONT_SCALE.content}>
-          {priceIzeText}
-        </Text>
-      ) : null}
+
     </View>
   );
 }
@@ -164,18 +123,14 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
     paddingTop: 0,
     paddingBottom: Space.sm,
   },
-  // ── Attribute row ──
-  // Rendered inside the identity's padding rhythm — no separate
-  // horizontal padding. The negative top margin pulls it closer to
-  // the identity block so it reads as part of the composition.
   attributeRow: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
     gap: Space.sm,
     paddingHorizontal: Space.md,
-    marginTop: 0,
-    paddingBottom: Space.sm,
+    borderTopWidth: StyleSheet.hairlineWidth,
+    borderTopColor: colors.borderSubtle,
   },
   attributeLeftCluster: {
     flexDirection: 'row',
@@ -184,24 +139,19 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
     flex: 1,
     flexWrap: 'wrap',
   },
-  // Neutral condition disclosure, with a full-height touch target.
-  conditionChip: {
+  conditionTarget: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: Space.xs,
-    paddingHorizontal: Space.smPlus,
     minHeight: Control.row,
-    paddingVertical: Space.sm,
-    borderRadius: RadiusRoleValue.mediaThumbnail,
-    borderWidth: Stroke.standard,
-    borderColor: 'transparent', // overridden inline with theme color
-    flexShrink: 0,
+    paddingVertical: Space.xs,
+    flexShrink: 1,
   },
-  conditionChipText: {
+  conditionText: {
+    flexShrink: 1,
     fontSize: TypographyV2.meta.size,
     lineHeight: TypographyV2.meta.lineHeight,
     fontFamily: FontFamily.semibold,
-    fontVariant: ['tabular-nums'],
   },
   attributeText: {
     fontSize: TypographyV2.meta.size,
@@ -219,23 +169,13 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
     minHeight: Control.row,
     justifyContent: 'center',
   },
-  priceDetailsRow: {
-    flexDirection: 'row', alignItems: 'center', gap: Space.sm,
-    minHeight: Control.row, marginHorizontal: Space.md, marginTop: -Space.sm, marginBottom: Space.xs,
-  },
-  priceDetailsText: {
-    // 14sp muted secondary line — the eBay "with Buyer Protection" grammar:
-    // one step under the primary price, regular weight, secondary ink.
-    flex: 1, fontFamily: TypographyV2.body.fontFamily,
-    fontSize: TypographyV2.body.size, lineHeight: TypographyV2.body.lineHeight,
-    letterSpacing: TypographyV2.body.letterSpacing,
-  },
   izeText: {
     fontSize: TypographyV2.meta.size,
     lineHeight: TypographyV2.meta.lineHeight,
     fontFamily: FontFamily.medium,
     paddingHorizontal: Space.md,
     paddingBottom: Space.sm,
+    color: colors.textSecondary,
     letterSpacing: TypographyV2.meta.letterSpacing,
     fontVariant: ['tabular-nums'],
   },

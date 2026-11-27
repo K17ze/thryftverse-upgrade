@@ -20,6 +20,7 @@ import { ApiRequestError } from '../../../lib/apiClient';
 import {
   PublishAsyncFailedError,
   PublishAsyncTimeoutError,
+  PublishAsyncUnknownError,
 } from '../../../services/creatorPublicationsApi';
 import { CreatorDocumentConflictError } from '../../../services/creatorDocumentsApi';
 import {
@@ -106,6 +107,10 @@ describe('toPublishFlowError — typed sendFlowReason mapping', () => {
     expect(toPublishFlowError(new PublishAsyncFailedError('sched-1', 'render failed')).reason)
       .toBe('publication_failed');
     expect(toPublishFlowError(new PublishAsyncTimeoutError('sched-1')).reason)
+      .toBe('publication_timeout');
+    // A published schedule with no authoritative id must be an unknown
+    // outcome — never a success with an empty id (GAP-PUB-02).
+    expect(toPublishFlowError(new PublishAsyncUnknownError('sched-1')).reason)
       .toBe('publication_timeout');
   });
 

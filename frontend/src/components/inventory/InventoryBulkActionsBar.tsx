@@ -74,7 +74,7 @@ export function InventoryBulkActionsBar({
             accessibilityRole="button"
             accessibilityLabel={t('bulk.a11yEdit')}
           >
-            <AppIcon name="create-outline" size={IconSize.sm} color="textPrimary" accessible={false} />
+            <AppIcon concept="edit" size={IconSize.sm} color="textPrimary" accessible={false} />
             <Text style={styles.bulkActionText}>{t('bulk.edit')}</Text>
           </Pressable>
         ) : null}
@@ -86,7 +86,7 @@ export function InventoryBulkActionsBar({
               accessibilityRole="button"
               accessibilityLabel={t('bulk.a11yPause')}
             >
-              <AppIcon name="pause-outline" size={IconSize.sm} color="textPrimary" accessible={false} />
+              <AppIcon concept="pause" size={IconSize.sm} color="textPrimary" accessible={false} />
               <Text style={styles.bulkActionText}>{t('bulk.pause')}</Text>
             </Pressable>
             <Pressable
@@ -95,7 +95,7 @@ export function InventoryBulkActionsBar({
               accessibilityRole="button"
               accessibilityLabel={t('bulk.a11yResume')}
             >
-              <AppIcon name="play-outline" size={IconSize.sm} color="textPrimary" accessible={false} />
+              <AppIcon concept="play" size={IconSize.sm} color="textPrimary" accessible={false} />
               <Text style={styles.bulkActionText}>{t('bulk.resume')}</Text>
             </Pressable>
             <Pressable

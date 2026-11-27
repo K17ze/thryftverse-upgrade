@@ -29,10 +29,8 @@ import type {
   ListingCommerceContext,
   ListingEngagementSummary,
 } from './listingDetailContract';
-import type {
-  ListingMediaDerivative,
-  ListingMediaRecord,
-} from '../../contracts/listingMedia';
+import type { ListingMediaRecord } from '../../contracts/listingMedia';
+import type { MediaStageItem } from '../../contracts/mediaStage';
 import {
   buildCapabilities,
   buildCommerceContext,
@@ -45,31 +43,22 @@ export type ListingFamily = 'direct' | 'auction' | 'co_own';
 
 export type MediaKind = 'image' | 'video';
 
-export interface ProductMediaItem {
-  id?: string;
-  uri: string;
-  kind: MediaKind;
-  posterUri?: string | null;
+/**
+ * A media frame in a product-detail surface.
+ *
+ * The presentation fields (identity, kind, fit, focal point, placeholder
+ * pipeline, rendition ladder, alt text) belong to the shared
+ * `MediaStageItem` contract — the same one chat media, return evidence and
+ * the fullscreen stage render from. Only the detail-specific truth stays
+ * here: the poster-verification timestamp and the source pixel geometry the
+ * detail layout reserves its frame from.
+ */
+export interface ProductMediaItem extends MediaStageItem {
   /** M05: When the poster was verified (backend-backed trust). */
   posterVerifiedAt?: string | null;
-  altText?: string | null;
+  /** Pixel geometry from the media contract, used to reserve the frame. */
   width?: number | null;
   height?: number | null;
-  focalPoint?: { x: number; y: number } | null;
-  /** `contain` is the product-safe default; `cover` requires authored crop data. */
-  fit?: 'contain' | 'cover';
-  /** BlurHash string for progressive image loading. When provided,
-   * CachedImage renders the blurhash placeholder while the full image
-   * loads, then crossfades. */
-  blurhash?: string | null;
-  /** 20px blurred-JPEG data URI from the media pipeline — a lower-fidelity
-   *  placeholder used when no blurhash exists. */
-  lqip?: string | null;
-  /** Pre-rendered responsive rendition ladder (`media_derivatives`). When
-   *  present, `CachedImage` serves a sized file instead of transforming the
-   *  canonical URL — works on S3/MinIO origins where CDN resize params are
-   *  a no-op. */
-  derivatives?: ListingMediaDerivative[];
 }
 
 export type ViewerRole =

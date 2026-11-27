@@ -107,7 +107,7 @@ export function CheckoutPaymentSelector({
 
         {methods.length === 0 ? (
           <View style={styles.emptyRow}>
-            <AppIcon name="card-outline" size="md" color="textMuted" decorative />
+            <AppIcon concept="card" size="md" color="textMuted" decorative />
             <Text style={styles.emptyText} maxFontSizeMultiplier={MAX_FONT_SCALE.content}>
               {t('checkout.noPaymentMethod')}
             </Text>

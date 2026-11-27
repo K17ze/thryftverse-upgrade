@@ -35,6 +35,7 @@ const h = vi.hoisted(() => {
     allChip,
     feedViewProps: { current: null as any },
     searchViewProps: { current: null as any },
+    searchHeaderProps: { current: null as any },
     gridProps: { current: null as any },
     markItemNotInterested: vi.fn(
       async (..._args: unknown[]): Promise<FeedControlResult> => ({ persisted: true })),
@@ -49,6 +50,8 @@ const h = vi.hoisted(() => {
       isSavedProduct: () => false,
       savedSearches: [] as unknown[],
       addSavedSearch: vi.fn(),
+      browseContextKey: 'discovery',
+      browseFiltersByContext: {},
       browseFilters: {
         brands: [] as string[],
         sizes: [] as string[],
@@ -102,6 +105,7 @@ const h = vi.hoisted(() => {
     },
     search: {
       query: '',
+      committedQuery: '',
       setQuery: vi.fn(),
       setIsSearchFocused: vi.fn(),
       isSearchingMode: false,
@@ -298,12 +302,19 @@ vi.mock('../components/discovery', () => ({
     h.searchViewProps.current = props;
     return null;
   },
-  DiscoverySearchHeader: () => null,
+  DiscoverySearchHeader: (props: unknown) => {
+    h.searchHeaderProps.current = props;
+    return null;
+  },
   createUnifiedDiscoveryStyles: () => ({}),
 }));
 
 vi.mock('../components/ui/SaveToCollectionModal', () => ({
   SaveToCollectionModal: () => null,
+}));
+vi.mock('../components/ModalBottomSheet', () => ({
+  ModalBottomSheet: ({ visible, header, children }: { visible: boolean; header: React.ReactNode; children: React.ReactNode }) =>
+    visible ? <>{header}{children}</> : null,
 }));
 vi.mock('../components/algorithm/FeedExplanationSheet', () => ({
   FeedExplanationSheet: () => null,
@@ -464,6 +475,48 @@ const screenText = (renderer: TestRenderer.ReactTestRenderer) =>
 // FRESH-03 — failed-page retry strip on a populated result list
 // ============================================================================
 describe('DiscoverySearchResultsView — failed-page retry (FRESH-03)', () => {
+  it('shows the confirmed total beside an independent sort action', async () => {
+    const onSortChange = vi.fn();
+    let renderer!: TestRenderer.ReactTestRenderer;
+    await act(async () => {
+      renderer = TestRenderer.create(<DiscoverySearchResultsView {...searchViewProps({
+        units: [listingUnit('one')],
+        resultCount: 72,
+        resultCountExact: true,
+        hasMore: true,
+        sort: 'Recommended',
+        onSortChange,
+      })} />);
+    });
+    expect(screenText(renderer)).toContain('72 results');
+    expect(screenText(renderer)).not.toContain('more available');
+    // The trigger names the sort it will change and states the current one;
+    // the rows inside the sheet are named "Sort by …" as radios.
+    const sort = findByA11yLabel(renderer.root, 'Sort, currently Best Match')[0];
+    expect(sort).toBeDefined();
+    act(() => sort.props.onPress());
+    expect(findByA11yLabel(renderer.root, 'Best Match')[0].props.accessibilityState.checked).toBe(true);
+    act(() => findByA11yLabel(renderer.root, 'Newly listed')[0].props.onPress());
+    expect(onSortChange).toHaveBeenCalledWith('Newest');
+    expect(findByA11yLabel(renderer.root, 'Best Match')).toHaveLength(0);
+    expect(findByA11yLabel(renderer.root, 'Items')[0].props).toMatchObject({
+      accessibilityRole: 'tab',
+      accessibilityState: { selected: true },
+    });
+    act(() => renderer.unmount());
+  });
+
+  it('marks a loaded count as partial when the total is unavailable', async () => {
+    let renderer!: TestRenderer.ReactTestRenderer;
+    await act(async () => {
+      renderer = TestRenderer.create(<DiscoverySearchResultsView {...searchViewProps({
+        units: [listingUnit('one')], resultCount: 50, hasMore: true,
+      })} />);
+    });
+    expect(screenText(renderer)).toContain('50 shown');
+    expect(screenText(renderer)).toContain('more available');
+    act(() => renderer.unmount());
+  });
   it('renders an inline retry strip when a page fails on a populated list', async () => {
     const onRetryPage = vi.fn();
     let renderer!: TestRenderer.ReactTestRenderer;
@@ -502,6 +555,110 @@ describe('DiscoverySearchResultsView — failed-page retry (FRESH-03)', () => {
         />,
       );
     });
+    expect(findByA11yLabel(renderer.root, 'Retry loading more results')).toHaveLength(0);
+    act(() => renderer.unmount());
+  });
+});
+
+// ============================================================================
+// The People scope is a windowed rail: virtualized rows, a continuation trigger
+// at the end of the window, and a footer that only ever says what the window
+// actually knows.
+// ============================================================================
+describe('DiscoverySearchResultsView — the people window', () => {
+  const personRow = (id: string) => ({
+    id,
+    username: `@${id}`,
+    displayName: null,
+    avatar: null,
+    isFollowing: false,
+  });
+
+  const peopleProps = (over: Record<string, unknown> = {}) => searchViewProps({
+    units: [],
+    searchScope: 'people',
+    peopleResults: [personRow('sam'), personRow('sana')],
+    ...over,
+  });
+
+  const peopleRows = (renderer: TestRenderer.ReactTestRenderer) =>
+    renderer.root.findAll(
+      (node) => node.type === ('PeopleRow' as unknown as React.ElementType),
+    );
+
+  it('renders the people rail as a list that asks for the next window at its end', async () => {
+    const onEndReachedPeople = vi.fn();
+    let renderer!: TestRenderer.ReactTestRenderer;
+    await act(async () => {
+      renderer = TestRenderer.create(<DiscoverySearchResultsView {...peopleProps({
+        peopleHasMore: true,
+        onEndReachedPeople,
+      })} />);
+    });
+
+    expect(peopleRows(renderer)).toHaveLength(2);
+
+    // The rail owns its own continuation trigger instead of being a bounded
+    // ScrollView that stops at whatever the first window happened to return.
+    const list = renderer.root.findAll((node) =>
+      typeof node.type !== 'string' && typeof node.props?.onEndReached === 'function',
+    );
+    expect(list.length).toBeGreaterThanOrEqual(1);
+    act(() => list[0].props.onEndReached());
+    expect(onEndReachedPeople).toHaveBeenCalledOnce();
+
+    act(() => renderer.unmount());
+  });
+
+  it('names the window as loading only while a page is actually in flight', async () => {
+    let renderer!: TestRenderer.ReactTestRenderer;
+    await act(async () => {
+      renderer = TestRenderer.create(<DiscoverySearchResultsView {...peopleProps({
+        peopleHasMore: true,
+        peopleIsLoadingMore: true,
+        onEndReachedPeople: vi.fn(),
+      })} />);
+    });
+    expect(screenText(renderer)).toContain('Loading more results');
+    expect(peopleRows(renderer)).toHaveLength(2);
+    act(() => renderer.unmount());
+  });
+
+  it('offers a retry for the failed page without hiding the people already loaded', async () => {
+    const onRetryPeoplePage = vi.fn();
+    let renderer!: TestRenderer.ReactTestRenderer;
+    await act(async () => {
+      renderer = TestRenderer.create(<DiscoverySearchResultsView {...peopleProps({
+        peopleHasMore: true,
+        peoplePageError: 'Couldn’t load more results.',
+        onRetryPeoplePage,
+        peopleError: null,
+      })} />);
+    });
+
+    // A failed page is not a failed search: the rows already on screen stay,
+    // and the full-screen people error is not brought back.
+    expect(peopleRows(renderer)).toHaveLength(2);
+    expect(screenText(renderer)).not.toContain('Couldn’t search people');
+
+    const retry = findByA11yLabel(renderer.root, 'Retry loading more results');
+    expect(retry).toHaveLength(1);
+    act(() => retry[0].props.onPress());
+    expect(onRetryPeoplePage).toHaveBeenCalledOnce();
+
+    act(() => renderer.unmount());
+  });
+
+  it('says nothing at the end of a search that has simply run out of matches', async () => {
+    let renderer!: TestRenderer.ReactTestRenderer;
+    await act(async () => {
+      renderer = TestRenderer.create(<DiscoverySearchResultsView {...peopleProps({
+        peopleHasMore: false,
+        onEndReachedPeople: vi.fn(),
+      })} />);
+    });
+    expect(peopleRows(renderer)).toHaveLength(2);
+    expect(screenText(renderer)).not.toContain('Loading more results');
     expect(findByA11yLabel(renderer.root, 'Retry loading more results')).toHaveLength(0);
     act(() => renderer.unmount());
   });
@@ -717,13 +874,31 @@ describe('UnifiedDiscoveryScreen — feed-control persistence (S20-05)', () => {
     h.search.isSearchingMode = false;
     h.search.searchResults = [];
     h.search.query = '';
+    h.search.committedQuery = '';
+    h.search.searchScope = 'items';
     h.content.staleModules = [];
     h.feedViewProps.current = null;
     h.searchViewProps.current = null;
+    h.searchHeaderProps.current = null;
   });
 
   afterEach(() => {
     vi.useRealTimers();
+  });
+
+  it('opens item refinements for the committed search and hides the action in People', async () => {
+    h.search.query = 'COATS';
+    h.search.committedQuery = 'Coats';
+    h.search.isSearchingMode = true;
+    const renderer = await mountScreen();
+    act(() => h.searchHeaderProps.current.onRefine());
+    expect(nav.navigate).toHaveBeenCalledWith('Filter', {
+      categoryId: 'search', browseContextKey: 'discovery', searchQuery: 'Coats',
+    });
+    h.search.searchScope = 'people';
+    await act(async () => { renderer.update(<UnifiedDiscoveryScreen navigation={nav} route={route} />); });
+    expect(h.searchHeaderProps.current.onRefine).toBeUndefined();
+    act(() => renderer.unmount());
   });
 
   it('filters a hidden listing from the feed but NOT from explicit search results', async () => {

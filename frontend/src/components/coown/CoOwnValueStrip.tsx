@@ -16,6 +16,8 @@ import { Space, Radius, ExchangeLayout } from '../../theme/designTokens';
 import { TypographyV2 } from '../../theme/typography.v2';
 import { CoOwnNumericText } from '../ui/CoOwnNumericText';
 import { formatRatePercent, ratePercentSpoken } from '../../utils/currency';
+import { formatQuoteAge } from '../../utils/quoteAge';
+import { useAppTranslation } from '../../i18n/useAppTranslation';
 
 export interface CoOwnValueStripProps {
   // Market column
@@ -31,18 +33,6 @@ export interface CoOwnValueStripProps {
   nextReporting?: string | null;
   // Local fiat indication (optional, for the local-currency line)
   localFiat?: { symbol: string; rate: number; source: string; timestamp: string };
-}
-
-/** Format age in seconds to a human-readable string. */
-function formatAge(ageSeconds: number | null): string {
-  if (ageSeconds == null) return '';
-  if (ageSeconds < 60) return 'just now';
-  const mins = Math.floor(ageSeconds / 60);
-  if (mins < 60) return `${mins}m ago`;
-  const hours = Math.floor(mins / 60);
-  if (hours < 24) return `${hours}h ago`;
-  const days = Math.floor(hours / 24);
-  return `${days}d ago`;
 }
 
 /** A single value cell in the strip. */
@@ -101,22 +91,30 @@ export function CoOwnValueStrip({
   localFiat,
 }: CoOwnValueStripProps) {
   const { colors } = useAppTheme();
+  const { t } = useAppTranslation('coOwn');
 
   // The premium rate is quoted at two decimals in the cell and in the summary
   // sentence, from one constant, so the two cannot drift apart.
   const premiumRatePrecision = 2;
 
-  // Build a composite accessibility label for the entire strip
+  // Build a composite accessibility label for the entire strip. Every part is
+  // a copy-registry sentence, so the summary reads in the reader's language
+  // rather than English glued onto translated cells.
   const a11yParts: string[] = [];
-  if (last) a11yParts.push(`Last ${last.price} 1ZE${last.ageSeconds != null ? `, ${formatAge(last.ageSeconds)}` : ''}`);
-  else a11yParts.push('Last: no trades yet');
-  if (bid) a11yParts.push(`Bid ${bid.price} × ${bid.size}`);
-  else a11yParts.push('Bid: no current order');
-  if (ask) a11yParts.push(`Ask ${ask.price} × ${ask.size}`);
-  else a11yParts.push('Ask: no current order');
-  if (spread != null) a11yParts.push(`Spread ${spread}`);
-  if (nav) a11yParts.push(`NAV per unit ${nav.pricePerUnit}, valued ${nav.valuedAt}`);
-  else a11yParts.push('NAV: not yet available');
+  if (last) {
+    a11yParts.push(last.ageSeconds != null
+      ? t('money.valueStrip.a11yLastValue', { price: last.price, age: formatQuoteAge(last.ageSeconds, t) })
+      : t('money.valueStrip.a11yLastValueOnly', { price: last.price }));
+  } else {
+    a11yParts.push(t('money.valueStrip.a11yLastEmpty'));
+  }
+  if (bid) a11yParts.push(t('money.valueStrip.a11yBidValue', { price: bid.price, size: bid.size }));
+  else a11yParts.push(t('money.valueStrip.a11yBidEmpty'));
+  if (ask) a11yParts.push(t('money.valueStrip.a11yAskValue', { price: ask.price, size: ask.size }));
+  else a11yParts.push(t('money.valueStrip.a11yAskEmpty'));
+  if (spread != null) a11yParts.push(t('money.valueStrip.a11ySpread', { value: spread }));
+  if (nav) a11yParts.push(t('money.valueStrip.a11yNavValue', { price: nav.pricePerUnit, date: nav.valuedAt }));
+  else a11yParts.push(t('money.valueStrip.a11yNavEmpty'));
   // The cell states direction with a glyph and a colour; a summary sentence has
   // neither, so there the sign belongs to the number, and the percent is spoken as
   // a word. Before this the sentence carried the raw value with a '%' bolted on,
@@ -125,23 +123,23 @@ export function CoOwnValueStrip({
     const spokenPremium = ratePercentSpoken(
       formatRatePercent(premiumPct / 100, premiumRatePrecision, { signed: true }),
     );
-    a11yParts.push(`Premium ${spokenPremium}`);
+    a11yParts.push(t('money.valueStrip.a11yPremium', { percent: spokenPremium }));
   }
-  if (nextDistribution) a11yParts.push(`Next distribution ${nextDistribution}`);
-  if (nextReporting) a11yParts.push(`Next reporting ${nextReporting}`);
+  if (nextDistribution) a11yParts.push(t('money.valueStrip.a11yNextDistribution', { date: nextDistribution }));
+  if (nextReporting) a11yParts.push(t('money.valueStrip.a11yNextReporting', { date: nextReporting }));
 
   return (
     <View
       style={[styles.container, { backgroundColor: colors.surface, borderColor: colors.border }]}
       accessibilityRole="summary"
-      accessibilityLabel={`Value strip. ${a11yParts.join('. ')}`}
+      accessibilityLabel={t('money.valueStrip.a11ySummary', { parts: a11yParts.join('. ') })}
     >
       {/* ── Market column ── */}
       <View style={styles.column}>
-        <Text style={[styles.columnHeader, { color: colors.textMuted }]}>Market</Text>
+        <Text style={[styles.columnHeader, { color: colors.textMuted }]}>{t('money.valueStrip.marketColumn')}</Text>
 
         {/* Last */}
-        <ValueCell label="Last" colors={colors}>
+        <ValueCell label={t('money.valueStrip.last')} colors={colors}>
           {last ? (
             <View>
               <CoOwnNumericText
@@ -152,18 +150,18 @@ export function CoOwnValueStrip({
               />
               {last.ageSeconds != null && (
                 <Text style={[styles.ageLabel, { color: colors.textMuted }]}>
-                  {formatAge(last.ageSeconds)}
+                  {formatQuoteAge(last.ageSeconds, t)}
                 </Text>
               )}
             </View>
           ) : (
-            <MissingValue caption="No trades yet" colors={colors} />
+            <MissingValue caption={t('money.valueStrip.missingNoTrades')} colors={colors} />
           )}
         </ValueCell>
 
         {/* Bid / Ask */}
         <View style={styles.bidAskRow}>
-          <ValueCell label="Bid" colors={colors}>
+          <ValueCell label={t('market.bid')} colors={colors}>
             {bid ? (
               <View>
                 <CoOwnNumericText
@@ -177,11 +175,11 @@ export function CoOwnValueStrip({
                 </Text>
               </View>
             ) : (
-              <MissingValue caption="No current order" colors={colors} />
+              <MissingValue caption={t('money.valueStrip.missingNoOrder')} colors={colors} />
             )}
           </ValueCell>
 
-          <ValueCell label="Ask" colors={colors}>
+          <ValueCell label={t('market.ask')} colors={colors}>
             {ask ? (
               <View>
                 <CoOwnNumericText
@@ -195,13 +193,13 @@ export function CoOwnValueStrip({
                 </Text>
               </View>
             ) : (
-              <MissingValue caption="No current order" colors={colors} />
+              <MissingValue caption={t('money.valueStrip.missingNoOrder')} colors={colors} />
             )}
           </ValueCell>
         </View>
 
         {/* Spread */}
-        <ValueCell label="Spread" colors={colors}>
+        <ValueCell label={t('market.spread')} colors={colors}>
           {spread != null ? (
             <CoOwnNumericText
               value={spread}
@@ -221,10 +219,10 @@ export function CoOwnValueStrip({
 
       {/* ── Fundamental column ── */}
       <View style={styles.column}>
-        <Text style={[styles.columnHeader, { color: colors.textMuted }]}>Fundamental</Text>
+        <Text style={[styles.columnHeader, { color: colors.textMuted }]}>{t('money.valueStrip.fundamentalColumn')}</Text>
 
         {/* NAV */}
-        <ValueCell label="NAV / unit" colors={colors}>
+        <ValueCell label={t('money.valueStrip.navPerUnit')} colors={colors}>
           {nav ? (
             <View>
               <CoOwnNumericText
@@ -243,12 +241,12 @@ export function CoOwnValueStrip({
               )}
             </View>
           ) : (
-            <MissingValue caption="Not yet available" colors={colors} />
+            <MissingValue caption={t('money.valueStrip.missingNotYetAvailable')} colors={colors} />
           )}
         </ValueCell>
 
         {/* Premium / discount */}
-        <ValueCell label="Premium / discount" colors={colors}>
+        <ValueCell label={t('money.valueStrip.premiumDiscount')} colors={colors}>
           {premiumPct != null ? (
             <CoOwnNumericText
               value={premiumPct}
@@ -260,7 +258,7 @@ export function CoOwnValueStrip({
               align="left"
             />
           ) : (
-            <MissingValue caption="Needs last + NAV" colors={colors} />
+            <MissingValue caption={t('money.valueStrip.missingNeedsLastNav')} colors={colors} />
           )}
         </ValueCell>
       </View>
@@ -270,27 +268,27 @@ export function CoOwnValueStrip({
 
       {/* ── Cash column ── */}
       <View style={styles.column}>
-        <Text style={[styles.columnHeader, { color: colors.textMuted }]}>Cash</Text>
+        <Text style={[styles.columnHeader, { color: colors.textMuted }]}>{t('money.valueStrip.cashColumn')}</Text>
 
         {/* Next distribution */}
-        <ValueCell label="Next distribution" colors={colors}>
+        <ValueCell label={t('money.valueStrip.nextDistribution')} colors={colors}>
           {nextDistribution ? (
             <Text style={[styles.textValue, { color: colors.textPrimary }]} numberOfLines={1}>
               {nextDistribution}
             </Text>
           ) : (
-            <MissingValue caption="Not scheduled" colors={colors} />
+            <MissingValue caption={t('money.valueStrip.missingNotScheduled')} colors={colors} />
           )}
         </ValueCell>
 
         {/* Next reporting */}
-        <ValueCell label="Next reporting" colors={colors}>
+        <ValueCell label={t('money.valueStrip.nextReporting')} colors={colors}>
           {nextReporting ? (
             <Text style={[styles.textValue, { color: colors.textPrimary }]} numberOfLines={1}>
               {nextReporting}
             </Text>
           ) : (
-            <MissingValue caption="Not scheduled" colors={colors} />
+            <MissingValue caption={t('money.valueStrip.missingNotScheduled')} colors={colors} />
           )}
         </ValueCell>
       </View>
@@ -299,7 +297,7 @@ export function CoOwnValueStrip({
       {localFiat && (
         <View style={[styles.localFiatRow, { borderTopColor: colors.border }]}>
           <Text style={[styles.localFiatLabel, { color: colors.textMuted }]}>
-            Indicative local
+            {t('money.valueStrip.indicativeLocal')}
           </Text>
           <CoOwnNumericText
             value={last ? last.price * localFiat.rate : 0}

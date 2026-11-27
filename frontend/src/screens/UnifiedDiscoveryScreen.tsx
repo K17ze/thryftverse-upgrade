@@ -49,6 +49,7 @@ import type { DiscoveryListingSummary } from '../contracts/DiscoveryListingSumma
 import type { GalleriaEditorial } from '../services/galleriaApi';
 import { openProductDetail } from '../platform/product/openProductDetail';
 import { browseFilterSignature, savedSearchFilterSignature } from '../utils/savedSearchIdentity';
+import { DISCOVERY_BROWSE_CONTEXT, getBrowseContextFilters } from '../store/browseFilterContexts';
 import { AppIcon } from '../components/common/AppIcon';
 import { AnimatedPressable } from '../components/AnimatedPressable';
 import { IconSize } from '../theme/iconTokens';
@@ -164,7 +165,7 @@ export default function UnifiedDiscoveryScreen({ navigation, route }: Props) {
   //  collection (same contract as SearchScreen/DiscoverScene). The hook
   //  also owns the one-shot "Add to a list" teaching toast. ──
   const isSavedProduct = useStore((state) => state.isSavedProduct);
-  const { savePickerItemId, handleQuickSave, handleSaveLongPress, closeSavePicker } = useSaveToCollectionPicker();
+  const { savePickerItemId, savePickerPreview, handleQuickSave, handleSaveLongPress, closeSavePicker } = useSaveToCollectionPicker();
 
   const content = useDiscoveryContent();
   const categories = useDiscoveryCategories();
@@ -185,7 +186,7 @@ export default function UnifiedDiscoveryScreen({ navigation, route }: Props) {
   //  stored search silently lacks the user's price bounds or facets. ──
   const savedSearches = useStore((s) => s.savedSearches);
   const addSavedSearch = useStore((s) => s.addSavedSearch);
-  const discoveryFilters = useStore((s) => s.browseFilters);
+  const discoveryFilters = useStore(state => getBrowseContextFilters(state, DISCOVERY_BROWSE_CONTEXT));
   const normalizedQuery = search.query.trim().toLowerCase();
   // "Saved" means the FULL live selection matches — the same identity the
   // store dedupes on and the server matcher keys on. Comparing query alone
@@ -201,9 +202,7 @@ export default function UnifiedDiscoveryScreen({ navigation, route }: Props) {
   const handleSaveSearch = useCallback(async function saveSearch() {
     if (search.query.trim().length < 2 || isSearchSaved) return;
     haptic.light();
-    // The discovery context is active while this screen is focused — its
-    // bucket holds the filters the user applied via the Filter sheet.
-    const filters = useStore.getState().browseFilters;
+    const filters = getBrowseContextFilters(useStore.getState(), DISCOVERY_BROWSE_CONTEXT);
     const result = await addSavedSearch({
       query: search.query.trim(),
       filters: {
@@ -634,6 +633,15 @@ export default function UnifiedDiscoveryScreen({ navigation, route }: Props) {
       onSubmitSearch={search.handleSubmitSearch}
       onBack={() => navigation.goBack()}
       onVisualSearch={() => navigation.navigate('VisualSearch')}
+      // Search band's single trailing affordance — the filter sheet. Only in
+      // committed item search: browse mode keeps Back + field + camera, and a
+      // people-scope search has no item facets to refine.
+      onRefine={search.isSearchingMode && search.searchScope === 'items' ? () => navigation.navigate('Filter', {
+        categoryId: 'search',
+        browseContextKey: DISCOVERY_BROWSE_CONTEXT,
+        searchQuery: search.committedQuery,
+      }) : undefined}
+      activeFilterCount={search.activeSearchFilterCount}
     />
   );
 
@@ -649,6 +657,11 @@ export default function UnifiedDiscoveryScreen({ navigation, route }: Props) {
             peopleResults={search.peopleResults}
             peopleError={search.peopleError}
             onRetryPeople={search.retryPeopleSearch}
+            peopleHasMore={search.peopleHasMore}
+            peopleIsLoadingMore={search.peopleIsLoadingMore}
+            peoplePageError={search.peoplePageError}
+            onEndReachedPeople={search.loadMorePeople}
+            onRetryPeoplePage={search.retryPeoplePage}
             searchScope={search.searchScope}
             searchError={search.searchError}
             pageError={search.searchPageError}
@@ -656,12 +669,15 @@ export default function UnifiedDiscoveryScreen({ navigation, route }: Props) {
             onRetry={search.retrySearch}
             onScopeChange={search.setSearchScope}
             activeFilterCount={search.activeSearchFilterCount}
-            onOpenFilters={() => navigation.navigate('Filter', { categoryId: 'search', title: t('filterNav.title') })}
             onClearFilters={search.clearSearchFilters}
             appliedFilters={search.appliedFilters}
             onRemoveFilter={search.removeSearchFilter}
             usedFallback={search.searchUsedFallback}
-            resultCount={search.searchResults.length}
+            resultCount={search.searchResultTotal ?? search.searchResults.length}
+            resultCountExact={search.searchResultTotal !== undefined}
+            searchQuery={search.query}
+            sort={search.activeSort}
+            onSortChange={search.setSort}
             hasMore={search.searchHasMore}
             isLoadingMore={search.isSearchingMore}
             onEndReached={search.loadMoreSearch}
@@ -704,6 +720,8 @@ export default function UnifiedDiscoveryScreen({ navigation, route }: Props) {
             hasMore={feed.feedHasMore}
             isLoadingMore={feed.feedIsLoadingMore}
             onEndReached={feed.loadMore}
+            pageError={feed.feedPageError}
+            onRetryPage={() => void feed.retryPage()}
             scrollRef={scrollRef}
             onItemSaveToggle={handleQuickSave}
             onItemSaveLongPress={handleSaveLongPress}
@@ -851,7 +869,7 @@ export default function UnifiedDiscoveryScreen({ navigation, route }: Props) {
                   activeOpacity={0.7}
                   hitSlop={HitSlop.around(Control.row)}
                 >
-                  <AppIcon name="eye-off-outline" size={IconSize.md} color="textPrimary" accessible={false} />
+                  <AppIcon concept="eye-off" size={IconSize.md} color="textPrimary" accessible={false} />
                   <Text style={[feedbackStyles.sheetRowText, { color: colors.textPrimary }]}>
                     {t('feedback.notInterested')}
                   </Text>
@@ -881,7 +899,7 @@ export default function UnifiedDiscoveryScreen({ navigation, route }: Props) {
                   activeOpacity={0.7}
                   hitSlop={HitSlop.around(Control.row)}
                 >
-                  <AppIcon name="information-circle-outline" size={IconSize.md} color="textMuted" accessible={false} />
+                  <AppIcon concept="info" size={IconSize.md} color="textMuted" accessible={false} />
                   <Text style={[feedbackStyles.sheetRowText, { color: colors.textSecondary }]}>
                     {t('feedback.whySeeing')}
                   </Text>
@@ -906,6 +924,7 @@ export default function UnifiedDiscoveryScreen({ navigation, route }: Props) {
       <SaveToCollectionModal
         visible={savePickerItemId != null}
         itemId={savePickerItemId ?? ''}
+        itemPreview={savePickerPreview}
         onClose={closeSavePicker}
       />
     </FlagshipScreen>

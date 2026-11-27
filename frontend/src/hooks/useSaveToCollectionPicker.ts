@@ -9,6 +9,13 @@ import { useSignupWall } from './useSignupWall';
 // `hasSeenSaveToListHint` store flag is the cross-session guard.
 let hintShownThisSession = false;
 
+interface SavePickerListing {
+  id: string;
+  title?: string | null;
+  images?: readonly string[];
+  brand?: string | null;
+}
+
 /**
  * Two-tier save wiring shared by every discovery surface.
  *
@@ -34,25 +41,28 @@ export function useSaveToCollectionPicker() {
   const hasSeenSaveToListHint = useStore((s) => s.hasSeenSaveToListHint);
   const markSaveToListHintSeen = useStore((s) => s.markSaveToListHintSeen);
 
-  const [savePickerItemId, setSavePickerItemId] = useState<string | null>(null);
+  const [savePickerItem, setSavePickerItem] = useState<{
+    id: string;
+    preview?: { title: string; imageUri?: string; brand?: string };
+  } | null>(null);
 
-  const openSavePicker = useCallback((itemId: string) => {
+  const openSavePicker = useCallback(({ id, title, images, brand }: SavePickerListing) => {
     // Opening the picker — from any entry point — means the second save
     // gesture has been learned. Never teach it again.
     markSaveToListHintSeen();
-    setSavePickerItemId(itemId);
+    setSavePickerItem({ id, preview: title ? { title, imageUri: images?.[0], brand: brand ?? undefined } : undefined });
   }, [markSaveToListHintSeen]);
 
-  const closeSavePicker = useCallback(() => setSavePickerItemId(null), []);
+  const closeSavePicker = useCallback(() => setSavePickerItem(null), []);
 
-  const handleSaveLongPress = useCallback((item: { id: string }) => {
+  const handleSaveLongPress = useCallback((item: SavePickerListing) => {
     // "File to a list" is account-backed — collections live on the API.
     if (!requireAuth('save_item')) return;
     haptic.selection();
-    openSavePicker(item.id);
+    openSavePicker(item);
   }, [requireAuth, haptic, openSavePicker]);
 
-  const handleQuickSave = useCallback(async (item: { id: string }) => {
+  const handleQuickSave = useCallback(async (item: SavePickerListing) => {
     if (pendingItems.current.has(item.id)) return;
     pendingItems.current.add(item.id);
     haptic.light();
@@ -70,7 +80,7 @@ export function useSaveToCollectionPicker() {
           label: 'Add to a list',
           onPress: () => {
             if (!requireAuth('save_item')) return;
-            openSavePicker(item.id);
+            openSavePicker(item);
           },
         },
         onDismiss: markSaveToListHintSeen,
@@ -96,5 +106,12 @@ export function useSaveToCollectionPicker() {
     });
   }, [hasSeenSaveToListHint, markSaveToListHintSeen, show]);
 
-  return { savePickerItemId, handleQuickSave, handleSaveLongPress, closeSavePicker, teachLongPressHint };
+  return {
+    savePickerItemId: savePickerItem?.id ?? null,
+    savePickerPreview: savePickerItem?.preview,
+    handleQuickSave,
+    handleSaveLongPress,
+    closeSavePicker,
+    teachLongPressHint,
+  };
 }

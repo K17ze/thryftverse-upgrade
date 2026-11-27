@@ -24,12 +24,13 @@ import { IconSize } from '../theme/iconTokens';
 import { AnimatedPressable } from '../components/AnimatedPressable';
 import { OfflineBanner } from '../components/OfflineBanner';
 import { Space, HitSlop } from '../theme/designTokens';
+import { ListPaginationFooter } from '../components/ListPaginationFooter';
+import { ListPrefetch } from '../constants/listPrefetch';
 import {
   SellerAuctionRow,
   SellerAuctionSummary,
   SellerAuctionTabRail,
-  SellerAuctionEmptyState,
-  SellerAuctionLoadMore } from '../components/auction';
+  SellerAuctionEmptyState } from '../components/auction';
 import {
   buildSellerTabs,
   type FlatListItem } from '../components/auction/sellerAuctionCentreViewModels';
@@ -62,9 +63,10 @@ export default function SellerAuctionCentreScreen() {
     error,
     cursor,
     loadingMore,
-    loadMoreError,
+    pageError,
     fetchAuctions,
     handleRefresh,
+    handleLoadMore,
     retryLoadMore } = useSellerAuctionCentreData();
 
   const { listRef, tabScrollRef, tabLayoutsRef, handleTabPress } =
@@ -191,19 +193,25 @@ export default function SellerAuctionCentreScreen() {
     );
   }, [stats, formatFromFiat, fxRates, currencyCode]);
 
-  // Load-more affordance — previously rendered via SectionList's
-  // renderSectionFooter. With a single flattened section FlashList's
-  // ListFooterComponent occupies the same position (after all rows).
+  // End-of-window row. Reaching the end of the list pages passively; this row
+  // only ever speaks about the request — loading, or a page that failed and the
+  // deliberate retry that re-reads it. The seller's auction ledger has no
+  // honest "end" claim to make, so it makes none.
   const listFooter = useMemo(() => {
     if (!cursor || loading) return null;
+    if (!loadingMore && !pageError) return null;
     return (
-      <SellerAuctionLoadMore
-        loadingMore={loadingMore}
-        loadMoreError={loadMoreError}
-        onPress={retryLoadMore}
+      <ListPaginationFooter
+        state={pageError ? 'error' : 'loading'}
+        labels={{
+          loading: t('auction.sellerCentre.pagination.loadingMore'),
+          failed: t('auction.sellerCentre.pagination.loadMoreFailed'),
+          retry: t('auction.sellerCentre.pagination.retry'),
+        }}
+        onRetry={retryLoadMore}
       />
     );
-  }, [cursor, loading, loadingMore, loadMoreError, retryLoadMore]);
+  }, [cursor, loading, loadingMore, pageError, retryLoadMore, t]);
 
   return (
     <SafeAreaView style={styles.container} edges={['bottom']}>
@@ -219,22 +227,22 @@ export default function SellerAuctionCentreScreen() {
             onPress={handleBack}
             hitSlop={HitSlop.around(IconSize.lg)}
             accessibilityRole="button"
-            accessibilityLabel="Go back"
+            accessibilityLabel={t('common:accessibility.goBack')}
             style={styles.headerIconBtn}
           >
             <AppIcon name="chevron-back" size={IconSize.lg} color="textPrimary" decorative />
           </AnimatedPressable>
           <View style={styles.headerTitleWrap}>
-            <Text style={styles.headerTitle} numberOfLines={1}>Your auctions</Text>
+            <Text style={styles.headerTitle} numberOfLines={1}>{t('auction.sellerCentre.title')}</Text>
             <Text style={styles.headerSubtitle} numberOfLines={1}>
-              {stats.total > 0 ? `${stats.total} ${stats.total === 1 ? 'auction' : 'auctions'}` : 'Auction listings'}
+              {stats.total > 0 ? t('auction.sellerCentre.countAuction', { count: stats.total }) : t('auction.sellerCentre.countFallback')}
             </Text>
           </View>
           <AnimatedPressable
             onPress={navigateToCreate}
             hitSlop={HitSlop.around(IconSize.lg)}
             accessibilityRole="button"
-            accessibilityLabel="Create new auction"
+            accessibilityLabel={t('auction.sellerCentre.create')}
             style={styles.headerIconBtn}
           >
             <AppIcon name="add" size={IconSize.lg} color="textPrimary" decorative />
@@ -257,6 +265,8 @@ export default function SellerAuctionCentreScreen() {
         getItemType={getItemType}
         ListHeaderComponent={listHeader}
         ListFooterComponent={listFooter}
+        onEndReached={pageError ? undefined : () => void handleLoadMore()}
+        onEndReachedThreshold={ListPrefetch.history}
         ItemSeparatorComponent={renderSeparator}
         contentContainerStyle={[
           styles.listContent,
@@ -286,8 +296,8 @@ export default function SellerAuctionCentreScreen() {
             variant="primary"
             size="md"
             align="center"
-            title="Create your first auction"
-            accessibilityLabel="Create your first auction"
+            title={t('auction.sellerCentre.createFirst')}
+            accessibilityLabel={t('auction.sellerCentre.createFirst')}
           />
         </View>
       )}

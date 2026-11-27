@@ -65,6 +65,15 @@
     "on": "चालू",
     "off": "बंद",
     "none": "कोई नहीं",
+    "mediaUpload": {
+      "processing": "प्रसंस्करण",
+      "uploadComplete": "अपलोड पूरा हुआ",
+      "photo": "फ़ोटो",
+      "video": "वीडियो"
+    },
+    "listingMedia": {
+      "coverTag": "कवर"
+    },
     "accessibility": {
       "closePicker": "पिकर बंद करें",
       "closePickerHint": "पिकर शीट बंद करें",
@@ -81,7 +90,6 @@
       "sizeMatch": "साइज़ {{size}}",
       "following": "फ़ॉलोइंग"
     },
-    "brandTitle": "Thryftverse",
     "tabs": {
       "foryou": "आपके लिए",
       "following": "फ़ॉलोइंग"
@@ -119,6 +127,78 @@
       "viewListing": "लिस्टिंग देखें"
     }
   },
+  "feed": {
+    "hide": {
+      "undo": "पूर्ववत करें"
+    },
+    "pills": {
+      "refresh": "रिफ़्रेश करें"
+    },
+    "grid": {
+      "endOfList": "आप अंत तक पहुँच गए हैं",
+      "emptyTitle": "अभी यहां कुछ नहीं है"
+    }
+  },
+  "browse": {
+    "results": {
+      "tryAgain": "पुनः प्रयास करें",
+      "emptyTitle": "अभी यहां कुछ नहीं है"
+    },
+    "filterBar": {
+      "filter": "फ़िल्टर",
+      "brandSelectedHint": "{{count}} चयनित",
+      "brand": "ब्रांड",
+      "sizesSelectedHint": "{{count}} चयनित",
+      "size": "आकार",
+      "condition": "स्थिति",
+      "saved": "सहेजा गया",
+      "retryToast": "पुनः प्रयास करें"
+    }
+  },
+  "filters": {
+    "reset": "रीसेट करें",
+    "liveData": "लाइव",
+    "apply": "लागू करें",
+    "sections": {
+      "sortBy": "क्रमबद्ध करें",
+      "brand": "ब्रांड",
+      "size": "आकार",
+      "condition": "स्थिति",
+      "priceRange": "मूल्य",
+      "sellerRating": "विक्रेता रेटिंग",
+      "advanced": "उन्नत"
+    },
+    "brands": {
+      "clear": "हटाएं"
+    },
+    "sizes": {
+      "searchPlaceholder": "आकार खोजें",
+      "clearA11y": "आकार खोज साफ़ करें",
+      "actionSave": "सहेजें",
+      "actionRemove": "हटाएँ"
+    },
+    "sellerRating": {
+      "any": "कोई भी",
+      "anyA11y": "किसी भी विक्रेता की रेटिंग",
+      "fourAndUp": "4★ और ऊपर",
+      "fourAndUpA11y": "विक्रेता रेटिंग 5 में से 4 या अधिक",
+      "fourPointEightAndUp": "4.8★ और ऊपर",
+      "fourPointEightAndUpA11y": "विक्रेता रेटिंग 5 में से 4.8 या अधिक",
+      "unratedNote": "बिना रेटिंग वाले विक्रेता नहीं दिखाए जाते।"
+    },
+    "price": {
+      "clear": "हटाएं"
+    },
+    "presets": {
+      "save": "सहेजें",
+      "cancel": "रद्द करें"
+    },
+    "clearAll": "सभी साफ़ करें",
+    "applied": {
+      "sellerRating": "{{rating}}★ और ऊपर",
+      "clearAll": "सभी साफ़ करें"
+    }
+  },
   "search": {
     "placeholder": "आइटम, विक्रेता, शैलियाँ खोजें",
     "scope": {
@@ -151,6 +231,11 @@
       "category": "श्रेणी",
       "item": "आइटम",
       "search": "खोज"
+    },
+    "autocomplete": {
+      "clearRecent": "हाल की खोजें साफ़ करें",
+      "clearQueryA11y": "खोज का पाठ हटाएँ",
+      "visualSearchA11y": "छवि द्वारा खोजें"
     },
     "typeahead": {
       "searchFor": "“{{query}}” खोजें",
@@ -191,30 +276,43 @@
     "follow": {
       "following": "फ़ॉलोइंग",
       "follow": "फ़ॉलो करें"
-    }
-  },
-  "filters": {
-    "sizes": {
-      "searchPlaceholder": "आकार खोजें",
-      "clearA11y": "आकार खोज साफ़ करें"
     },
-    "sections": {
-      "sellerRating": "विक्रेता रेटिंग"
+    "navigation": {
+      "backHint": "पिछली स्क्रीन पर वापस जाता है"
     },
-    "sellerRating": {
-      "any": "कोई भी",
-      "anyA11y": "किसी भी विक्रेता की रेटिंग",
-      "fourAndUp": "4★ और ऊपर",
-      "fourAndUpA11y": "विक्रेता रेटिंग 5 में से 4 या अधिक",
-      "fourPointEightAndUp": "4.8★ और ऊपर",
-      "fourPointEightAndUpA11y": "विक्रेता रेटिंग 5 में से 4.8 या अधिक",
-      "unratedNote": "बिना रेटिंग वाले विक्रेता नहीं दिखाए जाते।"
-    },
-    "applied": {
-      "sellerRating": "{{rating}}★ और ऊपर"
+    "saveSearch": {
+      "retry": "पुनः प्रयास करें"
     }
   },
   "settings": {
+    "dataPrivacy": {
+      "title": "डेटा और गोपनीयता",
+      "accountTitle": "खाता"
+    },
+    "dataRetention": {
+      "classes": {
+        "chat_messages": {
+          "title": "संदेश"
+        }
+      }
+    },
+    "dataExport": {
+      "title": "मेरा डेटा डाउनलोड करें",
+      "groups": {
+        "account": {
+          "title": "आपका खाता"
+        }
+      },
+      "categories": {
+        "paymentMethods": "भुगतान विधियाँ",
+        "orders": "ऑर्डर",
+        "chatMessages": "संदेश",
+        "orderReviews": "समीक्षाएँ",
+        "savedSearches": "सहेजी गई खोजें",
+        "notificationPreferences": "सूचना प्राथमिकताएँ",
+        "emailPreferences": "ईमेल प्राथमिकताएँ"
+      }
+    },
     "header": {
       "title": "सेटिंग्स"
     },
@@ -222,7 +320,111 @@
       "placeholder": "सेटिंग्स खोजें",
       "results": "परिणाम",
       "allSettings": "सभी सेटिंग्स",
-      "noMatching": "कोई मेल खाती सेटिंग्स नहीं"
+      "noMatching": "कोई मेल खाती सेटिंग्स नहीं",
+      "sections": {
+        "yourAccount": "आपका खाता",
+        "buyingSelling": "खरीद और बिक्री",
+        "notifications": "सूचनाएँ",
+        "experience": "अनुभव",
+        "connectedServices": "जुड़े हुए सेवाएँ",
+        "helpLegal": "सहायता और कानूनी",
+        "advanced": "उन्नत"
+      },
+      "routes": {
+        "EditProfile": {
+          "label": "प्रोफ़ाइल और खाता संपादित करें"
+        },
+        "ChangePassword": {
+          "label": "पासवर्ड बदलें"
+        },
+        "ConnectedAccounts": {
+          "label": "जुड़े हुए खाते"
+        },
+        "AccountSecurity": {
+          "label": "डिवाइस और सत्र"
+        },
+        "AccountControl": {
+          "label": "खाता नियंत्रण"
+        },
+        "DataExport": {
+          "label": "मेरा डेटा डाउनलोड करें"
+        },
+        "DeleteAccount": {
+          "label": "खाता हटाएँ"
+        },
+        "PrivacySettings": {
+          "label": "गोपनीयता और सुरक्षा"
+        },
+        "DataPrivacy": {
+          "label": "डेटा और गोपनीयता"
+        },
+        "BlockedUsers": {
+          "label": "अवरोधित उपयोगकर्ता"
+        },
+        "SavedAddresses": {
+          "label": "सहेजे गए पते"
+        },
+        "Payments": {
+          "label": "भुगतान विधियाँ"
+        },
+        "Wallet": {
+          "label": "भुगतान खाता"
+        },
+        "BalanceHistory": {
+          "label": "भुगतान इतिहास"
+        },
+        "Postage": {
+          "label": "शिपिंग प्राथमिकताएँ"
+        },
+        "CoOwnPriceAlerts": {
+          "label": "मूल्य अलर्ट"
+        },
+        "ResolutionCentre": {
+          "label": "समाधान केंद्र"
+        },
+        "NotificationPreferences": {
+          "label": "सूचना प्राथमिकताएँ"
+        },
+        "PushNotifications": {
+          "label": "इस डिवाइस पर पुश नोटिफ़िकेशन"
+        },
+        "EmailNotifications": {
+          "label": "ईमेल प्राथमिकताएँ"
+        },
+        "Personalisation": {
+          "label": "सामग्री प्राथमिकताएँ"
+        },
+        "AIPreferences": {
+          "label": "अनुशंसाएँ"
+        },
+        "YourAlgorithm": {
+          "label": "आपका फ़ीड"
+        },
+        "SustainabilityPreferences": {
+          "label": "स्थिरता"
+        },
+        "AccessibilitySettings": {
+          "label": "सुलभता"
+        },
+        "BotDirectory": {
+          "label": "एजेंट"
+        },
+        "AIAgentIntegration": {
+          "label": "कनेक्शन"
+        },
+        "CustomBots": {
+          "label": "आपके एजेंट"
+        },
+        "HelpSupport": {
+          "label": "सहायता केंद्र"
+        },
+        "About": {
+          "label": "Thryftverse के बारे में"
+        },
+        "RuntimeSmokeTest": {
+          "label": "रनटाइम स्मोक टेस्ट"
+        }
+      }
     },
     "verification": {
       "promptTitle": "अपनी पहचान सत्यापित करें",
@@ -234,7 +436,6 @@
     },
     "health": {
       "verified": "सत्यापित",
-      "twoFA": "2FA",
       "biometric": "बायोमेट्रिक",
       "payment": "भुगतान",
       "address": "पता",
@@ -264,10 +465,26 @@
       "sellerTools": "विक्रेता टूल",
       "aboutSupport": "बारे में और सहायता"
     },
+    "sync": {
+      "discardConfirm": "त्यागें",
+      "collectionReviewBody_one": "एक संरक्षित कलेक्शन बनाया जा चुका हो सकता है। इसे खारिज करने से पहले अपने कलेक्शन जाँचें। अन्य विफल कार्रवाइयाँ अभी भी दोबारा आज़माई जा सकती हैं।",
+      "collectionReviewBody_other": "{{count}} संरक्षित कलेक्शन बनाए जा चुके हो सकते हैं। इन्हें खारिज करने से पहले अपने कलेक्शन जाँचें। अन्य विफल कार्रवाइयाँ अभी भी दोबारा आज़माई जा सकती हैं।",
+      "collectionReviewOnlyBody_one": "एक संरक्षित कलेक्शन बनाया जा चुका हो सकता है। इसे खारिज करने से पहले अपने कलेक्शन जाँचें।",
+      "collectionReviewOnlyBody_other": "{{count}} संरक्षित कलेक्शन बनाए जा चुके हो सकते हैं। इन्हें खारिज करने से पहले अपने कलेक्शन जाँचें।",
+      "reviewBody_one": "एक संरक्षित विशलिस्ट या कलेक्शन लेखन पहले से सफल हो चुका हो सकता है। इसे खारिज करने से पहले अपनी विशलिस्ट और कलेक्शन जाँचें। अन्य विफल कार्रवाइयाँ अभी भी दोबारा आज़माई जा सकती हैं।",
+      "reviewBody_other": "{{count}} संरक्षित विशलिस्ट या कलेक्शन लेखन पहले से सफल हो चुके हो सकते हैं। इन्हें खारिज करने से पहले अपनी विशलिस्ट और कलेक्शन जाँचें। अन्य विफल कार्रवाइयाँ अभी भी दोबारा आज़माई जा सकती हैं।",
+      "reviewOnlyBody_one": "एक संरक्षित विशलिस्ट या कलेक्शन लेखन पहले से सफल हो चुका हो सकता है। इसे खारिज करने से पहले अपनी विशलिस्ट और कलेक्शन जाँचें।",
+      "reviewOnlyBody_other": "{{count}} संरक्षित विशलिस्ट या कलेक्शन लेखन पहले से सफल हो चुके हो सकते हैं। इन्हें खारिज करने से पहले अपनी विशलिस्ट और कलेक्शन जाँचें।",
+      "collectionDiscardConfirmBody_one": "इससे {{count}} कार्रवाई स्थायी रूप से खारिज हो जाएगी। पहले अपने कलेक्शन जाँचें; इसकी संरक्षित कलेक्शन रचना पहले से सफल हो चुकी हो सकती है। इसे पूर्ववत नहीं किया जा सकता।",
+      "collectionDiscardConfirmBody_other": "इससे {{count}} कार्रवाइयाँ स्थायी रूप से खारिज हो जाएँगी। पहले अपने कलेक्शन जाँचें; इनमें कोई संरक्षित कलेक्शन रचना पहले से सफल हो चुकी हो सकती है। इसे पूर्ववत नहीं किया जा सकता।",
+      "reviewDiscardConfirmBody_one": "इससे {{count}} कार्रवाई स्थायी रूप से खारिज हो जाएगी। पहले अपनी विशलिस्ट और कलेक्शन जाँचें; एक संरक्षित लेखन पहले से सफल हो चुका हो सकता है। इसे पूर्ववत नहीं किया जा सकता।",
+      "reviewDiscardConfirmBody_other": "इससे {{count}} कार्रवाइयाँ स्थायी रूप से खारिज हो जाएँगी। पहले अपनी विशलिस्ट और कलेक्शन जाँचें; एक संरक्षित लेखन पहले से सफल हो चुका हो सकता है। इसे पूर्ववत नहीं किया जा सकता।"
+    },
     "rows": {
       "verification": "सत्यापन",
       "changePassword": "पासवर्ड बदलें",
       "twoFAEnabled": "2FA सक्षम",
+      "twoFADisabled": "2FA अक्षम है",
       "passwordOnly": "केवल पासवर्ड",
       "biometricLock": "बायोमेट्रिक लॉक",
       "biometricNotAvailable": "इस डिवाइस पर अनुपलब्ध",
@@ -287,6 +504,7 @@
       "dataPrivacy": "डेटा और गोपनीयता",
       "dataPrivacySubtitle": "गोपनीयता नियंत्रण और प्रतिधारण",
       "blockedUsers": "अवरोधित उपयोगकर्ता",
+      "blockedUsersSubtitle": "ब्लॉक किए गए खातों का प्रबंधन करें",
       "blockedCount": "{{count}} अवरोधित",
       "savedAddresses": "सहेजे गए पते",
       "oneSaved": "1 सहेजा गया",
@@ -299,10 +517,6 @@
       "shippingPreferences": "शिपिंग प्राथमिकताएँ",
       "priceAlerts": "मूल्य अलर्ट",
       "priceAlertsSubtitle": "मूल्य सीमा पर सूचित करें",
-      "autoInvestPlans": "ऑटो-निवेश योजनाएँ",
-      "autoInvestPlansSubtitle": "आवर्ती खरीद कार्यक्रम",
-      "taxDocuments": "कर दस्तावेज़",
-      "taxDocumentsSubtitle": "वार्षिक विवरण और लाभ-हानि",
       "resolutionCentre": "समाधान केंद्र",
       "resolutionCentreSubtitle": "विवाद और समाधान",
       "enableNotifications": "सूचनाएँ सक्षम करें",
@@ -358,8 +572,12 @@
       "autoTranslate": "संदेश स्वतः अनुवाद करें",
       "autoTranslateEnabled": "विदेशी संदेश स्वतः अनुवादित",
       "autoTranslateDisabled": "विदेशी संदेश मैन्युअल रूप से अनुवाद करने के लिए टैप करें",
-      "twoFADisabled": "2FA अक्षम है",
-      "blockedUsersSubtitle": "ब्लॉक किए गए खातों का प्रबंधन करें"
+      "emailOn": "चालू",
+      "emailOff": "बंद",
+      "autoInvestPlans": "ऑटो-निवेश योजनाएँ",
+      "autoInvestPlansSubtitle": "आवर्ती खरीद कार्यक्रम",
+      "taxDocuments": "कर दस्तावेज़",
+      "taxDocumentsSubtitle": "वार्षिक विवरण और लाभ-हानि"
     },
     "toast": {
       "themeApplying": "{{theme}} थीम लागू हो रही है…",
@@ -385,86 +603,228 @@
       "themeSystem": "सिस्टम",
       "themeLight": "हल्का",
       "themeDark": "गहरा"
+    },
+    "identity": {
+      "notSignedIn": "साइन इन नहीं है"
+    },
+    "balance": {
+      "wallet": "वॉलेट",
+      "unavailable": "अनुपलब्ध"
+    },
+    "connectedAccounts": {
+      "emailPasswordActive": "सक्रिय",
+      "retry": "पुनः प्रयास करें"
+    },
+    "accountControl": {
+      "title": "खाता नियंत्रण",
+      "twoFactorRow": "दो-कारक सत्यापन"
+    },
+    "accessibilitySettings": {
+      "title": "सुलभता",
+      "preview": "पूर्वावलोकन"
+    },
+    "aiPreferences": {
+      "title": "अनुशंसाएँ"
+    },
+    "sustainability": {
+      "title": "स्थिरता",
+      "targetNone": "कोई नहीं"
+    },
+    "resolutionCentre": {
+      "filterAll": "सभी",
+      "errorSubtitle": "अपना कनेक्शन जांचें और फिर कोशिश करें।",
+      "retry": "पुनः प्रयास करें"
+    },
+    "accountDeletion": {
+      "title": "खाता हटाएँ",
+      "fields": {
+        "passwordPlaceholder": "पासवर्ड"
+      },
+      "oauth": {
+        "missingToken": "Apple पहचान टोकन अनुपलब्ध",
+        "change": "बदलें"
+      }
+    },
+    "security": {
+      "retry": "पुनः प्रयास करें",
+      "time": {
+        "unknown": "अज्ञात",
+        "minutesAgo": "{{count}}मिनट पहले",
+        "hoursAgo": "{{count}}घ पहले",
+        "daysAgo": "{{count}}दिन पहले"
+      },
+      "sessions": {
+        "revoked": "निरसित",
+        "otherCount_one": "{{count}} अन्य सत्र",
+        "otherCount_other": "{{count}} अन्य सत्र",
+        "revokedCount_one": "{{count}} सत्र रद्द किया गया",
+        "revokedCount_other": "{{count}} सत्र रद्द किए गए"
+      },
+      "passkeys": {
+        "emptyHint": "साइन इन करने के लिए Face ID, Touch ID या सुरक्षा कुंजी उपयोग करें",
+        "remove": "हटाएँ",
+        "removeSheet": {
+          "confirm": "हटाएँ"
+        },
+        "count_one": "{{count}} पासकी पंजीकृत",
+        "count_other": "{{count}} पासकी पंजीकृत"
+      }
     }
   },
   "profile": {
+    "shop": {
+      "newest": "सबसे नया"
+    },
+    "hero": {
+      "moreOptionsA11y": "और विकल्प",
+      "follow": "फ़ॉलो करें",
+      "following": "फ़ॉलोइंग",
+      "message": "संदेश",
+      "more": "और"
+    },
     "userProfile": "{{name}} की प्रोफ़ाइल",
+    "connections": {
+      "titleFollowers": "फ़ॉलोअर",
+      "titleFollowing": "फ़ॉलोइंग",
+      "fallbackName": "Thryft उपयोगकर्ता",
+      "following": "फ़ॉलोइंग"
+    },
     "tabs": {
-      "boards": "बोर्ड"
+      "listings": "दुकान",
+      "looks": "लुक",
+      "boards": "बोर्ड",
+      "about": "के बारे में",
+      "reviews": "समीक्षाएँ"
+    },
+    "segments": {
+      "sold": "बिक गया"
+    },
+    "shopRail": {
+      "title": "दुकान"
+    },
+    "tile": {
+      "sold": "बिक गया",
+      "hasVideo": "वीडियो"
     },
     "states": {
+      "tapToRetry": "पुनः प्रयास के लिए टैप करें",
+      "goBackA11y": "वापस जाएँ",
+      "shareProfileA11y": "प्रोफ़ाइल साझा करें",
       "loadingBoards": "बोर्ड लोड हो रहे हैं",
       "loadErrorBoards": "बोर्ड लोड नहीं हो सके",
+      "emptyForSaleBody": "किसी आइटम की फोटो खींचें और तैयार होने पर प्रकाशित करें।",
       "emptyBoardsTitle": "{{username}} ने अभी तक कोई बोर्ड नहीं बनाया…",
-      "emptyBoardsBody": ""
+      "emptyBoardsBody": "किसी आइटम की फोटो खींचें और तैयार होने पर प्रकाशित करें।",
+      "emptyLooksBody": "किसी आइटम की फोटो खींचें और तैयार होने पर प्रकाशित करें।",
+      "emptyReviewsBody": "किसी आइटम की फोटो खींचें और तैयार होने पर प्रकाशित करें।"
+    },
+    "about": {
+      "website": "वेबसाइट",
+      "payments": "भुगतान",
+      "paymentsValue": "खरीदार सुरक्षा के साथ सुरक्षित चेकआउट",
+      "shipping": "शिपिंग",
+      "shippingDispatch": "विक्रेता {{label}}। भेजने पर ट्रैकिंग दी जाएगी।",
+      "shippingFallback": "भेजने पर ट्रैकिंग दी जाएगी।",
+      "returns": "रिटर्न",
+      "returnsFallback": "वर्णित न के बराबर न होने पर आइटम के लिए रिटर्न स्वीकार।",
+      "responseRate": "प्रतिक्रिया दर",
+      "response": "प्रतिक्रिया",
+      "responseTime": "विक्रेता आमतौर पर {{label}} में उत्तर देता है।",
+      "responseFallback": "विक्रेता शीघ्र उत्तर देने का प्रयास करता है।"
+    },
+    "edit": {
+      "title": "प्रोफ़ाइल संपादित करें",
+      "signedOut": {
+        "title": "साइन इन नहीं है",
+        "cta": "साइन इन करें"
+      },
+      "save": {
+        "text": "सहेजें"
+      },
+      "actions": {
+        "retry": "पुनः प्रयास करें",
+        "discard": "त्यागें"
+      },
+      "a11y": {
+        "retryCover": "कवर अपलोड पुनः प्रयास करें"
+      },
+      "sections": {
+        "shop": "दुकान",
+        "account": "खाता"
+      },
+      "fields": {
+        "location": {
+          "label": "स्थान"
+        },
+        "website": {
+          "label": "वेबसाइट"
+        }
+      },
+      "shop": {
+        "status": {
+          "draft": {
+            "label": "ड्राफ़्ट"
+          },
+          "published": {
+            "label": "लाइव"
+          },
+          "paused": {
+            "label": "रुका हुआ"
+          }
+        },
+        "action": {
+          "pause": "रोकें",
+          "publish": "प्रकाशित करें"
+        }
+      },
+      "private": {
+        "gender": {
+          "custom": "कस्टम"
+        },
+        "email": {
+          "label": "ईमेल"
+        },
+        "verified": "सत्यापित",
+        "notAvailable": "उपलब्ध नहीं"
+      },
+      "security": {
+        "verification": {
+          "title": "सत्यापन"
+        },
+        "password": {
+          "title": "पासवर्ड"
+        },
+        "twofa": {
+          "title": "दो-कारक सत्यापन",
+          "on": "चालू",
+          "off": "बंद"
+        }
+      },
+      "account": {
+        "control": {
+          "title": "खाता नियंत्रण"
+        }
+      },
+      "confirm": {
+        "discard": {
+          "title": "सहेजे न गए बदलाव",
+          "confirm": "त्यागें"
+        },
+        "default": "पुष्टि करें"
+      }
     }
   },
   "listing": {
-    "create": {
-      "title": "बेचें",
-      "createListing": "लिस्टिंग बनाएँ",
-      "editTitle": "लिस्टिंग संपादित करें",
-      "errorValidWeight": "1000 किग्रा तक का मान्य वज़न दर्ज करें।",
-      "listingTitle": "शीर्षक",
-      "description": "विवरण",
-      "price": "मूल्य",
-      "category": "श्रेणी",
-      "condition": "स्थिति",
-      "size": "आकार",
-      "brand": "ब्रांड",
-      "photos": "फ़ोटो",
-      "publish": "प्रकाशित करें",
-      "saveDraft": "ड्राफ़्ट सहेजें",
-      "saved": "सहेजा गया",
-      "details": "विवरण",
-      "priceAndCondition": "मूल्य और स्थिति",
-      "required": "आवश्यक",
-      "optional": "वैकल्पिक",
-      "addPhotosTitle": "शुरू करने के लिए फ़ोटो जोड़ें",
-      "addPhotosSubtitle": "कई कोणों से अच्छी रोशनी वाली फ़ोटो जल्दी बिकती हैं।",
-      "photoTips": "फ़ोटो युक्तियाँ",
-      "photoTipsMin": "न्यूनतम 3 फ़ोटो अनुशंसित",
-      "photoTipLighting": "अच्छी रोशनी",
-      "photoTipAngles": "सभी कोण दिखाएँ",
-      "photoTipBackground": "प्राकृतिक पृष्ठभूमि",
-      "titlePlaceholder": "जैसे विंटेज लेवीज़ 501 डेनिम जैकेट",
-      "descriptionHelper": "खरीदारों को यह आइटम खोजने में मदद के लिए और विवरण जोड़ें",
-      "suggestedDetails": "सुझाए गए विवरण",
-      "applyToEmptyFields": "खाली फ़ील्ड पर लागू करें",
-      "startingBid": "प्रारंभिक बोली",
-      "reservePriceOptional": "आरक्षित मूल्य (वैकल्पिक)",
-      "duration": "अवधि",
-      "totalValuation": "कुल मूल्यांकन",
-      "originalPriceHelper": "मूल्य दिखाने के लिए मूल मूल्य जोड़ें",
-      "readyToPublish": "प्रकाशित करने के लिए तैयार",
-      "bulkList": "थोक लिस्टिंग",
-      "inventory": "इन्वेंटरी",
-      "hub": "हब",
-      "tapToSet": "सेट करने के लिए टैप करें"
-    },
-    "detail": {
-      "addToCart": "कार्ट में जोड़ें",
-      "buyNow": "अभी खरीदें",
-      "makeOffer": "ऑफ़र बनाएँ",
-      "seller": "विक्रेता",
-      "itemCondition": "स्थिति",
-      "itemSize": "आकार",
-      "itemBrand": "ब्रांड",
-      "postedOn": "{{date}} को पोस्ट किया गया",
-      "addedToWishlist": "विशलिस्ट में जोड़ा गया",
-      "priceDropAlertsEnabled": "इस आइटम के लिए मूल्य गिरावट अलर्ट सक्षम हैं",
-      "priceDropAlertsDisabled": "मूल्य गिरावट अलर्ट अक्षम",
-      "couldNotUpdatePriceAlert": "मूल्य अलर्ट अपडेट नहीं कर सके। पुनः प्रयास करें।",
-      "browseSimilar": "समान ब्राउज़ करें",
-      "manageListing": "लिस्टिंग प्रबंधित करें",
-      "sheets": {
-        "returnWindow_one": "{{count}} दिन",
-        "returnWindow_other": "{{count}} दिन"
-      }
+    "sellerPolicies": {
+      "shipping": "शिपिंग",
+      "returns": "रिटर्न"
     },
     "edit": {
       "couldNotLoad": "यह लिस्टिंग लोड नहीं हो सकी",
       "retryLoad": "पुनः प्रयास करें",
+      "loadMoreLoading": "और बातचीत लोड हो रही हैं",
+      "loadMoreFailed": "और बातचीत लोड नहीं हो सकीं",
+      "loadMoreRetry": "और बातचीत लोड करें",
       "discardTitle": "बदलाव त्यागें?",
       "discardMessage": "आपके बदलाव अभी तक सहेजे नहीं गए हैं।",
       "discard": "त्यागें",
@@ -521,6 +881,126 @@
       "statusActive": "सक्रिय",
       "statusPaused": "रुका हुआ",
       "statusSold": "बिक गया"
+    },
+    "create": {
+      "title": "बेचें",
+      "createListing": "लिस्टिंग बनाएँ",
+      "editTitle": "लिस्टिंग संपादित करें",
+      "errorValidWeight": "1000 किग्रा तक का मान्य वज़न दर्ज करें।",
+      "listingTitle": "शीर्षक",
+      "description": "विवरण",
+      "price": "मूल्य",
+      "category": "श्रेणी",
+      "subcategory": "प्रकार",
+      "selectSubcategory": "प्रकार चुनें",
+      "condition": "स्थिति",
+      "size": "आकार",
+      "brand": "ब्रांड",
+      "photos": "फ़ोटो",
+      "publish": "प्रकाशित करें",
+      "saveDraft": "ड्राफ़्ट सहेजें",
+      "saved": "सहेजा गया",
+      "details": "विवरण",
+      "priceAndCondition": "मूल्य और स्थिति",
+      "required": "आवश्यक",
+      "optional": "वैकल्पिक",
+      "addPhotosTitle": "शुरू करने के लिए फ़ोटो जोड़ें",
+      "addPhotosSubtitle": "कई कोणों से अच्छी रोशनी वाली फ़ोटो जल्दी बिकती हैं।",
+      "photoTips": "फ़ोटो युक्तियाँ",
+      "photoTipsMin": "न्यूनतम 3 फ़ोटो अनुशंसित",
+      "photoTipLighting": "अच्छी रोशनी",
+      "photoTipAngles": "सभी कोण दिखाएँ",
+      "photoTipBackground": "प्राकृतिक पृष्ठभूमि",
+      "titlePlaceholder": "जैसे विंटेज लेवीज़ 501 डेनिम जैकेट",
+      "descriptionHelper": "खरीदारों को यह आइटम खोजने में मदद के लिए और विवरण जोड़ें",
+      "suggestedDetails": "सुझाए गए विवरण",
+      "applyToEmptyFields": "खाली फ़ील्ड पर लागू करें",
+      "startingBid": "प्रारंभिक बोली",
+      "reservePriceOptional": "आरक्षित मूल्य (वैकल्पिक)",
+      "duration": "अवधि",
+      "totalValuation": "कुल मूल्यांकन",
+      "originalPriceHelper": "मूल्य दिखाने के लिए मूल मूल्य जोड़ें",
+      "readyToPublish": "प्रकाशित करने के लिए तैयार",
+      "bulkList": "थोक लिस्टिंग",
+      "inventory": "इन्वेंटरी",
+      "hub": "हब",
+      "tapToSet": "सेट करने के लिए टैप करें"
+    },
+    "detail": {
+      "addToCart": "कार्ट में जोड़ें",
+      "buyNow": "अभी खरीदें",
+      "makeOffer": "ऑफ़र बनाएँ",
+      "seller": "विक्रेता",
+      "itemCondition": "स्थिति",
+      "itemSize": "आकार",
+      "itemBrand": "ब्रांड",
+      "postedOn": "{{date}} को पोस्ट किया गया",
+      "addedToWishlist": "विशलिस्ट में जोड़ा गया",
+      "priceDropAlertsEnabled": "इस आइटम के लिए मूल्य गिरावट अलर्ट सक्षम हैं",
+      "priceDropAlertsDisabled": "मूल्य गिरावट अलर्ट अक्षम",
+      "couldNotUpdatePriceAlert": "मूल्य अलर्ट अपडेट नहीं कर सके। पुनः प्रयास करें।",
+      "browseSimilar": "समान ब्राउज़ करें",
+      "follow": "फ़ॉलो करें",
+      "following": "फ़ॉलोइंग",
+      "messageSeller": "संदेश",
+      "thisSeller": "यह विक्रेता",
+      "manageListing": "लिस्टिंग प्रबंधित करें",
+      "shareListing": "लिस्टिंग साझा करें",
+      "itemDetails": {
+        "conditionA11y": "स्थिति: {{condition}}"
+      },
+      "buying": {
+        "listedShippingFrom": "सूचीबद्ध शिपिंग {{price}} से",
+        "listedShipping": "सूचीबद्ध शिपिंग {{price}}",
+        "checkoutPostage": "चेकआउट पर शिपिंग शुल्क",
+        "listedServices": "विक्रेता द्वारा सूचीबद्ध सेवाएँ",
+        "sellerListsFree": "विक्रेता ने मुफ़्त शिपिंग सूचीबद्ध की है",
+        "sellerDispatch": "विक्रेता का अनुमानित प्रेषण समय",
+        "sellerListsPickup": "विक्रेता ने स्थानीय पिकअप सूचीबद्ध किया है",
+        "sellerReturnsDeclined": "विक्रेता वापसी स्वीकार नहीं करता",
+        "sellerReturnPolicy": "वापसी नीति",
+        "perItem": "प्रति वस्तु",
+        "protectionUnavailable": "खरीदार सुरक्षा उपलब्ध नहीं है",
+        "availableCount": "{{count}} उपलब्ध",
+        "dispatchDays_one": "{{days}} कार्यदिवस के भीतर",
+        "dispatchDays_other": "{{days}} कार्यदिवसों के भीतर"
+      },
+      "priceMarket": {
+        "retryAlertStatus": "पुनः प्रयास करें"
+      },
+      "sheets": {
+        "shipping": "शिपिंग",
+        "buyerProtection": "खरीदार सुरक्षा",
+        "returns": "रिटर्न",
+        "accepted": "स्वीकृत",
+        "returnWindow_one": "{{count}} दिन",
+        "returnWindow_other": "{{count}} दिन",
+        "verified": "सत्यापित",
+        "reportListing": "लिस्टिंग रिपोर्ट करें",
+        "conditionTitle": "स्थिति"
+      }
+    },
+    "shipping": {
+      "title": "डिलीवरी",
+      "standard": "स्टैंडर्ड",
+      "express": "एक्सप्रेस",
+      "buyerPays": "खरीदार भुगतान करता है"
+    },
+    "qa": {
+      "retry": "पुनः प्रयास करें",
+      "sellerFallback": "विक्रेता",
+      "cancel": "रद्द करें",
+      "time": {
+        "minutesAgo": "{{count}}मिनट पहले",
+        "hoursAgo": "{{count}}घ पहले",
+        "daysAgo": "{{count}}दिन पहले"
+      },
+      "report": {
+        "cancel": "रद्द करें",
+        "confirm": "रिपोर्ट करें"
+      },
+      "viewAll_one": "सभी {{count}} प्रश्न देखें",
+      "viewAll_other": "सभी {{count}} प्रश्न देखें"
     }
   },
   "messaging": {
@@ -534,10 +1014,10 @@
       "dismissSafetyWarning": "सुरक्षा चेतावनी खारिज करें",
       "dismissCautionWarning": "सावधान चेतावनी खारिज करें",
       "removeAttachment": "अनुलग्नक हटाएँ",
+      "attachmentPreviewA11y": "अनुलग्नक {{index}} का पूर्वावलोकन",
       "addAttachment": "अनुलग्नक जोड़ें",
       "openCamera": "कैमरा खोलें",
-      "quickReply": "त्वरित उत्तर: {{label}}",
-      "attachmentPreviewA11y": "अनुलग्नक {{index}} का पूर्वावलोकन"
+      "quickReply": "त्वरित उत्तर: {{label}}"
     },
     "conversation": {
       "title": "संदेश",
@@ -559,36 +1039,47 @@
       "memberCount": "{{count}} सदस्य",
       "loadError": "संदेश लोड नहीं कर सके। अपना कनेक्शन जाँचें और पुनः प्रयास करें।",
       "offlineMessage": "आप ऑफ़लाइन हैं। पुनः कनेक्ट होने पर संदेश भेजे जाएँगे।",
-      "messageDeleted": "यह संदेश हटा दिया गया था",
-      "youDeletedMessage": "आपने यह संदेश हटा दिया",
       "copied": "कॉपी किया गया",
       "reportSubmitted": "रिपोर्ट सबमिट की गई। धन्यवाद।",
       "reportFailed": "रिपोर्ट सबमिट करने में विफल। कृपया पुनः प्रयास करें।",
       "exitSelectionMode": "चयन मोड से बाहर निकलें",
       "exitSelectionModeHint": "संदेश चयन टूलबार बंद करता है",
+      "selectedCount": "{{count}} चयनित",
       "deleteSelected": "चयनित संदेश हटाएँ",
       "deleteSelectedHint": "इस बातचीत से चयनित संदेश स्थायी रूप से हटाता है",
       "undoMessageDeletion": "संदेश हटाना पूर्ववत करें",
       "reactWith": "{{emoji}} से प्रतिक्रिया करें",
       "openLink": "{{domain}} का लिंक खोलें",
-      "typingIndicator": "टाइप कर रहे हैं..."
+      "typingIndicator": "टाइप कर रहे हैं...",
+      "savedInChat": "सहेजा गया",
+      "tapToRetry": "पुनः प्रयास के लिए टैप करें",
+      "messageDeleted": "यह संदेश हटा दिया गया था",
+      "youDeletedMessage": "आपने यह संदेश हटा दिया"
     },
     "inbox": {
       "primary": "प्राथमिक",
       "buying": "खरीद",
       "selling": "बिक्री",
-      "tabBadge": "{{label}} टैब{{plural}}",
       "newBadge": ", {{count}} नया",
       "openConversation": "{{title}} खोलें",
-      "performAction": "{{action}} {{title}}",
-      "performSecondaryAction": "{{action}} {{title}}",
+      "boughtBefore": "इस विक्रेता से पहले खरीदा है",
+      "soldBefore": "इस खरीदार को पहले बेचा है",
       "linkedListing": "जुड़ी हुई लिस्टिंग: {{title}}, {{price}}, {{availability}}",
       "listingHint": "लिस्टिंग विवरण पृष्ठ खोलता है",
       "scrollToBottom": "नीचे तक स्क्रॉल करें{{unread}}",
       "scrollToBottomHint": "नवीनतम संदेश तक स्क्रॉल करता है",
       "unread": ", {{count}} अपठित",
-      "boughtBefore": "इस विक्रेता से पहले खरीदा है",
-      "soldBefore": "इस खरीदार को पहले बेचा है"
+      "all": "सभी",
+      "searchPlaceholder": "चैट में खोजें",
+      "badgeUnread": ", {{count}} अपठित",
+      "tabA11y": "{{label}} टैब{{badge}}",
+      "filterA11y": "{{label}} फ़िल्टर",
+      "offers": "ऑफ़र",
+      "syncErrorSub": "अपना कनेक्शन जांचें और फिर कोशिश करें।",
+      "viewAll": "सभी देखें",
+      "unmute": "अनम्यूट करें",
+      "offlineBanner": "आप ऑफ़लाइन हैं",
+      "listingFallback": "उत्पाद"
     },
     "requests": {
       "title": "संदेश अनुरोध",
@@ -623,7 +1114,8 @@
       "removed": "बातचीत हटाई गई",
       "removeError": "इस बातचीत को हटा नहीं सके। अपना कनेक्शन जाँचें और पुनः प्रयास करें।",
       "cleared": "संग्रह साफ़ किया गया",
-      "clearError": "{{deleted}} हटाए गए · {{failed}} विफल"
+      "clearError": "{{deleted}} हटाए गए · {{failed}} विफल",
+      "loadErrorSubtitle": "अपना कनेक्शन जांचें और फिर कोशिश करें।"
     },
     "muted": {
       "title": "म्यूट की गई बातचीत",
@@ -631,7 +1123,33 @@
       "noMuted": "कोई म्यूट की गई बातचीत नहीं",
       "noMutedSubtitle": "आपने कोई चैट म्यूट नहीं की है। म्यूट की गई बातचीत यहाँ दिखेगी।",
       "unmute": "अनम्यूट करें",
-      "unmuteError": "इस बातचीत को अनम्यूट नहीं कर सके। अपना कनेक्शन जाँचें और पुनः प्रयास करें।"
+      "unmuteError": "इस बातचीत को अनम्यूट नहीं कर सके। अपना कनेक्शन जाँचें और पुनः प्रयास करें।",
+      "loadErrorSubtitle": "अपना कनेक्शन जांचें और फिर कोशिश करें।"
+    },
+    "chatSettings": {
+      "none": "कोई नहीं",
+      "sections": {
+        "requests": "संदेश अनुरोध",
+        "notifications": "सूचनाएँ"
+      },
+      "rows": {
+        "yourAgents": "आपके एजेंट",
+        "pendingRequestsCount": "{{count}} लंबित"
+      }
+    },
+    "restricted": {
+      "loadErrorSubtitle": "अपना कनेक्शन जांचें और फिर कोशिश करें।"
+    },
+    "quickReplies": {
+      "add": "जोड़ें",
+      "save": "सहेजें",
+      "closeEditorA11y": "एडिटर बंद करें",
+      "loadErrorSubtitle": "अपना कनेक्शन जांचें और फिर कोशिश करें।"
+    },
+    "mediaPreview": {
+      "closeA11y": "प्रीव्यू बंद करें",
+      "saved": "कैमरा रोल में सहेजा गया",
+      "savePermission": "सहेजने के लिए फ़ोटो एक्सेस दें"
     },
     "sharedMedia": {
       "title": "साझा मीडिया",
@@ -640,14 +1158,17 @@
       "videoThumbnail": "वीडियो थंबनेल",
       "deleteSelected": "चयनित मीडिया हटाएँ",
       "summary": "{{photoCount}} फ़ोटो{{photoPlural}} · {{videoCount}} वीडियो{{videoPlural}}",
-      "selectItem": "{{action}} {{type}}",
       "select": "चुनें",
       "deselect": "चयन हटाएँ",
       "photo": "फ़ोटो",
       "video": "वीडियो",
       "selectedCount": "{{count}} चयनित",
-      "removeSelectedHint": "{{count}} चयनित आइटम{{plural}} हटाता है",
-      "filter": "{{label}} फ़िल्टर"
+      "removeSelectedHint": "चयनित मीडिया हटाता है",
+      "filter": "{{label}} फ़िल्टर",
+      "you": "आप",
+      "filterAll": "सभी",
+      "filterPhotos": "फ़ोटो",
+      "loadErrorSubtitle": "अपना कनेक्शन जांचें और फिर कोशिश करें।"
     },
     "attachments": {
       "reviewTitle": "अनुलग्नक समीक्षा",
@@ -683,7 +1204,11 @@
       "verified": "सत्यापित",
       "verifiedSystemUpdate": "सत्यापित सिस्टम अपडेट",
       "counterRound": "काउंटर #{{round}}",
-      "expiresIn": "{{time}} में समाप्त"
+      "expiresIn": "{{time}} में समाप्त",
+      "withdraw": "निकालें"
+    },
+    "listingShare": {
+      "sold": "बिक गया"
     },
     "agentPicker": {
       "title": "AI एजेंट जोड़ें",
@@ -701,15 +1226,15 @@
       "addAssistantDescription": "इस चैट में एक AI सहायक डिप्लॉय करें",
       "addAgent": "{{name}} एजेंट जोड़ें",
       "alreadyAdded": "{{name}} पहले जोड़ा गया",
+      "activeAgents_one": "“{{name}}” सक्रिय है। एजेंट प्रबंधित करने के लिए टैप करें।",
+      "activeAgents_other": "{{count}} एजेंट सक्रिय हैं। एजेंट प्रबंधित करने के लिए टैप करें।",
       "openManagement": "एजेंट प्रबंधन खोलें",
       "activeOne": "{{name}} सक्रिय है। एजेंट प्रबंधित करने के लिए टैप करें।",
       "activeMany": "{{count}} एजेंट सक्रिय हैं। एजेंट प्रबंधित करने के लिए टैप करें।",
       "activeShortOne": "{{name}} सक्रिय",
       "activeShortMany": "{{count}} एजेंट सक्रिय",
       "retryDraft": "एजेंट ड्राफ़्ट पुनः भेजें",
-      "sendDraft": "एजेंट ड्राफ़्ट भेजें",
-      "activeAgents_one": "“{{name}}” सक्रिय है। एजेंट प्रबंधित करने के लिए टैप करें।",
-      "activeAgents_other": "{{count}} एजेंट सक्रिय हैं। एजेंट प्रबंधित करने के लिए टैप करें।"
+      "sendDraft": "एजेंट ड्राफ़्ट भेजें"
     },
     "suggestedReplies": {
       "title": "सुझाए गए उत्तर",
@@ -770,6 +1295,10 @@
       "cancelledBody": "यह ऑर्डर रद्द कर दिया गया है।",
       "refunded": "धन वापसी",
       "refundedBody": "आपका भुगतान वापस कर दिया गया है।",
+      "extensionRequestedBody_one": "विक्रेता ने डिस्पैच के लिए {{count}} अतिरिक्त दिन माँगे हैं।",
+      "extensionRequestedBody_other": "विक्रेता ने डिस्पैच के लिए {{count}} दिन का अतिरिक्त समय माँगा है।",
+      "repeatBuyer_one": "आप इस खरीदार को पहले भी बेच चुके हैं।",
+      "repeatBuyer_other": "आपने इस खरीदार को {{count}} बार बेचा है।",
       "orderPreview": "{{title}}. {{subtitle}}. {{orderId}}. {{timestamp}}. ऑर्डर विवरण देखने के लिए टैप करें।",
       "viewDetails": "विवरण देखें",
       "dispatchItem": "आइटम भेजें",
@@ -780,11 +1309,7 @@
       "eta": "अनुमानित समय {{window}}",
       "etaWindow": "{{min}}–{{max}} दिन",
       "etaDay": "{{count}} दिन",
-      "orderStatusAccessibility": "ऑर्डर {{status}}{{deadline}}{{cta}}",
-      "extensionRequestedBody_one": "विक्रेता ने डिस्पैच के लिए {{count}} अतिरिक्त दिन माँगे हैं।",
-      "extensionRequestedBody_other": "विक्रेता ने डिस्पैच के लिए {{count}} दिन का अतिरिक्त समय माँगा है।",
-      "repeatBuyer_one": "आप इस खरीदार को पहले भी बेच चुके हैं।",
-      "repeatBuyer_other": "आपने इस खरीदार को {{count}} बार बेचा है।"
+      "orderStatusAccessibility": "ऑर्डर {{status}}{{deadline}}{{cta}}"
     },
     "safety": {
       "title": "भुगतान Thryftverse पर रखें",
@@ -808,10 +1333,6 @@
       "cancel": "रद्द करें",
       "goBack": "वापस जाएँ",
       "verifiedUser": "सत्यापित उपयोगकर्ता",
-      "thryftUser": "Thryft उपयोगकर्ता",
-      "you": "आप",
-      "systemSender": "सिस्टम",
-      "untitledGroup": "शीर्षक रहित समूह",
       "retry": "पुनः प्रयास करें",
       "delete": "हटाएँ",
       "block": "अवरोधित करें",
@@ -820,12 +1341,20 @@
       "clearAll": "सभी साफ़ करें",
       "restore": "पुनर्स्थापित करें",
       "blockWithName": "{{name}} को अवरोधित करें",
-      "reportWithName": "{{name}} की रिपोर्ट करें"
+      "reportWithName": "{{name}} की रिपोर्ट करें",
+      "accept": "स्वीकार करें",
+      "confirm": "पुष्टि करें",
+      "thryftUser": "Thryft उपयोगकर्ता",
+      "you": "आप",
+      "systemSender": "सिस्टम",
+      "untitledGroup": "शीर्षक रहित समूह",
+      "noMessages": "अभी कोई संदेश नहीं"
     },
     "messageActions": {
       "dismissReply": "उत्तर खारिज करें",
       "scrollToOriginal": "मूल संदेश तक स्क्रॉल करता है",
-      "quotedReply": "{{sender}} से उद्धृत उत्तर"
+      "quotedReply": "{{sender}} से उद्धृत उत्तर",
+      "edit": "संपादित करें"
     },
     "translation": {
       "translate": "अनुवाद करें",
@@ -833,19 +1362,296 @@
       "translating": "अनुवाद हो रहा है...",
       "translationFailed": "अनुवाद अनुपलब्ध",
       "translatedFrom": "{{language}} से अनुवादित"
+    },
+    "newMessage": {
+      "browseListings": "लिस्टिंग देखें",
+      "searchErrorSubtitle": "अपना कनेक्शन जांचें और फिर कोशिश करें।",
+      "noUsersSubtitle": "कोई भिन्न नाम या उपयोगकर्ता नाम आज़माएँ।",
+      "requests": "संदेश अनुरोध",
+      "requestsPending": "{{count}} लंबित"
+    },
+    "blockedUsers": {
+      "subtitleCount": "{{count}} अवरोधित",
+      "loadErrorSub": "अपना कनेक्शन जांचें और फिर कोशिश करें।"
+    },
+    "conversationInfo": {
+      "profile": "प्रोफ़ाइल",
+      "media": "मीडिया"
+    }
+  },
+  "offers": {
+    "header": {
+      "title": "ऑफ़र"
+    },
+    "role": {
+      "seller": "विक्रेता"
+    },
+    "status": {
+      "pending": "लंबित",
+      "accepted": "स्वीकृत",
+      "declined": "अस्वीकृत",
+      "expired": "समाप्त",
+      "cancelled": "रद्द"
+    },
+    "row": {
+      "orderPlaced": "ऑर्डर दिया गया",
+      "listingFallback": "उत्पाद"
+    },
+    "action": {
+      "accept": "स्वीकार करें",
+      "counter": "काउंटर",
+      "withdraw": "निकालें"
+    },
+    "error": {
+      "subtitle": "अपना कनेक्शन जांचें और फिर कोशिश करें।",
+      "retry": "पुनः प्रयास करें",
+      "offlineTitle": "आप ऑफ़लाइन हैं"
+    },
+    "toast": {
+      "acceptedTitle": "ऑफर स्वीकृत",
+      "declinedTitle": "ऑफर अस्वीकृत"
+    },
+    "make": {
+      "header": {
+        "makeOffer": "ऑफ़र बनाएँ",
+        "counterOffer": "काउंटर ऑफ़र"
+      },
+      "summary": {
+        "total": "कुल"
+      },
+      "footer": {
+        "loading": "लोड हो रहा है…"
+      },
+      "action": {
+        "back": "वापस",
+        "sending": "भेजा जा रहा है…",
+        "retry": "पुनः प्रयास करें"
+      },
+      "a11y": {
+        "offerAmount": "ऑफर राशि"
+      }
+    },
+    "likers": {
+      "close": "बंद करें",
+      "summaryShipping": "शिपिंग"
     }
   },
   "commerce": {
+    "deliverySelector": {
+      "destination": "{{destination}} पर डिलीवरी",
+      "apply": "डिलीवरी की पुष्टि करें",
+      "current": "मौजूदा विकल्प",
+      "estimated": "अनुमानित"
+    },
+    "auction": {
+      "create": {
+        "emptyTitle": "कोई आइटम उपलब्ध नहीं है",
+        "emptySubtitle": "नीलामी शुरू करने से पहले एक आइटम बनाएं।",
+        "emptyCta": "आइटम बनाएँ",
+        "selectListingError": "नीलामी शुरू करने के लिए एक आइटम चुनें।",
+        "invalidStartingBid": "मान्य प्रारंभिक बोली दर्ज करें।",
+        "invalidReserve": "मान्य रिज़र्व मूल्य दर्ज करें।",
+        "reserveBelowBid": "रिज़र्व मूल्य प्रारंभिक बोली के बराबर या उससे अधिक होना चाहिए।",
+        "buyNowBelowBid": "“अभी खरीदें” मूल्य प्रारंभिक बोली से अधिक होना चाहिए।",
+        "reserveAboveBuyNow": "रिज़र्व मूल्य “अभी खरीदें” मूल्य के बराबर या उससे कम होना चाहिए।",
+        "live": "नीलामी अब लाइव है।",
+        "scheduled": "नीलामी सफलतापूर्वक निर्धारित हुई।",
+        "launchFailed": "नीलामी शुरू नहीं हो सकी। फिर कोशिश करें।",
+        "scheduledStart": "{{date}} को {{time}} बजे शुरू",
+        "launchCta": "लाइव नीलामी शुरू करें",
+        "scheduleCta": "नीलामी शेड्यूल करें",
+        "launchingCta": "शुरू हो रही है…",
+        "schedulingCta": "शेड्यूल हो रही है…",
+        "resultLiveTitle": "नीलामी लाइव है",
+        "resultScheduledTitle": "आपकी नीलामी शेड्यूल हो गई",
+        "enterLiveRoom": "लाइव नीलामी रूम में जाएं",
+        "viewAuction": "नीलामी देखें",
+        "instantDropInsight": "इंस्टेंट ड्रॉप — आपका पीस अभी लाइव रनवे पर दिखेगा।",
+        "scheduledDropInsight": "शेड्यूल्ड ड्रॉप उलटी गिनती शुरू होने से पहले नज़र रखने वाले कलेक्टरों को सूचित करते हैं।",
+        "headerTitle": "नीलामी ड्रॉप लॉन्च करें",
+        "headerSubtitle": "आर्काइवल लाइव स्टूडियो",
+        "phaseTiming": "ड्रॉप और समय",
+        "phaseEconomics": "इकोनॉमिक्स और बोली सीढ़ी",
+        "selectionEyebrow": "आर्काइवल चयन",
+        "selectionHeading": "ड्रॉप के लिए निर्धारित पीस",
+        "noPieceSelected": "कोई पीस नहीं चुना गया",
+        "catalogValuation": "कैटलॉग मूल्यांकन",
+        "switchPiece": "पीस बदलें ({{count}} उपलब्ध)",
+        "scheduleEyebrow": "ड्रॉप शेड्यूल",
+        "scheduleHeading": "लॉन्च समय विंडो",
+        "durationEyebrow": "समय सीमा",
+        "durationHeading": "ड्रॉप अवधि",
+        "window": {
+          "m0": "अभी लाइव ड्रॉप",
+          "m30": "30 मिनट में",
+          "m60": "1 घंटे में",
+          "m180": "3 घंटों में"
+        },
+        "windowBadge": {
+          "m0": "इंस्टेंट",
+          "m30": "टीज़र",
+          "m60": "प्राइमटाइम",
+          "m180": "पीक ट्रैफ़िक"
+        },
+        "duration": {
+          "h3": "3घं ब्लिट्ज़",
+          "h6": "6घं प्राइम",
+          "h12": "12घं शाम",
+          "h24": "24घं पूरा दिन",
+          "h72": "3दिन आर्काइव"
+        },
+        "durationSub": {
+          "h3": "उच्च तीव्रता",
+          "h6": "मानक विंडो",
+          "h12": "कई टाइमज़ोन",
+          "h24": "अधिकतम पहुंच",
+          "h72": "कलेक्टर पीस"
+        },
+        "liveNow": "अभी लाइव",
+        "liveImmediately": "तुरंत लाइव",
+        "editTiming": "समय बदलें",
+        "startsInMinutes": "{{minutes}} मिनट में शुरू",
+        "durationFallback": "{{hours}} घं",
+        "durationDays": "{{days}} दिन",
+        "floorEyebrow": "शुरुआती फ़्लोर",
+        "floorHeading": "ओपनिंग हैमर बोली",
+        "startingBidA11y": "प्रारंभिक बोली",
+        "equivalentTo": "{{amount}} के बराबर",
+        "quickPresets": "त्वरित प्रीसेट:",
+        "presetFloor50": "50% फ़्लोर",
+        "presetValue70": "70% वैल्यू",
+        "presetRetail90": "90% रीटेल के करीब",
+        "minBidStep": "न्यूनतम बोली चरण",
+        "minBidStepHint": "हर नई बोली को पिछली बोली से कम से कम इतनी अधिक होनी चाहिए।",
+        "minBidStepA11y": "न्यूनतम बोली चरण",
+        "invalidIncrement": "मान्य बोली चरण दर्ज करें।",
+        "incrementTooLarge": "बोली चरण बहुत बड़ा है।",
+        "reserveEyebrow": "सुरक्षा संरक्षण",
+        "confidentialPill": "गोपनीय",
+        "reserveHeading": "रिज़र्व मूल्य (वैकल्पिक)",
+        "reserveDesc": "बोलीदाताओं से छिपा रहता है। अगर बोली आपके रिज़र्व तक नहीं पहुंचती, तो आप बेचने के लिए बाध्य नहीं हैं।",
+        "reserveA11y": "रिज़र्व मूल्य",
+        "reservePlaceholder": "0.00 (बिना रिज़र्व के लिए खाली छोड़ें)",
+        "protectedAt": "{{amount}} पर सुरक्षित",
+        "setReserve": "रिज़र्व सेट करें:",
+        "presetReserve20": "शुरुआत से +20% ऊपर",
+        "presetReserveRetail": "कैटलॉग मूल्य",
+        "clearReserve": "हटाएं",
+        "buyNowEyebrow": "इंस्टेंट अनलॉक",
+        "buyNowHeading": "“अभी खरीदें” विकल्प",
+        "buyNowTitle": "इंस्टेंट चेकआउट चालू करें",
+        "buyNowDesc": "कोई निर्णायक खरीदार नीलामी समाप्त कर तुरंत खरीद सकता है।",
+        "buyNowA11y": "“अभी खरीदें” मूल्य",
+        "instantBuyoutAt": "{{amount}} पर तुरंत खरीद",
+        "invalidBuyNow": "मान्य “अभी खरीदें” मूल्य दर्ज करें।",
+        "settlementHeading": "नीलामी प्रोटोकॉल गारंटी",
+        "protocolFeeLabel": "प्रोटोकॉल शुल्क",
+        "protocolFeeValue": "सफल बिक्री पर 3%",
+        "escrowLabel": "एस्क्रो रिलीज़",
+        "escrowValue": "डिलीवरी की पुष्टि पर जारी",
+        "antiSnipingLabel": "एंटी-स्नाइपिंग सुरक्षा",
+        "antiSnipingValue": "आख़िरी 5 मिनट की बोलियों पर +5 मिनट",
+        "antiSnipingHeading": "एंटी-स्नाइपिंग सुरक्षा",
+        "antiSnipingMode": {
+          "standard": "स्टैंडर्ड",
+          "off": "बंद"
+        },
+        "continueCta": "ड्रॉप इकोनॉमिक्स सेट करें →",
+        "continueA11y": "इकोनॉमिक्स पर जाएं",
+        "backToTiming": "समय",
+        "launchA11y": "नीलामी ड्रॉप लॉन्च करें",
+        "resultOpeningBid": "ओपनिंग बोली",
+        "resultReserve": "रिज़र्व (गोपनीय)",
+        "resultBuyNow": "“अभी खरीदें” सीलिंग",
+        "returnToStudio": "सेलर स्टूडियो पर लौटें",
+        "picker": {
+          "title": "एक पीस चुनें",
+          "search": "अपने आइटम खोजें",
+          "noMatches": "आपकी खोज से कोई आइटम नहीं मिला",
+          "empty": "कोई आइटम उपलब्ध नहीं है",
+          "rowA11y": "{{title}} चुनें"
+        }
+      },
+      "activity": {
+        "browseAuctions": "नीलामी ब्राउज़ करें"
+      },
+      "dock": {
+        "terminal": {
+          "viewOrder": "ऑर्डर देखें"
+        },
+        "value": {
+          "secondChance": "दूसरा मौका"
+        },
+        "actions": {
+          "payNow": "अभी भुगतान करें",
+          "more": "और",
+          "notifyMe": "मुझे सूचित करें",
+          "buyNow": "अभी खरीदें"
+        },
+        "live": {
+          "bidsSoFar_one": "अब तक {{count}} बोली",
+          "bidsSoFar_other": "अब तक {{count}} बोलियाँ"
+        }
+      },
+      "detail": {
+        "payConfirmed": "भुगतान पुष्टि की गई",
+        "auctionCancelled": "नीलामी रद्द"
+      },
+      "presentation": {
+        "state": {
+          "scheduled": "टीज़र",
+          "live": "लाइव",
+          "cancelled": "रद्द",
+          "settled": "निपटाया गया",
+          "awaitingPayment": "भुगतान बाकी",
+          "paymentExpired": "भुगतान की समय सीमा समाप्त",
+          "secondChance": "दूसरा मौका",
+          "reserveNotMet": "रिज़र्व मूल्य नहीं पहुंचा"
+        },
+        "action": {
+          "payNow": "अभी भुगतान करें",
+          "viewAuction": "नीलामी देखें",
+          "share": "साझा करें",
+          "notifyMe": "मुझे सूचित करें",
+          "buyNow": "अभी खरीदें",
+          "placeBid": "बोली लगाएँ"
+        },
+        "price": {
+          "starting": "प्रारंभिक बोली",
+          "current": "वर्तमान बोली"
+        },
+        "count": {
+          "expired": "समाप्त"
+        },
+        "misc": {
+          "sold": "बिक गया"
+        },
+        "bidder": {
+          "you": "आप"
+        },
+        "time": {
+          "minutesAgo": "{{count}}मिनट पहले",
+          "hoursAgo": "{{count}}घ पहले",
+          "daysAgo": "{{count}}दिन पहले"
+        },
+        "a11y": {
+          "mediaType": {
+            "video": "वीडियो"
+          },
+          "bids_one": ", {{count}} बोली",
+          "bids_other": ", {{count}} बोलियाँ"
+        },
+        "msg": {
+          "soldWithBidsAwaiting_one": "{{count}} बोली के साथ बिका · भुगतान बाकी",
+          "soldWithBidsAwaiting_other": "{{count}} बोलियों के साथ बिका · भुगतान बाकी"
+        }
+      }
+    },
     "checkout": {
       "title": "चेकआउट",
       "subtotal": "उप-योग",
       "shipping": "शिपिंग",
       "tax": "कर",
-      "postage": {
-        "sellerCovered": "मुफ़्त डिलीवरी — विक्रेता वहन करेंगे",
-        "sellerCoveredValue": "विक्रेता वहन करेंगे",
-        "shippingAtCheckout": "डिलीवरी शुल्क चेकआउट पर निर्धारित होगा"
-      },
       "vatIncluded": "वैट शामिल है",
       "total": "कुल",
       "payNow": "अभी भुगतान करें",
@@ -896,7 +1702,36 @@
       "paymentInProgress": "भुगतान प्रगति पर",
       "paymentInProgressBody": "आपके जाने के बाद भी भुगतान पुष्टि पूरी हो सकती है। पुनः प्रयास से पहले अपने ऑर्डर जाँचें।",
       "stay": "रुकें",
-      "leave": "छोड़ें"
+      "leave": "छोड़ें",
+      "reservationHeldUntil": "आइटम {{time}} तक होल्ड है — इस ऑर्डर को बनाए रखने के लिए उससे पहले भुगतान करें",
+      "orderLoadFailedBody": "अपना कनेक्शन जांचें और फिर कोशिश करें।",
+      "postage": {
+        "pendingPrice": "लंबित",
+        "addressForQuote": "डिलीवरी के विकल्प देखने के लिए पता जोड़ें।",
+        "sellerCovered": "मुफ़्त डिलीवरी — विक्रेता वहन करेंगे",
+        "sellerCoveredValue": "विक्रेता वहन करेंगे",
+        "etaUnavailable": "अनुपलब्ध",
+        "shippingAtCheckout": "डिलीवरी शुल्क चेकआउट पर निर्धारित होगा"
+      },
+      "balance": {
+        "available": "{{amount}} उपलब्ध"
+      },
+      "error": {
+        "offline": "आप ऑफ़लाइन प्रतीत होते हैं। अपना कनेक्शन जाँचें और पुनः प्रयास करें।"
+      },
+      "footer": {
+        "buyerProtectionShort": "खरीदार सुरक्षा",
+        "verification": "सत्यापन"
+      },
+      "itemSummary": {
+        "sellerFallback": "विक्रेता"
+      },
+      "paymentSelector": {
+        "defaultBadge": "डिफ़ॉल्ट"
+      },
+      "progress": {
+        "payment": "भुगतान"
+      }
     },
     "offer": {
       "makeOffer": "ऑफर करें",
@@ -915,8 +1750,8 @@
       "winning": "जीत रहे हैं"
     },
     "wallet": {
-      "depositPending": "{{amount}} 1ZE जमा लंबित",
       "proceedsUnsettled": "{{amount}} 1ZE अपरिवर्तित आय लंबित",
+      "depositPending": "{{amount}} 1ZE जमा लंबित",
       "a11y": {
         "activateEyeToReveal": "नेत्र नियंत्रण को सक्रिय करें ताकि आपकी निकालने योग्य राशि दिखे",
         "addMoneyToWallet": "वॉलेट में पैसे जोड़ें",
@@ -997,7 +1832,6 @@
         "title": "गतिविधि",
         "subtitle": "वॉलेट में पैसे की हलचल",
         "filterAll": "सभी",
-        "filter1ze": "1ZE",
         "filterFiat": "फ़िएट",
         "filterAllA11y": "सारी गतिविधि दिखाएँ",
         "filter1zeA11y": "1ZE गतिविधि दिखाएँ",
@@ -1025,6 +1859,19 @@
         "anchor": "एंकर मूल्य (INR)",
         "rate": "सोने का भाव (INR/ग्रा)",
         "copy": "{{value}} कॉपी करें"
+      },
+      "send": {
+        "removeRecipient": "हटाएँ",
+        "cancelAction": "रद्द करें"
+      },
+      "transfer": {
+        "status": {
+          "processing": "प्रसंस्करण",
+          "delivered": "वितरित",
+          "refunded": "धन वापसी",
+          "cancelled": "रद्द",
+          "failed": "विफल"
+        }
       }
     },
     "order": {
@@ -1057,133 +1904,224 @@
           "deliver": "कैरियर आपके पते पर डिलीवर करेगा",
           "confirm_review": "आप प्राप्ति की पुष्टि करते हैं और समीक्षा छोड़ सकते हैं"
         },
+        "offlineTitle": "आप ऑफ़लाइन हैं",
+        "loadErrorSubtitle": "अपना कनेक्शन जांचें और फिर कोशिश करें।",
         "etaDay_one": "{{count}} दिन",
         "etaDay_other": "{{count}} दिन",
-        "etaDaysRange": "{{min}}–{{max}} दिन"
+        "etaDaysRange": "{{min}}–{{max}} दिन",
+        "roleSeller": "विक्रेता",
+        "unknownUser": "अज्ञात",
+        "rowDate": "तारीख़",
+        "sellerCoveredDelivery": "मुफ़्त डिलीवरी — विक्रेता वहन करेंगे",
+        "rowShipped": "शिप किया गया",
+        "rowDelivered": "वितरित"
       }
     },
-    "auction": {
-      "create": {
-        "emptyTitle": "कोई आइटम उपलब्ध नहीं है",
-        "emptySubtitle": "नीलामी शुरू करने से पहले एक आइटम बनाएं।",
-        "emptyCta": "आइटम बनाएँ",
-        "selectListingError": "नीलामी शुरू करने के लिए एक आइटम चुनें।",
-        "invalidStartingBid": "मान्य प्रारंभिक बोली दर्ज करें।",
-        "invalidReserve": "मान्य रिज़र्व मूल्य दर्ज करें।",
-        "reserveBelowBid": "रिज़र्व मूल्य प्रारंभिक बोली के बराबर या उससे अधिक होना चाहिए।",
-        "buyNowBelowBid": "“अभी खरीदें” मूल्य प्रारंभिक बोली से अधिक होना चाहिए।",
-        "live": "नीलामी अब लाइव है।",
-        "scheduled": "नीलामी सफलतापूर्वक निर्धारित हुई।",
-        "launchFailed": "नीलामी शुरू नहीं हो सकी। फिर कोशिश करें।",
-        "reserveAboveBuyNow": "रिज़र्व मूल्य “अभी खरीदें” मूल्य के बराबर या उससे कम होना चाहिए।",
-        "scheduledStart": "{{date}} को {{time}} बजे शुरू",
-        "launchCta": "लाइव नीलामी शुरू करें",
-        "scheduleCta": "नीलामी शेड्यूल करें",
-        "launchingCta": "शुरू हो रही है…",
-        "schedulingCta": "शेड्यूल हो रही है…",
-        "resultLiveTitle": "नीलामी लाइव है",
-        "resultScheduledTitle": "आपकी नीलामी शेड्यूल हो गई",
-        "enterLiveRoom": "लाइव नीलामी रूम में जाएं",
-        "viewAuction": "नीलामी देखें",
-        "instantDropInsight": "इंस्टेंट ड्रॉप — आपका पीस अभी लाइव रनवे पर दिखेगा।",
-        "scheduledDropInsight": "शेड्यूल्ड ड्रॉप उलटी गिनती शुरू होने से पहले नज़र रखने वाले कलेक्टरों को सूचित करते हैं।",
-        "headerTitle": "नीलामी ड्रॉप लॉन्च करें",
-        "headerSubtitle": "आर्काइवल लाइव स्टूडियो",
-        "phaseTiming": "ड्रॉप और समय",
-        "phaseEconomics": "इकोनॉमिक्स और बोली सीढ़ी",
-        "selectionEyebrow": "आर्काइवल चयन",
-        "selectionHeading": "ड्रॉप के लिए निर्धारित पीस",
-        "noPieceSelected": "कोई पीस नहीं चुना गया",
-        "catalogValuation": "कैटलॉग मूल्यांकन",
-        "switchPiece": "पीस बदलें ({{count}} उपलब्ध)",
-        "scheduleEyebrow": "ड्रॉप शेड्यूल",
-        "scheduleHeading": "लॉन्च समय विंडो",
-        "durationEyebrow": "समय सीमा",
-        "durationHeading": "ड्रॉप अवधि",
-        "window": {
-          "m0": "अभी लाइव ड्रॉप",
-          "m30": "30 मिनट में",
-          "m60": "1 घंटे में",
-          "m180": "3 घंटों में"
+    "bidSheet": {
+      "context": {
+        "currentBid": "वर्तमान बोली"
+      },
+      "review": {
+        "seller": "विक्रेता"
+      },
+      "actions": {
+        "cancel": "रद्द करें"
+      },
+      "success": {
+        "title": "बोली लगाई गई",
+        "done": "पूर्ण"
+      },
+      "error": {
+        "tryAgain": "पुनः प्रयास करें",
+        "close": "बंद करें"
+      }
+    },
+    "preBidSheet": {
+      "entry": {
+        "withdraw": "निकालें",
+        "cancel": "रद्द करें"
+      },
+      "review": {
+        "seller": "विक्रेता"
+      },
+      "success": {
+        "done": "पूर्ण"
+      },
+      "error": {
+        "tryAgain": "पुनः प्रयास करें",
+        "close": "बंद करें"
+      },
+      "context": {
+        "preBidWord_one": "पूर्व-बोली",
+        "preBidWord_other": "पूर्व-बोलियाँ"
+      }
+    },
+    "buyNowSheet": {
+      "review": {
+        "cancel": "रद्द करें"
+      },
+      "success": {
+        "done": "पूर्ण"
+      },
+      "error": {
+        "checkResult": "परिणाम जाँचें",
+        "tryAgain": "पुनः प्रयास करें",
+        "close": "बंद करें"
+      }
+    },
+    "offerSheet": {
+      "field": {
+        "a11y": "ऑफर राशि"
+      },
+      "review": {
+        "total": "कुल"
+      },
+      "footer": {
+        "sending": "भेजा जा रहा है…",
+        "back": "वापस"
+      },
+      "errors": {
+        "offline": "आप ऑफ़लाइन प्रतीत होते हैं। अपना कनेक्शन जाँचें और पुनः प्रयास करें।"
+      }
+    },
+    "bag": {
+      "sellerItems_one": "{{seller}} से {{count}} आइटम",
+      "sellerItems_other": "{{seller}} से {{count}} आइटम",
+      "subtotal_one": "उप-योग ({{count}} आइटम)",
+      "subtotal_other": "उप-योग ({{count}} आइटम)",
+      "addMore_one": "{{pct}}% छूट पर {{count}} और आइटम जोड़ें",
+      "addMore_other": "{{pct}}% छूट पर {{count}} और आइटम जोड़ें"
+    }
+  },
+  "orders": {
+    "confirmation": {
+      "orderNumber": "ऑर्डर #{{id}}"
+    },
+    "status": {
+      "created": {
+        "label": "भुगतान बाकी"
+      },
+      "processing": {
+        "label": "प्रसंस्करण"
+      },
+      "shipped": {
+        "label": "शिप किया गया",
+        "explanation": "पार्सल भेज दिया गया है।"
+      },
+      "in transit": {
+        "label": "मार्ग में"
+      },
+      "delivered": {
+        "label": "वितरित",
+        "explanation": "वितरण की पुष्टि हो गई है।"
+      },
+      "cancelled": {
+        "label": "रद्द"
+      },
+      "refunded": {
+        "label": "धन वापसी"
+      }
+    },
+    "detail": {
+      "retry": "पुनः प्रयास करें",
+      "moreOptionsA11y": "और विकल्प",
+      "loadErrorBody": "अपना कनेक्शन जांचें और फिर कोशिश करें।",
+      "actionTrackParcel": "पार्सल ट्रैक करें",
+      "overflowBuyerProtection": "खरीदार सुरक्षा",
+      "toastCancelled": "ऑर्डर रद्द"
+    },
+    "list": {
+      "title": "ऑर्डर",
+      "signInCta": "साइन इन करें",
+      "clearFilters": "फ़िल्टर साफ़ करें",
+      "offlineTitle": "आप ऑफ़लाइन हैं",
+      "offlineSubtitle": "अपना कनेक्शन जांचें और फिर कोशिश करें।",
+      "retry": "पुनः प्रयास करें",
+      "loadingMore": "और लोड हो रहा है…",
+      "returns": "रिटर्न",
+      "filter": "फ़िल्टर",
+      "clear": "हटाएं",
+      "clearA11y": "फ़िल्टर साफ़ करें",
+      "filterClassification": {
+        "active": "सक्रिय",
+        "cancelled": "रद्द"
+      },
+      "tabs": {
+        "all": "सभी",
+        "buying": "खरीद",
+        "selling": "बिक्री"
+      },
+      "contextSold": "बिक गया",
+      "deadlineBy": "{{date}} तक शिप करें"
+    },
+    "hint": {
+      "etaDay_one": "{{count}} दिन",
+      "etaDay_other": "{{count}} दिन",
+      "etaDaysRange": "{{min}}–{{max}} दिन"
+    },
+    "eta": {
+      "window": {
+        "range": "{{min}}–{{max}} दिन",
+        "day_one": "{{count}} दिन",
+        "day_other": "{{count}} दिन"
+      }
+    },
+    "verification": {
+      "acceptConfirm": "स्वीकार करें"
+    },
+    "tracking": {
+      "minutesAgo": "{{minutes}}मिनट पहले",
+      "hoursAgo": "{{hours}}घ पहले",
+      "daysAgo": "{{days}}दिन पहले",
+      "event": {
+        "in_transit": {
+          "label": "मार्ग में"
         },
-        "windowBadge": {
-          "m0": "इंस्टेंट",
-          "m30": "टीज़र",
-          "m60": "प्राइमटाइम",
-          "m180": "पीक ट्रैफ़िक"
-        },
-        "duration": {
-          "h3": "3घं ब्लिट्ज़",
-          "h6": "6घं प्राइम",
-          "h12": "12घं शाम",
-          "h24": "24घं पूरा दिन",
-          "h72": "3दिन आर्काइव"
-        },
-        "durationSub": {
-          "h3": "उच्च तीव्रता",
-          "h6": "मानक विंडो",
-          "h12": "कई टाइमज़ोन",
-          "h24": "अधिकतम पहुंच",
-          "h72": "कलेक्टर पीस"
-        },
-        "liveNow": "अभी लाइव",
-        "liveImmediately": "तुरंत लाइव",
-        "editTiming": "समय बदलें",
-        "startsInMinutes": "{{minutes}} मिनट में शुरू",
-        "durationFallback": "{{hours}} घं",
-        "floorEyebrow": "शुरुआती फ़्लोर",
-        "floorHeading": "ओपनिंग हैमर बोली",
-        "startingBidA11y": "प्रारंभिक बोली",
-        "equivalentTo": "{{amount}} के बराबर",
-        "quickPresets": "त्वरित प्रीसेट:",
-        "presetFloor50": "50% फ़्लोर",
-        "presetValue70": "70% वैल्यू",
-        "presetRetail90": "90% रीटेल के करीब",
-        "minBidStep": "न्यूनतम बोली चरण",
-        "minBidStepHint": "हर नई बोली को पिछली बोली से कम से कम इतनी अधिक होनी चाहिए।",
-        "minBidStepA11y": "न्यूनतम बोली चरण",
-        "invalidIncrement": "मान्य बोली चरण दर्ज करें।",
-        "incrementTooLarge": "बोली चरण बहुत बड़ा है।",
-        "reserveEyebrow": "सुरक्षा संरक्षण",
-        "confidentialPill": "गोपनीय",
-        "reserveHeading": "रिज़र्व मूल्य (वैकल्पिक)",
-        "reserveDesc": "बोलीदाताओं से छिपा रहता है। अगर बोली आपके रिज़र्व तक नहीं पहुंचती, तो आप बेचने के लिए बाध्य नहीं हैं।",
-        "reserveA11y": "रिज़र्व मूल्य",
-        "reservePlaceholder": "0.00 (बिना रिज़र्व के लिए खाली छोड़ें)",
-        "protectedAt": "{{amount}} पर सुरक्षित",
-        "setReserve": "रिज़र्व सेट करें:",
-        "presetReserve20": "शुरुआत से +20% ऊपर",
-        "presetReserveRetail": "कैटलॉग मूल्य",
-        "clearReserve": "हटाएं",
-        "buyNowEyebrow": "इंस्टेंट अनलॉक",
-        "buyNowHeading": "“अभी खरीदें” विकल्प",
-        "buyNowTitle": "इंस्टेंट चेकआउट चालू करें",
-        "buyNowDesc": "कोई निर्णायक खरीदार नीलामी समाप्त कर तुरंत खरीद सकता है।",
-        "buyNowA11y": "“अभी खरीदें” मूल्य",
-        "instantBuyoutAt": "{{amount}} पर तुरंत खरीद",
-        "invalidBuyNow": "मान्य “अभी खरीदें” मूल्य दर्ज करें।",
-        "settlementHeading": "नीलामी प्रोटोकॉल गारंटी",
-        "protocolFeeLabel": "प्रोटोकॉल शुल्क",
-        "protocolFeeValue": "सफल बिक्री पर 3%",
-        "escrowLabel": "एस्क्रो रिलीज़",
-        "escrowValue": "डिलीवरी की पुष्टि पर जारी",
-        "antiSnipingLabel": "एंटी-स्नाइपिंग सुरक्षा",
-        "antiSnipingValue": "आख़िरी 5 मिनट की बोलियों पर +5 मिनट",
-        "continueCta": "ड्रॉप इकोनॉमिक्स सेट करें →",
-        "continueA11y": "इकोनॉमिक्स पर जाएं",
-        "backToTiming": "समय",
-        "launchA11y": "नीलामी ड्रॉप लॉन्च करें",
-        "resultOpeningBid": "ओपनिंग बोली",
-        "resultReserve": "रिज़र्व (गोपनीय)",
-        "resultBuyNow": "“अभी खरीदें” सीलिंग",
-        "returnToStudio": "सेलर स्टूडियो पर लौटें",
-        "picker": {
-          "title": "एक पीस चुनें",
-          "search": "अपने आइटम खोजें",
-          "noMatches": "आपकी खोज से कोई आइटम नहीं मिला",
-          "empty": "कोई आइटम उपलब्ध नहीं है",
-          "rowA11y": "{{title}} चुनें"
+        "delivered": {
+          "label": "वितरित"
         }
+      }
+    },
+    "filter": {
+      "apply": "लागू करें"
+    },
+    "returnCase": {
+      "approve": "अनुमोदित करें",
+      "withdrawReason": {
+        "other": "कुछ और"
+      },
+      "submitAppeal": "अपील जमा करें",
+      "actor": {
+        "you": "आप"
+      },
+      "account": {
+        "special": {
+          "attachmentsRemoved": {
+            "acted_one": "इस रिटर्न से {{count}} अटैचमेंट हटाया",
+            "acted_other": "इस रिटर्न से {{count}} अटैचमेंट हटाए",
+            "unnamed_one": "इस रिटर्न से {{count}} अटैचमेंट हटाया गया",
+            "unnamed_other": "इस रिटर्न से {{count}} अटैचमेंट हटाए गए"
+          }
+        }
+      },
+      "evidenceShortfall": {
+        "unit_one": "फ़ोटो",
+        "unit_other": "फ़ोटो",
+        "aux_one": "अटैच की गई है",
+        "aux_other": "अटैच की गई हैं"
+      }
+    },
+    "timeline": {
+      "paid": {
+        "label": "भुगतान पुष्टि की गई"
+      },
+      "shipped": {
+        "label": "शिप किया गया",
+        "subtitle": "पार्सल भेज दिया गया है।"
+      },
+      "delivered": {
+        "label": "वितरित",
+        "subtitle": "वितरण की पुष्टि हो गई है।"
       }
     }
   },
@@ -1226,7 +2164,9 @@
       "bringOverListings": "अपनी मौजूदा लिस्टिंग लाएँ",
       "viewAll": "सभी देखें",
       "sold": "बिक गया",
-      "listingsCount": "{{count}} लिस्टिंग"
+      "listingsCount": "{{count}} लिस्टिंग",
+      "editOrder": "संपादित करें",
+      "done": "पूर्ण"
     },
     "looks": {
       "errorTitle": "आपके लुक लोड नहीं हो सके",
@@ -1243,6 +2183,10 @@
       "emptyTitle": "अभी तक कोई बोर्ड नहीं",
       "emptySubtitle": "अपनी प्रेरणा जुटाने के लिए अपना पहला बोर्ड बनाएँ।",
       "createBoard": "बोर्ड बनाएँ"
+    },
+    "reviews": {
+      "errorSubtitle": "अपना कनेक्शन जांचें और फिर कोशिश करें।",
+      "tryAgain": "पुनः प्रयास करें"
     },
     "about": {
       "coOwnPortfolio": "सह-स्वामित्व पोर्टफोलियो",
@@ -1265,8 +2209,7 @@
       "noDetails": "कोई अतिरिक्त विवरण उपलब्ध नहीं।"
     },
     "completion": {
-      "title": "अपनी प्रोफ़ाइल पूरी करें",
-      "progress": "{{percent}}% · {{done}}/{{total}}"
+      "title": "अपनी प्रोफ़ाइल पूरी करें"
     },
     "growth": {
       "title": "Thryftverse पर बढ़ें",
@@ -1370,6 +2313,44 @@
       "featuredCollection": "फ़ीचर्ड संग्रह: {{title}}",
       "asset": "{{title}}, मूल्य {{value}}",
       "assetHint": "एसेट विवरण खोलता है"
+    },
+    "desk": {
+      "guest": {
+        "signIn": "साइन इन करें"
+      },
+      "alert": {
+        "withdraw": "निकालें"
+      },
+      "composer": {
+        "saveDraft": "ड्राफ़्ट सहेजें",
+        "publish": "प्रकाशित करें",
+        "blocks": {
+          "remove": "हटाएँ"
+        },
+        "meta": {
+          "words_one": "{{count}} शब्द",
+          "words_other": "{{count}} शब्द",
+          "readSuffix_one": " · पढ़ने में लगभग {{count}} मिनट",
+          "readSuffix_other": " · पढ़ने में लगभग {{count}} मिनट"
+        }
+      },
+      "list": {
+        "tryAgain": "पुनः प्रयास करें",
+        "status": {
+          "published": "प्रकाशित",
+          "draft": "ड्राफ़्ट"
+        },
+        "actions": {
+          "edit": "संपादित करें",
+          "withdraw": "निकालें"
+        },
+        "counts": {
+          "drafts_one": "{{count}} ड्राफ़्ट",
+          "drafts_other": "{{count}} ड्राफ़्ट",
+          "published_one": "{{count}} स्टोरी",
+          "published_other": "{{count}} स्टोरी"
+        }
+      }
     }
   },
   "agentLedger": {
@@ -1450,7 +2431,6 @@
       "loadError": "रन ट्रेस लोड नहीं हो सका",
       "retry": "पुनः प्रयास",
       "empty": "इस रन के लिए कोई चरण दर्ज नहीं है",
-      "approvalLine": "{{tool}} · {{status}}",
       "status": {
         "pending": "लंबित",
         "running": "चल रहा है",
@@ -1530,7 +2510,9 @@
     },
     "chat": {
       "seller": "विक्रेता",
-      "placeholder": "संदेश भेजें..."
+      "placeholder": "संदेश भेजें...",
+      "reportSuccess": "रिपोर्ट सबमिट की गई। धन्यवाद।",
+      "reportFailed": "रिपोर्ट सबमिट करने में विफल। कृपया पुनः प्रयास करें।"
     },
     "product": {
       "bids": "बोली"
@@ -1577,6 +2559,9 @@
     "featured": {
       "currentBid": "वर्तमान बोली"
     },
+    "card": {
+      "currentBid": "वर्तमान बोली"
+    },
     "replay": {
       "justEnded": "अभी समाप्त",
       "hoursAgo": "{{count}}घ पहले",
@@ -1590,8 +2575,7 @@
     },
     "scheduled": {
       "inMinutes": "{{minutes}} मिनट में · {{time}}",
-      "inHours": "{{hours}}घ {{minutes}}मिनट में · {{time}}",
-      "inDays": "{{day}} · {{time}}"
+      "inHours": "{{hours}}घ {{minutes}}मिनट में · {{time}}"
     },
     "noLive": {
       "text": "अभी कोई लाइव नहीं है"
@@ -1606,6 +2590,19 @@
       "title": "अभी कोई लाइव सत्र नहीं",
       "subtitle": "शीघ्र वापस जाँचें, या विक्रेता हब से अपना सत्र शुरू करें।",
       "goToSellerHub": "विक्रेता हब पर जाएँ"
+    }
+  },
+  "liveReplay": {
+    "error": {
+      "subtitle": "अपना कनेक्शन जांचें और फिर कोशिश करें।",
+      "retry": "पुनः प्रयास करें",
+      "goBack": "वापस जाएँ"
+    },
+    "playbackError": {
+      "retry": "पुनः प्रयास करें"
+    },
+    "meta": {
+      "justEnded": "अभी समाप्त"
     }
   },
   "conversationalSearch": {
@@ -1688,14 +2685,18 @@
       "deviceLocalKeys": "डिवाइस-लोकल कुंजियाँ"
     },
     "status": {
-      "agents": " एजेंट",
       "connections": "कनेक्शन",
-      "pendingApprovals": "{{count}} लंबित स्वीकृति",
-      "viewPending": "{{count}} लंबित स्वीकृति देखें",
       "subtitleNone": "आरंभ करने के लिए एक एजेंट बनाएँ और एक प्रदाता कनेक्ट करें",
       "subtitleNoAgents": "एक प्रदाता कनेक्ट करें, फिर अपना पहला एजेंट बनाएँ",
       "subtitleNoConnections": "एजेंट निष्पादन को सशक्त करने के लिए सर्वर-साइड पर एक प्रदाता कनेक्ट करें",
-      "subtitleReady": "एजेंट आपकी कनेक्टेड सर्वर-साइड कुंजियों पर चलते हैं"
+      "subtitleReady": "एजेंट आपकी कनेक्टेड सर्वर-साइड कुंजियों पर चलते हैं",
+      "resources": {
+        "agents": "एजेंट",
+        "connections": "कनेक्शन"
+      },
+      "agents": " एजेंट",
+      "pendingApprovals": "{{count}} लंबित स्वीकृति",
+      "viewPending": "{{count}} लंबित स्वीकृति देखें"
     },
     "agentStatus": {
       "draft": "प्रारूप",
@@ -1715,12 +2716,13 @@
     },
     "agents": {
       "empty": "अभी तक कोई एजेंट नहीं। इसे विशेषता, सीमाएँ और संदर्भ देने के लिए एक बनाएँ।",
+      "retry": "पुनः प्रयास करें",
       "create": "एजेंट बनाएँ",
       "pauseAll": "सभी एजेंट रोकें",
       "noSessionsRunning": "कोई एजेंट सत्र चल रहा नहीं",
-      "sessionsRunning": "{{count}} एजेंट सत्र चल रहे",
       "activity": "एजेंट गतिविधि",
-      "activitySub": "एजेंट रन और स्वीकृतियों का सर्वर रिकॉर्ड"
+      "activitySub": "एजेंट रन और स्वीकृतियों का सर्वर रिकॉर्ड",
+      "sessionsRunning": "{{count}} एजेंट सत्र चल रहे"
     },
     "connect": {
       "cancel": "रद्द करें",
@@ -1742,10 +2744,11 @@
       "verifying": "सत्यापित किया जा रहा है…",
       "remove": "हटाएँ",
       "removing": "हटाया जा रहा है…",
+      "retry": "पुनः प्रयास करें",
       "verified": "{{time}} को सत्यापित",
       "notVerified": "अभी तक सत्यापित नहीं",
-      "modelsCount": "{{count}} मॉडल",
-      "more": "और"
+      "more": "और",
+      "modelsCount": "{{count}} मॉडल"
     },
     "health": {
       "healthy": "स्वस्थ",
@@ -1764,7 +2767,6 @@
     "provider": {
       "soon": "जल्द",
       "comingSoon": "जल्द आ रहा है — इस डिप्लॉयमेंट पर अभी उपलब्ध नहीं।",
-      "modelsAvailable": "{{count}} मॉडल उपलब्ध",
       "discoveringModels": "मॉडल खोजे जा रहे हैं…",
       "storedLocally": "लोकल रूप से संग्रहीत · {{storage}}",
       "secureStorage": "सुरक्षित संग्रहण",
@@ -1778,16 +2780,17 @@
       "noModelsReturned": "{{name}} द्वारा कोई मॉडल नहीं लौटाए गए।",
       "modelsAfterConnect": "कनेक्ट करने के बाद {{name}} से मॉडल खोजे जाते हैं।",
       "testing": "परीक्षण किया जा रहा है…",
-      "testSave": "परीक्षण करें और सहेजें"
+      "testSave": "परीक्षण करें और सहेजें",
+      "modelsAvailable": "{{count}} मॉडल उपलब्ध"
     },
     "toast": {
       "connectionSaved": "कनेक्शन सत्यापित और सहेजा गया।",
       "verifyFailed": "कुंजी सत्यापित नहीं हो सकी। कुंजी जाँचें और पुनः प्रयास करें।",
       "reverified": "कनेक्शन पुनः सत्यापित हुआ।",
       "reverifyFailed": "पुनः सत्यापन विफल।",
-      "removedWithAgents": "हटाया गया। {{count}} एजेंट अद्यतन किए गए।",
       "connectionRemoved": "कनेक्शन हटाया गया।",
-      "removeFailed": "कनेक्शन हटाया नहीं जा सका।"
+      "removeFailed": "कनेक्शन हटाया नहीं जा सका।",
+      "removedWithAgents": "हटाया गया। {{count}} एजेंट अद्यतन किए गए।"
     },
     "help": {
       "title": "एजेंट क्या कर सकते हैं और क्या नहीं",
@@ -1805,6 +2808,32 @@
     "offline": {
       "banner": "आप ऑफ़लाइन हैं। अंतिम सहेजी गई प्रोफ़ाइल दिखाई जा रही है।"
     },
+    "empty": {
+      "title": "अभी तक कोई विषय नहीं",
+      "subtitle": "आपका फ़ीड सामान्य लोकप्रियता पर आधारित है। अपनी सिफ़ारिशों को आकार देना शुरू करने के लिए नीचे एक विषय जोड़ें।"
+    },
+    "topics": {
+      "title": "वे विषय जो आपके फ़ीड को प्रभावित करते हैं",
+      "removeTopic": "विषय हटाएँ",
+      "lockHint": "विश्वास और लेखा के लिए रखा गया। आप इसके फ़ीड पर प्रभाव को रोक सकते हैं।",
+      "caption": "किसी विषय का भार समायोजित करने या हटाने के लिए उसे टैप करें।",
+      "influenceWeight": "प्रभाव भार"
+    },
+    "addTopic": {
+      "placeholder": "उदा. विंटेज घड़ियाँ",
+      "addBtn": "विषय जोड़ें",
+      "title": "एक विषय जोड़ें",
+      "caption": "बताएँ कि आप किसमें रुचि रखते हैं।"
+    },
+    "error": {
+      "title": "आपका एल्गोरिदम लोड नहीं हो सका",
+      "subtitle": "हम आपकी एल्गोरिदम प्रोफ़ाइल लाने में असमर्थ रहे। अपना कनेक्शन जाँचें और पुनः प्रयास करें।",
+      "retry": "पुनः प्रयास करें",
+      "dismiss": "खारिज करें"
+    },
+    "suggested": {
+      "sustainability": "स्थिरता"
+    },
     "summary": {
       "activeTopics": "सक्रिय विषय",
       "signals": "संकेत",
@@ -1813,31 +2842,9 @@
     "howItWorks": {
       "title": "यह कैसे काम करता है"
     },
-    "empty": {
-      "title": "अभी तक कोई विषय नहीं",
-      "subtitle": "आपका फ़ीड सामान्य लोकप्रियता पर आधारित है। अपनी सिफ़ारिशों को आकार देना शुरू करने के लिए नीचे एक विषय जोड़ें।"
-    },
-    "topics": {
-      "title": "वे विषय जो आपके फ़ीड को प्रभावित करते हैं",
-      "caption": "किसी विषय का भार समायोजित करने या हटाने के लिए उसे टैप करें।",
-      "influenceWeight": "प्रभाव भार",
-      "removeTopic": "विषय हटाएँ",
-      "lockHint": "विश्वास और लेखा के लिए रखा गया। आप इसके फ़ीड पर प्रभाव को रोक सकते हैं।"
-    },
     "signals": {
       "title": "हाल के संकेत",
       "caption": "नवीनतम क्रियाएँ जिन्होंने आपके फ़ीड को आकार दिया।"
-    },
-    "addTopic": {
-      "title": "एक विषय जोड़ें",
-      "caption": "बताएँ कि आप किसमें रुचि रखते हैं।",
-      "placeholder": "उदा. विंटेज घड़ियाँ",
-      "addBtn": "विषय जोड़ें"
-    },
-    "error": {
-      "title": "आपका एल्गोरिदम लोड नहीं हो सका",
-      "subtitle": "हम आपकी एल्गोरिदम प्रोफ़ाइल लाने में असमर्थ रहे। अपना कनेक्शन जाँचें और पुनः प्रयास करें।",
-      "retry": "पुनः प्रयास करें"
     }
   },
   "aiListing": {
@@ -1851,6 +2858,7 @@
       "category": "श्रेणी",
       "brand": "ब्रांड",
       "condition": "स्थिति",
+      "size": "आकार",
       "price": "मूल्य (GBP)",
       "tags": "टैग",
       "materialComposition": "सामग्री संरचना",
@@ -1862,7 +2870,6 @@
       "selectCategory": "श्रेणी चुनें",
       "brand": "ब्रांड",
       "selectCondition": "स्थिति चुनें",
-      "price": "0.00",
       "addTag": "टैग जोड़ें",
       "material": "उदा. सूती, पॉलिएस्टर, ऊन...",
       "weight": "उदा. 0.45"
@@ -1981,8 +2988,7 @@
     },
     "details": {
       "label": "अतिरिक्त विवरण (वैकल्पिक)",
-      "placeholder": "बताएँ क्या हुआ",
-      "characterCount": "{{current}}/{{max}}"
+      "placeholder": "बताएँ क्या हुआ"
     },
     "evidence": {
       "label": "साक्ष्य फ़ोटो (वैकल्पिक)",
@@ -2024,18 +3030,32 @@
       "other": "कुछ और",
       "otherDesc": "मॉडरेशन टीम को बताएँ क्या हुआ"
     },
+    "userSheet": {
+      "moreTitle": "और विकल्प",
+      "share": "साझा करें",
+      "report": "रिपोर्ट करें",
+      "block": "अवरोधित करें",
+      "reportTitle": "रिपोर्ट करें",
+      "detailsRequired": "विवरण",
+      "blockTitle": "{{handle}} को अवरोधित करें?",
+      "cancel": "रद्द करें",
+      "actions": {
+        "unfollow": "अनफ़ॉलो करें",
+        "cancel": "रद्द करें"
+      }
+    },
     "toast": {
       "attachUpTo3": "अधिकतम 3 फ़ोटो संलग्न करें।",
       "offline": "आप ऑफ़लाइन प्रतीत होते हैं। अपना कनेक्शन जाँचें और पुनः प्रयास करें।",
       "allowPhotoAccess": "साक्ष्य अपलोड करने के लिए फ़ोटो एक्सेस दें।",
       "allowCameraAccess": "साक्ष्य फ़ोटो लेने के लिए कैमरा एक्सेस दें।",
-      "photosAttached": "{{count}} फ़ोटो संलग्न की गईं।",
       "uploadFailed": "फ़ोटो अपलोड नहीं हो सकीं। पुनः प्रयास करें।",
       "singleUploadFailed": "फ़ोटो अपलोड नहीं हो सकी। पुनः प्रयास करें।",
       "photoAttached": "फ़ोटो संलग्न की गई।",
       "reportFailed": "रिपोर्ट भेजी नहीं जा सकी। अपना कनेक्शन जाँचें और पुनः प्रयास करें।",
       "accountBlocked": "खाता ब्लॉक किया गया",
-      "blockFailed": "इस खाते को ब्लॉक नहीं किया जा सका। पुनः प्रयास करें।"
+      "blockFailed": "इस खाते को ब्लॉक नहीं किया जा सका। पुनः प्रयास करें।",
+      "photosAttached": "{{count}} फ़ोटो संलग्न की गईं।"
     }
   },
   "appeal": {
@@ -2083,8 +3103,7 @@
     },
     "grounds": {
       "label": "आपको क्यों लगता है कि यह निर्णय गलत था?",
-      "placeholder": "बताएँ कि निर्णय पुनर्विचार क्यों होना चाहिए",
-      "characterCount": "{{current}}/{{max}}"
+      "placeholder": "बताएँ कि निर्णय पुनर्विचार क्यों होना चाहिए"
     },
     "evidence": {
       "label": "साक्ष्य फ़ोटो (वैकल्पिक)",
@@ -2107,29 +3126,302 @@
       "offline": "आप ऑफ़लाइन प्रतीत होते हैं। अपना कनेक्शन जाँचें और पुनः प्रयास करें।",
       "allowPhotoAccess": "साक्ष्य अपलोड करने के लिए फ़ोटो एक्सेस दें।",
       "allowCameraAccess": "साक्ष्य फ़ोटो लेने के लिए कैमरा एक्सेस दें।",
-      "photosAttached": "{{count}} फ़ोटो संलग्न की गईं।",
       "uploadFailed": "फ़ोटो अपलोड नहीं हो सकीं। पुनः प्रयास करें।",
       "singleUploadFailed": "फ़ोटो अपलोड नहीं हो सकी। पुनः प्रयास करें।",
       "photoAttached": "फ़ोटो संलग्न की गई।",
-      "appealFailed": "अपील जमा नहीं हो सकी। अपना कनेक्शन जाँचें और पुनः प्रयास करें।"
+      "appealFailed": "अपील जमा नहीं हो सकी। अपना कनेक्शन जाँचें और पुनः प्रयास करें।",
+      "photosAttached": "{{count}} फ़ोटो संलग्न की गईं।"
     }
   },
   "coOwn": {
+    "assetOverview": {
+      "history": {
+        "retry": "पुनः प्रयास करें"
+      }
+    },
     "tradeComposer": {
       "riskDisclosure": "अंशकालिक स्वामित्व अपरिवर्तनीय है। हिस्से कॉर्पोरेट कार्यों और बाज़ार अस्थिरता के अधीन हैं। पिछला प्रदर्शन भविष्य के रिटर्न की गारंटी नहीं देता। आप अपने निवेश का कुछ या सभी हिस्सा खो सकते हैं।",
       "noGuarantee": "कोई गारंटीड रिटर्न नहीं",
       "irrevocable": "अपरिवर्तनीय प्रतिबद्धता"
     },
     "detail": {
+      "price": {
+        "reference": "संदर्भ मूल्य",
+        "offering": "प्रस्ताव मूल्य",
+        "lastTrade": "पिछला सौदा"
+      },
       "issuerTrust": "जारीकर्ता",
       "sharePrice": "हिस्से का मूल्य",
       "totalValue": "कुल संपत्ति मूल्य",
       "ownershipPercent": "आपकी स्वामित्व हिस्सेदारी",
-      "distributions": "वितरण"
+      "distributions": "वितरण",
+      "share": {
+        "share": "साझा करें"
+      },
+      "issuerFallback": "जारीकर्ता",
+      "identity": {
+        "units_one": "{{formatted}} यूनिट",
+        "units_other": "{{formatted}} यूनिट"
+      },
+      "related": {
+        "unitsLeft_one": "{{count}} शेष",
+        "unitsLeft_other": "{{count}} शेष"
+      }
+    },
+    "hub": {
+      "menu": {
+        "orders": "ऑर्डर",
+        "priceAlerts": "मूल्य अलर्ट"
+      },
+      "positions": {
+        "retry": "पुनः प्रयास करें"
+      }
+    },
+    "ownership": {
+      "status": {
+        "paused": "रुका हुआ"
+      },
+      "viewer": {
+        "settled": "निपटाया गया"
+      },
+      "distStatus": {
+        "settled": "निपटाया गया",
+        "scheduled": "टीज़र",
+        "pending": "लंबित"
+      },
+      "unavailable": "अनुपलब्ध",
+      "distributions": {
+        "title": "वितरण"
+      },
+      "unitsLabel_one": "{{formatted}} यूनिट",
+      "unitsLabel_other": "{{formatted}} यूनिट"
+    },
+    "reportIssue": {
+      "itemUnavailable": "आइटम अनुपलब्ध",
+      "itemLoading": "लोड हो रहा है…",
+      "descriptionLabel": "विवरण"
+    },
+    "priceAlerts": {
+      "sections": {
+        "active": "सक्रिय",
+        "paused": "रुका हुआ"
+      }
     },
     "recurring": {
       "runs_one": "{{count}} बार",
-      "runs_other": "{{count}} बार"
+      "runs_other": "{{count}} बार",
+      "statusActive": "सक्रिय",
+      "statusCancelled": "रद्द"
+    },
+    "statements": {
+      "distributions": "वितरण"
+    },
+    "create": {
+      "a11y": {
+        "selectListingItem": "{{title}} चुनें"
+      },
+      "errorState": {
+        "action": "पुनः प्रयास करें"
+      },
+      "emptyState": {
+        "noListings": {
+          "action": "लिस्टिंग बनाएँ"
+        },
+        "signIn": {
+          "action": "साइन इन करें"
+        }
+      },
+      "kyc": {
+        "unavailable": {
+          "retry": "पुनः प्रयास करें"
+        }
+      },
+      "form": {
+        "unitsSuffix": "यूनिट"
+      },
+      "vehicle": {
+        "none": "कोई नहीं"
+      },
+      "review": {
+        "splitSuffix": "विभाजित करें",
+        "listing": "उत्पाद"
+      },
+      "leaveConfirm": {
+        "confirm": "छोड़ें"
+      }
+    },
+    "buyout": {
+      "position": {
+        "unavailable": "अनुपलब्ध"
+      },
+      "breakdown": {
+        "accepted": "स्वीकृत"
+      },
+      "confirm": {
+        "submit": "ऑफर सबमिट करें",
+        "cancel": "रद्द करें",
+        "confirmLabel": "पुष्टि करें",
+        "cancelLabel": "रद्द करें"
+      },
+      "offers": {
+        "retry": "पुनः प्रयास करें",
+        "retrying": "लोड हो रहा है…",
+        "expired": "समाप्त",
+        "acceptCta": "ऑफ़र स्वीकार करें"
+      },
+      "dock": {
+        "back": "वापस",
+        "backA11y": "वापस जाएँ",
+        "submitOffer": "ऑफर सबमिट करें"
+      }
+    },
+    "diligence": {
+      "error": {
+        "back": "वापस"
+      },
+      "sections": {
+        "evidence": "साक्ष्य"
+      },
+      "rightsLabels": {
+        "distributions": "वितरण",
+        "reserve": "सुरक्षा संरक्षण"
+      },
+      "states": {
+        "active": "सक्रिय",
+        "notAvailable": "उपलब्ध नहीं"
+      },
+      "custody": {
+        "location": "स्थान"
+      },
+      "appraisal": {
+        "cancel": "रद्द करें"
+      },
+      "rightsSection": {
+        "published": "प्रकाशित"
+      },
+      "costs": {
+        "safeguarded": "सुरक्षित",
+        "viewSafeguardingA11y": "सुरक्षा संबंधी प्रमाण देखें",
+        "viewSafeguarding": "सुरक्षा संबंधी प्रमाण देखें",
+        "settlementHours_one": "~{{count}} घंटा",
+        "settlementHours_other": "~{{count}} घंटे"
+      },
+      "ownership": {
+        "holders_one": "{{count}} धारक",
+        "holders_other": "{{count}} धारक"
+      }
+    },
+    "dossier": {
+      "sections": {
+        "condition": "स्थिति"
+      },
+      "fields": {
+        "location": "स्थान",
+        "safeguarded": "सुरक्षित",
+        "buyerProtection": "खरीदार सुरक्षा"
+      },
+      "values": {
+        "safeguarded": "सुरक्षित"
+      }
+    },
+    "distributions": {
+      "title": "वितरण",
+      "actions": {
+        "retry": "पुनः प्रयास करें"
+      },
+      "summary": {
+        "pending": "लंबित",
+        "reversed": "उलटा गया",
+        "settledCount_one": "{{count}} निपटाया गया वितरण",
+        "settledCount_other": "{{count}} निपटाए गए वितरण"
+      },
+      "fallbacks": {
+        "asset": "एसेट"
+      },
+      "details": {
+        "reference": "संदर्भ"
+      },
+      "aggregate": {
+        "paymentsLine_one": "{{count}} भुगतान · नवीनतम {{date}}",
+        "paymentsLine_other": "{{count}} भुगतान · नवीनतम {{date}}"
+      }
+    },
+    "corporateAction": {
+      "retry": "पुनः प्रयास करें",
+      "details": "विवरण",
+      "statuses": {
+        "pending": "लंबित",
+        "cancelled": "रद्द"
+      },
+      "rows": {
+        "amount": "राशि"
+      },
+      "dock": {
+        "back": "वापस",
+        "backA11y": "वापस जाएँ"
+      },
+      "deadline": {
+        "closesIn_one": "{{date}} · {{count}} दिन में बंद होता है",
+        "closesIn_other": "{{date}} · {{count}} दिन में बंद होता है"
+      }
+    },
+    "pools": {
+      "tryAgain": "पुनः प्रयास करें",
+      "errors": {
+        "generic": "कुछ गलत हुआ"
+      },
+      "withdraw": {
+        "confirm": "निकालें"
+      },
+      "members": {
+        "you": "आप"
+      },
+      "executions": {
+        "time": {
+          "minutesAgo": "{{count}}मिनट पहले",
+          "hoursAgo": "{{count}}घ पहले",
+          "daysAgo": "{{count}}दिन पहले"
+        }
+      }
+    },
+    "prospectus": {
+      "statusOffering": {
+        "failed": "विफल"
+      },
+      "statusMarket": {
+        "paused": "रुका हुआ"
+      },
+      "statusListingTier": {
+        "preview": "पूर्वावलोकन"
+      },
+      "sections": {
+        "issuer": "जारीकर्ता"
+      },
+      "rows": {
+        "issuer": "जारीकर्ता",
+        "verification": "सत्यापन"
+      },
+      "docs": {
+        "buyerProtection": "खरीदार सुरक्षा"
+      }
+    },
+    "chart": {
+      "summary": {
+        "template_one": "{{currency}} {{range}} चार्ट: {{count}} कैंडल, ओपन {{opened}}, हाई {{high}}, लो {{low}}, अंतिम क्लोज़ {{close}}, {{change}}, वॉल्यूम {{volume}}{{age}}.",
+        "template_other": "{{currency}} {{range}} चार्ट: {{count}} कैंडल, ओपन {{opened}}, हाई {{high}}, लो {{low}}, अंतिम क्लोज़ {{close}}, {{change}}, वॉल्यूम {{volume}}{{age}}."
+      }
+    },
+    "quoteAge": {
+      "minutesShort": "{{count}}मिनट पहले",
+      "hoursShort": "{{count}}घ पहले",
+      "daysShort": "{{count}}दिन पहले",
+      "days_one": "{{count}} दिन पहले",
+      "days_other": "{{count}} दिन पहले",
+      "hours_one": "{{count}} घंटे पहले",
+      "hours_other": "{{count}} घंटे पहले",
+      "minutes_one": "{{count}} मिनट पहले",
+      "minutes_other": "{{count}} मिनट पहले",
+      "now": "अभी"
     }
   },
   "stateCopy": {
@@ -2181,13 +3473,17 @@
         "body": "एक पक्ष पर कोई सक्रिय ऑर्डर नहीं है। लिमिट ऑर्डर का उपयोग करें या कोट मांगें।"
       }
     },
-    "actions": {
-      "goBack": "वापस जाएँ",
-      "tryAgain": "पुनः प्रयास करें",
-      "refresh": "रिफ़्रेश करें",
-      "browseListings": "लिस्टिंग देखें",
-      "addListing": "लिस्टिंग जोड़ें",
-      "clearFilters": "फ़िल्टर हटाएँ"
+    "conversations": {
+      "errorRecovery": "अपना कनेक्शन जांचें और फिर कोशिश करें।"
+    },
+    "listings": {
+      "errorRecovery": "अपना कनेक्शन जांचें और फिर कोशिश करें।"
+    },
+    "inventory": {
+      "errorRecovery": "अपना कनेक्शन जांचें और फिर कोशिश करें।"
+    },
+    "orders": {
+      "errorRecovery": "अपना कनेक्शन जांचें और फिर कोशिश करें।"
     },
     "wallet": {
       "loading": "आपका वॉलेट लोड हो रहा है",
@@ -2197,9 +3493,348 @@
       "errorRecovery": "अपना कनेक्शन जाँचें और फिर कोशिश करें।",
       "offline": "आप ऑफ़लाइन हैं। दोबड़ा जुड़ने पर आपका शेष सिंक हो जाएगा।",
       "stale": "आपका शेष पुराना हो सकता है। नवीनतम जानकारी के लिए रिफ़्रेश करें।"
+    },
+    "sellerHub": {
+      "errorRecovery": "अपना कनेक्शन जांचें और फिर कोशिश करें।"
+    },
+    "profile": {
+      "errorRecovery": "अपना कनेक्शन जांचें और फिर कोशिश करें।"
+    },
+    "actions": {
+      "goBack": "वापस जाएँ",
+      "tryAgain": "पुनः प्रयास करें",
+      "refresh": "रिफ़्रेश करें",
+      "browseListings": "लिस्टिंग देखें",
+      "addListing": "लिस्टिंग जोड़ें",
+      "clearFilters": "फ़िल्टर हटाएँ"
+    },
+    "contextual": {
+      "domains": {
+        "inbox": {
+          "empty": {
+            "actionLabel": "लिस्टिंग देखें"
+          },
+          "error": {
+            "body": "अपना कनेक्शन जांचें और फिर कोशिश करें।",
+            "actionLabel": "पुनः प्रयास करें"
+          },
+          "offline": {
+            "actionLabel": "पुनः प्रयास करें"
+          }
+        },
+        "chat": {
+          "empty": {
+            "headline": "बातचीत शुरू करें"
+          },
+          "error": {
+            "body": "अपना कनेक्शन जांचें और फिर कोशिश करें।",
+            "actionLabel": "पुनः प्रयास करें"
+          },
+          "offline": {
+            "headline": "आप ऑफ़लाइन हैं"
+          }
+        },
+        "discovery": {
+          "empty": {
+            "actionLabel": "श्रेणियाँ ब्राउज़ करें"
+          },
+          "error": {
+            "actionLabel": "पुनः प्रयास करें"
+          }
+        },
+        "pdp": {
+          "error": {
+            "actionLabel": "पुनः प्रयास करें"
+          },
+          "unavailable": {
+            "actionLabel": "समान ब्राउज़ करें"
+          }
+        },
+        "checkout": {
+          "empty": {
+            "actionLabel": "लिस्टिंग देखें"
+          },
+          "error": {
+            "actionLabel": "पुनः प्रयास करें"
+          },
+          "offline": {
+            "actionLabel": "पुनः प्रयास करें"
+          }
+        },
+        "settings": {
+          "error": {
+            "actionLabel": "पुनः प्रयास करें"
+          }
+        },
+        "sellerHub": {
+          "error": {
+            "actionLabel": "पुनः प्रयास करें"
+          }
+        },
+        "analytics": {
+          "error": {
+            "actionLabel": "पुनः प्रयास करें"
+          },
+          "partial": {
+            "actionLabel": "पुनः प्रयास करें"
+          }
+        },
+        "inventory": {
+          "empty": {
+            "actionLabel": "लिस्टिंग जोड़ें"
+          },
+          "error": {
+            "actionLabel": "पुनः प्रयास करें"
+          }
+        },
+        "orders": {
+          "empty": {
+            "actionLabel": "लिस्टिंग देखें"
+          },
+          "error": {
+            "actionLabel": "पुनः प्रयास करें"
+          }
+        },
+        "wallet": {
+          "empty": {
+            "headline": "अभी कोई लेन-देन नहीं"
+          },
+          "error": {
+            "actionLabel": "पुनः प्रयास करें"
+          }
+        },
+        "profile": {
+          "empty": {
+            "actionLabel": "लिस्टिंग देखें"
+          },
+          "error": {
+            "actionLabel": "पुनः प्रयास करें"
+          }
+        },
+        "search": {
+          "empty": {
+            "headline": "कोई परिणाम नहीं",
+            "actionLabel": "श्रेणियाँ ब्राउज़ करें"
+          },
+          "error": {
+            "actionLabel": "पुनः प्रयास करें"
+          }
+        }
+      },
+      "screens": {
+        "homeFeed": {
+          "firstUse": {
+            "actionLabel": "श्रेणियाँ ब्राउज़ करें"
+          },
+          "cleared": {
+            "actionLabel": "फ़िल्टर साफ़ करें"
+          }
+        },
+        "searchResults": {
+          "firstUse": {
+            "actionLabel": "श्रेणियाँ ब्राउज़ करें"
+          },
+          "cleared": {
+            "headline": "कोई परिणाम नहीं",
+            "actionLabel": "फ़िल्टर साफ़ करें"
+          }
+        },
+        "inbox": {
+          "firstUse": {
+            "actionLabel": "लिस्टिंग देखें"
+          },
+          "cleared": {
+            "actionLabel": "लिस्टिंग देखें"
+          }
+        },
+        "myListings": {
+          "firstUse": {
+            "actionLabel": "लिस्टिंग जोड़ें"
+          },
+          "cleared": {
+            "actionLabel": "लिस्टिंग जोड़ें"
+          }
+        },
+        "orders": {
+          "firstUse": {
+            "actionLabel": "लिस्टिंग देखें"
+          },
+          "cleared": {
+            "actionLabel": "फ़िल्टर साफ़ करें"
+          }
+        },
+        "offers": {
+          "firstUse": {
+            "actionLabel": "लिस्टिंग देखें"
+          },
+          "cleared": {
+            "actionLabel": "लिस्टिंग देखें"
+          }
+        },
+        "watchlist": {
+          "firstUse": {
+            "actionLabel": "लिस्टिंग देखें"
+          },
+          "cleared": {
+            "actionLabel": "लिस्टिंग देखें"
+          }
+        },
+        "reviews": {
+          "firstUse": {
+            "actionLabel": "लिस्टिंग देखें"
+          },
+          "cleared": {
+            "actionLabel": "लिस्टिंग देखें"
+          }
+        },
+        "checkoutCart": {
+          "firstUse": {
+            "actionLabel": "लिस्टिंग देखें"
+          },
+          "cleared": {
+            "actionLabel": "लिस्टिंग देखें"
+          }
+        }
+      },
+      "errors": {
+        "network": {
+          "headline": "यह लोड नहीं हो सका",
+          "body": "अपना कनेक्शन जांचें और फिर कोशिश करें।",
+          "actionLabel": "पुनः प्रयास करें"
+        },
+        "rateLimited": {
+          "actionLabel": "पुनः प्रयास करें"
+        }
+      }
     }
   },
   "creator": {
+    "shortcuts": {
+      "title": "टूलबार शॉर्टकट्स",
+      "summary": "इस डिवाइस पर {{limit}} में से {{count}} सहेजे गए हैं",
+      "limit": "जगह बनाने के लिए एक शॉर्टकट हटाएं।",
+      "unavailable": "अनुपलब्ध शॉर्टकट {{position}}",
+      "loadError": "शॉर्टकट लोड नहीं हो सके।",
+      "saveError": "शॉर्टकट सहेजा नहीं जा सका। पुनः प्रयास करें।",
+      "empty": "यहाँ कोई शॉर्टकट उपलब्ध नहीं हैं।"
+    },
+    "layersSheet": {
+      "cancel": "रद्द करें",
+      "cancelA11y": "लेयर बदलाव रद्द करें",
+      "cancelHint": "लेयर बदले बिना पैनल से बाहर निकलें",
+      "closeA11y": "लेयर पैनल बंद करें",
+      "closeActionsA11y": "लेयर क्रियाएँ बंद करें",
+      "closeActionsHint": "लेयर क्रियाएँ मेनू छिपाएँ",
+      "closeHint": "लेयर पैनल बंद करें",
+      "delete": "हटाएँ",
+      "done": "पूर्ण",
+      "doneA11y": "लेयर संपादन पूरा करें",
+      "doneReorderingA11y": "लेयर पुनः क्रमित करना पूरा करें",
+      "dragHandleHint": "इस लेयर को खींचने के लिए दबाकर रखें और खींचें",
+      "dragToReorder": "पुनः क्रमित करने के लिए खींचें",
+      "empty": "इस पेज पर अभी कोई लेयर नहीं है।",
+      "exitReorderHint": "पुनः क्रमित करने का मोड छोड़ने के लिए पूरा करें",
+      "hideA11y": "यह लेयर छिपाएँ",
+      "lock": "लॉक करें",
+      "moreA11y": "इस लेयर के लिए और क्रियाएँ",
+      "moreHint": "इस लेयर की क्रियाएँ खोलें",
+      "moveDownA11y": "यह लेयर पीछे ले जाएँ",
+      "moveDownHint": "यह लेयर एक कदम पीछे भेजें",
+      "moveUpA11y": "यह लेयर आगे लाएँ",
+      "moveUpHint": "यह लेयर एक कदम आगे लाएँ",
+      "overflowBack": "पीछे भेजें",
+      "overflowBackHint": "यह लेयर एक कदम पीछे ले जाएँ",
+      "overflowDelete": "लेयर हटाएँ",
+      "overflowDeleteHint": "यह लेयर हटाएँ",
+      "overflowDuplicate": "लेयर डुप्लिकेट करें",
+      "overflowDuplicateHint": "इस लेयर की एक प्रति जोड़ें",
+      "overflowFront": "आगे लाएँ",
+      "overflowFrontHint": "यह लेयर एक कदम आगे ले जाएँ",
+      "reorderA11y": "लेयर पुनः क्रमित करें {{name}}",
+      "reorderLayerA11y": "यह लेयर पुनः क्रमित करें",
+      "reorderTitle": "लेयर पुनः क्रमित करें",
+      "rowA11y": "लेयर",
+      "rowHint": "यह लेयर खोलें",
+      "rowHintReorder": "इस लेयर को खींचने के लिए दबाकर रखें",
+      "showA11y": "यह लेयर दिखाएँ",
+      "swipeHint": "लेयर क्रियाओं के लिए स्वाइप करें",
+      "swipeHintReorder": "इस लेयर को पुनः क्रमित करने के लिए मूव क्रियाएँ उपयोग करें",
+      "title": "लेयर",
+      "unlock": "अनलॉक करें",
+      "visibilityHint": "यह लेयर दृश्यमान है या नहीं, यह बदलें"
+    },
+    "layerLabel": {
+      "poster": {
+        "media": "मीडिया",
+        "product": "उत्पाद"
+      },
+      "look": {
+        "media": "फ़ोटो",
+        "product": "आइटम",
+        "default": "ऑब्जेक्ट"
+      },
+      "text": "टेक्स्ट",
+      "mention": "मेंशन",
+      "lookType": "लुक",
+      "vote": "पोल",
+      "quiz": "क्विज़",
+      "question": "सवाल",
+      "emojiSlider": "स्लाइडर",
+      "countdown": "काउंटडाउन",
+      "decorative": "आकार",
+      "draw": "ड्राइंग",
+      "gif": "GIF",
+      "music": "संगीत",
+      "link": "लिंक",
+      "location": "स्थान",
+      "hashtag": "हैशटैग",
+      "time": "समय",
+      "weather": "मौसम",
+      "mediaPhoto": "फ़ोटो",
+      "mediaVideo": "वीडियो",
+      "product": "उत्पाद",
+      "default": "लेयर"
+    },
+    "export": {
+      "quality": {
+        "label": "क्वालिटी",
+        "standard": "स्टैंडर्ड",
+        "hd": "HD",
+        "standardCaption": "स्टैंडर्ड रिज़ॉल्यूशन — छोटी फ़ाइल, तेज़ शेयर",
+        "hdCaption": "उच्च रिज़ॉल्यूशन — बड़ी फ़ाइल, लंबा निर्यात"
+      },
+      "imageSave": {
+        "background": "इस फ़्रेम की बैकग्राउंड अब इस डिवाइस पर नहीं है — कॉपी सहेजने के लिए इसे फिर से जोड़ें।",
+        "media": "इस फ़्रेम की एक फ़ोटो अब इस डिवाइस पर नहीं है — कॉपी सहेजने के लिए इसे फिर से जोड़ें।",
+        "mask": "इस फ़्रेम की कटआउट अभी तैयार हो रही है — कुछ देर बाद फिर कोशिश करें।",
+        "artwork": "इस फ़्रेम का एल्बम कवर अभी लोड हो रहा है — कुछ देर बाद फिर कोशिश करें।",
+        "videoFrame": "यह फ़्रेम एक वीडियो है — इसे वीडियो के रूप में रखने के लिए «वीडियो सहेजें» का उपयोग करें।",
+        "unsupportedLayers": "इस फ़्रेम में ऐसी लेयर हैं जिन्हें डिवाइस पर निर्यात नहीं बना सकता{{kinds}} — आपके फ़्रेम में कुछ भी नहीं बदला।",
+        "kindsSuffix": " ({{names}})",
+        "kindsMore_one": ", +{{count}} और",
+        "kindsMore_other": ", +{{count}} और"
+      },
+      "exportability": {
+        "noPages": "अभी निर्यात करने के लिए कुछ नहीं है।",
+        "pageNotFound": "यह फ़्रेम अब कंपोज़िशन का हिस्सा नहीं है।",
+        "noMedia": "वीडियो के रूप में निर्यात करने के लिए कोई क्लिप नहीं है।",
+        "durationTooShort": "यह क्लिप निर्यात के लिए बहुत छोटी है।",
+        "durationTooLong": "क्लिप अधिकतम {{seconds}} सेकंड की हो सकती हैं — इसे निर्यात करने के लिए इस क्लिप को ट्रिम करें।"
+      },
+      "serverFrame": {
+        "notSignedIn": "आप साइन आउट हैं — साइन इन करें और फिर से सहेजने की कोशिश करें।",
+        "documentMissing": "यह ड्राफ़्ट सर्वर पर नहीं मिला — इसे फिर से सहेजें और पुनः प्रयास करें।",
+        "noPage": "यह पेज अब ड्राफ़्ट का हिस्सा नहीं है — इसे फिर से खोलें और पुनः प्रयास करें।",
+        "videoPage": "यह फ़्रेम एक वीडियो है — इसे वीडियो के रूप में रखने के लिए «वीडियो सहेजें» का उपयोग करें।",
+        "mediaUnbound": "सर्वर इस फ़्रेम की फ़ोटो तक नहीं पहुँच सकता — कुछ देर बाद फिर कोशिश करें।",
+        "mediaNotReady": "आपकी फ़ोटो अभी प्रोसेस हो रही है — कुछ देर बाद फिर कोशिश करें।",
+        "documentInvalid": "यह ड्राफ़्ट ऐसे फ़ॉर्मैट में है जिसे सर्वर अभी पढ़ नहीं सकता — सिंक पूरा होने के बाद फिर कोशिश करें।",
+        "renderFailed": "सर्वर इस फ़्रेम को रेंडर नहीं कर सका — कुछ देर बाद फिर कोशिश करें।",
+        "noCacheDirectory": "यह डिवाइस सहेजना तैयार नहीं कर सका — खाली जगह जाँचें और फिर कोशिश करें।",
+        "noMedia": "इस फ़्रेम की हर फ़ोटो छिपी है — एक दिखाएँ और फिर कोशिश करें।",
+        "mediaLocal": "इस फ़्रेम की फ़ोटो केवल इस डिवाइस पर है — सर्वर इसे फ़्रेम नहीं कर सकता।"
+      }
+    },
     "effects": {
       "title": "इफ़ेक्ट",
       "closeHint": "इफ़ेक्ट पैनल बंद करता है",
@@ -2220,7 +3855,190 @@
       "autoLabel": "रंगों का स्वचालित सुधार",
       "autoRemoveHint": "रंगों का स्वचालित सुधार हटाता है",
       "autoApplyHint": "एक टैप में रंग सुधार लागू करें",
-      "empty": "कोई फ़ोटो चुनें"
+      "empty": "कोई फ़ोटो चुनें",
+      "item": {
+        "autoEnhance": {
+          "name": "ऑटो एन्हांस",
+          "desc": "एक टैप में एन्हांसमेंट। संतुलित, सुधरा हुआ लुक के लिए एक्सपोज़र, कंट्रास्ट, सैचुरेशन और व्हाइट बैलेंस को संयम से समायोजित करता है।"
+        },
+        "skinSmooth": {
+          "name": "त्वचा नरम करें",
+          "desc": "पोर्ट्रेट में त्वचा के टोन को पूरे-इमेज हल्के स्मूदन और गर्म टोन संरक्षण के साथ नरम करता है। एक नियत स्मूदिंग फ़िल्टर।"
+        },
+        "bgBlur": {
+          "name": "गहराई धुंधलापन",
+          "desc": "उथली फ़ील्ड डेप्थ का अनुमान लगाने वाला गहराई-गिरावट वाला धुंधलापन और विनेट। पूरे-फ़्रेम स्मूदिंग फ़िल्टर, विषय-पृष्ठभूमि पृथक्करण नहीं।"
+        },
+        "bgRemove": {
+          "name": "ग्रीन दमन",
+          "desc": "हरे-प्रधान क्षेत्रों को दबाता है और बैकग्राउंड को डी-सैचुरेट करता है। एक नियत कलर फ़िल्टर — यह बैकग्राउंड नहीं हटा सकता और न ही कटआउट बना सकता है।"
+        },
+        "skyReplace": {
+          "name": "आसमान सुधारें",
+          "desc": "कॉन्ट्रास्ट लिफ़्ट के साथ रंग-रेंज चयन द्वारा मौजूदा नीले क्षेत्रों को जीवंत फिरोज़ी आसमान की ओर समृद्ध करता है। आसमान को बदलने के बजाय बेहतर बनाता है।"
+        },
+        "colorPop": {
+          "name": "कलर पॉप",
+          "desc": "कॉन्ट्रास्ट-बूस्टेड आंशिक डी-सैचुरेशन जो पहले से सैचुरेट क्षेत्रों को जीवंत पॉप के लिए उजागर करता है। एक नियत कलर फ़िल्टर।"
+        },
+        "vintageFilm": {
+          "name": "विंटेज फ़िल्म",
+          "desc": "रेट्रो एनालॉग लुक के लिए फ़िल्म ग्रेन, गर्म कलर ग्रेड और हल्का विनेट।"
+        },
+        "glitch": {
+          "name": "ग्लिच",
+          "desc": "रेट्रो-टेक सौंदर्य के लिए RGB चैनल शिफ़्ट और स्कैन-लाइन नॉइज़ वाला डिजिटल ग्लिच इफ़ेक्ट।"
+        },
+        "prism": {
+          "name": "प्रिज़्म",
+          "desc": "ड्रीमी अपवर्तन लुक के लिए स्प्लिट-टोन रंगाई और हल्के ब्लूम के साथ प्रिज़्म और लाइट-लीक ओवरले।"
+        },
+        "dreamy": {
+          "name": "ड्रीमी",
+          "desc": "एथीरियल, रोमांटिक महसूस के लिए उठे एक्सपोज़र और घटे कंट्रास्ट के साथ हल्का ग्लो और ब्लूम।"
+        },
+        "noir": {
+          "name": "नॉयर",
+          "desc": "ड्रामैटिक मोनोक्रोम लुक के लिए फ़िल्म ग्रेन के साथ हाई-कॉन्ट्रास्ट ब्लैक एंड व्हाइट।"
+        },
+        "cinematic": {
+          "name": "सिनेमैटिक",
+          "desc": "फ़िल्मी लुक के लिए कॉन्ट्रास्ट लिफ़्ट और विनेट के साथ सिनेमैटिक टील-एंड-ऑरेंज कलर ग्रेड।"
+        }
+      },
+      "tabs": {
+        "all": "सभी",
+        "portrait": "पोर्ट्रेट",
+        "creative": "क्रिएटिव",
+        "color": "कलर",
+        "atmospheric": "एटमॉस्फेरिक"
+      },
+      "tabA11y": "{{name}} इफ़ेक्ट",
+      "tabHint": "यह इफ़ेक्ट श्रेणी दिखाता है",
+      "emptyTitle": "इस श्रेणी में कोई इफ़ेक्ट नहीं",
+      "emptyHint": "अधिक इफ़ेक्ट देखने के लिए श्रेणियाँ बदलें।",
+      "appliedHint": "इस मीडिया पर लागू",
+      "badgeA11y": "{{name}} क्षमता",
+      "badgeHint": "यह इफ़ेक्ट की क्षमता स्तर दिखाता है",
+      "badge": {
+        "filter": "फ़िल्टर",
+        "manual": "मैनुअल",
+        "ml": "ML",
+        "ai": "AI",
+        "hintMl": "ऑन-डिवाइस ML उपलब्ध नहीं है; नियत फ़िल्टर का उपयोग किया जा रहा है।",
+        "hintGen": "ऑन-डिवाइस जनरेटिव मॉडल उपलब्ध नहीं है; नियत फ़िल्टर का उपयोग किया जा रहा है।"
+      },
+      "cap": {
+        "filter": "फ़िल्टर",
+        "manual": "मैनुअल",
+        "ml": "AI-सहायता",
+        "generative": "जनरेटिव",
+        "unavailable": "अनुपलब्ध"
+      },
+      "browser": {
+        "closeA11y": "इफ़ेक्ट ब्राउज़र बंद करें",
+        "closeHint": "इफ़ेक्ट ब्राउज़र शीट बंद करता है",
+        "aiNote": "AI-सहायता",
+        "sliderLabel": "तीव्रता",
+        "sliderA11y": "इफ़ेक्ट तीव्रता",
+        "sliderHint": "इफ़ेक्ट की शक्ति समायोजित करता है",
+        "remove": "हटाएँ",
+        "removeA11y": "इफ़ेक्ट हटाएँ",
+        "removeHint": "चयनित इफ़ेक्ट हटाता है",
+        "apply": "लागू करें",
+        "applyA11y": "इफ़ेक्ट लागू करें",
+        "applyHint": "{{percent}}% तीव्रता पर {{name}} लागू करता है",
+        "applyHintEmpty": "पहले एक इफ़ेक्ट चुनें",
+        "theEffect": "इफ़ेक्ट को"
+      },
+      "motion": {
+        "railA11y": "मोशन इफ़ेक्ट",
+        "railHint": "इस मीडिया के एनिमेटेड मोशन इफ़ेक्ट स्क्रॉल करें",
+        "none": "कोई नहीं",
+        "noneA11y": "कोई मोशन इफ़ेक्ट नहीं",
+        "noneHint": "इस मीडिया से मोशन इफ़ेक्ट हटाता है",
+        "selectHint": "{{name}} मोशन इफ़ेक्ट लागू करता है",
+        "sliderA11y": "मोशन तीव्रता",
+        "sliderHint": "मोशन इफ़ेक्ट की शक्ति समायोजित करता है",
+        "preset": {
+          "handheld": {
+            "name": "हैंडहेल्ड",
+            "desc": "हैंडहेल्ड कैमरा कंपन"
+          },
+          "kenBurns": {
+            "name": "केन बर्न्स",
+            "desc": "धीमी ड्रिफ्ट और ज़ूम"
+          },
+          "zoomBlur": {
+            "name": "ज़ूम बर्स्ट",
+            "desc": "बीट-सिंक ज़ूम पल्स"
+          },
+          "swerve": {
+            "name": "स्वर्व",
+            "desc": "रोटेशन वाला झूलता स्वीप"
+          },
+          "roulette": {
+            "name": "रूलेट",
+            "desc": "स्थिर होने वाला दोलन घूर्णन"
+          },
+          "gridZoom": {
+            "name": "ग्रिड ज़ूम",
+            "desc": "3×3 ग्रिड के रूप में खुलता है और केंद्रीय सेल में ज़ूम करता है"
+          }
+        }
+      },
+      "grid": {
+        "railA11y": "ग्रिड कोलाज लेआउट",
+        "railHint": "इस मीडिया के टाइल्ड ग्रिड लेआउट स्क्रॉल करें",
+        "none": "कोई नहीं",
+        "noneA11y": "कोई ग्रिड कोलाज नहीं",
+        "noneHint": "इस मीडिया से ग्रिड लेआउट हटाता है",
+        "thumbA11y": "{{name}} ग्रिड कोलाज",
+        "thumbSelectHint": "इस मीडिया को {{name}} ग्रिड में टाइल करता है",
+        "introOn": "इंट्रो {{duration}}",
+        "introOff": "इंट्रो बंद",
+        "sliderA11y": "ग्रिड इंट्रो अवधि",
+        "sliderHint": "ग्रिड में ज़ूम-आउट प्रकटीकरण कितनी देर चलता है"
+      },
+      "curves": {
+        "compare": "कर्व के बिना देखें",
+        "addPoint": "बिंदु जोड़ें",
+        "previousPoint": "पिछला बिंदु",
+        "nextPoint": "अगला बिंदु",
+        "moveLeft": "बिंदु बाईं ओर ले जाएँ",
+        "moveRight": "बिंदु दाईं ओर ले जाएँ",
+        "pointValue": "इनपुट {{input}}% · आउटपुट {{output}}%",
+        "entry": "कर्व",
+        "entryHint": "पॉइंट कर्व से टोन समायोजित करें",
+        "title": "टोन कर्व",
+        "master": "मास्टर",
+        "red": "लाल",
+        "green": "हरा",
+        "blue": "नीला",
+        "removePoint": "पॉइंट हटाएँ",
+        "reset": "रीसेट करें",
+        "back": "इफ़ेक्ट",
+        "hint": "पॉइंट जोड़ने के लिए टैप करें। कर्व को आकार देने के लिए पॉइंट खींचें।",
+        "a11y": "टोन कर्व एडिटर"
+      },
+      "lut": {
+        "entry": "LUT इम्पोर्ट करें",
+        "entryHint": ".cube कलर लुकअप फ़ाइल लागू करें",
+        "importing": "इम्पोर्ट हो रहा है…",
+        "appliedRow": "कस्टम LUT · {{size}}³",
+        "remove": "LUT हटाएँ",
+        "removeHint": "इम्पोर्ट किया गया LUT हटाता है",
+        "errors": {
+          "invalid": "यह फ़ाइल मान्य .cube LUT नहीं है",
+          "unsupported1d": "1D LUT समर्थित नहीं हैं — 3D .cube फ़ाइल इस्तेमाल करें",
+          "domain": "यह LUT कस्टम रंग डोमेन इस्तेमाल करता है, जो समर्थित नहीं है",
+          "tooLarge": "यह LUT फ़ाइल इम्पोर्ट के लिए बहुत बड़ी है",
+          "identity": "यह LUT रंग नहीं बदलता",
+          "generic": "वह LUT इम्पोर्ट नहीं हो सका"
+        }
+      },
+      "applyToAll": "सभी क्लिप पर लागू करें",
+      "applyToAllHint": "इस क्लिप के इफ़ेक्ट हर क्लिप पर कॉपी करें"
     },
     "adjust": {
       "exposure": "एक्सपोज़र",
@@ -2257,7 +4075,421 @@
       "forestWash": "गहरा हरा छाया",
       "wineWash": "मदिरा छाया"
     },
+    "composer": {
+      "closeEditor": "एडिटर बंद करें",
+      "closeEditorHint": "बंद करें और ड्राफ़्ट सहेजें",
+      "next": "अगला",
+      "nextHint": "समीक्षा करें और प्रकाशित करें",
+      "textColorPicker": {
+        "title": "टेक्स्ट रंग",
+        "label": "टेक्स्ट रंग",
+        "hint": "चयनित टेक्स्ट के लिए रंग चुनें",
+        "doneHint": "यह रंग टेक्स्ट पर लागू करता है"
+      },
+      "undo": "पूर्ववत करें",
+      "undoNamed": "{{label}} पूर्ववत करें",
+      "undoHint": "अंतिम संपादन पूर्ववत करें",
+      "redo": "फिर से करें",
+      "redoNamed": "{{label}} फिर से करें",
+      "redoHint": "अंतिम संपादन फिर से करें",
+      "saveDraft": "ड्राफ़्ट सहेजें",
+      "saveDraftHint": "इस कंपोज़िशन का ड्राफ़्ट इस डिवाइस पर सहेजता है",
+      "autosaved": "ऑटो-सेव हो गया",
+      "autosavedHint": "आपके बदलाव अभी इसी डिवाइस पर सहेजे गए",
+      "muteAudio": "ऑडियो म्यूट करें",
+      "unmuteAudio": "ऑडियो अनम्यूट करें",
+      "audioMuteHint": "इस कंपोज़िशन में ध्वनि टॉगल करता है",
+      "moreOptions": "और विकल्प",
+      "moreOptionsHint": "और विकल्प खोलें",
+      "deselectHint": "ऑब्जेक्ट चयन हटाएँ",
+      "selectAll": "सभी चुनें",
+      "selectAllHint": "सभी ऑब्जेक्ट चुनें",
+      "selectedCount": "{{count}} चयनित",
+      "exitMultiSelectHint": "मल्टी-सेलेक्ट से बाहर निकलें",
+      "instantCut": "Instant Cut",
+      "instantCutHint": "ऑटो-कंपोज़ करें और तुरंत प्रकाशित करें",
+      "frameLabel": "फ़्रेम {{index}}",
+      "frameHint": "इस फ़्रेम पर जाता है। फ़्रेम विकल्पों के लिए लंबे समय तक दबाएँ।",
+      "addFrame": "फ़्रेम जोड़ें",
+      "addFrameHint": "स्टोरी में नया फ़्रेम जोड़ता है",
+      "shareStory": "स्टोरी शेयर करें",
+      "shareStoryHint": "आपकी स्टोरी शेयर करने के लिए पब्लिश शीट खोलता है",
+      "previewPost": "पूर्वावलोकन",
+      "previewPostHint": "इस पोस्ट का फ़ुल-स्क्रीन प्रीव्यू",
+      "previewPreparing": "प्रीव्यू तैयार हो रहा है…",
+      "previewError": "प्रीव्यू रेंडर नहीं हो सका",
+      "closePreview": "प्रीव्यू बंद करें",
+      "goBack": "वापस जाएँ",
+      "goBackHint": "एडिटर पर लौटता है",
+      "emptyPreview": "प्रीव्यू देखने के लिए सामग्री जोड़ें।",
+      "publish": "प्रकाशित करें",
+      "publishHint": "प्रकाशन प्रवाह खोलता है",
+      "sendTo": "भेजें",
+      "sendToHint": "शेयर शीट खोलता है",
+      "offlinePreview": "ऑफ़लाइन — केवल प्रीव्यू, कनेक्ट होने पर प्रकाशित करें।",
+      "timelineToolbar": "टाइमलाइन टूल्स",
+      "toolRail": "एडिटिंग टूल्स",
+      "toolRailHint": "कैनवस के दाहिने किनारे के एडिटिंग टूल्स",
+      "toolRailBottomHint": "एडिटिंग टूल्स देखने के लिए बाएँ या दाएँ स्वाइप करें",
+      "framePosition": "फ़्रेम {{position}} / {{total}}",
+      "timelinePlay": "चलाएँ",
+      "timelinePause": "रोकें",
+      "playbackHint": "टाइमलाइन चलाता है या रोकता है",
+      "collapseTimelineHint": "टाइमलाइन समेटता है और कैनवस टूल्स पर लौटता है",
+      "trimClip": "क्लिप ट्रिम करें",
+      "splitClip": "विभाजित करें",
+      "duplicateClip": "डुप्लिकेट करें",
+      "replaceClip": "बदलें",
+      "lockClip": "लॉक करें",
+      "unlockClip": "अनलॉक करें",
+      "deleteClip": "हटाएँ",
+      "speed": "गति",
+      "volume": "वॉल्यूम",
+      "speedCurve": "वेरिएबल स्पीड कर्व",
+      "speedCurveHint": "इस क्लिप के लिए स्पीड रैंप एडिटर खोलता है",
+      "toolHint": "यह टाइमलाइन टूल सक्रिय करता है",
+      "sliderHint": "मान समायोजित करने के लिए खींचें",
+      "addFirstClip": "अपना पहला क्लिप जोड़ें",
+      "add": "जोड़ें",
+      "addMedia": "मीडिया जोड़ें",
+      "addMediaHint": "पहला क्लिप जोड़ने के लिए लाइब्रेरी खोलता है",
+      "addMediaSubtitle": "एडिटिंग शुरू करने के लिए क्लिप जोड़ें या वीडियो कैप्चर करें",
+      "loading": "लोड हो रहा है…",
+      "draftErrorTitle": "ड्राफ़्ट लोड नहीं हो सका",
+      "draftRetry": "ड्राफ़्ट लोडिंग पुनः प्रयास करें",
+      "draftRetryHint": "ड्राफ़्ट दोबारा लोड करता है",
+      "closeTools": "टूल्स बंद करें",
+      "closeToolsHint": "टूल्स ओवरफ़्लो बंद करता है",
+      "overflowAdvanced": "उन्नत एडिटिंग",
+      "overflowAccessibility": "सुलभता",
+      "overflowProject": "प्रोजेक्ट",
+      "movePrecisely": "सटीक रूप से ले जाएँ",
+      "arrangePrecisely": "सटीक रूप से व्यवस्थित करें",
+      "resizeRotate": "रीसाइज़ और घुमाएँ",
+      "helpShortcuts": "सहायता और शॉर्टकट",
+      "clipLabel": "क्लिप, {{time}}",
+      "selectClipHint": "यह क्लिप चुनता है",
+      "clipLocked": "क्लिप लॉक है",
+      "clipLockedHint": "इंगित करता है कि क्लिप संपादित नहीं हो सकता",
+      "speedLabel": "गति {{speed}}×",
+      "speedHint": "क्लिप की प्लेबैक गति दिखाता है",
+      "reversedLabel": "रिवर्स प्लेबैक",
+      "reversedHint": "इंगित करता है कि क्लिप उल्टी चलती है",
+      "freezeLabel": "फ़्रीज़ फ़्रेम",
+      "freezeHint": "इंगित करता है कि क्लिप में फ़्रीज़ फ़्रेम है",
+      "mutedLabel": "ऑडियो म्यूट है",
+      "mutedHint": "इंगित करता है कि क्लिप का ऑडियो म्यूट है",
+      "volumeLabel": "वॉल्यूम {{pct}} प्रतिशत",
+      "volumeHint": "क्लिप का ऑडियो वॉल्यूम दिखाता है",
+      "slipLabel": "क्लिप सोर्स विंडो स्लिप करें",
+      "slipHint": "स्रोत मीडिया का कौन सा हिस्सा चलेगा यह बदलने के लिए बाएँ या दाएँ खींचें",
+      "trimStartLabel": "शुरुआत ट्रिम करें",
+      "trimStartHint": "क्लिप की शुरुआत बदलने के लिए खींचें",
+      "trimEndLabel": "अंत ट्रिम करें",
+      "trimEndHint": "क्लिप का अंत बदलने के लिए खींचें",
+      "playhead": "प्लेहेड",
+      "playheadHint": "टाइमलाइन स्क्रब करने के लिए खींचें",
+      "timelineRuler": "टाइमलाइन रूलर — स्क्रब करने के लिए खींचें",
+      "timelineRulerHint": "प्लेहेड को घुमाने के लिए खींचें",
+      "timelineRulerValue": "प्लेहेड घुमाने के लिए क्षैतिज रूप से खींचें",
+      "timelineClipTrack": "टाइमलाइन क्लिप ट्रैक",
+      "timelineClipTrackHint": "वीडियो क्लिप रखता है",
+      "transitionSet": "ट्रांज़िशन {{preset}}, बदलने के लिए टैप करें",
+      "addTransition": "क्लिप के बीच ट्रांज़िशन जोड़ें",
+      "transitionHint": "इस क्लिप सीमा के लिए ट्रांज़िशन पिकर खोलता है",
+      "overlayTrack": "ओवरले ट्रैक",
+      "overlayTrackHint": "ओवरले आइटम के लिए टाइमलाइन पंक्ति",
+      "overlayBarLabel": "{{type}} ओवरले: {{label}}",
+      "overlayBarHint": "चुनने के लिए टैप करें; फिर से रखने के लिए खींचें",
+      "waveformTrack": "ऑडियो वेवफ़ॉर्म ट्रैक",
+      "waveformExtracting": "ऑडियो वेवफ़ॉर्म ट्रैक, वेवफ़ॉर्म निकाला जा रहा है",
+      "waveformError": "ऑडियो वेवफ़ॉर्म ट्रैक, वेवफ़ॉर्म लोड नहीं हो सका",
+      "waveformEmpty": "ऑडियो वेवफ़ॉर्म ट्रैक, कोई ऑडियो वेवफ़ॉर्म नहीं",
+      "waveformHint": "क्लिप के लिए ऑडियो वेवफ़ॉर्म दिखाता है",
+      "waveformErrorText": "वेवफ़ॉर्म लोड नहीं हो सका",
+      "waveformRetry": "वेवफ़ॉर्म निष्कर्षण पुनः प्रयास करें",
+      "waveformRetryHint": "वेवफ़ॉर्म लोड करना पुनः प्रयास करता है",
+      "backGuard": {
+        "title": "ड्राफ़्ट सहेजें?",
+        "message": "अप्रकाशित बदलाव।",
+        "confirm": "ड्राफ़्ट सहेजें",
+        "errorTitle": "ड्राफ़्ट सहेजा नहीं जा सका",
+        "errorMessage": "फिर कोशिश करें।"
+      },
+      "history": {
+        "applyFilter": "फ़िल्टर लागू करें",
+        "adjustFilterIntensity": "फ़िल्टर तीव्रता समायोजित करें",
+        "adjustPhoto": "फ़ोटो समायोजित करें",
+        "resetAdjustments": "समायोजन रीसेट करें",
+        "applyAutoAdjust": "ऑटो-एडजस्ट लागू करें",
+        "removeAutoAdjust": "ऑटो-एडजस्ट हटाएँ",
+        "applyAiEffect": "AI इफ़ेक्ट लागू करें",
+        "removeAiEffect": "AI इफ़ेक्ट हटाएँ",
+        "changeFontStyle": "फ़ॉन्ट स्टाइल बदलें",
+        "changeAlignment": "संरेखण बदलें",
+        "applyLayoutNamed": "{{name}} लेआउट लागू करें",
+        "adjustSpacing": "स्पेसिंग समायोजित करें",
+        "trimClip": "क्लिप ट्रिम करें",
+        "slipClip": "क्लिप स्लिप करें",
+        "changeSpeed": "गति बदलें",
+        "changeVolume": "वॉल्यूम बदलें",
+        "splitClip": "क्लिप विभाजित करें",
+        "duplicateClip": "क्लिप डुप्लिकेट करें",
+        "deleteClip": "क्लिप हटाएँ",
+        "editSpeedCurve": "स्पीड कर्व संपादित करें",
+        "lockClip": "क्लिप लॉक करें",
+        "unlockClip": "क्लिप अनलॉक करें",
+        "moveOverlay": "ओवरले ले जाएँ",
+        "applyTransition": "ट्रांज़िशन लागू करें",
+        "clearTransition": "ट्रांज़िशन हटाएँ",
+        "addKeyframe": "कीफ़्रेम जोड़ें",
+        "updateKeyframe": "कीफ़्रेम अपडेट करें",
+        "removeKeyframe": "कीफ़्रेम हटाएँ",
+        "replaceClipMedia": "क्लिप मीडिया बदलें",
+        "editLayer": "लेयर संपादित करें",
+        "transformObject": "ऑब्जेक्ट ले जाएँ",
+        "moveObject": "ऑब्जेक्ट ले जाएँ",
+        "resizeRotateObject": "ऑब्जेक्ट रीसाइज़ या घुमाएँ",
+        "cropMedia": "मीडिया क्रॉप करें",
+        "changeTextColor": "टेक्स्ट रंग बदलें",
+        "applyToAll": "सभी क्लिप पर इफ़ेक्ट लागू करें",
+        "autoCutBeats": "बीट पर ऑटो-कट",
+        "editCurves": "टोन कर्व संपादित करें",
+        "importLut": "LUT इम्पोर्ट करें",
+        "removeLut": "LUT हटाएँ",
+        "addFrames_one": "{{count}} फ़्रेम जोड़ें",
+        "addFrames_other": "{{count}} फ़्रेम जोड़ें",
+        "uploadsResumed_one": "{{count}} अपलोड फिर शुरू",
+        "uploadsResumed_other": "{{count}} अपलोड फिर शुरू"
+      },
+      "exporting": "निर्यात हो रहा है…",
+      "exportingA11y": "इमेज निर्यात हो रही है",
+      "playPauseHint": "टाइमलाइन चलाता है या रोकता है",
+      "overflowManageFrames": "फ़्रेम प्रबंधित करें",
+      "overflowManageFramesHint": "फ़्रेम ऑर्गनाइज़र खोलता है",
+      "overflowExportImage": "इमेज निर्यात करें",
+      "overflowExportImageHint": "वर्तमान फ़्रेम को कैमरा रोल में सहेजता है",
+      "autoCut": "ऑटो-कट",
+      "autoCutHint": "पहचाने गए बीट ग्रिड पर क्लिप विभाजित करता है",
+      "autoCutNone": "कट करने के लिए कोई बीट नहीं",
+      "autoCutApplied_one": "बीट पर {{count}} क्लिप कटी",
+      "autoCutApplied_other": "बीट पर {{count}} क्लिप कटीं"
+    },
+    "drawing": {
+      "finishingStroke": "ड्रॉइंग पूरी की जा रही है…",
+      "finishStrokeFirst": "पहले अपनी रेखा पूरी करें",
+      "snapshotFailed": "ड्रॉइंग पूरी नहीं हो सकी। फिर कोशिश करें",
+      "retrySnapshotHint": "रेखा पूरी होने के बाद ड्रॉइंग क्रिया को फिर आज़माता है",
+      "saving": "ड्रॉइंग सहेजी जा रही है…",
+      "saved": "इस डिवाइस पर सहेजा गया",
+      "saveFailed": "अंतिम ड्रॉइंग सहेजना विफल रहा",
+      "discardFailed": "अंतिम त्याग सहेजना विफल रहा",
+      "retrySave": "सहेजने की फिर कोशिश करें",
+      "retrySaveHint": "इस डिवाइस पर ड्रॉइंग सहेजने का दोबारा प्रयास करता है",
+      "changed": "यह फ़्रेम बदल गया। जारी रखने के लिए ड्रॉइंग बंद करें और फिर खोलें।",
+      "done": "पूर्ण",
+      "doneHint": "ड्रॉइंग को आपकी रचना में रखकर बाहर निकलता है",
+      "canvasUnavailable": "आपका कैनवस उपलब्ध नहीं है। ड्रॉइंग बंद करें और फिर खोलें।",
+      "close": "ड्रॉइंग बंद करें",
+      "closeHint": "रचना पर वापस जाता है",
+      "unavailable": "ड्रॉइंग उपलब्ध नहीं",
+      "retry": "फिर कोशिश करें",
+      "retryHint": "ड्रॉइंग इंजन को फिर लोड करता है",
+      "preparing": "कैनवस तैयार किया जा रहा है",
+      "hiddenPreview": "छिपा हुआ पूर्वावलोकन",
+      "hiddenPreviewHint": "यह लेयर संपादन के लिए दिखाई देती है, लेकिन इस फ़्रेम में रचना में दिखाई नहीं देती।",
+      "discardTitle": "ड्रॉइंग के बदलाव त्यागें?",
+      "discardMessage": "ड्रॉइंग खोलने के बाद किए गए बदलाव खो जाएँगे।",
+      "discard": "त्यागें",
+      "brushPen": "पेन",
+      "brushMarker": "मार्कर",
+      "brushHighlighter": "हाइलाइटर",
+      "brushNeon": "नियॉन",
+      "brushGlow": "ग्लो",
+      "brushChalk": "चॉक",
+      "brushWiggle": "विगल",
+      "brushElectric": "इलेक्ट्रिक",
+      "brushGlitter": "ग्लिटर",
+      "brushWater": "पानी",
+      "brushPixel": "पिक्सेल",
+      "brushEraser": "इरेज़र",
+      "brushEmoji": "इमोजी",
+      "brushA11y": "{{name}} ब्रश",
+      "brushHint": "यह ब्रश स्टाइल चुनता है",
+      "paletteDefault": "डिफ़ॉल्ट",
+      "palettePastel": "पेस्टल",
+      "paletteVibrant": "वाइब्रेंट",
+      "paletteMono": "मोनो",
+      "paletteEarth": "अर्थ",
+      "paletteNeon": "नियॉन",
+      "paletteSkin": "त्वचा",
+      "paletteCustom": "कस्टम",
+      "paletteA11y": "{{name}} पैलेट",
+      "paletteBarA11y": "ड्रॉइंग स्ट्रोक कलर पैलेट",
+      "paletteBarHint": "स्ट्रोक रंग चुनें",
+      "paletteColorsA11y": "वर्तमान पैलेट रंग",
+      "paletteColorsHint": "पैलेट रंग देखने के लिए क्षैतिज रूप से स्वाइप करें",
+      "paletteHint": "यह पैलेट लागू करता है",
+      "paletteEmpty": "अभी कोई रंग सहेजा नहीं गया",
+      "palettesTitle": "पैलेट",
+      "colorA11y": "{{color}} का रंग",
+      "colorHint": "यह रंग चुनता है",
+      "customPickerA11y": "कस्टम कलर पिकर",
+      "customPickerHint": "कस्टम कलर पिकर दिखाता है",
+      "customColorA11y": "ड्रॉइंग कस्टम रंग",
+      "customColorHint": "कस्टम रंग चुनें",
+      "saveCustomA11y": "कस्टम पैलेट में रंग सहेजें",
+      "saveCustomHint": "वर्तमान रंग को कस्टम में जोड़ता है",
+      "saveCustomLabel": "कस्टम में सहेजें",
+      "switchPaletteA11y": "पैलेट बदलें",
+      "switchPaletteHint": "पैलेट सूची खोलता है",
+      "closePalettesA11y": "पैलेट बंद करें",
+      "closePalettesHint": "पैलेट सूची बंद करता है",
+      "gradientSpectrum": "स्पेक्ट्रम",
+      "gradientSpectrumLower": "स्पेक्ट्रम",
+      "gradientBright": "ब्राइट",
+      "gradientBrightLower": "ब्राइट",
+      "gradientGrayscale": "ग्रेस्केल",
+      "gradientGrayscaleLower": "ग्रेस्केल",
+      "gradientMore": "और",
+      "gradientLess": "कम",
+      "gradientBarA11y": "{{name}} कलर बार",
+      "gradientBarHint": "{{name}} रंग चुनने के लिए खींचें",
+      "gradientValue": "{{name}} {{percent}} प्रतिशत",
+      "gradientBarsA11y": "ग्रेडिएंट कलर बार",
+      "gradientBarsHint": "स्पेक्ट्रम, ब्राइट और ग्रेस्केल कलर बार दिखाता है",
+      "sizeLabel": "आकार",
+      "sizeDownA11y": "ब्रश आकार घटाएँ",
+      "sizeDownHint": "ब्रश आकार 1 पॉइंट घटाता है, न्यूनतम {{min}} पॉइंट",
+      "sizeUpA11y": "ब्रश आकार बढ़ाएँ",
+      "sizeUpHint": "ब्रश आकार 1 पॉइंट बढ़ाता है, अधिकतम {{max}} पॉइंट",
+      "sizeA11y": "ब्रश आकार",
+      "sizeHint": "स्ट्रोक चौड़ाई समायोजित करता है",
+      "opacityLabel": "अपारदर्शिता",
+      "opacityA11y": "ब्रश अपारदर्शिता",
+      "opacityHint": "स्ट्रोक अपारदर्शिता समायोजित करता है",
+      "clearTitle": "ड्रॉइंग साफ़ करें?",
+      "clearMessage": "सभी स्ट्रोक साफ़ करें? पूर्ववत किया जा सकता है।",
+      "clear": "हटाएं",
+      "clearA11y": "ड्रॉइंग साफ़ करें",
+      "clearHint": "सभी स्ट्रोक मिटाता है",
+      "dismissMenuA11y": "मेनू बंद करें",
+      "dismissMenuHint": "ओवरफ़्लो मेनू बंद करता है",
+      "emojiCatA11y": "{{name}} इमोजी श्रेणी",
+      "emojiCatHint": "इस श्रेणी के इमोजी दिखाता है",
+      "emojiSelectA11y": "{{emoji}} इमोजी चुनें",
+      "emojiSelectHint": "इस इमोजी को स्टैम्प के रूप में सेट करता है",
+      "emojiSizeA11y": "इमोजी स्टैम्प आकार",
+      "emojiSizeHint": "इमोजी स्टैम्प आकार समायोजित करता है",
+      "spacingA11y": "स्पेसिंग",
+      "spacingHint": "नीचे स्टैम्प स्पेसिंग स्लाइडर को चिह्नित करता है",
+      "emojiSpacingA11y": "इमोजी स्टैम्प स्पेसिंग",
+      "emojiSpacingHint": "इमोजी स्टैम्प के बीच की दूरी समायोजित करता है",
+      "emojiCat": {
+        "faces": "चेहरे",
+        "hearts": "दिल",
+        "hands": "हाथ",
+        "animals": "जानवर",
+        "food": "खाना",
+        "symbols": "प्रतीक"
+      },
+      "toolbar": {
+        "brushTool": "ब्रश टूल",
+        "brushToolHint": "ब्रश टूल पर जाता है",
+        "eraserTool": "इरेज़र टूल",
+        "eraserToolHint": "इरेज़र टूल पर जाता है",
+        "colorPicker": "कलर पिकर",
+        "colorPickerHint": "स्ट्रोक रंग विकल्प दिखाता है",
+        "undo": "पूर्ववत करें",
+        "undoHint": "अंतिम स्ट्रोक पूर्ववत करें",
+        "redo": "फिर से करें",
+        "redoHint": "अंतिम पूर्ववत स्ट्रोक फिर से करें",
+        "moreOptions": "और विकल्प",
+        "overflowHint": "ओवरफ़्लो मेनू दिखाता है"
+      }
+    },
+    "audio": {
+      "title": "संगीत",
+      "closeA11y": "ऑडियो ब्राउज़र बंद करें",
+      "closeHint": "ऑडियो चयन शीट बंद करता है",
+      "doneHint": "ऑडियो कॉन्फ़िगरेशन लागू करता है और शीट बंद करता है",
+      "tabUpload": "अपलोड करें",
+      "tabOriginal": "ओरिजिनल",
+      "tabHint": "यह ऑडियो टैब दिखाता है",
+      "volumeLabel": "वॉल्यूम",
+      "startLabel": "शुरुआत",
+      "fadeInLabel": "फ़ेड इन",
+      "fadeOutLabel": "फ़ेड आउट",
+      "trimInLabel": "ट्रिम इन",
+      "trimOutLabel": "ट्रिम आउट",
+      "noTrack": "कोई ट्रैक नहीं",
+      "yourAudioTitle": "आपका ऑडियो",
+      "uploadEmptyHint": "एक ऑडियो फ़ाइल अपलोड करें जिसका उपयोग करने की अनुमति आपके पास है।",
+      "uploadA11yUploading": "ऑडियो अपलोड हो रहा है",
+      "uploadA11yReplace": "ऑडियो फ़ाइल बदलें",
+      "uploadA11yChoose": "ऑडियो फ़ाइल अपलोड करें",
+      "uploadHint": "इस कंपोज़िशन के लिए एक ऑडियो फ़ाइल चुनें और अपलोड करें।",
+      "uploadBtnUploading": "ऑडियो अपलोड हो रहा है…",
+      "uploadBtnReplace": "ऑडियो फ़ाइल बदलें",
+      "uploadBtnChoose": "ऑडियो फ़ाइल चुनें",
+      "uploadFailed": "ऑडियो अपलोड पूरा नहीं हो सका। फिर कोशिश करें।",
+      "uploadTooLarge": "16 MiB से छोटी ऑडियो फ़ाइल चुनें।",
+      "uploadInvalidSize": "चयनित ऑडियो फ़ाइल का आकार सत्यापित नहीं हो सका। फ़ाइल फिर से चुनें।",
+      "uploadUnsupported": "M4A/MP4, AAC, OGG या WebM ऑडियो फ़ाइल चुनें।",
+      "artworkUploadFailed": "आर्टवर्क अपलोड पूरा नहीं हो सका। फिर कोशिश करें।",
+      "titlePlaceholder": "ट्रैक शीर्षक",
+      "titleA11y": "ट्रैक शीर्षक",
+      "titleHint": "संगीत लेयर पर दिखने वाला शीर्षक संपादित करें।",
+      "artistPlaceholder": "कलाकार (वैकल्पिक)",
+      "artistA11y": "कलाकार",
+      "artistHint": "संगीत लेयर पर दिखने वाला कलाकार नाम जोड़ें या संपादित करें।",
+      "artworkPreviewA11y": "अपलोड किया गया कवर आर्टवर्क",
+      "artworkPreviewHint": "इस ऑडियो ट्रैक का कवर आर्टवर्क।",
+      "artworkA11yReplace": "कवर आर्टवर्क बदलें",
+      "artworkA11yAdd": "कवर आर्टवर्क जोड़ें",
+      "artworkHint": "इस ट्रैक के कवर के रूप में एक इमेज फ़ाइल चुनें और अपलोड करें।",
+      "artworkBtnUploading": "कवर अपलोड हो रहा है…",
+      "artworkBtnReplace": "कवर आर्ट बदलें",
+      "artworkBtnAdd": "कवर आर्ट जोड़ें",
+      "removeArtworkA11y": "कवर आर्टवर्क हटाएँ",
+      "removeArtworkHint": "इस संगीत लेयर से अपलोड किया गया कवर हटाता है।",
+      "removeLabel": "हटाएँ",
+      "previewPlay": "पूर्वावलोकन",
+      "voiceover": {
+        "discard": "त्यागें"
+      }
+    },
+    "keyframe": {
+      "propOpacity": "अपारदर्शिता",
+      "timeLabel": "समय"
+    },
+    "speedCurve": {
+      "speedLabel": "गति"
+    },
+    "crop": {
+      "done": "पूर्ण",
+      "reset": "रीसेट करें",
+      "close": "बंद करें",
+      "straighten": "सीधा करें",
+      "rotate": "घुमाएँ",
+      "flipHorizontal": "क्षैतिज पलटें",
+      "flipVertical": "ऊर्ध्वाधर पलटें",
+      "focalPoint": "फ़ोकल पॉइंट",
+      "processing": "प्रोसेस हो रहा है",
+      "loadError": "यह छवि लोड नहीं हो सकी।",
+      "retry": "फिर कोशिश करें",
+      "undoA11y": "अंतिम संपादन पूर्ववत करें",
+      "aspectOriginal": "ओरिजिनल",
+      "safeZonesOn": "चालू",
+      "safeZonesOff": "बंद"
+    },
     "publish": {
+      "sharing": "प्रकाशित किया जा रहा है…",
+      "saveAsDraft": "ड्राफ़ के रूप में सहेजें",
+      "saveAsDraftHint": "आपका काम स्टूडियो में सुरक्षित रखता है ताकि आप बाद में पोस्ट कर सकें",
+      "sharedTitle": "प्रकाशित",
+      "publishNow": "अभी पोस्ट करें",
+      "scheduledTitle": "टीज़र",
       "review": {
         "captionErrorRequired": "यह लुक पोस्ट करने से पहले कैप्शन जोड़ें।",
         "captionOptional": "कैप्शन",
@@ -2303,47 +4535,19 @@
         "saveDraft": "ड्राफ़ के रूप में सहेजें",
         "saveDraftHint": "आपका काम स्टूडियो में सुरक्षित रखता है ताकि आप बाद में पोस्ट कर सकें",
         "pickFutureTime": "अभी से कम से कम पाँच मिनट बाद का समय चुनें।"
+      },
+      "tools": {
+        "remove": "हटाएँ",
+        "closeSharing": "बंद करें"
+      },
+      "uploadError": {
+        "generic": "कुछ गलत हुआ। पुनः प्रयास करें।",
+        "network": "अपना कनेक्शन जांचें और फिर कोशिश करें।"
       }
     },
-    "drawing": {
-      "finishingStroke": "ड्रॉइंग पूरी की जा रही है…",
-      "finishStrokeFirst": "पहले अपनी रेखा पूरी करें",
-      "snapshotFailed": "ड्रॉइंग पूरी नहीं हो सकी। फिर कोशिश करें",
-      "retrySnapshotHint": "रेखा पूरी होने के बाद ड्रॉइंग क्रिया को फिर आज़माता है",
-      "saving": "ड्रॉइंग सहेजी जा रही है…",
-      "saved": "इस डिवाइस पर सहेजा गया",
-      "saveFailed": "अंतिम ड्रॉइंग सहेजना विफल रहा",
-      "discardFailed": "अंतिम त्याग सहेजना विफल रहा",
-      "retrySave": "सहेजने की फिर कोशिश करें",
-      "retrySaveHint": "इस डिवाइस पर ड्रॉइंग सहेजने का दोबारा प्रयास करता है",
-      "changed": "यह फ़्रेम बदल गया। जारी रखने के लिए ड्रॉइंग बंद करें और फिर खोलें।",
-      "done": "पूर्ण",
-      "doneHint": "ड्रॉइंग को आपकी रचना में रखकर बाहर निकलता है",
-      "canvasUnavailable": "आपका कैनवस उपलब्ध नहीं है। ड्रॉइंग बंद करें और फिर खोलें।",
-      "close": "ड्रॉइंग बंद करें",
-      "closeHint": "रचना पर वापस जाता है",
-      "unavailable": "ड्रॉइंग उपलब्ध नहीं",
-      "retry": "फिर कोशिश करें",
-      "retryHint": "ड्रॉइंग इंजन को फिर लोड करता है",
-      "preparing": "कैनवस तैयार किया जा रहा है",
-      "hiddenPreview": "छिपा हुआ पूर्वावलोकन",
-      "hiddenPreviewHint": "यह लेयर संपादन के लिए दिखाई देती है, लेकिन इस फ़्रेम में रचना में दिखाई नहीं देती।",
-      "discardTitle": "ड्रॉइंग के बदलाव त्यागें?",
-      "discardMessage": "ड्रॉइंग खोलने के बाद किए गए बदलाव खो जाएँगे।",
-      "discard": "त्यागें"
-    },
-    "crop": {
-      "done": "पूर्ण",
-      "reset": "रीसेट करें",
-      "close": "बंद करें",
-      "straighten": "सीधा करें",
-      "rotate": "घुमाएँ",
-      "flipHorizontal": "क्षैतिज पलटें",
-      "flipVertical": "ऊर्ध्वाधर पलटें",
-      "focalPoint": "फ़ोकल पॉइंट",
-      "processing": "प्रोसेस हो रहा है",
-      "loadError": "यह छवि लोड नहीं हो सकी।",
-      "retry": "फिर कोशिश करें"
+    "credentials": {
+      "verified": "सत्यापित",
+      "unverified": "असत्यापित"
     },
     "capture": {
       "reviewRetake": "फिर से लें",
@@ -2382,7 +4586,32 @@
       "stagingRemoveHint": "इस कैप्चर को बैच से हटाता है",
       "stagingDone": "पूर्ण ({{count}})",
       "stagingDoneA11y": "पूर्ण, {{count}} कैप्चर चुने गए",
-      "stagingDoneHint": "मल्टी-कैप्चर पूरा करता है और सभी कैप्चर के साथ एडिटर खोलता है"
+      "stagingDoneHint": "मल्टी-कैप्चर पूरा करता है और सभी कैप्चर के साथ एडिटर खोलता है",
+      "modeLook": "लुक",
+      "modePoster": "पोस्टर",
+      "modeSearch": "खोज"
+    },
+    "camera": {
+      "toolsClose": "टूल्स बंद करें",
+      "toolsTimerOff": "बंद",
+      "toolsEffects": "इफ़ेक्ट",
+      "toolsSpeed": "गति",
+      "toolsOn": "चालू",
+      "toolsOff": "बंद",
+      "effectsNone": "कोई नहीं",
+      "effectsNoir": "नॉयर",
+      "effectsFade": "फीकापन",
+      "greenScreen": {
+        "remove": "हटाएँ",
+        "colorGreen": "हरा",
+        "colorBlue": "नीला",
+        "colorRed": "लाल",
+        "apply": "लागू करें",
+        "photoAccessTitle": "फ़ोटो एक्सेस आवश्यक",
+        "confirmFallback": "पुष्टि करें"
+      },
+      "initErrorRetry": "पुनः प्रयास करें",
+      "permDeniedTitle": "कैमरा एक्सेस आवश्यक"
     },
     "text": {
       "emphasis": "ज़ोर",
@@ -2400,7 +4629,15 @@
       "colorTargetBox": "बॉक्स",
       "colorTargetHint": "चुने गए रंग से {{target}} को रंगता है",
       "colorTargetA11y": "{{target}} का रंग",
-      "colorScopeCaptionBox": "कैप्शन बॉक्स"
+      "colorScopeCaptionBox": "कैप्शन बॉक्स",
+      "shapeLabel": "आकार",
+      "shapeBlock": "बॉक्स",
+      "textColorA11y": "टेक्स्ट रंग",
+      "animNone": "कोई नहीं",
+      "animFade": "फीकापन",
+      "animType": "प्रकार",
+      "treatmentNone": "कोई नहीं",
+      "treatmentBlock": "अवरोधित करें"
     },
     "upload": {
       "phase": {
@@ -2427,6 +4664,646 @@
         "pendingDeletion": "यह ड्राफ़्ट हटाया जा रहा है और अभी नहीं खोला जा सकता।"
       },
       "resumeRepaired": "कुछ सामग्री हटाकर ड्राफ़्ट खोला गया"
+    },
+    "stickers": {
+      "link": {
+        "defaultCta": "लिंक",
+        "colorLabel": "कलर"
+      },
+      "shared": {
+        "closeA11y": "पिकर बंद करें"
+      },
+      "hashtag": {
+        "sectionLabel": "हैशटैग",
+        "inputA11y": "हैशटैग"
+      },
+      "location": {
+        "previewFallback": "स्थान"
+      },
+      "time": {
+        "sectionLabel": "प्रारूप",
+        "formatTime": "समय",
+        "formatDate": "तारीख़"
+      },
+      "shape": {
+        "colorSection": "कलर"
+      },
+      "countdown": {
+        "sheetTitle": "काउंटडाउन",
+        "colorSection": "कलर"
+      },
+      "emojiSlider": {
+        "emojiSection": "इमोजी"
+      },
+      "weather": {
+        "conditionSection": "स्थिति",
+        "tempLabel": "रंग तापमान",
+        "tempA11y": "रंग तापमान",
+        "locationLabel": "स्थान"
+      },
+      "gif": {
+        "catAnimals": "जानवर",
+        "sheetTitle": "GIF"
+      },
+      "mention": {
+        "retryA11y": "खोज पुनः प्रयास करें"
+      },
+      "quiz": {
+        "emojiSection": "इमोजी"
+      },
+      "vote": {
+        "questionSection": "सवाल"
+      },
+      "product": {
+        "tabSearch": "खोज",
+        "tabSaved": "सहेजा गया",
+        "tabRecent": "हाल का",
+        "selectA11y": "{{name}} चुनें"
+      },
+      "media": {
+        "selectTitle": "चुनें",
+        "openSettingsCta": "सेटिंग्स खोलें",
+        "catRecent": "हाल का",
+        "catPhotos": "फ़ोटो",
+        "cameraLabel": "कैमरा",
+        "cameraAccessTitle": "कैमरा एक्सेस आवश्यक",
+        "openCameraA11y": "कैमरा खोलें",
+        "openCamera": "कैमरा खोलें",
+        "selectA11y": "{{type}} चुनें"
+      },
+      "cat": {
+        "auto": "ऑटो",
+        "emoji": "इमोजी",
+        "symbols": "प्रतीक"
+      },
+      "item": {
+        "symbol-question": {
+          "name": "सवाल"
+        },
+        "photo-overlay": {
+          "name": "फ़ोटो"
+        },
+        "poll": {
+          "name": "पोल"
+        },
+        "product": {
+          "name": "आइटम"
+        },
+        "look": {
+          "name": "लुक"
+        },
+        "quiz": {
+          "name": "क्विज़"
+        },
+        "emoji-slider": {
+          "name": "स्लाइडर"
+        },
+        "countdown": {
+          "name": "काउंटडाउन"
+        },
+        "time": {
+          "name": "समय"
+        },
+        "weather": {
+          "name": "मौसम"
+        },
+        "location": {
+          "name": "स्थान"
+        },
+        "hashtag": {
+          "name": "हैशटैग"
+        },
+        "link": {
+          "name": "लिंक"
+        },
+        "music": {
+          "name": "संगीत"
+        },
+        "auto-water": {
+          "name": "पानी"
+        }
+      },
+      "browser": {
+        "done": "पूर्ण",
+        "searchPlaceholder": "खोज"
+      },
+      "auto": {
+        "eyebrow": "सुझाया गया"
+      }
+    },
+    "draftList": {
+      "back": "वापस",
+      "backHint": "पिछली स्क्रीन पर वापस जाता है",
+      "sort": {
+        "recent": "हाल का",
+        "type": "प्रकार"
+      },
+      "selectedCount_one": "{{count}} चयनित",
+      "selectedCount_other": "{{count}} चयनित",
+      "retry": "पुनः प्रयास करें",
+      "actionDuplicate": "डुप्लिकेट करें",
+      "toastUndo": "पूर्ववत करें",
+      "toastDismissA11y": "खारिज करें",
+      "confirmDelete": "हटाएँ",
+      "cancelA11y": "रद्द करें",
+      "cancel": "रद्द करें",
+      "typeLook": "लुक",
+      "typePoster": "पोस्टर",
+      "selectedCount": "{{count}} चयनित"
+    },
+    "pageMenu": {
+      "title": "फ़्रेम {{index}}",
+      "duration": "अवधि",
+      "order": "ऑर्डर",
+      "duplicate": "डुप्लिकेट करें",
+      "delete": "हटाएँ"
+    },
+    "frameTray": {
+      "addA11y": "फ़्रेम जोड़ें",
+      "addHint": "स्टोरी में नया फ़्रेम जोड़ता है",
+      "frameA11y": "फ़्रेम {{index}}"
+    },
+    "overflowMenu": {
+      "layers": "लेयर",
+      "look": "लुक",
+      "mention": "मेंशन",
+      "preview": "पूर्वावलोकन",
+      "redo": "फिर से करें",
+      "settings": "सेटिंग्स",
+      "undo": "पूर्ववत करें"
+    },
+    "entry": {
+      "refreshList": "रिफ़्रेश करें",
+      "timeDaysAgo": "{{count}}दिन पहले",
+      "timeHoursAgo": "{{count}}घ पहले",
+      "timeMinutesAgo": "{{count}}मिनट पहले",
+      "tryAgain": "पुनः प्रयास करें"
+    },
+    "settingsSheet": {
+      "title": "सेटिंग्स",
+      "sectionTitle": "शीर्षक",
+      "sectionCaption": "कैप्शन",
+      "captionPlaceholder": "कैप्शन जोड़ें...",
+      "captionA11y": "कैप्शन",
+      "public": "सार्वजनिक",
+      "repliesA11y": "उत्तरों की अनुमति दें",
+      "reactionsA11y": "प्रतिक्रियाओं की अनुमति दें",
+      "bg": {
+        "dark": "गहरा",
+        "plum": "आलूबुखारा"
+      },
+      "draft": "ड्राफ़्ट",
+      "autosaveSaved": "सहेजा गया",
+      "retrySaveA11y": "सहेजने की फिर कोशिश करें",
+      "retry": "पुनः प्रयास करें",
+      "save": "सहेजें"
+    },
+    "a11yCanvas": {
+      "layerKind": {
+        "text": "टेक्स्ट",
+        "drawing": "ड्राइंग",
+        "gif": "GIF"
+      },
+      "colorName": {
+        "red": "लाल",
+        "green": "हरा",
+        "blue": "नीला"
+      },
+      "tool": {
+        "media": "मीडिया जोड़ें",
+        "effects": "इफ़ेक्ट",
+        "trim": "क्लिप ट्रिम करें",
+        "speed": "गति",
+        "volume": "वॉल्यूम",
+        "color": "कलर पिकर",
+        "undo": "पूर्ववत करें",
+        "redo": "फिर से करें",
+        "delete": "हटाएँ",
+        "duplicate": "डुप्लिकेट करें",
+        "split": "क्लिप विभाजित करें",
+        "play": "चलाएँ",
+        "pause": "रोकें",
+        "layers": "लेयर"
+      }
+    },
+    "a11yMove": {
+      "title": "सटीक रूप से ले जाएँ",
+      "apply": "लागू करें"
+    },
+    "a11yTransform": {
+      "title": "रीसाइज़ और घुमाएँ",
+      "rotate": "घुमाएँ",
+      "apply": "लागू करें",
+      "reset": "रीसेट करें"
+    },
+    "a11yZOrder": {
+      "title": "सटीक रूप से व्यवस्थित करें",
+      "bringForward": "आगे लाएँ",
+      "sendBackward": "पीछे भेजें"
+    },
+    "cutoutSheet": {
+      "cancel": "रद्द करें",
+      "processing": "प्रसंस्करण",
+      "eraserToolA11y": "इरेज़र टूल",
+      "preview": "पूर्वावलोकन",
+      "undo": "पूर्ववत करें",
+      "clear": "हटाएं"
+    },
+    "folderOrganize": {
+      "save": "सहेजें",
+      "cancel": "रद्द करें",
+      "cancelA11y": "रद्द करें",
+      "itemDragA11y": "{{folder}} सेकंड में {{title}}"
+    },
+    "instantCut": {
+      "title": "Instant Cut",
+      "photo": "फ़ोटो",
+      "photos": "फ़ोटो",
+      "edit": "संपादित करें",
+      "publish": "प्रकाशित करें"
+    },
+    "helpShortcuts": {
+      "title": "सहायता और शॉर्टकट"
+    },
+    "color": {
+      "picker": "कलर पिकर",
+      "advanced": "उन्नत"
+    },
+    "controls": {
+      "on": "चालू",
+      "off": "बंद",
+      "sliderFallback": "स्लाइडर",
+      "confirmLabel": "पुष्टि करें"
+    },
+    "shared": {
+      "done": "पूर्ण",
+      "retry": "पुनः प्रयास करें",
+      "tryAgain": "पुनः प्रयास करें"
+    },
+    "layers": {
+      "linkName": "लिंक",
+      "locationName": "स्थान",
+      "listingFallback": "उत्पाद",
+      "soldBadge": "बिक गया",
+      "timeName": "समय"
+    },
+    "templateBrowser": {
+      "replaceConfirm": "बदलें"
+    },
+    "templates": {
+      "category": {
+        "all": "सभी"
+      }
+    },
+    "look": {
+      "background": {
+        "photoAccessTitle": "फ़ोटो एक्सेस आवश्यक"
+      },
+      "canvas": {
+        "retryDraftHint": "ड्राफ़्ट दोबारा लोड करता है"
+      },
+      "export": {
+        "allowPhotoAccess": "सहेजने के लिए फ़ोटो एक्सेस दें",
+        "savedToCameraRoll": "कैमरा रोल में सहेजा गया"
+      },
+      "floatingMenu": {
+        "duplicate": "डुप्लिकेट करें",
+        "lock": "लॉक करें",
+        "unlock": "अनलॉक करें",
+        "delete": "हटाएँ"
+      },
+      "layout": {
+        "spacing": "स्पेसिंग"
+      },
+      "overflow": {
+        "preview": "पूर्वावलोकन",
+        "exportImage": "इमेज निर्यात करें",
+        "settings": "सेटिंग्स",
+        "layers": "लेयर",
+        "resizeRotate": "रीसाइज़ और घुमाएँ"
+      },
+      "sourceTray": {
+        "tabDiscover": "खोजें",
+        "tabCloset": "क्लोज़ेट",
+        "tabSearch": "खोज",
+        "items": "आइटम",
+        "itemsErrorSubtitle": "अपना कनेक्शन जांचें और फिर कोशिश करें।"
+      },
+      "toolRail": {
+        "text": "टेक्स्ट",
+        "items": "आइटम",
+        "photo": "फ़ोटो",
+        "addPhotoA11y": "फोटो जोड़ें",
+        "gif": "GIF",
+        "shape": "आकार",
+        "effects": "इफ़ेक्ट",
+        "replace": "बदलें",
+        "auto": "ऑटो",
+        "back": "वापस",
+        "bringForwardA11y": "आगे लाएँ",
+        "sendBackwardA11y": "पीछे भेजें",
+        "duplicate": "डुप्लिकेट करें",
+        "delete": "हटाएँ",
+        "edit": "संपादित करें",
+        "color": "कलर",
+        "item": "आइटम"
+      }
+    },
+    "poster": {
+      "export": {
+        "allowPhotoAccess": "सहेजने के लिए फ़ोटो एक्सेस दें",
+        "savedToCameraRoll": "कैमरा रोल में सहेजा गया"
+      },
+      "layerMenu": {
+        "duplicate": "डुप्लिकेट करें",
+        "lock": "लॉक करें",
+        "unlock": "अनलॉक करें",
+        "delete": "हटाएँ"
+      },
+      "timeline": {
+        "kindText": "टेक्स्ट",
+        "kindListing": "उत्पाद",
+        "kindMusic": "संगीत",
+        "kindDrawing": "ड्राइंग"
+      },
+      "tools": {
+        "freezeFrame": {
+          "duration": "अवधि",
+          "clear": "हटाएं"
+        },
+        "audioFade": {
+          "fadeIn": "फ़ेड इन",
+          "fadeOut": "फ़ेड आउट"
+        }
+      },
+      "topBar": {
+        "audioMuted": "ऑडियो म्यूट है"
+      },
+      "toolRail": {
+        "layers": "लेयर",
+        "preview": "पूर्वावलोकन",
+        "settings": "सेटिंग्स",
+        "addFrameA11y": "फ़्रेम जोड़ें",
+        "listing": "उत्पाद",
+        "text": "टेक्स्ट",
+        "effects": "इफ़ेक्ट",
+        "gif": "GIF",
+        "music": "संगीत",
+        "shape": "आकार",
+        "replace": "बदलें",
+        "duplicateClipA11y": "क्लिप डुप्लिकेट करें",
+        "deleteClipA11y": "क्लिप हटाएँ",
+        "auto": "ऑटो",
+        "back": "वापस",
+        "bringForwardA11y": "आगे लाएँ",
+        "sendBackwardA11y": "पीछे भेजें",
+        "duplicate": "डुप्लिकेट करें",
+        "delete": "हटाएँ",
+        "edit": "संपादित करें",
+        "color": "कलर",
+        "item": "आइटम",
+        "price": "मूल्य"
+      },
+      "transitions": {
+        "name": {
+          "fade": "फीकापन",
+          "glitch": "ग्लिच",
+          "light-wipe": "हल्का",
+          "shape-wipe": "आकार"
+        }
+      }
+    },
+    "history": {
+      "changeTextColor": "टेक्स्ट रंग बदलें"
+    },
+    "mediaBrowser": {
+      "closeA11y": "बंद करें",
+      "next": "अगला",
+      "retry": "पुनः प्रयास करें",
+      "albumCount_other": "{{count}} आइटम",
+      "tab": {
+        "photos": "फ़ोटो"
+      },
+      "type": {
+        "image": "फ़ोटो",
+        "video": "वीडियो"
+      },
+      "itemA11y": "{{type}} चुनें",
+      "permDenied": {
+        "title": "फ़ोटो एक्सेस आवश्यक",
+        "cta": "सेटिंग्स खोलें"
+      },
+      "nextCount_one": "अगला ({{count}})",
+      "nextCount_other": "अगला ({{count}})",
+      "nextA11y_one": "अगला, {{count}} चुना गया",
+      "nextA11y_other": "अगला, {{count}} चुने गए",
+      "albumA11y_one": "{{title}} एल्बम, {{count}} आइटम",
+      "albumA11y_other": "{{title}} एल्बम, {{count}} आइटम",
+      "albumCount_one": "{{count}} आइटम"
+    }
+  },
+  "cutout": {
+    "retry": "पुनः प्रयास करें",
+    "modes": {
+      "restore": "पुनर्स्थापित करें"
+    },
+    "controls": {
+      "reset": "रीसेट करें",
+      "refine": "परिष्कृत करें"
+    },
+    "onboarding": {
+      "start": "शुरुआत"
+    },
+    "footer": {
+      "cancel": "रद्द करें",
+      "apply": "लागू करें"
+    }
+  },
+  "visualSearch": {
+    "frame": {
+      "reset": "रीसेट करें"
+    },
+    "query": {
+      "retake": "फिर से लें",
+      "retakeLabel": "फ़ोटो फिर से लें",
+      "swap": "लाइब्रेरी",
+      "removePhoto": "फ़ोटो हटाएँ"
+    },
+    "results": {
+      "errorKicker": "खोज अनुपलब्ध",
+      "clearFilters": "फ़िल्टर साफ़ करें",
+      "errorSubtitle": "अपना कनेक्शन जांचें और फिर कोशिश करें।",
+      "retry": "पुनः प्रयास करें",
+      "items": "{{count}} आइटम",
+      "saved": "सहेजा गया",
+      "retryToast": "पुनः प्रयास करें"
+    },
+    "camera": {
+      "permissionTitle": "कैमरा एक्सेस आवश्यक",
+      "gallery": "गैलरी"
+    },
+    "refine": {
+      "all": "सभी",
+      "brandLabel": "ब्रांड",
+      "maxPlaceholder": "कोई भी",
+      "clear": "हटाएं"
+    }
+  },
+  "walletFx": {
+    "retry": "पुनः प्रयास करें",
+    "expired": "समाप्त",
+    "refresh": "रिफ़्रेश करें",
+    "ctaConfirm": "पुष्टि करें",
+    "ctaDone": "पूर्ण",
+    "authCancel": "रद्द करें",
+    "receiptFee": "शुल्क",
+    "errorTryAgain": "पुनः प्रयास करें",
+    "errorCancel": "रद्द करें",
+    "stepAmount": "राशि",
+    "stepDone": "पूर्ण",
+    "a11y": {
+      "selectCurrency": "{{currency}} चुनें"
+    }
+  },
+  "bulkListing": {
+    "pickerSubcategory": "प्रकार चुनें",
+    "field": {
+      "subcategory": "प्रकार"
+    },
+    "a11y": {
+      "selectSubcategory": "प्रकार चुनें"
+    }
+  },
+  "closet": {
+    "title": "क्लोज़ेट",
+    "errors": {
+      "loadFailedBody": "अपना कनेक्शन जांचें और फिर कोशिश करें।"
+    },
+    "wishlistSync": {
+      "retry": "पुनः प्रयास करें"
+    },
+    "signals": {
+      "reserved": "आरक्षित",
+      "paused": "रुका हुआ",
+      "sold": "बिक गया"
+    },
+    "searches": {
+      "openSearchA11y": "{{query}} खोजें",
+      "newBadge": "{{count}} नया",
+      "timeMinutesAgo_one": "{{count}}मिनट पहले",
+      "timeMinutesAgo_other": "{{count}}मिनट पहले",
+      "timeHoursAgo_one": "{{count}}घ पहले",
+      "timeHoursAgo_other": "{{count}}घ पहले",
+      "timeDaysAgo_one": "{{count}}दिन पहले",
+      "timeDaysAgo_other": "{{count}}दिन पहले",
+      "updateFailedBody": "अपना कनेक्शन जांचें और फिर कोशिश करें।",
+      "removeFailedBody": "अपना कनेक्शन जांचें और फिर कोशिश करें।"
+    }
+  },
+  "exploreCollection": {
+    "items": "{{count}} आइटम",
+    "empty": {
+      "title": "अभी यहां कुछ नहीं है",
+      "browseAll": "सभी ब्राउज़ करें"
+    }
+  },
+  "looks": {
+    "tabs": {
+      "forYou": "आपके लिए",
+      "following": "फ़ॉलोइंग"
+    },
+    "tile": {
+      "fallbackTitle": "लुक",
+      "verified": "सत्यापित"
+    },
+    "error": {
+      "subtitle": "अपना कनेक्शन जांचें और फिर कोशिश करें।"
+    },
+    "actions": {
+      "retry": "पुनः प्रयास करें"
+    },
+    "detail": {
+      "confirm": "पुष्टि करें",
+      "audioMuted": "ऑडियो म्यूट है",
+      "pageOf": "पृष्ठ {{page}} / {{total}}",
+      "tryAgain": "पुनः प्रयास करें",
+      "profileA11y": "{{name}} की प्रोफ़ाइल",
+      "follow": "फ़ॉलो करें",
+      "following": "फ़ॉलोइंग",
+      "verified": "सत्यापित",
+      "more": "और",
+      "less": "कम",
+      "offlineTitle": "आप ऑफ़लाइन हैं"
+    },
+    "nav": {
+      "back": "वापस जाएँ",
+      "options": "और विकल्प"
+    },
+    "overflow": {
+      "report": "रिपोर्ट करें"
+    },
+    "inspect": {
+      "viewDetails": "विवरण देखें",
+      "soldBadge": "बिक गया",
+      "unavailable": "अनुपलब्ध"
+    },
+    "comments": {
+      "tapRetry": "पुनः प्रयास के लिए टैप करें",
+      "emptySub": "बातचीत शुरू करें",
+      "cancelMenu": "रद्द करें",
+      "verified": "सत्यापित",
+      "copied": "कॉपी किया गया",
+      "reportAction": "रिपोर्ट करें"
+    },
+    "social": {
+      "save": "सहेजें",
+      "share": "साझा करें"
+    },
+    "hotspot": {
+      "sold": "बिक गया"
+    },
+    "composer": {
+      "allowLibrary": "फ़ोटो लाइब्रेरी एक्सेस की अनुमति दें",
+      "allowCamera": "कैमरा एक्सेस की अनुमति दें",
+      "removePhoto": "फ़ोटो हटाएँ",
+      "gallery": "गैलरी",
+      "camera": "कैमरा",
+      "change": "बदलें"
+    },
+    "hooks": {
+      "savedCameraRoll": "कैमरा रोल में सहेजा गया",
+      "allowPhotoAccess": "सहेजने के लिए फ़ोटो एक्सेस दें",
+      "loadConnection": "अपना कनेक्शन जांचें और फिर कोशिश करें।"
+    }
+  },
+  "pulseFeed": {
+    "sections": {
+      "liveNow": "अभी लाइव"
+    },
+    "event": {
+      "item": "आइटम"
+    },
+    "actions": {
+      "bid": "बोली लगाएँ",
+      "seeAll": "सभी देखें",
+      "viewAll": "सभी देखें"
+    },
+    "empty": {
+      "browseAll": "सभी ब्राउज़ करें"
+    },
+    "filter": {
+      "all": "सभी",
+      "auction_live": "लाइव नीलामियां",
+      "fresh_drop": "नए ड्रॉप",
+      "price_drop": "प्राइस ड्रॉप",
+      "emptyTitle": "अभी यहां कुछ नहीं है",
+      "emptySubtitle": "अभी इस तरह का कोई आइटम नहीं है।"
+    },
+    "type": {
+      "auction_live": "लाइव नीलामी",
+      "fresh_drop": "नया ड्रॉप",
+      "price_drop": "प्राइस ड्रॉप",
+      "sold": "बिक गया"
     }
   },
   "auth": {
@@ -2457,6 +5334,9 @@
       "devBypass": "डेवलपर साइन-इन (seed_u1)",
       "devBypassHint": "UI परीक्षण के लिए सीड किए गए डेवलपर खाते से साइन इन करता है"
     },
+    "onboarding": {
+      "tryAgain": "पुनः प्रयास करें"
+    },
     "legal": {
       "terms": "नियम",
       "privacy": "गोपनीयता नीति",
@@ -2481,7 +5361,22 @@
       "recoveryLabelOptional": "रिकवरी कोड (वैकल्पिक)",
       "lostAccessHint": "पहुँच नहीं है? नीचे रिकवरी कोड इस्तेमाल करें।",
       "cancelLabel": "दो-कारक सत्यापन रद्द करें",
-      "cancelToOtpHint": "कोड इनपुट पर वापस जाता है"
+      "cancelToOtpHint": "कोड इनपुट पर वापस जाता है",
+      "setup": {
+        "confirm": {
+          "authenticatorLabel": "प्रमाणीकरण कोड",
+          "recoveryLabel": "पुनर्प्राप्ति कोड"
+        },
+        "enroll": {
+          "retry": "पुनः प्रयास करें"
+        },
+        "verify": {
+          "verifying": "सत्यापित किया जा रहा है…"
+        },
+        "recovery": {
+          "copied": "कॉपी किया गया"
+        }
+      }
     },
     "errors": {
       "googleTokenUnavailable": "Google पहचान टोकन प्राप्त नहीं हो सका।",
@@ -2516,14 +5411,41 @@
       "verifyOtpAction": "कोड सत्यापित करें और साइन इन करें",
       "verifying": "सत्यापित किया जा रहा है…",
       "otpRequired": "अपने ईमेल पर आया कोड दर्ज करें।",
-      "twoFactorContinue": "जारी रखने के लिए ऑथेंटिकेटर कोड (या रिकवरी कोड) दर्ज करें।",
-      "twoFactorRequired": "दो-कारक सत्यापन आवश्यक है। जारी रखने के लिए ऑथेंटिकेटर ऐप का कोड दर्ज करें।",
-      "failedWithAttempts": "{{message}} शेष प्रयास: {{count}}।",
-      "otpVerifyFailed": "अभी कोड सत्यापित नहीं किया जा सका।",
       "otpSent": "आपके ईमेल पर कोड भेज दिया गया है। नीचे दर्ज करें।",
+      "otpVerifyFailed": "अभी कोड सत्यापित नहीं किया जा सका।",
+      "failedWithAttempts": "{{message}} शेष प्रयास: {{count}}।",
       "sendOtpFailed": "अभी कोड भेजा नहीं जा सका।",
       "sendMagicFailed": "अभी मैजिक लिंक भेजा नहीं जा सका।",
-      "loginFailed": "अभी साइन इन नहीं किया जा सका।"
+      "loginFailed": "अभी साइन इन नहीं किया जा सका।",
+      "twoFactorContinue": "जारी रखने के लिए ऑथेंटिकेटर कोड (या रिकवरी कोड) दर्ज करें।",
+      "twoFactorRequired": "दो-कारक सत्यापन आवश्यक है। जारी रखने के लिए ऑथेंटिकेटर ऐप का कोड दर्ज करें।"
+    },
+    "signUp": {
+      "social": {
+        "missingToken": "Apple पहचान टोकन अनुपलब्ध"
+      },
+      "validation": {
+        "emailRequired": "ईमेल आवश्यक है।",
+        "emailInvalid": "एक मान्य ईमेल पता दर्ज करें।",
+        "passwordRequired": "पासवर्ड आवश्यक है।"
+      },
+      "a11y": {
+        "goBack": "वापस जाएँ",
+        "backScreen": "पिछली स्क्रीन पर वापस जाता है",
+        "dismissError": "त्रुटि खारिज करें"
+      },
+      "fields": {
+        "email": "ईमेल",
+        "password": "पासवर्ड"
+      },
+      "terms": {
+        "termsLink": "सेवा की शर्तें",
+        "privacyLink": "गोपनीयता नीति"
+      },
+      "actions": {
+        "continue": "जारी रखें",
+        "createAccountA11y": "खाता बनाएँ"
+      }
     },
     "validation": {
       "fillBoth": "ईमेल और पासवर्ड दोनों भरें।",
@@ -2551,51 +5473,59 @@
       "sendFailed": "अभी रीसेट लिंक भेजने में असमर्थ।",
       "resentConfirm": "रीसेट लिंक दोबारा भेज दिया गया। अपना इनबॉक्स और स्पैम फ़ोल्डर जाँचें।",
       "resendFailed": "अभी दोबारा भेजने में असमर्थ। कुछ देर बाद कोशिश करें।"
-    }
-  },
-  "groups": {
-    "members": {
-      "totalCount_one": "{{count}} सदस्य",
-      "addedCount_one": "{{count}} सदस्य जोड़ा गया",
-      "totalCount_other": "{{count}} सदस्य",
-      "addedCount_other": "{{count}} सदस्य जोड़े गए"
-    }
-  },
-  "ageGate": {
-    "statement": "Thryftverse का उपयोग करने के लिए आपकी उम्र 18 वर्ष या उससे अधिक होनी चाहिए।",
-    "declaration": "यह आपके डिवाइस पर सहेजी गई स्व-घोषणा है। कुछ सुविधाओं के लिए बाद में आयु-सत्यापन की आवश्यकता हो सकती है।",
-    "confirm": "मेरी उम्र 18 वर्ष या उससे अधिक है",
-    "confirmLabel": "पुष्टि करें कि मेरी उम्र 18 वर्ष या उससे अधिक है",
-    "confirmHint": "पुष्टि करता है कि आपकी उम्र कम से कम 18 वर्ष है और मार्केटपलेस पर जारी रहता है",
-    "under": "मेरी उम्र 18 वर्ष से कम है",
-    "underLabel": "सूचित करें कि मेरी उम्र 18 वर्ष से कम है",
-    "underHint": "दर्शाता है कि आप आवश्यक आयु से कम हैं",
-    "deniedTitle": "Thryftverse केवल 18 वर्ष या उससे अधिक आयु के लिए है",
-    "deniedBody": "यह ऐप केवल 18 वर्ष या उससे अधिक आयु के लोगों के लिए उपलब्ध है।",
-    "close": "ऐप बंद करें",
-    "iosCloseHint": "ऐप बंद करने के लिए स्क्रीन के निचले हिस्से से ऊपर की ओर स्वाइप करें।"
-  },
-  "pulseFeed": {
-    "filter": {
-      "all": "सभी",
-      "auction_live": "लाइव नीलामियां",
-      "fresh_drop": "नए ड्रॉप",
-      "price_drop": "प्राइस ड्रॉप",
-      "emptyTitle": "अभी यहां कुछ नहीं है",
-      "emptySubtitle": "अभी इस तरह का कोई आइटम नहीं है।"
     },
-    "type": {
-      "auction_live": "लाइव नीलामी",
-      "fresh_drop": "नया ड्रॉप",
-      "price_drop": "प्राइस ड्रॉप",
-      "sold": "बिक गया"
+    "changePassword": {
+      "cta": "पासवर्ड बदलें",
+      "twoFactorRowTitleOn": "दो-कारक सत्यापन",
+      "twoFactorRowA11y": "दो-कारक सत्यापन",
+      "forgotLink": "पासवर्ड भूल गए?"
+    },
+    "resetPassword": {
+      "errorRateLimited": "बहुत अधिक प्रयास। कुछ देर प्रतीक्षा करें और फिर प्रयास करें।",
+      "errorOffline": "आप ऑफ़लाइन हैं। इंटरनेट से कनेक्ट करें और फिर प्रयास करें।"
     }
   },
   "notifications": {
+    "screen": {
+      "title": "सूचनाएँ"
+    },
+    "filters": {
+      "all": "सभी",
+      "order": "ऑर्डर",
+      "new_item": "आइटम",
+      "review": "समीक्षाएँ",
+      "auction": "नीलामी",
+      "tabA11y": "{{label}} फ़िल्टर",
+      "messages": "संदेश",
+      "system": "सिस्टम"
+    },
+    "states": {
+      "retry": "पुनः प्रयास करें"
+    },
+    "swipe": {
+      "clear": "हटाएं"
+    },
+    "actions": {
+      "completeCheckout": "चेकआउट पूरा करें",
+      "placeBid": "बोली लगाएँ",
+      "viewAuction": "नीलामी देखें",
+      "acceptExtension": "स्वीकार करें"
+    },
     "rows": {
       "commerce": {
+        "inTransit": "मार्ग में",
+        "delivered": "वितरित",
+        "cancelled": "रद्द",
+        "refunded": "धन वापसी",
+        "offerAccepted": "ऑफर स्वीकृत",
+        "offerDeclined": "ऑफर अस्वीकृत",
+        "offerExpired": "ऑफर समाप्त",
         "smartSell": "Smart Sell अपडेट",
-        "caseOpened": "केस खोला गया"
+        "caseOpened": "केस खोला गया",
+        "lifecycle": {
+          "shipped": "शिप किया गया",
+          "delivered": "वितरित"
+        }
       },
       "auction": {
         "secondChance": "दूसरा मौका",
@@ -2604,9 +5534,12 @@
         "reserveNotMet": "रिज़र्व मूल्य नहीं पहुंचा",
         "awaitingPayment": "भुगतान बाकी",
         "paymentExpired": "भुगतान की समय सीमा समाप्त",
-        "sold": "बिक गया"
+        "sold": "बिक गया",
+        "yourBid": "आपकी बोली",
+        "currentBid": "वर्तमान बोली"
       },
       "financial": {
+        "verification": "सत्यापन",
         "buyoutAccepted": "बायआउट स्वीकार",
         "verificationResponded": "सत्यापन का उत्तर",
         "priceAlert": "प्राइस अलर्ट",
@@ -2626,15 +5559,457 @@
         "opsAlert": "सेवा अलर्ट",
         "safetyOutcome": "सुरक्षा समीक्षा पूर्ण"
       }
+    },
+    "prefs": {
+      "delivery": "डिलीवरी",
+      "categories": "श्रेणियाँ",
+      "previewOptions": {
+        "hidden": "गोपनीय"
+      },
+      "openSettings": "सेटिंग्स खोलें",
+      "category": {
+        "messages": {
+          "label": "नए संदेश"
+        }
+      }
+    },
+    "email": {
+      "retry": "पुनः प्रयास करें",
+      "categories": {
+        "messageNotifications": "संदेश"
+      }
     }
   },
-  "bulkListing": {
-    "pickerSubcategory": "प्रकार चुनें",
-    "field": {
-      "subcategory": "प्रकार"
+  "liveSeller": {
+    "setup": {
+      "done": "पूर्ण",
+      "nowLabel": "अभी",
+      "presetIn1h": "1 घंटे में",
+      "presetIn3h": "3 घंटों में",
+      "retry": "पुनः प्रयास करें"
     },
-    "a11y": {
-      "selectSubcategory": "प्रकार चुनें"
+    "live": {
+      "badgeLabel": "लाइव"
+    },
+    "lot": {
+      "cancel": "रद्द करें",
+      "statusScheduled": "टीज़र",
+      "statusOpen": "बोली के लिए खुला",
+      "statusSold": "बिक गया",
+      "statusCancelled": "रद्द"
+    },
+    "summary": {
+      "viewers": "दर्शक",
+      "done": "पूर्ण"
+    },
+    "moderation": {
+      "cancelAction": "रद्द करें"
+    },
+    "broadcast": {
+      "allowCameraA11y": "कैमरा एक्सेस की अनुमति दें"
+    }
+  },
+  "support": {
+    "state": {
+      "queued": "कतार में"
+    },
+    "event": {
+      "case_created": "केस खोला गया",
+      "message_sent": "संदेश भेजा गया",
+      "case_resolved": "केस हल हुआ"
+    },
+    "case": {
+      "errorSub": "अपना कनेक्शन जांचें और फिर कोशिश करें।",
+      "retry": "पुनः प्रयास करें",
+      "goBack": "वापस जाएँ",
+      "send": "भेजें",
+      "appealAction": "निर्णय पर अपील",
+      "appealConfirm": "अपील जमा करें",
+      "appealToast": "अपील जमा हुई",
+      "contextOrder": "ऑर्डर",
+      "contextListing": "उत्पाद",
+      "confirm": "पुष्टि करें"
+    },
+    "ticket": {
+      "orderLabel": "ऑर्डर",
+      "dateLabel": "तारीख़",
+      "details": "विवरण",
+      "evidence": "साक्ष्य",
+      "closeConfirm": "बंद करें",
+      "viewOrder": "ऑर्डर देखें",
+      "confirm": "पुष्टि करें"
+    },
+    "actor": {
+      "agentHuman": "सहायता",
+      "customer": "आप",
+      "system": "सिस्टम"
+    },
+    "conversation": {
+      "screenTitle": "सहायता",
+      "tryAgain": "पुनः प्रयास करें",
+      "emptyTitle": "अभी यहां कुछ नहीं है",
+      "emptySubtitle": "शुरू करने के लिए नीचे एक संदेश भेजें।",
+      "tapToRetry": "पुनः प्रयास के लिए टैप करें"
+    },
+    "context": {
+      "order": "ऑर्डर",
+      "listing": "उत्पाद",
+      "report": "रिपोर्ट करें",
+      "auction": "नीलामी"
+    },
+    "help": {
+      "searchErrorHint": "अपना कनेक्शन जांचें और फिर कोशिश करें।",
+      "categoryBuying": "खरीद",
+      "categorySelling": "बिक्री",
+      "categoryPayments": "भुगतान",
+      "categoryAccount": "खाता",
+      "terms": "सेवा की शर्तें",
+      "privacy": "गोपनीयता नीति",
+      "accessibilityStatement": "सुलभता",
+      "retry": "पुनः प्रयास करें"
+    },
+    "orderSupport": {
+      "returnOnFile": "रिटर्न दर्ज है",
+      "returnTrackBody": "अपने ऑर्डर में रिटर्न देखें।",
+      "returnUnconfirmedTitle": "रिटर्न स्थिति की पुष्टि बाकी है",
+      "returnUnconfirmedBody": "हम रिटर्न बनने की पुष्टि नहीं कर पाए। नया अनुरोध शुरू करने से पहले जाँचें।",
+      "ticketUnconfirmedTitle": "सपोर्ट टिकट की पुष्टि बाकी है",
+      "ticketUnconfirmedBody": "हम सपोर्ट टिकट की पुष्टि नहीं कर पाए। इस सबमिशन की जाँच के लिए फिर प्रयास करें।",
+      "retryReturn": "जाँचें और फिर प्रयास करें",
+      "retryTicket": "सपोर्ट टिकट फिर प्रयास करें",
+      "ticketBlockedBody": "इस ऑर्डर के लिए खुला सपोर्ट टिकट पहले से है। वहीं आगे बढ़ें।",
+      "ticketRejectedTitle": "सपोर्ट टिकट नहीं बन सका",
+      "editDetails": "सपोर्ट विवरण संपादित करें",
+      "escalationAvailableFrom": "{{date}} के बाद सपोर्ट से हस्तक्षेप करने को कहें।",
+      "orderContextUnavailable": "ऑर्डर का विवरण लोड नहीं हो सका।",
+      "evidence": "साक्ष्य",
+      "addPhoto": "फोटो जोड़ें",
+      "maxPhotosToast": "अधिकतम 3 फ़ोटो संलग्न करें।",
+      "photoUploadError": "फ़ोटो अपलोड नहीं हो सकीं। पुनः प्रयास करें।",
+      "whatHappensNext": "आगे क्या होगा",
+      "done": "पूर्ण"
+    },
+    "buyerProtection": {
+      "descLabel": "विवरण",
+      "cancel": "रद्द करें",
+      "retry": "पुनः प्रयास करें"
+    }
+  },
+  "discovery": {
+    "modes": {
+      "discover": "खोजें",
+      "looks": "लुक"
+    },
+    "feedback": {
+      "undo": "पूर्ववत करें",
+      "retry": "पुनः प्रयास करें"
+    },
+    "feed": {
+      "pillAll": "सभी",
+      "moduleLooks": "लुक",
+      "browseAll": "सभी ब्राउज़ करें"
+    },
+    "collection": {
+      "a11y": "संग्रह: {{title}}"
+    },
+    "filterNav": {
+      "title": "खोज"
+    }
+  },
+  "moodboard": {
+    "history": {
+      "undo": "पूर्ववत करें",
+      "redo": "फिर से करें"
+    },
+    "home": {
+      "itemPlural": "आइटम",
+      "discover": "खोजें",
+      "itemCount_other": "{{count}} आइटम",
+      "relHr": "{{count}} घं"
+    },
+    "import": {
+      "stageQueued": "कतार में",
+      "stageFailed": "पुनः प्रयास करें"
+    },
+    "selection": {
+      "cancelVisible": "रद्द करें",
+      "selectedCount_one": "{{count}} चयनित",
+      "selectedCount_other": "{{count}} चयनित"
+    },
+    "source": {
+      "retry": "पुनः प्रयास करें",
+      "tabLooks": "लुक",
+      "tabPhotos": "फ़ोटो"
+    },
+    "sync": {
+      "retry": "पुनः प्रयास करें",
+      "ok": "ठीक है"
+    },
+    "sheets": {
+      "retry": "पुनः प्रयास करें",
+      "remove": "हटाएँ",
+      "send": "भेजें",
+      "restore": "पुनर्स्थापित करें",
+      "dismiss": "खारिज करें"
+    }
+  },
+  "verification": {
+    "title": "सत्यापन",
+    "status": {
+      "loadErrorBody": "अपना कनेक्शन जांचें और फिर कोशिश करें।",
+      "retry": "पुनः प्रयास करें",
+      "signInAction": "साइन इन करें"
+    },
+    "banner": {
+      "verifiedTitle": "सत्यापित",
+      "unverifiedTitle": "असत्यापित"
+    },
+    "steps": {
+      "emailValuePending": "लंबित",
+      "identityValueVerified": "सत्यापित",
+      "identityValuePending": "लंबित",
+      "identityValueStart": "शुरुआत"
+    },
+    "kyc": {
+      "continueToReview": "जारी रखें",
+      "back": "वापस",
+      "submit": "पहचान सत्यापित करें"
+    },
+    "kycScreen": {
+      "goBack": "वापस जाएँ",
+      "done": "पूर्ण",
+      "tryAgain": "पुनः प्रयास करें",
+      "retry": "पुनः प्रयास करें",
+      "offlineTitle": "आप ऑफ़लाइन हैं",
+      "offlineBody": "अपना कनेक्शन जांचें और फिर कोशिश करें।"
+    },
+    "dac7": {
+      "cancelA11y": "रद्द करें",
+      "countrySelectA11y": "{{code}} चुनें",
+      "cancel": "रद्द करें",
+      "save": "सहेजें"
+    },
+    "statusScreen": {
+      "offlineFallback": "आप ऑफ़लाइन प्रतीत होते हैं। अपना कनेक्शन जाँचें और पुनः प्रयास करें।",
+      "hero": {
+        "verified": {
+          "title": "सत्यापित"
+        }
+      },
+      "timeline": {
+        "emailLabel": "ईमेल पुष्टि की गई",
+        "emailVerified": "सत्यापित",
+        "documentApproved": "स्वीकृत",
+        "documentRejected": "अस्वीकृत",
+        "finalApproved": "स्वीकृत",
+        "finalDeclined": "अस्वीकृत",
+        "finalExpired": "समाप्त"
+      }
+    }
+  },
+  "poster": {
+    "viewer": {
+      "close": "बंद करें",
+      "deleteConfirm": "हटाएँ",
+      "frameOfTotal": "फ़्रेम {{index}} / {{total}}",
+      "hoursAgo": "{{count}}घ पहले",
+      "loadFailedBody": "अपना कनेक्शन जांचें और फिर कोशिश करें।",
+      "minutesAgo": "{{count}}मिनट पहले",
+      "moreOptions": "और विकल्प",
+      "offlineTitle": "आप ऑफ़लाइन हैं",
+      "paused": "रुका हुआ",
+      "retryMedia": "पुनः प्रयास करें",
+      "savedToCameraRoll": "कैमरा रोल में सहेजा गया",
+      "savedToast": "सहेजा गया",
+      "tryAgain": "पुनः प्रयास करें"
+    },
+    "activity": {
+      "backHint": "पिछली स्क्रीन पर वापस जाता है",
+      "backLabel": "वापस",
+      "frameLabel": "फ़्रेम {{index}}",
+      "loadFailedHint": "अपना कनेक्शन जांचें और फिर कोशिश करें।",
+      "timeHours": "{{count}} घं",
+      "viewersTab": "दर्शक",
+      "viewedFramesA11y_one": "{{user}} ने {{count}} फ़्रेम देखा",
+      "viewedFramesA11y_other": "{{user}} ने {{count}} फ़्रेम देखे"
+    },
+    "archive": {
+      "backHint": "पिछली स्क्रीन पर वापस जाता है",
+      "backLabel": "वापस",
+      "daysAgo": "{{count}}दिन पहले",
+      "expiredPill": "समाप्त",
+      "hoursAgo": "{{count}}घ पहले",
+      "loadFailedHint": "अपना कनेक्शन जांचें और फिर कोशिश करें।",
+      "minutesAgo": "{{count}}मिनट पहले"
+    },
+    "highlight": {
+      "frameA11y": "फ़्रेम {{index}} / {{total}}"
+    },
+    "highlightCreate": {
+      "coverBadge": "कवर",
+      "discardConfirm": "त्यागें",
+      "discardMessage": "आपके बदलाव अभी तक सहेजे नहीं गए हैं।",
+      "discardTitle": "बदलाव त्यागें?",
+      "loadFailedHint": "अपना कनेक्शन जांचें और फिर कोशिश करें।",
+      "textFrame": "टेक्स्ट"
+    },
+    "replyBar": {
+      "activity": "गतिविधि",
+      "quickReplyA11y": "त्वरित उत्तर: {{text}}",
+      "shareLabel": "स्टोरी शेयर करें"
+    },
+    "stickers": {
+      "poll": "पोल",
+      "question": "सवाल",
+      "quiz": "क्विज़"
+    },
+    "stickerLayer": {
+      "duplicate": "डुप्लिकेट करें",
+      "lock": "लॉक करें"
+    }
+  },
+  "groups": {
+    "media": {
+      "removePhoto": "फ़ोटो हटाएँ"
+    },
+    "create": {
+      "recent": "हाल का",
+      "suggested": "सुझाया गया",
+      "selectA11y": "{{name}} चुनें",
+      "uploading": "अपलोड हो रहा है…",
+      "retrySearch": "खोज पुनः प्रयास करें"
+    },
+    "edit": {
+      "descriptionSection": "विवरण",
+      "checkResult": "परिणाम जाँचें"
+    },
+    "infoScreen": {
+      "themeLoading": "लोड हो रहा है…",
+      "notifications": "सूचनाएँ",
+      "searchAction": "खोज",
+      "add": "जोड़ें",
+      "reportGroup": "समूह रिपोर्ट करें",
+      "themeShort": "थीम",
+      "all": "सभी",
+      "sectionMedia": "मीडिया",
+      "noneDetail": "कोई नहीं",
+      "sectionSettings": "सेटिंग्स",
+      "confirmFallback": "पुष्टि करें",
+      "cancelFallback": "रद्द करें"
+    },
+    "members": {
+      "totalCount_one": "{{count}} सदस्य",
+      "totalCount_other": "{{count}} सदस्य",
+      "you": "आप",
+      "removeConfirm": "हटाएँ",
+      "leaveShort": "छोड़ें",
+      "addedCount_one": "{{count}} सदस्य जोड़ा गया",
+      "addedCount_other": "{{count}} सदस्य जोड़े गए"
+    }
+  },
+  "agents": {
+    "builder": {
+      "titleCreate": "एजेंट बनाएँ",
+      "publish": {
+        "ready": "प्रकाशित करने के लिए तैयार",
+        "saveDraft": "ड्राफ़्ट सहेजें",
+        "saveDraftOnly": "ड्राफ़ के रूप में सहेजें",
+        "action": "प्रकाशित करें"
+      },
+      "loadFailedSub": "अपना कनेक्शन जांचें और फिर कोशिश करें।",
+      "fields": {
+        "category": "श्रेणी"
+      },
+      "capabilities": {
+        "search": {
+          "run": "खोज"
+        },
+        "auction": {
+          "buy_now": "अभी खरीदें"
+        }
+      }
+    },
+    "detail": {
+      "loadFailedSub": "अपना कनेक्शन जांचें और फिर कोशिश करें।",
+      "connected": "कनेक्टेड",
+      "removeFromChat": "हटाएँ",
+      "removeConfirm": "हटाएँ",
+      "running": "चल रहा है",
+      "memberCount": "{{count}} सदस्य",
+      "tokensBreakdown": "{{input}} इन · {{output}} आउट",
+      "clear": "हटाएं"
+    },
+    "directory": {
+      "title": "एजेंट",
+      "yourAgents": "आपके एजेंट",
+      "loadFailed": "एजेंट लोड नहीं कर सके",
+      "loadFailedSub": "अपना कनेक्शन जांचें और फिर कोशिश करें।",
+      "categories": {
+        "all": "सभी"
+      }
+    },
+    "groupMgmt": {
+      "sectionConnected": "कनेक्टेड"
+    },
+    "myBots": {
+      "title": "आपके एजेंट",
+      "createA11y": "एजेंट बनाएँ",
+      "sections": {
+        "published": "प्रकाशित",
+        "disabled": "अक्षम"
+      },
+      "emptyCta": "एजेंट बनाएँ",
+      "offlineNote": "आप ऑफ़लाइन हैं",
+      "loadFailedSub": "अपना कनेक्शन जांचें और फिर कोशिश करें।",
+      "rowDraft": "ड्राफ़्ट"
+    }
+  },
+  "supportMedia": {
+    "addPhoto": "फोटो जोड़ें",
+    "uploading": "अपलोड हो रहा है…",
+    "galleryPermission": "साक्ष्य अपलोड करने के लिए फ़ोटो एक्सेस दें।",
+    "camera": "कैमरा",
+    "errors": {
+      "network": "अपना कनेक्शन जांचें और फिर कोशिश करें।"
+    }
+  },
+  "photoEnhance": {
+    "offline": {
+      "applyError": "आप ऑफ़लाइन प्रतीत होते हैं। अपना कनेक्शन जाँचें और पुनः प्रयास करें।"
+    },
+    "error": {
+      "title": "कुछ गलत हुआ",
+      "retry": "पुनः प्रयास करें"
+    },
+    "outcomeUnknown": {
+      "title": "परिणाम जाँचें"
+    },
+    "actions": {
+      "cancel": "रद्द करें",
+      "goBack": "वापस जाएँ"
+    },
+    "sceneCategoryA11y": "श्रेणी: {{category}}",
+    "compareView": {
+      "center": "विभाजित करें"
+    }
+  },
+  "ageGate": {
+    "statement": "Thryftverse का उपयोग करने के लिए आपकी उम्र 18 वर्ष या उससे अधिक होनी चाहिए।",
+    "declaration": "यह आपके डिवाइस पर सहेजी गई स्व-घोषणा है। कुछ सुविधाओं के लिए बाद में आयु-सत्यापन की आवश्यकता हो सकती है।",
+    "confirm": "मेरी उम्र 18 वर्ष या उससे अधिक है",
+    "confirmLabel": "पुष्टि करें कि मेरी उम्र 18 वर्ष या उससे अधिक है",
+    "confirmHint": "पुष्टि करता है कि आपकी उम्र कम से कम 18 वर्ष है और मार्केटपलेस पर जारी रहता है",
+    "under": "मेरी उम्र 18 वर्ष से कम है",
+    "underLabel": "सूचित करें कि मेरी उम्र 18 वर्ष से कम है",
+    "underHint": "दर्शाता है कि आप आवश्यक आयु से कम हैं",
+    "deniedTitle": "Thryftverse केवल 18 वर्ष या उससे अधिक आयु के लिए है",
+    "deniedBody": "यह ऐप केवल 18 वर्ष या उससे अधिक आयु के लोगों के लिए उपलब्ध है।",
+    "close": "ऐप बंद करें",
+    "iosCloseHint": "ऐप बंद करने के लिए स्क्रीन के निचले हिस्से से ऊपर की ओर स्वाइप करें।"
+  },
+  "lookDetail": {
+    "explore": {
+      "filterAll": "सभी"
     }
   },
   "preview": {
@@ -2658,6 +6033,45 @@
       "abovePct": "मूल्य के {{pct}}% से ऑफ़र स्वीकार करता है"
     }
   },
+  "inventory": {
+    "tabs": {
+      "all": "सभी",
+      "active": "सक्रिय",
+      "offers": "ऑफ़र",
+      "paused": "रुका हुआ",
+      "draft": "ड्राफ़्ट",
+      "sold": "बिक गया"
+    },
+    "search": {
+      "a11yLabel": "अपने आइटम खोजें"
+    },
+    "summary": {
+      "items": "आइटम",
+      "active": "सक्रिय",
+      "sold": "बिक गया",
+      "paused": "रुका हुआ"
+    },
+    "retry": "पुनः प्रयास करें",
+    "bulk": {
+      "done": "पूर्ण",
+      "edit": "संपादित करें",
+      "pause": "रोकें",
+      "delete": "हटाएँ"
+    },
+    "actions": {
+      "edit": "संपादित करें",
+      "pause": "रोकें"
+    },
+    "bulkEdit": {
+      "priceSection": "मूल्य",
+      "shippingMethodSection": "शिपिंग विधि",
+      "optStandard": "स्टैंडर्ड",
+      "optExpress": "एक्सप्रेस",
+      "optSeller": "विक्रेता",
+      "cancel": "रद्द करें",
+      "done": "पूर्ण"
+    }
+  },
   "sell": {
     "form": {
       "fields": {
@@ -2675,8 +6089,7 @@
       },
       "ready": "प्रकाशित करने के लिए तैयार",
       "missing": "बाकी: {{fields}}",
-      "suggested": "सुझाया गया: {{fields}}",
-      "counter": "{{count}}/{{max}}"
+      "suggested": "सुझाया गया: {{fields}}"
     },
     "templates": {
       "label": "लिस्टिंग टेम्पलेट",
@@ -2706,13 +6119,208 @@
       "addHint": "फ़ोटो लाइब्रेरी खोलता है",
       "remove": "प्रमाणीकरण फ़ोटो हटाएँ",
       "photoA11y": "प्रमाणीकरण फ़ोटो {{index}}"
+    },
+    "specifics": {
+      "requiredGroup": "आवश्यक",
+      "selectValue": "{{name}} चुनें"
+    },
+    "fees": {
+      "close": "बंद करें",
+      "basis": {
+        "price": "मूल्य",
+        "startingBid": "प्रारंभिक बोली",
+        "totalValuation": "कुल मूल्यांकन"
+      }
     }
   },
-  "orders": {
-    "hint": {
-      "etaDay_one": "{{count}} दिन",
-      "etaDay_other": "{{count}} दिन",
-      "etaDaysRange": "{{min}}–{{max}} दिन"
+  "personalisation": {
+    "audience": {
+      "all": {
+        "label": "सभी"
+      }
+    },
+    "options": {
+      "brands": {
+        "any": "कोई भी"
+      }
+    },
+    "reset": {
+      "sheetConfirm": "रीसेट करें"
+    },
+    "onboarding": {
+      "continue": "जारी रखें"
+    }
+  },
+  "withdraw": {
+    "error": {
+      "tryAgain": "पुनः प्रयास करें"
+    }
+  },
+  "addBank": {
+    "errorSubtitle": "अपना कनेक्शन जांचें और फिर कोशिश करें।",
+    "tryAgain": "पुनः प्रयास करें",
+    "gateBack": "वापस जाएँ"
+  },
+  "returns": {
+    "title": "रिटर्न",
+    "tryAgain": "पुनः प्रयास करें",
+    "retry": "पुनः प्रयास करें"
+  },
+  "addresses": {
+    "title": "सहेजे गए पते",
+    "edit": "संपादित करें",
+    "emptyCta": "पता जोड़ें",
+    "errorSubtitle": "अपना कनेक्शन जांचें और फिर कोशिश करें।",
+    "errorRetry": "पुनः प्रयास करें",
+    "remove": "हटाएँ",
+    "cancel": "रद्द करें",
+    "form": {
+      "title": {
+        "add": "पता जोड़ें"
+      },
+      "signedOut": {
+        "cta": "साइन इन करें"
+      },
+      "discard": {
+        "title": "बदलाव त्यागें?",
+        "confirm": "त्यागें",
+        "cancel": "संपादन जारी रखें"
+      },
+      "removeSheet": {
+        "confirm": "हटाएँ"
+      },
+      "postcode": {
+        "usePrefix": "उपयोग करें"
+      }
+    }
+  },
+  "reviews": {
+    "loadErrorSub": "अपना कनेक्शन जांचें और फिर कोशिश करें।"
+  },
+  "commandPalette": {
+    "chrome": {
+      "emptyTitle": "कोई परिणाम नहीं",
+      "resultCount": {
+        "singular": "{{count}} परिणाम",
+        "plural": "{{count}} परिणाम"
+      }
+    },
+    "sections": {
+      "recent": "हाल का",
+      "search": "खोज",
+      "settings": "सेटिंग्स"
+    },
+    "commands": {
+      "nav-home": {
+        "label": "होम"
+      },
+      "nav-search": {
+        "label": "खोज"
+      },
+      "nav-sell": {
+        "label": "बेचें"
+      },
+      "nav-wallet": {
+        "label": "वॉलेट"
+      },
+      "nav-profile": {
+        "label": "प्रोफ़ाइल"
+      },
+      "nav-settings": {
+        "label": "सेटिंग्स"
+      },
+      "nav-notifications": {
+        "label": "सूचनाएँ"
+      },
+      "nav-closet": {
+        "label": "क्लोज़ेट"
+      },
+      "nav-auctions": {
+        "label": "नीलामी"
+      },
+      "nav-sellerhub": {
+        "label": "विक्रेता हब"
+      },
+      "action-create-listing": {
+        "label": "लिस्टिंग बनाएँ"
+      },
+      "search-saved": {
+        "label": "सहेजी गई खोजें"
+      },
+      "settings-agent-activity": {
+        "label": "एजेंट गतिविधि"
+      },
+      "settings-notifications": {
+        "label": "सूचना प्राथमिकताएँ"
+      },
+      "settings-privacy": {
+        "label": "गोपनीयता और डेटा"
+      },
+      "settings-accessibility": {
+        "label": "सुलभता"
+      },
+      "settings-payments": {
+        "label": "भुगतान और पेआउट"
+      },
+      "help-buyer-protection": {
+        "label": "खरीदार सुरक्षा"
+      },
+      "help-about": {
+        "label": "Thryftverse के बारे में"
+      }
+    }
+  },
+  "promotions": {
+    "shopBoost": {
+      "status": {
+        "on": "चालू",
+        "line_one": "{{formatted}} बूस्ट की गई लिस्टिंग · प्रत्येक {{price}}/दिन · अधिकतम {{total}}/दिन",
+        "line_other": "{{formatted}} बूस्ट की गई लिस्टिंग · प्रत्येक {{price}}/दिन · अधिकतम {{total}}/दिन"
+      },
+      "enrolment": {
+        "paused": "रुका हुआ",
+        "fallbackTitle": "उत्पाद"
+      },
+      "actions": {
+        "retry": "पुनः प्रयास करें",
+        "cancel": "रद्द करें"
+      },
+      "spend": {
+        "impressions_one": "{{formatted}} इंप्रेशन",
+        "impressions_other": "{{formatted}} इंप्रेशन",
+        "taps_one": "{{formatted}} टैप",
+        "taps_other": "{{formatted}} टैप"
+      },
+      "sheet": {
+        "estimate_one": "{{count}} लाइव लिस्टिंग — कुल मिलाकर {{amount}}/दिन तक",
+        "estimate_other": "{{count}} लाइव लिस्टिंग — कुल मिलाकर {{amount}}/दिन तक"
+      },
+      "confirm": {
+        "message_one": "{{boosted}} बूस्ट की गई लिस्टिंग प्रायोजित प्लेसमेंट से हट जाएगी और अब कोई दैनिक शुल्क नहीं लगेगा। पहले से लिया गया खर्च आपके बही-खाते में रहेगा।",
+        "message_other": "{{boosted}} बूस्ट की गई लिस्टिंग प्रायोजित प्लेसमेंट से हट जाएँगी और अब कोई दैनिक शुल्क नहीं लगेगा। पहले से लिया गया खर्च आपके बही-खाते में रहेगा।"
+      }
+    }
+  },
+  "analytics": {
+    "listingDetail": {
+      "status": {
+        "unknown": "अज्ञात"
+      },
+      "a11y": {
+        "viewHint": "लिस्टिंग विवरण पृष्ठ खोलता है"
+      },
+      "actions": {
+        "retry": "पुनः प्रयास करें"
+      },
+      "stats": {
+        "offers": "ऑफ़र"
+      }
+    }
+  },
+  "referrals": {
+    "share": {
+      "email": "ईमेल",
+      "more": "और"
     }
   }
 }

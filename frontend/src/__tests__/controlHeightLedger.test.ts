@@ -18,6 +18,18 @@
  * Heights other than 52/56 are out of scope here: content min-heights
  * (media boxes, canvases, skeletons) are per-component layout decisions,
  * not control rungs.
+ *
+ * Wave 72 (2026-11-21): src/creator is now inside this ledger. It never was before, which is how 90
+ * control-shaped numeric geometries - 58 of them a number that already equals a published rung, plus a
+ * cluster of 14 buttons declaring height 50, a value no rung carries - accumulated in the editing half of
+ * the app without anything noticing (.flagship/ops/wave71CreatorControlGrammar.cjs,
+ * .flagship/metrics/creator-control-grammar-wave71.json). All 58 on-rung cases were routed to their rung,
+ * the 50 cluster went to ButtonGeometry.lg - whose radius and label those buttons already matched - and the
+ * three 52-typed rows went to Control.row. The count that was 24 in components/screens is now 0 there and 1
+ * in creator: `tools/MediaBrowser/mediaBrowserStyles.ts:70 albumRow` at 56, which is not a control height
+ * at all but a media row carrying a 48x48 thumbnail, i.e. the surface Design.md publishes as
+ * `flat-data-row-height: 52-64px depending on media and metadata`. It stays, and it is named here rather
+ * than counted as a slip.
  */
 import { readdirSync, readFileSync } from 'node:fs';
 import path from 'node:path';
@@ -32,11 +44,12 @@ function* walk(dir: string): Generator<string> {
   }
 }
 
-function scan(): { undecided: string[]; topBarConsumers: number; primaryCtaConsumers: number } {
+function scan(): { undecided: string[]; topBarConsumers: number; primaryCtaConsumers: number; buttonLgConsumers: number } {
   const undecided: string[] = [];
   let topBarConsumers = 0;
   let primaryCtaConsumers = 0;
-  for (const root of ['src/components', 'src/screens']) {
+  let buttonLgConsumers = 0;
+  for (const root of ['src/components', 'src/screens', 'src/creator']) {
     for (const file of walk(root)) {
       const lines = readFileSync(file, 'utf8').split('\n');
       for (let i = 0; i < lines.length; i++) {
@@ -46,27 +59,35 @@ function scan(): { undecided: string[]; topBarConsumers: number; primaryCtaConsu
         }
         if (/minHeight:\s*Control\.topBar/.test(lines[i])) topBarConsumers++;
         if (/minHeight:\s*DockConstants\.primaryButtonHeight/.test(lines[i])) primaryCtaConsumers++;
+        if (/ButtonGeometry\.lg\.minHeight/.test(lines[i])) buttonLgConsumers++;
       }
     }
   }
-  return { undecided, topBarConsumers, primaryCtaConsumers };
+  return { undecided, topBarConsumers, primaryCtaConsumers, buttonLgConsumers };
 }
 
 describe('control heights: adopted rungs have consumers, the rest is a drop-only ledger', () => {
-  it('the topBar and primary-CTA adoptions stand', () => {
-    const { topBarConsumers, primaryCtaConsumers } = scan();
+  it('the topBar, primary-CTA and labelled-action adoptions stand', () => {
+    const { topBarConsumers, primaryCtaConsumers, buttonLgConsumers } = scan();
     expect(topBarConsumers).toBeGreaterThanOrEqual(6); // six bars adopted 2026-11-04; rises only
     expect(primaryCtaConsumers).toBeGreaterThanOrEqual(10); // ten CTAs adopted; rises only
+    // 30 call sites read ButtonGeometry.lg on 2026-11-21, when the creator department's 50-typed and
+    // 48-typed labelled actions were routed onto it. Rises only.
+    expect(buttonLgConsumers).toBeGreaterThanOrEqual(30);
   });
 
   it('undecided 52/56 heights are registered and may only shrink', () => {
     const { undecided } = scan();
     // Measured 2026-11-04 after scripts/adopt-control-heights.mjs (24 remaining
-    // rows/inputs/secondary controls). Growing this list is a design decision,
+    // rows/inputs/secondary controls). Re-baselined 2026-11-21 with src/creator in scope:
+    // components/screens are at 0, and the one remaining entry is
+    // `tools/MediaBrowser/mediaBrowserStyles.ts:70 albumRow` at 56 - a media row carrying a 48x48
+    // thumbnail, i.e. the surface Design.md publishes as flat-data-row-height 52-64px, not a control rung.
+    // Growing this list is a design decision,
     // not a slip: name a rung whose role text covers the call site first.
     expect(
       undecided.length,
-      `hand-typed 52/56 min-heights grew past the 2026-11-04 registration of 24: ${undecided.join('; ')}`,
-    ).toBeLessThanOrEqual(24);
+      `hand-typed 52/56 min-heights grew past the 2026-11-21 registration of 1: ${undecided.join('; ')}`,
+    ).toBeLessThanOrEqual(1);
   });
 });

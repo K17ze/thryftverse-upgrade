@@ -251,6 +251,14 @@ export interface SupportAgentTurnJobData {
   customerMessageId: string;
 }
 
+// ---------------------------------------------------------------------------
+// Creator transcription queue — async Whisper STT over creator document
+// video clips, materializing document-timeline caption cues.
+// ---------------------------------------------------------------------------
+export interface CreatorTranscriptionJobData {
+  transcriptionId: string;
+}
+
 type CatalogImportJobData =
   | CatalogImportDiscoveryJobData
   | CatalogImportHydrationJobData
@@ -340,6 +348,10 @@ interface QueueHandlers {
   // import (same pattern as the agent-run handler in index.ts) so the
   // search_indexing queue is drained in both run modes.
   handleSearchIndexSyncJob?: (job: SearchIndexSyncJobData) => Promise<void>;
+  // Optional like handleSearchIndexSyncJob: the API's inline worker set
+  // compiles without redeclaring it; the worker falls back to a dynamic
+  // import of the real handler so the queue drains in both run modes.
+  handleCreatorTranscriptionJob?: (job: CreatorTranscriptionJobData) => Promise<void>;
 }
 
 export interface BackgroundJobLogger {
@@ -395,6 +407,7 @@ const MEDIA_EMBEDDING_QUEUE_NAME = 'media_embedding';
 const MODERATION_TRIAGE_QUEUE_NAME = 'moderation_triage';
 const IMPORTER_EXTRACTION_QUEUE_NAME = 'importer_extraction';
 const SEARCH_INDEXING_QUEUE_NAME = 'search_indexing';
+const CREATOR_TRANSCRIPTION_QUEUE_NAME = 'creator_transcription';
 export const AGENT_RUN_QUEUE_NAME = 'agent-runs';
 export const AGENT_RUN_DLQ_NAME = 'agent-runs-dlq';
 export const SUPPORT_AGENT_TURN_QUEUE_NAME = 'support_agent_turns';
@@ -407,6 +420,7 @@ const MEDIA_EMBEDDING_DLQ_NAME = `${MEDIA_EMBEDDING_QUEUE_NAME}-dlq`;
 const MODERATION_TRIAGE_DLQ_NAME = `${MODERATION_TRIAGE_QUEUE_NAME}-dlq`;
 const IMPORTER_EXTRACTION_DLQ_NAME = `${IMPORTER_EXTRACTION_QUEUE_NAME}-dlq`;
 const SEARCH_INDEXING_DLQ_NAME = `${SEARCH_INDEXING_QUEUE_NAME}-dlq`;
+const CREATOR_TRANSCRIPTION_DLQ_NAME = `${CREATOR_TRANSCRIPTION_QUEUE_NAME}-dlq`;
 const DLQ_RETENTION_SECONDS = 7 * 24 * 60 * 60;
 
 export const QUEUE_DLQ_MAP: Record<string, string> = {
@@ -417,6 +431,7 @@ export const QUEUE_DLQ_MAP: Record<string, string> = {
   [MEDIA_EMBEDDING_QUEUE_NAME]: MEDIA_EMBEDDING_DLQ_NAME,
   [IMPORTER_EXTRACTION_QUEUE_NAME]: IMPORTER_EXTRACTION_DLQ_NAME,
   [SEARCH_INDEXING_QUEUE_NAME]: SEARCH_INDEXING_DLQ_NAME,
+  [CREATOR_TRANSCRIPTION_QUEUE_NAME]: CREATOR_TRANSCRIPTION_DLQ_NAME,
   [AGENT_RUN_QUEUE_NAME]: AGENT_RUN_DLQ_NAME,
   [SUPPORT_AGENT_TURN_QUEUE_NAME]: SUPPORT_AGENT_TURN_DLQ_NAME,
 };
@@ -485,6 +500,14 @@ const searchIndexingDlq = new Queue<SearchIndexSyncJobData>(SEARCH_INDEXING_DLQ_
   connection: queueConnection,
 });
 
+const creatorTranscriptionQueue = new Queue<CreatorTranscriptionJobData>(CREATOR_TRANSCRIPTION_QUEUE_NAME, {
+  connection: queueConnection,
+});
+
+const creatorTranscriptionDlq = new Queue<CreatorTranscriptionJobData>(CREATOR_TRANSCRIPTION_DLQ_NAME, {
+  connection: queueConnection,
+});
+
 export const agentRunQueue = new Queue<AgentRunJobData>(AGENT_RUN_QUEUE_NAME, {
   connection: queueConnection,
   defaultJobOptions: {
@@ -522,6 +545,7 @@ export const dlqQueues: Record<string, Queue> = {
   [MODERATION_TRIAGE_DLQ_NAME]: moderationTriageDlq,
   [IMPORTER_EXTRACTION_DLQ_NAME]: importerExtractionDlq,
   [SEARCH_INDEXING_DLQ_NAME]: searchIndexingDlq,
+  [CREATOR_TRANSCRIPTION_DLQ_NAME]: creatorTranscriptionDlq,
   [AGENT_RUN_DLQ_NAME]: agentRunDlq,
   [SUPPORT_AGENT_TURN_DLQ_NAME]: supportAgentTurnDlq,
 };
@@ -535,6 +559,7 @@ export const mainQueues: Record<string, Queue> = {
   [MODERATION_TRIAGE_QUEUE_NAME]: moderationTriageQueue,
   [IMPORTER_EXTRACTION_QUEUE_NAME]: importerExtractionQueue,
   [SEARCH_INDEXING_QUEUE_NAME]: searchIndexingQueue,
+  [CREATOR_TRANSCRIPTION_QUEUE_NAME]: creatorTranscriptionQueue,
   [AGENT_RUN_QUEUE_NAME]: agentRunQueue,
   [SUPPORT_AGENT_TURN_QUEUE_NAME]: supportAgentTurnQueue,
 };
@@ -583,6 +608,7 @@ let importerExtractionWorker: Worker<ImporterExtractionJobData> | null = null;
 let agentRunWorker: Worker<AgentRunJobData> | null = null;
 let supportAgentTurnWorker: Worker<SupportAgentTurnJobData> | null = null;
 let searchIndexingWorker: Worker<SearchIndexSyncJobData> | null = null;
+let creatorTranscriptionWorker: Worker<CreatorTranscriptionJobData> | null = null;
 
 export function startBackgroundWorkers(
   handlers: QueueHandlers,
@@ -1181,6 +1207,64 @@ export function startBackgroundWorkers(
     searchIndexingWorker.on('failed', (job, err) => {
       if (job) {
         moveToDlq(searchIndexingDlq, SEARCH_INDEXING_QUEUE_NAME, job, err);
+      }
+    });
+  }
+
+  if (!creatorTranscriptionWorker) {
+    creatorTranscriptionWorker = new Worker<CreatorTranscriptionJobData>(
+      CREATOR_TRANSCRIPTION_QUEUE_NAME,
+      async (job) => {
+        const jobStart = Date.now();
+        logJobEvent('info', { queue: CREATOR_TRANSCRIPTION_QUEUE_NAME, job: job.name, jobId: job.id }, 'background_job_started');
+        try {
+          // Same optional-handler fallback as search indexing: the inline
+          // API worker set may not declare it, so the real implementation
+          // is pulled in via dynamic import and the queue drains either way.
+          const handleCreatorTranscription = handlers.handleCreatorTranscriptionJob
+            ?? (await import('../workers/handlers/creatorTranscriptionHandler.js')).processCreatorTranscriptionJob;
+          await handleCreatorTranscription(job.data);
+          const durationMs = Date.now() - jobStart;
+          recordBackgroundJob({
+            queue: CREATOR_TRANSCRIPTION_QUEUE_NAME,
+            job: job.name,
+            result: 'completed',
+          });
+          recordBackgroundJobDuration({
+            queue: CREATOR_TRANSCRIPTION_QUEUE_NAME,
+            job: job.name,
+            durationSeconds: durationMs / 1000,
+          });
+          logJobEvent('info', { queue: CREATOR_TRANSCRIPTION_QUEUE_NAME, job: job.name, jobId: job.id, durationMs }, 'background_job_completed');
+        } catch (error) {
+          const durationMs = Date.now() - jobStart;
+          recordBackgroundJob({
+            queue: CREATOR_TRANSCRIPTION_QUEUE_NAME,
+            job: job.name,
+            result: 'failed',
+          });
+          recordBackgroundJobDuration({
+            queue: CREATOR_TRANSCRIPTION_QUEUE_NAME,
+            job: job.name,
+            durationSeconds: durationMs / 1000,
+          });
+          logJobEvent('error', { queue: CREATOR_TRANSCRIPTION_QUEUE_NAME, job: job.name, jobId: job.id, durationMs, err: error }, 'background_job_failed');
+          throw error;
+        }
+      },
+      {
+        connection: workerConnection,
+        // Each job decodes + transcribes up to a document's worth of clips —
+        // heavyweight, so keep parallelism modest.
+        concurrency: 2,
+      }
+    );
+    creatorTranscriptionWorker.on('error', (err) => {
+      logJobEvent('warn', { err: err.message }, 'creatorTranscriptionWorker error');
+    });
+    creatorTranscriptionWorker.on('failed', (job, err) => {
+      if (job) {
+        moveToDlq(creatorTranscriptionDlq, CREATOR_TRANSCRIPTION_QUEUE_NAME, job, err);
       }
     });
   }
@@ -1867,6 +1951,32 @@ export async function enqueueSearchIndexSyncJob(
  * enqueueing for low-latency delivery; the periodic scheduler is the
  * backstop for crash recovery and lease reclaim.
  */
+
+/**
+ * Enqueue a creator transcription job. The jobId is the transcription row
+ * id, so a retried enqueue for the same row collapses into one BullMQ job;
+ * the row-level dedupe in the service is the user-facing guard.
+ */
+export async function enqueueCreatorTranscriptionJob(
+  data: CreatorTranscriptionJobData,
+): Promise<void> {
+  await creatorTranscriptionQueue.add(
+    'creator_transcription',
+    data,
+    {
+      jobId: `creator_transcription_${data.transcriptionId}`,
+      attempts: 3,
+      backoff: {
+        type: 'exponential',
+        delay: 30_000,
+      },
+      removeOnComplete: true,
+      // Retain failures briefly for ops visibility without pinning memory.
+      removeOnFail: { age: 60 * 60, count: 100 },
+    },
+  );
+}
+
 export async function enqueueVendorSyncJob(vendorName: string): Promise<void> {
   // 30s bucket: overlapping schedulers and producer kicks collapse into a
   // single drain run; the outbox claim remains the real arbiter.
@@ -1933,6 +2043,10 @@ export async function closeBackgroundQueues(): Promise<void> {
     await searchIndexingWorker.close();
     searchIndexingWorker = null;
   }
+  if (creatorTranscriptionWorker) {
+    await creatorTranscriptionWorker.close();
+    creatorTranscriptionWorker = null;
+  }
 
   await pushQueue.close();
   await infraQueue.close();
@@ -1943,6 +2057,7 @@ export async function closeBackgroundQueues(): Promise<void> {
   await agentRunQueue.close();
   await supportAgentTurnQueue.close();
   await searchIndexingQueue.close();
+  await creatorTranscriptionQueue.close();
   await pushDlq.close();
   await infraDlq.close();
   await mediaIngestDlq.close();
@@ -1952,6 +2067,7 @@ export async function closeBackgroundQueues(): Promise<void> {
   await agentRunDlq.close();
   await supportAgentTurnDlq.close();
   await searchIndexingDlq.close();
+  await creatorTranscriptionDlq.close();
   await workerConnection.quit();
   await queueConnection.quit();
 }

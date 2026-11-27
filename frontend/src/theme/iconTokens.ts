@@ -656,7 +656,18 @@ export type IconConcept =
   // Discovery
   | 'home' | 'explore' | 'heart' | 'star' | 'fire' | 'trending' | 'sparkle'
   // Seller
-  | 'store' | 'analytics' | 'inventory' | 'dashboard' | 'listings';
+  | 'store' | 'analytics' | 'inventory' | 'dashboard' | 'listings'
+  // Registry nouns a call site must be able to ask for. Measured 2026-11-20: 35 of the
+  // 96 nouns `SemanticIconMap` owns had no concept that could reach them, and 22 of those
+  // were being requested at 103 call sites by their vendor glyph name instead. Each entry
+  // below is a noun the registry already authored (see the descriptions in `SemanticIconMap`);
+  // `clock` is included because it was reachable only through `pending`, which states a
+  // queue position that the timestamp and countdown surfaces using it do not mean.
+  // Evidence: .flagship/metrics/icon-concept-vocabulary-wave63.txt
+  | 'offline' | 'clock' | 'help' | 'close-circle' | 'eye-off' | 'notifications-off'
+  | 'inbox' | 'comment' | 'mail-unread'
+  | 'document' | 'folder' | 'card' | 'download' | 'link' | 'key' | 'options' | 'repeat'
+  | 'scan' | 'location';
 
 /**
  * Maps each `IconConcept` to its canonical `SemanticIconName` in
@@ -697,6 +708,11 @@ export const ConceptAliasMap: Record<IconConcept, SemanticIconName> = {
   bag: 'bag',
   tag: 'pricetag',
   price: 'pricetag',
+  // `offer` has no `SemanticIconMap` entry on purpose: the offer mark is a house drawing
+  // (`HOUSE_GLYPHS.offer` in `components/common/HouseGlyphs.tsx`), and AppIcon resolves a house
+  // noun before this table, so this line exists to keep the concept door open for it. `getIconName('offer')` alone falls through to
+  // the unknown-concept default — the door is answered by the house layer, not here.
+  // `houseNounGlyphs.test.tsx` is what proves both doors land on the same mark.
   offer: 'offer',
   wallet: 'wallet',
   payout: 'payout',
@@ -763,6 +779,40 @@ export const ConceptAliasMap: Record<IconConcept, SemanticIconName> = {
   inventory: 'inventory',
   dashboard: 'dashboard',
   listings: 'pricetag',
+
+  // Nouns the registry already owned and nothing could ask for. Each line names an
+  // existing `SemanticIconMap` entry — no new glyph is introduced here, only the word
+  // that reaches it. Without these, the only way a call site could render one of these
+  // icons was to name the vendor glyph, which is how 103 call sites were doing it on
+  // 2026-11-20 (`cloud-offline-outline` at 32 of them). Measured in
+  // .flagship/metrics/icon-concept-vocabulary-wave63.txt.
+  offline: 'offline',
+  clock: 'clock',
+  help: 'help',
+  'close-circle': 'closeCircle',
+  'eye-off': 'eyeOff',
+  'notifications-off': 'notificationsOff',
+  inbox: 'inbox',
+  comment: 'comment',
+  'mail-unread': 'mailUnread',
+  document: 'document',
+  folder: 'folder',
+  card: 'card',
+  download: 'download',
+  link: 'link',
+  key: 'key',
+  options: 'options',
+  repeat: 'repeat',
+  scan: 'scan',
+  location: 'location',
+  // `trade`, `deposit` and `withdraw` were measured as candidates too and deliberately left
+  // out: `HouseGlyphs` already owns those words (house registry, HouseGlyphs.tsx:647-649) and
+  // AppIcon resolves a house noun before this table, so a concept with those words would draw
+  // the house mark instead of the Ionicons pair the call sites were naming. `offer` is removed
+  // because it aliased a name this table does not contain — `getIconName('offer')` returned the
+  // unknown-concept default — and the house layer owns that mark. Neither word had a call site
+  // asking for it. The decision and its measurements:
+  // .flagship/metrics/icon-concept-vocabulary-wave63.txt
 };
 
 /**

@@ -20,7 +20,6 @@
       "buy": "購入",
       "bid": "入札",
       "sell": "出品",
-      "ok": "OK",
       "confirm": "確認",
       "verify": "確認"
     },
@@ -65,6 +64,15 @@
     "on": "オン",
     "off": "オフ",
     "none": "なし",
+    "mediaUpload": {
+      "processing": "処理中",
+      "uploadComplete": "アップロード完了",
+      "photo": "写真",
+      "video": "動画"
+    },
+    "listingMedia": {
+      "coverTag": "カバー"
+    },
     "accessibility": {
       "closePicker": "ピッカーを閉じる",
       "closePickerHint": "ピッカーシートを閉じる",
@@ -81,7 +89,6 @@
       "sizeMatch": "サイズ {{size}}",
       "following": "フォロー中"
     },
-    "brandTitle": "Thryftverse",
     "tabs": {
       "foryou": "おすすめ",
       "following": "フォロー中"
@@ -119,6 +126,78 @@
       "viewListing": "出品を見る"
     }
   },
+  "feed": {
+    "hide": {
+      "undo": "元に戻す"
+    },
+    "pills": {
+      "refresh": "更新"
+    },
+    "grid": {
+      "endOfList": "最後まで表示しました",
+      "emptyTitle": "まだここには何もありません"
+    }
+  },
+  "browse": {
+    "results": {
+      "tryAgain": "もう一度試す",
+      "emptyTitle": "まだここには何もありません"
+    },
+    "filterBar": {
+      "filter": "フィルター",
+      "brandSelectedHint": "{{count}} 件選択中",
+      "brand": "ブランド",
+      "sizesSelectedHint": "{{count}} 件選択中",
+      "size": "サイズ",
+      "condition": "状態",
+      "saved": "保存済み",
+      "retryToast": "再試行"
+    }
+  },
+  "filters": {
+    "reset": "リセット",
+    "liveData": "ライブ",
+    "apply": "適用",
+    "sections": {
+      "sortBy": "並び順",
+      "brand": "ブランド",
+      "size": "サイズ",
+      "condition": "状態",
+      "priceRange": "価格",
+      "sellerRating": "出品者の評価",
+      "advanced": "詳細設定"
+    },
+    "brands": {
+      "clear": "クリア"
+    },
+    "sizes": {
+      "searchPlaceholder": "サイズを検索",
+      "clearA11y": "サイズ検索を消去",
+      "actionSave": "保存",
+      "actionRemove": "削除"
+    },
+    "sellerRating": {
+      "any": "すべて",
+      "anyA11y": "すべての出品者評価",
+      "fourAndUp": "4★ 以上",
+      "fourAndUpA11y": "出品者評価 5 段階中 4 以上",
+      "fourPointEightAndUp": "4.8★ 以上",
+      "fourPointEightAndUpA11y": "出品者評価 5 段階中 4.8 以上",
+      "unratedNote": "評価のない出品者は表示されません。"
+    },
+    "price": {
+      "clear": "クリア"
+    },
+    "presets": {
+      "save": "保存",
+      "cancel": "キャンセル"
+    },
+    "clearAll": "すべて消去",
+    "applied": {
+      "sellerRating": "{{rating}}★ 以上",
+      "clearAll": "すべて消去"
+    }
+  },
   "search": {
     "placeholder": "アイテム、セラー、スタイルを検索",
     "scope": {
@@ -151,6 +230,11 @@
       "category": "カテゴリー",
       "item": "アイテム",
       "search": "検索"
+    },
+    "autocomplete": {
+      "clearRecent": "最近の検索を消去",
+      "clearQueryA11y": "検索テキストを消去",
+      "visualSearchA11y": "画像で検索"
     },
     "typeahead": {
       "searchFor": "「{{query}}」を検索",
@@ -191,30 +275,43 @@
     "follow": {
       "following": "フォロー中",
       "follow": "フォロー"
-    }
-  },
-  "filters": {
-    "sizes": {
-      "searchPlaceholder": "サイズを検索",
-      "clearA11y": "サイズ検索を消去"
     },
-    "sections": {
-      "sellerRating": "出品者の評価"
+    "navigation": {
+      "backHint": "前の画面に戻ります"
     },
-    "sellerRating": {
-      "any": "すべて",
-      "anyA11y": "すべての出品者評価",
-      "fourAndUp": "4★ 以上",
-      "fourAndUpA11y": "出品者評価 5 段階中 4 以上",
-      "fourPointEightAndUp": "4.8★ 以上",
-      "fourPointEightAndUpA11y": "出品者評価 5 段階中 4.8 以上",
-      "unratedNote": "評価のない出品者は表示されません。"
-    },
-    "applied": {
-      "sellerRating": "{{rating}}★ 以上"
+    "saveSearch": {
+      "retry": "再試行"
     }
   },
   "settings": {
+    "dataPrivacy": {
+      "title": "データとプライバシー",
+      "accountTitle": "アカウント"
+    },
+    "dataRetention": {
+      "classes": {
+        "chat_messages": {
+          "title": "メッセージ"
+        }
+      }
+    },
+    "dataExport": {
+      "title": "データをダウンロード",
+      "groups": {
+        "account": {
+          "title": "アカウント"
+        }
+      },
+      "categories": {
+        "paymentMethods": "支払い方法",
+        "orders": "注文",
+        "chatMessages": "メッセージ",
+        "orderReviews": "レビュー",
+        "savedSearches": "保存した検索",
+        "notificationPreferences": "通知設定",
+        "emailPreferences": "メール設定"
+      }
+    },
     "header": {
       "title": "設定"
     },
@@ -222,7 +319,111 @@
       "placeholder": "設定を検索",
       "results": "結果",
       "allSettings": "すべての設定",
-      "noMatching": "一致する設定はありません"
+      "noMatching": "一致する設定はありません",
+      "sections": {
+        "yourAccount": "アカウント",
+        "buyingSelling": "購入・出品",
+        "notifications": "通知",
+        "experience": "エクスペリエンス",
+        "connectedServices": "連携サービス",
+        "helpLegal": "ヘルプ・法的情報",
+        "advanced": "詳細設定"
+      },
+      "routes": {
+        "EditProfile": {
+          "label": "プロフィールとアカウントを編集"
+        },
+        "ChangePassword": {
+          "label": "パスワードを変更"
+        },
+        "ConnectedAccounts": {
+          "label": "連携アカウント"
+        },
+        "AccountSecurity": {
+          "label": "端末とセッション"
+        },
+        "AccountControl": {
+          "label": "アカウント管理"
+        },
+        "DataExport": {
+          "label": "データをダウンロード"
+        },
+        "DeleteAccount": {
+          "label": "アカウントを削除"
+        },
+        "PrivacySettings": {
+          "label": "プライバシーと安全性"
+        },
+        "DataPrivacy": {
+          "label": "データとプライバシー"
+        },
+        "BlockedUsers": {
+          "label": "ブロックしたユーザー"
+        },
+        "SavedAddresses": {
+          "label": "保存した住所"
+        },
+        "Payments": {
+          "label": "支払い方法"
+        },
+        "Wallet": {
+          "label": "支払先アカウント"
+        },
+        "BalanceHistory": {
+          "label": "支払履歴"
+        },
+        "Postage": {
+          "label": "配送設定"
+        },
+        "CoOwnPriceAlerts": {
+          "label": "価格アラート"
+        },
+        "ResolutionCentre": {
+          "label": "解決センター"
+        },
+        "NotificationPreferences": {
+          "label": "通知設定"
+        },
+        "PushNotifications": {
+          "label": "このデバイスのプッシュ通知"
+        },
+        "EmailNotifications": {
+          "label": "メール設定"
+        },
+        "Personalisation": {
+          "label": "コンテンツ設定"
+        },
+        "AIPreferences": {
+          "label": "レコメンド"
+        },
+        "YourAlgorithm": {
+          "label": "あなたのフィード"
+        },
+        "SustainabilityPreferences": {
+          "label": "サステナビリティ"
+        },
+        "AccessibilitySettings": {
+          "label": "アクセシビリティ"
+        },
+        "BotDirectory": {
+          "label": "エージェント"
+        },
+        "AIAgentIntegration": {
+          "label": "接続"
+        },
+        "CustomBots": {
+          "label": "あなたのエージェント"
+        },
+        "HelpSupport": {
+          "label": "ヘルプセンター"
+        },
+        "About": {
+          "label": "Thryftverseについて"
+        },
+        "RuntimeSmokeTest": {
+          "label": "ランタイムスモークテスト"
+        }
+      }
     },
     "verification": {
       "promptTitle": "本人確認を行ってください",
@@ -234,7 +435,6 @@
     },
     "health": {
       "verified": "認証済み",
-      "twoFA": "2FA",
       "biometric": "生体認証",
       "payment": "支払い",
       "address": "住所",
@@ -264,10 +464,20 @@
       "sellerTools": "セラーツール",
       "aboutSupport": "情報とサポート"
     },
+    "sync": {
+      "discardConfirm": "破棄",
+      "collectionReviewBody_other": "{{count}}件の保持されたコレクション作成がすでに成功している可能性があります。破棄する前にコレクションを確認してください。他の失敗した操作は再試行できます。",
+      "collectionReviewOnlyBody_other": "{{count}}件の保持されたコレクション作成がすでに成功している可能性があります。破棄する前にコレクションを確認してください。",
+      "reviewBody_other": "{{count}}件の保持されたウィッシュリストまたはコレクションの書き込みがすでに成功している可能性があります。破棄する前にウィッシュリストとコレクションを確認してください。他の失敗した操作は再試行できます。",
+      "reviewOnlyBody_other": "{{count}}件の保持されたウィッシュリストまたはコレクションの書き込みがすでに成功している可能性があります。破棄する前にウィッシュリストとコレクションを確認してください。",
+      "collectionDiscardConfirmBody_other": "これにより{{count}}件の操作が完全に破棄されます。先にコレクションを確認してください。その中の保持されたコレクション作成はすでに成功している可能性があります。これは元に戻せません。",
+      "reviewDiscardConfirmBody_other": "これにより{{count}}件の操作が完全に破棄されます。先にウィッシュリストとコレクションを確認してください。その中の保持された書き込みはすでに成功している可能性があります。これは元に戻せません。"
+    },
     "rows": {
       "verification": "本人確認",
       "changePassword": "パスワードを変更",
       "twoFAEnabled": "2FA有効",
+      "twoFADisabled": "2段階認証は無効です",
       "passwordOnly": "パスワードのみ",
       "biometricLock": "生体認証ロック",
       "biometricNotAvailable": "この端末では利用できません",
@@ -287,6 +497,7 @@
       "dataPrivacy": "データとプライバシー",
       "dataPrivacySubtitle": "プライバシー制御とデータ保持",
       "blockedUsers": "ブロックしたユーザー",
+      "blockedUsersSubtitle": "ブロックしたアカウントを管理",
       "blockedCount": "{{count}} 件ブロック中",
       "savedAddresses": "保存した住所",
       "oneSaved": "1 件保存済み",
@@ -299,10 +510,6 @@
       "shippingPreferences": "配送設定",
       "priceAlerts": "価格アラート",
       "priceAlertsSubtitle": "価格しきい値で通知",
-      "autoInvestPlans": "自動投資プラン",
-      "autoInvestPlansSubtitle": "定期的な購入スケジュール",
-      "taxDocuments": "税務書類",
-      "taxDocumentsSubtitle": "年次明細書と損益計算",
       "resolutionCentre": "解決センター",
       "resolutionCentreSubtitle": "紛争と解決",
       "enableNotifications": "通知を有効化",
@@ -358,8 +565,12 @@
       "autoTranslate": "メッセージを自動翻訳",
       "autoTranslateEnabled": "外国語メッセージが自動翻訳されました",
       "autoTranslateDisabled": "タップして外国語メッセージを手動翻訳",
-      "twoFADisabled": "2段階認証は無効です",
-      "blockedUsersSubtitle": "ブロックしたアカウントを管理"
+      "emailOn": "オン",
+      "emailOff": "オフ",
+      "autoInvestPlans": "自動投資プラン",
+      "autoInvestPlansSubtitle": "定期的な購入スケジュール",
+      "taxDocuments": "税務書類",
+      "taxDocumentsSubtitle": "年次明細書と損益計算"
     },
     "toast": {
       "themeApplying": "{{theme}} テーマを適用しています…",
@@ -385,85 +596,225 @@
       "themeSystem": "システム",
       "themeLight": "ライト",
       "themeDark": "ダーク"
+    },
+    "identity": {
+      "notSignedIn": "サインインしていません"
+    },
+    "balance": {
+      "wallet": "ウォレット",
+      "unavailable": "利用不可"
+    },
+    "connectedAccounts": {
+      "emailPasswordActive": "公開中",
+      "retry": "再試行"
+    },
+    "accountControl": {
+      "title": "アカウント管理",
+      "twoFactorRow": "2段階認証"
+    },
+    "accessibilitySettings": {
+      "title": "アクセシビリティ",
+      "preview": "プレビュー"
+    },
+    "aiPreferences": {
+      "title": "レコメンド"
+    },
+    "sustainability": {
+      "title": "サステナビリティ",
+      "targetNone": "なし"
+    },
+    "resolutionCentre": {
+      "filterAll": "すべて",
+      "errorSubtitle": "接続を確認してもう一度お試しください。",
+      "retry": "もう一度試す"
+    },
+    "accountDeletion": {
+      "title": "アカウントを削除",
+      "fields": {
+        "passwordPlaceholder": "パスワード"
+      },
+      "oauth": {
+        "missingToken": "Apple ID トークンがありません",
+        "change": "変更"
+      }
+    },
+    "security": {
+      "retry": "もう一度試す",
+      "time": {
+        "unknown": "不明",
+        "minutesAgo": "{{count}}分前",
+        "hoursAgo": "{{count}}時間前",
+        "daysAgo": "{{count}}日前"
+      },
+      "sessions": {
+        "revoked": "取り消し済み",
+        "otherCount_other": "その他{{count}}件のセッション",
+        "revokedCount_other": "{{count}}件のセッションを取り消しました"
+      },
+      "passkeys": {
+        "emptyHint": "Face ID、Touch ID またはセキュリティキーでサインイン",
+        "remove": "削除",
+        "removeSheet": {
+          "confirm": "削除"
+        },
+        "count_other": "{{count}}個のパスキーを登録済み"
+      }
     }
   },
   "profile": {
+    "shop": {
+      "newest": "新着順"
+    },
+    "hero": {
+      "moreOptionsA11y": "その他のオプション",
+      "follow": "フォロー",
+      "following": "フォロー中",
+      "message": "メッセージ",
+      "more": "その他"
+    },
     "userProfile": "{{name}}さんのプロフィール",
+    "connections": {
+      "titleFollowers": "フォロワー",
+      "titleFollowing": "フォロー中",
+      "fallbackName": "Thryftユーザー",
+      "following": "フォロー中"
+    },
     "tabs": {
-      "boards": "ボード"
+      "listings": "ショップ",
+      "looks": "ルックス",
+      "boards": "ボード",
+      "about": "アプリについて",
+      "reviews": "レビュー"
+    },
+    "segments": {
+      "sold": "売却済み"
+    },
+    "shopRail": {
+      "title": "ショップ"
+    },
+    "tile": {
+      "sold": "売却済み",
+      "hasVideo": "動画"
     },
     "states": {
+      "tapToRetry": "タップして再試行",
+      "goBackA11y": "戻る",
+      "shareProfileA11y": "プロフィールを共有",
       "loadingBoards": "ボードを読み込み中",
       "loadErrorBoards": "ボードを読み込めませんでした",
+      "emptyForSaleBody": "商品を撮影し、準備ができたら公開してください。",
       "emptyBoardsTitle": "{{username}}はまだボードを作成していません…",
-      "emptyBoardsBody": ""
+      "emptyBoardsBody": "商品を撮影し、準備ができたら公開してください。",
+      "emptyLooksBody": "商品を撮影し、準備ができたら公開してください。",
+      "emptyReviewsBody": "商品を撮影し、準備ができたら公開してください。"
+    },
+    "about": {
+      "website": "ウェブサイト",
+      "payments": "支払い",
+      "paymentsValue": "買い手保護付きの安全なチェックアウト",
+      "shipping": "配送",
+      "shippingDispatch": "販売者{{label}}。発送時に追跡情報が提供されます。",
+      "shippingFallback": "発送時に追跡情報が提供されます。",
+      "returns": "返品",
+      "returnsFallback": "商品が説明と異なる場合、返品を受け付けます。",
+      "responseRate": "返信率",
+      "response": "返信",
+      "responseTime": "販売者は通常{{label}}以内に返信します。",
+      "responseFallback": "販売者は迅速な返信を心がけています。"
+    },
+    "edit": {
+      "title": "プロフィールを編集",
+      "signedOut": {
+        "title": "サインインしていません",
+        "cta": "サインイン"
+      },
+      "save": {
+        "text": "保存"
+      },
+      "actions": {
+        "retry": "再試行",
+        "discard": "破棄"
+      },
+      "a11y": {
+        "retryCover": "カバーのアップロードを再試行"
+      },
+      "sections": {
+        "shop": "ショップ",
+        "account": "アカウント"
+      },
+      "fields": {
+        "location": {
+          "label": "場所"
+        },
+        "website": {
+          "label": "ウェブサイト"
+        }
+      },
+      "shop": {
+        "status": {
+          "draft": {
+            "label": "下書き"
+          },
+          "published": {
+            "label": "ライブ"
+          },
+          "paused": {
+            "label": "一時停止"
+          }
+        },
+        "action": {
+          "pause": "一時停止",
+          "publish": "公開"
+        }
+      },
+      "private": {
+        "gender": {
+          "custom": "カスタム"
+        },
+        "email": {
+          "label": "メールアドレス"
+        },
+        "verified": "認証済み",
+        "notAvailable": "利用できません"
+      },
+      "security": {
+        "verification": {
+          "title": "本人確認"
+        },
+        "password": {
+          "title": "パスワード"
+        },
+        "twofa": {
+          "title": "2段階認証",
+          "on": "オン",
+          "off": "オフ"
+        }
+      },
+      "account": {
+        "control": {
+          "title": "アカウント管理"
+        }
+      },
+      "confirm": {
+        "discard": {
+          "title": "未保存の変更",
+          "confirm": "破棄"
+        },
+        "default": "確認"
+      }
     }
   },
   "listing": {
-    "create": {
-      "title": "出品",
-      "createListing": "出品を作成",
-      "editTitle": "出品を編集",
-      "errorValidWeight": "1,000 kgまでの有効な重量を入力してください。",
-      "listingTitle": "タイトル",
-      "description": "説明",
-      "price": "価格",
-      "category": "カテゴリー",
-      "condition": "状態",
-      "size": "サイズ",
-      "brand": "ブランド",
-      "photos": "写真",
-      "publish": "公開",
-      "saveDraft": "下書きを保存",
-      "saved": "保存済み",
-      "details": "詳細",
-      "priceAndCondition": "価格と状態",
-      "required": "必須",
-      "optional": "任意",
-      "addPhotosTitle": "写真を追加して始めましょう",
-      "addPhotosSubtitle": "複数の角度から明るい写真が早く売れます。",
-      "photoTips": "写真のヒント",
-      "photoTipsMin": "最低3枚の写真を推奨",
-      "photoTipLighting": "良い照明",
-      "photoTipAngles": "すべての角度を表示",
-      "photoTipBackground": "自然な背景",
-      "titlePlaceholder": "例: ヴィンテージ Levi's 501 デニムジャケット",
-      "descriptionHelper": "買い手がこのアイテムを見つけやすくなるよう詳細を追加",
-      "suggestedDetails": "おすすめの詳細",
-      "applyToEmptyFields": "空欄に適用",
-      "startingBid": "開始価格",
-      "reservePriceOptional": "最低落札価格（任意）",
-      "duration": "期間",
-      "totalValuation": "評価額合計",
-      "originalPriceHelper": "価値を示すために元の価格を追加",
-      "readyToPublish": "公開準備完了",
-      "bulkList": "一括出品",
-      "inventory": "在庫",
-      "hub": "ハブ",
-      "tapToSet": "タップして設定"
-    },
-    "detail": {
-      "addToCart": "カートに追加",
-      "buyNow": "今すぐ購入",
-      "makeOffer": "オファーを作成",
-      "seller": "セラー",
-      "itemCondition": "状態",
-      "itemSize": "サイズ",
-      "itemBrand": "ブランド",
-      "postedOn": "{{date}} に投稿",
-      "addedToWishlist": "ウィッシュリストに追加しました",
-      "priceDropAlertsEnabled": "このアイテムの値下げアラートが有効です",
-      "priceDropAlertsDisabled": "値下げアラートは無効です",
-      "couldNotUpdatePriceAlert": "価格アラートを更新できませんでした。もう一度お試しください。",
-      "browseSimilar": "類似品を見る",
-      "manageListing": "出品を管理",
-      "sheets": {
-        "returnWindow_other": "{{count}}日"
-      }
+    "sellerPolicies": {
+      "shipping": "配送",
+      "returns": "返品"
     },
     "edit": {
       "couldNotLoad": "このリスティングを読み込めませんでした",
       "retryLoad": "再試行",
+      "loadMoreLoading": "その他の会話を読み込み中",
+      "loadMoreFailed": "それ以上の会話を読み込めませんでした",
+      "loadMoreRetry": "その他の会話を読み込む",
       "discardTitle": "変更を破棄しますか？",
       "discardMessage": "変更はまだ保存されていません。",
       "discard": "破棄",
@@ -520,6 +871,123 @@
       "statusActive": "公開中",
       "statusPaused": "一時停止",
       "statusSold": "売却済み"
+    },
+    "create": {
+      "title": "出品",
+      "createListing": "出品を作成",
+      "editTitle": "出品を編集",
+      "errorValidWeight": "1,000 kgまでの有効な重量を入力してください。",
+      "listingTitle": "タイトル",
+      "description": "説明",
+      "price": "価格",
+      "category": "カテゴリー",
+      "subcategory": "種類",
+      "selectSubcategory": "タイプを選択",
+      "condition": "状態",
+      "size": "サイズ",
+      "brand": "ブランド",
+      "photos": "写真",
+      "publish": "公開",
+      "saveDraft": "下書きを保存",
+      "saved": "保存済み",
+      "details": "詳細",
+      "priceAndCondition": "価格と状態",
+      "required": "必須",
+      "optional": "任意",
+      "addPhotosTitle": "写真を追加して始めましょう",
+      "addPhotosSubtitle": "複数の角度から明るい写真が早く売れます。",
+      "photoTips": "写真のヒント",
+      "photoTipsMin": "最低3枚の写真を推奨",
+      "photoTipLighting": "良い照明",
+      "photoTipAngles": "すべての角度を表示",
+      "photoTipBackground": "自然な背景",
+      "titlePlaceholder": "例: ヴィンテージ Levi's 501 デニムジャケット",
+      "descriptionHelper": "買い手がこのアイテムを見つけやすくなるよう詳細を追加",
+      "suggestedDetails": "おすすめの詳細",
+      "applyToEmptyFields": "空欄に適用",
+      "startingBid": "開始価格",
+      "reservePriceOptional": "最低落札価格（任意）",
+      "duration": "期間",
+      "totalValuation": "評価額合計",
+      "originalPriceHelper": "価値を示すために元の価格を追加",
+      "readyToPublish": "公開準備完了",
+      "bulkList": "一括出品",
+      "inventory": "在庫",
+      "hub": "ハブ",
+      "tapToSet": "タップして設定"
+    },
+    "detail": {
+      "addToCart": "カートに追加",
+      "buyNow": "今すぐ購入",
+      "makeOffer": "オファーを作成",
+      "seller": "セラー",
+      "itemCondition": "状態",
+      "itemSize": "サイズ",
+      "itemBrand": "ブランド",
+      "postedOn": "{{date}} に投稿",
+      "addedToWishlist": "ウィッシュリストに追加しました",
+      "priceDropAlertsEnabled": "このアイテムの値下げアラートが有効です",
+      "priceDropAlertsDisabled": "値下げアラートは無効です",
+      "couldNotUpdatePriceAlert": "価格アラートを更新できませんでした。もう一度お試しください。",
+      "browseSimilar": "類似品を見る",
+      "follow": "フォロー",
+      "following": "フォロー中",
+      "messageSeller": "メッセージ",
+      "thisSeller": "このセラー",
+      "manageListing": "出品を管理",
+      "shareListing": "出品を共有",
+      "itemDetails": {
+        "conditionA11y": "状態: {{condition}}"
+      },
+      "buying": {
+        "listedShippingFrom": "掲載送料 {{price}}から",
+        "listedShipping": "掲載送料 {{price}}",
+        "checkoutPostage": "購入手続き時の送料",
+        "listedServices": "出品者が掲載した配送サービス",
+        "sellerListsFree": "出品者は送料無料と記載しています",
+        "sellerDispatch": "出品者による発送の目安",
+        "sellerListsPickup": "出品者は現地受け取り可と記載しています",
+        "sellerReturnsDeclined": "出品者は返品を受け付けていません",
+        "sellerReturnPolicy": "返品ポリシー",
+        "perItem": "商品1点あたり",
+        "protectionUnavailable": "購入者保護は利用できません",
+        "availableCount": "出金可能 {{count}}",
+        "dispatchDays_other": "{{days}}営業日以内"
+      },
+      "priceMarket": {
+        "retryAlertStatus": "再試行"
+      },
+      "sheets": {
+        "shipping": "配送",
+        "buyerProtection": "買い手保護",
+        "returns": "返品",
+        "accepted": "承認済み",
+        "returnWindow_other": "{{count}}日",
+        "verified": "認証済み",
+        "reportListing": "リスティングを報告",
+        "conditionTitle": "状態"
+      }
+    },
+    "shipping": {
+      "title": "配送",
+      "standard": "標準",
+      "express": "エクスプレス",
+      "buyerPays": "購入者が支払う"
+    },
+    "qa": {
+      "retry": "再試行",
+      "sellerFallback": "セラー",
+      "cancel": "キャンセル",
+      "time": {
+        "minutesAgo": "{{count}}分前",
+        "hoursAgo": "{{count}}時間前",
+        "daysAgo": "{{count}}日前"
+      },
+      "report": {
+        "cancel": "キャンセル",
+        "confirm": "報告"
+      },
+      "viewAll_other": "{{count}}件の質問をすべて表示"
     }
   },
   "messaging": {
@@ -533,10 +1001,10 @@
       "dismissSafetyWarning": "安全警告を閉じる",
       "dismissCautionWarning": "注意警告を閉じる",
       "removeAttachment": "添付を削除",
+      "attachmentPreviewA11y": "添付ファイル {{index}} のプレビュー",
       "addAttachment": "添付を追加",
       "openCamera": "カメラを開く",
-      "quickReply": "クイック返信: {{label}}",
-      "attachmentPreviewA11y": "添付ファイル {{index}} のプレビュー"
+      "quickReply": "クイック返信: {{label}}"
     },
     "conversation": {
       "title": "メッセージ",
@@ -558,36 +1026,47 @@
       "memberCount": "{{count}} 人のメンバー",
       "loadError": "メッセージを読み込めませんでした。接続を確認して再試行してください。",
       "offlineMessage": "オフラインです。再接続時にメッセージが送信されます。",
-      "messageDeleted": "このメッセージは削除されました",
-      "youDeletedMessage": "あなたはこのメッセージを削除しました",
       "copied": "コピーしました",
       "reportSubmitted": "報告を送信しました。ありがとうございます。",
       "reportFailed": "報告の送信に失敗しました。もう一度お試しください。",
       "exitSelectionMode": "選択モードを終了",
       "exitSelectionModeHint": "メッセージ選択ツールバーを閉じます",
+      "selectedCount": "{{count}} 件選択中",
       "deleteSelected": "選択したメッセージを削除",
       "deleteSelectedHint": "この会話から選択したメッセージを完全に削除します",
       "undoMessageDeletion": "メッセージの削除を元に戻す",
       "reactWith": "{{emoji}} でリアクション",
       "openLink": "{{domain}} へのリンクを開く",
-      "typingIndicator": "入力中..."
+      "typingIndicator": "入力中...",
+      "savedInChat": "保存済み",
+      "tapToRetry": "タップして再試行",
+      "messageDeleted": "このメッセージは削除されました",
+      "youDeletedMessage": "あなたはこのメッセージを削除しました"
     },
     "inbox": {
       "primary": "メイン",
       "buying": "購入",
       "selling": "出品",
-      "tabBadge": "{{label}} タブ{{plural}}",
       "newBadge": "、新着 {{count}}",
       "openConversation": "{{title}} を開く",
-      "performAction": "{{action}} {{title}}",
-      "performSecondaryAction": "{{action}} {{title}}",
+      "boughtBefore": "以前に購入した出品者",
+      "soldBefore": "以前に販売した購入者",
       "linkedListing": "関連出品: {{title}}、{{price}}、{{availability}}",
       "listingHint": "出品詳細ページを開きます",
       "scrollToBottom": "一番下までスクロール{{unread}}",
       "scrollToBottomHint": "最新のメッセージまでスクロールします",
       "unread": "、未読 {{count}}",
-      "boughtBefore": "以前に購入した出品者",
-      "soldBefore": "以前に販売した購入者"
+      "all": "すべて",
+      "searchPlaceholder": "チャット内を検索",
+      "badgeUnread": "、未読 {{count}}",
+      "tabA11y": "{{label}} タブ{{badge}}",
+      "filterA11y": "{{label}} フィルター",
+      "offers": "オファー",
+      "syncErrorSub": "接続を確認してもう一度お試しください。",
+      "viewAll": "すべて見る",
+      "unmute": "ミュート解除",
+      "offlineBanner": "オフラインです",
+      "listingFallback": "商品"
     },
     "requests": {
       "title": "メッセージリクエスト",
@@ -622,7 +1101,8 @@
       "removed": "会話を削除しました",
       "removeError": "この会話を削除できませんでした。接続を確認して再試行してください。",
       "cleared": "アーカイブを消去しました",
-      "clearError": "{{deleted}} 件削除 · {{failed}} 件失敗"
+      "clearError": "{{deleted}} 件削除 · {{failed}} 件失敗",
+      "loadErrorSubtitle": "接続を確認してもう一度お試しください。"
     },
     "muted": {
       "title": "ミュート中の会話",
@@ -630,7 +1110,33 @@
       "noMuted": "ミュート中の会話はありません",
       "noMutedSubtitle": "ミュートした会話はありません。ミュートした会話はここに表示されます。",
       "unmute": "ミュート解除",
-      "unmuteError": "この会話のミュートを解除できませんでした。接続を確認して再試行してください。"
+      "unmuteError": "この会話のミュートを解除できませんでした。接続を確認して再試行してください。",
+      "loadErrorSubtitle": "接続を確認してもう一度お試しください。"
+    },
+    "chatSettings": {
+      "none": "なし",
+      "sections": {
+        "requests": "メッセージリクエスト",
+        "notifications": "通知"
+      },
+      "rows": {
+        "yourAgents": "あなたのエージェント",
+        "pendingRequestsCount": "保留中 {{count}}"
+      }
+    },
+    "restricted": {
+      "loadErrorSubtitle": "接続を確認してもう一度お試しください。"
+    },
+    "quickReplies": {
+      "add": "追加",
+      "save": "保存",
+      "closeEditorA11y": "エディターを閉じる",
+      "loadErrorSubtitle": "接続を確認してもう一度お試しください。"
+    },
+    "mediaPreview": {
+      "closeA11y": "プレビューを閉じる",
+      "saved": "カメラロールに保存しました",
+      "savePermission": "保存するには写真へのアクセスを許可してください"
     },
     "sharedMedia": {
       "title": "共有メディア",
@@ -639,14 +1145,17 @@
       "videoThumbnail": "動画のサムネイル",
       "deleteSelected": "選択したメディアを削除",
       "summary": "写真 {{photoCount}} 件{{photoPlural}} · 動画 {{videoCount}} 件{{videoPlural}}",
-      "selectItem": "{{action}} {{type}}",
       "select": "選択",
       "deselect": "選択解除",
       "photo": "写真",
       "video": "動画",
       "selectedCount": "{{count}} 件選択中",
-      "removeSelectedHint": "選択した {{count}} 件{{plural}}を削除します",
-      "filter": "{{label}} フィルター"
+      "removeSelectedHint": "選択したメディアを削除します",
+      "filter": "{{label}} フィルター",
+      "you": "あなた",
+      "filterAll": "すべて",
+      "filterPhotos": "写真",
+      "loadErrorSubtitle": "接続を確認してもう一度お試しください。"
     },
     "attachments": {
       "reviewTitle": "添付を確認",
@@ -682,7 +1191,11 @@
       "verified": "認証済み",
       "verifiedSystemUpdate": "認証システムの更新",
       "counterRound": "カウンター #{{round}}",
-      "expiresIn": "{{time}} 後に期限切れ"
+      "expiresIn": "{{time}} 後に期限切れ",
+      "withdraw": "出金"
+    },
+    "listingShare": {
+      "sold": "売却済み"
     },
     "agentPicker": {
       "title": "AIエージェントを追加",
@@ -700,14 +1213,14 @@
       "addAssistantDescription": "このチャットにAIアシスタントをデプロイ",
       "addAgent": "{{name}} エージェントを追加",
       "alreadyAdded": "{{name}} は追加済みです",
+      "activeAgents_other": "{{count}} 件のエージェントが有効です。タップしてエージェントを管理します。",
       "openManagement": "エージェント管理を開く",
       "activeOne": "{{name}} がアクティブです。タップしてエージェントを管理。",
       "activeMany": "{{count}} 件のエージェントがアクティブです。タップしてエージェントを管理。",
       "activeShortOne": "{{name}} アクティブ",
       "activeShortMany": "{{count}} 件のエージェントがアクティブ",
       "retryDraft": "エージェントの下書き送信を再試行",
-      "sendDraft": "エージェントの下書きを送信",
-      "activeAgents_other": "{{count}} 件のエージェントが有効です。タップしてエージェントを管理します。"
+      "sendDraft": "エージェントの下書きを送信"
     },
     "suggestedReplies": {
       "title": "返信候補",
@@ -768,6 +1281,8 @@
       "cancelledBody": "この注文はキャンセルされました。",
       "refunded": "返金されました",
       "refundedBody": "お支払いが返金されました。",
+      "extensionRequestedBody_other": "出品者が発送までの期限を {{count}} 日延長するよう依頼しました。",
+      "repeatBuyer_other": "この購入者に {{count}} 回販売しました。",
       "orderPreview": "{{title}}。{{subtitle}}。{{orderId}}。{{timestamp}}。タップして注文詳細を表示。",
       "viewDetails": "詳細を表示",
       "dispatchItem": "商品を発送",
@@ -778,9 +1293,7 @@
       "eta": "到着予定 {{window}}",
       "etaWindow": "{{min}}〜{{max}} 日",
       "etaDay": "{{count}} 日",
-      "orderStatusAccessibility": "注文 {{status}}{{deadline}}{{cta}}",
-      "extensionRequestedBody_other": "出品者が発送までの期限を {{count}} 日延長するよう依頼しました。",
-      "repeatBuyer_other": "この購入者に {{count}} 回販売しました。"
+      "orderStatusAccessibility": "注文 {{status}}{{deadline}}{{cta}}"
     },
     "safety": {
       "title": "決済はThryftverse内で行いましょう",
@@ -804,10 +1317,6 @@
       "cancel": "キャンセル",
       "goBack": "戻る",
       "verifiedUser": "認証済みユーザー",
-      "thryftUser": "Thryftユーザー",
-      "you": "あなた",
-      "systemSender": "システム",
-      "untitledGroup": "無題のグループ",
       "retry": "再試行",
       "delete": "削除",
       "block": "ブロック",
@@ -816,12 +1325,20 @@
       "clearAll": "すべて消去",
       "restore": "復元",
       "blockWithName": "{{name}} をブロック",
-      "reportWithName": "{{name}} を報告"
+      "reportWithName": "{{name}} を報告",
+      "accept": "承認",
+      "confirm": "確認",
+      "thryftUser": "Thryftユーザー",
+      "you": "あなた",
+      "systemSender": "システム",
+      "untitledGroup": "無題のグループ",
+      "noMessages": "まだメッセージはありません"
     },
     "messageActions": {
       "dismissReply": "返信を閉じる",
       "scrollToOriginal": "元のメッセージまでスクロールします",
-      "quotedReply": "{{sender}} からの引用返信"
+      "quotedReply": "{{sender}} からの引用返信",
+      "edit": "編集"
     },
     "translation": {
       "translate": "翻訳",
@@ -829,19 +1346,293 @@
       "translating": "翻訳中...",
       "translationFailed": "翻訳できません",
       "translatedFrom": "{{language}}から翻訳"
+    },
+    "newMessage": {
+      "browseListings": "リスティングを見る",
+      "searchErrorSubtitle": "接続を確認してもう一度お試しください。",
+      "noUsersSubtitle": "別の名前またはユーザー名を試してください。",
+      "requests": "メッセージリクエスト",
+      "requestsPending": "保留中 {{count}}"
+    },
+    "blockedUsers": {
+      "subtitleCount": "{{count}} 件ブロック中",
+      "loadErrorSub": "接続を確認してもう一度お試しください。"
+    },
+    "conversationInfo": {
+      "profile": "プロフィール",
+      "media": "メディア"
+    }
+  },
+  "offers": {
+    "header": {
+      "title": "オファー"
+    },
+    "role": {
+      "seller": "セラー"
+    },
+    "status": {
+      "pending": "保留中",
+      "accepted": "承認済み",
+      "declined": "辞退済み",
+      "expired": "期限切れ",
+      "cancelled": "キャンセル済み"
+    },
+    "row": {
+      "orderPlaced": "注文を確定しました",
+      "listingFallback": "商品"
+    },
+    "action": {
+      "accept": "承認",
+      "counter": "カウンター",
+      "withdraw": "出金"
+    },
+    "error": {
+      "subtitle": "接続を確認してもう一度お試しください。",
+      "retry": "もう一度試す",
+      "offlineTitle": "オフラインです"
+    },
+    "toast": {
+      "acceptedTitle": "オファーが承認されました",
+      "declinedTitle": "オファーが辞退されました"
+    },
+    "make": {
+      "header": {
+        "makeOffer": "オファーを作成",
+        "counterOffer": "カウンターオファー"
+      },
+      "summary": {
+        "total": "合計"
+      },
+      "footer": {
+        "loading": "読み込み中…"
+      },
+      "action": {
+        "back": "戻る",
+        "sending": "送信中…",
+        "retry": "もう一度試す"
+      },
+      "a11y": {
+        "offerAmount": "オファー金額"
+      }
+    },
+    "likers": {
+      "close": "閉じる",
+      "summaryShipping": "配送"
     }
   },
   "commerce": {
+    "deliverySelector": {
+      "destination": "配送先：{{destination}}",
+      "apply": "配送方法を確定",
+      "current": "現在の選択",
+      "estimated": "見積もり"
+    },
+    "auction": {
+      "create": {
+        "emptyTitle": "利用可能な出品がありません",
+        "emptySubtitle": "オークションを開始する前に出品を作成してください。",
+        "emptyCta": "出品する",
+        "selectListingError": "オークションに出品する商品を選択してください。",
+        "invalidStartingBid": "有効な開始入札額を入力してください。",
+        "invalidReserve": "有効な最低落札価格を入力してください。",
+        "reserveBelowBid": "最低落札価格は開始入札額以上である必要があります。",
+        "buyNowBelowBid": "「今すぐ購入」価格は開始入札額より高くする必要があります。",
+        "reserveAboveBuyNow": "最低落札価格は「今すぐ購入」価格以下にしてください。",
+        "live": "オークションが始まりました。",
+        "scheduled": "オークションが正常に予約されました。",
+        "launchFailed": "オークションを開始できませんでした。もう一度お試しください。",
+        "scheduledStart": "{{date}} {{time}} に開始",
+        "launchCta": "ライブオークションを開始",
+        "scheduleCta": "オークションを予約",
+        "launchingCta": "開始中…",
+        "schedulingCta": "予約中…",
+        "resultLiveTitle": "オークションはライブ中です",
+        "resultScheduledTitle": "オークションが予約されました",
+        "enterLiveRoom": "ライブオークションルームへ",
+        "viewAuction": "オークションを見る",
+        "instantDropInsight": "インスタントドロップ — あなたの作品が今すぐライブランウェイに登場します。",
+        "scheduledDropInsight": "予約ドロップはカウントダウン開始前に、ウォッチ中のコレクターへ通知します。",
+        "headerTitle": "オークションドロップを開始",
+        "headerSubtitle": "アーカイバルライブスタジオ",
+        "phaseTiming": "ドロップとタイミング",
+        "phaseEconomics": "価格設定と入札ラダー",
+        "selectionEyebrow": "アーカイブセレクション",
+        "selectionHeading": "ドロップ予定の作品",
+        "noPieceSelected": "作品が選択されていません",
+        "catalogValuation": "カタログ評価額",
+        "switchPiece": "作品を変更（{{count}} 件あり）",
+        "scheduleEyebrow": "ドロップスケジュール",
+        "scheduleHeading": "開始タイミング",
+        "durationEyebrow": "制限時間",
+        "durationHeading": "ドロップ期間",
+        "window": {
+          "m0": "今すぐライブドロップ",
+          "m30": "30分後",
+          "m60": "1時間後",
+          "m180": "3時間後"
+        },
+        "windowBadge": {
+          "m0": "即時",
+          "m30": "ティーザー",
+          "m60": "ゴールデン",
+          "m180": "アクセス集中"
+        },
+        "duration": {
+          "h3": "3時間ブリッツ",
+          "h6": "6時間プライム",
+          "h12": "12時間イブニング",
+          "h24": "24時間フルデイ",
+          "h72": "3日間アーカイブ"
+        },
+        "durationSub": {
+          "h3": "高強度",
+          "h6": "標準ウィンドウ",
+          "h12": "時差またぎ",
+          "h24": "最大リーチ",
+          "h72": "コレクター向け"
+        },
+        "liveNow": "ライブ中",
+        "liveImmediately": "すぐにライブ開始",
+        "editTiming": "タイミングを編集",
+        "startsInMinutes": "{{minutes}}分後に開始",
+        "durationFallback": "{{hours}}時間",
+        "durationDays": "{{days}}日",
+        "floorEyebrow": "スタートフロア",
+        "floorHeading": "オープニングハンマー入札額",
+        "startingBidA11y": "開始入札額",
+        "equivalentTo": "{{amount}} 相当",
+        "quickPresets": "クイックプリセット:",
+        "presetFloor50": "フロアの50%",
+        "presetValue70": "評価額の70%",
+        "presetRetail90": "定価に近い90%",
+        "minBidStep": "最小入札ステップ",
+        "minBidStepHint": "新しい入札は直前の入札を少なくともこの金額上回る必要があります。",
+        "minBidStepA11y": "最小入札ステップ",
+        "invalidIncrement": "有効な入札ステップを入力してください。",
+        "incrementTooLarge": "入札ステップが大きすぎます。",
+        "reserveEyebrow": "セーフガード保護",
+        "confidentialPill": "非公開",
+        "reserveHeading": "最低落札価格（任意）",
+        "reserveDesc": "入札者には非公開です。入札が最低落札価格に達しなければ、販売する義務はありません。",
+        "reserveA11y": "最低落札価格",
+        "reservePlaceholder": "0.00（空欄で最低落札価格なし）",
+        "protectedAt": "{{amount}} で保護",
+        "setReserve": "最低落札価格を設定:",
+        "presetReserve20": "開始額から+20%",
+        "presetReserveRetail": "カタログ価格",
+        "clearReserve": "クリア",
+        "buyNowEyebrow": "即時アンロック",
+        "buyNowHeading": "「今すぐ購入」オプション",
+        "buyNowTitle": "即時チェックアウトを有効化",
+        "buyNowDesc": "決断した購入者がオークションを終了し、すぐに購入できます。",
+        "buyNowA11y": "「今すぐ購入」価格",
+        "instantBuyoutAt": "{{amount}} で即時購入",
+        "invalidBuyNow": "有効な「今すぐ購入」価格を入力してください。",
+        "settlementHeading": "オークションプロトコル保証",
+        "protocolFeeLabel": "プロトコル手数料",
+        "protocolFeeValue": "成約時に3%",
+        "escrowLabel": "エスクロー解放",
+        "escrowValue": "配送確認後に解放",
+        "antiSnipingLabel": "スナイピング防止",
+        "antiSnipingValue": "終了5分前の入札で+5分延長",
+        "antiSnipingHeading": "スナイピング防止",
+        "antiSnipingMode": {
+          "standard": "標準",
+          "off": "オフ"
+        },
+        "continueCta": "ドロップの価格設定へ →",
+        "continueA11y": "価格設定へ進む",
+        "backToTiming": "タイミング",
+        "launchA11y": "オークションドロップを開始",
+        "resultOpeningBid": "開始入札額",
+        "resultReserve": "最低落札価格（非公開）",
+        "resultBuyNow": "「今すぐ購入」上限",
+        "returnToStudio": "セラースタジオに戻る",
+        "picker": {
+          "title": "作品を選択",
+          "search": "出品を検索",
+          "noMatches": "検索に一致する出品がありません",
+          "empty": "利用可能な出品がありません",
+          "rowA11y": "{{title}} を選択"
+        }
+      },
+      "activity": {
+        "browseAuctions": "オークションを閲覧"
+      },
+      "dock": {
+        "terminal": {
+          "viewOrder": "注文を表示"
+        },
+        "value": {
+          "secondChance": "セカンドチャンス"
+        },
+        "actions": {
+          "payNow": "今すぐ支払う",
+          "more": "その他",
+          "notifyMe": "通知を受け取る",
+          "buyNow": "今すぐ購入"
+        },
+        "live": {
+          "bidsSoFar_other": "現在{{count}}件の入札"
+        }
+      },
+      "detail": {
+        "payConfirmed": "支払いが確認されました",
+        "auctionCancelled": "オークションがキャンセルされました"
+      },
+      "presentation": {
+        "state": {
+          "scheduled": "ティーザー",
+          "live": "ライブ",
+          "cancelled": "キャンセル済み",
+          "settled": "精算済み",
+          "awaitingPayment": "支払い待ち",
+          "paymentExpired": "支払い期限切れ",
+          "secondChance": "セカンドチャンス",
+          "reserveNotMet": "最低落札価格に達しませんでした"
+        },
+        "action": {
+          "payNow": "今すぐ支払う",
+          "viewAuction": "オークションを見る",
+          "share": "共有",
+          "notifyMe": "通知を受け取る",
+          "buyNow": "今すぐ購入",
+          "placeBid": "入札する"
+        },
+        "price": {
+          "starting": "開始価格",
+          "current": "現在の入札"
+        },
+        "count": {
+          "expired": "期限切れ"
+        },
+        "misc": {
+          "sold": "売却済み"
+        },
+        "bidder": {
+          "you": "あなた"
+        },
+        "time": {
+          "minutesAgo": "{{count}}分前",
+          "hoursAgo": "{{count}}時間前",
+          "daysAgo": "{{count}}日前"
+        },
+        "a11y": {
+          "mediaType": {
+            "video": "動画"
+          },
+          "bids_other": "、{{count}}件の入札"
+        },
+        "msg": {
+          "soldWithBidsAwaiting_other": "{{count}}件の入札で落札 · 支払い待ち"
+        }
+      }
+    },
     "checkout": {
       "title": "チェックアウト",
       "subtotal": "小計",
       "shipping": "配送",
       "tax": "税金",
-      "postage": {
-        "sellerCovered": "送料込み — 出品者が負担",
-        "sellerCoveredValue": "出品者が負担",
-        "shippingAtCheckout": "送料は購入手続きで計算されます"
-      },
       "vatIncluded": "消費税込み",
       "total": "合計",
       "payNow": "今すぐ支払う",
@@ -892,7 +1683,36 @@
       "paymentInProgress": "支払い処理中",
       "paymentInProgressBody": "離脱後も支払い確認が完了する場合があります。もう一度試す前に注文履歴をご確認ください。",
       "stay": "留まる",
-      "leave": "離脱する"
+      "leave": "離脱する",
+      "reservationHeldUntil": "{{time}} まで商品を確保しています — この注文を保持するにはそれまでにお支払いください",
+      "orderLoadFailedBody": "接続を確認してもう一度お試しください。",
+      "postage": {
+        "pendingPrice": "未確定",
+        "addressForQuote": "配送方法を表示するには住所を追加してください。",
+        "sellerCovered": "送料込み — 出品者が負担",
+        "sellerCoveredValue": "出品者が負担",
+        "etaUnavailable": "利用不可",
+        "shippingAtCheckout": "送料は購入手続きで計算されます"
+      },
+      "balance": {
+        "available": "出金可能 {{amount}}"
+      },
+      "error": {
+        "offline": "オフラインのようです。接続を確認して再試行してください。"
+      },
+      "footer": {
+        "buyerProtectionShort": "買い手保護",
+        "verification": "本人確認"
+      },
+      "itemSummary": {
+        "sellerFallback": "セラー"
+      },
+      "paymentSelector": {
+        "defaultBadge": "デフォルト"
+      },
+      "progress": {
+        "payment": "支払い"
+      }
     },
     "offer": {
       "makeOffer": "オファーを作成",
@@ -911,8 +1731,8 @@
       "winning": "最高額"
     },
     "wallet": {
-      "depositPending": "入金保留中 {{amount}} 1ZE",
       "proceedsUnsettled": "未精算 {{amount}} 1ZE",
+      "depositPending": "入金保留中 {{amount}} 1ZE",
       "a11y": {
         "activateEyeToReveal": "目のアイコンを有効にして出金可能な残高を表示します",
         "addMoneyToWallet": "ウォレットに資金を追加",
@@ -993,7 +1813,6 @@
         "title": "アクティビティ",
         "subtitle": "ウォレットの資金の動き",
         "filterAll": "すべて",
-        "filter1ze": "1ZE",
         "filterFiat": "法定通貨",
         "filterAllA11y": "すべてのアクティビティを表示",
         "filter1zeA11y": "1ZEのアクティビティを表示",
@@ -1021,6 +1840,19 @@
         "anchor": "アンカー値（INR）",
         "rate": "金相場（INR/g）",
         "copy": "{{value}} をコピー"
+      },
+      "send": {
+        "removeRecipient": "削除",
+        "cancelAction": "キャンセル"
+      },
+      "transfer": {
+        "status": {
+          "processing": "処理中",
+          "delivered": "配達完了",
+          "refunded": "返金されました",
+          "cancelled": "キャンセル済み",
+          "failed": "失敗"
+        }
       }
     },
     "order": {
@@ -1053,132 +1885,213 @@
           "deliver": "配送業者がご住所にお届けします",
           "confirm_review": "受け取りを確認し、レビューを投稿できます"
         },
+        "offlineTitle": "オフラインです",
+        "loadErrorSubtitle": "接続を確認してもう一度お試しください。",
         "etaDay_other": "{{count}}日",
-        "etaDaysRange": "{{min}}〜{{max}}日"
+        "etaDaysRange": "{{min}}〜{{max}}日",
+        "roleSeller": "セラー",
+        "unknownUser": "不明",
+        "rowDate": "日付",
+        "sellerCoveredDelivery": "送料込み — 出品者が負担",
+        "rowShipped": "発送済み",
+        "rowDelivered": "配達完了"
       }
     },
-    "auction": {
-      "create": {
-        "emptyTitle": "利用可能な出品がありません",
-        "emptySubtitle": "オークションを開始する前に出品を作成してください。",
-        "emptyCta": "出品する",
-        "selectListingError": "オークションに出品する商品を選択してください。",
-        "invalidStartingBid": "有効な開始入札額を入力してください。",
-        "invalidReserve": "有効な最低落札価格を入力してください。",
-        "reserveBelowBid": "最低落札価格は開始入札額以上である必要があります。",
-        "buyNowBelowBid": "「今すぐ購入」価格は開始入札額より高くする必要があります。",
-        "live": "オークションが始まりました。",
-        "scheduled": "オークションが正常に予約されました。",
-        "launchFailed": "オークションを開始できませんでした。もう一度お試しください。",
-        "reserveAboveBuyNow": "最低落札価格は「今すぐ購入」価格以下にしてください。",
-        "scheduledStart": "{{date}} {{time}} に開始",
-        "launchCta": "ライブオークションを開始",
-        "scheduleCta": "オークションを予約",
-        "launchingCta": "開始中…",
-        "schedulingCta": "予約中…",
-        "resultLiveTitle": "オークションはライブ中です",
-        "resultScheduledTitle": "オークションが予約されました",
-        "enterLiveRoom": "ライブオークションルームへ",
-        "viewAuction": "オークションを見る",
-        "instantDropInsight": "インスタントドロップ — あなたの作品が今すぐライブランウェイに登場します。",
-        "scheduledDropInsight": "予約ドロップはカウントダウン開始前に、ウォッチ中のコレクターへ通知します。",
-        "headerTitle": "オークションドロップを開始",
-        "headerSubtitle": "アーカイバルライブスタジオ",
-        "phaseTiming": "ドロップとタイミング",
-        "phaseEconomics": "価格設定と入札ラダー",
-        "selectionEyebrow": "アーカイブセレクション",
-        "selectionHeading": "ドロップ予定の作品",
-        "noPieceSelected": "作品が選択されていません",
-        "catalogValuation": "カタログ評価額",
-        "switchPiece": "作品を変更（{{count}} 件あり）",
-        "scheduleEyebrow": "ドロップスケジュール",
-        "scheduleHeading": "開始タイミング",
-        "durationEyebrow": "制限時間",
-        "durationHeading": "ドロップ期間",
-        "window": {
-          "m0": "今すぐライブドロップ",
-          "m30": "30分後",
-          "m60": "1時間後",
-          "m180": "3時間後"
+    "bidSheet": {
+      "context": {
+        "currentBid": "現在の入札"
+      },
+      "review": {
+        "seller": "セラー"
+      },
+      "actions": {
+        "cancel": "キャンセル"
+      },
+      "success": {
+        "title": "入札しました",
+        "done": "完了"
+      },
+      "error": {
+        "tryAgain": "もう一度試す",
+        "close": "閉じる"
+      }
+    },
+    "preBidSheet": {
+      "entry": {
+        "withdraw": "出金",
+        "cancel": "キャンセル"
+      },
+      "review": {
+        "seller": "セラー"
+      },
+      "success": {
+        "done": "完了"
+      },
+      "error": {
+        "tryAgain": "もう一度試す",
+        "close": "閉じる"
+      },
+      "context": {
+        "preBidWord_other": "入札予約"
+      }
+    },
+    "buyNowSheet": {
+      "review": {
+        "cancel": "キャンセル"
+      },
+      "success": {
+        "done": "完了"
+      },
+      "error": {
+        "checkResult": "結果を確認",
+        "tryAgain": "もう一度試す",
+        "close": "閉じる"
+      }
+    },
+    "offerSheet": {
+      "field": {
+        "a11y": "オファー金額"
+      },
+      "review": {
+        "total": "合計"
+      },
+      "footer": {
+        "sending": "送信中…",
+        "back": "戻る"
+      },
+      "errors": {
+        "offline": "オフラインのようです。接続を確認して再試行してください。"
+      }
+    },
+    "bag": {
+      "sellerItems_other": "{{seller}}の{{count}}点の商品",
+      "subtotal_other": "小計（{{count}}点）",
+      "addMore_other": "{{pct}}%オフでもう{{count}}点追加"
+    }
+  },
+  "orders": {
+    "confirmation": {
+      "orderNumber": "注文 #{{id}}"
+    },
+    "status": {
+      "created": {
+        "label": "支払い待ち"
+      },
+      "processing": {
+        "label": "処理中"
+      },
+      "shipped": {
+        "label": "発送済み",
+        "explanation": "荷物が発送されました。"
+      },
+      "in transit": {
+        "label": "配送中"
+      },
+      "delivered": {
+        "label": "配達完了",
+        "explanation": "配達が確認されました。"
+      },
+      "cancelled": {
+        "label": "キャンセル済み"
+      },
+      "refunded": {
+        "label": "返金されました"
+      }
+    },
+    "detail": {
+      "retry": "再試行",
+      "moreOptionsA11y": "その他のオプション",
+      "loadErrorBody": "接続を確認してもう一度お試しください。",
+      "actionTrackParcel": "荷物を追跡",
+      "overflowBuyerProtection": "買い手保護",
+      "toastCancelled": "注文がキャンセルされました"
+    },
+    "list": {
+      "title": "注文",
+      "signInCta": "サインイン",
+      "clearFilters": "フィルターを消去",
+      "offlineTitle": "オフラインです",
+      "offlineSubtitle": "接続を確認してもう一度お試しください。",
+      "retry": "再試行",
+      "loadingMore": "さらに読み込み中…",
+      "returns": "返品",
+      "filter": "フィルター",
+      "clear": "クリア",
+      "clearA11y": "フィルターを消去",
+      "filterClassification": {
+        "active": "公開中",
+        "cancelled": "キャンセル済み"
+      },
+      "tabs": {
+        "all": "すべて",
+        "buying": "購入",
+        "selling": "出品・販売"
+      },
+      "contextSold": "売却済み",
+      "deadlineBy": "{{date}} までに発送"
+    },
+    "hint": {
+      "etaDay_other": "{{count}}日",
+      "etaDaysRange": "{{min}}〜{{max}}日"
+    },
+    "eta": {
+      "window": {
+        "range": "{{min}}〜{{max}} 日",
+        "day_other": "{{count}}日"
+      }
+    },
+    "verification": {
+      "acceptConfirm": "承認"
+    },
+    "tracking": {
+      "minutesAgo": "{{minutes}}分前",
+      "hoursAgo": "{{hours}}時間前",
+      "daysAgo": "{{days}}日前",
+      "event": {
+        "in_transit": {
+          "label": "配送中"
         },
-        "windowBadge": {
-          "m0": "即時",
-          "m30": "ティーザー",
-          "m60": "ゴールデン",
-          "m180": "アクセス集中"
-        },
-        "duration": {
-          "h3": "3時間ブリッツ",
-          "h6": "6時間プライム",
-          "h12": "12時間イブニング",
-          "h24": "24時間フルデイ",
-          "h72": "3日間アーカイブ"
-        },
-        "durationSub": {
-          "h3": "高強度",
-          "h6": "標準ウィンドウ",
-          "h12": "時差またぎ",
-          "h24": "最大リーチ",
-          "h72": "コレクター向け"
-        },
-        "liveNow": "ライブ中",
-        "liveImmediately": "すぐにライブ開始",
-        "editTiming": "タイミングを編集",
-        "startsInMinutes": "{{minutes}}分後に開始",
-        "durationFallback": "{{hours}}時間",
-        "floorEyebrow": "スタートフロア",
-        "floorHeading": "オープニングハンマー入札額",
-        "startingBidA11y": "開始入札額",
-        "equivalentTo": "{{amount}} 相当",
-        "quickPresets": "クイックプリセット:",
-        "presetFloor50": "フロアの50%",
-        "presetValue70": "評価額の70%",
-        "presetRetail90": "定価に近い90%",
-        "minBidStep": "最小入札ステップ",
-        "minBidStepHint": "新しい入札は直前の入札を少なくともこの金額上回る必要があります。",
-        "minBidStepA11y": "最小入札ステップ",
-        "invalidIncrement": "有効な入札ステップを入力してください。",
-        "incrementTooLarge": "入札ステップが大きすぎます。",
-        "reserveEyebrow": "セーフガード保護",
-        "confidentialPill": "非公開",
-        "reserveHeading": "最低落札価格（任意）",
-        "reserveDesc": "入札者には非公開です。入札が最低落札価格に達しなければ、販売する義務はありません。",
-        "reserveA11y": "最低落札価格",
-        "reservePlaceholder": "0.00（空欄で最低落札価格なし）",
-        "protectedAt": "{{amount}} で保護",
-        "setReserve": "最低落札価格を設定:",
-        "presetReserve20": "開始額から+20%",
-        "presetReserveRetail": "カタログ価格",
-        "clearReserve": "クリア",
-        "buyNowEyebrow": "即時アンロック",
-        "buyNowHeading": "「今すぐ購入」オプション",
-        "buyNowTitle": "即時チェックアウトを有効化",
-        "buyNowDesc": "決断した購入者がオークションを終了し、すぐに購入できます。",
-        "buyNowA11y": "「今すぐ購入」価格",
-        "instantBuyoutAt": "{{amount}} で即時購入",
-        "invalidBuyNow": "有効な「今すぐ購入」価格を入力してください。",
-        "settlementHeading": "オークションプロトコル保証",
-        "protocolFeeLabel": "プロトコル手数料",
-        "protocolFeeValue": "成約時に3%",
-        "escrowLabel": "エスクロー解放",
-        "escrowValue": "配送確認後に解放",
-        "antiSnipingLabel": "スナイピング防止",
-        "antiSnipingValue": "終了5分前の入札で+5分延長",
-        "continueCta": "ドロップの価格設定へ →",
-        "continueA11y": "価格設定へ進む",
-        "backToTiming": "タイミング",
-        "launchA11y": "オークションドロップを開始",
-        "resultOpeningBid": "開始入札額",
-        "resultReserve": "最低落札価格（非公開）",
-        "resultBuyNow": "「今すぐ購入」上限",
-        "returnToStudio": "セラースタジオに戻る",
-        "picker": {
-          "title": "作品を選択",
-          "search": "出品を検索",
-          "noMatches": "検索に一致する出品がありません",
-          "empty": "利用可能な出品がありません",
-          "rowA11y": "{{title}} を選択"
+        "delivered": {
+          "label": "配達完了"
         }
+      }
+    },
+    "filter": {
+      "apply": "適用"
+    },
+    "returnCase": {
+      "approve": "承認",
+      "withdrawReason": {
+        "other": "その他"
+      },
+      "submitAppeal": "異議申し立てを送信",
+      "actor": {
+        "you": "あなた"
+      },
+      "account": {
+        "special": {
+          "attachmentsRemoved": {
+            "acted_other": "この返品から添付ファイルを{{count}}件削除しました",
+            "unnamed_other": "この返品から添付ファイル{{count}}件が削除されました"
+          }
+        }
+      },
+      "evidenceShortfall": {
+        "unit_other": "枚の写真",
+        "aux_other": "添付済み"
+      }
+    },
+    "timeline": {
+      "paid": {
+        "label": "支払いが確認されました"
+      },
+      "shipped": {
+        "label": "発送済み",
+        "subtitle": "荷物が発送されました。"
+      },
+      "delivered": {
+        "label": "配達完了",
+        "subtitle": "配達が確認されました。"
       }
     }
   },
@@ -1221,7 +2134,9 @@
       "bringOverListings": "既存の出品を持ち込む",
       "viewAll": "すべて見る",
       "sold": "売約済",
-      "listingsCount": "{{count}}件の出品"
+      "listingsCount": "{{count}}件の出品",
+      "editOrder": "編集",
+      "done": "完了"
     },
     "looks": {
       "errorTitle": "ルックを読み込めませんでした",
@@ -1238,6 +2153,10 @@
       "emptyTitle": "まだボードがありません",
       "emptySubtitle": "最初のボードを作成してインスピレーションを集めましょう。",
       "createBoard": "ボードを作成"
+    },
+    "reviews": {
+      "errorSubtitle": "接続を確認してもう一度お試しください。",
+      "tryAgain": "もう一度試す"
     },
     "about": {
       "coOwnPortfolio": "CO-OWNポートフォリオ",
@@ -1260,8 +2179,7 @@
       "noDetails": "追加の詳細はありません。"
     },
     "completion": {
-      "title": "プロフィールを完成させましょう",
-      "progress": "{{percent}}% · {{done}}/{{total}}"
+      "title": "プロフィールを完成させましょう"
     },
     "growth": {
       "title": "Thryftverseで成長する",
@@ -1365,6 +2283,40 @@
       "featuredCollection": "注目コレクション: {{title}}",
       "asset": "{{title}}、評価額 {{value}}",
       "assetHint": "アセットの詳細を開きます"
+    },
+    "desk": {
+      "guest": {
+        "signIn": "サインイン"
+      },
+      "alert": {
+        "withdraw": "出金"
+      },
+      "composer": {
+        "saveDraft": "下書きを保存",
+        "publish": "公開",
+        "blocks": {
+          "remove": "削除"
+        },
+        "meta": {
+          "words_other": "{{count}}語",
+          "readSuffix_other": " · 読了まで約{{count}}分"
+        }
+      },
+      "list": {
+        "tryAgain": "もう一度試す",
+        "status": {
+          "published": "公開済み",
+          "draft": "下書き"
+        },
+        "actions": {
+          "edit": "編集",
+          "withdraw": "出金"
+        },
+        "counts": {
+          "drafts_other": "下書き{{count}}件",
+          "published_other": "ストーリー{{count}}件"
+        }
+      }
     }
   },
   "agentLedger": {
@@ -1445,7 +2397,6 @@
       "loadError": "トレースを読み込めませんでした",
       "retry": "再試行",
       "empty": "この実行のステップは記録されていません",
-      "approvalLine": "{{tool}} · {{status}}",
       "status": {
         "pending": "保留中",
         "running": "実行中",
@@ -1525,7 +2476,9 @@
     },
     "chat": {
       "seller": "セラー",
-      "placeholder": "メッセージを送信..."
+      "placeholder": "メッセージを送信...",
+      "reportSuccess": "報告を送信しました。ありがとうございます。",
+      "reportFailed": "報告の送信に失敗しました。もう一度お試しください。"
     },
     "product": {
       "bids": "入札"
@@ -1571,6 +2524,9 @@
     "featured": {
       "currentBid": "現在の入札"
     },
+    "card": {
+      "currentBid": "現在の入札"
+    },
     "replay": {
       "justEnded": "終了したばかり",
       "hoursAgo": "{{count}}時間前",
@@ -1584,8 +2540,7 @@
     },
     "scheduled": {
       "inMinutes": "あと{{minutes}}分 · {{time}}",
-      "inHours": "あと{{hours}}時間{{minutes}}分 · {{time}}",
-      "inDays": "{{day}} · {{time}}"
+      "inHours": "あと{{hours}}時間{{minutes}}分 · {{time}}"
     },
     "noLive": {
       "text": "現在配信中のセッションはありません"
@@ -1600,6 +2555,19 @@
       "title": "現在ライブセッションはありません",
       "subtitle": "またすぐにご確認ください。またはセラーハブからご自身のセッションを開始してください。",
       "goToSellerHub": "セラーハブへ移動"
+    }
+  },
+  "liveReplay": {
+    "error": {
+      "subtitle": "接続を確認してもう一度お試しください。",
+      "retry": "再試行",
+      "goBack": "戻る"
+    },
+    "playbackError": {
+      "retry": "再試行"
+    },
+    "meta": {
+      "justEnded": "終了したばかり"
     }
   },
   "conversationalSearch": {
@@ -1682,14 +2650,18 @@
       "deviceLocalKeys": "デバイスローカルキー"
     },
     "status": {
-      "agents": " エージェント",
       "connections": "接続",
-      "pendingApprovals": "{{count}}件の承認待ち",
-      "viewPending": "{{count}}件の承認待ちを表示",
       "subtitleNone": "エージェントを作成し、プロバイダーに接続して開始してください",
       "subtitleNoAgents": "プロバイダーに接続してから、最初のエージェントを作成してください",
       "subtitleNoConnections": "エージェント実行を有効にするにはサーバー側でプロバイダーに接続してください",
-      "subtitleReady": "エージェントは接続済みのサーバー側キーで実行されます"
+      "subtitleReady": "エージェントは接続済みのサーバー側キーで実行されます",
+      "resources": {
+        "agents": "エージェント",
+        "connections": "接続"
+      },
+      "agents": " エージェント",
+      "pendingApprovals": "{{count}}件の承認待ち",
+      "viewPending": "{{count}}件の承認待ちを表示"
     },
     "agentStatus": {
       "draft": "下書き",
@@ -1709,12 +2681,13 @@
     },
     "agents": {
       "empty": "エージェントはまだありません。専門分野、境界、コンテキストを与えるために作成してください。",
+      "retry": "再試行",
       "create": "エージェントを作成",
       "pauseAll": "すべてのエージェントを一時停止",
       "noSessionsRunning": "実行中のエージェントセッションはありません",
-      "sessionsRunning": "{{count}}件のエージェントセッションが実行中",
       "activity": "エージェントアクティビティ",
-      "activitySub": "サーバー上のエージェント実行と承認の記録"
+      "activitySub": "サーバー上のエージェント実行と承認の記録",
+      "sessionsRunning": "{{count}}件のエージェントセッションが実行中"
     },
     "connect": {
       "cancel": "キャンセル",
@@ -1736,10 +2709,11 @@
       "verifying": "検証中…",
       "remove": "削除",
       "removing": "削除中…",
+      "retry": "再試行",
       "verified": "{{time}}に検証済み",
       "notVerified": "未検証",
-      "modelsCount": "{{count}}モデル",
-      "more": "その他"
+      "more": "その他",
+      "modelsCount": "{{count}}モデル"
     },
     "health": {
       "healthy": "正常",
@@ -1758,7 +2732,6 @@
     "provider": {
       "soon": "近日",
       "comingSoon": "近日対応 — このデプロイではまだ利用できません。",
-      "modelsAvailable": "{{count}}モデル利用可能",
       "discoveringModels": "モデルを検出中…",
       "storedLocally": "ローカルに保存 · {{storage}}",
       "secureStorage": "セキュアストレージ",
@@ -1772,16 +2745,17 @@
       "noModelsReturned": "{{name}}からモデルが返されませんでした。",
       "modelsAfterConnect": "{{name}}のモデルは接続後に検出されます。",
       "testing": "テスト中…",
-      "testSave": "テストして保存"
+      "testSave": "テストして保存",
+      "modelsAvailable": "{{count}}モデル利用可能"
     },
     "toast": {
       "connectionSaved": "接続が検証され、保存されました。",
       "verifyFailed": "キーを検証できませんでした。キーを確認して再試行してください。",
       "reverified": "接続が再検証されました。",
       "reverifyFailed": "再検証に失敗しました。",
-      "removedWithAgents": "削除されました。{{count}}件のエージェントが更新されました。",
       "connectionRemoved": "接続が削除されました。",
-      "removeFailed": "接続を削除できませんでした。"
+      "removeFailed": "接続を削除できませんでした。",
+      "removedWithAgents": "削除されました。{{count}}件のエージェントが更新されました。"
     },
     "help": {
       "title": "エージェントにできることとできないこと",
@@ -1799,6 +2773,32 @@
     "offline": {
       "banner": "オフラインです。最後に保存したプロフィールを表示しています。"
     },
+    "empty": {
+      "title": "トピックはまだありません",
+      "subtitle": "フィードは一般的な人気に基づいています。おすすめを形作るには、下からトピックを追加してください。"
+    },
+    "topics": {
+      "title": "フィードに影響するトピック",
+      "removeTopic": "トピックを削除",
+      "lockHint": "信頼と会計のために保持されます。フィードへの影響を一時停止できます。",
+      "caption": "トピックをタップして重みを調整または削除してください。",
+      "influenceWeight": "影響度"
+    },
+    "addTopic": {
+      "placeholder": "例: ヴィンテージウォッチ",
+      "addBtn": "トピックを追加",
+      "title": "トピックを追加",
+      "caption": "興味のあることを教えてください。"
+    },
+    "error": {
+      "title": "アルゴリズムを読み込めませんでした",
+      "subtitle": "アルゴリズムプロフィールを取得できませんでした。接続を確認して再試行してください。",
+      "retry": "再試行",
+      "dismiss": "閉じる"
+    },
+    "suggested": {
+      "sustainability": "サステナビリティ"
+    },
     "summary": {
       "activeTopics": "アクティブなトピック",
       "signals": "シグナル",
@@ -1807,31 +2807,9 @@
     "howItWorks": {
       "title": "仕組み"
     },
-    "empty": {
-      "title": "トピックはまだありません",
-      "subtitle": "フィードは一般的な人気に基づいています。おすすめを形作るには、下からトピックを追加してください。"
-    },
-    "topics": {
-      "title": "フィードに影響するトピック",
-      "caption": "トピックをタップして重みを調整または削除してください。",
-      "influenceWeight": "影響度",
-      "removeTopic": "トピックを削除",
-      "lockHint": "信頼と会計のために保持されます。フィードへの影響を一時停止できます。"
-    },
     "signals": {
       "title": "最近のシグナル",
       "caption": "フィードを形作った最新のアクション。"
-    },
-    "addTopic": {
-      "title": "トピックを追加",
-      "caption": "興味のあることを教えてください。",
-      "placeholder": "例: ヴィンテージウォッチ",
-      "addBtn": "トピックを追加"
-    },
-    "error": {
-      "title": "アルゴリズムを読み込めませんでした",
-      "subtitle": "アルゴリズムプロフィールを取得できませんでした。接続を確認して再試行してください。",
-      "retry": "再試行"
     }
   },
   "aiListing": {
@@ -1845,6 +2823,7 @@
       "category": "カテゴリー",
       "brand": "ブランド",
       "condition": "状態",
+      "size": "サイズ",
       "price": "価格（GBP）",
       "tags": "タグ",
       "materialComposition": "素材構成",
@@ -1856,7 +2835,6 @@
       "selectCategory": "カテゴリーを選択",
       "brand": "ブランド",
       "selectCondition": "状態を選択",
-      "price": "0.00",
       "addTag": "タグを追加",
       "material": "例: コットン、ポリエステル、ウール...",
       "weight": "例: 0.45"
@@ -1975,8 +2953,7 @@
     },
     "details": {
       "label": "追加詳細（任意）",
-      "placeholder": "何が起きたか説明してください",
-      "characterCount": "{{current}}/{{max}}"
+      "placeholder": "何が起きたか説明してください"
     },
     "evidence": {
       "label": "証拠写真（任意）",
@@ -2018,18 +2995,32 @@
       "other": "その他",
       "otherDesc": "モデレーションチームに何が起きたか伝えてください"
     },
+    "userSheet": {
+      "moreTitle": "その他のオプション",
+      "share": "共有",
+      "report": "報告",
+      "block": "ブロック",
+      "reportTitle": "報告",
+      "detailsRequired": "詳細",
+      "blockTitle": "{{handle}} をブロックしますか？",
+      "cancel": "キャンセル",
+      "actions": {
+        "unfollow": "フォロー解除",
+        "cancel": "キャンセル"
+      }
+    },
     "toast": {
       "attachUpTo3": "最大3枚まで写真を添付できます。",
       "offline": "オフラインのようです。接続を確認して再試行してください。",
       "allowPhotoAccess": "証拠をアップロードするには写真へのアクセスを許可してください。",
       "allowCameraAccess": "証拠写真を撮影するにはカメラへのアクセスを許可してください。",
-      "photosAttached": "{{count}}枚の写真が添付されました。",
       "uploadFailed": "写真をアップロードできませんでした。もう一度お試しください。",
       "singleUploadFailed": "写真をアップロードできませんでした。もう一度お試しください。",
       "photoAttached": "写真が添付されました。",
       "reportFailed": "報告を送信できませんでした。接続を確認して再試行してください。",
       "accountBlocked": "アカウントがブロックされました",
-      "blockFailed": "このアカウントをブロックできませんでした。もう一度お試しください。"
+      "blockFailed": "このアカウントをブロックできませんでした。もう一度お試しください。",
+      "photosAttached": "{{count}}枚の写真が添付されました。"
     }
   },
   "appeal": {
@@ -2077,8 +3068,7 @@
     },
     "grounds": {
       "label": "この決定が誤りだと思う理由は？",
-      "placeholder": "決定を再検討すべき理由を説明してください",
-      "characterCount": "{{current}}/{{max}}"
+      "placeholder": "決定を再検討すべき理由を説明してください"
     },
     "evidence": {
       "label": "証拠写真（任意）",
@@ -2101,28 +3091,289 @@
       "offline": "オフラインのようです。接続を確認して再試行してください。",
       "allowPhotoAccess": "証拠をアップロードするには写真へのアクセスを許可してください。",
       "allowCameraAccess": "証拠写真を撮影するにはカメラへのアクセスを許可してください。",
-      "photosAttached": "{{count}}枚の写真が添付されました。",
       "uploadFailed": "写真をアップロードできませんでした。もう一度お試しください。",
       "singleUploadFailed": "写真をアップロードできませんでした。もう一度お試しください。",
       "photoAttached": "写真が添付されました。",
-      "appealFailed": "異議申し立てを送信できませんでした。接続を確認して再試行してください。"
+      "appealFailed": "異議申し立てを送信できませんでした。接続を確認して再試行してください。",
+      "photosAttached": "{{count}}枚の写真が添付されました。"
     }
   },
   "coOwn": {
+    "assetOverview": {
+      "history": {
+        "retry": "再試行"
+      }
+    },
     "tradeComposer": {
       "riskDisclosure": "分割所有権は取り消せません。株式は企業活動や市場のボラティリティの影響を受けます。過去の実績が将来の収益を保証するものではありません。投資の一部または全部を失う可能性があります。",
       "noGuarantee": "収益保証なし",
       "irrevocable": "取り消し不可のコミットメント"
     },
     "detail": {
+      "price": {
+        "reference": "参考価格",
+        "offering": "募集価格",
+        "lastTrade": "直近の取引"
+      },
       "issuerTrust": "発行者",
       "sharePrice": "1口あたり価格",
       "totalValue": "資産総額",
       "ownershipPercent": "あなたの持分",
-      "distributions": "分配金"
+      "distributions": "分配金",
+      "share": {
+        "share": "共有"
+      },
+      "issuerFallback": "発行者",
+      "identity": {
+        "units_other": "{{formatted}}口"
+      },
+      "related": {
+        "unitsLeft_other": "残り{{count}}口"
+      }
+    },
+    "hub": {
+      "menu": {
+        "orders": "注文",
+        "priceAlerts": "価格アラート"
+      },
+      "positions": {
+        "retry": "再試行"
+      }
+    },
+    "ownership": {
+      "status": {
+        "paused": "一時停止"
+      },
+      "viewer": {
+        "settled": "精算済み"
+      },
+      "distStatus": {
+        "settled": "精算済み",
+        "scheduled": "ティーザー",
+        "pending": "保留中"
+      },
+      "unavailable": "利用不可",
+      "distributions": {
+        "title": "分配金"
+      },
+      "unitsLabel_other": "{{formatted}}口"
+    },
+    "reportIssue": {
+      "itemUnavailable": "商品は利用できません",
+      "itemLoading": "読み込み中…",
+      "descriptionLabel": "説明"
+    },
+    "priceAlerts": {
+      "sections": {
+        "active": "公開中",
+        "paused": "一時停止"
+      }
     },
     "recurring": {
-      "runs_other": "{{count}}回"
+      "runs_other": "{{count}}回",
+      "statusActive": "公開中",
+      "statusCancelled": "キャンセル済み"
+    },
+    "statements": {
+      "distributions": "分配金"
+    },
+    "create": {
+      "a11y": {
+        "selectListingItem": "{{title}} を選択"
+      },
+      "errorState": {
+        "action": "もう一度試す"
+      },
+      "emptyState": {
+        "noListings": {
+          "action": "出品を作成"
+        },
+        "signIn": {
+          "action": "サインイン"
+        }
+      },
+      "kyc": {
+        "unavailable": {
+          "retry": "再試行"
+        }
+      },
+      "form": {
+        "unitsSuffix": "ユニット"
+      },
+      "vehicle": {
+        "none": "なし"
+      },
+      "review": {
+        "splitSuffix": "分割",
+        "listing": "商品"
+      },
+      "leaveConfirm": {
+        "confirm": "離脱する"
+      }
+    },
+    "buyout": {
+      "position": {
+        "unavailable": "利用不可"
+      },
+      "breakdown": {
+        "accepted": "承認済み"
+      },
+      "confirm": {
+        "submit": "オファーを送信",
+        "cancel": "キャンセル",
+        "confirmLabel": "確認",
+        "cancelLabel": "キャンセル"
+      },
+      "offers": {
+        "retry": "もう一度試す",
+        "retrying": "読み込み中…",
+        "expired": "期限切れ",
+        "acceptCta": "オファーを承認"
+      },
+      "dock": {
+        "back": "戻る",
+        "backA11y": "戻る",
+        "submitOffer": "オファーを送信"
+      }
+    },
+    "diligence": {
+      "error": {
+        "back": "戻る"
+      },
+      "sections": {
+        "evidence": "エビデンス"
+      },
+      "rightsLabels": {
+        "distributions": "分配金",
+        "reserve": "セーフガード保護"
+      },
+      "states": {
+        "active": "公開中",
+        "notAvailable": "利用できません"
+      },
+      "custody": {
+        "location": "場所"
+      },
+      "appraisal": {
+        "cancel": "キャンセル"
+      },
+      "rightsSection": {
+        "published": "公開済み"
+      },
+      "costs": {
+        "safeguarded": "保護済み",
+        "viewSafeguardingA11y": "保護に関する証跡を表示",
+        "viewSafeguarding": "保護に関する証跡を表示",
+        "settlementHours_other": "約{{count}}時間"
+      },
+      "ownership": {
+        "holders_other": "{{count}}名の保有者"
+      }
+    },
+    "dossier": {
+      "sections": {
+        "condition": "状態"
+      },
+      "fields": {
+        "location": "場所",
+        "safeguarded": "保護済み",
+        "buyerProtection": "買い手保護"
+      },
+      "values": {
+        "safeguarded": "保護済み"
+      }
+    },
+    "distributions": {
+      "title": "分配金",
+      "actions": {
+        "retry": "再試行"
+      },
+      "summary": {
+        "pending": "保留中",
+        "reversed": "取消済み",
+        "settledCount_other": "{{count}}件の決済済み分配"
+      },
+      "fallbacks": {
+        "asset": "資産"
+      },
+      "details": {
+        "reference": "参照番号"
+      },
+      "aggregate": {
+        "paymentsLine_other": "{{count}}件の支払い · 最新{{date}}"
+      }
+    },
+    "corporateAction": {
+      "retry": "再試行",
+      "details": "詳細",
+      "statuses": {
+        "pending": "保留中",
+        "cancelled": "キャンセル済み"
+      },
+      "rows": {
+        "amount": "金額"
+      },
+      "dock": {
+        "back": "戻る",
+        "backA11y": "戻る"
+      },
+      "deadline": {
+        "closesIn_other": "{{date}} · あと{{count}}日で締切"
+      }
+    },
+    "pools": {
+      "tryAgain": "もう一度試す",
+      "errors": {
+        "generic": "エラーが発生しました"
+      },
+      "withdraw": {
+        "confirm": "出金"
+      },
+      "members": {
+        "you": "あなた"
+      },
+      "executions": {
+        "time": {
+          "minutesAgo": "{{count}}分前",
+          "hoursAgo": "{{count}}時間前",
+          "daysAgo": "{{count}}日前"
+        }
+      }
+    },
+    "prospectus": {
+      "statusOffering": {
+        "failed": "失敗"
+      },
+      "statusMarket": {
+        "paused": "一時停止"
+      },
+      "statusListingTier": {
+        "preview": "プレビュー"
+      },
+      "sections": {
+        "issuer": "発行者"
+      },
+      "rows": {
+        "issuer": "発行者",
+        "verification": "本人確認"
+      },
+      "docs": {
+        "buyerProtection": "買い手保護"
+      }
+    },
+    "chart": {
+      "summary": {
+        "template_other": "{{currency}} {{range}}チャート：{{count}}本のローソク足、始値{{opened}}、高値{{high}}、安値{{low}}、最終終値{{close}}、{{change}}、出来高{{volume}}{{age}}。"
+      }
+    },
+    "quoteAge": {
+      "minutesShort": "{{count}}分前",
+      "hoursShort": "{{count}}時間前",
+      "daysShort": "{{count}}日前",
+      "days_other": "{{count}}日前",
+      "hours_other": "{{count}}時間前",
+      "minutes_other": "{{count}}分前",
+      "now": "たった今"
     }
   },
   "stateCopy": {
@@ -2174,13 +3425,17 @@
         "body": "片側に注文がありません。指値注文を使うか、見積もりを依頼してください。"
       }
     },
-    "actions": {
-      "goBack": "戻る",
-      "tryAgain": "再試行",
-      "refresh": "更新",
-      "browseListings": "リスティングを見る",
-      "addListing": "リスティングを追加",
-      "clearFilters": "フィルターをクリア"
+    "conversations": {
+      "errorRecovery": "接続を確認してもう一度お試しください。"
+    },
+    "listings": {
+      "errorRecovery": "接続を確認してもう一度お試しください。"
+    },
+    "inventory": {
+      "errorRecovery": "接続を確認してもう一度お試しください。"
+    },
+    "orders": {
+      "errorRecovery": "接続を確認してもう一度お試しください。"
     },
     "wallet": {
       "loading": "ウォレットを読み込み中",
@@ -2190,9 +3445,347 @@
       "errorRecovery": "接続を確認してもう一度お試しください。",
       "offline": "オフラインです。接続が戻ると残高が同期されます。",
       "stale": "残高が最新でない可能性があります。更新して最新の明細を確認してください。"
+    },
+    "sellerHub": {
+      "errorRecovery": "接続を確認してもう一度お試しください。"
+    },
+    "profile": {
+      "errorRecovery": "接続を確認してもう一度お試しください。"
+    },
+    "actions": {
+      "goBack": "戻る",
+      "tryAgain": "再試行",
+      "refresh": "更新",
+      "browseListings": "リスティングを見る",
+      "addListing": "リスティングを追加",
+      "clearFilters": "フィルターをクリア"
+    },
+    "contextual": {
+      "domains": {
+        "inbox": {
+          "empty": {
+            "actionLabel": "リスティングを見る"
+          },
+          "error": {
+            "body": "接続を確認してもう一度お試しください。",
+            "actionLabel": "再試行"
+          },
+          "offline": {
+            "actionLabel": "再試行"
+          }
+        },
+        "chat": {
+          "empty": {
+            "headline": "会話を始める"
+          },
+          "error": {
+            "body": "接続を確認してもう一度お試しください。",
+            "actionLabel": "再試行"
+          },
+          "offline": {
+            "headline": "オフラインです"
+          }
+        },
+        "discovery": {
+          "empty": {
+            "actionLabel": "カテゴリーを見る"
+          },
+          "error": {
+            "actionLabel": "再試行"
+          }
+        },
+        "pdp": {
+          "error": {
+            "actionLabel": "再試行"
+          },
+          "unavailable": {
+            "actionLabel": "類似品を見る"
+          }
+        },
+        "checkout": {
+          "empty": {
+            "actionLabel": "リスティングを見る"
+          },
+          "error": {
+            "actionLabel": "再試行"
+          },
+          "offline": {
+            "actionLabel": "再試行"
+          }
+        },
+        "settings": {
+          "error": {
+            "actionLabel": "再試行"
+          }
+        },
+        "sellerHub": {
+          "error": {
+            "actionLabel": "再試行"
+          }
+        },
+        "analytics": {
+          "error": {
+            "actionLabel": "再試行"
+          },
+          "partial": {
+            "actionLabel": "再試行"
+          }
+        },
+        "inventory": {
+          "empty": {
+            "actionLabel": "リスティングを追加"
+          },
+          "error": {
+            "actionLabel": "再試行"
+          }
+        },
+        "orders": {
+          "empty": {
+            "actionLabel": "リスティングを見る"
+          },
+          "error": {
+            "actionLabel": "再試行"
+          }
+        },
+        "wallet": {
+          "empty": {
+            "headline": "まだ取引がありません"
+          },
+          "error": {
+            "actionLabel": "再試行"
+          }
+        },
+        "profile": {
+          "empty": {
+            "actionLabel": "リスティングを見る"
+          },
+          "error": {
+            "actionLabel": "再試行"
+          }
+        },
+        "search": {
+          "empty": {
+            "headline": "結果なし",
+            "actionLabel": "カテゴリーを見る"
+          },
+          "error": {
+            "actionLabel": "再試行"
+          }
+        }
+      },
+      "screens": {
+        "homeFeed": {
+          "firstUse": {
+            "actionLabel": "カテゴリーを見る"
+          },
+          "cleared": {
+            "actionLabel": "フィルターを消去"
+          }
+        },
+        "searchResults": {
+          "firstUse": {
+            "actionLabel": "カテゴリーを見る"
+          },
+          "cleared": {
+            "headline": "結果なし",
+            "actionLabel": "フィルターを消去"
+          }
+        },
+        "inbox": {
+          "firstUse": {
+            "actionLabel": "リスティングを見る"
+          },
+          "cleared": {
+            "actionLabel": "リスティングを見る"
+          }
+        },
+        "myListings": {
+          "firstUse": {
+            "actionLabel": "リスティングを追加"
+          },
+          "cleared": {
+            "actionLabel": "リスティングを追加"
+          }
+        },
+        "orders": {
+          "firstUse": {
+            "actionLabel": "リスティングを見る"
+          },
+          "cleared": {
+            "actionLabel": "フィルターを消去"
+          }
+        },
+        "offers": {
+          "firstUse": {
+            "actionLabel": "リスティングを見る"
+          },
+          "cleared": {
+            "actionLabel": "リスティングを見る"
+          }
+        },
+        "watchlist": {
+          "firstUse": {
+            "actionLabel": "リスティングを見る"
+          },
+          "cleared": {
+            "actionLabel": "リスティングを見る"
+          }
+        },
+        "reviews": {
+          "firstUse": {
+            "actionLabel": "リスティングを見る"
+          },
+          "cleared": {
+            "actionLabel": "リスティングを見る"
+          }
+        },
+        "checkoutCart": {
+          "firstUse": {
+            "actionLabel": "リスティングを見る"
+          },
+          "cleared": {
+            "actionLabel": "リスティングを見る"
+          }
+        }
+      },
+      "errors": {
+        "network": {
+          "headline": "読み込めませんでした",
+          "body": "接続を確認してもう一度お試しください。",
+          "actionLabel": "再試行"
+        },
+        "rateLimited": {
+          "actionLabel": "再試行"
+        }
+      }
     }
   },
   "creator": {
+    "shortcuts": {
+      "title": "ツールバーのショートカット",
+      "summary": "このデバイスに {{limit}} 件中 {{count}} 件保存済み",
+      "limit": "空きを作るためにショートカットを削除してください。",
+      "unavailable": "利用できないショートカット {{position}}",
+      "loadError": "ショートカットを読み込めませんでした。",
+      "saveError": "ショートカットを保存できませんでした。もう一度お試しください。",
+      "empty": "ここにはショートカットがありません。"
+    },
+    "layersSheet": {
+      "cancel": "キャンセル",
+      "cancelA11y": "レイヤーの変更をキャンセル",
+      "cancelHint": "レイヤーを変更せずにパネルを閉じる",
+      "closeA11y": "レイヤーパネルを閉じる",
+      "closeActionsA11y": "レイヤーアクションを閉じる",
+      "closeActionsHint": "レイヤーアクションメニューを非表示にする",
+      "closeHint": "レイヤーパネルを閉じる",
+      "delete": "削除",
+      "done": "完了",
+      "doneA11y": "レイヤーの編集を完了",
+      "doneReorderingA11y": "レイヤーの並べ替えを完了",
+      "dragHandleHint": "長押ししてドラッグするとこのレイヤーを移動できます",
+      "dragToReorder": "ドラッグして並べ替え",
+      "empty": "このページにはまだレイヤーがありません。",
+      "exitReorderHint": "完了すると並べ替えモードを終了します",
+      "hideA11y": "このレイヤーを非表示にする",
+      "lock": "ロック",
+      "moreA11y": "このレイヤーのその他のアクション",
+      "moreHint": "このレイヤーのアクションを開く",
+      "moveDownA11y": "このレイヤーを背面へ移動",
+      "moveDownHint": "このレイヤーを1つ背面へ送る",
+      "moveUpA11y": "このレイヤーを前面へ移動",
+      "moveUpHint": "このレイヤーを1つ前面へ",
+      "overflowBack": "背面へ送る",
+      "overflowBackHint": "このレイヤーを1つ後ろへ移動",
+      "overflowDelete": "レイヤーを削除",
+      "overflowDeleteHint": "このレイヤーを取り除く",
+      "overflowDuplicate": "レイヤーを複製",
+      "overflowDuplicateHint": "このレイヤーのコピーを追加",
+      "overflowFront": "前面へ",
+      "overflowFrontHint": "このレイヤーを1つ前へ移動",
+      "reorderA11y": "レイヤーを並べ替え {{name}}",
+      "reorderLayerA11y": "このレイヤーを並べ替える",
+      "reorderTitle": "レイヤーを並べ替え",
+      "rowA11y": "レイヤー",
+      "rowHint": "このレイヤーを開く",
+      "rowHintReorder": "長押ししてこのレイヤーを移動",
+      "showA11y": "このレイヤーを表示",
+      "swipeHint": "スワイプでレイヤーアクション",
+      "swipeHintReorder": "移動アクションでこのレイヤーを並べ替える",
+      "title": "レイヤー",
+      "unlock": "ロック解除",
+      "visibilityHint": "このレイヤーを表示するかどうかを変更"
+    },
+    "layerLabel": {
+      "poster": {
+        "media": "メディア",
+        "product": "商品"
+      },
+      "look": {
+        "media": "写真",
+        "product": "アイテム",
+        "default": "オブジェクト"
+      },
+      "text": "テキスト",
+      "mention": "メンション",
+      "lookType": "コーデ",
+      "vote": "アンケート",
+      "quiz": "クイズ",
+      "question": "質問",
+      "emojiSlider": "スライダー",
+      "countdown": "カウントダウン",
+      "decorative": "図形",
+      "draw": "描画",
+      "gif": "GIF",
+      "music": "音楽",
+      "link": "リンク",
+      "location": "場所",
+      "hashtag": "ハッシュタグ",
+      "time": "時刻",
+      "weather": "天気",
+      "mediaPhoto": "写真",
+      "mediaVideo": "動画",
+      "product": "商品",
+      "default": "レイヤー"
+    },
+    "export": {
+      "quality": {
+        "label": "画質",
+        "standard": "標準",
+        "hd": "HD",
+        "standardCaption": "標準解像度 — ファイルが小さく、共有が速い",
+        "hdCaption": "高解像度 — ファイルが大きく、書き出しに時間がかかる"
+      },
+      "imageSave": {
+        "background": "このフレームの背景はこのデバイスにありません — コピーを保存するにはもう一度追加してください。",
+        "media": "このフレームの写真はこのデバイスにありません — コピーを保存するにはもう一度追加してください。",
+        "mask": "このフレームの切り抜きはまだ準備中です — しばらくしてからもう一度お試しください。",
+        "artwork": "このフレームのアルバムカバーはまだ読み込み中です — しばらくしてからもう一度お試しください。",
+        "videoFrame": "このフレームは動画です — 動画として保存するには「動画を保存」を使ってください。",
+        "unsupportedLayers": "このフレームには、デバイス上の書き出しでは描画できないレイヤーがあります{{kinds}} — フレームの内容は変更されていません。",
+        "kindsSuffix": "（{{names}}）",
+        "kindsMore_other": "、ほか{{count}}件"
+      },
+      "exportability": {
+        "noPages": "まだ書き出すものがありません。",
+        "pageNotFound": "このフレームはもう構成の一部ではありません。",
+        "noMedia": "動画として書き出せるクリップがありません。",
+        "durationTooShort": "このクリップは短すぎて書き出せません。",
+        "durationTooLong": "クリップは最大{{seconds}}秒までです — 書き出すにはこのクリップをトリミングしてください。"
+      },
+      "serverFrame": {
+        "notSignedIn": "サインアウトしています — サインインしてからもう一度保存してください。",
+        "documentMissing": "この下書きはサーバーで見つかりませんでした — もう一度保存して再試行してください。",
+        "noPage": "このページはもう下書きの一部ではありません — 開き直してもう一度お試しください。",
+        "videoPage": "このフレームは動画です — 動画として保存するには「動画を保存」を使ってください。",
+        "mediaUnbound": "このフレームの写真にはサーバーからアクセスできません — しばらくしてからもう一度お試しください。",
+        "mediaNotReady": "写真はまだ処理中です — しばらくしてからもう一度お試しください。",
+        "documentInvalid": "この下書きはサーバーがまだ読み取れない形式です — 同期が完了してからもう一度お試しください。",
+        "renderFailed": "サーバーがこのフレームをレンダリングできませんでした — しばらくしてからもう一度お試しください。",
+        "noCacheDirectory": "このデバイスは保存の準備ができませんでした — 空き容量を確認してもう一度お試しください。",
+        "noMedia": "このフレームの写真はすべて非表示です — 1枚表示してもう一度お試しください。",
+        "mediaLocal": "このフレームの写真はこのデバイスにのみ存在します — サーバーではフレーム化できません。"
+      }
+    },
     "effects": {
       "title": "効果",
       "closeHint": "効果パネルを閉じます",
@@ -2213,7 +3806,190 @@
       "autoLabel": "自動色補正",
       "autoRemoveHint": "自動色補正を取り除きます",
       "autoApplyHint": "ワンタップで色を自動補正します",
-      "empty": "写真を選択してください"
+      "empty": "写真を選択してください",
+      "item": {
+        "autoEnhance": {
+          "name": "自動補正",
+          "desc": "ワンタップで補正。露出・コントラスト・彩度・ホワイトバランスを控えめに調整し、バランスの取れた補正済みの見た目に。"
+        },
+        "skinSmooth": {
+          "name": "肌をなめらかに",
+          "desc": "ポートレートの肌色を、画像全体の優しいソフト化と暖色トーンの保持でなめらかに。決定論的なスムージングフィルターです。"
+        },
+        "bgBlur": {
+          "name": "被写界深度ぼかし",
+          "desc": "深度に応じたぼかしとビネットで、浅い被写界深度を近似。被写体と背景の分離ではなく、フレーム全体をソフトにするフィルターです。"
+        },
+        "bgRemove": {
+          "name": "グリーン抑制",
+          "desc": "緑が優勢な領域を抑え、背景の彩度を下げます。決定論的なカラーフィルター — 背景の除去や切り抜きはできません。"
+        },
+        "skyReplace": {
+          "name": "空を補正",
+          "desc": "コントラストを持ち上げた色範囲選択で、既存の青い領域を鮮やかなティールの空へと豊かにします。空を置き換えるのではなく強化します。"
+        },
+        "colorPop": {
+          "name": "カラーポップ",
+          "desc": "コントラストを強めた部分的な彩度低下で、すでに彩度の高い領域を鮮やかに際立たせます。決定論的なカラーフィルターです。"
+        },
+        "vintageFilm": {
+          "name": "ビンテージフィルム",
+          "desc": "フィルムグレイン、暖色系のカラーグレード、柔らかなビネットでレトロアナログな雰囲気に。"
+        },
+        "glitch": {
+          "name": "グリッチ",
+          "desc": "RGBチャンネルシフトとスキャンラインノイズによるデジタルグリッチエフェクト。レトロテックな雰囲気に。"
+        },
+        "prism": {
+          "name": "プリズム",
+          "desc": "プリズムとライトリークのオーバーレイ、スプリットトーンのカラーリングと柔らかなブルームで、夢見るような屈折感に。"
+        },
+        "dreamy": {
+          "name": "ドリーミー",
+          "desc": "露出を持ち上げコントラストを抑えた柔らかなグローとブルームで、幻想的でロマンチックな雰囲気に。"
+        },
+        "noir": {
+          "name": "ノワール",
+          "desc": "フィルムグレイン入りのハイコントラストな白黒で、ドラマチックなモノクロームな雰囲気に。"
+        },
+        "cinematic": {
+          "name": "シネマティック",
+          "desc": "コントラストを持ち上げビネットを加えたシネマティックなティール&オレンジのカラーグレードで、映画のような雰囲気に。"
+        }
+      },
+      "tabs": {
+        "all": "すべて",
+        "portrait": "ポートレート",
+        "creative": "クリエイティブ",
+        "color": "カラー",
+        "atmospheric": "アトモスフェリック"
+      },
+      "tabA11y": "{{name}}の効果",
+      "tabHint": "このエフェクトカテゴリーを表示",
+      "emptyTitle": "このカテゴリーにはエフェクトがありません",
+      "emptyHint": "カテゴリーを切り替えて他のエフェクトを閲覧。",
+      "appliedHint": "このメディアに適用済み",
+      "badgeA11y": "{{name}}の機能",
+      "badgeHint": "このエフェクトの機能レベルを表示",
+      "badge": {
+        "filter": "フィルター",
+        "manual": "マニュアル",
+        "ml": "ML",
+        "ai": "AI",
+        "hintMl": "オンデバイスMLは利用できません。決定論的フィルターにフォールバックします。",
+        "hintGen": "オンデバイス生成モデルは利用できません。決定論的フィルターにフォールバックします。"
+      },
+      "cap": {
+        "filter": "フィルター",
+        "manual": "マニュアル",
+        "ml": "AIアシスト",
+        "generative": "生成",
+        "unavailable": "利用不可"
+      },
+      "browser": {
+        "closeA11y": "効果ブラウザーを閉じる",
+        "closeHint": "効果ブラウザーシートを閉じます",
+        "aiNote": "AIアシスト",
+        "sliderLabel": "強度",
+        "sliderA11y": "効果の強度",
+        "sliderHint": "効果の強さを調整します",
+        "remove": "削除",
+        "removeA11y": "効果を削除",
+        "removeHint": "選択した効果を削除",
+        "apply": "適用",
+        "applyA11y": "効果を適用",
+        "applyHint": "{{name}}を強度{{percent}}%で適用",
+        "applyHintEmpty": "先に効果を選択してください",
+        "theEffect": "効果"
+      },
+      "motion": {
+        "railA11y": "モーション効果",
+        "railHint": "このメディアのアニメーションモーション効果をスクロール",
+        "none": "なし",
+        "noneA11y": "モーション効果なし",
+        "noneHint": "このメディアからモーション効果を削除",
+        "selectHint": "{{name}}のモーション効果を適用",
+        "sliderA11y": "モーション強度",
+        "sliderHint": "モーション効果の強さを調整",
+        "preset": {
+          "handheld": {
+            "name": "手持ち",
+            "desc": "手持ちカメラの揺れ"
+          },
+          "kenBurns": {
+            "name": "ケン・バーンズ",
+            "desc": "ゆっくりしたドリフトとズーム"
+          },
+          "zoomBlur": {
+            "name": "ズームバースト",
+            "desc": "ビートに同期したズームパルス"
+          },
+          "swerve": {
+            "name": "スワーブ",
+            "desc": "回転を伴う揺れるスイープ"
+          },
+          "roulette": {
+            "name": "ルーレット",
+            "desc": "収束する振動スピン"
+          },
+          "gridZoom": {
+            "name": "グリッドズーム",
+            "desc": "3×3グリッドで開き、中央セルへズームイン"
+          }
+        }
+      },
+      "grid": {
+        "railA11y": "グリッドコラージュレイアウト",
+        "railHint": "このメディアのタイル状グリッドレイアウトをスクロール",
+        "none": "なし",
+        "noneA11y": "グリッドコラージュなし",
+        "noneHint": "このメディアからグリッドレイアウトを削除",
+        "thumbA11y": "{{name}}グリッドコラージュ",
+        "thumbSelectHint": "このメディアを{{name}}グリッドにタイル表示",
+        "introOn": "イントロ {{duration}}",
+        "introOff": "イントロオフ",
+        "sliderA11y": "グリッドイントロの長さ",
+        "sliderHint": "グリッドへのズームアウト演出の長さ"
+      },
+      "curves": {
+        "compare": "トーンカーブなしで表示",
+        "addPoint": "ポイントを追加",
+        "previousPoint": "前のポイント",
+        "nextPoint": "次のポイント",
+        "moveLeft": "ポイントを左に移動",
+        "moveRight": "ポイントを右に移動",
+        "pointValue": "入力 {{input}}%・出力 {{output}}%",
+        "entry": "カーブ",
+        "entryHint": "ポイントカーブでトーンを調整",
+        "title": "トーンカーブ",
+        "master": "マスター",
+        "red": "赤",
+        "green": "緑",
+        "blue": "青",
+        "removePoint": "ポイントを削除",
+        "reset": "リセット",
+        "back": "効果",
+        "hint": "タップでポイントを追加。ポイントをドラッグしてカーブを形作ります。",
+        "a11y": "トーンカーブエディター"
+      },
+      "lut": {
+        "entry": "LUTを読み込む",
+        "entryHint": ".cubeカラールックアップファイルを適用",
+        "importing": "読み込み中…",
+        "appliedRow": "カスタムLUT · {{size}}³",
+        "remove": "LUTを削除",
+        "removeHint": "読み込んだLUTを削除します",
+        "errors": {
+          "invalid": "そのファイルは有効な.cube LUTではありません",
+          "unsupported1d": "1D LUTはサポートされていません — 3D .cubeファイルを使用してください",
+          "domain": "このLUTはサポートされていないカスタムカラードメインを使用しています",
+          "tooLarge": "このLUTファイルは大きすぎて読み込めません",
+          "identity": "このLUTは色を変更しません",
+          "generic": "そのLUTを読み込めませんでした"
+        }
+      },
+      "applyToAll": "すべてのクリップに適用",
+      "applyToAllHint": "このクリップのエフェクトをすべてのクリップにコピー"
     },
     "adjust": {
       "exposure": "露出",
@@ -2250,7 +4026,418 @@
       "forestWash": "フォレストぼかし",
       "wineWash": "ワインぼかし"
     },
+    "composer": {
+      "closeEditor": "エディターを閉じる",
+      "closeEditorHint": "閉じて下書きを保存",
+      "next": "次へ",
+      "nextHint": "確認して公開",
+      "textColorPicker": {
+        "title": "テキストカラー",
+        "label": "テキストカラー",
+        "hint": "選択したテキストの色を選択",
+        "doneHint": "この色をテキストに適用"
+      },
+      "undo": "元に戻す",
+      "undoNamed": "{{label}}を元に戻す",
+      "undoHint": "最後の編集を元に戻す",
+      "redo": "やり直し",
+      "redoNamed": "{{label}}をやり直す",
+      "redoHint": "最後の編集をやり直す",
+      "saveDraft": "下書きを保存",
+      "saveDraftHint": "この構成の下書きをこのデバイスに保存します",
+      "autosaved": "自動保存済み",
+      "autosavedHint": "変更はこのデバイスに保存されました",
+      "muteAudio": "音声をミュート",
+      "unmuteAudio": "音声のミュートを解除",
+      "audioMuteHint": "この構成のサウンドを切り替えます",
+      "moreOptions": "その他のオプション",
+      "moreOptionsHint": "その他のオプションを開く",
+      "deselectHint": "オブジェクトの選択を解除",
+      "selectAll": "すべて選択",
+      "selectAllHint": "すべてのオブジェクトを選択",
+      "selectedCount": "{{count}} 件選択中",
+      "exitMultiSelectHint": "複数選択を終了",
+      "instantCut": "Instant Cut",
+      "instantCutHint": "自動で構成して即座に公開",
+      "frameLabel": "フレーム {{index}}",
+      "frameHint": "このフレームに切り替え。長押しでフレームオプション。",
+      "addFrame": "フレームを追加",
+      "addFrameHint": "ストーリーに新しいフレームを追加",
+      "shareStory": "ストーリーをシェア",
+      "shareStoryHint": "ストーリーをシェアするため公開シートを開きます",
+      "previewPost": "プレビュー",
+      "previewPostHint": "この投稿の全画面プレビュー",
+      "previewPreparing": "プレビューを準備中…",
+      "previewError": "プレビューをレンダリングできませんでした",
+      "closePreview": "プレビューを閉じる",
+      "goBack": "戻る",
+      "goBackHint": "エディターに戻ります",
+      "emptyPreview": "コンテンツを追加するとプレビューが表示されます。",
+      "publish": "公開",
+      "publishHint": "公開フローを開きます",
+      "sendTo": "送信",
+      "sendToHint": "共有シートを開きます",
+      "offlinePreview": "オフライン — プレビューのみ。接続後に公開。",
+      "timelineToolbar": "タイムラインツール",
+      "toolRail": "編集ツール",
+      "toolRailHint": "キャンバス右端の編集ツール",
+      "toolRailBottomHint": "左右にスワイプして編集ツールを閲覧",
+      "framePosition": "フレーム {{position}} / {{total}}",
+      "timelinePlay": "再生",
+      "timelinePause": "一時停止",
+      "playbackHint": "タイムラインを再生または一時停止",
+      "collapseTimelineHint": "タイムラインを折りたたみキャンバスツールに戻ります",
+      "trimClip": "クリップをトリミング",
+      "splitClip": "分割",
+      "duplicateClip": "複製",
+      "replaceClip": "置き換え",
+      "lockClip": "ロック",
+      "unlockClip": "ロック解除",
+      "deleteClip": "削除",
+      "speed": "速度",
+      "volume": "音量",
+      "speedCurve": "可変速度カーブ",
+      "speedCurveHint": "このクリップの速度ランプエディターを開きます",
+      "toolHint": "このタイムラインツールを有効化",
+      "sliderHint": "ドラッグして値を調整",
+      "addFirstClip": "最初のクリップを追加",
+      "add": "追加",
+      "addMedia": "メディアを追加",
+      "addMediaHint": "最初のクリップを追加するためライブラリを開きます",
+      "addMediaSubtitle": "クリップを追加するか動画を撮影して編集を開始",
+      "loading": "読み込み中…",
+      "draftErrorTitle": "下書きを読み込めませんでした",
+      "draftRetry": "下書きの読み込みを再試行",
+      "draftRetryHint": "下書きを再読み込み",
+      "closeTools": "ツールを閉じる",
+      "closeToolsHint": "ツールのオーバーフローを閉じます",
+      "overflowAdvanced": "高度な編集",
+      "overflowAccessibility": "アクセシビリティ",
+      "overflowProject": "プロジェクト",
+      "movePrecisely": "正確に移動",
+      "arrangePrecisely": "正確に配置",
+      "resizeRotate": "サイズ変更と回転",
+      "helpShortcuts": "ヘルプとショートカット",
+      "clipLabel": "クリップ、{{time}}",
+      "selectClipHint": "このクリップを選択",
+      "clipLocked": "クリップはロック済み",
+      "clipLockedHint": "クリップを編集できないことを示します",
+      "speedLabel": "速度 {{speed}}×",
+      "speedHint": "クリップの再生速度を表示",
+      "reversedLabel": "逆再生",
+      "reversedHint": "クリップが逆再生されることを示します",
+      "freezeLabel": "フリーズフレーム",
+      "freezeHint": "クリップにフリーズフレームがあることを示します",
+      "mutedLabel": "音声ミュート",
+      "mutedHint": "クリップの音声がミュートされていることを示します",
+      "volumeLabel": "音量 {{pct}}パーセント",
+      "volumeHint": "クリップのオーディオ音量を表示",
+      "slipLabel": "クリップのソースウィンドウをスリップ",
+      "slipHint": "左右にドラッグしてソースメディアの再生部分を変更",
+      "trimStartLabel": "開始をトリミング",
+      "trimStartHint": "ドラッグしてクリップの開始を変更",
+      "trimEndLabel": "終了をトリミング",
+      "trimEndHint": "ドラッグしてクリップの終了を変更",
+      "playhead": "再生ヘッド",
+      "playheadHint": "ドラッグしてタイムラインをスクラブ",
+      "timelineRuler": "タイムラインルーラー — ドラッグでスクラブ",
+      "timelineRulerHint": "ドラッグして再生ヘッドを移動",
+      "timelineRulerValue": "水平にドラッグして再生ヘッドを移動",
+      "timelineClipTrack": "タイムラインクリップトラック",
+      "timelineClipTrackHint": "ビデオクリップを含みます",
+      "transitionSet": "トランジション{{preset}}、タップで変更",
+      "addTransition": "クリップ間のトランジションを追加",
+      "transitionHint": "このクリップ境界のトランジションピッカーを開きます",
+      "overlayTrack": "オーバーレイトラック",
+      "overlayTrackHint": "オーバーレイアイテム用のタイムライン行",
+      "overlayBarLabel": "{{type}}オーバーレイ: {{label}}",
+      "overlayBarHint": "タップで選択；ドラッグで再配置",
+      "waveformTrack": "オーディオ波形トラック",
+      "waveformExtracting": "オーディオ波形トラック、波形を抽出中",
+      "waveformError": "オーディオ波形トラック、波形を読み込めませんでした",
+      "waveformEmpty": "オーディオ波形トラック、オーディオ波形なし",
+      "waveformHint": "クリップのオーディオ波形を表示",
+      "waveformErrorText": "波形を読み込めませんでした",
+      "waveformRetry": "波形抽出を再試行",
+      "waveformRetryHint": "波形の読み込みを再試行します",
+      "backGuard": {
+        "title": "下書きを保存しますか？",
+        "message": "未公開の変更があります。",
+        "confirm": "下書きを保存",
+        "errorTitle": "下書きを保存できませんでした",
+        "errorMessage": "もう一度お試しください。"
+      },
+      "history": {
+        "applyFilter": "フィルターを適用",
+        "adjustFilterIntensity": "フィルター強度を調整",
+        "adjustPhoto": "写真を調整",
+        "resetAdjustments": "調整をリセット",
+        "applyAutoAdjust": "オート調整を適用",
+        "removeAutoAdjust": "オート調整を削除",
+        "applyAiEffect": "AIエフェクトを適用",
+        "removeAiEffect": "AIエフェクトを削除",
+        "changeFontStyle": "フォントスタイルを変更",
+        "changeAlignment": "配置を変更",
+        "applyLayoutNamed": "{{name}}レイアウトを適用",
+        "adjustSpacing": "間隔を調整",
+        "trimClip": "クリップをトリミング",
+        "slipClip": "クリップをスリップ",
+        "changeSpeed": "速度を変更",
+        "changeVolume": "音量を変更",
+        "splitClip": "クリップを分割",
+        "duplicateClip": "クリップを複製",
+        "deleteClip": "クリップを削除",
+        "editSpeedCurve": "速度カーブを編集",
+        "lockClip": "クリップをロック",
+        "unlockClip": "クリップのロックを解除",
+        "moveOverlay": "オーバーレイを移動",
+        "applyTransition": "トランジションを適用",
+        "clearTransition": "トランジションをクリア",
+        "addKeyframe": "キーフレームを追加",
+        "updateKeyframe": "キーフレームを更新",
+        "removeKeyframe": "キーフレームを削除",
+        "replaceClipMedia": "クリップのメディアを置き換え",
+        "editLayer": "レイヤーを編集",
+        "transformObject": "オブジェクトを移動",
+        "moveObject": "オブジェクトを移動",
+        "resizeRotateObject": "オブジェクトのサイズ変更または回転",
+        "cropMedia": "メディアを切り抜き",
+        "changeTextColor": "テキストカラーを変更",
+        "applyToAll": "すべてのクリップにエフェクトを適用",
+        "autoCutBeats": "ビートに合わせて自動カット",
+        "editCurves": "トーンカーブを編集",
+        "importLut": "LUTを読み込む",
+        "removeLut": "LUTを削除",
+        "addFrames_other": "{{count}}フレームを追加",
+        "uploadsResumed_other": "{{count}}件のアップロードを再開しました"
+      },
+      "exporting": "書き出し中…",
+      "exportingA11y": "画像を書き出し中",
+      "playPauseHint": "タイムラインを再生または一時停止",
+      "overflowManageFrames": "フレームを管理",
+      "overflowManageFramesHint": "フレームオーガナイザーを開きます",
+      "overflowExportImage": "画像を書き出し",
+      "overflowExportImageHint": "現在のフレームをカメラロールに保存",
+      "autoCut": "自動カット",
+      "autoCutHint": "検出されたビートグリッドでクリップを分割",
+      "autoCutNone": "カットするビートがありません",
+      "autoCutApplied_other": "ビートで{{count}}クリップをカット"
+    },
+    "drawing": {
+      "finishingStroke": "描画を終了しています…",
+      "finishStrokeFirst": "まず線の描画を終えてください",
+      "snapshotFailed": "描画を終了できませんでした。もう一度お試しください",
+      "retrySnapshotHint": "線の描画が終わった後に描画処理を再実行します",
+      "saving": "描画を保存しています…",
+      "saved": "このデバイスに保存しました",
+      "saveFailed": "直前の描画の保存に失敗しました",
+      "discardFailed": "直前の破棄の保存に失敗しました",
+      "retrySave": "保存を再試行",
+      "retrySaveHint": "このデバイスへの描画の保存をもう一度試みます",
+      "changed": "このフレームが変更されました。続行するには描画を閉じて開き直してください。",
+      "done": "完了",
+      "doneHint": "描画を作成中の構成に保持して終了します",
+      "canvasUnavailable": "キャンバスを利用できません。描画を閉じて開き直してください。",
+      "close": "描画を閉じる",
+      "closeHint": "作成中の構成に戻ります",
+      "unavailable": "描画を利用できません",
+      "retry": "もう一度試す",
+      "retryHint": "描画エンジンを再度読み込みます",
+      "preparing": "キャンバスを準備しています",
+      "hiddenPreview": "非表示のプレビュー",
+      "hiddenPreviewHint": "このレイヤーは編集のために表示されていますが、このフレームの構成では表示されません。",
+      "discardTitle": "描画の変更を破棄しますか？",
+      "discardMessage": "描画を開いてから加えた変更は失われます。",
+      "discard": "破棄",
+      "brushPen": "ペン",
+      "brushMarker": "マーカー",
+      "brushHighlighter": "蛍光ペン",
+      "brushNeon": "ネオン",
+      "brushGlow": "グロー",
+      "brushChalk": "チョーク",
+      "brushWiggle": "ウィグル",
+      "brushElectric": "エレクトリック",
+      "brushGlitter": "グリッター",
+      "brushWater": "水",
+      "brushPixel": "ピクセル",
+      "brushEraser": "消しゴム",
+      "brushEmoji": "絵文字",
+      "brushA11y": "{{name}}ブラシ",
+      "brushHint": "このブラシスタイルを選択",
+      "paletteDefault": "デフォルト",
+      "palettePastel": "パステル",
+      "paletteVibrant": "ビビッド",
+      "paletteMono": "モノ",
+      "paletteEarth": "アース",
+      "paletteNeon": "ネオン",
+      "paletteSkin": "スキン",
+      "paletteCustom": "カスタム",
+      "paletteA11y": "{{name}}パレット",
+      "paletteBarA11y": "描画ストローク色パレット",
+      "paletteBarHint": "ストロークの色を選択",
+      "paletteColorsA11y": "現在のパレットの色",
+      "paletteColorsHint": "水平にスワイプしてパレットの色を閲覧",
+      "paletteHint": "このパレットを適用",
+      "paletteEmpty": "まだ保存された色がありません",
+      "palettesTitle": "パレット",
+      "colorA11y": "{{color}}の色",
+      "colorHint": "この色を選択",
+      "customPickerA11y": "カスタムカラーピッカー",
+      "customPickerHint": "カスタムカラーピッカーを表示",
+      "customColorA11y": "描画カスタムカラー",
+      "customColorHint": "カスタムカラーを選択",
+      "saveCustomA11y": "カスタムパレットに色を保存",
+      "saveCustomHint": "現在の色をカスタムに追加",
+      "saveCustomLabel": "カスタムに保存",
+      "switchPaletteA11y": "パレットを切り替え",
+      "switchPaletteHint": "パレットリストを開きます",
+      "closePalettesA11y": "パレットを閉じる",
+      "closePalettesHint": "パレットリストを閉じます",
+      "gradientSpectrum": "スペクトラム",
+      "gradientSpectrumLower": "スペクトラム",
+      "gradientBright": "ブライト",
+      "gradientBrightLower": "ブライト",
+      "gradientGrayscale": "グレースケール",
+      "gradientGrayscaleLower": "グレースケール",
+      "gradientMore": "その他",
+      "gradientLess": "少なめ",
+      "gradientBarA11y": "{{name}}カラーバー",
+      "gradientBarHint": "ドラッグして{{name}}の色を選択",
+      "gradientValue": "{{name}} {{percent}}パーセント",
+      "gradientBarsA11y": "グラデーションカラーバー",
+      "gradientBarsHint": "スペクトラム・ブライト・グレースケールのカラーバーを表示",
+      "sizeLabel": "サイズ",
+      "sizeDownA11y": "ブラシサイズを縮小",
+      "sizeDownHint": "ブラシサイズを1ポイント縮小、最小{{min}}ポイント",
+      "sizeUpA11y": "ブラシサイズを拡大",
+      "sizeUpHint": "ブラシサイズを1ポイント拡大、最大{{max}}ポイント",
+      "sizeA11y": "ブラシサイズ",
+      "sizeHint": "ストローク幅を調整",
+      "opacityLabel": "不透明度",
+      "opacityA11y": "ブラシの不透明度",
+      "opacityHint": "ストロークの不透明度を調整",
+      "clearTitle": "描画をクリアしますか？",
+      "clearMessage": "すべてのストロークをクリアしますか？元に戻せます。",
+      "clear": "クリア",
+      "clearA11y": "描画をクリア",
+      "clearHint": "すべてのストロークを消去",
+      "dismissMenuA11y": "メニューを閉じる",
+      "dismissMenuHint": "オーバーフローメニューを閉じます",
+      "emojiCatA11y": "{{name}}絵文字カテゴリー",
+      "emojiCatHint": "このカテゴリーの絵文字を表示",
+      "emojiSelectA11y": "{{emoji}}絵文字を選択",
+      "emojiSelectHint": "この絵文字をスタンプに設定",
+      "emojiSizeA11y": "絵文字スタンプサイズ",
+      "emojiSizeHint": "絵文字スタンプサイズを調整",
+      "spacingA11y": "スペーシング",
+      "spacingHint": "下のスタンプ間隔スライダーを示します",
+      "emojiSpacingA11y": "絵文字スタンプ間隔",
+      "emojiSpacingHint": "絵文字スタンプ間の間隔を調整",
+      "emojiCat": {
+        "faces": "顔",
+        "hearts": "ハート",
+        "hands": "手",
+        "animals": "動物",
+        "food": "食べ物",
+        "symbols": "記号"
+      },
+      "toolbar": {
+        "brushTool": "ブラシツール",
+        "brushToolHint": "ブラシツールに切り替え",
+        "eraserTool": "消しゴムツール",
+        "eraserToolHint": "消しゴムツールに切り替え",
+        "colorPicker": "カラーピッカー",
+        "colorPickerHint": "ストローク色のオプションを表示",
+        "undo": "元に戻す",
+        "undoHint": "最後のストロークを元に戻す",
+        "redo": "やり直し",
+        "redoHint": "最後に元に戻したストロークをやり直す",
+        "moreOptions": "その他のオプション",
+        "overflowHint": "オーバーフローメニューを表示"
+      }
+    },
+    "audio": {
+      "title": "音楽",
+      "closeA11y": "オーディオブラウザーを閉じる",
+      "closeHint": "オーディオ選択シートを閉じます",
+      "doneHint": "オーディオ設定を適用してシートを閉じます",
+      "tabUpload": "アップロード",
+      "tabOriginal": "オリジナル",
+      "tabHint": "このオーディオタブを表示",
+      "volumeLabel": "音量",
+      "startLabel": "開始",
+      "fadeInLabel": "フェードイン",
+      "fadeOutLabel": "フェードアウト",
+      "trimInLabel": "トリムイン",
+      "trimOutLabel": "トリムアウト",
+      "noTrack": "トラックなし",
+      "yourAudioTitle": "あなたのオーディオ",
+      "uploadEmptyHint": "使用許可のあるオーディオファイルをアップロードしてください。",
+      "uploadA11yUploading": "オーディオをアップロード中",
+      "uploadA11yReplace": "オーディオファイルを置き換え",
+      "uploadA11yChoose": "オーディオファイルをアップロード",
+      "uploadHint": "オーディオファイルを選択してこの構成にアップロードします。",
+      "uploadBtnUploading": "オーディオをアップロード中…",
+      "uploadBtnReplace": "オーディオファイルを置き換え",
+      "uploadBtnChoose": "オーディオファイルを選択",
+      "uploadFailed": "オーディオのアップロードを完了できませんでした。もう一度お試しください。",
+      "uploadTooLarge": "16 MiB未満のオーディオファイルを選択してください。",
+      "uploadInvalidSize": "選択したオーディオファイルのサイズを確認できませんでした。ファイルを選び直してください。",
+      "uploadUnsupported": "M4A/MP4、AAC、OGG、またはWebMのオーディオファイルを選択してください。",
+      "artworkUploadFailed": "アートワークのアップロードを完了できませんでした。もう一度お試しください。",
+      "titlePlaceholder": "トラックタイトル",
+      "titleA11y": "トラックタイトル",
+      "titleHint": "ミュージックレイヤーに表示されるタイトルを編集します。",
+      "artistPlaceholder": "アーティスト（任意）",
+      "artistA11y": "アーティスト",
+      "artistHint": "ミュージックレイヤーに表示されるアーティスト名を追加または編集します。",
+      "artworkPreviewA11y": "アップロード済みカバーアートワーク",
+      "artworkPreviewHint": "このオーディオトラックのカバーアートワーク。",
+      "artworkA11yReplace": "カバーアートワークを置き換え",
+      "artworkA11yAdd": "カバーアートワークを追加",
+      "artworkHint": "画像ファイルを選択してトラックカバーとしてアップロードします。",
+      "artworkBtnUploading": "カバーをアップロード中…",
+      "artworkBtnReplace": "カバーアートを置き換え",
+      "artworkBtnAdd": "カバーアートを追加",
+      "removeArtworkA11y": "カバーアートワークを削除",
+      "removeArtworkHint": "このミュージックレイヤーからアップロード済みカバーを削除します。",
+      "removeLabel": "削除",
+      "previewPlay": "プレビュー",
+      "voiceover": {
+        "discard": "破棄"
+      }
+    },
+    "keyframe": {
+      "propOpacity": "不透明度",
+      "timeLabel": "時刻"
+    },
+    "speedCurve": {
+      "speedLabel": "速度"
+    },
+    "crop": {
+      "done": "完了",
+      "reset": "リセット",
+      "close": "閉じる",
+      "straighten": "水平補正",
+      "rotate": "回転",
+      "flipHorizontal": "左右に反転",
+      "flipVertical": "上下に反転",
+      "focalPoint": "フォーカルポイント",
+      "processing": "処理しています",
+      "loadError": "この画像を読み込めませんでした。",
+      "retry": "もう一度試す",
+      "undoA11y": "最後の編集を元に戻す",
+      "aspectOriginal": "オリジナル",
+      "safeZonesOn": "オン",
+      "safeZonesOff": "オフ"
+    },
     "publish": {
+      "sharing": "公開中…",
+      "saveAsDraft": "下書きとして保存",
+      "saveAsDraftHint": "制作物はスタジオに保存され、後で投稿できます",
+      "sharedTitle": "公開済み",
+      "publishNow": "今投稿する",
+      "scheduledTitle": "ティーザー",
       "review": {
         "captionErrorRequired": "このルックを投稿する前にキャプションを入力してください。",
         "captionOptional": "キャプション",
@@ -2296,47 +4483,19 @@
         "saveDraft": "下書きとして保存",
         "saveDraftHint": "制作物はスタジオに保存され、後で投稿できます",
         "pickFutureTime": "現在から5分以上後の時刻を選んでください。"
+      },
+      "tools": {
+        "remove": "削除",
+        "closeSharing": "閉じる"
+      },
+      "uploadError": {
+        "generic": "エラーが発生しました。もう一度お試しください。",
+        "network": "接続を確認してもう一度お試しください。"
       }
     },
-    "drawing": {
-      "finishingStroke": "描画を終了しています…",
-      "finishStrokeFirst": "まず線の描画を終えてください",
-      "snapshotFailed": "描画を終了できませんでした。もう一度お試しください",
-      "retrySnapshotHint": "線の描画が終わった後に描画処理を再実行します",
-      "saving": "描画を保存しています…",
-      "saved": "このデバイスに保存しました",
-      "saveFailed": "直前の描画の保存に失敗しました",
-      "discardFailed": "直前の破棄の保存に失敗しました",
-      "retrySave": "保存を再試行",
-      "retrySaveHint": "このデバイスへの描画の保存をもう一度試みます",
-      "changed": "このフレームが変更されました。続行するには描画を閉じて開き直してください。",
-      "done": "完了",
-      "doneHint": "描画を作成中の構成に保持して終了します",
-      "canvasUnavailable": "キャンバスを利用できません。描画を閉じて開き直してください。",
-      "close": "描画を閉じる",
-      "closeHint": "作成中の構成に戻ります",
-      "unavailable": "描画を利用できません",
-      "retry": "もう一度試す",
-      "retryHint": "描画エンジンを再度読み込みます",
-      "preparing": "キャンバスを準備しています",
-      "hiddenPreview": "非表示のプレビュー",
-      "hiddenPreviewHint": "このレイヤーは編集のために表示されていますが、このフレームの構成では表示されません。",
-      "discardTitle": "描画の変更を破棄しますか？",
-      "discardMessage": "描画を開いてから加えた変更は失われます。",
-      "discard": "破棄"
-    },
-    "crop": {
-      "done": "完了",
-      "reset": "リセット",
-      "close": "閉じる",
-      "straighten": "水平補正",
-      "rotate": "回転",
-      "flipHorizontal": "左右に反転",
-      "flipVertical": "上下に反転",
-      "focalPoint": "フォーカルポイント",
-      "processing": "処理しています",
-      "loadError": "この画像を読み込めませんでした。",
-      "retry": "もう一度試す"
+    "credentials": {
+      "verified": "認証済み",
+      "unverified": "未検証"
     },
     "capture": {
       "reviewRetake": "撮り直す",
@@ -2375,7 +4534,32 @@
       "stagingRemoveHint": "この撮影をバッチから削除します",
       "stagingDone": "完了（{{count}}）",
       "stagingDoneA11y": "完了、{{count}}件の撮影を選択済み",
-      "stagingDoneHint": "マルチキャプチャを終了し、すべての撮影でエディターを開きます"
+      "stagingDoneHint": "マルチキャプチャを終了し、すべての撮影でエディターを開きます",
+      "modeLook": "コーデ",
+      "modePoster": "ポスター",
+      "modeSearch": "検索"
+    },
+    "camera": {
+      "toolsClose": "ツールを閉じる",
+      "toolsTimerOff": "オフ",
+      "toolsEffects": "効果",
+      "toolsSpeed": "速度",
+      "toolsOn": "オン",
+      "toolsOff": "オフ",
+      "effectsNone": "なし",
+      "effectsNoir": "ノワール",
+      "effectsFade": "フェード",
+      "greenScreen": {
+        "remove": "削除",
+        "colorGreen": "緑",
+        "colorBlue": "青",
+        "colorRed": "赤",
+        "apply": "適用",
+        "photoAccessTitle": "写真へのアクセスが必要です",
+        "confirmFallback": "確認"
+      },
+      "initErrorRetry": "もう一度試す",
+      "permDeniedTitle": "カメラへのアクセスが必要です"
     },
     "text": {
       "emphasis": "強調",
@@ -2393,7 +4577,15 @@
       "colorTargetBox": "ボックス",
       "colorTargetHint": "選択した色で{{target}}を塗ります",
       "colorTargetA11y": "{{target}}の色",
-      "colorScopeCaptionBox": "キャプションボックス"
+      "colorScopeCaptionBox": "キャプションボックス",
+      "shapeLabel": "図形",
+      "shapeBlock": "ボックス",
+      "textColorA11y": "テキストカラー",
+      "animNone": "なし",
+      "animFade": "フェード",
+      "animType": "種類",
+      "treatmentNone": "なし",
+      "treatmentBlock": "ブロック"
     },
     "upload": {
       "phase": {
@@ -2420,6 +4612,638 @@
         "pendingDeletion": "この下書きは削除中のため、現在開けません。"
       },
       "resumeRepaired": "一部のコンテンツを削除して下書きを開きました"
+    },
+    "stickers": {
+      "link": {
+        "defaultCta": "リンク",
+        "colorLabel": "カラー"
+      },
+      "shared": {
+        "closeA11y": "ピッカーを閉じる"
+      },
+      "hashtag": {
+        "sectionLabel": "ハッシュタグ",
+        "inputA11y": "ハッシュタグ"
+      },
+      "location": {
+        "previewFallback": "場所"
+      },
+      "time": {
+        "sectionLabel": "形式",
+        "formatTime": "時刻",
+        "formatDate": "日付"
+      },
+      "shape": {
+        "colorSection": "カラー"
+      },
+      "countdown": {
+        "sheetTitle": "カウントダウン",
+        "colorSection": "カラー"
+      },
+      "emojiSlider": {
+        "emojiSection": "絵文字"
+      },
+      "weather": {
+        "conditionSection": "状態",
+        "tempLabel": "色温度",
+        "tempA11y": "色温度",
+        "locationLabel": "場所"
+      },
+      "gif": {
+        "catAnimals": "動物",
+        "sheetTitle": "GIF"
+      },
+      "mention": {
+        "retryA11y": "検索を再試行"
+      },
+      "quiz": {
+        "emojiSection": "絵文字"
+      },
+      "vote": {
+        "questionSection": "質問"
+      },
+      "product": {
+        "tabSearch": "検索",
+        "tabSaved": "保存済み",
+        "tabRecent": "最近",
+        "selectA11y": "{{name}} を選択"
+      },
+      "media": {
+        "selectTitle": "選択",
+        "openSettingsCta": "設定を開く",
+        "catRecent": "最近",
+        "catPhotos": "写真",
+        "cameraLabel": "カメラ",
+        "cameraAccessTitle": "カメラへのアクセスが必要です",
+        "openCameraA11y": "カメラを開く",
+        "openCamera": "カメラを開く",
+        "selectA11y": "{{type}} を選択"
+      },
+      "cat": {
+        "auto": "オート",
+        "emoji": "絵文字",
+        "symbols": "記号"
+      },
+      "item": {
+        "symbol-question": {
+          "name": "質問"
+        },
+        "photo-overlay": {
+          "name": "写真"
+        },
+        "poll": {
+          "name": "アンケート"
+        },
+        "product": {
+          "name": "アイテム"
+        },
+        "look": {
+          "name": "コーデ"
+        },
+        "quiz": {
+          "name": "クイズ"
+        },
+        "emoji-slider": {
+          "name": "スライダー"
+        },
+        "countdown": {
+          "name": "カウントダウン"
+        },
+        "time": {
+          "name": "時刻"
+        },
+        "weather": {
+          "name": "天気"
+        },
+        "location": {
+          "name": "場所"
+        },
+        "hashtag": {
+          "name": "ハッシュタグ"
+        },
+        "link": {
+          "name": "リンク"
+        },
+        "music": {
+          "name": "音楽"
+        },
+        "auto-water": {
+          "name": "水"
+        }
+      },
+      "browser": {
+        "done": "完了",
+        "searchPlaceholder": "検索"
+      },
+      "auto": {
+        "eyebrow": "提案"
+      }
+    },
+    "draftList": {
+      "back": "戻る",
+      "backHint": "前の画面に戻ります",
+      "sort": {
+        "recent": "最近",
+        "type": "種類"
+      },
+      "selectedCount_other": "{{count}} 件選択中",
+      "retry": "再試行",
+      "actionDuplicate": "複製",
+      "toastUndo": "元に戻す",
+      "toastDismissA11y": "閉じる",
+      "confirmDelete": "削除",
+      "cancelA11y": "キャンセル",
+      "cancel": "キャンセル",
+      "typeLook": "コーデ",
+      "typePoster": "ポスター",
+      "selectedCount": "{{count}} 件選択中"
+    },
+    "pageMenu": {
+      "title": "フレーム {{index}}",
+      "duration": "期間",
+      "order": "注文",
+      "duplicate": "複製",
+      "delete": "削除"
+    },
+    "frameTray": {
+      "addA11y": "フレームを追加",
+      "addHint": "ストーリーに新しいフレームを追加",
+      "frameA11y": "フレーム {{index}}"
+    },
+    "overflowMenu": {
+      "layers": "レイヤー",
+      "look": "コーデ",
+      "mention": "メンション",
+      "preview": "プレビュー",
+      "redo": "やり直し",
+      "settings": "設定",
+      "undo": "元に戻す"
+    },
+    "entry": {
+      "refreshList": "更新",
+      "timeDaysAgo": "{{count}}日前",
+      "timeHoursAgo": "{{count}}時間前",
+      "timeMinutesAgo": "{{count}}分前",
+      "tryAgain": "もう一度試す"
+    },
+    "settingsSheet": {
+      "title": "設定",
+      "sectionTitle": "タイトル",
+      "sectionCaption": "キャプション",
+      "captionPlaceholder": "キャプションを追加...",
+      "captionA11y": "キャプション",
+      "public": "公開",
+      "repliesA11y": "返信を許可",
+      "reactionsA11y": "リアクションを許可",
+      "bg": {
+        "dark": "ダーク",
+        "plum": "プラム"
+      },
+      "draft": "下書き",
+      "autosaveSaved": "保存済み",
+      "retrySaveA11y": "保存を再試行",
+      "retry": "再試行",
+      "save": "保存"
+    },
+    "a11yCanvas": {
+      "layerKind": {
+        "text": "テキスト",
+        "drawing": "描画",
+        "gif": "GIF"
+      },
+      "colorName": {
+        "red": "赤",
+        "green": "緑",
+        "blue": "青"
+      },
+      "tool": {
+        "media": "メディアを追加",
+        "effects": "効果",
+        "trim": "クリップをトリミング",
+        "speed": "速度",
+        "volume": "音量",
+        "color": "カラーピッカー",
+        "undo": "元に戻す",
+        "redo": "やり直し",
+        "delete": "削除",
+        "duplicate": "複製",
+        "split": "クリップを分割",
+        "play": "再生",
+        "pause": "一時停止",
+        "layers": "レイヤー"
+      }
+    },
+    "a11yMove": {
+      "title": "正確に移動",
+      "apply": "適用"
+    },
+    "a11yTransform": {
+      "title": "サイズ変更と回転",
+      "rotate": "回転",
+      "apply": "適用",
+      "reset": "リセット"
+    },
+    "a11yZOrder": {
+      "title": "正確に配置",
+      "bringForward": "前面へ",
+      "sendBackward": "背面へ送る"
+    },
+    "cutoutSheet": {
+      "cancel": "キャンセル",
+      "processing": "処理中",
+      "eraserToolA11y": "消しゴムツール",
+      "preview": "プレビュー",
+      "undo": "元に戻す",
+      "clear": "クリア"
+    },
+    "folderOrganize": {
+      "save": "保存",
+      "cancel": "キャンセル",
+      "cancelA11y": "キャンセル",
+      "itemDragA11y": "{{folder}}秒後に{{title}}を撮影"
+    },
+    "instantCut": {
+      "title": "Instant Cut",
+      "photo": "写真",
+      "photos": "写真",
+      "edit": "編集",
+      "publish": "公開"
+    },
+    "helpShortcuts": {
+      "title": "ヘルプとショートカット"
+    },
+    "color": {
+      "picker": "カラーピッカー",
+      "advanced": "詳細設定"
+    },
+    "controls": {
+      "on": "オン",
+      "off": "オフ",
+      "sliderFallback": "スライダー",
+      "confirmLabel": "確認"
+    },
+    "shared": {
+      "done": "完了",
+      "retry": "再試行",
+      "tryAgain": "もう一度試す"
+    },
+    "layers": {
+      "linkName": "リンク",
+      "locationName": "場所",
+      "listingFallback": "商品",
+      "soldBadge": "売却済み",
+      "timeName": "時刻"
+    },
+    "templateBrowser": {
+      "replaceConfirm": "置き換え"
+    },
+    "templates": {
+      "category": {
+        "all": "すべて"
+      }
+    },
+    "look": {
+      "background": {
+        "photoAccessTitle": "写真へのアクセスが必要です"
+      },
+      "canvas": {
+        "retryDraftHint": "下書きを再読み込み"
+      },
+      "export": {
+        "allowPhotoAccess": "保存するには写真へのアクセスを許可してください",
+        "savedToCameraRoll": "カメラロールに保存しました"
+      },
+      "floatingMenu": {
+        "duplicate": "複製",
+        "lock": "ロック",
+        "unlock": "ロック解除",
+        "delete": "削除"
+      },
+      "layout": {
+        "spacing": "スペーシング"
+      },
+      "overflow": {
+        "preview": "プレビュー",
+        "exportImage": "画像を書き出し",
+        "settings": "設定",
+        "layers": "レイヤー",
+        "resizeRotate": "サイズ変更と回転"
+      },
+      "sourceTray": {
+        "tabDiscover": "発見",
+        "tabCloset": "クローゼット",
+        "tabSearch": "検索",
+        "items": "アイテム",
+        "itemsErrorSubtitle": "接続を確認してもう一度お試しください。"
+      },
+      "toolRail": {
+        "text": "テキスト",
+        "items": "アイテム",
+        "photo": "写真",
+        "addPhotoA11y": "写真を追加",
+        "gif": "GIF",
+        "shape": "図形",
+        "effects": "効果",
+        "replace": "置き換え",
+        "auto": "オート",
+        "back": "戻る",
+        "bringForwardA11y": "前面へ",
+        "sendBackwardA11y": "背面へ送る",
+        "duplicate": "複製",
+        "delete": "削除",
+        "edit": "編集",
+        "color": "カラー",
+        "item": "アイテム"
+      }
+    },
+    "poster": {
+      "export": {
+        "allowPhotoAccess": "保存するには写真へのアクセスを許可してください",
+        "savedToCameraRoll": "カメラロールに保存しました"
+      },
+      "layerMenu": {
+        "duplicate": "複製",
+        "lock": "ロック",
+        "unlock": "ロック解除",
+        "delete": "削除"
+      },
+      "timeline": {
+        "kindText": "テキスト",
+        "kindListing": "商品",
+        "kindMusic": "音楽",
+        "kindDrawing": "描画"
+      },
+      "tools": {
+        "freezeFrame": {
+          "duration": "期間",
+          "clear": "クリア"
+        },
+        "audioFade": {
+          "fadeIn": "フェードイン",
+          "fadeOut": "フェードアウト"
+        }
+      },
+      "topBar": {
+        "audioMuted": "音声ミュート"
+      },
+      "toolRail": {
+        "layers": "レイヤー",
+        "preview": "プレビュー",
+        "settings": "設定",
+        "addFrameA11y": "フレームを追加",
+        "listing": "商品",
+        "text": "テキスト",
+        "effects": "効果",
+        "gif": "GIF",
+        "music": "音楽",
+        "shape": "図形",
+        "replace": "置き換え",
+        "duplicateClipA11y": "クリップを複製",
+        "deleteClipA11y": "クリップを削除",
+        "auto": "オート",
+        "back": "戻る",
+        "bringForwardA11y": "前面へ",
+        "sendBackwardA11y": "背面へ送る",
+        "duplicate": "複製",
+        "delete": "削除",
+        "edit": "編集",
+        "color": "カラー",
+        "item": "アイテム",
+        "price": "価格"
+      },
+      "transitions": {
+        "name": {
+          "fade": "フェード",
+          "glitch": "グリッチ",
+          "light-wipe": "ライト",
+          "shape-wipe": "図形"
+        }
+      }
+    },
+    "history": {
+      "changeTextColor": "テキストカラーを変更"
+    },
+    "mediaBrowser": {
+      "closeA11y": "閉じる",
+      "next": "次へ",
+      "retry": "再試行",
+      "albumCount_other": "{{count}} 件",
+      "tab": {
+        "photos": "写真"
+      },
+      "type": {
+        "image": "写真",
+        "video": "動画"
+      },
+      "itemA11y": "{{type}} を選択",
+      "permDenied": {
+        "title": "写真へのアクセスが必要です",
+        "cta": "設定を開く"
+      },
+      "nextCount_other": "次へ（{{count}}）",
+      "nextA11y_other": "次へ、{{count}}件選択中",
+      "albumA11y_other": "アルバム{{title}}、{{count}}件"
+    }
+  },
+  "cutout": {
+    "retry": "もう一度試す",
+    "modes": {
+      "restore": "復元"
+    },
+    "controls": {
+      "reset": "リセット",
+      "refine": "絞り込む"
+    },
+    "onboarding": {
+      "start": "開始"
+    },
+    "footer": {
+      "cancel": "キャンセル",
+      "apply": "適用"
+    }
+  },
+  "visualSearch": {
+    "frame": {
+      "reset": "リセット"
+    },
+    "query": {
+      "retake": "撮り直す",
+      "retakeLabel": "写真を撮り直す",
+      "swap": "ライブラリ",
+      "removePhoto": "写真を削除"
+    },
+    "results": {
+      "errorKicker": "検索は利用できません",
+      "clearFilters": "フィルターを消去",
+      "errorSubtitle": "接続を確認してもう一度お試しください。",
+      "retry": "もう一度試す",
+      "items": "{{count}} 件",
+      "saved": "保存済み",
+      "retryToast": "再試行"
+    },
+    "camera": {
+      "permissionTitle": "カメラへのアクセスが必要です",
+      "gallery": "ギャラリー"
+    },
+    "refine": {
+      "all": "すべて",
+      "brandLabel": "ブランド",
+      "maxPlaceholder": "すべて",
+      "clear": "クリア"
+    }
+  },
+  "walletFx": {
+    "retry": "再試行",
+    "expired": "期限切れ",
+    "refresh": "更新",
+    "ctaConfirm": "確認",
+    "ctaDone": "完了",
+    "authCancel": "キャンセル",
+    "receiptFee": "手数料",
+    "errorTryAgain": "もう一度試す",
+    "errorCancel": "キャンセル",
+    "stepAmount": "金額",
+    "stepDone": "完了",
+    "a11y": {
+      "selectCurrency": "{{currency}} を選択"
+    }
+  },
+  "bulkListing": {
+    "pickerSubcategory": "タイプを選択",
+    "field": {
+      "subcategory": "タイプ"
+    },
+    "a11y": {
+      "selectSubcategory": "タイプを選択"
+    }
+  },
+  "closet": {
+    "title": "クローゼット",
+    "errors": {
+      "loadFailedBody": "接続を確認してもう一度お試しください。"
+    },
+    "wishlistSync": {
+      "retry": "再試行"
+    },
+    "signals": {
+      "reserved": "予約済み",
+      "paused": "一時停止",
+      "sold": "売却済み"
+    },
+    "searches": {
+      "openSearchA11y": "{{query}} を検索",
+      "newBadge": "新着 {{count}}",
+      "timeMinutesAgo_other": "{{count}}分前",
+      "timeHoursAgo_other": "{{count}}時間前",
+      "timeDaysAgo_other": "{{count}}日前",
+      "updateFailedBody": "接続を確認してもう一度お試しください。",
+      "removeFailedBody": "接続を確認してもう一度お試しください。"
+    }
+  },
+  "exploreCollection": {
+    "items": "{{count}} 件",
+    "empty": {
+      "title": "まだここには何もありません",
+      "browseAll": "すべて見る"
+    }
+  },
+  "looks": {
+    "tabs": {
+      "forYou": "おすすめ",
+      "following": "フォロー中"
+    },
+    "tile": {
+      "fallbackTitle": "コーデ",
+      "verified": "認証済み"
+    },
+    "error": {
+      "subtitle": "接続を確認してもう一度お試しください。"
+    },
+    "actions": {
+      "retry": "再試行"
+    },
+    "detail": {
+      "confirm": "確認",
+      "audioMuted": "音声ミュート",
+      "pageOf": "{{page}}ページ目（全{{total}}ページ）",
+      "tryAgain": "もう一度試す",
+      "profileA11y": "{{name}}さんのプロフィール",
+      "follow": "フォロー",
+      "following": "フォロー中",
+      "verified": "認証済み",
+      "more": "その他",
+      "less": "少なめ",
+      "offlineTitle": "オフラインです"
+    },
+    "nav": {
+      "back": "戻る",
+      "options": "その他のオプション"
+    },
+    "overflow": {
+      "report": "報告"
+    },
+    "inspect": {
+      "viewDetails": "詳細を表示",
+      "soldBadge": "売却済み",
+      "unavailable": "利用不可"
+    },
+    "comments": {
+      "tapRetry": "タップして再試行",
+      "emptySub": "会話を始める",
+      "cancelMenu": "キャンセル",
+      "verified": "認証済み",
+      "copied": "コピーしました",
+      "reportAction": "報告"
+    },
+    "social": {
+      "save": "保存",
+      "share": "共有"
+    },
+    "hotspot": {
+      "sold": "売却済み"
+    },
+    "composer": {
+      "allowLibrary": "写真ライブラリへのアクセスを許可",
+      "allowCamera": "カメラへのアクセスを許可",
+      "removePhoto": "写真を削除",
+      "gallery": "ギャラリー",
+      "camera": "カメラ",
+      "change": "変更"
+    },
+    "hooks": {
+      "savedCameraRoll": "カメラロールに保存しました",
+      "allowPhotoAccess": "保存するには写真へのアクセスを許可してください",
+      "loadConnection": "接続を確認してもう一度お試しください。"
+    }
+  },
+  "pulseFeed": {
+    "sections": {
+      "liveNow": "ライブ中"
+    },
+    "event": {
+      "item": "アイテム"
+    },
+    "actions": {
+      "bid": "入札",
+      "seeAll": "すべて見る",
+      "viewAll": "すべて見る"
+    },
+    "empty": {
+      "browseAll": "すべて見る"
+    },
+    "filter": {
+      "all": "すべて",
+      "auction_live": "ライブオークション",
+      "fresh_drop": "新着ドロップ",
+      "price_drop": "値下げ",
+      "emptyTitle": "まだここには何もありません",
+      "emptySubtitle": "現在このタイプのアイテムはありません。"
+    },
+    "type": {
+      "auction_live": "ライブオークション",
+      "fresh_drop": "新着ドロップ",
+      "price_drop": "値下げ",
+      "sold": "売却済み"
     }
   },
   "auth": {
@@ -2450,6 +5274,9 @@
       "devBypass": "開発者サインイン（seed_u1）",
       "devBypassHint": "UIテスト用にシードされた開発者アカウントでサインインします"
     },
+    "onboarding": {
+      "tryAgain": "もう一度試す"
+    },
     "legal": {
       "terms": "利用規約",
       "privacy": "プライバシーポリシー",
@@ -2474,7 +5301,22 @@
       "recoveryLabelOptional": "リカバリーコード（任意）",
       "lostAccessHint": "アクセスできない場合は、下のリカバリーコードをご利用ください。",
       "cancelLabel": "2段階認証をキャンセル",
-      "cancelToOtpHint": "コードの入力に戻ります"
+      "cancelToOtpHint": "コードの入力に戻ります",
+      "setup": {
+        "confirm": {
+          "authenticatorLabel": "認証コード",
+          "recoveryLabel": "リカバリーコード"
+        },
+        "enroll": {
+          "retry": "もう一度試す"
+        },
+        "verify": {
+          "verifying": "検証中…"
+        },
+        "recovery": {
+          "copied": "コピーしました"
+        }
+      }
     },
     "errors": {
       "googleTokenUnavailable": "Google ID トークンを取得できません。",
@@ -2509,14 +5351,41 @@
       "verifyOtpAction": "コードを確認してサインイン",
       "verifying": "確認中…",
       "otpRequired": "メールで届いたコードを入力してください。",
-      "twoFactorContinue": "続行するには認証アプリのコード（またはリカバリーコード）を入力してください。",
-      "twoFactorRequired": "2段階認証が必要です。続行するには認証アプリのコードを入力してください。",
-      "failedWithAttempts": "{{message}} 残り試行回数: {{count}}回。",
-      "otpVerifyFailed": "ただいまコードを確認できません。",
       "otpSent": "コードをメールに送信しました。以下に入力してください。",
+      "otpVerifyFailed": "ただいまコードを確認できません。",
+      "failedWithAttempts": "{{message}} 残り試行回数: {{count}}回。",
       "sendOtpFailed": "ただいまコードを送信できません。",
       "sendMagicFailed": "ただいまマジックリンクを送信できません。",
-      "loginFailed": "ただいまサインインできません。"
+      "loginFailed": "ただいまサインインできません。",
+      "twoFactorContinue": "続行するには認証アプリのコード（またはリカバリーコード）を入力してください。",
+      "twoFactorRequired": "2段階認証が必要です。続行するには認証アプリのコードを入力してください。"
+    },
+    "signUp": {
+      "social": {
+        "missingToken": "Apple ID トークンがありません"
+      },
+      "validation": {
+        "emailRequired": "メールアドレスは必須です。",
+        "emailInvalid": "有効なメールアドレスを入力してください。",
+        "passwordRequired": "パスワードは必須です。"
+      },
+      "a11y": {
+        "goBack": "戻る",
+        "backScreen": "前の画面に戻ります",
+        "dismissError": "エラーを閉じる"
+      },
+      "fields": {
+        "email": "メールアドレス",
+        "password": "パスワード"
+      },
+      "terms": {
+        "termsLink": "利用規約",
+        "privacyLink": "プライバシーポリシー"
+      },
+      "actions": {
+        "continue": "続行",
+        "createAccountA11y": "アカウント作成"
+      }
     },
     "validation": {
       "fillBoth": "メールアドレスとパスワードを入力してください。",
@@ -2543,49 +5412,59 @@
       "sendFailed": "現在、リセットリンクを送信できません。",
       "resentConfirm": "リセットリンクを再送しました。受信トレイと迷惑メールフォルダを確認してください。",
       "resendFailed": "現在は再送できません。しばらくしてからもう一度お試しください。"
-    }
-  },
-  "groups": {
-    "members": {
-      "totalCount_other": "メンバー{{count}}人",
-      "addedCount_other": "{{count}}人のメンバーを追加しました"
-    }
-  },
-  "ageGate": {
-    "statement": "Thryftverseを利用するには18歳以上である必要があります。",
-    "declaration": "自己申告であり、デバイス上に保存されます。一部の機能では後で年齢確認が必要になることがあります。",
-    "confirm": "18歳以上です",
-    "confirmLabel": "18歳以上であることを確認",
-    "confirmHint": "18歳以上であることを確認してマーケットプレイスへ進む",
-    "under": "18歳未満です",
-    "underLabel": "18歳未満であることを伝える",
-    "underHint": "必要な年齢に達していないことを示す",
-    "deniedTitle": "Thryftverseは18歳以上向けです",
-    "deniedBody": "このアプリは18歳以上のみ利用できます。",
-    "close": "アプリを閉じる",
-    "iosCloseHint": "画面の下から上にスワイプしてアプリを閉じる。"
-  },
-  "pulseFeed": {
-    "filter": {
-      "all": "すべて",
-      "auction_live": "ライブオークション",
-      "fresh_drop": "新着ドロップ",
-      "price_drop": "値下げ",
-      "emptyTitle": "まだここには何もありません",
-      "emptySubtitle": "現在このタイプのアイテムはありません。"
     },
-    "type": {
-      "auction_live": "ライブオークション",
-      "fresh_drop": "新着ドロップ",
-      "price_drop": "値下げ",
-      "sold": "売却済み"
+    "changePassword": {
+      "cta": "パスワードを変更",
+      "twoFactorRowTitleOn": "2段階認証",
+      "twoFactorRowA11y": "2段階認証",
+      "forgotLink": "パスワードを忘れましたか？"
+    },
+    "resetPassword": {
+      "errorRateLimited": "試行回数が多すぎます。しばらく待ってからもう一度お試しください。",
+      "errorOffline": "オフラインです。インターネットに接続してもう一度お試しください。"
     }
   },
   "notifications": {
+    "screen": {
+      "title": "通知"
+    },
+    "filters": {
+      "all": "すべて",
+      "order": "注文",
+      "new_item": "アイテム",
+      "review": "レビュー",
+      "auction": "オークション",
+      "tabA11y": "{{label}} フィルター",
+      "messages": "メッセージ",
+      "system": "システム"
+    },
+    "states": {
+      "retry": "再試行"
+    },
+    "swipe": {
+      "clear": "クリア"
+    },
+    "actions": {
+      "completeCheckout": "チェックアウトを完了",
+      "placeBid": "入札する",
+      "viewAuction": "オークションを見る",
+      "acceptExtension": "承認"
+    },
     "rows": {
       "commerce": {
+        "inTransit": "配送中",
+        "delivered": "配達完了",
+        "cancelled": "キャンセル済み",
+        "refunded": "返金されました",
+        "offerAccepted": "オファーが承認されました",
+        "offerDeclined": "オファーが辞退されました",
+        "offerExpired": "オファーの有効期限が切れました",
         "smartSell": "Smart Sell の更新",
-        "caseOpened": "ケースが開始されました"
+        "caseOpened": "ケースが開始されました",
+        "lifecycle": {
+          "shipped": "発送済み",
+          "delivered": "配達完了"
+        }
       },
       "auction": {
         "secondChance": "セカンドチャンス",
@@ -2594,9 +5473,12 @@
         "reserveNotMet": "最低落札価格に達しませんでした",
         "awaitingPayment": "支払い待ち",
         "paymentExpired": "支払い期限切れ",
-        "sold": "売却済み"
+        "sold": "売却済み",
+        "yourBid": "あなたの入札",
+        "currentBid": "現在の入札"
       },
       "financial": {
+        "verification": "本人確認",
         "buyoutAccepted": "バイアウトが承認されました",
         "verificationResponded": "本人確認の回答",
         "priceAlert": "価格アラート",
@@ -2616,15 +5498,452 @@
         "opsAlert": "サービスアラート",
         "safetyOutcome": "安全審査が完了しました"
       }
+    },
+    "prefs": {
+      "delivery": "配送",
+      "categories": "カテゴリー",
+      "previewOptions": {
+        "hidden": "非公開"
+      },
+      "openSettings": "設定を開く",
+      "category": {
+        "messages": {
+          "label": "新着メッセージ"
+        }
+      }
+    },
+    "email": {
+      "retry": "再試行",
+      "categories": {
+        "messageNotifications": "メッセージ"
+      }
     }
   },
-  "bulkListing": {
-    "pickerSubcategory": "タイプを選択",
-    "field": {
-      "subcategory": "タイプ"
+  "liveSeller": {
+    "setup": {
+      "done": "完了",
+      "nowLabel": "今",
+      "presetIn1h": "1時間後",
+      "presetIn3h": "3時間後",
+      "retry": "もう一度試す"
     },
-    "a11y": {
-      "selectSubcategory": "タイプを選択"
+    "live": {
+      "badgeLabel": "ライブ"
+    },
+    "lot": {
+      "cancel": "キャンセル",
+      "statusScheduled": "ティーザー",
+      "statusOpen": "入札受付中",
+      "statusSold": "売却済み",
+      "statusCancelled": "キャンセル済み"
+    },
+    "summary": {
+      "viewers": "視聴者数",
+      "done": "完了"
+    },
+    "moderation": {
+      "cancelAction": "キャンセル"
+    },
+    "broadcast": {
+      "allowCameraA11y": "カメラへのアクセスを許可"
+    }
+  },
+  "support": {
+    "state": {
+      "queued": "キュー済み"
+    },
+    "event": {
+      "case_created": "ケースが開始されました",
+      "message_sent": "メッセージを送信しました",
+      "case_resolved": "ケースが解決しました"
+    },
+    "case": {
+      "errorSub": "接続を確認してもう一度お試しください。",
+      "retry": "再試行",
+      "goBack": "戻る",
+      "send": "送信",
+      "appealAction": "決定に異議申し立て",
+      "appealConfirm": "異議申し立てを送信",
+      "appealToast": "異議申し立てが送信されました",
+      "contextOrder": "注文",
+      "contextListing": "商品",
+      "confirm": "確認"
+    },
+    "ticket": {
+      "orderLabel": "注文",
+      "dateLabel": "日付",
+      "details": "詳細",
+      "evidence": "エビデンス",
+      "closeConfirm": "閉じる",
+      "viewOrder": "注文を表示",
+      "confirm": "確認"
+    },
+    "actor": {
+      "agentHuman": "サポート",
+      "customer": "あなた",
+      "system": "システム"
+    },
+    "conversation": {
+      "screenTitle": "サポート",
+      "tryAgain": "もう一度試す",
+      "emptyTitle": "まだここには何もありません",
+      "emptySubtitle": "下のメッセージを送信して始めましょう。",
+      "tapToRetry": "タップして再試行"
+    },
+    "context": {
+      "order": "注文",
+      "listing": "商品",
+      "report": "報告",
+      "auction": "オークション"
+    },
+    "help": {
+      "searchErrorHint": "接続を確認してもう一度お試しください。",
+      "categoryBuying": "購入",
+      "categorySelling": "出品・販売",
+      "categoryPayments": "支払い",
+      "categoryAccount": "アカウント",
+      "terms": "利用規約",
+      "privacy": "プライバシーポリシー",
+      "accessibilityStatement": "アクセシビリティ",
+      "retry": "再試行"
+    },
+    "orderSupport": {
+      "returnOnFile": "返品申請を受け付けました",
+      "returnTrackBody": "注文から返品状況を確認できます。",
+      "returnUnconfirmedTitle": "返品状況を確認中",
+      "returnUnconfirmedBody": "返品の作成を確認できませんでした。別の申請を始める前に再確認してください。",
+      "ticketUnconfirmedTitle": "サポートチケットを確認中",
+      "ticketUnconfirmedBody": "サポートチケットを確認できませんでした。この送信内容を確認するには再試行してください。",
+      "retryReturn": "確認して再試行",
+      "retryTicket": "サポートチケットを再試行",
+      "ticketBlockedBody": "この注文には対応中のサポートチケットがあります。そちらで続けてください。",
+      "ticketRejectedTitle": "サポートチケットを作成できませんでした",
+      "editDetails": "サポート内容を編集",
+      "escalationAvailableFrom": "{{date}}以降、サポートに介入を依頼できます。",
+      "orderContextUnavailable": "注文詳細を読み込めませんでした。",
+      "evidence": "エビデンス",
+      "addPhoto": "写真を追加",
+      "maxPhotosToast": "最大3枚まで写真を添付できます。",
+      "photoUploadError": "写真をアップロードできませんでした。もう一度お試しください。",
+      "whatHappensNext": "次のステップ",
+      "done": "完了"
+    },
+    "buyerProtection": {
+      "descLabel": "説明",
+      "cancel": "キャンセル",
+      "retry": "もう一度試す"
+    }
+  },
+  "discovery": {
+    "modes": {
+      "discover": "発見",
+      "looks": "ルックス"
+    },
+    "feedback": {
+      "undo": "元に戻す",
+      "retry": "再試行"
+    },
+    "feed": {
+      "pillAll": "すべて",
+      "moduleLooks": "ルックス",
+      "browseAll": "すべて見る"
+    },
+    "collection": {
+      "a11y": "コレクション: {{title}}"
+    },
+    "filterNav": {
+      "title": "検索"
+    }
+  },
+  "moodboard": {
+    "history": {
+      "undo": "元に戻す",
+      "redo": "やり直し"
+    },
+    "home": {
+      "itemPlural": "件",
+      "discover": "発見",
+      "itemCount_other": "{{count}} 件",
+      "relHr": "{{count}}時間"
+    },
+    "import": {
+      "stageQueued": "キュー済み",
+      "stageFailed": "再試行"
+    },
+    "selection": {
+      "cancelVisible": "キャンセル",
+      "selectedCount_other": "{{count}} 件選択中"
+    },
+    "source": {
+      "retry": "再試行",
+      "tabLooks": "ルックス",
+      "tabPhotos": "写真"
+    },
+    "sync": {
+      "retry": "再試行"
+    },
+    "sheets": {
+      "retry": "再試行",
+      "remove": "削除",
+      "send": "送信",
+      "restore": "復元",
+      "dismiss": "閉じる"
+    }
+  },
+  "verification": {
+    "title": "本人確認",
+    "status": {
+      "loadErrorBody": "接続を確認してもう一度お試しください。",
+      "retry": "もう一度試す",
+      "signInAction": "サインイン"
+    },
+    "banner": {
+      "verifiedTitle": "認証済み",
+      "unverifiedTitle": "未検証"
+    },
+    "steps": {
+      "emailValuePending": "保留中",
+      "identityValueVerified": "認証済み",
+      "identityValuePending": "保留中",
+      "identityValueStart": "開始"
+    },
+    "kyc": {
+      "continueToReview": "続行",
+      "back": "戻る",
+      "submit": "本人確認"
+    },
+    "kycScreen": {
+      "goBack": "戻る",
+      "done": "完了",
+      "tryAgain": "もう一度試す",
+      "retry": "再試行",
+      "offlineTitle": "オフラインです",
+      "offlineBody": "接続を確認してもう一度お試しください。"
+    },
+    "dac7": {
+      "cancelA11y": "キャンセル",
+      "countrySelectA11y": "{{code}} を選択",
+      "cancel": "キャンセル",
+      "save": "保存"
+    },
+    "statusScreen": {
+      "offlineFallback": "オフラインのようです。接続を確認して再試行してください。",
+      "hero": {
+        "verified": {
+          "title": "認証済み"
+        }
+      },
+      "timeline": {
+        "emailLabel": "メール確認済み",
+        "emailVerified": "認証済み",
+        "documentApproved": "承認済み",
+        "documentRejected": "却下",
+        "finalApproved": "承認済み",
+        "finalDeclined": "辞退済み",
+        "finalExpired": "期限切れ"
+      }
+    }
+  },
+  "poster": {
+    "viewer": {
+      "close": "閉じる",
+      "deleteConfirm": "削除",
+      "frameOfTotal": "フレーム {{index}} / {{total}}",
+      "hoursAgo": "{{count}}時間前",
+      "loadFailedBody": "接続を確認してもう一度お試しください。",
+      "minutesAgo": "{{count}}分前",
+      "moreOptions": "その他のオプション",
+      "offlineTitle": "オフラインです",
+      "paused": "一時停止",
+      "retryMedia": "もう一度試す",
+      "savedToCameraRoll": "カメラロールに保存しました",
+      "savedToast": "保存済み",
+      "tryAgain": "もう一度試す"
+    },
+    "activity": {
+      "backHint": "前の画面に戻ります",
+      "backLabel": "戻る",
+      "frameLabel": "フレーム {{index}}",
+      "loadFailedHint": "接続を確認してもう一度お試しください。",
+      "timeHours": "{{count}}時間",
+      "viewersTab": "視聴者数",
+      "viewedFramesA11y_other": "{{user}}が{{count}}フレームを閲覧しました"
+    },
+    "archive": {
+      "backHint": "前の画面に戻ります",
+      "backLabel": "戻る",
+      "daysAgo": "{{count}}日前",
+      "expiredPill": "期限切れ",
+      "hoursAgo": "{{count}}時間前",
+      "loadFailedHint": "接続を確認してもう一度お試しください。",
+      "minutesAgo": "{{count}}分前"
+    },
+    "highlight": {
+      "frameA11y": "フレーム {{index}} / {{total}}"
+    },
+    "highlightCreate": {
+      "coverBadge": "カバー",
+      "discardConfirm": "破棄",
+      "discardMessage": "変更はまだ保存されていません。",
+      "discardTitle": "変更を破棄しますか？",
+      "loadFailedHint": "接続を確認してもう一度お試しください。",
+      "textFrame": "テキスト"
+    },
+    "replyBar": {
+      "activity": "アクティビティ",
+      "quickReplyA11y": "クイック返信: {{text}}",
+      "shareLabel": "ストーリーをシェア"
+    },
+    "stickers": {
+      "poll": "アンケート",
+      "question": "質問",
+      "quiz": "クイズ"
+    },
+    "stickerLayer": {
+      "duplicate": "複製",
+      "lock": "ロック"
+    }
+  },
+  "groups": {
+    "media": {
+      "removePhoto": "写真を削除"
+    },
+    "create": {
+      "recent": "最近",
+      "suggested": "提案",
+      "selectA11y": "{{name}} を選択",
+      "uploading": "アップロード中…",
+      "retrySearch": "検索を再試行"
+    },
+    "edit": {
+      "descriptionSection": "説明",
+      "checkResult": "結果を確認"
+    },
+    "infoScreen": {
+      "themeLoading": "読み込み中…",
+      "notifications": "通知",
+      "searchAction": "検索",
+      "add": "追加",
+      "reportGroup": "グループを報告",
+      "themeShort": "テーマ",
+      "all": "すべて",
+      "sectionMedia": "メディア",
+      "noneDetail": "なし",
+      "sectionSettings": "設定",
+      "confirmFallback": "確認",
+      "cancelFallback": "キャンセル"
+    },
+    "members": {
+      "totalCount_other": "メンバー{{count}}人",
+      "you": "あなた",
+      "removeConfirm": "削除",
+      "leaveShort": "離脱する",
+      "addedCount_other": "{{count}}人のメンバーを追加しました"
+    }
+  },
+  "agents": {
+    "builder": {
+      "titleCreate": "エージェントを作成",
+      "publish": {
+        "ready": "公開準備完了",
+        "saveDraft": "下書きを保存",
+        "saveDraftOnly": "下書きとして保存",
+        "action": "公開"
+      },
+      "loadFailedSub": "接続を確認してもう一度お試しください。",
+      "fields": {
+        "category": "カテゴリー"
+      },
+      "capabilities": {
+        "search": {
+          "run": "検索"
+        },
+        "auction": {
+          "buy_now": "今すぐ購入"
+        }
+      }
+    },
+    "detail": {
+      "loadFailedSub": "接続を確認してもう一度お試しください。",
+      "connected": "接続済み",
+      "removeFromChat": "削除",
+      "removeConfirm": "削除",
+      "running": "実行中",
+      "memberCount": "{{count}} 人のメンバー",
+      "tokensBreakdown": "{{input}}入力 · {{output}}出力",
+      "clear": "クリア"
+    },
+    "directory": {
+      "title": "エージェント",
+      "yourAgents": "あなたのエージェント",
+      "loadFailed": "エージェントを読み込めませんでした",
+      "loadFailedSub": "接続を確認してもう一度お試しください。",
+      "categories": {
+        "all": "すべて"
+      }
+    },
+    "groupMgmt": {
+      "sectionConnected": "接続済み"
+    },
+    "myBots": {
+      "title": "あなたのエージェント",
+      "createA11y": "エージェントを作成",
+      "sections": {
+        "published": "公開済み",
+        "disabled": "無効"
+      },
+      "emptyCta": "エージェントを作成",
+      "offlineNote": "オフラインです",
+      "loadFailedSub": "接続を確認してもう一度お試しください。",
+      "rowDraft": "下書き"
+    }
+  },
+  "supportMedia": {
+    "addPhoto": "写真を追加",
+    "uploading": "アップロード中…",
+    "galleryPermission": "証拠をアップロードするには写真へのアクセスを許可してください。",
+    "camera": "カメラ",
+    "errors": {
+      "network": "接続を確認してもう一度お試しください。"
+    }
+  },
+  "photoEnhance": {
+    "offline": {
+      "applyError": "オフラインのようです。接続を確認して再試行してください。"
+    },
+    "error": {
+      "title": "エラーが発生しました",
+      "retry": "もう一度試す"
+    },
+    "outcomeUnknown": {
+      "title": "結果を確認"
+    },
+    "actions": {
+      "cancel": "キャンセル",
+      "goBack": "戻る"
+    },
+    "sceneCategoryA11y": "カテゴリー: {{category}}",
+    "compareView": {
+      "center": "分割"
+    }
+  },
+  "ageGate": {
+    "statement": "Thryftverseを利用するには18歳以上である必要があります。",
+    "declaration": "自己申告であり、デバイス上に保存されます。一部の機能では後で年齢確認が必要になることがあります。",
+    "confirm": "18歳以上です",
+    "confirmLabel": "18歳以上であることを確認",
+    "confirmHint": "18歳以上であることを確認してマーケットプレイスへ進む",
+    "under": "18歳未満です",
+    "underLabel": "18歳未満であることを伝える",
+    "underHint": "必要な年齢に達していないことを示す",
+    "deniedTitle": "Thryftverseは18歳以上向けです",
+    "deniedBody": "このアプリは18歳以上のみ利用できます。",
+    "close": "アプリを閉じる",
+    "iosCloseHint": "画面の下から上にスワイプしてアプリを閉じる。"
+  },
+  "lookDetail": {
+    "explore": {
+      "filterAll": "すべて"
     }
   },
   "preview": {
@@ -2648,6 +5967,45 @@
       "abovePct": "価格の{{pct}}%からのオファーを受け付けます"
     }
   },
+  "inventory": {
+    "tabs": {
+      "all": "すべて",
+      "active": "公開中",
+      "offers": "オファー",
+      "paused": "一時停止",
+      "draft": "下書き",
+      "sold": "売却済み"
+    },
+    "search": {
+      "a11yLabel": "出品を検索"
+    },
+    "summary": {
+      "items": "アイテム",
+      "active": "公開中",
+      "sold": "売却済み",
+      "paused": "一時停止"
+    },
+    "retry": "再試行",
+    "bulk": {
+      "done": "完了",
+      "edit": "編集",
+      "pause": "一時停止",
+      "delete": "削除"
+    },
+    "actions": {
+      "edit": "編集",
+      "pause": "一時停止"
+    },
+    "bulkEdit": {
+      "priceSection": "価格",
+      "shippingMethodSection": "配送方法",
+      "optStandard": "標準",
+      "optExpress": "エクスプレス",
+      "optSeller": "セラー",
+      "cancel": "キャンセル",
+      "done": "完了"
+    }
+  },
   "sell": {
     "form": {
       "fields": {
@@ -2665,8 +6023,7 @@
       },
       "ready": "公開準備完了",
       "missing": "未入力: {{fields}}",
-      "suggested": "推奨: {{fields}}",
-      "counter": "{{count}}/{{max}}"
+      "suggested": "推奨: {{fields}}"
     },
     "templates": {
       "label": "出品テンプレート",
@@ -2696,12 +6053,203 @@
       "addHint": "フォトライブラリを開きます",
       "remove": "認証写真を削除",
       "photoA11y": "認証写真{{index}}"
+    },
+    "specifics": {
+      "requiredGroup": "必須",
+      "selectValue": "{{name}} を選択"
+    },
+    "fees": {
+      "close": "閉じる",
+      "basis": {
+        "price": "価格",
+        "startingBid": "開始価格",
+        "totalValuation": "評価額合計"
+      }
     }
   },
-  "orders": {
-    "hint": {
-      "etaDay_other": "{{count}}日",
-      "etaDaysRange": "{{min}}〜{{max}}日"
+  "personalisation": {
+    "audience": {
+      "all": {
+        "label": "すべて"
+      }
+    },
+    "options": {
+      "brands": {
+        "any": "すべて"
+      }
+    },
+    "reset": {
+      "sheetConfirm": "リセット"
+    },
+    "onboarding": {
+      "continue": "続行"
+    }
+  },
+  "withdraw": {
+    "error": {
+      "tryAgain": "もう一度試す"
+    }
+  },
+  "addBank": {
+    "errorSubtitle": "接続を確認してもう一度お試しください。",
+    "tryAgain": "もう一度試す",
+    "gateBack": "戻る"
+  },
+  "returns": {
+    "title": "返品",
+    "tryAgain": "もう一度試す",
+    "retry": "再試行"
+  },
+  "addresses": {
+    "title": "保存した住所",
+    "edit": "編集",
+    "emptyCta": "住所を追加",
+    "errorSubtitle": "接続を確認してもう一度お試しください。",
+    "errorRetry": "再試行",
+    "remove": "削除",
+    "cancel": "キャンセル",
+    "form": {
+      "title": {
+        "add": "住所を追加"
+      },
+      "signedOut": {
+        "cta": "サインイン"
+      },
+      "discard": {
+        "title": "変更を破棄しますか？",
+        "confirm": "破棄",
+        "cancel": "編集を続ける"
+      },
+      "removeSheet": {
+        "confirm": "削除"
+      },
+      "postcode": {
+        "usePrefix": "使用"
+      }
+    }
+  },
+  "reviews": {
+    "loadErrorSub": "接続を確認してもう一度お試しください。"
+  },
+  "commandPalette": {
+    "chrome": {
+      "emptyTitle": "結果なし",
+      "resultCount": {
+        "singular": "{{count}} 件の結果",
+        "plural": "{{count}} 件の結果"
+      }
+    },
+    "sections": {
+      "recent": "最近",
+      "search": "検索",
+      "settings": "設定"
+    },
+    "commands": {
+      "nav-home": {
+        "label": "ホーム"
+      },
+      "nav-search": {
+        "label": "検索"
+      },
+      "nav-sell": {
+        "label": "出品"
+      },
+      "nav-wallet": {
+        "label": "ウォレット"
+      },
+      "nav-profile": {
+        "label": "プロフィール"
+      },
+      "nav-settings": {
+        "label": "設定"
+      },
+      "nav-notifications": {
+        "label": "通知"
+      },
+      "nav-closet": {
+        "label": "クローゼット"
+      },
+      "nav-auctions": {
+        "label": "オークション"
+      },
+      "nav-sellerhub": {
+        "label": "セラーハブ"
+      },
+      "action-create-listing": {
+        "label": "出品を作成"
+      },
+      "search-saved": {
+        "label": "保存した検索"
+      },
+      "settings-agent-activity": {
+        "label": "エージェントアクティビティ"
+      },
+      "settings-notifications": {
+        "label": "通知設定"
+      },
+      "settings-privacy": {
+        "label": "プライバシーとデータ"
+      },
+      "settings-accessibility": {
+        "label": "アクセシビリティ"
+      },
+      "settings-payments": {
+        "label": "支払いと受け取り"
+      },
+      "help-buyer-protection": {
+        "label": "買い手保護"
+      },
+      "help-about": {
+        "label": "Thryftverseについて"
+      }
+    }
+  },
+  "promotions": {
+    "shopBoost": {
+      "status": {
+        "on": "オン",
+        "line_other": "{{formatted}}件の広告をブースト中 · 1件あたり{{price}}/日 · 合計最大{{total}}/日"
+      },
+      "enrolment": {
+        "paused": "一時停止",
+        "fallbackTitle": "商品"
+      },
+      "actions": {
+        "retry": "もう一度試す",
+        "cancel": "キャンセル"
+      },
+      "spend": {
+        "impressions_other": "{{formatted}}回のインプレッション",
+        "taps_other": "{{formatted}}回のタップ"
+      },
+      "sheet": {
+        "estimate_other": "公開中の出品{{count}}件 — 合計で1日あたり最大{{amount}}"
+      },
+      "confirm": {
+        "message_other": "{{boosted}}件のブースト中の出品はスポンサー枠から外れ、今後の日額料金はかかりません。すでに請求された支出は台帳に残ります。"
+      }
+    }
+  },
+  "analytics": {
+    "listingDetail": {
+      "status": {
+        "unknown": "不明"
+      },
+      "a11y": {
+        "viewHint": "出品詳細ページを開きます"
+      },
+      "actions": {
+        "retry": "再試行"
+      },
+      "stats": {
+        "offers": "オファー"
+      }
+    }
+  },
+  "referrals": {
+    "share": {
+      "email": "メールアドレス",
+      "more": "その他"
     }
   }
 }

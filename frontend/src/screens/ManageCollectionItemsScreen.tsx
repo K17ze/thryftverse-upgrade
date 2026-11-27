@@ -25,6 +25,8 @@ import { BodyEmphasis, Caption } from '../components/ui/Text';
 import { openProductDetail } from '../platform/product/openProductDetail';
 import {useCollectionMembers} from '../hooks/useCollectionMembers';
 import {moveMember} from '../../../packages/domain/collectionOrder';
+import { useAppTranslation } from '../i18n/useAppTranslation';
+import { isRequestNotSent } from '../lib/requestOutcome';
 
 type Props = NativeStackScreenProps<RootStackParamList, 'ManageCollectionItems'>;
 
@@ -33,6 +35,7 @@ export default function ManageCollectionItemsScreen({ navigation, route }: Props
   const { collectionId } = route.params ?? {};
   const haptic = useHaptic();
   const { show } = useToast();
+  const { t } = useAppTranslation('collection');
   const { formatFromFiat } = useFormattedPrice();
 
   const collections = useStore((state) => state.collections);
@@ -66,7 +69,7 @@ export default function ManageCollectionItemsScreen({ navigation, route }: Props
   const reorder=async (id:string,offset:number)=>{
     if(!collection||!beginMutation())return;
     try {await useStore.getState().reorderCollectionOnApi(collectionId,moveMember(collection.itemIds,id,offset));}
-    catch(error){show(error instanceof Error?error.message:'Could not save collection order.','error');}
+    catch(error){show(isRequestNotSent(error)?t('manage.orderSaveOffline'):t('manage.orderSaveFailed'),'error');}
     finally{endMutation();}
   };
 
@@ -89,7 +92,7 @@ export default function ManageCollectionItemsScreen({ navigation, route }: Props
     cancelLabel: string;
     onConfirm: () => void;
     variant: 'default' | 'danger';
-  }>({ visible: false, title: '', message: '', confirmLabel: 'Confirm', cancelLabel: 'Cancel', onConfirm: () => {}, variant: 'default' });
+  }>({ visible: false, title: '', message: '', confirmLabel: '', cancelLabel: '', onConfirm: () => {}, variant: 'default' });
 
   const styles = useMemo(() => createStyles(colors), [colors]);
 
@@ -98,19 +101,19 @@ export default function ManageCollectionItemsScreen({ navigation, route }: Props
     haptic.medium();
     setConfirmSheet({
       visible: true,
-      title: 'Remove item?',
-      message: `Remove "${itemTitle}" from this collection?`,
-      confirmLabel: 'Remove',
-      cancelLabel: 'Cancel',
+      title: t('manage.removeConfirmTitle'),
+      message: t('manage.removeConfirmBody', { title: itemTitle }),
+      confirmLabel: t('manage.removeCta'),
+      cancelLabel: t('common:buttons.cancel'),
       variant: 'danger',
       onConfirm: async () => {
         if (!beginMutation()) return;
         setRemovingIds((prev) => new Set(prev).add(itemId));
         try {
           await removeFromCollectionOnApi(collectionId, itemId);
-          show('Item removed', 'info');
-        } catch {
-          show('Failed to remove item. Try again.', 'error');
+          show(t('manage.toastRemoved'), 'info');
+        } catch (error) {
+          show(isRequestNotSent(error) ? t('manage.removeOffline') : t('manage.removeFailed'), 'error');
         } finally {
           setRemovingIds((prev) => {
             const next = new Set(prev);
@@ -120,7 +123,7 @@ export default function ManageCollectionItemsScreen({ navigation, route }: Props
           endMutation();
         }
       } });
-  }, [beginMutation, collectionId, endMutation, haptic, removeFromCollectionOnApi, show]);
+  }, [beginMutation, collectionId, endMutation, haptic, removeFromCollectionOnApi, show, t]);
 
   const handleAdd = useCallback(async (itemId: string) => {
     if (!beginMutation()) return;
@@ -128,9 +131,9 @@ export default function ManageCollectionItemsScreen({ navigation, route }: Props
     setAddingIds((prev) => new Set(prev).add(itemId));
     try {
       await addToCollectionOnApi(collectionId, itemId);
-      show('Item added to collection', 'success');
-    } catch {
-      show('Failed to add item. Try again.', 'error');
+      show(t('manage.toastAdded'), 'success');
+    } catch (error) {
+      show(isRequestNotSent(error) ? t('manage.addOffline') : t('manage.addFailed'), 'error');
     } finally {
       setAddingIds((prev) => {
         const next = new Set(prev);
@@ -139,19 +142,19 @@ export default function ManageCollectionItemsScreen({ navigation, route }: Props
       });
       endMutation();
     }
-  }, [beginMutation, haptic, collectionId, addToCollectionOnApi, endMutation, show]);
+  }, [beginMutation, haptic, collectionId, addToCollectionOnApi, endMutation, show, t]);
 
   if (!collection) {
     return (
       <FlagshipScreen
-        header={<FlagshipHeader title="Manage Items" onBack={() => navigation.goBack()} />}
+        header={<FlagshipHeader title={t('manage.title')} onBack={() => navigation.goBack()} />}
         scrollEnabled={false}
       >
         <EmptyState
           icon="alert-circle-outline"
-          title="Collection not found"
-          subtitle="This collection may have been deleted."
-          ctaLabel="Go Back"
+          title={t('notFoundTitle')}
+          subtitle={t('notFoundBody')}
+          ctaLabel={t('common:accessibility.goBack')}
           onCtaPress={() => navigation.goBack()}
         />
       </FlagshipScreen>
@@ -195,7 +198,7 @@ export default function ManageCollectionItemsScreen({ navigation, route }: Props
                 style={styles.reorderBtn}
                 disabled={disabled}
                 accessibilityRole="button"
-                accessibilityLabel={`Move ${item.title} ${offset === -1 ? 'earlier' : 'later'}`}
+                accessibilityLabel={t(offset === -1 ? 'manage.moveEarlierA11y' : 'manage.moveLaterA11y', { title: item.title })}
                 accessibilityState={{ disabled }}
                 onPress={(event) => { event.stopPropagation(); void reorder(item.id, offset); }}
               >
@@ -211,7 +214,7 @@ export default function ManageCollectionItemsScreen({ navigation, route }: Props
           scaleValue={0.97}
           hapticFeedback="light"
           disabled={mutationPending}
-          accessibilityLabel={`Remove ${item.title} from collection`}
+          accessibilityLabel={t('manage.itemRemoveA11y', { title: item.title })}
           accessibilityRole="button"
           accessibilityState={{ disabled: mutationPending, busy: isRemoving }}
         >
@@ -253,7 +256,7 @@ export default function ManageCollectionItemsScreen({ navigation, route }: Props
           scaleValue={0.97}
           hapticFeedback="light"
           disabled={mutationPending}
-          accessibilityLabel={`Add ${item.title} to collection`}
+          accessibilityLabel={t('manage.itemAddA11y', { title: item.title })}
           accessibilityRole="button"
           accessibilityState={{ disabled: mutationPending, busy: isAdding }}
         >
@@ -265,7 +268,7 @@ export default function ManageCollectionItemsScreen({ navigation, route }: Props
 
   return (
     <FlagshipScreen
-      header={<FlagshipHeader title="Manage Items" onBack={() => navigation.goBack()} />}
+      header={<FlagshipHeader title={t('manage.title')} onBack={() => navigation.goBack()} />}
       scrollEnabled={false}
     >
       <ScrollView
@@ -274,20 +277,30 @@ export default function ManageCollectionItemsScreen({ navigation, route }: Props
         showsVerticalScrollIndicator={false}
         keyboardShouldPersistTaps="handled"
       >
-        {(members.loading||members.unavailableIds.length>0)&&<Pressable accessibilityRole="button" onPress={()=>void members.refresh()}><Text style={{color:colors.textMuted}}>{members.loading?'Loading saved items…':`${members.unavailableIds.length} unavailable items. Tap to retry.`}</Text></Pressable>}
+        {(members.loading || members.unavailableIds.length > 0) && (
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel={t('common:buttons.retry')}
+            onPress={() => void members.refresh()}
+          >
+            <Text style={styles.partialNotice}>
+              {members.loading ? t('detail.loadingItems') : t('unavailableItems', { count: members.unavailableIds.length })}
+            </Text>
+          </Pressable>
+        )}
         {/* Items in collection */}
         <View style={styles.sectionHeader}>
-          <Text style={styles.sectionTitle}>In this collection</Text>
+          <Text style={styles.sectionTitle}>{t('manage.inCollection')}</Text>
           <Text style={styles.sectionCount}>
-            {collectionItems.length} {collectionItems.length === 1 ? 'item' : 'items'}
+            {t('count', { count: collectionItems.length })}
           </Text>
         </View>
 
         {collectionItems.length === 0 ? (
           <EmptyState
             icon="folder-open-outline"
-            title="This collection is empty"
-            subtitle="Add saved products to this collection from the section below."
+            title={t('manage.emptyTitle')}
+            subtitle={t('manage.emptyBody')}
           />
         ) : (
           <View style={styles.listContent}>
@@ -304,9 +317,9 @@ export default function ManageCollectionItemsScreen({ navigation, route }: Props
         {availableToAdd.length > 0 && (
           <View style={styles.availableSection}>
             <View style={styles.sectionHeader}>
-              <Text style={styles.sectionTitle}>Add from saved</Text>
+              <Text style={styles.sectionTitle}>{t('manage.addFromSaved')}</Text>
               <Text style={styles.sectionCount}>
-                {availableToAdd.length} available
+                {t('availableCount', { count: availableToAdd.length })}
               </Text>
             </View>
             <View style={styles.listContent}>
@@ -346,6 +359,16 @@ function createStyles(colors: ThemeColors) {
       flex: 1 },
     scrollContent: {
       paddingBottom: Space.xxl },
+    // Partial-data row: some saved items could not be resolved, and tapping it
+    // re-issues that load. It is a control, so it declares the same 48pt row box
+    // every other tappable row on this screen uses rather than a bare text line.
+    partialNotice: {
+      minHeight: Control.row,
+      paddingHorizontal: Space.md,
+      paddingVertical: Space.sm,
+      fontSize: TypographyV2.meta.size,
+      fontFamily: TypographyV2.meta.fontFamily,
+      color: colors.textMuted },
     sectionHeader: {
       flexDirection: 'row',
       alignItems: 'center',

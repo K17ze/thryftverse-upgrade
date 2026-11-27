@@ -60,7 +60,7 @@ function LookOverflowMenuImpl({
   const saveRowGlyph = saveVideoBusy ? (
     <ActivityIndicator size="small" color={colors.textPrimary} />
   ) : (
-    <AppIcon name="download-outline" size={IconSize.md} color="textPrimary" opticalCenter accessible={false} />
+    <AppIcon concept="download" size={IconSize.md} color="textPrimary" opticalCenter accessible={false} />
   );
 
   return (

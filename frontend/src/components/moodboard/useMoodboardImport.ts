@@ -15,7 +15,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 
 import { useConnectivity } from '../../hooks/useConnectivity';
-import { t } from '../../i18n';
+import { namespaceT } from '../../i18n/i18n';
 import { useHaptic } from '../../hooks/useHaptic';
 import { createStableId } from '../../utils/createStableId';
 import {
@@ -109,11 +109,14 @@ export function useMoodboardImport({
 
   const runJob = useCallback(
     async (jobId: string) => {
+      // Tray copy comes from the `moodboard` namespace, the same catalogue the
+      // tray component reads. Resolved per use so it follows the active language.
+      const t = namespaceT('moodboard');
       const job = jobsRef.current.find((j) => j.id === jobId);
       try {
         if (!job) return;
         if (!moodboardIdRef.current) {
-          throw new Error(t('moodboard.hooks.notReady'));
+          throw new Error(t('hooks.notReady'));
         }
         const item = await importMoodboardAsset(moodboardIdRef.current, job.asset, (stage) => {
           patchJob(jobId, { stage });
@@ -125,7 +128,7 @@ export function useMoodboardImport({
       } catch (error) {
         patchJob(jobId, {
           stage: 'failed',
-          error: error instanceof Error ? error.message : t('moodboard.hooks.importFailed'),
+          error: error instanceof Error ? error.message : t('hooks.importFailed'),
         });
         haptic.error();
       } finally {

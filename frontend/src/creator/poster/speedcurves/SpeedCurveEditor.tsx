@@ -607,7 +607,7 @@ const styles = StyleSheet.create({
   presetChip: {
     paddingHorizontal: Space.md,
     paddingVertical: Space.xs,
-    height: 36,
+    height: Control.chrome,
     borderRadius: Radius.sm,
     justifyContent: 'center' },
   presetLabel: {

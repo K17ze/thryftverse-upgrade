@@ -6,6 +6,7 @@ import {
   selectPendingCount,
   selectDeadLetterCount,
   isNonReplayableLegacyWrite,
+  isNonReplayableCollectionCreate,
 } from '../../lib/offlineQueue';
 import { SettingsSection } from './SettingsSection';
 import { SettingsRow } from './SettingsRow';
@@ -25,6 +26,20 @@ export function SettingsSyncSection() {
     if (!s.activeOwnerId) return 0;
     return s.deadLetterQueue.filter((request) =>
       request.ownerId === s.activeOwnerId && isNonReplayableLegacyWrite(request),
+    ).length;
+  });
+  /** A preserved collection create is a different outcome from a preserved wishlist
+   *  toggle: the thing to verify is a collection, and the catalogue already carries copy
+   *  that says so (`settings.sync.collectionReviewBody`, `…OnlyBody`,
+   *  `collectionDiscardConfirmBody`). The queue has always been able to tell the two
+   *  apart — `isNonReplayableCollectionCreate` (lib/offlineQueue.ts:41) is what
+   *  `isNonReplayableLegacyWrite` delegates to — but that distinction never reached this
+   *  surface, so every review-only write was described as "a wishlist or collection write".
+   *  For a collection create the sentence points the user at the wrong place to check. */
+  const collectionReviewCount = useOfflineQueue((s) => {
+    if (!s.activeOwnerId) return 0;
+    return s.deadLetterQueue.filter((request) =>
+      request.ownerId === s.activeOwnerId && isNonReplayableCollectionCreate(request),
     ).length;
   });
   const retryAllDeadLetters = useOfflineQueue((s) => s.retryAllDeadLetters);
@@ -57,7 +72,12 @@ export function SettingsSyncSection() {
     const confirmDiscard = () => Alert.alert(
       ts(reviewOnlyCount > 0 ? 'sync.discardReviewConfirmTitle' : 'sync.discardConfirmTitle'),
       reviewOnlyCount > 0
-        ? ts('sync.reviewDiscardConfirmBody', { count: failedCount })
+        ? ts(
+            collectionReviewCount > 0
+              ? 'sync.collectionDiscardConfirmBody'
+              : 'sync.reviewDiscardConfirmBody',
+            { count: failedCount },
+          )
         : ts('sync.discardConfirmBody', { count: failedCount }),
       [
         { text: ts('sync.dismiss'), style: 'cancel' },
@@ -82,7 +102,16 @@ export function SettingsSyncSection() {
     Alert.alert(
       ts('sync.title'),
       reviewOnlyCount > 0
-        ? ts(retryableCount > 0 ? 'sync.reviewBody' : 'sync.reviewOnlyBody', { count: reviewOnlyCount })
+        ? ts(
+            collectionReviewCount > 0
+              ? retryableCount > 0
+                ? 'sync.collectionReviewBody'
+                : 'sync.collectionReviewOnlyBody'
+              : retryableCount > 0
+                ? 'sync.reviewBody'
+                : 'sync.reviewOnlyBody',
+            { count: reviewOnlyCount },
+          )
         : ts('sync.failedBody', { count: failedCount }),
       actions,
     );

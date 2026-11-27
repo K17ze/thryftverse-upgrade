@@ -44,7 +44,8 @@ export function SupportComposer({
         appearance="filled"
         containerStyle={styles.composerInputContainer}
         inputContainerStyle={styles.composerInputWrap}
-        inputStyle={styles.composerInputText}
+        minRows={2}
+        maxRows={5}
       />
       <AnimatedPressable
         onPress={onSend}
@@ -82,14 +83,11 @@ function createStyles(colors: ThemeColors) {
     composerInputContainer: {
       flex: 1 },
     composerInputWrap: {
-      minHeight: 40,
-      maxHeight: 120,
+      // The composer owns its corner grammar (Radius.chat, the chat bubble shape); the field's
+      // height comes from its line count (minRows / maxRows → FieldGeometry.multiline / cap) and the field's own
+      // padding, both owned by AppInput.
       borderRadius: Radius.chat,
-      paddingVertical: Space.xs,
-      alignItems: 'flex-end' },
-    composerInputText: {
-      paddingVertical: Space.xs,
-      maxHeight: 100 },
+    },
     sendBtn: {
       width: Control.hit,
       height: Control.hit,

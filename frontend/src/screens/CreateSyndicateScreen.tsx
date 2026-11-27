@@ -414,7 +414,7 @@ export default function CreateCoOwnScreen() {
         </View>
         {selected && (
           <View style={[styles.selectedTick, { backgroundColor: colors.brand }]}>
-            <AppIcon name="checkmark" size={IconSize.micro} color="background" accessible={false} />
+            <AppIcon concept="check" size={IconSize.micro} color="background" accessible={false} />
           </View>
         )}
       </AnimatedPressable>
@@ -529,7 +529,7 @@ export default function CreateCoOwnScreen() {
                   retry — not silently downgraded to email tier. */}
               {issuerTier === 'unavailable' && (
                 <View style={[styles.kycGateCard, { backgroundColor: colors.surfaceAlt, borderColor: colors.border }]}>
-                  <AppIcon name="cloud-offline-outline" size={IconSize.md} color="warningText" accessible={false} />
+                  <AppIcon concept="offline" size={IconSize.md} color="warningText" accessible={false} />
                   <View style={styles.kycGateBody}>
                     <Text style={[styles.kycGateTitle, { color: colors.textPrimary }]}>
                       {t('create.kyc.unavailable.title')}
@@ -552,7 +552,7 @@ export default function CreateCoOwnScreen() {
               )}
               {issuerTier !== 'loading' && issuerTier !== 'unavailable' && !canIssue && (
                 <View style={[styles.kycGateCard, { backgroundColor: colors.surfaceAlt, borderColor: colors.border }]}>
-                  <AppIcon name="lock-closed-outline" size={IconSize.md} color="warningText" accessible={false} />
+                  <AppIcon concept="lock" size={IconSize.md} color="warningText" accessible={false} />
                   <View style={styles.kycGateBody}>
                     <Text style={[styles.kycGateTitle, { color: colors.textPrimary }]}>
                       {t('create.kyc.required.title')}
@@ -942,7 +942,7 @@ export default function CreateCoOwnScreen() {
                   },
                 ]}>
                   {recourseAccepted && (
-                    <AppIcon name="checkmark" size={IconSize.xs} color="background" accessible={false} />
+                    <AppIcon concept="check" size={IconSize.xs} color="background" accessible={false} />
                   )}
                 </View>
                 <Text style={[styles.recourseAcceptText, { color: colors.textPrimary }]}>

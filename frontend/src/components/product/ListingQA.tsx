@@ -2,7 +2,7 @@ import React, { useState, useCallback, useEffect } from 'react';
 import { Alert, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 import { AppIcon } from '../common/AppIcon';
 import { useAppTheme, type ThemeColors } from '../../theme/ThemeContext';
-import { Space, Radius } from '../../theme/designTokens';
+import { FieldGeometry, Space, Radius} from '../../theme/designTokens';
 import { TypographyV2 } from '../../theme/typography.v2';
 import { AnimatedPressable } from '../AnimatedPressable';
 import { useHaptic } from '../../hooks/useHaptic';
@@ -304,7 +304,7 @@ export function ListingQA({
         </View>
       ) : loadState === 'error' ? (
         <View style={styles.emptyWrap}>
-          <AppIcon name="cloud-offline-outline" size="xl" color="textMuted" decorative />
+          <AppIcon concept="offline" size="xl" color="textMuted" decorative />
           <Text style={styles.emptyText}>{t('qa.loadError')}</Text>
           <Pressable
             style={({ pressed }) => [styles.answerBtn, pressed && styles.answerBtnPressed]}
@@ -435,7 +435,7 @@ export function ListingQA({
           <Text style={styles.viewAllText}>
             {t('qa.viewAll', { count: questions.length })}
           </Text>
-          <AppIcon name="chevron-forward" size="xs" color="brand" decorative />
+          <AppIcon concept="forward" size="xs" color="brand" decorative />
         </Pressable>
       ) : null}
     </View>
@@ -491,13 +491,17 @@ function createStyles(colors: ThemeColors) {
     marginBottom: Space.md },
   askInput: {
     flex: 1,
-    minHeight: 40,
-    maxHeight: 100,
+    // Two lines visible, four at most — the question a buyer types. lineHeight is declared here because the
+    // height is derived from it: without it the font decides what a line is, and the reservation is not the
+    // render.
+    minHeight: FieldGeometry.multiline(2, TypographyV2.body, Space.sm),
+    maxHeight: FieldGeometry.cap(4, TypographyV2.body, Space.sm),
     paddingHorizontal: Space.md,
     paddingVertical: Space.sm,
     borderRadius: Radius.md,
     backgroundColor: colors.surfaceAlt,
     fontSize: TypographyV2.body.size,
+    lineHeight: TypographyV2.body.lineHeight,
     fontFamily: TypographyV2.body.fontFamily,
     color: colors.textPrimary },
   askBtn: {
@@ -613,13 +617,16 @@ function createStyles(colors: ThemeColors) {
     marginTop: Space.sm,
     gap: Space.sm },
   answerInput: {
-    minHeight: 40,
-    maxHeight: 80,
+    // A seller's answer is a short paragraph: three lines visible, six at most, from this field's own Space.sm
+    // padding and the body line height it now declares.
+    minHeight: FieldGeometry.multiline(3, TypographyV2.body, Space.sm),
+    maxHeight: FieldGeometry.cap(6, TypographyV2.body, Space.sm),
     paddingHorizontal: Space.md,
     paddingVertical: Space.sm,
     borderRadius: Radius.md,
     backgroundColor: colors.surfaceAlt,
     fontSize: TypographyV2.body.size,
+    lineHeight: TypographyV2.body.lineHeight,
     fontFamily: TypographyV2.body.fontFamily,
     color: colors.textPrimary },
   answerActions: {

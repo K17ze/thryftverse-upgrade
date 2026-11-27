@@ -4,7 +4,6 @@
       "save": "Simpan",
       "cancel": "Batal",
       "delete": "Hapus",
-      "edit": "Edit",
       "share": "Bagikan",
       "retry": "Coba lagi",
       "close": "Tutup",
@@ -20,7 +19,6 @@
       "buy": "Beli",
       "bid": "Tawar",
       "sell": "Jual",
-      "ok": "OK",
       "confirm": "Konfirmasi",
       "verify": "Verifikasi"
     },
@@ -65,6 +63,14 @@
     "on": "Aktif",
     "off": "Nonaktif",
     "none": "Tidak ada",
+    "mediaUpload": {
+      "processing": "Memproses",
+      "uploadComplete": "Unggahan selesai",
+      "photo": "foto"
+    },
+    "listingMedia": {
+      "coverTag": "Sampul"
+    },
     "accessibility": {
       "closePicker": "Tutup pemilih",
       "closePickerHint": "Tutup lembar pemilih",
@@ -81,7 +87,6 @@
       "sizeMatch": "Ukuran {{size}}",
       "following": "Mengikuti"
     },
-    "brandTitle": "Thryftverse",
     "tabs": {
       "foryou": "Untuk Anda",
       "following": "Mengikuti"
@@ -89,9 +94,6 @@
     "looks": {
       "shopLabel": "Tampilan untuk dibeli",
       "itemsCount": "{{count}} item"
-    },
-    "poster": {
-      "fallback": "Poster"
     },
     "newListings": {
       "bannerSingular": "{{count}} drop baru siap",
@@ -117,6 +119,78 @@
     "peek": {
       "closeButton": "Tutup",
       "viewListing": "Lihat Listing"
+    }
+  },
+  "feed": {
+    "hide": {
+      "undo": "Urungkan"
+    },
+    "pills": {
+      "refresh": "Segarkan"
+    },
+    "grid": {
+      "endOfList": "Anda telah mencapai bagian akhir",
+      "emptyTitle": "Belum ada apa pun di sini"
+    }
+  },
+  "browse": {
+    "results": {
+      "tryAgain": "Coba lagi",
+      "emptyTitle": "Belum ada apa pun di sini"
+    },
+    "filterBar": {
+      "filter": "Filter",
+      "brandSelectedHint": "{{count}} dipilih",
+      "brand": "Merek",
+      "sizesSelectedHint": "{{count}} dipilih",
+      "size": "Ukuran",
+      "condition": "Kondisi",
+      "saved": "Tersimpan",
+      "retryToast": "Coba lagi"
+    }
+  },
+  "filters": {
+    "reset": "Setel ulang",
+    "liveData": "Langsung",
+    "apply": "Terapkan",
+    "sections": {
+      "sortBy": "Urutkan berdasarkan",
+      "brand": "Merek",
+      "size": "Ukuran",
+      "condition": "Kondisi",
+      "priceRange": "Harga",
+      "sellerRating": "Penilaian penjual",
+      "advanced": "Lanjutan"
+    },
+    "brands": {
+      "clear": "Hapus"
+    },
+    "sizes": {
+      "searchPlaceholder": "Cari ukuran",
+      "clearA11y": "Hapus pencarian ukuran",
+      "actionSave": "Simpan",
+      "actionRemove": "Hapus"
+    },
+    "sellerRating": {
+      "any": "Semua",
+      "anyA11y": "Semua penilaian penjual",
+      "fourAndUp": "4★ ke atas",
+      "fourAndUpA11y": "Penilaian penjual 4 dari 5 atau lebih tinggi",
+      "fourPointEightAndUp": "4.8★ ke atas",
+      "fourPointEightAndUpA11y": "Penilaian penjual 4.8 dari 5 atau lebih tinggi",
+      "unratedNote": "Penjual tanpa penilaian tidak ditampilkan."
+    },
+    "price": {
+      "clear": "Hapus"
+    },
+    "presets": {
+      "save": "Simpan",
+      "cancel": "Batal"
+    },
+    "clearAll": "Hapus semua",
+    "applied": {
+      "sellerRating": "{{rating}}★ ke atas",
+      "clearAll": "Hapus semua"
     }
   },
   "search": {
@@ -149,8 +223,13 @@
     "suggestion": {
       "brand": "Merek",
       "category": "Kategori",
-      "item": "Item",
+      "item": "Barang",
       "search": "Cari"
+    },
+    "autocomplete": {
+      "clearRecent": "Hapus pencarian terbaru",
+      "clearQueryA11y": "Hapus teks pencarian",
+      "visualSearchA11y": "Cari berdasarkan gambar"
     },
     "typeahead": {
       "searchFor": "Cari “{{query}}”",
@@ -191,30 +270,43 @@
     "follow": {
       "following": "Mengikuti",
       "follow": "Ikuti"
-    }
-  },
-  "filters": {
-    "sizes": {
-      "searchPlaceholder": "Cari ukuran",
-      "clearA11y": "Hapus pencarian ukuran"
     },
-    "sections": {
-      "sellerRating": "Penilaian penjual"
+    "navigation": {
+      "backHint": "Kembali ke layar sebelumnya"
     },
-    "sellerRating": {
-      "any": "Semua",
-      "anyA11y": "Semua penilaian penjual",
-      "fourAndUp": "4★ ke atas",
-      "fourAndUpA11y": "Penilaian penjual 4 dari 5 atau lebih tinggi",
-      "fourPointEightAndUp": "4.8★ ke atas",
-      "fourPointEightAndUpA11y": "Penilaian penjual 4.8 dari 5 atau lebih tinggi",
-      "unratedNote": "Penjual tanpa penilaian tidak ditampilkan."
-    },
-    "applied": {
-      "sellerRating": "{{rating}}★ ke atas"
+    "saveSearch": {
+      "retry": "Coba lagi"
     }
   },
   "settings": {
+    "dataPrivacy": {
+      "title": "Data & privasi",
+      "accountTitle": "Akun"
+    },
+    "dataRetention": {
+      "classes": {
+        "chat_messages": {
+          "title": "Pesan"
+        }
+      }
+    },
+    "dataExport": {
+      "title": "Unduh data saya",
+      "groups": {
+        "account": {
+          "title": "Akun Anda"
+        }
+      },
+      "categories": {
+        "paymentMethods": "Metode pembayaran",
+        "orders": "Pesanan",
+        "chatMessages": "Pesan",
+        "orderReviews": "Ulasan",
+        "savedSearches": "Pencarian tersimpan",
+        "notificationPreferences": "Preferensi notifikasi",
+        "emailPreferences": "Preferensi email"
+      }
+    },
     "header": {
       "title": "Pengaturan"
     },
@@ -222,7 +314,111 @@
       "placeholder": "Cari pengaturan",
       "results": "Hasil",
       "allSettings": "Semua pengaturan",
-      "noMatching": "Tidak ada pengaturan yang cocok"
+      "noMatching": "Tidak ada pengaturan yang cocok",
+      "sections": {
+        "yourAccount": "Akun Anda",
+        "buyingSelling": "Beli & jual",
+        "notifications": "Notifikasi",
+        "experience": "Pengalaman",
+        "connectedServices": "Layanan terhubung",
+        "helpLegal": "Bantuan & hukum",
+        "advanced": "Lanjutan"
+      },
+      "routes": {
+        "EditProfile": {
+          "label": "Edit profil & akun"
+        },
+        "ChangePassword": {
+          "label": "Ubah kata sandi"
+        },
+        "ConnectedAccounts": {
+          "label": "Akun terhubung"
+        },
+        "AccountSecurity": {
+          "label": "Perangkat & sesi"
+        },
+        "AccountControl": {
+          "label": "Kontrol akun"
+        },
+        "DataExport": {
+          "label": "Unduh data saya"
+        },
+        "DeleteAccount": {
+          "label": "Hapus akun"
+        },
+        "PrivacySettings": {
+          "label": "Privasi & keamanan"
+        },
+        "DataPrivacy": {
+          "label": "Data & privasi"
+        },
+        "BlockedUsers": {
+          "label": "Pengguna diblokir"
+        },
+        "SavedAddresses": {
+          "label": "Alamat tersimpan"
+        },
+        "Payments": {
+          "label": "Metode pembayaran"
+        },
+        "Wallet": {
+          "label": "Akun pencairan"
+        },
+        "BalanceHistory": {
+          "label": "Riwayat pencairan"
+        },
+        "Postage": {
+          "label": "Preferensi pengiriman"
+        },
+        "CoOwnPriceAlerts": {
+          "label": "Peringatan harga"
+        },
+        "ResolutionCentre": {
+          "label": "Pusat Resolusi"
+        },
+        "NotificationPreferences": {
+          "label": "Preferensi notifikasi"
+        },
+        "PushNotifications": {
+          "label": "Push di perangkat ini"
+        },
+        "EmailNotifications": {
+          "label": "Preferensi email"
+        },
+        "Personalisation": {
+          "label": "Preferensi konten"
+        },
+        "AIPreferences": {
+          "label": "Rekomendasi"
+        },
+        "YourAlgorithm": {
+          "label": "Feed Anda"
+        },
+        "SustainabilityPreferences": {
+          "label": "Keberlanjutan"
+        },
+        "AccessibilitySettings": {
+          "label": "Aksesibilitas"
+        },
+        "BotDirectory": {
+          "label": "Agen"
+        },
+        "AIAgentIntegration": {
+          "label": "Koneksi"
+        },
+        "CustomBots": {
+          "label": "Agen Anda"
+        },
+        "HelpSupport": {
+          "label": "Pusat Bantuan"
+        },
+        "About": {
+          "label": "Tentang Thryftverse"
+        },
+        "RuntimeSmokeTest": {
+          "label": "Uji asap runtime"
+        }
+      }
     },
     "verification": {
       "promptTitle": "Verifikasi identitas Anda",
@@ -234,7 +430,6 @@
     },
     "health": {
       "verified": "Terverifikasi",
-      "twoFA": "2FA",
       "biometric": "Biometrik",
       "payment": "Pembayaran",
       "address": "Alamat",
@@ -264,10 +459,20 @@
       "sellerTools": "Alat penjual",
       "aboutSupport": "Tentang & dukungan"
     },
+    "sync": {
+      "discardConfirm": "Buang",
+      "collectionReviewBody_other": "{{count}} pembuatan koleksi yang dipertahankan mungkin sudah berhasil. Periksa koleksi Anda sebelum membuangnya. Tindakan gagal lainnya masih dapat dicoba lagi.",
+      "collectionReviewOnlyBody_other": "{{count}} pembuatan koleksi yang dipertahankan mungkin sudah berhasil. Periksa koleksi Anda sebelum membuangnya.",
+      "reviewBody_other": "{{count}} penulisan wishlist atau koleksi yang dipertahankan mungkin sudah berhasil. Periksa wishlist dan koleksi Anda sebelum membuangnya. Tindakan gagal lainnya masih dapat dicoba lagi.",
+      "reviewOnlyBody_other": "{{count}} penulisan wishlist atau koleksi yang dipertahankan mungkin sudah berhasil. Periksa wishlist dan koleksi Anda sebelum membuangnya.",
+      "collectionDiscardConfirmBody_other": "Ini akan membuang {{count}} tindakan secara permanen. Periksa koleksi Anda terlebih dahulu; pembuatan koleksi yang dipertahankan di antaranya mungkin sudah berhasil. Ini tidak dapat dibatalkan.",
+      "reviewDiscardConfirmBody_other": "Ini akan membuang {{count}} tindakan secara permanen. Periksa wishlist dan koleksi Anda terlebih dahulu; penulisan yang dipertahankan mungkin sudah berhasil. Ini tidak dapat dibatalkan."
+    },
     "rows": {
       "verification": "Verifikasi",
       "changePassword": "Ubah kata sandi",
       "twoFAEnabled": "2FA aktif",
+      "twoFADisabled": "2FA dinonaktifkan",
       "passwordOnly": "Kata sandi saja",
       "biometricLock": "Kunci biometrik",
       "biometricNotAvailable": "Tidak tersedia di perangkat ini",
@@ -287,6 +492,7 @@
       "dataPrivacy": "Data & privasi",
       "dataPrivacySubtitle": "Kontrol privasi dan retensi",
       "blockedUsers": "Pengguna diblokir",
+      "blockedUsersSubtitle": "Kelola akun yang diblokir",
       "blockedCount": "{{count}} diblokir",
       "savedAddresses": "Alamat tersimpan",
       "oneSaved": "1 tersimpan",
@@ -299,10 +505,6 @@
       "shippingPreferences": "Preferensi pengiriman",
       "priceAlerts": "Peringatan harga",
       "priceAlertsSubtitle": "Beri tahu saat ambang batas harga tercapai",
-      "autoInvestPlans": "Rencana investasi otomatis",
-      "autoInvestPlansSubtitle": "Jadwal pembelian berulang",
-      "taxDocuments": "Dokumen pajak",
-      "taxDocumentsSubtitle": "Laporan tahunan & laba rugi",
       "resolutionCentre": "Pusat Resolusi",
       "resolutionCentreSubtitle": "Sengketa dan resolusi",
       "enableNotifications": "Aktifkan notifikasi",
@@ -358,8 +560,12 @@
       "autoTranslate": "Terjemahkan pesan otomatis",
       "autoTranslateEnabled": "Pesan asing diterjemahkan otomatis",
       "autoTranslateDisabled": "Ketuk untuk menerjemahkan pesan asing secara manual",
-      "twoFADisabled": "2FA dinonaktifkan",
-      "blockedUsersSubtitle": "Kelola akun yang diblokir"
+      "emailOn": "Aktif",
+      "emailOff": "Nonaktif",
+      "autoInvestPlans": "Rencana investasi otomatis",
+      "autoInvestPlansSubtitle": "Jadwal pembelian berulang",
+      "taxDocuments": "Dokumen pajak",
+      "taxDocumentsSubtitle": "Laporan tahunan & laba rugi"
     },
     "toast": {
       "themeApplying": "Menerapkan tema {{theme}}…",
@@ -385,30 +591,285 @@
       "themeSystem": "Sistem",
       "themeLight": "Terang",
       "themeDark": "Gelap"
+    },
+    "identity": {
+      "notSignedIn": "Belum masuk"
+    },
+    "balance": {
+      "wallet": "Dompet",
+      "unavailable": "Tidak tersedia"
+    },
+    "connectedAccounts": {
+      "emailPasswordActive": "Aktif",
+      "retry": "Coba lagi"
+    },
+    "accountControl": {
+      "title": "Kontrol akun",
+      "twoFactorRow": "Autentikasi dua faktor"
+    },
+    "accessibilitySettings": {
+      "title": "Aksesibilitas",
+      "preview": "Pratinjau"
+    },
+    "aiPreferences": {
+      "title": "Rekomendasi"
+    },
+    "sustainability": {
+      "title": "Keberlanjutan",
+      "targetNone": "Tidak ada"
+    },
+    "resolutionCentre": {
+      "filterAll": "Semua",
+      "errorSubtitle": "Periksa koneksi Anda lalu coba lagi.",
+      "retry": "Coba lagi"
+    },
+    "accountDeletion": {
+      "title": "Hapus akun",
+      "fields": {
+        "passwordPlaceholder": "Kata sandi"
+      },
+      "oauth": {
+        "missingToken": "Token identitas Apple tidak ada",
+        "change": "Ubah"
+      }
+    },
+    "security": {
+      "retry": "Coba lagi",
+      "time": {
+        "unknown": "Tidak diketahui",
+        "minutesAgo": "{{count}} mnt lalu",
+        "hoursAgo": "{{count}} jam lalu",
+        "daysAgo": "{{count}} hr lalu"
+      },
+      "sessions": {
+        "revoked": "Dicabut",
+        "otherCount_other": "{{count}} sesi lainnya",
+        "revokedCount_other": "{{count}} sesi dicabut"
+      },
+      "passkeys": {
+        "emptyHint": "Masuk dengan Face ID, Touch ID, atau kunci keamanan",
+        "remove": "Hapus",
+        "removeSheet": {
+          "confirm": "Hapus"
+        },
+        "count_other": "{{count}} kunci sandi terdaftar"
+      }
     }
   },
   "profile": {
+    "shop": {
+      "newest": "Terbaru"
+    },
+    "hero": {
+      "moreOptionsA11y": "Opsi lainnya",
+      "follow": "Ikuti",
+      "following": "Mengikuti",
+      "message": "Pesan",
+      "more": "lainnya"
+    },
     "userProfile": "Profil {{name}}",
+    "connections": {
+      "titleFollowers": "Pengikut",
+      "titleFollowing": "Mengikuti",
+      "fallbackName": "Pengguna Thryft",
+      "following": "Mengikuti"
+    },
     "tabs": {
-      "boards": "Boards"
+      "listings": "Toko",
+      "about": "Tentang",
+      "reviews": "Ulasan"
+    },
+    "segments": {
+      "sold": "Terjual"
+    },
+    "shopRail": {
+      "title": "Toko"
+    },
+    "tile": {
+      "sold": "Terjual"
     },
     "states": {
+      "tapToRetry": "Ketuk untuk coba lagi",
+      "goBackA11y": "Kembali",
+      "shareProfileA11y": "Bagikan profil",
       "loadingBoards": "Memuat Boards",
       "loadErrorBoards": "Tidak dapat memuat Boards",
+      "emptyForSaleBody": "Foto barang dan publikasikan saat Anda siap.",
       "emptyBoardsTitle": "{{username}} belum membuat Boards…",
-      "emptyBoardsBody": ""
+      "emptyBoardsBody": "Foto barang dan publikasikan saat Anda siap.",
+      "emptyLooksBody": "Foto barang dan publikasikan saat Anda siap.",
+      "emptyReviewsBody": "Foto barang dan publikasikan saat Anda siap."
+    },
+    "about": {
+      "website": "Situs web",
+      "payments": "Pembayaran",
+      "paymentsValue": "Checkout aman dengan perlindungan pembeli",
+      "shipping": "Pengiriman",
+      "shippingDispatch": "Penjual {{label}}. Pelacakan disediakan saat pengiriman.",
+      "shippingFallback": "Pelacakan disediakan saat pengiriman.",
+      "returns": "Pengembalian",
+      "returnsFallback": "Pengembalian diterima untuk barang yang tidak sesuai deskripsi.",
+      "responseRate": "Tingkat respons",
+      "response": "Respons",
+      "responseTime": "Penjual biasanya membalas {{label}}.",
+      "responseFallback": "Penjual berusaha merespons dengan cepat."
+    },
+    "edit": {
+      "title": "Edit profil",
+      "signedOut": {
+        "title": "Belum masuk",
+        "cta": "Masuk"
+      },
+      "save": {
+        "text": "Simpan"
+      },
+      "actions": {
+        "retry": "Coba lagi",
+        "discard": "Buang"
+      },
+      "a11y": {
+        "retryCover": "Coba unggah sampul lagi"
+      },
+      "sections": {
+        "shop": "Toko",
+        "account": "Akun"
+      },
+      "fields": {
+        "location": {
+          "label": "Lokasi"
+        },
+        "website": {
+          "label": "Situs web"
+        }
+      },
+      "shop": {
+        "status": {
+          "draft": {
+            "label": "Draf"
+          },
+          "published": {
+            "label": "Langsung"
+          },
+          "paused": {
+            "label": "Jeda"
+          }
+        },
+        "action": {
+          "pause": "Jeda",
+          "publish": "Terbitkan"
+        }
+      },
+      "private": {
+        "gender": {
+          "custom": "Kustom"
+        },
+        "verified": "Terverifikasi",
+        "notAvailable": "Tidak tersedia"
+      },
+      "security": {
+        "verification": {
+          "title": "Verifikasi"
+        },
+        "password": {
+          "title": "Kata sandi"
+        },
+        "twofa": {
+          "title": "Autentikasi dua faktor",
+          "on": "Aktif",
+          "off": "Nonaktif"
+        }
+      },
+      "account": {
+        "control": {
+          "title": "Kontrol akun"
+        }
+      },
+      "confirm": {
+        "discard": {
+          "title": "Perubahan belum disimpan",
+          "confirm": "Buang"
+        },
+        "default": "Konfirmasi"
+      }
     }
   },
   "listing": {
+    "sellerPolicies": {
+      "shipping": "Pengiriman",
+      "returns": "Pengembalian"
+    },
+    "edit": {
+      "couldNotLoad": "Tidak dapat memuat iklan ini",
+      "retryLoad": "Coba lagi",
+      "loadMoreLoading": "Memuat lebih banyak percakapan",
+      "loadMoreFailed": "Gagal memuat lebih banyak percakapan",
+      "loadMoreRetry": "Muat lebih banyak percakapan",
+      "discardTitle": "Buang perubahan?",
+      "discardMessage": "Perubahan Anda belum disimpan.",
+      "discard": "Buang",
+      "keepEditing": "Lanjut mengedit",
+      "unsaved": "Perubahan belum disimpan",
+      "updated": "Iklan diperbarui",
+      "updateFailed": "Tidak dapat memperbarui iklan. Coba lagi.",
+      "titlePlaceholder": "mis. Jaket denim Levi's 501 vintage",
+      "descriptionPlaceholder": "Jelaskan kondisi, ukuran, dan detail barang",
+      "selectCategory": "Pilih kategori",
+      "selectSubcategory": "Pilih jenis",
+      "sustainability": "Keberlanjutan",
+      "materialComposition": "Komposisi bahan",
+      "materialPlaceholder": "mis. 80% katun, 20% poliester",
+      "weight": "Berat (kg)",
+      "weightPlaceholder": "mis. 0,45",
+      "impactHelper": "Digunakan untuk memperkirakan dampak lingkungan barang.",
+      "selectCondition": "Pilih kondisi",
+      "selectSize": "Pilih ukuran",
+      "selectBrand": "Pilih merek",
+      "select": "Pilih",
+      "remove": "Hapus",
+      "pricing": "Harga",
+      "formatFixedPrice": "Harga tetap",
+      "formatHelper": "Pilih bagaimana pembeli dapat membeli barang ini",
+      "restricted": "Beberapa kategori belum dapat didaftarkan",
+      "shipping": "Pengiriman",
+      "shippingMethod": "Metode pengiriman",
+      "shippingStandard": "Standar",
+      "shippingExpress": "Ekspres",
+      "selectMethod": "Pilih metode",
+      "whoPays": "Siapa yang membayar ongkir?",
+      "selectPayer": "Pilih pembayar",
+      "payerSeller": "Anda bayar",
+      "payerBuyer": "Pembeli bayar",
+      "toggleShippingMethod": "Ubah metode pengiriman",
+      "toggleShippingPayer": "Ubah pembayar ongkir",
+      "expandPhotoTips": "Tips foto",
+      "collapsePhotoTips": "Sembunyikan tips foto",
+      "showTips": "Tampilkan tips",
+      "hideTips": "Sembunyikan tips",
+      "tipsToImprove": "Tips untuk meningkatkan iklan Anda",
+      "listingQuality": "Kualitas iklan",
+      "allowCamera": "Izinkan akses kamera",
+      "allowGallery": "Izinkan akses galeri foto",
+      "noPermission": "Akses kamera nonaktif. Aktifkan di Pengaturan.",
+      "couldNotOpenCamera": "Tidak dapat membuka kamera",
+      "couldNotOpenLibrary": "Tidak dapat membuka galeri foto Anda",
+      "mediaFailedRetry": "Foto gagal dimuat. Coba lagi.",
+      "retry": "Coba lagi",
+      "lockedPhotos": "Foto terkunci saat mengedit",
+      "statusDraft": "Draf",
+      "statusActive": "Aktif",
+      "statusPaused": "Jeda",
+      "statusSold": "Terjual"
+    },
     "create": {
       "title": "Jual",
       "createListing": "Buat listing",
-      "editTitle": "Edit listing",
       "errorValidWeight": "Masukkan berat valid hingga 1000 kg.",
       "listingTitle": "Judul",
       "description": "Deskripsi",
       "price": "Harga",
       "category": "Kategori",
+      "subcategory": "Jenis",
+      "selectSubcategory": "Pilih jenis",
       "condition": "Kondisi",
       "size": "Ukuran",
       "brand": "Merek",
@@ -456,70 +917,64 @@
       "priceDropAlertsDisabled": "Peringatan penurunan harga dinonaktifkan",
       "couldNotUpdatePriceAlert": "Tidak dapat memperbarui peringatan harga. Coba lagi.",
       "browseSimilar": "Jelajahi yang serupa",
+      "follow": "Ikuti",
+      "following": "Mengikuti",
+      "messageSeller": "Pesan",
+      "thisSeller": "penjual ini",
       "manageListing": "Kelola listing",
+      "shareListing": "Bagikan Listing",
+      "itemDetails": {
+        "conditionA11y": "Kondisi: {{condition}}"
+      },
+      "buying": {
+        "listedShippingFrom": "Ongkir yang tercantum mulai {{price}}",
+        "listedShipping": "Ongkir yang tercantum {{price}}",
+        "checkoutPostage": "Ongkir saat pembayaran",
+        "listedServices": "Layanan yang dicantumkan penjual",
+        "sellerListsFree": "Penjual mencantumkan pengiriman gratis",
+        "sellerDispatch": "Perkiraan pengiriman dari penjual",
+        "sellerListsPickup": "Penjual mencantumkan pengambilan langsung",
+        "sellerReturnsDeclined": "Penjual tidak menerima pengembalian",
+        "sellerReturnPolicy": "Kebijakan pengembalian",
+        "perItem": "per barang",
+        "protectionUnavailable": "Perlindungan pembeli tidak tersedia",
+        "availableCount": "{{count}} tersedia",
+        "dispatchDays_other": "Dalam {{days}} hari kerja"
+      },
+      "priceMarket": {
+        "retryAlertStatus": "Coba lagi"
+      },
       "sheets": {
-        "returnWindow_other": "{{count}} hari"
+        "shipping": "Pengiriman",
+        "buyerProtection": "Perlindungan pembeli",
+        "returns": "Pengembalian",
+        "accepted": "Diterima",
+        "returnWindow_other": "{{count}} hari",
+        "verified": "Terverifikasi",
+        "reportListing": "Laporkan daftar",
+        "conditionTitle": "Kondisi"
       }
     },
-    "edit": {
-      "couldNotLoad": "Tidak dapat memuat iklan ini",
-      "retryLoad": "Coba lagi",
-      "discardTitle": "Buang perubahan?",
-      "discardMessage": "Perubahan Anda belum disimpan.",
-      "discard": "Buang",
-      "keepEditing": "Lanjut mengedit",
-      "unsaved": "Perubahan belum disimpan",
-      "updated": "Iklan diperbarui",
-      "updateFailed": "Tidak dapat memperbarui iklan. Coba lagi.",
-      "titlePlaceholder": "mis. Jaket denim Levi's 501 vintage",
-      "descriptionPlaceholder": "Jelaskan kondisi, ukuran, dan detail barang",
-      "selectCategory": "Pilih kategori",
-      "selectSubcategory": "Pilih jenis",
-      "sustainability": "Keberlanjutan",
-      "materialComposition": "Komposisi bahan",
-      "materialPlaceholder": "mis. 80% katun, 20% poliester",
-      "weight": "Berat (kg)",
-      "weightPlaceholder": "mis. 0,45",
-      "impactHelper": "Digunakan untuk memperkirakan dampak lingkungan barang.",
-      "selectCondition": "Pilih kondisi",
-      "selectSize": "Pilih ukuran",
-      "selectBrand": "Pilih merek",
-      "select": "Pilih",
-      "remove": "Hapus",
-      "pricing": "Harga",
-      "format": "Format",
-      "formatFixedPrice": "Harga tetap",
-      "formatHelper": "Pilih bagaimana pembeli dapat membeli barang ini",
-      "restricted": "Beberapa kategori belum dapat didaftarkan",
-      "shipping": "Pengiriman",
-      "shippingMethod": "Metode pengiriman",
-      "shippingStandard": "Standar",
-      "shippingExpress": "Ekspres",
-      "selectMethod": "Pilih metode",
-      "whoPays": "Siapa yang membayar ongkir?",
-      "selectPayer": "Pilih pembayar",
-      "payerSeller": "Anda bayar",
-      "payerBuyer": "Pembeli bayar",
-      "toggleShippingMethod": "Ubah metode pengiriman",
-      "toggleShippingPayer": "Ubah pembayar ongkir",
-      "expandPhotoTips": "Tips foto",
-      "collapsePhotoTips": "Sembunyikan tips foto",
-      "showTips": "Tampilkan tips",
-      "hideTips": "Sembunyikan tips",
-      "tipsToImprove": "Tips untuk meningkatkan iklan Anda",
-      "listingQuality": "Kualitas iklan",
-      "allowCamera": "Izinkan akses kamera",
-      "allowGallery": "Izinkan akses galeri foto",
-      "noPermission": "Akses kamera nonaktif. Aktifkan di Pengaturan.",
-      "couldNotOpenCamera": "Tidak dapat membuka kamera",
-      "couldNotOpenLibrary": "Tidak dapat membuka galeri foto Anda",
-      "mediaFailedRetry": "Foto gagal dimuat. Coba lagi.",
+    "shipping": {
+      "title": "Pengiriman",
+      "standard": "Standar",
+      "express": "Ekspres",
+      "buyerPays": "Pembeli bayar"
+    },
+    "qa": {
       "retry": "Coba lagi",
-      "lockedPhotos": "Foto terkunci saat mengedit",
-      "statusDraft": "Draf",
-      "statusActive": "Aktif",
-      "statusPaused": "Jeda",
-      "statusSold": "Terjual"
+      "sellerFallback": "Penjual",
+      "cancel": "Batal",
+      "time": {
+        "minutesAgo": "{{count}} mnt lalu",
+        "hoursAgo": "{{count}} jam lalu",
+        "daysAgo": "{{count}} hr lalu"
+      },
+      "report": {
+        "cancel": "Batal",
+        "confirm": "Laporkan"
+      },
+      "viewAll_other": "Lihat semua {{count}} pertanyaan"
     }
   },
   "messaging": {
@@ -533,10 +988,10 @@
       "dismissSafetyWarning": "Tutup peringatan keamanan",
       "dismissCautionWarning": "Tutup peringatan perhatian",
       "removeAttachment": "Hapus lampiran",
+      "attachmentPreviewA11y": "Pratinjau lampiran {{index}}",
       "addAttachment": "Tambah lampiran",
       "openCamera": "Buka kamera",
-      "quickReply": "Balasan cepat: {{label}}",
-      "attachmentPreviewA11y": "Pratinjau lampiran {{index}}"
+      "quickReply": "Balasan cepat: {{label}}"
     },
     "conversation": {
       "title": "Pesan",
@@ -558,36 +1013,47 @@
       "memberCount": "{{count}} anggota",
       "loadError": "Tidak dapat memuat pesan. Periksa koneksi Anda dan coba lagi.",
       "offlineMessage": "Anda sedang offline. Pesan akan dikirim saat Anda tersambung kembali.",
-      "messageDeleted": "Pesan ini telah dihapus",
-      "youDeletedMessage": "Anda telah menghapus pesan ini",
       "copied": "Disalin",
       "reportSubmitted": "Laporan dikirim. Terima kasih.",
       "reportFailed": "Gagal mengirim laporan. Silakan coba lagi.",
       "exitSelectionMode": "Keluar dari mode seleksi",
       "exitSelectionModeHint": "Menutup toolbar seleksi pesan",
+      "selectedCount": "{{count}} dipilih",
       "deleteSelected": "Hapus pesan terpilih",
       "deleteSelectedHint": "Menghapus pesan terpilih dari percakapan ini secara permanen",
       "undoMessageDeletion": "Urungkan penghapusan pesan",
       "reactWith": "Beri reaksi dengan {{emoji}}",
       "openLink": "Buka tautan ke {{domain}}",
-      "typingIndicator": "Mengetik..."
+      "typingIndicator": "Mengetik...",
+      "savedInChat": "Tersimpan",
+      "tapToRetry": "Ketuk untuk coba lagi",
+      "messageDeleted": "Pesan ini telah dihapus",
+      "youDeletedMessage": "Anda telah menghapus pesan ini"
     },
     "inbox": {
       "primary": "Utama",
       "buying": "Membeli",
       "selling": "Menjual",
-      "tabBadge": "Tab {{label}}{{plural}}",
       "newBadge": ", {{count}} baru",
       "openConversation": "Buka {{title}}",
-      "performAction": "{{action}} {{title}}",
-      "performSecondaryAction": "{{action}} {{title}}",
+      "boughtBefore": "Pernah membeli dari penjual ini",
+      "soldBefore": "Pernah menjual ke pembeli ini",
       "linkedListing": "Listing terkait: {{title}}, {{price}}, {{availability}}",
       "listingHint": "Membuka halaman detail listing",
       "scrollToBottom": "Gulir ke bawah{{unread}}",
       "scrollToBottomHint": "Menggulir ke pesan terbaru",
       "unread": ", {{count}} belum dibaca",
-      "boughtBefore": "Pernah membeli dari penjual ini",
-      "soldBefore": "Pernah menjual ke pembeli ini"
+      "all": "Semua",
+      "searchPlaceholder": "Cari dalam chat",
+      "badgeUnread": ", {{count}} belum dibaca",
+      "tabA11y": "Tab {{label}}{{badge}}",
+      "filterA11y": "Filter {{label}}",
+      "offers": "Penawaran",
+      "syncErrorSub": "Periksa koneksi Anda lalu coba lagi.",
+      "viewAll": "Lihat semua",
+      "unmute": "Bunyikan",
+      "offlineBanner": "Anda sedang luring",
+      "listingFallback": "Produk"
     },
     "requests": {
       "title": "Permintaan pesan",
@@ -622,7 +1088,8 @@
       "removed": "Percakapan dihapus",
       "removeError": "Tidak dapat menghapus percakapan ini. Periksa koneksi Anda dan coba lagi.",
       "cleared": "Arsip dihapus",
-      "clearError": "{{deleted}} dihapus · {{failed}} gagal"
+      "clearError": "{{deleted}} dihapus · {{failed}} gagal",
+      "loadErrorSubtitle": "Periksa koneksi Anda lalu coba lagi."
     },
     "muted": {
       "title": "Percakapan dibisukan",
@@ -630,7 +1097,33 @@
       "noMuted": "Tidak ada percakapan dibisukan",
       "noMutedSubtitle": "Anda belum membisukan chat apa pun. Percakapan yang dibisukan akan muncul di sini.",
       "unmute": "Bunyikan",
-      "unmuteError": "Tidak dapat membunyikan percakapan ini. Periksa koneksi Anda dan coba lagi."
+      "unmuteError": "Tidak dapat membunyikan percakapan ini. Periksa koneksi Anda dan coba lagi.",
+      "loadErrorSubtitle": "Periksa koneksi Anda lalu coba lagi."
+    },
+    "chatSettings": {
+      "none": "Tidak ada",
+      "sections": {
+        "requests": "Permintaan pesan",
+        "notifications": "Notifikasi"
+      },
+      "rows": {
+        "yourAgents": "Agen Anda",
+        "pendingRequestsCount": "{{count}} tertunda"
+      }
+    },
+    "restricted": {
+      "loadErrorSubtitle": "Periksa koneksi Anda lalu coba lagi."
+    },
+    "quickReplies": {
+      "add": "Tambah",
+      "save": "Simpan",
+      "closeEditorA11y": "Tutup editor",
+      "loadErrorSubtitle": "Periksa koneksi Anda lalu coba lagi."
+    },
+    "mediaPreview": {
+      "closeA11y": "Tutup pratinjau",
+      "saved": "Tersimpan ke rol kamera",
+      "savePermission": "Izinkan akses foto untuk menyimpan"
     },
     "sharedMedia": {
       "title": "Media yang dibagikan",
@@ -639,14 +1132,16 @@
       "videoThumbnail": "Thumbnail video",
       "deleteSelected": "Hapus media terpilih",
       "summary": "{{photoCount}} foto{{photoPlural}} · {{videoCount}} video{{videoPlural}}",
-      "selectItem": "{{action}} {{type}}",
       "select": "Pilih",
       "deselect": "Batal pilih",
       "photo": "foto",
-      "video": "video",
       "selectedCount": "{{count}} dipilih",
-      "removeSelectedHint": "Menghapus {{count}} item terpilih{{plural}}",
-      "filter": "Filter {{label}}"
+      "removeSelectedHint": "Menghapus media terpilih",
+      "filter": "Filter {{label}}",
+      "you": "Anda",
+      "filterAll": "Semua",
+      "filterPhotos": "Foto",
+      "loadErrorSubtitle": "Periksa koneksi Anda lalu coba lagi."
     },
     "attachments": {
       "reviewTitle": "Tinjau lampiran",
@@ -682,7 +1177,11 @@
       "verified": "Terverifikasi",
       "verifiedSystemUpdate": "Pembaruan sistem terverifikasi",
       "counterRound": "Tawar balik #{{round}}",
-      "expiresIn": "Berakhir dalam {{time}}"
+      "expiresIn": "Berakhir dalam {{time}}",
+      "withdraw": "Tarik"
+    },
+    "listingShare": {
+      "sold": "Terjual"
     },
     "agentPicker": {
       "title": "Tambah Agen AI",
@@ -700,14 +1199,14 @@
       "addAssistantDescription": "Deploy asisten AI ke chat ini",
       "addAgent": "Tambah agen {{name}}",
       "alreadyAdded": "{{name}} sudah ditambahkan",
+      "activeAgents_other": "{{count}} agen aktif. Ketuk untuk mengelola agen.",
       "openManagement": "Buka manajemen agen",
       "activeOne": "{{name}} aktif. Ketuk untuk kelola agen.",
       "activeMany": "{{count}} agen aktif. Ketuk untuk kelola agen.",
       "activeShortOne": "{{name}} aktif",
       "activeShortMany": "{{count}} agen aktif",
       "retryDraft": "Coba kirim ulang draf agen",
-      "sendDraft": "Kirim draf agen",
-      "activeAgents_other": "{{count}} agen aktif. Ketuk untuk mengelola agen."
+      "sendDraft": "Kirim draf agen"
     },
     "suggestedReplies": {
       "title": "Balasan yang disarankan",
@@ -768,6 +1267,8 @@
       "cancelledBody": "Pesanan ini telah dibatalkan.",
       "refunded": "Dikembalikan",
       "refundedBody": "Pembayaran Anda telah dikembalikan.",
+      "extensionRequestedBody_other": "Penjual meminta tambahan {{count}} hari tenggat untuk mengirim.",
+      "repeatBuyer_other": "Anda telah {{count}} kali menjual ke pembeli ini.",
       "orderPreview": "{{title}}. {{subtitle}}. {{orderId}}. {{timestamp}}. Ketuk untuk melihat detail pesanan.",
       "viewDetails": "Lihat detail",
       "dispatchItem": "Kirim item",
@@ -775,12 +1276,9 @@
       "checkItem": "Periksa item",
       "viewOrder": "Lihat pesanan",
       "shipBy": "Kirim sebelum {{date}}",
-      "eta": "ETA {{window}}",
       "etaWindow": "{{min}}–{{max}} hari",
       "etaDay": "{{count}} hari",
-      "orderStatusAccessibility": "Pesanan {{status}}{{deadline}}{{cta}}",
-      "extensionRequestedBody_other": "Penjual meminta tambahan {{count}} hari tenggat untuk mengirim.",
-      "repeatBuyer_other": "Anda telah {{count}} kali menjual ke pembeli ini."
+      "orderStatusAccessibility": "Pesanan {{status}}{{deadline}}{{cta}}"
     },
     "safety": {
       "title": "Pertahankan pembayaran di Thryftverse",
@@ -804,10 +1302,6 @@
       "cancel": "Batal",
       "goBack": "Kembali",
       "verifiedUser": "Pengguna terverifikasi",
-      "thryftUser": "Pengguna Thryft",
-      "you": "Anda",
-      "systemSender": "Sistem",
-      "untitledGroup": "Grup tanpa judul",
       "retry": "Coba lagi",
       "delete": "Hapus",
       "block": "Blokir",
@@ -816,7 +1310,14 @@
       "clearAll": "Hapus semua",
       "restore": "Pulihkan",
       "blockWithName": "Blokir {{name}}",
-      "reportWithName": "Laporkan {{name}}"
+      "reportWithName": "Laporkan {{name}}",
+      "accept": "Terima",
+      "confirm": "Konfirmasi",
+      "thryftUser": "Pengguna Thryft",
+      "you": "Anda",
+      "systemSender": "Sistem",
+      "untitledGroup": "Grup tanpa judul",
+      "noMessages": "Belum ada pesan"
     },
     "messageActions": {
       "dismissReply": "Tutup balasan",
@@ -829,21 +1330,286 @@
       "translating": "Menerjemahkan...",
       "translationFailed": "Terjemahan tidak tersedia",
       "translatedFrom": "Diterjemahkan dari {{language}}"
+    },
+    "newMessage": {
+      "browseListings": "Lihat iklan",
+      "searchErrorSubtitle": "Periksa koneksi Anda lalu coba lagi.",
+      "noUsersSubtitle": "Coba nama atau nama pengguna lain.",
+      "requests": "Permintaan pesan",
+      "requestsPending": "{{count}} tertunda"
+    },
+    "blockedUsers": {
+      "subtitleCount": "{{count}} diblokir",
+      "loadErrorSub": "Periksa koneksi Anda lalu coba lagi."
+    },
+    "conversationInfo": {
+      "profile": "Profil",
+      "media": "Media"
+    }
+  },
+  "offers": {
+    "header": {
+      "title": "Penawaran"
+    },
+    "role": {
+      "seller": "Penjual"
+    },
+    "status": {
+      "pending": "Tertunda",
+      "accepted": "Diterima",
+      "declined": "Ditolak",
+      "expired": "Kedaluwarsa",
+      "cancelled": "Dibatalkan"
+    },
+    "row": {
+      "orderPlaced": "Pesanan dibuat",
+      "listingFallback": "Produk"
+    },
+    "action": {
+      "accept": "Terima",
+      "counter": "Tawar balik",
+      "withdraw": "Tarik"
+    },
+    "error": {
+      "subtitle": "Periksa koneksi Anda lalu coba lagi.",
+      "retry": "Coba lagi",
+      "offlineTitle": "Anda sedang offline"
+    },
+    "toast": {
+      "acceptedTitle": "Penawaran diterima",
+      "declinedTitle": "Penawaran ditolak"
+    },
+    "make": {
+      "header": {
+        "makeOffer": "Buat Penawaran",
+        "counterOffer": "Tawar balik"
+      },
+      "footer": {
+        "loading": "Memuat…"
+      },
+      "action": {
+        "back": "Kembali",
+        "sending": "Mengirim…",
+        "retry": "Coba lagi"
+      },
+      "a11y": {
+        "offerAmount": "Jumlah penawaran"
+      }
+    },
+    "likers": {
+      "close": "Tutup",
+      "summaryShipping": "Pengiriman"
     }
   },
   "commerce": {
+    "deliverySelector": {
+      "destination": "Kirim ke {{destination}}",
+      "apply": "Konfirmasi pengiriman",
+      "current": "Pilihan saat ini",
+      "estimated": "Estimasi"
+    },
+    "auction": {
+      "create": {
+        "emptyTitle": "Tidak ada produk yang tersedia",
+        "emptySubtitle": "Buat produk terlebih dahulu untuk memulai lelang.",
+        "emptyCta": "Buat produk",
+        "selectListingError": "Pilih produk untuk memulai lelang.",
+        "invalidStartingBid": "Masukkan harga awal penawaran yang valid.",
+        "invalidReserve": "Masukkan harga minimum yang valid.",
+        "reserveBelowBid": "Harga minimum harus sama atau lebih tinggi dari harga awal.",
+        "buyNowBelowBid": "Harga «Beli sekarang» harus lebih tinggi dari harga awal.",
+        "reserveAboveBuyNow": "Harga minimum harus sama atau lebih rendah dari harga «Beli sekarang».",
+        "live": "Lelang sedang berlangsung sekarang.",
+        "scheduled": "Lelang berhasil dijadwalkan.",
+        "launchFailed": "Lelang gagal dimulai. Coba lagi.",
+        "scheduledStart": "Dimulai {{date}} pukul {{time}}",
+        "launchCta": "Mulai lelang langsung",
+        "scheduleCta": "Jadwalkan lelang",
+        "launchingCta": "Memulai…",
+        "schedulingCta": "Menjadwalkan…",
+        "resultLiveTitle": "Lelang sedang berlangsung",
+        "resultScheduledTitle": "Lelang Anda telah dijadwalkan",
+        "enterLiveRoom": "Masuk ke ruang lelang langsung",
+        "viewAuction": "Lihat lelang",
+        "instantDropInsight": "Drop instan — karya Anda langsung tampil di panggung live.",
+        "scheduledDropInsight": "Drop terjadwal memberi tahu kolektor yang mengikuti karya sebelum hitung mundur dimulai.",
+        "headerTitle": "Luncurkan drop lelang",
+        "headerSubtitle": "Studio Arsip Langsung",
+        "phaseTiming": "Drop & waktu",
+        "phaseEconomics": "Ekonomi & tangga",
+        "selectionEyebrow": "Pilihan arsip",
+        "selectionHeading": "Karya terjadwal untuk drop",
+        "noPieceSelected": "Belum ada karya yang dipilih",
+        "catalogValuation": "Penilaian katalog",
+        "switchPiece": "Ganti karya ({{count}} tersedia)",
+        "scheduleEyebrow": "Jadwal drop",
+        "scheduleHeading": "Jendela waktu peluncuran",
+        "durationEyebrow": "Batas waktu",
+        "durationHeading": "Durasi drop",
+        "window": {
+          "m0": "Drop langsung sekarang",
+          "m30": "Dalam 30 menit",
+          "m60": "Dalam 1 jam",
+          "m180": "Dalam 3 jam"
+        },
+        "windowBadge": {
+          "m0": "Instan",
+          "m30": "Pengantar",
+          "m60": "Jam utama",
+          "m180": "Lalu lintas puncak"
+        },
+        "duration": {
+          "h3": "Kilat 3 jam",
+          "h6": "Prime 6 jam",
+          "h12": "Malam 12 jam",
+          "h24": "Sehari penuh 24 jam",
+          "h72": "Arsip 3 hari"
+        },
+        "durationSub": {
+          "h3": "Intensitas tinggi",
+          "h6": "Jendela standar",
+          "h12": "Lintas zona waktu",
+          "h24": "Jangkauan maksimum",
+          "h72": "Karya kolektor"
+        },
+        "liveNow": "Langsung sekarang",
+        "liveImmediately": "Langsung seketika",
+        "editTiming": "Ubah waktu",
+        "startsInMinutes": "Dimulai dalam {{minutes}} mnt",
+        "durationFallback": "{{hours}} jam",
+        "durationDays": "{{days}} hari",
+        "floorEyebrow": "Dasar awal",
+        "floorHeading": "Tawaran pembuka",
+        "startingBidA11y": "Tawaran awal",
+        "equivalentTo": "Setara dengan {{amount}}",
+        "quickPresets": "Preset cepat:",
+        "presetFloor50": "50% dasar",
+        "presetValue70": "70% nilai",
+        "presetRetail90": "90% mendekati ritel",
+        "minBidStep": "Langkah penawaran minimum",
+        "minBidStepHint": "Setiap tawaran baru harus melebihi tawaran sebelumnya setidaknya sejumlah ini.",
+        "minBidStepA11y": "Langkah penawaran minimum",
+        "invalidIncrement": "Masukkan langkah penawaran yang valid.",
+        "incrementTooLarge": "Langkah penawaran terlalu besar.",
+        "reserveEyebrow": "Perlindungan pengamanan",
+        "confidentialPill": "Rahasia",
+        "reserveHeading": "Harga minimum (opsional)",
+        "reserveDesc": "Disembunyikan dari penawar. Jika penawaran tidak mencapai harga minimum Anda, Anda tidak wajib menjual.",
+        "reserveA11y": "Harga minimum",
+        "reservePlaceholder": "0,00 (kosongkan jika tanpa harga minimum)",
+        "protectedAt": "Dilindungi pada {{amount}}",
+        "setReserve": "Tetapkan harga minimum:",
+        "presetReserve20": "+20% di atas harga awal",
+        "presetReserveRetail": "Harga katalog",
+        "clearReserve": "Hapus",
+        "buyNowEyebrow": "Buka instan",
+        "buyNowHeading": "Opsi «Beli sekarang»",
+        "buyNowTitle": "Aktifkan checkout instan",
+        "buyNowDesc": "Memungkinkan pembeli yang pasti mengakhiri lelang dan membeli seketika.",
+        "buyNowA11y": "Harga «Beli sekarang»",
+        "instantBuyoutAt": "Pembelian instan seharga {{amount}}",
+        "invalidBuyNow": "Masukkan harga «Beli sekarang» yang valid.",
+        "settlementHeading": "Jaminan protokol lelang",
+        "protocolFeeLabel": "Biaya protokol",
+        "protocolFeeValue": "3% dari penjualan berhasil",
+        "escrowLabel": "Pelepasan dana titipan",
+        "escrowValue": "Dilepas saat pengiriman dikonfirmasi",
+        "antiSnipingLabel": "Perlindungan anti-sniping",
+        "antiSnipingValue": "+5 mnt untuk penawaran dalam 5 menit terakhir",
+        "antiSnipingHeading": "Perlindungan anti-sniping",
+        "antiSnipingMode": {
+          "standard": "Standar",
+          "off": "Nonaktif"
+        },
+        "continueCta": "Konfigurasi ekonomi drop →",
+        "continueA11y": "Lanjut ke ekonomi",
+        "backToTiming": "Waktu",
+        "launchA11y": "Luncurkan drop lelang",
+        "resultOpeningBid": "Tawaran pembuka",
+        "resultReserve": "Harga minimum (rahasia)",
+        "resultBuyNow": "Batas «Beli sekarang»",
+        "returnToStudio": "Kembali ke studio penjual",
+        "picker": {
+          "title": "Pilih sebuah karya",
+          "search": "Cari produk Anda",
+          "noMatches": "Tidak ada produk yang cocok dengan pencarian Anda",
+          "empty": "Tidak ada produk yang tersedia",
+          "rowA11y": "Pilih {{title}}"
+        }
+      },
+      "activity": {
+        "browseAuctions": "Jelajahi lelang"
+      },
+      "dock": {
+        "terminal": {
+          "viewOrder": "Lihat pesanan"
+        },
+        "value": {
+          "secondChance": "Kesempatan kedua"
+        },
+        "actions": {
+          "payNow": "Bayar sekarang",
+          "more": "Lainnya",
+          "notifyMe": "Beri tahu saya",
+          "buyNow": "Beli sekarang"
+        },
+        "live": {
+          "bidsSoFar_other": "{{count}} penawaran sejauh ini"
+        }
+      },
+      "detail": {
+        "payConfirmed": "Pembayaran dikonfirmasi",
+        "auctionCancelled": "Lelang dibatalkan"
+      },
+      "presentation": {
+        "state": {
+          "scheduled": "Pengantar",
+          "live": "Langsung",
+          "cancelled": "Dibatalkan",
+          "settled": "Diselesaikan",
+          "awaitingPayment": "Menunggu pembayaran",
+          "paymentExpired": "Pembayaran kedaluwarsa",
+          "secondChance": "Kesempatan kedua",
+          "reserveNotMet": "Harga minimum tidak tercapai"
+        },
+        "action": {
+          "payNow": "Bayar sekarang",
+          "viewAuction": "Lihat lelang",
+          "share": "Bagikan",
+          "notifyMe": "Beri tahu saya",
+          "buyNow": "Beli Sekarang",
+          "placeBid": "Pasang tawaran"
+        },
+        "price": {
+          "starting": "Tawaran awal",
+          "current": "Tawaran saat ini"
+        },
+        "count": {
+          "expired": "Kedaluwarsa"
+        },
+        "misc": {
+          "sold": "Terjual"
+        },
+        "bidder": {
+          "you": "Anda"
+        },
+        "time": {
+          "minutesAgo": "{{count}} mnt lalu",
+          "hoursAgo": "{{count}} jam lalu",
+          "daysAgo": "{{count}} hr lalu"
+        },
+        "msg": {
+          "soldWithBidsAwaiting_other": "Terjual dengan {{count}} penawaran · menunggu pembayaran"
+        },
+        "a11y": {
+          "bids_other": ", {{count}} penawaran"
+        }
+      }
+    },
     "checkout": {
-      "title": "Checkout",
-      "subtotal": "Subtotal",
       "shipping": "Pengiriman",
       "tax": "Pajak",
-      "postage": {
-        "sellerCovered": "Gratis ongkir — ditanggung penjual",
-        "sellerCoveredValue": "Ditanggung penjual",
-        "shippingAtCheckout": "Ongkir dihitung saat checkout"
-      },
       "vatIncluded": "PPN termasuk",
-      "total": "Total",
       "payNow": "Bayar sekarang",
       "paymentMethod": "Metode pembayaran",
       "deliveryAddress": "Alamat pengiriman",
@@ -892,7 +1658,36 @@
       "paymentInProgress": "Pembayaran sedang berlangsung",
       "paymentInProgressBody": "Konfirmasi pembayaran mungkin masih selesai setelah Anda keluar. Periksa Pesanan Anda sebelum mencoba lagi.",
       "stay": "Tetap",
-      "leave": "Keluar"
+      "leave": "Keluar",
+      "reservationHeldUntil": "Barang ditahan hingga {{time}} — bayar sebelum itu untuk mempertahankan pesanan ini",
+      "orderLoadFailedBody": "Periksa koneksi Anda lalu coba lagi.",
+      "postage": {
+        "pendingPrice": "Menunggu",
+        "addressForQuote": "Tambahkan alamat untuk melihat opsi pengiriman.",
+        "sellerCovered": "Gratis ongkir — ditanggung penjual",
+        "sellerCoveredValue": "Ditanggung penjual",
+        "etaUnavailable": "Tidak tersedia",
+        "shippingAtCheckout": "Ongkir dihitung saat checkout"
+      },
+      "balance": {
+        "available": "{{amount}} tersedia"
+      },
+      "error": {
+        "offline": "Anda tampaknya sedang luring. Periksa koneksi Anda dan coba lagi."
+      },
+      "footer": {
+        "buyerProtectionShort": "Perlindungan pembeli",
+        "verification": "Verifikasi"
+      },
+      "itemSummary": {
+        "sellerFallback": "Penjual"
+      },
+      "paymentSelector": {
+        "defaultBadge": "Default"
+      },
+      "progress": {
+        "payment": "Pembayaran"
+      }
     },
     "offer": {
       "makeOffer": "Buat penawaran",
@@ -911,8 +1706,8 @@
       "winning": "Menang"
     },
     "wallet": {
-      "depositPending": "Deposit tertunda {{amount}} 1ZE",
       "proceedsUnsettled": "Hasil belum selesai {{amount}} 1ZE",
+      "depositPending": "Deposit tertunda {{amount}} 1ZE",
       "a11y": {
         "activateEyeToReveal": "Aktifkan kontrol mata untuk menampilkan saldo yang dapat ditarik",
         "addMoneyToWallet": "Tambah uang ke dompet Anda",
@@ -989,19 +1784,15 @@
         "loadMoreRetry": "Gagal memuat lebih banyak · Coba lagi",
         "loadMoreRetryA11y": "Coba lagi memuat aktivitas lainnya",
         "loadingMore": "Memuat lebih banyak…",
-        "rowA11y": "{{label}}, {{direction}} {{amount}}, {{time}}",
         "title": "Aktivitas",
         "subtitle": "Pergerakan uang di dompet",
         "filterAll": "Semua",
-        "filter1ze": "1ZE",
-        "filterFiat": "Fiat",
         "filterAllA11y": "Tampilkan semua aktivitas",
         "filter1zeA11y": "Tampilkan aktivitas 1ZE",
         "filterFiatA11y": "Tampilkan aktivitas fiat"
       },
       "direction": {
-        "credit": "kredit",
-        "debit": "debit"
+        "credit": "kredit"
       },
       "txDetail": {
         "status": {
@@ -1021,6 +1812,19 @@
         "anchor": "Nilai acuan (INR)",
         "rate": "Kurs emas (INR/g)",
         "copy": "Salin {{value}}"
+      },
+      "send": {
+        "removeRecipient": "Hapus",
+        "cancelAction": "Batal"
+      },
+      "transfer": {
+        "status": {
+          "processing": "Memproses",
+          "delivered": "Terkirim",
+          "refunded": "Dikembalikan",
+          "cancelled": "Dibatalkan",
+          "failed": "Gagal"
+        }
       }
     },
     "order": {
@@ -1053,132 +1857,210 @@
           "deliver": "Kurir mengantar ke alamat Anda",
           "confirm_review": "Anda mengonfirmasi penerimaan dan dapat memberi ulasan"
         },
+        "offlineTitle": "Anda sedang luring",
+        "loadErrorSubtitle": "Periksa koneksi Anda lalu coba lagi.",
         "etaDay_other": "{{count}} hari",
-        "etaDaysRange": "{{min}}–{{max}} hari"
+        "etaDaysRange": "{{min}}–{{max}} hari",
+        "roleSeller": "Penjual",
+        "unknownUser": "Tidak diketahui",
+        "rowDate": "Tanggal",
+        "sellerCoveredDelivery": "Gratis ongkir — ditanggung penjual",
+        "rowShipped": "Dikirim",
+        "rowDelivered": "Terkirim"
       }
     },
-    "auction": {
-      "create": {
-        "emptyTitle": "Tidak ada produk yang tersedia",
-        "emptySubtitle": "Buat produk terlebih dahulu untuk memulai lelang.",
-        "emptyCta": "Buat produk",
-        "selectListingError": "Pilih produk untuk memulai lelang.",
-        "invalidStartingBid": "Masukkan harga awal penawaran yang valid.",
-        "invalidReserve": "Masukkan harga minimum yang valid.",
-        "reserveBelowBid": "Harga minimum harus sama atau lebih tinggi dari harga awal.",
-        "buyNowBelowBid": "Harga «Beli sekarang» harus lebih tinggi dari harga awal.",
-        "live": "Lelang sedang berlangsung sekarang.",
-        "scheduled": "Lelang berhasil dijadwalkan.",
-        "launchFailed": "Lelang gagal dimulai. Coba lagi.",
-        "reserveAboveBuyNow": "Harga minimum harus sama atau lebih rendah dari harga «Beli sekarang».",
-        "scheduledStart": "Dimulai {{date}} pukul {{time}}",
-        "launchCta": "Mulai lelang langsung",
-        "scheduleCta": "Jadwalkan lelang",
-        "launchingCta": "Memulai…",
-        "schedulingCta": "Menjadwalkan…",
-        "resultLiveTitle": "Lelang sedang berlangsung",
-        "resultScheduledTitle": "Lelang Anda telah dijadwalkan",
-        "enterLiveRoom": "Masuk ke ruang lelang langsung",
-        "viewAuction": "Lihat lelang",
-        "instantDropInsight": "Drop instan — karya Anda langsung tampil di panggung live.",
-        "scheduledDropInsight": "Drop terjadwal memberi tahu kolektor yang mengikuti karya sebelum hitung mundur dimulai.",
-        "headerTitle": "Luncurkan drop lelang",
-        "headerSubtitle": "Studio Arsip Langsung",
-        "phaseTiming": "Drop & waktu",
-        "phaseEconomics": "Ekonomi & tangga",
-        "selectionEyebrow": "Pilihan arsip",
-        "selectionHeading": "Karya terjadwal untuk drop",
-        "noPieceSelected": "Belum ada karya yang dipilih",
-        "catalogValuation": "Penilaian katalog",
-        "switchPiece": "Ganti karya ({{count}} tersedia)",
-        "scheduleEyebrow": "Jadwal drop",
-        "scheduleHeading": "Jendela waktu peluncuran",
-        "durationEyebrow": "Batas waktu",
-        "durationHeading": "Durasi drop",
-        "window": {
-          "m0": "Drop langsung sekarang",
-          "m30": "Dalam 30 menit",
-          "m60": "Dalam 1 jam",
-          "m180": "Dalam 3 jam"
+    "bidSheet": {
+      "context": {
+        "currentBid": "Tawaran saat ini"
+      },
+      "review": {
+        "seller": "Penjual"
+      },
+      "actions": {
+        "cancel": "Batal"
+      },
+      "success": {
+        "title": "Tawaran dipasang",
+        "done": "Selesai"
+      },
+      "error": {
+        "tryAgain": "Coba lagi",
+        "close": "Tutup"
+      }
+    },
+    "preBidSheet": {
+      "entry": {
+        "withdraw": "Tarik",
+        "cancel": "Batal"
+      },
+      "review": {
+        "seller": "Penjual"
+      },
+      "success": {
+        "done": "Selesai"
+      },
+      "error": {
+        "tryAgain": "Coba lagi",
+        "close": "Tutup"
+      },
+      "context": {
+        "preBidWord_other": "pra-penawaran"
+      }
+    },
+    "buyNowSheet": {
+      "review": {
+        "cancel": "Batal"
+      },
+      "success": {
+        "done": "Selesai"
+      },
+      "error": {
+        "checkResult": "Periksa hasil",
+        "tryAgain": "Coba lagi",
+        "close": "Tutup"
+      }
+    },
+    "offerSheet": {
+      "field": {
+        "a11y": "Jumlah penawaran"
+      },
+      "footer": {
+        "sending": "Mengirim…",
+        "back": "Kembali"
+      },
+      "errors": {
+        "offline": "Anda tampaknya sedang luring. Periksa koneksi Anda dan coba lagi."
+      }
+    },
+    "bag": {
+      "sellerItems_other": "{{count}} item dari {{seller}}",
+      "subtotal_other": "Subtotal ({{count}} item)",
+      "addMore_other": "Tambah {{count}} item lagi dengan diskon {{pct}}%"
+    }
+  },
+  "orders": {
+    "confirmation": {
+      "orderNumber": "Pesanan #{{id}}"
+    },
+    "status": {
+      "created": {
+        "label": "Menunggu pembayaran"
+      },
+      "processing": {
+        "label": "Memproses"
+      },
+      "shipped": {
+        "label": "Dikirim",
+        "explanation": "Paket telah dikirim."
+      },
+      "in transit": {
+        "label": "Dalam perjalanan"
+      },
+      "delivered": {
+        "label": "Terkirim",
+        "explanation": "Pengiriman telah dikonfirmasi."
+      },
+      "cancelled": {
+        "label": "Dibatalkan"
+      },
+      "refunded": {
+        "label": "Dikembalikan"
+      }
+    },
+    "detail": {
+      "retry": "Coba lagi",
+      "moreOptionsA11y": "Opsi lainnya",
+      "loadErrorBody": "Periksa koneksi Anda lalu coba lagi.",
+      "actionTrackParcel": "Lacak paket",
+      "overflowBuyerProtection": "Perlindungan pembeli",
+      "toastCancelled": "Pesanan dibatalkan"
+    },
+    "list": {
+      "title": "Pesanan",
+      "signInCta": "Masuk",
+      "clearFilters": "Hapus filter",
+      "offlineTitle": "Anda sedang offline",
+      "offlineSubtitle": "Periksa koneksi Anda lalu coba lagi.",
+      "retry": "Coba lagi",
+      "loadingMore": "Memuat lebih banyak…",
+      "returns": "Pengembalian",
+      "filter": "Filter",
+      "clear": "Hapus",
+      "clearA11y": "Hapus filter",
+      "filterClassification": {
+        "active": "Aktif",
+        "cancelled": "Dibatalkan"
+      },
+      "tabs": {
+        "all": "Semua",
+        "buying": "Membeli",
+        "selling": "Penjualan"
+      },
+      "contextSold": "Terjual",
+      "deadlineBy": "Kirim sebelum {{date}}"
+    },
+    "hint": {
+      "etaDay_other": "{{count}} hari",
+      "etaDaysRange": "{{min}}–{{max}} hari"
+    },
+    "eta": {
+      "window": {
+        "range": "{{min}}–{{max}} hari",
+        "day_other": "{{count}} hari"
+      }
+    },
+    "verification": {
+      "acceptConfirm": "Terima"
+    },
+    "tracking": {
+      "minutesAgo": "{{minutes}} mnt lalu",
+      "hoursAgo": "{{hours}} jam lalu",
+      "daysAgo": "{{days}} hr lalu",
+      "event": {
+        "in_transit": {
+          "label": "Dalam perjalanan"
         },
-        "windowBadge": {
-          "m0": "Instan",
-          "m30": "Pengantar",
-          "m60": "Jam utama",
-          "m180": "Lalu lintas puncak"
-        },
-        "duration": {
-          "h3": "Kilat 3 jam",
-          "h6": "Prime 6 jam",
-          "h12": "Malam 12 jam",
-          "h24": "Sehari penuh 24 jam",
-          "h72": "Arsip 3 hari"
-        },
-        "durationSub": {
-          "h3": "Intensitas tinggi",
-          "h6": "Jendela standar",
-          "h12": "Lintas zona waktu",
-          "h24": "Jangkauan maksimum",
-          "h72": "Karya kolektor"
-        },
-        "liveNow": "Langsung sekarang",
-        "liveImmediately": "Langsung seketika",
-        "editTiming": "Ubah waktu",
-        "startsInMinutes": "Dimulai dalam {{minutes}} mnt",
-        "durationFallback": "{{hours}} jam",
-        "floorEyebrow": "Dasar awal",
-        "floorHeading": "Tawaran pembuka",
-        "startingBidA11y": "Tawaran awal",
-        "equivalentTo": "Setara dengan {{amount}}",
-        "quickPresets": "Preset cepat:",
-        "presetFloor50": "50% dasar",
-        "presetValue70": "70% nilai",
-        "presetRetail90": "90% mendekati ritel",
-        "minBidStep": "Langkah penawaran minimum",
-        "minBidStepHint": "Setiap tawaran baru harus melebihi tawaran sebelumnya setidaknya sejumlah ini.",
-        "minBidStepA11y": "Langkah penawaran minimum",
-        "invalidIncrement": "Masukkan langkah penawaran yang valid.",
-        "incrementTooLarge": "Langkah penawaran terlalu besar.",
-        "reserveEyebrow": "Perlindungan pengamanan",
-        "confidentialPill": "Rahasia",
-        "reserveHeading": "Harga minimum (opsional)",
-        "reserveDesc": "Disembunyikan dari penawar. Jika penawaran tidak mencapai harga minimum Anda, Anda tidak wajib menjual.",
-        "reserveA11y": "Harga minimum",
-        "reservePlaceholder": "0,00 (kosongkan jika tanpa harga minimum)",
-        "protectedAt": "Dilindungi pada {{amount}}",
-        "setReserve": "Tetapkan harga minimum:",
-        "presetReserve20": "+20% di atas harga awal",
-        "presetReserveRetail": "Harga katalog",
-        "clearReserve": "Hapus",
-        "buyNowEyebrow": "Buka instan",
-        "buyNowHeading": "Opsi «Beli sekarang»",
-        "buyNowTitle": "Aktifkan checkout instan",
-        "buyNowDesc": "Memungkinkan pembeli yang pasti mengakhiri lelang dan membeli seketika.",
-        "buyNowA11y": "Harga «Beli sekarang»",
-        "instantBuyoutAt": "Pembelian instan seharga {{amount}}",
-        "invalidBuyNow": "Masukkan harga «Beli sekarang» yang valid.",
-        "settlementHeading": "Jaminan protokol lelang",
-        "protocolFeeLabel": "Biaya protokol",
-        "protocolFeeValue": "3% dari penjualan berhasil",
-        "escrowLabel": "Pelepasan dana titipan",
-        "escrowValue": "Dilepas saat pengiriman dikonfirmasi",
-        "antiSnipingLabel": "Perlindungan anti-sniping",
-        "antiSnipingValue": "+5 mnt untuk penawaran dalam 5 menit terakhir",
-        "continueCta": "Konfigurasi ekonomi drop →",
-        "continueA11y": "Lanjut ke ekonomi",
-        "backToTiming": "Waktu",
-        "launchA11y": "Luncurkan drop lelang",
-        "resultOpeningBid": "Tawaran pembuka",
-        "resultReserve": "Harga minimum (rahasia)",
-        "resultBuyNow": "Batas «Beli sekarang»",
-        "returnToStudio": "Kembali ke studio penjual",
-        "picker": {
-          "title": "Pilih sebuah karya",
-          "search": "Cari produk Anda",
-          "noMatches": "Tidak ada produk yang cocok dengan pencarian Anda",
-          "empty": "Tidak ada produk yang tersedia",
-          "rowA11y": "Pilih {{title}}"
+        "delivered": {
+          "label": "Terkirim"
         }
+      }
+    },
+    "filter": {
+      "apply": "Terapkan"
+    },
+    "returnCase": {
+      "approve": "Setujui",
+      "withdrawReason": {
+        "other": "Hal lain"
+      },
+      "submitAppeal": "Ajukan banding",
+      "actor": {
+        "you": "Anda"
+      },
+      "account": {
+        "special": {
+          "attachmentsRemoved": {
+            "acted_other": "menghapus {{count}} lampiran dari pengembalian ini",
+            "unnamed_other": "{{count}} lampiran dihapus dari pengembalian ini"
+          }
+        }
+      },
+      "evidenceShortfall": {
+        "unit_other": "foto",
+        "aux_other": "telah dilampirkan"
+      }
+    },
+    "timeline": {
+      "paid": {
+        "label": "Pembayaran dikonfirmasi"
+      },
+      "shipped": {
+        "label": "Dikirim",
+        "subtitle": "Paket telah dikirim."
+      },
+      "delivered": {
+        "label": "Terkirim",
+        "subtitle": "Pengiriman telah dikonfirmasi."
       }
     }
   },
@@ -1209,8 +2091,6 @@
     },
     "tabs": {
       "shop": "Toko",
-      "looks": "Looks",
-      "boards": "Boards",
       "about": "Tentang",
       "reviews": "Ulasan"
     },
@@ -1221,7 +2101,8 @@
       "bringOverListings": "Pindahkan listing Anda yang sudah ada",
       "viewAll": "Lihat Semua",
       "sold": "TERJUAL",
-      "listingsCount": "{{count}} listing"
+      "listingsCount": "{{count}} listing",
+      "done": "Selesai"
     },
     "looks": {
       "errorTitle": "Tidak dapat memuat Looks Anda",
@@ -1239,10 +2120,13 @@
       "emptySubtitle": "Buat Board pertama Anda untuk mengumpulkan inspirasi Anda.",
       "createBoard": "Buat Board"
     },
+    "reviews": {
+      "errorSubtitle": "Periksa koneksi Anda lalu coba lagi.",
+      "tryAgain": "Coba lagi"
+    },
     "about": {
       "coOwnPortfolio": "PORTOFOLIO CO-OWN",
       "viewAll": "Lihat semua",
-      "unit": "unit",
       "units": "unit",
       "website": "Situs web",
       "shopPolicies": "Kebijakan toko",
@@ -1260,8 +2144,7 @@
       "noDetails": "Tidak ada detail tambahan tersedia."
     },
     "completion": {
-      "title": "Lengkapi profil Anda",
-      "progress": "{{percent}}% · {{done}}/{{total}}"
+      "title": "Lengkapi profil Anda"
     },
     "growth": {
       "title": "Berkembang di Thryftverse",
@@ -1317,9 +2200,6 @@
     }
   },
   "galleria": {
-    "editorial": {
-      "eyebrow": "EDITORIAL"
-    },
     "collections": {
       "eyebrow": "KOLEKSI PILIHAN",
       "curatedBy": "Dikurasi oleh {{curator}}"
@@ -1329,7 +2209,6 @@
       "title": "Sorotan Co-Own"
     },
     "editorialList": {
-      "eyebrow": "EDITORIAL",
       "title": "Cerita dari Galleria"
     },
     "creativeTools": {
@@ -1359,12 +2238,44 @@
       "collectionsRail": "Rel koleksi pilihan",
       "openPosterStudio": "Buka Poster Studio",
       "posterStudioHint": "Buat poster, looks, dan kolase moodboard",
-      "editorial": "Editorial: {{title}}",
       "collection": "Koleksi: {{title}}",
       "collectionHint": "Membuka detail koleksi",
       "featuredCollection": "Koleksi unggulan: {{title}}",
       "asset": "{{title}}, bernilai {{value}}",
       "assetHint": "Membuka detail aset"
+    },
+    "desk": {
+      "guest": {
+        "signIn": "Masuk"
+      },
+      "alert": {
+        "withdraw": "Tarik"
+      },
+      "composer": {
+        "saveDraft": "Simpan draf",
+        "publish": "Terbitkan",
+        "blocks": {
+          "remove": "Hapus"
+        },
+        "meta": {
+          "words_other": "{{count}} kata",
+          "readSuffix_other": " · sekitar {{count}} menit untuk dibaca"
+        }
+      },
+      "list": {
+        "tryAgain": "Coba lagi",
+        "status": {
+          "published": "Dipublikasikan",
+          "draft": "Draf"
+        },
+        "actions": {
+          "withdraw": "Tarik"
+        },
+        "counts": {
+          "drafts_other": "{{count}} draf",
+          "published_other": "{{count}} cerita"
+        }
+      }
     }
   },
   "agentLedger": {
@@ -1427,7 +2338,6 @@
     },
     "tools": {
       "search": "Cari: {{searchQuery}}",
-      "listing": "Listing: {{listingId}}",
       "priceHistory": "Riwayat harga: {{searchQuery}}",
       "readMessages": "Baca {{count}} pesan"
     },
@@ -1445,7 +2355,6 @@
       "loadError": "Tidak dapat memuat jejak run",
       "retry": "Coba lagi",
       "empty": "Tidak ada langkah tercatat untuk run ini",
-      "approvalLine": "{{tool}} · {{status}}",
       "status": {
         "pending": "Menunggu",
         "running": "Berjalan",
@@ -1457,7 +2366,6 @@
         "modelCall": "Panggilan model",
         "toolCall": "Panggilan alat",
         "retrieval": "Pemanggilan memori",
-        "guardrail": "Guardrail",
         "approval": "Persetujuan",
         "retry": "Coba ulang",
         "handoff": "Serah terima"
@@ -1510,7 +2418,6 @@
       "done": "Selesai"
     },
     "demo": {
-      "label": "DEMO",
       "stream": "Siaran demo"
     },
     "video": {
@@ -1525,7 +2432,9 @@
     },
     "chat": {
       "seller": "PENJUAL",
-      "placeholder": "Kirim pesan..."
+      "placeholder": "Kirim pesan...",
+      "reportSuccess": "Laporan dikirim. Terima kasih.",
+      "reportFailed": "Gagal mengirim laporan. Silakan coba lagi."
     },
     "product": {
       "bids": "tawaran"
@@ -1554,8 +2463,7 @@
   },
   "liveShopping": {
     "live": {
-      "label": "LANGSUNG",
-      "demo": "DEMO"
+      "label": "LANGSUNG"
     },
     "header": {
       "title": "Langsung"
@@ -1571,6 +2479,9 @@
     "featured": {
       "currentBid": "Tawaran saat ini"
     },
+    "card": {
+      "currentBid": "Tawaran saat ini"
+    },
     "replay": {
       "justEnded": "Baru berakhir",
       "hoursAgo": "{{count}} jam lalu",
@@ -1584,8 +2495,7 @@
     },
     "scheduled": {
       "inMinutes": "Dalam {{minutes}} mnt · {{time}}",
-      "inHours": "Dalam {{hours}}jam {{minutes}}m · {{time}}",
-      "inDays": "{{day}} · {{time}}"
+      "inHours": "Dalam {{hours}}jam {{minutes}}m · {{time}}"
     },
     "noLive": {
       "text": "Tidak ada yang siaran sekarang"
@@ -1600,6 +2510,19 @@
       "title": "Tidak ada sesi langsung sekarang",
       "subtitle": "Periksa lagi segera, atau mulai sesi Anda sendiri dari Pusat Penjual.",
       "goToSellerHub": "Ke Pusat Penjual"
+    }
+  },
+  "liveReplay": {
+    "error": {
+      "subtitle": "Periksa koneksi Anda lalu coba lagi.",
+      "retry": "Coba lagi",
+      "goBack": "Kembali"
+    },
+    "playbackError": {
+      "retry": "Coba lagi"
+    },
+    "meta": {
+      "justEnded": "Baru berakhir"
     }
   },
   "conversationalSearch": {
@@ -1670,7 +2593,6 @@
   },
   "aiAgent": {
     "header": {
-      "title": "Agent Studio",
       "subtitle": "Kelola agen, koneksi, dan kunci"
     },
     "demo": {
@@ -1682,14 +2604,18 @@
       "deviceLocalKeys": "KUNCI PERANGKAT LOKAL"
     },
     "status": {
-      "agents": " agen",
       "connections": "koneksi",
-      "pendingApprovals": "{{count}} persetujuan tertunda",
-      "viewPending": "Lihat {{count}} persetujuan tertunda",
       "subtitleNone": "Buat agen dan hubungkan penyedia untuk memulai",
       "subtitleNoAgents": "Hubungkan penyedia, lalu buat agen pertama Anda",
       "subtitleNoConnections": "Hubungkan penyedia di sisi server untuk mendukung eksekusi agen",
-      "subtitleReady": "Agen berjalan dengan kunci sisi server yang Anda hubungkan"
+      "subtitleReady": "Agen berjalan dengan kunci sisi server yang Anda hubungkan",
+      "resources": {
+        "agents": "Agen",
+        "connections": "Koneksi"
+      },
+      "agents": " agen",
+      "pendingApprovals": "{{count}} persetujuan tertunda",
+      "viewPending": "Lihat {{count}} persetujuan tertunda"
     },
     "agentStatus": {
       "draft": "Draf",
@@ -1709,12 +2635,13 @@
     },
     "agents": {
       "empty": "Belum ada agen. Buat satu untuk memberikan spesialisasi, batasan, dan konteks.",
+      "retry": "Coba lagi",
       "create": "Buat agen",
       "pauseAll": "Jeda semua agen",
       "noSessionsRunning": "Tidak ada sesi agen yang berjalan",
-      "sessionsRunning": "{{count}} sesi agen berjalan",
       "activity": "Aktivitas agen",
-      "activitySub": "Catatan server atas run dan persetujuan agen"
+      "activitySub": "Catatan server atas run dan persetujuan agen",
+      "sessionsRunning": "{{count}} sesi agen berjalan"
     },
     "connect": {
       "cancel": "Batal",
@@ -1736,10 +2663,11 @@
       "verifying": "Memverifikasi…",
       "remove": "Hapus",
       "removing": "Menghapus…",
+      "retry": "Coba lagi",
       "verified": "Diverifikasi {{time}}",
       "notVerified": "Belum diverifikasi",
-      "modelsCount": "{{count}} model",
-      "more": "lainnya"
+      "more": "lainnya",
+      "modelsCount": "{{count}} model"
     },
     "health": {
       "healthy": "Sehat",
@@ -1758,7 +2686,6 @@
     "provider": {
       "soon": "Segera",
       "comingSoon": "Segera hadir — belum tersedia di deployment ini.",
-      "modelsAvailable": "{{count}} model tersedia",
       "discoveringModels": "Menemukan model…",
       "storedLocally": "Disimpan secara lokal · {{storage}}",
       "secureStorage": "Penyimpanan aman",
@@ -1772,16 +2699,17 @@
       "noModelsReturned": "Tidak ada model yang dikembalikan oleh {{name}}.",
       "modelsAfterConnect": "Model ditemukan dari {{name}} setelah Anda menghubungkan.",
       "testing": "Menguji…",
-      "testSave": "Uji & simpan"
+      "testSave": "Uji & simpan",
+      "modelsAvailable": "{{count}} model tersedia"
     },
     "toast": {
       "connectionSaved": "Koneksi diverifikasi dan disimpan.",
       "verifyFailed": "Tidak dapat memverifikasi kunci. Periksa kunci dan coba lagi.",
       "reverified": "Koneksi diverifikasi ulang.",
       "reverifyFailed": "Verifikasi ulang gagal.",
-      "removedWithAgents": "Dihapus. {{count}} agen diperbarui.",
       "connectionRemoved": "Koneksi dihapus.",
-      "removeFailed": "Tidak dapat menghapus koneksi."
+      "removeFailed": "Tidak dapat menghapus koneksi.",
+      "removedWithAgents": "Dihapus. {{count}} agen diperbarui."
     },
     "help": {
       "title": "Apa yang dapat dan tidak dapat dilakukan agen",
@@ -1799,6 +2727,32 @@
     "offline": {
       "banner": "Anda sedang luring. Menampilkan profil terakhir yang disimpan."
     },
+    "empty": {
+      "title": "Belum ada topik",
+      "subtitle": "Feed Anda didasarkan pada popularitas umum. Tambahkan topik di bawah untuk mulai membentuk rekomendasi Anda."
+    },
+    "topics": {
+      "title": "Topik yang memengaruhi feed Anda",
+      "removeTopic": "Hapus topik",
+      "lockHint": "Dipertahankan untuk kepercayaan dan akuntansi. Anda dapat menjeda pengaruhnya pada feed Anda.",
+      "caption": "Ketuk topik untuk menyesuaikan bobotnya atau menghapusnya.",
+      "influenceWeight": "Bobot pengaruh"
+    },
+    "addTopic": {
+      "placeholder": "mis. Jam tangan vintage",
+      "addBtn": "Tambahkan topik",
+      "title": "Tambahkan topik",
+      "caption": "Beri tahu kami apa yang Anda minati."
+    },
+    "error": {
+      "title": "Tidak dapat memuat algoritma Anda",
+      "subtitle": "Kami tidak dapat mengambil profil algoritma Anda. Periksa koneksi Anda dan coba lagi.",
+      "retry": "Coba lagi",
+      "dismiss": "Tutup"
+    },
+    "suggested": {
+      "sustainability": "Keberlanjutan"
+    },
     "summary": {
       "activeTopics": "Topik aktif",
       "signals": "Sinyal",
@@ -1807,31 +2761,9 @@
     "howItWorks": {
       "title": "Cara kerjanya"
     },
-    "empty": {
-      "title": "Belum ada topik",
-      "subtitle": "Feed Anda didasarkan pada popularitas umum. Tambahkan topik di bawah untuk mulai membentuk rekomendasi Anda."
-    },
-    "topics": {
-      "title": "Topik yang memengaruhi feed Anda",
-      "caption": "Ketuk topik untuk menyesuaikan bobotnya atau menghapusnya.",
-      "influenceWeight": "Bobot pengaruh",
-      "removeTopic": "Hapus topik",
-      "lockHint": "Dipertahankan untuk kepercayaan dan akuntansi. Anda dapat menjeda pengaruhnya pada feed Anda."
-    },
     "signals": {
       "title": "Sinyal terbaru",
       "caption": "Tindakan terbaru yang membentuk feed Anda."
-    },
-    "addTopic": {
-      "title": "Tambahkan topik",
-      "caption": "Beri tahu kami apa yang Anda minati.",
-      "placeholder": "mis. Jam tangan vintage",
-      "addBtn": "Tambahkan topik"
-    },
-    "error": {
-      "title": "Tidak dapat memuat algoritma Anda",
-      "subtitle": "Kami tidak dapat mengambil profil algoritma Anda. Periksa koneksi Anda dan coba lagi.",
-      "retry": "Coba lagi"
     }
   },
   "aiListing": {
@@ -1845,6 +2777,7 @@
       "category": "Kategori",
       "brand": "Merek",
       "condition": "Kondisi",
+      "size": "Ukuran",
       "price": "Harga (GBP)",
       "tags": "Tag",
       "materialComposition": "Komposisi material",
@@ -1975,8 +2908,7 @@
     },
     "details": {
       "label": "Detail tambahan (opsional)",
-      "placeholder": "Jelaskan apa yang terjadi",
-      "characterCount": "{{current}}/{{max}}"
+      "placeholder": "Jelaskan apa yang terjadi"
     },
     "evidence": {
       "label": "Foto bukti (opsional)",
@@ -1993,7 +2925,6 @@
       "chooseEvidenceGallery": "Pilih foto bukti dari galeri"
     },
     "reasons": {
-      "spam": "Spam",
       "spamDesc": "Promosi yang tidak diinginkan, penipuan, atau pesan berulang",
       "harassment": "Pelecehan",
       "harassmentDesc": "Ancaman, pelecehan, atau kontak yang tidak diinginkan secara terarah",
@@ -2018,18 +2949,32 @@
       "other": "Hal lain",
       "otherDesc": "Beri tahu tim moderasi apa yang terjadi"
     },
+    "userSheet": {
+      "moreTitle": "Opsi lainnya",
+      "share": "Bagikan",
+      "report": "Laporkan",
+      "block": "Blokir",
+      "reportTitle": "Laporkan",
+      "detailsRequired": "Detail",
+      "blockTitle": "Blokir {{handle}}?",
+      "cancel": "Batal",
+      "actions": {
+        "unfollow": "Batal ikuti",
+        "cancel": "Batal"
+      }
+    },
     "toast": {
       "attachUpTo3": "Lampirkan hingga 3 foto.",
       "offline": "Anda tampaknya sedang luring. Periksa koneksi Anda dan coba lagi.",
       "allowPhotoAccess": "Izinkan akses foto untuk mengunggah bukti.",
       "allowCameraAccess": "Izinkan akses kamera untuk mengambil foto bukti.",
-      "photosAttached": "{{count}} foto dilampirkan.",
       "uploadFailed": "Tidak dapat mengunggah foto. Coba lagi.",
       "singleUploadFailed": "Tidak dapat mengunggah foto. Coba lagi.",
       "photoAttached": "Foto dilampirkan.",
       "reportFailed": "Laporan tidak dapat dikirim. Periksa koneksi Anda dan coba lagi.",
       "accountBlocked": "Akun diblokir",
-      "blockFailed": "Tidak dapat memblokir akun ini. Coba lagi."
+      "blockFailed": "Tidak dapat memblokir akun ini. Coba lagi.",
+      "photosAttached": "{{count}} foto dilampirkan."
     }
   },
   "appeal": {
@@ -2077,8 +3022,7 @@
     },
     "grounds": {
       "label": "Mengapa Anda menganggap keputusan ini salah?",
-      "placeholder": "Jelaskan mengapa keputusan harus ditinjau kembali",
-      "characterCount": "{{current}}/{{max}}"
+      "placeholder": "Jelaskan mengapa keputusan harus ditinjau kembali"
     },
     "evidence": {
       "label": "Foto bukti (opsional)",
@@ -2101,28 +3045,289 @@
       "offline": "Anda tampaknya sedang luring. Periksa koneksi Anda dan coba lagi.",
       "allowPhotoAccess": "Izinkan akses foto untuk mengunggah bukti.",
       "allowCameraAccess": "Izinkan akses kamera untuk mengambil foto bukti.",
-      "photosAttached": "{{count}} foto dilampirkan.",
       "uploadFailed": "Tidak dapat mengunggah foto. Coba lagi.",
       "singleUploadFailed": "Tidak dapat mengunggah foto. Coba lagi.",
       "photoAttached": "Foto dilampirkan.",
-      "appealFailed": "Banding tidak dapat diajukan. Periksa koneksi Anda dan coba lagi."
+      "appealFailed": "Banding tidak dapat diajukan. Periksa koneksi Anda dan coba lagi.",
+      "photosAttached": "{{count}} foto dilampirkan."
     }
   },
   "coOwn": {
+    "assetOverview": {
+      "history": {
+        "retry": "Coba lagi"
+      }
+    },
     "tradeComposer": {
       "riskDisclosure": "Kepemilikan fraksional tidak dapat dicabut. Saham tunduk pada tindakan korporat dan volatilitas pasar. Kinerja masa lalu tidak menjamin imbal hasil di masa depan. Anda dapat kehilangan sebagian atau seluruh investasi Anda.",
       "noGuarantee": "Tidak ada imbal hasil yang dijamin",
       "irrevocable": "Komitmen tidak dapat dicabut"
     },
     "detail": {
+      "price": {
+        "reference": "Harga acuan",
+        "offering": "Harga penawaran",
+        "lastTrade": "Transaksi terakhir"
+      },
       "issuerTrust": "Penerbit",
       "sharePrice": "Harga per saham",
       "totalValue": "Nilai total aset",
       "ownershipPercent": "Kepemilikan Anda",
-      "distributions": "Distribusi"
+      "distributions": "Distribusi",
+      "share": {
+        "share": "Bagikan"
+      },
+      "issuerFallback": "Penerbit",
+      "identity": {
+        "units_other": "{{formatted}} unit"
+      },
+      "related": {
+        "unitsLeft_other": "{{count}} tersisa"
+      }
+    },
+    "hub": {
+      "menu": {
+        "orders": "Pesanan",
+        "priceAlerts": "Peringatan harga"
+      },
+      "positions": {
+        "retry": "Coba lagi"
+      }
+    },
+    "ownership": {
+      "status": {
+        "paused": "Jeda"
+      },
+      "viewer": {
+        "settled": "Diselesaikan"
+      },
+      "distStatus": {
+        "settled": "Diselesaikan",
+        "scheduled": "Pengantar",
+        "pending": "Tertunda"
+      },
+      "unavailable": "Tidak tersedia",
+      "distributions": {
+        "title": "Distribusi"
+      },
+      "unitsLabel_other": "{{formatted}} unit"
+    },
+    "reportIssue": {
+      "itemUnavailable": "Barang tidak tersedia",
+      "itemLoading": "Memuat…",
+      "descriptionLabel": "Deskripsi"
+    },
+    "priceAlerts": {
+      "sections": {
+        "active": "Aktif",
+        "paused": "Jeda"
+      }
     },
     "recurring": {
-      "runs_other": "{{count}} kali"
+      "runs_other": "{{count}} kali",
+      "statusActive": "Aktif",
+      "statusCancelled": "Dibatalkan"
+    },
+    "statements": {
+      "distributions": "Distribusi"
+    },
+    "create": {
+      "a11y": {
+        "selectListingItem": "Pilih {{title}}"
+      },
+      "errorState": {
+        "action": "Coba lagi"
+      },
+      "emptyState": {
+        "noListings": {
+          "action": "Buat listing"
+        },
+        "signIn": {
+          "action": "Masuk"
+        }
+      },
+      "kyc": {
+        "unavailable": {
+          "retry": "Coba lagi"
+        }
+      },
+      "form": {
+        "unitsSuffix": "unit"
+      },
+      "vehicle": {
+        "none": "Tidak ada"
+      },
+      "review": {
+        "splitSuffix": "Pisah",
+        "listing": "Produk"
+      },
+      "leaveConfirm": {
+        "confirm": "Keluar"
+      }
+    },
+    "buyout": {
+      "position": {
+        "unavailable": "Tidak tersedia"
+      },
+      "breakdown": {
+        "accepted": "Diterima"
+      },
+      "confirm": {
+        "submit": "Kirim penawaran",
+        "cancel": "Batal",
+        "confirmLabel": "Konfirmasi",
+        "cancelLabel": "Batal"
+      },
+      "offers": {
+        "retry": "Coba lagi",
+        "retrying": "Memuat…",
+        "expired": "Kedaluwarsa",
+        "acceptCta": "Terima penawaran"
+      },
+      "dock": {
+        "back": "Kembali",
+        "backA11y": "Kembali",
+        "submitOffer": "Kirim penawaran"
+      }
+    },
+    "diligence": {
+      "error": {
+        "back": "Kembali"
+      },
+      "sections": {
+        "evidence": "Bukti"
+      },
+      "rightsLabels": {
+        "distributions": "Distribusi",
+        "reserve": "Perlindungan pengamanan"
+      },
+      "states": {
+        "active": "Aktif",
+        "notAvailable": "Tidak tersedia"
+      },
+      "custody": {
+        "location": "Lokasi"
+      },
+      "appraisal": {
+        "cancel": "Batal"
+      },
+      "rightsSection": {
+        "published": "Dipublikasikan"
+      },
+      "costs": {
+        "safeguarded": "Diamankan",
+        "viewSafeguardingA11y": "Lihat bukti pengamanan",
+        "viewSafeguarding": "Lihat bukti pengamanan",
+        "settlementHours_other": "~{{count}} jam"
+      },
+      "ownership": {
+        "holders_other": "{{count}} pemegang"
+      }
+    },
+    "dossier": {
+      "sections": {
+        "condition": "Kondisi"
+      },
+      "fields": {
+        "location": "Lokasi",
+        "safeguarded": "Diamankan",
+        "buyerProtection": "Perlindungan pembeli"
+      },
+      "values": {
+        "safeguarded": "Diamankan"
+      }
+    },
+    "distributions": {
+      "title": "Distribusi",
+      "actions": {
+        "retry": "Coba lagi"
+      },
+      "summary": {
+        "pending": "Tertunda",
+        "reversed": "Dibatalkan",
+        "settledCount_other": "{{count}} distribusi yang diselesaikan"
+      },
+      "fallbacks": {
+        "asset": "Aset"
+      },
+      "details": {
+        "reference": "Referensi"
+      },
+      "aggregate": {
+        "paymentsLine_other": "{{count}} pembayaran · terbaru {{date}}"
+      }
+    },
+    "corporateAction": {
+      "retry": "Coba lagi",
+      "details": "Detail",
+      "statuses": {
+        "pending": "Tertunda",
+        "cancelled": "Dibatalkan"
+      },
+      "rows": {
+        "amount": "Jumlah"
+      },
+      "dock": {
+        "back": "Kembali",
+        "backA11y": "Kembali"
+      },
+      "deadline": {
+        "closesIn_other": "{{date}} · ditutup dalam {{count}} hari"
+      }
+    },
+    "pools": {
+      "tryAgain": "Coba lagi",
+      "errors": {
+        "generic": "Terjadi kesalahan"
+      },
+      "withdraw": {
+        "confirm": "Tarik"
+      },
+      "members": {
+        "you": "Anda"
+      },
+      "executions": {
+        "time": {
+          "minutesAgo": "{{count}} mnt lalu",
+          "hoursAgo": "{{count}} jam lalu",
+          "daysAgo": "{{count}} hr lalu"
+        }
+      }
+    },
+    "prospectus": {
+      "statusOffering": {
+        "failed": "Gagal"
+      },
+      "statusMarket": {
+        "paused": "Jeda"
+      },
+      "statusListingTier": {
+        "preview": "Pratinjau"
+      },
+      "sections": {
+        "issuer": "Penerbit"
+      },
+      "rows": {
+        "issuer": "Penerbit",
+        "verification": "Verifikasi"
+      },
+      "docs": {
+        "buyerProtection": "Perlindungan pembeli"
+      }
+    },
+    "chart": {
+      "summary": {
+        "template_other": "Grafik {{currency}} {{range}}: {{count}} lilin, buka {{opened}}, tertinggi {{high}}, terendah {{low}}, penutupan terakhir {{close}}, {{change}}, volume {{volume}}{{age}}."
+      }
+    },
+    "quoteAge": {
+      "minutesShort": "{{count}} mnt lalu",
+      "hoursShort": "{{count}} jam lalu",
+      "daysShort": "{{count}} hr lalu",
+      "days_other": "{{count}} hari yang lalu",
+      "hours_other": "{{count}} jam yang lalu",
+      "minutes_other": "{{count}} menit yang lalu",
+      "now": "baru saja"
     }
   },
   "stateCopy": {
@@ -2174,13 +3379,17 @@
         "body": "Tidak ada order aktif di salah satu sisi. Gunakan order limit atau minta penawaran harga."
       }
     },
-    "actions": {
-      "goBack": "Kembali",
-      "tryAgain": "Coba lagi",
-      "refresh": "Segarkan",
-      "browseListings": "Lihat iklan",
-      "addListing": "Tambahkan iklan",
-      "clearFilters": "Hapus filter"
+    "conversations": {
+      "errorRecovery": "Periksa koneksi Anda lalu coba lagi."
+    },
+    "listings": {
+      "errorRecovery": "Periksa koneksi Anda lalu coba lagi."
+    },
+    "inventory": {
+      "errorRecovery": "Periksa koneksi Anda lalu coba lagi."
+    },
+    "orders": {
+      "errorRecovery": "Periksa koneksi Anda lalu coba lagi."
     },
     "wallet": {
       "loading": "Memuat dompet Anda",
@@ -2190,9 +3399,347 @@
       "errorRecovery": "Periksa koneksi Anda lalu coba lagi.",
       "offline": "Anda sedang offline. Saldo Anda akan disinkronkan setelah terhubung kembali.",
       "stale": "Saldo Anda mungkin sudah usang. Segarkan untuk melihat aktivitas terbaru."
+    },
+    "sellerHub": {
+      "errorRecovery": "Periksa koneksi Anda lalu coba lagi."
+    },
+    "profile": {
+      "errorRecovery": "Periksa koneksi Anda lalu coba lagi."
+    },
+    "actions": {
+      "goBack": "Kembali",
+      "tryAgain": "Coba lagi",
+      "refresh": "Segarkan",
+      "browseListings": "Lihat iklan",
+      "addListing": "Tambahkan iklan",
+      "clearFilters": "Hapus filter"
+    },
+    "contextual": {
+      "domains": {
+        "inbox": {
+          "empty": {
+            "actionLabel": "Lihat iklan"
+          },
+          "error": {
+            "body": "Periksa koneksi Anda lalu coba lagi.",
+            "actionLabel": "Coba lagi"
+          },
+          "offline": {
+            "actionLabel": "Coba lagi"
+          }
+        },
+        "chat": {
+          "empty": {
+            "headline": "Mulai percakapan"
+          },
+          "error": {
+            "body": "Periksa koneksi Anda lalu coba lagi.",
+            "actionLabel": "Coba lagi"
+          },
+          "offline": {
+            "headline": "Anda sedang luring"
+          }
+        },
+        "discovery": {
+          "empty": {
+            "actionLabel": "Jelajahi kategori"
+          },
+          "error": {
+            "actionLabel": "Coba lagi"
+          }
+        },
+        "pdp": {
+          "error": {
+            "actionLabel": "Coba lagi"
+          },
+          "unavailable": {
+            "actionLabel": "Jelajahi yang serupa"
+          }
+        },
+        "checkout": {
+          "empty": {
+            "actionLabel": "Lihat iklan"
+          },
+          "error": {
+            "actionLabel": "Coba lagi"
+          },
+          "offline": {
+            "actionLabel": "Coba lagi"
+          }
+        },
+        "settings": {
+          "error": {
+            "actionLabel": "Coba lagi"
+          }
+        },
+        "sellerHub": {
+          "error": {
+            "actionLabel": "Coba lagi"
+          }
+        },
+        "analytics": {
+          "error": {
+            "actionLabel": "Coba lagi"
+          },
+          "partial": {
+            "actionLabel": "Coba lagi"
+          }
+        },
+        "inventory": {
+          "empty": {
+            "actionLabel": "Tambahkan iklan"
+          },
+          "error": {
+            "actionLabel": "Coba lagi"
+          }
+        },
+        "orders": {
+          "empty": {
+            "actionLabel": "Lihat iklan"
+          },
+          "error": {
+            "actionLabel": "Coba lagi"
+          }
+        },
+        "wallet": {
+          "empty": {
+            "headline": "Belum ada transaksi"
+          },
+          "error": {
+            "actionLabel": "Coba lagi"
+          }
+        },
+        "profile": {
+          "empty": {
+            "actionLabel": "Lihat iklan"
+          },
+          "error": {
+            "actionLabel": "Coba lagi"
+          }
+        },
+        "search": {
+          "empty": {
+            "headline": "Tidak ada hasil",
+            "actionLabel": "Jelajahi kategori"
+          },
+          "error": {
+            "actionLabel": "Coba lagi"
+          }
+        }
+      },
+      "screens": {
+        "homeFeed": {
+          "firstUse": {
+            "actionLabel": "Jelajahi kategori"
+          },
+          "cleared": {
+            "actionLabel": "Hapus filter"
+          }
+        },
+        "searchResults": {
+          "firstUse": {
+            "actionLabel": "Jelajahi kategori"
+          },
+          "cleared": {
+            "headline": "Tidak ada hasil",
+            "actionLabel": "Hapus filter"
+          }
+        },
+        "inbox": {
+          "firstUse": {
+            "actionLabel": "Lihat iklan"
+          },
+          "cleared": {
+            "actionLabel": "Lihat iklan"
+          }
+        },
+        "myListings": {
+          "firstUse": {
+            "actionLabel": "Tambahkan iklan"
+          },
+          "cleared": {
+            "actionLabel": "Tambahkan iklan"
+          }
+        },
+        "orders": {
+          "firstUse": {
+            "actionLabel": "Lihat iklan"
+          },
+          "cleared": {
+            "actionLabel": "Hapus filter"
+          }
+        },
+        "offers": {
+          "firstUse": {
+            "actionLabel": "Lihat iklan"
+          },
+          "cleared": {
+            "actionLabel": "Lihat iklan"
+          }
+        },
+        "watchlist": {
+          "firstUse": {
+            "actionLabel": "Lihat iklan"
+          },
+          "cleared": {
+            "actionLabel": "Lihat iklan"
+          }
+        },
+        "reviews": {
+          "firstUse": {
+            "actionLabel": "Lihat iklan"
+          },
+          "cleared": {
+            "actionLabel": "Lihat iklan"
+          }
+        },
+        "checkoutCart": {
+          "firstUse": {
+            "actionLabel": "Lihat iklan"
+          },
+          "cleared": {
+            "actionLabel": "Lihat iklan"
+          }
+        }
+      },
+      "errors": {
+        "network": {
+          "headline": "Tidak dapat memuat ini",
+          "body": "Periksa koneksi Anda lalu coba lagi.",
+          "actionLabel": "Coba lagi"
+        },
+        "rateLimited": {
+          "actionLabel": "Coba lagi"
+        }
+      }
     }
   },
   "creator": {
+    "shortcuts": {
+      "title": "Pintasan bilah alat",
+      "summary": "{{count}} dari {{limit}} disimpan di perangkat ini",
+      "limit": "Hapus pintasan untuk memberi ruang.",
+      "unavailable": "Pintasan tidak tersedia {{position}}",
+      "loadError": "Gagal memuat pintasan.",
+      "saveError": "Tidak dapat menyimpan pintasan. Coba lagi.",
+      "empty": "Tidak ada pintasan yang tersedia di sini."
+    },
+    "layersSheet": {
+      "cancel": "Batal",
+      "cancelA11y": "Batalkan perubahan lapisan",
+      "cancelHint": "Tinggalkan panel tanpa mengubah lapisan",
+      "closeA11y": "Tutup panel lapisan",
+      "closeActionsA11y": "Tutup tindakan lapisan",
+      "closeActionsHint": "Sembunyikan menu tindakan lapisan",
+      "closeHint": "Tutup panel lapisan",
+      "delete": "Hapus",
+      "done": "Selesai",
+      "doneA11y": "Selesaikan pengeditan lapisan",
+      "doneReorderingA11y": "Selesaikan pengurutan ulang lapisan",
+      "dragHandleHint": "Tekan lama lalu seret untuk memindahkan lapisan ini",
+      "dragToReorder": "Seret untuk mengurutkan ulang",
+      "empty": "Belum ada lapisan di halaman ini.",
+      "exitReorderHint": "Selesaikan untuk keluar dari mode pengurutan ulang",
+      "hideA11y": "Sembunyikan lapisan ini",
+      "lock": "Kunci",
+      "moreA11y": "Tindakan lainnya untuk lapisan ini",
+      "moreHint": "Buka tindakan untuk lapisan ini",
+      "moveDownA11y": "Pindahkan lapisan ini ke belakang",
+      "moveDownHint": "Kirim lapisan ini satu langkah ke belakang",
+      "moveUpA11y": "Pindahkan lapisan ini ke depan",
+      "moveUpHint": "Bawa lapisan ini satu langkah ke depan",
+      "overflowBack": "Kirim ke belakang",
+      "overflowBackHint": "Pindahkan lapisan ini satu langkah ke belakang",
+      "overflowDelete": "Hapus lapisan",
+      "overflowDeleteHint": "Singkirkan lapisan ini",
+      "overflowDuplicate": "Duplikat lapisan",
+      "overflowDuplicateHint": "Tambahkan salinan lapisan ini",
+      "overflowFront": "Bawa ke depan",
+      "overflowFrontHint": "Pindahkan lapisan ini satu langkah ke depan",
+      "reorderA11y": "Urutkan ulang lapisan {{name}}",
+      "reorderLayerA11y": "Urutkan ulang lapisan ini",
+      "reorderTitle": "Urutkan ulang lapisan",
+      "rowA11y": "Lapisan",
+      "rowHint": "Buka lapisan ini",
+      "rowHintReorder": "Tekan lama untuk memindahkan lapisan ini",
+      "showA11y": "Tampilkan lapisan ini",
+      "swipeHint": "Geser untuk tindakan lapisan",
+      "swipeHintReorder": "Gunakan tindakan pindah untuk mengurutkan ulang lapisan ini",
+      "title": "Lapisan",
+      "unlock": "Buka kunci",
+      "visibilityHint": "Ubah apakah lapisan ini terlihat"
+    },
+    "layerLabel": {
+      "poster": {
+        "media": "Media",
+        "product": "Produk"
+      },
+      "look": {
+        "media": "Foto",
+        "product": "Barang",
+        "default": "Objek"
+      },
+      "text": "Teks",
+      "mention": "Sebut",
+      "lookType": "Gaya",
+      "vote": "Jajak",
+      "quiz": "Kuis",
+      "question": "Pertanyaan",
+      "emojiSlider": "Slider",
+      "countdown": "Hitung mundur",
+      "decorative": "Bentuk",
+      "draw": "Gambar",
+      "gif": "GIF",
+      "music": "Musik",
+      "link": "Tautan",
+      "location": "Lokasi",
+      "hashtag": "Tagar",
+      "time": "Waktu",
+      "weather": "Cuaca",
+      "mediaPhoto": "Foto",
+      "mediaVideo": "Video",
+      "product": "Produk",
+      "default": "Lapisan"
+    },
+    "export": {
+      "quality": {
+        "label": "Kualitas",
+        "standard": "Standar",
+        "hd": "HD",
+        "standardCaption": "Resolusi standar — file lebih kecil, berbagi lebih cepat",
+        "hdCaption": "Resolusi lebih tinggi — file lebih besar, ekspor lebih lama"
+      },
+      "imageSave": {
+        "background": "Latar belakang pada frame ini tidak lagi ada di perangkat ini — tambahkan lagi untuk menyimpan salinan.",
+        "media": "Foto pada frame ini tidak lagi ada di perangkat ini — tambahkan lagi untuk menyimpan salinan.",
+        "mask": "Potongan untuk frame ini masih disiapkan — coba lagi sebentar lagi.",
+        "artwork": "Sampul album pada frame ini masih dimuat — coba lagi sebentar lagi.",
+        "videoFrame": "Frame ini adalah video — gunakan Simpan video untuk menyimpannya sebagai video.",
+        "unsupportedLayers": "Frame ini memiliki lapisan yang tidak dapat digambar oleh ekspor di perangkat{{kinds}} — tidak ada yang berubah pada frame Anda.",
+        "kindsSuffix": " ({{names}})",
+        "kindsMore_other": ", +{{count}} lainnya"
+      },
+      "exportability": {
+        "noPages": "Belum ada yang bisa diekspor.",
+        "pageNotFound": "Frame ini tidak lagi menjadi bagian dari komposisi.",
+        "noMedia": "Tidak ada klip untuk diekspor sebagai video.",
+        "durationTooShort": "Klipp ini terlalu pendek untuk diekspor.",
+        "durationTooLong": "Klipp maksimal berdurasi {{seconds}} detik — pangkas klipp ini untuk mengekspornya."
+      },
+      "serverFrame": {
+        "notSignedIn": "Anda telah keluar — masuk kembali dan coba simpan lagi.",
+        "documentMissing": "Draf ini tidak ditemukan di server — simpan lagi dan coba ulangi.",
+        "noPage": "Halaman ini tidak lagi menjadi bagian dari draf — buka lagi dan coba ulangi.",
+        "videoPage": "Frame ini adalah video — gunakan Simpan video untuk menyimpannya sebagai video.",
+        "mediaUnbound": "Server tidak dapat mengakses foto pada frame ini — coba lagi sebentar lagi.",
+        "mediaNotReady": "Foto Anda masih diproses — coba lagi sebentar lagi.",
+        "documentInvalid": "Draf ini dalam format yang belum dapat dibaca server — coba lagi setelah sinkronisasi selesai.",
+        "renderFailed": "Server tidak dapat merender frame ini — coba lagi sebentar lagi.",
+        "noCacheDirectory": "Perangkat ini tidak dapat menyiapkan penyimpanan — periksa ruang kosong dan coba lagi.",
+        "noMedia": "Semua foto pada frame ini tersembunyi — tampilkan satu dan coba lagi.",
+        "mediaLocal": "Foto pada frame ini hanya ada di perangkat ini — server tidak dapat membingkainya."
+      }
+    },
     "effects": {
       "title": "Efek",
       "closeHint": "Menutup panel efek",
@@ -2213,7 +3760,190 @@
       "autoLabel": "Koreksi warna otomatis",
       "autoRemoveHint": "Menghapus koreksi warna otomatis",
       "autoApplyHint": "Terapkan koreksi warna dengan satu ketukan",
-      "empty": "Pilih foto"
+      "empty": "Pilih foto",
+      "item": {
+        "autoEnhance": {
+          "name": "Tingkatkan Otomatis",
+          "desc": "Penyempurnaan sekali ketuk. Menyetel eksposur, kontras, saturasi, dan balance putih secara konservatif untuk tampilan yang seimbang dan terkoreksi."
+        },
+        "skinSmooth": {
+          "name": "Lembutkan Kulit",
+          "desc": "Melembutkan warna kulit pada potret dengan pelembutan menyeluruh yang lembut dan mempertahankan warna hangat. Filter pelembutan deterministik."
+        },
+        "bgBlur": {
+          "name": "Blur Kedalaman",
+          "desc": "Blur dengan penurunan kedalaman dan vinyet yang mendekati depth of field dangkal. Filter pelembutan seluruh frame, bukan pemisahan subjek-latar."
+        },
+        "bgRemove": {
+          "name": "Penekanan Hijau",
+          "desc": "Menekan area yang didominasi hijau dan mengurangi saturasi latar belakang. Filter warna deterministik — tidak dapat menghapus latar belakang atau menghasilkan potongan."
+        },
+        "skyReplace": {
+          "name": "Tingkatkan Langit",
+          "desc": "Memperkaya area biru yang ada menjadi langit teal yang hidup melalui pemilihan rentang warna dengan peningkatan kontras. Meningkatkan langit, bukan menggantinya."
+        },
+        "colorPop": {
+          "name": "Ledakan Warna",
+          "desc": "Desaturasi parsial dengan kontras yang ditingkatkan, menonjolkan area yang sudah jenuh untuk ledakan warna yang hidup. Filter warna deterministik."
+        },
+        "vintageFilm": {
+          "name": "Film Vintage",
+          "desc": "Buih film, gradasi warna hangat, dan vinyet lembut untuk tampilan retro analog."
+        },
+        "glitch": {
+          "name": "Glitch",
+          "desc": "Efek glitch digital dengan pergeseran saluran RGB dan derau garis pindaian untuk estetika retro-teknologi."
+        },
+        "prism": {
+          "name": "Prisma",
+          "desc": "Overlay prisma dan kebocoran cahaya dengan pewarnaan split-tone dan bloom lembut untuk tampilan refraktif yang dreamy."
+        },
+        "dreamy": {
+          "name": "Mimpi",
+          "desc": "Cahaya lembut dan bloom dengan eksposur dinaikkan dan kontras dikurangi untuk kesan eteris dan romantis."
+        },
+        "noir": {
+          "name": "Noir",
+          "desc": "Hitam putih kontras tinggi dengan butir film untuk tampilan monokrom yang dramatis."
+        },
+        "cinematic": {
+          "name": "Sinematik",
+          "desc": "Gradasi warna sinematik teal-oranye dengan peningkatan kontras dan vinyet untuk tampilan filmis."
+        }
+      },
+      "tabs": {
+        "all": "Semua",
+        "portrait": "Potret",
+        "creative": "Kreatif",
+        "color": "Warna",
+        "atmospheric": "Atmosferik"
+      },
+      "tabA11y": "Efek {{name}}",
+      "tabHint": "Menampilkan kategori efek ini",
+      "emptyTitle": "Tidak ada efek dalam kategori ini",
+      "emptyHint": "Ganti kategori untuk melihat lebih banyak efek.",
+      "appliedHint": "Diterapkan pada media ini",
+      "badgeA11y": "Kemampuan {{name}}",
+      "badgeHint": "Menampilkan tingkat kemampuan efek ini",
+      "badge": {
+        "filter": "Filter",
+        "manual": "Manual",
+        "ml": "ML",
+        "ai": "AI",
+        "hintMl": "ML di perangkat tidak tersedia; menggunakan filter deterministik sebagai cadangan.",
+        "hintGen": "Model generatif di perangkat tidak tersedia; menggunakan filter deterministik sebagai cadangan."
+      },
+      "cap": {
+        "filter": "Filter",
+        "manual": "Manual",
+        "ml": "Berbantuan AI",
+        "generative": "Generatif",
+        "unavailable": "Tidak tersedia"
+      },
+      "browser": {
+        "closeA11y": "Tutup penjelajah efek",
+        "closeHint": "Menutup lembar penjelajah efek",
+        "aiNote": "Berbantuan AI",
+        "sliderLabel": "Intensitas",
+        "sliderA11y": "Intensitas efek",
+        "sliderHint": "Mengatur kekuatan efek",
+        "remove": "Hapus",
+        "removeA11y": "Hapus efek",
+        "removeHint": "Menghapus efek yang dipilih",
+        "apply": "Terapkan",
+        "applyA11y": "Terapkan efek",
+        "applyHint": "Menerapkan {{name}} pada intensitas {{percent}}%",
+        "applyHintEmpty": "Pilih efek dulu",
+        "theEffect": "efeknya"
+      },
+      "motion": {
+        "railA11y": "Efek gerakan",
+        "railHint": "Gulir melalui efek gerakan animasi untuk media ini",
+        "none": "Tidak ada",
+        "noneA11y": "Tanpa efek gerakan",
+        "noneHint": "Menghapus efek gerakan dari media ini",
+        "selectHint": "Menerapkan efek gerakan {{name}}",
+        "sliderA11y": "Intensitas gerakan",
+        "sliderHint": "Mengatur kekuatan efek gerakan",
+        "preset": {
+          "handheld": {
+            "name": "Genggam",
+            "desc": "Goyangan kamera genggam"
+          },
+          "kenBurns": {
+            "name": "Ken Burns",
+            "desc": "Drift dan zoom lambat"
+          },
+          "zoomBlur": {
+            "name": "Ledakan Zoom",
+            "desc": "Pulsa zoom sinkron irama"
+          },
+          "swerve": {
+            "name": "Belok",
+            "desc": "Sapuan bergoyang dengan rotasi"
+          },
+          "roulette": {
+            "name": "Roulette",
+            "desc": "Putaran berosilasi yang mereda"
+          },
+          "gridZoom": {
+            "name": "Zoom Grid",
+            "desc": "Membuka sebagai grid 3×3 dan zoom ke sel tengah"
+          }
+        }
+      },
+      "grid": {
+        "railA11y": "Tata letak kolase grid",
+        "railHint": "Gulir melalui tata letak grid berubin untuk media ini",
+        "none": "Tidak ada",
+        "noneA11y": "Tanpa kolase grid",
+        "noneHint": "Menghapus tata letak grid dari media ini",
+        "thumbA11y": "Kolase grid {{name}}",
+        "thumbSelectHint": "Menata media ini menjadi grid {{name}}",
+        "introOn": "Intro {{duration}}",
+        "introOff": "Intro mati",
+        "sliderA11y": "Durasi intro grid",
+        "sliderHint": "Berapa lama pembukaan zoom-out ke grid berlangsung"
+      },
+      "curves": {
+        "compare": "Lihat tanpa kurva",
+        "addPoint": "Tambah titik",
+        "previousPoint": "Titik sebelumnya",
+        "nextPoint": "Titik berikutnya",
+        "moveLeft": "Geser titik ke kiri",
+        "moveRight": "Geser titik ke kanan",
+        "pointValue": "Input {{input}}% · output {{output}}%",
+        "entry": "Kurva",
+        "entryHint": "Sesuaikan nada dengan kurva titik",
+        "title": "Kurva Nada",
+        "master": "Utama",
+        "red": "Merah",
+        "green": "Hijau",
+        "blue": "Biru",
+        "removePoint": "Hapus titik",
+        "reset": "Setel ulang",
+        "back": "Efek",
+        "hint": "Ketuk untuk menambah titik. Seret titik untuk membentuk kurva.",
+        "a11y": "Editor Kurva Nada"
+      },
+      "lut": {
+        "entry": "Impor LUT",
+        "entryHint": "Terapkan file pencarian warna .cube",
+        "importing": "Mengimpor…",
+        "appliedRow": "LUT khusus · {{size}}³",
+        "remove": "Hapus LUT",
+        "removeHint": "Menghapus LUT yang diimpor",
+        "errors": {
+          "invalid": "File itu bukan LUT .cube yang valid",
+          "unsupported1d": "LUT 1D tidak didukung — gunakan file .cube 3D",
+          "domain": "LUT ini menggunakan domain warna khusus yang tidak didukung",
+          "tooLarge": "File LUT ini terlalu besar untuk diimpor",
+          "identity": "LUT ini tidak mengubah warna",
+          "generic": "LUT itu tidak dapat diimpor"
+        }
+      },
+      "applyToAll": "Terapkan ke semua klip",
+      "applyToAllHint": "Salin efek klip ini ke setiap klip"
     },
     "adjust": {
       "exposure": "Eksposur",
@@ -2222,7 +3952,7 @@
       "shadows": "Bayangan",
       "vibrance": "Vibrance",
       "sharpness": "Ketajaman",
-      "grain": "Grain",
+      "grain": "Butir",
       "saturation": "Saturasi",
       "temperature": "Suhu Warna",
       "tint": "Rona",
@@ -2244,13 +3974,424 @@
       "forest": "Hutan",
       "moss": "Lumut",
       "wine": "Merah anggur",
-      "plum": "Plum",
+      "plum": "Ungu",
       "inkWash": "Gradasi tinta",
       "boneWash": "Gradasi tulang",
       "forestWash": "Gradasi hutan",
       "wineWash": "Gradasi merah anggur"
     },
+    "composer": {
+      "closeEditor": "Tutup editor",
+      "closeEditorHint": "Tutup dan simpan draf",
+      "next": "Berikutnya",
+      "nextHint": "Tinjau dan terbitkan",
+      "textColorPicker": {
+        "title": "Warna teks",
+        "label": "Warna teks",
+        "hint": "Pilih warna untuk teks yang dipilih",
+        "doneHint": "Menerapkan warna ini ke teks"
+      },
+      "undo": "Urungkan",
+      "undoNamed": "Urungkan {{label}}",
+      "undoHint": "Urungkan edit terakhir",
+      "redo": "Ulangi",
+      "redoNamed": "Ulangi {{label}}",
+      "redoHint": "Ulangi edit terakhir",
+      "saveDraft": "Simpan draf",
+      "saveDraftHint": "Menyimpan draf komposisi ini di perangkat ini",
+      "autosaved": "Tersimpan otomatis",
+      "autosavedHint": "Perubahan Anda baru saja disimpan di perangkat ini",
+      "muteAudio": "Senyapkan audio",
+      "unmuteAudio": "Aktifkan audio",
+      "audioMuteHint": "Mengaktifkan atau menonaktifkan suara pada komposisi ini",
+      "moreOptions": "Opsi lainnya",
+      "moreOptionsHint": "Buka opsi lainnya",
+      "deselectHint": "Batal pilih objek",
+      "selectAll": "Pilih semua",
+      "selectAllHint": "Pilih semua objek",
+      "selectedCount": "{{count}} dipilih",
+      "exitMultiSelectHint": "Keluar dari pilih ganda",
+      "instantCut": "Instant Cut",
+      "instantCutHint": "Susun otomatis dan terbitkan seketika",
+      "frameLabel": "Frame {{index}}",
+      "frameHint": "Beralih ke frame ini. Tekan lama untuk opsi frame.",
+      "addFrame": "Tambah frame",
+      "addFrameHint": "Menambah frame baru ke cerita",
+      "shareStory": "Bagikan cerita",
+      "shareStoryHint": "Membuka lembar publikasi untuk membagikan cerita Anda",
+      "previewPost": "Pratinjau",
+      "previewPostHint": "Pratinjau layar penuh postingan ini",
+      "previewPreparing": "Menyiapkan pratinjau…",
+      "previewError": "Tidak dapat merender pratinjau",
+      "closePreview": "Tutup pratinjau",
+      "goBack": "Kembali",
+      "goBackHint": "Kembali ke editor",
+      "emptyPreview": "Tambahkan konten untuk melihat pratinjau.",
+      "publish": "Terbitkan",
+      "publishHint": "Membuka alur publikasi",
+      "sendTo": "Kirim",
+      "sendToHint": "Membuka lembar berbagi",
+      "offlinePreview": "Offline — hanya pratinjau, terbitkan saat terhubung.",
+      "timelineToolbar": "Alat linimasa",
+      "toolRail": "Alat pengeditan",
+      "toolRailHint": "Alat pengeditan di tepi kanan kanvas",
+      "toolRailBottomHint": "Geser ke kiri atau kanan untuk menjelajahi alat pengeditan",
+      "framePosition": "Bingkai {{position}} dari {{total}}",
+      "timelinePlay": "Putar",
+      "timelinePause": "Jeda",
+      "playbackHint": "Memutar atau menjeda linimasa",
+      "collapseTimelineHint": "Menciutkan linimasa dan kembali ke alat kanvas",
+      "trimClip": "Pangkas klip",
+      "splitClip": "Pisah",
+      "duplicateClip": "Duplikat",
+      "replaceClip": "Ganti",
+      "lockClip": "Kunci",
+      "unlockClip": "Buka kunci",
+      "deleteClip": "Hapus",
+      "speed": "Kecepatan",
+      "volume": "Volume",
+      "speedCurve": "Kurva kecepatan variabel",
+      "speedCurveHint": "Membuka editor ramp kecepatan untuk klip ini",
+      "toolHint": "Mengaktifkan alat linimasa ini",
+      "sliderHint": "Seret untuk menyesuaikan nilai",
+      "addFirstClip": "Tambahkan klip pertama Anda",
+      "add": "Tambah",
+      "addMedia": "Tambah media",
+      "addMediaHint": "Membuka pustaka untuk menambah klip pertama Anda",
+      "addMediaSubtitle": "Tambahkan klip atau rekam video untuk mulai mengedit",
+      "loading": "Memuat…",
+      "draftErrorTitle": "Tidak dapat memuat draf",
+      "draftRetry": "Coba muat draf lagi",
+      "draftRetryHint": "Memuat ulang draf",
+      "closeTools": "Tutup alat",
+      "closeToolsHint": "Menutup luapan alat",
+      "overflowAdvanced": "Pengeditan lanjutan",
+      "overflowAccessibility": "Aksesibilitas",
+      "overflowProject": "Proyek",
+      "movePrecisely": "Pindahkan dengan presisi",
+      "arrangePrecisely": "Atur dengan presisi",
+      "resizeRotate": "Ubah ukuran & putar",
+      "helpShortcuts": "Bantuan & pintasan",
+      "clipLabel": "Klup, {{time}}",
+      "selectClipHint": "Memilih klip ini",
+      "clipLocked": "Klup terkunci",
+      "clipLockedHint": "Menunjukkan klip tidak dapat diedit",
+      "speedLabel": "Kecepatan {{speed}}×",
+      "speedHint": "Menampilkan kecepatan putar klip",
+      "reversedLabel": "Putar mundur",
+      "reversedHint": "Menunjukkan klip diputar terbalik",
+      "freezeLabel": "Frame beku",
+      "freezeHint": "Menunjukkan klip memiliki frame beku",
+      "mutedLabel": "Audio dibisukan",
+      "mutedHint": "Menunjukkan audio klip dibisukan",
+      "volumeLabel": "Volume {{pct}} persen",
+      "volumeHint": "Menampilkan volume audio klip",
+      "slipLabel": "Geser jendela sumber klip",
+      "slipHint": "Seret ke kiri atau kanan untuk mengubah bagian media sumber yang diputar",
+      "trimStartLabel": "Pangkas awal",
+      "trimStartHint": "Seret untuk mengubah awal klip",
+      "trimEndLabel": "Pangkas akhir",
+      "trimEndHint": "Seret untuk mengubah akhir klip",
+      "playhead": "Playhead",
+      "playheadHint": "Seret untuk menggerakkan linimasa",
+      "timelineRuler": "Penggaris linimasa — seret untuk menggerakkan",
+      "timelineRulerHint": "Seret untuk memindahkan playhead",
+      "timelineRulerValue": "Seret horizontal untuk memindahkan playhead",
+      "timelineClipTrack": "Jalur klip linimasa",
+      "timelineClipTrackHint": "Berisi klip video",
+      "transitionSet": "Transisi {{preset}}, ketuk untuk mengubah",
+      "addTransition": "Tambah transisi antar klip",
+      "transitionHint": "Membuka pemilih transisi untuk batas klip ini",
+      "overlayTrack": "Jalur overlay",
+      "overlayTrackHint": "Baris linimasa untuk item overlay",
+      "overlayBarLabel": "Overlay {{type}}: {{label}}",
+      "overlayBarHint": "Ketuk untuk memilih; seret untuk memposisikan ulang",
+      "waveformTrack": "Jalur gelombang audio",
+      "waveformExtracting": "Jalur gelombang audio, mengekstrak gelombang",
+      "waveformError": "Jalur gelombang audio, tidak dapat memuat gelombang",
+      "waveformEmpty": "Jalur gelombang audio, tidak ada gelombang audio",
+      "waveformHint": "Menampilkan gelombang audio untuk klip",
+      "waveformErrorText": "Tidak dapat memuat gelombang",
+      "waveformRetry": "Coba ekstraksi gelombang lagi",
+      "waveformRetryHint": "Mencoba memuat gelombang lagi",
+      "backGuard": {
+        "title": "Simpan draf?",
+        "message": "Perubahan yang belum diterbitkan.",
+        "confirm": "Simpan draf",
+        "errorTitle": "Tidak dapat menyimpan draf",
+        "errorMessage": "Coba lagi."
+      },
+      "history": {
+        "applyFilter": "Terapkan filter",
+        "adjustFilterIntensity": "Sesuaikan intensitas filter",
+        "adjustPhoto": "Sesuaikan foto",
+        "resetAdjustments": "Setel ulang penyesuaian",
+        "applyAutoAdjust": "Terapkan penyesuaian otomatis",
+        "removeAutoAdjust": "Hapus penyesuaian otomatis",
+        "applyAiEffect": "Terapkan efek AI",
+        "removeAiEffect": "Hapus efek AI",
+        "changeFontStyle": "Ubah gaya font",
+        "changeAlignment": "Ubah perataan",
+        "applyLayoutNamed": "Terapkan tata letak {{name}}",
+        "adjustSpacing": "Sesuaikan jarak",
+        "trimClip": "Pangkas klip",
+        "slipClip": "Geser klip",
+        "changeSpeed": "Ubah kecepatan",
+        "changeVolume": "Ubah volume",
+        "splitClip": "Bagi klip",
+        "duplicateClip": "Duplikat klip",
+        "deleteClip": "Hapus klip",
+        "editSpeedCurve": "Edit kurva kecepatan",
+        "lockClip": "Kunci klip",
+        "unlockClip": "Buka kunci klip",
+        "moveOverlay": "Pindahkan overlay",
+        "applyTransition": "Terapkan transisi",
+        "clearTransition": "Hapus transisi",
+        "addKeyframe": "Tambah keyframe",
+        "updateKeyframe": "Perbarui keyframe",
+        "removeKeyframe": "Hapus keyframe",
+        "replaceClipMedia": "Ganti media klip",
+        "editLayer": "Edit lapisan",
+        "transformObject": "Pindahkan objek",
+        "moveObject": "Pindahkan objek",
+        "resizeRotateObject": "Ubah ukuran atau putar objek",
+        "cropMedia": "Pangkas media",
+        "changeTextColor": "Ubah warna teks",
+        "applyToAll": "Terapkan efek ke semua klip",
+        "autoCutBeats": "Potong otomatis ke irama",
+        "editCurves": "Edit kurva nada",
+        "importLut": "Impor LUT",
+        "removeLut": "Hapus LUT",
+        "addFrames_other": "Tambah {{count}} frame",
+        "uploadsResumed_other": "{{count}} unggahan dilanjutkan"
+      },
+      "exporting": "Mengekspor…",
+      "exportingA11y": "Mengekspor gambar",
+      "playPauseHint": "Memutar atau menjeda linimasa",
+      "overflowManageFrames": "Kelola frame",
+      "overflowManageFramesHint": "Membuka pengatur frame",
+      "overflowExportImage": "Ekspor gambar",
+      "overflowExportImageHint": "Menyimpan frame saat ini ke gulungan kamera",
+      "autoCut": "Potong otomatis",
+      "autoCutHint": "Membagi klip pada grid irama yang terdeteksi",
+      "autoCutNone": "Tidak ada irama untuk dipotong",
+      "autoCutApplied_other": "{{count}} klip dipotong pada irama"
+    },
+    "drawing": {
+      "finishingStroke": "Menyelesaikan gambar…",
+      "finishStrokeFirst": "Selesaikan goresan dulu",
+      "snapshotFailed": "Gambar tidak dapat diselesaikan. Coba lagi",
+      "retrySnapshotHint": "Mencoba kembali aksi gambar setelah goresan selesai",
+      "saving": "Menyimpan gambar…",
+      "saved": "Tersimpan di perangkat ini",
+      "saveFailed": "Penyimpanan gambar terakhir gagal",
+      "discardFailed": "Gagal menyimpan pembatalan terakhir",
+      "retrySave": "Coba simpan lagi",
+      "retrySaveHint": "Mencoba lagi menyimpan gambar di perangkat ini",
+      "changed": "Bingkai ini berubah. Tutup dan buka kembali gambar untuk melanjutkan.",
+      "done": "Selesai",
+      "doneHint": "Menyimpan gambar dalam komposisi Anda lalu keluar",
+      "canvasUnavailable": "Kanvas Anda tidak tersedia. Tutup lalu buka kembali gambar.",
+      "close": "Tutup gambar",
+      "closeHint": "Kembali ke komposisi",
+      "unavailable": "Gambar tidak tersedia",
+      "retry": "Coba lagi",
+      "retryHint": "Memuat ulang mesin gambar",
+      "preparing": "Menyiapkan kanvas",
+      "hiddenPreview": "Pratinjau tersembunyi",
+      "hiddenPreviewHint": "Lapisan ini ditampilkan untuk penyuntingan, tetapi tidak terlihat dalam komposisi pada bingkai ini.",
+      "discardTitle": "Batalkan perubahan gambar?",
+      "discardMessage": "Perubahan sejak Anda membuka gambar akan hilang.",
+      "discard": "Batalkan",
+      "brushPen": "Pena",
+      "brushMarker": "Spidol",
+      "brushHighlighter": "Stabilo",
+      "brushNeon": "Neon",
+      "brushGlow": "Kilau",
+      "brushChalk": "Kapur",
+      "brushWiggle": "Goyang",
+      "brushElectric": "Listrik",
+      "brushGlitter": "Kilau",
+      "brushWater": "Air",
+      "brushPixel": "Pixel",
+      "brushEraser": "Penghapus",
+      "brushEmoji": "Emoji",
+      "brushA11y": "Kuas {{name}}",
+      "brushHint": "Memilih gaya kuas ini",
+      "paletteDefault": "Default",
+      "palettePastel": "Pastel",
+      "paletteVibrant": "Vibran",
+      "paletteMono": "Mono",
+      "paletteEarth": "Tanah",
+      "paletteNeon": "Neon",
+      "paletteSkin": "Kulit",
+      "paletteCustom": "Kustom",
+      "paletteA11y": "Palet {{name}}",
+      "paletteBarA11y": "Palet warna goresan menggambar",
+      "paletteBarHint": "Pilih warna goresan",
+      "paletteColorsA11y": "Warna palet saat ini",
+      "paletteColorsHint": "Geser horizontal untuk menjelajahi warna palet",
+      "paletteHint": "Menerapkan palet ini",
+      "paletteEmpty": "Belum ada warna tersimpan",
+      "palettesTitle": "Palet",
+      "colorA11y": "Warna {{color}}",
+      "colorHint": "Memilih warna ini",
+      "customPickerA11y": "Pemilih warna kustom",
+      "customPickerHint": "Menampilkan pemilih warna kustom",
+      "customColorA11y": "Warna gambar kustom",
+      "customColorHint": "Pilih warna kustom",
+      "saveCustomA11y": "Simpan warna ke palet kustom",
+      "saveCustomHint": "Menambahkan warna saat ini ke kustom",
+      "saveCustomLabel": "Simpan ke Kustom",
+      "switchPaletteA11y": "Ganti palet",
+      "switchPaletteHint": "Membuka daftar palet",
+      "closePalettesA11y": "Tutup palet",
+      "closePalettesHint": "Menutup daftar palet",
+      "gradientSpectrum": "Spektrum",
+      "gradientSpectrumLower": "spektrum",
+      "gradientBright": "Terang",
+      "gradientBrightLower": "terang",
+      "gradientGrayscale": "Skala abu-abu",
+      "gradientGrayscaleLower": "skala abu-abu",
+      "gradientMore": "Lainnya",
+      "gradientLess": "Kurang",
+      "gradientBarA11y": "Bilah warna {{name}}",
+      "gradientBarHint": "Seret untuk memilih warna {{name}}",
+      "gradientValue": "{{name}} {{percent}} persen",
+      "gradientBarsA11y": "Bilah warna gradien",
+      "gradientBarsHint": "Menampilkan bilah warna spektrum, terang, dan abu-abu",
+      "sizeLabel": "Ukuran",
+      "sizeDownA11y": "Kecilkan ukuran kuas",
+      "sizeDownHint": "Mengurangi ukuran kuas 1 poin, minimum {{min}} poin",
+      "sizeUpA11y": "Perbesar ukuran kuas",
+      "sizeUpHint": "Menambah ukuran kuas 1 poin, maksimum {{max}} poin",
+      "sizeA11y": "Ukuran kuas",
+      "sizeHint": "Mengatur lebar goresan",
+      "opacityLabel": "Opasitas",
+      "opacityA11y": "Opasitas kuas",
+      "opacityHint": "Mengatur opasitas goresan",
+      "clearTitle": "Hapus gambar?",
+      "clearMessage": "Hapus semua goresan? Dapat dibatalkan.",
+      "clear": "Hapus",
+      "clearA11y": "Hapus gambar",
+      "clearHint": "Menghapus semua goresan",
+      "dismissMenuA11y": "Tutup menu",
+      "dismissMenuHint": "Menutup menu luapan",
+      "emojiCatA11y": "Kategori emoji {{name}}",
+      "emojiCatHint": "Menampilkan emoji dalam kategori ini",
+      "emojiSelectA11y": "Pilih emoji {{emoji}}",
+      "emojiSelectHint": "Mengatur emoji ini sebagai stempel",
+      "emojiSizeA11y": "Ukuran stempel emoji",
+      "emojiSizeHint": "Mengatur ukuran stempel emoji",
+      "spacingA11y": "Spasi",
+      "spacingHint": "Menandai slider spasi stempel di bawah",
+      "emojiSpacingA11y": "Spasi stempel emoji",
+      "emojiSpacingHint": "Mengatur jarak antar stempel emoji",
+      "emojiCat": {
+        "faces": "Wajah",
+        "hearts": "Hati",
+        "hands": "Tangan",
+        "animals": "Hewan",
+        "food": "Makanan",
+        "symbols": "Simbol"
+      },
+      "toolbar": {
+        "brushTool": "Alat kuas",
+        "brushToolHint": "Beralih ke alat kuas",
+        "eraserTool": "Alat penghapus",
+        "eraserToolHint": "Beralih ke alat penghapus",
+        "colorPicker": "Pemilih warna",
+        "colorPickerHint": "Menampilkan opsi warna goresan",
+        "undo": "Urungkan",
+        "undoHint": "Urungkan goresan terakhir",
+        "redo": "Ulangi",
+        "redoHint": "Ulangi goresan yang terakhir dibatalkan",
+        "moreOptions": "Opsi lainnya",
+        "overflowHint": "Menampilkan menu luapan"
+      }
+    },
+    "audio": {
+      "title": "Musik",
+      "closeA11y": "Tutup penjelajah audio",
+      "closeHint": "Menutup lembar pemilihan audio",
+      "doneHint": "Menerapkan konfigurasi audio dan menutup lembar",
+      "tabUpload": "Unggah",
+      "tabOriginal": "Asli",
+      "tabHint": "Menampilkan tab audio ini",
+      "volumeLabel": "Volume",
+      "startLabel": "Awal",
+      "fadeInLabel": "Fade in",
+      "fadeOutLabel": "Fade out",
+      "trimInLabel": "Pangkas masuk",
+      "trimOutLabel": "Pangkas keluar",
+      "noTrack": "Tidak ada trek",
+      "yourAudioTitle": "Audio Anda",
+      "uploadEmptyHint": "Unggah file audio yang Anda berhak gunakan.",
+      "uploadA11yUploading": "Mengunggah audio",
+      "uploadA11yReplace": "Ganti file audio",
+      "uploadA11yChoose": "Unggah file audio",
+      "uploadHint": "Pilih file audio dan unggah untuk komposisi ini.",
+      "uploadBtnUploading": "Mengunggah audio…",
+      "uploadBtnReplace": "Ganti file audio",
+      "uploadBtnChoose": "Pilih file audio",
+      "uploadFailed": "Unggahan audio tidak dapat diselesaikan. Coba lagi.",
+      "uploadTooLarge": "Pilih file audio lebih kecil dari 16 MiB.",
+      "uploadInvalidSize": "Ukuran file audio yang dipilih tidak dapat diverifikasi. Pilih file lagi.",
+      "uploadUnsupported": "Pilih file audio M4A/MP4, AAC, OGG, atau WebM.",
+      "artworkUploadFailed": "Unggahan artwork tidak dapat diselesaikan. Coba lagi.",
+      "titlePlaceholder": "Judul trek",
+      "titleA11y": "Judul trek",
+      "titleHint": "Edit judul yang ditampilkan pada lapisan musik.",
+      "artistPlaceholder": "Artis (opsional)",
+      "artistA11y": "Artis",
+      "artistHint": "Tambahkan atau edit nama artis yang ditampilkan pada lapisan musik.",
+      "artworkPreviewA11y": "Artwork sampul yang diunggah",
+      "artworkPreviewHint": "Artwork sampul untuk trek audio ini.",
+      "artworkA11yReplace": "Ganti artwork sampul",
+      "artworkA11yAdd": "Tambah artwork sampul",
+      "artworkHint": "Pilih file gambar dan unggah sebagai sampul trek.",
+      "artworkBtnUploading": "Mengunggah sampul…",
+      "artworkBtnReplace": "Ganti artwork sampul",
+      "artworkBtnAdd": "Tambah artwork sampul",
+      "removeArtworkA11y": "Hapus artwork sampul",
+      "removeArtworkHint": "Menghapus sampul yang diunggah dari lapisan musik ini.",
+      "removeLabel": "Hapus",
+      "previewPlay": "Pratinjau",
+      "voiceover": {
+        "discard": "Buang"
+      }
+    },
+    "keyframe": {
+      "propOpacity": "Opasitas",
+      "timeLabel": "Waktu"
+    },
+    "speedCurve": {
+      "speedLabel": "Kecepatan"
+    },
+    "crop": {
+      "done": "Selesai",
+      "reset": "Setel ulang",
+      "close": "Tutup",
+      "straighten": "Luruskan",
+      "rotate": "Putar",
+      "flipHorizontal": "Balik secara horizontal",
+      "flipVertical": "Balik secara vertikal",
+      "focalPoint": "Titik fokus",
+      "processing": "Memproses",
+      "loadError": "Gambar ini tidak dapat dimuat.",
+      "retry": "Coba lagi",
+      "undoA11y": "Urungkan edit terakhir",
+      "aspectOriginal": "Asli",
+      "safeZonesOn": "menyala",
+      "safeZonesOff": "mati"
+    },
     "publish": {
+      "sharing": "Mempublikasikan…",
+      "saveAsDraft": "Simpan sebagai draf",
+      "saveAsDraftHint": "Menyimpan karya Anda di studio sehingga dapat Anda publikasikan nanti",
+      "sharedTitle": "Dipublikasikan",
+      "publishNow": "Publikasikan sekarang",
+      "scheduledTitle": "Pengantar",
       "review": {
         "captionErrorRequired": "Tambahkan keterangan sebelum mempublikasikan Look ini.",
         "captionOptional": "Keterangan",
@@ -2296,47 +4437,19 @@
         "saveDraft": "Simpan sebagai draf",
         "saveDraftHint": "Menyimpan karya Anda di studio sehingga dapat Anda publikasikan nanti",
         "pickFutureTime": "Pilih waktu minimal lima menit dari sekarang."
+      },
+      "tools": {
+        "remove": "Hapus",
+        "closeSharing": "Tutup"
+      },
+      "uploadError": {
+        "generic": "Terjadi kesalahan. Coba lagi.",
+        "network": "Periksa koneksi Anda lalu coba lagi."
       }
     },
-    "drawing": {
-      "finishingStroke": "Menyelesaikan gambar…",
-      "finishStrokeFirst": "Selesaikan goresan dulu",
-      "snapshotFailed": "Gambar tidak dapat diselesaikan. Coba lagi",
-      "retrySnapshotHint": "Mencoba kembali aksi gambar setelah goresan selesai",
-      "saving": "Menyimpan gambar…",
-      "saved": "Tersimpan di perangkat ini",
-      "saveFailed": "Penyimpanan gambar terakhir gagal",
-      "discardFailed": "Gagal menyimpan pembatalan terakhir",
-      "retrySave": "Coba simpan lagi",
-      "retrySaveHint": "Mencoba lagi menyimpan gambar di perangkat ini",
-      "changed": "Bingkai ini berubah. Tutup dan buka kembali gambar untuk melanjutkan.",
-      "done": "Selesai",
-      "doneHint": "Menyimpan gambar dalam komposisi Anda lalu keluar",
-      "canvasUnavailable": "Kanvas Anda tidak tersedia. Tutup lalu buka kembali gambar.",
-      "close": "Tutup gambar",
-      "closeHint": "Kembali ke komposisi",
-      "unavailable": "Gambar tidak tersedia",
-      "retry": "Coba lagi",
-      "retryHint": "Memuat ulang mesin gambar",
-      "preparing": "Menyiapkan kanvas",
-      "hiddenPreview": "Pratinjau tersembunyi",
-      "hiddenPreviewHint": "Lapisan ini ditampilkan untuk penyuntingan, tetapi tidak terlihat dalam komposisi pada bingkai ini.",
-      "discardTitle": "Batalkan perubahan gambar?",
-      "discardMessage": "Perubahan sejak Anda membuka gambar akan hilang.",
-      "discard": "Batalkan"
-    },
-    "crop": {
-      "done": "Selesai",
-      "reset": "Setel ulang",
-      "close": "Tutup",
-      "straighten": "Luruskan",
-      "rotate": "Putar",
-      "flipHorizontal": "Balik secara horizontal",
-      "flipVertical": "Balik secara vertikal",
-      "focalPoint": "Titik fokus",
-      "processing": "Memproses",
-      "loadError": "Gambar ini tidak dapat dimuat.",
-      "retry": "Coba lagi"
+    "credentials": {
+      "verified": "Terverifikasi",
+      "unverified": "Belum diverifikasi"
     },
     "capture": {
       "reviewRetake": "Ambil ulang",
@@ -2358,7 +4471,6 @@
       "reviewCaptionHintA11y": "Membuka editor dengan alat keterangan siap",
       "railFlip": "Balik kamera",
       "railFlipHint": "Beralih antara kamera depan dan belakang",
-      "railFlash": "Flash {{state}}",
       "railFlashHint": "Mengganti flash antara mati, menyala, dan otomatis",
       "flashOff": "mati",
       "flashOn": "menyala",
@@ -2375,7 +4487,31 @@
       "stagingRemoveHint": "Menghapus tangkapan ini dari kumpulan",
       "stagingDone": "Selesai ({{count}})",
       "stagingDoneA11y": "Selesai, {{count}} tangkapan dipilih",
-      "stagingDoneHint": "Menyelesaikan multi-tangkapan dan membuka editor dengan semua tangkapan"
+      "stagingDoneHint": "Menyelesaikan multi-tangkapan dan membuka editor dengan semua tangkapan",
+      "modeLook": "Gaya",
+      "modeSearch": "Cari"
+    },
+    "camera": {
+      "toolsClose": "Tutup alat",
+      "toolsTimerOff": "Nonaktif",
+      "toolsEffects": "Efek",
+      "toolsSpeed": "Kecepatan",
+      "toolsOn": "Aktif",
+      "toolsOff": "Nonaktif",
+      "effectsNone": "Tidak ada",
+      "effectsNoir": "Noir",
+      "effectsFade": "Pudar",
+      "greenScreen": {
+        "remove": "Hapus",
+        "colorGreen": "Hijau",
+        "colorBlue": "Biru",
+        "colorRed": "Merah",
+        "apply": "Terapkan",
+        "photoAccessTitle": "Akses foto diperlukan",
+        "confirmFallback": "Konfirmasi"
+      },
+      "initErrorRetry": "Coba lagi",
+      "permDeniedTitle": "Akses kamera diperlukan"
     },
     "text": {
       "emphasis": "Penekanan",
@@ -2393,7 +4529,15 @@
       "colorTargetBox": "Kotak",
       "colorTargetHint": "Mewarnai {{target}} dengan warna yang dipilih",
       "colorTargetA11y": "Warna {{target}}",
-      "colorScopeCaptionBox": "Kotak keterangan"
+      "colorScopeCaptionBox": "Kotak keterangan",
+      "shapeLabel": "Bentuk",
+      "shapeBlock": "Kotak",
+      "textColorA11y": "Warna teks",
+      "animNone": "Tidak ada",
+      "animFade": "Pudar",
+      "animType": "Jenis",
+      "treatmentNone": "Tidak ada",
+      "treatmentBlock": "Blokir"
     },
     "upload": {
       "phase": {
@@ -2420,6 +4564,633 @@
         "pendingDeletion": "Draf ini sedang dihapus dan tidak dapat dibuka saat ini."
       },
       "resumeRepaired": "Draf dibuka dengan beberapa konten dihapus"
+    },
+    "stickers": {
+      "link": {
+        "defaultCta": "Tautan",
+        "colorLabel": "Warna"
+      },
+      "shared": {
+        "closeA11y": "Tutup pemilih"
+      },
+      "hashtag": {
+        "sectionLabel": "Tagar",
+        "inputA11y": "Tagar"
+      },
+      "location": {
+        "previewFallback": "Lokasi"
+      },
+      "time": {
+        "formatTime": "Waktu",
+        "formatDate": "Tanggal"
+      },
+      "shape": {
+        "colorSection": "Warna"
+      },
+      "countdown": {
+        "sheetTitle": "Hitung mundur",
+        "colorSection": "Warna"
+      },
+      "emojiSlider": {
+        "emojiSection": "Emoji"
+      },
+      "weather": {
+        "conditionSection": "Kondisi",
+        "tempLabel": "Suhu Warna",
+        "tempA11y": "Suhu Warna",
+        "locationLabel": "Lokasi"
+      },
+      "gif": {
+        "catAnimals": "Hewan",
+        "sheetTitle": "GIF"
+      },
+      "mention": {
+        "retryA11y": "Coba cari lagi"
+      },
+      "quiz": {
+        "emojiSection": "Emoji"
+      },
+      "vote": {
+        "questionSection": "Pertanyaan"
+      },
+      "product": {
+        "tabSearch": "Cari",
+        "tabSaved": "Tersimpan",
+        "tabRecent": "Terbaru",
+        "selectA11y": "Pilih {{name}}"
+      },
+      "media": {
+        "selectTitle": "Pilih",
+        "openSettingsCta": "Buka pengaturan",
+        "catRecent": "Terbaru",
+        "catPhotos": "Foto",
+        "cameraLabel": "Kamera",
+        "cameraAccessTitle": "Akses kamera diperlukan",
+        "openCameraA11y": "Buka kamera",
+        "openCamera": "Buka kamera",
+        "selectA11y": "Pilih {{type}}"
+      },
+      "cat": {
+        "auto": "Otomatis",
+        "emoji": "Emoji",
+        "symbols": "Simbol"
+      },
+      "item": {
+        "symbol-question": {
+          "name": "Pertanyaan"
+        },
+        "photo-overlay": {
+          "name": "Foto"
+        },
+        "poll": {
+          "name": "Jajak"
+        },
+        "product": {
+          "name": "Barang"
+        },
+        "look": {
+          "name": "Gaya"
+        },
+        "quiz": {
+          "name": "Kuis"
+        },
+        "emoji-slider": {
+          "name": "Slider"
+        },
+        "countdown": {
+          "name": "Hitung mundur"
+        },
+        "time": {
+          "name": "Waktu"
+        },
+        "weather": {
+          "name": "Cuaca"
+        },
+        "location": {
+          "name": "Lokasi"
+        },
+        "hashtag": {
+          "name": "Tagar"
+        },
+        "link": {
+          "name": "Tautan"
+        },
+        "music": {
+          "name": "Musik"
+        },
+        "auto-water": {
+          "name": "Air"
+        }
+      },
+      "browser": {
+        "done": "Selesai",
+        "searchPlaceholder": "Cari"
+      },
+      "auto": {
+        "eyebrow": "Disarankan"
+      }
+    },
+    "draftList": {
+      "back": "Kembali",
+      "backHint": "Kembali ke layar sebelumnya",
+      "sort": {
+        "recent": "Terbaru",
+        "type": "Jenis"
+      },
+      "selectedCount_other": "{{count}} dipilih",
+      "retry": "Coba lagi",
+      "actionDuplicate": "Duplikat",
+      "toastUndo": "Urungkan",
+      "toastDismissA11y": "Tutup",
+      "confirmDelete": "Hapus",
+      "cancelA11y": "Batal",
+      "cancel": "Batal",
+      "typeLook": "Gaya",
+      "selectedCount": "{{count}} dipilih"
+    },
+    "pageMenu": {
+      "title": "Frame {{index}}",
+      "duration": "Durasi",
+      "order": "Pesanan",
+      "duplicate": "Duplikat",
+      "delete": "Hapus"
+    },
+    "frameTray": {
+      "addA11y": "Tambah frame",
+      "addHint": "Menambah frame baru ke cerita",
+      "frameA11y": "Frame {{index}}"
+    },
+    "overflowMenu": {
+      "layers": "Lapisan",
+      "look": "Gaya",
+      "mention": "Sebut",
+      "preview": "Pratinjau",
+      "redo": "Ulangi",
+      "settings": "Pengaturan",
+      "undo": "Urungkan"
+    },
+    "entry": {
+      "refreshList": "Segarkan",
+      "timeDaysAgo": "{{count}} hr lalu",
+      "timeHoursAgo": "{{count}} jam lalu",
+      "timeMinutesAgo": "{{count}} mnt lalu",
+      "tryAgain": "Coba lagi"
+    },
+    "settingsSheet": {
+      "title": "Pengaturan",
+      "sectionTitle": "Judul",
+      "sectionCaption": "Keterangan",
+      "captionPlaceholder": "Tambahkan keterangan...",
+      "captionA11y": "Keterangan",
+      "public": "Publik",
+      "repliesA11y": "Izinkan balasan",
+      "reactionsA11y": "Izinkan reaksi",
+      "bg": {
+        "dark": "Gelap",
+        "plum": "Ungu"
+      },
+      "draft": "Draf",
+      "autosaveSaved": "Tersimpan",
+      "retrySaveA11y": "Coba simpan lagi",
+      "retry": "Coba lagi",
+      "save": "Simpan"
+    },
+    "a11yCanvas": {
+      "layerKind": {
+        "text": "Teks",
+        "drawing": "Gambar",
+        "gif": "GIF"
+      },
+      "colorName": {
+        "red": "Merah",
+        "green": "Hijau",
+        "blue": "Biru"
+      },
+      "tool": {
+        "media": "Tambah media",
+        "effects": "Efek",
+        "trim": "Pangkas klip",
+        "speed": "Kecepatan",
+        "volume": "Volume",
+        "color": "Pemilih warna",
+        "undo": "Urungkan",
+        "redo": "Ulangi",
+        "delete": "Hapus",
+        "duplicate": "Duplikat",
+        "split": "Bagi klip",
+        "play": "Putar",
+        "pause": "Jeda",
+        "layers": "Lapisan"
+      }
+    },
+    "a11yMove": {
+      "title": "Pindahkan dengan presisi",
+      "apply": "Terapkan"
+    },
+    "a11yTransform": {
+      "title": "Ubah ukuran & putar",
+      "rotate": "Putar",
+      "apply": "Terapkan",
+      "reset": "Setel ulang"
+    },
+    "a11yZOrder": {
+      "title": "Atur dengan presisi",
+      "bringForward": "Bawa ke depan",
+      "sendBackward": "Kirim ke belakang"
+    },
+    "cutoutSheet": {
+      "cancel": "Batal",
+      "processing": "Memproses",
+      "eraserToolA11y": "Alat penghapus",
+      "preview": "Pratinjau",
+      "undo": "Urungkan",
+      "clear": "Hapus"
+    },
+    "folderOrganize": {
+      "save": "Simpan",
+      "cancel": "Batal",
+      "cancelA11y": "Batal",
+      "itemDragA11y": "{{title}} dalam {{folder}} detik"
+    },
+    "instantCut": {
+      "title": "Instant Cut",
+      "photo": "foto",
+      "photos": "foto",
+      "publish": "Terbitkan"
+    },
+    "helpShortcuts": {
+      "title": "Bantuan & pintasan"
+    },
+    "color": {
+      "picker": "Pemilih warna",
+      "advanced": "Lanjutan"
+    },
+    "controls": {
+      "on": "Aktif",
+      "off": "Nonaktif",
+      "sliderFallback": "Slider",
+      "confirmLabel": "Konfirmasi"
+    },
+    "shared": {
+      "done": "Selesai",
+      "retry": "Coba lagi",
+      "tryAgain": "Coba lagi"
+    },
+    "layers": {
+      "linkName": "Tautan",
+      "locationName": "Lokasi",
+      "listingFallback": "Produk",
+      "soldBadge": "Terjual",
+      "timeName": "Waktu"
+    },
+    "templateBrowser": {
+      "replaceConfirm": "Ganti"
+    },
+    "templates": {
+      "category": {
+        "all": "Semua"
+      }
+    },
+    "look": {
+      "background": {
+        "photoAccessTitle": "Akses foto diperlukan"
+      },
+      "canvas": {
+        "retryDraftHint": "Memuat ulang draf"
+      },
+      "export": {
+        "allowPhotoAccess": "Izinkan akses foto untuk menyimpan",
+        "savedToCameraRoll": "Tersimpan ke rol kamera"
+      },
+      "floatingMenu": {
+        "duplicate": "Duplikat",
+        "lock": "Kunci",
+        "unlock": "Buka kunci",
+        "delete": "Hapus"
+      },
+      "layout": {
+        "spacing": "Spasi"
+      },
+      "overflow": {
+        "preview": "Pratinjau",
+        "exportImage": "Ekspor gambar",
+        "settings": "Pengaturan",
+        "layers": "Lapisan",
+        "resizeRotate": "Ubah ukuran & putar"
+      },
+      "sourceTray": {
+        "tabDiscover": "Temukan",
+        "tabCloset": "Lemari",
+        "tabSearch": "Cari",
+        "items": "Item",
+        "itemsErrorSubtitle": "Periksa koneksi Anda lalu coba lagi."
+      },
+      "toolRail": {
+        "text": "Teks",
+        "items": "Item",
+        "photo": "Foto",
+        "addPhotoA11y": "Tambah foto",
+        "gif": "GIF",
+        "shape": "Bentuk",
+        "effects": "Efek",
+        "replace": "Ganti",
+        "auto": "Otomatis",
+        "back": "Kembali",
+        "bringForwardA11y": "Bawa ke depan",
+        "sendBackwardA11y": "Kirim ke belakang",
+        "duplicate": "Duplikat",
+        "delete": "Hapus",
+        "color": "Warna",
+        "item": "Barang"
+      }
+    },
+    "poster": {
+      "export": {
+        "allowPhotoAccess": "Izinkan akses foto untuk menyimpan",
+        "savedToCameraRoll": "Tersimpan ke rol kamera"
+      },
+      "layerMenu": {
+        "duplicate": "Duplikat",
+        "lock": "Kunci",
+        "unlock": "Buka kunci",
+        "delete": "Hapus"
+      },
+      "timeline": {
+        "kindText": "Teks",
+        "kindListing": "Produk",
+        "kindMusic": "Musik",
+        "kindDrawing": "Gambar"
+      },
+      "tools": {
+        "freezeFrame": {
+          "duration": "Durasi",
+          "clear": "Hapus"
+        },
+        "audioFade": {
+          "fadeIn": "Fade in",
+          "fadeOut": "Fade out"
+        }
+      },
+      "topBar": {
+        "audioMuted": "Audio dibisukan"
+      },
+      "toolRail": {
+        "layers": "Lapisan",
+        "preview": "Pratinjau",
+        "settings": "Pengaturan",
+        "addFrameA11y": "Tambah frame",
+        "listing": "Produk",
+        "text": "Teks",
+        "effects": "Efek",
+        "gif": "GIF",
+        "music": "Musik",
+        "shape": "Bentuk",
+        "replace": "Ganti",
+        "duplicateClipA11y": "Duplikat klip",
+        "deleteClipA11y": "Hapus klip",
+        "auto": "Otomatis",
+        "back": "Kembali",
+        "bringForwardA11y": "Bawa ke depan",
+        "sendBackwardA11y": "Kirim ke belakang",
+        "duplicate": "Duplikat",
+        "delete": "Hapus",
+        "color": "Warna",
+        "item": "Barang",
+        "price": "Harga"
+      },
+      "transitions": {
+        "name": {
+          "fade": "Pudar",
+          "glitch": "Glitch",
+          "light-wipe": "Terang",
+          "shape-wipe": "Bentuk"
+        }
+      }
+    },
+    "history": {
+      "changeTextColor": "Ubah warna teks"
+    },
+    "mediaBrowser": {
+      "closeA11y": "Tutup",
+      "next": "Berikutnya",
+      "retry": "Coba lagi",
+      "albumCount_other": "{{count}} item",
+      "tab": {
+        "photos": "Foto"
+      },
+      "type": {
+        "image": "foto"
+      },
+      "itemA11y": "Pilih {{type}}",
+      "permDenied": {
+        "title": "Akses foto diperlukan",
+        "cta": "Buka pengaturan"
+      },
+      "nextCount_other": "Lanjut ({{count}})",
+      "nextA11y_other": "Lanjut, {{count}} dipilih",
+      "albumA11y_other": "Album {{title}}, {{count}} item"
+    }
+  },
+  "cutout": {
+    "retry": "Coba lagi",
+    "modes": {
+      "restore": "Pulihkan"
+    },
+    "controls": {
+      "reset": "Setel ulang",
+      "refine": "Saring"
+    },
+    "onboarding": {
+      "start": "Awal"
+    },
+    "footer": {
+      "cancel": "Batal",
+      "apply": "Terapkan"
+    }
+  },
+  "visualSearch": {
+    "frame": {
+      "reset": "Setel ulang"
+    },
+    "query": {
+      "retake": "Ambil ulang",
+      "retakeLabel": "Ambil ulang foto",
+      "swap": "Galeri",
+      "removePhoto": "Hapus foto"
+    },
+    "results": {
+      "errorKicker": "Pencarian tidak tersedia",
+      "clearFilters": "Hapus filter",
+      "errorSubtitle": "Periksa koneksi Anda lalu coba lagi.",
+      "retry": "Coba lagi",
+      "items": "{{count}} item",
+      "saved": "Tersimpan",
+      "retryToast": "Coba lagi"
+    },
+    "camera": {
+      "permissionTitle": "Akses kamera diperlukan",
+      "gallery": "Galeri"
+    },
+    "refine": {
+      "all": "Semua",
+      "brandLabel": "Merek",
+      "maxPlaceholder": "Semua",
+      "clear": "Hapus"
+    }
+  },
+  "walletFx": {
+    "retry": "Coba lagi",
+    "amountPlaceholder": "0,00",
+    "expired": "Kedaluwarsa",
+    "refresh": "Segarkan",
+    "ctaConfirm": "Konfirmasi",
+    "ctaDone": "Selesai",
+    "authCancel": "Batal",
+    "receiptFee": "Biaya",
+    "errorTryAgain": "Coba lagi",
+    "errorCancel": "Batal",
+    "stepAmount": "Jumlah",
+    "stepDone": "Selesai",
+    "a11y": {
+      "selectCurrency": "Pilih {{currency}}"
+    }
+  },
+  "bulkListing": {
+    "pickerSubcategory": "Pilih jenis",
+    "field": {
+      "subcategory": "Jenis"
+    },
+    "a11y": {
+      "selectSubcategory": "Pilih jenis"
+    }
+  },
+  "closet": {
+    "title": "Lemari",
+    "errors": {
+      "loadFailedBody": "Periksa koneksi Anda lalu coba lagi."
+    },
+    "wishlistSync": {
+      "retry": "Coba lagi"
+    },
+    "signals": {
+      "reserved": "Dicadangkan",
+      "paused": "Jeda",
+      "sold": "Terjual"
+    },
+    "searches": {
+      "openSearchA11y": "Cari {{query}}",
+      "newBadge": "{{count}} baru",
+      "timeMinutesAgo_other": "{{count}} mnt lalu",
+      "timeHoursAgo_other": "{{count}} jam lalu",
+      "timeDaysAgo_other": "{{count}} hr lalu",
+      "updateFailedBody": "Periksa koneksi Anda lalu coba lagi.",
+      "removeFailedBody": "Periksa koneksi Anda lalu coba lagi."
+    }
+  },
+  "exploreCollection": {
+    "items": "{{count}} item",
+    "empty": {
+      "title": "Belum ada apa pun di sini",
+      "browseAll": "Jelajahi semua"
+    }
+  },
+  "looks": {
+    "tabs": {
+      "forYou": "Untuk Anda",
+      "following": "Mengikuti"
+    },
+    "tile": {
+      "fallbackTitle": "Gaya",
+      "verified": "Terverifikasi"
+    },
+    "error": {
+      "subtitle": "Periksa koneksi Anda lalu coba lagi."
+    },
+    "actions": {
+      "retry": "Coba lagi"
+    },
+    "detail": {
+      "confirm": "Konfirmasi",
+      "audioMuted": "Audio dibisukan",
+      "pageOf": "Halaman {{page}} dari {{total}}",
+      "tryAgain": "Coba lagi",
+      "profileA11y": "Profil {{name}}",
+      "follow": "Ikuti",
+      "following": "Mengikuti",
+      "verified": "Terverifikasi",
+      "more": "Lainnya",
+      "less": "Kurang",
+      "offlineTitle": "Anda sedang offline"
+    },
+    "nav": {
+      "back": "Kembali",
+      "options": "Opsi lainnya"
+    },
+    "overflow": {
+      "report": "Laporkan"
+    },
+    "inspect": {
+      "viewDetails": "Lihat detail",
+      "soldBadge": "Terjual",
+      "unavailable": "Tidak tersedia"
+    },
+    "comments": {
+      "tapRetry": "Ketuk untuk coba lagi",
+      "emptySub": "Mulai percakapan",
+      "cancelMenu": "Batal",
+      "verified": "Terverifikasi",
+      "copied": "Disalin",
+      "reportAction": "Laporkan"
+    },
+    "social": {
+      "save": "Simpan",
+      "share": "Bagikan"
+    },
+    "hotspot": {
+      "sold": "Terjual"
+    },
+    "composer": {
+      "allowLibrary": "Izinkan akses galeri foto",
+      "allowCamera": "Izinkan akses kamera",
+      "removePhoto": "Hapus foto",
+      "gallery": "Galeri",
+      "camera": "Kamera",
+      "change": "Ubah"
+    },
+    "hooks": {
+      "savedCameraRoll": "Tersimpan ke rol kamera",
+      "allowPhotoAccess": "Izinkan akses foto untuk menyimpan",
+      "loadConnection": "Periksa koneksi Anda lalu coba lagi."
+    }
+  },
+  "pulseFeed": {
+    "sections": {
+      "liveNow": "Langsung sekarang"
+    },
+    "event": {
+      "item": "Barang"
+    },
+    "actions": {
+      "bid": "Tawar",
+      "seeAll": "Lihat semua",
+      "viewAll": "Lihat semua"
+    },
+    "empty": {
+      "browseAll": "Jelajahi semua"
+    },
+    "filter": {
+      "all": "Semua",
+      "auction_live": "Lelang langsung",
+      "fresh_drop": "Drop baru",
+      "price_drop": "Turun harga",
+      "emptyTitle": "Belum ada apa pun di sini",
+      "emptySubtitle": "Tidak ada item jenis ini saat ini."
+    },
+    "type": {
+      "auction_live": "Lelang langsung",
+      "fresh_drop": "Drop baru",
+      "price_drop": "Turun harga",
+      "sold": "Terjual"
     }
   },
   "auth": {
@@ -2450,6 +5221,9 @@
       "devBypass": "Masuk pengembang (seed_u1)",
       "devBypassHint": "Masuk sebagai akun pengembang bawaan untuk pengujian antarmuka"
     },
+    "onboarding": {
+      "tryAgain": "Coba lagi"
+    },
     "legal": {
       "terms": "ketentuan",
       "privacy": "kebijakan privasi",
@@ -2474,7 +5248,22 @@
       "recoveryLabelOptional": "Kode pemulihan (opsional)",
       "lostAccessHint": "Kehilangan akses? Gunakan kode pemulihan di bawah ini.",
       "cancelLabel": "Batalkan autentikasi dua faktor",
-      "cancelToOtpHint": "Kembali ke kolom kode"
+      "cancelToOtpHint": "Kembali ke kolom kode",
+      "setup": {
+        "confirm": {
+          "authenticatorLabel": "Kode autentikator",
+          "recoveryLabel": "Kode pemulihan"
+        },
+        "enroll": {
+          "retry": "Coba lagi"
+        },
+        "verify": {
+          "verifying": "Memverifikasi…"
+        },
+        "recovery": {
+          "copied": "Disalin"
+        }
+      }
     },
     "errors": {
       "googleTokenUnavailable": "Token identitas Google tidak dapat diambil.",
@@ -2509,14 +5298,40 @@
       "verifyOtpAction": "Verifikasi kode dan masuk",
       "verifying": "Memverifikasi…",
       "otpRequired": "Masukkan kode yang kami kirim ke email Anda.",
-      "twoFactorContinue": "Masukkan kode autentikator (atau kode pemulihan) untuk melanjutkan.",
-      "twoFactorRequired": "Autentikasi dua faktor diperlukan. Masukkan kode dari aplikasi autentikator Anda untuk melanjutkan.",
-      "failedWithAttempts": "{{message}} Percobaan tersisa: {{count}}.",
-      "otpVerifyFailed": "Kode tidak dapat diverifikasi saat ini.",
       "otpSent": "Kode telah kami kirim ke email Anda. Masukkan di bawah.",
+      "otpVerifyFailed": "Kode tidak dapat diverifikasi saat ini.",
+      "failedWithAttempts": "{{message}} Percobaan tersisa: {{count}}.",
       "sendOtpFailed": "Kode tidak dapat dikirim saat ini.",
       "sendMagicFailed": "Tautan ajaib tidak dapat dikirim saat ini.",
-      "loginFailed": "Saat ini tidak dapat masuk."
+      "loginFailed": "Saat ini tidak dapat masuk.",
+      "twoFactorContinue": "Masukkan kode autentikator (atau kode pemulihan) untuk melanjutkan.",
+      "twoFactorRequired": "Autentikasi dua faktor diperlukan. Masukkan kode dari aplikasi autentikator Anda untuk melanjutkan."
+    },
+    "signUp": {
+      "social": {
+        "missingToken": "Token identitas Apple tidak ada"
+      },
+      "validation": {
+        "emailRequired": "Email wajib diisi.",
+        "emailInvalid": "Masukkan alamat email yang valid.",
+        "passwordRequired": "Kata sandi wajib diisi."
+      },
+      "a11y": {
+        "goBack": "Kembali",
+        "backScreen": "Kembali ke layar sebelumnya",
+        "dismissError": "Tutup kesalahan"
+      },
+      "fields": {
+        "password": "Kata sandi"
+      },
+      "terms": {
+        "termsLink": "Ketentuan Layanan",
+        "privacyLink": "Kebijakan Privasi"
+      },
+      "actions": {
+        "continue": "Lanjutkan",
+        "createAccountA11y": "Buat akun"
+      }
     },
     "validation": {
       "fillBoth": "Isi email dan kata sandi.",
@@ -2543,49 +5358,59 @@
       "sendFailed": "Kami tidak dapat mengirim tautan reset saat ini.",
       "resentConfirm": "Tautan reset dikirim ulang. Periksa kotak masuk dan folder spam Anda.",
       "resendFailed": "Kami tidak dapat mengirim ulang saat ini. Coba lagi sebentar lagi."
-    }
-  },
-  "groups": {
-    "members": {
-      "totalCount_other": "{{count}} anggota",
-      "addedCount_other": "{{count}} anggota ditambahkan"
-    }
-  },
-  "ageGate": {
-    "statement": "Kamu harus berusia 18 tahun atau lebih untuk menggunakan Thryftverse.",
-    "declaration": "Ini pernyataan mandiri yang disimpan di perangkatmu. Beberapa fitur mungkin memerlukan verifikasi usia nanti.",
-    "confirm": "Usia saya 18 tahun atau lebih",
-    "confirmLabel": "Konfirmasi bahwa saya berusia 18 tahun atau lebih",
-    "confirmHint": "Menyatakan bahwa kamu berusia minimal 18 tahun dan melanjutkan ke marketplace",
-    "under": "Usia saya di bawah 18",
-    "underLabel": "Beri tahu bahwa usia saya di bawah 18",
-    "underHint": "Menyatakan bahwa kamu di bawah usia yang disyaratkan",
-    "deniedTitle": "Thryftverse untuk usia 18 tahun ke atas",
-    "deniedBody": "Aplikasi ini hanya tersedia untuk pengguna berusia 18 tahun ke atas.",
-    "close": "Tutup aplikasi",
-    "iosCloseHint": "Geser ke atas dari bagian bawah layar untuk menutup aplikasi."
-  },
-  "pulseFeed": {
-    "filter": {
-      "all": "Semua",
-      "auction_live": "Lelang langsung",
-      "fresh_drop": "Drop baru",
-      "price_drop": "Turun harga",
-      "emptyTitle": "Belum ada apa pun di sini",
-      "emptySubtitle": "Tidak ada item jenis ini saat ini."
     },
-    "type": {
-      "auction_live": "Lelang langsung",
-      "fresh_drop": "Drop baru",
-      "price_drop": "Turun harga",
-      "sold": "Terjual"
+    "changePassword": {
+      "cta": "Ubah kata sandi",
+      "twoFactorRowTitleOn": "Autentikasi dua faktor",
+      "twoFactorRowA11y": "Autentikasi dua faktor",
+      "forgotLink": "Lupa kata sandi?"
+    },
+    "resetPassword": {
+      "errorRateLimited": "Terlalu banyak percobaan. Tunggu sebentar lalu coba lagi.",
+      "errorOffline": "Anda sedang offline. Hubungkan ke internet lalu coba lagi."
     }
   },
   "notifications": {
+    "screen": {
+      "title": "Notifikasi"
+    },
+    "filters": {
+      "all": "Semua",
+      "order": "Pesanan",
+      "new_item": "Item",
+      "review": "Ulasan",
+      "auction": "Lelang",
+      "tabA11y": "Filter {{label}}",
+      "messages": "Pesan",
+      "system": "Sistem"
+    },
+    "states": {
+      "retry": "Coba lagi"
+    },
+    "swipe": {
+      "clear": "Hapus"
+    },
+    "actions": {
+      "completeCheckout": "Selesaikan checkout",
+      "placeBid": "Pasang tawaran",
+      "viewAuction": "Lihat lelang",
+      "acceptExtension": "Terima"
+    },
     "rows": {
       "commerce": {
+        "inTransit": "Dalam perjalanan",
+        "delivered": "Terkirim",
+        "cancelled": "Dibatalkan",
+        "refunded": "Dikembalikan",
+        "offerAccepted": "Penawaran diterima",
+        "offerDeclined": "Penawaran ditolak",
+        "offerExpired": "Penawaran kedaluwarsa",
         "smartSell": "Pembaruan Smart Sell",
-        "caseOpened": "Kasus dibuka"
+        "caseOpened": "Kasus dibuka",
+        "lifecycle": {
+          "shipped": "Dikirim",
+          "delivered": "Terkirim"
+        }
       },
       "auction": {
         "secondChance": "Kesempatan kedua",
@@ -2594,9 +5419,12 @@
         "reserveNotMet": "Harga minimum tidak tercapai",
         "awaitingPayment": "Menunggu pembayaran",
         "paymentExpired": "Pembayaran kedaluwarsa",
-        "sold": "Terjual"
+        "sold": "Terjual",
+        "yourBid": "Tawaran Anda",
+        "currentBid": "Tawaran saat ini"
       },
       "financial": {
+        "verification": "Verifikasi",
         "buyoutAccepted": "Buyout diterima",
         "verificationResponded": "Respons verifikasi",
         "priceAlert": "Peringatan harga",
@@ -2616,15 +5444,449 @@
         "opsAlert": "Peringatan layanan",
         "safetyOutcome": "Peninjauan keamanan selesai"
       }
+    },
+    "prefs": {
+      "delivery": "Pengiriman",
+      "categories": "Kategori",
+      "previewOptions": {
+        "hidden": "Rahasia"
+      },
+      "openSettings": "Buka pengaturan",
+      "category": {
+        "messages": {
+          "label": "Pesan baru"
+        }
+      }
+    },
+    "email": {
+      "retry": "Coba lagi",
+      "categories": {
+        "messageNotifications": "Pesan"
+      }
     }
   },
-  "bulkListing": {
-    "pickerSubcategory": "Pilih jenis",
-    "field": {
-      "subcategory": "Jenis"
+  "liveSeller": {
+    "setup": {
+      "done": "Selesai",
+      "nowLabel": "Sekarang",
+      "presetIn1h": "Dalam 1 jam",
+      "presetIn3h": "Dalam 3 jam",
+      "retry": "Coba lagi"
     },
-    "a11y": {
-      "selectSubcategory": "Pilih jenis"
+    "live": {
+      "badgeLabel": "LANGSUNG"
+    },
+    "lot": {
+      "cancel": "Batal",
+      "statusScheduled": "Pengantar",
+      "statusOpen": "Terbuka untuk penawaran",
+      "statusSold": "Terjual",
+      "statusCancelled": "Dibatalkan"
+    },
+    "summary": {
+      "viewers": "Penonton",
+      "done": "Selesai"
+    },
+    "moderation": {
+      "cancelAction": "Batal"
+    },
+    "broadcast": {
+      "allowCameraA11y": "Izinkan akses kamera"
+    }
+  },
+  "support": {
+    "state": {
+      "queued": "Antrian"
+    },
+    "event": {
+      "case_created": "Kasus dibuka",
+      "message_sent": "Pesan terkirim",
+      "case_resolved": "Kasus selesai"
+    },
+    "case": {
+      "errorSub": "Periksa koneksi Anda lalu coba lagi.",
+      "retry": "Coba lagi",
+      "goBack": "Kembali",
+      "send": "Kirim",
+      "appealAction": "Ajukan banding",
+      "appealConfirm": "Ajukan banding",
+      "appealToast": "Banding diajukan",
+      "contextOrder": "Pesanan",
+      "contextListing": "Produk",
+      "confirm": "Konfirmasi"
+    },
+    "ticket": {
+      "orderLabel": "Pesanan",
+      "dateLabel": "Tanggal",
+      "details": "Detail",
+      "evidence": "Bukti",
+      "closeConfirm": "Tutup",
+      "viewOrder": "Lihat pesanan",
+      "confirm": "Konfirmasi"
+    },
+    "actor": {
+      "agentHuman": "Bantuan",
+      "customer": "Anda",
+      "system": "Sistem"
+    },
+    "conversation": {
+      "screenTitle": "Bantuan",
+      "tryAgain": "Coba lagi",
+      "emptyTitle": "Belum ada apa pun di sini",
+      "emptySubtitle": "Kirim pesan di bawah untuk memulai.",
+      "tapToRetry": "Ketuk untuk coba lagi"
+    },
+    "context": {
+      "order": "Pesanan",
+      "listing": "Produk",
+      "report": "Laporkan",
+      "auction": "Lelang"
+    },
+    "help": {
+      "searchErrorHint": "Periksa koneksi Anda lalu coba lagi.",
+      "categoryBuying": "Membeli",
+      "categorySelling": "Penjualan",
+      "categoryPayments": "Pembayaran",
+      "categoryAccount": "Akun",
+      "terms": "Ketentuan Layanan",
+      "privacy": "Kebijakan Privasi",
+      "accessibilityStatement": "Aksesibilitas",
+      "retry": "Coba lagi"
+    },
+    "orderSupport": {
+      "returnOnFile": "Retur tercatat",
+      "returnTrackBody": "Lacak retur melalui pesanan Anda.",
+      "returnUnconfirmedTitle": "Status retur menunggu konfirmasi",
+      "returnUnconfirmedBody": "Kami belum dapat memastikan retur dibuat. Periksa lagi sebelum memulai permintaan lain.",
+      "ticketUnconfirmedTitle": "Tiket dukungan menunggu konfirmasi",
+      "ticketUnconfirmedBody": "Kami belum dapat memastikan tiket dukungan. Coba lagi untuk memeriksa pengiriman ini.",
+      "retryReturn": "Periksa dan coba lagi",
+      "retryTicket": "Coba lagi tiket dukungan",
+      "ticketBlockedBody": "Pesanan ini sudah memiliki tiket dukungan terbuka. Lanjutkan di sana.",
+      "ticketRejectedTitle": "Tiket dukungan gagal dibuat",
+      "editDetails": "Edit detail dukungan",
+      "escalationAvailableFrom": "Minta bantuan dukungan mulai {{date}}.",
+      "orderContextUnavailable": "Detail pesanan tidak dapat dimuat.",
+      "evidence": "Bukti",
+      "addPhoto": "Tambah foto",
+      "maxPhotosToast": "Lampirkan hingga 3 foto.",
+      "photoUploadError": "Tidak dapat mengunggah foto. Coba lagi.",
+      "whatHappensNext": "Langkah berikutnya",
+      "done": "Selesai"
+    },
+    "buyerProtection": {
+      "descLabel": "Deskripsi",
+      "cancel": "Batal",
+      "retry": "Coba lagi"
+    }
+  },
+  "discovery": {
+    "modes": {
+      "discover": "Temukan"
+    },
+    "feedback": {
+      "undo": "Urungkan",
+      "retry": "Coba lagi"
+    },
+    "feed": {
+      "pillAll": "Semua",
+      "browseAll": "Jelajahi semua"
+    },
+    "collection": {
+      "a11y": "Koleksi: {{title}}"
+    },
+    "filterNav": {
+      "title": "Cari"
+    }
+  },
+  "moodboard": {
+    "history": {
+      "undo": "Urungkan",
+      "redo": "Ulangi"
+    },
+    "home": {
+      "itemPlural": "item",
+      "discover": "Temukan",
+      "itemCount_other": "{{count}} item",
+      "relHr": "{{count}} jam"
+    },
+    "import": {
+      "stageQueued": "Antrian",
+      "stageFailed": "Coba lagi"
+    },
+    "selection": {
+      "cancelVisible": "Batal",
+      "selectedCount_other": "{{count}} dipilih"
+    },
+    "source": {
+      "retry": "Coba lagi",
+      "tabPhotos": "Foto"
+    },
+    "sync": {
+      "retry": "Coba lagi"
+    },
+    "sheets": {
+      "retry": "Coba lagi",
+      "remove": "Hapus",
+      "send": "Kirim",
+      "restore": "Pulihkan",
+      "dismiss": "Tutup"
+    }
+  },
+  "verification": {
+    "title": "Verifikasi",
+    "status": {
+      "loadErrorBody": "Periksa koneksi Anda lalu coba lagi.",
+      "retry": "Coba lagi",
+      "signInAction": "Masuk"
+    },
+    "banner": {
+      "verifiedTitle": "Terverifikasi",
+      "unverifiedTitle": "Belum diverifikasi"
+    },
+    "steps": {
+      "emailValuePending": "Tertunda",
+      "identityValueVerified": "Terverifikasi",
+      "identityValuePending": "Tertunda",
+      "identityValueStart": "Awal"
+    },
+    "kyc": {
+      "continueToReview": "Lanjutkan",
+      "back": "Kembali",
+      "submit": "Verifikasi identitas"
+    },
+    "kycScreen": {
+      "goBack": "Kembali",
+      "done": "Selesai",
+      "tryAgain": "Coba lagi",
+      "retry": "Coba lagi",
+      "offlineTitle": "Anda sedang offline",
+      "offlineBody": "Periksa koneksi Anda lalu coba lagi."
+    },
+    "dac7": {
+      "cancelA11y": "Batal",
+      "countrySelectA11y": "Pilih {{code}}",
+      "cancel": "Batal",
+      "save": "Simpan"
+    },
+    "statusScreen": {
+      "offlineFallback": "Anda tampaknya sedang luring. Periksa koneksi Anda dan coba lagi.",
+      "hero": {
+        "verified": {
+          "title": "Terverifikasi"
+        }
+      },
+      "timeline": {
+        "emailLabel": "Email dikonfirmasi",
+        "emailVerified": "Terverifikasi",
+        "documentApproved": "Disetujui",
+        "documentRejected": "Ditolak",
+        "finalApproved": "Disetujui",
+        "finalDeclined": "Ditolak",
+        "finalExpired": "Kedaluwarsa"
+      }
+    }
+  },
+  "poster": {
+    "viewer": {
+      "close": "Tutup",
+      "deleteConfirm": "Hapus",
+      "frameOfTotal": "Bingkai {{index}} dari {{total}}",
+      "hoursAgo": "{{count}} jam lalu",
+      "loadFailedBody": "Periksa koneksi Anda lalu coba lagi.",
+      "minutesAgo": "{{count}} mnt lalu",
+      "moreOptions": "Opsi lainnya",
+      "offlineTitle": "Anda sedang offline",
+      "paused": "Jeda",
+      "retryMedia": "Coba lagi",
+      "savedToCameraRoll": "Tersimpan ke rol kamera",
+      "savedToast": "Tersimpan",
+      "tryAgain": "Coba lagi"
+    },
+    "activity": {
+      "backHint": "Kembali ke layar sebelumnya",
+      "backLabel": "Kembali",
+      "frameLabel": "Frame {{index}}",
+      "loadFailedHint": "Periksa koneksi Anda lalu coba lagi.",
+      "timeHours": "{{count}} jam",
+      "viewersTab": "Penonton",
+      "viewedFramesA11y_other": "{{user}} melihat {{count}} frame"
+    },
+    "archive": {
+      "backHint": "Kembali ke layar sebelumnya",
+      "backLabel": "Kembali",
+      "daysAgo": "{{count}} hr lalu",
+      "expiredPill": "Kedaluwarsa",
+      "hoursAgo": "{{count}} jam lalu",
+      "loadFailedHint": "Periksa koneksi Anda lalu coba lagi.",
+      "minutesAgo": "{{count}} mnt lalu"
+    },
+    "highlight": {
+      "frameA11y": "Bingkai {{index}} dari {{total}}"
+    },
+    "highlightCreate": {
+      "coverBadge": "Sampul",
+      "discardConfirm": "Buang",
+      "discardMessage": "Perubahan Anda belum disimpan.",
+      "discardTitle": "Buang perubahan?",
+      "loadFailedHint": "Periksa koneksi Anda lalu coba lagi.",
+      "textFrame": "Teks"
+    },
+    "replyBar": {
+      "activity": "Aktivitas",
+      "quickReplyA11y": "Balasan cepat: {{text}}",
+      "shareLabel": "Bagikan cerita"
+    },
+    "stickers": {
+      "poll": "Jajak",
+      "question": "Pertanyaan",
+      "quiz": "Kuis"
+    },
+    "stickerLayer": {
+      "duplicate": "Duplikat",
+      "lock": "Kunci"
+    }
+  },
+  "groups": {
+    "media": {
+      "removePhoto": "Hapus foto"
+    },
+    "create": {
+      "recent": "Terbaru",
+      "suggested": "Disarankan",
+      "selectA11y": "Pilih {{name}}",
+      "uploading": "Mengunggah…",
+      "retrySearch": "Coba cari lagi"
+    },
+    "edit": {
+      "descriptionSection": "Deskripsi",
+      "checkResult": "Periksa hasil"
+    },
+    "infoScreen": {
+      "themeLoading": "Memuat…",
+      "notifications": "Notifikasi",
+      "searchAction": "Cari",
+      "add": "Tambah",
+      "reportGroup": "Laporkan grup",
+      "themeShort": "Tema",
+      "all": "Semua",
+      "sectionMedia": "Media",
+      "noneDetail": "Tidak ada",
+      "sectionSettings": "Pengaturan",
+      "confirmFallback": "Konfirmasi",
+      "cancelFallback": "Batal"
+    },
+    "members": {
+      "totalCount_other": "{{count}} anggota",
+      "you": "Anda",
+      "removeConfirm": "Hapus",
+      "leaveShort": "Keluar",
+      "addedCount_other": "{{count}} anggota ditambahkan"
+    }
+  },
+  "agents": {
+    "builder": {
+      "titleCreate": "Buat agen",
+      "publish": {
+        "ready": "Siap terbitkan",
+        "saveDraft": "Simpan draf",
+        "saveDraftOnly": "Simpan sebagai draf",
+        "action": "Terbitkan"
+      },
+      "loadFailedSub": "Periksa koneksi Anda lalu coba lagi.",
+      "fields": {
+        "category": "Kategori"
+      },
+      "capabilities": {
+        "search": {
+          "run": "Cari"
+        },
+        "auction": {
+          "buy_now": "Beli sekarang"
+        }
+      }
+    },
+    "detail": {
+      "loadFailedSub": "Periksa koneksi Anda lalu coba lagi.",
+      "connected": "Terhubung",
+      "removeFromChat": "Hapus",
+      "removeConfirm": "Hapus",
+      "running": "Berjalan",
+      "memberCount": "{{count}} anggota",
+      "tokensBreakdown": "{{input}} masuk · {{output}} keluar",
+      "clear": "Hapus"
+    },
+    "directory": {
+      "title": "Agen",
+      "yourAgents": "Agen Anda",
+      "loadFailed": "Tidak dapat memuat agen",
+      "loadFailedSub": "Periksa koneksi Anda lalu coba lagi.",
+      "categories": {
+        "all": "Semua"
+      }
+    },
+    "groupMgmt": {
+      "sectionConnected": "Terhubung"
+    },
+    "myBots": {
+      "title": "Agen Anda",
+      "createA11y": "Buat agen",
+      "sections": {
+        "published": "Dipublikasikan",
+        "disabled": "Dinonaktifkan"
+      },
+      "emptyCta": "Buat agen",
+      "offlineNote": "Anda sedang offline",
+      "loadFailedSub": "Periksa koneksi Anda lalu coba lagi.",
+      "rowDraft": "Draf"
+    }
+  },
+  "supportMedia": {
+    "addPhoto": "Tambah foto",
+    "uploading": "Mengunggah…",
+    "galleryPermission": "Izinkan akses foto untuk mengunggah bukti.",
+    "camera": "Kamera",
+    "errors": {
+      "network": "Periksa koneksi Anda lalu coba lagi."
+    }
+  },
+  "photoEnhance": {
+    "offline": {
+      "applyError": "Anda tampaknya sedang luring. Periksa koneksi Anda dan coba lagi."
+    },
+    "error": {
+      "title": "Terjadi kesalahan",
+      "retry": "Coba lagi"
+    },
+    "outcomeUnknown": {
+      "title": "Periksa hasil"
+    },
+    "actions": {
+      "cancel": "Batal",
+      "goBack": "Kembali"
+    },
+    "sceneCategoryA11y": "Kategori: {{category}}",
+    "compareView": {
+      "center": "Pisah"
+    }
+  },
+  "ageGate": {
+    "statement": "Kamu harus berusia 18 tahun atau lebih untuk menggunakan Thryftverse.",
+    "declaration": "Ini pernyataan mandiri yang disimpan di perangkatmu. Beberapa fitur mungkin memerlukan verifikasi usia nanti.",
+    "confirm": "Usia saya 18 tahun atau lebih",
+    "confirmLabel": "Konfirmasi bahwa saya berusia 18 tahun atau lebih",
+    "confirmHint": "Menyatakan bahwa kamu berusia minimal 18 tahun dan melanjutkan ke marketplace",
+    "under": "Usia saya di bawah 18",
+    "underLabel": "Beri tahu bahwa usia saya di bawah 18",
+    "underHint": "Menyatakan bahwa kamu di bawah usia yang disyaratkan",
+    "deniedTitle": "Thryftverse untuk usia 18 tahun ke atas",
+    "deniedBody": "Aplikasi ini hanya tersedia untuk pengguna berusia 18 tahun ke atas.",
+    "close": "Tutup aplikasi",
+    "iosCloseHint": "Geser ke atas dari bagian bawah layar untuk menutup aplikasi."
+  },
+  "lookDetail": {
+    "explore": {
+      "filterAll": "Semua"
     }
   },
   "preview": {
@@ -2648,6 +5910,43 @@
       "abovePct": "Menerima penawaran mulai {{pct}}% dari harga"
     }
   },
+  "inventory": {
+    "tabs": {
+      "all": "Semua",
+      "active": "Aktif",
+      "offers": "Penawaran",
+      "paused": "Jeda",
+      "draft": "Draf",
+      "sold": "Terjual"
+    },
+    "search": {
+      "a11yLabel": "Cari produk Anda"
+    },
+    "summary": {
+      "items": "Item",
+      "active": "Aktif",
+      "sold": "Terjual",
+      "paused": "Jeda"
+    },
+    "retry": "Coba lagi",
+    "bulk": {
+      "done": "Selesai",
+      "pause": "Jeda",
+      "delete": "Hapus"
+    },
+    "actions": {
+      "pause": "Jeda"
+    },
+    "bulkEdit": {
+      "priceSection": "Harga",
+      "shippingMethodSection": "Metode pengiriman",
+      "optStandard": "Standar",
+      "optExpress": "Ekspres",
+      "optSeller": "Penjual",
+      "cancel": "Batal",
+      "done": "Selesai"
+    }
+  },
   "sell": {
     "form": {
       "fields": {
@@ -2665,8 +5964,7 @@
       },
       "ready": "Siap terbitkan",
       "missing": "Belum diisi: {{fields}}",
-      "suggested": "Disarankan: {{fields}}",
-      "counter": "{{count}}/{{max}}"
+      "suggested": "Disarankan: {{fields}}"
     },
     "templates": {
       "label": "Template listing",
@@ -2696,12 +5994,201 @@
       "addHint": "Membuka galeri foto",
       "remove": "Hapus foto autentikasi",
       "photoA11y": "Foto autentikasi {{index}}"
+    },
+    "specifics": {
+      "requiredGroup": "Wajib",
+      "selectValue": "Pilih {{name}}"
+    },
+    "fees": {
+      "close": "Tutup",
+      "basis": {
+        "price": "Harga",
+        "startingBid": "Tawaran awal",
+        "totalValuation": "Total penilaian"
+      }
     }
   },
-  "orders": {
-    "hint": {
-      "etaDay_other": "{{count}} hari",
-      "etaDaysRange": "{{min}}–{{max}} hari"
+  "personalisation": {
+    "audience": {
+      "all": {
+        "label": "Semua"
+      }
+    },
+    "options": {
+      "brands": {
+        "any": "Semua"
+      }
+    },
+    "reset": {
+      "sheetConfirm": "Setel ulang"
+    },
+    "onboarding": {
+      "continue": "Lanjutkan"
+    }
+  },
+  "withdraw": {
+    "error": {
+      "tryAgain": "Coba lagi"
+    }
+  },
+  "addBank": {
+    "errorSubtitle": "Periksa koneksi Anda lalu coba lagi.",
+    "tryAgain": "Coba lagi",
+    "gateBack": "Kembali"
+  },
+  "returns": {
+    "title": "Pengembalian",
+    "tryAgain": "Coba lagi",
+    "retry": "Coba lagi"
+  },
+  "addresses": {
+    "title": "Alamat tersimpan",
+    "emptyCta": "Tambah alamat",
+    "errorSubtitle": "Periksa koneksi Anda lalu coba lagi.",
+    "errorRetry": "Coba lagi",
+    "remove": "Hapus",
+    "cancel": "Batal",
+    "form": {
+      "title": {
+        "add": "Tambah alamat"
+      },
+      "signedOut": {
+        "cta": "Masuk"
+      },
+      "discard": {
+        "title": "Buang perubahan?",
+        "confirm": "Buang",
+        "cancel": "Lanjut mengedit"
+      },
+      "removeSheet": {
+        "confirm": "Hapus"
+      },
+      "postcode": {
+        "usePrefix": "Gunakan"
+      }
+    }
+  },
+  "reviews": {
+    "loadErrorSub": "Periksa koneksi Anda lalu coba lagi."
+  },
+  "commandPalette": {
+    "chrome": {
+      "emptyTitle": "Tidak ada hasil",
+      "resultCount": {
+        "singular": "{{count}} hasil",
+        "plural": "{{count}} hasil"
+      }
+    },
+    "sections": {
+      "recent": "Terbaru",
+      "search": "Cari",
+      "settings": "Pengaturan"
+    },
+    "commands": {
+      "nav-home": {
+        "label": "Beranda"
+      },
+      "nav-search": {
+        "label": "Cari"
+      },
+      "nav-sell": {
+        "label": "Jual"
+      },
+      "nav-wallet": {
+        "label": "Dompet"
+      },
+      "nav-profile": {
+        "label": "Profil"
+      },
+      "nav-settings": {
+        "label": "Pengaturan"
+      },
+      "nav-notifications": {
+        "label": "Notifikasi"
+      },
+      "nav-closet": {
+        "label": "Lemari"
+      },
+      "nav-auctions": {
+        "label": "Lelang"
+      },
+      "nav-sellerhub": {
+        "label": "Pusat Penjual"
+      },
+      "action-create-listing": {
+        "label": "Buat listing"
+      },
+      "search-saved": {
+        "label": "Pencarian tersimpan"
+      },
+      "settings-agent-activity": {
+        "label": "Aktivitas agen"
+      },
+      "settings-notifications": {
+        "label": "Preferensi notifikasi"
+      },
+      "settings-privacy": {
+        "label": "Privasi & data"
+      },
+      "settings-accessibility": {
+        "label": "Aksesibilitas"
+      },
+      "settings-payments": {
+        "label": "Pembayaran & pencairan"
+      },
+      "help-buyer-protection": {
+        "label": "Perlindungan pembeli"
+      },
+      "help-about": {
+        "label": "Tentang Thryftverse"
+      }
+    }
+  },
+  "promotions": {
+    "shopBoost": {
+      "status": {
+        "on": "Aktif",
+        "line_other": "{{formatted}} listing di-boost · masing-masing {{price}}/hari · hingga {{total}}/hari"
+      },
+      "enrolment": {
+        "paused": "Jeda",
+        "fallbackTitle": "Produk"
+      },
+      "actions": {
+        "retry": "Coba lagi",
+        "cancel": "Batal"
+      },
+      "spend": {
+        "impressions_other": "{{formatted}} impresi",
+        "taps_other": "{{formatted}} ketukan"
+      },
+      "sheet": {
+        "estimate_other": "{{count}} listing aktif — hingga {{amount}}/hari total"
+      },
+      "confirm": {
+        "message_other": "{{boosted}} listing yang di-boost keluar dari penempatan Sponsored dan tidak ada biaya harian lagi. Pengeluaran yang sudah ditagih tetap ada di buku besar Anda."
+      }
+    }
+  },
+  "analytics": {
+    "listingDetail": {
+      "status": {
+        "unknown": "Tidak diketahui"
+      },
+      "a11y": {
+        "viewHint": "Membuka halaman detail listing"
+      },
+      "actions": {
+        "retry": "Coba lagi"
+      },
+      "stats": {
+        "offers": "Penawaran"
+      }
+    }
+  },
+  "referrals": {
+    "share": {
+      "more": "Lainnya"
     }
   }
 }

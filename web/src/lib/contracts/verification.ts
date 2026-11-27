@@ -40,6 +40,10 @@ export interface SellerVerificationDemand {
   deadline: string;
   status: VerificationDemandStatus;
   respondedAt: string | null;
+  /** Every evidence item the seller attached, in submission order. `evidenceUrl`
+   *  is its first entry and feeds the single-thumbnail rows; the set is what was
+   *  actually submitted. Port of frontend/src/services/marketApi.ts. */
+  evidenceUrls: string[];
   evidenceUrl: string | null;
   evidenceNotes: string | null;
   inspectorVerdict: InspectorVerdict;

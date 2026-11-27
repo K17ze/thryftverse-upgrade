@@ -31,8 +31,8 @@ export interface ProductSocialState {
 }
 
 /**
- * Wishlist membership is keyed by the underlying listing shared by feeds
- * and product detail. Collection and sharing flows use the family object ID.
+ * Wishlist and collection membership belong to the underlying listing.
+ * Sharing stays on the auction or asset route that opened the sheet.
  */
 export function useProductSocialState(
   vm: ProductDetailViewModel | null,
@@ -41,20 +41,17 @@ export function useProductSocialState(
     onShareAnalytics?: () => void;
   }
 ): ProductSocialState {
-  const isItemSavedAnywhere = useStore((s) => s.isItemSavedAnywhere);
   const { show } = useToast();
   const haptic = useHaptic();
   const wishlist = useWishlist();
 
-  const objectId = vm?.objectId ?? '';
   const listingId = vm?.underlyingListingId ?? '';
   const isLiked = wishlist.includes(listingId);
   const toggleWishlist = useStore((state) => state.toggleWishlist);
+  const isSavedToCollection = useStore(state => !!listingId && state.isItemSavedAnywhere(listingId));
 
-  const [collectionModalVisible, setCollectionModalVisible] = useState(false);
+  const [collectionItemId, setCollectionItemId] = useState<string | null>(null);
   const [shareVisible, setShareVisible] = useState(false);
-
-  const isSavedToCollection = vm ? isItemSavedAnywhere(objectId) : false;
 
   const toggleLike = useCallback(async () => {
     if (!vm || !listingId) return;
@@ -74,13 +71,13 @@ export function useProductSocialState(
   }, [vm, listingId, isLiked, toggleWishlist, haptic, show, options]);
 
   const openCollectionPicker = useCallback(() => {
-    if (!vm || !objectId) return;
+    if (!listingId) return;
     haptic.light();
-    setCollectionModalVisible(true);
-  }, [vm, objectId, haptic]);
+    setCollectionItemId(listingId);
+  }, [listingId, haptic]);
 
   const closeCollectionPicker = useCallback(() => {
-    setCollectionModalVisible(false);
+    setCollectionItemId(null);
   }, []);
 
   const openShare = useCallback(() => {
@@ -96,7 +93,7 @@ export function useProductSocialState(
   return {
     isLiked,
     isSavedToCollection,
-    collectionModalVisible,
+    collectionModalVisible: collectionItemId === listingId,
     shareVisible,
     openCollectionPicker,
     closeCollectionPicker,

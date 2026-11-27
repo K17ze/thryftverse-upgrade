@@ -17,7 +17,7 @@ import { SettingsRow } from '../components/settings/SettingsRow';
 import { AnimatedPressable } from '../components/AnimatedPressable';
 import * as StoreReview from 'expo-store-review';
 import Constants from 'expo-constants';
-import { Space, Radius } from '../theme/designTokens';
+import { Control, HitSlop, Radius, Space } from '../theme/designTokens';
 import { TypographyV2, MAX_FONT_SCALE } from '../theme/typography.v2';
 import { AppIcon } from '../components/common/AppIcon';
 import { IconSize } from '../theme/iconTokens';
@@ -108,7 +108,7 @@ export default function AboutScreen({ navigation }: Props) {
   };
 
   return (
-    <FlagshipScreen header={<FlagshipHeader title="About" subtitle="Thryftverse app information" onBack={() => navigation.goBack()} />}>
+    <FlagshipScreen header={<FlagshipHeader title={t('sections.about')} subtitle="Thryftverse app information" onBack={() => navigation.goBack()} />}>
         {/* Hero summary — brand identity. Tapping the version row 7 times
             toggles developer mode, which reveals the "Advanced & developer"
             section in Settings. The tap target is intentionally undiscoverable
@@ -126,7 +126,7 @@ export default function AboutScreen({ navigation }: Props) {
                 onPress={handleVersionTap}
                 accessibilityRole="text"
                 accessibilityLabel="Thryftverse version"
-                hitSlop={16}
+                hitSlop={HitSlop.around(Control.iconCompact)}
               >
                 <Text maxFontSizeMultiplier={MAX_FONT_SCALE.heading} style={styles.brandVersion}>
                   {`Version ${Constants.expoConfig?.version ?? '1.0.0'} (Build ${Constants.expoConfig?.ios?.buildNumber ?? Constants.expoConfig?.android?.versionCode ?? 'dev'})`}
@@ -138,13 +138,13 @@ export default function AboutScreen({ navigation }: Props) {
         </View>
 
         <SettingsSection title="Legal">
-          <SettingsRow icon="document" title="Terms of Service" onPress={() => void handleOpenExternal('https://thryftverse.com/terms')} />
-          <SettingsRow icon="lock" title="Privacy Policy" onPress={() => void handleOpenExternal('https://thryftverse.com/privacy')} />
+          <SettingsRow icon="document" title={t('rows.termsOfService')} onPress={() => void handleOpenExternal('https://thryftverse.com/terms')} />
+          <SettingsRow icon="lock" title={t('rows.privacyPolicy')} onPress={() => void handleOpenExternal('https://thryftverse.com/privacy')} />
           <SettingsRow icon="document" title="Cookie Policy" onPress={() => void handleOpenExternal('https://thryftverse.com/cookies')} isLast />
         </SettingsSection>
 
-        <SettingsSection title="Support">
-          <SettingsRow icon="help" title="Help Centre" onPress={() => navigation.navigate('HelpSupport')} />
+        <SettingsSection title={t('sections.support')}>
+          <SettingsRow icon="help" title={t('rows.helpCentre')} onPress={() => navigation.navigate('HelpSupport')} />
           <SettingsRow icon="star" title="Rate Thryftverse" onPress={handleRateApp} />
           <SettingsRow icon="share" title="Share with friends" onPress={() => void handleShareApp()} isLast />
         </SettingsSection>

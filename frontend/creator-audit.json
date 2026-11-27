@@ -1,0 +1,711 @@
+{
+  "catalogues": {
+    "namespaces": [
+      "common",
+      "home",
+      "feed",
+      "share",
+      "browse",
+      "filters",
+      "search",
+      "settings",
+      "profile",
+      "listing",
+      "messaging",
+      "offers",
+      "commerce",
+      "orders",
+      "myProfile",
+      "galleria",
+      "agentLedger",
+      "liveStreamViewer",
+      "liveShopping",
+      "liveReplay",
+      "conversationalSearch",
+      "aiAgent",
+      "algorithm",
+      "aiListing",
+      "report",
+      "appeal",
+      "coOwn",
+      "stateCopy",
+      "creator",
+      "cutout",
+      "visualSearch",
+      "walletFx",
+      "bulkListing",
+      "closet",
+      "exploreCollection",
+      "looks",
+      "pulseFeed",
+      "auth",
+      "notifications",
+      "liveSeller",
+      "support",
+      "discovery",
+      "moodboard",
+      "verification",
+      "poster",
+      "groups",
+      "agents",
+      "supportMedia",
+      "photoEnhance",
+      "ageGate",
+      "lookDetail",
+      "collection",
+      "preview",
+      "inventory",
+      "sell",
+      "personalisation",
+      "withdraw",
+      "addBank",
+      "returns",
+      "addresses",
+      "reviews",
+      "commandPalette",
+      "promotions",
+      "analytics",
+      "referrals",
+      "translation"
+    ],
+    "keys": 15776,
+    "legacyTranslationKeys": 2257
+  },
+  "filesRead": 258,
+  "staticReferences": 3121,
+  "dead": [],
+  "defaulted": [],
+  "wrongNamespace": [],
+  "dynamic": [
+    {
+      "key": "camera.${effect.labelKey}",
+      "file": "src/creator/capture/camera/CameraEffectBar.tsx"
+    },
+    {
+      "key": "camera.${cameraEffectLabelKey(activeEffect)}",
+      "file": "src/creator/capture/camera/CaptureToolsSheet.tsx"
+    },
+    {
+      "key": "camera.${cameraEffectLabelKey(effect.id)}",
+      "file": "src/creator/capture/composer/CameraLensStrip.tsx"
+    },
+    {
+      "key": "a11yCanvas.colorName.${hueToName(hsl.h, hsl.s, hsl.l)}",
+      "file": "src/creator/core/a11y/CanvasAccessibilityLabels.ts"
+    },
+    {
+      "key": "draftList.sort.${opt}",
+      "file": "src/creator/studio/CreatorDraftListScreen.tsx"
+    },
+    {
+      "key": "draftList.sort.${opt}",
+      "file": "src/creator/studio/CreatorDraftListScreen.tsx"
+    },
+    {
+      "key": "draftList.type${draft.type === 'poster' ? 'Poster' : draft.type === 'moodboard' ? 'Moodboard' : 'Look'}",
+      "file": "src/creator/studio/CreatorEntryScreen.tsx"
+    },
+    {
+      "key": "draftList.type${draft.type === 'poster' ? 'Poster' : draft.type === 'moodboard' ? 'Moodboard' : 'Look'}",
+      "file": "src/creator/studio/CreatorEntryScreen.tsx"
+    },
+    {
+      "key": "draftList.type${draft.type === 'poster' ? 'Poster' : draft.type === 'moodboard' ? 'Moodboard' : 'Look'}",
+      "file": "src/creator/studio/CreatorEntryScreen.tsx"
+    },
+    {
+      "key": "entry.role${draft.collaboratorRole === 'owner' ? 'Owner' : draft.collaboratorRole === 'editor' ? 'Editor' : 'Viewer'}",
+      "file": "src/creator/studio/CreatorEntryScreen.tsx"
+    },
+    {
+      "key": "templates.${tpl.id}.name",
+      "file": "src/creator/surfaces/CreatorTemplateBrowser.tsx"
+    },
+    {
+      "key": "templates.${tpl.id}.description",
+      "file": "src/creator/surfaces/CreatorTemplateBrowser.tsx"
+    },
+    {
+      "key": "templates.category.${cat.key}",
+      "file": "src/creator/surfaces/CreatorTemplateBrowser.tsx"
+    },
+    {
+      "key": "stickers.link.colors.${swatchName}",
+      "file": "src/creator/surfaces/pickers/LinkPicker.tsx"
+    },
+    {
+      "key": "effects.item.${effect.id}.name",
+      "file": "src/creator/tools/effects/effectI18n.ts"
+    },
+    {
+      "key": "effects.item.${effect.id}.desc",
+      "file": "src/creator/tools/effects/effectI18n.ts"
+    },
+    {
+      "key": "mediaBrowser.type.${asset.mediaType}",
+      "file": "src/creator/tools/MediaBrowser/MediaGridItem.tsx"
+    },
+    {
+      "key": "mediaBrowser.type.${asset.mediaType}",
+      "file": "src/creator/tools/MediaBrowser/MediaGridItem.tsx"
+    }
+  ],
+  "hardcodedAccessibilityCopy": [
+    {
+      "file": "src/creator/canvas/layers/ProductLayerContent.tsx",
+      "line": 100,
+      "prop": "accessibilityLabel",
+      "text": " : ''}",
+      "key": null,
+      "existsIn": null,
+      "unreachable": false,
+      "reachableIn": [
+        "creator",
+        "common"
+      ]
+    },
+    {
+      "file": "src/creator/capture/camera/GalleryCarousel.tsx",
+      "line": 85,
+      "prop": "accessibilityLabel",
+      "text": "camera.recentVideoA11y",
+      "key": null,
+      "existsIn": null,
+      "unreachable": false,
+      "reachableIn": [
+        "creator",
+        "common"
+      ]
+    },
+    {
+      "file": "src/creator/capture/camera/GalleryCarousel.tsx",
+      "line": 85,
+      "prop": "accessibilityLabel",
+      "text": "camera.recentPhotoA11y",
+      "key": null,
+      "existsIn": null,
+      "unreachable": false,
+      "reachableIn": [
+        "creator",
+        "common"
+      ]
+    },
+    {
+      "file": "src/creator/look/composer/LookOverflowMenu.tsx",
+      "line": 142,
+      "prop": "accessibilityLabel",
+      "text": "Saving video {{pct}}%",
+      "key": "look.overflow.savingVideoProgress",
+      "existsIn": "creator",
+      "unreachable": false,
+      "reachableIn": [
+        "creator",
+        "common"
+      ]
+    },
+    {
+      "file": "src/creator/poster/speedcurves/SpeedCurveEditor.tsx",
+      "line": 299,
+      "prop": "accessibilityLabel",
+      "text": "speedCurve.presetA11ySelected",
+      "key": null,
+      "existsIn": null,
+      "unreachable": false,
+      "reachableIn": [
+        "creator",
+        "common"
+      ]
+    },
+    {
+      "file": "src/creator/poster/speedcurves/SpeedCurveEditor.tsx",
+      "line": 299,
+      "prop": "accessibilityLabel",
+      "text": "speedCurve.presetA11y",
+      "key": null,
+      "existsIn": null,
+      "unreachable": false,
+      "reachableIn": [
+        "creator",
+        "common"
+      ]
+    },
+    {
+      "file": "src/creator/surfaces/audio/AudioBrowserSheetParts.tsx",
+      "line": 63,
+      "prop": "accessibilityLabel",
+      "text": "audio.uploadA11yUploading",
+      "key": null,
+      "existsIn": null,
+      "unreachable": false,
+      "reachableIn": [
+        "creator",
+        "common"
+      ]
+    },
+    {
+      "file": "src/creator/surfaces/audio/AudioBrowserSheetParts.tsx",
+      "line": 63,
+      "prop": "accessibilityLabel",
+      "text": "audio.uploadA11yReplace",
+      "key": null,
+      "existsIn": null,
+      "unreachable": false,
+      "reachableIn": [
+        "creator",
+        "common"
+      ]
+    },
+    {
+      "file": "src/creator/surfaces/audio/AudioBrowserSheetParts.tsx",
+      "line": 63,
+      "prop": "accessibilityLabel",
+      "text": "audio.uploadA11yChoose",
+      "key": null,
+      "existsIn": null,
+      "unreachable": false,
+      "reachableIn": [
+        "creator",
+        "common"
+      ]
+    },
+    {
+      "file": "src/creator/surfaces/audio/AudioBrowserSheetParts.tsx",
+      "line": 100,
+      "prop": "accessibilityLabel",
+      "text": "audio.artworkA11yReplace",
+      "key": null,
+      "existsIn": null,
+      "unreachable": false,
+      "reachableIn": [
+        "creator",
+        "common"
+      ]
+    },
+    {
+      "file": "src/creator/surfaces/audio/AudioBrowserSheetParts.tsx",
+      "line": 100,
+      "prop": "accessibilityLabel",
+      "text": "audio.artworkA11yAdd",
+      "key": null,
+      "existsIn": null,
+      "unreachable": false,
+      "reachableIn": [
+        "creator",
+        "common"
+      ]
+    },
+    {
+      "file": "src/creator/surfaces/audio/AudioBrowserSheetParts.tsx",
+      "line": 224,
+      "prop": "accessibilityLabel",
+      "text": "audio.previewStopA11y",
+      "key": null,
+      "existsIn": null,
+      "unreachable": false,
+      "reachableIn": [
+        "creator",
+        "common"
+      ]
+    },
+    {
+      "file": "src/creator/surfaces/audio/AudioBrowserSheetParts.tsx",
+      "line": 224,
+      "prop": "accessibilityLabel",
+      "text": "audio.previewPlayA11y",
+      "key": null,
+      "existsIn": null,
+      "unreachable": false,
+      "reachableIn": [
+        "creator",
+        "common"
+      ]
+    },
+    {
+      "file": "src/creator/surfaces/CreatorSettingsSheet.tsx",
+      "line": 314,
+      "prop": "accessibilityLabel",
+      "text": "settingsSheet.bgA11ySelected",
+      "key": null,
+      "existsIn": null,
+      "unreachable": false,
+      "reachableIn": [
+        "creator",
+        "common"
+      ]
+    },
+    {
+      "file": "src/creator/surfaces/CreatorSettingsSheet.tsx",
+      "line": 314,
+      "prop": "accessibilityLabel",
+      "text": "settingsSheet.bgA11y",
+      "key": null,
+      "existsIn": null,
+      "unreachable": false,
+      "reachableIn": [
+        "creator",
+        "common"
+      ]
+    },
+    {
+      "file": "src/creator/surfaces/CreatorSettingsSheet.tsx",
+      "line": 422,
+      "prop": "accessibilityLabel",
+      "text": "settingsSheet.ratioA11yCurrent",
+      "key": null,
+      "existsIn": null,
+      "unreachable": false,
+      "reachableIn": [
+        "creator",
+        "common"
+      ]
+    },
+    {
+      "file": "src/creator/surfaces/CreatorSettingsSheet.tsx",
+      "line": 422,
+      "prop": "accessibilityLabel",
+      "text": "settingsSheet.ratioA11y",
+      "key": null,
+      "existsIn": null,
+      "unreachable": false,
+      "reachableIn": [
+        "creator",
+        "common"
+      ]
+    },
+    {
+      "file": "src/creator/tools/drawing/DrawingWorkspaceHeader.tsx",
+      "line": 57,
+      "prop": "accessibilityLabel",
+      "text": "drawing.finishStrokeFirst",
+      "key": null,
+      "existsIn": null,
+      "unreachable": false,
+      "reachableIn": [
+        "creator"
+      ]
+    },
+    {
+      "file": "src/creator/tools/drawing/DrawingWorkspaceHeader.tsx",
+      "line": 57,
+      "prop": "accessibilityLabel",
+      "text": "drawing.snapshotFailed",
+      "key": null,
+      "existsIn": null,
+      "unreachable": false,
+      "reachableIn": [
+        "creator"
+      ]
+    },
+    {
+      "file": "src/creator/tools/drawing/DrawingWorkspaceHeader.tsx",
+      "line": 64,
+      "prop": "accessibilityLabel",
+      "text": "drawing.discardFailed",
+      "key": null,
+      "existsIn": null,
+      "unreachable": false,
+      "reachableIn": [
+        "creator"
+      ]
+    },
+    {
+      "file": "src/creator/tools/drawing/DrawingWorkspaceHeader.tsx",
+      "line": 64,
+      "prop": "accessibilityLabel",
+      "text": "drawing.saveFailed",
+      "key": null,
+      "existsIn": null,
+      "unreachable": false,
+      "reachableIn": [
+        "creator"
+      ]
+    }
+  ],
+  "hardcodedVisibleCopy": [
+    {
+      "file": "src/creator/canvas/CreatorCanvas.tsx",
+      "line": 525,
+      "prop": "Text",
+      "text": "Drag onto an object to pin it",
+      "key": null,
+      "existsIn": null,
+      "unreachable": false,
+      "reachableIn": [
+        "creator",
+        "common"
+      ]
+    },
+    {
+      "file": "src/creator/color/HexColorField.tsx",
+      "line": 127,
+      "prop": "placeholder",
+      "text": "#RRGGBB",
+      "key": null,
+      "existsIn": null,
+      "unreachable": false,
+      "reachableIn": [
+        "creator",
+        "common"
+      ]
+    },
+    {
+      "file": "src/creator/core/performance/PerformanceOverlay.tsx",
+      "line": 190,
+      "prop": "Text",
+      "text": "✕",
+      "key": null,
+      "existsIn": null,
+      "unreachable": false,
+      "reachableIn": [
+        "creator",
+        "common"
+      ]
+    },
+    {
+      "file": "src/creator/poster/timeline/TimelineToolbar.tsx",
+      "line": 138,
+      "prop": "Text",
+      "text": "·",
+      "key": null,
+      "existsIn": null,
+      "unreachable": false,
+      "reachableIn": [
+        "creator",
+        "common"
+      ]
+    },
+    {
+      "file": "src/creator/poster/timeline/TimelineToolbar.tsx",
+      "line": 142,
+      "prop": "Text",
+      "text": "·",
+      "key": null,
+      "existsIn": null,
+      "unreachable": false,
+      "reachableIn": [
+        "creator",
+        "common"
+      ]
+    },
+    {
+      "file": "src/creator/poster/tools/ReverseToggle.tsx",
+      "line": 76,
+      "prop": "Text",
+      "text": "Reverse",
+      "key": "poster.toolRail.reverse",
+      "existsIn": "creator",
+      "unreachable": false,
+      "reachableIn": [
+        "creator",
+        "common"
+      ]
+    },
+    {
+      "file": "src/creator/studio/CreatorEntryScreen.tsx",
+      "line": 534,
+      "prop": "Text",
+      "text": "Aa",
+      "key": null,
+      "existsIn": null,
+      "unreachable": false,
+      "reachableIn": [
+        "creator",
+        "common"
+      ]
+    },
+    {
+      "file": "src/creator/surfaces/AccessibilityMoveSheet.tsx",
+      "line": 304,
+      "prop": "Text",
+      "text": "X (%)",
+      "key": null,
+      "existsIn": null,
+      "unreachable": false,
+      "reachableIn": [
+        "creator",
+        "common"
+      ]
+    },
+    {
+      "file": "src/creator/surfaces/AccessibilityMoveSheet.tsx",
+      "line": 320,
+      "prop": "Text",
+      "text": "Y (%)",
+      "key": null,
+      "existsIn": null,
+      "unreachable": false,
+      "reachableIn": [
+        "creator",
+        "common"
+      ]
+    },
+    {
+      "file": "src/creator/surfaces/pickers/WeatherPicker.tsx",
+      "line": 126,
+      "prop": "Text",
+      "text": "°C",
+      "key": null,
+      "existsIn": null,
+      "unreachable": false,
+      "reachableIn": [
+        "creator",
+        "common"
+      ]
+    },
+    {
+      "file": "src/creator/tools/drawing/DrawingWorkspace.tsx",
+      "line": 453,
+      "prop": "confirmLabel",
+      "text": "Confirm",
+      "key": "camera.greenScreen.confirmFallback",
+      "existsIn": "creator",
+      "unreachable": false,
+      "reachableIn": [
+        "creator"
+      ]
+    },
+    {
+      "file": "src/creator/tools/MediaBrowser/MediaBrowserSheet.tsx",
+      "line": 276,
+      "prop": "pushedToUser",
+      "text": "Video is too long. Maximum 60 seconds.",
+      "key": null,
+      "existsIn": null,
+      "unreachable": false,
+      "reachableIn": [
+        "creator",
+        "common"
+      ]
+    }
+  ],
+  "unbackedNamespaces": [],
+  "assembledAccessibilityCopy": [
+    {
+      "file": "src/creator/canvas/layers/LayerRenderer.tsx",
+      "line": 492,
+      "prop": "accessibilityLabel",
+      "text": ", ${ )}"
+    },
+    {
+      "file": "src/creator/canvas/layers/LayerRenderer.tsx",
+      "line": 596,
+      "prop": "accessibilityLabel",
+      "text": ", ${ )}"
+    },
+    {
+      "file": "src/creator/canvas/layers/ProductLayerContent.tsx",
+      "line": 33,
+      "prop": "accessibilityLabel",
+      "text": ", ${listingPriceText(payload.snapshotPriceGbp)}"
+    },
+    {
+      "file": "src/creator/canvas/layers/ProductLayerContent.tsx",
+      "line": 33,
+      "prop": "accessibilityLabel",
+      "text": ", ${ )}"
+    },
+    {
+      "file": "src/creator/canvas/layers/ProductLayerContent.tsx",
+      "line": 80,
+      "prop": "accessibilityLabel",
+      "text": ", ${listingPriceText(payload.snapshotPriceGbp)}"
+    },
+    {
+      "file": "src/creator/canvas/layers/ProductLayerContent.tsx",
+      "line": 100,
+      "prop": "accessibilityLabel",
+      "text": ", ${listingPriceText(payload.snapshotPriceGbp)}"
+    },
+    {
+      "file": "src/creator/canvas/layers/ProductLayerContent.tsx",
+      "line": 100,
+      "prop": "accessibilityLabel",
+      "text": "${isSold ? "
+    },
+    {
+      "file": "src/creator/canvas/layers/ProductLayerContent.tsx",
+      "line": 100,
+      "prop": "accessibilityLabel",
+      "text": " : ''}${isDeleted ? "
+    },
+    {
+      "file": "src/creator/capture/camera/CaptureToolsSheet.tsx",
+      "line": 276,
+      "prop": "accessibilityLabel",
+      "text": "${ )} ${label}"
+    },
+    {
+      "file": "src/creator/capture/camera/CaptureToolsSheet.tsx",
+      "line": 452,
+      "prop": "accessibilityLabel",
+      "text": "${ )} ${ )}"
+    },
+    {
+      "file": "src/creator/capture/camera/CaptureToolsSheet.tsx",
+      "line": 479,
+      "prop": "accessibilityLabel",
+      "text": "${ )} ${label}"
+    },
+    {
+      "file": "src/creator/capture/camera/GreenScreenSheet.tsx",
+      "line": 347,
+      "prop": "accessibilityLabel",
+      "text": "${f}"
+    },
+    {
+      "file": "src/creator/capture/camera/GreenScreenSheet.tsx",
+      "line": 383,
+      "prop": "accessibilityLabel",
+      "text": "${d * 100}%"
+    },
+    {
+      "file": "src/creator/studio/CreatorDraftListScreen.tsx",
+      "line": 500,
+      "prop": "accessibilityLabel",
+      "text": "draftList.sort.${opt}"
+    },
+    {
+      "file": "src/creator/surfaces/pickers/LinkPicker.tsx",
+      "line": 145,
+      "prop": "accessibilityLabel",
+      "text": "stickers.link.colors.${swatchName}"
+    },
+    {
+      "file": "src/creator/tools/drawing/DrawingWorkspaceHeader.tsx",
+      "line": 64,
+      "prop": "accessibilityLabel",
+      "text": "${t(persistence.failedAction === 'discard' ? 'drawing.discardFailed' : 'drawing.saveFailed')}. ${ )}"
+    },
+    {
+      "file": "src/creator/tools/MediaBrowser/MediaGridItem.tsx",
+      "line": 68,
+      "prop": "accessibilityLabel",
+      "text": "mediaBrowser.type.${asset.mediaType}"
+    }
+  ],
+  "filesReadingOnlyTheLegacyCatalogue": [],
+  "filesWithNoNamespaceInScope": [
+    "src/creator/core/a11y/CanvasAccessibilityLabels.ts",
+    "src/creator/core/projectStore/composition/layerCategories.ts",
+    "src/creator/export/exportability.ts",
+    "src/creator/export/mediaExportService.ts",
+    "src/creator/export/serverFrameExport.ts",
+    "src/creator/poster/tools/safeZoneToolPlugin.ts",
+    "src/creator/publish/publishExecution.ts",
+    "src/creator/publish/publishWorkflowShared.ts",
+    "src/creator/shared/layerUtils.ts",
+    "src/creator/surfaces/audio/audioUpload.ts",
+    "src/creator/surfaces/layersSheet/layersSheetShared.ts",
+    "src/creator/tools/effects/effectI18n.ts",
+    "src/creator/tools/effects/lutRecipeNodes.ts"
+  ],
+  "duplicateUntranslatedCopy": [],
+  "legacyMigrationPlan": [],
+  "legacyMigrationTotals": {
+    "files": 0,
+    "asks": 0,
+    "repointable": 0,
+    "needsCopyWritten": 0,
+    "midMigration": 0
+  }
+}

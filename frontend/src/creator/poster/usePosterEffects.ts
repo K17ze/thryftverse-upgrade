@@ -38,15 +38,22 @@ import {
 import {
   buildFilterEffectNode,
   resolveFilterSelection,
+  getPresetFilter,
+  withPresetAmount,
+  withPresetFilter,
 } from '../tools/effects/filterNode';
 import {
   isIdentityFilterId,
 } from '../../../modules/thryft-media-export/src/namedFilters';
+import { cubeLutTextToRecipeNode } from '../tools/effects/lutCube';
+import { pickCubeLutFile } from '../tools/effects/lutFileImport';
 import {
-  getToneChannels,
-  withToneChannels,
-} from '../tools/effects/colorRecipeNodes';
-import type { ToneChannels } from '../tools/effects/colorRecipeNodes';
+  getAppliedLut,
+  lutImportErrorText,
+  withLutNode,
+} from '../tools/effects/lutRecipeNodes';
+import type { LutRecipeNode } from '../tools/effects/lutCube';
+import { useToast } from '../../context/ToastContext';
 import type { useHaptic } from '../../hooks/useHaptic';
 import { useAppTranslation } from '../../i18n/useAppTranslation';
 
@@ -107,6 +114,7 @@ export function usePosterEffects(
   manipulationActiveSV?: SharedValue<number>,
 ) {
   const { t } = useAppTranslation('creator');
+  const { show } = useToast();
   const reducedMotion = useReducedMotion();
   // ── Derived media layer & effect state ────────────────────────────
   const selectedMediaLayer: MediaLayer | null =
@@ -139,7 +147,7 @@ export function usePosterEffects(
   // A local `liveFilterAmount` overrides the committed amount during
   // slider drag for immediate UI response; it resets to null on commit.
   const currentFilterAmount = useMemo(() => {
-    const filterNode = currentEffects.find((n) => n.type === 'filter');
+    const filterNode = getPresetFilter(currentEffects);
     return filterNode?.type === 'filter' ? filterNode.amount : 1;
   }, [currentEffects]);
 
@@ -156,7 +164,7 @@ export function usePosterEffects(
   // including its baked `recipe` — the moment the sheet opens, so a
   // revert restores the exact authored node instead of rebuilding a
   // recipe-less stub that would silently drop registry effects.
-  const committedFilterNodeRef = useRef<EffectNode | null>(null);
+  const committedFilterNodeRef = useRef<{ layerId: string; node: EffectNode | undefined } | null>(null);
 
   // Capture the committed filter node when the effects sheet opens;
   // revert any uncommitted preview when it closes.
@@ -164,21 +172,19 @@ export function usePosterEffects(
     if (bottomSurface === 'effects') {
       // No preview has mutated the layer yet, so the stack's filter node
       // is the committed (history) value.
-      const committed = currentEffects.find((n) => n.type === 'filter');
-      committedFilterNodeRef.current = committed ?? null;
+      const committed = getPresetFilter(currentEffects);
+      committedFilterNodeRef.current = selectedMediaLayer ? { layerId: selectedMediaLayer.id, node: committed } : null;
     } else {
       // Sheet closed — restore the committed filter on the layer (no history
       // entry) if a different filter was applied during the session.
-      const committedNode = committedFilterNodeRef.current;
+      const committed = committedFilterNodeRef.current;
+      const committedNode = committed?.node;
       // Both sides read through the same bridge. The committed node and the live stack are
       // compared as rail selections, so a committed node that names "no change" under the older
       // alias is not treated as a change the sheet has to undo.
       const committedSelection = resolveFilterSelection(committedNode ? [committedNode] : []);
-      if (committedSelection !== selectedFilterId && selectedMediaLayer) {
-        const revertedEffects: EffectNode[] = [
-          ...currentEffects.filter((n) => n.type !== 'filter'),
-          ...(committedNode ? [committedNode] : []),
-        ];
+      if (selectedMediaLayer && committed?.layerId === selectedMediaLayer.id && committedSelection !== selectedFilterId) {
+        const revertedEffects = withPresetFilter(currentEffects, committedNode);
         updateLayerLive(selectedMediaLayer.id, {
           type: 'media',
           payload: { ...selectedMediaLayer.payload, effects: revertedEffects },
@@ -201,17 +207,14 @@ export function usePosterEffects(
   const handleEffectFilterSelect = useCallback((presetId: string) => {
     if (!selectedMediaLayer) return;
     const filterNode = buildFilterEffectNode(presetId);
-    const newEffects: EffectNode[] = [
-      ...currentEffects.filter((n) => n.type !== 'filter'),
-      filterNode,
-    ];
+    const newEffects = withPresetFilter(currentEffects, filterNode);
     updateLayer(selectedMediaLayer.id, {
       type: 'media',
       payload: { ...selectedMediaLayer.payload, effects: newEffects },
     }, t('composer.history.applyFilter'));
     // Record the new committed filter so a subsequent panel close does not
     // revert it.
-    committedFilterNodeRef.current = filterNode;
+    committedFilterNodeRef.current = { layerId: selectedMediaLayer.id, node: filterNode };
   }, [selectedMediaLayer, currentEffects, updateLayer, t]);
 
   // ── Filter intensity handlers ─────────────────────────────────────
@@ -222,9 +225,7 @@ export function usePosterEffects(
     (value: number) => {
       if (!selectedMediaLayer) return;
       setLiveFilterAmount(value);
-      const newEffects: EffectNode[] = currentEffects.map((n) =>
-        n.type === 'filter' ? { ...n, amount: value } : n,
-      );
+      const newEffects: EffectNode[] = withPresetAmount(currentEffects, value);
       updateLayerLive(selectedMediaLayer.id, {
         type: 'media',
         payload: { ...selectedMediaLayer.payload, effects: newEffects },
@@ -237,9 +238,7 @@ export function usePosterEffects(
     (value: number) => {
       if (!selectedMediaLayer) return;
       setLiveFilterAmount(null);
-      const newEffects: EffectNode[] = currentEffects.map((n) =>
-        n.type === 'filter' ? { ...n, amount: value } : n,
-      );
+      const newEffects: EffectNode[] = withPresetAmount(currentEffects, value);
       updateLayer(
         selectedMediaLayer.id,
         {
@@ -350,43 +349,61 @@ export function usePosterEffects(
     }, t('composer.history.resetAdjustments'));
   }, [selectedMediaLayer, currentEffects, updateLayer, t]);
 
-  // ── Tone curves (G8) ──────────────────────────────────────────────
-  // Persisted as a `curves` recipe node inside a dedicated filter node
-  // (see colorRecipeNodes.ts). Preview streams through updateLayerLive
-  // during point drags; commit pushes one history entry per gesture —
-  // the same live/commit split as the adjust sliders.
-  const currentToneChannels = useMemo(
-    () => getToneChannels(currentEffects),
+  // ── Imported .cube LUT ───────────────────────────────────────────
+  // Persisted as a `lut` recipe node inside a dedicated filter carrier
+  // (lutRecipeNodes.ts) — the same sibling-of-preset contract as curves,
+  // so it renders identically in preview, Skia export and backend. One
+  // history entry per successful import; a failed parse/read toasts the
+  // honest reason and writes nothing.
+  const currentLut = useMemo<LutRecipeNode | null>(
+    () => getAppliedLut(currentEffects),
     [currentEffects],
   );
 
-  const handleToneChannelsPreview = useCallback(
-    (channels: ToneChannels) => {
-      if (!selectedMediaLayer) return;
-      updateLayerLive(selectedMediaLayer.id, {
-        type: 'media',
-        payload: {
-          ...selectedMediaLayer.payload,
-          effects: withToneChannels(currentEffects, channels),
-        },
-      });
-    },
-    [selectedMediaLayer, currentEffects, updateLayerLive],
-  );
+  const handleLutImport = useCallback(async () => {
+    if (!selectedMediaLayer) return;
+    const picked = await pickCubeLutFile();
+    if (picked.kind === 'cancelled') return;
+    if (picked.kind === 'too-large') {
+      show(t('effects.lut.errors.tooLarge'), 'error');
+      return;
+    }
+    if (picked.kind !== 'ok') {
+      show(t('effects.lut.errors.generic'), 'error');
+      return;
+    }
+    let lutNode: LutRecipeNode | null;
+    try {
+      lutNode = cubeLutTextToRecipeNode(picked.text);
+    } catch (error) {
+      show(lutImportErrorText(t, error), 'error');
+      return;
+    }
+    if (!lutNode) {
+      // The file parsed but grades nothing — say so instead of claiming
+      // an applied look that would render as the untouched frame.
+      show(t('effects.lut.errors.identity'), 'info');
+      return;
+    }
+    updateLayer(selectedMediaLayer.id, {
+      type: 'media',
+      payload: {
+        ...selectedMediaLayer.payload,
+        effects: withLutNode(currentEffects, lutNode),
+      },
+    }, t('composer.history.importLut'));
+  }, [selectedMediaLayer, currentEffects, updateLayer, show, t]);
 
-  const handleToneChannelsCommit = useCallback(
-    (channels: ToneChannels | null) => {
-      if (!selectedMediaLayer) return;
-      updateLayer(selectedMediaLayer.id, {
-        type: 'media',
-        payload: {
-          ...selectedMediaLayer.payload,
-          effects: withToneChannels(currentEffects, channels),
-        },
-      }, t('composer.history.editCurves'));
-    },
-    [selectedMediaLayer, currentEffects, updateLayer, t],
-  );
+  const handleLutRemove = useCallback(() => {
+    if (!selectedMediaLayer) return;
+    updateLayer(selectedMediaLayer.id, {
+      type: 'media',
+      payload: {
+        ...selectedMediaLayer.payload,
+        effects: withLutNode(currentEffects, null),
+      },
+    }, t('composer.history.removeLut'));
+  }, [selectedMediaLayer, currentEffects, updateLayer, t]);
 
   // ── Auto-adjust (one-tap color correction) ────────────────────────
   // Toggles the conservative auto-adjust preset on the selected media
@@ -452,10 +469,8 @@ export function usePosterEffects(
       ? (idx + 1) % FILTER_PRESETS.length
       : (idx - 1 + FILTER_PRESETS.length) % FILTER_PRESETS.length;
     const nextPreset = FILTER_PRESETS[nextIdx];
-    const newEffects: EffectNode[] = [
-      ...layerEffects.filter((n) => n.type !== 'filter'),
-      ...(isIdentityFilterId(nextPreset.id) ? [] : [buildFilterEffectNode(nextPreset.id)]),
-    ];
+    const newEffects = withPresetFilter(layerEffects,
+      isIdentityFilterId(nextPreset.id) ? undefined : buildFilterEffectNode(nextPreset.id));
     updateLayer(targetMedia.id, {
       type: 'media',
       payload: { ...targetMedia.payload, effects: newEffects },
@@ -512,9 +527,9 @@ export function usePosterEffects(
     handleEffectAdjustChange,
     handleEffectAdjustCommit,
     handleEffectReset,
-    currentToneChannels,
-    handleToneChannelsPreview,
-    handleToneChannelsCommit,
+    currentLut,
+    handleLutImport,
+    handleLutRemove,
     handleAIEffectApply,
     handleAIEffectRemove,
     handleAutoAdjust,

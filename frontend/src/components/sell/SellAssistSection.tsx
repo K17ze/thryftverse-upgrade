@@ -4,7 +4,7 @@ import { AppIcon } from '../common/AppIcon';
 import { IconSize } from '../../theme/iconTokens';
 import { HitSlop, Space } from '../../theme/designTokens';
 import { AnimatedPressable } from '../AnimatedPressable';
-import { t } from '../../i18n';
+import { useAppTranslation } from '../../i18n/useAppTranslation';
 import type { ListingAutofillSuggestion } from '../../hooks/useListingAutofill';
 import { sellFormStyles as styles, useSellFormThemedStyles } from './sellFormStyles';
 
@@ -37,6 +37,7 @@ export function SellAssistSection({
   onApply,
 }: SellAssistSectionProps) {
   const themed = useSellFormThemedStyles();
+  const { t } = useAppTranslation('listing');
   return (
     <>
       {showAiAssistBanner ? (
@@ -47,15 +48,15 @@ export function SellAssistSection({
           onPress={onAiAssistPress}
           disabled={!onAiAssistPress}
           accessibilityRole="button"
-          accessibilityLabel={t('listing.create.aiAssist')}
-          accessibilityHint={t('listing.create.aiAssistDesc')}
+          accessibilityLabel={t('create.aiAssist')}
+          accessibilityHint={t('create.aiAssistDesc')}
           testID="sell-ai-assist-entry"
         >
           <AppIcon concept="sparkle" size={IconSize.sm} color="brand" opticalCenter accessible={false} />
           <View style={{ flex: 1 }}>
-            <Text style={[styles.autofillTitle, themed.autofillTitle]}>{t('listing.create.aiAssist')}</Text>
+            <Text style={[styles.autofillTitle, themed.autofillTitle]}>{t('create.aiAssist')}</Text>
             <Text style={[themed.autofillDesc, { marginTop: Space.xxs }]}>
-              {t('listing.create.aiAssistDesc')}
+              {t('create.aiAssistDesc')}
             </Text>
           </View>
           <AppIcon name="forward" size={IconSize.sm} color="textMuted" opticalCenter accessible={false} />
@@ -66,7 +67,7 @@ export function SellAssistSection({
         <View style={[styles.autofillCard, themed.autofillCard]}>
           <View style={styles.autofillHeader}>
             <AppIcon concept="sparkle" size={IconSize.sm} color="brand" opticalCenter accessible={false} />
-            <Text style={[styles.autofillTitle, themed.autofillTitle]}>{t('listing.create.suggestedDetails')}</Text>
+            <Text style={[styles.autofillTitle, themed.autofillTitle]}>{t('create.suggestedDetails')}</Text>
             <AnimatedPressable
               hitSlop={{ top: HitSlop.around(IconSize.sm), bottom: HitSlop.around(IconSize.sm), left: 8, right: 8 }}
               onPress={onDismiss}
@@ -81,19 +82,19 @@ export function SellAssistSection({
           {/* Flattened rows — no nested bordered chips (AGENTS.md §4: no card-on-card) */}
           {suggestion.title ? (
             <View style={styles.autofillRow}>
-              <Text style={[styles.autofillRowLabel, themed.autofillChipLabel]}>{t('listing.create.listingTitle')}</Text>
+              <Text style={[styles.autofillRowLabel, themed.autofillChipLabel]}>{t('create.listingTitle')}</Text>
               <Text style={[styles.autofillRowValue, themed.autofillChipValue]} numberOfLines={2}>{suggestion.title}</Text>
             </View>
           ) : null}
           {suggestion.brand ? (
             <View style={styles.autofillRow}>
-              <Text style={[styles.autofillRowLabel, themed.autofillChipLabel]}>{t('listing.create.brand')}</Text>
+              <Text style={[styles.autofillRowLabel, themed.autofillChipLabel]}>{t('create.brand')}</Text>
               <Text style={[styles.autofillRowValue, themed.autofillChipValue]} numberOfLines={2}>{suggestion.brand}</Text>
             </View>
           ) : null}
           {suggestion.category ? (
             <View style={styles.autofillRow}>
-              <Text style={[styles.autofillRowLabel, themed.autofillChipLabel]}>{t('listing.create.category')}</Text>
+              <Text style={[styles.autofillRowLabel, themed.autofillChipLabel]}>{t('create.category')}</Text>
               <Text style={[styles.autofillRowValue, themed.autofillChipValue]} numberOfLines={2}>{suggestion.category}</Text>
             </View>
           ) : null}
@@ -106,7 +107,7 @@ export function SellAssistSection({
             accessibilityRole="button"
           >
             <AppIcon name="checkmark-circle" size={IconSize.sm} color="brand" opticalCenter accessible={false} />
-            <Text style={[styles.autofillApplyText, themed.autofillApplyText]}>{t('listing.create.applyToEmptyFields')}</Text>
+            <Text style={[styles.autofillApplyText, themed.autofillApplyText]}>{t('create.applyToEmptyFields')}</Text>
           </AnimatedPressable>
         </View>
       ) : null}

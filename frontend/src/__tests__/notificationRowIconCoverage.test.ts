@@ -87,14 +87,39 @@ const COMMERCE_LITERAL_UNIVERSALS = new Set([
  *  bicycle for a delivery stage, a diamond for a settled buyout. Banned by the icon
  *  grammar (AGENTS.md §38.2) and by the reference construction, which draws the noun.
  *  A deny-list, not an allow-list: the auction and commerce families are closed to
- *  borrowed marks outside their allow-lists; financial and system are not there yet,
- *  so this is what holds the line for them today. */
+ *  borrowed marks outside their allow-lists, and since wave 60 the system family is
+ *  too — see SYSTEM_LITERAL_UNIVERSALS below. The financial family is held to this
+ *  deny-list only. */
 const NOVELTY_METAPHORS = new Set([
   'trophy-outline', 'medal-outline', 'sad-outline', 'flash-outline', 'radio-outline', 'hammer-outline',
   'trending-up-outline', 'trending-down-outline', 'hourglass', 'car-outline', 'airplane-outline',
   'bicycle-outline', 'cube-outline', 'bandage-outline', 'help-buoy-outline', 'repeat-outline',
   'git-merge-outline', 'diamond-outline', 'pricetag-outline', 'albums-outline', 'people-circle-outline',
   'hand-left-outline', 'megaphone-outline',
+]);
+
+/** Borrowed marks the system family may keep — the same rule the auction and commerce
+ *  families already run, applied here in wave 60. Each one states the action or the
+ *  outcome outright: a post that went out (send), a gate that held it (ban), a run that
+ *  failed (close-circle), a service alert (alert-circle), a review no longer visible
+ *  (eye-off), the notification itself (bell), and the unknown-type marker. The three
+ *  discs state a scheduled listing's lifecycle the way a media control states it — held,
+ *  blocked, live — which is why this family keeps them and the presentation copy says the
+ *  same words; the scheduled-post trio above uses different marks because a post that a
+ *  gate stopped is a different outcome from a listing a user paused. A system event with a
+ *  product subject — a support or resolution case — is not here: this product draws a case
+ *  file, and the row uses it. */
+const SYSTEM_LITERAL_UNIVERSALS = new Set([
+  'send-outline',
+  'ban-outline',
+  'close-circle-outline',
+  'alert-circle-outline',
+  'eye-off-outline',
+  'notifications-outline',
+  'information-circle-outline',
+  'play-circle-outline',
+  'pause-circle-outline',
+  'stop-circle-outline',
 ]);
 
 /** Union members grouped by the semantic role the registry assigns. */
@@ -207,9 +232,74 @@ describe('system row family', () => {
     expect(visual.statusLabel.length).toBeGreaterThan(0);
   });
 
-  it('assigns a distinct metaphor to every system member', () => {
+  it('draws the subject it names, and borrows only literal marks', () => {
+    // Replaces "assigns a distinct metaphor to every system member", the same change
+    // the commerce (above) and financial blocks already recorded with a reason: counting
+    // distinct pictures rewards a document, a chat bubble, a help mark and two checkmarks
+    // for one support case, and leaves the state to be drawn twice — once in the glyph,
+    // once in the accent — while the thing the row is about never appears. The measured
+    // reference construction is one mark per subject with the state carried by accent and
+    // copy, and this app draws a case file: the commerce family already uses it for
+    // support_case_opened. `megaphone-outline`, which this family used for an ops
+    // broadcast, is on the deny-list and AGENTS.md §38.2 bans it.
+    const CASE_SUBJECT_TYPES = [
+      'resolution_opened',
+      'resolution_status_changed',
+      'support.operator_reply',
+      'support.information_requested',
+      'support.case_resolved',
+      'support.appeal_requested',
+      'support.resolution_accepted',
+    ] as const;
+    for (const eventType of CASE_SUBJECT_TYPES) {
+      expect(
+        resolveSystemVisual(eventType, t).icon,
+        `${eventType} is about a support or resolution case; the house noun is the mark for it`,
+      ).toBe('case');
+    }
+
     const icons = types.map((type) => resolveSystemVisual(type, t).icon);
-    expect(new Set(icons).size).toBe(types.length);
+    for (const icon of icons) {
+      if (isHouseGlyphName(icon)) continue;
+      expect(
+        SYSTEM_LITERAL_UNIVERSALS.has(icon),
+        `'${icon}' depicts an object or a feeling standing in for the event`,
+      ).toBe(true);
+      expect(NOVELTY_METAPHORS.has(icon), `'${icon}' is on the family deny-list`).toBe(false);
+    }
+    expect(
+      icons.filter((icon) => isHouseGlyphName(icon)).length,
+      'the case file and the trust outcome are what seven of these rows are about',
+    ).toBeGreaterThanOrEqual(CASE_SUBJECT_TYPES.length);
+  });
+
+  it('every member resolves its own state, except the pairs that reach one state by two routes', () => {
+    // Two event types answer a case with the same state through different paths: an
+    // information request raised by support and one raised by an appeal, and a case closed
+    // by an operator and a resolution accepted by the user. The catalogue names those
+    // states once (rows.system.infoRequested, rows.system.caseResolved) and the rows are
+    // meant to look identical. Everything else must resolve a distinct presentation.
+    const SAME_STATE_PAIRS = [
+      ['support.information_requested', 'support.appeal_requested'],
+      ['support.case_resolved', 'support.resolution_accepted'],
+    ];
+    const presentation = (type: string) => {
+      const visual = resolveSystemVisual(type as NotificationEventType, t);
+      return `${visual.icon}|${visual.accentKey}|${visual.statusLabel}`;
+    };
+    const byPresentation = new Map<string, string[]>();
+    for (const type of types) {
+      const key = presentation(type);
+      byPresentation.set(key, [...(byPresentation.get(key) ?? []), type]);
+    }
+    const shared = [...byPresentation.values()].filter((group) => group.length > 1);
+    expect(
+      shared.map((group) => [...group].sort()).sort(),
+      'any two system rows that look identical must be one of the declared same-state pairs',
+    ).toEqual(SAME_STATE_PAIRS.map((pair) => [...pair].sort()).sort());
+    for (const [left, right] of SAME_STATE_PAIRS) {
+      expect(presentation(left), `${left} and ${right} are one state`).toBe(presentation(right));
+    }
   });
 
   it.each(['support.information_requested', 'support.appeal_requested'] as const)(
@@ -228,7 +318,17 @@ describe('social row family', () => {
   it.each(types)('%s resolves a non-default fallback glyph', (eventType) => {
     const icon = resolveSocialFallbackIcon(eventType);
     expect(icon).not.toBe(defaultIcon);
-    expect(IONICONS_GLYPHMAP, `'${icon}' must be a real Ionicons glyph`).toHaveProperty(icon);
+    expect(isRealGlyph(icon), `'${icon}' must be a drawn house noun or a real Ionicons glyph`).toBe(true);
+    expect(NOVELTY_METAPHORS.has(icon), `'${icon}' is on the family deny-list`).toBe(false);
+  });
+
+  it('a social stand-in pictures the actor or the event, and names a product noun where one exists', () => {
+    // The stand-in only appears when the actor has no avatar or the event has no object
+    // media, so it is the row's whole visual claim for that moment. It may picture the
+    // actor (a person silhouette), the interaction (a chat bubble, a star) or the subject
+    // (the inventory item a followed seller just put up) — the noun this product draws and
+    // the one the commerce family uses for the same subject on listing_auto_relisted.
+    expect(resolveSocialFallbackIcon('new_listing_from_followed_seller')).toBe('inventory');
   });
 
   it('assigns a distinct fallback metaphor to every social member', () => {

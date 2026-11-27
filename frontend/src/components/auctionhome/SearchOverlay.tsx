@@ -11,14 +11,15 @@ import { FlashList } from '@shopify/flash-list';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useAppTheme, type ThemeColors } from '../../theme/ThemeContext';
 import { Space, Radius, LetterSpacing, HitSlop } from '../../theme/designTokens';
-import { TypographyV2 } from '../../theme/typography.v2';
+import { MAX_FONT_SCALE, TypographyV2 } from '../../theme/typography.v2';
 import { haptics } from '../../utils/haptics';
 import { AnimatedPressable } from '../AnimatedPressable';
 import { AppIcon } from '../common/AppIcon';
 import { EmptyState } from '../EmptyState';
 import { AuctionSkeletons } from '../auction';
 import { AuctionGridItem } from './AuctionGridItem';
-import { LoadMoreFooter } from './LoadMoreFooter';
+import { useAppTranslation } from '../../i18n/useAppTranslation';
+import { ListPaginationFooter } from '../ListPaginationFooter';
 import type { AuctionScope, CategoryWorld } from '../../services/marketApi';
 import type {
   AuctionHomeItem,
@@ -52,7 +53,8 @@ export function SearchOverlay({
   onSelectCategory,
   categoryWorlds,
   isLoadingMore = false,
-  paginationError = null }: {
+  pageFailed = false,
+  onRetryPage }: {
   scope: AuctionScope;
   query: string;
   onChangeQuery: (text: string) => void;
@@ -71,15 +73,35 @@ export function SearchOverlay({
   onSelectCategory: (displayName: string) => void;
   categoryWorlds: CategoryWorld[];
   isLoadingMore?: boolean;
-  paginationError?: string | null;
+  /** A page of results failed; the results already on screen stay. */
+  pageFailed?: boolean;
+  /** The footer's deliberate retry of the page that failed. */
+  onRetryPage?: () => void;
 }) {
   const { colors } = useAppTheme();
   const styles = useMemo(() => createStyles(colors), [colors]);
+  const { t } = useAppTranslation('commerce');
 
-  const scopeLabel = scope === 'live' ? 'Live'
-    : scope === 'upcoming' ? 'Upcoming'
-    : scope === 'results' ? 'Results'
-    : 'Watching';
+  // Words for the shared end-of-window row. A search window has no honest
+  // 'end' claim — the server never says a query is exhausted — so no `end`
+  // label is passed.
+  const paginationCopy = useMemo(() => ({
+    loading: t('auction.home.loadingMore'),
+    failed: t('auction.home.loadMoreFailed'),
+    retry: t('auction.home.retryMore'),
+  }), [t]);
+
+  // The scope is context the user already chose on the auction home; the
+  // placeholder names it in full per scope rather than assembling a sentence
+  // out of a word that belongs to a chip.
+  const scopeLabel = scope === 'live' ? t('auction.search.scopeLive')
+    : scope === 'upcoming' ? t('auction.search.scopeUpcoming')
+    : scope === 'results' ? t('auction.search.scopeResults')
+    : t('auction.search.scopeWatching');
+  const searchPlaceholder = scope === 'live' ? t('auction.search.placeholderLive')
+    : scope === 'upcoming' ? t('auction.search.placeholderUpcoming')
+    : scope === 'results' ? t('auction.search.placeholderResults')
+    : t('auction.search.placeholderWatching');
 
   const renderSearchItem = useCallback(({ item }: { item: AuctionHomeItem }) => (
     <AuctionGridItem
@@ -97,7 +119,7 @@ export function SearchOverlay({
           onPress={() => { haptics.tap(); onClose(); }}
           hitSlop={{ top: HitSlop.around(IconSize.lg), bottom: HitSlop.around(IconSize.lg), left: 12, right: 12 }}
           accessibilityRole="button"
-          accessibilityLabel="Close search"
+          accessibilityLabel={t('auction.search.closeA11y')}
           scaleValue={0.97}
         >
           <AppIcon concept="back" variant="filled" size="lg" color="textPrimary" decorative />
@@ -105,7 +127,7 @@ export function SearchOverlay({
         <TextInput autoCorrect={false} autoCapitalize="none"
           value={query}
           onChangeText={onChangeQuery}
-          placeholder={`Search ${scopeLabel.toLowerCase()} auctions…`}
+          placeholder={searchPlaceholder}
           autoFocus
           returnKeyType="search"
           placeholderTextColor={colors.textMuted}
@@ -116,7 +138,7 @@ export function SearchOverlay({
             onPress={onClearQuery}
             hitSlop={{ top: HitSlop.around(IconSize.md), bottom: HitSlop.around(IconSize.md), left: 12, right: 12 }}
             accessibilityRole="button"
-            accessibilityLabel="Clear search"
+            accessibilityLabel={t('search:autocomplete.clearQueryA11y')}
             scaleValue={0.97}
           >
             <AppIcon name="closeCircle" variant="filled" size="md" color="textMuted" decorative />
@@ -126,7 +148,7 @@ export function SearchOverlay({
 
       {/* Scope context indicator */}
       <View style={styles.searchScopeContext}>
-        <Text style={styles.searchScopeText}>Searching in {scopeLabel}</Text>
+        <Text style={styles.searchScopeText}>{t('auction.search.scopeNotice', { scope: scopeLabel })}</Text>
       </View>
 
       {isSearching ? (
@@ -138,9 +160,19 @@ export function SearchOverlay({
           ListEmptyComponent={
             searchState.status === 'loading' ? <AuctionSkeletons /> : (
               searchState.status === 'error' ? (
-                <EmptyState icon="cloud-offline-outline" title="Search failed" subtitle="Try again" ctaLabel="Retry" onCtaPress={onRefresh} />
+                <EmptyState
+                  icon="cloud-offline-outline"
+                  title={t('search:errors.searchUnavailable')}
+                  subtitle={t('search:errors.searchUnavailableBody')}
+                  ctaLabel={t('search:errors.retrySearch')}
+                  onCtaPress={onRefresh}
+                />
               ) : (
-                <EmptyState icon="search-outline" title="No results" subtitle="Try a different search term" />
+                <EmptyState
+                  icon="search-outline"
+                  title={t('common:states.noResults')}
+                  subtitle={t('search:errors.noMatches', { query: query })}
+                />
               )
             )
           }
@@ -159,7 +191,15 @@ export function SearchOverlay({
           onEndReached={onEndReached}
           onEndReachedThreshold={ListPrefetch.searchOverlay}
           ListFooterComponent={
-            <LoadMoreFooter isLoadingMore={isLoadingMore} error={paginationError} onRetry={onEndReached} />
+            (isLoadingMore || pageFailed)
+              ? (
+                <ListPaginationFooter
+                  state={isLoadingMore ? 'loading' : 'error'}
+                  labels={paginationCopy}
+                  onRetry={onRetryPage ?? onEndReached}
+                />
+              )
+              : null
           }
         />
       ) : (
@@ -172,15 +212,19 @@ export function SearchOverlay({
           {recentSearches.length > 0 && (
             <View style={styles.searchIdleSection}>
               <View style={styles.searchIdleSectionHeader}>
-                <Text style={styles.searchIdleSectionTitle}>Recent searches</Text>
+                <Text style={styles.searchIdleSectionTitle} maxFontSizeMultiplier={MAX_FONT_SCALE.utility}>
+                  {t('search:sections.recentSearches')}
+                </Text>
                 <AnimatedPressable
                   onPress={() => { haptics.tap(); onClearRecentSearches(); }}
                   hitSlop={HitSlop.around(IconSize.compact)}
                   accessibilityRole="button"
-                  accessibilityLabel="Clear recent searches"
+                  accessibilityLabel={t('search:autocomplete.clearRecentA11y')}
                   scaleValue={0.97}
                 >
-                  <Text style={styles.searchIdleClearBtn}>Clear</Text>
+                  <Text style={styles.searchIdleClearBtn} maxFontSizeMultiplier={MAX_FONT_SCALE.utility}>
+                    {t('common:buttons.clear')}
+                  </Text>
                 </AnimatedPressable>
               </View>
               <View style={styles.searchIdleChips}>
@@ -205,7 +249,9 @@ export function SearchOverlay({
           {/* Watched categories */}
           {categoryWorlds.length > 0 && (
             <View style={styles.searchIdleSection}>
-              <Text style={styles.searchIdleSectionTitle}>Browse by category</Text>
+              <Text style={styles.searchIdleSectionTitle} maxFontSizeMultiplier={MAX_FONT_SCALE.utility}>
+                {t('search:sections.browseCategories')}
+              </Text>
               <View style={styles.searchIdleChips}>
                 {categoryWorlds.slice(0, 6).map((world) => (
                   <AnimatedPressable
@@ -217,7 +263,7 @@ export function SearchOverlay({
                     scaleValue={0.97}
                     hapticFeedback="light"
                   >
-                    <AppIcon name="bag-handle-outline" size={IconSize.xs} color="textMuted" decorative />
+                    <AppIcon concept="cart" size={IconSize.xs} color="textMuted" decorative />
                     <Text style={styles.searchIdleChipText} numberOfLines={1}>{world.displayName}</Text>
                   </AnimatedPressable>
                 ))}
@@ -228,7 +274,9 @@ export function SearchOverlay({
           {/* Fallback hint when no recent searches and no categories */}
           {recentSearches.length === 0 && categoryWorlds.length === 0 && (
             <View style={styles.searchIdleFallback}>
-              <Text style={styles.searchIdleHint}>Search by title, brand, or category</Text>
+              <Text style={styles.searchIdleHint} maxFontSizeMultiplier={MAX_FONT_SCALE.utility}>
+                {t('auction.search.idleHint')}
+              </Text>
             </View>
           )}
         </ScrollView>

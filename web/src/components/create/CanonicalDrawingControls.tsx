@@ -3,6 +3,12 @@
 import { useId, useMemo, useState } from "react";
 import { CREATOR_DRAWING_TOOL_CATALOG, CREATOR_EMOJI_BRUSH_CATEGORIES } from "../../../../packages/domain/creatorCatalogs";
 import { DRAWING_EMOJI_ARTWORK_ID } from "../../../../frontend/modules/thryft-media-export/src/drawingEmojiArtworkMeta";
+import {
+  DEFAULT_EMOJI_CHARACTER,
+  DEFAULT_EMOJI_STAMP_JITTER,
+  DEFAULT_EMOJI_STAMP_SIZE,
+  DEFAULT_EMOJI_STAMP_SPACING,
+} from "../../../../frontend/modules/thryft-media-export/src/drawingDefaults";
 import type { CreatorDocument } from "@/lib/api/services/creator";
 import type { CreatorLayerAdder } from "@/lib/creator/document";
 import { buildDrawingPreviewModel, type DrawingPreviewBrush, type DrawingPreviewStroke } from "@/lib/creator/drawingPreview";
@@ -25,11 +31,13 @@ export function CanonicalDrawingControls({
   const [drawWidth, setDrawWidth] = useState(4);
   const [drawOpacity, setDrawOpacity] = useState(1);
   const [drawTool, setDrawTool] = useState<DrawToolId>("pen");
-  const [drawEmoji, setDrawEmoji] = useState("🔥");
+  const [drawEmoji, setDrawEmoji] = useState(DEFAULT_EMOJI_CHARACTER);
   const [drawEmojiCategory, setDrawEmojiCategory] = useState("faces");
-  const [drawEmojiSize, setDrawEmojiSize] = useState(32);
-  const [drawEmojiSpacing, setDrawEmojiSpacing] = useState(24);
-  const [drawEmojiJitter, setDrawEmojiJitter] = useState(0);
+  const [drawEmojiSize, setDrawEmojiSize] = useState(DEFAULT_EMOJI_STAMP_SIZE);
+  const [drawEmojiSpacing, setDrawEmojiSpacing] = useState(DEFAULT_EMOJI_STAMP_SPACING);
+  const [drawEmojiJitter, setDrawEmojiJitter] = useState(DEFAULT_EMOJI_STAMP_JITTER);
+  // A brush the author is about to draw with starts unrotated; only a stored stroke that never declared a
+  // rotation recovers to DEFAULT_EMOJI_ROTATION_RANGE. Both numbers are stated in drawingDefaults.ts.
   const [drawEmojiRotation, setDrawEmojiRotation] = useState(0);
   const [drawPoints, setDrawPoints] = useState<Point[]>([]);
   const [drawActive, setDrawActive] = useState(false);

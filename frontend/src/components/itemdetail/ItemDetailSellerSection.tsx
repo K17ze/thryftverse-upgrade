@@ -23,10 +23,9 @@ export interface ItemDetailSellerSectionProps {
 }
 
 /**
- * Zone E — seller identity row. Seller identity sits in the second
- * viewport (after description, before shipping). This is the evidence
- * role: source credibility immediately after the item evidence, and the
- * sole profile navigation point on the screen.
+ * Seller identity row. The section follows the identity seam immediately:
+ * source credibility is established before transactional trust and purchase
+ * terms, and this remains the sole profile navigation point on the screen.
  *
  * The "More from this seller" rail that used to live here was removed:
  * the same `more_from_seller` recommendation section already renders

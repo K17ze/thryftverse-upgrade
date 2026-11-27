@@ -1,8 +1,9 @@
 import React from 'react';
 import { View, StyleSheet, useWindowDimensions } from 'react-native';
 import { useAppTheme } from '../../theme/ThemeContext';
-import { Space, Radius, AspectRatio, Control, AvatarSize } from '../../theme/designTokens';
+import { AvatarSize, AspectRatio, Control, DockConstants, Radius, Space } from '../../theme/designTokens';
 import { TypographyV2 } from '../../theme/typography.v2';
+import { SkeletonGeometry } from '../../theme/skeletonGeometry';
 
 export function ProductDetailSkeleton() {
   const { colors } = useAppTheme();
@@ -78,13 +79,14 @@ const styles = StyleSheet.create({
   line: {
     borderRadius: Radius.sm },
   brand: {
-    width: 84,
+    // A single field value: the ramp, not 84px.
+    width: SkeletonGeometry.width.minimal,
     height: TypographyV2.meta.lineHeight },
   title: {
     width: '84%',
     height: TypographyV2.screenTitle.lineHeight },
   price: {
-    width: 112,
+    width: SkeletonGeometry.width.brief,
     height: TypographyV2.priceHero.lineHeight },
   meta: {
     width: '58%',
@@ -99,7 +101,7 @@ const styles = StyleSheet.create({
     paddingBottom: Space.sm,
     gap: Space.sm },
   trustChip: {
-    width: 96,
+    width: SkeletonGeometry.width.brief,
     height: TypographyV2.meta.lineHeight,
     borderRadius: Radius.sm },
   seller: {
@@ -127,14 +129,15 @@ const styles = StyleSheet.create({
     width: '68%',
     height: TypographyV2.meta.lineHeight },
   sellerAction: {
-    width: 48,
+    // The seller row's action is a control target; the placeholder reserves the same rung.
+    width: Control.hit,
     height: TypographyV2.meta.lineHeight },
   section: {
     paddingHorizontal: Space.md,
     paddingTop: Space.lg,
     gap: Space.sm },
   sectionTitle: {
-    width: 128,
+    width: SkeletonGeometry.width.short,
     height: TypographyV2.sectionTitle.lineHeight },
   bodyLine: {
     width: '100%',
@@ -154,9 +157,11 @@ const styles = StyleSheet.create({
     paddingVertical: Space.md,
     borderTopWidth: StyleSheet.hairlineWidth },
   dockPrice: {
-    width: 80,
+    width: SkeletonGeometry.width.minimal,
     height: TypographyV2.priceList.lineHeight },
   dockBtn: {
-    width: 120,
-    height: Control.chrome,
+    width: SkeletonGeometry.width.short,
+    // The dock's primary action is the dock CTA rung (52pt), not a 36pt chrome band: a dock button
+    // placeholder that reserves 36pt is a jump the moment the CTA lands.
+    height: DockConstants.primaryButtonHeight,
     borderRadius: Radius.sm } });

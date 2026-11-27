@@ -12,6 +12,7 @@ import { CommerceDetailDisclosureRow, CommerceDetailMetricRow } from '../../comm
 import type { DossierDocument } from './types';
 import { formatFullCount } from '../../../utils/numberFormat';
 import { readerLocale } from '../../../utils/readerLocale';
+import { useAppTranslation } from '../../../i18n/useAppTranslation';
 
 interface Props {
   asset: MarketCoOwnAsset;
@@ -72,6 +73,7 @@ export function AssetOverviewDetails({
   asset, appraisedValuePerUnitGbp, dossierDocuments, hasDocuments, onOpenDiligence, onOpenRiskDisclosure,
 }: Props) {
   const { colors } = useAppTheme();
+  const { t } = useAppTranslation('coOwn');
   const [expanded, setExpanded] = React.useState(false);
   const [failedDocument, setFailedDocument] = React.useState<DossierDocument | null>(null);
   React.useEffect(() => { setExpanded(false); setFailedDocument(null); }, [asset.id]);
@@ -94,10 +96,10 @@ export function AssetOverviewDetails({
   // (commerceTrust = authenticated, success = insured custody).
   const trustBadges: TrustBadge[] = [
     asset.authenticityStatus === 'verified'
-      ? { label: 'Authenticated', dot: colors.commerceTrust, fill: colors.commerceTrustSubtle }
+      ? { label: t('assetStory.badgeAuthenticated'), dot: colors.commerceTrust, fill: colors.commerceTrustSubtle }
       : null,
     asset.custodyInsured
-      ? { label: 'Insured custody', dot: colors.success, fill: colors.successSubtle }
+      ? { label: t('assetStory.badgeInsuredCustody'), dot: colors.success, fill: colors.successSubtle }
       : null,
   ].filter((b): b is TrustBadge => b !== null);
 
@@ -107,14 +109,14 @@ export function AssetOverviewDetails({
   // canvas — no card chrome.
   const keyStats: KeyStat[] = [
     volume != null && Number.isFinite(volume)
-      ? { label: '24h volume', value: formatCoOwnIze(volume) }
+      ? { label: t('assetStory.statVolume24h'), value: formatCoOwnIze(volume) }
       : null,
-    listedMonthYear ? { label: 'Listed', value: listedMonthYear } : null,
+    listedMonthYear ? { label: t('assetStory.statListed'), value: listedMonthYear } : null,
     asset.holders != null && Number.isFinite(asset.holders)
-      ? { label: 'Holders', value: formatFullCount(asset.holders) }
+      ? { label: t('assetStory.statHolders'), value: formatFullCount(asset.holders) }
       : null,
     asset.totalTradedValueGbp != null && Number.isFinite(asset.totalTradedValueGbp)
-      ? { label: 'All-time traded', value: formatCoOwnIze(asset.totalTradedValueGbp) }
+      ? { label: t('assetStory.statAllTimeTraded'), value: formatCoOwnIze(asset.totalTradedValueGbp) }
       : null,
   ].filter((s): s is KeyStat => s !== null);
 
@@ -125,9 +127,9 @@ export function AssetOverviewDetails({
           body, inline trust badges carry status colour, and a quiet
           diligence link closes the section. */}
       <View>
-        <Text style={[styles.sectionLabel, { color: colors.textPrimary }]}>About this asset</Text>
+        <Text style={[styles.sectionLabel, { color: colors.textPrimary }]}>{t('assetStory.aboutTitle')}</Text>
         <Text style={[styles.body, { color: colors.textSecondary }]} numberOfLines={3}>
-          {asset.provenance || 'The asset story has not been published.'}
+          {asset.provenance || t('assetStory.storyUnavailable')}
         </Text>
         {trustBadges.length > 0 ? (
           <View style={styles.trustRow}>
@@ -140,13 +142,13 @@ export function AssetOverviewDetails({
           </View>
         ) : null}
         <Pressable onPress={onOpenDiligence} accessibilityRole="link"
-          accessibilityLabel="Read full asset story and due diligence"
+          accessibilityLabel={t('assetStory.storyDiligenceA11y')}
           style={({ pressed }) => [styles.diligenceLink, { opacity: pressed ? 0.7 : 1 }]}>
           <Text style={[styles.diligenceLinkText, { color: colors.textSecondary }]}>
-            Asset story & due diligence
+            {t('assetStory.storyDiligenceLink')}
           </Text>
           <AppIcon
-            name="chevron-forward"
+            concept="forward"
             size={IconSize.sm}
             color={colors.textMuted}
             decorative
@@ -161,20 +163,20 @@ export function AssetOverviewDetails({
           trading fee stays a standard metric row — it is secondary. */}
       <View style={{ borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.borderSubtle }}>
         <View style={styles.navRow}>
-          <Text style={[styles.navLabel, { color: colors.textSecondary }]}>Appraisal / unit</Text>
+          <Text style={[styles.navLabel, { color: colors.textSecondary }]}>{t('assetStory.appraisalPerUnit')}</Text>
           <View style={styles.navValueCluster}>
             <Text style={[styles.navValue, { color: colors.textPrimary }]}>
-              {appraisedValuePerUnitGbp != null ? formatCoOwnIze(appraisedValuePerUnitGbp) : 'Not published'}
+              {appraisedValuePerUnitGbp != null ? formatCoOwnIze(appraisedValuePerUnitGbp) : t('assetStory.notPublished')}
             </Text>
             <Text style={[styles.navSubLabel, { color: colors.textMuted }]}>
-              Valuation estimate, not a tradable price
+              {t('assetStory.appraisalNotTradable')}
             </Text>
           </View>
         </View>
-        <CommerceDetailMetricRow label="Trading fee"
+        <CommerceDetailMetricRow label={t('assetStory.tradingFee')}
           value={asset.tradingFeeRate != null
-            ? `${formatContractRatePercent(asset.tradingFeeRate)} per execution`
-            : 'Not published'} />
+            ? t('assetStory.tradingFeeValue', { rate: formatContractRatePercent(asset.tradingFeeRate) })
+            : t('assetStory.notPublished')} />
       </View>
 
       {/* ── Key stats strip ──
@@ -210,10 +212,10 @@ export function AssetOverviewDetails({
           on valuation custody, rights and documents. */}
       <View style={{ borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.borderSubtle }}>
         <Pressable onPress={() => setExpanded(value => !value)} accessibilityRole="button"
-          accessibilityLabel="Valuation, documents and asset details" accessibilityState={{ expanded }}
+          accessibilityLabel={t('assetStory.disclosureA11y')} accessibilityState={{ expanded }}
           style={({ pressed }) => [styles.disclosure, { opacity: pressed ? 0.7 : 1 }]}>
           <Text style={[styles.disclosureLabel, styles.grow, { color: colors.textPrimary }]}>
-            Valuation & asset details
+            {t('assetStory.disclosureTitle')}
           </Text>
           <AppIcon
             name={expanded ? 'chevron-up' : 'chevron-down'}
@@ -224,26 +226,26 @@ export function AssetOverviewDetails({
         </Pressable>
         {expanded ? (
           <View style={styles.details}>
-            <DetailGroup label="Valuation">
-              <CommerceDetailMetricRow label="Valuer" value={asset.appraisalValuer || 'Not published'} />
-              <CommerceDetailMetricRow label="Valuation date" value={valuationDate || 'Not published'} />
-              {asset.conditionGrade ? <CommerceDetailMetricRow label="Condition" value={asset.conditionGrade} /> : null}
+            <DetailGroup label={t('assetStory.groupValuation')}>
+              <CommerceDetailMetricRow label={t('dossier.fields.valuer')} value={asset.appraisalValuer || t('assetStory.notPublished')} />
+              <CommerceDetailMetricRow label={t('assetStory.fieldValuationDate')} value={valuationDate || t('assetStory.notPublished')} />
+              {asset.conditionGrade ? <CommerceDetailMetricRow label={t('dossier.fields.grade')} value={asset.conditionGrade} /> : null}
               {asset.custodianName || asset.custodianLocation ? (
-                <CommerceDetailMetricRow label="Custody"
+                <CommerceDetailMetricRow label={t('assetStory.fieldCustody')}
                   value={[asset.custodianName, asset.custodianLocation].filter(Boolean).join(' · ')} />
               ) : null}
             </DetailGroup>
 
-            <DetailGroup label="Rights">
+            <DetailGroup label={t('assetStory.groupRights')}>
               {asset.rights?.version ? (
-                <CommerceDetailMetricRow label="Rights version" value={String(asset.rights.version)} />
+                <CommerceDetailMetricRow label={t('assetStory.fieldRightsVersion')} value={String(asset.rights.version)} />
               ) : null}
               {asset.rights?.feeRights ? (
-                <CommerceDetailMetricRow label="Operating costs" value={asset.rights.feeRights} />
+                <CommerceDetailMetricRow label={t('diligence.rightsLabels.operatingCosts')} value={asset.rights.feeRights} />
               ) : null}
             </DetailGroup>
 
-            <DetailGroup label="Documents">
+            <DetailGroup label={t('prospectus.docs.title')}>
               {hasDocuments && dossierDocuments.length ? dossierDocuments.map(document => (
                 <Pressable key={document.url + document.label} onPress={() => void openDocument(document)}
                   accessibilityRole="link" accessibilityLabel={document.accessibilityLabel}
@@ -258,17 +260,17 @@ export function AssetOverviewDetails({
                 </Pressable>
               )) : (
                 <Text style={[styles.caption, { color: colors.textSecondary }]}>
-                  No supporting documents published.
+                  {t('assetStory.documentsUnavailable')}
                 </Text>
               )}
               {failedDocument ? (
                 <View accessibilityLiveRegion="polite">
                   <Text style={[styles.caption, { color: colors.warningText }]}>
-                    Could not open {failedDocument.label}.
+                    {t('assetStory.documentOpenFailed', { label: failedDocument.label })}
                   </Text>
                   <Pressable onPress={() => void openDocument(failedDocument)} style={styles.link}
-                    accessibilityRole="button" accessibilityLabel={`Retry opening ${failedDocument.label}`}>
-                    <Text style={[styles.linkText, { color: colors.brand }]}>Try again</Text>
+                    accessibilityRole="button" accessibilityLabel={t('assetStory.documentRetryA11y', { label: failedDocument.label })}>
+                    <Text style={[styles.linkText, { color: colors.brand }]}>{t('assetStory.documentRetry')}</Text>
                   </Pressable>
                 </View>
               ) : null}
@@ -277,7 +279,7 @@ export function AssetOverviewDetails({
         ) : null}
       </View>
 
-      <CommerceDetailDisclosureRow label="Risk disclosure" onPress={onOpenRiskDisclosure} />
+      <CommerceDetailDisclosureRow label={t('trustSheets.openRiskDisclosure')} onPress={onOpenRiskDisclosure} />
     </View>
   );
 }

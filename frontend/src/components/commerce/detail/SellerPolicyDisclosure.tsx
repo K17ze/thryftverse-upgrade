@@ -2,9 +2,10 @@ import type { StorefrontPolicies } from '../../../services/storefrontApi';
 import { AppIcon } from '../../common/AppIcon';
 import { IconSize } from '../../../theme/iconTokens';
 import React, { useMemo, useState } from 'react';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { StyleSheet, Text, View } from 'react-native';
 import { useAppTheme } from '../../../theme/ThemeContext';
-import { Control, Space } from '../../../theme/designTokens';;
+import { Control, Space, PressScale } from '../../../theme/designTokens';;
+import { AnimatedPressable } from '../../AnimatedPressable';
 import { TypographyV2, MAX_FONT_SCALE } from '../../../theme/typography.v2';
 import { useAppTranslation } from '../../../i18n/useAppTranslation';
 
@@ -32,9 +33,12 @@ export function SellerPolicyDisclosure({ policies, initiallyExpanded = false }: 
 
   return (
     <View style={styles.container}>
-      <Pressable
+      <AnimatedPressable
         onPress={() => setExpanded((value) => !value)}
-        style={({ pressed }) => [styles.header, pressed && styles.pressed]}
+        scaleValue={PressScale.tap}
+        activeOpacity={0.82}
+        hapticFeedback="light"
+        style={styles.header}
         accessibilityRole="button"
         accessibilityLabel={[t('sellerPolicies.title'), expanded ? null : preview].filter(Boolean).join('. ')}
         accessibilityState={{ expanded }}
@@ -50,7 +54,7 @@ export function SellerPolicyDisclosure({ policies, initiallyExpanded = false }: 
           ) : null}
         </View>
         <AppIcon name={expanded ? 'chevron-up' : 'chevron-down'} size={IconSize.compact} color={colors.textSecondary} decorative />
-      </Pressable>
+      </AnimatedPressable>
 
       {expanded ? (
         <View style={styles.body}>
@@ -70,7 +74,6 @@ function createStyles(colors: ReturnType<typeof useAppTheme>['colors']) {
   return StyleSheet.create({
     container: { paddingVertical: Space.sm, borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: colors.borderSubtle },
     header: { minHeight: Math.max(Control.row, 44), flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: Space.sm },
-    pressed: { opacity: 0.82 },
     heading: { flex: 1, gap: Space.xxs },
     title: { fontFamily: TypographyV2.bodyStrong.fontFamily, fontSize: TypographyV2.bodyStrong.size,
       lineHeight: TypographyV2.bodyStrong.lineHeight },

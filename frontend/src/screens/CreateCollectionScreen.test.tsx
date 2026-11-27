@@ -32,8 +32,9 @@ vi.mock('../components/CachedImage', () => ({ CachedImage: () => null }));
 
 import CreateCollectionScreen from './CreateCollectionScreen';
 import { setAccountScope } from '../lib/accountScope';
+import { setI18nLocale } from '../i18n/i18n';
 
-beforeEach(() => { vi.clearAllMocks(); setAccountScope('user-1'); });
+beforeEach(() => { vi.clearAllMocks(); setAccountScope('user-1'); setI18nLocale('en'); });
 
 describe('collection creation outcome', () => {
   it('prevents duplicate submissions and reports unconfirmed item additions separately', async () => {

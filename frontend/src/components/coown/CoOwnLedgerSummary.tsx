@@ -20,6 +20,9 @@ export interface CoOwnLedgerSummaryProps {
   markTimestamp?: string;
   /** Whether the mark is stale (>24h). */
   isStaleMark?: boolean;
+  /** Localized word for a stale mark; shown beside the mark so staleness
+   *  is never signalled by colour alone. */
+  staleLabel?: string;
 }
 
 export function CoOwnLedgerSummary({
@@ -31,6 +34,7 @@ export function CoOwnLedgerSummary({
   windowLabel,
   markTimestamp,
   isStaleMark,
+  staleLabel,
 }: CoOwnLedgerSummaryProps) {
   const { colors } = useAppTheme();
 
@@ -79,9 +83,15 @@ export function CoOwnLedgerSummary({
             styles.metaItem,
             { borderLeftWidth: StyleSheet.hairlineWidth, borderLeftColor: colors.border },
           ]}
+          accessibilityLabel={`Valuation mark${isStaleMark ? `, ${staleLabel ?? 'stale mark'}` : ''}${markUsedLabel ? `, ${markUsedLabel}` : ''}${windowLabel ? `, ${windowLabel}` : ''}${markTimestamp ? `, ${markTimestamp}` : ''}`}
         >
+          {isStaleMark ? (
+            <Text style={[styles.stateText, { color: colors.warningText }]}>
+              {staleLabel ?? 'Stale mark'}
+            </Text>
+          ) : null}
           {windowLabel && (
-            <Text style={[styles.windowLabel, { color: colors.textMuted }]} numberOfLines={1}>
+            <Text style={[styles.windowLabel, { color: colors.textMuted }]}>
               {windowLabel}
             </Text>
           )}
@@ -91,7 +101,7 @@ export function CoOwnLedgerSummary({
                 styles.markUsedLabel,
                 { color: isStaleMark ? colors.warningText : colors.textSecondary },
               ]}
-              numberOfLines={1}
+             
             >
               {markUsedLabel}
             </Text>
@@ -102,7 +112,7 @@ export function CoOwnLedgerSummary({
                 styles.markTimestamp,
                 { color: isStaleMark ? colors.warningText : colors.textMuted },
               ]}
-              numberOfLines={1}
+             
             >
               {markTimestamp}
             </Text>
@@ -149,6 +159,10 @@ const styles = StyleSheet.create({
     fontFamily: TypographyV2.meta.fontFamily,
     letterSpacing: LetterSpacing.caps,
     textTransform: 'uppercase',
+  },
+  stateText: {
+    fontSize: TypographyV2.meta.size,
+    fontFamily: TypographyV2.meta.fontFamily,
   },
   // Phase 6: mark-used + window
   metaItem: {

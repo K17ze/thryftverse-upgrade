@@ -61,7 +61,7 @@ describe('product-detail-flagship-reconstruction: visual acceptance', () => {
       stateDock: 'commerce/detail/CommerceActionDock.tsx',
       section: null,
       mediaRail: null,
-      seller: null,
+      seller: 'itemdetail/ItemDetailSellerSection.tsx',
     },
     'AuctionDetailScreen.tsx': {
       // Owner layer: hero owns identity + media rail, dock owns the
@@ -171,16 +171,13 @@ describe('product-detail-flagship-reconstruction: visual acceptance', () => {
       expect(src).toContain('useBreakpoint');
     });
 
-    it('AssetDetailScreen uses compact flagship hero fractions', () => {
+    it('gives an open offering a larger gallery and caps the market gallery before the pinned sections', () => {
       const src = readScreen('AssetDetailScreen.tsx');
       expect(src).toContain('useBreakpoint');
-      // Pillar 1 (v1.8): media height increased from 0.26-0.30 to
-      // 0.38-0.42 to give the luxury asset visual dominance per
-      // September 2026 Masterworks/Instagram/Pinterest PDP density
-      // research. The identity block was rescaled to 20pt to compensate.
-      expect(src).toContain('isVeryCompact ? 0.42');
-      expect(src).toContain('isCompact ? 0.40');
-      expect(src).toContain(': 0.38');
+      const gallery = src.match(/<CommerceMediaStage[\s\S]+?\n\s*\/>/)?.[0] ?? '';
+      expect(gallery).toContain('heightFraction={isInitialOffering ? 0.40 : isVeryCompact ? 0.30 : 0.32}');
+      expect(gallery).toContain('capIntrinsicHeight');
+      expect(src).toContain('stickyHeaderIndices={[1]}');
       expect(src).not.toContain(': 0.65');
     });
 
@@ -302,13 +299,25 @@ describe('product-detail-flagship-reconstruction: visual acceptance', () => {
       expect(src).not.toContain('<SellerTrustCard');
     });
 
-    it('ItemDetailScreen does not render both SellerTrustCard and CommerceDetailSellerRow', () => {
+    it('ItemDetailScreen delegates the seller card to its one registered section', () => {
       const src = readScreen('ItemDetailScreen.tsx');
-      // SellerInfoCard is the canonical enriched seller surface for
-      // ItemDetailScreen; the slim CommerceDetailSellerRow is not used
-      // here, and the legacy SellerTrustCard must not appear.
-      expect(src).toContain('SellerInfoCard');
-      expect(src).not.toContain('<SellerTrustCard');
+      const section = read(resolve(COMPONENTS, 'itemdetail/ItemDetailSellerSection.tsx'));
+      expect(src.match(/<ItemDetailSellerSection\b/g)).toHaveLength(1);
+      expect(section.match(/<SellerInfoCard\b/g)).toHaveLength(1);
+      expect(src).not.toMatch(/<(SellerTrustCard|SellerInfoCard)\b/);
+      expect(section).not.toContain('<SellerTrustCard');
+    });
+
+    it('keeps the PDP decision path ordered identity → seller → trust → purchase terms', () => {
+      const src = readScreen('ItemDetailScreen.tsx');
+      const identity = src.indexOf('<CommerceIdentityBlock');
+      const seller = src.indexOf('<ItemDetailSellerSection');
+      const trust = src.indexOf('<ItemDetailTrustBlock');
+      const purchase = src.indexOf('<ItemDetailBuyingSection');
+      expect(identity).toBeGreaterThanOrEqual(0);
+      expect(seller).toBeGreaterThan(identity);
+      expect(trust).toBeGreaterThan(seller);
+      expect(purchase).toBeGreaterThan(trust);
     });
   });
 
@@ -347,8 +356,12 @@ describe('product-detail-flagship-reconstruction: visual acceptance', () => {
       expect(src).toMatch(/expanded/);
       // Must slice risks to a preview count when collapsed
       expect(src).toMatch(/slice\(0,\s*PREVIEW_COUNT\)/);
-      // Must have a "View all risks" toggle
-      expect(src).toMatch(/View all risks/);
+      // Must have a "View all risks" toggle. The sentence is catalogue copy now:
+      // the component names the key, the catalogue holds the words, so a reader
+      // expanding the disclosure reads the risks in their own language.
+      expect(src).toContain("t('riskDisclosure.viewAll')");
+      const en = JSON.parse(read(resolve(COMPONENTS, '../i18n/locales/en.json')));
+      expect(en.coOwn.riskDisclosure.viewAll).toBe('View all risks');
     });
   });
 

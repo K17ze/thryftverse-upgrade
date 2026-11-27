@@ -309,7 +309,7 @@ export default function NotificationPreferencesScreen({ navigation }: Props) {
           accessibilityRole="alert"
           accessibilityLabel={t('prefs.blockedA11y')}
         >
-          <AppIcon name="notifications-off-outline" size={Control.iconCompact} color="dangerText" decorative />
+          <AppIcon concept="notifications-off" size={Control.iconCompact} color="dangerText" decorative />
           <Text style={[styles.permissionBannerText, { color: colors.textSecondary }]}>
             {t('prefs.blocked')}
           </Text>

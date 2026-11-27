@@ -19,15 +19,19 @@ import {
   type PublicationContext,
   type PublicationStage,
 } from '../../services/listingPublication';
-import { patchListingOnApi } from '../../services/listingsApi';
+import { patchListingOnApi, type ListingShippingOptionsInput } from '../../services/listingsApi';
 import {
   validateListingAttributes,
   type ListingAttributes,
 } from '../../services/categoryAttributes';
+import {
+  buildListingShippingContract,
+  type ReturnPolicy,
+} from '../../components/sell/shippingOptionsModel';
 import type { ListingMode } from '../../constants/listingModes';
 import type { ListingCompletenessResult } from '../../contracts/listingCategoryPolicy';
 import { track, trackFunnelStep } from '../../analytics';
-import { t } from '../../i18n';
+import { useAppTranslation } from '../../i18n/useAppTranslation';
 import { useToast } from '../../context/ToastContext';
 
 /** Performance marks are unavailable on some Hermes runtimes — never throw. */
@@ -65,6 +69,18 @@ interface ListingPublishPipelineParams {
   authPhotos: string[];
   shippingMethod: 'standard' | 'express' | null;
   shippingPayer: 'buyer' | 'seller' | null;
+  /** Stated handling time in business days; null = no statement. Optional —
+   *  flows without a shipping surface omit the whole shipping contract. */
+  dispatchDays?: number | null;
+  /** Stated delivery expectation in days; null = nothing stated, in which
+   *  case no transit estimate is published for this listing. */
+  deliveryEstimate?: number | null;
+  /** In-person collection offered for this item. */
+  localPickup?: boolean;
+  /** The seller's own returns terms. Optional: `undefined` means this flow
+   *  has no returns surface and must not write the column at all, while
+   *  `null` means the seller cleared their policy on a flow that has one. */
+  returnPolicy?: ReturnPolicy | null;
   /** Authored item specifics (FE1). Optional — flows without a specifics
    *  surface omit it and keep the lenient legacy contract (`undefined`
    *  means "does not carry attributes", never a fabricated map). */
@@ -118,6 +134,10 @@ export function useListingPublishPipeline(params: ListingPublishPipelineParams) 
     authPhotos,
     shippingMethod,
     shippingPayer,
+    dispatchDays,
+    deliveryEstimate,
+    localPickup,
+    returnPolicy,
     attributes,
     scheduledAt,
     autoRelist,
@@ -136,6 +156,9 @@ export function useListingPublishPipeline(params: ListingPublishPipelineParams) 
   const updateSellDraft = useStore((s) => s.updateSellDraft);
   const sellDraft = useStore((s) => s.sellDraft);
   const { show: showToast } = useToast();
+  // Validation and draft-save copy belongs to the listing, so it is read from the
+  // listing namespace here rather than from the deprecated flat table.
+  const { t: tListing } = useAppTranslation('listing');
 
   const [isPublishing, setIsPublishing] = useState(false);
   const [isSavingDraft, setIsSavingDraft] = useState(false);
@@ -185,6 +208,38 @@ export function useListingPublishPipeline(params: ListingPublishPipelineParams) 
   }, [attributes, category, condition, subcategory]);
 
   /**
+   * The structured shipping contract for the wire, built from the seller's
+   * choices by the one owner of that grammar (components/sell/
+   * shippingOptionsModel.ts). Omitted until both required choices exist —
+   * shipping_options is what the PDP advertises to buyers, so a partially
+   * decided form must not publish a shipping story nobody finished.
+   *
+   * `label` is the seller's own wording in the language they were writing
+   * in, exactly like a title or description: these are seller-authored
+   * fields, and the same service names the seller picked are what a buyer
+   * is shown.
+   */
+  const wireShipping = useCallback((): ListingShippingOptionsInput | undefined => {
+    const contract = buildListingShippingContract(
+      {
+        method: shippingMethod,
+        payer: shippingPayer,
+        dispatchDays: dispatchDays ?? null,
+        deliveryEstimate: deliveryEstimate ?? null,
+        localPickup: localPickup === true,
+      },
+      { standard: tListing('shipping.standard'), express: tListing('shipping.express') },
+    );
+    return contract ?? undefined;
+  }, [shippingMethod, shippingPayer, dispatchDays, deliveryEstimate, localPickup, tListing]);
+
+  /** The seller's return terms travel verbatim — the authoring model is the
+   *  wire contract (services/listingsApi.ts ListingReturnPolicyInput), and a
+   *  refusal is already just { accepted: false }. `undefined` (no returns
+   *  surface in this flow) sends nothing and leaves the column alone. */
+  const wireReturnPolicy = returnPolicy;
+
+  /**
    * PATCH body for a listing row that already exists server-side (a saved
    * draft being re-saved or activated). Sends the full editable field set —
    * PATCH semantics apply them idempotently — plus the media manifest so
@@ -226,6 +281,8 @@ export function useListingPublishPipeline(params: ListingPublishPipelineParams) 
         originalPriceGbp: originalPrice ? Number(sanitizeDecimalInput(originalPrice)) : undefined,
         shippingMethod: shippingMethod || undefined,
         shippingPayer: shippingPayer || undefined,
+        shippingOptions: wireShipping(),
+        returnPolicy: wireReturnPolicy,
         minOfferPct: parsedFloor.ok ? parsedFloor.value : null,
         acceptsOffers,
         status: targetStatus,
@@ -243,7 +300,7 @@ export function useListingPublishPipeline(params: ListingPublishPipelineParams) 
         removedAttachmentIds: removedAttachmentIds.length > 0 ? removedAttachmentIds : undefined,
       };
     },
-    [mediaDraftItems, minOfferPct, acceptsOffers, title, desc, tags, sustainabilityTags, price, category, subcategory, brand, size, condition, originalPrice, shippingMethod, shippingPayer, wireAttributes, scheduledAt, wireAutoRelistMax],
+    [mediaDraftItems, minOfferPct, acceptsOffers, title, desc, tags, sustainabilityTags, price, category, subcategory, brand, size, condition, originalPrice, shippingMethod, shippingPayer, wireShipping, wireReturnPolicy, wireAttributes, scheduledAt, wireAutoRelistMax],
   );
 
   /** Persist only the resumable parts of the context in the sell draft. */
@@ -315,7 +372,7 @@ export function useListingPublishPipeline(params: ListingPublishPipelineParams) 
     // Offer floor — mirrors the backend contract (integer 0–100 or unset).
     const parsedFloor = parseMinOfferPct(minOfferPct);
     if (!parsedFloor.ok) {
-      nextErrors.minOfferPct = t('listing.create.errorMinOfferPct');
+      nextErrors.minOfferPct = tListing('create.errorMinOfferPct');
     }
 
     if (Object.keys(nextErrors).length > 0) {
@@ -397,6 +454,8 @@ export function useListingPublishPipeline(params: ListingPublishPipelineParams) 
         originalPriceGbp: originalPrice ? Number(sanitizeDecimalInput(originalPrice)) : undefined,
         shippingMethod: shippingMethod || undefined,
         shippingPayer: shippingPayer || undefined,
+        shippingOptions: wireShipping(),
+        returnPolicy: wireReturnPolicy,
         minOfferPct: parsedFloor.ok ? parsedFloor.value : null,
         acceptsOffers,
         sellerId: currentUser.id,
@@ -429,7 +488,7 @@ export function useListingPublishPipeline(params: ListingPublishPipelineParams) 
         );
         committedStatus = patched.status ?? committedStatus;
       } catch (e) {
-        const msg = e instanceof Error ? e.message : t('listing.create.errorPublishFailed');
+        const msg = e instanceof Error ? e.message : tListing('create.errorPublishFailed');
         result.context.lastError = msg;
         result.context.stage = 'failed_recoverable';
         result.ok = false;
@@ -492,7 +551,7 @@ export function useListingPublishPipeline(params: ListingPublishPipelineParams) 
 
     isPublishingRef.current = false;
     setIsPublishing(false);
-  }, [isPublishing, listingMode, mediaDraftItems, title, desc, tags, sustainabilityTags, price, minOfferPct, acceptsOffers, startingBid, reservePrice, auctionDurationHours, category, subcategory, size, condition, shareCountInput, sharePriceInput, offeringWindowHours, authPhotos, attributes, scheduledAt, wireAutoRelistMax, wireAttributes, clearSellDraft, navigation, currentUser, brand, originalPrice, shippingMethod, shippingPayer, isOffline, completeness, uploadQueueRef, setMediaDraftItems, setErrors, setErrorMsg, syncMediaFromQueue, serverRecoveryContext, buildServerPatch]);
+  }, [isPublishing, listingMode, mediaDraftItems, title, desc, tags, sustainabilityTags, price, minOfferPct, acceptsOffers, startingBid, reservePrice, auctionDurationHours, category, subcategory, size, condition, shareCountInput, sharePriceInput, offeringWindowHours, authPhotos, attributes, scheduledAt, wireAutoRelistMax, wireShipping, wireReturnPolicy, wireAttributes, clearSellDraft, navigation, currentUser, brand, originalPrice, shippingMethod, shippingPayer, isOffline, completeness, uploadQueueRef, setMediaDraftItems, setErrors, setErrorMsg, syncMediaFromQueue, serverRecoveryContext, buildServerPatch, tListing]);
 
   /**
    * Server-side draft save — the backend accepts `status: 'draft'` creates
@@ -506,12 +565,12 @@ export function useListingPublishPipeline(params: ListingPublishPipelineParams) 
    */
   const handleSaveDraft = useCallback(async (): Promise<boolean> => {
     if (!currentUser?.id) {
-      setErrorMsg(t('listing.create.draftSignIn'));
+      setErrorMsg(tListing('create.draftSignIn'));
       haptics.error();
       return false;
     }
     if (isOffline) {
-      setErrorMsg(t('listing.create.draftOffline'));
+      setErrorMsg(tListing('create.draftOffline'));
       haptics.warning();
       return false;
     }
@@ -525,14 +584,14 @@ export function useListingPublishPipeline(params: ListingPublishPipelineParams) 
     // backend minimums it mirrors.
     const violations = draftMinimumViolations({ trimmedTitle, trimmedDescription, numericPrice });
     const draftErrors: Record<string, string> = {};
-    if (violations.title) draftErrors.title = t('listing.create.errorAddTitle');
-    if (violations.description) draftErrors.description = t('listing.create.errorAddDescription');
-    if (violations.price) draftErrors.price = t('listing.create.errorValidPrice');
+    if (violations.title) draftErrors.title = tListing('create.errorAddTitle');
+    if (violations.description) draftErrors.description = tListing('create.errorAddDescription');
+    if (violations.price) draftErrors.price = tListing('create.errorValidPrice');
     const parsedFloor = parseMinOfferPct(minOfferPct);
-    if (!parsedFloor.ok) draftErrors.minOfferPct = t('listing.create.errorMinOfferPct');
+    if (!parsedFloor.ok) draftErrors.minOfferPct = tListing('create.errorMinOfferPct');
     if (Object.keys(draftErrors).length > 0) {
       setErrors(draftErrors);
-      setErrorMsg(t('listing.create.draftNeedsBasics'));
+      setErrorMsg(tListing('create.draftNeedsBasics'));
       haptics.error();
       return false;
     }
@@ -564,6 +623,8 @@ export function useListingPublishPipeline(params: ListingPublishPipelineParams) 
           originalPriceGbp: originalPrice ? Number(sanitizeDecimalInput(originalPrice)) : undefined,
           shippingMethod: shippingMethod || undefined,
           shippingPayer: shippingPayer || undefined,
+          shippingOptions: wireShipping(),
+          returnPolicy: wireReturnPolicy,
           minOfferPct: parsedFloor.ok ? parsedFloor.value : null,
           acceptsOffers,
           sellerId: currentUser.id,
@@ -582,7 +643,7 @@ export function useListingPublishPipeline(params: ListingPublishPipelineParams) 
       if (!result.ok || !result.listingId) {
         recoveryRef.current = result.context;
         setPublicationStage('failed_recoverable');
-        setErrorMsg(result.error ?? t('listing.create.draftSaveFailed'));
+        setErrorMsg(result.error ?? tListing('create.draftSaveFailed'));
         haptics.error();
         return false;
       }
@@ -600,11 +661,11 @@ export function useListingPublishPipeline(params: ListingPublishPipelineParams) 
       persistServerDraftLinkage(result.context);
       recoveryRef.current = null;
       setPublicationStage('completed');
-      showToast(t('listing.create.draftSavedToAccount'), 'success');
+      showToast(tListing('create.draftSavedToAccount'), 'success');
       haptics.success();
       return true;
     } catch (e) {
-      const msg = e instanceof Error ? e.message : t('listing.create.draftSaveFailed');
+      const msg = e instanceof Error ? e.message : tListing('create.draftSaveFailed');
       setPublicationStage('failed_recoverable');
       setErrorMsg(msg);
       haptics.error();
@@ -616,7 +677,7 @@ export function useListingPublishPipeline(params: ListingPublishPipelineParams) 
       // saved draft does not read as a publish outcome.
       setPublicationStage((s) => (s === 'completed' ? 'idle' : s));
     }
-  }, [currentUser, isOffline, isSavingDraft, isPublishing, title, desc, price, minOfferPct, acceptsOffers, listingMode, mediaDraftItems, category, subcategory, brand, size, condition, originalPrice, shippingMethod, shippingPayer, scheduledAt, wireAutoRelistMax, wireAttributes, uploadQueueRef, serverRecoveryContext, buildServerPatch, persistServerDraftLinkage, syncMediaFromQueue, setErrors, setErrorMsg, showToast]);
+  }, [currentUser, isOffline, isSavingDraft, isPublishing, title, desc, price, minOfferPct, acceptsOffers, listingMode, mediaDraftItems, category, subcategory, brand, size, condition, originalPrice, shippingMethod, shippingPayer, scheduledAt, wireAutoRelistMax, wireShipping, wireReturnPolicy, wireAttributes, uploadQueueRef, serverRecoveryContext, buildServerPatch, persistServerDraftLinkage, syncMediaFromQueue, setErrors, setErrorMsg, showToast, tListing]);
 
   return {
     isPublishing,

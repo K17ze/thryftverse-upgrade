@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { formatCoOwnFeeDisclosure, getCoOwnFeeReviewBlock, resolveCoOwnFeeEvidence } from './coOwnFeeEvidence';
+import { CO_OWN_FEE_REVIEW_BLOCK_KEY, formatCoOwnFeeDisclosure, getCoOwnFeeReviewBlock, resolveCoOwnFeeEvidence } from './coOwnFeeEvidence';
 
 describe('resolveCoOwnFeeEvidence', () => {
   it('preserves a server supplied zero as a known fee rate', () => {
@@ -18,7 +18,7 @@ describe('resolveCoOwnFeeEvidence', () => {
 describe('Co-Own fee review gate', () => {
   it('blocks review before reservation when fee evidence is unavailable', () => {
     const fee = resolveCoOwnFeeEvidence(undefined);
-    expect(getCoOwnFeeReviewBlock(fee.rate)).toBe('Trading fee unavailable — refresh the asset before reviewing');
+    expect(getCoOwnFeeReviewBlock(fee.rate)).toBe(CO_OWN_FEE_REVIEW_BLOCK_KEY);
   });
 
   it('allows review for valid zero and backend supplied rates', () => {

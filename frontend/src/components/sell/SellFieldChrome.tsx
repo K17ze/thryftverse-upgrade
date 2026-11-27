@@ -3,7 +3,7 @@ import { View, Text } from 'react-native';
 import { AppIcon } from '../common/AppIcon';
 import { IconSize } from '../../theme/iconTokens';
 import { AnimatedPressable } from '../AnimatedPressable';
-import { t } from '../../i18n';
+import { useAppTranslation } from '../../i18n/useAppTranslation';
 import { sellFormStyles as styles, useSellFormThemedStyles } from './sellFormStyles';
 
 /**
@@ -27,15 +27,19 @@ export type SellFieldStatus = 'filled' | 'optional' | 'required' | 'none';
 
 export function SellFieldLabel({ label, status }: { label: string; status: SellFieldStatus }) {
   const themed = useSellFormThemedStyles();
+  // The label arrives as a prop because each caller owns its own field names; the
+  // required/optional status is the listing's own vocabulary, so it is read here
+  // rather than restated by every section.
+  const { t } = useAppTranslation('listing');
   return (
     <View style={styles.fieldLabelRow}>
       <Text style={[styles.fieldLabel, themed.fieldLabel]}>{label}</Text>
       {status === 'filled' ? (
         <AppIcon name="checkmark-circle" size={IconSize.micro} color="successText" opticalCenter accessible={false} />
       ) : status === 'optional' ? (
-        <Text style={[styles.fieldRequiredHint, themed.fieldRequiredHint]}>{t('listing.create.optional')}</Text>
+        <Text style={[styles.fieldRequiredHint, themed.fieldRequiredHint]}>{t('create.optional')}</Text>
       ) : status === 'required' ? (
-        <Text style={[styles.fieldRequiredHint, themed.fieldRequiredHint]}>{t('listing.create.required')}</Text>
+        <Text style={[styles.fieldRequiredHint, themed.fieldRequiredHint]}>{t('create.required')}</Text>
       ) : null}
     </View>
   );

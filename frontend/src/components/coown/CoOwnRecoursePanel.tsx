@@ -3,6 +3,8 @@ import { View, Text, StyleSheet, Pressable } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { AppIcon } from '../common/AppIcon';
 import { useAppTheme } from '../../theme/ThemeContext';
+import { useAppTranslation } from '../../i18n/useAppTranslation';
+import { coOwnVerificationDemandRow } from '../../utils/coOwnVerification';
 import { LetterSpacing, Radius, Space } from '../../theme/designTokens';
 import { TypographyV2 } from '../../theme/typography.v2';
 import type {
@@ -59,25 +61,25 @@ export function CoOwnRecoursePanel({
   isIssuer,
 }: CoOwnRecoursePanelProps) {
   const { colors } = useAppTheme();
+  const { t } = useAppTranslation('coOwn');
 
   const items: Array<{ icon: React.ComponentProps<typeof Ionicons>['name']; label: string; value: string; positive: boolean; warning?: boolean }> = [];
 
   // ── Recourse agreement status ──
   if (recourseAgreementSigned && agreement) {
-    const liabilityStr = agreement.maxLiabilityGbp != null
-      ? ` · ${accountabilityMoney(agreement.maxLiabilityGbp)} liability`
-      : '';
     items.push({
       icon: 'checkmark-circle',
-      label: 'Seller liability',
-      value: `Personal guarantee signed${liabilityStr}`,
+      label: t('diligence.recourse.sellerLiability.label'),
+      value: agreement.maxLiabilityGbp != null
+        ? t('diligence.recourse.sellerLiability.signedWithCap', { amount: accountabilityMoney(agreement.maxLiabilityGbp) })
+        : t('diligence.recourse.sellerLiability.signed'),
       positive: true,
     });
   } else if (recourseStatus === 'pending') {
     items.push({
       icon: 'alert-circle-outline',
-      label: 'Seller liability',
-      value: 'Recourse agreement not signed',
+      label: t('diligence.recourse.sellerLiability.label'),
+      value: t('diligence.recourse.sellerLiability.notSigned'),
       positive: false,
       warning: true,
     });
@@ -87,7 +89,8 @@ export function CoOwnRecoursePanel({
   if (recourseStatus === 'triggered' && agreement?.triggeredReason) {
     items.push({
       icon: 'warning-outline',
-      label: 'Recourse triggered',
+      label: t('diligence.recourse.triggered.label'),
+      // The seller's default reason is the server's own text.
       value: agreement.triggeredReason,
       positive: false,
       warning: true,
@@ -96,26 +99,21 @@ export function CoOwnRecoursePanel({
 
   // ── Seller risk tier ──
   if (sellerLiability) {
-    const riskLabel = sellerLiability.riskTier === 'standard'
-      ? 'Standard'
-      : sellerLiability.riskTier === 'elevated'
-      ? 'Elevated risk'
-      : sellerLiability.riskTier === 'high'
-      ? 'High risk'
-      : 'Blocked';
-
-    const bgLabel = sellerLiability.backgroundCheckStatus === 'passed'
-      ? 'Background check passed'
-      : sellerLiability.backgroundCheckStatus === 'pending'
-      ? 'Background check pending'
-      : sellerLiability.backgroundCheckStatus === 'failed'
-      ? 'Background check failed'
-      : 'Background check expired';
-
     items.push({
       icon: sellerLiability.backgroundCheckStatus === 'passed' ? 'checkmark-circle' : 'hourglass-outline',
-      label: 'Seller background',
-      value: `${riskLabel} · ${bgLabel}`,
+      label: t('diligence.recourse.sellerBackground.label'),
+      value: t('diligence.recourse.sellerBackground.row', {
+        tier: t(`diligence.recourse.sellerBackground.tier.${
+          sellerLiability.riskTier === 'standard' ? 'standard'
+            : sellerLiability.riskTier === 'elevated' ? 'elevated'
+            : sellerLiability.riskTier === 'high' ? 'high' : 'blocked'
+        }`),
+        check: t(`diligence.recourse.sellerBackground.check.${
+          sellerLiability.backgroundCheckStatus === 'passed' ? 'passed'
+            : sellerLiability.backgroundCheckStatus === 'pending' ? 'pending'
+            : sellerLiability.backgroundCheckStatus === 'failed' ? 'failed' : 'expired'
+        }`),
+      }),
       positive: sellerLiability.riskTier === 'standard' && sellerLiability.backgroundCheckStatus === 'passed',
     });
 
@@ -123,8 +121,11 @@ export function CoOwnRecoursePanel({
     if (sellerLiability.totalActiveLiabilityGbp > 0) {
       items.push({
         icon: 'cash-outline',
-        label: 'Total seller liability',
-        value: `${accountabilityMoney(sellerLiability.totalActiveLiabilityGbp)} across ${sellerLiability.activeAgreementCount} asset${sellerLiability.activeAgreementCount > 1 ? 's' : ''}`,
+        label: t('diligence.recourse.totalLiability.label'),
+        value: t('diligence.recourse.totalLiability.across', {
+          amount: accountabilityMoney(sellerLiability.totalActiveLiabilityGbp),
+          count: sellerLiability.activeAgreementCount,
+        }),
         positive: false,
       });
     }
@@ -133,8 +134,8 @@ export function CoOwnRecoursePanel({
     if (sellerLiability.totalRecourseTriggered > 0) {
       items.push({
         icon: 'warning-outline',
-        label: 'Recourse history',
-        value: `${sellerLiability.totalRecourseTriggered} past recourse trigger${sellerLiability.totalRecourseTriggered > 1 ? 's' : ''}`,
+        label: t('diligence.recourse.history.label'),
+        value: t('diligence.recourse.history.triggers', { count: sellerLiability.totalRecourseTriggered }),
         positive: false,
         warning: true,
       });
@@ -145,8 +146,8 @@ export function CoOwnRecoursePanel({
   if (totalTradedValueGbp != null && totalTradedValueGbp > 0) {
     items.push({
       icon: 'trending-up-outline',
-      label: 'Total traded value',
-      value: `${accountabilityMoney(totalTradedValueGbp)} traded on this asset`,
+      label: t('diligence.recourse.tradedValue.label'),
+      value: t('diligence.recourse.tradedValue.traded', { amount: accountabilityMoney(totalTradedValueGbp) }),
       positive: false,
     });
   }
@@ -155,8 +156,8 @@ export function CoOwnRecoursePanel({
   if (activeVerificationDemands != null && activeVerificationDemands > 0) {
     items.push({
       icon: 'search-outline',
-      label: 'Verification demands',
-      value: `${activeVerificationDemands} active demand${activeVerificationDemands > 1 ? 's' : ''} from unit holders`,
+      label: t('diligence.recourse.verificationDemands.label'),
+      value: t('diligence.recourse.verificationDemands.active', { count: activeVerificationDemands }),
       positive: false,
       warning: true,
     });
@@ -164,12 +165,14 @@ export function CoOwnRecoursePanel({
 
   if (items.length === 0) return null;
 
-  const a11yLabel = `Seller accountability. ${items.map((i) => `${i.label}: ${i.value}`).join('. ')}`;
+  const a11yLabel = t('diligence.recourse.rowsA11y', {
+    rows: items.map((i) => `${i.label}: ${i.value}`).join('. '),
+  });
 
   return (
     <View accessibilityRole="summary" accessibilityLabel={a11yLabel}>
       <Text style={[styles.sectionTitle, { color: colors.textSecondary }]}>
-        Seller accountability
+        {t('diligence.recourse.sectionTitle')}
       </Text>
       <View style={styles.itemsList}>
         {items.map((item, i) => (
@@ -214,11 +217,11 @@ export function CoOwnRecoursePanel({
           ]}
           onPress={onRequestVerification}
           accessibilityRole="button"
-          accessibilityLabel="Request verification from seller"
+          accessibilityLabel={t('diligence.recourse.requestVerificationA11y')}
         >
           <AppIcon concept="search" size="sm" color="textPrimary" decorative />
           <Text style={[styles.demandButtonText, { color: colors.textPrimary }]}>
-            Request verification
+            {t('diligence.recourse.requestVerification')}
           </Text>
         </Pressable>
       )}
@@ -236,11 +239,11 @@ export function CoOwnRecoursePanel({
             if (pending) onRespondToVerification(pending.id);
           }}
           accessibilityRole="button"
-          accessibilityLabel="Respond to verification request"
+          accessibilityLabel={t('diligence.recourse.respondVerificationA11y')}
         >
           <AppIcon name="protection" variant="filled" size="sm" color="warningText" decorative />
           <Text style={[styles.demandButtonText, { color: colors.warningText }]}>
-            Respond to verification ({activeVerificationDemands} pending)
+            {t('diligence.recourse.respondVerification', { pending: activeVerificationDemands })}
           </Text>
         </Pressable>
       )}
@@ -249,7 +252,7 @@ export function CoOwnRecoursePanel({
       {verificationDemands && verificationDemands.length > 0 && (
         <View style={styles.demandsList}>
           <Text style={[styles.demandsTitle, { color: colors.textMuted }]}>
-            Recent verification requests
+            {t('diligence.recourse.recentRequests')}
           </Text>
           {verificationDemands.slice(0, 3).map((d) => (
             <View key={d.id} style={styles.demandRow}>
@@ -270,7 +273,7 @@ export function CoOwnRecoursePanel({
                 decorative
               />
               <Text style={[styles.demandText, { color: colors.textSecondary }]} numberOfLines={1}>
-                {d.demandType} · {d.status}
+                {coOwnVerificationDemandRow(t, d)}
               </Text>
               <Text style={[styles.demandDate, { color: colors.textMuted }]}>
                 {formatShortDate(d.createdAt)}

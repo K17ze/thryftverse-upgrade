@@ -136,16 +136,6 @@ export function parseMinOfferPct(
   return { ok: true, value: n };
 }
 
-export function formatShippingSummary(
-  shippingMethod: 'standard' | 'express' | null,
-  shippingPayer: 'buyer' | 'seller' | null,
-): string {
-  if (shippingMethod && shippingPayer) {
-    return `${shippingMethod === 'standard' ? 'Standard' : 'Express'} · ${shippingPayer === 'buyer' ? 'Buyer pays' : 'Free shipping'}`;
-  }
-  return 'Choose shipping & payment';
-}
-
 export function formatReviewSummary(
   listingMode: ListingMode,
   auctionDurationHours: number,

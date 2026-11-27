@@ -14,6 +14,7 @@
 import { describe, expect, it, vi } from 'vitest';
 
 import { buildLookToolGroups, type LookToolRailParams } from '../lookToolRailConfig';
+import { RAIL_MAX_PRIMARY, filterToolsByCapability } from '../../core/toolRegistry';
 import type { CreatorLayer } from '../../core/projectStore/composition';
 
 function params(overrides: Partial<LookToolRailParams> = {}): LookToolRailParams {
@@ -121,5 +122,45 @@ describe('look-media-selected tool order', () => {
       'look-media-adjust',
       'look-media-replace',
     ]);
+  });
+});
+
+describe('rail density', () => {
+  // The rail carries at most RAIL_MAX_PRIMARY context tools; anything past
+  // the cap resolves through getOverflowTools. Every look context must
+  // author within that budget after capability filtering, across the
+  // selection variants that change group shape.
+  const selections: Array<Partial<LookToolRailParams>> = [
+    {},
+    { selectedLayer: photoLayer },
+    { selectedLayer: videoLayer },
+    {
+      selectedLayer: {
+        id: 't1', type: 'text', payload: { text: 'hi', alignment: 'center' },
+      } as unknown as CreatorLayer,
+    },
+    {
+      selectedLayer: {
+        id: 'p1', type: 'product', payload: {},
+      } as unknown as CreatorLayer,
+    },
+    {
+      selectedLayer: {
+        id: 'd1', type: 'decorative', payload: {},
+      } as unknown as CreatorLayer,
+    },
+  ];
+
+  it('keeps every context primary within RAIL_MAX_PRIMARY after capability filtering', () => {
+    for (const selection of selections) {
+      const groups = buildLookToolGroups(params(selection));
+      for (const group of groups) {
+        const visible = filterToolsByCapability(group.primary);
+        expect(
+          visible.length,
+          `${group.context} primary exceeds rail capacity`,
+        ).toBeLessThanOrEqual(RAIL_MAX_PRIMARY);
+      }
+    }
   });
 });

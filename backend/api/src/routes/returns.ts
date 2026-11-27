@@ -735,6 +735,38 @@ export const RETURN_REQUEST_REASONS = [
   'changed_mind',
 ] as const;
 
+const returnCreateIdempotencyKeySchema = z.string()
+  .uuid()
+  .regex(/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i);
+
+function returnCreateIdempotentCaseId(buyerId: string, idempotencyKey: string): string {
+  // 5-character prefix plus 59 hex characters stays within the 64-character
+  // limit used by every return-case route parameter.
+  const digest = crypto.createHash('sha256')
+    .update('return_case_create_id:v1\0')
+    .update(buyerId)
+    .update('\0')
+    .update(idempotencyKey)
+    .digest('hex');
+  return `rc_i_${digest.slice(0, 59)}`;
+}
+
+function returnCreateRequestPayloadHash(input: {
+  orderId: string;
+  buyerId: string;
+  reason: ReturnRequestReason;
+  description: string | null;
+  requestedAmountGbp: number | null;
+  evidenceMediaUrls: string[];
+}): string {
+  // Property order and evidence order are part of the request contract. The
+  // event receipt is append-only and committed with the case and attachments.
+  return crypto.createHash('sha256')
+    .update('return_case_create_payload:v1\0')
+    .update(JSON.stringify(input))
+    .digest('hex');
+}
+
 export type ReturnRequestReason = typeof RETURN_REQUEST_REASONS[number];
 
 /**
@@ -1186,6 +1218,9 @@ function serializeReturnCase(row: ReturnCaseRow) {
 }
 
 function serializeEvent(row: ReturnCaseEventRow) {
+  const metadata = Object.fromEntries(
+    Object.entries(row.metadata ?? {}).filter(([key]) => key !== 'requestPayloadHash'),
+  );
   return {
     id: row.id,
     returnCaseId: row.return_case_id,
@@ -1194,7 +1229,7 @@ function serializeEvent(row: ReturnCaseEventRow) {
     actorId: row.actor_id,
     actorRole: row.actor_role,
     reason: row.reason,
-    metadata: row.metadata,
+    metadata,
     createdAt: row.created_at,
   };
 }
@@ -1336,6 +1371,22 @@ export function registerReturnRoutes({
       return { ok: false, error: 'Unauthorized' };
     }
 
+    const rawIdempotencyKey = request.headers['idempotency-key'];
+    const parsedIdempotencyKey = rawIdempotencyKey === undefined
+      ? undefined
+      : returnCreateIdempotencyKeySchema.safeParse(rawIdempotencyKey);
+    if (parsedIdempotencyKey && !parsedIdempotencyKey.success) {
+      reply.code(400);
+      return {
+        ok: false,
+        error: 'Idempotency-Key must be a version-4 UUID',
+        code: 'INVALID_IDEMPOTENCY_KEY',
+      };
+    }
+    const idempotencyKey = parsedIdempotencyKey?.success
+      ? parsedIdempotencyKey.data.toLowerCase()
+      : undefined;
+
     const paramsSchema = z.object({ orderId: z.string().min(4).max(64) });
     const bodySchema = z
       .object({
@@ -1408,30 +1459,100 @@ export function registerReturnRoutes({
         return { ok: false, error: 'Only the buyer can initiate a return' };
       }
 
-      // Eligibility gate: a return is a post-receipt remedy. The order must
-      // be delivered/completed and the request must land inside the return
-      // window — otherwise a case carrying a refund amount could be opened on
-      // an unpaid, cancelled or already-refunded order, or months after
-      // delivery. The window is statutory 14 days from delivery (CRA 2015
-      // short-term rejection right); when the order has no delivered_at the
-      // window opens from now.
-      const deliveredAt = order.delivered_at ? new Date(order.delivered_at) : new Date();
-      const returnWindowDeadline = new Date(
-        deliveredAt.getTime() + RETURN_WINDOW_DAYS * 24 * 60 * 60 * 1000,
-      );
-      const eligibility = evaluateReturnRequestEligibility({
-        orderStatus: order.status,
-        returnWindowDeadline,
-      });
-      if (!eligibility.ok) {
-        await client.query('ROLLBACK');
-        reply.code(409);
-        return {
-          ok: false,
-          error: eligibility.error,
-          code: eligibility.code,
-          returnWindowDeadline: returnWindowDeadline.toISOString(),
-        };
+      const description = payload.description?.trim() ?? null;
+      const requestedAmountGbp = payload.requestedAmountGbp === undefined
+        ? null
+        : round2(payload.requestedAmountGbp);
+
+      // The order lock serializes same-order requests. A transaction advisory
+      // lock also serializes reuse of one buyer key across different order rows.
+      // Key scope is buyer-only so changing the order with the same key is a
+      // detectable payload mismatch, not a second independent operation.
+      const returnCaseId = idempotencyKey
+        ? returnCreateIdempotentCaseId(authUserId, idempotencyKey)
+        : null;
+      if (returnCaseId) {
+        await client.query(
+          `SELECT pg_advisory_xact_lock(hashtextextended($1, 0))`,
+          [`return_case_create:${authUserId}:${idempotencyKey}`],
+        );
+        const requestPayloadHash = returnCreateRequestPayloadHash({
+          orderId,
+          buyerId: authUserId,
+          reason: payload.reason,
+          description,
+          requestedAmountGbp,
+          evidenceMediaUrls: payload.evidenceMediaUrls,
+        });
+        const replay = await client.query<{
+          id: string;
+          order_id: string;
+          buyer_id: string;
+          basis: ReturnBasis;
+          status: ReturnCaseStatus;
+          reason: ReturnRequestReason;
+          description: string | null;
+          requested_amount_gbp: number | string | null;
+          return_window_deadline: string | null;
+          updated_at: string;
+          request_payload_hash: string | null;
+        }>(
+          `SELECT rc.id, rc.order_id, rc.buyer_id, rc.basis, rc.status,
+                  rc.reason, rc.description, rc.requested_amount_gbp,
+                  rc.return_window_deadline::text, rc.updated_at::text,
+                  (
+                    SELECT event.metadata ->> 'requestPayloadHash'
+                    FROM return_case_events event
+                    WHERE event.return_case_id = rc.id
+                      AND event.from_status IS NULL
+                      AND event.to_status = 'requested'
+                      AND event.actor_id = rc.buyer_id
+                      AND event.actor_role = 'buyer'
+                    ORDER BY event.created_at ASC, event.id ASC
+                    LIMIT 1
+                  ) AS request_payload_hash
+           FROM return_cases rc
+           WHERE rc.id = $1 AND rc.buyer_id = $2
+           LIMIT 1`,
+          [returnCaseId, authUserId],
+        );
+        if (replay.rowCount) {
+          const row = replay.rows[0];
+          const sameRequest = row.request_payload_hash === requestPayloadHash
+            && row.order_id === orderId
+            && row.buyer_id === authUserId
+            && row.reason === payload.reason
+            && (row.description ?? null) === description
+            && (row.requested_amount_gbp == null
+              ? null
+              : round2(Number(row.requested_amount_gbp))) === requestedAmountGbp;
+          if (!sameRequest) {
+            await client.query('ROLLBACK');
+            reply.code(409);
+            return {
+              ok: false,
+              error: 'Idempotency key was already used with a different return request',
+              code: 'IDEMPOTENCY_KEY_REUSED',
+            };
+          }
+
+          await client.query('COMMIT');
+          reply.code(200);
+          return {
+            ok: true,
+            returnCaseId: row.id,
+            status: row.status,
+            basis: row.basis,
+            returnWindowDeadline: row.return_window_deadline
+              ? new Date(row.return_window_deadline).toISOString()
+              : null,
+            requestedAmountGbp: row.requested_amount_gbp == null
+              ? null
+              : Number(row.requested_amount_gbp),
+            stepInEligibleAt: computeStepInEligibleAt(row.status, row.updated_at),
+            evidenceExpectation: evidenceExpectationForReason(row.reason),
+          };
+        }
       }
 
       // A return case occupies its order until it is closed. A confirmed refund
@@ -1451,8 +1572,36 @@ export function registerReturnRoutes({
         return {
           ok: false,
           error: 'An active return case already exists for this order',
+          code: 'RETURN_ALREADY_OPEN',
           returnCaseId: existingResult.rows[0].id,
           status: existingResult.rows[0].status,
+        };
+      }
+
+      // Eligibility gate: a return is a post-receipt remedy. Check it only after
+      // resolving an already-occupying case: a retry may have lost the response
+      // after the case committed, and returning that case does not create a new
+      // one or expand the policy window. The order row is locked and ownership
+      // verified above before this canonical id is returned.
+      // The order must be delivered/completed and the request must land inside
+      // the return window. The window is 14 days from delivery; when no
+      // delivered_at exists, it opens from now.
+      const deliveredAt = order.delivered_at ? new Date(order.delivered_at) : new Date();
+      const returnWindowDeadline = new Date(
+        deliveredAt.getTime() + RETURN_WINDOW_DAYS * 24 * 60 * 60 * 1000,
+      );
+      const eligibility = evaluateReturnRequestEligibility({
+        orderStatus: order.status,
+        returnWindowDeadline,
+      });
+      if (!eligibility.ok) {
+        await client.query('ROLLBACK');
+        reply.code(409);
+        return {
+          ok: false,
+          error: eligibility.error,
+          code: eligibility.code,
+          returnWindowDeadline: returnWindowDeadline.toISOString(),
         };
       }
 
@@ -1469,10 +1618,6 @@ export function registerReturnRoutes({
       }
 
       // Partial-refund requests must not exceed the paid order total.
-      const requestedAmountGbp =
-        payload.requestedAmountGbp === undefined
-          ? null
-          : round2(payload.requestedAmountGbp);
       if (
         requestedAmountGbp !== null &&
         !isRefundAmountWithinPaidTotal(requestedAmountGbp, Number(order.total_gbp))
@@ -1487,7 +1632,7 @@ export function registerReturnRoutes({
         };
       }
 
-      const returnCaseId = `rc_${crypto.randomUUID()}`;
+      const createdReturnCaseId = returnCaseId ?? `rc_${crypto.randomUUID()}`;
 
       await client.query(
         `INSERT INTO return_cases
@@ -1497,13 +1642,13 @@ export function registerReturnRoutes({
          VALUES ($1, $2, $3, $4, $5, 'requested',
                  $6, $7, $8, $9)`,
         [
-          returnCaseId,
+          createdReturnCaseId,
           orderId,
           order.buyer_id,
           order.seller_id,
           basis,
           payload.reason,
-          payload.description ?? null,
+          description,
           returnWindowDeadline,
           requestedAmountGbp,
         ],
@@ -1518,13 +1663,13 @@ export function registerReturnRoutes({
         await client.query(
           `INSERT INTO return_case_evidence (id, return_case_id, media_url, ordinal)
            VALUES ($1, $2, $3, $4)`,
-          [`rcev_${crypto.randomUUID()}`, returnCaseId, mediaUrl, ordinal],
+          [`rcev_${crypto.randomUUID()}`, createdReturnCaseId, mediaUrl, ordinal],
         );
       }
 
       await recordTransition(
         client,
-        returnCaseId,
+        createdReturnCaseId,
         null,
         'requested',
         authUserId,
@@ -1534,6 +1679,16 @@ export function registerReturnRoutes({
           reason: payload.reason,
           basis,
           requestedAmountGbp,
+          ...(idempotencyKey
+            ? { requestPayloadHash: returnCreateRequestPayloadHash({
+                orderId,
+                buyerId: authUserId,
+                reason: payload.reason,
+                description,
+                requestedAmountGbp,
+                evidenceMediaUrls: payload.evidenceMediaUrls,
+              }) }
+            : {}),
         },
       );
 
@@ -1541,7 +1696,7 @@ export function registerReturnRoutes({
 
       return {
         ok: true,
-        returnCaseId,
+        returnCaseId: createdReturnCaseId,
         status: 'requested' as ReturnCaseStatus,
         basis,
         returnWindowDeadline: returnWindowDeadline.toISOString(),

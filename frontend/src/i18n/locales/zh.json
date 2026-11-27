@@ -65,6 +65,15 @@
     "on": "开",
     "off": "关",
     "none": "无",
+    "mediaUpload": {
+      "processing": "处理中",
+      "uploadComplete": "上传完成",
+      "photo": "照片",
+      "video": "视频"
+    },
+    "listingMedia": {
+      "coverTag": "封面"
+    },
     "accessibility": {
       "closePicker": "关闭选择器",
       "closePickerHint": "关闭选择器面板",
@@ -81,7 +90,6 @@
       "sizeMatch": "尺码 {{size}}",
       "following": "关注中"
     },
-    "brandTitle": "Thryftverse",
     "tabs": {
       "foryou": "为你推荐",
       "following": "关注中"
@@ -119,6 +127,78 @@
       "viewListing": "查看商品"
     }
   },
+  "feed": {
+    "hide": {
+      "undo": "撤销"
+    },
+    "pills": {
+      "refresh": "刷新"
+    },
+    "grid": {
+      "endOfList": "已到底部",
+      "emptyTitle": "这里还没有内容"
+    }
+  },
+  "browse": {
+    "results": {
+      "tryAgain": "再试一次",
+      "emptyTitle": "这里还没有内容"
+    },
+    "filterBar": {
+      "filter": "滤镜",
+      "brandSelectedHint": "已选中 {{count}} 项",
+      "brand": "品牌",
+      "sizesSelectedHint": "已选中 {{count}} 项",
+      "size": "尺码",
+      "condition": "成色",
+      "saved": "已保存",
+      "retryToast": "重试"
+    }
+  },
+  "filters": {
+    "reset": "重置",
+    "liveData": "直播",
+    "apply": "应用",
+    "sections": {
+      "sortBy": "排序方式",
+      "brand": "品牌",
+      "size": "尺码",
+      "condition": "成色",
+      "priceRange": "价格",
+      "sellerRating": "卖家评分",
+      "advanced": "高级"
+    },
+    "brands": {
+      "clear": "清除"
+    },
+    "sizes": {
+      "searchPlaceholder": "搜索尺码",
+      "clearA11y": "清除尺码搜索",
+      "actionSave": "保存",
+      "actionRemove": "移除"
+    },
+    "sellerRating": {
+      "any": "不限",
+      "anyA11y": "不限卖家评分",
+      "fourAndUp": "4★ 及以上",
+      "fourAndUpA11y": "卖家评分 4 分（满分 5 分）及以上",
+      "fourPointEightAndUp": "4.8★ 及以上",
+      "fourPointEightAndUpA11y": "卖家评分 4.8 分（满分 5 分）及以上",
+      "unratedNote": "不显示暂无评分的卖家。"
+    },
+    "price": {
+      "clear": "清除"
+    },
+    "presets": {
+      "save": "保存",
+      "cancel": "取消"
+    },
+    "clearAll": "全部清除",
+    "applied": {
+      "sellerRating": "{{rating}}★ 及以上",
+      "clearAll": "全部清除"
+    }
+  },
   "search": {
     "placeholder": "搜索商品、卖家、风格",
     "scope": {
@@ -151,6 +231,11 @@
       "category": "分类",
       "item": "商品",
       "search": "搜索"
+    },
+    "autocomplete": {
+      "clearRecent": "清除最近的搜索",
+      "clearQueryA11y": "清除搜索文字",
+      "visualSearchA11y": "以图搜图"
     },
     "typeahead": {
       "searchFor": "搜索“{{query}}”",
@@ -191,30 +276,43 @@
     "follow": {
       "following": "关注中",
       "follow": "关注"
-    }
-  },
-  "filters": {
-    "sizes": {
-      "searchPlaceholder": "搜索尺码",
-      "clearA11y": "清除尺码搜索"
     },
-    "sections": {
-      "sellerRating": "卖家评分"
+    "navigation": {
+      "backHint": "返回上一个屏幕"
     },
-    "sellerRating": {
-      "any": "不限",
-      "anyA11y": "不限卖家评分",
-      "fourAndUp": "4★ 及以上",
-      "fourAndUpA11y": "卖家评分 4 分（满分 5 分）及以上",
-      "fourPointEightAndUp": "4.8★ 及以上",
-      "fourPointEightAndUpA11y": "卖家评分 4.8 分（满分 5 分）及以上",
-      "unratedNote": "不显示暂无评分的卖家。"
-    },
-    "applied": {
-      "sellerRating": "{{rating}}★ 及以上"
+    "saveSearch": {
+      "retry": "重试"
     }
   },
   "settings": {
+    "dataPrivacy": {
+      "title": "数据与隐私",
+      "accountTitle": "账户"
+    },
+    "dataRetention": {
+      "classes": {
+        "chat_messages": {
+          "title": "消息"
+        }
+      }
+    },
+    "dataExport": {
+      "title": "下载我的数据",
+      "groups": {
+        "account": {
+          "title": "您的账户"
+        }
+      },
+      "categories": {
+        "paymentMethods": "支付方式",
+        "orders": "订单",
+        "chatMessages": "消息",
+        "orderReviews": "评价",
+        "savedSearches": "已保存的搜索",
+        "notificationPreferences": "通知偏好",
+        "emailPreferences": "邮件偏好"
+      }
+    },
     "header": {
       "title": "设置"
     },
@@ -222,7 +320,111 @@
       "placeholder": "搜索设置",
       "results": "结果",
       "allSettings": "所有设置",
-      "noMatching": "没有匹配的设置"
+      "noMatching": "没有匹配的设置",
+      "sections": {
+        "yourAccount": "您的账户",
+        "buyingSelling": "买卖",
+        "notifications": "通知",
+        "experience": "体验",
+        "connectedServices": "已连接的服务",
+        "helpLegal": "帮助与法律",
+        "advanced": "高级"
+      },
+      "routes": {
+        "EditProfile": {
+          "label": "编辑个人资料和账户"
+        },
+        "ChangePassword": {
+          "label": "修改密码"
+        },
+        "ConnectedAccounts": {
+          "label": "已连接的账户"
+        },
+        "AccountSecurity": {
+          "label": "设备与会话"
+        },
+        "AccountControl": {
+          "label": "账户控制"
+        },
+        "DataExport": {
+          "label": "下载我的数据"
+        },
+        "DeleteAccount": {
+          "label": "删除账户"
+        },
+        "PrivacySettings": {
+          "label": "隐私与安全"
+        },
+        "DataPrivacy": {
+          "label": "数据与隐私"
+        },
+        "BlockedUsers": {
+          "label": "已屏蔽的用户"
+        },
+        "SavedAddresses": {
+          "label": "已保存的地址"
+        },
+        "Payments": {
+          "label": "支付方式"
+        },
+        "Wallet": {
+          "label": "收款账户"
+        },
+        "BalanceHistory": {
+          "label": "收款记录"
+        },
+        "Postage": {
+          "label": "配送偏好"
+        },
+        "CoOwnPriceAlerts": {
+          "label": "价格提醒"
+        },
+        "ResolutionCentre": {
+          "label": "解决中心"
+        },
+        "NotificationPreferences": {
+          "label": "通知偏好"
+        },
+        "PushNotifications": {
+          "label": "此设备上的推送通知"
+        },
+        "EmailNotifications": {
+          "label": "邮件偏好"
+        },
+        "Personalisation": {
+          "label": "内容偏好"
+        },
+        "AIPreferences": {
+          "label": "推荐"
+        },
+        "YourAlgorithm": {
+          "label": "您的信息流"
+        },
+        "SustainabilityPreferences": {
+          "label": "可持续性"
+        },
+        "AccessibilitySettings": {
+          "label": "辅助功能"
+        },
+        "BotDirectory": {
+          "label": "智能体"
+        },
+        "AIAgentIntegration": {
+          "label": "连接"
+        },
+        "CustomBots": {
+          "label": "您的智能体"
+        },
+        "HelpSupport": {
+          "label": "帮助中心"
+        },
+        "About": {
+          "label": "关于 Thryftverse"
+        },
+        "RuntimeSmokeTest": {
+          "label": "运行时冒烟测试"
+        }
+      }
     },
     "verification": {
       "promptTitle": "验证您的身份",
@@ -264,10 +466,20 @@
       "sellerTools": "卖家工具",
       "aboutSupport": "关于与支持"
     },
+    "sync": {
+      "discardConfirm": "放弃",
+      "collectionReviewBody_other": "{{count}} 个已保留的收藏创建操作可能已经成功。丢弃前请先检查你的收藏。其他失败的操作仍可重试。",
+      "collectionReviewOnlyBody_other": "{{count}} 个已保留的收藏创建操作可能已经成功。丢弃前请先检查你的收藏。",
+      "reviewBody_other": "{{count}} 个已保留的心愿单或收藏写入操作可能已经成功。丢弃前请先检查你的心愿单和收藏。其他失败的操作仍可重试。",
+      "reviewOnlyBody_other": "{{count}} 个已保留的心愿单或收藏写入操作可能已经成功。丢弃前请先检查你的心愿单和收藏。",
+      "collectionDiscardConfirmBody_other": "这将永久丢弃 {{count}} 个操作。请先检查你的收藏；其中已保留的收藏创建操作可能已经成功。此操作无法撤销。",
+      "reviewDiscardConfirmBody_other": "这将永久丢弃 {{count}} 个操作。请先检查你的心愿单和收藏；其中已保留的写入操作可能已经成功。此操作无法撤销。"
+    },
     "rows": {
       "verification": "认证",
       "changePassword": "修改密码",
       "twoFAEnabled": "已启用双重验证",
+      "twoFADisabled": "未启用双重验证",
       "passwordOnly": "仅密码",
       "biometricLock": "生物识别锁",
       "biometricNotAvailable": "此设备不支持",
@@ -287,6 +499,7 @@
       "dataPrivacy": "数据与隐私",
       "dataPrivacySubtitle": "隐私控制和数据保留",
       "blockedUsers": "已屏蔽的用户",
+      "blockedUsersSubtitle": "管理已屏蔽的用户",
       "blockedCount": "已屏蔽 {{count}} 个",
       "savedAddresses": "已保存的地址",
       "oneSaved": "已保存 1 个",
@@ -299,10 +512,6 @@
       "shippingPreferences": "配送偏好",
       "priceAlerts": "价格提醒",
       "priceAlertsSubtitle": "达到价格阈值时通知",
-      "autoInvestPlans": "自动投资计划",
-      "autoInvestPlansSubtitle": "定期购买计划",
-      "taxDocuments": "税务文件",
-      "taxDocumentsSubtitle": "年度报表与盈亏",
       "resolutionCentre": "解决中心",
       "resolutionCentreSubtitle": "纠纷与解决",
       "enableNotifications": "启用通知",
@@ -358,8 +567,12 @@
       "autoTranslate": "自动翻译消息",
       "autoTranslateEnabled": "外文消息已自动翻译",
       "autoTranslateDisabled": "点击手动翻译外文消息",
-      "twoFADisabled": "未启用双重验证",
-      "blockedUsersSubtitle": "管理已屏蔽的用户"
+      "emailOn": "开启",
+      "emailOff": "关闭",
+      "autoInvestPlans": "自动投资计划",
+      "autoInvestPlansSubtitle": "定期购买计划",
+      "taxDocuments": "税务文件",
+      "taxDocumentsSubtitle": "年度报表与盈亏"
     },
     "toast": {
       "themeApplying": "正在应用 {{theme}} 主题…",
@@ -385,85 +598,225 @@
       "themeSystem": "跟随系统",
       "themeLight": "浅色",
       "themeDark": "深色"
+    },
+    "identity": {
+      "notSignedIn": "未登录"
+    },
+    "balance": {
+      "wallet": "钱包",
+      "unavailable": "不可用"
+    },
+    "connectedAccounts": {
+      "emailPasswordActive": "上架中",
+      "retry": "重试"
+    },
+    "accountControl": {
+      "title": "账户控制",
+      "twoFactorRow": "双重验证"
+    },
+    "accessibilitySettings": {
+      "title": "辅助功能",
+      "preview": "预览"
+    },
+    "aiPreferences": {
+      "title": "推荐"
+    },
+    "sustainability": {
+      "title": "可持续性",
+      "targetNone": "无"
+    },
+    "resolutionCentre": {
+      "filterAll": "全部",
+      "errorSubtitle": "请检查网络连接后重试。",
+      "retry": "再试一次"
+    },
+    "accountDeletion": {
+      "title": "删除账户",
+      "fields": {
+        "passwordPlaceholder": "密码"
+      },
+      "oauth": {
+        "missingToken": "缺少 Apple 身份令牌",
+        "change": "更改"
+      }
+    },
+    "security": {
+      "retry": "再试一次",
+      "time": {
+        "unknown": "未知",
+        "minutesAgo": "{{count}} 分钟前",
+        "hoursAgo": "{{count}} 小时前",
+        "daysAgo": "{{count}} 天前"
+      },
+      "sessions": {
+        "revoked": "已撤销",
+        "otherCount_other": "其他 {{count}} 个会话",
+        "revokedCount_other": "已撤销 {{count}} 个会话"
+      },
+      "passkeys": {
+        "emptyHint": "使用 Face ID、Touch ID 或安全密钥登录",
+        "remove": "移除",
+        "removeSheet": {
+          "confirm": "移除"
+        },
+        "count_other": "已注册 {{count}} 个通行密钥"
+      }
     }
   },
   "profile": {
+    "shop": {
+      "newest": "最新"
+    },
+    "hero": {
+      "moreOptionsA11y": "更多选项",
+      "follow": "关注",
+      "following": "关注中",
+      "message": "消息",
+      "more": "更多"
+    },
     "userProfile": "{{name}} 的个人主页",
+    "connections": {
+      "titleFollowers": "粉丝",
+      "titleFollowing": "关注中",
+      "fallbackName": "Thryft 用户",
+      "following": "关注中"
+    },
     "tabs": {
-      "boards": "画板"
+      "listings": "店铺",
+      "looks": "穿搭",
+      "boards": "画板",
+      "about": "关于",
+      "reviews": "评价"
+    },
+    "segments": {
+      "sold": "已售出"
+    },
+    "shopRail": {
+      "title": "店铺"
+    },
+    "tile": {
+      "sold": "已售出",
+      "hasVideo": "视频"
     },
     "states": {
+      "tapToRetry": "点击重试",
+      "goBackA11y": "返回",
+      "shareProfileA11y": "分享个人资料",
       "loadingBoards": "正在加载画板",
       "loadErrorBoards": "无法加载画板",
+      "emptyForSaleBody": "拍摄商品照片，准备好后即可发布。",
       "emptyBoardsTitle": "{{username}}还没有创建任何画板…",
-      "emptyBoardsBody": ""
+      "emptyBoardsBody": "拍摄商品照片，准备好后即可发布。",
+      "emptyLooksBody": "拍摄商品照片，准备好后即可发布。",
+      "emptyReviewsBody": "拍摄商品照片，准备好后即可发布。"
+    },
+    "about": {
+      "website": "网站",
+      "payments": "支付",
+      "paymentsValue": "安全结账，享买家保障",
+      "shipping": "配送",
+      "shippingDispatch": "卖家 {{label}}。发货后提供物流追踪。",
+      "shippingFallback": "发货后提供物流追踪。",
+      "returns": "退货",
+      "returnsFallback": "商品与描述不符可接受退货。",
+      "responseRate": "回复率",
+      "response": "回复",
+      "responseTime": "卖家通常在 {{label}} 内回复。",
+      "responseFallback": "卖家会尽快回复。"
+    },
+    "edit": {
+      "title": "编辑个人资料",
+      "signedOut": {
+        "title": "未登录",
+        "cta": "登录"
+      },
+      "save": {
+        "text": "保存"
+      },
+      "actions": {
+        "retry": "重试",
+        "discard": "放弃"
+      },
+      "a11y": {
+        "retryCover": "重试封面上传"
+      },
+      "sections": {
+        "shop": "店铺",
+        "account": "账户"
+      },
+      "fields": {
+        "location": {
+          "label": "位置"
+        },
+        "website": {
+          "label": "网站"
+        }
+      },
+      "shop": {
+        "status": {
+          "draft": {
+            "label": "草稿"
+          },
+          "published": {
+            "label": "直播"
+          },
+          "paused": {
+            "label": "已暂停"
+          }
+        },
+        "action": {
+          "pause": "暂停",
+          "publish": "发布"
+        }
+      },
+      "private": {
+        "gender": {
+          "custom": "自定义"
+        },
+        "email": {
+          "label": "电子邮件"
+        },
+        "verified": "已认证",
+        "notAvailable": "暂不可用"
+      },
+      "security": {
+        "verification": {
+          "title": "认证"
+        },
+        "password": {
+          "title": "密码"
+        },
+        "twofa": {
+          "title": "双重验证",
+          "on": "开启",
+          "off": "关闭"
+        }
+      },
+      "account": {
+        "control": {
+          "title": "账户控制"
+        }
+      },
+      "confirm": {
+        "discard": {
+          "title": "未保存的更改",
+          "confirm": "放弃"
+        },
+        "default": "确认"
+      }
     }
   },
   "listing": {
-    "create": {
-      "title": "出售",
-      "createListing": "创建商品",
-      "editTitle": "编辑商品",
-      "errorValidWeight": "请输入不超过 1000 千克的有效重量。",
-      "listingTitle": "标题",
-      "description": "描述",
-      "price": "价格",
-      "category": "分类",
-      "condition": "成色",
-      "size": "尺码",
-      "brand": "品牌",
-      "photos": "照片",
-      "publish": "发布",
-      "saveDraft": "保存草稿",
-      "saved": "已保存",
-      "details": "详情",
-      "priceAndCondition": "价格与成色",
-      "required": "必填",
-      "optional": "选填",
-      "addPhotosTitle": "添加照片以开始",
-      "addPhotosSubtitle": "光线充足的多角度照片卖得更快。",
-      "photoTips": "拍照技巧",
-      "photoTipsMin": "建议至少 3 张照片",
-      "photoTipLighting": "光线充足",
-      "photoTipAngles": "展示所有角度",
-      "photoTipBackground": "自然背景",
-      "titlePlaceholder": "例如：复古 Levi's 501 牛仔外套",
-      "descriptionHelper": "添加更多细节帮助买家找到此商品",
-      "suggestedDetails": "建议详情",
-      "applyToEmptyFields": "应用到空白字段",
-      "startingBid": "起拍价",
-      "reservePriceOptional": "保留价（选填）",
-      "duration": "时长",
-      "totalValuation": "总估值",
-      "originalPriceHelper": "添加原价以显示价值",
-      "readyToPublish": "准备发布",
-      "bulkList": "批量上架",
-      "inventory": "库存",
-      "hub": "中心",
-      "tapToSet": "点击设置"
-    },
-    "detail": {
-      "addToCart": "加入购物车",
-      "buyNow": "立即购买",
-      "makeOffer": "出价",
-      "seller": "卖家",
-      "itemCondition": "成色",
-      "itemSize": "尺码",
-      "itemBrand": "品牌",
-      "postedOn": "发布于 {{date}}",
-      "addedToWishlist": "已加入心愿单",
-      "priceDropAlertsEnabled": "已为此商品启用降价提醒",
-      "priceDropAlertsDisabled": "降价提醒已禁用",
-      "couldNotUpdatePriceAlert": "无法更新价格提醒。请重试。",
-      "browseSimilar": "浏览相似商品",
-      "manageListing": "管理商品",
-      "sheets": {
-        "returnWindow_other": "{{count}}天"
-      }
+    "sellerPolicies": {
+      "shipping": "配送",
+      "returns": "退货"
     },
     "edit": {
       "couldNotLoad": "无法加载此商品",
       "retryLoad": "重试",
+      "loadMoreLoading": "正在加载更早的对话",
+      "loadMoreFailed": "无法加载更多对话",
+      "loadMoreRetry": "加载更早的对话",
       "discardTitle": "放弃更改？",
       "discardMessage": "您的更改尚未保存。",
       "discard": "放弃",
@@ -520,6 +873,123 @@
       "statusActive": "上架中",
       "statusPaused": "已暂停",
       "statusSold": "已售出"
+    },
+    "create": {
+      "title": "出售",
+      "createListing": "创建商品",
+      "editTitle": "编辑商品",
+      "errorValidWeight": "请输入不超过 1000 千克的有效重量。",
+      "listingTitle": "标题",
+      "description": "描述",
+      "price": "价格",
+      "category": "分类",
+      "subcategory": "类型",
+      "selectSubcategory": "选择类型",
+      "condition": "成色",
+      "size": "尺码",
+      "brand": "品牌",
+      "photos": "照片",
+      "publish": "发布",
+      "saveDraft": "保存草稿",
+      "saved": "已保存",
+      "details": "详情",
+      "priceAndCondition": "价格与成色",
+      "required": "必填",
+      "optional": "选填",
+      "addPhotosTitle": "添加照片以开始",
+      "addPhotosSubtitle": "光线充足的多角度照片卖得更快。",
+      "photoTips": "拍照技巧",
+      "photoTipsMin": "建议至少 3 张照片",
+      "photoTipLighting": "光线充足",
+      "photoTipAngles": "展示所有角度",
+      "photoTipBackground": "自然背景",
+      "titlePlaceholder": "例如：复古 Levi's 501 牛仔外套",
+      "descriptionHelper": "添加更多细节帮助买家找到此商品",
+      "suggestedDetails": "建议详情",
+      "applyToEmptyFields": "应用到空白字段",
+      "startingBid": "起拍价",
+      "reservePriceOptional": "保留价（选填）",
+      "duration": "时长",
+      "totalValuation": "总估值",
+      "originalPriceHelper": "添加原价以显示价值",
+      "readyToPublish": "准备发布",
+      "bulkList": "批量上架",
+      "inventory": "库存",
+      "hub": "中心",
+      "tapToSet": "点击设置"
+    },
+    "detail": {
+      "addToCart": "加入购物车",
+      "buyNow": "立即购买",
+      "makeOffer": "出价",
+      "seller": "卖家",
+      "itemCondition": "成色",
+      "itemSize": "尺码",
+      "itemBrand": "品牌",
+      "postedOn": "发布于 {{date}}",
+      "addedToWishlist": "已加入心愿单",
+      "priceDropAlertsEnabled": "已为此商品启用降价提醒",
+      "priceDropAlertsDisabled": "降价提醒已禁用",
+      "couldNotUpdatePriceAlert": "无法更新价格提醒。请重试。",
+      "browseSimilar": "浏览相似商品",
+      "follow": "关注",
+      "following": "关注中",
+      "messageSeller": "消息",
+      "thisSeller": "这位卖家",
+      "manageListing": "管理商品",
+      "shareListing": "分享商品",
+      "itemDetails": {
+        "conditionA11y": "成色：{{condition}}"
+      },
+      "buying": {
+        "listedShippingFrom": "标示运费 {{price}} 起",
+        "listedShipping": "标示运费 {{price}}",
+        "checkoutPostage": "结账时的运费",
+        "listedServices": "卖家列出的配送服务",
+        "sellerListsFree": "卖家标示免运费",
+        "sellerDispatch": "卖家预计发货时间",
+        "sellerListsPickup": "卖家标示可本地自提",
+        "sellerReturnsDeclined": "卖家不接受退货",
+        "sellerReturnPolicy": "退货政策",
+        "perItem": "每件商品",
+        "protectionUnavailable": "买家保障不可用",
+        "availableCount": "可提现 {{count}}",
+        "dispatchDays_other": "{{days}} 个工作日内"
+      },
+      "priceMarket": {
+        "retryAlertStatus": "重试"
+      },
+      "sheets": {
+        "shipping": "配送",
+        "buyerProtection": "买家保障",
+        "returns": "退货",
+        "accepted": "已接受",
+        "returnWindow_other": "{{count}}天",
+        "verified": "已认证",
+        "reportListing": "举报商品",
+        "conditionTitle": "成色"
+      }
+    },
+    "shipping": {
+      "title": "配送",
+      "standard": "标准",
+      "express": "快递",
+      "buyerPays": "买家支付"
+    },
+    "qa": {
+      "retry": "重试",
+      "sellerFallback": "卖家",
+      "cancel": "取消",
+      "time": {
+        "minutesAgo": "{{count}} 分钟前",
+        "hoursAgo": "{{count}} 小时前",
+        "daysAgo": "{{count}} 天前"
+      },
+      "report": {
+        "cancel": "取消",
+        "confirm": "举报"
+      },
+      "viewAll_other": "查看全部 {{count}} 个问题"
     }
   },
   "messaging": {
@@ -533,10 +1003,10 @@
       "dismissSafetyWarning": "关闭安全警告",
       "dismissCautionWarning": "关闭提醒警告",
       "removeAttachment": "移除附件",
+      "attachmentPreviewA11y": "附件 {{index}} 预览",
       "addAttachment": "添加附件",
       "openCamera": "打开相机",
-      "quickReply": "快捷回复：{{label}}",
-      "attachmentPreviewA11y": "附件 {{index}} 预览"
+      "quickReply": "快捷回复：{{label}}"
     },
     "conversation": {
       "title": "消息",
@@ -558,36 +1028,47 @@
       "memberCount": "{{count}} 位成员",
       "loadError": "无法加载消息。请检查网络连接后重试。",
       "offlineMessage": "您已离线。消息将在重新连接后发送。",
-      "messageDeleted": "此消息已删除",
-      "youDeletedMessage": "您已删除此消息",
       "copied": "已复制",
       "reportSubmitted": "举报已提交。谢谢。",
       "reportFailed": "举报提交失败。请重试。",
       "exitSelectionMode": "退出选择模式",
       "exitSelectionModeHint": "关闭消息选择工具栏",
+      "selectedCount": "已选中 {{count}} 项",
       "deleteSelected": "删除选中的消息",
       "deleteSelectedHint": "永久从本对话中移除选中的消息",
       "undoMessageDeletion": "撤销消息删除",
       "reactWith": "用 {{emoji}} 回应",
       "openLink": "打开指向 {{domain}} 的链接",
-      "typingIndicator": "正在输入…"
+      "typingIndicator": "正在输入…",
+      "savedInChat": "已保存",
+      "tapToRetry": "点击重试",
+      "messageDeleted": "此消息已删除",
+      "youDeletedMessage": "您已删除此消息"
     },
     "inbox": {
       "primary": "主要",
       "buying": "购买",
       "selling": "出售",
-      "tabBadge": "{{label}} 标签页{{plural}}",
       "newBadge": "，{{count}} 条新消息",
       "openConversation": "打开 {{title}}",
-      "performAction": "{{action}} {{title}}",
-      "performSecondaryAction": "{{action}} {{title}}",
+      "boughtBefore": "之前从这位卖家那里买过",
+      "soldBefore": "之前卖给过这位买家",
       "linkedListing": "关联商品：{{title}}，{{price}}，{{availability}}",
       "listingHint": "打开商品详情页",
       "scrollToBottom": "滚动到底部{{unread}}",
       "scrollToBottomHint": "滚动到最新消息",
       "unread": "，{{count}} 条未读",
-      "boughtBefore": "之前从这位卖家那里买过",
-      "soldBefore": "之前卖给过这位买家"
+      "all": "全部",
+      "searchPlaceholder": "在聊天中搜索",
+      "badgeUnread": "，{{count}} 条未读",
+      "tabA11y": "{{label}} 标签页{{badge}}",
+      "filterA11y": "{{label}} 筛选",
+      "offers": "出价",
+      "syncErrorSub": "请检查网络连接后重试。",
+      "viewAll": "查看全部",
+      "unmute": "取消静音",
+      "offlineBanner": "您已离线",
+      "listingFallback": "商品"
     },
     "requests": {
       "title": "消息请求",
@@ -622,7 +1103,8 @@
       "removed": "对话已移除",
       "removeError": "无法删除此对话。请检查网络连接后重试。",
       "cleared": "归档已清除",
-      "clearError": "{{deleted}} 个已删除 · {{failed}} 个失败"
+      "clearError": "{{deleted}} 个已删除 · {{failed}} 个失败",
+      "loadErrorSubtitle": "请检查网络连接后重试。"
     },
     "muted": {
       "title": "已静音的对话",
@@ -630,7 +1112,33 @@
       "noMuted": "暂无已静音的对话",
       "noMutedSubtitle": "您尚未静音任何聊天。已静音的对话会显示在这里。",
       "unmute": "取消静音",
-      "unmuteError": "无法取消静音此对话。请检查网络连接后重试。"
+      "unmuteError": "无法取消静音此对话。请检查网络连接后重试。",
+      "loadErrorSubtitle": "请检查网络连接后重试。"
+    },
+    "chatSettings": {
+      "none": "无",
+      "sections": {
+        "requests": "消息请求",
+        "notifications": "通知"
+      },
+      "rows": {
+        "yourAgents": "您的智能体",
+        "pendingRequestsCount": "待处理 {{count}}"
+      }
+    },
+    "restricted": {
+      "loadErrorSubtitle": "请检查网络连接后重试。"
+    },
+    "quickReplies": {
+      "add": "添加",
+      "save": "保存",
+      "closeEditorA11y": "关闭编辑器",
+      "loadErrorSubtitle": "请检查网络连接后重试。"
+    },
+    "mediaPreview": {
+      "closeA11y": "关闭预览",
+      "saved": "已保存到相册",
+      "savePermission": "允许访问照片以保存"
     },
     "sharedMedia": {
       "title": "共享媒体",
@@ -639,14 +1147,17 @@
       "videoThumbnail": "视频缩略图",
       "deleteSelected": "删除选中的媒体",
       "summary": "{{photoCount}} 张照片{{photoPlural}} · {{videoCount}} 个视频{{videoPlural}}",
-      "selectItem": "{{action}} {{type}}",
       "select": "选择",
       "deselect": "取消选择",
       "photo": "照片",
       "video": "视频",
       "selectedCount": "已选中 {{count}} 项",
-      "removeSelectedHint": "移除 {{count}} 个选中项{{plural}}",
-      "filter": "{{label}} 筛选"
+      "removeSelectedHint": "移除选中的媒体",
+      "filter": "{{label}} 筛选",
+      "you": "您",
+      "filterAll": "全部",
+      "filterPhotos": "照片",
+      "loadErrorSubtitle": "请检查网络连接后重试。"
     },
     "attachments": {
       "reviewTitle": "查看附件",
@@ -682,7 +1193,11 @@
       "verified": "已认证",
       "verifiedSystemUpdate": "已认证系统更新",
       "counterRound": "第 {{round}} 轮还价",
-      "expiresIn": "{{time}} 后到期"
+      "expiresIn": "{{time}} 后到期",
+      "withdraw": "提现"
+    },
+    "listingShare": {
+      "sold": "已售出"
     },
     "agentPicker": {
       "title": "添加 AI 智能体",
@@ -700,14 +1215,14 @@
       "addAssistantDescription": "将一个 AI 助手部署到此聊天",
       "addAgent": "添加 {{name}} 智能体",
       "alreadyAdded": "{{name}} 已添加",
+      "activeAgents_other": "{{count}} 个智能体已启用。轻点即可管理智能体。",
       "openManagement": "打开智能体管理",
       "activeOne": "{{name}} 处于活跃状态。点击管理智能体。",
       "activeMany": "{{count}} 个智能体处于活跃状态。点击管理智能体。",
       "activeShortOne": "{{name}} 活跃",
       "activeShortMany": "{{count}} 个智能体活跃",
       "retryDraft": "重试发送智能体草稿",
-      "sendDraft": "发送智能体草稿",
-      "activeAgents_other": "{{count}} 个智能体已启用。轻点即可管理智能体。"
+      "sendDraft": "发送智能体草稿"
     },
     "suggestedReplies": {
       "title": "建议回复",
@@ -768,6 +1283,8 @@
       "cancelledBody": "此订单已取消。",
       "refunded": "已退款",
       "refundedBody": "您的支付已退款。",
+      "extensionRequestedBody_other": "卖家请求将发货期限延长 {{count}} 天。",
+      "repeatBuyer_other": "你已向该买家售出 {{count}} 次。",
       "orderPreview": "{{title}}。{{subtitle}}。{{orderId}}。{{timestamp}}。点击查看订单详情。",
       "viewDetails": "查看详情",
       "dispatchItem": "发货",
@@ -778,9 +1295,7 @@
       "eta": "预计送达 {{window}}",
       "etaWindow": "{{min}}–{{max}} 天",
       "etaDay": "{{count}} 天",
-      "orderStatusAccessibility": "订单 {{status}}{{deadline}}{{cta}}",
-      "extensionRequestedBody_other": "卖家请求将发货期限延长 {{count}} 天。",
-      "repeatBuyer_other": "你已向该买家售出 {{count}} 次。"
+      "orderStatusAccessibility": "订单 {{status}}{{deadline}}{{cta}}"
     },
     "safety": {
       "title": "请在 Thryftverse 内完成支付",
@@ -804,10 +1319,6 @@
       "cancel": "取消",
       "goBack": "返回",
       "verifiedUser": "已认证用户",
-      "thryftUser": "Thryft 用户",
-      "you": "您",
-      "systemSender": "系统",
-      "untitledGroup": "未命名群组",
       "retry": "重试",
       "delete": "删除",
       "block": "屏蔽",
@@ -816,12 +1327,20 @@
       "clearAll": "全部清除",
       "restore": "恢复",
       "blockWithName": "屏蔽 {{name}}",
-      "reportWithName": "举报 {{name}}"
+      "reportWithName": "举报 {{name}}",
+      "accept": "接受",
+      "confirm": "确认",
+      "thryftUser": "Thryft 用户",
+      "you": "您",
+      "systemSender": "系统",
+      "untitledGroup": "未命名群组",
+      "noMessages": "暂无消息"
     },
     "messageActions": {
       "dismissReply": "关闭回复",
       "scrollToOriginal": "滚动到原消息",
-      "quotedReply": "来自 {{sender}} 的引用回复"
+      "quotedReply": "来自 {{sender}} 的引用回复",
+      "edit": "编辑"
     },
     "translation": {
       "translate": "翻译",
@@ -829,19 +1348,293 @@
       "translating": "翻译中...",
       "translationFailed": "翻译不可用",
       "translatedFrom": "翻译自{{language}}"
+    },
+    "newMessage": {
+      "browseListings": "浏览商品",
+      "searchErrorSubtitle": "请检查网络连接后重试。",
+      "noUsersSubtitle": "尝试其他姓名或用户名。",
+      "requests": "消息请求",
+      "requestsPending": "待处理 {{count}}"
+    },
+    "blockedUsers": {
+      "subtitleCount": "已屏蔽 {{count}} 个",
+      "loadErrorSub": "请检查网络连接后重试。"
+    },
+    "conversationInfo": {
+      "profile": "个人主页",
+      "media": "媒体"
+    }
+  },
+  "offers": {
+    "header": {
+      "title": "出价"
+    },
+    "role": {
+      "seller": "卖家"
+    },
+    "status": {
+      "pending": "待处理",
+      "accepted": "已接受",
+      "declined": "已拒绝",
+      "expired": "已过期",
+      "cancelled": "已取消"
+    },
+    "row": {
+      "orderPlaced": "订单已下达",
+      "listingFallback": "商品"
+    },
+    "action": {
+      "accept": "接受",
+      "counter": "还价",
+      "withdraw": "提现"
+    },
+    "error": {
+      "subtitle": "请检查网络连接后重试。",
+      "retry": "再试一次",
+      "offlineTitle": "您已离线"
+    },
+    "toast": {
+      "acceptedTitle": "出价已接受",
+      "declinedTitle": "出价已拒绝"
+    },
+    "make": {
+      "header": {
+        "makeOffer": "出价",
+        "counterOffer": "还价"
+      },
+      "summary": {
+        "total": "总计"
+      },
+      "footer": {
+        "loading": "加载中…"
+      },
+      "action": {
+        "back": "返回",
+        "sending": "发送中…",
+        "retry": "再试一次"
+      },
+      "a11y": {
+        "offerAmount": "出价金额"
+      }
+    },
+    "likers": {
+      "close": "关闭",
+      "summaryShipping": "配送"
     }
   },
   "commerce": {
+    "deliverySelector": {
+      "destination": "配送至{{destination}}",
+      "apply": "确认配送",
+      "current": "当前选择",
+      "estimated": "预计"
+    },
+    "auction": {
+      "create": {
+        "emptyTitle": "没有可用的商品",
+        "emptySubtitle": "请先创建商品，再发起拍卖。",
+        "emptyCta": "创建商品",
+        "selectListingError": "请选择要拍卖的商品。",
+        "invalidStartingBid": "请输入有效的起始出价。",
+        "invalidReserve": "请输入有效的保留价格。",
+        "reserveBelowBid": "保留价格不得低于起始出价。",
+        "buyNowBelowBid": "「立即购买」价格必须高于起始出价。",
+        "reserveAboveBuyNow": "保留价格必须不高于「立即购买」价格。",
+        "live": "拍卖现已开始。",
+        "scheduled": "拍卖已成功排期。",
+        "launchFailed": "无法发起拍卖。请重试。",
+        "scheduledStart": "将于 {{date}} {{time}} 开始",
+        "launchCta": "发起实时拍卖",
+        "scheduleCta": "预约拍卖",
+        "launchingCta": "正在发起…",
+        "schedulingCta": "正在预约…",
+        "resultLiveTitle": "拍卖进行中",
+        "resultScheduledTitle": "您的拍卖已排期",
+        "enterLiveRoom": "进入实时拍卖间",
+        "viewAuction": "查看拍卖",
+        "instantDropInsight": "即时发售——您的单品现在就会登上实时秀场。",
+        "scheduledDropInsight": "预约发售会在倒计时开始前通知正在关注的收藏者。",
+        "headerTitle": "发起拍卖发售",
+        "headerSubtitle": "典藏直播工作室",
+        "phaseTiming": "发售与时间",
+        "phaseEconomics": "经济与出价阶梯",
+        "selectionEyebrow": "典藏甄选",
+        "selectionHeading": "已排期发售的单品",
+        "noPieceSelected": "未选择单品",
+        "catalogValuation": "目录估价",
+        "switchPiece": "更换单品（{{count}} 件可选）",
+        "scheduleEyebrow": "发售排期",
+        "scheduleHeading": "开拍时间窗口",
+        "durationEyebrow": "时限",
+        "durationHeading": "发售时长",
+        "window": {
+          "m0": "立即实时发售",
+          "m30": "30 分钟后",
+          "m60": "1 小时后",
+          "m180": "3 小时后"
+        },
+        "windowBadge": {
+          "m0": "即时",
+          "m30": "预热",
+          "m60": "黄金时段",
+          "m180": "流量高峰"
+        },
+        "duration": {
+          "h3": "3 小时闪电",
+          "h6": "6 小时黄金",
+          "h12": "12 小时晚间",
+          "h24": "24 小时全天",
+          "h72": "3 天典藏"
+        },
+        "durationSub": {
+          "h3": "高强度",
+          "h6": "标准窗口",
+          "h12": "跨时区",
+          "h24": "最大曝光",
+          "h72": "藏家单品"
+        },
+        "liveNow": "正在直播",
+        "liveImmediately": "立即开播",
+        "editTiming": "修改时间",
+        "startsInMinutes": "{{minutes}} 分钟后开始",
+        "durationFallback": "{{hours}} 小时",
+        "durationDays": "{{days}}天",
+        "floorEyebrow": "起始底价",
+        "floorHeading": "开槌起拍价",
+        "startingBidA11y": "起始出价",
+        "equivalentTo": "约等于 {{amount}}",
+        "quickPresets": "快捷预设：",
+        "presetFloor50": "底价 50%",
+        "presetValue70": "估值 70%",
+        "presetRetail90": "零售价 90%",
+        "minBidStep": "最小加价幅度",
+        "minBidStepHint": "每一笔新出价必须比上一条出价至少高出这个金额。",
+        "minBidStepA11y": "最小加价幅度",
+        "invalidIncrement": "请输入有效的加价幅度。",
+        "incrementTooLarge": "加价幅度过大。",
+        "reserveEyebrow": "保障防护",
+        "confidentialPill": "保密",
+        "reserveHeading": "保留价格（可选）",
+        "reserveDesc": "对竞拍者隐藏。如果出价未达到您的保留价，您没有义务出售。",
+        "reserveA11y": "保留价格",
+        "reservePlaceholder": "0.00（留空则无保留价）",
+        "protectedAt": "已设保底价 {{amount}}",
+        "setReserve": "设置保留价：",
+        "presetReserve20": "比起拍价 +20%",
+        "presetReserveRetail": "目录价格",
+        "clearReserve": "清除",
+        "buyNowEyebrow": "即时解锁",
+        "buyNowHeading": "「立即购买」选项",
+        "buyNowTitle": "启用即时结账",
+        "buyNowDesc": "允许果断的买家终止拍卖并立即购买。",
+        "buyNowA11y": "「立即购买」价格",
+        "instantBuyoutAt": "{{amount}} 即时买断",
+        "invalidBuyNow": "请输入有效的「立即购买」价格。",
+        "settlementHeading": "拍卖协议保障",
+        "protocolFeeLabel": "协议费",
+        "protocolFeeValue": "成交后收取 3%",
+        "escrowLabel": "托管放款",
+        "escrowValue": "确认收货后放款",
+        "antiSnipingLabel": "防狙击保护",
+        "antiSnipingValue": "最后 5 分钟内的出价延长 +5 分钟",
+        "antiSnipingHeading": "防狙击保护",
+        "antiSnipingMode": {
+          "standard": "标准",
+          "off": "关闭"
+        },
+        "continueCta": "配置发售定价 →",
+        "continueA11y": "继续设置定价",
+        "backToTiming": "时间",
+        "launchA11y": "发起拍卖发售",
+        "resultOpeningBid": "起拍价",
+        "resultReserve": "保留价（保密）",
+        "resultBuyNow": "「立即购买」上限",
+        "returnToStudio": "返回卖家工作室",
+        "picker": {
+          "title": "选择一件单品",
+          "search": "搜索您的商品",
+          "noMatches": "没有符合搜索的商品",
+          "empty": "没有可用的商品",
+          "rowA11y": "选择 {{title}}"
+        }
+      },
+      "activity": {
+        "browseAuctions": "浏览拍卖"
+      },
+      "dock": {
+        "terminal": {
+          "viewOrder": "查看订单"
+        },
+        "value": {
+          "secondChance": "第二次机会"
+        },
+        "actions": {
+          "payNow": "立即支付",
+          "more": "更多",
+          "notifyMe": "通知我",
+          "buyNow": "立即购买"
+        },
+        "live": {
+          "bidsSoFar_other": "目前 {{count}} 次出价"
+        }
+      },
+      "detail": {
+        "payConfirmed": "支付已确认",
+        "auctionCancelled": "拍卖已取消"
+      },
+      "presentation": {
+        "state": {
+          "scheduled": "预热",
+          "live": "直播",
+          "cancelled": "已取消",
+          "settled": "已结算",
+          "awaitingPayment": "等待付款",
+          "paymentExpired": "付款已过期",
+          "secondChance": "第二次机会",
+          "reserveNotMet": "未达保留价"
+        },
+        "action": {
+          "payNow": "立即支付",
+          "viewAuction": "查看拍卖",
+          "share": "分享",
+          "notifyMe": "通知我",
+          "buyNow": "立即购买",
+          "placeBid": "出价"
+        },
+        "price": {
+          "starting": "起拍价",
+          "current": "当前出价"
+        },
+        "count": {
+          "expired": "已过期"
+        },
+        "misc": {
+          "sold": "已售出"
+        },
+        "bidder": {
+          "you": "您"
+        },
+        "time": {
+          "minutesAgo": "{{count}} 分钟前",
+          "hoursAgo": "{{count}} 小时前",
+          "daysAgo": "{{count}} 天前"
+        },
+        "a11y": {
+          "mediaType": {
+            "video": "视频"
+          },
+          "bids_other": "，{{count}} 次出价"
+        },
+        "msg": {
+          "soldWithBidsAwaiting_other": "以 {{count}} 次出价售出 · 等待付款"
+        }
+      }
+    },
     "checkout": {
       "title": "结账",
       "subtotal": "小计",
       "shipping": "运费",
       "tax": "税费",
-      "postage": {
-        "sellerCovered": "免运费 — 由卖家承担",
-        "sellerCoveredValue": "由卖家承担",
-        "shippingAtCheckout": "运费在结账时计算"
-      },
       "vatIncluded": "含增值税",
       "total": "总计",
       "payNow": "立即支付",
@@ -892,7 +1685,36 @@
       "paymentInProgress": "支付进行中",
       "paymentInProgressBody": "离开后支付确认仍可能完成。请先查看订单再重试。",
       "stay": "留在页面",
-      "leave": "离开"
+      "leave": "离开",
+      "reservationHeldUntil": "商品保留至 {{time}} — 请在此前付款以保留此订单",
+      "orderLoadFailedBody": "请检查网络连接后重试。",
+      "postage": {
+        "pendingPrice": "待确认",
+        "addressForQuote": "添加地址以查看配送选项。",
+        "sellerCovered": "免运费 — 由卖家承担",
+        "sellerCoveredValue": "由卖家承担",
+        "etaUnavailable": "不可用",
+        "shippingAtCheckout": "运费在结账时计算"
+      },
+      "balance": {
+        "available": "可提现 {{amount}}"
+      },
+      "error": {
+        "offline": "您似乎已离线。请检查您的连接后重试。"
+      },
+      "footer": {
+        "buyerProtectionShort": "买家保障",
+        "verification": "认证"
+      },
+      "itemSummary": {
+        "sellerFallback": "卖家"
+      },
+      "paymentSelector": {
+        "defaultBadge": "默认"
+      },
+      "progress": {
+        "payment": "支付"
+      }
     },
     "offer": {
       "makeOffer": "出价",
@@ -911,8 +1733,8 @@
       "winning": "领先"
     },
     "wallet": {
-      "depositPending": "{{amount}} 1ZE 充值处理中",
       "proceedsUnsettled": "{{amount}} 1ZE 未结算收入",
+      "depositPending": "{{amount}} 1ZE 充值处理中",
       "a11y": {
         "activateEyeToReveal": "激活眼睛图标以显示可提现余额",
         "addMoneyToWallet": "为钱包充值",
@@ -993,7 +1815,6 @@
         "title": "动态",
         "subtitle": "钱包资金动态",
         "filterAll": "全部",
-        "filter1ze": "1ZE",
         "filterFiat": "法币",
         "filterAllA11y": "显示全部动态",
         "filter1zeA11y": "显示 1ZE 动态",
@@ -1021,6 +1842,19 @@
         "anchor": "锚定价值（INR）",
         "rate": "金价（INR/克）",
         "copy": "复制 {{value}}"
+      },
+      "send": {
+        "removeRecipient": "移除",
+        "cancelAction": "取消"
+      },
+      "transfer": {
+        "status": {
+          "processing": "处理中",
+          "delivered": "已送达",
+          "refunded": "已退款",
+          "cancelled": "已取消",
+          "failed": "失败"
+        }
       }
     },
     "order": {
@@ -1053,132 +1887,213 @@
           "deliver": "承运商将派送至您的地址",
           "confirm_review": "确认收货后，您可以留下评价"
         },
+        "offlineTitle": "您已离线",
+        "loadErrorSubtitle": "请检查网络连接后重试。",
         "etaDay_other": "{{count}}天",
-        "etaDaysRange": "{{min}}–{{max}}天"
+        "etaDaysRange": "{{min}}–{{max}}天",
+        "roleSeller": "卖家",
+        "unknownUser": "未知",
+        "rowDate": "日期",
+        "sellerCoveredDelivery": "免运费 — 由卖家承担",
+        "rowShipped": "已发货",
+        "rowDelivered": "已送达"
       }
     },
-    "auction": {
-      "create": {
-        "emptyTitle": "没有可用的商品",
-        "emptySubtitle": "请先创建商品，再发起拍卖。",
-        "emptyCta": "创建商品",
-        "selectListingError": "请选择要拍卖的商品。",
-        "invalidStartingBid": "请输入有效的起始出价。",
-        "invalidReserve": "请输入有效的保留价格。",
-        "reserveBelowBid": "保留价格不得低于起始出价。",
-        "buyNowBelowBid": "「立即购买」价格必须高于起始出价。",
-        "live": "拍卖现已开始。",
-        "scheduled": "拍卖已成功排期。",
-        "launchFailed": "无法发起拍卖。请重试。",
-        "reserveAboveBuyNow": "保留价格必须不高于「立即购买」价格。",
-        "scheduledStart": "将于 {{date}} {{time}} 开始",
-        "launchCta": "发起实时拍卖",
-        "scheduleCta": "预约拍卖",
-        "launchingCta": "正在发起…",
-        "schedulingCta": "正在预约…",
-        "resultLiveTitle": "拍卖进行中",
-        "resultScheduledTitle": "您的拍卖已排期",
-        "enterLiveRoom": "进入实时拍卖间",
-        "viewAuction": "查看拍卖",
-        "instantDropInsight": "即时发售——您的单品现在就会登上实时秀场。",
-        "scheduledDropInsight": "预约发售会在倒计时开始前通知正在关注的收藏者。",
-        "headerTitle": "发起拍卖发售",
-        "headerSubtitle": "典藏直播工作室",
-        "phaseTiming": "发售与时间",
-        "phaseEconomics": "经济与出价阶梯",
-        "selectionEyebrow": "典藏甄选",
-        "selectionHeading": "已排期发售的单品",
-        "noPieceSelected": "未选择单品",
-        "catalogValuation": "目录估价",
-        "switchPiece": "更换单品（{{count}} 件可选）",
-        "scheduleEyebrow": "发售排期",
-        "scheduleHeading": "开拍时间窗口",
-        "durationEyebrow": "时限",
-        "durationHeading": "发售时长",
-        "window": {
-          "m0": "立即实时发售",
-          "m30": "30 分钟后",
-          "m60": "1 小时后",
-          "m180": "3 小时后"
+    "bidSheet": {
+      "context": {
+        "currentBid": "当前出价"
+      },
+      "review": {
+        "seller": "卖家"
+      },
+      "actions": {
+        "cancel": "取消"
+      },
+      "success": {
+        "title": "已出价",
+        "done": "完成"
+      },
+      "error": {
+        "tryAgain": "再试一次",
+        "close": "关闭"
+      }
+    },
+    "preBidSheet": {
+      "entry": {
+        "withdraw": "提现",
+        "cancel": "取消"
+      },
+      "review": {
+        "seller": "卖家"
+      },
+      "success": {
+        "done": "完成"
+      },
+      "error": {
+        "tryAgain": "再试一次",
+        "close": "关闭"
+      },
+      "context": {
+        "preBidWord_other": "预出价"
+      }
+    },
+    "buyNowSheet": {
+      "review": {
+        "cancel": "取消"
+      },
+      "success": {
+        "done": "完成"
+      },
+      "error": {
+        "checkResult": "查看结果",
+        "tryAgain": "再试一次",
+        "close": "关闭"
+      }
+    },
+    "offerSheet": {
+      "field": {
+        "a11y": "出价金额"
+      },
+      "review": {
+        "total": "总计"
+      },
+      "footer": {
+        "sending": "发送中…",
+        "back": "返回"
+      },
+      "errors": {
+        "offline": "您似乎已离线。请检查您的连接后重试。"
+      }
+    },
+    "bag": {
+      "sellerItems_other": "{{seller}} 的 {{count}} 件商品",
+      "subtotal_other": "小计（{{count}} 件商品）",
+      "addMore_other": "再加购 {{count}} 件商品，立享 {{pct}}% 折扣"
+    }
+  },
+  "orders": {
+    "confirmation": {
+      "orderNumber": "订单 #{{id}}"
+    },
+    "status": {
+      "created": {
+        "label": "等待付款"
+      },
+      "processing": {
+        "label": "处理中"
+      },
+      "shipped": {
+        "label": "已发货",
+        "explanation": "包裹已发出。"
+      },
+      "in transit": {
+        "label": "运输中"
+      },
+      "delivered": {
+        "label": "已送达",
+        "explanation": "送达已确认。"
+      },
+      "cancelled": {
+        "label": "已取消"
+      },
+      "refunded": {
+        "label": "已退款"
+      }
+    },
+    "detail": {
+      "retry": "重试",
+      "moreOptionsA11y": "更多选项",
+      "loadErrorBody": "请检查网络连接后重试。",
+      "actionTrackParcel": "追踪包裹",
+      "overflowBuyerProtection": "买家保障",
+      "toastCancelled": "订单已取消"
+    },
+    "list": {
+      "title": "订单",
+      "signInCta": "登录",
+      "clearFilters": "清除筛选",
+      "offlineTitle": "您已离线",
+      "offlineSubtitle": "请检查网络连接后重试。",
+      "retry": "重试",
+      "loadingMore": "正在加载更多…",
+      "returns": "退货",
+      "filter": "滤镜",
+      "clear": "清除",
+      "clearA11y": "清除筛选",
+      "filterClassification": {
+        "active": "上架中",
+        "cancelled": "已取消"
+      },
+      "tabs": {
+        "all": "全部",
+        "buying": "购买",
+        "selling": "卖家中心"
+      },
+      "contextSold": "已售出",
+      "deadlineBy": "于 {{date}} 前发货"
+    },
+    "hint": {
+      "etaDay_other": "{{count}}天",
+      "etaDaysRange": "{{min}}–{{max}}天"
+    },
+    "eta": {
+      "window": {
+        "range": "{{min}}–{{max}} 天",
+        "day_other": "{{count}}天"
+      }
+    },
+    "verification": {
+      "acceptConfirm": "接受"
+    },
+    "tracking": {
+      "minutesAgo": "{{minutes}} 分钟前",
+      "hoursAgo": "{{hours}} 小时前",
+      "daysAgo": "{{days}} 天前",
+      "event": {
+        "in_transit": {
+          "label": "运输中"
         },
-        "windowBadge": {
-          "m0": "即时",
-          "m30": "预热",
-          "m60": "黄金时段",
-          "m180": "流量高峰"
-        },
-        "duration": {
-          "h3": "3 小时闪电",
-          "h6": "6 小时黄金",
-          "h12": "12 小时晚间",
-          "h24": "24 小时全天",
-          "h72": "3 天典藏"
-        },
-        "durationSub": {
-          "h3": "高强度",
-          "h6": "标准窗口",
-          "h12": "跨时区",
-          "h24": "最大曝光",
-          "h72": "藏家单品"
-        },
-        "liveNow": "正在直播",
-        "liveImmediately": "立即开播",
-        "editTiming": "修改时间",
-        "startsInMinutes": "{{minutes}} 分钟后开始",
-        "durationFallback": "{{hours}} 小时",
-        "floorEyebrow": "起始底价",
-        "floorHeading": "开槌起拍价",
-        "startingBidA11y": "起始出价",
-        "equivalentTo": "约等于 {{amount}}",
-        "quickPresets": "快捷预设：",
-        "presetFloor50": "底价 50%",
-        "presetValue70": "估值 70%",
-        "presetRetail90": "零售价 90%",
-        "minBidStep": "最小加价幅度",
-        "minBidStepHint": "每一笔新出价必须比上一条出价至少高出这个金额。",
-        "minBidStepA11y": "最小加价幅度",
-        "invalidIncrement": "请输入有效的加价幅度。",
-        "incrementTooLarge": "加价幅度过大。",
-        "reserveEyebrow": "保障防护",
-        "confidentialPill": "保密",
-        "reserveHeading": "保留价格（可选）",
-        "reserveDesc": "对竞拍者隐藏。如果出价未达到您的保留价，您没有义务出售。",
-        "reserveA11y": "保留价格",
-        "reservePlaceholder": "0.00（留空则无保留价）",
-        "protectedAt": "已设保底价 {{amount}}",
-        "setReserve": "设置保留价：",
-        "presetReserve20": "比起拍价 +20%",
-        "presetReserveRetail": "目录价格",
-        "clearReserve": "清除",
-        "buyNowEyebrow": "即时解锁",
-        "buyNowHeading": "「立即购买」选项",
-        "buyNowTitle": "启用即时结账",
-        "buyNowDesc": "允许果断的买家终止拍卖并立即购买。",
-        "buyNowA11y": "「立即购买」价格",
-        "instantBuyoutAt": "{{amount}} 即时买断",
-        "invalidBuyNow": "请输入有效的「立即购买」价格。",
-        "settlementHeading": "拍卖协议保障",
-        "protocolFeeLabel": "协议费",
-        "protocolFeeValue": "成交后收取 3%",
-        "escrowLabel": "托管放款",
-        "escrowValue": "确认收货后放款",
-        "antiSnipingLabel": "防狙击保护",
-        "antiSnipingValue": "最后 5 分钟内的出价延长 +5 分钟",
-        "continueCta": "配置发售定价 →",
-        "continueA11y": "继续设置定价",
-        "backToTiming": "时间",
-        "launchA11y": "发起拍卖发售",
-        "resultOpeningBid": "起拍价",
-        "resultReserve": "保留价（保密）",
-        "resultBuyNow": "「立即购买」上限",
-        "returnToStudio": "返回卖家工作室",
-        "picker": {
-          "title": "选择一件单品",
-          "search": "搜索您的商品",
-          "noMatches": "没有符合搜索的商品",
-          "empty": "没有可用的商品",
-          "rowA11y": "选择 {{title}}"
+        "delivered": {
+          "label": "已送达"
         }
+      }
+    },
+    "filter": {
+      "apply": "应用"
+    },
+    "returnCase": {
+      "approve": "批准",
+      "withdrawReason": {
+        "other": "其他"
+      },
+      "submitAppeal": "提交申诉",
+      "actor": {
+        "you": "您"
+      },
+      "account": {
+        "special": {
+          "attachmentsRemoved": {
+            "acted_other": "移除了此退货的 {{count}} 个附件",
+            "unnamed_other": "此退货的 {{count}} 个附件已被移除"
+          }
+        }
+      },
+      "evidenceShortfall": {
+        "unit_other": "张照片",
+        "aux_other": "已附加"
+      }
+    },
+    "timeline": {
+      "paid": {
+        "label": "支付已确认"
+      },
+      "shipped": {
+        "label": "已发货",
+        "subtitle": "包裹已发出。"
+      },
+      "delivered": {
+        "label": "已送达",
+        "subtitle": "送达已确认。"
       }
     }
   },
@@ -1221,7 +2136,9 @@
       "bringOverListings": "导入您的现有商品",
       "viewAll": "查看全部",
       "sold": "已售",
-      "listingsCount": "{{count}} 件商品"
+      "listingsCount": "{{count}} 件商品",
+      "editOrder": "编辑",
+      "done": "完成"
     },
     "looks": {
       "errorTitle": "无法加载您的穿搭",
@@ -1238,6 +2155,10 @@
       "emptyTitle": "暂无画板",
       "emptySubtitle": "创建您的第一个画板，收集您的灵感。",
       "createBoard": "创建画板"
+    },
+    "reviews": {
+      "errorSubtitle": "请检查网络连接后重试。",
+      "tryAgain": "再试一次"
     },
     "about": {
       "coOwnPortfolio": "共有组合",
@@ -1260,8 +2181,7 @@
       "noDetails": "暂无更多详情。"
     },
     "completion": {
-      "title": "完善您的个人资料",
-      "progress": "{{percent}}% · {{done}}/{{total}}"
+      "title": "完善您的个人资料"
     },
     "growth": {
       "title": "在 Thryftverse 上成长",
@@ -1365,6 +2285,40 @@
       "featuredCollection": "精选合集：{{title}}",
       "asset": "{{title}}，估值 {{value}}",
       "assetHint": "打开资产详情"
+    },
+    "desk": {
+      "guest": {
+        "signIn": "登录"
+      },
+      "alert": {
+        "withdraw": "提现"
+      },
+      "composer": {
+        "saveDraft": "保存草稿",
+        "publish": "发布",
+        "blocks": {
+          "remove": "移除"
+        },
+        "meta": {
+          "words_other": "{{count}} 个字",
+          "readSuffix_other": " · 约需 {{count}} 分钟阅读"
+        }
+      },
+      "list": {
+        "tryAgain": "再试一次",
+        "status": {
+          "published": "已发布",
+          "draft": "草稿"
+        },
+        "actions": {
+          "edit": "编辑",
+          "withdraw": "提现"
+        },
+        "counts": {
+          "drafts_other": "{{count}} 个草稿",
+          "published_other": "{{count}} 条动态"
+        }
+      }
     }
   },
   "agentLedger": {
@@ -1445,7 +2399,6 @@
       "loadError": "无法加载运行轨迹",
       "retry": "重试",
       "empty": "此次运行没有记录的步骤",
-      "approvalLine": "{{tool}} · {{status}}",
       "status": {
         "pending": "待处理",
         "running": "运行中",
@@ -1525,7 +2478,9 @@
     },
     "chat": {
       "seller": "卖家",
-      "placeholder": "发送消息..."
+      "placeholder": "发送消息...",
+      "reportSuccess": "举报已提交。谢谢。",
+      "reportFailed": "举报提交失败。请重试。"
     },
     "product": {
       "bids": "次出价"
@@ -1571,6 +2526,9 @@
     "featured": {
       "currentBid": "当前出价"
     },
+    "card": {
+      "currentBid": "当前出价"
+    },
     "replay": {
       "justEnded": "刚刚结束",
       "hoursAgo": "{{count}} 小时前",
@@ -1584,8 +2542,7 @@
     },
     "scheduled": {
       "inMinutes": "{{minutes}} 分钟后 · {{time}}",
-      "inHours": "{{hours}} 小时 {{minutes}} 分钟后 · {{time}}",
-      "inDays": "{{day}} · {{time}}"
+      "inHours": "{{hours}} 小时 {{minutes}} 分钟后 · {{time}}"
     },
     "noLive": {
       "text": "当前没有正在进行的直播"
@@ -1600,6 +2557,19 @@
       "title": "当前没有直播",
       "subtitle": "请稍后回来查看，或在卖家中心开启您自己的直播。",
       "goToSellerHub": "前往卖家中心"
+    }
+  },
+  "liveReplay": {
+    "error": {
+      "subtitle": "请检查网络连接后重试。",
+      "retry": "重试",
+      "goBack": "返回"
+    },
+    "playbackError": {
+      "retry": "重试"
+    },
+    "meta": {
+      "justEnded": "刚刚结束"
     }
   },
   "conversationalSearch": {
@@ -1682,14 +2652,18 @@
       "deviceLocalKeys": "设备本地密钥"
     },
     "status": {
-      "agents": " 个 Agent",
       "connections": "个连接",
-      "pendingApprovals": "{{count}} 个待审批",
-      "viewPending": "查看 {{count}} 个待审批",
       "subtitleNone": "创建一个 Agent 并连接服务商即可开始",
       "subtitleNoAgents": "先连接服务商，然后创建您的第一个 Agent",
       "subtitleNoConnections": "在服务器端连接服务商以驱动 Agent 执行",
-      "subtitleReady": "Agent 在您连接的服务器端密钥上运行"
+      "subtitleReady": "Agent 在您连接的服务器端密钥上运行",
+      "resources": {
+        "agents": "智能体",
+        "connections": "连接"
+      },
+      "agents": " 个 Agent",
+      "pendingApprovals": "{{count}} 个待审批",
+      "viewPending": "查看 {{count}} 个待审批"
     },
     "agentStatus": {
       "draft": "草稿",
@@ -1709,12 +2683,13 @@
     },
     "agents": {
       "empty": "暂无 Agent。创建一个来为其设置专长、边界和上下文。",
+      "retry": "重试",
       "create": "创建 Agent",
       "pauseAll": "暂停所有 Agent",
       "noSessionsRunning": "没有正在运行的 Agent 会话",
-      "sessionsRunning": "{{count}} 个 Agent 会话正在运行",
       "activity": "Agent 活动",
-      "activitySub": "服务器端的代理运行与审批记录"
+      "activitySub": "服务器端的代理运行与审批记录",
+      "sessionsRunning": "{{count}} 个 Agent 会话正在运行"
     },
     "connect": {
       "cancel": "取消",
@@ -1736,10 +2711,11 @@
       "verifying": "验证中…",
       "remove": "移除",
       "removing": "移除中…",
+      "retry": "重试",
       "verified": "已验证 {{time}}",
       "notVerified": "尚未验证",
-      "modelsCount": "{{count}} 个模型",
-      "more": "更多"
+      "more": "更多",
+      "modelsCount": "{{count}} 个模型"
     },
     "health": {
       "healthy": "健康",
@@ -1758,7 +2734,6 @@
     "provider": {
       "soon": "即将推出",
       "comingSoon": "即将推出 — 此部署尚不可用。",
-      "modelsAvailable": "{{count}} 个可用模型",
       "discoveringModels": "正在发现模型…",
       "storedLocally": "本地存储 · {{storage}}",
       "secureStorage": "安全存储",
@@ -1772,16 +2747,17 @@
       "noModelsReturned": "{{name}} 未返回任何模型。",
       "modelsAfterConnect": "连接后将从 {{name}} 发现模型。",
       "testing": "测试中…",
-      "testSave": "测试并保存"
+      "testSave": "测试并保存",
+      "modelsAvailable": "{{count}} 个可用模型"
     },
     "toast": {
       "connectionSaved": "连接已验证并保存。",
       "verifyFailed": "无法验证密钥。请检查密钥后重试。",
       "reverified": "连接已重新验证。",
       "reverifyFailed": "重新验证失败。",
-      "removedWithAgents": "已移除。{{count}} 个 Agent 已更新。",
       "connectionRemoved": "连接已移除。",
-      "removeFailed": "无法移除连接。"
+      "removeFailed": "无法移除连接。",
+      "removedWithAgents": "已移除。{{count}} 个 Agent 已更新。"
     },
     "help": {
       "title": "Agent 能做什么和不能做什么",
@@ -1799,6 +2775,32 @@
     "offline": {
       "banner": "您已离线。显示上次保存的配置。"
     },
+    "empty": {
+      "title": "暂无话题",
+      "subtitle": "您的信息流基于通用热度。在下方添加话题以开始塑造您的推荐。"
+    },
+    "topics": {
+      "title": "影响您信息流的话题",
+      "removeTopic": "移除话题",
+      "lockHint": "为信任和记录而保留。您可以暂停其对信息流的影响。",
+      "caption": "点击话题以调整其权重或移除。",
+      "influenceWeight": "影响权重"
+    },
+    "addTopic": {
+      "placeholder": "例如：复古手表",
+      "addBtn": "添加话题",
+      "title": "添加话题",
+      "caption": "告诉我们您感兴趣的内容。"
+    },
+    "error": {
+      "title": "无法加载您的算法",
+      "subtitle": "我们无法获取您的算法配置。请检查您的连接后重试。",
+      "retry": "重试",
+      "dismiss": "关闭"
+    },
+    "suggested": {
+      "sustainability": "可持续性"
+    },
     "summary": {
       "activeTopics": "活跃话题",
       "signals": "信号",
@@ -1807,31 +2809,9 @@
     "howItWorks": {
       "title": "工作原理"
     },
-    "empty": {
-      "title": "暂无话题",
-      "subtitle": "您的信息流基于通用热度。在下方添加话题以开始塑造您的推荐。"
-    },
-    "topics": {
-      "title": "影响您信息流的话题",
-      "caption": "点击话题以调整其权重或移除。",
-      "influenceWeight": "影响权重",
-      "removeTopic": "移除话题",
-      "lockHint": "为信任和记录而保留。您可以暂停其对信息流的影响。"
-    },
     "signals": {
       "title": "近期信号",
       "caption": "塑造您信息流的最新操作。"
-    },
-    "addTopic": {
-      "title": "添加话题",
-      "caption": "告诉我们您感兴趣的内容。",
-      "placeholder": "例如：复古手表",
-      "addBtn": "添加话题"
-    },
-    "error": {
-      "title": "无法加载您的算法",
-      "subtitle": "我们无法获取您的算法配置。请检查您的连接后重试。",
-      "retry": "重试"
     }
   },
   "aiListing": {
@@ -1845,6 +2825,7 @@
       "category": "分类",
       "brand": "品牌",
       "condition": "成色",
+      "size": "尺码",
       "price": "价格（英镑）",
       "tags": "标签",
       "materialComposition": "材质成分",
@@ -1856,7 +2837,6 @@
       "selectCategory": "选择分类",
       "brand": "品牌",
       "selectCondition": "选择成色",
-      "price": "0.00",
       "addTag": "添加标签",
       "material": "例如：棉、聚酯纤维、羊毛...",
       "weight": "例如：0.45"
@@ -1975,8 +2955,7 @@
     },
     "details": {
       "label": "补充详情（可选）",
-      "placeholder": "描述发生了什么",
-      "characterCount": "{{current}}/{{max}}"
+      "placeholder": "描述发生了什么"
     },
     "evidence": {
       "label": "证据照片（可选）",
@@ -2018,18 +2997,32 @@
       "other": "其他",
       "otherDesc": "向审核团队说明发生了什么"
     },
+    "userSheet": {
+      "moreTitle": "更多选项",
+      "share": "分享",
+      "report": "举报",
+      "block": "屏蔽",
+      "reportTitle": "举报",
+      "detailsRequired": "详情",
+      "blockTitle": "屏蔽 {{handle}}？",
+      "cancel": "取消",
+      "actions": {
+        "unfollow": "取消关注",
+        "cancel": "取消"
+      }
+    },
     "toast": {
       "attachUpTo3": "最多添加 3 张照片。",
       "offline": "您似乎已离线。请检查您的连接后重试。",
       "allowPhotoAccess": "允许访问照片以上传证据。",
       "allowCameraAccess": "允许访问相机以拍摄证据照片。",
-      "photosAttached": "已添加 {{count}} 张照片。",
       "uploadFailed": "无法上传照片。请重试。",
       "singleUploadFailed": "无法上传照片。请重试。",
       "photoAttached": "照片已添加。",
       "reportFailed": "无法发送举报。请检查您的连接后重试。",
       "accountBlocked": "账户已屏蔽",
-      "blockFailed": "无法屏蔽此账户。请重试。"
+      "blockFailed": "无法屏蔽此账户。请重试。",
+      "photosAttached": "已添加 {{count}} 张照片。"
     }
   },
   "appeal": {
@@ -2077,8 +3070,7 @@
     },
     "grounds": {
       "label": "您为什么认为此决定是错误的？",
-      "placeholder": "说明为何应重新审视此决定",
-      "characterCount": "{{current}}/{{max}}"
+      "placeholder": "说明为何应重新审视此决定"
     },
     "evidence": {
       "label": "证据照片（可选）",
@@ -2101,28 +3093,289 @@
       "offline": "您似乎已离线。请检查您的连接后重试。",
       "allowPhotoAccess": "允许访问照片以上传证据。",
       "allowCameraAccess": "允许访问相机以拍摄证据照片。",
-      "photosAttached": "已添加 {{count}} 张照片。",
       "uploadFailed": "无法上传照片。请重试。",
       "singleUploadFailed": "无法上传照片。请重试。",
       "photoAttached": "照片已添加。",
-      "appealFailed": "无法提交申诉。请检查您的连接后重试。"
+      "appealFailed": "无法提交申诉。请检查您的连接后重试。",
+      "photosAttached": "已添加 {{count}} 张照片。"
     }
   },
   "coOwn": {
+    "assetOverview": {
+      "history": {
+        "retry": "重试"
+      }
+    },
     "tradeComposer": {
       "riskDisclosure": "分权所有权不可撤销。份额受公司行动和市场波动影响。过往业绩不代表未来收益。您可能损失部分或全部投资。",
       "noGuarantee": "无收益保证",
       "irrevocable": "不可撤销承诺"
     },
     "detail": {
+      "price": {
+        "reference": "参考价格",
+        "offering": "发行价格",
+        "lastTrade": "最近成交"
+      },
       "issuerTrust": "发行方",
       "sharePrice": "每份价格",
       "totalValue": "资产总价值",
       "ownershipPercent": "您的持有比例",
-      "distributions": "分红"
+      "distributions": "分红",
+      "share": {
+        "share": "分享"
+      },
+      "issuerFallback": "发行方",
+      "identity": {
+        "units_other": "{{formatted}} 份"
+      },
+      "related": {
+        "unitsLeft_other": "剩余 {{count}} 份"
+      }
+    },
+    "hub": {
+      "menu": {
+        "orders": "订单",
+        "priceAlerts": "价格提醒"
+      },
+      "positions": {
+        "retry": "重试"
+      }
+    },
+    "ownership": {
+      "status": {
+        "paused": "已暂停"
+      },
+      "viewer": {
+        "settled": "已结算"
+      },
+      "distStatus": {
+        "settled": "已结算",
+        "scheduled": "预热",
+        "pending": "待处理"
+      },
+      "unavailable": "不可用",
+      "distributions": {
+        "title": "分红"
+      },
+      "unitsLabel_other": "{{formatted}} 份"
+    },
+    "reportIssue": {
+      "itemUnavailable": "商品不可用",
+      "itemLoading": "加载中…",
+      "descriptionLabel": "描述"
+    },
+    "priceAlerts": {
+      "sections": {
+        "active": "上架中",
+        "paused": "已暂停"
+      }
     },
     "recurring": {
-      "runs_other": "{{count}} 次"
+      "runs_other": "{{count}} 次",
+      "statusActive": "上架中",
+      "statusCancelled": "已取消"
+    },
+    "statements": {
+      "distributions": "分红"
+    },
+    "create": {
+      "a11y": {
+        "selectListingItem": "选择 {{title}}"
+      },
+      "errorState": {
+        "action": "再试一次"
+      },
+      "emptyState": {
+        "noListings": {
+          "action": "创建商品"
+        },
+        "signIn": {
+          "action": "登录"
+        }
+      },
+      "kyc": {
+        "unavailable": {
+          "retry": "重试"
+        }
+      },
+      "form": {
+        "unitsSuffix": "单位"
+      },
+      "vehicle": {
+        "none": "无"
+      },
+      "review": {
+        "splitSuffix": "拆分",
+        "listing": "商品"
+      },
+      "leaveConfirm": {
+        "confirm": "离开"
+      }
+    },
+    "buyout": {
+      "position": {
+        "unavailable": "不可用"
+      },
+      "breakdown": {
+        "accepted": "已接受"
+      },
+      "confirm": {
+        "submit": "提交出价",
+        "cancel": "取消",
+        "confirmLabel": "确认",
+        "cancelLabel": "取消"
+      },
+      "offers": {
+        "retry": "再试一次",
+        "retrying": "加载中…",
+        "expired": "已过期",
+        "acceptCta": "接受报价"
+      },
+      "dock": {
+        "back": "返回",
+        "backA11y": "返回",
+        "submitOffer": "提交出价"
+      }
+    },
+    "diligence": {
+      "error": {
+        "back": "返回"
+      },
+      "sections": {
+        "evidence": "凭证"
+      },
+      "rightsLabels": {
+        "distributions": "分红",
+        "reserve": "保障防护"
+      },
+      "states": {
+        "active": "上架中",
+        "notAvailable": "暂不可用"
+      },
+      "custody": {
+        "location": "位置"
+      },
+      "appraisal": {
+        "cancel": "取消"
+      },
+      "rightsSection": {
+        "published": "已发布"
+      },
+      "costs": {
+        "safeguarded": "已托管",
+        "viewSafeguardingA11y": "查看托管凭证",
+        "viewSafeguarding": "查看托管凭证",
+        "settlementHours_other": "约 {{count}} 小时"
+      },
+      "ownership": {
+        "holders_other": "{{count}} 位持有人"
+      }
+    },
+    "dossier": {
+      "sections": {
+        "condition": "成色"
+      },
+      "fields": {
+        "location": "位置",
+        "safeguarded": "已托管",
+        "buyerProtection": "买家保障"
+      },
+      "values": {
+        "safeguarded": "已托管"
+      }
+    },
+    "distributions": {
+      "title": "分红",
+      "actions": {
+        "retry": "重试"
+      },
+      "summary": {
+        "pending": "待处理",
+        "reversed": "已冲销",
+        "settledCount_other": "{{count}} 笔已结算分红"
+      },
+      "fallbacks": {
+        "asset": "资产"
+      },
+      "details": {
+        "reference": "参考号"
+      },
+      "aggregate": {
+        "paymentsLine_other": "{{count}} 笔付款 · 最近 {{date}}"
+      }
+    },
+    "corporateAction": {
+      "retry": "重试",
+      "details": "详情",
+      "statuses": {
+        "pending": "待处理",
+        "cancelled": "已取消"
+      },
+      "rows": {
+        "amount": "金额"
+      },
+      "dock": {
+        "back": "返回",
+        "backA11y": "返回"
+      },
+      "deadline": {
+        "closesIn_other": "{{date}} · {{count}} 天后截止"
+      }
+    },
+    "pools": {
+      "tryAgain": "再试一次",
+      "errors": {
+        "generic": "出现问题"
+      },
+      "withdraw": {
+        "confirm": "提现"
+      },
+      "members": {
+        "you": "您"
+      },
+      "executions": {
+        "time": {
+          "minutesAgo": "{{count}} 分钟前",
+          "hoursAgo": "{{count}} 小时前",
+          "daysAgo": "{{count}} 天前"
+        }
+      }
+    },
+    "prospectus": {
+      "statusOffering": {
+        "failed": "失败"
+      },
+      "statusMarket": {
+        "paused": "已暂停"
+      },
+      "statusListingTier": {
+        "preview": "预览"
+      },
+      "sections": {
+        "issuer": "发行方"
+      },
+      "rows": {
+        "issuer": "发行方",
+        "verification": "认证"
+      },
+      "docs": {
+        "buyerProtection": "买家保障"
+      }
+    },
+    "chart": {
+      "summary": {
+        "template_other": "{{currency}} {{range}} 图表：{{count}} 根K线，开盘 {{opened}}，最高 {{high}}，最低 {{low}}，最新收盘 {{close}}，{{change}}，成交量 {{volume}}{{age}}。"
+      }
+    },
+    "quoteAge": {
+      "minutesShort": "{{count}} 分钟前",
+      "hoursShort": "{{count}} 小时前",
+      "daysShort": "{{count}} 天前",
+      "days_other": "{{count}} 天前",
+      "hours_other": "{{count}} 小时前",
+      "minutes_other": "{{count}} 分钟前",
+      "now": "刚刚"
     }
   },
   "stateCopy": {
@@ -2174,13 +3427,17 @@
         "body": "一侧暂无活跃订单。请使用限价单或请求报价。"
       }
     },
-    "actions": {
-      "goBack": "返回",
-      "tryAgain": "重试",
-      "refresh": "刷新",
-      "browseListings": "浏览商品",
-      "addListing": "添加商品",
-      "clearFilters": "清除筛选"
+    "conversations": {
+      "errorRecovery": "请检查网络连接后重试。"
+    },
+    "listings": {
+      "errorRecovery": "请检查网络连接后重试。"
+    },
+    "inventory": {
+      "errorRecovery": "请检查网络连接后重试。"
+    },
+    "orders": {
+      "errorRecovery": "请检查网络连接后重试。"
     },
     "wallet": {
       "loading": "正在加载您的钱包",
@@ -2190,9 +3447,347 @@
       "errorRecovery": "请检查您的连接后重试。",
       "offline": "您已离线。重新连接后，您的余额将同步。",
       "stale": "您的余额可能已过期。请刷新以查看最新记录。"
+    },
+    "sellerHub": {
+      "errorRecovery": "请检查网络连接后重试。"
+    },
+    "profile": {
+      "errorRecovery": "请检查网络连接后重试。"
+    },
+    "actions": {
+      "goBack": "返回",
+      "tryAgain": "重试",
+      "refresh": "刷新",
+      "browseListings": "浏览商品",
+      "addListing": "添加商品",
+      "clearFilters": "清除筛选"
+    },
+    "contextual": {
+      "domains": {
+        "inbox": {
+          "empty": {
+            "actionLabel": "浏览商品"
+          },
+          "error": {
+            "body": "请检查网络连接后重试。",
+            "actionLabel": "重试"
+          },
+          "offline": {
+            "actionLabel": "重试"
+          }
+        },
+        "chat": {
+          "empty": {
+            "headline": "开始对话"
+          },
+          "error": {
+            "body": "请检查网络连接后重试。",
+            "actionLabel": "重试"
+          },
+          "offline": {
+            "headline": "您已离线"
+          }
+        },
+        "discovery": {
+          "empty": {
+            "actionLabel": "浏览分类"
+          },
+          "error": {
+            "actionLabel": "重试"
+          }
+        },
+        "pdp": {
+          "error": {
+            "actionLabel": "重试"
+          },
+          "unavailable": {
+            "actionLabel": "浏览相似商品"
+          }
+        },
+        "checkout": {
+          "empty": {
+            "actionLabel": "浏览商品"
+          },
+          "error": {
+            "actionLabel": "重试"
+          },
+          "offline": {
+            "actionLabel": "重试"
+          }
+        },
+        "settings": {
+          "error": {
+            "actionLabel": "重试"
+          }
+        },
+        "sellerHub": {
+          "error": {
+            "actionLabel": "重试"
+          }
+        },
+        "analytics": {
+          "error": {
+            "actionLabel": "重试"
+          },
+          "partial": {
+            "actionLabel": "重试"
+          }
+        },
+        "inventory": {
+          "empty": {
+            "actionLabel": "添加商品"
+          },
+          "error": {
+            "actionLabel": "重试"
+          }
+        },
+        "orders": {
+          "empty": {
+            "actionLabel": "浏览商品"
+          },
+          "error": {
+            "actionLabel": "重试"
+          }
+        },
+        "wallet": {
+          "empty": {
+            "headline": "暂无交易"
+          },
+          "error": {
+            "actionLabel": "重试"
+          }
+        },
+        "profile": {
+          "empty": {
+            "actionLabel": "浏览商品"
+          },
+          "error": {
+            "actionLabel": "重试"
+          }
+        },
+        "search": {
+          "empty": {
+            "headline": "暂无结果",
+            "actionLabel": "浏览分类"
+          },
+          "error": {
+            "actionLabel": "重试"
+          }
+        }
+      },
+      "screens": {
+        "homeFeed": {
+          "firstUse": {
+            "actionLabel": "浏览分类"
+          },
+          "cleared": {
+            "actionLabel": "清除筛选"
+          }
+        },
+        "searchResults": {
+          "firstUse": {
+            "actionLabel": "浏览分类"
+          },
+          "cleared": {
+            "headline": "暂无结果",
+            "actionLabel": "清除筛选"
+          }
+        },
+        "inbox": {
+          "firstUse": {
+            "actionLabel": "浏览商品"
+          },
+          "cleared": {
+            "actionLabel": "浏览商品"
+          }
+        },
+        "myListings": {
+          "firstUse": {
+            "actionLabel": "添加商品"
+          },
+          "cleared": {
+            "actionLabel": "添加商品"
+          }
+        },
+        "orders": {
+          "firstUse": {
+            "actionLabel": "浏览商品"
+          },
+          "cleared": {
+            "actionLabel": "清除筛选"
+          }
+        },
+        "offers": {
+          "firstUse": {
+            "actionLabel": "浏览商品"
+          },
+          "cleared": {
+            "actionLabel": "浏览商品"
+          }
+        },
+        "watchlist": {
+          "firstUse": {
+            "actionLabel": "浏览商品"
+          },
+          "cleared": {
+            "actionLabel": "浏览商品"
+          }
+        },
+        "reviews": {
+          "firstUse": {
+            "actionLabel": "浏览商品"
+          },
+          "cleared": {
+            "actionLabel": "浏览商品"
+          }
+        },
+        "checkoutCart": {
+          "firstUse": {
+            "actionLabel": "浏览商品"
+          },
+          "cleared": {
+            "actionLabel": "浏览商品"
+          }
+        }
+      },
+      "errors": {
+        "network": {
+          "headline": "无法加载",
+          "body": "请检查网络连接后重试。",
+          "actionLabel": "重试"
+        },
+        "rateLimited": {
+          "actionLabel": "重试"
+        }
+      }
     }
   },
   "creator": {
+    "shortcuts": {
+      "title": "工具栏快捷键",
+      "summary": "此设备上已保存 {{limit}} 个中的 {{count}} 个",
+      "limit": "删除一个快捷键以腾出空间。",
+      "unavailable": "不可用的快捷键 {{position}}",
+      "loadError": "无法加载快捷键。",
+      "saveError": "无法保存快捷键。请重试。",
+      "empty": "此处没有可用的快捷键。"
+    },
+    "layersSheet": {
+      "cancel": "取消",
+      "cancelA11y": "取消图层更改",
+      "cancelHint": "离开面板，不更改图层",
+      "closeA11y": "关闭图层面板",
+      "closeActionsA11y": "关闭图层操作",
+      "closeActionsHint": "隐藏图层操作菜单",
+      "closeHint": "关闭图层面板",
+      "delete": "删除",
+      "done": "完成",
+      "doneA11y": "完成图层编辑",
+      "doneReorderingA11y": "完成图层重新排序",
+      "dragHandleHint": "长按并拖动以移动此图层",
+      "dragToReorder": "拖动以重新排序",
+      "empty": "此页面还没有图层。",
+      "exitReorderHint": "完成后退出重新排序模式",
+      "hideA11y": "隐藏此图层",
+      "lock": "锁定",
+      "moreA11y": "此图层的更多操作",
+      "moreHint": "打开此图层的操作",
+      "moveDownA11y": "将此图层下移",
+      "moveDownHint": "将此图层下移一层",
+      "moveUpA11y": "将此图层上移",
+      "moveUpHint": "将此图层上移一层",
+      "overflowBack": "下移一层",
+      "overflowBackHint": "将此图层下移一层",
+      "overflowDelete": "删除图层",
+      "overflowDeleteHint": "移除此图层",
+      "overflowDuplicate": "复制图层",
+      "overflowDuplicateHint": "添加此图层的副本",
+      "overflowFront": "上移一层",
+      "overflowFrontHint": "将此图层上移一层",
+      "reorderA11y": "重新排序图层 {{name}}",
+      "reorderLayerA11y": "重新排序此图层",
+      "reorderTitle": "重新排序图层",
+      "rowA11y": "图层",
+      "rowHint": "打开此图层",
+      "rowHintReorder": "长按以移动此图层",
+      "showA11y": "显示此图层",
+      "swipeHint": "滑动查看图层操作",
+      "swipeHintReorder": "使用移动操作重新排序此图层",
+      "title": "图层",
+      "unlock": "解锁",
+      "visibilityHint": "更改此图层是否可见"
+    },
+    "layerLabel": {
+      "poster": {
+        "media": "媒体",
+        "product": "商品"
+      },
+      "look": {
+        "media": "照片",
+        "product": "商品",
+        "default": "对象"
+      },
+      "text": "文字",
+      "mention": "提及",
+      "lookType": "穿搭",
+      "vote": "投票",
+      "quiz": "测验",
+      "question": "问题",
+      "emojiSlider": "滑块",
+      "countdown": "倒计时",
+      "decorative": "形状",
+      "draw": "手绘",
+      "gif": "GIF",
+      "music": "音乐",
+      "link": "链接",
+      "location": "位置",
+      "hashtag": "话题标签",
+      "time": "时间",
+      "weather": "天气",
+      "mediaPhoto": "照片",
+      "mediaVideo": "视频",
+      "product": "商品",
+      "default": "图层"
+    },
+    "export": {
+      "quality": {
+        "label": "画质",
+        "standard": "标准",
+        "hd": "HD",
+        "standardCaption": "标准分辨率 — 文件更小，分享更快",
+        "hdCaption": "更高分辨率 — 文件更大，导出更久"
+      },
+      "imageSave": {
+        "background": "此帧的背景已不在此设备上 — 请重新添加以保存副本。",
+        "media": "此帧中的一张照片已不在此设备上 — 请重新添加以保存副本。",
+        "mask": "此帧的抠图仍在准备中 — 请稍后重试。",
+        "artwork": "此帧的专辑封面仍在加载 — 请稍后重试。",
+        "videoFrame": "此帧是视频 — 请使用「保存视频」将其保留为视频。",
+        "unsupportedLayers": "此帧包含设备端导出无法绘制的图层{{kinds}} — 您的帧内容未做任何更改。",
+        "kindsSuffix": "（{{names}}）",
+        "kindsMore_other": "，另有 {{count}} 项"
+      },
+      "exportability": {
+        "noPages": "还没有可导出的内容。",
+        "pageNotFound": "此帧已不再是构图的一部分。",
+        "noMedia": "没有可导出为视频的片段。",
+        "durationTooShort": "此片段太短，无法导出。",
+        "durationTooLong": "片段最长可为 {{seconds}} 秒 — 请裁剪此片段后再导出。"
+      },
+      "serverFrame": {
+        "notSignedIn": "您已退出登录 — 请登录后重试保存。",
+        "documentMissing": "在服务器上找不到此草稿 — 请重新保存后重试。",
+        "noPage": "此页面已不再是草稿的一部分 — 请重新打开后重试。",
+        "videoPage": "此帧是视频 — 请使用「保存视频」将其保留为视频。",
+        "mediaUnbound": "服务器无法访问此帧的照片 — 请稍后重试。",
+        "mediaNotReady": "您的照片仍在处理中 — 请稍后重试。",
+        "documentInvalid": "此草稿采用服务器暂无法读取的格式 — 请在同步完成后重试。",
+        "renderFailed": "服务器无法渲染此帧 — 请稍后重试。",
+        "noCacheDirectory": "此设备无法准备保存 — 请检查可用空间后重试。",
+        "noMedia": "此帧中的所有照片都已隐藏 — 请显示一张后重试。",
+        "mediaLocal": "此帧的照片仅存在于此设备上 — 服务器无法将其设为帧。"
+      }
+    },
     "effects": {
       "title": "效果",
       "closeHint": "关闭效果面板",
@@ -2213,7 +3808,190 @@
       "autoLabel": "自动色彩校正",
       "autoRemoveHint": "移除自动色彩校正",
       "autoApplyHint": "一键应用色彩校正",
-      "empty": "选择一张照片"
+      "empty": "选择一张照片",
+      "item": {
+        "autoEnhance": {
+          "name": "自动增强",
+          "desc": "一键增强。保守地调整曝光、对比度、饱和度和白平衡，呈现均衡、修正的效果。"
+        },
+        "skinSmooth": {
+          "name": "肌肤柔焦",
+          "desc": "以温和的全图柔化并保留暖色调，为人像柔化肤色。确定性柔化滤镜。"
+        },
+        "bgBlur": {
+          "name": "景深模糊",
+          "desc": "带暗角的景深渐变模糊，模拟浅景深。整帧柔化滤镜，而非主体-背景分离。"
+        },
+        "bgRemove": {
+          "name": "绿光抑制",
+          "desc": "抑制绿色占优区域并降低背景饱和度。确定性调色滤镜 — 无法移除背景或生成抠图。"
+        },
+        "skyReplace": {
+          "name": "天空增强",
+          "desc": "通过带对比度提升的色彩范围选择，将现有蓝色区域丰富为鲜艳的青蓝色天空。是增强而非替换天空。"
+        },
+        "colorPop": {
+          "name": "色彩跳跃",
+          "desc": "对比度增强的部分去饱和，突出已饱和区域，呈现鲜明跳跃。确定性调色滤镜。"
+        },
+        "vintageFilm": {
+          "name": "复古胶片",
+          "desc": "胶片颗粒、暖色调色与柔和暗角，呈现复古模拟质感。"
+        },
+        "glitch": {
+          "name": "故障艺术",
+          "desc": "带 RGB 通道偏移和扫描线噪点的数字故障效果，呈现复古科技美学。"
+        },
+        "prism": {
+          "name": "棱镜",
+          "desc": "棱镜与漏光叠加，分调着色与柔和光晕，呈现梦幻折射质感。"
+        },
+        "dreamy": {
+          "name": "梦幻",
+          "desc": "提升曝光、降低对比度，带来轻柔光晕与光溢，呈现空灵浪漫的氛围。"
+        },
+        "noir": {
+          "name": "黑色电影",
+          "desc": "高对比黑白画面配胶片颗粒，呈现戏剧化单色质感。"
+        },
+        "cinematic": {
+          "name": "电影感",
+          "desc": "电影感青橙调色，配合对比度提升与暗角，呈现胶片质感。"
+        }
+      },
+      "tabs": {
+        "all": "全部",
+        "portrait": "人像",
+        "creative": "创意",
+        "color": "色彩",
+        "atmospheric": "氛围"
+      },
+      "tabA11y": "{{name}}效果",
+      "tabHint": "显示此效果分类",
+      "emptyTitle": "此分类中没有效果",
+      "emptyHint": "切换分类以浏览更多效果。",
+      "appliedHint": "已应用于此媒体",
+      "badgeA11y": "{{name}}能力",
+      "badgeHint": "显示此效果的能力级别",
+      "badge": {
+        "filter": "滤镜",
+        "manual": "手动",
+        "ml": "ML",
+        "ai": "AI",
+        "hintMl": "设备端 ML 不可用；将使用确定性滤镜作为回退。",
+        "hintGen": "设备端生成模型不可用；将使用确定性滤镜作为回退。"
+      },
+      "cap": {
+        "filter": "滤镜",
+        "manual": "手动",
+        "ml": "AI 辅助",
+        "generative": "生成式",
+        "unavailable": "不可用"
+      },
+      "browser": {
+        "closeA11y": "关闭效果浏览器",
+        "closeHint": "关闭效果浏览器面板",
+        "aiNote": "AI 辅助",
+        "sliderLabel": "强度",
+        "sliderA11y": "效果强度",
+        "sliderHint": "调整效果强度",
+        "remove": "移除",
+        "removeA11y": "移除效果",
+        "removeHint": "移除所选效果",
+        "apply": "应用",
+        "applyA11y": "应用效果",
+        "applyHint": "以 {{percent}}% 强度应用 {{name}}",
+        "applyHintEmpty": "请先选择一个效果",
+        "theEffect": "该效果"
+      },
+      "motion": {
+        "railA11y": "动态效果",
+        "railHint": "滚动浏览此媒体的动态效果",
+        "none": "无",
+        "noneA11y": "无动态效果",
+        "noneHint": "移除此媒体的动态效果",
+        "selectHint": "应用 {{name}} 动态效果",
+        "sliderA11y": "动态强度",
+        "sliderHint": "调整动态效果强度",
+        "preset": {
+          "handheld": {
+            "name": "手持",
+            "desc": "手持相机晃动"
+          },
+          "kenBurns": {
+            "name": "肯·伯恩斯",
+            "desc": "缓慢漂移与缩放"
+          },
+          "zoomBlur": {
+            "name": "缩放爆发",
+            "desc": "节拍同步缩放脉冲"
+          },
+          "swerve": {
+            "name": "摇摆",
+            "desc": "带旋转的摇摆扫动"
+          },
+          "roulette": {
+            "name": "轮盘",
+            "desc": "收敛的振荡旋转"
+          },
+          "gridZoom": {
+            "name": "网格缩放",
+            "desc": "以 3×3 网格打开并放大至中央单元格"
+          }
+        }
+      },
+      "grid": {
+        "railA11y": "网格拼图布局",
+        "railHint": "滚动浏览此媒体的平铺网格布局",
+        "none": "无",
+        "noneA11y": "无网格拼图",
+        "noneHint": "移除此媒体的网格布局",
+        "thumbA11y": "{{name}}网格拼图",
+        "thumbSelectHint": "将此媒体拼贴为 {{name}} 网格",
+        "introOn": "片头 {{duration}}",
+        "introOff": "无片头",
+        "sliderA11y": "网格片头时长",
+        "sliderHint": "缩小至网格的展开时长"
+      },
+      "curves": {
+        "compare": "查看未应用曲线的效果",
+        "addPoint": "添加控制点",
+        "previousPoint": "上一个控制点",
+        "nextPoint": "下一个控制点",
+        "moveLeft": "向左移动控制点",
+        "moveRight": "向右移动控制点",
+        "pointValue": "输入 {{input}}% · 输出 {{output}}%",
+        "entry": "曲线",
+        "entryHint": "使用点曲线调整色调",
+        "title": "色调曲线",
+        "master": "主通道",
+        "red": "红",
+        "green": "绿",
+        "blue": "蓝",
+        "removePoint": "移除控制点",
+        "reset": "重置",
+        "back": "效果",
+        "hint": "点按添加控制点。拖动控制点以塑造曲线。",
+        "a11y": "色调曲线编辑器"
+      },
+      "lut": {
+        "entry": "导入 LUT",
+        "entryHint": "应用 .cube 颜色查找文件",
+        "importing": "正在导入…",
+        "appliedRow": "自定义 LUT · {{size}}³",
+        "remove": "移除 LUT",
+        "removeHint": "移除已导入的 LUT",
+        "errors": {
+          "invalid": "该文件不是有效的 .cube LUT",
+          "unsupported1d": "不支持 1D LUT——请使用 3D .cube 文件",
+          "domain": "此 LUT 使用了不受支持的自定义色彩域",
+          "tooLarge": "此 LUT 文件过大，无法导入",
+          "identity": "此 LUT 不会改变颜色",
+          "generic": "无法导入该 LUT"
+        }
+      },
+      "applyToAll": "应用到所有片段",
+      "applyToAllHint": "将此片段的效果复制到所有片段"
     },
     "adjust": {
       "exposure": "曝光",
@@ -2250,7 +4028,418 @@
       "forestWash": "森林渐变",
       "wineWash": "酒红渐变"
     },
+    "composer": {
+      "closeEditor": "关闭编辑器",
+      "closeEditorHint": "关闭并保存草稿",
+      "next": "下一步",
+      "nextHint": "检查并发布",
+      "textColorPicker": {
+        "title": "文字颜色",
+        "label": "文字颜色",
+        "hint": "为所选文字选择颜色",
+        "doneHint": "将此颜色应用于文字"
+      },
+      "undo": "撤销",
+      "undoNamed": "撤销{{label}}",
+      "undoHint": "撤销上次编辑",
+      "redo": "重做",
+      "redoNamed": "重做{{label}}",
+      "redoHint": "重做上次编辑",
+      "saveDraft": "保存草稿",
+      "saveDraftHint": "将此构图的草稿保存到此设备",
+      "autosaved": "已自动保存",
+      "autosavedHint": "您的更改刚刚已保存到此设备",
+      "muteAudio": "静音音频",
+      "unmuteAudio": "取消静音音频",
+      "audioMuteHint": "切换此构图的声音",
+      "moreOptions": "更多选项",
+      "moreOptionsHint": "打开更多选项",
+      "deselectHint": "取消选择对象",
+      "selectAll": "全选",
+      "selectAllHint": "选择所有对象",
+      "selectedCount": "已选中 {{count}} 项",
+      "exitMultiSelectHint": "退出多选",
+      "instantCut": "Instant Cut",
+      "instantCutHint": "自动合成并立即发布",
+      "frameLabel": "帧 {{index}}",
+      "frameHint": "切换到此帧。长按查看帧选项。",
+      "addFrame": "添加帧",
+      "addFrameHint": "向故事添加新帧",
+      "shareStory": "分享故事",
+      "shareStoryHint": "打开发布面板以分享你的故事",
+      "previewPost": "预览",
+      "previewPostHint": "此帖子的全屏预览",
+      "previewPreparing": "正在准备预览…",
+      "previewError": "无法渲染预览",
+      "closePreview": "关闭预览",
+      "goBack": "返回",
+      "goBackHint": "返回编辑器",
+      "emptyPreview": "添加内容以查看预览。",
+      "publish": "发布",
+      "publishHint": "打开发布流程",
+      "sendTo": "发送",
+      "sendToHint": "打开分享面板",
+      "offlinePreview": "离线 — 仅预览，连接后发布。",
+      "timelineToolbar": "时间线工具",
+      "toolRail": "编辑工具",
+      "toolRailHint": "画布右侧边缘的编辑工具",
+      "toolRailBottomHint": "左右滑动以浏览编辑工具",
+      "framePosition": "第 {{position}} 帧，共 {{total}} 帧",
+      "timelinePlay": "播放",
+      "timelinePause": "暂停",
+      "playbackHint": "播放或暂停时间线",
+      "collapseTimelineHint": "折叠时间线并返回画布工具",
+      "trimClip": "裁剪片段",
+      "splitClip": "拆分",
+      "duplicateClip": "复制",
+      "replaceClip": "替换",
+      "lockClip": "锁定",
+      "unlockClip": "解锁",
+      "deleteClip": "删除",
+      "speed": "速度",
+      "volume": "音量",
+      "speedCurve": "变速曲线",
+      "speedCurveHint": "打开此片段的变速编辑器",
+      "toolHint": "激活此时间线工具",
+      "sliderHint": "拖动以调整数值",
+      "addFirstClip": "添加你的第一个片段",
+      "add": "添加",
+      "addMedia": "添加媒体",
+      "addMediaHint": "打开库以添加你的第一个片段",
+      "addMediaSubtitle": "添加片段或拍摄视频以开始编辑",
+      "loading": "加载中…",
+      "draftErrorTitle": "无法加载草稿",
+      "draftRetry": "重试加载草稿",
+      "draftRetryHint": "重新加载草稿",
+      "closeTools": "关闭工具",
+      "closeToolsHint": "关闭工具溢出菜单",
+      "overflowAdvanced": "高级编辑",
+      "overflowAccessibility": "辅助功能",
+      "overflowProject": "项目",
+      "movePrecisely": "精确移动",
+      "arrangePrecisely": "精确排列",
+      "resizeRotate": "调整大小和旋转",
+      "helpShortcuts": "帮助和快捷键",
+      "clipLabel": "片段，{{time}}",
+      "selectClipHint": "选择此片段",
+      "clipLocked": "片段已锁定",
+      "clipLockedHint": "显示该片段无法编辑",
+      "speedLabel": "速度 {{speed}}×",
+      "speedHint": "显示片段的播放速度",
+      "reversedLabel": "倒放",
+      "reversedHint": "表示片段倒放",
+      "freezeLabel": "冻结帧",
+      "freezeHint": "表示片段包含冻结帧",
+      "mutedLabel": "音频已静音",
+      "mutedHint": "表示片段音频已静音",
+      "volumeLabel": "音量 {{pct}}%",
+      "volumeHint": "显示片段音频音量",
+      "slipLabel": "滑移片段源窗口",
+      "slipHint": "向左或向右拖动以更改播放的源媒体部分",
+      "trimStartLabel": "裁剪开头",
+      "trimStartHint": "拖动以更改片段开头",
+      "trimEndLabel": "裁剪结尾",
+      "trimEndHint": "拖动以更改片段结尾",
+      "playhead": "播放头",
+      "playheadHint": "拖动以在时间线上移动",
+      "timelineRuler": "时间线标尺 — 拖动以移动",
+      "timelineRulerHint": "拖动以移动播放头",
+      "timelineRulerValue": "水平拖动以移动播放头",
+      "timelineClipTrack": "时间线片段轨道",
+      "timelineClipTrackHint": "包含视频片段",
+      "transitionSet": "转场{{preset}}，点按更改",
+      "addTransition": "在片段间添加转场",
+      "transitionHint": "打开此片段边界的转场选择器",
+      "overlayTrack": "叠加轨道",
+      "overlayTrackHint": "叠加项的时间线行",
+      "overlayBarLabel": "{{type}}叠加：{{label}}",
+      "overlayBarHint": "点按选择；拖动以重新定位",
+      "waveformTrack": "音频波形轨道",
+      "waveformExtracting": "音频波形轨道，正在提取波形",
+      "waveformError": "音频波形轨道，无法加载波形",
+      "waveformEmpty": "音频波形轨道，无音频波形",
+      "waveformHint": "显示片段的音频波形",
+      "waveformErrorText": "无法加载波形",
+      "waveformRetry": "重试提取波形",
+      "waveformRetryHint": "重试加载波形",
+      "backGuard": {
+        "title": "保存草稿？",
+        "message": "未发布的更改。",
+        "confirm": "保存草稿",
+        "errorTitle": "无法保存草稿",
+        "errorMessage": "请重试。"
+      },
+      "history": {
+        "applyFilter": "应用滤镜",
+        "adjustFilterIntensity": "调整滤镜强度",
+        "adjustPhoto": "调整照片",
+        "resetAdjustments": "重置调整",
+        "applyAutoAdjust": "应用自动调整",
+        "removeAutoAdjust": "移除自动调整",
+        "applyAiEffect": "应用 AI 效果",
+        "removeAiEffect": "移除 AI 效果",
+        "changeFontStyle": "更改字体样式",
+        "changeAlignment": "更改对齐方式",
+        "applyLayoutNamed": "应用 {{name}} 布局",
+        "adjustSpacing": "调整间距",
+        "trimClip": "裁剪片段",
+        "slipClip": "滑移片段",
+        "changeSpeed": "更改速度",
+        "changeVolume": "更改音量",
+        "splitClip": "拆分片段",
+        "duplicateClip": "复制片段",
+        "deleteClip": "删除片段",
+        "editSpeedCurve": "编辑变速曲线",
+        "lockClip": "锁定片段",
+        "unlockClip": "解锁片段",
+        "moveOverlay": "移动叠加项",
+        "applyTransition": "应用转场",
+        "clearTransition": "清除转场",
+        "addKeyframe": "添加关键帧",
+        "updateKeyframe": "更新关键帧",
+        "removeKeyframe": "移除关键帧",
+        "replaceClipMedia": "替换片段媒体",
+        "editLayer": "编辑图层",
+        "transformObject": "移动对象",
+        "moveObject": "移动对象",
+        "resizeRotateObject": "调整对象大小或旋转",
+        "cropMedia": "裁剪媒体",
+        "changeTextColor": "更改文字颜色",
+        "applyToAll": "将效果应用到所有片段",
+        "autoCutBeats": "按节拍自动剪辑",
+        "editCurves": "编辑色调曲线",
+        "importLut": "导入 LUT",
+        "removeLut": "移除 LUT",
+        "addFrames_other": "添加 {{count}} 帧",
+        "uploadsResumed_other": "已恢复 {{count}} 个上传"
+      },
+      "exporting": "正在导出…",
+      "exportingA11y": "正在导出图片",
+      "playPauseHint": "播放或暂停时间线",
+      "overflowManageFrames": "管理帧",
+      "overflowManageFramesHint": "打开帧整理器",
+      "overflowExportImage": "导出图片",
+      "overflowExportImageHint": "将当前帧保存到相册",
+      "autoCut": "自动剪辑",
+      "autoCutHint": "按检测到的节拍网格拆分片段",
+      "autoCutNone": "没有可剪辑的节拍",
+      "autoCutApplied_other": "已按节拍剪切 {{count}} 个片段"
+    },
+    "drawing": {
+      "finishingStroke": "正在完成绘画…",
+      "finishStrokeFirst": "请先完成这一笔",
+      "snapshotFailed": "无法完成绘画。请重试",
+      "retrySnapshotHint": "在当前这一笔完成后重新执行绘画操作",
+      "saving": "正在保存绘画…",
+      "saved": "已保存在此设备上",
+      "saveFailed": "上一次保存绘画失败",
+      "discardFailed": "上次放弃更改的保存失败",
+      "retrySave": "重试保存",
+      "retrySaveHint": "在此设备上重新尝试保存绘画",
+      "changed": "这一帧已更改。请关闭并重新打开绘画以继续。",
+      "done": "完成",
+      "doneHint": "将绘画保留在你的构图中并退出",
+      "canvasUnavailable": "您的画布不可用。请关闭并重新打开绘画。",
+      "close": "关闭绘画",
+      "closeHint": "返回构图",
+      "unavailable": "绘画不可用",
+      "retry": "重试",
+      "retryHint": "重新加载绘画引擎",
+      "preparing": "正在准备画布",
+      "hiddenPreview": "隐藏的预览",
+      "hiddenPreviewHint": "此图层仅用于编辑显示，在此帧的构图中不可见。",
+      "discardTitle": "放弃绘画更改？",
+      "discardMessage": "打开绘画之后所做的更改将丢失。",
+      "discard": "放弃",
+      "brushPen": "画笔",
+      "brushMarker": "记号笔",
+      "brushHighlighter": "荧光笔",
+      "brushNeon": "霓虹",
+      "brushGlow": "发光",
+      "brushChalk": "粉笔",
+      "brushWiggle": "扭动",
+      "brushElectric": "电光",
+      "brushGlitter": "闪粉",
+      "brushWater": "水彩",
+      "brushPixel": "像素",
+      "brushEraser": "橡皮擦",
+      "brushEmoji": "表情",
+      "brushA11y": "{{name}}画笔",
+      "brushHint": "选择此画笔样式",
+      "paletteDefault": "默认",
+      "palettePastel": "粉彩",
+      "paletteVibrant": "鲜艳",
+      "paletteMono": "单色",
+      "paletteEarth": "大地",
+      "paletteNeon": "霓虹",
+      "paletteSkin": "肤色",
+      "paletteCustom": "自定义",
+      "paletteA11y": "{{name}}调色板",
+      "paletteBarA11y": "绘图描边颜色调色板",
+      "paletteBarHint": "选择描边颜色",
+      "paletteColorsA11y": "当前调色板颜色",
+      "paletteColorsHint": "水平滑动以浏览调色板颜色",
+      "paletteHint": "应用此调色板",
+      "paletteEmpty": "暂无已保存的颜色",
+      "palettesTitle": "调色板",
+      "colorA11y": "为 {{color}} 着色",
+      "colorHint": "选择此颜色",
+      "customPickerA11y": "自定义颜色选择器",
+      "customPickerHint": "显示自定义颜色选择器",
+      "customColorA11y": "绘图自定义颜色",
+      "customColorHint": "选择自定义颜色",
+      "saveCustomA11y": "将颜色保存到自定义调色板",
+      "saveCustomHint": "将当前颜色添加到自定义",
+      "saveCustomLabel": "保存到自定义",
+      "switchPaletteA11y": "切换调色板",
+      "switchPaletteHint": "打开调色板列表",
+      "closePalettesA11y": "关闭调色板",
+      "closePalettesHint": "关闭调色板列表",
+      "gradientSpectrum": "色谱",
+      "gradientSpectrumLower": "色谱",
+      "gradientBright": "明亮",
+      "gradientBrightLower": "明亮",
+      "gradientGrayscale": "灰度",
+      "gradientGrayscaleLower": "灰度",
+      "gradientMore": "更多",
+      "gradientLess": "更少",
+      "gradientBarA11y": "{{name}}颜色条",
+      "gradientBarHint": "拖动以选择 {{name}} 颜色",
+      "gradientValue": "{{name}} {{percent}}%",
+      "gradientBarsA11y": "渐变颜色条",
+      "gradientBarsHint": "显示色谱、明亮和灰度颜色条",
+      "sizeLabel": "尺码",
+      "sizeDownA11y": "减小画笔大小",
+      "sizeDownHint": "将画笔大小减小 1 磅，最小为 {{min}} 磅",
+      "sizeUpA11y": "增大画笔大小",
+      "sizeUpHint": "将画笔大小增大 1 磅，最大为 {{max}} 磅",
+      "sizeA11y": "画笔大小",
+      "sizeHint": "调整描边宽度",
+      "opacityLabel": "不透明度",
+      "opacityA11y": "画笔不透明度",
+      "opacityHint": "调整描边不透明度",
+      "clearTitle": "清除绘图？",
+      "clearMessage": "清除所有笔画？可撤销。",
+      "clear": "清除",
+      "clearA11y": "清除绘图",
+      "clearHint": "擦除所有笔画",
+      "dismissMenuA11y": "关闭菜单",
+      "dismissMenuHint": "关闭溢出菜单",
+      "emojiCatA11y": "{{name}}表情类别",
+      "emojiCatHint": "显示此类别的表情",
+      "emojiSelectA11y": "选择表情 {{emoji}}",
+      "emojiSelectHint": "将此表情设为印章",
+      "emojiSizeA11y": "表情印章大小",
+      "emojiSizeHint": "调整表情印章大小",
+      "spacingA11y": "间距",
+      "spacingHint": "标记下方的印章间距滑块",
+      "emojiSpacingA11y": "表情印章间距",
+      "emojiSpacingHint": "调整表情印章之间的间距",
+      "emojiCat": {
+        "faces": "笑脸",
+        "hearts": "爱心",
+        "hands": "手势",
+        "animals": "动物",
+        "food": "食物",
+        "symbols": "符号"
+      },
+      "toolbar": {
+        "brushTool": "画笔工具",
+        "brushToolHint": "切换到画笔工具",
+        "eraserTool": "橡皮擦工具",
+        "eraserToolHint": "切换到橡皮擦工具",
+        "colorPicker": "颜色选择器",
+        "colorPickerHint": "显示描边颜色选项",
+        "undo": "撤销",
+        "undoHint": "撤销上一笔",
+        "redo": "重做",
+        "redoHint": "重做上一笔已撤销的笔画",
+        "moreOptions": "更多选项",
+        "overflowHint": "显示溢出菜单"
+      }
+    },
+    "audio": {
+      "title": "音乐",
+      "closeA11y": "关闭音频浏览器",
+      "closeHint": "关闭音频选择面板",
+      "doneHint": "应用音频配置并关闭面板",
+      "tabUpload": "上传",
+      "tabOriginal": "原声",
+      "tabHint": "显示此音频标签",
+      "volumeLabel": "音量",
+      "startLabel": "开头",
+      "fadeInLabel": "淡入",
+      "fadeOutLabel": "淡出",
+      "trimInLabel": "修剪入点",
+      "trimOutLabel": "修剪出点",
+      "noTrack": "无音轨",
+      "yourAudioTitle": "你的音频",
+      "uploadEmptyHint": "上传您有权使用的音频文件。",
+      "uploadA11yUploading": "正在上传音频",
+      "uploadA11yReplace": "更换音频文件",
+      "uploadA11yChoose": "上传音频文件",
+      "uploadHint": "选择一个音频文件并上传到此构图。",
+      "uploadBtnUploading": "正在上传音频…",
+      "uploadBtnReplace": "更换音频文件",
+      "uploadBtnChoose": "选择音频文件",
+      "uploadFailed": "音频上传未能完成。请重试。",
+      "uploadTooLarge": "请选择小于 16 MiB 的音频文件。",
+      "uploadInvalidSize": "无法验证所选音频文件的大小。请重新选择文件。",
+      "uploadUnsupported": "请选择 M4A/MP4、AAC、OGG 或 WebM 音频文件。",
+      "artworkUploadFailed": "封面上传未能完成。请重试。",
+      "titlePlaceholder": "音轨标题",
+      "titleA11y": "音轨标题",
+      "titleHint": "编辑音乐图层上显示的标题。",
+      "artistPlaceholder": "艺人（可选）",
+      "artistA11y": "艺人",
+      "artistHint": "添加或编辑音乐图层上显示的艺人名称。",
+      "artworkPreviewA11y": "已上传的封面图片",
+      "artworkPreviewHint": "此音轨的封面图片。",
+      "artworkA11yReplace": "更换封面图片",
+      "artworkA11yAdd": "添加封面图片",
+      "artworkHint": "选择一个图片文件并上传为音轨封面。",
+      "artworkBtnUploading": "正在上传封面…",
+      "artworkBtnReplace": "更换封面",
+      "artworkBtnAdd": "添加封面",
+      "removeArtworkA11y": "移除封面图片",
+      "removeArtworkHint": "从此音乐图层移除已上传的封面。",
+      "removeLabel": "移除",
+      "previewPlay": "预览",
+      "voiceover": {
+        "discard": "放弃"
+      }
+    },
+    "keyframe": {
+      "propOpacity": "不透明度",
+      "timeLabel": "时间"
+    },
+    "speedCurve": {
+      "speedLabel": "速度"
+    },
+    "crop": {
+      "done": "完成",
+      "reset": "重置",
+      "close": "关闭",
+      "straighten": "拉直",
+      "rotate": "旋转",
+      "flipHorizontal": "水平翻转",
+      "flipVertical": "垂直翻转",
+      "focalPoint": "焦点",
+      "processing": "处理中",
+      "loadError": "无法加载此图片。",
+      "retry": "重试",
+      "undoA11y": "撤销上次编辑",
+      "aspectOriginal": "原声",
+      "safeZonesOn": "打开",
+      "safeZonesOff": "关闭"
+    },
     "publish": {
+      "sharing": "发布中…",
+      "saveAsDraft": "保存为草稿",
+      "saveAsDraftHint": "将您的作品保留在工作室中，以便稍后发布",
+      "sharedTitle": "已发布",
+      "publishNow": "立即发布",
+      "scheduledTitle": "预热",
       "review": {
         "captionErrorRequired": "发布这个 Look 前请先写文字说明。",
         "captionOptional": "文字说明",
@@ -2296,47 +4485,19 @@
         "saveDraft": "保存为草稿",
         "saveDraftHint": "将您的作品保留在工作室中，以便稍后发布",
         "pickFutureTime": "请选择至少为当前时间五分钟后的时间。"
+      },
+      "tools": {
+        "remove": "移除",
+        "closeSharing": "关闭"
+      },
+      "uploadError": {
+        "generic": "出错了。请重试。",
+        "network": "请检查网络连接后重试。"
       }
     },
-    "drawing": {
-      "finishingStroke": "正在完成绘画…",
-      "finishStrokeFirst": "请先完成这一笔",
-      "snapshotFailed": "无法完成绘画。请重试",
-      "retrySnapshotHint": "在当前这一笔完成后重新执行绘画操作",
-      "saving": "正在保存绘画…",
-      "saved": "已保存在此设备上",
-      "saveFailed": "上一次保存绘画失败",
-      "discardFailed": "上次放弃更改的保存失败",
-      "retrySave": "重试保存",
-      "retrySaveHint": "在此设备上重新尝试保存绘画",
-      "changed": "这一帧已更改。请关闭并重新打开绘画以继续。",
-      "done": "完成",
-      "doneHint": "将绘画保留在你的构图中并退出",
-      "canvasUnavailable": "您的画布不可用。请关闭并重新打开绘画。",
-      "close": "关闭绘画",
-      "closeHint": "返回构图",
-      "unavailable": "绘画不可用",
-      "retry": "重试",
-      "retryHint": "重新加载绘画引擎",
-      "preparing": "正在准备画布",
-      "hiddenPreview": "隐藏的预览",
-      "hiddenPreviewHint": "此图层仅用于编辑显示，在此帧的构图中不可见。",
-      "discardTitle": "放弃绘画更改？",
-      "discardMessage": "打开绘画之后所做的更改将丢失。",
-      "discard": "放弃"
-    },
-    "crop": {
-      "done": "完成",
-      "reset": "重置",
-      "close": "关闭",
-      "straighten": "拉直",
-      "rotate": "旋转",
-      "flipHorizontal": "水平翻转",
-      "flipVertical": "垂直翻转",
-      "focalPoint": "焦点",
-      "processing": "处理中",
-      "loadError": "无法加载此图片。",
-      "retry": "重试"
+    "credentials": {
+      "verified": "已认证",
+      "unverified": "未验证"
     },
     "capture": {
       "reviewRetake": "重拍",
@@ -2375,7 +4536,32 @@
       "stagingRemoveHint": "将此拍摄从批次中移除",
       "stagingDone": "完成（{{count}}）",
       "stagingDoneA11y": "完成，已选择 {{count}} 个拍摄",
-      "stagingDoneHint": "结束连拍并用所有拍摄打开编辑器"
+      "stagingDoneHint": "结束连拍并用所有拍摄打开编辑器",
+      "modeLook": "穿搭",
+      "modePoster": "海报",
+      "modeSearch": "搜索"
+    },
+    "camera": {
+      "toolsClose": "关闭工具",
+      "toolsTimerOff": "关闭",
+      "toolsEffects": "效果",
+      "toolsSpeed": "速度",
+      "toolsOn": "开启",
+      "toolsOff": "关闭",
+      "effectsNone": "无",
+      "effectsNoir": "黑色电影",
+      "effectsFade": "褪色",
+      "greenScreen": {
+        "remove": "移除",
+        "colorGreen": "绿",
+        "colorBlue": "蓝",
+        "colorRed": "红",
+        "apply": "应用",
+        "photoAccessTitle": "需要照片访问权限",
+        "confirmFallback": "确认"
+      },
+      "initErrorRetry": "再试一次",
+      "permDeniedTitle": "需要相机访问权限"
     },
     "text": {
       "emphasis": "强调",
@@ -2393,7 +4579,15 @@
       "colorTargetBox": "方框",
       "colorTargetHint": "用所选颜色填充 {{target}}",
       "colorTargetA11y": "为 {{target}} 着色",
-      "colorScopeCaptionBox": "文字说明框"
+      "colorScopeCaptionBox": "文字说明框",
+      "shapeLabel": "形状",
+      "shapeBlock": "方框",
+      "textColorA11y": "文字颜色",
+      "animNone": "无",
+      "animFade": "褪色",
+      "animType": "类型",
+      "treatmentNone": "无",
+      "treatmentBlock": "屏蔽"
     },
     "upload": {
       "phase": {
@@ -2420,6 +4614,638 @@
         "pendingDeletion": "此草稿正在删除中，暂时无法打开。"
       },
       "resumeRepaired": "草稿已打开，部分内容已被移除"
+    },
+    "stickers": {
+      "link": {
+        "defaultCta": "链接",
+        "colorLabel": "色彩"
+      },
+      "shared": {
+        "closeA11y": "关闭选择器"
+      },
+      "hashtag": {
+        "sectionLabel": "话题标签",
+        "inputA11y": "话题标签"
+      },
+      "location": {
+        "previewFallback": "位置"
+      },
+      "time": {
+        "sectionLabel": "形式",
+        "formatTime": "时间",
+        "formatDate": "日期"
+      },
+      "shape": {
+        "colorSection": "色彩"
+      },
+      "countdown": {
+        "sheetTitle": "倒计时",
+        "colorSection": "色彩"
+      },
+      "emojiSlider": {
+        "emojiSection": "表情"
+      },
+      "weather": {
+        "conditionSection": "成色",
+        "tempLabel": "色温",
+        "tempA11y": "色温",
+        "locationLabel": "位置"
+      },
+      "gif": {
+        "catAnimals": "动物",
+        "sheetTitle": "GIF"
+      },
+      "mention": {
+        "retryA11y": "重试搜索"
+      },
+      "quiz": {
+        "emojiSection": "表情"
+      },
+      "vote": {
+        "questionSection": "问题"
+      },
+      "product": {
+        "tabSearch": "搜索",
+        "tabSaved": "已保存",
+        "tabRecent": "最近",
+        "selectA11y": "选择 {{name}}"
+      },
+      "media": {
+        "selectTitle": "选择",
+        "openSettingsCta": "打开设置",
+        "catRecent": "最近",
+        "catPhotos": "照片",
+        "cameraLabel": "相机",
+        "cameraAccessTitle": "需要相机访问权限",
+        "openCameraA11y": "打开相机",
+        "openCamera": "打开相机",
+        "selectA11y": "选择 {{type}}"
+      },
+      "cat": {
+        "auto": "自动",
+        "emoji": "表情",
+        "symbols": "符号"
+      },
+      "item": {
+        "symbol-question": {
+          "name": "问题"
+        },
+        "photo-overlay": {
+          "name": "照片"
+        },
+        "poll": {
+          "name": "投票"
+        },
+        "product": {
+          "name": "商品"
+        },
+        "look": {
+          "name": "穿搭"
+        },
+        "quiz": {
+          "name": "测验"
+        },
+        "emoji-slider": {
+          "name": "滑块"
+        },
+        "countdown": {
+          "name": "倒计时"
+        },
+        "time": {
+          "name": "时间"
+        },
+        "weather": {
+          "name": "天气"
+        },
+        "location": {
+          "name": "位置"
+        },
+        "hashtag": {
+          "name": "话题标签"
+        },
+        "link": {
+          "name": "链接"
+        },
+        "music": {
+          "name": "音乐"
+        },
+        "auto-water": {
+          "name": "水彩"
+        }
+      },
+      "browser": {
+        "done": "完成",
+        "searchPlaceholder": "搜索"
+      },
+      "auto": {
+        "eyebrow": "建议"
+      }
+    },
+    "draftList": {
+      "back": "返回",
+      "backHint": "返回上一个屏幕",
+      "sort": {
+        "recent": "最近",
+        "type": "类型"
+      },
+      "selectedCount_other": "已选中 {{count}} 项",
+      "retry": "重试",
+      "actionDuplicate": "复制",
+      "toastUndo": "撤销",
+      "toastDismissA11y": "关闭",
+      "confirmDelete": "删除",
+      "cancelA11y": "取消",
+      "cancel": "取消",
+      "typeLook": "穿搭",
+      "typePoster": "海报",
+      "selectedCount": "已选中 {{count}} 项"
+    },
+    "pageMenu": {
+      "title": "帧 {{index}}",
+      "duration": "时长",
+      "order": "订单",
+      "duplicate": "复制",
+      "delete": "删除"
+    },
+    "frameTray": {
+      "addA11y": "添加帧",
+      "addHint": "向故事添加新帧",
+      "frameA11y": "帧 {{index}}"
+    },
+    "overflowMenu": {
+      "layers": "图层",
+      "look": "穿搭",
+      "mention": "提及",
+      "preview": "预览",
+      "redo": "重做",
+      "settings": "设置",
+      "undo": "撤销"
+    },
+    "entry": {
+      "refreshList": "刷新",
+      "timeDaysAgo": "{{count}} 天前",
+      "timeHoursAgo": "{{count}} 小时前",
+      "timeMinutesAgo": "{{count}} 分钟前",
+      "tryAgain": "再试一次"
+    },
+    "settingsSheet": {
+      "title": "设置",
+      "sectionTitle": "标题",
+      "sectionCaption": "文字说明",
+      "captionPlaceholder": "添加说明…",
+      "captionA11y": "文字说明",
+      "public": "公开",
+      "repliesA11y": "允许回复",
+      "reactionsA11y": "允许回应",
+      "bg": {
+        "dark": "深色",
+        "plum": "梅子紫"
+      },
+      "draft": "草稿",
+      "autosaveSaved": "已保存",
+      "retrySaveA11y": "重试保存",
+      "retry": "重试",
+      "save": "保存"
+    },
+    "a11yCanvas": {
+      "layerKind": {
+        "text": "文字",
+        "drawing": "手绘",
+        "gif": "GIF"
+      },
+      "colorName": {
+        "red": "红",
+        "green": "绿",
+        "blue": "蓝"
+      },
+      "tool": {
+        "media": "添加媒体",
+        "effects": "效果",
+        "trim": "裁剪片段",
+        "speed": "速度",
+        "volume": "音量",
+        "color": "颜色选择器",
+        "undo": "撤销",
+        "redo": "重做",
+        "delete": "删除",
+        "duplicate": "复制",
+        "split": "拆分片段",
+        "play": "播放",
+        "pause": "暂停",
+        "layers": "图层"
+      }
+    },
+    "a11yMove": {
+      "title": "精确移动",
+      "apply": "应用"
+    },
+    "a11yTransform": {
+      "title": "调整大小和旋转",
+      "rotate": "旋转",
+      "apply": "应用",
+      "reset": "重置"
+    },
+    "a11yZOrder": {
+      "title": "精确排列",
+      "bringForward": "上移一层",
+      "sendBackward": "下移一层"
+    },
+    "cutoutSheet": {
+      "cancel": "取消",
+      "processing": "处理中",
+      "eraserToolA11y": "橡皮擦工具",
+      "preview": "预览",
+      "undo": "撤销",
+      "clear": "清除"
+    },
+    "folderOrganize": {
+      "save": "保存",
+      "cancel": "取消",
+      "cancelA11y": "取消",
+      "itemDragA11y": "{{folder}} 秒后拍摄{{title}}"
+    },
+    "instantCut": {
+      "title": "Instant Cut",
+      "photo": "照片",
+      "photos": "照片",
+      "edit": "编辑",
+      "publish": "发布"
+    },
+    "helpShortcuts": {
+      "title": "帮助和快捷键"
+    },
+    "color": {
+      "picker": "颜色选择器",
+      "advanced": "高级"
+    },
+    "controls": {
+      "on": "开启",
+      "off": "关闭",
+      "sliderFallback": "滑块",
+      "confirmLabel": "确认"
+    },
+    "shared": {
+      "done": "完成",
+      "retry": "重试",
+      "tryAgain": "再试一次"
+    },
+    "layers": {
+      "linkName": "链接",
+      "locationName": "位置",
+      "listingFallback": "商品",
+      "soldBadge": "已售出",
+      "timeName": "时间"
+    },
+    "templateBrowser": {
+      "replaceConfirm": "替换"
+    },
+    "templates": {
+      "category": {
+        "all": "全部"
+      }
+    },
+    "look": {
+      "background": {
+        "photoAccessTitle": "需要照片访问权限"
+      },
+      "canvas": {
+        "retryDraftHint": "重新加载草稿"
+      },
+      "export": {
+        "allowPhotoAccess": "允许访问照片以保存",
+        "savedToCameraRoll": "已保存到相册"
+      },
+      "floatingMenu": {
+        "duplicate": "复制",
+        "lock": "锁定",
+        "unlock": "解锁",
+        "delete": "删除"
+      },
+      "layout": {
+        "spacing": "间距"
+      },
+      "overflow": {
+        "preview": "预览",
+        "exportImage": "导出图片",
+        "settings": "设置",
+        "layers": "图层",
+        "resizeRotate": "调整大小和旋转"
+      },
+      "sourceTray": {
+        "tabDiscover": "发现",
+        "tabCloset": "衣橱",
+        "tabSearch": "搜索",
+        "items": "商品",
+        "itemsErrorSubtitle": "请检查网络连接后重试。"
+      },
+      "toolRail": {
+        "text": "文字",
+        "items": "商品",
+        "photo": "照片",
+        "addPhotoA11y": "添加照片",
+        "gif": "GIF",
+        "shape": "形状",
+        "effects": "效果",
+        "replace": "替换",
+        "auto": "自动",
+        "back": "返回",
+        "bringForwardA11y": "上移一层",
+        "sendBackwardA11y": "下移一层",
+        "duplicate": "复制",
+        "delete": "删除",
+        "edit": "编辑",
+        "color": "色彩",
+        "item": "商品"
+      }
+    },
+    "poster": {
+      "export": {
+        "allowPhotoAccess": "允许访问照片以保存",
+        "savedToCameraRoll": "已保存到相册"
+      },
+      "layerMenu": {
+        "duplicate": "复制",
+        "lock": "锁定",
+        "unlock": "解锁",
+        "delete": "删除"
+      },
+      "timeline": {
+        "kindText": "文字",
+        "kindListing": "商品",
+        "kindMusic": "音乐",
+        "kindDrawing": "手绘"
+      },
+      "tools": {
+        "freezeFrame": {
+          "duration": "时长",
+          "clear": "清除"
+        },
+        "audioFade": {
+          "fadeIn": "淡入",
+          "fadeOut": "淡出"
+        }
+      },
+      "topBar": {
+        "audioMuted": "音频已静音"
+      },
+      "toolRail": {
+        "layers": "图层",
+        "preview": "预览",
+        "settings": "设置",
+        "addFrameA11y": "添加帧",
+        "listing": "商品",
+        "text": "文字",
+        "effects": "效果",
+        "gif": "GIF",
+        "music": "音乐",
+        "shape": "形状",
+        "replace": "替换",
+        "duplicateClipA11y": "复制片段",
+        "deleteClipA11y": "删除片段",
+        "auto": "自动",
+        "back": "返回",
+        "bringForwardA11y": "上移一层",
+        "sendBackwardA11y": "下移一层",
+        "duplicate": "复制",
+        "delete": "删除",
+        "edit": "编辑",
+        "color": "色彩",
+        "item": "商品",
+        "price": "价格"
+      },
+      "transitions": {
+        "name": {
+          "fade": "褪色",
+          "glitch": "故障艺术",
+          "light-wipe": "浅色",
+          "shape-wipe": "形状"
+        }
+      }
+    },
+    "history": {
+      "changeTextColor": "更改文字颜色"
+    },
+    "mediaBrowser": {
+      "closeA11y": "关闭",
+      "next": "下一步",
+      "retry": "重试",
+      "albumCount_other": "{{count}} 件商品",
+      "tab": {
+        "photos": "照片"
+      },
+      "type": {
+        "image": "照片",
+        "video": "视频"
+      },
+      "itemA11y": "选择 {{type}}",
+      "permDenied": {
+        "title": "需要照片访问权限",
+        "cta": "打开设置"
+      },
+      "nextCount_other": "下一步（{{count}}）",
+      "nextA11y_other": "下一步，已选 {{count}} 项",
+      "albumA11y_other": "{{title}} 相册，{{count}} 项"
+    }
+  },
+  "cutout": {
+    "retry": "再试一次",
+    "modes": {
+      "restore": "恢复"
+    },
+    "controls": {
+      "reset": "重置",
+      "refine": "优化"
+    },
+    "onboarding": {
+      "start": "开头"
+    },
+    "footer": {
+      "cancel": "取消",
+      "apply": "应用"
+    }
+  },
+  "visualSearch": {
+    "frame": {
+      "reset": "重置"
+    },
+    "query": {
+      "retake": "重拍",
+      "retakeLabel": "重新拍摄照片",
+      "swap": "图库",
+      "removePhoto": "移除照片"
+    },
+    "results": {
+      "errorKicker": "搜索不可用",
+      "clearFilters": "清除筛选",
+      "errorSubtitle": "请检查网络连接后重试。",
+      "retry": "再试一次",
+      "items": "{{count}} 件商品",
+      "saved": "已保存",
+      "retryToast": "重试"
+    },
+    "camera": {
+      "permissionTitle": "需要相机访问权限",
+      "gallery": "图库"
+    },
+    "refine": {
+      "all": "全部",
+      "brandLabel": "品牌",
+      "maxPlaceholder": "不限",
+      "clear": "清除"
+    }
+  },
+  "walletFx": {
+    "retry": "重试",
+    "expired": "已过期",
+    "refresh": "刷新",
+    "ctaConfirm": "确认",
+    "ctaDone": "完成",
+    "authCancel": "取消",
+    "receiptFee": "手续费",
+    "errorTryAgain": "再试一次",
+    "errorCancel": "取消",
+    "stepAmount": "金额",
+    "stepDone": "完成",
+    "a11y": {
+      "selectCurrency": "选择 {{currency}}"
+    }
+  },
+  "bulkListing": {
+    "pickerSubcategory": "选择类型",
+    "field": {
+      "subcategory": "类型"
+    },
+    "a11y": {
+      "selectSubcategory": "选择类型"
+    }
+  },
+  "closet": {
+    "title": "衣橱",
+    "errors": {
+      "loadFailedBody": "请检查网络连接后重试。"
+    },
+    "wishlistSync": {
+      "retry": "重试"
+    },
+    "signals": {
+      "reserved": "已预留",
+      "paused": "已暂停",
+      "sold": "已售出"
+    },
+    "searches": {
+      "openSearchA11y": "搜索 {{query}}",
+      "newBadge": "{{count}} 个新品",
+      "timeMinutesAgo_other": "{{count}} 分钟前",
+      "timeHoursAgo_other": "{{count}} 小时前",
+      "timeDaysAgo_other": "{{count}} 天前",
+      "updateFailedBody": "请检查网络连接后重试。",
+      "removeFailedBody": "请检查网络连接后重试。"
+    }
+  },
+  "exploreCollection": {
+    "items": "{{count}} 件商品",
+    "empty": {
+      "title": "这里还没有内容",
+      "browseAll": "浏览全部"
+    }
+  },
+  "looks": {
+    "tabs": {
+      "forYou": "为你推荐",
+      "following": "关注中"
+    },
+    "tile": {
+      "fallbackTitle": "穿搭",
+      "verified": "已认证"
+    },
+    "error": {
+      "subtitle": "请检查网络连接后重试。"
+    },
+    "actions": {
+      "retry": "重试"
+    },
+    "detail": {
+      "confirm": "确认",
+      "audioMuted": "音频已静音",
+      "pageOf": "第 {{page}} 页，共 {{total}} 页",
+      "tryAgain": "再试一次",
+      "profileA11y": "{{name}} 的个人主页",
+      "follow": "关注",
+      "following": "关注中",
+      "verified": "已认证",
+      "more": "更多",
+      "less": "更少",
+      "offlineTitle": "您已离线"
+    },
+    "nav": {
+      "back": "返回",
+      "options": "更多选项"
+    },
+    "overflow": {
+      "report": "举报"
+    },
+    "inspect": {
+      "viewDetails": "查看详情",
+      "soldBadge": "已售出",
+      "unavailable": "不可用"
+    },
+    "comments": {
+      "tapRetry": "点击重试",
+      "emptySub": "开始对话",
+      "cancelMenu": "取消",
+      "verified": "已认证",
+      "copied": "已复制",
+      "reportAction": "举报"
+    },
+    "social": {
+      "save": "保存",
+      "share": "分享"
+    },
+    "hotspot": {
+      "sold": "已售出"
+    },
+    "composer": {
+      "allowLibrary": "允许访问相册",
+      "allowCamera": "允许访问相机",
+      "removePhoto": "移除照片",
+      "gallery": "图库",
+      "camera": "相机",
+      "change": "更改"
+    },
+    "hooks": {
+      "savedCameraRoll": "已保存到相册",
+      "allowPhotoAccess": "允许访问照片以保存",
+      "loadConnection": "请检查网络连接后重试。"
+    }
+  },
+  "pulseFeed": {
+    "sections": {
+      "liveNow": "正在直播"
+    },
+    "event": {
+      "item": "商品"
+    },
+    "actions": {
+      "bid": "出价",
+      "seeAll": "查看全部",
+      "viewAll": "查看全部"
+    },
+    "empty": {
+      "browseAll": "浏览全部"
+    },
+    "filter": {
+      "all": "全部",
+      "auction_live": "实时拍卖",
+      "fresh_drop": "最新发售",
+      "price_drop": "降价",
+      "emptyTitle": "这里还没有内容",
+      "emptySubtitle": "目前没有此类型的条目。"
+    },
+    "type": {
+      "auction_live": "实时拍卖",
+      "fresh_drop": "最新发售",
+      "price_drop": "降价",
+      "sold": "已售出"
     }
   },
   "auth": {
@@ -2450,6 +5276,9 @@
       "devBypass": "开发者登录（seed_u1）",
       "devBypassHint": "使用预置的开发者账户登录，用于界面测试"
     },
+    "onboarding": {
+      "tryAgain": "再试一次"
+    },
     "legal": {
       "terms": "条款",
       "privacy": "隐私政策",
@@ -2474,7 +5303,22 @@
       "recoveryLabelOptional": "恢复代码（可选）",
       "lostAccessHint": "无法访问？请在下方改用恢复代码。",
       "cancelLabel": "取消双重验证",
-      "cancelToOtpHint": "返回验证码输入框"
+      "cancelToOtpHint": "返回验证码输入框",
+      "setup": {
+        "confirm": {
+          "authenticatorLabel": "验证器代码",
+          "recoveryLabel": "恢复代码"
+        },
+        "enroll": {
+          "retry": "再试一次"
+        },
+        "verify": {
+          "verifying": "验证中…"
+        },
+        "recovery": {
+          "copied": "已复制"
+        }
+      }
     },
     "errors": {
       "googleTokenUnavailable": "无法获取 Google 身份令牌。",
@@ -2509,14 +5353,41 @@
       "verifyOtpAction": "验证验证码并登录",
       "verifying": "正在验证…",
       "otpRequired": "输入我们发送到您邮箱的验证码。",
-      "twoFactorContinue": "继续请输入验证器代码（或恢复代码）。",
-      "twoFactorRequired": "需要双重验证。请输入验证器应用中的验证码以继续。",
-      "failedWithAttempts": "{{message}} 剩余尝试次数：{{count}}。",
-      "otpVerifyFailed": "目前无法验证验证码。",
       "otpSent": "验证码已发送到您的邮箱。请在下方输入。",
+      "otpVerifyFailed": "目前无法验证验证码。",
+      "failedWithAttempts": "{{message}} 剩余尝试次数：{{count}}。",
       "sendOtpFailed": "目前无法发送验证码。",
       "sendMagicFailed": "目前无法发送魔法链接。",
-      "loginFailed": "目前无法登录。"
+      "loginFailed": "目前无法登录。",
+      "twoFactorContinue": "继续请输入验证器代码（或恢复代码）。",
+      "twoFactorRequired": "需要双重验证。请输入验证器应用中的验证码以继续。"
+    },
+    "signUp": {
+      "social": {
+        "missingToken": "缺少 Apple 身份令牌"
+      },
+      "validation": {
+        "emailRequired": "电子邮件为必填项。",
+        "emailInvalid": "请输入有效的电子邮件地址。",
+        "passwordRequired": "密码为必填项。"
+      },
+      "a11y": {
+        "goBack": "返回",
+        "backScreen": "返回上一个屏幕",
+        "dismissError": "关闭错误"
+      },
+      "fields": {
+        "email": "电子邮件",
+        "password": "密码"
+      },
+      "terms": {
+        "termsLink": "服务条款",
+        "privacyLink": "隐私政策"
+      },
+      "actions": {
+        "continue": "继续",
+        "createAccountA11y": "创建账户"
+      }
     },
     "validation": {
       "fillBoth": "请填写电子邮件和密码。",
@@ -2543,49 +5414,59 @@
       "sendFailed": "目前无法发送重置链接。",
       "resentConfirm": "重置链接已重新发送。请检查收件箱和垃圾邮件文件夹。",
       "resendFailed": "目前无法重新发送。请稍后再试。"
-    }
-  },
-  "groups": {
-    "members": {
-      "totalCount_other": "{{count}} 位成员",
-      "addedCount_other": "已添加 {{count}} 位成员"
-    }
-  },
-  "ageGate": {
-    "statement": "你必须年满 18 岁才能使用 Thryftverse。",
-    "declaration": "这是保存在你设备上的自我声明。某些功能日后可能需要验证年龄。",
-    "confirm": "我已年满 18 岁",
-    "confirmLabel": "确认我已年满 18 岁",
-    "confirmHint": "确认你已年满 18 岁并继续进入市场",
-    "under": "我未满 18 岁",
-    "underLabel": "告知我未满 18 岁",
-    "underHint": "表示你未达到要求的年龄",
-    "deniedTitle": "Thryftverse 仅面向 18 岁及以上用户",
-    "deniedBody": "此应用仅向 18 岁及以上的用户开放。",
-    "close": "关闭应用",
-    "iosCloseHint": "从屏幕底部向上轻扫即可关闭应用。"
-  },
-  "pulseFeed": {
-    "filter": {
-      "all": "全部",
-      "auction_live": "实时拍卖",
-      "fresh_drop": "最新发售",
-      "price_drop": "降价",
-      "emptyTitle": "这里还没有内容",
-      "emptySubtitle": "目前没有此类型的条目。"
     },
-    "type": {
-      "auction_live": "实时拍卖",
-      "fresh_drop": "最新发售",
-      "price_drop": "降价",
-      "sold": "已售出"
+    "changePassword": {
+      "cta": "修改密码",
+      "twoFactorRowTitleOn": "双重验证",
+      "twoFactorRowA11y": "双重验证",
+      "forgotLink": "忘记密码？"
+    },
+    "resetPassword": {
+      "errorRateLimited": "尝试次数过多。请稍候再试。",
+      "errorOffline": "您当前处于离线状态。连接互联网后重试。"
     }
   },
   "notifications": {
+    "screen": {
+      "title": "通知"
+    },
+    "filters": {
+      "all": "全部",
+      "order": "订单",
+      "new_item": "商品",
+      "review": "评价",
+      "auction": "拍卖",
+      "tabA11y": "{{label}} 筛选",
+      "messages": "消息",
+      "system": "跟随系统"
+    },
+    "states": {
+      "retry": "重试"
+    },
+    "swipe": {
+      "clear": "清除"
+    },
+    "actions": {
+      "completeCheckout": "完成结账",
+      "placeBid": "出价",
+      "viewAuction": "查看拍卖",
+      "acceptExtension": "接受"
+    },
     "rows": {
       "commerce": {
+        "inTransit": "运输中",
+        "delivered": "已送达",
+        "cancelled": "已取消",
+        "refunded": "已退款",
+        "offerAccepted": "出价已接受",
+        "offerDeclined": "出价已拒绝",
+        "offerExpired": "出价已过期",
         "smartSell": "Smart Sell 更新",
-        "caseOpened": "工单已创建"
+        "caseOpened": "工单已创建",
+        "lifecycle": {
+          "shipped": "已发货",
+          "delivered": "已送达"
+        }
       },
       "auction": {
         "secondChance": "第二次机会",
@@ -2594,9 +5475,12 @@
         "reserveNotMet": "未达保留价",
         "awaitingPayment": "等待付款",
         "paymentExpired": "付款已过期",
-        "sold": "已售出"
+        "sold": "已售出",
+        "yourBid": "您的出价",
+        "currentBid": "当前出价"
       },
       "financial": {
+        "verification": "认证",
         "buyoutAccepted": "买断已接受",
         "verificationResponded": "认证已回复",
         "priceAlert": "价格提醒",
@@ -2616,15 +5500,453 @@
         "opsAlert": "服务告警",
         "safetyOutcome": "安全审核已完成"
       }
+    },
+    "prefs": {
+      "delivery": "配送",
+      "categories": "分类",
+      "previewOptions": {
+        "hidden": "保密"
+      },
+      "openSettings": "打开设置",
+      "category": {
+        "messages": {
+          "label": "新消息"
+        }
+      }
+    },
+    "email": {
+      "retry": "重试",
+      "categories": {
+        "messageNotifications": "消息"
+      }
     }
   },
-  "bulkListing": {
-    "pickerSubcategory": "选择类型",
-    "field": {
-      "subcategory": "类型"
+  "liveSeller": {
+    "setup": {
+      "done": "完成",
+      "nowLabel": "立即",
+      "presetIn1h": "1 小时后",
+      "presetIn3h": "3 小时后",
+      "retry": "再试一次"
     },
-    "a11y": {
-      "selectSubcategory": "选择类型"
+    "live": {
+      "badgeLabel": "直播中"
+    },
+    "lot": {
+      "cancel": "取消",
+      "statusScheduled": "预热",
+      "statusOpen": "开放出价",
+      "statusSold": "已售出",
+      "statusCancelled": "已取消"
+    },
+    "summary": {
+      "viewers": "观众",
+      "done": "完成"
+    },
+    "moderation": {
+      "cancelAction": "取消"
+    },
+    "broadcast": {
+      "allowCameraA11y": "允许访问相机"
+    }
+  },
+  "support": {
+    "state": {
+      "queued": "排队中"
+    },
+    "event": {
+      "case_created": "工单已创建",
+      "message_sent": "消息已发送",
+      "case_resolved": "工单已解决"
+    },
+    "case": {
+      "errorSub": "请检查网络连接后重试。",
+      "retry": "重试",
+      "goBack": "返回",
+      "send": "发送",
+      "appealAction": "申诉决定",
+      "appealConfirm": "提交申诉",
+      "appealToast": "申诉已提交",
+      "contextOrder": "订单",
+      "contextListing": "商品",
+      "confirm": "确认"
+    },
+    "ticket": {
+      "orderLabel": "订单",
+      "dateLabel": "日期",
+      "details": "详情",
+      "evidence": "凭证",
+      "closeConfirm": "关闭",
+      "viewOrder": "查看订单",
+      "confirm": "确认"
+    },
+    "actor": {
+      "agentHuman": "帮助与支持",
+      "customer": "您",
+      "system": "跟随系统"
+    },
+    "conversation": {
+      "screenTitle": "帮助与支持",
+      "tryAgain": "再试一次",
+      "emptyTitle": "这里还没有内容",
+      "emptySubtitle": "在下方发送消息即可开始。",
+      "tapToRetry": "点击重试"
+    },
+    "context": {
+      "order": "订单",
+      "listing": "商品",
+      "report": "举报",
+      "auction": "拍卖"
+    },
+    "help": {
+      "searchErrorHint": "请检查网络连接后重试。",
+      "categoryBuying": "购买",
+      "categorySelling": "卖家中心",
+      "categoryPayments": "支付",
+      "categoryAccount": "账户",
+      "terms": "服务条款",
+      "privacy": "隐私政策",
+      "accessibilityStatement": "辅助功能",
+      "retry": "重试"
+    },
+    "orderSupport": {
+      "returnOnFile": "退货申请已记录",
+      "returnTrackBody": "请在订单中跟进退货。",
+      "returnUnconfirmedTitle": "退货状态待确认",
+      "returnUnconfirmedBody": "我们无法确认退货是否已创建。开始新申请前请再次检查。",
+      "ticketUnconfirmedTitle": "支持工单待确认",
+      "ticketUnconfirmedBody": "我们无法确认支持工单。请重试以检查此次提交。",
+      "retryReturn": "检查并重试",
+      "retryTicket": "重试支持工单",
+      "ticketBlockedBody": "此订单已有未关闭的支持工单，请在该工单中跟进。",
+      "ticketRejectedTitle": "无法创建支持工单",
+      "editDetails": "编辑支持详情",
+      "escalationAvailableFrom": "{{date}}后可请求支持团队介入。",
+      "orderContextUnavailable": "无法加载订单详情。",
+      "evidence": "凭证",
+      "addPhoto": "添加照片",
+      "maxPhotosToast": "最多添加 3 张照片。",
+      "photoUploadError": "无法上传照片。请重试。",
+      "whatHappensNext": "接下来",
+      "done": "完成"
+    },
+    "buyerProtection": {
+      "descLabel": "描述",
+      "cancel": "取消",
+      "retry": "再试一次"
+    }
+  },
+  "discovery": {
+    "modes": {
+      "discover": "发现",
+      "looks": "穿搭"
+    },
+    "feedback": {
+      "undo": "撤销",
+      "retry": "重试"
+    },
+    "feed": {
+      "pillAll": "全部",
+      "moduleLooks": "穿搭",
+      "browseAll": "浏览全部"
+    },
+    "collection": {
+      "a11y": "合集：{{title}}"
+    },
+    "filterNav": {
+      "title": "搜索"
+    }
+  },
+  "moodboard": {
+    "history": {
+      "undo": "撤销",
+      "redo": "重做"
+    },
+    "home": {
+      "itemPlural": "件商品",
+      "discover": "发现",
+      "itemCount_other": "{{count}} 件商品",
+      "relHr": "{{count}}小时"
+    },
+    "import": {
+      "stageQueued": "排队中",
+      "stageFailed": "重试"
+    },
+    "selection": {
+      "cancelVisible": "取消",
+      "selectedCount_other": "已选中 {{count}} 项"
+    },
+    "source": {
+      "retry": "重试",
+      "tabLooks": "穿搭",
+      "tabPhotos": "照片"
+    },
+    "sync": {
+      "retry": "重试",
+      "ok": "确定"
+    },
+    "sheets": {
+      "retry": "重试",
+      "remove": "移除",
+      "send": "发送",
+      "restore": "恢复",
+      "dismiss": "关闭"
+    }
+  },
+  "verification": {
+    "title": "认证",
+    "status": {
+      "loadErrorBody": "请检查网络连接后重试。",
+      "retry": "再试一次",
+      "signInAction": "登录"
+    },
+    "banner": {
+      "verifiedTitle": "已认证",
+      "unverifiedTitle": "未验证"
+    },
+    "steps": {
+      "emailValuePending": "待处理",
+      "identityValueVerified": "已认证",
+      "identityValuePending": "待处理",
+      "identityValueStart": "开头"
+    },
+    "kyc": {
+      "continueToReview": "继续",
+      "back": "返回",
+      "submit": "验证身份"
+    },
+    "kycScreen": {
+      "goBack": "返回",
+      "done": "完成",
+      "tryAgain": "再试一次",
+      "retry": "重试",
+      "offlineTitle": "您已离线",
+      "offlineBody": "请检查网络连接后重试。"
+    },
+    "dac7": {
+      "cancelA11y": "取消",
+      "countrySelectA11y": "选择 {{code}}",
+      "cancel": "取消",
+      "save": "保存"
+    },
+    "statusScreen": {
+      "offlineFallback": "您似乎已离线。请检查您的连接后重试。",
+      "hero": {
+        "verified": {
+          "title": "已认证"
+        }
+      },
+      "timeline": {
+        "emailLabel": "邮箱已确认",
+        "emailVerified": "已认证",
+        "documentApproved": "已批准",
+        "documentRejected": "已拒绝",
+        "finalApproved": "已批准",
+        "finalDeclined": "已拒绝",
+        "finalExpired": "已过期"
+      }
+    }
+  },
+  "poster": {
+    "viewer": {
+      "close": "关闭",
+      "deleteConfirm": "删除",
+      "frameOfTotal": "第 {{index}} 帧，共 {{total}} 帧",
+      "hoursAgo": "{{count}} 小时前",
+      "loadFailedBody": "请检查网络连接后重试。",
+      "minutesAgo": "{{count}} 分钟前",
+      "moreOptions": "更多选项",
+      "offlineTitle": "您已离线",
+      "paused": "已暂停",
+      "retryMedia": "再试一次",
+      "savedToCameraRoll": "已保存到相册",
+      "savedToast": "已保存",
+      "tryAgain": "再试一次"
+    },
+    "activity": {
+      "backHint": "返回上一个屏幕",
+      "backLabel": "返回",
+      "frameLabel": "帧 {{index}}",
+      "loadFailedHint": "请检查网络连接后重试。",
+      "timeHours": "{{count}}小时",
+      "viewersTab": "观众",
+      "viewedFramesA11y_other": "{{user}} 查看了 {{count}} 帧"
+    },
+    "archive": {
+      "backHint": "返回上一个屏幕",
+      "backLabel": "返回",
+      "daysAgo": "{{count}} 天前",
+      "expiredPill": "已过期",
+      "hoursAgo": "{{count}} 小时前",
+      "loadFailedHint": "请检查网络连接后重试。",
+      "minutesAgo": "{{count}} 分钟前"
+    },
+    "highlight": {
+      "frameA11y": "第 {{index}} 帧，共 {{total}} 帧"
+    },
+    "highlightCreate": {
+      "coverBadge": "封面",
+      "discardConfirm": "放弃",
+      "discardMessage": "您的更改尚未保存。",
+      "discardTitle": "放弃更改？",
+      "loadFailedHint": "请检查网络连接后重试。",
+      "textFrame": "文字"
+    },
+    "replyBar": {
+      "activity": "活动",
+      "quickReplyA11y": "快捷回复：{{text}}",
+      "shareLabel": "分享故事"
+    },
+    "stickers": {
+      "poll": "投票",
+      "question": "问题",
+      "quiz": "测验"
+    },
+    "stickerLayer": {
+      "duplicate": "复制",
+      "lock": "锁定"
+    }
+  },
+  "groups": {
+    "media": {
+      "removePhoto": "移除照片"
+    },
+    "create": {
+      "recent": "最近",
+      "suggested": "建议",
+      "selectA11y": "选择 {{name}}",
+      "uploading": "正在上传…",
+      "retrySearch": "重试搜索"
+    },
+    "edit": {
+      "descriptionSection": "描述",
+      "checkResult": "查看结果"
+    },
+    "infoScreen": {
+      "themeLoading": "加载中…",
+      "notifications": "通知",
+      "searchAction": "搜索",
+      "add": "添加",
+      "reportGroup": "举报群组",
+      "themeShort": "主题",
+      "all": "全部",
+      "sectionMedia": "媒体",
+      "noneDetail": "无",
+      "sectionSettings": "设置",
+      "confirmFallback": "确认",
+      "cancelFallback": "取消"
+    },
+    "members": {
+      "totalCount_other": "{{count}} 位成员",
+      "you": "您",
+      "removeConfirm": "移除",
+      "leaveShort": "离开",
+      "addedCount_other": "已添加 {{count}} 位成员"
+    }
+  },
+  "agents": {
+    "builder": {
+      "titleCreate": "创建 Agent",
+      "publish": {
+        "ready": "准备发布",
+        "saveDraft": "保存草稿",
+        "saveDraftOnly": "保存为草稿",
+        "action": "发布"
+      },
+      "loadFailedSub": "请检查网络连接后重试。",
+      "fields": {
+        "category": "分类"
+      },
+      "capabilities": {
+        "search": {
+          "run": "搜索"
+        },
+        "auction": {
+          "buy_now": "立即购买"
+        }
+      }
+    },
+    "detail": {
+      "loadFailedSub": "请检查网络连接后重试。",
+      "connected": "已连接",
+      "removeFromChat": "移除",
+      "removeConfirm": "移除",
+      "running": "运行中",
+      "memberCount": "{{count}} 位成员",
+      "tokensBreakdown": "输入 {{input}} · 输出 {{output}}",
+      "clear": "清除"
+    },
+    "directory": {
+      "title": "智能体",
+      "yourAgents": "您的智能体",
+      "loadFailed": "无法加载智能体",
+      "loadFailedSub": "请检查网络连接后重试。",
+      "categories": {
+        "all": "全部"
+      }
+    },
+    "groupMgmt": {
+      "sectionConnected": "已连接"
+    },
+    "myBots": {
+      "title": "您的智能体",
+      "createA11y": "创建 Agent",
+      "sections": {
+        "published": "已发布",
+        "disabled": "已禁用"
+      },
+      "emptyCta": "创建 Agent",
+      "offlineNote": "您已离线",
+      "loadFailedSub": "请检查网络连接后重试。",
+      "rowDraft": "草稿"
+    }
+  },
+  "supportMedia": {
+    "addPhoto": "添加照片",
+    "uploading": "正在上传…",
+    "galleryPermission": "允许访问照片以上传证据。",
+    "camera": "相机",
+    "errors": {
+      "network": "请检查网络连接后重试。"
+    }
+  },
+  "photoEnhance": {
+    "offline": {
+      "applyError": "您似乎已离线。请检查您的连接后重试。"
+    },
+    "error": {
+      "title": "出现问题",
+      "retry": "再试一次"
+    },
+    "outcomeUnknown": {
+      "title": "查看结果"
+    },
+    "actions": {
+      "cancel": "取消",
+      "goBack": "返回"
+    },
+    "sceneCategoryA11y": "分类：{{category}}",
+    "compareView": {
+      "center": "拆分"
+    }
+  },
+  "ageGate": {
+    "statement": "你必须年满 18 岁才能使用 Thryftverse。",
+    "declaration": "这是保存在你设备上的自我声明。某些功能日后可能需要验证年龄。",
+    "confirm": "我已年满 18 岁",
+    "confirmLabel": "确认我已年满 18 岁",
+    "confirmHint": "确认你已年满 18 岁并继续进入市场",
+    "under": "我未满 18 岁",
+    "underLabel": "告知我未满 18 岁",
+    "underHint": "表示你未达到要求的年龄",
+    "deniedTitle": "Thryftverse 仅面向 18 岁及以上用户",
+    "deniedBody": "此应用仅向 18 岁及以上的用户开放。",
+    "close": "关闭应用",
+    "iosCloseHint": "从屏幕底部向上轻扫即可关闭应用。"
+  },
+  "lookDetail": {
+    "explore": {
+      "filterAll": "全部"
     }
   },
   "preview": {
@@ -2648,6 +5970,45 @@
       "abovePct": "接受不低于价格 {{pct}}% 的出价"
     }
   },
+  "inventory": {
+    "tabs": {
+      "all": "全部",
+      "active": "上架中",
+      "offers": "出价",
+      "paused": "已暂停",
+      "draft": "草稿",
+      "sold": "已售出"
+    },
+    "search": {
+      "a11yLabel": "搜索您的商品"
+    },
+    "summary": {
+      "items": "商品",
+      "active": "上架中",
+      "sold": "已售出",
+      "paused": "已暂停"
+    },
+    "retry": "重试",
+    "bulk": {
+      "done": "完成",
+      "edit": "编辑",
+      "pause": "暂停",
+      "delete": "删除"
+    },
+    "actions": {
+      "edit": "编辑",
+      "pause": "暂停"
+    },
+    "bulkEdit": {
+      "priceSection": "价格",
+      "shippingMethodSection": "配送方式",
+      "optStandard": "标准",
+      "optExpress": "快递",
+      "optSeller": "卖家",
+      "cancel": "取消",
+      "done": "完成"
+    }
+  },
   "sell": {
     "form": {
       "fields": {
@@ -2665,8 +6026,7 @@
       },
       "ready": "准备发布",
       "missing": "缺少：{{fields}}",
-      "suggested": "建议：{{fields}}",
-      "counter": "{{count}}/{{max}}"
+      "suggested": "建议：{{fields}}"
     },
     "templates": {
       "label": "商品模板",
@@ -2696,12 +6056,203 @@
       "addHint": "打开照片库",
       "remove": "移除认证照片",
       "photoA11y": "认证照片 {{index}}"
+    },
+    "specifics": {
+      "requiredGroup": "必填",
+      "selectValue": "选择 {{name}}"
+    },
+    "fees": {
+      "close": "关闭",
+      "basis": {
+        "price": "价格",
+        "startingBid": "起拍价",
+        "totalValuation": "总估值"
+      }
     }
   },
-  "orders": {
-    "hint": {
-      "etaDay_other": "{{count}}天",
-      "etaDaysRange": "{{min}}–{{max}}天"
+  "personalisation": {
+    "audience": {
+      "all": {
+        "label": "全部"
+      }
+    },
+    "options": {
+      "brands": {
+        "any": "不限"
+      }
+    },
+    "reset": {
+      "sheetConfirm": "重置"
+    },
+    "onboarding": {
+      "continue": "继续"
+    }
+  },
+  "withdraw": {
+    "error": {
+      "tryAgain": "再试一次"
+    }
+  },
+  "addBank": {
+    "errorSubtitle": "请检查网络连接后重试。",
+    "tryAgain": "再试一次",
+    "gateBack": "返回"
+  },
+  "returns": {
+    "title": "退货",
+    "tryAgain": "再试一次",
+    "retry": "重试"
+  },
+  "addresses": {
+    "title": "已保存的地址",
+    "edit": "编辑",
+    "emptyCta": "添加地址",
+    "errorSubtitle": "请检查网络连接后重试。",
+    "errorRetry": "重试",
+    "remove": "移除",
+    "cancel": "取消",
+    "form": {
+      "title": {
+        "add": "添加地址"
+      },
+      "signedOut": {
+        "cta": "登录"
+      },
+      "discard": {
+        "title": "放弃更改？",
+        "confirm": "放弃",
+        "cancel": "继续编辑"
+      },
+      "removeSheet": {
+        "confirm": "移除"
+      },
+      "postcode": {
+        "usePrefix": "使用"
+      }
+    }
+  },
+  "reviews": {
+    "loadErrorSub": "请检查网络连接后重试。"
+  },
+  "commandPalette": {
+    "chrome": {
+      "emptyTitle": "暂无结果",
+      "resultCount": {
+        "singular": "{{count}} 个结果",
+        "plural": "{{count}} 个结果"
+      }
+    },
+    "sections": {
+      "recent": "最近",
+      "search": "搜索",
+      "settings": "设置"
+    },
+    "commands": {
+      "nav-home": {
+        "label": "首页"
+      },
+      "nav-search": {
+        "label": "搜索"
+      },
+      "nav-sell": {
+        "label": "出售"
+      },
+      "nav-wallet": {
+        "label": "钱包"
+      },
+      "nav-profile": {
+        "label": "个人主页"
+      },
+      "nav-settings": {
+        "label": "设置"
+      },
+      "nav-notifications": {
+        "label": "通知"
+      },
+      "nav-closet": {
+        "label": "衣橱"
+      },
+      "nav-auctions": {
+        "label": "拍卖"
+      },
+      "nav-sellerhub": {
+        "label": "卖家中心"
+      },
+      "action-create-listing": {
+        "label": "创建商品"
+      },
+      "search-saved": {
+        "label": "已保存的搜索"
+      },
+      "settings-agent-activity": {
+        "label": "Agent 活动"
+      },
+      "settings-notifications": {
+        "label": "通知偏好"
+      },
+      "settings-privacy": {
+        "label": "隐私与数据"
+      },
+      "settings-accessibility": {
+        "label": "辅助功能"
+      },
+      "settings-payments": {
+        "label": "支付与收款"
+      },
+      "help-buyer-protection": {
+        "label": "买家保障"
+      },
+      "help-about": {
+        "label": "关于 Thryftverse"
+      }
+    }
+  },
+  "promotions": {
+    "shopBoost": {
+      "status": {
+        "on": "开启",
+        "line_other": "已加推 {{formatted}} 个在售商品 · 每个 {{price}}/天 · 合计最高 {{total}}/天"
+      },
+      "enrolment": {
+        "paused": "已暂停",
+        "fallbackTitle": "商品"
+      },
+      "actions": {
+        "retry": "再试一次",
+        "cancel": "取消"
+      },
+      "spend": {
+        "impressions_other": "{{formatted}} 次展示",
+        "taps_other": "{{formatted}} 次点击"
+      },
+      "sheet": {
+        "estimate_other": "{{count}} 个在售商品 — 合计每天最高 {{amount}}"
+      },
+      "confirm": {
+        "message_other": "{{boosted}} 个加推商品将退出「推广」版位，不再产生每日费用。已扣除的花费仍会保留在你的账本中。"
+      }
+    }
+  },
+  "analytics": {
+    "listingDetail": {
+      "status": {
+        "unknown": "未知"
+      },
+      "a11y": {
+        "viewHint": "打开商品详情页"
+      },
+      "actions": {
+        "retry": "重试"
+      },
+      "stats": {
+        "offers": "出价"
+      }
+    }
+  },
+  "referrals": {
+    "share": {
+      "email": "电子邮件",
+      "more": "更多"
     }
   }
 }

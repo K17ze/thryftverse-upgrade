@@ -1,5 +1,5 @@
 import { MediaUploadQueue } from './mediaUploadQueue';
-import { createListingOnApi, createListingImageOnApi, type ListingCreateBody } from './listingsApi';
+import { createListingOnApi, createListingImageOnApi, type ListingCreateBody, type ListingReturnPolicyInput, type ListingShippingOptionsInput } from './listingsApi';
 import { ListingMediaDraftItem } from '../utils/mediaUploadAsset';
 import { makeStableId } from '../utils/createStableId';
 import { ApiRequestError, isRecord, parseApiError } from '../lib/apiClient';
@@ -50,6 +50,15 @@ export interface PublicationInput {
   originalPriceGbp?: number;
   shippingMethod?: string;
   shippingPayer?: string;
+  /** The structured delivery contract (listings.shipping_options JSONB,
+   *  migration 395) assembled from the seller's stated facts. Omitted while
+   *  the required choices are missing — a partially-declared contract must not
+   *  reach the row, because this JSONB is what the item page advertises. */
+  shippingOptions?: ListingShippingOptionsInput;
+  /** The seller's own return terms (listings.return_policy JSONB). null means
+   *  the seller never touched returns: the listing keeps the platform's policy,
+   *  so no column is written. A refusal is the complete value `{accepted:false}`. */
+  returnPolicy?: ListingReturnPolicyInput | null;
   /** Seller-declared offer floor (% of list price) — POST /listings accepts
    *  it; omitting it must never fabricate a floor. */
   minOfferPct?: number | null;
@@ -302,6 +311,10 @@ export async function executePublication(
         originalPriceGbp: input.originalPriceGbp,
         shippingMethod: input.shippingMethod,
         shippingPayer: input.shippingPayer,
+        shippingOptions: input.shippingOptions,
+        // null means the seller never touched returns: the column stays
+        // unwritten so the listing keeps the platform's policy.
+        returnPolicy: input.returnPolicy ?? undefined,
         minOfferPct: input.minOfferPct,
         acceptsOffers: input.acceptsOffers,
         sustainabilityTags: input.sustainabilityTags,

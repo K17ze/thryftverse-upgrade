@@ -81,6 +81,8 @@ export default function HelpSupportScreen({ navigation }: Props) {
   const [searchError, setSearchError] = useState<string | null>(null);
   const [expandedArticleId, setExpandedArticleId] = useState<string | null>(null);
   const debounceRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const searchRequestIdRef = useRef(0);
+  const [searchRetryKey, setSearchRetryKey] = useState(0);
 
   // ── Bootstrap state ──
   const [recentConversations, setRecentConversations] = useState<SupportConversation[]>([]);
@@ -125,6 +127,7 @@ export default function HelpSupportScreen({ navigation }: Props) {
   // ── Debounced search ──
   useEffect(() => {
     const trimmed = query.trim();
+    const requestId = ++searchRequestIdRef.current;
     if (debounceRef.current) {
       clearTimeout(debounceRef.current);
       debounceRef.current = null;
@@ -141,10 +144,12 @@ export default function HelpSupportScreen({ navigation }: Props) {
     debounceRef.current = setTimeout(() => {
       searchSupportKnowledge(trimmed, 12)
         .then((results) => {
+          if (requestId !== searchRequestIdRef.current) return;
           setSearchResults(results);
           setSearchLoading(false);
         })
         .catch(() => {
+          if (requestId !== searchRequestIdRef.current) return;
           setSearchError(t('help.searchFailed'));
           setSearchLoading(false);
         });
@@ -154,8 +159,11 @@ export default function HelpSupportScreen({ navigation }: Props) {
         clearTimeout(debounceRef.current);
         debounceRef.current = null;
       }
+      if (searchRequestIdRef.current === requestId) {
+        searchRequestIdRef.current += 1;
+      }
     };
-  }, [query, t]);
+  }, [query, searchRetryKey, t]);
 
   // ── Handlers ──
   const handleOpenExternal = useCallback(async (url: string) => {
@@ -166,9 +174,28 @@ export default function HelpSupportScreen({ navigation }: Props) {
     }
   }, [show, t]);
 
-  const handleClearSearch = useCallback(() => {
-    setQuery('');
+  const handleQueryChange = useCallback((nextQuery: string) => {
+    // Invalidate in-flight work synchronously, before the next effect runs.
+    searchRequestIdRef.current += 1;
+    const hasQuery = nextQuery.trim().length > 0;
+    setSearchLoading(hasQuery);
+    setSearchError(null);
+    setSearchResults([]);
     setExpandedArticleId(null);
+    setQuery(nextQuery);
+  }, []);
+
+  const handleClearSearch = useCallback(() => {
+    handleQueryChange('');
+    setExpandedArticleId(null);
+  }, [handleQueryChange]);
+
+  const handleRetrySearch = useCallback(() => {
+    searchRequestIdRef.current += 1;
+    setSearchLoading(true);
+    setSearchError(null);
+    setSearchResults([]);
+    setSearchRetryKey((key) => key + 1);
   }, []);
 
   const handleSearchResultPress = useCallback((result: SupportKnowledgeSearchResult) => {
@@ -232,9 +259,9 @@ export default function HelpSupportScreen({ navigation }: Props) {
   // not create conversations: non-general contexts require a contextId.
   const handleCategoryPress = useCallback(
     (searchQuery: string) => {
-      setQuery(searchQuery);
+      handleQueryChange(searchQuery);
     },
-    []
+    [handleQueryChange]
   );
 
   // DSA notices and moderation appeals with no target open a general
@@ -313,10 +340,10 @@ export default function HelpSupportScreen({ navigation }: Props) {
         <View style={styles.searchWrap}>
           <AppInput
             value={query}
-            onChangeText={setQuery}
+            onChangeText={handleQueryChange}
             placeholder={t('help.searchPlaceholder')}
             accessibilityLabel={t('help.searchA11y')}
-            prefix={<AppIcon name="search-outline" size="sm" color="textMuted" decorative />}
+            prefix={<AppIcon concept="search" size="sm" color="textMuted" decorative />}
             suffix={
               query ? (
                 <AnimatedPressable
@@ -337,20 +364,48 @@ export default function HelpSupportScreen({ navigation }: Props) {
         {isSearching ? (
           <View style={styles.searchResultsWrap}>
             {searchLoading ? (
-              <View style={styles.searchLoadingWrap}>
+              <View style={styles.searchLoadingWrap} accessibilityLiveRegion="polite">
                 <ActivityIndicator size="small" color={colors.brand} />
                 <Text style={styles.searchLoadingText}>{t('help.searching')}</Text>
               </View>
             ) : searchError ? (
-              <View style={styles.searchErrorWrap}>
+              <View style={styles.searchErrorWrap} accessibilityLiveRegion="polite">
                 <AppIcon name="alert-circle-outline" size="lg" color="dangerText" decorative />
-                <Text style={styles.searchErrorText}>{searchError}</Text>
+                <Text style={styles.searchErrorText} accessibilityRole="alert">{searchError}</Text>
                 <Text style={styles.searchErrorHint}>{t('help.searchErrorHint')}</Text>
+                <View style={styles.searchRecoveryActions}>
+                  <AnimatedPressable
+                    onPress={handleRetrySearch}
+                    hapticFeedback="light"
+                    accessibilityRole="button"
+                    accessibilityLabel={t('help.retry')}
+                  >
+                    <Text style={styles.articleContactLink}>{t('help.retry')}</Text>
+                  </AnimatedPressable>
+                  <AnimatedPressable
+                    onPress={handleContactSupport}
+                    hapticFeedback="light"
+                    accessibilityRole="button"
+                    accessibilityLabel={t('help.contactSupport')}
+                    disabled={creatingConversation}
+                  >
+                    <Text style={styles.articleContactLink}>{t('help.contactSupport')}</Text>
+                  </AnimatedPressable>
+                </View>
               </View>
             ) : searchResults.length === 0 ? (
               <View style={styles.searchEmptyWrap}>
                 <Text style={styles.searchEmptyText}>{t('help.searchEmpty', { query: query.trim() })}</Text>
                 <Text style={styles.searchEmptyHint}>{t('help.searchEmptyHint')}</Text>
+                <AnimatedPressable
+                  onPress={handleContactSupport}
+                  hapticFeedback="light"
+                  accessibilityRole="button"
+                  accessibilityLabel={t('help.contactSupport')}
+                  disabled={creatingConversation}
+                >
+                  <Text style={styles.articleContactLink}>{t('help.contactSupport')}</Text>
+                </AnimatedPressable>
               </View>
             ) : (
               searchResults.map((result, idx) => {
@@ -595,6 +650,12 @@ function createStyles(colors: ThemeColors) {
       color: colors.textMuted,
       textAlign: 'center',
       letterSpacing: TypographyV2.meta.letterSpacing },
+    searchRecoveryActions: {
+      flexDirection: 'row',
+      flexWrap: 'wrap',
+      justifyContent: 'center',
+      gap: Space.md,
+      marginTop: Space.xs },
     searchEmptyWrap: {
       paddingVertical: Space.lg,
       alignItems: 'center',

@@ -8,7 +8,7 @@
 import { useMemo } from 'react';
 import { StyleSheet } from 'react-native';
 import { useAppTheme } from '../../theme/ThemeContext';
-import { Space, Radius, FontFamily, Control, Stroke } from '../../theme/designTokens';
+import { FieldGeometry, Space, Radius, FontFamily, Control, Stroke} from '../../theme/designTokens';
 import { TypographyV2 } from '../../theme/typography.v2';
 import { RadiusRoleValue } from '../../theme/surfaceRadiusRules';
 
@@ -149,9 +149,11 @@ export const sellFormStyles = StyleSheet.create({
     paddingHorizontal: 0,
     minHeight: Control.row + Space.sm },
   fieldInputMultiline: {
-    minHeight: Space.xxl + Space.xl,
-    textAlignVertical: 'top',
-    paddingTop: Space.sm },
+    // Three lines of body inside the Space.sm padding `fieldInput` already gives this field. The extra
+    // `paddingTop: Space.sm` this block carried padded the same edge twice, which is why the field's height could
+    // not be read from its own declaration.
+    minHeight: FieldGeometry.multiline(3, TypographyV2.body, Space.sm),
+    textAlignVertical: 'top' },
   /* Hints: TypographyV2.meta — supportive but recessed. */
   fieldHelper: {
     fontSize: TypographyV2.meta.size,
@@ -413,6 +415,11 @@ export const sellFormStyles = StyleSheet.create({
     fontFamily: FontFamily.semibold,
     lineHeight: TypographyV2.bodyStrong.lineHeight,
     marginBottom: Space.xxs },
+  /* The published contract, stacked in reading order: what is charged, how it
+     is posted, what happens on a return. */
+  shippingSummaryCopy: {
+    flex: 1,
+    gap: Space.xxs },
   shippingSummaryValue: {
     fontSize: TypographyV2.meta.size,
     fontFamily: FontFamily.regular,

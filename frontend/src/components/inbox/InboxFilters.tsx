@@ -1,29 +1,27 @@
-import React, { useMemo } from 'react';
-import { View, Text, StyleSheet } from 'react-native';
+import React from 'react';
+import { ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useNavigation } from '@react-navigation/native';
-import { NativeStackNavigationProp } from '@react-navigation/native-stack';
+import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { useAppTheme } from '../../theme/ThemeContext';
-import { Control, Space, FontFamily } from '../../theme/designTokens';
+import { Control, FontFamily, HitSlop, Space, Stroke } from '../../theme/designTokens';
 import { TypographyV2 } from '../../theme/typography.v2';
-import { RadiusRoleValue } from '../../theme/surfaceRadiusRules';
 import { AnimatedPressable } from '../AnimatedPressable';
+import { AppIcon } from '../common/AppIcon';
 import { AppSearchBar } from '../ui/AppSearchBar';
-import { useHaptic } from '../../hooks/useHaptic';
 import { useAppTranslation } from '../../i18n/useAppTranslation';
-import { RootStackParamList } from '../../navigation/types';
+import type { RootStackParamList } from '../../navigation/types';
 import type { InboxSegment } from '../../hooks/inbox';
 
 type NavT = NativeStackNavigationProp<RootStackParamList>;
 
-export interface InboxFiltersProps {
+interface InboxFiltersProps {
   searchQuery: string;
   onSearchQueryChange: (query: string) => void;
   segment: InboxSegment;
-  /** Primary rail tabs (All / Buying / Selling / Requests). */
   onSelectSegment: (segment: InboxSegment) => void;
-  /** Expanded secondary chips (Unread / Archived / Groups) — also collapses the row. */
   onSelectSecondaryFilter: (segment: InboxSegment) => void;
   filterExpanded: boolean;
+  onToggleFilters: () => void;
   buyingUnreadCount: number;
   sellingUnreadCount: number;
   requestsCount: number;
@@ -36,195 +34,201 @@ export function InboxFilters({
   onSelectSegment,
   onSelectSecondaryFilter,
   filterExpanded,
+  onToggleFilters,
   buyingUnreadCount,
   sellingUnreadCount,
   requestsCount,
 }: InboxFiltersProps) {
   const { colors } = useAppTheme();
   const navigation = useNavigation<NavT>();
-  const haptic = useHaptic();
-  const { t: tr } = useAppTranslation('messaging');
-  const t = useMemo(() => ({
-    searchWrap: { backgroundColor: colors.surfaceAlt },
-    filterChipSecondary: { backgroundColor: colors.surfaceAlt, borderColor: colors.border },
-    filterChipSecondaryActive: { backgroundColor: colors.textPrimary, borderColor: colors.textPrimary },
-    filterChipSecondaryText: { color: colors.textSecondary },
-    filterChipSecondaryTextActive: { color: colors.textInverse },
-    unreadBadgePill: { backgroundColor: colors.brand },
-    unreadBadgeText: { color: colors.textInverse },
-  }), [colors]);
+  const { t } = useAppTranslation('messaging');
+
+  const folders = [
+    { key: 'all', label: t('inbox.all'), count: 0 },
+    { key: 'buying', label: t('inbox.buying'), count: buyingUnreadCount },
+    { key: 'selling', label: t('inbox.selling'), count: sellingUnreadCount },
+    { key: 'requests', label: t('inbox.requests'), count: requestsCount },
+  ] as const;
+  const filters = [
+    { key: 'unread', label: t('inbox.unreadLabel') },
+    { key: 'archived', label: t('inbox.archived') },
+    { key: 'groups', label: t('inbox.groups') },
+  ] as const;
+  const activeFilter = filters.find((item) => item.key === segment);
 
   return (
-    <View style={styles.header}>
-      <AppSearchBar
-        placeholder={tr('inbox.searchPlaceholder')}
-        value={searchQuery}
-        onChangeText={onSearchQueryChange}
-        onCameraPress={() => navigation.navigate('VisualSearch')}
-        containerStyle={[styles.searchWrap, t.searchWrap]}
-        inputProps={{
-          autoCapitalize: 'none',
-          autoCorrect: false,
-          accessibilityLabel: tr('inbox.searchA11y'),
-        }}
-      />
-      <View style={styles.filterChipRail}>
-        {([
-          { key: 'all' as const, label: tr('inbox.all'), badge: 0, badgeKind: null },
-          { key: 'buying' as const, label: tr('inbox.buying'), badge: buyingUnreadCount, badgeKind: 'unread' as const },
-          { key: 'selling' as const, label: tr('inbox.selling'), badge: sellingUnreadCount, badgeKind: 'unread' as const },
-          { key: 'requests' as const, label: tr('inbox.requests'), badge: requestsCount, badgeKind: 'pending' as const },
-        ]).map((tab) => {
-          const isActive = segment === tab.key;
-          // Badge announcements say what the count actually is — unread
-          // conversations for Buying/Selling, pending requests for Requests.
-          const badgeA11y = tab.badge
-            ? tab.badgeKind === 'pending'
-              ? tr('inbox.badgePending', { count: tab.badge })
-              : tr('inbox.badgeUnread', { count: tab.badge })
-            : '';
-          return (
-            <AnimatedPressable
-              key={tab.key}
-              style={[
-                styles.filterChip,
-                t.filterChipSecondary,
-                isActive && t.filterChipSecondaryActive,
-              ]}
-              onPress={() => {
-                haptic.light();
-                onSelectSegment(tab.key);
-              }}
-              activeOpacity={0.85}
-              scaleValue={0.97}
-              hapticFeedback="light"
-              accessibilityRole="tab"
-              accessibilityState={{ selected: isActive }}
-              accessibilityLabel={tr('inbox.tabA11y', { label: tab.label, badge: badgeA11y })}
-            >
-              <Text
-                style={[
-                  styles.filterChipText,
-                  t.filterChipSecondaryText,
-                  isActive && t.filterChipSecondaryTextActive,
-                ]}
-                numberOfLines={1}
-              >
-                {tab.label}
-              </Text>
-              {(tab.badge ?? 0) > 0 ? (
-                <View style={[styles.unreadBadgePill, t.unreadBadgePill, isActive && { backgroundColor: colors.textInverse }]}>
-                  <Text style={[styles.unreadBadgeText, t.unreadBadgeText, isActive && { color: colors.textPrimary }]}>
-                    {tab.badge! > 99 ? '99+' : tab.badge}
-                  </Text>
-                </View>
-              ) : null}
-            </AnimatedPressable>
-          );
-        })}
+    <View>
+      <View style={styles.searchRow}>
+        <AppSearchBar
+          placeholder={t('inbox.searchPlaceholder')}
+          value={searchQuery}
+          onChangeText={onSearchQueryChange}
+          onCameraPress={() => navigation.navigate('VisualSearch')}
+          containerStyle={styles.search}
+        />
+        <AnimatedPressable
+          testID="inbox-more-filters"
+          style={styles.filterButton}
+          hitSlop={HitSlop.around(Control.hit, HitSlop.floor)}
+          onPress={onToggleFilters}
+          hapticFeedback="light"
+          accessibilityRole="button"
+          accessibilityLabel={t('inbox.moreFilters')}
+          accessibilityState={{ expanded: filterExpanded }}
+        >
+          <AppIcon
+            concept="filter"
+            size="standard"
+            variant={filterExpanded || activeFilter ? 'filled' : 'outline'}
+            color={filterExpanded || activeFilter ? 'textPrimary' : 'textSecondary'}
+            decorative
+          />
+        </AnimatedPressable>
       </View>
-      {filterExpanded && (
-        <View style={styles.filterChips}>
-          {([
-            { key: 'unread' as const, label: tr('inbox.unreadLabel') },
-            { key: 'archived' as const, label: tr('inbox.archived') },
-            { key: 'groups' as const, label: tr('inbox.groups') },
-          ]).map((chip) => {
-            const isActive = segment === chip.key;
+      <View style={[styles.folderStrip, { borderBottomColor: colors.border }]}>
+        <ScrollView
+          horizontal
+          showsHorizontalScrollIndicator={false}
+          keyboardShouldPersistTaps="handled"
+          contentContainerStyle={styles.folderContent}
+        >
+          <View style={styles.folderRail} accessibilityRole="tablist">
+            {folders.map((folder) => {
+              const selected = folder.key === segment;
+              const countLabel = folder.count > 0
+                ? t(folder.key === 'requests' ? 'inbox.badgePending' : 'inbox.badgeUnread', { count: folder.count })
+                : '';
+              return (
+                <AnimatedPressable
+                  key={folder.key}
+                  testID={`inbox-folder-${folder.key}`}
+                  style={styles.folderButton}
+                  hitSlop={HitSlop.around(Control.hit, HitSlop.floor)}
+                  onPress={() => onSelectSegment(folder.key)}
+                  hapticFeedback="light"
+                  accessibilityRole="tab"
+                  accessibilityState={{ selected }}
+                  accessibilityLabel={`${folder.label}${countLabel}`}
+                >
+                  <Text style={[styles.folderLabel, { color: selected ? colors.textPrimary : colors.textSecondary }]}>
+                    {folder.label}
+                  </Text>
+                  {folder.count > 0 && (
+                    <Text style={[styles.count, { color: colors.brand }]}>
+                      {folder.count > 99 ? '99+' : folder.count}
+                    </Text>
+                  )}
+                  {selected && <View style={[styles.selectionLine, { backgroundColor: colors.textPrimary }]} />}
+                </AnimatedPressable>
+              );
+            })}
+          </View>
+        </ScrollView>
+      </View>
+      {filterExpanded ? (
+        <View style={styles.secondaryRail} accessibilityRole="tablist" accessibilityLabel={t('inbox.moreFilters')}>
+          {filters.map(({ key, label }) => {
+            const selected = key === segment;
             return (
               <AnimatedPressable
-                key={chip.key}
-                style={[
-                  styles.filterChip,
-                  t.filterChipSecondary,
-                  isActive && t.filterChipSecondaryActive,
-                ]}
-                onPress={() => {
-                  haptic.light();
-                  onSelectSecondaryFilter(chip.key);
-                }}
-                activeOpacity={0.85}
-                scaleValue={0.97}
+                key={key}
+                testID={`inbox-filter-${key}`}
+                style={[styles.secondaryButton, selected && { backgroundColor: colors.surfaceAlt }]}
+                hitSlop={HitSlop.around(Control.row)}
+                onPress={() => onSelectSecondaryFilter(key)}
                 hapticFeedback="light"
                 accessibilityRole="tab"
-                accessibilityState={{ selected: isActive }}
-                accessibilityLabel={tr('inbox.filterA11y', { label: chip.label })}
+                accessibilityLabel={label}
+                accessibilityState={{ selected }}
               >
-                <Text
-                  style={[
-                    styles.filterChipText,
-                    t.filterChipSecondaryText,
-                    isActive && t.filterChipSecondaryTextActive,
-                  ]}
-                  numberOfLines={1}
-                >
-                  {chip.label}
+                <Text style={[styles.folderLabel, { color: selected ? colors.textPrimary : colors.textSecondary }]}>
+                  {label}
                 </Text>
               </AnimatedPressable>
             );
           })}
         </View>
-      )}
+      ) : activeFilter ? (
+        <Text style={[styles.activeFilter, { color: colors.textSecondary }]} accessibilityRole="header">
+          {activeFilter.label}
+        </Text>
+      ) : null}
     </View>
   );
 }
 
 const styles = StyleSheet.create({
-  header: {
-    paddingHorizontal: Space.md,
-    paddingTop: Space.xsSm,
-    paddingBottom: 0,
+  searchRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
     gap: Space.sm,
-  },
-  searchWrap: {
-    borderRadius: RadiusRoleValue.pillAvatar,
     paddingHorizontal: Space.md,
-    minHeight: Space.xxl,
+    paddingTop: Space.xs,
   },
-  filterChipRail: {
+  search: {
+    flex: 1,
+    minWidth: 0,
+  },
+  filterButton: {
+    width: Control.hit,
+    height: Control.hit,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  folderStrip: {
+    borderBottomWidth: StyleSheet.hairlineWidth,
+  },
+  folderContent: {
+    paddingHorizontal: Space.md,
+  },
+  folderRail: {
     flexDirection: 'row',
     gap: Space.sm,
-    paddingTop: Space.xs,
-    paddingBottom: Space.xs,
   },
-  filterChips: {
-    flexDirection: 'row',
-    gap: Space.sm,
-    paddingTop: Space.xs,
-    paddingBottom: Space.xs,
-  },
-  // Measured on device (1080x2400 px @420 dpi, 1 dp = 2.625 px) the chip was
-  // only 28.6 dp tall — "All tab" [42,454][148,529], "Requests tab"
-  // [554,454][764,529] — because its box was the label plus literal padding and
-  // had no height of its own. `Control.hit` is the token this codebase names for
-  // the 44 dp secondary/inline control class (the value Pinterest publishes as
-  // `closeup_action_button_size`), and 22 other components already declare
-  // `minHeight: Control.hit` for the same reason. The drawn box grows; nothing
-  // is propped up from outside with `hitSlop`.
-  filterChip: {
-    minHeight: Control.hit,
+  folderButton: {
+    minHeight: Control.row,
+    minWidth: Control.hit,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
-    paddingHorizontal: Space.smMd,
-    borderRadius: RadiusRoleValue.pillAvatar,
-    borderWidth: StyleSheet.hairlineWidth,
+    paddingHorizontal: Space.xs,
+    gap: Space.xs,
   },
-  filterChipText: {
+  folderLabel: {
     fontSize: TypographyV2.meta.size,
     fontFamily: FontFamily.semibold,
+    lineHeight: TypographyV2.meta.lineHeight,
   },
-  unreadBadgePill: {
-    borderRadius: RadiusRoleValue.pillAvatar,
-    paddingHorizontal: Space.sm,
-    paddingVertical: Space.xxs,
-    marginLeft: Space.sm,
-    minWidth: 18,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  unreadBadgeText: {
+  count: {
     fontSize: TypographyV2.label.size,
     fontFamily: FontFamily.bold,
+    fontVariant: ['tabular-nums'],
+    lineHeight: TypographyV2.meta.lineHeight,
+  },
+  selectionLine: {
+    position: 'absolute',
+    start: 0,
+    end: 0,
+    bottom: 0,
+    height: Stroke.emphasis,
+  },
+  secondaryRail: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: Space.xs,
+    paddingHorizontal: Space.md,
+    paddingTop: Space.xs,
+  },
+  secondaryButton: {
+    minHeight: Control.row,
+    justifyContent: 'center',
+    paddingHorizontal: Space.smMd,
+  },
+  activeFilter: {
+    paddingHorizontal: Space.md,
+    paddingTop: Space.sm,
+    fontFamily: FontFamily.semibold,
+    fontSize: TypographyV2.meta.size,
+    lineHeight: TypographyV2.meta.lineHeight,
   },
 });

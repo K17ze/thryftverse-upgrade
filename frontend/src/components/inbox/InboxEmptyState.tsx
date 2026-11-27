@@ -47,17 +47,6 @@ export function InboxEmptyState({
       />
     );
   }
-  if (listingFilterId) {
-    return (
-      <EmptyState
-        icon="chatbubbles-outline"
-        title={t('inbox.noListingConversations')}
-        subtitle={t('inbox.noListingConversationsSub')}
-        ctaLabel={t('inbox.showAll')}
-        onCtaPress={onShowAll}
-      />
-    );
-  }
   if (searchQuery.trim()) {
     return (
       <EmptyState
@@ -66,6 +55,17 @@ export function InboxEmptyState({
         subtitle={t('inbox.noMatchesSub')}
         ctaLabel={t('inbox.clearSearch')}
         onCtaPress={onClearSearch}
+      />
+    );
+  }
+  if (listingFilterId) {
+    return (
+      <EmptyState
+        icon="chatbubbles-outline"
+        title={t('inbox.noListingConversations')}
+        subtitle={t('inbox.noListingConversationsSub')}
+        ctaLabel={t('inbox.showAll')}
+        onCtaPress={onShowAll}
       />
     );
   }

@@ -571,8 +571,8 @@ export function formatRatePercent(
  * shows "33.3%": the direction is said in words because the colour and the sign
  * are not available to the ear.
  */
-export function ratePercentSpoken(drawnRate: string): string {
-  return drawnRate.replace('%', ' percent').replace(/\s+/g, ' ').trim();
+export function ratePercentSpoken(drawnRate: string, percentWord = 'percent'): string {
+  return drawnRate.replace('%', ` ${percentWord}`).replace(/\s+/g, ' ').trim();
 }
 
 // ── Basis points ──────────────────────────────────────────────────────────────

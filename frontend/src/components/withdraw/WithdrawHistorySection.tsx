@@ -5,7 +5,7 @@ import { FlagshipFormSection } from '../flagship';
 import { useAppTheme, type ThemeColors } from '../../theme/ThemeContext';
 import { useFormattedPrice } from '../../hooks/useFormattedPrice';
 import { Radius, Space, Stroke } from '../../theme/designTokens';
-import { TypographyV2 } from '../../theme/typography.v2';
+import { MAX_FONT_SCALE, TypographyV2 } from '../../theme/typography.v2';
 import type { PayoutRequestPayload } from '../../services/walletApi';
 import { formatFullDate, formatShortDateTime } from '../../utils/dateFormat';
 import { t } from '../../i18n';
@@ -24,12 +24,15 @@ interface Props {
   hasMore?: boolean;
   isLoadingMore?: boolean;
   onLoadMore?: () => void;
+  /** The last attempt to read older history failed. The row stays, because
+   *  the cursor is unchanged and pressing it again re-reads that same page. */
+  pageError?: boolean;
 }
 
 // Recent withdrawals — honest payout status.
 // Flat list, hairline separators, colored dot + text.
 // No card-on-card, no decorative pills.
-export function WithdrawHistorySection({ withdrawals, loadState, onRetry, hasMore, isLoadingMore, onLoadMore }: Props) {
+export function WithdrawHistorySection({ withdrawals, loadState, onRetry, hasMore, isLoadingMore, onLoadMore, pageError }: Props) {
   const { colors } = useAppTheme();
   const styles = React.useMemo(() => createStyles(colors), [colors]);
   const { formatFromFiat } = useFormattedPrice();
@@ -125,19 +128,36 @@ export function WithdrawHistorySection({ withdrawals, loadState, onRetry, hasMor
               );
             })}
             {/* Bounded continuation — the first page is "recent"; older
-                withdrawals load on explicit request, never silently capped. */}
+                withdrawals load on explicit request, never silently capped.
+                A failed page keeps the row, because the cursor never moved:
+                pressing it again re-reads the same page. What must not be
+                invisible is that the last attempt failed. */}
             {hasMore && onLoadMore ? (
-              <AnimatedPressable
-                onPress={onLoadMore}
-                disabled={isLoadingMore}
-                style={styles.loadMoreRow}
-                accessibilityRole="button"
-                accessibilityLabel="Show earlier withdrawals"
-              >
-                <Text style={[styles.loadMoreText, { color: colors.brand }]}>
-                  {isLoadingMore ? 'Loading…' : 'Show earlier withdrawals'}
-                </Text>
-              </AnimatedPressable>
+              <>
+                {pageError ? (
+                  <Text
+                    style={[styles.historyErrorText, { color: colors.textMuted }]}
+                    accessibilityLiveRegion="polite"
+                    maxFontSizeMultiplier={MAX_FONT_SCALE.content}
+                  >
+                    {t('withdraw.history.loadMoreFailed')}
+                  </Text>
+                ) : null}
+                <AnimatedPressable
+                  onPress={onLoadMore}
+                  disabled={isLoadingMore}
+                  style={styles.loadMoreRow}
+                  accessibilityRole="button"
+                  accessibilityLabel={t('withdraw.history.loadMoreA11y')}
+                >
+                  <Text
+                    style={[styles.loadMoreText, { color: colors.brand }]}
+                    maxFontSizeMultiplier={MAX_FONT_SCALE.content}
+                  >
+                    {isLoadingMore ? t('withdraw.history.loading') : t('withdraw.history.loadMore')}
+                  </Text>
+                </AnimatedPressable>
+              </>
             ) : null}
           </View>
         )}
@@ -262,6 +282,12 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
     borderTopWidth: StyleSheet.hairlineWidth,
     borderTopColor: colors.border,
     marginTop: Space.xs },
+  historyErrorText: {
+    paddingHorizontal: Space.xs,
+    paddingTop: Space.smPlus,
+    fontSize: TypographyV2.meta.size,
+    lineHeight: TypographyV2.meta.lineHeight,
+    fontFamily: TypographyV2.meta.fontFamily },
   loadMoreText: {
     fontSize: TypographyV2.meta.size,
     lineHeight: TypographyV2.meta.lineHeight,

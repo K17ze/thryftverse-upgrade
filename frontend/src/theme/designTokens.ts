@@ -433,8 +433,20 @@ export const DockConstants = {
   dualActionHeight: 140,
   /** Stacked compact dock (buttons stacked vertically) — typical total */
   stackedActionHeight: 188,
-  /** Primary button height per Design.md button-primary spec (52px) */
+  /** Primary button height per Design.md button-primary spec (52px). Measured basis,
+   *  2026-11-20: this exact number appears in none of the eight reference packages'
+   *  top-20 literal dimension values; the band those packages use for a bar's dominant
+   *  action is 54-60dp (ebay 54, snapchat 56, robinhood 60 ×30), and their in-surface
+   *  control rung is 48dp. 52 is this product's deliberate choice below that band for
+   *  the one full-width CTA, and it stays a device-pass value, not a reference claim. */
   primaryButtonHeight: 52,
+  /** The narrowest box a dock's primary action will take. 120pt is what the commerce detail dock already
+   *  declares for its primary action (so a one-word label like “Offer” still reads as a dominant control
+   *  rather than a chip); the number is this product's, not a reference value. It is a token because the
+   *  loading silhouette of that same dock has to reserve the same box: `CommerceStateCanvas` reads this pair
+   *  instead of typing its own 112 × 40, which is 12pt narrower and 12pt shorter than the button that
+   *  replaces it. */
+  primaryActionMinWidth: 120,
   /** The quiet button in a dock: the same box as `Control.row` (48pt).
    *  It used to be 44 - the floor a glyph-only control gets. eBay sizes a text
    *  button from `ui_ebaybutton_height` = 48dp and Depop from
@@ -462,7 +474,18 @@ export const ExchangeLayout = {
   // Value strip (last/bid/ask/mid/NAV) row height
   valueStripRowHeight: 44,
   // Chart hero min height on AssetDetail
-  chartHeroMinHeight: 220 } as const;
+  chartHeroMinHeight: 220,
+  /** The "More from {issuer}" related-asset rail: the column a chip takes, and the media that fills it.
+   *  112 = 140 ÷ 5/4, the published `MediaAspect.productPortrait`. The rail and its loading state used to
+   *  state 140 × 84 independently — two owners for one shape, and 84 a landscape box: the only media in this
+   *  app drawn wider than tall, against a media grammar whose published ratio is portrait and against the
+   *  reference measurement (`.flagship/ops/wave75ReferenceRowMediaPairs.cjs` — every non-square media pair in
+   *  the reference packages is taller than wide: Pinterest 100×150, 50×64; square where media is not the
+   *  subject). `components/coown/asset-detail/RelatedAssetsRail.tsx` and
+   *  `CoOwnRelatedAssetsRailSkeleton` in `components/coown/CoOwnSkeletons.tsx` now read this pair, so the
+   *  rail and its placeholder cannot drift apart. */
+  relatedRailChipWidth: 140,
+  relatedRailMediaHeight: 112 } as const;
 
 // ============================================================================
 // NUMERIC TYPOGRAPHY — tabular figures for all 1ZE values
@@ -610,7 +633,13 @@ export const Control = {
    *  named structural dimensions (VNT-022, 2026-11-01 pass): `nav_height`
    *  56dp and the theme override `actionBarSize` 56dp (13× in layouts),
    *  plus `bundle_items_header_height` 56 — a bar is not a row: rows stack
-   *  at `row`, bars are chrome. */
+   *  at `row`, bars are chrome. Corroborated 2026-11-21 against the compiled layouts of the eight reference
+    *  packages: 56dp is the only literal bar height any of them writes (snapchat x4), and their
+    *  chrome geometry is otherwise `@dimen/...` references to one authored widget - depop's own
+    *  `DepopToolbar` in 42 layouts, ebay's `MaterialToolbar` in 41
+    *  (.flagship/ops/wave69ReferenceNavigationChrome.cjs). Design.md publishes this value as
+    *  `components.screen-chrome`, whose only implementation is
+    *  `components/flagship/FlagshipHeader.tsx`. */
   topBar: 56,
   /** Extra touch area for a control whose only content is a glyph, so that its
    *  target reaches IconHitTarget.preferred (48) - (48 - 18) / 2 = 15 - and
@@ -701,9 +730,52 @@ export const HitSlop = {
  * = 14sp (Gestalt `ui_300`/`ui_200`, weight 500). `textSize` carries the
  * reference size for callers that still draw their own label; the label itself
  * should come from a type role.
+ *
+ * ── Which rung for which role (measured 2026-11-20, and this is the part that
+ * was not written down before) ──
+ *
+ * This object draws 48pt with 16pt corners. The app also publishes a dominant
+ * full-width CTA at 52pt on a pill — Design.md:213 `components.button-primary`
+ * (height 52px, `{rounded.full}`, typography body-strong) and
+ * `DockConstants.primaryButtonHeight` = 52, read by 26 declarations in 16 files
+ * plus `creator/controls/CreatorPrimaryButton`. `ButtonGeometry` itself has 60
+ * references in 14 files, including `components/ui/AppButton.tsx`, `ActionDock`,
+ * `HoldToSubmitButton` and the profile surfaces.
+ *
+ * Those two grammars are both in production. The one file that drew both inside a
+ * single sheet — `components/profile/ProfileSheets.tsx` — was settled on 2026-11-20:
+ * its full-width CTA keeps the 52pt pill at :464, and its two companion buttons now
+ * take `ButtonGeometry.lg` as a pair (48pt with `radius` 16) instead of taking this
+ * rung's height and the other rung's corner, which is the "no one owned the system"
+ * tell. The roles are named here rather than left to be inferred from two objects:
+ *
+ *   `ButtonGeometry.lg` / `.sm` — a labelled action **inside** a surface: a
+ *       follow button, a modal's secondary confirm, a chip-row action, a button
+ *       beside content. 48pt and 36pt, corners 16 and 12. These are the sizes
+ *       the reference packages publish for a button that sits among other things — and
+ *       that is now measured, not asserted: read from the compiled layouts of the eight
+ *       reference packages (.flagship/ops/wave68ReferenceLayoutMetrics.cjs →
+ *       .flagship/metrics/reference-layout-geometry-wave68.json), 48dp is the only
+ *       control height present in every package that names control classes (depop 15
+ *       heights and 10 minHeight, coinbase 4 and 3, ebay 2, snapchat 3, robinhood 1),
+ *       with 40/44/50 below it, and 52dp appears in none of their top-20 literal values.
+ *   `DockConstants.primaryButtonHeight` + `Radius.full` — the **dominant action
+ *       of a sheet or dock**, the one full-width CTA the user is meant to hit.
+ *       52pt on a pill, label at `TypographyV2.bodyStrong`, as Design.md publishes.
+ *
+ * A surface uses at most one of them for its primary action. Where a sheet has
+ * a full-width CTA, that CTA is the 52pt rung and any companion button is
+ * `ButtonGeometry`. `CreatorPrimaryButton` is the implementation of the second
+ * row and is what new primary CTAs should go through.
+ *
+ * No value in this object moved. 60 call sites draw these boxes today and there
+ * is no device in this environment to re-measure them against; the change here is
+ * the role boundary, which is what the numbers were missing.
  */
 export const ButtonGeometry = {
-  /** 48pt × radius 16 — the primary labelled action. */
+  /** 48pt × radius 16 — a labelled action inside a surface. For the dominant
+   *  full-width CTA of a sheet or dock, use `DockConstants.primaryButtonHeight`
+   *  on `Radius.full` (Design.md:213) instead. */
   lg: {
     minHeight: 48,
     radius: Radius.xl,
@@ -744,11 +816,27 @@ export const ButtonGeometry = {
  *                    and the chrome grammar stay one number.
  *   searchField 48 — Pinterest `comp_searchfield_minimum_height`; eBay's
  *                    measured home search capsule is also 48dp.
+ *   formField  52 — the height Design.md publishes for `components.form-field`.
+ *                    Unlike the three above this is not a reference measurement:
+ *                    the measured field rung in the references is 48dp (the line
+ *                    above), and 52 is this product's deliberate choice above it
+ *                    for a committed text entry, the same status class as the
+ *                    dock's primary CTA height. It was published here on
+ *                    2026-11-21 because the value had no owner at all while
+ *                    Design.md published it: three call sites wrote 52 by hand
+ *                    and the control-height ledger had been holding "text inputs"
+ *                    as undecided since 2026-11-04 for exactly this reason.
+ *                    Device pass pending, stated rather than claimed.
  */
 export const ChromeGeometry = {
   tabBar: 56,
   sheetHeader: 64,
   searchField: 48,
+  /** A committed text entry — Design.md `components.form-field`. A search capsule
+   *  declares `searchField` (48) instead; a field that shares a bar with other
+   *  controls declares `Control.hit` (44) for its box. Those are the three field
+   *  shapes this app has; a screen writes none of them as a number. */
+  formField: 52,
   /** Bottom scroll inset — the layout contract the shop grid spells out in
    *  UserProfileList (SHOP_GRID_BOTTOM_INSET) and nine screens already wrote
    *  identically: the bar floats over content at ChromeGeometry.tabBar (56)
@@ -765,6 +853,92 @@ export const ChromeGeometry = {
    *  com.ebay.mobile 6.277 decode). Half the bar contract, different
    *  physics: no bar above these surfaces. */
   screenBottomInset: 80 } as const;
+
+/**
+ * Field and text-block height. A field is authored in **lines**, not pixels: the height it declares is the number
+ * of lines it means to show, of the type it is set in, plus the padding it puts around that text. A block of
+ * fixed-height text (a card title that reserves two lines so a grid stays aligned) is the same arithmetic.
+ *
+ * Measured 2026-11-22 across the compiled layout XML of all eight reference packages (.flagship/ops/
+ * wave76ReferenceFieldGeometry.cjs → .flagship/metrics/reference-field-geometry-wave76.json): 278 input elements
+ * in 44,793 layout files (coinbase 86, depop 102, ebay 24, pinterest 21, snapchat 25, robinhood 11, tiktok 9,
+ * instagram 0). **277 of them author no height at all** — no `layout_height`, no `minHeight`. What they author
+ * is a line count: coinbase `pi2_ui_*_field.xml` authors 17 fields as `lines=1`, depop authors 23 as `maxLines=1`
+ * behind **one** shared `minHeight` resource reused on 34 fields, and eBay authors a message field as
+ * `lines=6 maxLines=6` on three separate product screens (`best_offer_decline_offer`, `best_offer_decline_experience`,
+ * `bo_ux_settings_message_field`). The only literal heights on an input anywhere in those binaries sit in library
+ * layouts, not product ones — an AndroidX IME test activity's `minHeight=200px` (four packages) and an AndroidX
+ * preference dialog's `minHeight=48dp` (eBay). Only two packages author a fixed product field height at all:
+ * pinterest 121dp ×2 and 112dp ×1, snapchat 80dp ×1. Nothing else in eight shipped apps sizes a text field by
+ * writing a number into the field.
+ *
+ * The reason it matters is a number in this app's own primitive: `AppInput` resolved every multiline field's floor
+ * as `120` regardless of what the field was for — 21 multiline fields across return cases, support conversations,
+ * collections, syndicates, the gallery desk and the bot builder all inherited it. A field's height is a decision
+ * about the text it is for; it cannot be one number shared by all of them.
+ *
+ * A single-line field is not this ladder's subject: it already has its published rung — `ChromeGeometry.formField`
+ * for a committed entry, `ChromeGeometry.searchField` for a search capsule, `Control.hit` for a field sharing a
+ * bar, and `Control.row` (48) for the wrapped `AppInput` variant, whose height is measured from coinbase's
+ * `comp_textfield_min_height_no_label`. This ladder is what a field that *grows*, or a block of text that reserves
+ * lines, is made of.
+ */
+export const FieldGeometry = {
+  /** The height a block of `rows` lines of `role` occupies. Use it for a text block that reserves a fixed number
+   *  of lines (a card title in a grid) so the reservation is exactly the lines it reserves: a reservation smaller
+   *  than the text it holds overflows and the grid shifts, which is the defect the reservation existed to stop. */
+  text: (rows: number, role: { lineHeight: number }) => rows * role.lineHeight,
+  /** The floor a multiline field declares: `rows` lines of `role` inside its own `padding` (its paddingVertical /
+   *  padding — the border is decoration on top and is not counted), never smaller than a committed text entry.
+   *  `rows` is the field's intent, written by the screen that knows what the field is for. */
+  multiline: (rows: number, role: { lineHeight: number }, padding: number) => Math.max(
+    ChromeGeometry.formField,
+    rows * role.lineHeight + padding * 2,
+  ),
+  /** The ceiling a field caps its own growth at, expressed the same way. A field with no ceiling grows into the
+   *  surface around it; a field in a sheet or a composer caps itself so the controls below it stay reachable. */
+  cap: (rows: number, role: { lineHeight: number }, padding: number) => rows * role.lineHeight + padding * 2,
+  /** What a field that has not been told how tall it is defaults to. Three lines: enough to start a sentence and
+   *  see what you are typing, short enough that the surface under the field still shows its controls. A screen
+   *  that wants a different field says so with `rows`. */
+  defaultRows: 3 } as const;
+
+/**
+ * Row geometry. A list row is not a control and does not take a control rung: it either declares only the
+ * target it must offer, or it declares the height its media block produces. Nothing else.
+ *
+ * Measured 2026-11-21 across the compiled layout XML of the reference packages (.flagship/ops/
+ * wave73ReferenceRowGeometry.cjs → .flagship/metrics/reference-row-geometry-wave73.json): 2,960 layout files
+ * those apps themselves name as rows/items/cells/threads/conversations/orders (coinbase 415, depop 464,
+ * ebay 1,055, pinterest 706, robinhood 310, snapchat 10). Two things came out of it.
+ *
+ * 1. They almost never state a row height as a number. Across those 2,960 files there are 213 literal height
+ *    values in total, against 571 height attributes that resolve to a dimen in the resource table
+ *    (ebay ~230, depop ~150, pinterest ~110, coinbase ~35, robinhood ~18). A row whose height is a literal
+ *    in the layout is the exception, and where the literal exists it is 48dp — coinbase `LinearLayout
+ *    layout_height=48dp` ×10, pinterest `FrameLayout 48dp` ×7 and `LinearLayout 48dp` ×6, robinhood
+ *    `ImageView 48dp` ×4, depop ×3, ebay ×3. That is `Control.row`, reached independently.
+ * 2. The only two-line row any of them fixes is the platform's own: `abc_search_dropdown_item_icons_2line.xml`
+ *    declares `RelativeLayout layout_height=58dp` around `ImageView layout_height=48dp`, and that file is
+ *    present in all five of those packages. 58dp row, 48dp media — the media is the row, and the padding is
+ *    whatever is left. A row that carries more than this (eBay's `RemoteImageView` at 70/100/136/160,
+ *    Pinterest's 80×47 and 150×150 thumbnails) declares its media and leaves the row's height to it.
+ *
+ * `withMedia` is therefore 48 (the media block, `AvatarSize.thread`) + Space.xs ×2 = 56. The reference number
+ * is 58 and the 2pt difference is this app's spacing scale, which has no 5pt step (2, 3, 4, 6, 8, 10, 12,
+ * 16…): 4+4 is the nearest expressible padding to the measured 5+5. 56 also sits inside Design.md's published
+ * 52–64 data-row band and is the width the inbox avatar column already uses (INBOX_AVATAR_SLOT_WIDTH 56) and
+ * the height the media-browser album row already uses — three places landing on the same number independently.
+ * Device pass pending on the row-height change itself; it is stated, not claimed.
+ */
+export const RowGeometry = {
+  /** The floor a row that carries no media may declare, and the only one it may declare. Its height comes
+   *  from its own content — title, metadata, the controls inside it — exactly as it does in the references. */
+  target: Control.hit,
+  /** A row that carries a 48pt media block: the media is the row's height plus the padding around it.
+   *  Inbox conversation rows, request rows, album rows. A row that carries larger media declares the media
+   *  and leaves this alone. */
+  withMedia: 56 } as const;
 
 export const Stroke = {
   /** Subtle separators and grouped-list hairlines. */
@@ -853,12 +1027,63 @@ export const State = {
 export const ThumbSize = {
   /** 40px — sticky dock anchor thumbnail */
   dock: 40,
-  /** 64px — compact list row thumbnail */
+  /** 48px — the media a list row or a sheet item summary carries. Measured 2026-11-21 in the compiled
+   *  layouts of the reference packages (`.flagship/ops/wave73ReferenceRowGeometry.cjs` →
+   *  `.flagship/metrics/reference-row-geometry-wave73.json`, read again per-element with paired dimensions by
+   *  `.flagship/ops/wave75ReferenceRowMediaPairs.cjs`): across the row-named layout files of coinbase, depop,
+   *  eBay, Pinterest and Robinhood the media size that repeats is 48dp — eBay's row images carry it as a
+   *  literal (`ImageView 48dp`) while its larger media resolves to a dimen (70/100/136/160), coinbase has
+   *  `ImageView`/`ImageButton 48dp` as the only repeated block size, depop 48dp and 50dp, Pinterest 48dp
+   *  beside its 80×47 card tiles, and the platform's own two-line item is a 48dp image in a 58dp row.
+   *  `RowGeometry.withMedia` (56) is this rung plus `Space.xs` ×2, which is why a row that names one rung
+   *  does not also have to name a height. Sizes below this are icons (`<=32`), sizes above it are
+   *  media-led cards (`sm` and up), not rows. */
+  row: 48,
+  /** 64px — larger row/card thumbnail (media-led cards, order and asset cards) */
   sm: 64,
   /** 72px — standard list row thumbnail (order cards, asset cards) */
   md: 72,
   /** 80px — large list row thumbnail (asset cards) */
   lg: 80 } as const;
+
+/**
+ * MEDIA TILES — the media that IS the surface: product rails, listing heroes, creator drafts and covers.
+ * `ThumbSize` sizes media *inside* a row or a compact card; this sizes the tile a user looks at.
+ *
+ * Measured 2026-11-21 on both sides. In this app (.flagship/ops/wave75AppMediaAspect.cjs →
+ * .flagship/metrics/app-media-aspect-wave75.json): 50 style blocks declare a fixed media pair, 38 of them
+ * square, and the 11 portrait ones all draw taller-than-wide media at 4:5 except three strays — a 160×213
+ * (3:4) recommendation card beside a 160×200 (4:5) looks card on the same Product Detail screen, a 52×60
+ * (13:15) preview, and a 140×175 draft tile no other surface uses. In the reference binaries
+ * (.flagship/ops/wave75ReferenceRowMediaPairs.cjs → .flagship/metrics/reference-row-media-pairs-wave75.json,
+ * 2,960 row-named layout files across coinbase, depop, eBay, Pinterest, Robinhood, every file walked to its
+ * end): 333 media elements author both dimensions, 250 of them as a reference into their own resource table,
+ * and the literals are overwhelmingly square — 48×48 appears in all five packages, then 128×128 (coinbase ×4),
+ * 150×150 and 70/100/136 (eBay, Pinterest). Non-square media appears in exactly one package, the media-led
+ * one: Pinterest draws 80×47 ×9, 100×150 (2:3) ×4, 50×64 (4:5) ×3, 44×68 — aspect changes only where the
+ * media is the subject, and there it is portrait, taller than wide.
+ *
+ * So the app's existing 4:5 behaviour becomes a decision instead of a coincidence: one portrait ratio, four
+ * widths, and every rail in one screen drawing the same tile. 2:3 stays available as `MediaAspect.tallTile`
+ * for a full-bleed masonry grid if one is ever built; nothing in this app renders one today.
+ */
+export const MediaAspect = {
+  /** Comparison contexts: jewellery, watches, anything where two items must be judged side by side. */
+  square: 1,
+  /** 5/4 — the product portrait. What every media-bearing surface in this app already draws. */
+  productPortrait: 5 / 4,
+  /** 3/2 — a full-bleed discovery grid. Reserved; no surface in this app renders it today. */
+  tallTile: 3 / 2 } as const;
+
+export const MediaTile = {
+  /** 64×80 — a compact tile in a picker or a settings rail. The reference analogue is Pinterest's 50×64. */
+  xs: { width: 64, height: 80 },
+  /** 96×120 — the hero of a compact management surface and the item media of an order summary. */
+  sm: { width: 96, height: 120 },
+  /** 120×150 — a tile in a wrapping grid: two columns remain on a 360pt viewport with Space.md gaps. */
+  md: { width: 120, height: 150 },
+  /** 160×200 — the horizontal rail tile. Two are visible across a phone viewport; a third is the scroll cue. */
+  lg: { width: 160, height: 200 } } as const;
 
 export const AvatarSize = {
   /** 24px — inline metadata avatar (comment rows, chat list) */
@@ -867,13 +1092,13 @@ export const AvatarSize = {
   sm: 32,
   /** 40px — standard list avatar (chat list, seller row) */
   md: 40,
-  /** 48px — the inbox thread avatar: the art eBay centres inside its inbox
-   *  card's 56dp avatar container. `com.ebay.mobile` 6.277.0.3
-   *  `ConversationCardConstants` (shipped DEX, `<clinit>`) declares the
-   *  container at 56dp with the avatar art at 48dp large (32dp small); the
-   *  row reserves the container and draws this rung inside it. Deliberately
-   *  not `md` (40): the thread avatar is one step larger than a generic list
-   *  avatar, and reading `md` here would make the two roles unauditable. */
+  /** 48px — the avatar a media-bearing row or card carries. Named from the inbox: eBay's
+   *  `ConversationCardConstants` (shipped DEX, `<clinit>`) declares the container at 56dp with the avatar
+   *  art at 48dp large (32dp small), and the row reserves the container and draws this rung inside it.
+   *  It is the same 48dp the reference packages put inside their other row layouts (see `ThumbSize.row`), so
+   *  a person in a connection list, a forwarding sheet or a commerce party strip is drawn at this rung too,
+   *  not at a hand-typed 44 or 46 beside it. Deliberately not `md` (40): a row avatar is one step larger
+   *  than a compact list avatar, and reading `md` here would make the two roles unauditable. */
   thread: 48,
   /** 56px — utility rail avatar */
   lg: 56,

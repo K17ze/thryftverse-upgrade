@@ -167,15 +167,20 @@ describe('P0.3: CoOwnTradeComposer truth language', () => {
   // ── Document the current bug ──
 
   it('DOCUMENTS BUG: shows "Illustrative — not live market data" unconditionally', () => {
-    // The current component always shows the illustrative disclaimer when
-    // fillEstimate is present, even when the data is live.
+    // The disclaimer is catalogue copy now. The guard that still matters is
+    // the render condition: it must stay tied to a non-live book.
     const src = readSrc('components/coown/CoOwnTradeComposer.tsx');
-    expect(src).toContain('Illustrative — not live market data');
+    expect(src).toContain("t('money.composer.illustrativeNote')");
+    expect(src).toMatch(/\(fillEstimate \|\| depthContext\) && !isLiveBook/);
   });
 
   it('DOCUMENTS BUG: fill estimate header says "Estimated fill (illustrative)"', () => {
+    // The header is catalogue copy now, and the illustrative variant is only
+    // reached on the non-live branch. This asserts the branch survives: a
+    // future edit must not restore an unconditional illustrative header.
     const src = readSrc('components/coown/CoOwnTradeComposer.tsx');
-    expect(src).toContain('Estimated fill (illustrative)');
+    expect(src).toContain("t('money.composer.fillEstimateIllustrative')");
+    expect(src).toMatch(/isLiveBook\s*\?\s*t\('money\.composer\.fillLiveEstimate'\)/);
   });
 
   it('FIX: CoOwnTradeComposer now has a bookSource prop', () => {

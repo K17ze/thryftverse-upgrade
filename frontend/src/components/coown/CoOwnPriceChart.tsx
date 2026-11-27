@@ -11,6 +11,8 @@ import { haptics } from '../../utils/haptics';
 import { formatCoOwnIze, formatRatePercent, groupedNumber, ratePercentSpoken } from '../../utils/currency';
 import { formatFullCount } from '../../utils/numberFormat';
 import { IconSize } from '../../theme/iconTokens';
+import { formatQuoteAge } from '../../utils/quoteAge';
+import { useAppTranslation } from '../../i18n/useAppTranslation';
 
 // ── Types ────────────────────────────────────────────────────────────────────
 
@@ -109,17 +111,6 @@ function buildAreaPath(points: PricePoint[], width: number, height: number, padd
 
 // ── Component ────────────────────────────────────────────────────────────────
 
-/** Format last-trade age in seconds to a human-readable string. */
-function formatLastAge(ageSeconds: number): string {
-  if (ageSeconds < 60) return 'just now';
-  const mins = Math.floor(ageSeconds / 60);
-  if (mins < 60) return `${mins}m ago`;
-  const hours = Math.floor(mins / 60);
-  if (hours < 24) return `${hours}h ago`;
-  const days = Math.floor(hours / 24);
-  return `${days}d ago`;
-}
-
 const CHART_HEIGHT = 120;
 const CHART_PADDING = 8;
 
@@ -133,6 +124,7 @@ export function CoOwnPriceChart({
   candleChart,
 }: CoOwnPriceChartProps) {
   const { colors } = useAppTheme();
+  const { t } = useAppTranslation('coOwn');
   const { width: screenWidth } = useWindowDimensions();
   // Per spec 03_COOWN §4: chart is width-responsive. Use the smaller
   // of the actual screen width (minus horizontal padding) and a
@@ -216,24 +208,30 @@ export function CoOwnPriceChart({
   const periodLow = priceSeries.length > 0 ? Math.min(...priceSeries.map((p) => p.price)) : unitPriceGbp;
 
   // Phase 2: last-age badge
-  const lastAgeLabel = lastAgeSeconds != null ? formatLastAge(lastAgeSeconds) : null;
+  const lastAgeLabel = lastAgeSeconds != null ? formatQuoteAge(lastAgeSeconds, t) : null;
   const isStaleLast = lastAgeSeconds != null && lastAgeSeconds > 24 * 60 * 60;
 
   // Phase 2: textual summary for screen readers — only mentions movement
   // when it is genuinely derived.
   const textualSummary = useMemo(() => {
-    const agePart = lastAgeLabel ? `, last trade ${lastAgeLabel}` : '';
-    const timestampPart = change24hTimestamp ? `, as of ${change24hTimestamp}` : '';
-    const movementPart = hasMovement
-      ? `, ${isPositive ? 'up' : 'down'} ${ratePercentSpoken(formatRatePercent(marketMovePct24h! / 100, 1))} over 24h`
-      : '';
+    const percentWord = t('chart.summary.percentWord');
+    const clauses = [t('priceChart.summaryOpen', { price: groupedNumber(unitPriceGbp) })];
+    if (hasMovement) {
+      clauses.push(t(isPositive ? 'priceChart.summaryUp' : 'priceChart.summaryDown', {
+        rate: ratePercentSpoken(formatRatePercent(marketMovePct24h! / 100, 1), percentWord),
+      }));
+    }
+    if (lastAgeLabel) clauses.push(t('priceChart.summaryLastTrade', { age: lastAgeLabel }));
+    if (change24hTimestamp) clauses.push(t('priceChart.asOf', { timestamp: change24hTimestamp }));
     /* The sentence a screen reader gets must match the numbers on the screen: the High, Low and 24h volume
      * in the footer below already go through formatCoOwnIze, which groups in the reader's language, and the
      * trade count is drawn as a grouped count. This line had neither, so the same last price was said as
      * "1234567.89" and drawn as "1,234,567.89". The unit is named once at the start of the sentence, so
      * the digits carry no suffix. The percentage is a rate, not a quote, and keeps its own form. */
-    return `1ZE last ${groupedNumber(unitPriceGbp)}${movementPart}${agePart}${timestampPart}, ${formatFullCount(Math.max(0, tradeCount))} trades in range.`;
-  }, [unitPriceGbp, marketMovePct24h, hasMovement, isPositive, lastAgeLabel, change24hTimestamp, tradeCount]);
+    const trades = Math.max(0, tradeCount);
+    clauses.push(t('priceChart.summaryTrades', { count: trades, formatted: formatFullCount(trades) }));
+    return clauses.join(', ');
+  }, [t, unitPriceGbp, marketMovePct24h, hasMovement, isPositive, lastAgeLabel, change24hTimestamp, tradeCount]);
 
   // ── Error state — compact inline with a real Retry action ──
   // Spec 03 §6: "Price history unavailable" + Retry. No +0.0%. No large
@@ -242,24 +240,24 @@ export function CoOwnPriceChart({
     return (
       <View style={styles.inlineState}>
         <View style={styles.inlineStateTextCluster}>
-          <AppIcon name="cloud-offline-outline" size="compact" color="textMuted" style={styles.inlineStateIcon} decorative />
+          <AppIcon concept="offline" size="compact" color="textMuted" style={styles.inlineStateIcon} decorative />
           <View style={styles.inlineStateCopy}>
             <Text style={[styles.inlineStateTitle, { color: colors.textSecondary }]} numberOfLines={1}>
-              Price history unavailable
+              {t('assetOverview.history.failedTitle')}
             </Text>
             <Text style={[styles.inlineStateBody, { color: colors.textMuted }]} numberOfLines={2}>
-              Settled trade data could not be loaded.
+              {t('assetOverview.history.failedBody')}
             </Text>
           </View>
         </View>
         <Pressable
           onPress={handleRetry}
           hitSlop={HitSlop.around(IconSize.compact)}
-          accessibilityLabel="Retry price history load"
+          accessibilityLabel={t('assetOverview.history.retryA11y')}
           accessibilityRole="button"
           style={({ pressed }) => [styles.retryBtn, pressed && styles.pressed]}
         >
-          <Text style={[styles.retryText, { color: colors.textPrimary }]}>Retry</Text>
+          <Text style={[styles.retryText, { color: colors.textPrimary }]}>{t('assetOverview.history.retry')}</Text>
         </Pressable>
       </View>
     );
@@ -274,10 +272,10 @@ export function CoOwnPriceChart({
           <AppIcon name="bar-chart-outline" size="compact" color="textMuted" style={styles.inlineStateIcon} decorative />
           <View style={styles.inlineStateCopy}>
             <Text style={[styles.inlineStateTitle, { color: colors.textSecondary }]} numberOfLines={1}>
-              No settled trade history yet
+              {t('assetOverview.history.emptyTitle')}
             </Text>
             <Text style={[styles.inlineStateBody, { color: colors.textMuted }]} numberOfLines={2}>
-              The last price will update after a settled execution.
+              {t('priceChart.stateEmptyBody')}
             </Text>
           </View>
         </View>
@@ -302,7 +300,7 @@ export function CoOwnPriceChart({
       <View style={styles.headerRow}>
         <View style={styles.headerLeft}>
           <AppIcon concept="analytics" size="sm" color="textMuted" decorative />
-          <Text style={[styles.headerTitle, { color: colors.textPrimary }]}>Price</Text>
+          <Text style={[styles.headerTitle, { color: colors.textPrimary }]}>{t('priceChart.title')}</Text>
           {/* Phase 2: last-age badge */}
           {lastAgeLabel && (
             <View style={[styles.lastAgeBadge, { backgroundColor: isStaleLast ? colors.warningSubtle : colors.surfaceAlt }]}>
@@ -334,7 +332,7 @@ export function CoOwnPriceChart({
       {/* Phase 2: 24h change timestamp */}
       {change24hTimestamp && (
         <Text style={[styles.changeTimestamp, { color: colors.textMuted }]} numberOfLines={1}>
-          as of {change24hTimestamp}
+          {t('priceChart.asOf', { timestamp: change24hTimestamp })}
         </Text>
       )}
 
@@ -358,7 +356,7 @@ export function CoOwnPriceChart({
                   scaleValue={0.97}
                   hitSlop={HitSlop.around(IconSize.compact)}
                   accessibilityRole="button"
-                  accessibilityLabel={`Price chart period: ${p}`}
+                  accessibilityLabel={t('priceChart.periodA11y', { period: t(`priceChart.period.${p}`) })}
                   accessibilityState={{ selected: isActive }}
                 >
                   <Text
@@ -368,7 +366,7 @@ export function CoOwnPriceChart({
                       isActive && { color: colors.brand },
                     ]}
                   >
-                    {p}
+                    {t(`priceChart.period.${p}`)}
                   </Text>
                 </AnimatedPressable>
               );
@@ -388,7 +386,7 @@ export function CoOwnPriceChart({
                 activeOpacity={0.8}
                 scaleValue={0.97}
                 accessibilityRole="button"
-                accessibilityLabel={showVolume ? 'Hide volume bars' : 'Show volume bars'}
+                accessibilityLabel={showVolume ? t('priceChart.hideVolumeA11y') : t('priceChart.showVolumeA11y')}
                 accessibilityState={{ selected: showVolume }}
               >
                 <AppIcon name="stats-chart-outline" size={IconSize.xs} color={showVolume ? 'brand' : 'textMuted'} decorative />
@@ -406,7 +404,7 @@ export function CoOwnPriceChart({
                 activeOpacity={0.8}
                 scaleValue={0.97}
                 accessibilityRole="button"
-                accessibilityLabel={chartMode === 'candle' ? 'Switch to line chart' : 'Switch to candle chart'}
+                accessibilityLabel={chartMode === 'candle' ? t('priceChart.switchToLineA11y') : t('priceChart.switchToCandleA11y')}
                 accessibilityState={{ selected: chartMode === 'candle' }}
               >
                 <AppIcon
@@ -434,12 +432,12 @@ export function CoOwnPriceChart({
         <View style={styles.chartEmpty}>
           <AppIcon name="bar-chart-outline" size="lg" color="textMuted" decorative />
           <Text style={[styles.chartEmptyText, { color: colors.textMuted }]}>
-            {tradeCount === 0 ? 'No executions in this period' : 'One execution in this period'}
+            {tradeCount === 0 ? t('priceChart.emptyNone') : t('priceChart.emptyOne')}
           </Text>
           <Text style={[styles.chartEmptySubtext, { color: colors.textSecondary }]}>
             {tradeCount === 0
-              ? 'A chart appears only after real settled trades.'
-              : 'A trend needs at least two settled executions.'}
+              ? t('priceChart.emptyNoneSub')
+              : t('priceChart.emptyOneSub')}
           </Text>
         </View>
       ) : (
@@ -496,14 +494,14 @@ export function CoOwnPriceChart({
       {hasHistory && (
         <View style={[styles.footerRow, { borderTopColor: colors.border }]}>
           <View style={styles.footerItem}>
-            <Text style={[styles.footerLabel, { color: colors.textMuted }]}>High</Text>
+            <Text style={[styles.footerLabel, { color: colors.textMuted }]}>{t('priceChart.footerHigh')}</Text>
             <Text style={[styles.footerValue, { color: colors.textPrimary }]}>
               {formatCoOwnIze(periodHigh)}
             </Text>
           </View>
           <View style={[styles.footerDivider, { backgroundColor: colors.border }]} />
           <View style={styles.footerItem}>
-            <Text style={[styles.footerLabel, { color: colors.textMuted }]}>Low</Text>
+            <Text style={[styles.footerLabel, { color: colors.textMuted }]}>{t('priceChart.footerLow')}</Text>
             <Text style={[styles.footerValue, { color: colors.textPrimary }]}>
               {formatCoOwnIze(periodLow)}
             </Text>
@@ -512,7 +510,7 @@ export function CoOwnPriceChart({
             <>
               <View style={[styles.footerDivider, { backgroundColor: colors.border }]} />
               <View style={styles.footerItem}>
-                <Text style={[styles.footerLabel, { color: colors.textMuted }]}>24h volume</Text>
+                <Text style={[styles.footerLabel, { color: colors.textMuted }]}>{t('priceChart.footerVolume24h')}</Text>
                 <Text style={[styles.footerValue, { color: colors.textPrimary }]}>
                   {formatCoOwnIze(volume24hGbp)}
                 </Text>
@@ -521,7 +519,7 @@ export function CoOwnPriceChart({
           )}
           <View style={[styles.footerDivider, { backgroundColor: colors.border }]} />
           <View style={styles.footerItem}>
-            <Text style={[styles.footerLabel, { color: colors.textMuted }]}>Trades</Text>
+            <Text style={[styles.footerLabel, { color: colors.textMuted }]}>{t('priceChart.footerTrades')}</Text>
             <Text style={[styles.footerValue, { color: colors.textPrimary }]}>
               {formatFullCount(Math.max(0, tradeCount))}
             </Text>

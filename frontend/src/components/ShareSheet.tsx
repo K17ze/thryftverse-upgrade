@@ -133,7 +133,7 @@ export function ShareSheet({ visible, onDismiss, url, title = 'Check this out', 
               <CachedImage uri={imageUri} style={styles.previewImage} contentFit="cover" />
             ) : (
               <View style={styles.previewIconFallback}>
-                <AppIcon name="image-outline" size="lg" color="textMuted" decorative />
+                <AppIcon concept="image" size="lg" color="textMuted" decorative />
               </View>
             )}
           </View>

@@ -408,7 +408,7 @@ export default function AIPhotoEnhancementScreen({ navigation, route }: Props) {
       <View style={[styles.root, { backgroundColor: colors.background }]}>
         <Header title={t('title')} onBack={() => navigation.goBack()} colors={colors} styles={styles} />
         <View style={styles.emptyWrap}>
-          <AppIcon name="image-outline" size={IconSize.hero} color="textMuted" accessible={false} />
+          <AppIcon concept="image" size={IconSize.hero} color="textMuted" accessible={false} />
           <Text style={[styles.emptyTitle, { color: colors.textPrimary }]}>
             {t('empty.title')}
           </Text>
@@ -597,7 +597,7 @@ export default function AIPhotoEnhancementScreen({ navigation, route }: Props) {
         {/* ── Outcome unknown — network dropped during submit ── */}
         {phase === 'outcome_unknown' && (
           <View style={styles.stateBlock}>
-            <AppIcon name="help-circle-outline" size={IconSize.lg} color="warningText" accessible={false} />
+            <AppIcon concept="help" size={IconSize.lg} color="warningText" accessible={false} />
             <Text style={[styles.stateTitle, { color: colors.textPrimary }]}>{t('outcomeUnknown.title')}</Text>
             <Text style={[styles.stateBody, { color: colors.textSecondary }]}>
               {error ?? t('outcomeUnknown.body')}
@@ -844,7 +844,7 @@ function OfflineNotice({ colors, styles }: OfflineNoticeProps) {
   const { t } = useAppTranslation('photoEnhance');
   return (
     <View style={[styles.offlineNotice, { backgroundColor: colors.dangerSubtle }]}>
-      <AppIcon name="cloud-offline-outline" size={IconSize.sm} color="dangerText" accessible={false} />
+      <AppIcon concept="offline" size={IconSize.sm} color="dangerText" accessible={false} />
       <Text style={[styles.offlineNoticeText, { color: colors.dangerText }]}>
         {t('offline.notice')}
       </Text>

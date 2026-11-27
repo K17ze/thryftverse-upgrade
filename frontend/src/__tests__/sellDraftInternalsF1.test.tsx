@@ -98,6 +98,12 @@ const makeValues = (overrides: Partial<DraftValues> = {}): DraftValues => ({
   attributes: {},
   scheduledAt: '',
   autoRelist: false,
+  // The delivery & returns contract the seller authors: null = nothing stated,
+  // which is a published state, not a gap in the fixture.
+  dispatchDays: null,
+  deliveryEstimate: null,
+  localPickup: false,
+  returnPolicy: null,
   mediaDraftItems: [],
   ...overrides,
 });
@@ -369,6 +375,10 @@ const makeSetters = () => ({
   setListingMode: vi.fn(),
   setShippingMethod: vi.fn(),
   setShippingPayer: vi.fn(),
+  setDispatchDays: vi.fn(),
+  setDeliveryEstimate: vi.fn(),
+  setLocalPickup: vi.fn(),
+  setReturnPolicy: vi.fn(),
   setStartingBid: vi.fn(),
   setReservePrice: vi.fn(),
   setAuctionDurationHours: vi.fn(),

@@ -29,6 +29,7 @@ export function buildLookGlobalOverflow({
   handleSaveVideo,
   handleStopVideoSave,
   contextOverflowTools,
+  railToolIds,
   t,
 }: {
   cs: LookComposerStateResult;
@@ -41,10 +42,12 @@ export function buildLookGlobalOverflow({
   handleSaveVideo: () => Promise<void>;
   handleStopVideoSave: () => void;
   contextOverflowTools: ToolDefinition[];
+  railToolIds?: readonly string[];
   t: LookOverflowTranslate;
 }): {
   globalOverflowGroups: GlobalOverflowGroup[];
   overflowContextTools: ToolDefinition[];
+  moreSummary: { count: number; firstLabel?: string };
 } {
   const {
     showSafeZone,
@@ -61,7 +64,7 @@ export function buildLookGlobalOverflow({
   } = cs;
 
   // ── Global overflow groups ───────────────────────────────────────────
-  const globalOverflowGroups: GlobalOverflowGroup[] = [
+  const authoredGlobalGroups: GlobalOverflowGroup[] = [
     {
       id: 'canvas',
       items: [
@@ -127,22 +130,42 @@ export function buildLookGlobalOverflow({
     },
   ];
 
-  // Dedup safety net — a context tool never repeats a global tool (by id or label).
-  const globalToolKeys = new Set<string>();
+  // Filter out tools already visible in the rail (no merging labels, no deleting capabilities)
+  const railIdSet = new Set(railToolIds ?? []);
+  const globalOverflowGroups: GlobalOverflowGroup[] = authoredGlobalGroups
+    .map((group) => ({
+      ...group,
+      items: group.items.filter((item) => !railIdSet.has(item.id)),
+    }))
+    .filter((group) => group.items.length > 0);
+
+  // Dedup safety net — a context tool never repeats a global tool. The key
+  // is the tool `id` ONLY: labels are `t()` output, so two distinct tools
+  // that resolve to the same string (a shared translation, or a future
+  // locale collision) must both survive — dropping one by label would
+  // silently remove a real action.
+  const globalToolIds = new Set<string>();
   for (const group of globalOverflowGroups) {
     for (const item of group.items) {
-      globalToolKeys.add(item.id);
-      globalToolKeys.add(item.label);
+      globalToolIds.add(item.id);
     }
   }
-  const seenContextToolKeys = new Set<string>();
+  const seenContextToolIds = new Set<string>();
   const overflowContextTools = contextOverflowTools.filter((tool) => {
-    if (globalToolKeys.has(tool.id) || globalToolKeys.has(tool.label)) return false;
-    if (seenContextToolKeys.has(tool.id) || seenContextToolKeys.has(tool.label)) return false;
-    seenContextToolKeys.add(tool.id);
-    seenContextToolKeys.add(tool.label);
+    if (globalToolIds.has(tool.id)) return false;
+    if (seenContextToolIds.has(tool.id)) return false;
+    seenContextToolIds.add(tool.id);
     return true;
   });
 
-  return { globalOverflowGroups, overflowContextTools };
+  // Build moreSummary from context overflow list actually shown.
+  // LookOverflowMenu shows deletes last, so prefer first non-delete then first.
+  const count = overflowContextTools.length;
+  let firstLabel: string | undefined;
+  if (count > 0) {
+    const nonDelete = overflowContextTools.find((tool) => !tool.id.endsWith('-delete'));
+    firstLabel = (nonDelete ?? overflowContextTools[0])?.label;
+  }
+
+  return { globalOverflowGroups, overflowContextTools, moreSummary: { count, firstLabel } };
 }

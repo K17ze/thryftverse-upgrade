@@ -66,12 +66,14 @@ import {
   sanitizeDecimalInput,
   calculateOfferSummaryFromDisplay } from '../../../utils/currencyAuthoringFlows';
 import {
-  createListingOfferOnApi,
-  lookupOfferByIdempotencyKey,
-  type ListingOffer } from '../../../services/listingOffersApi';
-import { createStableId } from '../../../utils/createStableId';
+  offerBelowFloorFromError,
+  sellerAwayFromError,
+} from '../../../services/listingOffersApi';
+import { useListingOfferAttempt } from '../../../hooks/offers/useListingOfferAttempt';
+import type { OfferAttemptResult } from '../../../services/listingOfferAttempt';
+import { OfferAttemptRecovery } from '../../offers/OfferAttemptRecovery';
+import { formatShortDate } from '../../../utils/dateFormat';
 import { offerShippingNote } from '../../../utils/checkoutFlow';
-import { useUnknownOutcomeReconciliation } from '../../../hooks/useUnknownOutcomeReconciliation';
 import { haptics } from '../../../utils/haptics';
 import { MakeOfferExplainerCard } from '../../ui/MakeOfferExplainerCard';
 // Side-effect import: initializes i18next so namespaced copy resolves even
@@ -98,6 +100,7 @@ export interface MakeOfferSheetProps {
   visible: boolean;
   onDismiss: () => void;
   listing: MakeOfferSheetListing | null;
+  canSubmitOffer?: boolean;
   sellerId: string | null;
   /**
    * When the sheet is opened from an existing conversation, the created
@@ -267,6 +270,7 @@ export function MakeOfferSheet({
   visible,
   onDismiss,
   listing,
+  canSubmitOffer = true,
   sellerId,
   conversationId,
   onSent }: MakeOfferSheetProps) {
@@ -281,24 +285,14 @@ export function MakeOfferSheet({
 
   const [offerDisplay, setOfferDisplay] = useState('');
   const [errorMsg, setErrorMsg] = useState('');
-  const [isSubmitting, setIsSubmitting] = useState(false);
-  // Compose → review → confirm. The review state was added in this anatomy
-  // upgrade; there was only a one-step submit before it.
   const [step, setStep] = useState<MakeOfferStep>('compose');
-  const idempotencyKeyRef = useRef<string | null>(null);
-  const isMountedRef = useRef(true);
-  // Unknown-outcome reconciliation: a lost create-offer response is resolved
-  // by polling the idempotency-key lookup rather than reporting a failure
-  // that invites a duplicate submission (same pattern as MakeOfferScreen).
-  const { reconcile } = useUnknownOutcomeReconciliation();
-
-  useEffect(() => {
-    isMountedRef.current = true;
-    return () => {
-      isMountedRef.current = false;
-    };
-  }, []);
-
+  const [refusedFloor, setRefusedFloor] = useState<number | null>(null);
+  const [pauseMessage, setPauseMessage] = useState<string | null>(null);
+  const attempt = useListingOfferAttempt(listing?.id ?? '');
+  const isSubmitting = attempt.isWorking;
+  const canPresent = useRef(false);
+  canPresent.current = visible;
+  const offerFloorGbp = refusedFloor ?? listing?.offerFloorGbp;
   const askingPriceGbp = listing?.price ?? 0;
 
   // Reset / seed the offer amount whenever the listing changes.
@@ -306,9 +300,9 @@ export function MakeOfferSheet({
     if (!visible || !listing) return;
     setErrorMsg('');
     setStep('compose');
-    idempotencyKeyRef.current = null;
-    // Default to 80% of asking — inside the sweet spot.
-    const defaultGbp = askingPriceGbp * 0.8;
+    setRefusedFloor(null);
+    setPauseMessage(null);
+    const defaultGbp = Math.max(askingPriceGbp * 0.8, listing.offerFloorGbp ?? 0);
     const display = convertGbpToDisplayAmount(defaultGbp, currencyCode, fxRates);
     setOfferDisplay((Number.isFinite(display) ? display : defaultGbp).toFixed(2));
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -455,17 +449,23 @@ export function MakeOfferSheet({
   // compose → review transition. `handleSendOffer` keeps its own checks so a
   // reviewer who somehow reaches confirm with stale state is still stopped.
   const validateOffer = useCallback((): string | null => {
+    if (!canSubmitOffer) return t('offers:make.recovery.listingClosed', { defaultValue: 'This listing is not accepting offers now.' });
     if (!numericOfferDisplay || !Number.isFinite(numericOfferGbp) || numericOfferGbp <= 0) {
       return t('offerSheet.errors.invalid');
     }
     if (numericOfferGbp > askingPriceGbp * 2) {
       return t('offerSheet.errors.tooHigh');
     }
-    if (!sellerId) {
-      return t('offerSheet.errors.noSeller');
+    if (!sellerId) return t('offerSheet.errors.noSeller');
+    if (pauseMessage) return pauseMessage;
+    if (offerFloorGbp != null && numericOfferGbp < offerFloorGbp) {
+      return t('offerSheet.errors.belowFloor', {
+        defaultValue: 'The seller’s minimum offer is {{amount}}.',
+        amount: formatFromFiat(offerFloorGbp, 'GBP'),
+      });
     }
     return null;
-  }, [numericOfferDisplay, numericOfferGbp, askingPriceGbp, sellerId, t]);
+  }, [canSubmitOffer, numericOfferDisplay, numericOfferGbp, askingPriceGbp, sellerId, pauseMessage, offerFloorGbp, formatFromFiat, t]);
 
   const handleReviewOffer = useCallback(() => {
     const validationError = validateOffer();
@@ -487,123 +487,77 @@ export function MakeOfferSheet({
     haptics.tap();
   }, [isSubmitting]);
 
-  const handleSendOffer = useCallback(async () => {
-    if (!listing) return;
-    if (!numericOfferDisplay || !Number.isFinite(numericOfferGbp) || numericOfferGbp <= 0) {
-      setErrorMsg(t('offerSheet.errors.invalid'));
-      return;
-    }
-    if (numericOfferGbp > askingPriceGbp * 2) {
-      setErrorMsg(t('offerSheet.errors.tooHigh'));
-      return;
-    }
-    if (!sellerId) {
-      setErrorMsg(t('offerSheet.errors.noSeller'));
-      return;
-    }
-
-    setIsSubmitting(true);
-    try {
-      if (!idempotencyKeyRef.current) {
-        idempotencyKeyRef.current = createStableId('offer');
-      }
-      const offer = await createListingOfferOnApi({
-        listingId: listing.id,
-        offerPriceGbp: numericOfferGbp,
-        expiryHours: DEFAULT_EXPIRY_HOURS,
-        conversationId: conversationId ?? undefined,
-        idempotencyKey: idempotencyKeyRef.current,
-        metadata: {
-          originalPriceGbp: askingPriceGbp,
-          source: 'detail_sheet' } });
-
-      // The listing's active-offer count changed — the sheet sits over the
-      // mounted detail screen (no focus event fires on dismiss), so
-      // invalidate the cached detail directly rather than relying on a
-      // focus refetch.
+  const presentResult = (result: OfferAttemptResult | undefined) => {
+    if (!result || !listing || !canPresent.current) return;
+    if (result.status === 'confirmed') {
+      const { offer, expiryHours } = result;
       void queryClient.invalidateQueries({ queryKey: queryKeys.listing.detail(listing.id) });
-
-      const focusQuery = t('offerSheet.focusQuery', { amount: formatFromFiat(numericOfferGbp, 'GBP'), title: listing.title, hours: DEFAULT_EXPIRY_HOURS });
       onSent({
-        // Use the real conversation ID from the API response — never fabricate
-        // an ID (§11). Null means the backend created the offer but did not
-        // provision a conversation; callers must not navigate to Chat then.
         conversationId: offer.conversationId,
-        partnerUserId: sellerId,
-        focusQuery,
+        partnerUserId: offer.sellerId,
+        focusQuery: t('offerSheet.focusQuery', {
+          amount: formatFromFiat(offer.offerPriceGbp, 'GBP'), title: listing.title, hours: expiryHours,
+        }),
         offerPayload: {
           offerId: offer.id,
-          price: numericOfferGbp,
-          originalPrice: askingPriceGbp,
+          price: offer.offerPriceGbp,
+          originalPrice: offer.originalPriceGbp,
           expiresAt: offer.expiresAt,
-          counterRound: offer.counterRound } });
+          counterRound: offer.counterRound,
+        },
+      });
+      attempt.acknowledge(result);
       onDismiss();
-    } catch (err) {
-      const isNetworkError =
-        isOffline || (err instanceof Error && /network|fetch|timeout/i.test(err.message));
-
-      if (isNetworkError && idempotencyKeyRef.current) {
-        // Lost response during offer submission — the server may have
-        // committed. Poll for the authoritative status instead of telling
-        // the user the offer failed (which invites an unsafe retry).
-        setErrorMsg(t('offerSheet.errors.checking'));
-        const idempotencyKey = idempotencyKeyRef.current;
-        const partnerUserId = sellerId;
-        const result = await reconcile<ListingOffer>({
-          lookup: () => lookupOfferByIdempotencyKey(idempotencyKey),
-          onAcknowledged: (offer) => {
-            idempotencyKeyRef.current = null;
-            void queryClient.invalidateQueries({ queryKey: queryKeys.listing.detail(listing.id) });
-            const focusQuery = t('offerSheet.focusQuery', { amount: formatFromFiat(numericOfferGbp, 'GBP'), title: listing.title, hours: DEFAULT_EXPIRY_HOURS });
-            onSent({
-              conversationId: offer.conversationId,
-              partnerUserId,
-              focusQuery,
-              offerPayload: {
-                offerId: offer.id,
-                price: numericOfferGbp,
-                originalPrice: askingPriceGbp,
-                expiresAt: offer.expiresAt,
-                counterRound: offer.counterRound } });
-            onDismiss();
-          },
-          onSafeToRetry: () => {
-            idempotencyKeyRef.current = null;
-            setErrorMsg(t('offerSheet.errors.safeRetry'));
-          },
-          onUnresolved: () => {
-            setErrorMsg(t('offerSheet.errors.unconfirmed'));
-          },
-          shouldContinue: () => isMountedRef.current });
-        if (result.outcome === 'acknowledged' || result.outcome === 'safe_to_retry' || result.outcome === 'unresolved') {
-          return;
-        }
-      }
-
-      const message = isNetworkError
-        ? t('offerSheet.errors.offline')
-        : err instanceof Error
-          ? err.message
-          : t('offerSheet.errors.submit');
-      setErrorMsg(message);
-    } finally {
-      setIsSubmitting(false);
+      return;
     }
-  }, [
-    listing,
-    numericOfferDisplay,
-    numericOfferGbp,
-    askingPriceGbp,
-    sellerId,
-    conversationId,
-    formatFromFiat,
-    onSent,
-    onDismiss,
-    isOffline,
-    queryClient,
-    reconcile,
-    t,
-  ]);
+    if (result.status === 'store_unavailable') {
+      setErrorMsg(t('offerSheet.errors.recoveryUnavailable', {
+        defaultValue: 'Offer recovery is unavailable. Check your offers before trying again.',
+      }));
+      return;
+    }
+    if (result.status !== 'rejected') return;
+    const belowFloor = offerBelowFloorFromError(result.error);
+    if (belowFloor) {
+      setRefusedFloor(belowFloor.floorPriceGbp);
+      setStep('compose');
+      setErrorMsg(belowFloor.floorPriceGbp == null
+        ? t('offers:make.error.belowFloor')
+        : t('offerSheet.errors.belowFloor', {
+            defaultValue: 'The seller’s minimum offer is {{amount}}.',
+            amount: formatFromFiat(belowFloor.floorPriceGbp, 'GBP'),
+          }));
+      return;
+    }
+    const away = sellerAwayFromError(result.error);
+    if (away) {
+      const message = away.awayMessage || (away.awayUntil
+        ? t('common:awayMode.dossierPausedWithDate', { date: formatShortDate(away.awayUntil) })
+        : t('common:awayMode.dossierPausedNoDate'));
+      void queryClient.invalidateQueries({ queryKey: queryKeys.listing.detail(listing.id) });
+      setPauseMessage(message);
+      setStep('compose');
+      setErrorMsg(message);
+      return;
+    }
+    setErrorMsg(t(isOffline ? 'offerSheet.errors.offline' : 'offerSheet.errors.submit'));
+  };
+
+  const handleSendOffer = async () => {
+    const error = validateOffer();
+    if (error) {
+      setErrorMsg(error);
+      return;
+    }
+    setErrorMsg('');
+    presentResult(await attempt.submit({
+      offerPriceGbp: numericOfferGbp,
+      expiryHours: DEFAULT_EXPIRY_HOURS,
+      conversationId: conversationId ?? undefined,
+      originalPriceGbp: askingPriceGbp,
+      source: 'detail_sheet',
+    }));
+  };
 
   if (!listing) return null;
 
@@ -627,22 +581,17 @@ export function MakeOfferSheet({
     <View style={styles.sheetContent}>
       <OfferHeadline
         title={t('offerSheet.compose.title')}
-        subtitle={t('offerSheet.compose.asking', { amount: askingDisplay })}
         onClose={onDismiss}
       />
 
       <OfferItemCard title={listing.title} image={listing.image} askingDisplay={askingDisplay} />
-
-      {/* The sheet explains before it asks for money (DEP-035/038: item card
-          → 1dp rule → explainer CardView → amount entry). */}
-      <MakeOfferExplainerCard offerFloorGbp={listing.offerFloorGbp ?? null} />
 
       {/* Oversized amount entry — `best_offer_field_text_size` makes the amount
           the dominant element. The currency mark is its own 24sp Text, so it
           never scales with the amount, and the field caps at 14 characters. */}
       <View style={styles.priceSection}>
         <View
-          style={[styles.priceField, { borderColor: colors.border, backgroundColor: colors.input }]}
+          style={[styles.priceField, { borderBottomColor: colors.borderInteractive }]}
         >
           <Text style={[styles.currencyMark, { color: colors.textSecondary }]} accessible={false}>
             {currencySymbol}
@@ -671,6 +620,8 @@ export function MakeOfferSheet({
         </Text>
         {shippingLine}
       </View>
+
+      <MakeOfferExplainerCard offerFloorGbp={offerFloorGbp ?? null} expiryHours={DEFAULT_EXPIRY_HOURS} />
 
       {/* Offer amount slider — the responder lives on the 44pt wrap so the
           whole strip is draggable/seekable, not just the 24pt thumb. */}
@@ -766,7 +717,7 @@ export function MakeOfferSheet({
       </View>
 
       {/* State messaging is a Notice banner, never coloured inline text. */}
-      {errorMsg ? <OfferNotice message={errorMsg} /> : null}
+      {pauseMessage || errorMsg ? <OfferNotice message={pauseMessage ?? errorMsg} /> : null}
 
       {/* Offer expiration notice */}
       <View style={styles.expiryRow}>
@@ -915,13 +866,23 @@ export function MakeOfferSheet({
       // Compose and review are two pages of one sheet. Remounting on the step
       // boundary resets the shared scroll view to the top, so the review never
       // opens at the scroll offset the buyer reached to tap the compose CTA.
-      key={step}
+      key={attempt.pending ? 'recovery' : step}
       visible={visible}
       onDismiss={onDismiss}
       snapPoint={0.78}
-      footer={step === 'review' ? reviewFooter : undefined}
+      variant="transaction"
+      footer={!attempt.pending && step === 'review' ? reviewFooter : undefined}
     >
-      {step === 'compose' ? composeContent : reviewContent}
+      {attempt.pending ? (
+        <View style={styles.sheetContent}>
+          <OfferHeadline title={t('offers:make.recovery.title', { defaultValue: 'Offer confirmation pending' })} onClose={onDismiss} />
+          <OfferAttemptRecovery amountGbp={attempt.pending.offerPriceGbp} expiryHours={attempt.pending.expiryHours} busy={isSubmitting}
+            offline={isOffline} mayRetry={attempt.mayRetry} checkFailed={attempt.checkFailed}
+            retryAllowed={canSubmitOffer}
+            onCheck={() => { void attempt.check()?.then(presentResult); }}
+            onRetry={() => { if (canSubmitOffer) void attempt.retry()?.then(presentResult); }} />
+        </View>
+      ) : step === 'compose' ? composeContent : reviewContent}
     </BottomSheet>
   );
 }
@@ -986,14 +947,12 @@ const styles = StyleSheet.create({
   // so the mark never rides the amount's baseline or its scale.
   priceSection: {
     paddingHorizontal: Space.md,
-    paddingTop: Space.md },
+    paddingTop: Space.sm },
   priceField: {
     flexDirection: 'row',
     alignItems: 'flex-start',
-    paddingHorizontal: Space.md,
     paddingVertical: Space.sm,
-    borderRadius: Radius.xl,
-    borderWidth: Stroke.standard },
+    borderBottomWidth: Stroke.standard },
   currencyMark: {
     fontSize: OFFER_CURRENCY_ROLE.size,
     lineHeight: OFFER_CURRENCY_ROLE.lineHeight,

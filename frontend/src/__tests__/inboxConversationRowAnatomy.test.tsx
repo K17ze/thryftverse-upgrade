@@ -29,8 +29,11 @@ import {
   type InboxReplyKind,
 } from '../components/chat/InboxConversationRow';
 import { InboxRow } from '../components/inbox/InboxRow';
+import { InboxFilters } from '../components/inbox/InboxFilters';
+import { SwipeableRow } from '../components/SwipeableRow';
+import type { InboxSegment } from '../hooks/inbox';
 import { AvatarRing } from '../components/chat/AvatarRing';
-import { AvatarSize, Radius } from '../theme/designTokens';
+import { AvatarSize, Radius, RowGeometry } from '../theme/designTokens';
 import { LIGHT_COLORS } from '../constants/colors';
 
 /** The decoded reference values, stated once. */
@@ -87,6 +90,10 @@ vi.mock('../services/realtimeClient', () => ({
 
 vi.mock('../components/SwipeableRow', () => ({
   SwipeableRow: ({ children }: { children: React.ReactNode }) => children,
+}));
+
+vi.mock('../components/ui/AppSearchBar', () => ({
+  AppSearchBar: () => null,
 }));
 
 type Renderer = TestRenderer.ReactTestRenderer;
@@ -162,7 +169,7 @@ function makeConversation(overrides: Partial<Conversation> = {}): Conversation {
   };
 }
 
-function renderInboxRow(overrides: Partial<Conversation> = {}): Renderer {
+function renderInboxRow(overrides: Partial<Conversation> = {}, isArchived = false): Renderer {
   let renderer!: Renderer;
   act(() => {
     renderer = TestRenderer.create(
@@ -172,6 +179,7 @@ function renderInboxRow(overrides: Partial<Conversation> = {}): Renderer {
         currentUserId="me"
         participantNameLookup={new Map([['user-1', 'Maya']])}
         isRequest={false}
+        isArchived={isArchived}
         isMuted={false}
         profileMediaOverrides={{}}
         onOpenConversation={vi.fn()}
@@ -197,10 +205,12 @@ describe('inbox row leading column — 56dp container, 48dp thread avatar', () =
     expect(slotStyle.alignItems).toBe('center');
     expect(slotStyle.justifyContent).toBe('center');
 
-    // The row's own box did not move: the pressable still wraps the same
-    // minHeight-68 row, and the slot is a child of it, not a hit target.
+    // The row's own box is the published media row: `RowGeometry.withMedia` (56), which is what the 48dp
+    // avatar in this slot produces plus the row's own padding. It used to be a hand-typed 68 that no
+    // reference row has and this row's content does not need. The slot is still a child of the row, not a
+    // hit target — that part of the anatomy is unchanged.
     const rowBoxes = renderer.root.findAll(
-      (node) => typeof node.type === 'string' && styleOf(node).minHeight === 68,
+      (node) => typeof node.type === 'string' && styleOf(node).minHeight === RowGeometry.withMedia,
     );
     expect(rowBoxes).toHaveLength(1);
 
@@ -354,6 +364,16 @@ describe('signal chip — only a label the backend authored', () => {
 });
 
 describe('existing row contract', () => {
+  it('passes identity, preview and unread state to the actionable swipe wrapper', () => {
+    const renderer = renderInboxRow({ unread: true }, true);
+    const swipe = renderer.root.findByType(SwipeableRow);
+    expect(swipe.props.accessibilityLabel).toContain('Maya, Is the jacket still available?');
+    expect(swipe.props.accessibilityLabel).toContain('unread');
+    expect(swipe.props.rightAction.label).toBe('common.restore');
+    expect(pressableIn(renderer).props.importantForAccessibility).toBe('no-hide-descendants');
+    act(() => renderer.unmount());
+  });
+
   it('keeps the accessibility label, hint, role and press handlers', () => {
     const onPress = vi.fn();
     const onLongPress = vi.fn();
@@ -376,6 +396,48 @@ describe('existing row contract', () => {
     // The evidence's "item thumbnail corner radius 8dp" is already the row's
     // Radius.md; this pins that the anatomy change did not disturb it.
     expect(Radius.md).toBe(8);
+  });
+});
+
+describe('Inbox folder controls', () => {
+  it('opens the secondary folders and preserves the active filter when the controls collapse', () => {
+    function FilterHarness() {
+      const [segment, setSegment] = React.useState<InboxSegment>('all');
+      const [expanded, setExpanded] = React.useState(false);
+      return (
+        <InboxFilters
+          searchQuery=""
+          onSearchQueryChange={() => {}}
+          segment={segment}
+          filterExpanded={expanded}
+          onToggleFilters={() => setExpanded((value) => !value)}
+          onSelectSegment={setSegment}
+          onSelectSecondaryFilter={(next) => {
+            setSegment(next);
+            setExpanded(false);
+          }}
+          buyingUnreadCount={0}
+          sellingUnreadCount={0}
+          requestsCount={2}
+        />
+      );
+    }
+
+    let renderer!: Renderer;
+    act(() => { renderer = TestRenderer.create(<FilterHarness />); });
+    const more = () => hostByTestId(renderer, 'inbox-more-filters');
+    expect(more().props.accessibilityState.expanded).toBe(false);
+    expect(hostByTestId(renderer, 'inbox-folder-all').props.accessibilityState.selected).toBe(true);
+
+    act(() => more().props.onPress());
+    expect(more().props.accessibilityState.expanded).toBe(true);
+    act(() => hostByTestId(renderer, 'inbox-filter-archived').props.onPress());
+    expect(more().props.accessibilityState.expanded).toBe(false);
+    expect(hostByTestId(renderer, 'inbox-folder-all').props.accessibilityState.selected).toBe(false);
+
+    act(() => more().props.onPress());
+    expect(hostByTestId(renderer, 'inbox-filter-archived').props.accessibilityState.selected).toBe(true);
+    act(() => renderer.unmount());
   });
 });
 

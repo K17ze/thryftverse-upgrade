@@ -65,6 +65,14 @@
     "on": "Açık",
     "off": "Kapalı",
     "none": "Yok",
+    "mediaUpload": {
+      "processing": "İşleniyor",
+      "uploadComplete": "Yükleme tamamlandı",
+      "photo": "fotoğraf"
+    },
+    "listingMedia": {
+      "coverTag": "Kapak"
+    },
     "accessibility": {
       "closePicker": "Seçiciyi kapat",
       "closePickerHint": "Seçici sayfasını kapat",
@@ -81,7 +89,6 @@
       "sizeMatch": "Beden {{size}}",
       "following": "Takip ediliyor"
     },
-    "brandTitle": "Thryftverse",
     "tabs": {
       "foryou": "Senin için",
       "following": "Takip edilenler"
@@ -89,9 +96,6 @@
     "looks": {
       "shopLabel": "Satın alınacak stiller",
       "itemsCount": "{{count}} ürün"
-    },
-    "poster": {
-      "fallback": "Poster"
     },
     "newListings": {
       "bannerSingular": "{{count}} yeni ürün hazır",
@@ -117,6 +121,78 @@
     "peek": {
       "closeButton": "Kapat",
       "viewListing": "İlanı Görüntüle"
+    }
+  },
+  "feed": {
+    "hide": {
+      "undo": "Geri al"
+    },
+    "pills": {
+      "refresh": "Yenile"
+    },
+    "grid": {
+      "endOfList": "Sona ulaştınız",
+      "emptyTitle": "Burada henüz bir şey yok"
+    }
+  },
+  "browse": {
+    "results": {
+      "tryAgain": "Tekrar dene",
+      "emptyTitle": "Burada henüz bir şey yok"
+    },
+    "filterBar": {
+      "filter": "Filtre",
+      "brandSelectedHint": "{{count}} seçili",
+      "brand": "Marka",
+      "sizesSelectedHint": "{{count}} seçili",
+      "size": "Beden",
+      "condition": "Durum",
+      "saved": "Kaydedildi",
+      "retryToast": "Yeniden dene"
+    }
+  },
+  "filters": {
+    "reset": "Sıfırla",
+    "liveData": "Canlı",
+    "apply": "Uygula",
+    "sections": {
+      "sortBy": "Sırala",
+      "brand": "Marka",
+      "size": "Beden",
+      "condition": "Durum",
+      "priceRange": "Fiyat",
+      "sellerRating": "Satıcı puanı",
+      "advanced": "Gelişmiş"
+    },
+    "brands": {
+      "clear": "Temizle"
+    },
+    "sizes": {
+      "searchPlaceholder": "Beden ara",
+      "clearA11y": "Beden aramasını temizle",
+      "actionSave": "Kaydet",
+      "actionRemove": "Kaldır"
+    },
+    "sellerRating": {
+      "any": "Tümü",
+      "anyA11y": "Tüm satıcı puanları",
+      "fourAndUp": "4★ ve üzeri",
+      "fourAndUpA11y": "Satıcı puanı 5 üzerinden 4 veya daha yüksek",
+      "fourPointEightAndUp": "4.8★ ve üzeri",
+      "fourPointEightAndUpA11y": "Satıcı puanı 5 üzerinden 4.8 veya daha yüksek",
+      "unratedNote": "Puanı olmayan satıcılar gösterilmez."
+    },
+    "price": {
+      "clear": "Temizle"
+    },
+    "presets": {
+      "save": "Kaydet",
+      "cancel": "İptal"
+    },
+    "clearAll": "Tümünü temizle",
+    "applied": {
+      "sellerRating": "{{rating}}★ ve üzeri",
+      "clearAll": "Tümünü temizle"
     }
   },
   "search": {
@@ -151,6 +227,11 @@
       "category": "Kategori",
       "item": "Ürün",
       "search": "Ara"
+    },
+    "autocomplete": {
+      "clearRecent": "Son aramaları temizle",
+      "clearQueryA11y": "Arama metnini temizle",
+      "visualSearchA11y": "Görselle ara"
     },
     "typeahead": {
       "searchFor": "“{{query}}” ara",
@@ -191,30 +272,43 @@
     "follow": {
       "following": "Takip ediliyor",
       "follow": "Takip et"
-    }
-  },
-  "filters": {
-    "sizes": {
-      "searchPlaceholder": "Beden ara",
-      "clearA11y": "Beden aramasını temizle"
     },
-    "sections": {
-      "sellerRating": "Satıcı puanı"
+    "navigation": {
+      "backHint": "Önceki ekrana döner"
     },
-    "sellerRating": {
-      "any": "Tümü",
-      "anyA11y": "Tüm satıcı puanları",
-      "fourAndUp": "4★ ve üzeri",
-      "fourAndUpA11y": "Satıcı puanı 5 üzerinden 4 veya daha yüksek",
-      "fourPointEightAndUp": "4.8★ ve üzeri",
-      "fourPointEightAndUpA11y": "Satıcı puanı 5 üzerinden 4.8 veya daha yüksek",
-      "unratedNote": "Puanı olmayan satıcılar gösterilmez."
-    },
-    "applied": {
-      "sellerRating": "{{rating}}★ ve üzeri"
+    "saveSearch": {
+      "retry": "Yeniden dene"
     }
   },
   "settings": {
+    "dataPrivacy": {
+      "title": "Veri ve gizlilik",
+      "accountTitle": "Hesap"
+    },
+    "dataRetention": {
+      "classes": {
+        "chat_messages": {
+          "title": "Mesajlar"
+        }
+      }
+    },
+    "dataExport": {
+      "title": "Verilerimi indir",
+      "groups": {
+        "account": {
+          "title": "Hesabınız"
+        }
+      },
+      "categories": {
+        "paymentMethods": "Ödeme yöntemleri",
+        "orders": "Siparişler",
+        "chatMessages": "Mesajlar",
+        "orderReviews": "Değerlendirmeler",
+        "savedSearches": "Kaydedilen aramalar",
+        "notificationPreferences": "Bildirim tercihleri",
+        "emailPreferences": "E-posta tercihleri"
+      }
+    },
     "header": {
       "title": "Ayarlar"
     },
@@ -222,7 +316,111 @@
       "placeholder": "Ayarları ara",
       "results": "Sonuçlar",
       "allSettings": "Tüm ayarlar",
-      "noMatching": "Eşleşen ayar yok"
+      "noMatching": "Eşleşen ayar yok",
+      "sections": {
+        "yourAccount": "Hesabınız",
+        "buyingSelling": "Alım & satım",
+        "notifications": "Bildirimler",
+        "experience": "Deneyim",
+        "connectedServices": "Bağlı hizmetler",
+        "helpLegal": "Yardım & yasal",
+        "advanced": "Gelişmiş"
+      },
+      "routes": {
+        "EditProfile": {
+          "label": "Profili ve hesabı düzenle"
+        },
+        "ChangePassword": {
+          "label": "Şifreyi değiştir"
+        },
+        "ConnectedAccounts": {
+          "label": "Bağlı hesaplar"
+        },
+        "AccountSecurity": {
+          "label": "Cihazlar ve oturumlar"
+        },
+        "AccountControl": {
+          "label": "Hesap kontrolü"
+        },
+        "DataExport": {
+          "label": "Verilerimi indir"
+        },
+        "DeleteAccount": {
+          "label": "Hesabı sil"
+        },
+        "PrivacySettings": {
+          "label": "Gizlilik ve güvenlik"
+        },
+        "DataPrivacy": {
+          "label": "Veri ve gizlilik"
+        },
+        "BlockedUsers": {
+          "label": "Engellenen kullanıcılar"
+        },
+        "SavedAddresses": {
+          "label": "Kaydedilen adresler"
+        },
+        "Payments": {
+          "label": "Ödeme yöntemleri"
+        },
+        "Wallet": {
+          "label": "Ödeme hesabı"
+        },
+        "BalanceHistory": {
+          "label": "Ödeme geçmişi"
+        },
+        "Postage": {
+          "label": "Kargo tercihleri"
+        },
+        "CoOwnPriceAlerts": {
+          "label": "Fiyat uyarıları"
+        },
+        "ResolutionCentre": {
+          "label": "Çözüm Merkezi"
+        },
+        "NotificationPreferences": {
+          "label": "Bildirim tercihleri"
+        },
+        "PushNotifications": {
+          "label": "Bu cihazda anlık bildirimler"
+        },
+        "EmailNotifications": {
+          "label": "E-posta tercihleri"
+        },
+        "Personalisation": {
+          "label": "İçerik tercihleri"
+        },
+        "AIPreferences": {
+          "label": "Öneriler"
+        },
+        "YourAlgorithm": {
+          "label": "Akışınız"
+        },
+        "SustainabilityPreferences": {
+          "label": "Sürdürülebilirlik"
+        },
+        "AccessibilitySettings": {
+          "label": "Erişilebilirlik"
+        },
+        "BotDirectory": {
+          "label": "Ajanlar"
+        },
+        "AIAgentIntegration": {
+          "label": "Bağlantılar"
+        },
+        "CustomBots": {
+          "label": "Ajanlarınız"
+        },
+        "HelpSupport": {
+          "label": "Yardım Merkezi"
+        },
+        "About": {
+          "label": "Thryftverse hakkında"
+        },
+        "RuntimeSmokeTest": {
+          "label": "Çalışma zamanı duman testi"
+        }
+      }
     },
     "verification": {
       "promptTitle": "Kimliğinizi doğrulayın",
@@ -234,7 +432,6 @@
     },
     "health": {
       "verified": "Doğrulandı",
-      "twoFA": "2FA",
       "biometric": "Biyometrik",
       "payment": "Ödeme",
       "address": "Adres",
@@ -264,10 +461,26 @@
       "sellerTools": "Satıcı araçları",
       "aboutSupport": "Hakkında ve destek"
     },
+    "sync": {
+      "discardConfirm": "Sil",
+      "collectionReviewBody_one": "Korumaya alınmış bir koleksiyon oluşturma işlemi zaten başarılı olmuş olabilir. Silmeden önce koleksiyonlarınızı kontrol edin. Başarısız olan diğer işlemler hâlâ yeniden denenebilir.",
+      "collectionReviewBody_other": "{{count}} korumaya alınmış koleksiyon oluşturma işlemi zaten başarılı olmuş olabilir. Silmeden önce koleksiyonlarınızı kontrol edin. Başarısız olan diğer işlemler hâlâ yeniden denenebilir.",
+      "collectionReviewOnlyBody_one": "Korumaya alınmış bir koleksiyon oluşturma işlemi zaten başarılı olmuş olabilir. Silmeden önce koleksiyonlarınızı kontrol edin.",
+      "collectionReviewOnlyBody_other": "{{count}} korumaya alınmış koleksiyon oluşturma işlemi zaten başarılı olmuş olabilir. Silmeden önce koleksiyonlarınızı kontrol edin.",
+      "reviewBody_one": "Korumaya alınmış bir istek listesi veya koleksiyon yazma işlemi zaten başarılı olmuş olabilir. Silmeden önce istek listenizi ve koleksiyonlarınızı kontrol edin. Başarısız olan diğer işlemler hâlâ yeniden denenebilir.",
+      "reviewBody_other": "{{count}} korumaya alınmış istek listesi veya koleksiyon yazma işlemi zaten başarılı olmuş olabilir. Silmeden önce istek listenizi ve koleksiyonlarınızı kontrol edin. Başarısız olan diğer işlemler hâlâ yeniden denenebilir.",
+      "reviewOnlyBody_one": "Korumaya alınmış bir istek listesi veya koleksiyon yazma işlemi zaten başarılı olmuş olabilir. Silmeden önce istek listenizi ve koleksiyonlarınızı kontrol edin.",
+      "reviewOnlyBody_other": "{{count}} korumaya alınmış istek listesi veya koleksiyon yazma işlemi zaten başarılı olmuş olabilir. Silmeden önce istek listenizi ve koleksiyonlarınızı kontrol edin.",
+      "collectionDiscardConfirmBody_one": "Bu, {{count}} işlemi kalıcı olarak silecek. Önce koleksiyonlarınızı kontrol edin; korumaya alınmış koleksiyon oluşturma işlemi zaten başarılı olmuş olabilir. Bu geri alınamaz.",
+      "collectionDiscardConfirmBody_other": "Bu, {{count}} işlemi kalıcı olarak silecek. Önce koleksiyonlarınızı kontrol edin; aralarındaki korumaya alınmış koleksiyon oluşturma işlemi zaten başarılı olmuş olabilir. Bu geri alınamaz.",
+      "reviewDiscardConfirmBody_one": "Bu, {{count}} işlemi kalıcı olarak silecek. Önce istek listenizi ve koleksiyonlarınızı kontrol edin; korumaya alınmış bir yazma işlemi zaten başarılı olmuş olabilir. Bu geri alınamaz.",
+      "reviewDiscardConfirmBody_other": "Bu, {{count}} işlemi kalıcı olarak silecek. Önce istek listenizi ve koleksiyonlarınızı kontrol edin; korumaya alınmış bir yazma işlemi zaten başarılı olmuş olabilir. Bu geri alınamaz."
+    },
     "rows": {
       "verification": "Doğrulama",
       "changePassword": "Şifreyi değiştir",
       "twoFAEnabled": "2FA etkin",
+      "twoFADisabled": "2FA devre dışı",
       "passwordOnly": "Yalnızca şifre",
       "biometricLock": "Biyometrik kilit",
       "biometricNotAvailable": "Bu cihazda kullanılamıyor",
@@ -287,6 +500,7 @@
       "dataPrivacy": "Veri ve gizlilik",
       "dataPrivacySubtitle": "Gizlilik kontrolleri ve saklama",
       "blockedUsers": "Engellenen kullanıcılar",
+      "blockedUsersSubtitle": "Engellenen hesapları yönet",
       "blockedCount": "{{count}} engellenen",
       "savedAddresses": "Kaydedilen adresler",
       "oneSaved": "1 kayıtlı",
@@ -299,10 +513,6 @@
       "shippingPreferences": "Kargo tercihleri",
       "priceAlerts": "Fiyat uyarıları",
       "priceAlertsSubtitle": "Fiyat eşiklerinde bildir",
-      "autoInvestPlans": "Otomatik yatırım planları",
-      "autoInvestPlansSubtitle": "Yinelenen satın alma zamanlamaları",
-      "taxDocuments": "Vergi belgeleri",
-      "taxDocumentsSubtitle": "Yıllık hesap özetleri ve kâr/zarar",
       "resolutionCentre": "Çözüm Merkezi",
       "resolutionCentreSubtitle": "Anlaşmazlıklar ve çözümler",
       "enableNotifications": "Bildirimleri etkinleştir",
@@ -358,8 +568,12 @@
       "autoTranslate": "Mesajları otomatik çevir",
       "autoTranslateEnabled": "Yabancı mesajlar otomatik çevrildi",
       "autoTranslateDisabled": "Yabancı mesajları manuel çevirmek için dokunun",
-      "twoFADisabled": "2FA devre dışı",
-      "blockedUsersSubtitle": "Engellenen hesapları yönet"
+      "emailOn": "Açık",
+      "emailOff": "Kapalı",
+      "autoInvestPlans": "Otomatik yatırım planları",
+      "autoInvestPlansSubtitle": "Yinelenen satın alma zamanlamaları",
+      "taxDocuments": "Vergi belgeleri",
+      "taxDocumentsSubtitle": "Yıllık hesap özetleri ve kâr/zarar"
     },
     "toast": {
       "themeApplying": "{{theme}} teması uygulanıyor…",
@@ -385,21 +599,283 @@
       "themeSystem": "Sistem",
       "themeLight": "Açık",
       "themeDark": "Koyu"
+    },
+    "identity": {
+      "notSignedIn": "Oturum açılmadı"
+    },
+    "balance": {
+      "wallet": "Cüzdan",
+      "unavailable": "Kullanılamıyor"
+    },
+    "connectedAccounts": {
+      "emailPasswordActive": "Aktif",
+      "retry": "Yeniden dene"
+    },
+    "accountControl": {
+      "title": "Hesap kontrolü",
+      "twoFactorRow": "İki faktörlü doğrulama"
+    },
+    "accessibilitySettings": {
+      "title": "Erişilebilirlik",
+      "preview": "Önizleme"
+    },
+    "aiPreferences": {
+      "title": "Öneriler"
+    },
+    "sustainability": {
+      "title": "Sürdürülebilirlik",
+      "targetNone": "Yok"
+    },
+    "resolutionCentre": {
+      "filterAll": "Tümü",
+      "errorSubtitle": "Bağlantınızı kontrol edip tekrar deneyin.",
+      "retry": "Tekrar dene"
+    },
+    "accountDeletion": {
+      "title": "Hesabı sil",
+      "fields": {
+        "passwordPlaceholder": "Parola"
+      },
+      "oauth": {
+        "missingToken": "Apple kimlik belirteci eksik",
+        "change": "Değiştir"
+      }
+    },
+    "security": {
+      "retry": "Tekrar dene",
+      "time": {
+        "unknown": "Bilinmiyor",
+        "minutesAgo": "{{count}} dk önce",
+        "hoursAgo": "{{count}} sa önce",
+        "daysAgo": "{{count}} gün önce"
+      },
+      "sessions": {
+        "revoked": "İptal edildi",
+        "otherCount_one": "{{count}} diğer oturum",
+        "otherCount_other": "{{count}} diğer oturum",
+        "revokedCount_one": "{{count}} oturum iptal edildi",
+        "revokedCount_other": "{{count}} oturum iptal edildi"
+      },
+      "passkeys": {
+        "emptyHint": "Oturum açmak için Face ID, Touch ID veya güvenlik anahtarı kullanın",
+        "remove": "Kaldır",
+        "removeSheet": {
+          "confirm": "Kaldır"
+        },
+        "count_one": "{{count}} geçiş anahtarı kaydedildi",
+        "count_other": "{{count}} geçiş anahtarı kaydedildi"
+      }
     }
   },
   "profile": {
+    "shop": {
+      "newest": "En yeni"
+    },
+    "hero": {
+      "moreOptionsA11y": "Daha fazla seçenek",
+      "follow": "Takip et",
+      "following": "Takip edilenler",
+      "message": "Mesaj",
+      "more": "daha fazla"
+    },
     "userProfile": "{{name}} profili",
+    "connections": {
+      "titleFollowers": "Takipçiler",
+      "titleFollowing": "Takip edilenler",
+      "fallbackName": "Thryft kullanıcısı",
+      "following": "Takip edilenler"
+    },
     "tabs": {
-      "boards": "Board'lar"
+      "listings": "Mağaza",
+      "looks": "Look'lar",
+      "boards": "Board'lar",
+      "about": "Hakkında",
+      "reviews": "Değerlendirmeler"
+    },
+    "segments": {
+      "sold": "Satıldı"
+    },
+    "shopRail": {
+      "title": "Mağaza"
+    },
+    "tile": {
+      "sold": "Satıldı"
     },
     "states": {
+      "tapToRetry": "Yeniden denemek için dokun",
+      "goBackA11y": "Geri git",
+      "shareProfileA11y": "Profili paylaş",
       "loadingBoards": "Board'lar yükleniyor",
       "loadErrorBoards": "Board'lar yüklenemedi",
+      "emptyForSaleBody": "Bir ürünü fotoğraflayın ve hazır olduğunuzda yayınlayın.",
       "emptyBoardsTitle": "{{username}} henüz Board oluşturmadı…",
-      "emptyBoardsBody": ""
+      "emptyBoardsBody": "Bir ürünü fotoğraflayın ve hazır olduğunuzda yayınlayın.",
+      "emptyLooksBody": "Bir ürünü fotoğraflayın ve hazır olduğunuzda yayınlayın.",
+      "emptyReviewsBody": "Bir ürünü fotoğraflayın ve hazır olduğunuzda yayınlayın."
+    },
+    "about": {
+      "website": "Web sitesi",
+      "payments": "Ödemeler",
+      "paymentsValue": "Alıcı koruması ile güvenli ödeme",
+      "shipping": "Kargo",
+      "shippingDispatch": "Satıcı {{label}}. Gönderim sırasında takip bilgisi sağlanır.",
+      "shippingFallback": "Gönderim sırasında takip bilgisi sağlanır.",
+      "returns": "İadeler",
+      "returnsFallback": "Açıklanandan farklı ürünler için iade kabul edilir.",
+      "responseRate": "Yanıt oranı",
+      "response": "Yanıt",
+      "responseTime": "Satıcı genellikle {{label}} içinde yanıt verir.",
+      "responseFallback": "Satıcı en kısa sürede yanıt vermeyi hedefler."
+    },
+    "edit": {
+      "title": "Profili düzenle",
+      "signedOut": {
+        "title": "Oturum açılmadı",
+        "cta": "Giriş Yap"
+      },
+      "save": {
+        "text": "Kaydet"
+      },
+      "actions": {
+        "retry": "Yeniden dene",
+        "discard": "Sil"
+      },
+      "a11y": {
+        "retryCover": "Kapak yüklemeyi yeniden dene"
+      },
+      "sections": {
+        "shop": "Mağaza",
+        "account": "Hesap"
+      },
+      "fields": {
+        "location": {
+          "label": "Konum"
+        },
+        "website": {
+          "label": "Web sitesi"
+        }
+      },
+      "shop": {
+        "status": {
+          "draft": {
+            "label": "Taslak"
+          },
+          "published": {
+            "label": "Canlı"
+          },
+          "paused": {
+            "label": "Duraklatıldı"
+          }
+        },
+        "action": {
+          "pause": "Duraklat",
+          "publish": "Yayınla"
+        }
+      },
+      "private": {
+        "gender": {
+          "custom": "Özel"
+        },
+        "email": {
+          "label": "E-posta"
+        },
+        "verified": "Doğrulanmış",
+        "notAvailable": "Kullanılamıyor"
+      },
+      "security": {
+        "verification": {
+          "title": "Doğrulama"
+        },
+        "password": {
+          "title": "Parola"
+        },
+        "twofa": {
+          "title": "İki faktörlü doğrulama",
+          "on": "Açık",
+          "off": "Kapalı"
+        }
+      },
+      "account": {
+        "control": {
+          "title": "Hesap kontrolü"
+        }
+      },
+      "confirm": {
+        "discard": {
+          "title": "Kaydedilmemiş değişiklikler",
+          "confirm": "Sil"
+        },
+        "default": "Onayla"
+      }
     }
   },
   "listing": {
+    "sellerPolicies": {
+      "shipping": "Kargo",
+      "returns": "İadeler"
+    },
+    "edit": {
+      "couldNotLoad": "Bu ilan yüklenemedi",
+      "retryLoad": "Tekrar dene",
+      "loadMoreLoading": "Daha fazla sohbet yükleniyor",
+      "loadMoreFailed": "Daha fazla sohbet yüklenemedi",
+      "loadMoreRetry": "Daha fazla sohbet yükle",
+      "discardTitle": "Değişiklikler silinsin mi?",
+      "discardMessage": "Değişiklikleriniz henüz kaydedilmedi.",
+      "discard": "Sil",
+      "keepEditing": "Düzenlemeye devam et",
+      "unsaved": "Kaydedilmemiş değişiklikler",
+      "updated": "İlan güncellendi",
+      "updateFailed": "İlan güncellenemedi. Tekrar deneyin.",
+      "titlePlaceholder": "ör. Vintage Levi's 501 Denim Ceket",
+      "descriptionPlaceholder": "Ürünün durumunu, bedenini ve detaylarını açıklayın",
+      "selectCategory": "Kategori seç",
+      "selectSubcategory": "Tür seç",
+      "sustainability": "Sürdürülebilirlik",
+      "materialComposition": "Malzeme bileşimi",
+      "materialPlaceholder": "ör. %80 pamuk, %20 polyester",
+      "weight": "Ağırlık (kg)",
+      "weightPlaceholder": "ör. 0,45",
+      "impactHelper": "Ürünün çevresel etkisini tahmin etmek için kullanılır.",
+      "selectCondition": "Durum seç",
+      "selectSize": "Beden seç",
+      "selectBrand": "Marka seç",
+      "select": "Seç",
+      "remove": "Kaldır",
+      "pricing": "Fiyatlandırma",
+      "formatFixedPrice": "Sabit fiyat",
+      "formatHelper": "Alıcıların bu ürünü nasıl satın alabileceğini seçin",
+      "restricted": "Bazı kategoriler henüz listelenemiyor",
+      "shipping": "Kargo",
+      "shippingMethod": "Kargo yöntemi",
+      "shippingStandard": "Standart",
+      "shippingExpress": "Ekspres",
+      "selectMethod": "Yöntem seç",
+      "whoPays": "Kargoyu kim ödüyor?",
+      "selectPayer": "Ödeyeni seç",
+      "payerSeller": "Sen ödersin",
+      "payerBuyer": "Alıcı öder",
+      "toggleShippingMethod": "Kargo yöntemini değiştir",
+      "toggleShippingPayer": "Kargoyu ödeyeni değiştir",
+      "expandPhotoTips": "Fotoğraf ipuçları",
+      "collapsePhotoTips": "Fotoğraf ipuçlarını gizle",
+      "showTips": "İpuçlarını göster",
+      "hideTips": "İpuçlarını gizle",
+      "tipsToImprove": "İlanınızı geliştirmek için ipuçları",
+      "listingQuality": "İlan kalitesi",
+      "allowCamera": "Kamera erişimine izin ver",
+      "allowGallery": "Fotoğraf kitaplığına erişime izin ver",
+      "noPermission": "Kamera erişimi kapalı. Ayarlar'dan etkinleştirin.",
+      "couldNotOpenCamera": "Kamera açılamadı",
+      "couldNotOpenLibrary": "Fotoğraf kitaplığınız açılamadı",
+      "mediaFailedRetry": "Bir fotoğraf yüklenemedi. Tekrar deneyin.",
+      "retry": "Tekrar dene",
+      "lockedPhotos": "Düzenleme sırasında fotoğraflar kilitli",
+      "statusDraft": "Taslak",
+      "statusActive": "Aktif",
+      "statusPaused": "Duraklatıldı",
+      "statusSold": "Satıldı"
+    },
     "create": {
       "title": "Sat",
       "createListing": "İlan oluştur",
@@ -409,6 +885,8 @@
       "description": "Açıklama",
       "price": "Fiyat",
       "category": "Kategori",
+      "subcategory": "Tür",
+      "selectSubcategory": "Tür seç",
       "condition": "Durum",
       "size": "Beden",
       "brand": "Marka",
@@ -456,71 +934,67 @@
       "priceDropAlertsDisabled": "Fiyat düşüşü uyarıları devre dışı",
       "couldNotUpdatePriceAlert": "Fiyat uyarısı güncellenemedi. Tekrar deneyin.",
       "browseSimilar": "Benzerleri keşfet",
+      "follow": "Takip et",
+      "following": "Takip edilenler",
+      "messageSeller": "Mesaj",
+      "thisSeller": "bu satıcı",
       "manageListing": "İlanı yönet",
+      "shareListing": "İlanı Paylaş",
+      "itemDetails": {
+        "conditionA11y": "Durum: {{condition}}"
+      },
+      "buying": {
+        "listedShippingFrom": "İlanda kargo {{price}} tutarından başlar",
+        "listedShipping": "İlanda belirtilen kargo {{price}}",
+        "checkoutPostage": "Ödeme adımındaki kargo ücreti",
+        "listedServices": "Satıcının ilanda belirttiği hizmetler",
+        "sellerListsFree": "Satıcı ilanda ücretsiz kargo belirtiyor",
+        "sellerDispatch": "Satıcının tahmini gönderim süresi",
+        "sellerListsPickup": "Satıcı elden teslim seçeneği belirtiyor",
+        "sellerReturnsDeclined": "Satıcı iade kabul etmiyor",
+        "sellerReturnPolicy": "İade politikası",
+        "perItem": "ürün başına",
+        "protectionUnavailable": "Alıcı koruması kullanılamıyor",
+        "availableCount": "{{count}} kullanılabilir",
+        "dispatchDays_one": "{{days}} iş günü içinde",
+        "dispatchDays_other": "{{days}} iş günü içinde"
+      },
+      "priceMarket": {
+        "retryAlertStatus": "Yeniden dene"
+      },
       "sheets": {
+        "shipping": "Kargo",
+        "buyerProtection": "Alıcı koruması",
+        "returns": "İadeler",
+        "accepted": "Kabul edildi",
+        "returnWindow_one": "{{count}} gün",
         "returnWindow_other": "{{count}} gün",
-        "returnWindow_one": "{{count}} gün"
+        "verified": "Doğrulanmış",
+        "reportListing": "Listelemeyi raporla",
+        "conditionTitle": "Durum"
       }
     },
-    "edit": {
-      "couldNotLoad": "Bu ilan yüklenemedi",
-      "retryLoad": "Tekrar dene",
-      "discardTitle": "Değişiklikler silinsin mi?",
-      "discardMessage": "Değişiklikleriniz henüz kaydedilmedi.",
-      "discard": "Sil",
-      "keepEditing": "Düzenlemeye devam et",
-      "unsaved": "Kaydedilmemiş değişiklikler",
-      "updated": "İlan güncellendi",
-      "updateFailed": "İlan güncellenemedi. Tekrar deneyin.",
-      "titlePlaceholder": "ör. Vintage Levi's 501 Denim Ceket",
-      "descriptionPlaceholder": "Ürünün durumunu, bedenini ve detaylarını açıklayın",
-      "selectCategory": "Kategori seç",
-      "selectSubcategory": "Tür seç",
-      "sustainability": "Sürdürülebilirlik",
-      "materialComposition": "Malzeme bileşimi",
-      "materialPlaceholder": "ör. %80 pamuk, %20 polyester",
-      "weight": "Ağırlık (kg)",
-      "weightPlaceholder": "ör. 0,45",
-      "impactHelper": "Ürünün çevresel etkisini tahmin etmek için kullanılır.",
-      "selectCondition": "Durum seç",
-      "selectSize": "Beden seç",
-      "selectBrand": "Marka seç",
-      "select": "Seç",
-      "remove": "Kaldır",
-      "pricing": "Fiyatlandırma",
-      "format": "Format",
-      "formatFixedPrice": "Sabit fiyat",
-      "formatHelper": "Alıcıların bu ürünü nasıl satın alabileceğini seçin",
-      "restricted": "Bazı kategoriler henüz listelenemiyor",
-      "shipping": "Kargo",
-      "shippingMethod": "Kargo yöntemi",
-      "shippingStandard": "Standart",
-      "shippingExpress": "Ekspres",
-      "selectMethod": "Yöntem seç",
-      "whoPays": "Kargoyu kim ödüyor?",
-      "selectPayer": "Ödeyeni seç",
-      "payerSeller": "Sen ödersin",
-      "payerBuyer": "Alıcı öder",
-      "toggleShippingMethod": "Kargo yöntemini değiştir",
-      "toggleShippingPayer": "Kargoyu ödeyeni değiştir",
-      "expandPhotoTips": "Fotoğraf ipuçları",
-      "collapsePhotoTips": "Fotoğraf ipuçlarını gizle",
-      "showTips": "İpuçlarını göster",
-      "hideTips": "İpuçlarını gizle",
-      "tipsToImprove": "İlanınızı geliştirmek için ipuçları",
-      "listingQuality": "İlan kalitesi",
-      "allowCamera": "Kamera erişimine izin ver",
-      "allowGallery": "Fotoğraf kitaplığına erişime izin ver",
-      "noPermission": "Kamera erişimi kapalı. Ayarlar'dan etkinleştirin.",
-      "couldNotOpenCamera": "Kamera açılamadı",
-      "couldNotOpenLibrary": "Fotoğraf kitaplığınız açılamadı",
-      "mediaFailedRetry": "Bir fotoğraf yüklenemedi. Tekrar deneyin.",
-      "retry": "Tekrar dene",
-      "lockedPhotos": "Düzenleme sırasında fotoğraflar kilitli",
-      "statusDraft": "Taslak",
-      "statusActive": "Aktif",
-      "statusPaused": "Duraklatıldı",
-      "statusSold": "Satıldı"
+    "shipping": {
+      "title": "Teslimat",
+      "standard": "Standart",
+      "express": "Ekspres",
+      "buyerPays": "Alıcı öder"
+    },
+    "qa": {
+      "retry": "Yeniden dene",
+      "sellerFallback": "Satıcı",
+      "cancel": "İptal",
+      "time": {
+        "minutesAgo": "{{count}} dk önce",
+        "hoursAgo": "{{count}} sa önce",
+        "daysAgo": "{{count}} gün önce"
+      },
+      "report": {
+        "cancel": "İptal",
+        "confirm": "Raporla"
+      },
+      "viewAll_one": "{{count}} sorunun tümünü görüntüle",
+      "viewAll_other": "{{count}} sorunun tümünü görüntüle"
     }
   },
   "messaging": {
@@ -534,10 +1008,10 @@
       "dismissSafetyWarning": "Güvenlik uyarısını kapat",
       "dismissCautionWarning": "Dikkat uyarısını kapat",
       "removeAttachment": "Eki kaldır",
+      "attachmentPreviewA11y": "Ek {{index}} önizlemesi",
       "addAttachment": "Eki ekle",
       "openCamera": "Kamerayı aç",
-      "quickReply": "Hızlı yanıt: {{label}}",
-      "attachmentPreviewA11y": "Ek {{index}} önizlemesi"
+      "quickReply": "Hızlı yanıt: {{label}}"
     },
     "conversation": {
       "title": "Mesajlar",
@@ -553,42 +1027,53 @@
       "messageSent": "Mesaj gönderildi",
       "sending": "Gönderiliyor…",
       "draft": "Taslak",
-      "ai": "AI",
+      "ai": "YZ",
       "retryDraft": "Yeniden denemek için dokun",
       "sendDraft": "Gönder",
       "memberCount": "{{count}} üye",
       "loadError": "Mesajlar yüklenemedi. Bağlantınızı kontrol edip tekrar deneyin.",
       "offlineMessage": "Çevrimdışısınız. Mesajlar yeniden bağlandığınızda gönderilecek.",
-      "messageDeleted": "Bu mesaj silindi",
-      "youDeletedMessage": "Bu mesajı sildiniz",
       "copied": "Kopyalandı",
       "reportSubmitted": "Rapor gönderildi. Teşekkürler.",
       "reportFailed": "Rapor gönderilemedi. Lütfen tekrar deneyin.",
       "exitSelectionMode": "Seçim modundan çık",
       "exitSelectionModeHint": "Mesaj seçim araç çubuğunu kapatır",
+      "selectedCount": "{{count}} seçili",
       "deleteSelected": "Seçili mesajları sil",
       "deleteSelectedHint": "Seçili mesajları bu sohbetten kalıcı olarak kaldırır",
       "undoMessageDeletion": "Mesaj silmeyi geri al",
       "reactWith": "{{emoji}} ile tepki ver",
       "openLink": "{{domain}} bağlantısını aç",
-      "typingIndicator": "Yazıyor..."
+      "typingIndicator": "Yazıyor...",
+      "savedInChat": "Kaydedildi",
+      "tapToRetry": "Yeniden denemek için dokun",
+      "messageDeleted": "Bu mesaj silindi",
+      "youDeletedMessage": "Bu mesajı sildiniz"
     },
     "inbox": {
       "primary": "Ana",
       "buying": "Alım",
       "selling": "Satım",
-      "tabBadge": "{{label}} sekmesi{{plural}}",
       "newBadge": ", {{count}} yeni",
       "openConversation": "{{title}} öğesini aç",
-      "performAction": "{{action}} {{title}}",
-      "performSecondaryAction": "{{action}} {{title}}",
+      "boughtBefore": "Bu satıcıdan daha önce satın aldınız",
+      "soldBefore": "Bu alıcıya daha önce satış yaptınız",
       "linkedListing": "Bağlı ilan: {{title}}, {{price}}, {{availability}}",
       "listingHint": "İlan detay sayfasını açar",
       "scrollToBottom": "En alta kaydır{{unread}}",
       "scrollToBottomHint": "En son mesaja kaydırır",
       "unread": ", {{count}} okunmamış",
-      "boughtBefore": "Bu satıcıdan daha önce satın aldınız",
-      "soldBefore": "Bu alıcıya daha önce satış yaptınız"
+      "all": "Tümü",
+      "searchPlaceholder": "Sohbette ara",
+      "badgeUnread": ", {{count}} okunmamış",
+      "tabA11y": "{{label}} sekmesi{{badge}}",
+      "filterA11y": "{{label}} filtresi",
+      "offers": "Teklifler",
+      "syncErrorSub": "Bağlantınızı kontrol edip tekrar deneyin.",
+      "viewAll": "Tümünü gör",
+      "unmute": "Sesi aç",
+      "offlineBanner": "Çevrimdışısınız",
+      "listingFallback": "Ürün"
     },
     "requests": {
       "title": "Mesaj istekleri",
@@ -623,7 +1108,8 @@
       "removed": "Sohbet kaldırıldı",
       "removeError": "Bu sohbet silinemedi. Bağlantınızı kontrol edip tekrar deneyin.",
       "cleared": "Arşiv temizlendi",
-      "clearError": "{{deleted}} silindi · {{failed}} başarısız"
+      "clearError": "{{deleted}} silindi · {{failed}} başarısız",
+      "loadErrorSubtitle": "Bağlantınızı kontrol edip tekrar deneyin."
     },
     "muted": {
       "title": "Sessize alınan sohbetler",
@@ -631,7 +1117,33 @@
       "noMuted": "Sessize alınan sohbet yok",
       "noMutedSubtitle": "Hiçbir sohbeti sessize almadınız. Sessize alınan sohbetler burada görünür.",
       "unmute": "Sesi aç",
-      "unmuteError": "Bu sohbetin sesi açılamadı. Bağlantınızı kontrol edip tekrar deneyin."
+      "unmuteError": "Bu sohbetin sesi açılamadı. Bağlantınızı kontrol edip tekrar deneyin.",
+      "loadErrorSubtitle": "Bağlantınızı kontrol edip tekrar deneyin."
+    },
+    "chatSettings": {
+      "none": "Yok",
+      "sections": {
+        "requests": "Mesaj istekleri",
+        "notifications": "Bildirimler"
+      },
+      "rows": {
+        "yourAgents": "Ajanlarınız",
+        "pendingRequestsCount": "{{count}} bekliyor"
+      }
+    },
+    "restricted": {
+      "loadErrorSubtitle": "Bağlantınızı kontrol edip tekrar deneyin."
+    },
+    "quickReplies": {
+      "add": "Ekle",
+      "save": "Kaydet",
+      "closeEditorA11y": "Editörü kapat",
+      "loadErrorSubtitle": "Bağlantınızı kontrol edip tekrar deneyin."
+    },
+    "mediaPreview": {
+      "closeA11y": "Önizlemeyi kapat",
+      "saved": "Film rulosuna kaydedildi",
+      "savePermission": "Kaydetmek için fotoğraf erişimine izin verin"
     },
     "sharedMedia": {
       "title": "Paylaşılan medya",
@@ -640,14 +1152,16 @@
       "videoThumbnail": "Video küçük resmi",
       "deleteSelected": "Seçili medyayı sil",
       "summary": "{{photoCount}} fotoğraf{{photoPlural}} · {{videoCount}} video{{videoPlural}}",
-      "selectItem": "{{action}} {{type}}",
       "select": "Seç",
       "deselect": "Seçimi kaldır",
       "photo": "fotoğraf",
-      "video": "video",
       "selectedCount": "{{count}} seçili",
-      "removeSelectedHint": "{{count}} seçili öğeyi kaldırır{{plural}}",
-      "filter": "{{label}} filtresi"
+      "removeSelectedHint": "Seçili medyayı kaldırır",
+      "filter": "{{label}} filtresi",
+      "you": "Siz",
+      "filterAll": "Tümü",
+      "filterPhotos": "Fotoğraflar",
+      "loadErrorSubtitle": "Bağlantınızı kontrol edip tekrar deneyin."
     },
     "attachments": {
       "reviewTitle": "Eki incele",
@@ -683,7 +1197,11 @@
       "verified": "Doğrulanmış",
       "verifiedSystemUpdate": "Doğrulanmış sistem güncellemesi",
       "counterRound": "Karşı teklif #{{round}}",
-      "expiresIn": "{{time}} içinde sona erer"
+      "expiresIn": "{{time}} içinde sona erer",
+      "withdraw": "Çek"
+    },
+    "listingShare": {
+      "sold": "Satıldı"
     },
     "agentPicker": {
       "title": "AI Ajanı Ekle",
@@ -701,15 +1219,15 @@
       "addAssistantDescription": "Bu sohbete bir AI asistanı yayınla",
       "addAgent": "{{name}} ajanı ekle",
       "alreadyAdded": "{{name}} zaten eklendi",
+      "activeAgents_one": "{{name}} etkin. Ajanları yönetmek için dokunun.",
+      "activeAgents_other": "{{count}} ajan etkin. Ajanları yönetmek için dokunun.",
       "openManagement": "Ajan yönetimini aç",
       "activeOne": "{{name}} aktif. Ajanları yönetmek için dokun.",
       "activeMany": "{{count}} ajan aktif. Ajanları yönetmek için dokun.",
       "activeShortOne": "{{name}} aktif",
       "activeShortMany": "{{count}} ajan aktif",
       "retryDraft": "Ajan taslağını yeniden gönder",
-      "sendDraft": "Ajan taslağını gönder",
-      "activeAgents_one": "{{name}} etkin. Ajanları yönetmek için dokunun.",
-      "activeAgents_other": "{{count}} ajan etkin. Ajanları yönetmek için dokunun."
+      "sendDraft": "Ajan taslağını gönder"
     },
     "suggestedReplies": {
       "title": "Önerilen yanıtlar",
@@ -770,6 +1288,10 @@
       "cancelledBody": "Bu sipariş iptal edildi.",
       "refunded": "Geri ödendi",
       "refundedBody": "Ödemeniz geri iade edildi.",
+      "extensionRequestedBody_one": "Satıcı gönderim için {{count}} ek gün istedi.",
+      "extensionRequestedBody_other": "Satıcı gönderimi için {{count}} gün ek süre istedi.",
+      "repeatBuyer_one": "Bu alıcıya daha önce satış yaptınız.",
+      "repeatBuyer_other": "Bu alıcıya {{count}} kez satış yaptınız.",
       "orderPreview": "{{title}}. {{subtitle}}. {{orderId}}. {{timestamp}}. Sipariş detaylarını görüntülemek için dokun.",
       "viewDetails": "Detayları görüntüle",
       "dispatchItem": "Ürünü gönder",
@@ -780,11 +1302,7 @@
       "eta": "Tahmini varış {{window}}",
       "etaWindow": "{{min}}–{{max}} gün",
       "etaDay": "{{count}} gün",
-      "orderStatusAccessibility": "Sipariş {{status}}{{deadline}}{{cta}}",
-      "extensionRequestedBody_one": "Satıcı gönderim için {{count}} ek gün istedi.",
-      "extensionRequestedBody_other": "Satıcı gönderimi için {{count}} gün ek süre istedi.",
-      "repeatBuyer_one": "Bu alıcıya daha önce satış yaptınız.",
-      "repeatBuyer_other": "Bu alıcıya {{count}} kez satış yaptınız."
+      "orderStatusAccessibility": "Sipariş {{status}}{{deadline}}{{cta}}"
     },
     "safety": {
       "title": "Ödemeleri Thryftverse üzerinde tutun",
@@ -808,10 +1326,6 @@
       "cancel": "İptal",
       "goBack": "Geri dön",
       "verifiedUser": "Doğrulanmış kullanıcı",
-      "thryftUser": "Thryft kullanıcısı",
-      "you": "Siz",
-      "systemSender": "Sistem",
-      "untitledGroup": "Başlıksız grup",
       "retry": "Yeniden dene",
       "delete": "Sil",
       "block": "Engelle",
@@ -820,12 +1334,20 @@
       "clearAll": "Tümünü temizle",
       "restore": "Geri yükle",
       "blockWithName": "{{name}} engelle",
-      "reportWithName": "{{name}} raporla"
+      "reportWithName": "{{name}} raporla",
+      "accept": "Kabul et",
+      "confirm": "Onayla",
+      "thryftUser": "Thryft kullanıcısı",
+      "you": "Siz",
+      "systemSender": "Sistem",
+      "untitledGroup": "Başlıksız grup",
+      "noMessages": "Henüz mesaj yok"
     },
     "messageActions": {
       "dismissReply": "Yanıtı kapat",
       "scrollToOriginal": "Orijinal mesaja kaydırır",
-      "quotedReply": "{{sender}} tarafından alıntılı yanıt"
+      "quotedReply": "{{sender}} tarafından alıntılı yanıt",
+      "edit": "Düzenle"
     },
     "translation": {
       "translate": "Çevir",
@@ -833,19 +1355,293 @@
       "translating": "Çevriliyor...",
       "translationFailed": "Çeviri kullanılamıyor",
       "translatedFrom": "{{language}} dilinden çevrildi"
+    },
+    "newMessage": {
+      "browseListings": "İlanlara göz at",
+      "searchErrorSubtitle": "Bağlantınızı kontrol edip tekrar deneyin.",
+      "noUsersSubtitle": "Farklı bir ad veya kullanıcı adı deneyin.",
+      "requests": "Mesaj istekleri",
+      "requestsPending": "{{count}} bekliyor"
+    },
+    "blockedUsers": {
+      "subtitleCount": "{{count}} engellenen",
+      "loadErrorSub": "Bağlantınızı kontrol edip tekrar deneyin."
+    },
+    "conversationInfo": {
+      "profile": "Profil",
+      "media": "Medya"
+    }
+  },
+  "offers": {
+    "header": {
+      "title": "Teklifler"
+    },
+    "role": {
+      "seller": "Satıcı"
+    },
+    "status": {
+      "pending": "Beklemede",
+      "accepted": "Kabul edildi",
+      "declined": "Reddedildi",
+      "expired": "Süresi doldu",
+      "cancelled": "İptal edildi"
+    },
+    "row": {
+      "orderPlaced": "Sipariş verildi",
+      "listingFallback": "Ürün"
+    },
+    "action": {
+      "accept": "Kabul et",
+      "counter": "Karşı teklif",
+      "withdraw": "Çek"
+    },
+    "error": {
+      "subtitle": "Bağlantınızı kontrol edip tekrar deneyin.",
+      "retry": "Tekrar dene",
+      "offlineTitle": "Çevrimdışısınız"
+    },
+    "toast": {
+      "acceptedTitle": "Teklif kabul edildi",
+      "declinedTitle": "Teklif reddedildi"
+    },
+    "make": {
+      "header": {
+        "makeOffer": "Teklif Yap",
+        "counterOffer": "Karşı teklif"
+      },
+      "summary": {
+        "total": "Toplam"
+      },
+      "footer": {
+        "loading": "Yükleniyor…"
+      },
+      "action": {
+        "back": "Geri",
+        "sending": "Gönderiliyor…",
+        "retry": "Tekrar dene"
+      },
+      "a11y": {
+        "offerAmount": "Teklif tutarı"
+      }
+    },
+    "likers": {
+      "close": "Kapat",
+      "summaryShipping": "Kargo"
     }
   },
   "commerce": {
+    "deliverySelector": {
+      "destination": "Teslimat adresi: {{destination}}",
+      "apply": "Teslimatı onayla",
+      "current": "Geçerli seçim",
+      "estimated": "Tahmini"
+    },
+    "auction": {
+      "create": {
+        "emptyTitle": "Kullanılabilecek ilan yok",
+        "emptySubtitle": "Açık artırma başlatmak için önce bir ilan oluşturun.",
+        "emptyCta": "İlan oluştur",
+        "selectListingError": "Açık artırma başlatmak için bir ilan seçin.",
+        "invalidStartingBid": "Geçerli bir başlangıç teklifi girin.",
+        "invalidReserve": "Geçerli bir taban fiyat girin.",
+        "reserveBelowBid": "Taban fiyat, başlangıç teklifinden düşük olamaz.",
+        "buyNowBelowBid": "«Hemen al» fiyatı, başlangıç teklifinden yüksek olmalıdır.",
+        "reserveAboveBuyNow": "Taban fiyat, «Hemen al» fiyatından yüksek olamaz.",
+        "live": "Açık artırma artık canlı.",
+        "scheduled": "Açık artırma başarıyla planlandı.",
+        "launchFailed": "Açık artırma başlatılamadı. Lütfen tekrar deneyin.",
+        "scheduledStart": "{{date}} {{time}}'de başlar",
+        "launchCta": "Canlı açık artırmayı başlat",
+        "scheduleCta": "Açık artırmayı planla",
+        "launchingCta": "Başlatılıyor…",
+        "schedulingCta": "Planlanıyor…",
+        "resultLiveTitle": "Açık artırma canlı",
+        "resultScheduledTitle": "Açık artırmanız planlandı",
+        "enterLiveRoom": "Canlı açık artırma odasına gir",
+        "viewAuction": "Açık artırmayı görüntüle",
+        "instantDropInsight": "Anında drop — parçanız şimdi canlı podyumda görünür.",
+        "scheduledDropInsight": "Planlanan drop'lar, geri sayım başlamadan önce parçayı izleyen koleksiyonerlere bildirim gönderir.",
+        "headerTitle": "Açık artırma drop'u başlat",
+        "headerSubtitle": "Arşiv Canlı Stüdyosu",
+        "phaseTiming": "Drop ve zamanlama",
+        "phaseEconomics": "Ekonomi ve basamaklar",
+        "selectionEyebrow": "Arşiv seçimi",
+        "selectionHeading": "Drop için planlanan parça",
+        "noPieceSelected": "Parça seçilmedi",
+        "catalogValuation": "Katalog değerlemesi",
+        "switchPiece": "Parça değiştir ({{count}} mevcut)",
+        "scheduleEyebrow": "Drop takvimi",
+        "scheduleHeading": "Başlatma zaman aralığı",
+        "durationEyebrow": "Süre sınırı",
+        "durationHeading": "Drop süresi",
+        "window": {
+          "m0": "Şimdi canlı drop",
+          "m30": "30 dakika içinde",
+          "m60": "1 saat içinde",
+          "m180": "3 saat içinde"
+        },
+        "windowBadge": {
+          "m0": "Anında",
+          "m30": "Tanıtım",
+          "m60": "Altın saat",
+          "m180": "Trafik zirvesi"
+        },
+        "duration": {
+          "h3": "3 saat Blitz",
+          "h6": "6 saat Prime",
+          "h12": "12 saat Akşam",
+          "h24": "24 saat Tam gün",
+          "h72": "3 gün Arşiv"
+        },
+        "durationSub": {
+          "h3": "Yüksek yoğunluk",
+          "h6": "Standart aralık",
+          "h12": "Saat dilimleri arası",
+          "h24": "Maksimum erişim",
+          "h72": "Koleksiyoner parçası"
+        },
+        "liveNow": "Şimdi canlı",
+        "liveImmediately": "Hemen canlı",
+        "editTiming": "Zamanlamayı düzenle",
+        "startsInMinutes": "{{minutes}} dk içinde başlar",
+        "durationFallback": "{{hours}} sa",
+        "durationDays": "{{days}} gün",
+        "floorEyebrow": "Başlangıç tabanı",
+        "floorHeading": "Açılış teklifi",
+        "startingBidA11y": "Başlangıç teklifi",
+        "equivalentTo": "{{amount}} tutarına eşdeğer",
+        "quickPresets": "Hızlı hazır ayarlar:",
+        "presetFloor50": "%50 taban",
+        "presetValue70": "%70 değer",
+        "presetRetail90": "%90 perakendeye yakın",
+        "minBidStep": "Minimum teklif adımı",
+        "minBidStepHint": "Her yeni teklif, bir öncekini en az bu tutarla geçmelidir.",
+        "minBidStepA11y": "Minimum teklif adımı",
+        "invalidIncrement": "Geçerli bir teklif adımı girin.",
+        "incrementTooLarge": "Teklif adımı çok büyük.",
+        "reserveEyebrow": "Koruma güvencesi",
+        "confidentialPill": "Gizli",
+        "reserveHeading": "Taban fiyat (isteğe bağlı)",
+        "reserveDesc": "Teklif verenlerden gizlenir. Teklifler taban fiyatınıza ulaşmazsa satma zorunluluğunuz yoktur.",
+        "reserveA11y": "Taban fiyat",
+        "reservePlaceholder": "0,00 (taban fiyat istemiyorsanız boş bırakın)",
+        "protectedAt": "{{amount}} ile korunuyor",
+        "setReserve": "Taban fiyat belirle:",
+        "presetReserve20": "Başlangıcın %20 üzeri",
+        "presetReserveRetail": "Katalog fiyatı",
+        "clearReserve": "Temizle",
+        "buyNowEyebrow": "Anında kilit açma",
+        "buyNowHeading": "«Hemen al» seçeneği",
+        "buyNowTitle": "Anında ödemeyi etkinleştir",
+        "buyNowDesc": "Kararlı bir alıcının açık artırmayı sonlandırıp anında satın almasını sağlar.",
+        "buyNowA11y": "«Hemen al» fiyatı",
+        "instantBuyoutAt": "{{amount}} ile anında satın alma",
+        "invalidBuyNow": "Geçerli bir «Hemen al» fiyatı girin.",
+        "settlementHeading": "Açık artırma protokolü güvencesi",
+        "protocolFeeLabel": "Protokol ücreti",
+        "protocolFeeValue": "Başarılı satışta %3",
+        "escrowLabel": "Emanet serbest bırakma",
+        "escrowValue": "Teslimat onaylandığında serbest bırakılır",
+        "antiSnipingLabel": "Son saniye teklifi koruması",
+        "antiSnipingValue": "Son 5 dakikadaki tekliflerde +5 dk",
+        "antiSnipingHeading": "Son saniye teklifi koruması",
+        "antiSnipingMode": {
+          "standard": "Standart",
+          "off": "Kapalı"
+        },
+        "continueCta": "Drop ekonomisini yapılandır →",
+        "continueA11y": "Ekonomi adımına geç",
+        "backToTiming": "Zamanlama",
+        "launchA11y": "Açık artırma drop'unu başlat",
+        "resultOpeningBid": "Açılış teklifi",
+        "resultReserve": "Taban fiyat (gizli)",
+        "resultBuyNow": "«Hemen al» tavanı",
+        "returnToStudio": "Satıcı stüdyosuna dön",
+        "picker": {
+          "title": "Bir parça seçin",
+          "search": "İlanlarınızda arayın",
+          "noMatches": "Aramanızla eşleşen ilan yok",
+          "empty": "Kullanılabilecek ilan yok",
+          "rowA11y": "{{title}} seç"
+        }
+      },
+      "activity": {
+        "browseAuctions": "Açık artırmalara göz at"
+      },
+      "dock": {
+        "terminal": {
+          "viewOrder": "Siparişi görüntüle"
+        },
+        "value": {
+          "secondChance": "İkinci şans"
+        },
+        "actions": {
+          "payNow": "Şimdi öde",
+          "more": "Daha fazla",
+          "notifyMe": "Bana bildir",
+          "buyNow": "Hemen satın al"
+        },
+        "live": {
+          "bidsSoFar_one": "Şu ana kadar {{count}} teklif",
+          "bidsSoFar_other": "Şu ana kadar {{count}} teklif"
+        }
+      },
+      "detail": {
+        "payConfirmed": "Ödeme onaylandı",
+        "auctionCancelled": "Açık artırma iptal edildi"
+      },
+      "presentation": {
+        "state": {
+          "scheduled": "Tanıtım",
+          "live": "Canlı",
+          "cancelled": "İptal edildi",
+          "settled": "Tamamlandı",
+          "awaitingPayment": "Ödeme bekleniyor",
+          "paymentExpired": "Ödeme süresi doldu",
+          "secondChance": "İkinci şans",
+          "reserveNotMet": "Taban fiyata ulaşılmadı"
+        },
+        "action": {
+          "payNow": "Şimdi öde",
+          "viewAuction": "Açık artırmayı görüntüle",
+          "share": "Paylaş",
+          "notifyMe": "Bana bildir",
+          "buyNow": "Hemen Satın Al",
+          "placeBid": "Teklif ver"
+        },
+        "price": {
+          "starting": "Başlangıç teklifi",
+          "current": "Mevcut teklif"
+        },
+        "count": {
+          "expired": "Süresi doldu"
+        },
+        "misc": {
+          "sold": "Satıldı"
+        },
+        "bidder": {
+          "you": "Siz"
+        },
+        "time": {
+          "minutesAgo": "{{count}} dk önce",
+          "hoursAgo": "{{count}} sa önce",
+          "daysAgo": "{{count}} gün önce"
+        },
+        "msg": {
+          "soldWithBidsAwaiting_one": "{{count}} teklifle satıldı · ödeme bekleniyor",
+          "soldWithBidsAwaiting_other": "{{count}} teklifle satıldı · ödeme bekleniyor"
+        },
+        "a11y": {
+          "bids_one": ", {{count}} teklif",
+          "bids_other": ", {{count}} teklif"
+        }
+      }
+    },
     "checkout": {
       "title": "Ödeme",
       "subtotal": "Ara toplam",
       "shipping": "Kargo",
       "tax": "Vergi",
-      "postage": {
-        "sellerCovered": "Ücretsiz kargo — satıcı karşılar",
-        "sellerCoveredValue": "Satıcı karşılar",
-        "shippingAtCheckout": "Kargo bedeli ödeme adımında hesaplanır"
-      },
       "vatIncluded": "KDV dahil",
       "total": "Toplam",
       "payNow": "Şimdi öde",
@@ -896,7 +1692,36 @@
       "paymentInProgress": "Ödeme sürüyor",
       "paymentInProgressBody": "Ayrıldıktan sonra bile ödeme onayı tamamlanabilir. Tekrar denemeden önce Siparişlerinizi kontrol edin.",
       "stay": "Kal",
-      "leave": "Ayrıl"
+      "leave": "Ayrıl",
+      "reservationHeldUntil": "Ürün {{time}} tarihine kadar ayrıldı — bu siparişi korumak için o zamana kadar ödeyin",
+      "orderLoadFailedBody": "Bağlantınızı kontrol edip tekrar deneyin.",
+      "postage": {
+        "pendingPrice": "Beklemede",
+        "addressForQuote": "Teslimat seçeneklerini görmek için bir adres ekle.",
+        "sellerCovered": "Ücretsiz kargo — satıcı karşılar",
+        "sellerCoveredValue": "Satıcı karşılar",
+        "etaUnavailable": "Kullanılamıyor",
+        "shippingAtCheckout": "Kargo bedeli ödeme adımında hesaplanır"
+      },
+      "balance": {
+        "available": "{{amount}} kullanılabilir"
+      },
+      "error": {
+        "offline": "Çevrimdışı görünüyorsunuz. Bağlantınızı kontrol edin ve tekrar deneyin."
+      },
+      "footer": {
+        "buyerProtectionShort": "Alıcı koruması",
+        "verification": "Doğrulama"
+      },
+      "itemSummary": {
+        "sellerFallback": "Satıcı"
+      },
+      "paymentSelector": {
+        "defaultBadge": "Varsayılan"
+      },
+      "progress": {
+        "payment": "Ödeme"
+      }
     },
     "offer": {
       "makeOffer": "Teklif ver",
@@ -915,8 +1740,8 @@
       "winning": "Kazanıyorsunuz"
     },
     "wallet": {
-      "depositPending": "Bekleyen para yatırma: {{amount}} 1ZE",
       "proceedsUnsettled": "Tahsil edilmemiş gelir: {{amount}} 1ZE",
+      "depositPending": "Bekleyen para yatırma: {{amount}} 1ZE",
       "a11y": {
         "activateEyeToReveal": "Göz denetimini etkinleştirerek çekilebilir bakiyenizi görün",
         "addMoneyToWallet": "Cüzdana para ekle",
@@ -993,11 +1818,9 @@
         "loadMoreRetry": "Daha fazlası yüklenemedi · Tekrar dene",
         "loadMoreRetryA11y": "Daha fazla etkinlik yüklemeyi tekrar dene",
         "loadingMore": "Daha fazlası yükleniyor…",
-        "rowA11y": "{{label}}, {{direction}} {{amount}}, {{time}}",
         "title": "Etkinlik",
         "subtitle": "Cüzdan para hareketleri",
         "filterAll": "Tümü",
-        "filter1ze": "1ZE",
         "filterFiat": "İtibari para",
         "filterAllA11y": "Tüm etkinliği göster",
         "filter1zeA11y": "1ZE etkinliğini göster",
@@ -1025,6 +1848,19 @@
         "anchor": "Referans değer (INR)",
         "rate": "Altın kuru (INR/g)",
         "copy": "{{value}} kopyala"
+      },
+      "send": {
+        "removeRecipient": "Kaldır",
+        "cancelAction": "İptal"
+      },
+      "transfer": {
+        "status": {
+          "processing": "İşleniyor",
+          "delivered": "Teslim edildi",
+          "refunded": "Geri ödendi",
+          "cancelled": "İptal edildi",
+          "failed": "Başarısız"
+        }
       }
     },
     "order": {
@@ -1057,133 +1893,224 @@
           "deliver": "Kargo adresinize teslim eder",
           "confirm_review": "Teslim aldığınızı onaylar ve değerlendirme bırakabilirsiniz"
         },
-        "etaDay_other": "{{count}} gün",
+        "offlineTitle": "Çevrimdışısınız",
+        "loadErrorSubtitle": "Bağlantınızı kontrol edip tekrar deneyin.",
         "etaDay_one": "{{count}} gün",
-        "etaDaysRange": "{{min}}–{{max}} gün"
+        "etaDay_other": "{{count}} gün",
+        "etaDaysRange": "{{min}}–{{max}} gün",
+        "roleSeller": "Satıcı",
+        "unknownUser": "Bilinmiyor",
+        "rowDate": "Tarih",
+        "sellerCoveredDelivery": "Ücretsiz kargo — satıcı karşılar",
+        "rowShipped": "Gönderildi",
+        "rowDelivered": "Teslim edildi"
       }
     },
-    "auction": {
-      "create": {
-        "emptyTitle": "Kullanılabilecek ilan yok",
-        "emptySubtitle": "Açık artırma başlatmak için önce bir ilan oluşturun.",
-        "emptyCta": "İlan oluştur",
-        "selectListingError": "Açık artırma başlatmak için bir ilan seçin.",
-        "invalidStartingBid": "Geçerli bir başlangıç teklifi girin.",
-        "invalidReserve": "Geçerli bir taban fiyat girin.",
-        "reserveBelowBid": "Taban fiyat, başlangıç teklifinden düşük olamaz.",
-        "buyNowBelowBid": "«Hemen al» fiyatı, başlangıç teklifinden yüksek olmalıdır.",
-        "live": "Açık artırma artık canlı.",
-        "scheduled": "Açık artırma başarıyla planlandı.",
-        "launchFailed": "Açık artırma başlatılamadı. Lütfen tekrar deneyin.",
-        "reserveAboveBuyNow": "Taban fiyat, «Hemen al» fiyatından yüksek olamaz.",
-        "scheduledStart": "{{date}} {{time}}'de başlar",
-        "launchCta": "Canlı açık artırmayı başlat",
-        "scheduleCta": "Açık artırmayı planla",
-        "launchingCta": "Başlatılıyor…",
-        "schedulingCta": "Planlanıyor…",
-        "resultLiveTitle": "Açık artırma canlı",
-        "resultScheduledTitle": "Açık artırmanız planlandı",
-        "enterLiveRoom": "Canlı açık artırma odasına gir",
-        "viewAuction": "Açık artırmayı görüntüle",
-        "instantDropInsight": "Anında drop — parçanız şimdi canlı podyumda görünür.",
-        "scheduledDropInsight": "Planlanan drop'lar, geri sayım başlamadan önce parçayı izleyen koleksiyonerlere bildirim gönderir.",
-        "headerTitle": "Açık artırma drop'u başlat",
-        "headerSubtitle": "Arşiv Canlı Stüdyosu",
-        "phaseTiming": "Drop ve zamanlama",
-        "phaseEconomics": "Ekonomi ve basamaklar",
-        "selectionEyebrow": "Arşiv seçimi",
-        "selectionHeading": "Drop için planlanan parça",
-        "noPieceSelected": "Parça seçilmedi",
-        "catalogValuation": "Katalog değerlemesi",
-        "switchPiece": "Parça değiştir ({{count}} mevcut)",
-        "scheduleEyebrow": "Drop takvimi",
-        "scheduleHeading": "Başlatma zaman aralığı",
-        "durationEyebrow": "Süre sınırı",
-        "durationHeading": "Drop süresi",
-        "window": {
-          "m0": "Şimdi canlı drop",
-          "m30": "30 dakika içinde",
-          "m60": "1 saat içinde",
-          "m180": "3 saat içinde"
+    "bidSheet": {
+      "context": {
+        "currentBid": "Mevcut teklif"
+      },
+      "review": {
+        "seller": "Satıcı"
+      },
+      "actions": {
+        "cancel": "İptal"
+      },
+      "success": {
+        "title": "Teklif verildi",
+        "done": "Bitti"
+      },
+      "error": {
+        "tryAgain": "Tekrar dene",
+        "close": "Kapat"
+      }
+    },
+    "preBidSheet": {
+      "entry": {
+        "withdraw": "Çek",
+        "cancel": "İptal"
+      },
+      "review": {
+        "seller": "Satıcı"
+      },
+      "success": {
+        "done": "Bitti"
+      },
+      "error": {
+        "tryAgain": "Tekrar dene",
+        "close": "Kapat"
+      },
+      "context": {
+        "preBidWord_one": "ön teklif",
+        "preBidWord_other": "ön teklifler"
+      }
+    },
+    "buyNowSheet": {
+      "review": {
+        "cancel": "İptal"
+      },
+      "success": {
+        "done": "Bitti"
+      },
+      "error": {
+        "checkResult": "Sonucu kontrol et",
+        "tryAgain": "Tekrar dene",
+        "close": "Kapat"
+      }
+    },
+    "offerSheet": {
+      "field": {
+        "a11y": "Teklif tutarı"
+      },
+      "review": {
+        "total": "Toplam"
+      },
+      "footer": {
+        "sending": "Gönderiliyor…",
+        "back": "Geri"
+      },
+      "errors": {
+        "offline": "Çevrimdışı görünüyorsunuz. Bağlantınızı kontrol edin ve tekrar deneyin."
+      }
+    },
+    "bag": {
+      "sellerItems_one": "{{seller}} satıcısından {{count}} ürün",
+      "sellerItems_other": "{{seller}} satıcısından {{count}} ürün",
+      "subtotal_one": "Ara toplam ({{count}} ürün)",
+      "subtotal_other": "Ara toplam ({{count}} ürün)",
+      "addMore_one": "%{{pct}} indirimle {{count}} ürün daha ekle",
+      "addMore_other": "%{{pct}} indirimle {{count}} ürün daha ekle"
+    }
+  },
+  "orders": {
+    "confirmation": {
+      "orderNumber": "Sipariş #{{id}}"
+    },
+    "status": {
+      "created": {
+        "label": "Ödeme bekleniyor"
+      },
+      "processing": {
+        "label": "İşleniyor"
+      },
+      "shipped": {
+        "label": "Gönderildi",
+        "explanation": "Paket gönderildi."
+      },
+      "in transit": {
+        "label": "Yolda"
+      },
+      "delivered": {
+        "label": "Teslim edildi",
+        "explanation": "Teslimat onaylandı."
+      },
+      "cancelled": {
+        "label": "İptal edildi"
+      },
+      "refunded": {
+        "label": "Geri ödendi"
+      }
+    },
+    "detail": {
+      "retry": "Yeniden dene",
+      "moreOptionsA11y": "Daha fazla seçenek",
+      "loadErrorBody": "Bağlantınızı kontrol edip tekrar deneyin.",
+      "actionTrackParcel": "Paketi takip et",
+      "overflowBuyerProtection": "Alıcı koruması",
+      "toastCancelled": "Sipariş iptal edildi"
+    },
+    "list": {
+      "title": "Siparişler",
+      "signInCta": "Giriş yap",
+      "clearFilters": "Filtreleri temizle",
+      "offlineTitle": "Çevrimdışısınız",
+      "offlineSubtitle": "Bağlantınızı kontrol edip tekrar deneyin.",
+      "retry": "Yeniden dene",
+      "loadingMore": "Daha fazlası yükleniyor…",
+      "returns": "İadeler",
+      "filter": "Filtre",
+      "clear": "Temizle",
+      "clearA11y": "Filtreleri temizle",
+      "filterClassification": {
+        "active": "Aktif",
+        "cancelled": "İptal edildi"
+      },
+      "tabs": {
+        "all": "Tümü",
+        "buying": "Alım",
+        "selling": "Satış"
+      },
+      "contextSold": "Satıldı",
+      "deadlineBy": "{{date}} tarihine kadar gönder"
+    },
+    "hint": {
+      "etaDay_one": "{{count}} gün",
+      "etaDay_other": "{{count}} gün",
+      "etaDaysRange": "{{min}}–{{max}} gün"
+    },
+    "eta": {
+      "window": {
+        "range": "{{min}}–{{max}} gün",
+        "day_one": "{{count}} gün",
+        "day_other": "{{count}} gün"
+      }
+    },
+    "verification": {
+      "acceptConfirm": "Kabul et"
+    },
+    "tracking": {
+      "minutesAgo": "{{minutes}} dk önce",
+      "hoursAgo": "{{hours}} sa önce",
+      "daysAgo": "{{days}} gün önce",
+      "event": {
+        "in_transit": {
+          "label": "Yolda"
         },
-        "windowBadge": {
-          "m0": "Anında",
-          "m30": "Tanıtım",
-          "m60": "Altın saat",
-          "m180": "Trafik zirvesi"
-        },
-        "duration": {
-          "h3": "3 saat Blitz",
-          "h6": "6 saat Prime",
-          "h12": "12 saat Akşam",
-          "h24": "24 saat Tam gün",
-          "h72": "3 gün Arşiv"
-        },
-        "durationSub": {
-          "h3": "Yüksek yoğunluk",
-          "h6": "Standart aralık",
-          "h12": "Saat dilimleri arası",
-          "h24": "Maksimum erişim",
-          "h72": "Koleksiyoner parçası"
-        },
-        "liveNow": "Şimdi canlı",
-        "liveImmediately": "Hemen canlı",
-        "editTiming": "Zamanlamayı düzenle",
-        "startsInMinutes": "{{minutes}} dk içinde başlar",
-        "durationFallback": "{{hours}} sa",
-        "floorEyebrow": "Başlangıç tabanı",
-        "floorHeading": "Açılış teklifi",
-        "startingBidA11y": "Başlangıç teklifi",
-        "equivalentTo": "{{amount}} tutarına eşdeğer",
-        "quickPresets": "Hızlı hazır ayarlar:",
-        "presetFloor50": "%50 taban",
-        "presetValue70": "%70 değer",
-        "presetRetail90": "%90 perakendeye yakın",
-        "minBidStep": "Minimum teklif adımı",
-        "minBidStepHint": "Her yeni teklif, bir öncekini en az bu tutarla geçmelidir.",
-        "minBidStepA11y": "Minimum teklif adımı",
-        "invalidIncrement": "Geçerli bir teklif adımı girin.",
-        "incrementTooLarge": "Teklif adımı çok büyük.",
-        "reserveEyebrow": "Koruma güvencesi",
-        "confidentialPill": "Gizli",
-        "reserveHeading": "Taban fiyat (isteğe bağlı)",
-        "reserveDesc": "Teklif verenlerden gizlenir. Teklifler taban fiyatınıza ulaşmazsa satma zorunluluğunuz yoktur.",
-        "reserveA11y": "Taban fiyat",
-        "reservePlaceholder": "0,00 (taban fiyat istemiyorsanız boş bırakın)",
-        "protectedAt": "{{amount}} ile korunuyor",
-        "setReserve": "Taban fiyat belirle:",
-        "presetReserve20": "Başlangıcın %20 üzeri",
-        "presetReserveRetail": "Katalog fiyatı",
-        "clearReserve": "Temizle",
-        "buyNowEyebrow": "Anında kilit açma",
-        "buyNowHeading": "«Hemen al» seçeneği",
-        "buyNowTitle": "Anında ödemeyi etkinleştir",
-        "buyNowDesc": "Kararlı bir alıcının açık artırmayı sonlandırıp anında satın almasını sağlar.",
-        "buyNowA11y": "«Hemen al» fiyatı",
-        "instantBuyoutAt": "{{amount}} ile anında satın alma",
-        "invalidBuyNow": "Geçerli bir «Hemen al» fiyatı girin.",
-        "settlementHeading": "Açık artırma protokolü güvencesi",
-        "protocolFeeLabel": "Protokol ücreti",
-        "protocolFeeValue": "Başarılı satışta %3",
-        "escrowLabel": "Emanet serbest bırakma",
-        "escrowValue": "Teslimat onaylandığında serbest bırakılır",
-        "antiSnipingLabel": "Son saniye teklifi koruması",
-        "antiSnipingValue": "Son 5 dakikadaki tekliflerde +5 dk",
-        "continueCta": "Drop ekonomisini yapılandır →",
-        "continueA11y": "Ekonomi adımına geç",
-        "backToTiming": "Zamanlama",
-        "launchA11y": "Açık artırma drop'unu başlat",
-        "resultOpeningBid": "Açılış teklifi",
-        "resultReserve": "Taban fiyat (gizli)",
-        "resultBuyNow": "«Hemen al» tavanı",
-        "returnToStudio": "Satıcı stüdyosuna dön",
-        "picker": {
-          "title": "Bir parça seçin",
-          "search": "İlanlarınızda arayın",
-          "noMatches": "Aramanızla eşleşen ilan yok",
-          "empty": "Kullanılabilecek ilan yok",
-          "rowA11y": "{{title}} seç"
+        "delivered": {
+          "label": "Teslim edildi"
         }
+      }
+    },
+    "filter": {
+      "apply": "Uygula"
+    },
+    "returnCase": {
+      "approve": "Onayla",
+      "withdrawReason": {
+        "other": "Başka bir şey"
+      },
+      "submitAppeal": "İtirazı gönder",
+      "actor": {
+        "you": "Siz"
+      },
+      "account": {
+        "special": {
+          "attachmentsRemoved": {
+            "acted_one": "bu iade için {{count}} eki kaldırdı",
+            "acted_other": "bu iade için {{count}} eki kaldırdı",
+            "unnamed_one": "bu iade için {{count}} ek kaldırıldı",
+            "unnamed_other": "bu iade için {{count}} ek kaldırıldı"
+          }
+        }
+      },
+      "evidenceShortfall": {
+        "unit_one": "fotoğraf",
+        "unit_other": "fotoğraf",
+        "aux_one": "eklendi",
+        "aux_other": "eklendi"
+      }
+    },
+    "timeline": {
+      "paid": {
+        "label": "Ödeme onaylandı"
+      },
+      "shipped": {
+        "label": "Gönderildi",
+        "subtitle": "Paket gönderildi."
+      },
+      "delivered": {
+        "label": "Teslim edildi",
+        "subtitle": "Teslimat onaylandı."
       }
     }
   },
@@ -1199,7 +2126,6 @@
       "closet": "Dolap",
       "wallet": "Cüzdan",
       "auctions": "Açık artırmalar",
-      "coOwn": "Co-own",
       "sellerHub": "Satıcı Merkezi",
       "itemsCount": "{{count}} ürün",
       "assetsCount": "{{count}} varlık"
@@ -1226,7 +2152,9 @@
       "bringOverListings": "Mevcut ilanlarınızı taşıyın",
       "viewAll": "Tümünü Gör",
       "sold": "SATTILDI",
-      "listingsCount": "{{count}} ilan"
+      "listingsCount": "{{count}} ilan",
+      "editOrder": "Düzenle",
+      "done": "Bitti"
     },
     "looks": {
       "errorTitle": "Look'larınız yüklenemedi",
@@ -1243,6 +2171,10 @@
       "emptyTitle": "Henüz Board yok",
       "emptySubtitle": "İlhamınızı toplamak için ilk Board'unuzu oluşturun.",
       "createBoard": "Board oluştur"
+    },
+    "reviews": {
+      "errorSubtitle": "Bağlantınızı kontrol edip tekrar deneyin.",
+      "tryAgain": "Tekrar dene"
     },
     "about": {
       "coOwnPortfolio": "CO-OWN PORTFÖYÜ",
@@ -1265,8 +2197,7 @@
       "noDetails": "Ek bilgi bulunmuyor."
     },
     "completion": {
-      "title": "Profilinizi tamamlayın",
-      "progress": "{{percent}}% · {{done}}/{{total}}"
+      "title": "Profilinizi tamamlayın"
     },
     "growth": {
       "title": "Thryftverse'te büyü",
@@ -1370,6 +2301,44 @@
       "featuredCollection": "Öne çıkan koleksiyon: {{title}}",
       "asset": "{{title}}, değeri {{value}}",
       "assetHint": "Varlık detayını açar"
+    },
+    "desk": {
+      "guest": {
+        "signIn": "Giriş yap"
+      },
+      "alert": {
+        "withdraw": "Çek"
+      },
+      "composer": {
+        "saveDraft": "Taslak kaydet",
+        "publish": "Yayınla",
+        "blocks": {
+          "remove": "Kaldır"
+        },
+        "meta": {
+          "words_one": "{{count}} kelime",
+          "words_other": "{{count}} kelime",
+          "readSuffix_one": " · okuma süresi yaklaşık {{count}} dakika",
+          "readSuffix_other": " · okuma süresi yaklaşık {{count}} dakika"
+        }
+      },
+      "list": {
+        "tryAgain": "Tekrar dene",
+        "status": {
+          "published": "Yayınlandı",
+          "draft": "Taslak"
+        },
+        "actions": {
+          "edit": "Düzenle",
+          "withdraw": "Çek"
+        },
+        "counts": {
+          "drafts_one": "{{count}} taslak",
+          "drafts_other": "{{count}} taslak",
+          "published_one": "{{count}} hikâye",
+          "published_other": "{{count}} hikâye"
+        }
+      }
     }
   },
   "agentLedger": {
@@ -1450,7 +2419,6 @@
       "loadError": "Çalıştırma izi yüklenemedi",
       "retry": "Tekrar dene",
       "empty": "Bu çalıştırma için kaydedilmiş adım yok",
-      "approvalLine": "{{tool}} · {{status}}",
       "status": {
         "pending": "Bekliyor",
         "running": "Çalışıyor",
@@ -1515,7 +2483,6 @@
       "done": "Tamam"
     },
     "demo": {
-      "label": "DEMO",
       "stream": "Demo yayın"
     },
     "video": {
@@ -1530,7 +2497,9 @@
     },
     "chat": {
       "seller": "SATICI",
-      "placeholder": "Mesaj gönder..."
+      "placeholder": "Mesaj gönder...",
+      "reportSuccess": "Rapor gönderildi. Teşekkürler.",
+      "reportFailed": "Rapor gönderilemedi. Lütfen tekrar deneyin."
     },
     "product": {
       "bids": "teklif"
@@ -1559,8 +2528,7 @@
   },
   "liveShopping": {
     "live": {
-      "label": "CANLI",
-      "demo": "DEMO"
+      "label": "CANLI"
     },
     "header": {
       "title": "Canlı"
@@ -1577,6 +2545,9 @@
     "featured": {
       "currentBid": "Mevcut teklif"
     },
+    "card": {
+      "currentBid": "Mevcut teklif"
+    },
     "replay": {
       "justEnded": "Az önce bitti",
       "hoursAgo": "{{count}} sa önce",
@@ -1590,8 +2561,7 @@
     },
     "scheduled": {
       "inMinutes": "{{minutes}} dk içinde · {{time}}",
-      "inHours": "{{hours}} sa {{minutes}} dk içinde · {{time}}",
-      "inDays": "{{day}} · {{time}}"
+      "inHours": "{{hours}} sa {{minutes}} dk içinde · {{time}}"
     },
     "noLive": {
       "text": "Şu an kimse canlı yayın yapmıyor"
@@ -1606,6 +2576,19 @@
       "title": "Şu an canlı oturum yok",
       "subtitle": "Yakında tekrar kontrol edin veya Satıcı Merkezi'nden kendi oturumunuzu başlatın.",
       "goToSellerHub": "Satıcı Merkezi'ne git"
+    }
+  },
+  "liveReplay": {
+    "error": {
+      "subtitle": "Bağlantınızı kontrol edip tekrar deneyin.",
+      "retry": "Yeniden dene",
+      "goBack": "Geri git"
+    },
+    "playbackError": {
+      "retry": "Yeniden dene"
+    },
+    "meta": {
+      "justEnded": "Az önce bitti"
     }
   },
   "conversationalSearch": {
@@ -1676,7 +2659,6 @@
   },
   "aiAgent": {
     "header": {
-      "title": "Agent Studio",
       "subtitle": "Ajanları, bağlantıları ve anahtarları yönetin"
     },
     "demo": {
@@ -1688,14 +2670,18 @@
       "deviceLocalKeys": "CİHAZ YEREL ANAHTARLAR"
     },
     "status": {
-      "agents": " ajan",
       "connections": "bağlantılar",
-      "pendingApprovals": "{{count}} bekleyen onay",
-      "viewPending": "{{count}} bekleyen onayı görüntüle",
       "subtitleNone": "Başlamak için bir ajan oluşturun ve bir sağlayıcı bağlayın",
       "subtitleNoAgents": "Bir sağlayıcı bağlayın, ardından ilk ajanınızı oluşturun",
       "subtitleNoConnections": "Ajan çalışmasını desteklemek için sunucu tarafında bir sağlayıcı bağlayın",
-      "subtitleReady": "Ajanlar bağlı sunucu tarafı anahtarlarınızda çalışır"
+      "subtitleReady": "Ajanlar bağlı sunucu tarafı anahtarlarınızda çalışır",
+      "resources": {
+        "agents": "Ajanlar",
+        "connections": "Bağlantılar"
+      },
+      "agents": " ajan",
+      "pendingApprovals": "{{count}} bekleyen onay",
+      "viewPending": "{{count}} bekleyen onayı görüntüle"
     },
     "agentStatus": {
       "draft": "Taslak",
@@ -1715,12 +2701,13 @@
     },
     "agents": {
       "empty": "Henüz ajan yok. Bir uzmanlık, sınırlar ve bağlam vermek için bir tane oluşturun.",
+      "retry": "Yeniden dene",
       "create": "Ajan oluştur",
       "pauseAll": "Tüm ajanları duraklat",
       "noSessionsRunning": "Çalışan ajan oturumu yok",
-      "sessionsRunning": "{{count}} ajan oturumu çalışıyor",
       "activity": "Ajan etkinliği",
-      "activitySub": "Aracı çalıştırmalarının ve onaylarının sunucu kaydı"
+      "activitySub": "Aracı çalıştırmalarının ve onaylarının sunucu kaydı",
+      "sessionsRunning": "{{count}} ajan oturumu çalışıyor"
     },
     "connect": {
       "cancel": "İptal",
@@ -1742,10 +2729,11 @@
       "verifying": "Doğrulanıyor…",
       "remove": "Kaldır",
       "removing": "Kaldırılıyor…",
+      "retry": "Yeniden dene",
       "verified": "{{time}} tarihinde doğrulandı",
       "notVerified": "Henüz doğrulanmadı",
-      "modelsCount": "{{count}} model",
-      "more": "daha fazla"
+      "more": "daha fazla",
+      "modelsCount": "{{count}} model"
     },
     "health": {
       "healthy": "Sağlıklı",
@@ -1764,7 +2752,6 @@
     "provider": {
       "soon": "Yakında",
       "comingSoon": "Yakında — bu dağıtımda henüz kullanılabilir değil.",
-      "modelsAvailable": "{{count}} model mevcut",
       "discoveringModels": "Modeller keşfediliyor…",
       "storedLocally": "Yerel olarak saklandı · {{storage}}",
       "secureStorage": "Güvenli depolama",
@@ -1778,16 +2765,17 @@
       "noModelsReturned": "{{name}} tarafından model döndürülmedi.",
       "modelsAfterConnect": "Modeller, bağlandıktan sonra {{name}} üzerinden keşfedilir.",
       "testing": "Test ediliyor…",
-      "testSave": "Test et ve kaydet"
+      "testSave": "Test et ve kaydet",
+      "modelsAvailable": "{{count}} model mevcut"
     },
     "toast": {
       "connectionSaved": "Bağlantı doğrulandı ve kaydedildi.",
       "verifyFailed": "Anahtar doğrulanamadı. Anahtarı kontrol edin ve tekrar deneyin.",
       "reverified": "Bağlantı yeniden doğrulandı.",
       "reverifyFailed": "Yeniden doğrulama başarısız oldu.",
-      "removedWithAgents": "Kaldırıldı. {{count}} ajan güncellendi.",
       "connectionRemoved": "Bağlantı kaldırıldı.",
-      "removeFailed": "Bağlantı kaldırılamadı."
+      "removeFailed": "Bağlantı kaldırılamadı.",
+      "removedWithAgents": "Kaldırıldı. {{count}} ajan güncellendi."
     },
     "help": {
       "title": "Ajanların yapabilecekleri ve yapamayacakları",
@@ -1805,6 +2793,32 @@
     "offline": {
       "banner": "Çevrimdışısınız. Son kaydedilen profil gösteriliyor."
     },
+    "empty": {
+      "title": "Henüz konu yok",
+      "subtitle": "Akışınız genel popülerliğe dayalıdır. Önerilerinizi şekillendirmeye başlamak için aşağıdan bir konu ekleyin."
+    },
+    "topics": {
+      "title": "Akışınızı etkileyen konular",
+      "removeTopic": "Konuyu kaldır",
+      "lockHint": "Güven ve muhasebe için tutulur. Akışınızdaki etkisini duraklatabilirsiniz.",
+      "caption": "Ağırlığını ayarlamak veya kaldırmak için bir konuya dokunun.",
+      "influenceWeight": "Etki ağırlığı"
+    },
+    "addTopic": {
+      "placeholder": "ör. Vintage saatler",
+      "addBtn": "Konu ekle",
+      "title": "Konu ekle",
+      "caption": "Nelerle ilgilendiğinizi söyleyin."
+    },
+    "error": {
+      "title": "Algoritmanız yüklenemedi",
+      "subtitle": "Algoritma profilinizi getiremedik. Bağlantınızı kontrol edin ve tekrar deneyin.",
+      "retry": "Tekrar dene",
+      "dismiss": "Kapat"
+    },
+    "suggested": {
+      "sustainability": "Sürdürülebilirlik"
+    },
     "summary": {
       "activeTopics": "Aktif konular",
       "signals": "Sinyaller",
@@ -1813,31 +2827,9 @@
     "howItWorks": {
       "title": "Bu nasıl çalışır"
     },
-    "empty": {
-      "title": "Henüz konu yok",
-      "subtitle": "Akışınız genel popülerliğe dayalıdır. Önerilerinizi şekillendirmeye başlamak için aşağıdan bir konu ekleyin."
-    },
-    "topics": {
-      "title": "Akışınızı etkileyen konular",
-      "caption": "Ağırlığını ayarlamak veya kaldırmak için bir konuya dokunun.",
-      "influenceWeight": "Etki ağırlığı",
-      "removeTopic": "Konuyu kaldır",
-      "lockHint": "Güven ve muhasebe için tutulur. Akışınızdaki etkisini duraklatabilirsiniz."
-    },
     "signals": {
       "title": "Son sinyaller",
       "caption": "Akışınızı şekillendiren en son eylemler."
-    },
-    "addTopic": {
-      "title": "Konu ekle",
-      "caption": "Nelerle ilgilendiğinizi söyleyin.",
-      "placeholder": "ör. Vintage saatler",
-      "addBtn": "Konu ekle"
-    },
-    "error": {
-      "title": "Algoritmanız yüklenemedi",
-      "subtitle": "Algoritma profilinizi getiremedik. Bağlantınızı kontrol edin ve tekrar deneyin.",
-      "retry": "Tekrar dene"
     }
   },
   "aiListing": {
@@ -1851,6 +2843,7 @@
       "category": "Kategori",
       "brand": "Marka",
       "condition": "Durum",
+      "size": "Beden",
       "price": "Fiyat (GBP)",
       "tags": "Etiketler",
       "materialComposition": "Malzeme bileşimi",
@@ -1981,8 +2974,7 @@
     },
     "details": {
       "label": "Ek detaylar (isteğe bağlı)",
-      "placeholder": "Ne olduğunu açıklayın",
-      "characterCount": "{{current}}/{{max}}"
+      "placeholder": "Ne olduğunu açıklayın"
     },
     "evidence": {
       "label": "Kanıt fotoğrafları (isteğe bağlı)",
@@ -1999,7 +2991,6 @@
       "chooseEvidenceGallery": "Galeriden kanıt fotoğrafları seç"
     },
     "reasons": {
-      "spam": "Spam",
       "spamDesc": "İstenmeyen tanıtım, dolandırıcılık veya tekrarlayan mesajlar",
       "harassment": "Taciz",
       "harassmentDesc": "Tehdit, istismar veya hedefli istenmeyen iletişim",
@@ -2024,18 +3015,32 @@
       "other": "Başka bir şey",
       "otherDesc": "Moderasyon ekibine ne olduğunu anlatın"
     },
+    "userSheet": {
+      "moreTitle": "Daha fazla seçenek",
+      "share": "Paylaş",
+      "report": "Raporla",
+      "block": "Engelle",
+      "reportTitle": "Raporla",
+      "detailsRequired": "Detaylar",
+      "blockTitle": "{{handle}} engellensin mi?",
+      "cancel": "İptal",
+      "actions": {
+        "unfollow": "Takipten çık",
+        "cancel": "İptal"
+      }
+    },
     "toast": {
       "attachUpTo3": "En fazla 3 fotoğraf ekleyin.",
       "offline": "Çevrimdışı görünüyorsunuz. Bağlantınızı kontrol edin ve tekrar deneyin.",
       "allowPhotoAccess": "Kanıt yüklemek için fotoğraf erişimine izin verin.",
       "allowCameraAccess": "Kanıt fotoğrafları çekmek için kamera erişimine izin verin.",
-      "photosAttached": "{{count}} fotoğraf eklendi.",
       "uploadFailed": "Fotoğraf(lar) yüklenemedi. Tekrar deneyin.",
       "singleUploadFailed": "Fotoğraf yüklenemedi. Tekrar deneyin.",
       "photoAttached": "Fotoğraf eklendi.",
       "reportFailed": "Rapor gönderilemedi. Bağlantınızı kontrol edin ve tekrar deneyin.",
       "accountBlocked": "Hesap engellendi",
-      "blockFailed": "Bu hesap engellenemedi. Tekrar deneyin."
+      "blockFailed": "Bu hesap engellenemedi. Tekrar deneyin.",
+      "photosAttached": "{{count}} fotoğraf eklendi."
     }
   },
   "appeal": {
@@ -2083,8 +3088,7 @@
     },
     "grounds": {
       "label": "Bu kararın neden yanlış olduğunu düşünüyorsunuz?",
-      "placeholder": "Kararın neden yeniden değerlendirilmesi gerektiğini açıklayın",
-      "characterCount": "{{current}}/{{max}}"
+      "placeholder": "Kararın neden yeniden değerlendirilmesi gerektiğini açıklayın"
     },
     "evidence": {
       "label": "Kanıt fotoğrafları (isteğe bağlı)",
@@ -2107,29 +3111,302 @@
       "offline": "Çevrimdışı görünüyorsunuz. Bağlantınızı kontrol edin ve tekrar deneyin.",
       "allowPhotoAccess": "Kanıt yüklemek için fotoğraf erişimine izin verin.",
       "allowCameraAccess": "Kanıt fotoğrafları çekmek için kamera erişimine izin verin.",
-      "photosAttached": "{{count}} fotoğraf eklendi.",
       "uploadFailed": "Fotoğraf(lar) yüklenemedi. Tekrar deneyin.",
       "singleUploadFailed": "Fotoğraf yüklenemedi. Tekrar deneyin.",
       "photoAttached": "Fotoğraf eklendi.",
-      "appealFailed": "İtiraz gönderilemedi. Bağlantınızı kontrol edin ve tekrar deneyin."
+      "appealFailed": "İtiraz gönderilemedi. Bağlantınızı kontrol edin ve tekrar deneyin.",
+      "photosAttached": "{{count}} fotoğraf eklendi."
     }
   },
   "coOwn": {
+    "assetOverview": {
+      "history": {
+        "retry": "Yeniden dene"
+      }
+    },
     "tradeComposer": {
       "riskDisclosure": "Hisseli mülkiyet geri alınamaz. Paylar kurumsal eylemlere ve piyasa oynaklığına tabidir. Geçmiş performans gelecekteki getirileri garanti etmez. Yatırımınızın bir kısmını veya tamamını kaybedebilirsiniz.",
       "noGuarantee": "Garantili getiri yok",
       "irrevocable": "Geri alınamaz taahhüt"
     },
     "detail": {
+      "price": {
+        "reference": "Referans fiyat",
+        "offering": "Arz fiyatı",
+        "lastTrade": "Son işlem"
+      },
       "issuerTrust": "İhraççı",
       "sharePrice": "Pay başına fiyat",
       "totalValue": "Toplam varlık değeri",
       "ownershipPercent": "Sahiplik payınız",
-      "distributions": "Dağıtımlar"
+      "distributions": "Dağıtımlar",
+      "share": {
+        "share": "Paylaş"
+      },
+      "issuerFallback": "İhraççı",
+      "identity": {
+        "units_one": "{{formatted}} birim",
+        "units_other": "{{formatted}} birim"
+      },
+      "related": {
+        "unitsLeft_one": "{{count}} kaldı",
+        "unitsLeft_other": "{{count}} kaldı"
+      }
+    },
+    "hub": {
+      "menu": {
+        "orders": "Siparişler",
+        "priceAlerts": "Fiyat uyarıları"
+      },
+      "positions": {
+        "retry": "Yeniden dene"
+      }
+    },
+    "ownership": {
+      "status": {
+        "paused": "Duraklatıldı"
+      },
+      "viewer": {
+        "settled": "Tamamlandı"
+      },
+      "distStatus": {
+        "settled": "Tamamlandı",
+        "scheduled": "Tanıtım",
+        "pending": "Beklemede"
+      },
+      "unavailable": "Kullanılamıyor",
+      "distributions": {
+        "title": "Dağıtımlar"
+      },
+      "unitsLabel_one": "{{formatted}} birim",
+      "unitsLabel_other": "{{formatted}} birim"
+    },
+    "reportIssue": {
+      "itemUnavailable": "Ürün kullanılamıyor",
+      "itemLoading": "Yükleniyor…",
+      "descriptionLabel": "Açıklama"
+    },
+    "priceAlerts": {
+      "sections": {
+        "active": "Aktif",
+        "paused": "Duraklatıldı"
+      }
     },
     "recurring": {
+      "runs_one": "{{count}} çalışma",
       "runs_other": "{{count}} çalışma",
-      "runs_one": "{{count}} çalışma"
+      "statusActive": "Aktif",
+      "statusCancelled": "İptal edildi"
+    },
+    "statements": {
+      "distributions": "Dağıtımlar"
+    },
+    "create": {
+      "a11y": {
+        "selectListingItem": "{{title}} seç"
+      },
+      "errorState": {
+        "action": "Tekrar dene"
+      },
+      "emptyState": {
+        "noListings": {
+          "action": "İlan oluştur"
+        },
+        "signIn": {
+          "action": "Giriş yap"
+        }
+      },
+      "kyc": {
+        "unavailable": {
+          "retry": "Yeniden dene"
+        }
+      },
+      "form": {
+        "unitsSuffix": "birim"
+      },
+      "vehicle": {
+        "none": "Yok"
+      },
+      "review": {
+        "splitSuffix": "Böl",
+        "listing": "Ürün"
+      },
+      "leaveConfirm": {
+        "confirm": "Ayrıl"
+      }
+    },
+    "buyout": {
+      "position": {
+        "unavailable": "Kullanılamıyor"
+      },
+      "breakdown": {
+        "accepted": "Kabul edildi"
+      },
+      "confirm": {
+        "submit": "Teklifi gönder",
+        "cancel": "İptal",
+        "confirmLabel": "Onayla",
+        "cancelLabel": "İptal"
+      },
+      "offers": {
+        "retry": "Tekrar dene",
+        "retrying": "Yükleniyor…",
+        "expired": "Süresi doldu",
+        "acceptCta": "Teklifi kabul et"
+      },
+      "dock": {
+        "back": "Geri",
+        "backA11y": "Geri git",
+        "submitOffer": "Teklifi gönder"
+      }
+    },
+    "diligence": {
+      "error": {
+        "back": "Geri"
+      },
+      "sections": {
+        "evidence": "Kanıt"
+      },
+      "rightsLabels": {
+        "distributions": "Dağıtımlar",
+        "reserve": "Koruma güvencesi"
+      },
+      "states": {
+        "active": "Aktif",
+        "notAvailable": "Kullanılamıyor"
+      },
+      "custody": {
+        "location": "Konum"
+      },
+      "appraisal": {
+        "cancel": "İptal"
+      },
+      "rightsSection": {
+        "published": "Yayınlandı"
+      },
+      "costs": {
+        "safeguarded": "Koruma altında",
+        "viewSafeguardingA11y": "Koruma kanıtlarını görüntüle",
+        "viewSafeguarding": "Koruma kanıtlarını görüntüle",
+        "settlementHours_one": "~{{count}} saat",
+        "settlementHours_other": "~{{count}} saat"
+      },
+      "ownership": {
+        "holders_one": "{{count}} sahip",
+        "holders_other": "{{count}} sahip"
+      }
+    },
+    "dossier": {
+      "sections": {
+        "condition": "Durum"
+      },
+      "fields": {
+        "location": "Konum",
+        "safeguarded": "Koruma altında",
+        "buyerProtection": "Alıcı koruması"
+      },
+      "values": {
+        "safeguarded": "Koruma altında"
+      }
+    },
+    "distributions": {
+      "title": "Dağıtımlar",
+      "actions": {
+        "retry": "Yeniden dene"
+      },
+      "summary": {
+        "pending": "Beklemede",
+        "reversed": "Geri alındı",
+        "settledCount_one": "{{count}} tamamlanan dağıtım",
+        "settledCount_other": "{{count}} tamamlanan dağıtım"
+      },
+      "fallbacks": {
+        "asset": "Varlık"
+      },
+      "details": {
+        "reference": "Referans"
+      },
+      "aggregate": {
+        "paymentsLine_one": "{{count}} ödeme · son {{date}}",
+        "paymentsLine_other": "{{count}} ödeme · son {{date}}"
+      }
+    },
+    "corporateAction": {
+      "retry": "Yeniden dene",
+      "details": "Detaylar",
+      "statuses": {
+        "pending": "Beklemede",
+        "cancelled": "İptal edildi"
+      },
+      "rows": {
+        "amount": "Tutar"
+      },
+      "dock": {
+        "back": "Geri",
+        "backA11y": "Geri git"
+      },
+      "deadline": {
+        "closesIn_one": "{{date}} · {{count}} gün içinde kapanıyor",
+        "closesIn_other": "{{date}} · {{count}} gün içinde kapanıyor"
+      }
+    },
+    "pools": {
+      "tryAgain": "Tekrar dene",
+      "errors": {
+        "generic": "Bir şeyler ters gitti"
+      },
+      "withdraw": {
+        "confirm": "Çek"
+      },
+      "members": {
+        "you": "Siz"
+      },
+      "executions": {
+        "time": {
+          "minutesAgo": "{{count}} dk önce",
+          "hoursAgo": "{{count}} sa önce",
+          "daysAgo": "{{count}} gün önce"
+        }
+      }
+    },
+    "prospectus": {
+      "statusOffering": {
+        "failed": "Başarısız"
+      },
+      "statusMarket": {
+        "paused": "Duraklatıldı"
+      },
+      "statusListingTier": {
+        "preview": "Önizleme"
+      },
+      "sections": {
+        "issuer": "İhraççı"
+      },
+      "rows": {
+        "issuer": "İhraççı",
+        "verification": "Doğrulama"
+      },
+      "docs": {
+        "buyerProtection": "Alıcı koruması"
+      }
+    },
+    "chart": {
+      "summary": {
+        "template_one": "{{currency}} {{range}} grafik: {{count}} mum, açılış {{opened}}, en yüksek {{high}}, en düşük {{low}}, son kapanış {{close}}, {{change}}, hacim {{volume}}{{age}}.",
+        "template_other": "{{currency}} {{range}} grafik: {{count}} mum, açılış {{opened}}, en yüksek {{high}}, en düşük {{low}}, son kapanış {{close}}, {{change}}, hacim {{volume}}{{age}}."
+      }
+    },
+    "quoteAge": {
+      "minutesShort": "{{count}} dk önce",
+      "hoursShort": "{{count}} sa önce",
+      "daysShort": "{{count}} gün önce",
+      "days_one": "{{count}} gün önce",
+      "days_other": "{{count}} gün önce",
+      "hours_one": "{{count}} saat önce",
+      "hours_other": "{{count}} saat önce",
+      "minutes_one": "{{count}} dakika önce",
+      "minutes_other": "{{count}} dakika önce",
+      "now": "az önce"
     }
   },
   "stateCopy": {
@@ -2181,13 +3458,17 @@
         "body": "Bir tarafta aktif emir yok. Limit emir kullanın veya fiyat teklifi isteyin."
       }
     },
-    "actions": {
-      "goBack": "Geri dön",
-      "tryAgain": "Yeniden dene",
-      "refresh": "Yenile",
-      "browseListings": "İlanlara göz at",
-      "addListing": "İlan ekle",
-      "clearFilters": "Filtreleri temizle"
+    "conversations": {
+      "errorRecovery": "Bağlantınızı kontrol edip tekrar deneyin."
+    },
+    "listings": {
+      "errorRecovery": "Bağlantınızı kontrol edip tekrar deneyin."
+    },
+    "inventory": {
+      "errorRecovery": "Bağlantınızı kontrol edip tekrar deneyin."
+    },
+    "orders": {
+      "errorRecovery": "Bağlantınızı kontrol edip tekrar deneyin."
     },
     "wallet": {
       "loading": "Cüzdanınız yükleniyor",
@@ -2197,9 +3478,348 @@
       "errorRecovery": "Bağlantınızı kontrol edin ve yeniden deneyin.",
       "offline": "Çevrim dışısınız. Bağlantı geri geldiğinde bakiyeniz eşitlenecek.",
       "stale": "Bakiyeniz güncel olmayabilir. En son işlemleri görmek için yenileyin."
+    },
+    "sellerHub": {
+      "errorRecovery": "Bağlantınızı kontrol edip tekrar deneyin."
+    },
+    "profile": {
+      "errorRecovery": "Bağlantınızı kontrol edip tekrar deneyin."
+    },
+    "actions": {
+      "goBack": "Geri dön",
+      "tryAgain": "Yeniden dene",
+      "refresh": "Yenile",
+      "browseListings": "İlanlara göz at",
+      "addListing": "İlan ekle",
+      "clearFilters": "Filtreleri temizle"
+    },
+    "contextual": {
+      "domains": {
+        "inbox": {
+          "empty": {
+            "actionLabel": "İlanlara göz at"
+          },
+          "error": {
+            "body": "Bağlantınızı kontrol edip tekrar deneyin.",
+            "actionLabel": "Yeniden dene"
+          },
+          "offline": {
+            "actionLabel": "Yeniden dene"
+          }
+        },
+        "chat": {
+          "empty": {
+            "headline": "Sohbeti başlat"
+          },
+          "error": {
+            "body": "Bağlantınızı kontrol edip tekrar deneyin.",
+            "actionLabel": "Yeniden dene"
+          },
+          "offline": {
+            "headline": "Çevrimdışısınız"
+          }
+        },
+        "discovery": {
+          "empty": {
+            "actionLabel": "Kategorilere göz at"
+          },
+          "error": {
+            "actionLabel": "Yeniden dene"
+          }
+        },
+        "pdp": {
+          "error": {
+            "actionLabel": "Yeniden dene"
+          },
+          "unavailable": {
+            "actionLabel": "Benzerleri keşfet"
+          }
+        },
+        "checkout": {
+          "empty": {
+            "actionLabel": "İlanlara göz at"
+          },
+          "error": {
+            "actionLabel": "Yeniden dene"
+          },
+          "offline": {
+            "actionLabel": "Yeniden dene"
+          }
+        },
+        "settings": {
+          "error": {
+            "actionLabel": "Yeniden dene"
+          }
+        },
+        "sellerHub": {
+          "error": {
+            "actionLabel": "Yeniden dene"
+          }
+        },
+        "analytics": {
+          "error": {
+            "actionLabel": "Yeniden dene"
+          },
+          "partial": {
+            "actionLabel": "Yeniden dene"
+          }
+        },
+        "inventory": {
+          "empty": {
+            "actionLabel": "İlan ekle"
+          },
+          "error": {
+            "actionLabel": "Yeniden dene"
+          }
+        },
+        "orders": {
+          "empty": {
+            "actionLabel": "İlanlara göz at"
+          },
+          "error": {
+            "actionLabel": "Yeniden dene"
+          }
+        },
+        "wallet": {
+          "empty": {
+            "headline": "Henüz işlem yok"
+          },
+          "error": {
+            "actionLabel": "Yeniden dene"
+          }
+        },
+        "profile": {
+          "empty": {
+            "actionLabel": "İlanlara göz at"
+          },
+          "error": {
+            "actionLabel": "Yeniden dene"
+          }
+        },
+        "search": {
+          "empty": {
+            "headline": "Sonuç yok",
+            "actionLabel": "Kategorilere göz at"
+          },
+          "error": {
+            "actionLabel": "Yeniden dene"
+          }
+        }
+      },
+      "screens": {
+        "homeFeed": {
+          "firstUse": {
+            "actionLabel": "Kategorilere göz at"
+          },
+          "cleared": {
+            "actionLabel": "Filtreleri temizle"
+          }
+        },
+        "searchResults": {
+          "firstUse": {
+            "actionLabel": "Kategorilere göz at"
+          },
+          "cleared": {
+            "headline": "Sonuç yok",
+            "actionLabel": "Filtreleri temizle"
+          }
+        },
+        "inbox": {
+          "firstUse": {
+            "actionLabel": "İlanlara göz at"
+          },
+          "cleared": {
+            "actionLabel": "İlanlara göz at"
+          }
+        },
+        "myListings": {
+          "firstUse": {
+            "actionLabel": "İlan ekle"
+          },
+          "cleared": {
+            "actionLabel": "İlan ekle"
+          }
+        },
+        "orders": {
+          "firstUse": {
+            "actionLabel": "İlanlara göz at"
+          },
+          "cleared": {
+            "actionLabel": "Filtreleri temizle"
+          }
+        },
+        "offers": {
+          "firstUse": {
+            "actionLabel": "İlanlara göz at"
+          },
+          "cleared": {
+            "actionLabel": "İlanlara göz at"
+          }
+        },
+        "watchlist": {
+          "firstUse": {
+            "actionLabel": "İlanlara göz at"
+          },
+          "cleared": {
+            "actionLabel": "İlanlara göz at"
+          }
+        },
+        "reviews": {
+          "firstUse": {
+            "actionLabel": "İlanlara göz at"
+          },
+          "cleared": {
+            "actionLabel": "İlanlara göz at"
+          }
+        },
+        "checkoutCart": {
+          "firstUse": {
+            "actionLabel": "İlanlara göz at"
+          },
+          "cleared": {
+            "actionLabel": "İlanlara göz at"
+          }
+        }
+      },
+      "errors": {
+        "network": {
+          "headline": "Bu yüklenemedi",
+          "body": "Bağlantınızı kontrol edip tekrar deneyin.",
+          "actionLabel": "Yeniden dene"
+        },
+        "rateLimited": {
+          "actionLabel": "Yeniden dene"
+        }
+      }
     }
   },
   "creator": {
+    "shortcuts": {
+      "title": "Araç çubuğu kısayolları",
+      "summary": "Bu cihazda {{limit}} taneden {{count}} tanesi kaydedildi",
+      "limit": "Yer açmak için bir kısayolu kaldırın.",
+      "unavailable": "Kullanılamayan kısayol {{position}}",
+      "loadError": "Kısayollar yüklenemedi.",
+      "saveError": "Kısayol kaydedilemedi. Tekrar deneyin.",
+      "empty": "Burada kullanılabilir kısayol yok."
+    },
+    "layersSheet": {
+      "cancel": "İptal",
+      "cancelA11y": "Katman değişikliklerini iptal et",
+      "cancelHint": "Katmanları değiştirmeden panelden ayrıl",
+      "closeA11y": "Katmanlar panelini kapat",
+      "closeActionsA11y": "Katman eylemlerini kapat",
+      "closeActionsHint": "Katman eylemleri menüsünü gizle",
+      "closeHint": "Katmanlar panelini kapat",
+      "delete": "Sil",
+      "done": "Bitti",
+      "doneA11y": "Katman düzenlemeyi bitir",
+      "doneReorderingA11y": "Katmanları yeniden sıralamayı bitir",
+      "dragHandleHint": "Bu katmanı taşımak için basılı tutup sürükle",
+      "dragToReorder": "Yeniden sıralamak için sürükle",
+      "empty": "Bu sayfada henüz katman yok.",
+      "exitReorderHint": "Yeniden sıralama modundan çıkmak için bitir",
+      "hideA11y": "Bu katmanı gizle",
+      "lock": "Kilitle",
+      "moreA11y": "Bu katman için daha fazla eylem",
+      "moreHint": "Bu katmanın eylemlerini aç",
+      "moveDownA11y": "Bu katmanı arkaya taşı",
+      "moveDownHint": "Bu katmanı bir adım arkaya gönder",
+      "moveUpA11y": "Bu katmanı öne taşı",
+      "moveUpHint": "Bu katmanı bir adım öne getir",
+      "overflowBack": "Arkaya gönder",
+      "overflowBackHint": "Bu katmanı bir adım arkaya taşı",
+      "overflowDelete": "Katmanı sil",
+      "overflowDeleteHint": "Bu katmanı kaldır",
+      "overflowDuplicate": "Katmanı çoğalt",
+      "overflowDuplicateHint": "Bu katmanın bir kopyasını ekle",
+      "overflowFront": "Öne getir",
+      "overflowFrontHint": "Bu katmanı bir adım öne taşı",
+      "reorderA11y": "Katmanları yeniden sırala {{name}}",
+      "reorderLayerA11y": "Bu katmanı yeniden sırala",
+      "reorderTitle": "Katmanları yeniden sırala",
+      "rowA11y": "Katman",
+      "rowHint": "Bu katmanı aç",
+      "rowHintReorder": "Bu katmanı taşımak için basılı tut",
+      "showA11y": "Bu katmanı göster",
+      "swipeHint": "Katman eylemleri için kaydır",
+      "swipeHintReorder": "Bu katmanı yeniden sıralamak için taşıma eylemlerini kullan",
+      "title": "Katmanlar",
+      "unlock": "Kilidi aç",
+      "visibilityHint": "Bu katmanın görünürlüğünü değiştir"
+    },
+    "layerLabel": {
+      "poster": {
+        "media": "Medya",
+        "product": "Ürün"
+      },
+      "look": {
+        "media": "Fotoğraf",
+        "product": "Ürün",
+        "default": "Nesne"
+      },
+      "text": "Metin",
+      "mention": "Bahsetme",
+      "lookType": "Kombin",
+      "vote": "Anket",
+      "quiz": "Test",
+      "question": "Soru",
+      "emojiSlider": "Kaydırıcı",
+      "countdown": "Geri sayım",
+      "decorative": "Şekil",
+      "draw": "Çizim",
+      "gif": "GIF",
+      "music": "Müzik",
+      "link": "Bağlantı",
+      "location": "Konum",
+      "hashtag": "Etiket",
+      "time": "Saat",
+      "weather": "Hava durumu",
+      "mediaPhoto": "Fotoğraf",
+      "mediaVideo": "Video",
+      "product": "Ürün",
+      "default": "Katman"
+    },
+    "export": {
+      "quality": {
+        "label": "Kalite",
+        "standard": "Standart",
+        "hd": "HD",
+        "standardCaption": "Standart çözünürlük — daha küçük dosya, daha hızlı paylaşım",
+        "hdCaption": "Daha yüksek çözünürlük — daha büyük dosya, daha uzun dışa aktarma"
+      },
+      "imageSave": {
+        "background": "Bu karenedeki arka plan artık bu cihazda değil — bir kopya kaydetmek için tekrar ekleyin.",
+        "media": "Bu karenedeki bir fotoğraf artık bu cihazda değil — bir kopya kaydetmek için tekrar ekleyin.",
+        "mask": "Bu karenin kesimi hâlâ hazırlanıyor — birazdan tekrar deneyin.",
+        "artwork": "Bu karenedeki albüm kapağı hâlâ yükleniyor — birazdan tekrar deneyin.",
+        "videoFrame": "Bu kare bir video — video olarak saklamak için Videoyu kaydet'i kullanın.",
+        "unsupportedLayers": "Bu karede, cihaz üzerindeki dışa aktarma tarafından çizilemeyen katmanlar var{{kinds}} — karenizde hiçbir şey değiştirilmedi.",
+        "kindsSuffix": " ({{names}})",
+        "kindsMore_one": ", +{{count}} daha",
+        "kindsMore_other": ", +{{count}} daha"
+      },
+      "exportability": {
+        "noPages": "Henüz dışa aktarılacak bir şey yok.",
+        "pageNotFound": "Bu kare artık kompozisyonun parçası değil.",
+        "noMedia": "Video olarak dışa aktarılacak bir klip yok.",
+        "durationTooShort": "Bu klip dışa aktarmak için çok kısa.",
+        "durationTooLong": "Klipler en fazla {{seconds}} saniye olabilir — dışa aktarmak için bu klibi kırpın."
+      },
+      "serverFrame": {
+        "notSignedIn": "Oturumunuz kapalı — giriş yapıp kaydetmeyi tekrar deneyin.",
+        "documentMissing": "Bu taslak sunucuda bulunamadı — tekrar kaydedip yeniden deneyin.",
+        "noPage": "Bu sayfa artık taslağın parçası değil — yeniden açıp tekrar deneyin.",
+        "videoPage": "Bu kare bir video — video olarak saklamak için Videoyu kaydet'i kullanın.",
+        "mediaUnbound": "Sunucu bu karenin fotoğrafına erişemiyor — birazdan tekrar deneyin.",
+        "mediaNotReady": "Fotoğrafınız hâlâ işleniyor — birazdan tekrar deneyin.",
+        "documentInvalid": "Bu taslak, sunucunun henüz okuyamadığı bir biçimde — eşitleme bittikten sonra tekrar deneyin.",
+        "renderFailed": "Sunucu bu kareyi işleyemedi — birazdan tekrar deneyin.",
+        "noCacheDirectory": "Bu cihaz kaydetmeyi hazırlayamadı — boş alanı kontrol edip tekrar deneyin.",
+        "noMedia": "Bu karedeki tüm fotoğraflar gizli — birini gösterip tekrar deneyin.",
+        "mediaLocal": "Bu karenin fotoğrafı yalnızca bu cihazda var — sunucu onu kareleyemez."
+      }
+    },
     "effects": {
       "title": "Efektler",
       "closeHint": "Efektler panelini kapatır",
@@ -2220,7 +3840,190 @@
       "autoLabel": "Otomatik renk düzeltme",
       "autoRemoveHint": "Otomatik renk düzeltmeyi kaldırır",
       "autoApplyHint": "Tek dokunuşla renk düzeltme uygular",
-      "empty": "Bir fotoğraf seçin"
+      "empty": "Bir fotoğraf seçin",
+      "item": {
+        "autoEnhance": {
+          "name": "Otomatik İyileştirme",
+          "desc": "Tek dokunuşla iyileştirme. Dengeli ve düzeltilmiş bir görünüm için pozlama, kontrast, doygunluk ve beyaz dengesini ölçülü ayarlar."
+        },
+        "skinSmooth": {
+          "name": "Cildi Yumuşat",
+          "desc": "Portrelerde cilt tonlarını, tüm görüntüye nazik bir yumuşatma ve sıcak ton korumasıyla yumuşatır. Deterministik bir yumuşatma filtresi."
+        },
+        "bgBlur": {
+          "name": "Derinlik Bulanıklığı",
+          "desc": "Sığ alan derinliğini andıran derinlik düşüşlü bulanıklık ve vinyet. Tüm kareyi yumuşatan bir filtre; özne-arka plan ayrımı değildir."
+        },
+        "bgRemove": {
+          "name": "Yeşil Baskılama",
+          "desc": "Yeşil ağırlıklı bölgeleri bastırır ve arka planı doygunluk gidererek matlaştırır. Deterministik bir renk filtresi — arka planı kaldıramaz veya kesim üretemez."
+        },
+        "skyReplace": {
+          "name": "Gökyüzünü İyileştir",
+          "desc": "Kontrast artışıyla renk aralığı seçimi yaparak mevcut mavi bölgeleri canlı turkuaz bir gökyüzüne dönüştürür. Gökyüzünü değiştirmek yerine iyileştirir."
+        },
+        "colorPop": {
+          "name": "Renk Patlaması",
+          "desc": "Kontrastı artırılmış kısmi doygunluk giderme, zaten doygun bölgeleri canlı bir patlama için vurgular. Deterministik bir renk filtresi."
+        },
+        "vintageFilm": {
+          "name": "Vintage Film",
+          "desc": "Retro analog bir görünüm için film greni, sıcak renk derecelendirmesi ve yumuşak vinyet."
+        },
+        "glitch": {
+          "name": "Glitch",
+          "desc": "Retro-teknolojik bir estetik için RGB kanal kayması ve tarama çizgisi gürültüsü içeren dijital glitch efekti."
+        },
+        "prism": {
+          "name": "Prizma",
+          "desc": "Rüya gibi kırınımlı bir görünüm için split-tone renklendirme ve yumuşak bloom ile prizma ve ışık sızıntısı kaplaması."
+        },
+        "dreamy": {
+          "name": "Rüya Gibi",
+          "desc": "Havada uçan, romantik bir his için yükseltilmiş pozlama ve azaltılmış kontrastla yumuşak ışıma ve bloom."
+        },
+        "noir": {
+          "name": "Kara Film",
+          "desc": "Dramatik bir monokrom görünüm için film grenli yüksek kontrast siyah beyaz."
+        },
+        "cinematic": {
+          "name": "Sinematik",
+          "desc": "Filmis bir görünüm için kontrast artışı ve vinyetli sinematik turkuaz-turuncu renk derecelendirmesi."
+        }
+      },
+      "tabs": {
+        "all": "Tümü",
+        "portrait": "Portre",
+        "creative": "Yaratıcı",
+        "color": "Renk",
+        "atmospheric": "Atmosferik"
+      },
+      "tabA11y": "{{name}} efektleri",
+      "tabHint": "Bu efekt kategorisini gösterir",
+      "emptyTitle": "Bu kategoride efekt yok",
+      "emptyHint": "Daha fazla efekt görmek için kategorileri değiştirin.",
+      "appliedHint": "Bu medyaya uygulandı",
+      "badgeA11y": "{{name}} yeteneği",
+      "badgeHint": "Bu efektin yetenek düzeyini gösterir",
+      "badge": {
+        "filter": "Filtre",
+        "manual": "Manuel",
+        "ml": "ML",
+        "ai": "YZ",
+        "hintMl": "Cihaz üzerinde ML kullanılamıyor; deterministik filtre yedeği kullanılıyor.",
+        "hintGen": "Cihaz üzerinde üretken model kullanılamıyor; deterministik filtre yedeği kullanılıyor."
+      },
+      "cap": {
+        "filter": "Filtre",
+        "manual": "Manuel",
+        "ml": "YZ destekli",
+        "generative": "Üretken",
+        "unavailable": "Kullanılamıyor"
+      },
+      "browser": {
+        "closeA11y": "Efekt tarayıcısını kapat",
+        "closeHint": "Efekt tarayıcı sayfasını kapatır",
+        "aiNote": "YZ destekli",
+        "sliderLabel": "Yoğunluk",
+        "sliderA11y": "Efekt yoğunluğu",
+        "sliderHint": "Efekt gücünü ayarlar",
+        "remove": "Kaldır",
+        "removeA11y": "Efekti kaldır",
+        "removeHint": "Seçilen efekti kaldırır",
+        "apply": "Uygula",
+        "applyA11y": "Efekti uygula",
+        "applyHint": "{{name}} efektini %{{percent}} yoğunlukta uygular",
+        "applyHintEmpty": "Önce bir efekt seçin",
+        "theEffect": "efekti"
+      },
+      "motion": {
+        "railA11y": "Hareket efektleri",
+        "railHint": "Bu medya için animasyonlu hareket efektlerinde kaydırın",
+        "none": "Yok",
+        "noneA11y": "Hareket efekti yok",
+        "noneHint": "Hareket efektini bu medyadan kaldırır",
+        "selectHint": "{{name}} hareket efektini uygular",
+        "sliderA11y": "Hareket yoğunluğu",
+        "sliderHint": "Hareket efektinin gücünü ayarlar",
+        "preset": {
+          "handheld": {
+            "name": "El Kamerası",
+            "desc": "El kamerası sallanması"
+          },
+          "kenBurns": {
+            "name": "Ken Burns",
+            "desc": "Yavaş kayma ve yakınlaşma"
+          },
+          "zoomBlur": {
+            "name": "Yakınlaşma Patlaması",
+            "desc": "Vuruşa senkron yakınlaşma darbeleri"
+          },
+          "swerve": {
+            "name": "Kavis",
+            "desc": "Dönüşlü sallanan süpürme"
+          },
+          "roulette": {
+            "name": "Rulet",
+            "desc": "Yavaşlayan salınımlı dönüş"
+          },
+          "gridZoom": {
+            "name": "Izgara Yakınlaşması",
+            "desc": "3×3 ızgara olarak açılır ve orta hücreye yakınlaşır"
+          }
+        }
+      },
+      "grid": {
+        "railA11y": "Izgara kolaj düzenleri",
+        "railHint": "Bu medya için döşeli ızgara düzenlerinde kaydırın",
+        "none": "Yok",
+        "noneA11y": "Izgara kolaj yok",
+        "noneHint": "Izgara düzenini bu medyadan kaldırır",
+        "thumbA11y": "{{name}} ızgara kolaj",
+        "thumbSelectHint": "Bu medyayı {{name}} ızgarasına dizer",
+        "introOn": "Giriş {{duration}}",
+        "introOff": "Giriş kapalı",
+        "sliderA11y": "Izgara giriş süresi",
+        "sliderHint": "Izgaraya yakınlaşma geri çekilme açıklığının süresi"
+      },
+      "curves": {
+        "compare": "Eğriler olmadan göster",
+        "addPoint": "Nokta ekle",
+        "previousPoint": "Önceki nokta",
+        "nextPoint": "Sonraki nokta",
+        "moveLeft": "Noktayı sola taşı",
+        "moveRight": "Noktayı sağa taşı",
+        "pointValue": "Giriş %{{input}} · çıkış %{{output}}",
+        "entry": "Eğriler",
+        "entryHint": "Noktaların eğrileriyle tonu ayarla",
+        "title": "Ton Eğrileri",
+        "master": "Ana",
+        "red": "Kırmızı",
+        "green": "Yeşil",
+        "blue": "Mavi",
+        "removePoint": "Noktayı kaldır",
+        "reset": "Sıfırla",
+        "back": "Efektler",
+        "hint": "Nokta eklemek için dokun. Eğriyi şekillendirmek için noktaları sürükle.",
+        "a11y": "Ton Eğrisi Düzenleyici"
+      },
+      "lut": {
+        "entry": "LUT içe aktar",
+        "entryHint": ".cube renk arama dosyasını uygula",
+        "importing": "İçe aktarılıyor…",
+        "appliedRow": "Özel LUT · {{size}}³",
+        "remove": "LUT’yi kaldır",
+        "removeHint": "İçe aktarılan LUT’yi kaldırır",
+        "errors": {
+          "invalid": "Bu dosya geçerli bir .cube LUT değil",
+          "unsupported1d": "1D LUT’ler desteklenmiyor — 3D bir .cube dosyası kullanın",
+          "domain": "Bu LUT desteklenmeyen özel bir renk alanı kullanıyor",
+          "tooLarge": "Bu LUT dosyası içe aktarmak için çok büyük",
+          "identity": "Bu LUT renkleri değiştirmez",
+          "generic": "LUT içe aktarılamadı"
+        }
+      },
+      "applyToAll": "Tüm kliplere uygula",
+      "applyToAllHint": "Bu klibin efektlerini her klibe kopyala"
     },
     "adjust": {
       "exposure": "Pozlama",
@@ -2257,7 +4060,421 @@
       "forestWash": "Orman geçişi",
       "wineWash": "Bordo geçişi"
     },
+    "composer": {
+      "closeEditor": "Editörü kapat",
+      "closeEditorHint": "Kapat ve taslağı kaydet",
+      "next": "İleri",
+      "nextHint": "İncele ve yayınla",
+      "textColorPicker": {
+        "title": "Metin rengi",
+        "label": "Metin rengi",
+        "hint": "Seçili metin için bir renk seçin",
+        "doneHint": "Bu rengi metne uygular"
+      },
+      "undo": "Geri al",
+      "undoNamed": "{{label}} işlemini geri al",
+      "undoHint": "Son düzenlemeyi geri al",
+      "redo": "Yinele",
+      "redoNamed": "{{label}} işlemini yinele",
+      "redoHint": "Son düzenlemeyi yinele",
+      "saveDraft": "Taslak kaydet",
+      "saveDraftHint": "Bu kompozisyonun taslağını bu cihaza kaydeder",
+      "autosaved": "Otomatik kaydedildi",
+      "autosavedHint": "Değişiklikleriniz az önce bu cihaza kaydedildi",
+      "muteAudio": "Sesi kapat",
+      "unmuteAudio": "Sesi aç",
+      "audioMuteHint": "Bu kompozisyondaki sesi açar/kapatır",
+      "moreOptions": "Daha fazla seçenek",
+      "moreOptionsHint": "Daha fazla seçeneği aç",
+      "deselectHint": "Nesne seçimini kaldır",
+      "selectAll": "Tümünü seç",
+      "selectAllHint": "Tüm nesneleri seç",
+      "selectedCount": "{{count}} seçili",
+      "exitMultiSelectHint": "Çoklu seçimden çık",
+      "instantCut": "Instant Cut",
+      "instantCutHint": "Otomatik oluştur ve anında yayınla",
+      "frameLabel": "Kare {{index}}",
+      "frameHint": "Bu kareye geçer. Kare seçenekleri için uzun basın.",
+      "addFrame": "Kare ekle",
+      "addFrameHint": "Hikâyeye yeni bir kare ekler",
+      "shareStory": "Hikâyeyi paylaş",
+      "shareStoryHint": "Hikâyenizi paylaşmak için yayınlama sayfasını açar",
+      "previewPost": "Önizleme",
+      "previewPostHint": "Bu gönderinin tam ekran önizlemesi",
+      "previewPreparing": "Önizleme hazırlanıyor…",
+      "previewError": "Önizleme oluşturulamadı",
+      "closePreview": "Önizlemeyi kapat",
+      "goBack": "Geri git",
+      "goBackHint": "Düzenleyiciye döner",
+      "emptyPreview": "Önizleme görmek için içerik ekleyin.",
+      "publish": "Yayınla",
+      "publishHint": "Yayınlama akışını açar",
+      "sendTo": "Gönder",
+      "sendToHint": "Paylaşım sayfasını açar",
+      "offlinePreview": "Çevrimdışı — yalnızca önizleme, bağlanınca yayınlayın.",
+      "timelineToolbar": "Zaman çizelgesi araçları",
+      "toolRail": "Düzenleme araçları",
+      "toolRailHint": "Tuvalin sağ kenarındaki düzenleme araçları",
+      "toolRailBottomHint": "Düzenleme araçlarına göz atmak için sola veya sağa kaydırın",
+      "framePosition": "Kare {{position}} / {{total}}",
+      "timelinePlay": "Oynat",
+      "timelinePause": "Duraklat",
+      "playbackHint": "Zaman çizelgesini oynatır veya duraklatır",
+      "collapseTimelineHint": "Zaman çizelgesini daraltır ve tuval araçlarına döner",
+      "trimClip": "Klibi kırp",
+      "splitClip": "Böl",
+      "duplicateClip": "Çoğalt",
+      "replaceClip": "Değiştir",
+      "lockClip": "Kilitle",
+      "unlockClip": "Kilidi aç",
+      "deleteClip": "Sil",
+      "speed": "Hız",
+      "volume": "Ses",
+      "speedCurve": "Değişken hız eğrisi",
+      "speedCurveHint": "Bu klip için hız rampası düzenleyicisini açar",
+      "toolHint": "Bu zaman çizelgesi aracını etkinleştirir",
+      "sliderHint": "Değeri ayarlamak için sürükle",
+      "addFirstClip": "İlk klibini ekle",
+      "add": "Ekle",
+      "addMedia": "Medya ekle",
+      "addMediaHint": "İlk klibini eklemek için kitaplığı açar",
+      "addMediaSubtitle": "Düzenlemeye başlamak için klip ekleyin veya video çekin",
+      "loading": "Yükleniyor…",
+      "draftErrorTitle": "Taslak yüklenemedi",
+      "draftRetry": "Taslağı yeniden yükle",
+      "draftRetryHint": "Taslağı yeniden yükler",
+      "closeTools": "Araçları kapat",
+      "closeToolsHint": "Araç taşma menüsünü kapatır",
+      "overflowAdvanced": "Gelişmiş düzenleme",
+      "overflowAccessibility": "Erişilebilirlik",
+      "overflowProject": "Proje",
+      "movePrecisely": "Hassas taşı",
+      "arrangePrecisely": "Hassas düzenle",
+      "resizeRotate": "Yeniden boyutlandır ve döndür",
+      "helpShortcuts": "Yardım ve kısayollar",
+      "clipLabel": "Klip, {{time}}",
+      "selectClipHint": "Bu klibi seçer",
+      "clipLocked": "Klip kilitli",
+      "clipLockedHint": "Klibin düzenlenemeyeceğini gösterir",
+      "speedLabel": "Hız {{speed}}×",
+      "speedHint": "Klibin oynatma hızını gösterir",
+      "reversedLabel": "Geri oynatma",
+      "reversedHint": "Klibin geri oynatıldığını gösterir",
+      "freezeLabel": "Dondurulmuş kare",
+      "freezeHint": "Klibin dondurulmuş kare içerdiğini gösterir",
+      "mutedLabel": "Ses kapalı",
+      "mutedHint": "Klibin sesinin kapalı olduğunu gösterir",
+      "volumeLabel": "Ses %{{pct}}",
+      "volumeHint": "Klibin ses seviyesini gösterir",
+      "slipLabel": "Klip kaynak penceresini kaydır",
+      "slipHint": "Kaynak medyanın hangi bölümünün oynatılacağını değiştirmek için sola veya sağa sürükle",
+      "trimStartLabel": "Başlangıcı kırp",
+      "trimStartHint": "Klibin başlangıcını değiştirmek için sürükle",
+      "trimEndLabel": "Sonu kırp",
+      "trimEndHint": "Klibin sonunu değiştirmek için sürükle",
+      "playhead": "Oynatma imleci",
+      "playheadHint": "Zaman çizelgesinde ileri-geri gitmek için sürükle",
+      "timelineRuler": "Zaman çizelgesi cetveli — kaydırmak için sürükle",
+      "timelineRulerHint": "Oynatma imlecini taşımak için sürükle",
+      "timelineRulerValue": "Oynatma imlecini taşımak için yatay sürükle",
+      "timelineClipTrack": "Zaman çizelgesi klip parçası",
+      "timelineClipTrackHint": "Video kliplerini içerir",
+      "transitionSet": "Geçiş {{preset}}, değiştirmek için dokun",
+      "addTransition": "Klipler arası geçiş ekle",
+      "transitionHint": "Bu klip sınırı için geçiş seçiciyi açar",
+      "overlayTrack": "Katman parçası",
+      "overlayTrackHint": "Katman öğeleri için zaman çizelgesi satırı",
+      "overlayBarLabel": "{{type}} katmanı: {{label}}",
+      "overlayBarHint": "Seçmek için dokun; yeniden konumlandırmak için sürükle",
+      "waveformTrack": "Ses dalga formu parçası",
+      "waveformExtracting": "Ses dalga formu parçası, dalga formu çıkarılıyor",
+      "waveformError": "Ses dalga formu parçası, dalga formu yüklenemedi",
+      "waveformEmpty": "Ses dalga formu parçası, ses dalga formu yok",
+      "waveformHint": "Klibin ses dalga formunu gösterir",
+      "waveformErrorText": "Dalga formu yüklenemedi",
+      "waveformRetry": "Dalga formu çıkarma işlemini yeniden dene",
+      "waveformRetryHint": "Dalga formunu yeniden yüklemeyi dener",
+      "backGuard": {
+        "title": "Taslak kaydedilsin mi?",
+        "message": "Yayınlanmamış değişiklikler.",
+        "confirm": "Taslak kaydet",
+        "errorTitle": "Taslak kaydedilemedi",
+        "errorMessage": "Tekrar deneyin."
+      },
+      "history": {
+        "applyFilter": "Filtre uygula",
+        "adjustFilterIntensity": "Filtre yoğunluğunu ayarla",
+        "adjustPhoto": "Fotoğrafı ayarla",
+        "resetAdjustments": "Ayarları sıfırla",
+        "applyAutoAdjust": "Otomatik ayarlamayı uygula",
+        "removeAutoAdjust": "Otomatik ayarlamayı kaldır",
+        "applyAiEffect": "YZ efektini uygula",
+        "removeAiEffect": "YZ efektini kaldır",
+        "changeFontStyle": "Yazı tipi stilini değiştir",
+        "changeAlignment": "Hizalamayı değiştir",
+        "applyLayoutNamed": "{{name}} düzenini uygula",
+        "adjustSpacing": "Aralığı ayarla",
+        "trimClip": "Klibi kırp",
+        "slipClip": "Klibi kaydır",
+        "changeSpeed": "Hızı değiştir",
+        "changeVolume": "Sesi değiştir",
+        "splitClip": "Klibi böl",
+        "duplicateClip": "Klibi çoğalt",
+        "deleteClip": "Klibi sil",
+        "editSpeedCurve": "Hız eğrisini düzenle",
+        "lockClip": "Klibi kilitle",
+        "unlockClip": "Klibin kilidini aç",
+        "moveOverlay": "Katmanı taşı",
+        "applyTransition": "Geçiş uygula",
+        "clearTransition": "Geçişi temizle",
+        "addKeyframe": "Anahtar kare ekle",
+        "updateKeyframe": "Anahtar kareyi güncelle",
+        "removeKeyframe": "Anahtar kareyi kaldır",
+        "replaceClipMedia": "Klip medyasını değiştir",
+        "editLayer": "Katmanı düzenle",
+        "transformObject": "Nesneyi taşı",
+        "moveObject": "Nesneyi taşı",
+        "resizeRotateObject": "Nesneyi yeniden boyutlandır veya döndür",
+        "cropMedia": "Medyayı kırp",
+        "changeTextColor": "Metin rengini değiştir",
+        "applyToAll": "Efektleri tüm kliplere uygula",
+        "autoCutBeats": "Vuruşa otomatik kes",
+        "editCurves": "Ton eğrilerini düzenle",
+        "importLut": "LUT içe aktar",
+        "removeLut": "LUT’yi kaldır",
+        "addFrames_one": "{{count}} kare ekle",
+        "addFrames_other": "{{count}} kare ekle",
+        "uploadsResumed_one": "{{count}} yükleme sürdürüldü",
+        "uploadsResumed_other": "{{count}} yükleme sürdürüldü"
+      },
+      "exporting": "Dışa aktarılıyor…",
+      "exportingA11y": "Görsel dışa aktarılıyor",
+      "playPauseHint": "Zaman çizelgesini oynatır veya duraklatır",
+      "overflowManageFrames": "Kareleri yönet",
+      "overflowManageFramesHint": "Kare düzenleyicisini açar",
+      "overflowExportImage": "Görseli dışa aktar",
+      "overflowExportImageHint": "Geçerli kareyi kamerana kaydeder",
+      "autoCut": "Otomatik kes",
+      "autoCutHint": "Klipleri algılanan vuruş ızgarasında böler",
+      "autoCutNone": "Kesilecek vuruş yok",
+      "autoCutApplied_one": "Vuruşa {{count}} klip kesildi",
+      "autoCutApplied_other": "Vuruşa {{count}} klip kesildi"
+    },
+    "drawing": {
+      "finishingStroke": "Çizim tamamlanıyor…",
+      "finishStrokeFirst": "Önce çizgiyi tamamlayın",
+      "snapshotFailed": "Çizim tamamlanamadı. Yeniden deneyin",
+      "retrySnapshotHint": "Çizgi bittikten sonra çizim işlemini yeniden dener",
+      "saving": "Çizim kaydediliyor…",
+      "saved": "Bu cihaza kaydedildi",
+      "saveFailed": "Son çizim kaydetme işlemi başarısız oldu",
+      "discardFailed": "Son vazgeçme kaydedilemedi",
+      "retrySave": "Kaydetmeyi yeniden dene",
+      "retrySaveHint": "Çizimi bu cihaza kaydetmeyi yeniden dener",
+      "changed": "Bu kare değişti. Devam etmek için çizimi kapatıp yeniden açın.",
+      "done": "Bitti",
+      "doneHint": "Çizimi kompozisyonunda tutar ve çıkar",
+      "canvasUnavailable": "Tuvaliniz kullanılamıyor. Çizimi kapatıp yeniden açın.",
+      "close": "Çizimi kapat",
+      "closeHint": "Kompozisyona geri döner",
+      "unavailable": "Çizim kullanılamıyor",
+      "retry": "Yeniden dene",
+      "retryHint": "Çizim motorunu yeniden yükler",
+      "preparing": "Tuval hazırlanıyor",
+      "hiddenPreview": "Gizli önizleme",
+      "hiddenPreviewHint": "Bu katman düzenlemek için gösterilir, ancak bu karede kompozisyonda görünmez.",
+      "discardTitle": "Çizim değişiklikleri vazgeçilsin mi?",
+      "discardMessage": "Çizimi açtığından beri yapılan değişiklikler kaybolacak.",
+      "discard": "Vazgeç",
+      "brushPen": "Kalem",
+      "brushMarker": "Marker",
+      "brushHighlighter": "Fosforlu kalem",
+      "brushNeon": "Neon",
+      "brushGlow": "Parıltı",
+      "brushChalk": "Tebeşir",
+      "brushWiggle": "Sallanma",
+      "brushElectric": "Elektrikli",
+      "brushGlitter": "Aynalı",
+      "brushWater": "Su",
+      "brushPixel": "Piksel",
+      "brushEraser": "Silgi",
+      "brushEmoji": "Emoji",
+      "brushA11y": "{{name}} fırçası",
+      "brushHint": "Bu fırça stilini seçer",
+      "paletteDefault": "Varsayılan",
+      "palettePastel": "Pastel",
+      "paletteVibrant": "Canlı",
+      "paletteMono": "Mono",
+      "paletteEarth": "Toprak",
+      "paletteNeon": "Neon",
+      "paletteSkin": "Cilt",
+      "paletteCustom": "Özel",
+      "paletteA11y": "{{name}} paleti",
+      "paletteBarA11y": "Çizim kontur rengi paleti",
+      "paletteBarHint": "Bir kontur rengi seçin",
+      "paletteColorsA11y": "Geçerli palet renkleri",
+      "paletteColorsHint": "Palet renklerine göz atmak için yatay kaydırın",
+      "paletteHint": "Bu paleti uygular",
+      "paletteEmpty": "Henüz kaydedilmiş renk yok",
+      "palettesTitle": "Paneller",
+      "colorA11y": "Renk {{color}}",
+      "colorHint": "Bu rengi seçer",
+      "customPickerA11y": "Özel renk seçici",
+      "customPickerHint": "Özel renk seçiciyi gösterir",
+      "customColorA11y": "Özel çizim rengi",
+      "customColorHint": "Özel bir renk seçin",
+      "saveCustomA11y": "Rengi özel palete kaydet",
+      "saveCustomHint": "Geçerli rengi özel renklerle değiştir",
+      "saveCustomLabel": "Özel'e kaydet",
+      "switchPaletteA11y": "Paleti değiştir",
+      "switchPaletteHint": "Palet listesini açar",
+      "closePalettesA11y": "Panelleri kapat",
+      "closePalettesHint": "Palet listesini kapatır",
+      "gradientSpectrum": "Spektrum",
+      "gradientSpectrumLower": "spektrum",
+      "gradientBright": "Parlak",
+      "gradientBrightLower": "parlak",
+      "gradientGrayscale": "Gri tonları",
+      "gradientGrayscaleLower": "gri tonları",
+      "gradientMore": "Daha fazla",
+      "gradientLess": "Daha az",
+      "gradientBarA11y": "{{name}} renk çubuğu",
+      "gradientBarHint": "{{name}} rengi seçmek için sürükle",
+      "gradientValue": "{{name}} %{{percent}}",
+      "gradientBarsA11y": "Gradyan renk çubukları",
+      "gradientBarsHint": "Spektrum, parlak ve gri tonları renk çubuklarını gösterir",
+      "sizeLabel": "Beden",
+      "sizeDownA11y": "Fırça boyutunu küçült",
+      "sizeDownHint": "Fırça boyutunu 1 puan azaltır, minimum {{min}} puan",
+      "sizeUpA11y": "Fırça boyutunu büyüt",
+      "sizeUpHint": "Fırça boyutunu 1 puan artırır, maksimum {{max}} puan",
+      "sizeA11y": "Fırça boyutu",
+      "sizeHint": "Kontur genişliğini ayarlar",
+      "opacityLabel": "Opaklık",
+      "opacityA11y": "Fırça opaklığı",
+      "opacityHint": "Kontur opaklığını ayarlar",
+      "clearTitle": "Çizim silinsin mi?",
+      "clearMessage": "Tüm konturlar silinsin mi? Geri alınabilir.",
+      "clear": "Temizle",
+      "clearA11y": "Çizimi temizle",
+      "clearHint": "Tüm konturları siler",
+      "dismissMenuA11y": "Menüyü kapat",
+      "dismissMenuHint": "Taşma menüsünü kapatır",
+      "emojiCatA11y": "{{name}} emoji kategorisi",
+      "emojiCatHint": "Bu kategorideki emojileri gösterir",
+      "emojiSelectA11y": "{{emoji}} emoji'sini seç",
+      "emojiSelectHint": "Bu emojiyi damga olarak ayarlar",
+      "emojiSizeA11y": "Emoji damga boyutu",
+      "emojiSizeHint": "Emoji damga boyutunu ayarlar",
+      "spacingA11y": "Aralık",
+      "spacingHint": "Aşağıdaki damga aralığı kaydırıcısını işaretler",
+      "emojiSpacingA11y": "Emoji damga aralığı",
+      "emojiSpacingHint": "Emoji damgaları arasındaki mesafeyi ayarlar",
+      "emojiCat": {
+        "faces": "Yüzler",
+        "hearts": "Kalpler",
+        "hands": "Eller",
+        "animals": "Hayvanlar",
+        "food": "Yiyecek",
+        "symbols": "Semboller"
+      },
+      "toolbar": {
+        "brushTool": "Fırça aracı",
+        "brushToolHint": "Fırça aracına geçer",
+        "eraserTool": "Silgi aracı",
+        "eraserToolHint": "Silgi aracına geçer",
+        "colorPicker": "Renk seçici",
+        "colorPickerHint": "Kontur rengi seçeneklerini gösterir",
+        "undo": "Geri al",
+        "undoHint": "Son konturu geri al",
+        "redo": "Yinele",
+        "redoHint": "Son geri alınan konturu yinele",
+        "moreOptions": "Daha fazla seçenek",
+        "overflowHint": "Taşma menüsünü gösterir"
+      }
+    },
+    "audio": {
+      "title": "Müzik",
+      "closeA11y": "Ses tarayıcısını kapat",
+      "closeHint": "Ses seçim sayfasını kapatır",
+      "doneHint": "Ses yapılandırmasını uygular ve sayfayı kapatır",
+      "tabUpload": "Yükle",
+      "tabOriginal": "Orijinal",
+      "tabHint": "Bu ses sekmesini gösterir",
+      "volumeLabel": "Ses",
+      "startLabel": "Başlangıç",
+      "fadeInLabel": "Yavaşça açılma",
+      "fadeOutLabel": "Yavaşça kapanma",
+      "trimInLabel": "Girişi kırp",
+      "trimOutLabel": "Çıkışı kırp",
+      "noTrack": "Parça yok",
+      "yourAudioTitle": "Sesiniz",
+      "uploadEmptyHint": "Kullanım izniniz olan bir ses dosyası yükleyin.",
+      "uploadA11yUploading": "Ses yükleniyor",
+      "uploadA11yReplace": "Ses dosyasını değiştir",
+      "uploadA11yChoose": "Ses dosyası yükle",
+      "uploadHint": "Bu kompozisyon için bir ses dosyası seçip yükleyin.",
+      "uploadBtnUploading": "Ses yükleniyor…",
+      "uploadBtnReplace": "Ses dosyasını değiştir",
+      "uploadBtnChoose": "Ses dosyası seç",
+      "uploadFailed": "Ses yüklemesi tamamlanamadı. Tekrar deneyin.",
+      "uploadTooLarge": "16 MiB'den küçük bir ses dosyası seçin.",
+      "uploadInvalidSize": "Seçilen ses dosyasının boyutu doğrulanamadı. Dosyayı tekrar seçin.",
+      "uploadUnsupported": "M4A/MP4, AAC, OGG veya WebM ses dosyası seçin.",
+      "artworkUploadFailed": "Kapak yüklemesi tamamlanamadı. Tekrar deneyin.",
+      "titlePlaceholder": "Parça başlığı",
+      "titleA11y": "Parça başlığı",
+      "titleHint": "Müzik katmanında gösterilen başlığı düzenle.",
+      "artistPlaceholder": "Sanatçı (isteğe bağlı)",
+      "artistA11y": "Sanatçı",
+      "artistHint": "Müzik katmanında gösterilen sanatçı adını ekle veya düzenle.",
+      "artworkPreviewA11y": "Yüklenen kapak görseli",
+      "artworkPreviewHint": "Bu ses parçasının kapak görseli.",
+      "artworkA11yReplace": "Kapak görselini değiştir",
+      "artworkA11yAdd": "Kapak görseli ekle",
+      "artworkHint": "Bir görsel dosyası seçip parça kapağı olarak yükleyin.",
+      "artworkBtnUploading": "Kapak yükleniyor…",
+      "artworkBtnReplace": "Kapak görselini değiştir",
+      "artworkBtnAdd": "Kapak görseli ekle",
+      "removeArtworkA11y": "Kapak görselini kaldır",
+      "removeArtworkHint": "Bu müzik katmanından yüklenen kapağı kaldırır.",
+      "removeLabel": "Kaldır",
+      "previewPlay": "Önizleme",
+      "voiceover": {
+        "discard": "Sil"
+      }
+    },
+    "keyframe": {
+      "propOpacity": "Opaklık",
+      "timeLabel": "Saat"
+    },
+    "speedCurve": {
+      "speedLabel": "Hız"
+    },
+    "crop": {
+      "done": "Bitti",
+      "reset": "Sıfırla",
+      "close": "Kapat",
+      "straighten": "Düzelt",
+      "rotate": "Döndür",
+      "flipHorizontal": "Yatay çevir",
+      "flipVertical": "Dikey çevir",
+      "focalPoint": "Odak noktası",
+      "processing": "İşleniyor",
+      "loadError": "Bu görüntü yüklenemedi.",
+      "retry": "Yeniden dene",
+      "undoA11y": "Son düzenlemeyi geri al",
+      "aspectOriginal": "Orijinal",
+      "safeZonesOn": "açık",
+      "safeZonesOff": "kapalı"
+    },
     "publish": {
+      "sharing": "Yayınlanıyor…",
+      "saveAsDraft": "Taslak olarak kaydet",
+      "saveAsDraftHint": "Çalışmanızı stüdyoda saklar, böylece daha sonra yayınlayabilirsiniz",
+      "sharedTitle": "Yayınlandı",
+      "publishNow": "Şimdi yayınla",
+      "scheduledTitle": "Tanıtım",
       "review": {
         "captionErrorRequired": "Bu Look’u yayınlamadan önce bir açıklama ekleyin.",
         "captionOptional": "Açıklama",
@@ -2303,47 +4520,19 @@
         "saveDraft": "Taslak olarak kaydet",
         "saveDraftHint": "Çalışmanızı stüdyoda saklar, böylece daha sonra yayınlayabilirsiniz",
         "pickFutureTime": "Şu andan en az beş dakika sonraki bir zamanı seçin."
+      },
+      "tools": {
+        "remove": "Kaldır",
+        "closeSharing": "Kapat"
+      },
+      "uploadError": {
+        "generic": "Bir şeyler ters gitti. Tekrar deneyin.",
+        "network": "Bağlantınızı kontrol edip tekrar deneyin."
       }
     },
-    "drawing": {
-      "finishingStroke": "Çizim tamamlanıyor…",
-      "finishStrokeFirst": "Önce çizgiyi tamamlayın",
-      "snapshotFailed": "Çizim tamamlanamadı. Yeniden deneyin",
-      "retrySnapshotHint": "Çizgi bittikten sonra çizim işlemini yeniden dener",
-      "saving": "Çizim kaydediliyor…",
-      "saved": "Bu cihaza kaydedildi",
-      "saveFailed": "Son çizim kaydetme işlemi başarısız oldu",
-      "discardFailed": "Son vazgeçme kaydedilemedi",
-      "retrySave": "Kaydetmeyi yeniden dene",
-      "retrySaveHint": "Çizimi bu cihaza kaydetmeyi yeniden dener",
-      "changed": "Bu kare değişti. Devam etmek için çizimi kapatıp yeniden açın.",
-      "done": "Bitti",
-      "doneHint": "Çizimi kompozisyonunda tutar ve çıkar",
-      "canvasUnavailable": "Tuvaliniz kullanılamıyor. Çizimi kapatıp yeniden açın.",
-      "close": "Çizimi kapat",
-      "closeHint": "Kompozisyona geri döner",
-      "unavailable": "Çizim kullanılamıyor",
-      "retry": "Yeniden dene",
-      "retryHint": "Çizim motorunu yeniden yükler",
-      "preparing": "Tuval hazırlanıyor",
-      "hiddenPreview": "Gizli önizleme",
-      "hiddenPreviewHint": "Bu katman düzenlemek için gösterilir, ancak bu karede kompozisyonda görünmez.",
-      "discardTitle": "Çizim değişiklikleri vazgeçilsin mi?",
-      "discardMessage": "Çizimi açtığından beri yapılan değişiklikler kaybolacak.",
-      "discard": "Vazgeç"
-    },
-    "crop": {
-      "done": "Bitti",
-      "reset": "Sıfırla",
-      "close": "Kapat",
-      "straighten": "Düzelt",
-      "rotate": "Döndür",
-      "flipHorizontal": "Yatay çevir",
-      "flipVertical": "Dikey çevir",
-      "focalPoint": "Odak noktası",
-      "processing": "İşleniyor",
-      "loadError": "Bu görüntü yüklenemedi.",
-      "retry": "Yeniden dene"
+    "credentials": {
+      "verified": "Doğrulanmış",
+      "unverified": "Doğrulanmamış"
     },
     "capture": {
       "reviewRetake": "Yeniden çek",
@@ -2382,7 +4571,31 @@
       "stagingRemoveHint": "Bu çekimi seriden kaldırır",
       "stagingDone": "Bitti ({{count}})",
       "stagingDoneA11y": "Bitti, {{count}} çekim seçildi",
-      "stagingDoneHint": "Çoklu çekimi bitirir ve tüm çekimlerle düzenleyiciyi açar"
+      "stagingDoneHint": "Çoklu çekimi bitirir ve tüm çekimlerle düzenleyiciyi açar",
+      "modeLook": "Kombin",
+      "modeSearch": "Ara"
+    },
+    "camera": {
+      "toolsClose": "Araçları kapat",
+      "toolsTimerOff": "Kapalı",
+      "toolsEffects": "Efektler",
+      "toolsSpeed": "Hız",
+      "toolsOn": "Açık",
+      "toolsOff": "Kapalı",
+      "effectsNone": "Yok",
+      "effectsNoir": "Kara Film",
+      "effectsFade": "Solma",
+      "greenScreen": {
+        "remove": "Kaldır",
+        "colorGreen": "Yeşil",
+        "colorBlue": "Mavi",
+        "colorRed": "Kırmızı",
+        "apply": "Uygula",
+        "photoAccessTitle": "Fotoğraf erişimi gerekli",
+        "confirmFallback": "Onayla"
+      },
+      "initErrorRetry": "Tekrar dene",
+      "permDeniedTitle": "Kamera erişimi gerekli"
     },
     "text": {
       "emphasis": "Vurgu",
@@ -2400,7 +4613,15 @@
       "colorTargetBox": "Kutu",
       "colorTargetHint": "Seçilen rengi {{target}} öğesine uygular",
       "colorTargetA11y": "Renk {{target}}",
-      "colorScopeCaptionBox": "Açıklama kutusu"
+      "colorScopeCaptionBox": "Açıklama kutusu",
+      "shapeLabel": "Şekil",
+      "shapeBlock": "Kutu",
+      "textColorA11y": "Metin rengi",
+      "animNone": "Yok",
+      "animFade": "Solma",
+      "animType": "Tür",
+      "treatmentNone": "Yok",
+      "treatmentBlock": "Engelle"
     },
     "upload": {
       "phase": {
@@ -2427,6 +4648,644 @@
         "pendingDeletion": "Bu taslak siliniyor ve şu anda açılamıyor."
       },
       "resumeRepaired": "Taslak, bazı içerikler kaldırılarak açıldı"
+    },
+    "stickers": {
+      "link": {
+        "defaultCta": "Bağlantı",
+        "colorLabel": "Renk"
+      },
+      "shared": {
+        "closeA11y": "Seçiciyi kapat"
+      },
+      "hashtag": {
+        "sectionLabel": "Etiket",
+        "inputA11y": "Etiket"
+      },
+      "location": {
+        "previewFallback": "Konum"
+      },
+      "time": {
+        "formatTime": "Saat",
+        "formatDate": "Tarih"
+      },
+      "shape": {
+        "colorSection": "Renk"
+      },
+      "countdown": {
+        "sheetTitle": "Geri sayım",
+        "colorSection": "Renk"
+      },
+      "emojiSlider": {
+        "emojiSection": "Emoji"
+      },
+      "weather": {
+        "conditionSection": "Durum",
+        "tempLabel": "Sıcaklık",
+        "tempA11y": "Sıcaklık",
+        "locationLabel": "Konum"
+      },
+      "gif": {
+        "catAnimals": "Hayvanlar",
+        "sheetTitle": "GIF"
+      },
+      "mention": {
+        "retryA11y": "Aramayı yeniden dene"
+      },
+      "quiz": {
+        "emojiSection": "Emoji"
+      },
+      "vote": {
+        "questionSection": "Soru"
+      },
+      "product": {
+        "tabSearch": "Ara",
+        "tabSaved": "Kaydedildi",
+        "tabRecent": "Son",
+        "selectA11y": "{{name}} seç"
+      },
+      "media": {
+        "selectTitle": "Seç",
+        "openSettingsCta": "Ayarları aç",
+        "catRecent": "Son",
+        "catPhotos": "Fotoğraflar",
+        "cameraLabel": "Kamera",
+        "cameraAccessTitle": "Kamera erişimi gerekli",
+        "openCameraA11y": "Kamerayı aç",
+        "openCamera": "Kamerayı aç",
+        "selectA11y": "{{type}} seç"
+      },
+      "cat": {
+        "auto": "Otomatik",
+        "emoji": "Emoji",
+        "symbols": "Semboller"
+      },
+      "item": {
+        "symbol-question": {
+          "name": "Soru"
+        },
+        "photo-overlay": {
+          "name": "Fotoğraf"
+        },
+        "poll": {
+          "name": "Anket"
+        },
+        "product": {
+          "name": "Ürün"
+        },
+        "look": {
+          "name": "Kombin"
+        },
+        "quiz": {
+          "name": "Test"
+        },
+        "emoji-slider": {
+          "name": "Kaydırıcı"
+        },
+        "countdown": {
+          "name": "Geri sayım"
+        },
+        "time": {
+          "name": "Saat"
+        },
+        "weather": {
+          "name": "Hava durumu"
+        },
+        "location": {
+          "name": "Konum"
+        },
+        "hashtag": {
+          "name": "Etiket"
+        },
+        "link": {
+          "name": "Bağlantı"
+        },
+        "music": {
+          "name": "Müzik"
+        },
+        "auto-water": {
+          "name": "Su"
+        }
+      },
+      "browser": {
+        "done": "Bitti",
+        "searchPlaceholder": "Ara"
+      },
+      "auto": {
+        "eyebrow": "Önerilen"
+      }
+    },
+    "draftList": {
+      "back": "Geri",
+      "backHint": "Önceki ekrana döner",
+      "sort": {
+        "recent": "Son",
+        "type": "Tür"
+      },
+      "selectedCount_one": "{{count}} seçili",
+      "selectedCount_other": "{{count}} seçili",
+      "retry": "Yeniden dene",
+      "actionDuplicate": "Çoğalt",
+      "toastUndo": "Geri al",
+      "toastDismissA11y": "Kapat",
+      "confirmDelete": "Sil",
+      "cancelA11y": "İptal",
+      "cancel": "İptal",
+      "typeLook": "Kombin",
+      "selectedCount": "{{count}} seçili"
+    },
+    "pageMenu": {
+      "title": "Kare {{index}}",
+      "duration": "Süre",
+      "order": "Sipariş",
+      "duplicate": "Çoğalt",
+      "delete": "Sil"
+    },
+    "frameTray": {
+      "addA11y": "Kare ekle",
+      "addHint": "Hikâyeye yeni bir kare ekler",
+      "frameA11y": "Kare {{index}}"
+    },
+    "overflowMenu": {
+      "layers": "Katmanlar",
+      "look": "Kombin",
+      "mention": "Bahsetme",
+      "preview": "Önizleme",
+      "redo": "Yinele",
+      "settings": "Ayarlar",
+      "undo": "Geri al"
+    },
+    "entry": {
+      "refreshList": "Yenile",
+      "timeDaysAgo": "{{count}} gün önce",
+      "timeHoursAgo": "{{count}} sa önce",
+      "timeMinutesAgo": "{{count}} dk önce",
+      "tryAgain": "Tekrar dene"
+    },
+    "settingsSheet": {
+      "title": "Ayarlar",
+      "sectionTitle": "Başlık",
+      "sectionCaption": "Açıklama",
+      "captionPlaceholder": "Başlık ekle...",
+      "captionA11y": "Açıklama",
+      "public": "Herkese açık",
+      "repliesA11y": "Yanıtlara izin ver",
+      "reactionsA11y": "Tepkilere izin ver",
+      "bg": {
+        "dark": "Koyu",
+        "plum": "Erik"
+      },
+      "draft": "Taslak",
+      "autosaveSaved": "Kaydedildi",
+      "retrySaveA11y": "Kaydetmeyi yeniden dene",
+      "retry": "Yeniden dene",
+      "save": "Kaydet"
+    },
+    "a11yCanvas": {
+      "layerKind": {
+        "text": "Metin",
+        "drawing": "Çizim",
+        "gif": "GIF"
+      },
+      "colorName": {
+        "red": "Kırmızı",
+        "green": "Yeşil",
+        "blue": "Mavi"
+      },
+      "tool": {
+        "media": "Medya ekle",
+        "effects": "Efektler",
+        "trim": "Klibi kırp",
+        "speed": "Hız",
+        "volume": "Ses",
+        "color": "Renk seçici",
+        "undo": "Geri al",
+        "redo": "Yinele",
+        "delete": "Sil",
+        "duplicate": "Çoğalt",
+        "split": "Klibi böl",
+        "play": "Oynat",
+        "pause": "Duraklat",
+        "layers": "Katmanlar"
+      }
+    },
+    "a11yMove": {
+      "title": "Hassas taşı",
+      "apply": "Uygula"
+    },
+    "a11yTransform": {
+      "title": "Yeniden boyutlandır ve döndür",
+      "rotate": "Döndür",
+      "apply": "Uygula",
+      "reset": "Sıfırla"
+    },
+    "a11yZOrder": {
+      "title": "Hassas düzenle",
+      "bringForward": "Öne getir",
+      "sendBackward": "Arkaya gönder"
+    },
+    "cutoutSheet": {
+      "cancel": "İptal",
+      "processing": "İşleniyor",
+      "eraserToolA11y": "Silgi aracı",
+      "preview": "Önizleme",
+      "undo": "Geri al",
+      "clear": "Temizle"
+    },
+    "folderOrganize": {
+      "save": "Kaydet",
+      "cancel": "İptal",
+      "cancelA11y": "İptal",
+      "itemDragA11y": "{{folder}} saniye içinde {{title}}"
+    },
+    "instantCut": {
+      "title": "Instant Cut",
+      "photo": "fotoğraf",
+      "photos": "fotoğraflar",
+      "edit": "Düzenle",
+      "publish": "Yayınla"
+    },
+    "helpShortcuts": {
+      "title": "Yardım ve kısayollar"
+    },
+    "color": {
+      "picker": "Renk seçici",
+      "advanced": "Gelişmiş"
+    },
+    "controls": {
+      "on": "Açık",
+      "off": "Kapalı",
+      "sliderFallback": "Kaydırıcı",
+      "confirmLabel": "Onayla"
+    },
+    "shared": {
+      "done": "Bitti",
+      "retry": "Yeniden dene",
+      "tryAgain": "Tekrar dene"
+    },
+    "layers": {
+      "linkName": "Bağlantı",
+      "locationName": "Konum",
+      "listingFallback": "Ürün",
+      "soldBadge": "Satıldı",
+      "timeName": "Saat"
+    },
+    "templateBrowser": {
+      "replaceConfirm": "Değiştir"
+    },
+    "templates": {
+      "category": {
+        "all": "Tümü"
+      }
+    },
+    "look": {
+      "background": {
+        "photoAccessTitle": "Fotoğraf erişimi gerekli"
+      },
+      "canvas": {
+        "retryDraftHint": "Taslağı yeniden yükler"
+      },
+      "export": {
+        "allowPhotoAccess": "Kaydetmek için fotoğraf erişimine izin verin",
+        "savedToCameraRoll": "Film rulosuna kaydedildi"
+      },
+      "floatingMenu": {
+        "duplicate": "Çoğalt",
+        "lock": "Kilitle",
+        "unlock": "Kilidi aç",
+        "delete": "Sil"
+      },
+      "layout": {
+        "spacing": "Aralık"
+      },
+      "overflow": {
+        "preview": "Önizleme",
+        "exportImage": "Görseli dışa aktar",
+        "settings": "Ayarlar",
+        "layers": "Katmanlar",
+        "resizeRotate": "Yeniden boyutlandır ve döndür"
+      },
+      "sourceTray": {
+        "tabDiscover": "Keşfet",
+        "tabCloset": "Dolap",
+        "tabSearch": "Ara",
+        "items": "Ürünler",
+        "itemsErrorSubtitle": "Bağlantınızı kontrol edip tekrar deneyin."
+      },
+      "toolRail": {
+        "text": "Metin",
+        "items": "Ürünler",
+        "photo": "Fotoğraf",
+        "addPhotoA11y": "Fotoğraf ekle",
+        "gif": "GIF",
+        "shape": "Şekil",
+        "effects": "Efektler",
+        "replace": "Değiştir",
+        "auto": "Otomatik",
+        "back": "Geri",
+        "bringForwardA11y": "Öne getir",
+        "sendBackwardA11y": "Arkaya gönder",
+        "duplicate": "Çoğalt",
+        "delete": "Sil",
+        "edit": "Düzenle",
+        "color": "Renk",
+        "item": "Ürün"
+      }
+    },
+    "poster": {
+      "export": {
+        "allowPhotoAccess": "Kaydetmek için fotoğraf erişimine izin verin",
+        "savedToCameraRoll": "Film rulosuna kaydedildi"
+      },
+      "layerMenu": {
+        "duplicate": "Çoğalt",
+        "lock": "Kilitle",
+        "unlock": "Kilidi aç",
+        "delete": "Sil"
+      },
+      "timeline": {
+        "kindText": "Metin",
+        "kindListing": "Ürün",
+        "kindMusic": "Müzik",
+        "kindDrawing": "Çizim"
+      },
+      "tools": {
+        "freezeFrame": {
+          "duration": "Süre",
+          "clear": "Temizle"
+        },
+        "audioFade": {
+          "fadeIn": "Yavaşça açılma",
+          "fadeOut": "Yavaşça kapanma"
+        }
+      },
+      "topBar": {
+        "audioMuted": "Ses kapalı"
+      },
+      "toolRail": {
+        "layers": "Katmanlar",
+        "preview": "Önizleme",
+        "settings": "Ayarlar",
+        "addFrameA11y": "Kare ekle",
+        "listing": "Ürün",
+        "text": "Metin",
+        "effects": "Efektler",
+        "gif": "GIF",
+        "music": "Müzik",
+        "shape": "Şekil",
+        "replace": "Değiştir",
+        "duplicateClipA11y": "Klibi çoğalt",
+        "deleteClipA11y": "Klibi sil",
+        "auto": "Otomatik",
+        "back": "Geri",
+        "bringForwardA11y": "Öne getir",
+        "sendBackwardA11y": "Arkaya gönder",
+        "duplicate": "Çoğalt",
+        "delete": "Sil",
+        "edit": "Düzenle",
+        "color": "Renk",
+        "item": "Ürün",
+        "price": "Fiyat"
+      },
+      "transitions": {
+        "name": {
+          "fade": "Solma",
+          "glitch": "Glitch",
+          "light-wipe": "Açık",
+          "shape-wipe": "Şekil"
+        }
+      }
+    },
+    "history": {
+      "changeTextColor": "Metin rengini değiştir"
+    },
+    "mediaBrowser": {
+      "closeA11y": "Kapat",
+      "next": "İleri",
+      "retry": "Yeniden dene",
+      "albumCount_other": "{{count}} ürün",
+      "tab": {
+        "photos": "Fotoğraflar"
+      },
+      "type": {
+        "image": "fotoğraf"
+      },
+      "itemA11y": "{{type}} seç",
+      "permDenied": {
+        "title": "Fotoğraf erişimi gerekli",
+        "cta": "Ayarları aç"
+      },
+      "nextCount_one": "İleri ({{count}})",
+      "nextCount_other": "İleri ({{count}})",
+      "nextA11y_one": "İleri, {{count}} seçili",
+      "nextA11y_other": "İleri, {{count}} seçili",
+      "albumA11y_one": "{{title}} albümü, {{count}} öğe",
+      "albumA11y_other": "{{title}} albümü, {{count}} öğe",
+      "albumCount_one": "{{count}} öğe"
+    }
+  },
+  "cutout": {
+    "retry": "Tekrar dene",
+    "modes": {
+      "restore": "Geri yükle"
+    },
+    "controls": {
+      "reset": "Sıfırla",
+      "refine": "Daralt"
+    },
+    "onboarding": {
+      "start": "Başlangıç"
+    },
+    "footer": {
+      "cancel": "İptal",
+      "apply": "Uygula"
+    }
+  },
+  "visualSearch": {
+    "frame": {
+      "reset": "Sıfırla"
+    },
+    "query": {
+      "retake": "Yeniden çek",
+      "retakeLabel": "Fotoğrafı yeniden çek",
+      "swap": "Galeri",
+      "removePhoto": "Fotoğrafı kaldır"
+    },
+    "results": {
+      "errorKicker": "Arama kullanılamıyor",
+      "clearFilters": "Filtreleri temizle",
+      "errorSubtitle": "Bağlantınızı kontrol edip tekrar deneyin.",
+      "retry": "Tekrar dene",
+      "items": "{{count}} ürün",
+      "saved": "Kaydedildi",
+      "retryToast": "Yeniden dene"
+    },
+    "camera": {
+      "permissionTitle": "Kamera erişimi gerekli",
+      "gallery": "Galeri"
+    },
+    "refine": {
+      "all": "Tümü",
+      "brandLabel": "Marka",
+      "maxPlaceholder": "Tümü",
+      "clear": "Temizle"
+    }
+  },
+  "walletFx": {
+    "retry": "Yeniden dene",
+    "amountPlaceholder": "0,00",
+    "expired": "Süresi doldu",
+    "refresh": "Yenile",
+    "ctaConfirm": "Onayla",
+    "ctaDone": "Bitti",
+    "authCancel": "İptal",
+    "receiptFee": "Ücret",
+    "errorTryAgain": "Tekrar dene",
+    "errorCancel": "İptal",
+    "stepAmount": "Tutar",
+    "stepDone": "Bitti",
+    "a11y": {
+      "selectCurrency": "{{currency}} seç"
+    }
+  },
+  "bulkListing": {
+    "pickerSubcategory": "Tür seç",
+    "field": {
+      "subcategory": "Tür"
+    },
+    "a11y": {
+      "selectSubcategory": "Tür seç"
+    }
+  },
+  "closet": {
+    "title": "Dolap",
+    "errors": {
+      "loadFailedBody": "Bağlantınızı kontrol edip tekrar deneyin."
+    },
+    "wishlistSync": {
+      "retry": "Yeniden dene"
+    },
+    "signals": {
+      "reserved": "Ayrılmış",
+      "paused": "Duraklatıldı",
+      "sold": "Satıldı"
+    },
+    "searches": {
+      "openSearchA11y": "{{query}} ara",
+      "newBadge": "{{count}} yeni",
+      "timeMinutesAgo_one": "{{count}} dk önce",
+      "timeMinutesAgo_other": "{{count}} dk önce",
+      "timeHoursAgo_one": "{{count}} sa önce",
+      "timeHoursAgo_other": "{{count}} sa önce",
+      "timeDaysAgo_one": "{{count}} gün önce",
+      "timeDaysAgo_other": "{{count}} gün önce",
+      "updateFailedBody": "Bağlantınızı kontrol edip tekrar deneyin.",
+      "removeFailedBody": "Bağlantınızı kontrol edip tekrar deneyin."
+    }
+  },
+  "exploreCollection": {
+    "items": "{{count}} ürün",
+    "empty": {
+      "title": "Burada henüz bir şey yok",
+      "browseAll": "Tümüne göz at"
+    }
+  },
+  "looks": {
+    "tabs": {
+      "forYou": "Senin için",
+      "following": "Takip edilenler"
+    },
+    "tile": {
+      "fallbackTitle": "Kombin",
+      "verified": "Doğrulanmış"
+    },
+    "error": {
+      "subtitle": "Bağlantınızı kontrol edip tekrar deneyin."
+    },
+    "actions": {
+      "retry": "Yeniden dene"
+    },
+    "detail": {
+      "confirm": "Onayla",
+      "audioMuted": "Ses kapalı",
+      "pageOf": "Sayfa {{page}} / {{total}}",
+      "tryAgain": "Tekrar dene",
+      "profileA11y": "{{name}} profili",
+      "follow": "Takip et",
+      "following": "Takip edilenler",
+      "verified": "Doğrulanmış",
+      "more": "Daha fazla",
+      "less": "Daha az",
+      "offlineTitle": "Çevrimdışısınız"
+    },
+    "nav": {
+      "back": "Geri git",
+      "options": "Daha fazla seçenek"
+    },
+    "overflow": {
+      "report": "Raporla"
+    },
+    "inspect": {
+      "viewDetails": "Detayları görüntüle",
+      "soldBadge": "Satıldı",
+      "unavailable": "Kullanılamıyor"
+    },
+    "comments": {
+      "tapRetry": "Yeniden denemek için dokun",
+      "emptySub": "Sohbeti başlat",
+      "cancelMenu": "İptal",
+      "verified": "Doğrulanmış",
+      "copied": "Kopyalandı",
+      "reportAction": "Raporla"
+    },
+    "social": {
+      "save": "Kaydet",
+      "share": "Paylaş"
+    },
+    "hotspot": {
+      "sold": "Satıldı"
+    },
+    "composer": {
+      "allowLibrary": "Fotoğraf kitaplığına erişime izin ver",
+      "allowCamera": "Kamera erişimine izin ver",
+      "removePhoto": "Fotoğrafı kaldır",
+      "gallery": "Galeri",
+      "camera": "Kamera",
+      "change": "Değiştir"
+    },
+    "hooks": {
+      "savedCameraRoll": "Film rulosuna kaydedildi",
+      "allowPhotoAccess": "Kaydetmek için fotoğraf erişimine izin verin",
+      "loadConnection": "Bağlantınızı kontrol edip tekrar deneyin."
+    }
+  },
+  "pulseFeed": {
+    "sections": {
+      "liveNow": "Şimdi canlı"
+    },
+    "event": {
+      "item": "Ürün"
+    },
+    "actions": {
+      "bid": "Teklif ver",
+      "seeAll": "Tümünü gör",
+      "viewAll": "Tümünü gör"
+    },
+    "empty": {
+      "browseAll": "Tümüne göz at"
+    },
+    "filter": {
+      "all": "Tümü",
+      "auction_live": "Canlı açık artırmalar",
+      "fresh_drop": "Yeni drop'lar",
+      "price_drop": "İndirimler",
+      "emptyTitle": "Burada henüz bir şey yok",
+      "emptySubtitle": "Şu anda bu türde öğe yok."
+    },
+    "type": {
+      "auction_live": "Canlı açık artırma",
+      "fresh_drop": "Yeni drop",
+      "price_drop": "İndirim",
+      "sold": "Satıldı"
     }
   },
   "auth": {
@@ -2457,6 +5316,9 @@
       "devBypass": "Geliştirici girişi (seed_u1)",
       "devBypassHint": "Arayüz testleri için önceden oluşturulmuş geliştirici hesabıyla giriş yapar"
     },
+    "onboarding": {
+      "tryAgain": "Tekrar dene"
+    },
     "legal": {
       "terms": "şartlar",
       "privacy": "gizlilik politikası",
@@ -2481,7 +5343,22 @@
       "recoveryLabelOptional": "Kurtarma kodu (isteğe bağlı)",
       "lostAccessHint": "Erişiminizi mi kaybettiniz? Aşağıda bir kurtarma kodu kullanın.",
       "cancelLabel": "İki faktörlü doğrulamayı iptal et",
-      "cancelToOtpHint": "Kod alanına geri döner"
+      "cancelToOtpHint": "Kod alanına geri döner",
+      "setup": {
+        "confirm": {
+          "authenticatorLabel": "Doğrulayıcı kodu",
+          "recoveryLabel": "Kurtarma kodu"
+        },
+        "enroll": {
+          "retry": "Tekrar dene"
+        },
+        "verify": {
+          "verifying": "Doğrulanıyor…"
+        },
+        "recovery": {
+          "copied": "Kopyalandı"
+        }
+      }
     },
     "errors": {
       "googleTokenUnavailable": "Google kimlik belirteci alınamadı.",
@@ -2516,14 +5393,41 @@
       "verifyOtpAction": "Kodu doğrula ve giriş yap",
       "verifying": "Doğrulanıyor…",
       "otpRequired": "E-postanıza gönderdiğimiz kodu girin.",
-      "twoFactorContinue": "Devam etmek için doğrulayıcı kodunu (veya bir kurtarma kodu) girin.",
-      "twoFactorRequired": "İki faktörlü doğrulama gerekli. Devam etmek için doğrulama uygulamanızdaki kodu girin.",
-      "failedWithAttempts": "{{message}} Kalan deneme: {{count}}.",
-      "otpVerifyFailed": "Kod şu anda doğrulanamadı.",
       "otpSent": "E-postanıza bir kod gönderildi. Aşağıya girin.",
+      "otpVerifyFailed": "Kod şu anda doğrulanamadı.",
+      "failedWithAttempts": "{{message}} Kalan deneme: {{count}}.",
       "sendOtpFailed": "Kod şu anda gönderilemedi.",
       "sendMagicFailed": "Sihirli bağlantı şu anda gönderilemedi.",
-      "loginFailed": "Giriş şu anda yapılamadı."
+      "loginFailed": "Giriş şu anda yapılamadı.",
+      "twoFactorContinue": "Devam etmek için doğrulayıcı kodunu (veya bir kurtarma kodu) girin.",
+      "twoFactorRequired": "İki faktörlü doğrulama gerekli. Devam etmek için doğrulama uygulamanızdaki kodu girin."
+    },
+    "signUp": {
+      "social": {
+        "missingToken": "Apple kimlik belirteci eksik"
+      },
+      "validation": {
+        "emailRequired": "E-posta zorunludur.",
+        "emailInvalid": "Geçerli bir e-posta adresi girin.",
+        "passwordRequired": "Parola zorunludur."
+      },
+      "a11y": {
+        "goBack": "Geri git",
+        "backScreen": "Önceki ekrana döner",
+        "dismissError": "Hatayı kapat"
+      },
+      "fields": {
+        "email": "E-posta",
+        "password": "Parola"
+      },
+      "terms": {
+        "termsLink": "Hizmet Şartları",
+        "privacyLink": "Gizlilik Politikası"
+      },
+      "actions": {
+        "continue": "Devam et",
+        "createAccountA11y": "Hesap oluştur"
+      }
     },
     "validation": {
       "fillBoth": "E-posta ve parolanın ikisini de doldurun.",
@@ -2551,51 +5455,59 @@
       "sendFailed": "Sıfırlama bağlantısı şu anda gönderilemedi.",
       "resentConfirm": "Sıfırlama bağlantısı yeniden gönderildi. Gelen kutunuzu ve spam klasörünüzü kontrol edin.",
       "resendFailed": "Şu anda yeniden gönderilemedi. Bir süre sonra tekrar deneyin."
-    }
-  },
-  "groups": {
-    "members": {
-      "totalCount_one": "{{count}} üye",
-      "addedCount_one": "{{count}} üye eklendi",
-      "totalCount_other": "{{count}} üye",
-      "addedCount_other": "{{count}} üye eklendi"
-    }
-  },
-  "ageGate": {
-    "statement": "Thryftverse’i kullanmak için 18 yaşında veya daha büyük olmanız gerekir.",
-    "declaration": "Bu, cihazınızda saklanan kendi beyanınızdır. Bazı özellikler ileride yaş doğrulaması gerektirebilir.",
-    "confirm": "18 yaşında veya üstüyüm",
-    "confirmLabel": "18 yaşında veya üstü olduğumu onayla",
-    "confirmHint": "En az 18 yaşında olduğunuzu doğrular ve pazaryerine devam eder",
-    "under": "18 yaşından küçüğüm",
-    "underLabel": "18 yaşından küçük olduğumu bildir",
-    "underHint": "Gerekli yaşın altında olduğunu belirtir",
-    "deniedTitle": "Thryftverse 18 yaş ve üzeri içindir",
-    "deniedBody": "Bu uygulama yalnızca 18 yaş ve üzeri kişiler için kullanılabilir.",
-    "close": "Uygulamayı kapat",
-    "iosCloseHint": "Uygulamayı kapatmak için ekranın altından yukarı kaydırın."
-  },
-  "pulseFeed": {
-    "filter": {
-      "all": "Tümü",
-      "auction_live": "Canlı açık artırmalar",
-      "fresh_drop": "Yeni drop'lar",
-      "price_drop": "İndirimler",
-      "emptyTitle": "Burada henüz bir şey yok",
-      "emptySubtitle": "Şu anda bu türde öğe yok."
     },
-    "type": {
-      "auction_live": "Canlı açık artırma",
-      "fresh_drop": "Yeni drop",
-      "price_drop": "İndirim",
-      "sold": "Satıldı"
+    "changePassword": {
+      "cta": "Şifreyi değiştir",
+      "twoFactorRowTitleOn": "İki faktörlü doğrulama",
+      "twoFactorRowA11y": "İki faktörlü doğrulama",
+      "forgotLink": "Parolanızı mı unuttunuz?"
+    },
+    "resetPassword": {
+      "errorRateLimited": "Çok fazla deneme. Biraz bekleyip tekrar deneyin.",
+      "errorOffline": "Çevrimdışısınız. İnternete bağlanıp tekrar deneyin."
     }
   },
   "notifications": {
+    "screen": {
+      "title": "Bildirimler"
+    },
+    "filters": {
+      "all": "Tümü",
+      "order": "Siparişler",
+      "new_item": "Ürünler",
+      "review": "Değerlendirmeler",
+      "auction": "Açık artırmalar",
+      "tabA11y": "{{label}} filtresi",
+      "messages": "Mesajlar",
+      "system": "Sistem"
+    },
+    "states": {
+      "retry": "Yeniden dene"
+    },
+    "swipe": {
+      "clear": "Temizle"
+    },
+    "actions": {
+      "completeCheckout": "Ödemeyi tamamla",
+      "placeBid": "Teklif ver",
+      "viewAuction": "Açık artırmayı görüntüle",
+      "acceptExtension": "Kabul et"
+    },
     "rows": {
       "commerce": {
+        "inTransit": "Yolda",
+        "delivered": "Teslim edildi",
+        "cancelled": "İptal edildi",
+        "refunded": "Geri ödendi",
+        "offerAccepted": "Teklif kabul edildi",
+        "offerDeclined": "Teklif reddedildi",
+        "offerExpired": "Teklifin süresi doldu",
         "smartSell": "Smart Sell güncellemesi",
-        "caseOpened": "Talep açıldı"
+        "caseOpened": "Talep açıldı",
+        "lifecycle": {
+          "shipped": "Gönderildi",
+          "delivered": "Teslim edildi"
+        }
       },
       "auction": {
         "secondChance": "İkinci şans",
@@ -2604,9 +5516,12 @@
         "reserveNotMet": "Taban fiyata ulaşılmadı",
         "awaitingPayment": "Ödeme bekleniyor",
         "paymentExpired": "Ödeme süresi doldu",
-        "sold": "Satıldı"
+        "sold": "Satıldı",
+        "yourBid": "Teklifiniz",
+        "currentBid": "Mevcut teklif"
       },
       "financial": {
+        "verification": "Doğrulama",
         "buyoutAccepted": "Satın alma kabul edildi",
         "verificationResponded": "Doğrulama yanıtı",
         "priceAlert": "Fiyat uyarısı",
@@ -2626,15 +5541,457 @@
         "opsAlert": "Hizmet uyarısı",
         "safetyOutcome": "Güvenlik incelemesi tamamlandı"
       }
+    },
+    "prefs": {
+      "delivery": "Teslimat",
+      "categories": "Kategoriler",
+      "previewOptions": {
+        "hidden": "Gizli"
+      },
+      "openSettings": "Ayarları aç",
+      "category": {
+        "messages": {
+          "label": "Yeni mesajlar"
+        }
+      }
+    },
+    "email": {
+      "retry": "Yeniden dene",
+      "categories": {
+        "messageNotifications": "Mesajlar"
+      }
     }
   },
-  "bulkListing": {
-    "pickerSubcategory": "Tür seç",
-    "field": {
-      "subcategory": "Tür"
+  "liveSeller": {
+    "setup": {
+      "done": "Bitti",
+      "nowLabel": "Şimdi",
+      "presetIn1h": "1 saat içinde",
+      "presetIn3h": "3 saat içinde",
+      "retry": "Tekrar dene"
     },
-    "a11y": {
-      "selectSubcategory": "Tür seç"
+    "live": {
+      "badgeLabel": "CANLI"
+    },
+    "lot": {
+      "cancel": "İptal",
+      "statusScheduled": "Tanıtım",
+      "statusOpen": "Teklife açık",
+      "statusSold": "Satıldı",
+      "statusCancelled": "İptal edildi"
+    },
+    "summary": {
+      "viewers": "İzleyiciler",
+      "done": "Bitti"
+    },
+    "moderation": {
+      "cancelAction": "İptal"
+    },
+    "broadcast": {
+      "allowCameraA11y": "Kamera erişimine izin ver"
+    }
+  },
+  "support": {
+    "state": {
+      "queued": "Sırada"
+    },
+    "event": {
+      "case_created": "Talep açıldı",
+      "message_sent": "Mesaj gönderildi",
+      "case_resolved": "Talep çözüldü"
+    },
+    "case": {
+      "errorSub": "Bağlantınızı kontrol edip tekrar deneyin.",
+      "retry": "Yeniden dene",
+      "goBack": "Geri git",
+      "send": "Gönder",
+      "appealAction": "Karara itiraz et",
+      "appealConfirm": "İtirazı gönder",
+      "appealToast": "İtiraz gönderildi",
+      "contextOrder": "Sipariş",
+      "contextListing": "Ürün",
+      "confirm": "Onayla"
+    },
+    "ticket": {
+      "orderLabel": "Sipariş",
+      "dateLabel": "Tarih",
+      "details": "Detaylar",
+      "evidence": "Kanıt",
+      "closeConfirm": "Kapat",
+      "viewOrder": "Siparişi görüntüle",
+      "confirm": "Onayla"
+    },
+    "actor": {
+      "agentHuman": "Destek",
+      "customer": "Siz",
+      "system": "Sistem"
+    },
+    "conversation": {
+      "screenTitle": "Destek",
+      "tryAgain": "Tekrar dene",
+      "emptyTitle": "Burada henüz bir şey yok",
+      "emptySubtitle": "Başlamak için aşağıdan bir mesaj gönderin.",
+      "tapToRetry": "Yeniden denemek için dokun"
+    },
+    "context": {
+      "order": "Sipariş",
+      "listing": "Ürün",
+      "report": "Raporla",
+      "auction": "Açık artırma"
+    },
+    "help": {
+      "searchErrorHint": "Bağlantınızı kontrol edip tekrar deneyin.",
+      "categoryBuying": "Alım",
+      "categorySelling": "Satış",
+      "categoryPayments": "Ödemeler",
+      "categoryAccount": "Hesap",
+      "terms": "Hizmet Şartları",
+      "privacy": "Gizlilik Politikası",
+      "accessibilityStatement": "Erişilebilirlik",
+      "retry": "Yeniden dene"
+    },
+    "orderSupport": {
+      "returnOnFile": "İade kaydedildi",
+      "returnTrackBody": "İadeyi siparişinizden takip edin.",
+      "returnUnconfirmedTitle": "İade durumu beklemede",
+      "returnUnconfirmedBody": "İadenin oluşturulduğunu doğrulayamadık. Yeni talep başlatmadan önce kontrol edin.",
+      "ticketUnconfirmedTitle": "Destek talebi beklemede",
+      "ticketUnconfirmedBody": "Destek kaydını doğrulayamadık. Gönderimi kontrol etmek için yeniden deneyin.",
+      "retryReturn": "Kontrol et ve yeniden dene",
+      "retryTicket": "Destek kaydını yeniden dene",
+      "ticketBlockedBody": "Bu sipariş için açık bir destek kaydı zaten var. Oradan devam edin.",
+      "ticketRejectedTitle": "Destek kaydı oluşturulamadı",
+      "editDetails": "Destek ayrıntılarını düzenle",
+      "escalationAvailableFrom": "{{date}} sonrasında desteğin müdahale etmesini isteyin.",
+      "orderContextUnavailable": "Sipariş ayrıntıları yüklenemedi.",
+      "evidence": "Kanıt",
+      "addPhoto": "Fotoğraf ekle",
+      "maxPhotosToast": "En fazla 3 fotoğraf ekleyin.",
+      "photoUploadError": "Fotoğraf(lar) yüklenemedi. Tekrar deneyin.",
+      "whatHappensNext": "Sonraki adım",
+      "done": "Bitti"
+    },
+    "buyerProtection": {
+      "descLabel": "Açıklama",
+      "cancel": "İptal",
+      "retry": "Tekrar dene"
+    }
+  },
+  "discovery": {
+    "modes": {
+      "discover": "Keşfet",
+      "looks": "Look'lar"
+    },
+    "feedback": {
+      "undo": "Geri al",
+      "retry": "Yeniden dene"
+    },
+    "feed": {
+      "pillAll": "Tümü",
+      "moduleLooks": "Look'lar",
+      "browseAll": "Tümüne göz at"
+    },
+    "collection": {
+      "a11y": "Koleksiyon: {{title}}"
+    },
+    "filterNav": {
+      "title": "Ara"
+    }
+  },
+  "moodboard": {
+    "history": {
+      "undo": "Geri al",
+      "redo": "Yinele"
+    },
+    "home": {
+      "itemPlural": "ürün",
+      "discover": "Keşfet",
+      "itemCount_other": "{{count}} ürün",
+      "relHr": "{{count}} sa"
+    },
+    "import": {
+      "stageQueued": "Sırada",
+      "stageFailed": "Yeniden dene"
+    },
+    "selection": {
+      "cancelVisible": "İptal",
+      "selectedCount_one": "{{count}} seçili",
+      "selectedCount_other": "{{count}} seçili"
+    },
+    "source": {
+      "retry": "Yeniden dene",
+      "tabLooks": "Look'lar",
+      "tabPhotos": "Fotoğraflar"
+    },
+    "sync": {
+      "retry": "Yeniden dene",
+      "ok": "Tamam"
+    },
+    "sheets": {
+      "retry": "Yeniden dene",
+      "remove": "Kaldır",
+      "send": "Gönder",
+      "restore": "Geri yükle",
+      "dismiss": "Kapat"
+    }
+  },
+  "verification": {
+    "title": "Doğrulama",
+    "status": {
+      "loadErrorBody": "Bağlantınızı kontrol edip tekrar deneyin.",
+      "retry": "Tekrar dene",
+      "signInAction": "Giriş yap"
+    },
+    "banner": {
+      "verifiedTitle": "Doğrulanmış",
+      "unverifiedTitle": "Doğrulanmamış"
+    },
+    "steps": {
+      "emailValuePending": "Beklemede",
+      "identityValueVerified": "Doğrulanmış",
+      "identityValuePending": "Beklemede",
+      "identityValueStart": "Başlangıç"
+    },
+    "kyc": {
+      "continueToReview": "Devam et",
+      "back": "Geri",
+      "submit": "Kimliği doğrula"
+    },
+    "kycScreen": {
+      "goBack": "Geri git",
+      "done": "Bitti",
+      "tryAgain": "Tekrar dene",
+      "retry": "Yeniden dene",
+      "offlineTitle": "Çevrimdışısınız",
+      "offlineBody": "Bağlantınızı kontrol edip tekrar deneyin."
+    },
+    "dac7": {
+      "cancelA11y": "İptal",
+      "countrySelectA11y": "{{code}} seç",
+      "cancel": "İptal",
+      "save": "Kaydet"
+    },
+    "statusScreen": {
+      "offlineFallback": "Çevrimdışı görünüyorsunuz. Bağlantınızı kontrol edin ve tekrar deneyin.",
+      "hero": {
+        "verified": {
+          "title": "Doğrulanmış"
+        }
+      },
+      "timeline": {
+        "emailLabel": "E-posta onaylandı",
+        "emailVerified": "Doğrulanmış",
+        "documentApproved": "Onaylandı",
+        "documentRejected": "Reddedildi",
+        "finalApproved": "Onaylandı",
+        "finalDeclined": "Reddedildi",
+        "finalExpired": "Süresi doldu"
+      }
+    }
+  },
+  "poster": {
+    "viewer": {
+      "close": "Kapat",
+      "deleteConfirm": "Sil",
+      "frameOfTotal": "Kare {{index}} / {{total}}",
+      "hoursAgo": "{{count}} sa önce",
+      "loadFailedBody": "Bağlantınızı kontrol edip tekrar deneyin.",
+      "minutesAgo": "{{count}} dk önce",
+      "moreOptions": "Daha fazla seçenek",
+      "offlineTitle": "Çevrimdışısınız",
+      "paused": "Duraklatıldı",
+      "retryMedia": "Tekrar dene",
+      "savedToCameraRoll": "Film rulosuna kaydedildi",
+      "savedToast": "Kaydedildi",
+      "tryAgain": "Tekrar dene"
+    },
+    "activity": {
+      "backHint": "Önceki ekrana döner",
+      "backLabel": "Geri",
+      "frameLabel": "Kare {{index}}",
+      "loadFailedHint": "Bağlantınızı kontrol edip tekrar deneyin.",
+      "timeHours": "{{count}} sa",
+      "viewersTab": "İzleyiciler",
+      "viewedFramesA11y_one": "{{user}} {{count}} kare görüntüledi",
+      "viewedFramesA11y_other": "{{user}} {{count}} kare görüntüledi"
+    },
+    "archive": {
+      "backHint": "Önceki ekrana döner",
+      "backLabel": "Geri",
+      "daysAgo": "{{count}} gün önce",
+      "expiredPill": "Süresi doldu",
+      "hoursAgo": "{{count}} sa önce",
+      "loadFailedHint": "Bağlantınızı kontrol edip tekrar deneyin.",
+      "minutesAgo": "{{count}} dk önce"
+    },
+    "highlight": {
+      "frameA11y": "Kare {{index}} / {{total}}"
+    },
+    "highlightCreate": {
+      "coverBadge": "Kapak",
+      "discardConfirm": "Sil",
+      "discardMessage": "Değişiklikleriniz henüz kaydedilmedi.",
+      "discardTitle": "Değişiklikler silinsin mi?",
+      "loadFailedHint": "Bağlantınızı kontrol edip tekrar deneyin.",
+      "textFrame": "Metin"
+    },
+    "replyBar": {
+      "activity": "Etkinlik",
+      "quickReplyA11y": "Hızlı yanıt: {{text}}",
+      "shareLabel": "Hikâyeyi paylaş"
+    },
+    "stickers": {
+      "poll": "Anket",
+      "question": "Soru",
+      "quiz": "Test"
+    },
+    "stickerLayer": {
+      "duplicate": "Çoğalt",
+      "lock": "Kilitle"
+    }
+  },
+  "groups": {
+    "media": {
+      "removePhoto": "Fotoğrafı kaldır"
+    },
+    "create": {
+      "recent": "Son",
+      "suggested": "Önerilen",
+      "selectA11y": "{{name}} seç",
+      "uploading": "Yükleniyor…",
+      "retrySearch": "Aramayı yeniden dene"
+    },
+    "edit": {
+      "descriptionSection": "Açıklama",
+      "checkResult": "Sonucu kontrol et"
+    },
+    "infoScreen": {
+      "themeLoading": "Yükleniyor…",
+      "notifications": "Bildirimler",
+      "searchAction": "Ara",
+      "add": "Ekle",
+      "reportGroup": "Grubu raporla",
+      "themeShort": "Tema",
+      "all": "Tümü",
+      "sectionMedia": "Medya",
+      "noneDetail": "Yok",
+      "sectionSettings": "Ayarlar",
+      "confirmFallback": "Onayla",
+      "cancelFallback": "İptal"
+    },
+    "members": {
+      "totalCount_one": "{{count}} üye",
+      "totalCount_other": "{{count}} üye",
+      "you": "Siz",
+      "removeConfirm": "Kaldır",
+      "leaveShort": "Ayrıl",
+      "addedCount_one": "{{count}} üye eklendi",
+      "addedCount_other": "{{count}} üye eklendi"
+    }
+  },
+  "agents": {
+    "builder": {
+      "titleCreate": "Ajan oluştur",
+      "publish": {
+        "ready": "Yayınlanmaya hazır",
+        "saveDraft": "Taslak kaydet",
+        "saveDraftOnly": "Taslak olarak kaydet",
+        "action": "Yayınla"
+      },
+      "loadFailedSub": "Bağlantınızı kontrol edip tekrar deneyin.",
+      "fields": {
+        "category": "Kategori"
+      },
+      "capabilities": {
+        "search": {
+          "run": "Ara"
+        },
+        "auction": {
+          "buy_now": "Hemen satın al"
+        }
+      }
+    },
+    "detail": {
+      "loadFailedSub": "Bağlantınızı kontrol edip tekrar deneyin.",
+      "connected": "Bağlı",
+      "removeFromChat": "Kaldır",
+      "removeConfirm": "Kaldır",
+      "running": "Çalışıyor",
+      "memberCount": "{{count}} üye",
+      "tokensBreakdown": "{{input}} giriş · {{output}} çıkış",
+      "clear": "Temizle"
+    },
+    "directory": {
+      "title": "Ajanlar",
+      "yourAgents": "Ajanlarınız",
+      "loadFailed": "Ajanlar yüklenemedi",
+      "loadFailedSub": "Bağlantınızı kontrol edip tekrar deneyin.",
+      "categories": {
+        "all": "Tümü"
+      }
+    },
+    "groupMgmt": {
+      "sectionConnected": "Bağlı"
+    },
+    "myBots": {
+      "title": "Ajanlarınız",
+      "createA11y": "Ajan oluştur",
+      "sections": {
+        "published": "Yayınlandı",
+        "disabled": "Devre dışı"
+      },
+      "emptyCta": "Ajan oluştur",
+      "offlineNote": "Çevrimdışısınız",
+      "loadFailedSub": "Bağlantınızı kontrol edip tekrar deneyin.",
+      "rowDraft": "Taslak"
+    }
+  },
+  "supportMedia": {
+    "addPhoto": "Fotoğraf ekle",
+    "uploading": "Yükleniyor…",
+    "galleryPermission": "Kanıt yüklemek için fotoğraf erişimine izin verin.",
+    "camera": "Kamera",
+    "errors": {
+      "network": "Bağlantınızı kontrol edip tekrar deneyin."
+    }
+  },
+  "photoEnhance": {
+    "offline": {
+      "applyError": "Çevrimdışı görünüyorsunuz. Bağlantınızı kontrol edin ve tekrar deneyin."
+    },
+    "error": {
+      "title": "Bir şeyler ters gitti",
+      "retry": "Tekrar dene"
+    },
+    "outcomeUnknown": {
+      "title": "Sonucu kontrol et"
+    },
+    "actions": {
+      "cancel": "İptal",
+      "goBack": "Geri git"
+    },
+    "sceneCategoryA11y": "Kategori: {{category}}",
+    "compareView": {
+      "center": "Böl"
+    }
+  },
+  "ageGate": {
+    "statement": "Thryftverse’i kullanmak için 18 yaşında veya daha büyük olmanız gerekir.",
+    "declaration": "Bu, cihazınızda saklanan kendi beyanınızdır. Bazı özellikler ileride yaş doğrulaması gerektirebilir.",
+    "confirm": "18 yaşında veya üstüyüm",
+    "confirmLabel": "18 yaşında veya üstü olduğumu onayla",
+    "confirmHint": "En az 18 yaşında olduğunuzu doğrular ve pazaryerine devam eder",
+    "under": "18 yaşından küçüğüm",
+    "underLabel": "18 yaşından küçük olduğumu bildir",
+    "underHint": "Gerekli yaşın altında olduğunu belirtir",
+    "deniedTitle": "Thryftverse 18 yaş ve üzeri içindir",
+    "deniedBody": "Bu uygulama yalnızca 18 yaş ve üzeri kişiler için kullanılabilir.",
+    "close": "Uygulamayı kapat",
+    "iosCloseHint": "Uygulamayı kapatmak için ekranın altından yukarı kaydırın."
+  },
+  "lookDetail": {
+    "explore": {
+      "filterAll": "Tümü"
     }
   },
   "preview": {
@@ -2658,6 +6015,45 @@
       "abovePct": "Fiyatın %{{pct}}’i ve üzeri teklifleri kabul eder"
     }
   },
+  "inventory": {
+    "tabs": {
+      "all": "Tümü",
+      "active": "Aktif",
+      "offers": "Teklifler",
+      "paused": "Duraklatıldı",
+      "draft": "Taslak",
+      "sold": "Satıldı"
+    },
+    "search": {
+      "a11yLabel": "İlanlarınızda arayın"
+    },
+    "summary": {
+      "items": "Ürünler",
+      "active": "Aktif",
+      "sold": "Satıldı",
+      "paused": "Duraklatıldı"
+    },
+    "retry": "Yeniden dene",
+    "bulk": {
+      "done": "Bitti",
+      "edit": "Düzenle",
+      "pause": "Duraklat",
+      "delete": "Sil"
+    },
+    "actions": {
+      "edit": "Düzenle",
+      "pause": "Duraklat"
+    },
+    "bulkEdit": {
+      "priceSection": "Fiyat",
+      "shippingMethodSection": "Kargo yöntemi",
+      "optStandard": "Standart",
+      "optExpress": "Ekspres",
+      "optSeller": "Satıcı",
+      "cancel": "İptal",
+      "done": "Bitti"
+    }
+  },
   "sell": {
     "form": {
       "fields": {
@@ -2675,8 +6071,7 @@
       },
       "ready": "Yayınlanmaya hazır",
       "missing": "Eksik: {{fields}}",
-      "suggested": "Önerilen: {{fields}}",
-      "counter": "{{count}}/{{max}}"
+      "suggested": "Önerilen: {{fields}}"
     },
     "templates": {
       "label": "İlan şablonları",
@@ -2706,13 +6101,208 @@
       "addHint": "Fotoğraf kitaplığını açar",
       "remove": "Doğrulama fotoğrafını kaldır",
       "photoA11y": "Doğrulama fotoğrafı {{index}}"
+    },
+    "specifics": {
+      "requiredGroup": "Zorunlu",
+      "selectValue": "{{name}} seç"
+    },
+    "fees": {
+      "close": "Kapat",
+      "basis": {
+        "price": "Fiyat",
+        "startingBid": "Başlangıç teklifi",
+        "totalValuation": "Toplam değerleme"
+      }
     }
   },
-  "orders": {
-    "hint": {
-      "etaDay_other": "{{count}} gün",
-      "etaDay_one": "{{count}} gün",
-      "etaDaysRange": "{{min}}–{{max}} gün"
+  "personalisation": {
+    "audience": {
+      "all": {
+        "label": "Tümü"
+      }
+    },
+    "options": {
+      "brands": {
+        "any": "Tümü"
+      }
+    },
+    "reset": {
+      "sheetConfirm": "Sıfırla"
+    },
+    "onboarding": {
+      "continue": "Devam et"
+    }
+  },
+  "withdraw": {
+    "error": {
+      "tryAgain": "Tekrar dene"
+    }
+  },
+  "addBank": {
+    "errorSubtitle": "Bağlantınızı kontrol edip tekrar deneyin.",
+    "tryAgain": "Tekrar dene",
+    "gateBack": "Geri git"
+  },
+  "returns": {
+    "title": "İadeler",
+    "tryAgain": "Tekrar dene",
+    "retry": "Yeniden dene"
+  },
+  "addresses": {
+    "title": "Kaydedilen adresler",
+    "edit": "Düzenle",
+    "emptyCta": "Adres ekle",
+    "errorSubtitle": "Bağlantınızı kontrol edip tekrar deneyin.",
+    "errorRetry": "Yeniden dene",
+    "remove": "Kaldır",
+    "cancel": "İptal",
+    "form": {
+      "title": {
+        "add": "Adres ekle"
+      },
+      "signedOut": {
+        "cta": "Giriş yap"
+      },
+      "discard": {
+        "title": "Değişiklikler silinsin mi?",
+        "confirm": "Sil",
+        "cancel": "Düzenlemeye devam et"
+      },
+      "removeSheet": {
+        "confirm": "Kaldır"
+      },
+      "postcode": {
+        "usePrefix": "Kullan"
+      }
+    }
+  },
+  "reviews": {
+    "loadErrorSub": "Bağlantınızı kontrol edip tekrar deneyin."
+  },
+  "commandPalette": {
+    "chrome": {
+      "emptyTitle": "Sonuç yok",
+      "resultCount": {
+        "singular": "{{count}} sonuç",
+        "plural": "{{count}} sonuç"
+      }
+    },
+    "sections": {
+      "recent": "Son",
+      "search": "Ara",
+      "settings": "Ayarlar"
+    },
+    "commands": {
+      "nav-home": {
+        "label": "Ana sayfa"
+      },
+      "nav-search": {
+        "label": "Ara"
+      },
+      "nav-sell": {
+        "label": "Sat"
+      },
+      "nav-wallet": {
+        "label": "Cüzdan"
+      },
+      "nav-profile": {
+        "label": "Profil"
+      },
+      "nav-settings": {
+        "label": "Ayarlar"
+      },
+      "nav-notifications": {
+        "label": "Bildirimler"
+      },
+      "nav-closet": {
+        "label": "Dolap"
+      },
+      "nav-auctions": {
+        "label": "Açık artırmalar"
+      },
+      "nav-sellerhub": {
+        "label": "Satıcı Merkezi"
+      },
+      "action-create-listing": {
+        "label": "İlan oluştur"
+      },
+      "search-saved": {
+        "label": "Kaydedilen aramalar"
+      },
+      "settings-agent-activity": {
+        "label": "Ajan etkinliği"
+      },
+      "settings-notifications": {
+        "label": "Bildirim tercihleri"
+      },
+      "settings-privacy": {
+        "label": "Gizlilik ve veriler"
+      },
+      "settings-accessibility": {
+        "label": "Erişilebilirlik"
+      },
+      "settings-payments": {
+        "label": "Ödemeler ve ödemeler"
+      },
+      "help-buyer-protection": {
+        "label": "Alıcı koruması"
+      },
+      "help-about": {
+        "label": "Thryftverse hakkında"
+      }
+    }
+  },
+  "promotions": {
+    "shopBoost": {
+      "status": {
+        "on": "Açık",
+        "line_one": "{{formatted}} desteklenen ilan · tanesi {{price}}/gün · günde en fazla {{total}}",
+        "line_other": "{{formatted}} desteklenen ilan · tanesi {{price}}/gün · günde en fazla {{total}}"
+      },
+      "enrolment": {
+        "paused": "Duraklatıldı",
+        "fallbackTitle": "Ürün"
+      },
+      "actions": {
+        "retry": "Tekrar dene",
+        "cancel": "İptal"
+      },
+      "spend": {
+        "impressions_one": "{{formatted}} gösterim",
+        "impressions_other": "{{formatted}} gösterim",
+        "taps_one": "{{formatted}} dokunuş",
+        "taps_other": "{{formatted}} dokunuş"
+      },
+      "sheet": {
+        "estimate_one": "{{count}} yayında ilan — toplamda günde en fazla {{amount}}",
+        "estimate_other": "{{count}} yayında ilan — toplamda günde en fazla {{amount}}"
+      },
+      "confirm": {
+        "message_one": "{{boosted}} desteklenen ilan Sponsorlu alanlarından çıkar ve artık günlük ücret işlemez. Şimdiye kadar tahsil edilen harcama defterinizde kalır.",
+        "message_other": "{{boosted}} desteklenen ilan Sponsorlu alanlarından çıkar ve artık günlük ücret işlemez. Şimdiye kadar tahsil edilen harcama defterinizde kalır."
+      }
+    }
+  },
+  "analytics": {
+    "listingDetail": {
+      "status": {
+        "unknown": "Bilinmiyor"
+      },
+      "a11y": {
+        "viewHint": "İlan detay sayfasını açar"
+      },
+      "actions": {
+        "retry": "Yeniden dene"
+      },
+      "stats": {
+        "offers": "Teklifler"
+      }
+    }
+  },
+  "referrals": {
+    "share": {
+      "email": "E-posta",
+      "more": "Daha fazla"
     }
   }
 }

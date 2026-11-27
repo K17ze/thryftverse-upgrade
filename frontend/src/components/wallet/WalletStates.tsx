@@ -9,12 +9,13 @@ import { walletScreenStyles as styles } from './walletScreenStyles';
 
 interface WalletScaffoldProps {
   onBack: () => void;
+  rightAction?: React.ReactNode;
   children: React.ReactNode;
 }
 
 /** Shared scaffold for the non-populated wallet states — same screen
  *  chrome (header, no scroll) as the populated surface. */
-function WalletScaffold({ onBack, children }: WalletScaffoldProps) {
+function WalletScaffold({ onBack, rightAction, children }: WalletScaffoldProps) {
   const { t } = useAppTranslation('commerce');
   return (
     <FlagshipScreen
@@ -22,6 +23,7 @@ function WalletScaffold({ onBack, children }: WalletScaffoldProps) {
         <FlagshipHeader
           title={t('commerce:wallet.title')}
           onBack={onBack}
+          rightAction={rightAction}
         />
       }
       scrollEnabled={false}
@@ -101,16 +103,17 @@ export function WalletErrorScreen({ onBack, onRetry }: WalletErrorScreenProps) {
 export interface WalletEmptyScreenProps {
   onBack: () => void;
   onAddMoney: () => void;
+  activityAction: React.ReactNode;
   /** The AddMoneySheet modal — rendered by the screen so its props stay
    *  wired to wallet state. */
   children?: React.ReactNode;
 }
 
-/** Empty state — no available or reserved balance. */
-export function WalletEmptyScreen({ onBack, onAddMoney, children }: WalletEmptyScreenProps) {
+/** Empty state — a wallet without balances can still have activity. */
+export function WalletEmptyScreen({ onBack, onAddMoney, activityAction, children }: WalletEmptyScreenProps) {
   const { t } = useAppTranslation('commerce');
   return (
-    <WalletScaffold onBack={onBack}>
+    <WalletScaffold onBack={onBack} rightAction={activityAction}>
       <CoOwnStateCanvas
         variant="empty"
         title={t('commerce:wallet.noBalanceYet')}

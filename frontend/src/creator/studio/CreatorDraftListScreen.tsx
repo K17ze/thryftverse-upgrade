@@ -440,7 +440,7 @@ export function CreatorDraftListScreen() {
               accessibilityRole="button"
               hitSlop={HitSlop.around(IconGrammar.standard)}
             >
-              <AppIcon name="folder-open-outline" size="standard" color="textPrimary" decorative />
+              <AppIcon concept="folder" size="standard" color="textPrimary" decorative />
             </AnimatedPressable>
           </>
         )}

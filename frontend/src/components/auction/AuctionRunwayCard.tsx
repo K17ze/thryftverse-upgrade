@@ -128,13 +128,14 @@ function AuctionRunwayCardBase({
         {/* Metadata below image — on page surface */}
         <View style={styles.belowBody}>
           {brand && <Text style={styles.belowBrand} numberOfLines={1}>{brand}</Text>}
-          <Text style={styles.belowTitle} numberOfLines={2}>{title}</Text>
+          {/* Value leads; the lot name is subordinate context. */}
           <AuctionValueLockup
             izeText={izeText}
             localText={localText}
             state={valueState}
             scale="featured"
           />
+          <Text style={styles.belowTitle} numberOfLines={2}>{title}</Text>
           <View style={styles.belowMetaRow}>
             <AuctionCountdown text={countdownText} urgent={urgent} compact />
             {bidCount > 0 && (
@@ -207,13 +208,15 @@ function AuctionRunwayCardBase({
 
         <View style={styles.bottomContent}>
           {brand && <Text style={styles.brand} numberOfLines={1}>{brand}</Text>}
-          <Text style={styles.title} numberOfLines={2}>{title}</Text>
+          {/* Value leads over the media scrim too. */}
           <AuctionValueLockup
             izeText={izeText}
             localText={localText}
             state={valueState}
             scale="featured"
+            tone="onMedia"
           />
+          <Text style={styles.title} numberOfLines={2}>{title}</Text>
           <View style={styles.metaRow}>
             <AuctionCountdown text={countdownText} urgent={urgent} compact onMedia />
             {bidCount > 0 && (

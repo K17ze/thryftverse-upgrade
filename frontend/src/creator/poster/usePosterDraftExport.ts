@@ -32,6 +32,7 @@ import {
   imageSaveFailureCopy,
   isUnsupportedLayerRefusal,
 } from '../export/mediaExportService';
+import { posterDraftExportSignal } from '../export/progressSignal';
 import type { ExportQuality } from '../export/ExportQualityPicker';
 import {
   renderDraftFrameOnServer,
@@ -135,6 +136,11 @@ export function usePosterDraftExport({
     if (!page || isExportingRef.current) return;
     isExportingRef.current = true;
     setIsExporting(true);
+    // The canvas chip reads progress through the signal — the prop path to
+    // PosterCanvasStage crosses surfaces this hook cannot reach. `null`
+    // progress = the phase is still indeterminate (gate, permission,
+    // prepare); the first real 0..1 event flips the chip to determinate.
+    posterDraftExportSignal.publish({ active: true, progress: null });
     // Deterministic pause before any render work — the frame under export
     // must not be a moving target.
     pausePlayback?.();
@@ -153,6 +159,14 @@ export function usePosterDraftExport({
       const exported = await exportDocumentImage(document, page.id, {
         palette: colors,
         quality: exportQuality,
+        // Both render paths honour this: the native module reports real
+        // frame progress and jsExportImage emits milestone progress
+        // (0.05 → per-layer → 0.9 → verified). Engines that report nothing
+        // leave the chip indeterminate rather than fabricating a percent.
+        onProgress: (p) => posterDraftExportSignal.publish({
+          active: true,
+          progress: Number.isFinite(p) ? Math.min(1, Math.max(0, p)) : null,
+        }),
       });
       if (!exported) {
         show(t('poster.export.notAvailable'), 'info');
@@ -178,6 +192,10 @@ export function usePosterDraftExport({
       // that exists solely on this device has no server-side frame, and the
       // local refusal is then the true answer.
       if (isUnsupportedLayerRefusal(err) && serverFramePreconditions(document, page.id).possible) {
+        // The local render's last percent must not freeze on the chip
+        // while the server frame renders — that phase reports no progress,
+        // so the chip goes honestly indeterminate again.
+        posterDraftExportSignal.publish({ active: true, progress: null });
         // The server renderer frames the persisted creator_documents row.
         // If the working document has unsaved edits, exporting it as-is
         // would return the last-saved pixels — silently not what is on
@@ -210,6 +228,7 @@ export function usePosterDraftExport({
     } finally {
       isExportingRef.current = false;
       setIsExporting(false);
+      posterDraftExportSignal.publish({ active: false, progress: null });
     }
   }, [document, page, haptic, show, pausePlayback, t, exportQuality]);
   return {

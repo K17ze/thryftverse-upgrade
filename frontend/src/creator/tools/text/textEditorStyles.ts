@@ -6,8 +6,7 @@
  */
 import React from 'react';
 import { StyleSheet } from 'react-native';
-import {
-  Space,
+import { ButtonGeometry, Space,
   Radius,
   Typography,
   Stroke,
@@ -176,7 +175,7 @@ export function useEditorStyles(colors: ThemeColors) {
         confirmBtn: {
           backgroundColor: colors.brand,
           borderRadius: Radius.lg,
-          height: 50,
+          height: ButtonGeometry.lg.minHeight, // ButtonGeometry.lg (48): this button's radius and label already match that rung - only the height was off-grid at 50,
           flexDirection: 'row',
           alignItems: 'center',
           justifyContent: 'center',

@@ -5,7 +5,6 @@ import { IconSize } from '../../theme/iconTokens';
 import { HitSlop } from '../../theme/designTokens';
 import { useAppTheme } from '../../theme/ThemeContext';
 import { AnimatedPressable } from '../AnimatedPressable';
-import { t } from '../../i18n';
 import { useAppTranslation } from '../../i18n/useAppTranslation';
 import { sellFormStyles as styles, useSellFormThemedStyles } from './sellFormStyles';
 
@@ -37,10 +36,11 @@ export function SellCoOwnAuthSection({
   const { colors } = useAppTheme();
   const themed = useSellFormThemedStyles();
   const { t: tSell } = useAppTranslation('sell');
+  const { t } = useAppTranslation('listing');
   return (
     <View style={styles.sectionGroup} onLayout={onSectionLayout}>
-      <Text style={[styles.sectionHeading, themed.sectionHeading]}>{t('listing.create.authPhotos')}</Text>
-      <Text style={[styles.fieldHelper, themed.fieldHelper]}>{t('listing.create.authPhotosHelper')}</Text>
+      <Text style={[styles.sectionHeading, themed.sectionHeading]}>{t('create.authPhotos')}</Text>
+      <Text style={[styles.fieldHelper, themed.fieldHelper]}>{t('create.authPhotosHelper')}</Text>
       {error ? <Text style={[styles.fieldError, themed.fieldError]}>{error}</Text> : null}
       <View style={styles.authPhotoRow}>
         {authPhotos.map((uri, i) => (

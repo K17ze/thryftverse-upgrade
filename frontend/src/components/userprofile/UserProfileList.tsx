@@ -2,19 +2,15 @@ import React from 'react';
 import { ListPrefetch } from '../../constants/listPrefetch';
 import {
   View,
-  StyleSheet,
-  ActivityIndicator,
-  Pressable,
-  Text,
   Platform,
   ScrollView,
 } from 'react-native';
 import { AppRefreshControl } from '../AppRefreshControl';
+import { ListPaginationFooter, type ListPaginationFooterLabels, type ListPaginationFooterState } from '../ListPaginationFooter';
 import { FlashList } from '@shopify/flash-list';
 import Reanimated, { FadeIn } from 'react-native-reanimated';
 import { useAppTheme } from '../../theme/ThemeContext';
-import { useAppTranslation } from '../../i18n/useAppTranslation';
-import { Space, DockConstants, Control } from '../../theme/designTokens';
+import { Space } from '../../theme/designTokens';
 import type { ListingApiItem } from '../../services/listingsApi';
 import type { LookApiItem } from '../../services/looksApi';
 import type { SellerReviewItem } from '../../services/sellerReviewsApi';
@@ -43,10 +39,17 @@ interface UserProfileListProps {
   /** Animated worklet on native, plain JS handler on web (issue #9266). */
   scrollHandler: any;
   isRefreshing: boolean;
-  isFetchingNextPage: boolean;
-  nextPageError?: boolean;
+  /** What the last row of this list is allowed to claim. `null` renders nothing:
+   *  a window that is simply open has nothing to say. The facts come from the
+   *  screen that owns the query; the words come from the screen's translator,
+   *  because which tab is open decides what "no more" refers to. */
+  paginationState: ListPaginationFooterState | null;
+  paginationLabels: ListPaginationFooterLabels;
   onRefresh: () => void;
   onLoadMore: () => void;
+  /** The reader asking for the page that failed. The only affordance offered in
+   *  the failure state, and the only thing that re-issues a failed page. */
+  onRetryPage: () => void;
   onContentSizeChange: () => void;
 }
 
@@ -84,24 +87,23 @@ export function UserProfileList({
   reducedMotion,
   scrollHandler,
   isRefreshing,
-  isFetchingNextPage,
-  nextPageError,
+  paginationState,
+  paginationLabels,
   onRefresh,
   onLoadMore,
+  onRetryPage,
   onContentSizeChange,
 }: UserProfileListProps) {
   const { colors } = useAppTheme();
   const MUTED = colors.textMuted;
-  const { t } = useAppTranslation('profile');
 
-  const listFooter = isFetchingNextPage ? (
-    <View style={styles.loadMoreIndicator}><ActivityIndicator size="small" color={MUTED} /></View>
-  ) : nextPageError ? (
-    <Pressable onPress={onLoadMore} accessibilityRole="button" accessibilityLabel={t('shop.retryMore')} accessibilityHint={t('shop.retryMoreHint')}
-      style={({ pressed }) => [styles.loadMoreIndicator, { minHeight: Control.hit, opacity: pressed ? 0.6 : 1 }]}>
-      <Text style={{ color: colors.textPrimary }}>{t('shop.retryMore')}</Text>
-    </Pressable>
-  ) : <View style={{ height: DockConstants.singleActionHeight }} />;
+  const listFooter = paginationState ? (
+    <ListPaginationFooter
+      state={paginationState}
+      labels={paginationLabels}
+      onRetry={onRetryPage}
+    />
+  ) : null;
 
   if (Platform.OS === 'web') {
     return (
@@ -172,7 +174,7 @@ export function UserProfileList({
       showsVerticalScrollIndicator={false}
       onScroll={scrollHandler}
       scrollEventThrottle={16}
-      onEndReached={onLoadMore}
+      onEndReached={paginationState === 'error' ? undefined : onLoadMore}
       onEndReachedThreshold={ListPrefetch.feed}
       refreshControl={<AppRefreshControl refreshing={isRefreshing} onRefresh={onRefresh} tintColor={MUTED} colors={[MUTED]} />}
       key={`list-${currentDestination}`}
@@ -180,7 +182,3 @@ export function UserProfileList({
     />
   );
 }
-
-const styles = StyleSheet.create({
-  loadMoreIndicator: { paddingVertical: Space.md, alignItems: 'center' },
-});

@@ -23,6 +23,7 @@ import { useAppTheme } from '../../../theme/ThemeContext';
 import { TypographyV2 } from '../../../theme/typography.v2';
 import { FontFamily } from '../../../theme/fontFamily';
 import { Space, Radius } from '../../../theme/designTokens';
+import { useAppTranslation } from '../../../i18n/useAppTranslation';
 
 export interface AssetDetailDockProps {
   /** True when the viewer is the issuer of this asset. */
@@ -101,6 +102,7 @@ export function AssetDetailDock({
   onSwitchToOwnership,
 }: AssetDetailDockProps) {
   const { colors } = useAppTheme();
+  const { t } = useAppTranslation('coOwn');
 
   // 1. Position unavailable — holdings error, non-issuer
   if (!isIssuer && (holdingsError || yourUnits == null)) {
@@ -108,12 +110,12 @@ export function AssetDetailDock({
       <CommerceDetailStateDock
         stateBadge={
           <Text style={[styles.stateBadge, { color: colors.textPrimary }]}>
-            Position unavailable
+            {t('money.dock.statePositionUnavailable')}
           </Text>
         }
-        subtitle="Trading is disabled until your holdings are verified"
+        subtitle={t('money.dock.holdingsUnverified')}
         primaryAction={{
-          label: 'Retry position',
+          label: t('money.dock.retryPosition'),
           onPress: onRetryHoldings,
         }}
       />
@@ -126,12 +128,16 @@ export function AssetDetailDock({
       <CommerceDetailStateDock
         stateBadge={
           <Text style={[styles.stateBadge, { color: colors.textPrimary }]}>
-            {reconciliationActive ? 'Market updating' : 'Market unavailable'}
+            {reconciliationActive
+              ? t('money.dock.stateMarketUpdating')
+              : t('money.dock.stateMarketUnavailable')}
           </Text>
         }
-        subtitle={reconciliationActive ? 'Orders are paused while balances settle' : 'Live orders could not be verified'}
+        subtitle={reconciliationActive
+          ? t('money.dock.reconciliationSubtitle')
+          : t('money.dock.ordersUnverifiedSubtitle')}
         primaryAction={{
-          label: reconciliationActive ? 'Check status' : 'Try again',
+          label: reconciliationActive ? t('money.dock.checkStatus') : t('money.dock.tryAgain'),
           onPress: onRetryOrderBook,
           primary: false,
         }}
@@ -145,12 +151,12 @@ export function AssetDetailDock({
       <CommerceDetailStateDock
         stateBadge={
           <Text style={[styles.stateBadge, { color: colors.textPrimary }]}>
-            Trading unavailable
+            {t('money.dock.stateTradingUnavailable')}
           </Text>
         }
-        subtitle="Rights review required"
+        subtitle={t('money.dock.rightsReviewRequired')}
         primaryAction={{
-          label: 'Review rights',
+          label: t('money.dock.reviewRights'),
           onPress: () => onOpenSheet('rights'),
         }}
       />
@@ -163,14 +169,14 @@ export function AssetDetailDock({
       <CommerceDetailStateDock
         stateBadge={
           <Text style={[styles.stateBadge, { color: colors.textPrimary }]}>
-            Issuer view
+            {t('money.dock.stateIssuerView')}
           </Text>
         }
-        subtitle={`${availableUnits} units available`}
+        subtitle={t('money.dock.issuerUnitsAvailable', { count: availableUnits })}
         primaryAction={{
-          label: 'View orders',
+          label: t('money.dock.viewOrders'),
           onPress: onNavigateOrderHistory,
-          accessibilityLabel: 'View co-own order history',
+          accessibilityLabel: t('money.dock.viewOrderHistoryA11y'),
         }}
       />
     );
@@ -182,12 +188,12 @@ export function AssetDetailDock({
       <CommerceDetailStateDock
         stateBadge={
           <Text style={[styles.stateBadge, { color: colors.textSecondary }]}>
-            Trading paused
+            {t('money.dock.stateTradingPaused')}
           </Text>
         }
-        subtitle="Temporarily unavailable"
+        subtitle={t('money.dock.tradingTemporarilyUnavailable')}
         primaryAction={{
-          label: 'View orders',
+          label: t('money.dock.viewOrders'),
           onPress: onNavigateOrderHistory,
         }}
       />
@@ -200,12 +206,12 @@ export function AssetDetailDock({
       <CommerceDetailStateDock
         stateBadge={
           <Text style={[styles.stateBadge, { color: colors.textSecondary }]}>
-            Fully allocated
+            {t('money.dock.stateFullyAllocated')}
           </Text>
         }
-        subtitle="Check the secondary market"
+        subtitle={t('money.dock.secondaryMarketCheck')}
         primaryAction={{
-          label: 'Browse secondary',
+          label: t('money.dock.browseSecondary'),
           onPress: () => onTradePress('buy'),
         }}
       />
@@ -239,15 +245,15 @@ export function AssetDetailDock({
             hitSlop={{ top: 10, bottom: 10, left: 8, right: 8 }}
             style={({ pressed }) => pressed && styles.indicatorPressed}
             accessibilityRole="button"
-            accessibilityLabel={`You have ${openOrderCount} open order${openOrderCount === 1 ? '' : 's'}`}
-            accessibilityHint="Switch to the Market tab to view your orders"
+            accessibilityLabel={t('money.dock.openOrdersA11y', { count: openOrderCount })}
+            accessibilityHint={t('money.dock.openOrdersHint')}
           >
             <View style={[styles.chip, { backgroundColor: colors.surfaceAlt }]}>
               <Text
                 style={[styles.chipText, { color: colors.textPrimary }]}
                 numberOfLines={1}
               >
-                {`${openOrderCount} open`}
+                {t('money.dock.openOrdersChip', { count: openOrderCount })}
               </Text>
             </View>
           </Pressable>
@@ -258,15 +264,15 @@ export function AssetDetailDock({
             hitSlop={{ top: 10, bottom: 10, left: 8, right: 8 }}
             style={({ pressed }) => pressed && styles.indicatorPressed}
             accessibilityRole="button"
-            accessibilityLabel="You have a pending distribution"
-            accessibilityHint="Switch to the Ownership tab to view distributions"
+            accessibilityLabel={t('money.dock.pendingDistributionA11y')}
+            accessibilityHint={t('money.dock.distributionHint')}
           >
             <View style={[styles.chip, { backgroundColor: colors.warningSubtle }]}>
               <Text
                 style={[styles.chipText, { color: colors.warningText }]}
                 numberOfLines={1}
               >
-                Distribution pending
+                {t('money.dock.distributionPendingChip')}
               </Text>
             </View>
           </Pressable>
@@ -282,12 +288,12 @@ export function AssetDetailDock({
       notice={indicators}
       primaryAction={
         isSellPrimary
-          ? { label: 'Sell', onPress: () => onTradePress('sell') }
-          : { label: 'Buy units', onPress: () => onTradePress('buy') }
+          ? { label: t('money.actions.sell'), onPress: () => onTradePress('sell') }
+          : { label: t('money.actions.buyUnits'), onPress: () => onTradePress('buy') }
       }
       secondaryAction={
         isSellPrimary
-          ? { label: 'Buy more', onPress: () => onTradePress('buy') }
+          ? { label: t('money.actions.buyMore'), onPress: () => onTradePress('buy') }
           : undefined
       }
     />

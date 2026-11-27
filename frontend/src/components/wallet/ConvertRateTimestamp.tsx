@@ -45,7 +45,7 @@ export function ConvertRateTimestamp({
   return (
     <View style={styles.rateTimestampRow}>
       <AppIcon
-        name="time-outline"
+        concept="clock"
         size={IconSize.micro}
         color={isQuoteExpired ? colors.warningText : colors.textMuted}
         accessible={false}

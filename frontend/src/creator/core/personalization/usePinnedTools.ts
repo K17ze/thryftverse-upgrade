@@ -26,6 +26,10 @@ export interface UsePinnedToolsResult {
   recordUse: (toolId: string) => Promise<void>;
   isPinned: (toolId: string) => boolean;
   loading: boolean;
+  maxPinned: number;
+  loadFailed: boolean;
+  reload: () => Promise<void>;
+  setToolPinned: (toolId: string, pinned: boolean) => Promise<void>;
 }
 
 export function usePinnedTools(): UsePinnedToolsResult {
@@ -35,33 +39,61 @@ export function usePinnedTools(): UsePinnedToolsResult {
   }
   const manager = managerRef.current;
 
-  const [pinned, setPinned] = useState<PinnedTool[]>([]);
-  const [recent, setRecent] = useState<RecentTool[]>([]);
+  // State for the full snapshot including pins, recency, and limit.
+  // Initialized with default maxPinned before data arrives.
+  const [snapshot, setSnapshot] = useState<{
+    pinned: PinnedTool[];
+    recent: RecentTool[];
+    maxPinned: number;
+  }>({
+    pinned: [],
+    recent: [],
+    maxPinned: 4,
+  });
+
   const [loading, setLoading] = useState(true);
+  const [loadFailed, setLoadFailed] = useState(false);
+  const mountedRef = useRef(false);
+
+  const commitSnapshot = useCallback((data: typeof snapshot) => {
+    if (mountedRef.current) {
+      setSnapshot({
+        pinned: data.pinned,
+        recent: data.recent,
+        maxPinned: data.maxPinned,
+      });
+    }
+  }, []);
+
+  const refresh = useCallback(async () => {
+    const data = await manager.loadData();
+    commitSnapshot(data);
+  }, [manager, commitSnapshot]);
+
+  const reload = useCallback(async () => {
+    setLoading(true);
+    try {
+      await refresh();
+      if (mountedRef.current) {
+        setLoadFailed(false);
+      }
+    } catch (e) {
+      if (mountedRef.current) {
+        setLoadFailed(true);
+      }
+    } finally {
+      setLoading(false);
+    }
+  }, [refresh]);
 
   // Initial load.
   useEffect(() => {
-    let mounted = true;
-    (async () => {
-      const data = await manager.loadData();
-      if (!mounted) return;
-      setPinned(data.pinned);
-      setRecent(data.recent);
-      setLoading(false);
-    })();
+    mountedRef.current = true;
+    void reload();
     return () => {
-      mounted = false;
+      mountedRef.current = false;
     };
-  }, [manager]);
-
-  // After any mutation, reload the canonical record so the in-memory
-  // snapshot always reflects what was persisted (handles cap eviction and
-  // concurrent callers correctly).
-  const refresh = useCallback(async () => {
-    const data = await manager.loadData();
-    setPinned(data.pinned);
-    setRecent(data.recent);
-  }, [manager]);
+  }, [reload]);
 
   const pinTool = useCallback(
     async (toolId: string) => {
@@ -94,24 +126,44 @@ export function usePinnedTools(): UsePinnedToolsResult {
 
   const recordUse = useCallback(
     async (toolId: string) => {
-      await manager.recordToolUse(toolId);
-      await refresh();
+      try {
+        await manager.recordToolUse(toolId);
+        await refresh();
+      } catch (e) {
+        // Fire-and-forget: keep editing available, but log or ignore error
+        // to prevent breaking UI flow.
+      }
     },
     [manager, refresh],
   );
 
+  const setToolPinned = useCallback(
+    async (toolId: string, pinned: boolean) => {
+      const data = await manager.setToolPinned(toolId, pinned);
+      commitSnapshot(data);
+    },
+    [manager, commitSnapshot],
+  );
+
   // Synchronous check against the current snapshot — safe to call during
   // render without an await.
-  const isPinned = useCallback((toolId: string) => pinned.some((p) => p.toolId === toolId), [pinned]);
+  const isPinned = useCallback(
+    (toolId: string) => snapshot.pinned.some((p) => p.toolId === toolId),
+    [snapshot.pinned],
+  );
 
   return {
-    pinned,
-    recent,
+    pinned: snapshot.pinned,
+    recent: snapshot.recent,
     pinTool,
     unpinTool,
     togglePin,
     recordUse,
     isPinned,
     loading,
+    maxPinned: snapshot.maxPinned,
+    loadFailed,
+    reload,
+    setToolPinned,
   };
 }

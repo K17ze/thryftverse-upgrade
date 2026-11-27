@@ -26,6 +26,7 @@ interface Props {
   onActiveIndexChange: (index: number) => void;
   onOpenFullscreen: (index: number) => void;
   onOverflow: () => void;
+  playbackSuspended?: boolean;
 }
 
 /**
@@ -54,6 +55,7 @@ export function AuctionDetailHero({
   onActiveIndexChange,
   onOpenFullscreen,
   onOverflow,
+  playbackSuspended,
 }: Props) {
   const insets = useSafeAreaInsets();
   const eyebrow = auction.brand ?? auction.category ?? 'Auction lot';
@@ -77,6 +79,7 @@ export function AuctionDetailHero({
         initialIndex={activeIndex}
         onActiveIndexChange={onActiveIndexChange}
         onOpenFullscreen={onOpenFullscreen}
+        playbackSuspended={playbackSuspended}
         overlayBottomContent={
           <View accessible accessibilityLabel={accessibilityLabel}>
             <CommerceDetailIdentity

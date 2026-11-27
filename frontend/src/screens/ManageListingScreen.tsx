@@ -29,6 +29,7 @@ import {
   Control,
   LetterSpacing,
   Numeric,
+  MediaTile,
   FontFamily } from '../theme/designTokens';
 import { TypographyV2 } from '../theme/typography.v2';
 import { fetchListingByIdFromApi, patchListingOnApi, deleteListingOnApi, relistListingOnApi, type ListingApiItem } from '../services/listingsApi';
@@ -45,7 +46,6 @@ import { useBackendData } from '../context/BackendDataContext';
 import { useReducedMotion } from '../hooks/useReducedMotion';
 import { useQueryClient } from '@tanstack/react-query';
 import { queryKeys } from '../platform/server/queryKeys';
-import { t } from '../i18n';
 import { useAppTranslation } from '../i18n/useAppTranslation';
 import { ConfirmationSheet } from '../components/ConfirmationSheet';
 import { ActionSheet } from '../components/sheets';
@@ -68,6 +68,10 @@ export default function ManageListingScreen() {
   const reducedMotion = useReducedMotion();
   const { show } = useToast();
   const { t: tl } = useAppTranslation('listing');
+  // The promotion toast is inventory copy, so it is asked through the inventory namespace:
+  // the maintained catalogue holds that string in every language this app ships, the flat
+  // table holds it in English only.
+  const { t: ti } = useAppTranslation('inventory');
   const { itemId, listingKind } = route.params;
   const { refreshListings } = useBackendData();
   const queryClient = useQueryClient();
@@ -139,7 +143,7 @@ export default function ManageListingScreen() {
         // transient failure surfaces as a toast only, not an error wall
         // that unmounts the populated view.
         if (!warm) setHasError(true);
-        show(t('manage.couldNotLoad'), 'error');
+        show(tl('manage.couldNotLoad'), 'error');
       })
       .finally(() => { if (mounted) setIsLoading(false); });
     // Refresh the seller's live promotions so the Promote verb renders the
@@ -181,9 +185,9 @@ export default function ManageListingScreen() {
         <StatusBar barStyle={!isDark ? 'dark-content' : 'light-content'} backgroundColor="transparent" translucent />
         <EmptyState
           icon="bag-handle-outline"
-          title={t('manage.listingNotFound')}
-          subtitle={t('manage.listingRemoved')}
-          ctaLabel={t('manage.goBack')}
+          title={tl('manage.listingNotFound')}
+          subtitle={tl('manage.listingRemoved')}
+          ctaLabel={tl('common:accessibility.goBack')}
           onCtaPress={() => navigation.goBack()}
         />
       </View>
@@ -196,9 +200,9 @@ export default function ManageListingScreen() {
         <StatusBar barStyle={!isDark ? 'dark-content' : 'light-content'} backgroundColor="transparent" translucent />
         <AppIcon name="warning" size={IconSize.display} color="textMuted" opticalCenter accessible={false} />
         <Text style={{ fontSize: TypographyV2.body.size, fontFamily: TypographyV2.body.fontFamily, color: colors.textPrimary, marginTop: Space.md }}>
-          {t('manage.couldNotLoad')}
+          {tl('manage.couldNotLoad')}
         </Text>
-        <AppButton title={t('manage.retry')} variant="secondary" size="md" style={{ marginTop: Space.lg }} onPress={() => {
+        <AppButton title={tl('common:buttons.retry')} variant="secondary" size="md" style={{ marginTop: Space.lg }} onPress={() => {
           setHasError(false);
           setIsLoading(true);
           fetchListingByIdFromApi(itemId)
@@ -223,12 +227,12 @@ export default function ManageListingScreen() {
         <StatusBar barStyle={!isDark ? 'dark-content' : 'light-content'} backgroundColor="transparent" translucent />
         <AppIcon name="lock" size={IconSize.display} color="textMuted" opticalCenter accessible={false} />
         <Text style={{ fontSize: TypographyV2.body.size, fontFamily: TypographyV2.body.fontFamily, color: colors.textPrimary, marginTop: Space.md }}>
-          {t('manage.permissionDenied')}
+          {tl('manage.permissionDenied')}
         </Text>
         <Text style={{ fontSize: TypographyV2.meta.size, fontFamily: TypographyV2.meta.fontFamily, color: colors.textMuted, marginTop: Space.xs, textAlign: 'center' }}>
-          {t('manage.noPermission')}
+          {tl('manage.noPermission')}
         </Text>
-        <AppButton title={t('manage.goBack')} variant="secondary" size="md" style={{ marginTop: Space.lg }} onPress={() => navigation.goBack()} />
+        <AppButton title={tl('common:accessibility.goBack')} variant="secondary" size="md" style={{ marginTop: Space.lg }} onPress={() => navigation.goBack()} />
       </View>
     );
   }
@@ -244,14 +248,14 @@ export default function ManageListingScreen() {
       // emits (ItemDetail share card, ShareSheet).
       const deepLink = buildListingShareUrl(item.id);
       await Share.share({
-        message: t('manage.shareMessage', {
+        message: tl('manage.shareMessage', {
           title: item.title,
           price: formatFromFiat(item.priceGbp ?? 0, 'GBP', { displayMode: 'fiat' }),
           link: deepLink,
         }),
       });
     } catch {
-      show(t('manage.shareFailed'), 'error');
+      show(tl('manage.shareFailed'), 'error');
     }
   };
 
@@ -282,19 +286,19 @@ export default function ManageListingScreen() {
       offerBatchKeyRef.current = null;
       setOfferSheetVisible(false);
       if (result.created > 0) {
-        show(t('manage.offerSentToLikers', {
+        show(tl('manage.offerSentToLikers', {
           count: result.created,
           plural: result.created === 1 ? '' : 's',
         }), 'success');
       } else {
         // Honest empty outcome — every liker was already negotiating or
         // the wishlist heart was removed between load and send.
-        show(t('manage.offerToLikersNone'), 'info');
+        show(tl('manage.offerToLikersNone'), 'info');
       }
       void queryClient.invalidateQueries({ queryKey: queryKeys.listing.detail(itemId) });
     } catch {
       // Keep the batch key — a retry replays the same idempotency key.
-      show(t('manage.offerToLikersFailed'), 'error');
+      show(tl('manage.offerToLikersFailed'), 'error');
     } finally {
       setOfferSending(false);
     }
@@ -303,14 +307,14 @@ export default function ManageListingScreen() {
   const handleDeleteListing = () => {
     setConfirmSheet({
       visible: true,
-      title: t('manage.deleteTitle'),
-      message: t('manage.deleteMessage'),
-      confirmLabel: t('manage.delete'),
-      cancelLabel: t('manage.cancel'),
+      title: tl('manage.deleteTitle'),
+      message: tl('manage.deleteMessage'),
+      confirmLabel: tl('common:buttons.delete'),
+      cancelLabel: tl('common:buttons.cancel'),
       onConfirm: async () => {
         try {
           await deleteListingOnApi(itemId);
-          show(t('manage.deleted'), 'success');
+          show(tl('manage.deleted'), 'success');
           void refreshListings();
           void queryClient.invalidateQueries({ queryKey: queryKeys.listing.detail(itemId) });
           if (currentUser?.id) {
@@ -318,7 +322,7 @@ export default function ManageListingScreen() {
           }
           navigation.navigate('MainTabs', { screen: 'Profile' });
         } catch {
-          show(t('manage.deleteFailed'), 'error');
+          show(tl('manage.deleteFailed'), 'error');
         }
       },
       variant: 'danger' });
@@ -331,10 +335,10 @@ export default function ManageListingScreen() {
   const handleMarkSold = () => {
     setConfirmSheet({
       visible: true,
-      title: t('manage.markSoldTitle'),
-      message: t('manage.markSoldMessage'),
-      confirmLabel: t('manage.markSold'),
-      cancelLabel: t('manage.cancel'),
+      title: tl('manage.markSoldTitle'),
+      message: tl('manage.markSoldMessage'),
+      confirmLabel: tl('manage.markSold'),
+      cancelLabel: tl('common:buttons.cancel'),
       variant: 'default',
       onConfirm: async () => {
         try {
@@ -343,14 +347,14 @@ export default function ManageListingScreen() {
           const res = await patchListingOnApi(itemId, { status: 'sold' });
           const landed = res.status ?? 'sold';
           setItem((prev) => prev ? ({ ...prev, status: landed }) : null);
-          show(landed === 'sold' ? t('manage.markedSold') : t('manage.stateChanged'), landed === 'sold' ? 'success' : 'info');
+          show(landed === 'sold' ? tl('manage.markedSold') : tl('manage.stateChanged'), landed === 'sold' ? 'success' : 'info');
           void refreshListings();
           void queryClient.invalidateQueries({ queryKey: queryKeys.listing.detail(itemId) });
           if (currentUser?.id) {
             void queryClient.invalidateQueries({ queryKey: queryKeys.user.listingsAll(currentUser.id) });
           }
         } catch {
-          show(t('manage.updateFailed'), 'error');
+          show(tl('manage.updateFailed'), 'error');
         }
       } });
   };
@@ -360,14 +364,14 @@ export default function ManageListingScreen() {
       const res = await patchListingOnApi(itemId, { status: 'paused' });
       const landed = res.status ?? 'paused';
       setItem((prev) => prev ? ({ ...prev, status: landed }) : null);
-      show(landed === 'paused' ? t('manage.paused') : t('manage.stateChanged'), 'info');
+      show(landed === 'paused' ? tl('manage.paused') : tl('manage.stateChanged'), 'info');
       void refreshListings();
       void queryClient.invalidateQueries({ queryKey: queryKeys.listing.detail(itemId) });
       if (currentUser?.id) {
         void queryClient.invalidateQueries({ queryKey: queryKeys.user.listingsAll(currentUser.id) });
       }
     } catch {
-      show(t('manage.updateFailed'), 'error');
+      show(tl('manage.updateFailed'), 'error');
     }
   };
 
@@ -377,7 +381,7 @@ export default function ManageListingScreen() {
       const landed = res.status ?? 'active';
       setItem((prev) => prev ? ({ ...prev, status: landed }) : null);
       show(
-        landed === 'active' ? t('manage.reactivated') : t('manage.stateChanged'),
+        landed === 'active' ? tl('manage.reactivated') : tl('manage.stateChanged'),
         landed === 'active' ? 'success' : 'info',
       );
       void refreshListings();
@@ -386,7 +390,7 @@ export default function ManageListingScreen() {
         void queryClient.invalidateQueries({ queryKey: queryKeys.user.listingsAll(currentUser.id) });
       }
     } catch {
-      show(t('manage.updateFailed'), 'error');
+      show(tl('manage.updateFailed'), 'error');
     }
   };
 
@@ -451,26 +455,26 @@ export default function ManageListingScreen() {
     const close = (fn: () => void) => () => { setOverflowOpen(false); fn(); };
     acts.push({
       key: 'edit',
-      label: t('manage.editListing'),
+      label: tl('manage.editListing'),
       icon: 'create-outline',
       onPress: close(() => navigation.navigate('EditListing', { itemId })) });
     if (status === 'active') {
       acts.push({
         key: 'pause',
-        label: t('manage.pauseListing'),
+        label: tl('manage.pauseListing'),
         icon: 'pause-outline',
         onPress: close(handlePause) });
     }
     if (status === 'paused') {
       acts.push({
         key: 'reactivate',
-        label: t('manage.reactivateListing'),
+        label: tl('manage.reactivateListing'),
         icon: 'play-outline',
         onPress: close(handleReactivate) });
     }
     acts.push({
       key: 'share',
-      label: t('manage.share'),
+      label: tl('common:buttons.share'),
       icon: 'share-social-outline',
       onPress: close(() => { void handleShare(); }) });
     acts.push({
@@ -499,14 +503,14 @@ export default function ManageListingScreen() {
     if (status === 'active' || status === 'paused') {
       acts.push({
         key: 'markSold',
-        label: t('manage.markAsSold'),
+        label: tl('manage.markAsSold'),
         icon: 'checkmark-circle-outline',
         onPress: close(handleMarkSold) });
     }
     if (status !== 'sold' && status !== 'risk_pending' && status !== 'deleted') {
       acts.push({
         key: 'delete',
-        label: status === 'draft' ? t('manage.deleteListing') : tl('manage.endListing'),
+        label: status === 'draft' ? tl('manage.deleteListing') : tl('manage.endListing'),
         icon: 'trash-outline',
         danger: true,
         onPress: close(handleDeleteListing) });
@@ -519,15 +523,15 @@ export default function ManageListingScreen() {
   const isRiskPending = status === 'risk_pending';
   const isDraft = status === 'draft';
   const statusLabel = isSold
-    ? t('manage.statusSold')
+    ? tl('manage.statusSold')
     : isPaused
-      ? t('manage.statusPaused')
+      ? tl('manage.statusPaused')
       : isRiskPending
-        ? t('manage.statusUnderReview')
+        ? tl('manage.statusUnderReview')
         : isDraft
-          ? t('manage.statusDraft')
+          ? tl('manage.statusDraft')
           : status === 'active'
-            ? t('manage.statusActive')
+            ? tl('manage.statusActive')
             : status;
   // Per 2026 best practices: Active (success), Paused (warning), Sold (brand).
   const statusColor = isSold
@@ -566,11 +570,11 @@ export default function ManageListingScreen() {
           size={IconSize.lg}
           color="textPrimary"
           onPress={() => navigation.goBack()}
-          accessibilityLabel={t('manage.goBack')}
+          accessibilityLabel={tl('common:accessibility.goBack')}
         />
         <View>
           <Text style={styles.hdrTitle} numberOfLines={1}>
-            {listingKind === 'auction' ? t('manage.titleAuction') : listingKind === 'coown' ? t('manage.titleCoOwn') : t('manage.title')}
+            {listingKind === 'auction' ? tl('manage.titleAuction') : listingKind === 'coown' ? tl('manage.titleCoOwn') : tl('manage.title')}
           </Text>
         </View>
         <AppIconButton
@@ -578,8 +582,8 @@ export default function ManageListingScreen() {
           size={IconSize.md}
           color="textPrimary"
           onPress={handleOverflowMenu}
-          accessibilityLabel={t('manage.moreActions')}
-          accessibilityHint={t('manage.a11y.overflowHint')}
+          accessibilityLabel={tl('manage.moreActions')}
+          accessibilityHint={tl('manage.a11y.overflowHint')}
         />
       </View>
 
@@ -627,10 +631,10 @@ export default function ManageListingScreen() {
               <Text style={[styles.statusPillFlatText, { color: statusColor }]}>{statusLabel}</Text>
             </View>
             <Text style={styles.statusMeta}>
-              {activeOfferCount > 0 ? t('manage.offerCount', { count: activeOfferCount, plural: activeOfferCount === 1 ? '' : 's' }) : t('manage.noOffersYet')}
+              {activeOfferCount > 0 ? tl('manage.offerCount', { count: activeOfferCount }) : tl('manage.noOffersYet')}
               {' · '}
-              {t('manage.saveCount', { count: savesCount, plural: savesCount === 1 ? '' : 's' })}
-              {questionCount > 0 ? ` · ${t('manage.questionCount', { count: questionCount, plural: questionCount === 1 ? '' : 's' })}` : ''}
+              {tl('manage.saveCount', { count: savesCount })}
+              {questionCount > 0 ? ` · ${tl('manage.questionCount', { count: questionCount })}` : ''}
             </Text>
           </View>
         </View>
@@ -639,14 +643,14 @@ export default function ManageListingScreen() {
 
         {/* ── Primary CTA: Edit listing ── */}
         <AppButton
-          title={t('manage.editListing')}
+          title={tl('manage.editListing')}
           icon={<AppIcon name="edit" size={IconSize.sm} color={colors.background} opticalCenter accessible={false} />}
           variant="primary"
           size="lg"
           style={styles.editBtn}
           onPress={() => navigation.navigate('EditListing', { itemId })}
-          accessibilityLabel={t('manage.editListing')}
-          accessibilityHint={t('manage.a11y.editListingHint')}
+          accessibilityLabel={tl('manage.editListing')}
+          accessibilityHint={tl('manage.a11y.editListingHint')}
           hapticFeedback="light"
         />
 
@@ -659,35 +663,35 @@ export default function ManageListingScreen() {
             // Seed the poster's first frame with the listing's cover photo
             // (CreatorStudio initialMediaUri → page-0 media layer).
             onPress={() => navigation.navigate('CreatorStudio', { type: 'poster', ...(images[0] ? { initialMediaUri: images[0] } : {}) })}
-            accessibilityLabel={t('manage.a11y.createPoster')}
+            accessibilityLabel={tl('manage.a11y.createPoster')}
             accessibilityRole="button"
-            accessibilityHint={t('manage.a11y.createPosterHint')}
+            accessibilityHint={tl('manage.a11y.createPosterHint')}
             hapticFeedback="light"
           >
             <AppIcon name="image" size={IconSize.lg} color="brand" opticalCenter accessible={false} />
-            <Text style={styles.iconActionLabel}>{t('manage.poster')}</Text>
+            <Text style={styles.iconActionLabel}>{tl('manage.poster')}</Text>
           </AnimatedPressable>
           <AnimatedPressable
             style={styles.iconAction}
             onPress={handleShare}
-            accessibilityLabel={t('manage.a11y.shareListing')}
+            accessibilityLabel={tl('manage.a11y.shareListing')}
             accessibilityRole="button"
-            accessibilityHint={t('manage.a11y.shareListingHint')}
+            accessibilityHint={tl('manage.a11y.shareListingHint')}
             hapticFeedback="light"
           >
             <AppIcon name="share" size={IconSize.lg} color="textPrimary" opticalCenter accessible={false} />
-            <Text style={styles.iconActionLabel}>{t('manage.share')}</Text>
+            <Text style={styles.iconActionLabel}>{tl('common:buttons.share')}</Text>
           </AnimatedPressable>
           <AnimatedPressable
             style={styles.iconAction}
             onPress={() => openProductDetail(navigation, { referenceKind: 'listing', canonicalId: item.id, sourceSurface: 'ManageListingPreview' })}
-            accessibilityLabel={t('manage.a11y.previewListing')}
+            accessibilityLabel={tl('manage.a11y.previewListing')}
             accessibilityRole="button"
-            accessibilityHint={t('manage.a11y.previewListingHint')}
+            accessibilityHint={tl('manage.a11y.previewListingHint')}
             hapticFeedback="light"
           >
             <AppIcon name="eye" size={IconSize.lg} color="textPrimary" opticalCenter accessible={false} />
-            <Text style={styles.iconActionLabel}>{t('manage.preview')}</Text>
+            <Text style={styles.iconActionLabel}>{tl('manage.preview')}</Text>
           </AnimatedPressable>
         </View>
 
@@ -699,50 +703,50 @@ export default function ManageListingScreen() {
             + metric lines + disclosure rows. No cards, no borders. */}
         <FlagshipFormSection
           variant="flat"
-          title={t('manage.buyerActivity')}
+          title={tl('manage.buyerActivity')}
           style={styles.metricsSection}
         >
-          <FlagshipMetricLine label={t('manage.timeOnMarket')} value={daysOnMarket != null ? t('manage.daysCount', { count: daysOnMarket, plural: daysOnMarket === 1 ? '' : 's' }) : '—'} />
-          <FlagshipMetricLine label={t('manage.wishlists')} value={String(wishlistCount)} separated />
-          <FlagshipMetricLine label={t('manage.saves')} value={String(savesCount)} separated />
+          <FlagshipMetricLine label={tl('manage.timeOnMarket')} value={daysOnMarket != null ? tl('manage.daysCount', { count: daysOnMarket }) : '—'} />
+          <FlagshipMetricLine label={tl('manage.wishlists')} value={String(wishlistCount)} separated />
+          <FlagshipMetricLine label={tl('manage.saves')} value={String(savesCount)} separated />
           <FlagshipMetricLine
-            label={t('manage.questions')}
+            label={tl('manage.questions')}
             value={String(questionCount)}
             separated
           />
-          <FlagshipMetricLine label={t('manage.activeOffers')} value={String(activeOfferCount)} separated />
+          <FlagshipMetricLine label={tl('manage.activeOffers')} value={String(activeOfferCount)} separated />
           <FlagshipNavigationRow
-            title={t('manage.viewAnalytics')}
-            subtitle={t('manage.analyticsSubtitle')}
+            title={tl('manage.viewAnalytics')}
+            subtitle={tl('manage.analyticsSubtitle')}
             icon="analytics"
             onPress={() => navigation.navigate('SellerAnalytics', {
               listingId: item.id,
               listingTitle: item.title,
               listingImage: item.images?.[0] ?? item.imageUrl ?? undefined,
             })}
-            accessibilityLabel={t('manage.viewAnalytics')}
-            accessibilityHint={t('manage.a11y.viewAnalyticsHint')}
+            accessibilityLabel={tl('manage.viewAnalytics')}
+            accessibilityHint={tl('manage.a11y.viewAnalyticsHint')}
           />
           {questionCount > 0 ? (
             <FlagshipNavigationRow
-              title={t('manage.viewQuestions')}
-              subtitle={t('manage.questionsToReview', { count: questionCount, plural: questionCount === 1 ? '' : 's' })}
+              title={tl('manage.viewQuestions')}
+              subtitle={tl('manage.questionsToReview', { count: questionCount })}
               icon="chat"
               onPress={() => navigation.navigate('Inbox', { listingId: item.id })}
-              accessibilityLabel={t('manage.viewQuestions')}
-              accessibilityHint={t('manage.a11y.viewQuestionsHint')}
+              accessibilityLabel={tl('manage.viewQuestions')}
+              accessibilityHint={tl('manage.a11y.viewQuestionsHint')}
             />
           ) : null}
           {/* Offers affordance — only rendered when the backend engagement
               metric reports at least one active offer. Never fabricated. */}
           {activeOfferCount > 0 ? (
             <FlagshipNavigationRow
-              title={t('manage.viewOffers')}
-              subtitle={t('manage.viewOffersActive', { count: activeOfferCount, plural: activeOfferCount === 1 ? '' : 's' })}
+              title={tl('manage.viewOffers')}
+              subtitle={tl('manage.viewOffersActive', { count: activeOfferCount })}
               icon="pricetag"
               onPress={() => navigation.navigate('Offers', { listingId: item.id })}
-              accessibilityLabel={t('manage.viewOffers')}
-              accessibilityHint={t('manage.a11y.viewOffersHint')}
+              accessibilityLabel={tl('manage.viewOffers')}
+              accessibilityHint={tl('manage.a11y.viewOffersHint')}
             />
           ) : null}
           {/* Offer-to-likers — only when the listing is sellable and the
@@ -750,86 +754,86 @@ export default function ManageListingScreen() {
               fabricated. */}
           {status === 'active' && wishlistCount > 0 ? (
             <FlagshipNavigationRow
-              title={t('manage.offerToLikers')}
-              subtitle={t('manage.offerToLikersSubtitle', { count: wishlistCount, plural: wishlistCount === 1 ? '' : 's' })}
+              title={tl('manage.offerToLikers')}
+              subtitle={tl('manage.offerToLikersSubtitle', { count: wishlistCount })}
               icon="heart"
               onPress={() => setOfferSheetVisible(true)}
-              accessibilityLabel={t('manage.offerToLikers')}
-              accessibilityHint={t('manage.a11y.offerToLikersHint')}
+              accessibilityLabel={tl('manage.offerToLikers')}
+              accessibilityHint={tl('manage.a11y.offerToLikersHint')}
             />
           ) : null}
         </FlagshipFormSection>
 
         {/* ── Progressive disclosure rows ── */}
         <View style={styles.disclosureGroup}>
-          <Text style={styles.sectionLabel}>{t('manage.listingDetails')}</Text>
+          <Text style={styles.sectionLabel}>{tl('manage.listingDetails')}</Text>
           <FlagshipNavigationRow
-            title={t('manage.priceAndOffers')}
-            subtitle={activeOfferCount > 0 ? t('manage.offersReceived', { count: activeOfferCount, plural: activeOfferCount === 1 ? '' : 's' }) : t('manage.noOffersYet')}
+            title={tl('manage.priceAndOffers')}
+            subtitle={activeOfferCount > 0 ? tl('manage.offersReceived', { count: activeOfferCount }) : tl('manage.noOffersYet')}
             icon="cash-outline"
             onPress={() => navigation.navigate('EditListing', { itemId, focus: 'price' })}
-            accessibilityLabel={t('manage.a11y.priceAndOffers')}
-            accessibilityHint={t('manage.a11y.priceAndOffersHint')}
+            accessibilityLabel={tl('manage.a11y.priceAndOffers')}
+            accessibilityHint={tl('manage.a11y.priceAndOffersHint')}
           />
           <FlagshipNavigationRow
-            title={t('manage.delivery')}
-            subtitle={item.shippingMethod ? item.shippingMethod : t('manage.shippingOptions')}
+            title={tl('manage.delivery')}
+            subtitle={item.shippingMethod ? item.shippingMethod : tl('manage.shippingOptions')}
             icon="car-outline"
             onPress={() => navigation.navigate('EditListing', { itemId, focus: 'shipping' })}
-            accessibilityLabel={t('manage.delivery')}
-            accessibilityHint={t('manage.a11y.deliveryHint')}
+            accessibilityLabel={tl('manage.delivery')}
+            accessibilityHint={tl('manage.a11y.deliveryHint')}
           />
           <FlagshipNavigationRow
-            title={t('manage.format')}
+            title={tl('manage.format')}
             icon="cash-outline"
             onPress={() => navigation.navigate('EditListing', { itemId, focus: 'format' })}
-            accessibilityLabel={t('manage.format')}
-            accessibilityHint={t('manage.a11y.listingFormatHint')}
+            accessibilityLabel={tl('manage.format')}
+            accessibilityHint={tl('manage.a11y.listingFormatHint')}
           />
         </View>
 
         {/* ── Terminal / overflow section: destructive & state controls ── */}
         <View style={styles.moreSection}>
-          <Text style={styles.sectionLabel}>{t('manage.more')}</Text>
+          <Text style={styles.sectionLabel}>{tl('manage.more')}</Text>
           {status === 'active' && (
             <>
               <FlagshipNavigationRow
-                title={t('manage.pauseListing')}
-                subtitle={t('manage.pauseSubtitle')}
+                title={tl('manage.pauseListing')}
+                subtitle={tl('manage.pauseSubtitle')}
                 icon="pause"
                 onPress={handlePause}
-                accessibilityLabel={t('manage.pauseListing')}
-                accessibilityHint={t('manage.a11y.pauseListingHint')}
+                accessibilityLabel={tl('manage.pauseListing')}
+                accessibilityHint={tl('manage.a11y.pauseListingHint')}
               />
               <FlagshipNavigationRow
-                title={t('manage.markAsSold')}
-                subtitle={t('manage.markSoldSubtitle')}
+                title={tl('manage.markAsSold')}
+                subtitle={tl('manage.markSoldSubtitle')}
                 icon="verified"
                 danger
                 onPress={handleMarkSold}
-                accessibilityLabel={t('manage.markAsSold')}
-                accessibilityHint={t('manage.a11y.markAsSoldHint')}
+                accessibilityLabel={tl('manage.markAsSold')}
+                accessibilityHint={tl('manage.a11y.markAsSoldHint')}
               />
             </>
           )}
           {status === 'paused' && (
             <>
               <FlagshipNavigationRow
-                title={t('manage.reactivateListing')}
-                subtitle={t('manage.reactivateSubtitle')}
+                title={tl('manage.reactivateListing')}
+                subtitle={tl('manage.reactivateSubtitle')}
                 icon="play"
                 onPress={handleReactivate}
-                accessibilityLabel={t('manage.reactivateListing')}
-                accessibilityHint={t('manage.a11y.reactivateListingHint')}
+                accessibilityLabel={tl('manage.reactivateListing')}
+                accessibilityHint={tl('manage.a11y.reactivateListingHint')}
               />
               <FlagshipNavigationRow
-                title={t('manage.markAsSold')}
-                subtitle={t('manage.markSoldSubtitle')}
+                title={tl('manage.markAsSold')}
+                subtitle={tl('manage.markSoldSubtitle')}
                 icon="verified"
                 danger
                 onPress={handleMarkSold}
-                accessibilityLabel={t('manage.markAsSold')}
-                accessibilityHint={t('manage.a11y.markAsSoldHint')}
+                accessibilityLabel={tl('manage.markAsSold')}
+                accessibilityHint={tl('manage.a11y.markAsSoldHint')}
               />
             </>
           )}
@@ -847,11 +851,11 @@ export default function ManageListingScreen() {
           )}
           {status === 'sold' && (
             <FlagshipNavigationRow
-              title={t('manage.soldRecord')}
-              subtitle={t('manage.soldRecordSubtitle')}
+              title={tl('manage.soldRecord')}
+              subtitle={tl('manage.soldRecordSubtitle')}
               icon="verified"
-              onPress={() => show(t('manage.soldRecordSubtitle'), 'info')}
-              accessibilityLabel={t('manage.soldRecord')}
+              onPress={() => show(tl('manage.soldRecordSubtitle'), 'info')}
+              accessibilityLabel={tl('manage.soldRecord')}
             />
           )}
           {/* risk_pending has no owner transitions — the hold is released by
@@ -859,23 +863,23 @@ export default function ManageListingScreen() {
               status/destructive control that would dead-end in a 409. */}
           {isRiskPending ? (
             <FlagshipNavigationRow
-              title={t('manage.statusUnderReview')}
-              subtitle={t('manage.statusHeldNote')}
+              title={tl('manage.statusUnderReview')}
+              subtitle={tl('manage.statusHeldNote')}
               icon="warning"
-              onPress={() => show(t('manage.statusHeldNote'), 'info')}
-              accessibilityLabel={t('manage.statusUnderReview')}
+              onPress={() => show(tl('manage.statusHeldNote'), 'info')}
+              accessibilityLabel={tl('manage.statusUnderReview')}
             />
           ) : (
             /* Delete — clearly separated as the terminal action */
             <FlagshipNavigationRow
-              title={t('manage.deleteListing')}
-              subtitle={t('manage.deleteSubtitle')}
+              title={tl('manage.deleteListing')}
+              subtitle={tl('manage.deleteSubtitle')}
               icon="trash"
               danger
               separator={false}
               onPress={handleDeleteListing}
-              accessibilityLabel={t('manage.deleteListing')}
-              accessibilityHint={t('manage.deleteHint')}
+              accessibilityLabel={tl('manage.deleteListing')}
+              accessibilityHint={tl('manage.deleteHint')}
             />
           )}
         </View>
@@ -954,7 +958,7 @@ export default function ManageListingScreen() {
         listing={item}
         existingPromotion={promotions.liveByListingId.get(itemId) ?? null}
         onCreated={() => {
-          show(t('inventory.promotionStarted'), 'success');
+          show(ti('promotionStarted'), 'success');
           void promotions.refresh();
         }}
         onManagePromotions={() => {
@@ -990,12 +994,12 @@ function createStyles(colors: ThemeColors, screenWidth: number) {
 
     // ── Media carousel ──
     heroWrap: {
-      width: 96,
-      height: 120,
+      width: MediaTile.sm.width,
+      height: MediaTile.sm.height,
       position: 'relative',
       backgroundColor: colors.surface },
     heroImage: {
-      width: 96,
+      width: MediaTile.sm.width,
       height: 120 },
     dotRow: {
       position: 'absolute',

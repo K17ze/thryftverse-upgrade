@@ -1857,10 +1857,35 @@ app.post('/chat/groups', async (request, reply) => {
 app.get('/chat/conversations', async (request) => {
   const querySchema = z.object({
     limit: z.coerce.number().int().min(1).max(120).default(40),
+    // Keyset pagination, mirroring this file's `/messages` and `/media`
+    // `before` contract. The key here is the inbox's own ordering key —
+    // COALESCE(newest visible message, conversation update) — so the cursor
+    // names the row the next page starts after instead of a row count.
+    before: z.string().min(1).max(240).optional(),
   });
 
   const actorUserId = resolveAuthenticatedUserId(request);
-  const { limit } = querySchema.parse(request.query ?? {});
+  const { limit, before } = querySchema.parse(request.query ?? {});
+
+  let cursorSortKey: string | null = null;
+  let cursorId: string | null = null;
+  if (before) {
+    const sepIdx = before.lastIndexOf('|');
+    const parsedKey = sepIdx > 0 ? before.slice(0, sepIdx) : '';
+    const parsedId = sepIdx > 0 ? before.slice(sepIdx + 1) : '';
+    if (!parsedId || !Number.isFinite(Date.parse(parsedKey))) {
+      // A cursor this endpoint cannot place is rejected rather than answered
+      // with page one: re-serving the first page on a dead cursor makes a
+      // pager loop on rows it already has.
+      throw createApiError(
+        'CHAT_CONVERSATION_CURSOR_INVALID',
+        'This inbox page cursor is not valid',
+        { cursor: before },
+      );
+    }
+    cursorSortKey = parsedKey;
+    cursorId = parsedId;
+  }
 
   const conversationsResult = await db.query<{
     id: string;
@@ -1878,6 +1903,8 @@ app.get('/chat/conversations', async (request) => {
     /** Who wrote the newest visible message — drives the inbox's reply badge. */
     last_message_sender_user_id: string | null;
     last_message_sender_bot_id: string | null;
+    /** The inbox ordering key, selected so the returned cursor can name it. */
+    sort_key: string;
   }>(
     `
       SELECT
@@ -1894,7 +1921,8 @@ app.get('/chat/conversations', async (request) => {
         lm.body_ciphertext AS last_message_ciphertext,
         lm.key_version AS last_message_key_version,
         lm.sender_user_id AS last_message_sender_user_id,
-        lm.sender_bot_id AS last_message_sender_bot_id
+        lm.sender_bot_id AS last_message_sender_bot_id,
+        COALESCE(lm.created_at, c.updated_at)::text AS sort_key
       FROM chat_conversations c
       INNER JOIN chat_members cm
         ON cm.conversation_id = c.id
@@ -1922,17 +1950,37 @@ app.get('/chat/conversations', async (request) => {
            WHERE cus.user_id = $1 AND cus.conversation_id = c.id),
           'accepted'
         ) <> 'declined'
-      ORDER BY COALESCE(lm.created_at, c.updated_at) DESC
-      LIMIT $2
+        ${cursorSortKey ? 'AND (COALESCE(lm.created_at, c.updated_at), c.id::text) < ($2::timestamptz, $3::text)' : ''}
+      ORDER BY COALESCE(lm.created_at, c.updated_at) DESC, c.id::text DESC
+      LIMIT ${cursorSortKey ? '$4' : '$2'}
     `,
-    [actorUserId, limit]
+    cursorSortKey
+      ? [actorUserId, cursorSortKey, cursorId, limit + 1]
+      : [actorUserId, limit + 1]
   );
 
-  const conversationIds = conversationsResult.rows.map((row) => row.id);
+  // LIMIT + 1 probing — the extra row only answers hasMore and is never
+  // serialized, the same contract this file's media and message lists apply.
+  const hasMore = conversationsResult.rows.length > limit;
+  const windowRows = hasMore
+    ? conversationsResult.rows.slice(0, limit)
+    : conversationsResult.rows;
+
+  // The next page's cursor is the last returned row's (sort key, id) —
+  // composite for the same reason the media list's is: conversations whose
+  // activity shares a timestamp must not be skipped or repeated at a boundary.
+  const lastWindowRow = windowRows[windowRows.length - 1];
+  const nextCursor = hasMore && lastWindowRow
+    ? `${lastWindowRow.sort_key}|${lastWindowRow.id}`
+    : null;
+
+  const conversationIds = windowRows.map((row) => row.id);
   if (!conversationIds.length) {
     return {
       ok: true,
       items: [],
+      hasMore: false,
+      nextCursor: null,
     };
   }
 
@@ -2098,7 +2146,7 @@ app.get('/chat/conversations', async (request) => {
   }
 
   // PII encryption: decrypt last-message preview for each conversation.
-  await Promise.all(conversationsResult.rows.map(async (row) => {
+  await Promise.all(windowRows.map(async (row) => {
     if (row.last_message !== null && row.last_message_id) {
       row.last_message = await resolveMessageBody(
         row.last_message_id,
@@ -2108,7 +2156,7 @@ app.get('/chat/conversations', async (request) => {
     }
   }));
 
-  const contextEntries = conversationsResult.rows.map((row) => ({
+  const contextEntries = windowRows.map((row) => ({
     conversationId: row.id,
     itemId: row.item_id,
   }));
@@ -2116,7 +2164,7 @@ app.get('/chat/conversations', async (request) => {
 
   return {
     ok: true,
-    items: conversationsResult.rows.map((row) => {
+    items: windowRows.map((row) => {
       const state = stateByConversation.get(row.id);
       const metadata = asObject(row.metadata);
       return {
@@ -2173,6 +2221,11 @@ app.get('/chat/conversations', async (request) => {
         context: contextByConversation.get(row.id) ?? null,
       };
     }),
+    // The window is the contract. The client carries `nextCursor` back as
+    // `before`, and only offers a deeper page when `hasMore` is true — the
+    // inbox has no affordance that promises rows the server cannot give.
+    hasMore,
+    nextCursor,
   };
 });
 
@@ -4475,7 +4528,7 @@ app.post('/chat/conversations/:conversationId/typing', {
 // client when the user opens a conversation or scrolls to the bottom.
 // Also publishes a realtime event so other participants can see read
 // receipts update.
-app.post('/chat/conversations/:conversationId/read', async (request) => {
+app.post('/chat/conversations/:conversationId/read', async (request, reply) => {
   const paramsSchema = z.object({
     conversationId: z.string().min(2).max(120),
   });
@@ -4502,10 +4555,14 @@ app.post('/chat/conversations/:conversationId/read', async (request) => {
        WHERE id = $1 AND conversation_id = $2 LIMIT 1`,
       [body.upToMessageId, conversationId]
     );
-    if (cursorResult.rowCount) {
-      cursorCreatedAt = cursorResult.rows[0].created_at;
-      cursorId = cursorResult.rows[0].id;
+    const cursor = cursorResult.rows[0];
+    if (!cursor) {
+      // A missing partial cursor cannot stand for reading the whole thread.
+      reply.code(404);
+      return { ok: false, error: 'Message not found in this conversation' };
     }
+    cursorCreatedAt = cursor.created_at;
+    cursorId = cursor.id;
   } else if (body?.upToTimestamp) {
     cursorCreatedAt = body.upToTimestamp;
   }
@@ -4513,13 +4570,31 @@ app.post('/chat/conversations/:conversationId/read', async (request) => {
   // Monotonic advance: last_read_at never regresses (GREATEST), and moves
   // to the cursor's timestamp when one resolves — NOW() only when the
   // client marks the whole conversation read.
+  const isFullRead = !body?.upToMessageId && !body?.upToTimestamp;
   await db.query(
     `
-      UPDATE chat_members
-      SET last_read_at = GREATEST(COALESCE(last_read_at, '-infinity'::timestamptz), $3::timestamptz)
-      WHERE conversation_id = $1 AND user_id = $2
+      WITH advanced AS (
+        UPDATE chat_members
+        SET last_read_at = GREATEST(COALESCE(last_read_at, '-infinity'::timestamptz), $3::timestamptz)
+        WHERE conversation_id = $1 AND user_id = $2
+        RETURNING conversation_id
+      ), clear_manual_unread AS (
+        -- A full conversation read satisfies the user's manual unread mark.
+        -- Keep partial viewport reads from clearing that explicit marker.
+        -- Both changes share one SQL statement so the read cursor and marker
+        -- cannot persist in contradictory states.
+        INSERT INTO chat_conversation_user_state
+          (user_id, conversation_id, marked_unread_message_id, updated_at)
+        SELECT $2, $1, NULL, NOW()
+        FROM advanced
+        WHERE $4::boolean
+        ON CONFLICT (user_id, conversation_id)
+        DO UPDATE SET marked_unread_message_id = NULL, updated_at = NOW()
+        RETURNING conversation_id
+      )
+      SELECT conversation_id FROM advanced
     `,
-    [conversationId, actorUserId, cursorCreatedAt ?? new Date().toISOString()],
+    [conversationId, actorUserId, cursorCreatedAt ?? new Date().toISOString(), isFullRead],
   );
 
   // Per-message receipts are the detail record; last_read_at is the cursor.

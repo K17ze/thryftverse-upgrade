@@ -1,8 +1,7 @@
 /**
  * i18nWalletAttentionCopy.test.ts
  *
- * The wallet's attention line is the sentence that appears above the balance when money has
- * not landed or has not settled: "12.50 1ZE deposit pending · 4.00 1ZE proceeds unsettled".
+ * The wallet describes each incoming position separately beside the spendable balance.
  * It is the most consequential sentence on a money screen - it is the one that tells a person
  * their money is not yet theirs - and until this round it existed in one language only, in
  * the flat table, reached from a plain module that no translation hook can be put inside.
@@ -25,7 +24,7 @@ import { fileURLToPath } from 'node:url';
 
 import { describe, expect, it } from 'vitest';
 
-import { formatWalletBalance, getPendingAttentionTitle } from '../components/wallet/walletViewModels';
+import { formatWalletBalance, getWalletPendingBalanceRows } from '../components/wallet/walletViewModels';
 import { namespaceT, setI18nLocale, t } from '../i18n/i18n';
 import { t as legacyT } from '../i18n';
 import type { SupportedLocale } from '../i18n/index';
@@ -52,7 +51,7 @@ const fillSlot = (value: string, name: string, replacement: string) =>
   value.replace(new RegExp('\\{\\{?' + name + '\\}\\}?', 'g'), replacement);
 
 const balanceWith = (pendingDeposit: number, unsettledSaleProceeds: number) =>
-  ({ pendingDeposit, unsettledSaleProceeds }) as Parameters<typeof getPendingAttentionTitle>[0];
+  ({ pendingDeposit, unsettledSaleProceeds }) as Parameters<typeof getWalletPendingBalanceRows>[0];
 
 describe('the wallet attention titles are written in every language the app ships', () => {
   it('holds both strings in all thirteen catalogues, at the key the code asks for', async () => {
@@ -105,45 +104,51 @@ describe('the wallet attention titles are written in every language the app ship
 });
 
 describe('the view model resolves copy when the sentence is built, not when the module loads', () => {
-  it('builds the sentence in the language the app is in', async () => {
+  it('builds both status rows in the active locale', async () => {
     const amount = (value: number) => formatWalletBalance(value);
     try {
       await setI18nLocale('en');
-      const english = getPendingAttentionTitle(balanceWith(12.5, 4));
+      const english = getWalletPendingBalanceRows(balanceWith(12.5, 4));
       const en = await catalogue('en');
-      expect(english).toBe(
-        [fillSlot(en.depositPending, 'amount', amount(12.5)), fillSlot(en.proceedsUnsettled, 'amount', amount(4))].join(' · '),
-      );
+      expect(english.map((row) => row.key)).toEqual(['deposit', 'proceeds']);
+      expect(english[0].accessibilityLabel).toBe(fillSlot(en.depositPending, 'amount', amount(12.5)));
+      expect(english[1].accessibilityLabel).toBe(`${fillSlot(en.proceedsUnsettled, 'amount', amount(4))} · ${translate('coown:hub.title')}`);
 
       await setI18nLocale('ja');
-      const japanese = getPendingAttentionTitle(balanceWith(12.5, 4));
+      const japanese = getWalletPendingBalanceRows(balanceWith(12.5, 4));
       const wallet = await catalogue('ja');
-      expect(japanese).toBe(
-        [fillSlot(wallet.depositPending, 'amount', amount(12.5)), fillSlot(wallet.proceedsUnsettled, 'amount', amount(4))].join(' · '),
-      );
-      expect(japanese).not.toBe(english);
+      expect(japanese[0].label).toBe(wallet.pendingDeposit);
+      expect(japanese[0].accessibilityLabel).toBe(fillSlot(wallet.depositPending, 'amount', amount(12.5)));
+      expect(japanese[1].accessibilityLabel).toBe(`${fillSlot(wallet.proceedsUnsettled, 'amount', amount(4))} · ${translate('coown:hub.title')}`);
+      expect(japanese).not.toEqual(english);
     } finally {
       await setI18nLocale('en');
     }
   });
 
-  it('names only the half that is actually pending, in whichever language is active', async () => {
+  it('shows only positions with funds and identifies proceeds as Co-Own', async () => {
     try {
       await setI18nLocale('de');
-      const depositOnly = getPendingAttentionTitle(balanceWith(3, 0));
-      const proceedsOnly = getPendingAttentionTitle(balanceWith(0, 7));
+      const depositOnly = getWalletPendingBalanceRows(balanceWith(3, 0));
+      const proceedsOnly = getWalletPendingBalanceRows(balanceWith(0, 7));
       const wallet = await catalogue('de');
-      expect(depositOnly).toBe(fillSlot(wallet.depositPending, 'amount', formatWalletBalance(3)));
-      expect(proceedsOnly).toBe(fillSlot(wallet.proceedsUnsettled, 'amount', formatWalletBalance(7)));
-      expect(depositOnly).not.toContain('·');
-      expect(getPendingAttentionTitle(balanceWith(0, 0))).toBe('');
+      expect(depositOnly).toEqual([{
+        key: 'deposit',
+        label: wallet.pendingDeposit,
+        amount: formatWalletBalance(3),
+        accessibilityLabel: fillSlot(wallet.depositPending, 'amount', formatWalletBalance(3)),
+      }]);
+      expect(proceedsOnly).toHaveLength(1);
+      expect(proceedsOnly[0].label).toBe(`${wallet.unsettledSaleProceeds} · ${translate('coown:hub.title')}`);
+      expect(getWalletPendingBalanceRows(balanceWith(0, 0))).toEqual([]);
     } finally {
       await setI18nLocale('en');
     }
   });
 
-  it('does not hold a translator at module scope', () => {
-    expect(String(getPendingAttentionTitle)).toContain('namespaceT');
+  it('preserves a positive pending position below the display precision of the hero', async () => {
+    await setI18nLocale('en');
+    expect(getWalletPendingBalanceRows(balanceWith(0.000001, 0))[0].amount).toBe('0.000001');
   });
 
   it('namespaceT answers in the language the app is in, at the moment it is called', async () => {

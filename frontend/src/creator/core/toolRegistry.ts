@@ -122,6 +122,15 @@ export interface ToolDefinition {
 // A context maps to one group. Primary tools are always visible on the
 // rail (max 4); overflow tools are revealed under the "More" button.
 
+/**
+ * The rail's primary-tool capacity — the number of context tools the
+ * horizontal rail can carry before the rest must live under "More".
+ * Shared by both composers: `ContextToolRail` defaults `primaryLimit`
+ * to it and the selectors below spill anything past it into overflow,
+ * so a group that authors a fifth primary never silently loses the tool.
+ */
+export const RAIL_MAX_PRIMARY = 4;
+
 export type ToolGroup = {
   /** The context this group serves. */
   context: ToolContext;
@@ -175,7 +184,16 @@ export function getToolsForContext(
 ): ToolDefinition[] {
   const group = groups.find((g) => g.context === context);
   if (!group) return [];
-  return filterToolsByCapability([...group.primary, ...group.overflow]);
+  // A tool may be authored in both lanes (e.g. `layers` sitting in primary
+  // and again inside shared overflow). The rail-visible copy wins; the
+  // duplicate id is dropped so consumers never render the same tool twice.
+  const seen = new Set<string>();
+  return filterToolsByCapability([...group.primary, ...group.overflow])
+    .filter((tool) => {
+      if (seen.has(tool.id)) return false;
+      seen.add(tool.id);
+      return true;
+    });
 }
 
 /**
@@ -189,12 +207,24 @@ export function getPrimaryTools(
 ): ToolDefinition[] {
   const group = groups.find((g) => g.context === context);
   if (!group) return [];
-  return filterToolsByCapability(group.primary).slice(0, 4);
+  return filterToolsByCapability(group.primary).slice(0, RAIL_MAX_PRIMARY);
 }
 
 /**
  * Returns the overflow tools for a context, filtered by capability.
  * The rail reveals these under the "More" button.
+ *
+ * Two invariants are enforced here so no authored tool is ever lost or
+ * doubled:
+ *
+ *   1. Spill — primary tools past {@link RAIL_MAX_PRIMARY} are appended
+ *      ahead of the authored overflow list. A group that authors five
+ *      primaries (e.g. poster-photo-default's `product`) keeps the tool
+ *      reachable instead of having `slice(0, 4)` silently drop it.
+ *   2. Dedup — an overflow entry whose id is already rail-visible (or
+ *      already spilled) is dropped. Authored duplication like `layers`
+ *      living in both `primary` and `sharedOverflow` resolves to the
+ *      rail copy only.
  */
 export function getOverflowTools(
   context: ToolContext,
@@ -202,7 +232,20 @@ export function getOverflowTools(
 ): ToolDefinition[] {
   const group = groups.find((g) => g.context === context);
   if (!group) return [];
-  return filterToolsByCapability(group.overflow);
+  const visiblePrimary = filterToolsByCapability(group.primary);
+  const railPrimary = visiblePrimary.slice(0, RAIL_MAX_PRIMARY);
+  const railPrimaryIds = new Set(railPrimary.map((tool) => tool.id));
+  const spilledPrimary = visiblePrimary
+    .slice(RAIL_MAX_PRIMARY)
+    .filter((tool) => !railPrimaryIds.has(tool.id));
+  const spilledIds = new Set(spilledPrimary.map((tool) => tool.id));
+  const seen = new Set<string>([...railPrimaryIds, ...spilledIds]);
+  const overflow = filterToolsByCapability(group.overflow).filter((tool) => {
+    if (seen.has(tool.id)) return false;
+    seen.add(tool.id);
+    return true;
+  });
+  return [...spilledPrimary, ...overflow];
 }
 
 /**
@@ -253,6 +296,17 @@ export interface CompositionContext {
   hasVote?: boolean;
   hasDraw?: boolean;
   hasGif?: boolean;
+  // ── Mode-persistent surface flags ──
+  // Unlike the presence flags above (which describe what the composition
+  // contains), these describe which editing mode/surface is currently
+  // open. A tool that owns the open mode renders its selected state so
+  // the rail reads as a mode indicator, not just an action launcher.
+  /** The freehand draw workspace is open. */
+  drawMode?: boolean;
+  /** The crop editor is open for the selected media. */
+  cropMode?: boolean;
+  /** The cutout (segmentation) preview is open for the selected media. */
+  cutoutPreview?: boolean;
 }
 
 /**
@@ -261,11 +315,13 @@ export interface CompositionContext {
  *
  * Mapping:
  *   - effects  → active when effect stack is non-empty
- *   - cutout   → active when a mask is attached
+ *   - cutout   → active when a mask is attached or the cutout preview is open
  *   - mute     → active when volume is 0
  *   - safe-zone → active while visible
  *   - grid     → active while visible
  *   - flash    → active while on
+ *   - draw     → active when a draw layer exists or the draw workspace is open
+ *   - crop     → active while the crop editor is open
  *   - any tool → active when its id matches `activeToolId`
  *
  * Tools that don't match any of the above default to inactive.
@@ -285,7 +341,7 @@ export function deriveToolActiveState(
       return ctx.hasEffects === true;
     case 'cutout':
     case 'mask':
-      return ctx.hasMask === true;
+      return ctx.hasMask === true || ctx.cutoutPreview === true;
     case 'mute':
     case 'audio-mute':
       return ctx.volume === 0;
@@ -315,9 +371,11 @@ export function deriveToolActiveState(
     case 'vote':
       return ctx.hasVote === true;
     case 'draw':
-      return ctx.hasDraw === true;
+      return ctx.hasDraw === true || ctx.drawMode === true;
     case 'gif':
       return ctx.hasGif === true;
+    case 'crop':
+      return ctx.cropMode === true;
     default:
       return false;
   }

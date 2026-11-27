@@ -23,12 +23,12 @@ const read = (file: string): string => readFileSync(join(SRC, file), 'utf8');
 describe('Browse header exposes the category taxonomy', () => {
   it('has a labelled All categories row that navigates to CategoryTree', () => {
     const header = read('components/browse/BrowseHeader.tsx');
-    expect(header, 'BrowseHeader lost its category entry').toContain('title="All categories"');
+    expect(header, 'BrowseHeader lost its category entry').toContain("title={t('header.allCategories')}");
     expect(header, 'the category entry must navigate to CategoryTree').toMatch(
       /navigate\('CategoryTree'\)/,
     );
     // The entry must stay an accessible 44/48dp control, not a bare glyph.
-    expect(header).toContain('accessibilityLabel="All categories"');
+    expect(header).toContain("accessibilityLabel={t('header.allCategories')}");
   });
 });
 

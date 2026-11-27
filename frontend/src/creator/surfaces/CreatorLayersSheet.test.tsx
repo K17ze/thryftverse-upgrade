@@ -272,6 +272,41 @@ describe('layer panel editing transactions', () => {
     editor.unmount();
   });
 
+  it('drops behind the original target even if the target changes position during the drag', () => {
+    const editor = mount();
+    editor.layout();
+    const drag = editor.gesture('c');
+    act(() => drag.onStart());
+    act(() => drag.onUpdate({ translationY: 90 }));
+    expect(editor.row('c').props.stackDrag.value.toIndex).toBe(1);
+
+    act(() => editor.read().layers.reorderLayer('b', 'back'));
+    expect(editor.order()).toEqual(['b', 'a', 'c']);
+    act(() => { drag.onEnd({}, true); drag.onFinalize(); });
+    expect(editor.order()).toEqual(['c', 'b', 'a']);
+
+    act(() => editor.read().undo());
+    expect(editor.order()).toEqual(['b', 'a', 'c']);
+    act(() => editor.read().undo());
+    expect(editor.order()).toEqual(['a', 'b', 'c']);
+    expect(editor.read().history.canUndo).toBe(false);
+    editor.unmount();
+  });
+
+  it('does not retarget or add history when the drop target disappears', () => {
+    const editor = mount();
+    editor.layout();
+    const drag = editor.gesture('c');
+    act(() => drag.onStart());
+    act(() => drag.onUpdate({ translationY: 90 }));
+    act(() => editor.read().removeDirectly('b'));
+    const before = editor.read().document;
+    act(() => { drag.onEnd({}, true); drag.onFinalize(); });
+    expect(editor.read().document).toBe(before);
+    expect(editor.read().history.canUndo).toBe(false);
+    editor.unmount();
+  });
+
   it('makes move actions reachable through the enclosing accessible row and respects locks and boundaries', () => {
     const editor = mount();
     const swipe = editor.row('c').findByType(SwipeableRow);
@@ -282,11 +317,11 @@ describe('layer panel editing transactions', () => {
     act(() => editor.read().layers.toggleLayerLock('c'));
     expect(editor.gesture('c').enabled).toBe(false);
     const before = editor.read().document;
-    act(() => editor.read().layers.moveLayerInStack(before.pages[0].id, 'c', 0));
+    act(() => editor.read().layers.moveLayerInStack(before.pages[0].id, 'c', 'b', 'front'));
     act(() => editor.read().layers.reorderLayer('b', 'front'));
     expect(editor.read().document).toBe(before);
     expect(editor.row('c').findByType(SwipeableRow).props.extraAccessibilityActions.map((action: { name: string }) => action.name))
-      .not.toEqual(expect.arrayContaining(['moveUp', 'moveDown']));
+      .toEqual(['visibility', 'more']);
     editor.unmount();
   });
 
@@ -306,21 +341,60 @@ describe('layer panel editing transactions', () => {
     act(() => editor.read().layers.removeLayer('c'));
     expect(editor.read().document).toBe(before);
     expect(editor.order()).toEqual(['a', 'b', 'c']);
+    const unlock = editor.tree.root.findAll(node => node.props.accessibilityLabel === 'Unlock' && node.props.onPress)[0];
+    act(() => unlock.props.onPress());
+    expect(editor.row('c').props.layer.locked).toBe(false);
     editor.unmount();
   });
 
-  it('does not expose selection activation while reordering layers', () => {
+  it('isolates layer actions from covered controls and closes when their target disappears', () => {
+    const editor = mount();
+    act(() => editor.row('c').props.onOverflow(editor.row('c').props.layer));
+
+    const modal = () => editor.tree.root.find(node => String(node.type) === 'Modal');
+    const layerList = () => editor.tree.root.find(node => String(node.type) === 'AnimatedScrollView');
+    expect(modal().props.visible).toBe(true);
+    expect(layerList().props.importantForAccessibility).toBe('no-hide-descendants');
+
+    act(() => editor.read().layers.toggleLayerLock('c'));
+    const deleteAction = editor.tree.root.findAll(node => node.props.accessibilityLabel === 'Delete layer')[0];
+    expect(deleteAction.props.disabled).toBe(true);
+
+    act(() => modal().props.onRequestClose());
+    expect(modal().props.visible).toBe(false);
+    expect(editor.row('c')).toBeDefined();
+    act(() => editor.row('c').props.onOverflow(editor.row('c').props.layer));
+
+    act(() => editor.read().removeDirectly('c'));
+    expect(modal().props.visible).toBe(false);
+    expect(editor.tree.root.findAll(node => node.props.accessibilityLabel === 'Delete layer')).toHaveLength(0);
+    expect(layerList().props.importantForAccessibility).toBe('auto');
+
+    act(() => editor.read().undo());
+    expect(editor.row('c')).toBeDefined();
+    expect(modal().props.visible).toBe(false);
+    editor.unmount();
+  });
+
+  it('keeps row actions and selection available while moving the selected layer', () => {
     const editor = mount();
     const firstRow = editor.row('c').findByType(SwipeableRow);
-    act(() => firstRow.props.onLongPress());
-    expect(context.current.selectedLayerId).toBe('c');
+    act(() => firstRow.props.onPress());
+    const move = (direction: 'forward' | 'backward') => editor.tree.root.findAll(node =>
+      typeof node.type === 'string' && node.props.accessibilityLabel === `Move this layer ${direction}`)[0];
+    expect(move('forward').props.accessibilityState.disabled).toBe(true);
+    act(() => move('backward').props.onPress());
+    expect(editor.order()).toEqual(['a', 'c', 'b']);
+    expect(move('forward').props.accessibilityState.disabled).toBe(false);
+
     const otherRow = editor.row('a').findByType(SwipeableRow);
-    expect(otherRow.props.onPress).toBeUndefined();
-    expect(otherRow.props.accessibilityHint).toBe('Use the move actions to reorder this layer');
+    expect(otherRow.props.accessibilityLabel).toContain('layer 3 of 3');
+    expect(otherRow.props.extraAccessibilityActions.map((action: { name: string }) => action.name))
+      .toEqual(expect.arrayContaining(['visibility', 'more']));
     const accessible = otherRow.findAll(node => typeof node.type === 'string' && !!node.props.onAccessibilityAction)[0];
-    expect(accessible.props.accessibilityActions.map((action: { name: string }) => action.name)).not.toContain('activate');
     act(() => accessible.props.onAccessibilityAction({ nativeEvent: { actionName: 'activate' } }));
-    expect(context.current.selectedLayerId).toBe('c');
+    expect(editor.read().selectedLayerId).toBe('a');
+    expect(move('backward').props.accessibilityState.disabled).toBe(true);
     editor.unmount();
   });
 });

@@ -104,7 +104,7 @@ function FilterPresetsBase({ hasActiveSelection, selection, onApplyPreset }: Pro
                 accessibilityLabel={t('presets.save')}
                 accessibilityRole="button"
               >
-                <AppIcon name="checkmark" size={Control.iconCompact} color={colors.surface} accessible={false} />
+                <AppIcon concept="check" size={Control.iconCompact} color={colors.surface} accessible={false} />
               </AnimatedPressable>
               <AnimatedPressable
                 style={styles.presetCancelBtn}
@@ -151,7 +151,7 @@ function FilterPresetsBase({ hasActiveSelection, selection, onApplyPreset }: Pro
           accessibilityLabel={t('presets.saveA11y')}
           accessibilityRole="button"
         >
-          <AppIcon name="bookmark-outline" size={Control.iconCompact} color={colors.brand} accessible={false} />
+          <AppIcon concept="bookmark" size={Control.iconCompact} color={colors.brand} accessible={false} />
           <Text style={styles.presetsEmptyCtaText}>{t('presets.emptyCta')}</Text>
         </AnimatedPressable>
       )}

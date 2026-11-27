@@ -13,7 +13,7 @@ import { useToast } from '../../context/ToastContext';
 import { isDbAvailable } from '../../storage/db';
 import { clearMoodboardOutboxForBoard } from '../../storage/moodboardOutbox';
 import { createStableId } from '../../utils/createStableId';
-import { t } from '../../i18n';
+import { namespaceT } from '../../i18n/i18n';
 import {
   fetchMoodboardDetail,
   addItemToMoodboard,
@@ -376,16 +376,19 @@ export function useMoodboardMutations({ board, selection }: UseMoodboardMutation
 
   // ── Publish the moodboard as a poster to the user's feed ──
   const handlePublishAsPoster = useCallback(async () => {
+    // Publish feedback comes from the `moodboard` namespace — the same catalogue
+    // the editor surfaces use. Resolved per use, so it follows the active language.
+    const t = namespaceT('moodboard');
     if (!moodboard) return;
     haptic.medium();
     setPublishing(true);
     try {
       await publishMoodboardAsPoster(moodboard.id);
       haptic.success();
-      show(t('moodboard.hooks.published'), 'success');
+      show(t('hooks.published'), 'success');
     } catch {
       haptic.error();
-      show(t('moodboard.hooks.publishFailed'), 'error');
+      show(t('hooks.publishFailed'), 'error');
     } finally {
       setPublishing(false);
     }

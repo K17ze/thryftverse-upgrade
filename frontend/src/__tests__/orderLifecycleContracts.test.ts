@@ -55,6 +55,7 @@ import {
   type ReturnCaseStatus,
 } from '../services/returnsApi';
 import { resolveOrderSupportEvidenceAsk } from '../components/support/OrderSupportEvidenceSection';
+import { englishCopy } from './helpers/englishCopy';
 
 // The notice-reading guards below import the returns signal hook. Its subscription
 // machinery is not what is under test here, so the realtime seam is stubbed the way
@@ -126,6 +127,28 @@ describe('carrier-failure orders (delivery failed / returned)', () => {
     expect(classifyOrder('returned')).toBe('active');
     expect(getStatusTone('delivery failed')).toBe('danger');
     expect(getStatusTone('returned')).toBe('danger');
+  });
+
+  it('carries the tone through the projection for the spelling the API sends', () => {
+    // `COMMERCE_ORDER_STATUSES` persists `delivery_failed`, and the surfaces consume
+    // resolveCapabilities(), so the underscore form is what actually arrives. The
+    // tone resolver is written against the normalised vocabulary; the projection is
+    // the layer that has to bridge the two.
+    const cases: Array<[string, string]> = [
+      ['delivery_failed', 'danger'],
+      ['refunding', 'pending'],
+      ['in_transit', 'active'],
+      ['OUT_FOR_DELIVERY', 'active'],
+      ['completed', 'success'],
+    ];
+    for (const [status, tone] of cases) {
+      const cap = resolveCapabilities({ ...base, status, hasTracking: true });
+      expect(cap.statusTone).toBe(tone);
+      // Whatever the spelling, the label a person reads is the catalogue's own.
+      expect(cap.statusLabel).toBe(
+        englishCopy('orders', `status.${status.toLowerCase().replace(/[_-]+/g, ' ')}.label`),
+      );
+    }
   });
 });
 
@@ -230,14 +253,39 @@ const topicIds = (args: Parameters<typeof filterSupportTopics>[1]) =>
 describe('support topics are role- and status-aware', () => {
   it('buyer on a shipped order sees not_received but not delivered-only topics', () => {
     expect(topicIds({ orderStatus: 'shipped', viewerIsBuyer: true, orderLoaded: true, deliveredAt: null }))
-      .toEqual(['not_received', 'other']);
+      .toEqual(['not_received', 'parcel_issue', 'other']);
+  });
+
+  it('carrier_not_scanned stays out of the normal picker unless passed as the contextual topic', () => {
+    const buyerEntry = { orderStatus: 'shipped', viewerIsBuyer: true, orderLoaded: true, deliveredAt: null };
+    expect(topicIds(buyerEntry)).not.toContain('carrier_not_scanned');
+    expect(topicIds({ ...buyerEntry, contextualTopicId: 'carrier_not_scanned' }))
+      .toContain('carrier_not_scanned');
+  });
+
+  it('preserves the order issue selector topic codes through delivered-order eligibility', () => {
+    const ids = topicIds({
+      orderStatus: 'delivered',
+      viewerIsBuyer: true,
+      orderLoaded: true,
+      deliveredAt: new Date(Date.now() - 30 * 24 * 60 * 60 * 1000).toISOString(),
+    });
+    expect(ids).toContain('counterfeit');
+    expect(ids).toContain('parcel_issue');
+    expect(ids).toContain('missing_contents');
+    expect(SUPPORT_TOPIC_RULES.map(({ id }) => id)).toEqual(expect.arrayContaining([
+      'not_as_described', 'damaged', 'wrong_item', 'counterfeit', 'parcel_issue', 'missing_contents',
+    ]));
   });
 
   it('seller never sees buyer-claim topics — even on a delivered order', () => {
     const ids = topicIds({ orderStatus: 'delivered', viewerIsBuyer: false, orderLoaded: true, deliveredAt: null });
     expect(ids).not.toContain('not_received');
     expect(ids).not.toContain('not_as_described');
+    expect(ids).not.toContain('counterfeit');
     expect(ids).not.toContain('damaged');
+    expect(ids).not.toContain('parcel_issue');
+    expect(ids).not.toContain('missing_contents');
     expect(ids).not.toContain('wrong_item');
     expect(ids).not.toContain('return');
     expect(ids).toContain('other');
@@ -246,6 +294,9 @@ describe('support topics are role- and status-aware', () => {
   it('unloaded order withholds buyer-only topics (role not yet proven)', () => {
     const ids = topicIds({ orderStatus: 'delivered', viewerIsBuyer: true, orderLoaded: false, deliveredAt: null });
     expect(ids).not.toContain('not_as_described');
+    expect(ids).not.toContain('counterfeit');
+    expect(ids).not.toContain('parcel_issue');
+    expect(ids).not.toContain('missing_contents');
     expect(ids).toContain('other');
   });
 

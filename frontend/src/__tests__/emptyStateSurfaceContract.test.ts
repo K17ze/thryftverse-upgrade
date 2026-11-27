@@ -104,6 +104,12 @@ interface RegisterEntry {
 // `EmptyStateSectionView`, eBay `EmptySectionCardKt`), both files now render
 // through it, and this register fell from 7 to 5 — which is the whole point
 // of the ratchet.
+// CoOwnConciergeCTA was registered as a documented bespoke surface. Its reason
+// headers ("No recent trades", "Trading halted", "Not eligible in your region")
+// now resolve through the shared state-copy catalogue and the market namespace,
+// so the file no longer renders inline state copy and its entry is removed.
+// The two that remain are cells inside an auction results table, which is a row
+// grammar, not an area to occupy.
 const REGISTER: RegisterEntry[] = [
   {
     file: 'components/auction/ResultRow.tsx',
@@ -112,14 +118,6 @@ const REGISTER: RegisterEntry[] = [
   {
     file: 'components/auction/SellerAuctionRow.tsx',
     reason: 'Same row-label grammar on the seller side of the same table.',
-  },
-  {
-    file: 'components/coown/asset-detail/AssetMarketSection.tsx',
-    reason: '“No bids or asks” labels an empty market strip inside a section that keeps its own heading and frame.',
-  },
-  {
-    file: 'components/coown/CoOwnConciergeCTA.tsx',
-    reason: '“No recent trades” is one line inside a CTA card — copy adjacent to an action, not an area to occupy.',
   },
 ];
 

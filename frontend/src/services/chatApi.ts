@@ -351,13 +351,42 @@ export async function createGroupConversationOnApi(input: {
   return mapApiConversationToApp(payload.conversation, messages);
 }
 
-export async function fetchConversationsFromApi(): Promise<Conversation[]> {
+/**
+ * One window of the inbox.
+ *
+ * `nextCursor` is opaque to the client: it is passed back as `before` and never
+ * parsed. `hasMore` is the only thing the UI reads — a "load more" affordance
+ * is shown when it is true and not shown when it is not.
+ */
+export interface ConversationPage {
+  items: Conversation[];
+  hasMore: boolean;
+  nextCursor: string | null;
+}
+
+export async function fetchConversationsFromApi(
+  options: { before?: string | null; limit?: number } = {},
+): Promise<ConversationPage> {
+  const params = new URLSearchParams();
+  if (options.before) params.set('before', options.before);
+  if (options.limit) params.set('limit', String(options.limit));
+  const query = params.toString();
+
   const payload = await fetchJson<{
     ok: true;
     items: ApiConversationPayload[];
-  }>('/chat/conversations');
+    hasMore?: boolean;
+    nextCursor?: string | null;
+  }>(query ? `/chat/conversations?${query}` : '/chat/conversations');
 
-  return payload.items.map((item) => mapApiConversationToApp(item, []));
+  // Fail closed on a window the server did not describe. A backend that answers
+  // this route without pagination must not be read as "more exists", or the
+  // inbox offers a deeper page that does not exist (AGENTS.md §11).
+  return {
+    items: payload.items.map((item) => mapApiConversationToApp(item, [])),
+    hasMore: payload.hasMore === true,
+    nextCursor: typeof payload.nextCursor === 'string' ? payload.nextCursor : null,
+  };
 }
 
 /** Dyad presence snapshot for the DM counterparty. `null` means presence

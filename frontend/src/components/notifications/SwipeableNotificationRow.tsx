@@ -19,6 +19,7 @@ import { SystemNotificationRow } from './SystemNotificationRow';
 import {
   resolveCardActionLabel,
   resolveCardActions,
+  resolveNotificationDisplayEvent,
   type NotificationCard } from './notificationViewModels';
 import type { NotificationInlineAction } from './NotificationRowBase';
 import type { NotificationRouteAction } from '../../services/notificationsApi';
@@ -137,7 +138,6 @@ function SwipeableNotificationRowBase({
   const renderNotificationRow = useCallback(
     (item: NotificationCard) => {
       const v2Event = item.v2Event;
-      const inAttention = item.requiresAction;
       const onPress = () => onOpen(item);
       // Quiet action affordance ("Dispatch now", "Review offer", "Respond") —
       // only present when the event requires action and resolves a route.
@@ -158,10 +158,19 @@ function SwipeableNotificationRowBase({
             }))
           : undefined;
       const shared = {
+        isUnread: !item.read,
         accessibilityActions: a11yActions,
         onAccessibilityAction: handleA11yAction,
         inlineActions,
       };
+
+      // Aggregated cards surface their composed sentence ("Alex and 2
+      // others dropped the price on X") through `card.text` — social rows
+      // already render aggregation via `aggregatedActors`; the other role
+      // presenters read `event.title`/`event.body`, so the resolver hands
+      // them the aggregated title. Without it, grouping existed but its
+      // copy never reached the user.
+      const displayEvent = resolveNotificationDisplayEvent(item);
 
       switch (v2Event.semanticRole) {
         case 'social':
@@ -172,7 +181,6 @@ function SwipeableNotificationRowBase({
               time={item.time}
               aggregatedCount={item.aggregatedCount}
               aggregatedActors={item.aggregatedActors}
-              inAttentionSection={inAttention}
               onPress={onPress}
               actionLabel={actionLabel}
               onActionPress={actionLabel ? onPress : undefined}
@@ -187,10 +195,9 @@ function SwipeableNotificationRowBase({
           return (
             <CommerceNotificationRow
               {...shared}
-              event={v2Event}
+              event={displayEvent}
               time={item.time}
               aggregatedCount={item.aggregatedCount}
-              inAttentionSection={inAttention}
               onPress={onPress}
               actionLabel={actionLabel}
               onActionPress={actionLabel ? onPress : undefined}
@@ -200,10 +207,9 @@ function SwipeableNotificationRowBase({
           return (
             <AuctionNotificationRow
               {...shared}
-              event={v2Event}
+              event={displayEvent}
               time={item.time}
               aggregatedCount={item.aggregatedCount}
-              inAttentionSection={inAttention}
               onPress={onPress}
               onAction={onPress}
             />
@@ -212,10 +218,9 @@ function SwipeableNotificationRowBase({
           return (
             <FinancialNotificationRow
               {...shared}
-              event={v2Event}
+              event={displayEvent}
               time={item.time}
               aggregatedCount={item.aggregatedCount}
-              inAttentionSection={inAttention}
               onPress={onPress}
               actionLabel={actionLabel}
               onActionPress={actionLabel ? onPress : undefined}
@@ -226,10 +231,9 @@ function SwipeableNotificationRowBase({
           return (
             <SystemNotificationRow
               {...shared}
-              event={v2Event}
+              event={displayEvent}
               time={item.time}
               aggregatedCount={item.aggregatedCount}
-              inAttentionSection={inAttention}
               onPress={onPress}
               onAction={onPress}
               actionLabel={actionLabel}

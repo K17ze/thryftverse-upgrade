@@ -1,6 +1,19 @@
 import sharp from 'sharp';
 import { displaceStrokePolyline, doodleFlickerAlpha, layoutBrushStamps, layoutDoodleSpecks, layoutPixelBlocks, resolveBrushLook, stampPhasePx, stampRotationDeg, whiteMixColor } from './brushGraph.js';
 import { creatorEmojiArtwork } from './creatorEmojiArtwork.js';
+// The same eight values the native app, the web app and the export renderer read. This file is a verbatim
+// copy guarded by creator/__tests__/drawingDefaultsMirror.test.ts, the same mechanism the other seven vendored
+// contract files use; a server that recovered different defaults would publish a drawing the app refuses to show.
+import {
+  DEFAULT_DRAW_TOOL,
+  DEFAULT_EMOJI_CHARACTER,
+  DEFAULT_EMOJI_ROTATION_RANGE,
+  DEFAULT_EMOJI_STAMP_JITTER,
+  DEFAULT_EMOJI_STAMP_SIZE,
+  DEFAULT_EMOJI_STAMP_SPACING,
+  DEFAULT_STROKE_COLOR,
+  DEFAULT_STROKE_WIDTH,
+} from './drawingDefaults.js';
 import { layoutEmojiStamps } from './emojiStampLayout.js';
 import { svgSolidColor } from './svgSolidColor.js';
 
@@ -50,24 +63,28 @@ export async function renderDrawingLayer(layer: DrawingLayer, canvasWidth: numbe
       return { x, y };
     });
     if (!points.length) continue;
-    const tool = stroke['tool'] ?? 'pen';
+    const tool = stroke['tool'] ?? DEFAULT_DRAW_TOOL;
     if (!['pen', 'marker', 'highlighter', 'neon', 'glow', 'chalk', 'eraser', 'emoji',
       'wiggle', 'electricity', 'glitter', 'water', 'pixelate'].includes(String(tool))) {
       throw new Error('This drawing brush requires a compatible full renderer');
     }
     const sourceWidth = finite(stroke['sourceWidth'], width);
-    const strokeWidth = finite(stroke['width'], 4) * width / sourceWidth;
+    const strokeWidth = finite(stroke['width'], DEFAULT_STROKE_WIDTH) * width / sourceWidth;
     if (sourceWidth <= 0 || strokeWidth <= 0 || !Number.isFinite(strokeWidth)) throw new Error('Invalid drawing width');
     const opacity = Math.max(0, Math.min(1, finite(stroke['opacity'], 1)));
     if (tool === 'emoji') {
-      const artwork = creatorEmojiArtwork(typeof stroke['emoji'] === 'string' ? stroke['emoji'] : '',
+      // A stroke that never declared a character, or declared the empty string, is the same stroke every app
+      // surface draws: it recovers to the contract's default instead of being refused at the artwork lookup.
+      const declared = typeof stroke['emoji'] === 'string' ? stroke['emoji'] : '';
+      const artwork = creatorEmojiArtwork(declared.length > 0 ? declared : DEFAULT_EMOJI_CHARACTER,
         typeof stroke['emojiArtworkId'] === 'string' ? stroke['emojiArtworkId'] : undefined);
       const scale = width / sourceWidth;
-      const size = finite(stroke['emojiSize'], 32) * scale;
+      const size = finite(stroke['emojiSize'], DEFAULT_EMOJI_STAMP_SIZE) * scale;
       const fit = size / Math.max(artwork.width, artwork.height);
       const boundsW = artwork.width * fit; const boundsH = artwork.height * fit;
-      const stamps = layoutEmojiStamps(points, finite(stroke['emojiSpacing'], 24) * scale,
-        finite(stroke['emojiJitter'], 0), size, index, finite(stroke['emojiRotation'], 15));
+      const stamps = layoutEmojiStamps(points, finite(stroke['emojiSpacing'], DEFAULT_EMOJI_STAMP_SPACING) * scale,
+        finite(stroke['emojiJitter'], DEFAULT_EMOJI_STAMP_JITTER), size, index,
+        finite(stroke['emojiRotation'], DEFAULT_EMOJI_ROTATION_RANGE));
       const content = stamps.map(stamp => `<g transform="translate(${stamp.x} ${stamp.y}) rotate(${stamp.rotation})">`
         + artwork.svg.replace('<svg ', `<svg x="${-boundsW / 2}" y="${-boundsH / 2}" width="${boundsW}" height="${boundsH}" `)
         + '</g>').join('');
@@ -76,7 +93,7 @@ export async function renderDrawingLayer(layer: DrawingLayer, canvasWidth: numbe
       image = await sharp(image).composite([{ input, blend: 'over' }]).png().toBuffer();
       continue;
     }
-    const color = svgSolidColor(stroke['color'], '#ffffff');
+    const color = svgSolidColor(stroke['color'], DEFAULT_STROKE_COLOR);
     // The same brush graph every renderer runs: halo (dilated + gaussian
     // blur) under the white-mixed core, and a roughen filter chain
     // (displacement → tooth → erode → blur) where the look declares one.

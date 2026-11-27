@@ -6,4 +6,3 @@ export { BrowseActiveFilterBadges } from './BrowseActiveFilterBadges';
 export { BrowseResults } from './BrowseResults';
 export { createBrowseStyles } from './browseStyles';
 export type { BrowseStyles } from './browseStyles';
-export { SORT_OPTIONS, getSortOptions } from './sortOptions';

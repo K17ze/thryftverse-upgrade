@@ -18,6 +18,7 @@ import { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { RootStackParamList } from '../../navigation/types';
 import { useSignupWall } from '../../hooks/useSignupWall';
 import { IconSize } from '../../theme/iconTokens';
+import { useAppTranslation } from '../../i18n/useAppTranslation';
 
 type NavT = NativeStackNavigationProp<RootStackParamList>;
 
@@ -44,6 +45,7 @@ export function HomeHeader({
   onSearchLongPress,
   searchCommandsA11yLabel }: HomeHeaderProps) {
   const { colors } = useAppTheme();
+  const { t } = useAppTranslation('home');
   const styles = React.useMemo(() => createStyles(colors), [colors]);
   const insets = useSafeAreaInsets();
   const navigation = useNavigation<NavT>();
@@ -117,11 +119,11 @@ export function HomeHeader({
               onPress={() => navigation.navigate('AuthLanding')}
               hitSlop={HitSlop.around(IconSize.standard)}
               accessibilityRole="link"
-              accessibilityLabel="Browsing as guest. Tap to sign in."
-              accessibilityHint="Opens the sign-in screen"
+              accessibilityLabel={t('header.guestA11y')}
+              accessibilityHint={t('header.guestA11yHint')}
             >
               <Text style={styles.guestLabel} maxFontSizeMultiplier={1.2}>
-                Browsing as guest · Sign in
+                {t('header.guestLabel')}
               </Text>
             </AnimatedPressable>
           ) : null}
@@ -132,20 +134,20 @@ export function HomeHeader({
             <AnimatedPressable
               style={styles.liveBadge}
               onPress={() => navigation.navigate('LiveShopping')}
-              accessibilityLabel="Live shopping — watch live streams"
+              accessibilityLabel={t('header.liveA11y')}
               accessibilityRole="button"
-              accessibilityHint="Opens live shopping"
+              accessibilityHint={t('header.liveA11yHint')}
             >
               <View style={styles.liveDot} pointerEvents="none" accessible={false} />
-              <Text style={styles.liveBadgeText}>Live</Text>
+              <Text style={styles.liveBadgeText}>{t('header.liveBadge')}</Text>
             </AnimatedPressable>
           ) : null}
           <AnimatedPressable
             style={styles.headerBtn}
             onPress={() => { if (!requireAuth('create_listing')) return; navigation.navigate('Sell'); }}
-            accessibilityLabel="List an item"
+            accessibilityLabel={t('header.listA11y')}
             accessibilityRole="button"
-            accessibilityHint="Opens sell listing flow"
+            accessibilityHint={t('header.listA11yHint')}
           >
             <AppIcon concept="add" size="lg" color="textPrimary" decorative />
           </AnimatedPressable>
@@ -169,18 +171,20 @@ export function HomeHeader({
                 onSearchLongPress?.();
               }
             }}
-            accessibilityLabel="Search and discover"
+            accessibilityLabel={t('header.searchA11y')}
             accessibilityRole="button"
-            accessibilityHint="Opens discovery — explore items, looks, mood boards, editorials and more"
+            accessibilityHint={t('header.searchA11yHint')}
           >
             <AppIcon concept="search" size="lg" color="textPrimary" decorative />
           </AnimatedPressable>
           <AnimatedPressable
             style={styles.headerBtn}
             onPress={() => navigation.navigate('NotificationsList')}
-            accessibilityLabel={notificationCount > 0 ? `Notifications, ${notificationCount} unread` : 'Notifications'}
+            accessibilityLabel={notificationCount > 0
+              ? t('header.notificationsUnreadA11y', { count: notificationCount })
+              : t('header.notificationsA11y')}
             accessibilityRole="button"
-            accessibilityHint="Opens notifications center"
+            accessibilityHint={t('header.notificationsA11yHint')}
           >
             <AppIcon concept="notification" size="lg" color="textPrimary" decorative />
             {notificationCount > 0 && (

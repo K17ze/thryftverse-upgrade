@@ -37,7 +37,7 @@ export function useDiscoveryFeed({
   moodboards,
   isDiscoveryLoading,
   discoveryFailed }: UseDiscoveryFeedInput) {
-  const { listings: backendListings, refreshListings, isSyncing, lastError, hasMore, isLoadingMore, loadMoreListings } = useBackendData();
+  const { listings: backendListings, refreshListings, isSyncing, lastError, hasMore, isLoadingMore, loadMoreError, loadMoreListings, retryLoadMoreListings } = useBackendData();
   const filtered = activeCategory !== 'All';
   const categoryFeed = useDiscoveryCategoryListings(activeCategory, activeSignalChip);
   const forYouFeed = useForYouFeed('discovery');
@@ -51,6 +51,10 @@ export function useDiscoveryFeed({
   const feedHasMore = filtered ? categoryFeed.hasMore : hasMore;
   const feedIsLoadingMore = filtered ? categoryFeed.loadingMore : isLoadingMore;
   const loadMore = filtered ? categoryFeed.loadMore : loadMoreListings;
+  // A continuation failure belongs to the window, not to the feed: the rows
+  // already on screen stay, and only the failed page is re-read.
+  const feedPageError = filtered ? categoryFeed.pageError : loadMoreError;
+  const retryPage = filtered ? categoryFeed.retryPage : retryLoadMoreListings;
   const personalisedListings = filtered ? categoryFeed.listings : baseListings;
   const sourceLoading = filtered ? categoryFeed.loading : (isDiscoveryLoading || forYouFeed.isLoading || (isSyncing && !lastError));
   const sourceError = filtered ? categoryFeed.error : (lastError || (discoveryFailed ? 'Discovery unavailable' : undefined));
@@ -102,5 +106,7 @@ export function useDiscoveryFeed({
     feedHasMore,
     feedIsLoadingMore,
     loadMore,
+    feedPageError,
+    retryPage,
   };
 }

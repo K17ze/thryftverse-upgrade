@@ -265,21 +265,21 @@ export default function TwoFactorSetupScreen({ navigation }: Props) {
 
       <View style={styles.infoStack}>
         <View style={[styles.infoRow, { borderColor: colors.border }]}>
-          <AppIcon name="phone-portrait-outline" size={IconSize.md} color="textSecondary" opticalCenter accessible={false} />
+          <AppIcon concept="phone" size={IconSize.md} color="textSecondary" opticalCenter accessible={false} />
           <View style={styles.infoText}>
             <Text style={[styles.infoLabel, { color: colors.textPrimary }]}>{t('twoFactor.setup.disable.appLabel')}</Text>
             <Text style={[styles.infoValue, { color: colors.textMuted }]}>{t('twoFactor.setup.disable.appValue')}</Text>
           </View>
         </View>
         <View style={[styles.infoRow, { borderColor: colors.border }]}>
-          <AppIcon name="key-outline" size={IconSize.md} color="textSecondary" opticalCenter accessible={false} />
+          <AppIcon concept="key" size={IconSize.md} color="textSecondary" opticalCenter accessible={false} />
           <View style={styles.infoText}>
             <Text style={[styles.infoLabel, { color: colors.textPrimary }]}>{t('twoFactor.setup.disable.recoveryLabel')}</Text>
             <Text style={[styles.infoValue, { color: colors.textMuted }]}>{t('twoFactor.setup.disable.recoveryValue')}</Text>
           </View>
         </View>
         <View style={[styles.infoRow, { borderBottomWidth: 0 }]}>
-          <AppIcon name="lock-closed-outline" size={IconSize.md} color="textSecondary" opticalCenter accessible={false} />
+          <AppIcon concept="lock" size={IconSize.md} color="textSecondary" opticalCenter accessible={false} />
           <View style={styles.infoText}>
             <Text style={[styles.infoLabel, { color: colors.textPrimary }]}>{t('twoFactor.setup.disable.protectionLabel')}</Text>
             <Text style={[styles.infoValue, { color: colors.textMuted }]}>{t('twoFactor.setup.disable.protectionValue')}</Text>
@@ -303,7 +303,7 @@ export default function TwoFactorSetupScreen({ navigation }: Props) {
     <>
       <View style={styles.phaseIntro}>
         <View style={[styles.statusBadge, { backgroundColor: colors.dangerSubtle }]}>
-          <AppIcon name="lock-closed-outline" size={IconSize.sm} color="dangerText" opticalCenter accessible={false} />
+          <AppIcon concept="lock" size={IconSize.sm} color="dangerText" opticalCenter accessible={false} />
           <Text style={[styles.statusBadgeText, { color: colors.dangerText }]}>{t('twoFactor.setup.confirm.badge')}</Text>
         </View>
         <Text style={styles.phaseTitle}>{t('twoFactor.setup.confirm.title')}</Text>

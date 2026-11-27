@@ -140,7 +140,7 @@ function unsourcedQuoteError(blocks: DraftBlock[], t: (key: string) => string): 
   const pending = blocks.some(
     (block) => block.kind === 'quote' && block.text.trim().length > 0 && !block.credit.trim(),
   );
-  return pending ? t('desk.errors.unsourcedQuote') : null;
+  return pending ? t('desk.composer.errors.unsourcedQuote') : null;
 }
 
 function wordCount(blocks: GalleriaEditorialBlock[]): number {

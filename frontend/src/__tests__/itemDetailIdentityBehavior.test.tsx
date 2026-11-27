@@ -70,12 +70,13 @@ describe('truthful product identity', () => {
 
   it('renders measured response time as a complete fact and keeps inferred speed hidden', async () => {
     const seller = { id: 'seller', username: 'seller', rating: 5, reviewCount: 1, responseTimeLabel: 'in 1h', avgResponseHours: 1 };
-    const commerce = { itemPrice: 3800, currency: 'GBP' };
     let renderer!: TestRenderer.ReactTestRenderer;
-    await act(async () => { renderer = TestRenderer.create(<CommerceTrustDossier seller={seller} commerce={commerce} />); });
-    expect(renderer.root.findAllByProps({ children: '5.0 · 1 review' }).length).toBeGreaterThan(0);
+    await act(async () => { renderer = TestRenderer.create(<CommerceTrustDossier seller={seller} />); });
+    // The dossier owns operational facts only — the reputation phrase is the
+    // seller strip's fact and must not be repeated here.
+    expect(renderer.root.findAllByProps({ children: '5.0 · 1 review' })).toHaveLength(0);
     expect(renderer.root.findAllByProps({ children: 'Usually responds in 1h' }).length).toBeGreaterThan(0);
-    await act(async () => renderer.update(<CommerceTrustDossier seller={{ ...seller, avgResponseHours: null }} commerce={commerce} />));
+    await act(async () => renderer.update(<CommerceTrustDossier seller={{ ...seller, avgResponseHours: null }} />));
     expect(renderer.root.findAllByProps({ children: 'Usually responds in 1h' })).toHaveLength(0);
     await act(async () => renderer.unmount());
   });
@@ -106,22 +107,22 @@ describe('truthful product identity', () => {
     await act(async () => renderer.unmount());
   });
 
-  it('opens actual price details and exposes sizing only for categories with guide content', async () => {
-    const priceDetails = vi.fn();
+  it('opens the condition details and exposes sizing only for categories with guide content', async () => {
     const sizeGuide = vi.fn();
     const condition = vi.fn();
     const render = (item: Listing) => <CommerceIdentityBlock
       item={item} displayTitle={item.title!} formattedPrice="£3,800.00" formattedOriginal={null}
-      hasDiscount={false} discountPercent={null} secondaryLine="£3,990.70 with Buyer Protection"
-      priceIzeText={null} attributeLine={item.size!} socialProofLine={undefined} conditionMeta={null}
-      isCompactScreen={false} onConditionPress={condition} onSizeGuidePress={sizeGuide} onPriceDetailsPress={priceDetails}
+      hasDiscount={false} discountPercent={null}
+      priceIzeText={null} attributeLine={item.size!} socialProofLine={undefined}
+      isCompactScreen={false} onConditionPress={condition} onSizeGuidePress={sizeGuide}
     />;
     let renderer!: TestRenderer.ReactTestRenderer;
     await act(async () => { renderer = TestRenderer.create(render(listing)); });
     expect(renderer.root.findAllByProps({ accessibilityLabel: 'View size guide' })).toHaveLength(0);
-    const priceControl = renderer.root.find((node) => typeof node.type === 'string' && node.props.accessibilityLabel?.startsWith('Price breakdown,'));
-    await act(async () => priceControl.props.onPress());
-    expect(priceDetails).toHaveBeenCalledOnce();
+    const conditionControl = renderer.root.find((node) =>
+      typeof node.type === 'string' && node.props.accessibilityLabel?.startsWith('Condition: Very good'));
+    await act(async () => conditionControl.props.onPress());
+    expect(condition).toHaveBeenCalledOnce();
     await act(async () => renderer.update(render({ ...listing, category: 'Sneakers', size: 'UK 9' })));
     const guideControl = renderer.root.find((node) => typeof node.type === 'string' && node.props.accessibilityLabel === 'View size guide');
     await act(async () => guideControl.props.onPress());

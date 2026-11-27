@@ -2,6 +2,7 @@ import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import sharp from 'sharp';
 import { renderDrawingLayer } from '../lib/media/drawingRenderer.js';
+import { DEFAULT_EMOJI_CHARACTER, DEFAULT_EMOJI_ROTATION_RANGE, DEFAULT_EMOJI_STAMP_JITTER, DEFAULT_EMOJI_STAMP_SIZE, DEFAULT_EMOJI_STAMP_SPACING } from '../lib/media/drawingDefaults.js';
 import { creatorEmojiArtwork } from '../lib/media/creatorEmojiArtwork.js';
 import { layoutEmojiStamps } from '../lib/media/emojiStampLayout.js';
 
@@ -63,6 +64,20 @@ describe('emoji drawing with real bundled vector pixels', () => {
     expect(stamps).toHaveLength(expected.length);
     stamps.forEach((stamp, index) => { expect(stamp.x).toBeCloseTo(expected[index][0], 8);
       expect(stamp.y).toBeCloseTo(expected[index][1], 8); expect(stamp.rotation).toBe(0); });
+  });
+  it('draws a stroke whose emoji fields were never stored, at the same values the app draws it at', async () => {
+    const stored = { tool: 'emoji', points: [{ x: 0.5, y: 0.5 }] };
+    const bytes = await renderDrawingLayer(layer([stored]), 100, 100);
+    const { data } = await pixels(bytes);
+    const visible = Array.from({ length: data.length / 4 }, (_, i) => data[i * 4 + 3]).filter(alpha => alpha > 0);
+    expect(visible.length).toBeGreaterThan(50);
+    // Writing the recovery values out explicitly must produce the same pixels: the server recovers what the
+    // app recovers, so a composition either side can publish what the other side can show.
+    const explicit = { ...stored, emoji: DEFAULT_EMOJI_CHARACTER, emojiSize: DEFAULT_EMOJI_STAMP_SIZE,
+      emojiSpacing: DEFAULT_EMOJI_STAMP_SPACING, emojiJitter: DEFAULT_EMOJI_STAMP_JITTER,
+      emojiRotation: DEFAULT_EMOJI_ROTATION_RANGE };
+    expect(await renderDrawingLayer(layer([explicit]), 100, 100)).toEqual(bytes);
+    expect(await renderDrawingLayer(layer([{ ...stored, emoji: '' }]), 100, 100)).toEqual(bytes);
   });
   it('refuses an unknown asset version or key without selecting a request-controlled file', async () => {
     await expect(renderDrawingLayer(layer([{ ...stroke(), emojiArtworkId: '../untrusted' }]), 100, 100)).rejects.toThrow('version');

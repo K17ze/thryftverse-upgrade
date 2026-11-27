@@ -1,0 +1,93 @@
+/**
+ * CreatorToolButton — pinned-state indicator.
+ *
+ * The rail promotes pinned tools to the front of the strip; the button
+ * owes the user a visible pin dot so the promotion reads as intentional,
+ * not as an arbitrary reorder.
+ */
+import React from 'react';
+import { View } from 'react-native';
+import TestRenderer, { act } from 'react-test-renderer';
+import { describe, expect, it, vi } from 'vitest';
+
+import { CreatorToolButton } from '../CreatorToolButton';
+
+const colors = {
+  textPrimary: '#111111', textSecondary: '#666666', textMuted: '#999999',
+  brand: '#2D68FF', brandLight: 'rgba(45,104,255,0.12)',
+  danger: '#FF3B30', success: '#34C759', warning: '#FF9500',
+  dangerText: '#FF3B30', successText: '#34C759', warningText: '#FF9500',
+  surface: '#FFFFFF', surfaceAlt: '#F5F5F5', surfaceElevated: '#EEEEEE',
+  border: '#E5E5E5', textInverse: '#FFFFFF',
+  scrimTextPrimary: '#FFFFFF', scrimTextSecondary: 'rgba(255,255,255,0.72)',
+  scrimTextTertiary: 'rgba(255,255,255,0.5)',
+};
+
+vi.mock('../../../theme/ThemeContext', () => ({
+  useAppTheme: () => ({ colors, isDark: false }),
+}));
+
+vi.mock('../../../hooks/useHaptic', () => ({
+  useHaptic: () => ({
+    light: vi.fn(), medium: vi.fn(), heavy: vi.fn(), rigid: vi.fn(), soft: vi.fn(),
+    success: vi.fn(), error: vi.fn(), warning: vi.fn(), selection: vi.fn(),
+    patterns: {}, playPattern: vi.fn(),
+  }),
+}));
+
+vi.mock('../../../hooks/useReducedMotion', () => ({
+  useReducedMotion: () => true,
+}));
+
+function renderButton(props: Partial<React.ComponentProps<typeof CreatorToolButton>> = {}) {
+  let tree!: TestRenderer.ReactTestRenderer;
+  act(() => {
+    tree = TestRenderer.create(
+      <CreatorToolButton
+        icon="star"
+        label="Draw"
+        accessibilityLabel="Draw"
+        onPress={vi.fn()}
+        {...props}
+      />,
+    );
+  });
+  return tree;
+}
+
+describe('CreatorToolButton pinned indicator', () => {
+  // react-native-web forwards testID onto the rendered host as well as the
+  // composite, so a present pin matches more than once — assert presence,
+  // not an exact count.
+  it('renders the pin dot when pinned', () => {
+    const tree = renderButton({ pinned: true });
+    expect(tree.root.findAllByProps({ testID: 'creator-tool-button-pin' }).length).toBeGreaterThan(0);
+    act(() => tree.unmount());
+  });
+
+  it('renders no pin dot by default', () => {
+    const tree = renderButton();
+    expect(tree.root.findAllByProps({ testID: 'creator-tool-button-pin' })).toHaveLength(0);
+    act(() => tree.unmount());
+  });
+});
+
+describe('CreatorToolButton single selected grammar', () => {
+  it('mirrors the same active boolean into accessibilityState.selected', () => {
+    const tree = renderButton({ active: true, testID: 'selected-probe' });
+    const nodes = tree.root.findAllByProps({ testID: 'selected-probe' });
+    expect(nodes.length).toBeGreaterThan(0);
+    const stateNode = nodes.find((node) => node.props.accessibilityState);
+    expect(stateNode?.props.accessibilityState.selected).toBe(true);
+    act(() => tree.unmount());
+  });
+
+  it('leaves accessibilityState.selected unset when inactive', () => {
+    const tree = renderButton({ active: false, testID: 'inactive-probe' });
+    const nodes = tree.root.findAllByProps({ testID: 'inactive-probe' });
+    expect(nodes.length).toBeGreaterThan(0);
+    const stateNode = nodes.find((node) => node.props.accessibilityState);
+    expect(stateNode?.props.accessibilityState.selected).toBeUndefined();
+    act(() => tree.unmount());
+  });
+});

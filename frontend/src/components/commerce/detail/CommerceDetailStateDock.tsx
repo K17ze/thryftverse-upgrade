@@ -10,6 +10,7 @@ import { TypographyV2 } from '../../../theme/typography.v2';
 import { Motion } from '../../../theme/motionTokens';
 import { useReducedMotion } from '../../../hooks/useReducedMotion';
 import { useHaptic } from '../../../hooks/useHaptic';
+import { useAppTranslation } from '../../../i18n/useAppTranslation';
 import { CachedImage } from '../../CachedImage';
 import { AnimatedPressable } from '../../AnimatedPressable';
 import { COMMERCE_DETAIL_COMPACT_WIDTH } from './types';
@@ -153,6 +154,7 @@ export function CommerceDetailStateDock({
   const insets = useSafeAreaInsets();
   const reducedMotion = useReducedMotion();
   const haptic = useHaptic();
+  const { t: tt } = useAppTranslation('listing');
   const { width: screenWidth, fontScale } = useWindowDimensions();
   const safeBottom = bottomInset ?? insets.bottom;
   const [primaryLabelWidth, setPrimaryLabelWidth] = useState<number | null>(null);
@@ -205,13 +207,13 @@ export function CommerceDetailStateDock({
               style={[styles.protectionStrip, { borderBottomColor: colors.borderSubtle }]}
             >
               <AppIcon
-                name="eye-outline"
+                concept="eye"
                 size={IconSize.sm}
                 color={colors.textSecondary}
                 decorative
               />
               <Text style={[styles.protectionText, { color: colors.textSecondary }]} numberOfLines={1}>
-                Brokered asset — enquire to arrange viewing
+                {tt('detail.dock.tierBrokered')}
               </Text>
             </View>
           );
@@ -228,7 +230,7 @@ export function CommerceDetailStateDock({
                 decorative
               />
               <Text style={[styles.protectionText, { color: colors.textSecondary }]} numberOfLines={1}>
-                High-value item — authentication may be available
+                {tt('detail.dock.tierLuxury')}
               </Text>
             </View>
           );
@@ -245,7 +247,7 @@ export function CommerceDetailStateDock({
                 decorative
               />
               <Text style={[styles.protectionText, { color: colors.textSecondary }]} numberOfLines={1}>
-                Contact seller for details
+                {tt('detail.dock.tierSpecialist')}
               </Text>
             </View>
           );
@@ -266,7 +268,7 @@ export function CommerceDetailStateDock({
                 decorative
               />
               <Text style={[styles.protectionText, { color: colors.textSecondary }]} numberOfLines={1}>
-                Buyer protection
+                {tt('detail.dock.buyerProtection')}
               </Text>
             </View>
           );
@@ -609,7 +611,7 @@ const styles = StyleSheet.create({
     borderRadius: Radius.full,
     alignItems: 'center',
     justifyContent: 'center',
-    minWidth: 120 },
+    minWidth: DockConstants.primaryActionMinWidth },
   // Stacked primary: flexes to consume available width so the label
   // never truncates on compact widths.
   primaryActionStacked: {

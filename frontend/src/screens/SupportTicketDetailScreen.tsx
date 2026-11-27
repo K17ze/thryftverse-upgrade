@@ -5,12 +5,11 @@ import {
   StyleSheet } from 'react-native';
 import { NativeStackScreenProps } from '@react-navigation/native-stack';
 import { RootStackParamList } from '../navigation/types';
-import { useStore } from '../store/useStore';
 import { useToast } from '../context/ToastContext';
 import { useAppTheme, type ThemeColors } from '../theme/ThemeContext';
-import { LetterSpacing, Space, Radius, Stroke } from '../theme/designTokens';
+import { LetterSpacing, Radius, RowGeometry, Space, Stroke } from '../theme/designTokens';
 import { TypographyV2 } from '../theme/typography.v2';
-import { FlagshipScreen, FlagshipHeader } from '../components/flagship';
+import { FlagshipScreen, FlagshipHeader, FlagshipState } from '../components/flagship';
 import { AnimatedPressable } from '../components/AnimatedPressable';
 import { AppButton } from '../components/ui/AppButton';
 import { useHaptic } from '../hooks/useHaptic';
@@ -23,6 +22,8 @@ import { ConfirmationSheet } from '../components/ConfirmationSheet';
 import { AppIcon } from '../components/common/AppIcon';
 import { useAppTranslation } from '../i18n/useAppTranslation';
 import { formatFullDate } from '../utils/dateFormat';
+import { useSupportTicketDetail } from '../hooks/support/useSupportTicketDetail';
+import { orderSupportTopicLabelKey } from '../utils/orderSupportTopicCopy';
 
 type Props = NativeStackScreenProps<RootStackParamList, 'SupportTicketDetail'>;
 
@@ -43,8 +44,7 @@ export default function SupportTicketDetailScreen({ navigation, route }: Props) 
   const { show } = useToast();
   const haptic = useHaptic();
 
-  const supportTickets = useStore((state) => state.supportTickets);
-  const updateSupportTicketStatus = useStore((state) => state.updateSupportTicketStatus);
+  const { ticket, loading, loadError, updatingStatus, retry, changeStatus } = useSupportTicketDetail(ticketId);
   const [order, setOrder] = useState<CommerceOrder | null>(null);
   const [confirmSheet, setConfirmSheet] = useState<{
     visible: boolean;
@@ -55,12 +55,8 @@ export default function SupportTicketDetailScreen({ navigation, route }: Props) 
     variant?: 'default' | 'danger';
   }>({ visible: false, title: '', message: '', onConfirm: () => {} });
 
-  const ticket = useMemo(
-    () => supportTickets.find((t) => t.id === ticketId),
-    [supportTickets, ticketId]
-  );
-
   useEffect(() => {
+    setOrder(null);
     if (!ticket?.orderId) return;
     let cancelled = false;
     const fetchOrder = async () => {
@@ -88,24 +84,53 @@ export default function SupportTicketDetailScreen({ navigation, route }: Props) 
       variant: 'danger',
       onConfirm: async () => {
         try {
-          await updateSupportTicketStatus(ticket.id, 'closed');
+          const changed = await changeStatus('closed');
+          if (!changed) return;
           show(t('ticket.closedToast'), 'info');
         } catch {
           show(t('ticket.closeError'), 'error');
         }
       } });
-  }, [ticket, haptic, updateSupportTicketStatus, show, setConfirmSheet, t]);
+  }, [ticket, haptic, changeStatus, show, setConfirmSheet, t]);
 
   const handleReopen = useCallback(async () => {
     if (!ticket) return;
     haptic.medium();
     try {
-      await updateSupportTicketStatus(ticket.id, 'open');
+      const changed = await changeStatus('open');
+      if (!changed) return;
       show(t('ticket.reopenedToast'), 'success');
     } catch {
       show(t('ticket.reopenError'), 'error');
     }
-  }, [ticket, haptic, updateSupportTicketStatus, show, t]);
+  }, [ticket, haptic, changeStatus, show, t]);
+
+  if (loading) {
+    return (
+      <FlagshipScreen
+        scrollEnabled={false}
+        header={<FlagshipHeader title={t('header.ticket')} onBack={() => navigation.goBack()} />}
+      >
+        <FlagshipState variant="loading" />
+      </FlagshipScreen>
+    );
+  }
+
+  if (loadError) {
+    return (
+      <FlagshipScreen
+        scrollEnabled={false}
+        header={<FlagshipHeader title={t('header.ticket')} onBack={() => navigation.goBack()} />}
+      >
+        <FlagshipState
+          variant="error"
+          title={t('help.loadError')}
+          actionLabel={t('help.retry')}
+          onAction={() => { void retry(); }}
+        />
+      </FlagshipScreen>
+    );
+  }
 
   if (!ticket) {
     return (
@@ -114,7 +139,7 @@ export default function SupportTicketDetailScreen({ navigation, route }: Props) 
         header={<FlagshipHeader title={t('header.ticket')} onBack={() => navigation.goBack()} />}
       >
         <View style={styles.center}>
-          <AppIcon name="help-circle-outline" size="display" color="textMuted" decorative />
+          <AppIcon concept="help" size="display" color="textMuted" decorative />
           <Text style={styles.emptyTitle}>{t('ticket.notFound')}</Text>
           <Text style={styles.emptySub}>{t('ticket.notFoundSub')}</Text>
         </View>
@@ -123,6 +148,7 @@ export default function SupportTicketDetailScreen({ navigation, route }: Props) 
   }
 
   const createdDate = formatFullDate(ticket.createdAt);
+  const topicLabelKey = orderSupportTopicLabelKey(ticket.topicId);
   const updatedDate = formatFullDate(ticket.updatedAt);
 
   const evidenceUrls = ticket.evidenceMediaUrls ?? [];
@@ -157,9 +183,14 @@ export default function SupportTicketDetailScreen({ navigation, route }: Props) 
         {/* Status header — flat canvas, no nested surface */}
         <View>
           <View style={styles.statusHeader}>
-            <AppIcon name="checkmark-circle-outline" size="xl" color="brand" decorative />
+            <AppIcon
+              name={ticket.status === 'open' ? 'time-outline' : ticket.status === 'resolved' ? 'checkmark-circle-outline' : 'close-circle-outline'}
+              size="xl"
+              color={ticket.status === 'resolved' ? 'successText' : ticket.status === 'closed' ? 'textMuted' : 'brand'}
+              decorative
+            />
             <View style={{ flex: 1 }}>
-              <BodyEmphasis style={styles.statusTitle}>{ticket.topicLabel}</BodyEmphasis>
+              <BodyEmphasis style={styles.statusTitle}>{topicLabelKey ? t(topicLabelKey) : ticket.topicLabel}</BodyEmphasis>
               <Caption color={colors.textMuted} style={styles.statusId}>
                 {t('ticket.ticketId', { id: ticket.id.slice(-8).toUpperCase() })}
               </Caption>
@@ -230,7 +261,7 @@ export default function SupportTicketDetailScreen({ navigation, route }: Props) 
               </View>
               <View style={styles.timelineBody}>
                 <View style={styles.timelineTitleRow}>
-                  <AppIcon name="flag-outline" size="xs" color="textSecondary" decorative />
+                  <AppIcon concept="flag" size="xs" color="textSecondary" decorative />
                   <Text style={styles.timelineItemTitle}>{t('ticket.submitted')}</Text>
                 </View>
                 <Text style={styles.timelineItemDate}>{createdDate}</Text>
@@ -265,9 +296,11 @@ export default function SupportTicketDetailScreen({ navigation, route }: Props) 
               title={t('ticket.closeAction')}
               variant="secondary"
               size="lg"
-              icon={<AppIcon name="close-circle-outline" size="sm" color="textPrimary" decorative />}
+              icon={<AppIcon concept="close-circle" size="sm" color="textPrimary" decorative />}
               style={styles.actionBtn}
               onPress={handleClose}
+              loading={updatingStatus}
+              disabled={updatingStatus}
               hapticFeedback="medium"
               accessibilityLabel={t('ticket.closeA11y')}
             />
@@ -277,9 +310,11 @@ export default function SupportTicketDetailScreen({ navigation, route }: Props) 
               title={t('ticket.reopenAction')}
               variant="primary"
               size="lg"
-              icon={<AppIcon name="refresh-outline" size="sm" color="background" decorative />}
+              icon={<AppIcon concept="refresh" size="sm" color="background" decorative />}
               style={styles.actionBtn}
               onPress={handleReopen}
+              loading={updatingStatus}
+              disabled={updatingStatus}
               hapticFeedback="medium"
               accessibilityLabel={t('ticket.reopenA11y')}
             />
@@ -294,9 +329,9 @@ export default function SupportTicketDetailScreen({ navigation, route }: Props) 
             accessibilityRole="button"
             accessibilityLabel={t('ticket.viewOrder')}
           >
-            <AppIcon name="bag-handle-outline" size="sm" color="textSecondary" decorative />
+            <AppIcon concept="cart" size="sm" color="textSecondary" decorative />
             <Text style={styles.orderLinkText}>{t('ticket.viewOrder')}</Text>
-            <AppIcon name="chevron-forward" size="sm" color="textMuted" decorative />
+            <AppIcon concept="forward" size="sm" color="textMuted" decorative />
           </AnimatedPressable>
         </View>
 
@@ -424,7 +459,9 @@ function createStyles(colors: ThemeColors) {
   timelineEntry: {
     flexDirection: 'row',
     alignItems: 'flex-start',
-    minHeight: 44 },
+    // A row states the target it offers from the published rung; the number was already right, the name was
+    // missing.
+    minHeight: RowGeometry.target },
   timelineRail: {
     width: Space.md,
     alignItems: 'center',

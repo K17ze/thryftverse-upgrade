@@ -4,7 +4,7 @@ import { MarketplaceChatCard } from "./MarketplaceChatCard";
 import { useAppTheme } from "../../theme/ThemeContext";
 import { Space } from "../../theme/designTokens";
 import { useStore } from "../../store/useStore";
-import { useTranslation } from "../../i18n/i18n";
+import { namespaceT, useTranslation } from "../../i18n/i18n";
 import {
   isTrustedSystemMessage,
   resolveSystemMessageProvenance } from "../../utils/systemMessageProvenance";
@@ -86,6 +86,7 @@ export function ChatCommerceCard({
   onOfferExpired }: ChatCommerceCardProps) {
   const { colors } = useAppTheme();
   const { t } = useTranslation();
+  const offerT = namespaceT('offers');
   const currentUserId = useStore((s) => s.currentUser?.id);
 
   const styles = useMemo(() => StyleSheet.create({
@@ -245,8 +246,8 @@ export function ChatCommerceCard({
       ? (viewerIsOfferBuyer ? () => onCancelOffer(msg.id) : () => onDeclineOffer(msg.id))
       : undefined;
     const withdrawActionLabel = viewerIsOfferBuyer
-      ? t('offers.action.cancel')
-      : t('offers.action.withdraw');
+      ? offerT('action.cancel')
+      : offerT('action.withdraw');
     const waitingLabel = viewerIsOfferBuyer
       ? t('offers.waiting.forSeller')
       : t('offers.waiting.forBuyer');
@@ -279,7 +280,7 @@ export function ChatCommerceCard({
           )}
           onAccept={() => onAcceptOffer(msg.id)}
           onDecline={viewerIsOfferBuyer ? () => onCancelOffer(msg.id) : () => onDeclineOffer(msg.id)}
-          declineLabel={viewerIsOfferBuyer ? t('offers.action.cancel') : undefined}
+          declineLabel={viewerIsOfferBuyer ? offerT('action.cancel') : undefined}
           onWithdraw={withdrawAction}
           withdrawLabel={withdrawActionLabel}
           waitingLabel={waitingLabel}

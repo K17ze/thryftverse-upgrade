@@ -116,7 +116,7 @@ export class ProjectStore {
     // Use the composition's id as the projectId for traceability.
     composition.id = projectId;
 
-    const name = options?.name ?? `Untitled ${type}`;
+    const name = options?.name ?? namespaceT('creator')('entry.untitledType', { type: namespaceT('creator')(`draftList.type${type === 'poster' ? 'Poster' : 'Look'}`) });
 
     const project: ProjectPackage = {
       version: PROJECT_SCHEMA_VERSION,

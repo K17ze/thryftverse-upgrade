@@ -76,8 +76,24 @@ describe('other reserved geometries are on a drop-only ceiling', () => {
    * them (width / AspectRatio.portrait + role line-heights), the attention
    * strip mirrors its live Control.row band, and the header/segment/rail
    * placeholders take the market header's and rail's own rungs.
+   *
+   * Retightened 21 → 0 on 2026-11-23 (wave 78). The last 22 came from five files
+   * (`AuctionSkeletons.tsx`=3, `CheckoutSkeleton.tsx`=4, `CoOwnSkeletons.tsx`=3,
+   * `flagship/skeleton/SkeletonLayouts.tsx`=5, `product/ProductDetailSkeleton.tsx`=7)
+   * and each one is now either a published rung the live surface it previews already
+   * uses — a profile action placeholder takes `Control.hit`, a hub heading row takes the
+   * `Control.row` its live row is built on, a seller-hub rail tile takes `MediaTile.sm`,
+   * a dock action reserves `DockConstants.primaryButtonHeight` instead of a 36pt chrome
+   * band — or a length from `theme/skeletonGeometry.ts`, the owner that states a text
+   * placeholder's length as a proportion of its row. The reference measurement behind the
+   * change is `.flagship/ops/wave78ReferencePlaceholderGeometry.cjs` →
+   * `.flagship/metrics/reference-placeholder-geometry-wave78.json`: across the five reference
+   * packages whose resource names survive (5,516 layout resources), 95 placeholder/empty/loading
+   * layouts were read and 84 of them declare no hand-typed dimension at all; the state they draw
+   * is a component from the same design-system family as the live surface. Zero is now the floor:
+   * a new hand-typed dimension in a placeholder is a defect, not a tolerance.
    */
-  const CEILING = 21;
+  const CEILING = 0;
 
   it('hand-typed skeleton dimensions never exceed the measured baseline', () => {
     const files: string[] = [];

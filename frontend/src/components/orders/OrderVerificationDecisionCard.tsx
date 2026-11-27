@@ -1,5 +1,5 @@
 import React, { useCallback, useMemo, useState } from 'react';
-import { Alert, StyleSheet, Text, View } from 'react-native';
+import { StyleSheet, Text, View } from 'react-native';
 import { useToast } from '../../context/ToastContext';
 import { parseApiError } from '../../lib/apiClient';
 import {
@@ -39,6 +39,8 @@ function OrderVerificationDecisionCardBase({ orderId, record, onChanged }: Props
   const { t } = useAppTranslation('orders');
   const { show } = useToast();
   const [pending, setPending] = useState<'accept' | 'refund' | null>(null);
+  // A decision the buyer has been asked to confirm, before it is sent.
+  const [awaiting, setAwaiting] = useState<'accept' | 'refund' | null>(null);
 
   const availability = useMemo(
     () => orderVerificationDecisionAvailability(record, Date.now()),
@@ -75,30 +77,32 @@ function OrderVerificationDecisionCardBase({ orderId, record, onChanged }: Props
     [onChanged, orderId, pending, show, t]
   );
 
-  const confirm = useCallback(
+  /**
+   * The guard against an accidental money decision is kept. It is an in-card
+   * confirm step rather than a platform dialog: this card sits inside the
+   * order's scroll surface, which cannot host a viewport-spanning sheet, and a
+   * decision about an item that differs from its listing reads best next to the
+   * verdict it responds to. Same two taps, one surface.
+   */
+  const beginDecision = useCallback(
     (action: 'accept' | 'refund') => {
-      if (action === 'accept') {
-        Alert.alert(
-          t('verification.acceptTitle'),
-          t('verification.acceptBody'),
-          [
-            { text: t('common:buttons.cancel'), style: 'cancel' },
-            { text: t('verification.acceptConfirm'), onPress: () => void run('accept') },
-          ]
-        );
-        return;
-      }
-      Alert.alert(
-        t('verification.refundTitle'),
-        t('verification.refundBody'),
-        [
-          { text: t('common:buttons.cancel'), style: 'cancel' },
-          { text: t('verification.refundConfirm'), style: 'destructive', onPress: () => void run('refund') },
-        ]
-      );
+      if (pending) return;
+      setAwaiting(action);
     },
-    [run, t]
+    [pending]
   );
+
+  const commitDecision = useCallback(
+    () => {
+      if (!awaiting || pending) return;
+      const action = awaiting;
+      setAwaiting(null);
+      void run(action);
+    },
+    [awaiting, pending, run]
+  );
+
+  const cancelDecision = useCallback(() => setAwaiting(null), []);
 
   if (!availability.title) return null;
 
@@ -116,30 +120,79 @@ function OrderVerificationDecisionCardBase({ orderId, record, onChanged }: Props
       ) : null}
 
       {isOpen ? (
-        <View style={styles.actions}>
-          <AnimatedPressable
-            onPress={() => confirm('refund')}
-            disabled={pending !== null}
-            accessibilityRole="button"
-            accessibilityLabel={t('verification.refundA11y')}
-            style={[styles.secondaryButton, { borderColor: colors.border }]}
-          >
-            <Text style={[styles.secondaryLabel, { color: colors.textPrimary }]} maxFontSizeMultiplier={MAX_FONT_SCALE.content}>
-              {pending === 'refund' ? t('verification.requesting') : t('verification.refundConfirm')}
+        awaiting ? (
+          // Confirmed in place: the consequence is restated in the card's own
+          // voice, and the action that sends it stays next to it. The refund
+          // arm is the destructive one and is coloured as one.
+          <View accessibilityLiveRegion="polite">
+            <Text
+              style={[styles.confirmCopy, { color: colors.textPrimary, borderColor: colors.borderSubtle }]}
+              maxFontSizeMultiplier={MAX_FONT_SCALE.content}
+            >
+              {awaiting === 'accept' ? t('verification.acceptBody') : t('verification.refundBody')}
             </Text>
-          </AnimatedPressable>
-          <AnimatedPressable
-            onPress={() => confirm('accept')}
-            disabled={pending !== null}
-            accessibilityRole="button"
-            accessibilityLabel={t('verification.acceptA11y')}
-            style={[styles.primaryButton, { backgroundColor: colors.brand }]}
-          >
-            <Text style={[styles.primaryLabel, { color: colors.background }]} maxFontSizeMultiplier={MAX_FONT_SCALE.content}>
-              {pending === 'accept' ? t('verification.accepting') : t('verification.acceptItem')}
-            </Text>
-          </AnimatedPressable>
-        </View>
+            <View style={styles.actions}>
+              <AnimatedPressable
+                onPress={cancelDecision}
+                disabled={pending !== null}
+                accessibilityRole="button"
+                accessibilityLabel={t('common:buttons.cancel')}
+                style={[styles.secondaryButton, { borderColor: colors.border }]}
+              >
+                <Text style={[styles.secondaryLabel, { color: colors.textPrimary }]} maxFontSizeMultiplier={MAX_FONT_SCALE.content}>
+                  {t('common:buttons.cancel')}
+                </Text>
+              </AnimatedPressable>
+              <AnimatedPressable
+                onPress={commitDecision}
+                disabled={pending !== null}
+                accessibilityRole="button"
+                accessibilityLabel={awaiting === 'accept' ? t('verification.acceptA11y') : t('verification.refundA11y')}
+                accessibilityHint={awaiting === 'accept'
+                  ? 'Confirms accepting this item as it is'
+                  : 'Sends the refund request'}
+                style={[
+                  styles.primaryButton,
+                  { backgroundColor: awaiting === 'accept' ? colors.brand : colors.danger },
+                ]}
+              >
+                {/* scrimTextPrimary: always-light ink, the only value that reads
+                    on the fixed dark danger fill in both themes. */}
+                <Text
+                  style={[styles.primaryLabel, { color: awaiting === 'accept' ? colors.background : colors.scrimTextPrimary }]}
+                  maxFontSizeMultiplier={MAX_FONT_SCALE.content}
+                >
+                  {awaiting === 'accept' ? t('verification.acceptItem') : t('verification.refundConfirm')}
+                </Text>
+              </AnimatedPressable>
+            </View>
+          </View>
+        ) : (
+          <View style={styles.actions}>
+            <AnimatedPressable
+              onPress={() => beginDecision('refund')}
+              disabled={pending !== null}
+              accessibilityRole="button"
+              accessibilityLabel={t('verification.refundA11y')}
+              style={[styles.secondaryButton, { borderColor: colors.border }]}
+            >
+              <Text style={[styles.secondaryLabel, { color: colors.textPrimary }]} maxFontSizeMultiplier={MAX_FONT_SCALE.content}>
+                {pending === 'refund' ? t('verification.requesting') : t('verification.refundConfirm')}
+              </Text>
+            </AnimatedPressable>
+            <AnimatedPressable
+              onPress={() => beginDecision('accept')}
+              disabled={pending !== null}
+              accessibilityRole="button"
+              accessibilityLabel={t('verification.acceptA11y')}
+              style={[styles.primaryButton, { backgroundColor: colors.brand }]}
+            >
+              <Text style={[styles.primaryLabel, { color: colors.background }]} maxFontSizeMultiplier={MAX_FONT_SCALE.content}>
+                {pending === 'accept' ? t('verification.accepting') : t('verification.acceptItem')}
+              </Text>
+            </AnimatedPressable>
+          </View>
+        )
       ) : null}
     </View>
   );
@@ -196,6 +249,16 @@ const styles = StyleSheet.create({
     fontFamily: TypographyV2.meta.fontFamily,
     letterSpacing: TypographyV2.meta.letterSpacing,
     marginTop: Space.xxs,
+  },
+  confirmCopy: {
+    // The confirmed state is marked by a hairline and the consequence line —
+    // a second surface inside this card would be card-on-card.
+    fontSize: TypographyV2.bodyCopy.size,
+    lineHeight: TypographyV2.bodyCopy.lineHeight,
+    fontFamily: TypographyV2.bodyCopy.fontFamily,
+    marginTop: Space.md,
+    paddingTop: Space.md,
+    borderTopWidth: StyleSheet.hairlineWidth,
   },
   actions: {
     flexDirection: 'row',

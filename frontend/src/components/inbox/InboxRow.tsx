@@ -2,16 +2,13 @@ import React, { useMemo } from 'react';
 import { View, Text, StyleSheet } from 'react-native';
 import { AppIcon } from '../common/AppIcon';
 import { useAppTheme } from '../../theme/ThemeContext';
-import { Space, Control, Stroke, FontFamily, AvatarSize } from '../../theme/designTokens';
+import { Space, Control, RowGeometry, Stroke, FontFamily, AvatarSize } from '../../theme/designTokens';
 import { TypographyV2 } from '../../theme/typography.v2';
 import { RadiusRoleValue } from '../../theme/surfaceRadiusRules';
 import { AnimatedPressable } from '../AnimatedPressable';
 import { CachedImage } from '../CachedImage';
-import { SwipeableRow } from '../SwipeableRow';
-import { Caption } from '../ui/Text';
 import { AvatarRing } from '../chat/AvatarRing';
 import { InboxConversationRow, INBOX_AVATAR_SLOT_WIDTH } from '../chat/InboxConversationRow';
-import { useBackendData } from '../../context/BackendDataContext';
 import type { Conversation } from '../../domain';
 import { colorForId, initialsFromName } from '../../utils/avatarColor';
 import { deriveInboxCommerceBadge } from '../../utils/conversationClassification';
@@ -19,48 +16,27 @@ import { useConversationTyping } from '../../services/realtimeClient';
 import { useAppTranslation } from '../../i18n/useAppTranslation';
 import { formatInboxTimestamp, deriveInboxDeliveryStatus } from './inboxViewModels';
 
-function ListingContextThumbnail({ itemId }: { itemId: string }) {
+function ListingContextThumbnail({ uri }: { uri?: string | null }) {
   const { colors } = useAppTheme();
-  const { listings } = useBackendData();
-  const listing = useMemo(() => listings.find((l) => l.id === itemId), [listings, itemId]);
   const listingThemed = useMemo(() => ({
     contextThumb: { backgroundColor: colors.surfaceAlt, borderColor: colors.border },
   }), [colors]);
-  if (!listing?.images?.[0]) {
+  if (!uri) {
     return (
       <View style={[styles.contextThumb, listingThemed.contextThumb]} accessible={false} importantForAccessibility="no-hide-descendants">
-        <AppIcon name="bag-handle-outline" size="xs" color="textMuted" decorative />
+        <AppIcon concept="cart" size="xs" color="textMuted" decorative />
       </View>
     );
   }
   return (
     <View accessible={false} importantForAccessibility="no-hide-descendants">
       <CachedImage
-        uri={listing.images[0]}
+        uri={uri}
         style={styles.contextThumbImage}
         containerStyle={[styles.contextThumb, listingThemed.contextThumb]}
         contentFit="cover"
       />
     </View>
-  );
-}
-
-/**
- * Request-row listing label — prefers the server-authoritative
- * context.listing.title; the ranked feed is only an opportunistic fallback
- * (it is not a catalog of all listings), then the generic copy. Lives in
- * its own leaf so the BackendDataContext subscription — which re-fires on
- * every feed sync — never re-renders the whole row.
- */
-function RequestListingLabel({ itemId, contextTitle }: { itemId: string; contextTitle?: string }) {
-  const { colors } = useAppTheme();
-  const { t } = useAppTranslation('messaging');
-  const { listings } = useBackendData();
-  const feedTitle = useMemo(() => listings.find((l) => l.id === itemId)?.title, [listings, itemId]);
-  return (
-    <Text style={[styles.requestListingText, { color: colors.textSecondary }]} numberOfLines={1}>
-      {contextTitle ?? feedTitle ?? t('requests.aboutListing')}
-    </Text>
   );
 }
 
@@ -70,9 +46,12 @@ export interface InboxRowProps {
   currentUserId?: string;
   participantNameLookup: Map<string, string>;
   isRequest: boolean;
+  isArchived?: boolean;
+  requestActionsDisabled?: boolean;
   isMuted: boolean;
   profileMediaOverrides: Record<string, { avatar: string | null; cover: string | null }>;
   itemThumbUri?: string | null;
+  itemListingTitle?: string;
   onOpenConversation: (conversationId: string) => void;
   onQuickActions: (conversationId: string) => void;
   onToggleRead: (conversationId: string) => void;
@@ -87,9 +66,12 @@ function InboxRowBase({
   currentUserId,
   participantNameLookup,
   isRequest,
+  isArchived = false,
+  requestActionsDisabled = false,
   isMuted,
   profileMediaOverrides,
   itemThumbUri,
+  itemListingTitle,
   onOpenConversation,
   onQuickActions,
   onToggleRead,
@@ -106,7 +88,8 @@ function InboxRowBase({
     botIndicator: { backgroundColor: colors.surface, borderColor: colors.border },
     nameText: { color: colors.textPrimary },
     snippet: { color: colors.textSecondary },
-    requestRowAccent: { borderLeftColor: colors.brand, backgroundColor: colors.brandSubtle },
+    requestTime: { color: colors.textMuted },
+    requestRowAccent: { borderLeftColor: colors.brand },
     requestBtnDecline: { backgroundColor: colors.surfaceAlt, borderColor: colors.border },
     requestBtnDeclineText: { color: colors.textPrimary },
     requestBtnAccept: { backgroundColor: colors.brand },
@@ -168,41 +151,51 @@ function InboxRowBase({
   const requestRow = (
     <View style={[styles.requestRowAccent, t.requestRowAccent]}>
       <View style={styles.requestRowInner}>
-        {avatarEl}
+        <View style={styles.requestAvatarSlot}>
+          {avatarEl}
+        </View>
         <View style={styles.messageBody}>
           <View style={styles.messageTop}>
             <Text style={[styles.nameText, t.nameText, styles.nameUnread]}>{displayTitle}</Text>
-            <Caption color="textMuted">{formatInboxTimestamp(item.lastMessageTime)}</Caption>
+            <Text style={[styles.requestTime, t.requestTime]} numberOfLines={1}>
+              {formatInboxTimestamp(item.lastMessageTime)}
+            </Text>
           </View>
           <Text style={[styles.snippet, t.snippet]} numberOfLines={1}>{item.lastMessage}</Text>
-          {item.itemId && (
+          {(item.context?.listing || item.itemId) && (
             <View style={styles.requestListingContext}>
-              <ListingContextThumbnail itemId={item.itemId} />
-              <RequestListingLabel itemId={item.itemId} contextTitle={item.context?.listing?.title} />
+              <ListingContextThumbnail uri={contextThumbUri ?? itemThumbUri} />
+              <Text style={[styles.requestListingText, { color: colors.textSecondary }]} numberOfLines={1}>
+                {item.context?.listing?.title ?? itemListingTitle ?? tr('requests.aboutListing')}
+              </Text>
             </View>
           )}
           <View style={styles.requestActions}>
             <AnimatedPressable
               style={[styles.requestBtnDecline, t.requestBtnDecline]}
               onPress={() => onDeclineRequest(item.id)}
+              disabled={requestActionsDisabled}
               activeOpacity={0.85}
               scaleValue={0.97}
               hapticFeedback="light"
               hitSlop={{ top: 4, bottom: 4 }}
               accessibilityLabel={tr('requests.declineMessageRequest')}
               accessibilityRole="button"
+              accessibilityState={{ disabled: requestActionsDisabled }}
             >
               <Text style={[styles.requestBtnDeclineText, t.requestBtnDeclineText]}>{tr('common.decline')}</Text>
             </AnimatedPressable>
             <AnimatedPressable
               style={[styles.requestBtnAccept, t.requestBtnAccept]}
               onPress={() => onAcceptRequest(item.id)}
+              disabled={requestActionsDisabled}
               activeOpacity={0.85}
               scaleValue={0.97}
               hapticFeedback="medium"
               hitSlop={{ top: 4, bottom: 4 }}
               accessibilityLabel={tr('requests.acceptMessageRequest')}
               accessibilityRole="button"
+              accessibilityState={{ disabled: requestActionsDisabled }}
             >
               <Text style={[styles.requestBtnAcceptText, t.requestBtnAcceptText]}>{tr('common.accept')}</Text>
             </AnimatedPressable>
@@ -257,39 +250,30 @@ function InboxRowBase({
       avatarElement={avatarEl}
       onPress={() => onOpenConversation(item.id)}
       onLongPress={() => onQuickActions(item.id)}
+      accessibilityHint={isArchived ? undefined : tr('inbox.rowHint')}
+      swipeActions={{
+        left: {
+          icon: 'checkmark-done-outline',
+          label: item.unread ? tr('inbox.markRead') : tr('inbox.markUnread'),
+          onPress: () => onToggleRead(item.id),
+          color: colors.brand,
+        },
+        right: {
+          icon: isArchived ? 'arrow-undo-outline' : 'archive-outline',
+          label: isArchived ? tr('common.restore') : tr('inbox.archive'),
+          onPress: () => onArchive(item.id),
+          color: colors.surfaceAlt,
+        },
+      }}
       testID={index === 0 ? 'golden-inbox-first-conversation' : undefined}
     />
   );
   return (
     <View>
-      {isRequest ? requestRow : (
-        <SwipeableRow
-          accessibilityLabel={safeDisplayTitle}
-          accessibilityHint={tr('inbox.rowHint')}
-          // The same handlers the inner row uses — the row is a single
-          // grouped accessibility element, so activate/longpress and the
-          // swipe actions are dispatched through SwipeableRow's
-          // accessibilityActions. Touches that land on the inner
-          // pressable still resolve to it first (responder negotiation).
-          onPress={() => onOpenConversation(item.id)}
-          onLongPress={() => onQuickActions(item.id)}
-          leftAction={{
-            icon: 'checkmark-done-outline',
-            label: item.unread ? tr('inbox.markRead') : tr('inbox.markUnread'),
-            onPress: () => onToggleRead(item.id),
-            color: colors.brand,
-          }}
-          rightAction={{
-            icon: 'archive-outline',
-            label: tr('inbox.archive'),
-            onPress: () => onArchive(item.id),
-            color: colors.surfaceAlt,
-          }}
-        >
-          {conversationRow}
-        </SwipeableRow>
-      )}
-      {!isRequest && <View style={[styles.rowSeparator, t.rowSeparator]} />}
+      {isRequest ? requestRow : conversationRow}
+      {/* One row grammar: request rows and conversation rows both end on the
+          same hairline, aligned to the same 56dp-derived text column. */}
+      <View style={[styles.rowSeparator, t.rowSeparator]} />
     </View>
   );
 }
@@ -335,6 +319,21 @@ const styles = StyleSheet.create({
     alignItems: 'center',
   },
   messageBody: { flex: 1, justifyContent: 'center', gap: Space.xxs },
+  // The request row uses the same 56dp leading column as the conversation row
+  // so both text baselines start at the same x and share one hairline grammar.
+  requestAvatarSlot: {
+    width: INBOX_AVATAR_SLOT_WIDTH,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  // One metadata rung for the list: the request row's timestamp uses the same
+  // tabular figures and type rung as InboxConversationRow's timestamp.
+  requestTime: {
+    fontSize: TypographyV2.meta.size,
+    fontFamily: TypographyV2.body.fontFamily,
+    letterSpacing: TypographyV2.meta.letterSpacing,
+    fontVariant: ['tabular-nums'] as ['tabular-nums'],
+  },
   messageTop: {
     flexDirection: 'row',
     justifyContent: 'space-between',
@@ -377,20 +376,25 @@ const styles = StyleSheet.create({
   requestListingText: {
     fontFamily: FontFamily.semibold,
   },
+  // Flat request row: the brand rail is the only attention accent. No tinted
+  // card fill and no rounded card shell — the row ends on the same hairline
+  // as every conversation row below it.
   requestRowAccent: {
     borderLeftWidth: Stroke.emphasis,
-    marginHorizontal: Space.md,
-    marginVertical: Space.xs,
-    borderRadius: RadiusRoleValue.mediaThumbnail,
+    marginLeft: Space.md - Stroke.emphasis,
+    marginRight: Space.md,
   },
   requestRowInner: {
     flexDirection: 'row',
     gap: Space.sm,
     alignItems: 'center',
-    paddingVertical: Space.smPlus,
-    paddingHorizontal: Space.md,
-    paddingLeft: Space.md - 2,
-    minHeight: 68,
+    justifyContent: 'center',
+    paddingVertical: Space.xsSm,
+    paddingLeft: 0,
+    // RowGeometry.withMedia: the same inbox row class and the same 48dp avatar column. What makes this one
+    // taller is its own content — the request copy, then its action buttons — so it declares the media floor
+    // and lets the rest be what it is. 68 was a hand-typed guess at that total.
+    minHeight: RowGeometry.withMedia,
   },
   requestActions: {
     flexDirection: 'row',
@@ -401,6 +405,7 @@ const styles = StyleSheet.create({
     flex: 1,
     alignItems: 'center',
     justifyContent: 'center',
+    minHeight: Control.row,
     paddingVertical: Space.smPlus,
     borderRadius: RadiusRoleValue.compactControl,
     borderWidth: StyleSheet.hairlineWidth,
@@ -413,6 +418,7 @@ const styles = StyleSheet.create({
     flex: 1,
     alignItems: 'center',
     justifyContent: 'center',
+    minHeight: Control.row,
     paddingVertical: Space.smPlus,
     borderRadius: RadiusRoleValue.compactControl,
   },

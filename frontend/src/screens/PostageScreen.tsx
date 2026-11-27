@@ -35,14 +35,18 @@ import { useAppTheme, type ThemeColors } from '../theme/ThemeContext';
 import { useFormattedPrice } from '../hooks/useFormattedPrice';
 import { useStore } from '../store/useStore';
 import { useToast } from '../context/ToastContext';
+import { classifyMutationFailure } from '../lib/requestOutcome';
+import { PostagePreferences } from '../services/accountApi';
 import { formatCountryPolicyScope } from '../utils/capabilityPolicy';
 import { CapabilityCarrier, getUserCountryCapabilities } from '../services/capabilitiesApi';
 import { RadioButton } from '../components/settings/RadioButton';
 import { AnimatedPressable } from '../components/AnimatedPressable';
 import { SettingsSection } from '../components/settings/SettingsSection';
 import { SettingsRow } from '../components/settings/SettingsRow';
+import { AppInlineBanner } from '../components/ui/AppInlineBanner';
 import { FlagshipScreen, FlagshipHeader, FlagshipState } from '../components/flagship';
-import { t } from '../i18n';
+import { useAppTranslation } from '../i18n/useAppTranslation';
+import { namespaceT } from '../i18n/i18n';
 import { Control, Space, Radius, Typography } from '../theme/designTokens';
 import { TypographyV2 } from '../theme/typography.v2';
 
@@ -80,13 +84,16 @@ function toCarrierRow(c: CapabilityCarrier, selectedKey: string): CarrierRowData
     selected: c.id === selectedKey };
 }
 
+/** A carrier's delivery estimate. The plural category belongs to i18next: the
+ *  number is passed as `count`, so each language chooses its own form. */
 function formatEta(min: number, max: number): string {
-  if (min === max) return t('postage.eta.single', { days: min, plural: min === 1 ? '' : 's' });
-  return t('postage.eta.range', { min, max });
+  if (min === max) return namespaceT('postage')('eta.day', { count: min });
+  return namespaceT('postage')('eta.range', { min, max });
 }
 
 export default function PostageScreen({ navigation }: Props) {
   const { colors } = useAppTheme();
+  const { t: tp } = useAppTranslation('postage');
   const styles = useMemo(() => createStyles(colors), [colors]);
   const currentUser = useStore((state) => state.currentUser);
   const { show } = useToast();
@@ -96,32 +103,55 @@ export default function PostageScreen({ navigation }: Props) {
   const savedAddress = useStore((state) => state.savedAddress);
   const { formatFromFiat } = useFormattedPrice();
 
-  const [carriers, setCarriers] = useState<CarrierRowData[]>([]);
+  // The carriers this region offers. Which one is chosen is NOT held here a
+  // second time — the store already owns the chosen carrier, and a write that
+  // fails rolls the store back. A local copy of the selection would have kept
+  // showing the carrier the server refused, with the summary above it agreeing.
+  const [regionCarriers, setRegionCarriers] = useState<CapabilityCarrier[]>([]);
   const [carrierScopeLabel, setCarrierScopeLabel] = useState<string | null>(null);
   const [loadState, setLoadState] = useState<LoadState>('loading');
+  const [pendingWrite, setPendingWrite] = useState(false);
+  // Whether the seller's stored defaults actually arrived. They are not a
+  // screen-local detail: the cached copy in the store carries a carrier key and
+  // a bundle discount, so a screen that renders them after a failed read states
+  // a shipping default the app never read.
+  const [preferencesLoaded, setPreferencesLoaded] = useState(false);
+
+  const carriers = useMemo(
+    () => regionCarriers.map((c) => toCarrierRow(c, postagePreferences.carrierKey)),
+    [regionCarriers, postagePreferences.carrierKey],
+  );
 
   const hydrate = useCallback(async () => {
     if (!currentUser?.id) {
-      setCarriers([]);
+      setRegionCarriers([]);
       setCarrierScopeLabel(null);
+      setPreferencesLoaded(false);
       setLoadState('error');
       return;
     }
     setLoadState('loading');
     try {
-      const [capabilities] = await Promise.all([
+      // The two reads answer separately. A region whose carriers arrived and
+      // whose stored defaults did not is a different situation from a page that
+      // could read nothing, and the page says which one it is in.
+      const [capabilities, preferencesResult] = await Promise.allSettled([
         getUserCountryCapabilities(currentUser.id),
         hydratePostagePreferences(),
       ]);
-      const sourceCarriers = capabilities.postage.carriers;
-      // Read the freshly-hydrated carrier key from the store
-      const currentKey = useStore.getState().postagePreferences.carrierKey;
-      setCarriers(sourceCarriers.map((c) => toCarrierRow(c, currentKey)));
-      setCarrierScopeLabel(formatCountryPolicyScope(capabilities));
-      setLoadState('populated');
+      if (capabilities.status === 'fulfilled') {
+        setRegionCarriers(capabilities.value.postage.carriers);
+        setCarrierScopeLabel(formatCountryPolicyScope(capabilities.value));
+      } else {
+        setRegionCarriers([]);
+        setCarrierScopeLabel(null);
+      }
+      setPreferencesLoaded(preferencesResult.status === 'fulfilled');
+      setLoadState(capabilities.status === 'fulfilled' ? 'populated' : 'error');
     } catch {
-      setCarriers([]);
+      setRegionCarriers([]);
       setCarrierScopeLabel(null);
+      setPreferencesLoaded(false);
       setLoadState('error');
     }
   }, [currentUser?.id, hydratePostagePreferences]);
@@ -130,34 +160,58 @@ export default function PostageScreen({ navigation }: Props) {
     void hydrate();
   }, [hydrate]);
 
-  const selectCarrier = useCallback((key: string) => {
-    const carrier = carriers.find((c) => c.key === key);
-    setCarriers((prev) => prev.map((c) => ({ ...c, selected: c.key === key })));
-    updatePostagePreferences({ carrierKey: key });
-    if (carrier) {
-      show(t('postage.toast.carrierSet', { label: carrier.label }), 'success');
+  /**
+   * One settings write at a time. Every control on this page patches the same
+   * server row, so two overlapping writes last-write-win on the server while
+   * the screen shows both as applied — the seller would be editing a row that
+   * had already moved under them.
+   *
+   * On failure the store has already rolled the visible value back, and the
+   * wording says which kind of failure this was: a request that never left the
+   * device (nothing changed, safe to retry), a request whose answer never came
+   * (the server may have applied it — never claim it did or didn't), or a
+   * refusal (the setting is unchanged). Nothing on this page claims success
+   * before the answer arrives.
+   */
+  const commitPreference = useCallback(async (updates: Partial<PostagePreferences>) => {
+    if (pendingWrite) return;
+    setPendingWrite(true);
+    try {
+      await updatePostagePreferences(updates);
+    } catch (error) {
+      const outcome = classifyMutationFailure(error);
+      show(
+        outcome === 'not_sent'
+          ? tp('mutation.offline')
+          : outcome === 'unknown'
+            ? tp('mutation.unconfirmed')
+            : tp('mutation.failed'),
+        'error',
+      );
+    } finally {
+      setPendingWrite(false);
     }
-  }, [carriers, updatePostagePreferences, show]);
+  }, [pendingWrite, show, tp, updatePostagePreferences]);
+
+  const selectCarrier = useCallback((key: string) => {
+    void commitPreference({ carrierKey: key });
+  }, [commitPreference]);
 
   const handleFreeShippingToggle = useCallback((v: boolean) => {
-    updatePostagePreferences({ freeShipping: v });
-    show(v ? t('postage.toast.freeShippingEnabled') : t('postage.toast.freeShippingDisabled'), 'success');
-  }, [updatePostagePreferences, show]);
+    void commitPreference({ freeShipping: v });
+  }, [commitPreference]);
 
   const handleBundleDiscountToggle = useCallback((v: boolean) => {
-    updatePostagePreferences({ bundleDiscount: v });
-    show(v ? t('postage.toast.bundleEnabled') : t('postage.toast.bundleDisabled'), 'success');
-  }, [updatePostagePreferences, show]);
+    void commitPreference({ bundleDiscount: v });
+  }, [commitPreference]);
 
   const handleBundleDiscountPct = useCallback((pct: number) => {
-    updatePostagePreferences({ bundleDiscountPct: pct });
-    show(`${pct}% bundle discount set`, 'success');
-  }, [updatePostagePreferences, show]);
+    void commitPreference({ bundleDiscountPct: pct });
+  }, [commitPreference]);
 
   const handleCombinedPostageToggle = useCallback((v: boolean) => {
-    updatePostagePreferences({ combinedPostage: v });
-    show(v ? 'Combined postage on' : 'Combined postage off', 'success');
-  }, [updatePostagePreferences, show]);
+    void commitPreference({ combinedPostage: v });
+  }, [commitPreference]);
 
   const freeShipping = postagePreferences.freeShipping;
   const bundleDiscount = postagePreferences.bundleDiscount;
@@ -169,41 +223,69 @@ export default function PostageScreen({ navigation }: Props) {
   // carry the flag; absent reads as off (the server's default).
   const combinedPostage = postagePreferences.combinedPostage ?? false;
   const selectedCarrier = carriers.find((c) => c.selected);
-  const addressCount = savedAddress ? t('postage.address.saved') : t('postage.address.noneSaved');
+  const addressCount = savedAddress ? tp('settings:rows.oneSaved') : tp('settings:rows.noneSaved');
 
   return (
     <FlagshipScreen
       header={
         <FlagshipHeader
-          title={t('postage.header.title')}
-          subtitle={t('postage.header.subtitle')}
+          title={tp('settings:rows.shippingPreferences')}
+          subtitle={tp('header.subtitle')}
           onBack={() => navigation.goBack()}
         />
       }
     >
-      {/* ── Flat summary block — dominant object is the selected carrier ── */}
-      <View style={styles.summaryBlock}>
-        <Text style={[styles.summaryTitle, { color: colors.textPrimary }]}>
-          {selectedCarrier ? selectedCarrier.label : t('postage.summary.selectCarrier')}
-        </Text>
-        <Text style={[styles.summarySubtitle, { color: colors.textSecondary }]}>
-          {selectedCarrier
-            ? `${t('postage.carrier.from', { price: formatFromFiat(selectedCarrier.priceFromGbp, 'GBP', { displayMode: 'fiat' }), eta: formatEta(selectedCarrier.etaMinDays, selectedCarrier.etaMaxDays) })}${selectedCarrier.tracking ? t('postage.carrier.trackingSuffix') : ''}`
-            : t('postage.summary.selectCarrierHint')}
-        </Text>
-      </View>
+      {/* ── Flat summary block — dominant object is the selected carrier.
+           Only once the region's carriers are actually known: while the page
+           is still loading, "Select a default carrier" would be the screen
+           claiming the seller has no default, which is a read it has not made
+           yet. ── */}
+      {loadState === 'populated' ? (
+        <View style={styles.summaryBlock}>
+          <Text style={[styles.summaryTitle, { color: colors.textPrimary }]}>
+            {selectedCarrier ? selectedCarrier.label : tp('summary.selectCarrier')}
+          </Text>
+          <Text style={[styles.summarySubtitle, { color: colors.textSecondary }]}>
+            {selectedCarrier
+              ? `${tp('carrier.from', { price: formatFromFiat(selectedCarrier.priceFromGbp, 'GBP', { displayMode: 'fiat' }), eta: formatEta(selectedCarrier.etaMinDays, selectedCarrier.etaMaxDays) })}${selectedCarrier.tracking ? tp('carrier.trackingSuffix') : ''}`
+              : tp('summary.selectCarrierHint')}
+          </Text>
+        </View>
+      ) : null}
+
+      {/* The stored defaults could not be read, so what this page shows is the
+          copy on this device. Saying so is the difference between a settings
+          page and a guess: the carrier named above, and the switches below, are
+          values the app is about to write on top of. A partial PATCH still
+          leaves the server's other values alone, so editing is safe — being
+          silent about the failed read is what would not be. */}
+      {loadState === 'populated' && !preferencesLoaded ? (
+        <AppInlineBanner
+          severity="warning"
+          placement="ruled"
+          title={tp('state.preferencesFailedTitle')}
+          detail={tp('state.preferencesFailedDetail')}
+          iconConcept="refresh"
+          action={{
+            kind: 'whole',
+            onPress: () => void hydrate(),
+            label: tp('common:buttons.retry'),
+            accessibilityHint: tp('state.preferencesRetryHint'),
+          }}
+        />
+      ) : null}
 
       {/* ── Default carrier ── */}
       {loadState === 'error' ? (
         <FlagshipState
           variant="error"
-          title={t('postage.error.loadFailed')}
-          subtitle={t('postage.error.checkConnection')}
-          actionLabel={t('postage.error.retry')}
+          title={tp('error.loadFailed')}
+          subtitle={tp('stateCopy:variants.error.body')}
+          actionLabel={tp('common:buttons.retry')}
           onAction={() => void hydrate()}
         />
       ) : loadState === 'loading' ? (
-        <SettingsSection title={t('postage.section.defaultCarrier')}>
+        <SettingsSection title={tp('section.defaultCarrier')}>
           {[0, 1, 2].map((i) => (
             <View
               key={i}
@@ -226,15 +308,15 @@ export default function PostageScreen({ navigation }: Props) {
         <FlagshipState
           variant="empty"
           icon="car-outline"
-          title={t('postage.empty.title')}
-          subtitle={t('postage.empty.subtitle')}
-          actionLabel={t('postage.error.retry')}
+          title={tp('empty.title')}
+          subtitle={tp('empty.subtitle')}
+          actionLabel={tp('common:buttons.retry')}
           onAction={() => void hydrate()}
         />
       ) : (
         <SettingsSection
-          title={t('postage.section.defaultCarrier')}
-          description={carrierScopeLabel ? t('postage.section.region', { scope: carrierScopeLabel }) : undefined}
+          title={tp('section.defaultCarrier')}
+          description={carrierScopeLabel ? tp('section.region', { scope: carrierScopeLabel }) : undefined}
         >
           {carriers.map((c, idx) => (
             <AnimatedPressable
@@ -247,7 +329,7 @@ export default function PostageScreen({ navigation }: Props) {
               hapticFeedback="light"
               accessibilityRole="radio"
               accessibilityState={{ checked: c.selected }}
-              accessibilityLabel={`${t('postage.carrier.a11yLabel', { label: c.label, price: formatFromFiat(c.priceFromGbp, 'GBP', { displayMode: 'fiat' }), eta: formatEta(c.etaMinDays, c.etaMaxDays) })}${c.tracking ? t('postage.carrier.trackingIncludedSuffix') : ''}`}
+              accessibilityLabel={`${tp('carrier.a11yLabel', { label: c.label, price: formatFromFiat(c.priceFromGbp, 'GBP', { displayMode: 'fiat' }), eta: formatEta(c.etaMinDays, c.etaMaxDays) })}${c.tracking ? tp('carrier.trackingIncludedSuffix') : ''}`}
             >
               <View style={styles.carrierText}>
                 <Text
@@ -259,29 +341,32 @@ export default function PostageScreen({ navigation }: Props) {
                 >
                   {c.label}
                 </Text>
+                {/* Same wording the summary above uses for the same fact — one
+                    carrier quote, one sentence about it. */}
                 <Text style={[styles.carrierMeta, { color: colors.textMuted }]}>
-                  from {formatFromFiat(c.priceFromGbp, 'GBP', { displayMode: 'fiat' })} · {formatEta(c.etaMinDays, c.etaMaxDays)}
-                  {c.tracking ? ' · tracking' : ''}
+                  {tp('carrier.from', { price: formatFromFiat(c.priceFromGbp, 'GBP', { displayMode: 'fiat' }), eta: formatEta(c.etaMinDays, c.etaMaxDays) })}
+                  {c.tracking ? tp('carrier.trackingSuffix') : ''}
                 </Text>
               </View>
               <RadioButton selected={c.selected} />
             </AnimatedPressable>
           ))}
           <Text style={[styles.pricingNote, { color: colors.textMuted }]}>
-            Actual shipping costs are calculated at checkout based on item size, weight, and destination.
+            {tp('carrier.pricingNote')}
           </Text>
         </SettingsSection>
       )}
 
       {/* ── Shipping options ── */}
-      <SettingsSection title="Shipping options">
+      <SettingsSection title={tp('section.shippingOptions')}>
         <SettingsRow
           icon="gift-outline"
           iconColor={colors.brand}
-          title="Offer free shipping"
-          subtitle="You cover postage"
+          title={tp('options.freeShippingTitle')}
+          subtitle={tp('options.freeShippingSubtitle')}
           toggleValue={freeShipping}
           onToggle={handleFreeShippingToggle}
+          disabled={pendingWrite}
           isFirst
         />
         {/* W26-B: the discount prices off the item subtotal (never
@@ -289,10 +374,11 @@ export default function PostageScreen({ navigation }: Props) {
         <SettingsRow
           icon="car-outline"
           iconColor={colors.brand}
-          title="Bundle discount"
-          subtitle={`Reward buyers who take ${BUNDLE_DISCOUNT_MIN_ITEMS}+ items in one order`}
+          title={tp('options.bundleTitle')}
+          subtitle={tp('options.bundleSubtitle', { min: BUNDLE_DISCOUNT_MIN_ITEMS })}
           toggleValue={bundleDiscount}
           onToggle={handleBundleDiscountToggle}
+          disabled={pendingWrite}
         />
         {/* W30-A: the seller's combined-postage opt-in — a buyer checking
             out 2+ of this seller's items pays one postage (the max single
@@ -301,10 +387,11 @@ export default function PostageScreen({ navigation }: Props) {
         <SettingsRow
           icon="cube-outline"
           iconColor={colors.brand}
-          title="Combined postage"
-          subtitle="Buyers pay one postage when they take 2+ items in one order"
+          title={tp('options.combinedTitle')}
+          subtitle={tp('options.combinedSubtitle', { min: BUNDLE_DISCOUNT_MIN_ITEMS })}
           toggleValue={combinedPostage}
           onToggle={handleCombinedPostageToggle}
+          disabled={pendingWrite}
           isLast={!bundleDiscount}
         />
         {/* The rate the server prices — only meaningful while the switch
@@ -314,11 +401,11 @@ export default function PostageScreen({ navigation }: Props) {
         {bundleDiscount ? (
           <View style={styles.pctBlock}>
             <Text style={[styles.pctLabel, { color: colors.textSecondary }]}>
-              Discount per item in a bundle
+              {tp('options.rateLabel')}
             </Text>
             {bundleDiscountPct <= 0 ? (
               <Text style={[styles.pctHint, { color: colors.textMuted }]}>
-                Pick a rate — 0% discounts nothing
+                {tp('options.rateHint')}
               </Text>
             ) : null}
             <View style={styles.pctChips}>
@@ -333,9 +420,10 @@ export default function PostageScreen({ navigation }: Props) {
                     ]}
                     onPress={() => handleBundleDiscountPct(pct)}
                     hapticFeedback="light"
+                    disabled={pendingWrite}
                     accessibilityRole="radio"
                     accessibilityState={{ checked: selected }}
-                    accessibilityLabel={`${pct}% bundle discount`}
+                    accessibilityLabel={tp('options.rateA11y', { percent: pct })}
                   >
                     <Text
                       style={[
@@ -354,11 +442,11 @@ export default function PostageScreen({ navigation }: Props) {
       </SettingsSection>
 
       {/* ── Delivery addresses ── */}
-      <SettingsSection title="Delivery">
+      <SettingsSection title={tp('section.delivery')}>
         <SettingsRow
           icon="location-outline"
-          title="Saved addresses"
-          subtitle="Manage delivery addresses for checkout"
+          title={tp('settings:rows.savedAddresses')}
+          subtitle={tp('delivery.addressesSubtitle')}
           value={addressCount}
           onPress={() => navigation.navigate('SavedAddresses')}
           isFirst
@@ -368,7 +456,7 @@ export default function PostageScreen({ navigation }: Props) {
 
       {/* ── Footer note ── */}
       <Text style={[styles.footerNote, { color: colors.textMuted }]}>
-        You can override these defaults for individual items when creating a listing.
+        {tp('footer.overrideNote')}
       </Text>
     </FlagshipScreen>
   );

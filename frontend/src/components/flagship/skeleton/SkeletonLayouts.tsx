@@ -9,8 +9,11 @@ import {
   ProfileLayout,
   Stroke,
   IconGrammar,
+  Control,
+  MediaTile,
 } from '../../../theme/designTokens';
 import { TypographyV2 } from '../../../theme/typography.v2';
+import { SkeletonGeometry } from '../../../theme/skeletonGeometry';
 import { ZIndex } from '../../../theme/designTokens';
 import {
   SkeletonBlock,
@@ -372,22 +375,22 @@ export const SellerHubSkeleton = memo(function SellerHubSkeleton() {
 
       {/* Orders header + media rail */}
       <SkeletonTextLine
-        width="30%"
-        height={TypographyV2.sectionTitle.size}
+        role="sectionTitle"
+        width={SkeletonGeometry.width.brief}
         style={{ marginTop: Space.lg }}
       />
       <View style={styles.sellerHubRail}>
         {[0, 1].map((i) => (
-          <View key={i} style={{ width: 140 }}>
-            <SkeletonBlock width={132} height={132} radius={Radius.md} />
+          <View key={i} style={{ width: MediaTile.sm.width }}>
+            <SkeletonBlock width={MediaTile.sm.width} height={MediaTile.sm.height} radius={Radius.md} />
             <SkeletonTextLine
-              width="80%"
-              height={TypographyV2.caption.size}
+              role="caption"
+              width={SkeletonGeometry.width.long}
               style={{ marginTop: Space.xs }}
             />
             <SkeletonTextLine
-              width="50%"
-              height={TypographyV2.meta.size}
+              role="meta"
+              width={SkeletonGeometry.width.mid}
               style={{ marginTop: Space.xxs }}
             />
           </View>
@@ -882,18 +885,20 @@ const styles = StyleSheet.create({
   },
   profileActionPrimary: {
     flex: 1,
-    height: 44,
+    // A control placeholder reserves the control rung it stands in for.
+    height: Control.hit,
     borderRadius: Radius.lg,
     overflow: 'hidden',
   },
   profileActionSecondary: {
-    width: 44,
-    height: 44,
+    width: Control.hit,
+    height: Control.hit,
     borderRadius: Radius.lg,
     overflow: 'hidden',
   },
   profileTabRail: {
-    height: 44,
+    // The tab rail is a row of tab controls; the placeholder reserves the same target height.
+    height: Control.hit,
     marginBottom: Space.md,
     overflow: 'hidden',
   },

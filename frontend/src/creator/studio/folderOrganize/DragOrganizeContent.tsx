@@ -81,7 +81,7 @@ export function DragOrganizeContent({
         accessibilityRole="button"
         scaleValue={0.97}
       >
-        <AppIcon name="folder-open-outline" size="standard" color="brand" decorative />
+        <AppIcon concept="folder" size="standard" color="brand" decorative />
         <Text style={styles.newFolderText}>{t('folderOrganize.newFolder')}</Text>
         <AppIcon concept="add" size="standard" color="brand" decorative />
       </AnimatedPressable>

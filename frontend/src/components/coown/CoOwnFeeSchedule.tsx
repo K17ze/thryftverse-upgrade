@@ -12,6 +12,7 @@
 import React from 'react';
 import { View, Text, StyleSheet } from 'react-native';
 import { useAppTheme } from '../../theme/ThemeContext';
+import { useAppTranslation } from '../../i18n/useAppTranslation';
 import { Control, Radius, Space } from '../../theme/designTokens';
 import { TypographyV2, MAX_FONT_SCALE } from '../../theme/typography.v2';
 import { formatFeeTableAmount } from './assetFeeDisclosure';
@@ -57,30 +58,36 @@ export interface CoOwnFeeScheduleProps {
 
 export function CoOwnFeeSchedule({ fees, isEmpty }: CoOwnFeeScheduleProps) {
   const { colors } = useAppTheme();
+  const { t } = useAppTranslation('coOwn');
   const showEmpty = isEmpty || fees.length === 0;
 
   if (showEmpty) {
     return (
       <View style={styles.root}>
         <Text style={[styles.emptyText, { color: colors.textMuted }]}>
-          No fees disclosed
+          {t('prospectus.fees.noFeesDisclosed')}
         </Text>
         <Text style={[styles.footerText, { color: colors.textMuted }]} maxFontSizeMultiplier={MAX_FONT_SCALE.utility}>
-          Fees apply whether the investment gains or loses value.
+          {t('prospectus.fees.feesApplyAnyway')}
         </Text>
       </View>
     );
   }
 
+  // One line per fee for the screen reader, in the reader's language. The
+  // labels and descriptions are already the prospectus keys the caller built;
+  // this only adds the parts the component owns — the amount, and whether the
+  // fee repeats.
   const summary = fees
     .map((f) => {
       const amt = formatFeeTableAmount(f);
-      return `${f.label}${amt ? ` ${amt}` : ''}${f.isRecurring ? ', recurring' : ''}`;
+      const line = [f.label, amt].filter(Boolean).join(' ');
+      return f.isRecurring ? `${line}, ${t('prospectus.fees.recurringWord')}` : line;
     })
     .join('; ');
 
   return (
-    <View style={styles.root} accessibilityLabel={`Fee schedule: ${summary}`} accessibilityRole="text">
+    <View style={styles.root} accessibilityLabel={t('prospectus.fees.scheduleA11y', { summary })} accessibilityRole="text">
       {fees.map((entry, i) => {
         const amount = formatFeeTableAmount(entry);
         const isLast = i === fees.length - 1;
@@ -97,7 +104,7 @@ export function CoOwnFeeSchedule({ fees, isEmpty }: CoOwnFeeScheduleProps) {
                 {entry.isRecurring && (
                   <View style={[styles.recurringBadge, { backgroundColor: colors.surfaceAlt }]}>
                     <Text style={[styles.recurringText, { color: colors.textMuted }]} numberOfLines={1}>
-                      Recurring
+                      {t('prospectus.fees.recurringBadge')}
                     </Text>
                   </View>
                 )}
@@ -118,7 +125,7 @@ export function CoOwnFeeSchedule({ fees, isEmpty }: CoOwnFeeScheduleProps) {
       })}
       {/* Fee honesty footer — fees are owed regardless of outcome. */}
       <Text style={[styles.footerText, { color: colors.textMuted }]} maxFontSizeMultiplier={MAX_FONT_SCALE.utility}>
-        Fees apply whether the investment gains or loses value.
+        {t('prospectus.fees.feesApplyAnyway')}
       </Text>
     </View>
   );

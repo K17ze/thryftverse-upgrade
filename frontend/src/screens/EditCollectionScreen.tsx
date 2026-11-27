@@ -21,6 +21,7 @@ import { ConfirmationSheet } from '../components/ConfirmationSheet';
 import { useHaptic } from '../hooks/useHaptic';
 import { KeyboardAwareScrollView } from '../platform/keyboard/KeyboardProvider';
 import { IconSize } from '../theme/iconTokens';
+import { useAppTranslation } from '../i18n/useAppTranslation';
 
 type Props = NativeStackScreenProps<RootStackParamList, 'EditCollection'>;
 
@@ -29,6 +30,7 @@ export default function EditCollectionScreen({ navigation, route }: Props) {
   const { colors } = useAppTheme();
   const styles = useMemo(() => createStyles(colors), [colors]);
   const { show } = useToast();
+  const { t } = useAppTranslation('collection');
   const haptic = useHaptic();
 
   const collections = useStore((state) => state.collections);
@@ -58,7 +60,7 @@ export default function EditCollectionScreen({ navigation, route }: Props) {
     cancelLabel: string;
     onConfirm: () => void;
     variant: 'default' | 'danger';
-  }>({ visible: false, title: '', message: '', confirmLabel: 'Confirm', cancelLabel: 'Cancel', onConfirm: () => {}, variant: 'default' });
+  }>({ visible: false, title: '', message: '', confirmLabel: '', cancelLabel: '', onConfirm: () => {}, variant: 'default' });
 
   const hasChanges =
     name.trim() !== (collection?.name ?? '').trim() ||
@@ -77,36 +79,36 @@ export default function EditCollectionScreen({ navigation, route }: Props) {
         name: name.trim(),
         description: description.trim() || null,
         isPrivate });
-      show('Collection updated', 'success');
+      show(t('edit.toastUpdated'), 'success');
       setIsSaving(false);
       navigation.goBack();
     } catch {
       setIsSaving(false);
-      show('Unable to update collection. Check your connection.', 'error');
+      show(t('edit.updateFailed'), 'error');
     }
-  }, [canSave, collectionId, haptic, name, description, isPrivate, updateCollectionOnApi, show, navigation]);
+  }, [canSave, collectionId, haptic, name, description, isPrivate, updateCollectionOnApi, show, t, navigation]);
 
   const handleDelete = useCallback(() => {
     haptic.heavy();
     setConfirmSheet({
       visible: true,
-      title: 'Delete collection?',
-      message: `This will permanently delete "${collection?.name}". Items in your Saved will not be affected.`,
-      confirmLabel: 'Delete',
-      cancelLabel: 'Cancel',
+      title: t('deleteConfirmTitle'),
+      message: t('deleteConfirmBody', { name: collection?.name ?? '' }),
+      confirmLabel: t('common:buttons.delete'),
+      cancelLabel: t('common:buttons.cancel'),
       variant: 'danger',
       onConfirm: async () => {
         if (collectionId) {
           try {
             await deleteCollectionOnApi(collectionId);
-            show('Collection deleted', 'info');
+            show(t('toastDeleted'), 'info');
             navigation.navigate('Closet');
           } catch {
-            show('Unable to delete collection. Try again.', 'error');
+            show(t('deleteFailed'), 'error');
           }
         }
       } });
-  }, [collection, collectionId, deleteCollectionOnApi, haptic, show, navigation]);
+  }, [collection, collectionId, deleteCollectionOnApi, haptic, show, t, navigation]);
 
   // Unsaved-changes guard — same discard-confirm pattern as EditGroupScreen:
   // edits in flight get a danger-variant sheet before navigation drops them.
@@ -114,31 +116,32 @@ export default function EditCollectionScreen({ navigation, route }: Props) {
     if (hasChanges) {
       setConfirmSheet({
         visible: true,
-        title: 'Discard changes?',
-        message: 'Your collection edits have not been saved.',
-        confirmLabel: 'Discard',
-        cancelLabel: 'Keep editing',
+        title: t('edit.discardTitle'),
+        message: t('edit.discardBody'),
+        confirmLabel: t('edit.discardCta'),
+        cancelLabel: t('edit.keepEditing'),
         variant: 'danger',
         onConfirm: () => navigation.goBack() });
       return;
     }
     navigation.goBack();
-  }, [hasChanges, navigation]);
+  }, [hasChanges, navigation, t]);
 
   if (!collection) {
     return (
       <FlagshipScreen
         header={
           <FlagshipHeader
-            title="Edit collection"
+            title={t('edit.title')}
             onBack={() => navigation.goBack()}
           />
         }
       >
         <EmptyState
           icon="folder-open-outline"
-          title="Collection not found"
-          ctaLabel="Go back"
+          title={t('notFoundTitle')}
+          subtitle={t('notFoundBody')}
+          ctaLabel={t('common:accessibility.goBack')}
           onCtaPress={() => navigation.goBack()}
         />
       </FlagshipScreen>
@@ -149,7 +152,7 @@ export default function EditCollectionScreen({ navigation, route }: Props) {
     <FlagshipScreen
       header={
         <FlagshipHeader
-          title="Edit collection"
+          title={t('edit.title')}
           onBack={handleBack}
           rightAction={
             <AnimatedPressable
@@ -158,11 +161,11 @@ export default function EditCollectionScreen({ navigation, route }: Props) {
               activeOpacity={0.7}
               scaleValue={0.97}
               hapticFeedback="light"
-              accessibilityLabel="Save changes"
+              accessibilityLabel={t('edit.saveA11y')}
               accessibilityRole="button"
             >
               <Text style={[styles.headerAction, !canSave && styles.headerActionDisabled]}>
-                Save
+                {t('common:buttons.save')}
               </Text>
             </AnimatedPressable>
           }
@@ -179,28 +182,28 @@ export default function EditCollectionScreen({ navigation, route }: Props) {
         showsVerticalScrollIndicator={false}
       >
           <View style={styles.flatSection}>
-            <Text style={styles.label}>Name</Text>
+            <Text style={styles.label}>{t('form.nameLabel')}</Text>
             <AppInput
               value={name}
               onChangeText={setName}
-              placeholder="Collection name"
+              placeholder={t('form.namePlaceholder')}
               autoFocus
               maxLength={40}
-              accessibilityLabel="Collection name input"
+              accessibilityLabel={t('form.nameA11y')}
             />
             <Text style={styles.charCount}>{name.length}/40</Text>
           </View>
 
           <View style={styles.flatSection}>
-            <Text style={styles.label}>Description</Text>
+            <Text style={styles.label}>{t('form.descriptionLabel')}</Text>
             <AppInput
               value={description}
               onChangeText={setDescription}
-              placeholder="Describe your collection"
+              placeholder={t('form.descriptionPlaceholder')}
               multiline
               maxLength={200}
-              inputContainerStyle={styles.textArea}
-              accessibilityLabel="Collection description input"
+              minRows={3}
+              accessibilityLabel={t('form.descriptionA11y')}
             />
             <Text style={styles.charCount}>{description.length}/200</Text>
           </View>
@@ -214,7 +217,7 @@ export default function EditCollectionScreen({ navigation, route }: Props) {
                 decorative
               />
               <View style={styles.toggleText}>
-                <Text style={styles.toggleLabel}>Private collection</Text>
+                <Text style={styles.toggleLabel}>{t('form.privateLabel')}</Text>
               </View>
               <AnimatedPressable
                 onPress={() => {
@@ -223,7 +226,7 @@ export default function EditCollectionScreen({ navigation, route }: Props) {
                 }}
                 activeOpacity={0.7}
                 scaleValue={0.97}
-                accessibilityLabel="Toggle private collection"
+                accessibilityLabel={t('form.privateA11y')}
                 accessibilityRole="switch"
                 accessibilityState={{ checked: isPrivate }}
                 hitSlop={HitSlop.around(IconSize.compact)}
@@ -241,19 +244,19 @@ export default function EditCollectionScreen({ navigation, route }: Props) {
               onPress={() => { haptic.light(); navigation.navigate('ManageCollectionItems', { collectionId }); }}
               activeOpacity={0.85}
               hapticFeedback="light"
-              accessibilityLabel={`Manage items, ${itemCount} item${itemCount !== 1 ? 's' : ''} in collection`}
+              accessibilityLabel={t('edit.manageItemsA11y', { count: itemCount })}
               accessibilityRole="button"
             >
               <AppIcon name="list-outline" size="compact" color="textSecondary" decorative />
               <View style={styles.manageItemsText}>
-                <Text style={styles.manageItemsLabel}>Manage items</Text>
+                <Text style={styles.manageItemsLabel}>{t('manageItems')}</Text>
               </View>
               <AppIcon concept="chevron-right" size="compact" color="textMuted" decorative />
             </AnimatedPressable>
 
           <View style={styles.dangerSection}>
             <AppButton
-              title="Delete collection"
+              title={t('edit.deleteLabel')}
               variant="secondary"
               size="lg"
               icon={<AppIcon concept="delete" size="compact" color="dangerText" decorative />}
@@ -261,7 +264,7 @@ export default function EditCollectionScreen({ navigation, route }: Props) {
               style={styles.deleteBtn}
               onPress={handleDelete}
               hapticFeedback="heavy"
-              accessibilityLabel="Delete collection"
+              accessibilityLabel={t('edit.deleteA11y')}
             />
           </View>
       </KeyboardAwareScrollView>
@@ -306,9 +309,6 @@ function createStyles(colors: ThemeColors) {
     color: colors.textMuted,
     letterSpacing: TypographyV2.meta.letterSpacing,
     marginBottom: Space.sm },
-  textArea: {
-    minHeight: Space.xl + Space.xxl,
-    textAlignVertical: 'top' },
   charCount: {
     fontSize: TypographyV2.meta.size,
     fontFamily: TypographyV2.meta.fontFamily,

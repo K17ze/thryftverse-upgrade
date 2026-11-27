@@ -2,7 +2,7 @@ import React from 'react';
 import { View, Text, StyleSheet } from 'react-native';
 import { useAppTheme } from '../../theme/ThemeContext';
 import { Space } from '../../theme/designTokens';
-import { TypographyV2 } from '../../theme/typography.v2';
+import { TypographyV2, TABULAR_FIGURE_FEATURES, type TabularTextStyle } from '../../theme/typography.v2';
 
 type ValueState = 'current' | 'starting' | 'final';
 type ValueScale = 'featured' | 'supporting' | 'compact';
@@ -16,7 +16,18 @@ interface Props {
   state?: ValueState;
   /** Which visual scale — controls font sizes */
   scale?: ValueScale;
+  /** Ink for content drawn over a media scrim. The scrim is dark in both
+   *  themes, so surface ink would render dark-on-dark in light mode. */
+  tone?: 'surface' | 'onMedia';
 }
+
+// RN's TextStyle omits fontFeatureSettings; the declared TabularTextStyle
+// carries both tabular forms and is spread at the call site, never inside
+// StyleSheet.create.
+const TABULAR_MONEY: TabularTextStyle = {
+  fontVariant: ['tabular-nums'],
+  fontFeatureSettings: TABULAR_FIGURE_FEATURES,
+};
 
 const STATE_PREFIX: Record<ValueState, string> = {
   current: '',
@@ -29,11 +40,15 @@ export function AuctionValueLockup({
   localText,
   state = 'current',
   scale = 'featured',
+  tone = 'surface',
 }: Props) {
   const { colors } = useAppTheme();
   const styles = React.useMemo(() => createStyles(colors), [colors]);
   const prefix = STATE_PREFIX[state];
   const roles = SCALE_ROLES[scale];
+  const ink = tone === 'onMedia'
+    ? { primary: colors.scrimTextPrimary, secondary: colors.scrimTextSecondary, muted: colors.scrimTextTertiary }
+    : { primary: colors.textPrimary, secondary: colors.textSecondary, muted: colors.textMuted };
 
   return (
     <View
@@ -46,8 +61,9 @@ export function AuctionValueLockup({
           wraps to a second line rather than silently truncating. */}
       <Text
         style={[
-          styles.izeValue,
+          TABULAR_MONEY,
           {
+            color: ink.primary,
             fontSize: roles.ize.size,
             lineHeight: roles.ize.lineHeight,
             letterSpacing: roles.ize.letterSpacing,
@@ -58,7 +74,7 @@ export function AuctionValueLockup({
         {prefix && (
           <Text
             style={{
-              color: colors.textSecondary,
+              color: ink.secondary,
               fontSize: roles.prefix.size,
               lineHeight: roles.prefix.lineHeight,
               letterSpacing: roles.prefix.letterSpacing,
@@ -73,9 +89,9 @@ export function AuctionValueLockup({
       {localText && (
         <Text
           style={[
-            styles.localValue,
+            TABULAR_MONEY,
             {
-              color: colors.textMuted,
+              color: ink.muted,
               fontSize: roles.local.size,
               lineHeight: roles.local.lineHeight,
               letterSpacing: roles.local.letterSpacing,
@@ -115,12 +131,6 @@ const createStyles = (colors: ReturnType<typeof useAppTheme>['colors']) => Style
   container: {
     gap: Space.xxs,
   },
-  izeValue: {
-    // Tabular figures are the money invariant; type size/leading/tracking come
-    // from the role spread above, not from static styles.
-    fontVariant: ['tabular-nums'],
-  },
-  localValue: {
-    fontVariant: ['tabular-nums'],
-  },
+  // Tabular figures ride TABULAR_MONEY at the call site: RN's StyleSheet
+  // types cannot carry fontFeatureSettings, so no dead style keys live here.
 });

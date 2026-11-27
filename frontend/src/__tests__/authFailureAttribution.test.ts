@@ -189,11 +189,10 @@ describe('personalisation persistence is honest about auth state', () => {
   });
 
   it('a guest choice persists locally and is flagged for post-auth sync', async () => {
-    const saved = await useStore
+    await useStore
       .getState()
       .updatePersonalisationPreferences({ brandsPref: 'Luxury first' });
 
-    expect(saved).toBe(true);
     expect(useStore.getState().personalisationPreferences.brandsPref).toBe('Luxury first');
     expect(useStore.getState().personalisationPendingSync).toBe(true);
     // No fake server write — the endpoint requires a session.
@@ -244,16 +243,15 @@ describe('personalisation persistence is honest about auth state', () => {
     expect(accountApiMock.updateUserPersonalisation).not.toHaveBeenCalled();
   });
 
-  it('an authenticated write failure rolls back and reports false', async () => {
+  it('an authenticated write failure rolls back and hands the error to the surface', async () => {
     accountApiMock.updateUserPersonalisation.mockRejectedValueOnce(new Error('boom'));
     setAccountScope('personalisation-owner');
     useStore.setState({ currentUser: { id: 'personalisation-owner', username: 'personalisation-owner', avatar: null }, isAuthenticated: true });
 
-    const saved = await useStore
+    await expect(useStore
       .getState()
-      .updatePersonalisationPreferences({ brandsPref: 'Streetwear first' });
+      .updatePersonalisationPreferences({ brandsPref: 'Streetwear first' })).rejects.toThrow('boom');
 
-    expect(saved).toBe(false);
     expect(useStore.getState().personalisationPreferences.brandsPref).toBe('Any');
   });
 

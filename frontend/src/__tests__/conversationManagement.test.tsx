@@ -365,10 +365,14 @@ describe('useConversationManagementData', () => {
   });
 
   it('fetches on mount, upserts, and re-derives the archived ids', async () => {
-    api.fetchConversationsFromApi.mockResolvedValue([
-      makeConversation({ id: 'a1', isArchived: true }),
-      makeConversation({ id: 'a2', isMuted: true }),
-    ]);
+    api.fetchConversationsFromApi.mockResolvedValue({
+      items: [
+        makeConversation({ id: 'a1', isArchived: true }),
+        makeConversation({ id: 'a2', isMuted: true }),
+      ],
+      hasMore: false,
+      nextCursor: null,
+    });
     useStore.setState({ conversations: [], conversationsLoaded: false });
 
     const seen: { ready?: boolean; loadError?: boolean } = {};
@@ -428,6 +432,49 @@ describe('useConversationManagementData', () => {
     // Gate resolves so the screen can show an error surface instead of an
     // endless skeleton.
     expect(useStore.getState().conversationsLoaded).toBe(true);
+
+    act(() => renderer.unmount());
+  });
+
+  it('follows the cursor so an archived thread deeper than one window is not missing', async () => {
+    // These screens act on whole conversations (restore, delete). A projection
+    // that stopped at the first page would let a bulk action silently skip rows
+    // the user can see are not there.
+    api.fetchConversationsFromApi
+      .mockResolvedValueOnce({
+        items: [makeConversation({ id: 'a1', isArchived: true })],
+        hasMore: true,
+        nextCursor: '2026-11-25T10:00:00.000Z|a1',
+      })
+      .mockResolvedValueOnce({
+        items: [makeConversation({ id: 'a2', isArchived: true })],
+        hasMore: false,
+        nextCursor: null,
+      });
+    useStore.setState({ conversations: [], conversationsLoaded: false });
+
+    function Probe() {
+      useConversationManagementData();
+      return null;
+    }
+
+    let renderer!: TestRenderer.ReactTestRenderer;
+    await act(async () => {
+      renderer = TestRenderer.create(React.createElement(Probe));
+    });
+    await act(async () => {
+      await new Promise((r) => setTimeout(r, 0));
+    });
+
+    // The second request names the row the first window ended on.
+    expect(api.fetchConversationsFromApi).toHaveBeenCalledTimes(2);
+    expect(api.fetchConversationsFromApi).toHaveBeenLastCalledWith({
+      before: '2026-11-25T10:00:00.000Z|a1',
+      limit: 120,
+    });
+    // Both threads are in the projection. The store's own ordering owns the
+    // sequence of the ids, so what is asserted is that neither one is missing.
+    expect([...useStore.getState().archivedConversationIds].sort()).toEqual(['a1', 'a2']);
 
     act(() => renderer.unmount());
   });

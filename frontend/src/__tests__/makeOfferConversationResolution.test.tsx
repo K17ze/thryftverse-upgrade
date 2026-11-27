@@ -1,6 +1,8 @@
 import React from 'react';
 import TestRenderer, { act } from 'react-test-renderer';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { setAccountScope } from '../lib/accountScope';
+import { appStorage } from '../storage/mmkv';
 
 const mocks = vi.hoisted(() => ({
   createDm: vi.fn(),
@@ -8,7 +10,7 @@ const mocks = vi.hoisted(() => ({
   navigate: vi.fn(),
   upsertConversation: vi.fn(),
   createOffer: vi.fn(),
-  reconcile: vi.fn(),
+  lookupOffer: vi.fn(),
   invalidateQueries: vi.fn(),
 }));
 
@@ -16,6 +18,8 @@ const ownerRef = { current: true };
 beforeEach(() => {
   vi.clearAllMocks();
   ownerRef.current = true;
+  setAccountScope('buyer-1');
+  appStorage.clearAll();
 });
 
 vi.mock('../services/chatApi', () => ({ createDmConversationOnApi: mocks.createDm }));
@@ -23,11 +27,11 @@ vi.mock('../context/ToastContext', () => ({ useToast: () => ({ show: mocks.show 
 vi.mock('../hooks/useFormattedPrice', () => ({ useFormattedPrice: () => ({ formatFromFiat: (value: number) => `£${value}` }) }));
 vi.mock('../hooks/useConnectivity', () => ({ useConnectivity: () => ({ isOffline: false }) }));
 vi.mock('../context/CurrencyContext', () => ({ useCurrencyContext: () => ({ currencyCode: 'GBP', fxRates: {} }) }));
-vi.mock('../hooks/useUnknownOutcomeReconciliation', () => ({ useUnknownOutcomeReconciliation: () => ({ reconcile: mocks.reconcile }) }));
 vi.mock('../i18n/useAppTranslation', () => ({ useAppTranslation: () => ({ t: (key: string) => key }) }));
 vi.mock('../store/useStore', () => ({ useStore: (selector: (state: unknown) => unknown) => selector({ upsertConversation: mocks.upsertConversation }) }));
 vi.mock('../services/listingOffersApi', () => ({
   createListingOfferOnApi: mocks.createOffer,
+  lookupOfferByIdempotencyKey: mocks.lookupOffer,
   offerBelowFloorFromError: () => null,
   sellerAwayFromError: () => null,
 }));
@@ -38,9 +42,10 @@ vi.mock('../analytics', () => ({ track: vi.fn() }));
 vi.mock('../services/profileApi', () => ({}));
 
 import { useMakeOfferSubmission } from '../hooks/offers/useMakeOfferSubmission';
+import type { ListingLifecycleStatus } from '../services/listingsApi';
 
 let submission!: ReturnType<typeof useMakeOfferSubmission>;
-function Probe() {
+function Probe({ status = 'active' }: { status?: ListingLifecycleStatus }) {
   submission = useMakeOfferSubmission({
     navigation: { navigate: mocks.navigate } as never,
     itemId: 'listing-1',
@@ -51,7 +56,7 @@ function Probe() {
     counterRound: 0,
     parentOfferId: undefined,
     routeConversationId: undefined,
-    listing: { sellerId: 'seller-1' } as never,
+    listing: { sellerId: 'seller-1', status } as never,
     sellerPause: null,
     isMountedRef: ownerRef,
     numericOffer: 80,
@@ -62,11 +67,30 @@ function Probe() {
 }
 
 describe('make offer conversation resolution feedback', () => {
+  it('checks an unconfirmed offer after the listing sells and blocks replay', async () => {
+    mocks.createOffer.mockRejectedValueOnce(new Error('response lost'));
+    let renderer!: TestRenderer.ReactTestRenderer;
+    await act(async () => { renderer = TestRenderer.create(<Probe />); });
+    await act(async () => { await submission.handleSendOffer(); });
+    expect(submission.recovery?.retryAllowed).toBe(true);
+
+    act(() => renderer.update(<Probe status="sold" />));
+    mocks.lookupOffer.mockResolvedValueOnce({ status: 'safe_to_retry' });
+    await act(async () => { submission.recovery?.onCheck(); });
+    expect(mocks.lookupOffer).toHaveBeenCalledOnce();
+    expect(submission.recovery?.retryAllowed).toBe(false);
+    act(() => submission.recovery?.onRetry());
+    expect(mocks.createOffer).toHaveBeenCalledOnce();
+    act(() => renderer.unmount());
+  });
+
   it('reports DM failure after an offer is committed without claiming chat opened', async () => {
     mocks.createOffer.mockResolvedValueOnce({
       id: 'offer-1',
+      listingId: 'listing-1',
+      offeredByUserId: 'buyer-1',
       sellerId: 'seller-1',
-      offerPriceGbp: 82,
+      offerPriceGbp: 80,
       originalPriceGbp: 100,
       expiresAt: '2026-11-16T00:00:00.000Z',
       counterRound: 0,
@@ -77,12 +101,12 @@ describe('make offer conversation resolution feedback', () => {
 
     await act(async () => { await submission.handleSendOffer(); });
 
-    expect(mocks.createOffer).toHaveBeenCalledWith(expect.objectContaining({ listingId: 'listing-1' }));
+    expect(mocks.createOffer).toHaveBeenCalledWith(expect.objectContaining({ listingId: 'listing-1' }), expect.objectContaining({ ownerId: 'buyer-1' }));
     expect(mocks.show).toHaveBeenCalledWith('offers:make.toast.offerPlacedChatFailed', 'info');
     expect(mocks.show).not.toHaveBeenCalledWith('offers:make.toast.openingChat', 'info');
     expect(mocks.navigate).not.toHaveBeenCalled();
     expect(submission.confirmedOffer?.id).toBe('offer-1');
-    expect(submission.confirmedOffer?.offerPriceGbp).toBe(82);
+    expect(submission.confirmedOffer?.offerPriceGbp).toBe(80);
     expect(submission.chatResolutionFailed).toBe(true);
 
     let finishRetry!: (conversation: { id: string }) => void;
@@ -132,6 +156,8 @@ describe('make offer conversation resolution feedback', () => {
   it('keeps a reconciled offer confirmed when chat creation fails and retries only the chat', async () => {
     const confirmed = {
       id: 'offer-reconciled',
+      listingId: 'listing-1',
+      offeredByUserId: 'buyer-1',
       sellerId: 'seller-1',
       offerPriceGbp: 80,
       originalPriceGbp: 100,
@@ -140,16 +166,13 @@ describe('make offer conversation resolution feedback', () => {
     };
     mocks.createOffer.mockRejectedValueOnce(new Error('network timeout'));
     mocks.createDm.mockRejectedValueOnce(new Error('network unavailable'));
-    mocks.reconcile.mockImplementationOnce(async (options: {
-      onAcknowledged?: (value: unknown) => void | Promise<void>;
-    }) => {
-      await options.onAcknowledged?.(confirmed);
-      return { outcome: 'acknowledged', value: confirmed };
-    });
+    mocks.lookupOffer.mockResolvedValueOnce({ status: 'acknowledged', value: confirmed });
     let renderer!: TestRenderer.ReactTestRenderer;
     await act(async () => { renderer = TestRenderer.create(<Probe />); });
 
     await act(async () => { await submission.handleSendOffer(); });
+    expect(submission.recovery?.amountGbp).toBe(80);
+    await act(async () => { submission.recovery?.onCheck(); });
     expect(submission.confirmedOffer?.id).toBe('offer-reconciled');
     expect(submission.chatResolutionFailed).toBe(true);
 

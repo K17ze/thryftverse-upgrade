@@ -123,8 +123,16 @@ const RICH_MEDIA_QUERY = `
     JOIN media_assets ma ON ma.id = mb.media_asset_id
     WHERE mb.target_type = 'listing'
       AND mb.target_ref_id = li.listing_id
-      AND mb.sort_order = li.sort_order
       AND mb.removed_at IS NULL
+      AND (
+        ma.canonical_url = li.image_url
+        OR ma.original_object_url = li.image_url
+        OR EXISTS (
+          SELECT 1 FROM upload_finalizations uf
+          WHERE uf.media_asset_id = ma.id AND uf.public_url = li.image_url
+        )
+      )
+      -- A position can move while a media identity stays the same.
     ORDER BY mb.created_at DESC
     LIMIT 1
   ) bound ON true

@@ -12,12 +12,12 @@ import { useMemo } from 'react';
 import { useAppTranslation } from '../../../i18n/useAppTranslation';
 import type { CreatorDocument, CreatorPage } from '../../core/projectStore/composition';
 import type { ToolContext, ToolGroup } from '../../core/toolRegistry';
-import { getOverflowTools } from '../../core/toolRegistry';
+import { useContextToolRailModel } from '../../controls/ContextToolRail';
 import { buildPosterToolRail } from '../posterToolRailConfig';
 import type { BuildPosterToolRailInput } from '../posterToolRailConfig';
 import { derivePosterToolContext } from './posterDerived';
 import { usePosterDraftExport } from '../usePosterDraftExport';
-import { buildPosterOverflowSections } from './PosterOverflowSurface';
+import { buildPosterOverflowSections, assemblePosterOverflowSections } from './PosterOverflowSurface';
 import type { PosterOverflowSection } from './PosterOverflowSurface';
 import { CreatorToolRegistry } from '../plugins/CreatorToolRegistry';
 import { createSafeZoneToolPlugin, type SafeZoneToolHost } from '../tools/safeZoneToolPlugin';
@@ -56,6 +56,7 @@ export function usePosterToolRail(input: UsePosterToolRailInput) {
     cutoutSupported,
     showSafeZone,
     bottomSurface,
+    compositionContext,
     onEntryTypeChange,
     setShowPreview,
     setShowSafeZone,
@@ -120,6 +121,7 @@ export function usePosterToolRail(input: UsePosterToolRailInput) {
     cutoutSupported,
     showSafeZone,
     bottomSurface,
+    compositionContext,
     onEntryTypeChange,
     setShowPreview,
     setShowSafeZone,
@@ -160,7 +162,7 @@ export function usePosterToolRail(input: UsePosterToolRailInput) {
     handleDeleteLayer, handleCropAction, handleCutoutAction, handleAdjustAction, handleAutoAdjust,
     handleMultiFront, handleMultiBack, handleMultiDelete, handleMultiAlign, handleMultiDistribute, selectedLayerIds,
     selectedLayer, updateLayer, haptic, show, navigation,
-    pageCount, cutoutSupported, showSafeZone, bottomSurface, openSheet, onEntryTypeChange,
+    pageCount, cutoutSupported, showSafeZone, bottomSurface, compositionContext, openSheet, onEntryTypeChange,
     setShowPreview, setShowSafeZone, setShowTemplates, setSelectedClipId,
     setUserRequestedTimeline, setBottomSurface, setPickerMode, setEditingLayer, setShowTextColorPicker,
     resolveSlotItems, toolRegistry,
@@ -186,14 +188,30 @@ export function usePosterToolRail(input: UsePosterToolRailInput) {
   // to overflow (Draw, Timeline, Stickers, Effects, Cutout, Animation, etc.)
   // are actually accessible. Context-only items that aren't in the tool
   // groups (Accessibility, Help) are appended as persistent overflow items.
-  const activeOverflowTools = useMemo(
-    () => getOverflowTools(activeToolContext, toolGroups),
-    [activeToolContext, toolGroups],
-  );
+  const railModel = useContextToolRailModel({
+    context: activeToolContext,
+    groups: toolGroups,
+    compositionContext,
+    primaryLimit: bottomSurface === 'tools' ? undefined : 0,
+  });
+
+  const activeOverflowTools = railModel.contract.overflow;
 
   const overflowDestructive = useMemo(
     () => activeOverflowTools.filter((tool) => tool.id === 'delete'),
     [activeOverflowTools],
+  );
+
+  // Rail-visible primary ids — the sheet builder drops any overflow row
+  // that repeats one, so "More" only ever lists what didn't fit.
+  const railPrimaryToolIds = useMemo(
+    () => railModel.contract.cells.map((cell) => cell.tool.id),
+    [railModel],
+  );
+
+  const visibleToolIds = useMemo(
+    () => new Set(railPrimaryToolIds),
+    [railPrimaryToolIds],
   );
 
   // ── Draft export (Edits parity: export without posting) ────────────
@@ -208,17 +226,42 @@ export function usePosterToolRail(input: UsePosterToolRailInput) {
   const overflowSections = useMemo<PosterOverflowSection[]>(() => {
     return buildPosterOverflowSections({
       activeOverflowTools,
+      primaryToolIds: railPrimaryToolIds,
       hasMultipleFrames,
       canExportDraft,
       handleExportDraftImage,
       setShowFrameTray,
       t,
     });
-  }, [activeOverflowTools, hasMultipleFrames, canExportDraft, handleExportDraftImage, setShowFrameTray, t]);
+  }, [activeOverflowTools, railPrimaryToolIds, hasMultipleFrames, canExportDraft, handleExportDraftImage, setShowFrameTray, t]);
+
+  const moreSummary = useMemo(() => {
+    const assembled = assemblePosterOverflowSections(overflowSections, {
+      destructive: overflowDestructive,
+      excludeToolIds: visibleToolIds,
+    });
+
+    const activeContextIds = new Set(activeOverflowTools.map((tool) => tool.id));
+
+    const flatTools = assembled.flatMap((section) => section.tools);
+    const firstId = flatTools.find((tool) => activeContextIds.has(tool.id))?.id;
+
+    const count = activeOverflowTools.length;
+    const firstLabel = firstId ? activeOverflowTools.find((t) => t.id === firstId)?.label : undefined;
+
+    return {
+      count,
+      firstLabel,
+    };
+  }, [overflowSections, overflowDestructive, visibleToolIds, activeOverflowTools]);
 
   return {
     toolGroups,
     activeToolContext,
+    compositionContext,
+    railModel,
+    visibleToolIds,
+    moreSummary,
     activeOverflowTools,
     overflowDestructive,
     canExportDraft,

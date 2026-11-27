@@ -27,7 +27,7 @@ import {
   Keyboard,
   AccessibilityInfo } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { Space, Radius, Typography, FontFamily, Stroke, HitSlop, Control } from '../../theme/designTokens';
+import { ButtonGeometry, Space, Radius, Typography, FontFamily, Stroke, HitSlop, Control } from '../../theme/designTokens';
 import { TypographyV2 } from '../../theme/typography.v2';
 import { useAppTheme } from '../../theme/ThemeContext';
 import { useHaptic } from '../../hooks/useHaptic';
@@ -481,7 +481,7 @@ const styles = StyleSheet.create({
     height: TOUCH,
     fontVariant: ['tabular-nums'] },
   applyBtn: {
-    height: 50,
+    height: ButtonGeometry.lg.minHeight, // ButtonGeometry.lg (48): this button's radius and label already match that rung - only the height was off-grid at 50,
     justifyContent: 'center',
     alignItems: 'center',
     borderRadius: Radius.lg,
@@ -491,7 +491,7 @@ const styles = StyleSheet.create({
     fontSize: TypographyV2.bodyStrong.size },
   centerBtn: {
     flexDirection: 'row',
-    height: 50,
+    height: ButtonGeometry.lg.minHeight, // ButtonGeometry.lg (48): this button's radius and label already match that rung - only the height was off-grid at 50,
     justifyContent: 'center',
     alignItems: 'center',
     gap: Space.sm,

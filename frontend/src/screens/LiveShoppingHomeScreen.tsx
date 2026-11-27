@@ -41,7 +41,7 @@ import { AnimatedPressable } from '../components/AnimatedPressable';
 import { HorizontalRail } from '../components/HorizontalRail';
 import { OfflineBanner } from '../components/OfflineBanner';
 import { CommerceDetailUnavailableInline } from '../components/commerce/detail';
-import { LoadMoreFooter } from '../components/auctionhome/LoadMoreFooter';
+import { ListPaginationFooter, type ListPaginationFooterState } from '../components/ListPaginationFooter';
 import {
   FlagshipScreen,
   FlagshipHeader,
@@ -317,9 +317,11 @@ export default function LiveShoppingHomeScreen() {
 
   // Append the next keyset page. A failed append preserves the loaded
   // items AND the cursor — the footer surfaces a retry instead of the
-  // list silently losing its position.
-  const loadMore = useCallback(async () => {
+  // list silently losing its position. Passive scrolling must not keep
+  // re-firing a page that already failed; only the footer's retry does.
+  const requestMore = useCallback(async (explicitRetry: boolean) => {
     if (!nextCursor || loadingMore || loading || refreshing) return;
+    if (loadMoreError !== null && !explicitRetry) return;
     const epoch = loadEpochRef.current;
     setLoadingMore(true);
     setLoadMoreError(null);
@@ -341,7 +343,10 @@ export default function LiveShoppingHomeScreen() {
         setLoadingMore(false);
       }
     }
-  }, [nextCursor, loadingMore, loading, refreshing, activeCategory, mergeCategories, t]);
+  }, [nextCursor, loadingMore, loading, refreshing, activeCategory, mergeCategories, t, loadMoreError]);
+
+  const loadMore = useCallback(() => requestMore(false), [requestMore]);
+  const retryLoadMore = useCallback(() => requestMore(true), [requestMore]);
 
   const liveSessions = useMemo(
     () => sessions.filter((s) => s.status === 'live'),
@@ -636,7 +641,26 @@ export default function LiveShoppingHomeScreen() {
     [],
   );
 
-  const showLoadMoreFooter = showContent && (nextCursor != null || loadMoreError != null);
+  // What the last row of the directory is allowed to say. `end` is a claim
+  // about the data, and this server makes it: a null cursor means the keyset
+  // is exhausted. The wording is scoped to the query actually made, so a
+  // filtered directory doesn't claim to have listed everything.
+  const directoryCopy = useMemo(() => ({
+    loading: t('pagination.loadingMore'),
+    failed: t('pagination.loadMoreFailed'),
+    retry: t('pagination.retryMore'),
+    end: activeCategory === undefined
+      ? t('pagination.end')
+      : t('pagination.endCategory', { category: activeCategory }),
+  }), [t, activeCategory]);
+
+  const directoryFooterState: ListPaginationFooterState | null = loadingMore
+    ? 'loading'
+    : loadMoreError !== null
+      ? 'error'
+      : nextCursor === null && showContent
+        ? 'end'
+        : null;
 
   return (
     <FlagshipScreen
@@ -711,13 +735,15 @@ export default function LiveShoppingHomeScreen() {
           onEndReached={() => void loadMore()}
           onEndReachedThreshold={ListPrefetch.history}
           ListFooterComponent={
-            showLoadMoreFooter ? (
-              <LoadMoreFooter
-                isLoadingMore={loadingMore}
-                error={loadMoreError}
-                onRetry={() => void loadMore()}
-              />
-            ) : null
+            directoryFooterState === null
+              ? null
+              : (
+                <ListPaginationFooter
+                  state={directoryFooterState}
+                  labels={directoryCopy}
+                  onRetry={() => void retryLoadMore()}
+                />
+              )
           }
         />
       )}

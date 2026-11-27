@@ -126,7 +126,7 @@ export function ExtractionCandidateRow({
               accessibilityRole="button"
               accessibilityLabel="View evidence"
             >
-              <AppIcon name="information-circle-outline" size={Control.iconCompact} color="textMuted" accessible={false} />
+              <AppIcon concept="info" size={Control.iconCompact} color="textMuted" accessible={false} />
             </AnimatedPressable>
           ) : null}
         </View>
@@ -142,7 +142,7 @@ export function ExtractionCandidateRow({
           accessibilityLabel={`Accept ${label} suggestion`}
           accessibilityState={{ disabled: deciding || isInvalid }}
         >
-          <AppIcon name="checkmark" size={Control.icon} color={isInvalid || deciding ? colors.textMuted : colors.brand} accessible={false} />
+          <AppIcon concept="check" size={Control.icon} color={isInvalid || deciding ? colors.textMuted : colors.brand} accessible={false} />
           <Text style={[styles.actionLabel, (isInvalid || deciding) && styles.actionLabelDisabled]}>
             Accept
           </Text>

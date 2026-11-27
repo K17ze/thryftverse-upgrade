@@ -14,16 +14,10 @@ import { MAX_FONT_SCALE, TypographyV2 } from '../../theme/typography.v2';
 import { ItemDetailQuantitySelector } from './ItemDetailQuantitySelector';
 import { useAppTranslation } from '../../i18n/useAppTranslation';
 import type { ListingCommerceContext } from '../../platform/product';
-import type { SupportedCurrencyCode } from '../../constants/currencies';
+import { resolveListingPurchaseTerms } from '../../platform/product/listingPurchaseTerms';
+import { DEFAULT_CURRENCY_CODE } from '../../constants/currencies';
 
 export interface ItemDetailBuyingSectionProps {
-  /** Non-empty when the listing carries purchase terms worth surfacing —
-   *  an empty string hides the terms disclosures. The availability fact
-   *  and quantity stepper surface independently of this gate, so a legacy
-   *  payload with stock but no terms never loses the purchase-intent
-   *  controls. The value is the derivation gate only; owned facts are read
-   *  from `commerce` so no entry point restates another's copy. */
-  purchaseSummary: string;
   commerce: ListingCommerceContext;
   listingId: string;
   /** Opens the "Costs, delivery & protection" sheet. */
@@ -62,7 +56,6 @@ export interface ItemDetailBuyingSectionProps {
  * Sits before the seller's other-listings rail.
  */
 export function ItemDetailBuyingSection({
-  purchaseSummary,
   commerce,
   listingId,
   onShowPurchaseDetails,
@@ -72,7 +65,8 @@ export function ItemDetailBuyingSection({
 }: ItemDetailBuyingSectionProps) {
   const { colors } = useAppTheme();
   const { t } = useAppTranslation('listing');
-  const { formatFromFiat, currencyCode } = useFormattedPrice();
+  const { formatFromFiat } = useFormattedPrice();
+  const terms = resolveListingPurchaseTerms(commerce);
 
   // The listing contract's `quantityAvailable`. Absence (older payload), null
   // and values below the one-unit minimum all mean "no availability fact to
@@ -99,7 +93,7 @@ export function ItemDetailBuyingSection({
   // carry stock without any commerce terms, and the buyer must still see the
   // availability fact and reach the quantity stepper rather than silently
   // checking out a single unit. The terms disclosures keep their own gate.
-  if (!purchaseSummary && !availabilityLabel) return null;
+  if (!terms.hasTerms && !availabilityLabel) return null;
 
   // The server quote is per-unit — the detail endpoint takes no quantity —
   // so a multi-unit selection qualifies the previewed money fact as per-item,
@@ -111,29 +105,22 @@ export function ItemDetailBuyingSection({
       : 1;
   const multiUnit = chosenQuantity > 1;
 
-  const currency = (commerce.currency || currencyCode) as SupportedCurrencyCode;
   const costsFacts: string[] = [];
-  if (commerce.estimatedTotal != null) {
-    const total = formatFromFiat(commerce.estimatedTotal, currency, { displayMode: 'fiat' });
-    // Mirror the terms sheet's qualifier: the estimated total excludes
-    // shipping unless the seller pays it — the money fact must not
-    // read as more inclusive than it is.
+  if (terms.itemAndProtection != null) {
+    const total = formatFromFiat(terms.itemAndProtection, DEFAULT_CURRENCY_CODE, { displayMode: 'fiat' });
     costsFacts.push(
-      commerce.shippingPayer === 'seller'
+      terms.sellerCoversPostage
         ? t('detail.buying.estimatedTotal', { total })
         : t('detail.buying.estimatedTotalExclShipping', { total }),
     );
-  } else if (commerce.buyerProtectionFee != null && commerce.buyerProtectionFee > 0) {
+  } else if (terms.buyerProtectionFee != null && terms.buyerProtectionFee > 0) {
     costsFacts.push(
       t('detail.buying.buyerProtectionFee', {
-        amount: formatFromFiat(commerce.buyerProtectionFee, currency, { displayMode: 'fiat' }),
+        amount: formatFromFiat(terms.buyerProtectionFee, DEFAULT_CURRENCY_CODE, { displayMode: 'fiat' }),
       }),
     );
   }
-  // The qualifier sits directly after the money fact it qualifies. Literal
-  // copy follows the derived layer's convention (the listing namespace
-  // ships no per-item key).
-  if (multiUnit && costsFacts.length > 0) costsFacts.push('per item');
+  if (multiUnit && costsFacts.length > 0) costsFacts.push(t('detail.buying.perItem'));
   if (commerce.protectionPolicy?.available) {
     costsFacts.push(commerce.protectionPolicy.label || t('detail.trust.buyerProtection'));
   }
@@ -170,11 +157,12 @@ export function ItemDetailBuyingSection({
           ) : null}
         </View>
       ) : null}
-      {purchaseSummary ? (
+      {terms.hasTerms ? (
         <>
           <CommerceDetailDisclosureRow
             label={t('detail.buying.costsRowLabel')}
             summary={costsSummary}
+            leadingIcon="receipt-outline"
             onPress={onShowPurchaseDetails}
           />
           <ShippingReturnsInfo

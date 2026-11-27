@@ -14,8 +14,9 @@ import { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { RootStackParamList } from '../navigation/types';
 import { useQueryClient } from '@tanstack/react-query';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { Control, DockConstants, Radius, Space, Stroke } from '../theme/designTokens';
+import { ChromeGeometry, Control, DockConstants, FieldGeometry, Radius, Space, Stroke } from '../theme/designTokens';
 import { AppIcon } from '../components/common/AppIcon';
+import { CachedImage } from '../components/CachedImage';
 import { TypographyV2 } from '../theme/typography.v2';
 import { useAppTheme, type ThemeColors } from '../theme/ThemeContext';
 import { useStore } from '../store/useStore';
@@ -44,7 +45,6 @@ import { FlagshipScreen, FlagshipHeader, FlagshipNavigationRow } from '../compon
 import { ConfirmationSheet } from '../components/ConfirmationSheet';
 import { queryKeys } from '../platform/server/queryKeys';
 import { useProfileMediaUpload } from '../hooks/useProfileMediaUpload';
-import { EditProfilePreview } from '../components/profile/EditProfilePreview';
 import { useAppTranslation } from '../i18n/useAppTranslation';
 
 const GENDER_OPTIONS = ['Prefer not to say', 'Female', 'Male', 'Non-binary', 'Custom'];
@@ -61,7 +61,6 @@ export default function EditProfileScreen() {
   const styles = useMemo(() => createStyles(colors), [colors]);
   const queryClient = useQueryClient();
   const currentUser = useStore((state) => state.currentUser);
-  const userAvatar = useStore((state) => state.userAvatar);
   const updateUserProfile = useStore((state) => state.updateUserProfile);
   const fetchMyProfile = useStore((state) => state.fetchMyProfile);
 
@@ -100,7 +99,7 @@ export default function EditProfileScreen() {
     hasUnsavedMedia,
   } = useProfileMediaUpload(
     user?.id,
-    userAvatar ?? user?.avatar ?? null,
+    user?.avatar ?? null,
     user?.coverPhoto ?? null,
   );
 
@@ -473,7 +472,7 @@ export default function EditProfileScreen() {
       scaleValue={0.98}
       hapticFeedback="light"
       accessibilityRole="button"
-      accessibilityLabel={isSaving ? t('edit.save.saving') : t('edit.save.changes')}
+      accessibilityLabel={isSaving ? t('edit.save.saving') : hasChanges ? t('edit.save.changes') : t('edit.save.text')}
       accessibilityState={{ disabled: !canSave, busy: isSaving }}
       style={[styles.saveBtn, (canSave || isSaving) && styles.saveBtnActive]}
     >
@@ -502,25 +501,34 @@ export default function EditProfileScreen() {
       <KeyboardAwareScrollView
         showsVerticalScrollIndicator={false}
         keyboardShouldPersistTaps="handled"
+        keyboardDismissMode="on-drag"
         contentContainerStyle={{ paddingBottom: Math.max(insets.bottom, Space.md) + Space.lg }}
       >
-        <EditProfilePreview
-          coverUri={cover.pendingLocal || cover.confirmedRemote || user?.coverPhoto || ''}
-          avatarUri={avatar.pendingLocal || avatar.confirmedRemote || userAvatar || user?.avatar || ''}
-          displayName={name}
-          username={username}
-          bio={bio}
-          location={location}
-          memberSince={user?.createdAt ? new Date(user.createdAt).getFullYear().toString() : undefined}
-          onEditCover={() => void pickCover()}
-          onEditAvatar={() => void pickAvatar()}
-          isUploadingCover={cover.status === 'uploading'}
-          isUploadingAvatar={avatar.status === 'uploading'}
-          coverUploadProgress={cover.progress}
-          avatarUploadProgress={avatar.progress}
-          hasCoverError={cover.status === 'failed'}
-          hasAvatarError={avatar.status === 'failed'}
-        />
+        {/* Compact, read-only identity. Cover/avatar editing is owned by the
+            profile surface (Design.md Component D); this row is a hint only. */}
+        <View style={styles.identityRow}>
+          <View style={styles.identityAvatar}>
+            {avatar.pendingLocal || avatar.confirmedRemote || user.avatar ? (
+              <CachedImage
+                uri={avatar.pendingLocal || avatar.confirmedRemote || user.avatar || ''}
+                style={styles.identityAvatarImage}
+                contentFit="cover"
+              />
+            ) : (
+              <AppIcon concept="person" variant="filled" size="lg" color="textMuted" decorative />
+            )}
+          </View>
+          <View style={styles.identityText}>
+            <Text style={styles.identityName} numberOfLines={1}>{name}</Text>
+            <Text style={styles.identityHandle} numberOfLines={1}>@{username}</Text>
+          </View>
+        </View>
+
+        {hasChanges ? (
+          <Text style={styles.unsavedNote} accessibilityLiveRegion="polite">
+            {t('edit.confirm.discard.title')}
+          </Text>
+        ) : null}
 
         {avatar.status === 'failed' && (
           <View style={styles.statusBlock}>
@@ -853,7 +861,7 @@ export default function EditProfileScreen() {
           >
             <View style={styles.selectableFieldContent}>
               <Text style={styles.fieldLabel}>{t('edit.private.gender.label')}</Text>
-              <Text style={styles.selectableFieldValue}>{gender === 'Custom' ? customGender || 'Custom' : gender}</Text>
+              <Text style={styles.selectableFieldValue}>{gender === 'Custom' ? customGender || t('edit.private.gender.custom') : gender}</Text>
             </View>
             <AppIcon concept="chevron-right" size="md" color="textMuted" decorative />
           </Pressable>
@@ -1061,6 +1069,45 @@ function ProfileEditField({
 
 function createStyles(colors: ThemeColors) {
   return StyleSheet.create({
+    identityRow: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: Space.md,
+      paddingHorizontal: Space.md,
+      paddingTop: Space.md,
+      paddingBottom: Space.sm },
+    identityAvatar: {
+      width: 52,
+      height: 52,
+      borderRadius: Radius.full,
+      borderWidth: Stroke.standard,
+      borderColor: colors.border,
+      backgroundColor: colors.surfaceAlt,
+      alignItems: 'center',
+      justifyContent: 'center',
+      overflow: 'hidden' },
+    identityAvatarImage: {
+      width: 52,
+      height: 52,
+      borderRadius: Radius.full },
+    identityText: {
+      flex: 1 },
+    identityName: {
+      fontSize: TypographyV2.bodyStrong.size,
+      fontFamily: TypographyV2.bodyStrong.fontFamily,
+      color: colors.textPrimary,
+      lineHeight: TypographyV2.bodyStrong.lineHeight },
+    identityHandle: {
+      fontSize: TypographyV2.caption.size,
+      fontFamily: TypographyV2.caption.fontFamily,
+      color: colors.textMuted,
+      lineHeight: TypographyV2.caption.lineHeight },
+    unsavedNote: {
+      fontSize: TypographyV2.caption.size,
+      fontFamily: TypographyV2.caption.fontFamily,
+      color: colors.textSecondary,
+      paddingHorizontal: Space.md,
+      paddingBottom: Space.sm },
     saveBtn: {
       paddingHorizontal: Space.md,
       minHeight: DockConstants.primaryButtonHeight,
@@ -1086,11 +1133,10 @@ function createStyles(colors: ThemeColors) {
     navSection: {
       paddingTop: Space.lg },
     sectionLabel: {
-      fontSize: TypographyV2.captionElevated.size,
-      fontFamily: TypographyV2.captionElevated.fontFamily,
+      fontSize: TypographyV2.caption.size,
+      fontFamily: TypographyV2.caption.fontFamily,
       color: colors.textSecondary,
-      letterSpacing: TypographyV2.captionElevated.letterSpacing,
-      lineHeight: TypographyV2.captionElevated.lineHeight,
+      lineHeight: TypographyV2.caption.lineHeight,
       marginBottom: Space.sm },
     navSectionLabel: {
       paddingHorizontal: Space.md },
@@ -1110,12 +1156,13 @@ function createStyles(colors: ThemeColors) {
       marginBottom: Space.xsSm,
       lineHeight: TypographyV2.meta.lineHeight },
     fieldSurface: {
-      borderRadius: Radius.lg,
+      borderRadius: Radius.xl,
       borderWidth: Stroke.standard,
       borderColor: colors.border,
       backgroundColor: colors.input,
       paddingHorizontal: Space.md,
-      minHeight: 52,
+      minHeight: ChromeGeometry.formField, // Design.md `components.form-field` 52, owned by `ChromeGeometry.formField`
+
       flexDirection: 'row',
       alignItems: 'center',
       gap: Space.sm },
@@ -1126,9 +1173,10 @@ function createStyles(colors: ThemeColors) {
       borderColor: colors.danger,
       borderWidth: Stroke.emphasis },
     fieldSurfaceMultiline: {
+      // The surface pads; the field inside it declares its lines. Two styles reserving one field's height is how
+      // 104 here and 72 below disagreed with each other and with the 80–104 band this screen documents.
       alignItems: 'flex-end',
-      paddingVertical: Space.sm,
-      minHeight: 104 },
+      paddingVertical: Space.sm },
     fieldInput: {
       flex: 1,
       fontSize: TypographyV2.body.size,
@@ -1137,8 +1185,11 @@ function createStyles(colors: ThemeColors) {
       paddingVertical: Space.sm,
       paddingHorizontal: 0 },
     fieldInputMultiline: {
+      // A bio is three lines of body inside the Space.sm padding its surface supplies. With the surface no longer
+      // reserving 104 and this field reserving 76, the height the user sees is 92 — inside the published band,
+      // and decided by one declaration instead of two.
       flex: 1,
-      minHeight: 72,
+      minHeight: FieldGeometry.multiline(3, TypographyV2.body, Space.sm),
       lineHeight: TypographyV2.body.lineHeight,
       paddingVertical: 0 },
     fieldCounter: {
@@ -1162,8 +1213,9 @@ function createStyles(colors: ThemeColors) {
       marginTop: Space.xsSm,
       lineHeight: TypographyV2.meta.lineHeight },
     selectableField: {
-      minHeight: 52,
-      borderRadius: Radius.lg,
+      minHeight: ChromeGeometry.formField, // Design.md `components.form-field` 52, owned by `ChromeGeometry.formField`
+
+      borderRadius: Radius.xl,
       borderWidth: Stroke.standard,
       borderColor: colors.border,
       backgroundColor: colors.input,
@@ -1172,7 +1224,6 @@ function createStyles(colors: ThemeColors) {
       flexDirection: 'row',
       alignItems: 'center',
       justifyContent: 'space-between',
-      marginTop: Space.xs,
     },
     selectableFieldContent: {
       flex: 1,

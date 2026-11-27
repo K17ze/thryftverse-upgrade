@@ -18,6 +18,10 @@ import { useBackendData } from '../context/BackendDataContext';
 import { useFormattedPrice } from '../hooks/useFormattedPrice';
 import { useHaptic } from '../hooks/useHaptic';
 import { useSellerTrust, type SellerTrustSummary } from '../platform/product';
+// Side-effect import: initializes i18next so namespaced copy resolves even
+// when this screen mounts outside the app shell (tests, previews).
+import '../i18n/i18n';
+import { useAppTranslation } from '../i18n/useAppTranslation';
 import {
   BUNDLE_DISCOUNT_MIN_ITEMS,
   BUNDLE_LISTING_IDS_MAX,
@@ -48,6 +52,7 @@ export default function BundleBagScreen() {
   const { listings, isSyncing, refreshListings } = useBackendData();
   const { formatFromFiat } = useFormattedPrice();
   const haptic = useHaptic();
+  const { t } = useAppTranslation('commerce');
   // The seller's published bundle offer — same GET /sellers/:id payload
   // the item page's trust dossier reads (shared react-query cache).
   const { data: sellerTrust } = useSellerTrust(sellerId || undefined);
@@ -146,7 +151,9 @@ export default function BundleBagScreen() {
         activeOpacity={0.85}
         accessibilityRole="checkbox"
         accessibilityState={{ checked: isSelected }}
-        accessibilityLabel={`${isSelected ? 'Deselect' : 'Select'} ${item.title}`}
+        accessibilityLabel={isSelected
+          ? t('bag.deselectItemA11y', { title: item.title })
+          : t('bag.selectItemA11y', { title: item.title })}
       >
         <View style={[styles.checkbox, isSelected && styles.checkboxChecked]}>
           {isSelected && <AppIcon concept="check" size="sm" color="background" decorative />}
@@ -161,7 +168,7 @@ export default function BundleBagScreen() {
         <View style={styles.itemInfo}>
           <Text style={styles.itemTitle} numberOfLines={2}>{item.title}</Text>
           <Text style={styles.itemPrice}>{formatFromFiat(item.price, 'GBP', { displayMode: 'fiat' })}</Text>
-          {item.size && <Text style={styles.itemMeta}>Size: {item.size}</Text>}
+          {item.size && <Text style={styles.itemMeta}>{t('bag.size', { size: item.size })}</Text>}
         </View>
       </AnimatedPressable>
     );
@@ -169,7 +176,7 @@ export default function BundleBagScreen() {
 
   if (isSyncing && sellerListings.length === 0) {
     return (
-      <FlagshipScreen header={<FlagshipHeader title="Bundle Bag" onBack={() => navigation.goBack()} />}>
+      <FlagshipScreen header={<FlagshipHeader title={t('bag.title')} onBack={() => navigation.goBack()} />}>
         {/* EBAY-011: same-slot skeleton reserving the bag's final geometry —
             hero summary + selectable item rows — instead of a centred shimmer. */}
         <BagItemsSkeleton />
@@ -179,7 +186,7 @@ export default function BundleBagScreen() {
 
   return (
     <FlagshipScreen
-      header={<FlagshipHeader title="Bundle Bag" onBack={() => navigation.goBack()} />}
+      header={<FlagshipHeader title={t('bag.title')} onBack={() => navigation.goBack()} />}
       scrollEnabled={false}
       contentStyle={{ paddingHorizontal: 0, paddingTop: 0 }}
     >
@@ -187,9 +194,9 @@ export default function BundleBagScreen() {
         <View style={styles.loadingBody}>
           <EmptyState
             icon="bag-outline"
-            title="No items available"
-            subtitle="This seller has no active listings to bundle."
-            ctaLabel="Browse"
+            title={t('bag.emptyTitle')}
+            subtitle={t('bag.emptySubtitle')}
+            ctaLabel={t('bag.emptyCta')}
             onCtaPress={() => navigation.navigate('MainTabs', { screen: 'Explore' })}
           />
         </View>
@@ -200,10 +207,13 @@ export default function BundleBagScreen() {
             <View style={styles.heroRow}>
               <View style={styles.heroText}>
                 <Text style={[styles.heroTitle, { color: colors.textPrimary }]}>
-                  {selectedItems.length} selected
+                  {t('bag.selectedCount', { count: selectedItems.length })}
                 </Text>
                 <Text style={[styles.heroSubtitle, { color: colors.textSecondary }]}>
-                  {sellerListings.length} items from {sellerName ?? 'this seller'}
+                  {t('bag.sellerItems', {
+                    count: sellerListings.length,
+                    seller: sellerName ?? t('bag.thisSeller'),
+                  })}
                 </Text>
               </View>
             </View>
@@ -224,12 +234,12 @@ export default function BundleBagScreen() {
           {selectedItems.length > 0 && (
             <View style={styles.footer}>
               <View style={styles.summaryRow}>
-                <Text style={styles.summaryLabel}>Subtotal ({selectedItems.length} items)</Text>
+                <Text style={styles.summaryLabel}>{t('bag.subtotal', { count: selectedItems.length })}</Text>
                 <Text style={styles.summaryValue}>{formatFromFiat(subtotal, 'GBP', { displayMode: 'fiat' })}</Text>
               </View>
               {bundleOfferActive && selectedItems.length >= bundleMinItems && bundleSaving > 0 && (
                 <View style={styles.summaryRow}>
-                  <Text style={styles.summaryLabel}>Bundle saving ({bundlePct}% off)</Text>
+                  <Text style={styles.summaryLabel}>{t('bag.bundleSaving', { pct: bundlePct })}</Text>
                   <Text style={[styles.summaryValue, styles.bundleSaveValue]}>
                     −{formatFromFiat(bundleSaving, 'GBP', { displayMode: 'fiat' })}
                   </Text>
@@ -237,30 +247,35 @@ export default function BundleBagScreen() {
               )}
               {bundleOfferActive && selectedItems.length > 0 && selectedItems.length < bundleMinItems && (
                 <Text style={styles.bundleHint}>
-                  Add {bundleMinItems - selectedItems.length} more {bundleMinItems - selectedItems.length === 1 ? 'item' : 'items'} for {bundlePct}% off
+                  {t('bag.addMore', {
+                    count: bundleMinItems - selectedItems.length,
+                    pct: bundlePct,
+                  })}
                 </Text>
               )}
               <View style={styles.summaryRow}>
-                <Text style={styles.summaryLabel}>Shipping</Text>
-                <Text style={styles.summaryValue}>Calculated at checkout</Text>
+                <Text style={styles.summaryLabel}>{t('checkout.shipping')}</Text>
+                <Text style={styles.summaryValue}>{t('bag.calculatedAtCheckout')}</Text>
               </View>
               <View style={[styles.summaryRow, styles.totalRow]}>
-                <Text style={styles.totalLabel}>Total</Text>
+                <Text style={styles.totalLabel}>{t('checkout.total')}</Text>
                 <Text style={styles.totalValue}>{formatFromFiat(total, 'GBP', { displayMode: 'fiat' })}</Text>
               </View>
               <AppButton
-                title={selectedItems.length < 2 ? 'Select 2+ items' : `Checkout · ${formatFromFiat(total, 'GBP', { displayMode: 'fiat' })}`}
+                title={selectedItems.length < 2
+                  ? t('bag.selectMinimum')
+                  : t('bag.checkoutCta', { total: formatFromFiat(total, 'GBP', { displayMode: 'fiat' }) })}
                 variant="primary"
                 size="lg"
                 style={styles.checkoutBtn}
                 onPress={handleCheckout}
                 disabled={selectedItems.length < 2}
-                accessibilityLabel="Checkout bundle items one at a time"
+                accessibilityLabel={t('bag.checkoutA11y')}
                 hapticFeedback="light"
               />
               {selectedItems.length >= 2 && (
                 <Text style={styles.bundleNote}>
-                  Items are paid for one at a time — any bundle discount is applied automatically at checkout.
+                  {t('bag.paidIndividually')}
                 </Text>
               )}
             </View>

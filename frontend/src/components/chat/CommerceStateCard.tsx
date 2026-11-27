@@ -2,7 +2,7 @@ import React, { useMemo } from 'react';
 import { View, Text, StyleSheet } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useAppTheme, type ThemeColors } from '../../theme/ThemeContext';
-import { FontFamily, LetterSpacing, Radius, Space, Stroke } from '../../theme/designTokens';
+import { FontFamily, Radius, Space, ThumbSize } from '../../theme/designTokens';
 import { TypographyV2 } from '../../theme/typography.v2';
 import { AnimatedPressable } from '../AnimatedPressable';
 import { AppIcon } from '../common/AppIcon';
@@ -52,17 +52,38 @@ export interface CommerceStateCardProps {
 interface StateConfig {
   title: string;
   subtitle: string;
-  badgeLabel?: string;
   icon: React.ComponentProps<typeof Ionicons>['name'];
   iconColor: string;
   stage?: OrderStepperStage;
-  isFailure?: boolean;
-  failureLabel?: string;
-  nextStep?: string;
+  /** Server-supplied detail a request card must show (a proposed dispatch date). */
+  detail?: string;
   /** Footer action label — prompt states get a verb, not "View details". */
   ctaLabel?: string;
 }
 
+/**
+ * What each announced commerce state says.
+ *
+ * Two things are deliberately not in this table.
+ *
+ * A status chip beside the title. "Payment confirmed" wearing a "PAID" chip,
+ * "Order cancelled" wearing "CANCELLED": the same fact printed twice, in a
+ * coloured fill that does no work, in English only. The title states the state
+ * and `iconColor` carries its tone.
+ *
+ * A "Next:" line. This card arrives as a chat message — a point-in-time
+ * announcement of one event, not the order's present state (the backend emits
+ * `order_placed` for every status: backend/api/src/lib/orderChatCards.ts). A
+ * present-tense "what happens next" printed under a past announcement is a state
+ * this surface has not observed, and it duplicated the forward path the order
+ * surfaces already derive from the real order row (`resolveReceiptNextSteps`) —
+ * which this card already links to. The one detail that IS evidenced, the date a
+ * seller proposed in an extension request, stays, worded by its existing key.
+ *
+ * No case in this table states a status in its own words either: every title and
+ * body comes from a translation key, and a cancelled or refunded order draws no
+ * progress ladder, because it is not still in progress.
+ */
 function getStateConfig(
   type: CommerceStateType,
   colors: ThemeColors,
@@ -76,47 +97,38 @@ function getStateConfig(
       return {
         title: t('orders.placed'),
         subtitle: t('orders.placedBody'),
-        badgeLabel: 'PLACED',
         icon: 'receipt-outline',
         iconColor: colors.brand,
         stage: 'placed',
-        nextStep: 'Awaiting payment confirmation',
       };
     case 'payment_confirmed':
       return {
         title: t('orders.paymentConfirmed'),
         subtitle: t('orders.paymentConfirmedBody'),
-        badgeLabel: 'PAID',
         icon: 'checkmark-circle-outline',
         iconColor: colors.successText,
         stage: 'paid',
-        nextStep: 'Seller preparing for dispatch',
       };
     case 'order_shipped':
       return {
         title: t('orders.shipped'),
         subtitle: t('orders.shippedBody'),
-        badgeLabel: 'DISPATCHED',
         icon: 'car-outline',
         iconColor: colors.brand,
         stage: 'shipped',
-        nextStep: 'In carrier transit',
       };
     case 'order_in_transit':
       return {
         title: t('orders.inTransit'),
         subtitle: t('orders.inTransitBody'),
-        badgeLabel: 'IN TRANSIT',
         icon: 'airplane-outline',
         iconColor: colors.brand,
         stage: 'in_transit',
-        nextStep: 'Out for delivery',
       };
     case 'order_delivered':
       return {
         title: t('orders.delivered'),
         subtitle: t('orders.deliveredBody'),
-        badgeLabel: 'DELIVERED',
         icon: 'checkmark-done-circle-outline',
         iconColor: colors.successText,
         stage: 'delivered',
@@ -125,17 +137,14 @@ function getStateConfig(
       return {
         title: t('orders.labelCreated'),
         subtitle: t('orders.labelCreatedBody'),
-        badgeLabel: 'LABEL',
         icon: 'pricetag-outline',
         iconColor: colors.brand,
         stage: 'paid',
-        nextStep: 'Seller dispatching',
       };
     case 'delivery_confirm_prompt':
       return {
         title: t('orders.confirmReceipt'),
         subtitle: t('orders.confirmReceiptBody'),
-        badgeLabel: 'ACTION NEEDED',
         icon: 'cube-outline',
         iconColor: colors.warningText,
         stage: 'delivered',
@@ -145,48 +154,40 @@ function getStateConfig(
       return {
         title: t('orders.leaveFeedback'),
         subtitle: t('orders.leaveFeedbackBody'),
-        badgeLabel: 'REVIEW',
         icon: 'star-outline',
         iconColor: colors.warningText,
         stage: 'delivered',
         ctaLabel: t('orders.leaveFeedbackCta'),
       };
-    case 'extension_requested': {
-      const shipByLabel = proposedShipBy ? formatShortDateTime(proposedShipBy) : '';
+    case 'extension_requested':
       return {
         title: t('orders.extensionRequested'),
         subtitle: extensionDays != null
           ? t('orders.extensionRequestedBody', { count: extensionDays })
           : t('orders.extensionRequestedBodyGeneric'),
-        badgeLabel: 'REQUEST',
         icon: 'time-outline',
         iconColor: colors.brand,
         stage: 'paid',
-        nextStep: shipByLabel
-          ? t('orders.extensionNewDeadline', { date: shipByLabel })
-          : 'Awaiting your response',
+        // The proposed date is a value the seller sent, not a prediction this
+        // card makes.
+        detail: proposedShipBy
+          ? t('orders.extensionNewDeadline', { date: formatShortDateTime(proposedShipBy) })
+          : undefined,
         ctaLabel: t('orders.reviewRequestCta'),
       };
-    }
     case 'order_cancelled':
       return {
         title: t('orders.cancelled'),
         subtitle: t('orders.cancelledBody'),
-        badgeLabel: 'CANCELLED',
         icon: 'close-circle-outline',
         iconColor: colors.dangerText,
-        isFailure: true,
-        failureLabel: 'Cancelled',
       };
     case 'order_refunded':
       return {
         title: t('orders.refunded'),
         subtitle: t('orders.refundedBody'),
-        badgeLabel: 'REFUNDED',
         icon: 'cash-outline',
         iconColor: colors.dangerText,
-        isFailure: true,
-        failureLabel: 'Refunded',
       };
     case 'order_partially_refunded':
       return {
@@ -194,22 +195,10 @@ function getStateConfig(
         subtitle: refundAmountLabel
           ? t('orders.partiallyRefundedBody', { amount: refundAmountLabel })
           : t('orders.partiallyRefundedBodyGeneric'),
-        badgeLabel: 'PARTIAL REFUND',
         icon: 'cash-outline',
         iconColor: colors.warningText,
       };
   }
-}
-
-/** Status-badge chip fill — the `*Subtle` partner of the config's
- *  `iconColor` ink, per the token contract that replaced `${color}NN`
- *  hex-alpha. `iconColor` is only ever brand / successText / warningText /
- *  dangerText, so anything unmatched falls back to the brand tint. */
-function badgeSubtleColor(iconColor: string, colors: ThemeColors): string {
-  if (iconColor === colors.successText) return colors.successSubtle;
-  if (iconColor === colors.warningText) return colors.warningSubtle;
-  if (iconColor === colors.dangerText) return colors.dangerSubtle;
-  return colors.brandSubtle;
 }
 
 // ── Component ────────────────────────────────────────────────────────────────
@@ -256,24 +245,17 @@ export function CommerceStateCard({
       scaleValue={0.98}
       hapticFeedback="light"
       accessibilityRole="button"
-      accessibilityLabel={`${config.title}. ${config.subtitle}. Order ${displayOrderTag}.${formattedTimestamp ? ` ${formattedTimestamp}.` : ''} Tap to view order details.`}
+      accessibilityLabel={`${config.title}. ${config.subtitle}. Order ${displayOrderTag}.${formattedTimestamp ? ` ${formattedTimestamp}.` : ''}`}
     >
-      {/* Top Header Row — Icon squircle, Title & Status Pill */}
       <View style={styles.headerRow}>
         <View style={[styles.iconSquircle, { backgroundColor: colors.surfaceAlt }]}>
           <AppIcon name={config.icon} size="compact" color={config.iconColor} decorative />
         </View>
         <View style={styles.headerBody}>
-          <View style={styles.titleLine}>
-            <Text style={styles.title} numberOfLines={1}>{config.title}</Text>
-            {config.badgeLabel && (
-              <View style={[styles.statusBadge, { backgroundColor: badgeSubtleColor(config.iconColor, colors) }]}>
-                <Text style={[styles.statusBadgeText, { color: config.iconColor }]}>
-                  {config.badgeLabel}
-                </Text>
-              </View>
-            )}
-          </View>
+          {/* The title is the state. No chip beside it repeating the same word in
+              capitals, and no coloured fill that only restates the ink colour the
+              glyph already carries. */}
+          <Text style={styles.title} numberOfLines={1}>{config.title}</Text>
           <Text style={styles.subtitle} numberOfLines={1}>{config.subtitle}</Text>
         </View>
         {formattedTimestamp ? (
@@ -294,43 +276,41 @@ export function CommerceStateCard({
             </View>
           )}
           <View style={styles.itemInfo}>
-            <Text style={styles.itemTitle} numberOfLines={1}>{itemTitle ?? 'Order Item'}</Text>
+            {/* No invented title. When the card carries media but no title, the
+                item is the image and the order tag below it. */}
+            {itemTitle ? <Text style={styles.itemTitle} numberOfLines={1}>{itemTitle}</Text> : null}
             <Text style={styles.orderIdTag}>{displayOrderTag}</Text>
           </View>
         </View>
       )}
 
       {/* Visual Stepper */}
-      {config.stage && (
+      {config.stage ? (
         <View style={styles.stepperWrap}>
-          <OrderStatusStepper
-            currentStage={config.stage}
-            isFailure={config.isFailure}
-            failureLabel={config.failureLabel}
-          />
+          {/* Only a state that is still in progress draws a ladder. A cancelled
+              or refunded order has no stage to be at, so it carries no config
+              `stage` and this block never runs for it. */}
+          <OrderStatusStepper currentStage={config.stage} />
         </View>
-      )}
+      ) : null}
 
       {/* Carrier & Tracking Chip */}
       {(trackingNumber || carrier) && (
         <View style={styles.trackingChip}>
           <AppIcon concept="package" size={IconSize.xs} color="textSecondary" decorative />
           <Text style={styles.trackingText} numberOfLines={1}>
-            {carrier ? `${carrier.toUpperCase()}` : 'TRACKED'}
+            {carrier ? `${carrier.toUpperCase()}` : t('orders:shipment.trackingNumber')}
             {trackingNumber ? ` · ${trackingNumber}` : ''}
           </Text>
         </View>
       )}
 
-      {/* Next Step Guidance */}
-      {config.nextStep && !config.isFailure && (
-        <View style={styles.nextStepRow}>
-          <AppIcon concept="pending" size="micro" color="textMuted" decorative />
-          <Text style={styles.nextStepText} numberOfLines={1}>
-            Next: {config.nextStep}
-          </Text>
-        </View>
-      )}
+      {/* The one line of substance a request card adds: the date the seller
+          actually proposed. Everything else about what happens next belongs to
+          the order surfaces, which read it from the order row. */}
+      {config.detail ? (
+        <Text style={styles.detailText} numberOfLines={1}>{config.detail}</Text>
+      ) : null}
 
       {/* Footer CTA Action */}
       <View style={styles.footerRow}>
@@ -372,24 +352,10 @@ const createStyles = (colors: ThemeColors) =>
       flex: 1,
       gap: Space.xxs,
     },
-    titleLine: {
-      flexDirection: 'row',
-      alignItems: 'center',
-      gap: Space.sm,
-    },
     title: {
       fontSize: TypographyV2.bodyStrong.size,
       fontFamily: TypographyV2.bodyStrong.fontFamily,
       color: colors.textPrimary,
-    },
-    statusBadge: {
-      paddingHorizontal: Space.sm,
-      paddingVertical: Space.xxs,
-      borderRadius: Radius.sm,
-    },
-    statusBadgeText: {
-      fontSize: TypographyV2.meta.size,
-      fontFamily: FontFamily.bold,
     },
     subtitle: {
       fontSize: TypographyV2.meta.size,
@@ -412,8 +378,8 @@ const createStyles = (colors: ThemeColors) =>
       padding: Space.xsSm,
     },
     itemImage: {
-      width: 44,
-      height: 44,
+      width: ThumbSize.row,
+      height: ThumbSize.row,
       borderRadius: Radius.sm + 2,
       flexShrink: 0,
     },
@@ -454,14 +420,9 @@ const createStyles = (colors: ThemeColors) =>
       fontFamily: FontFamily.medium,
       color: colors.textSecondary,
     },
-    nextStepRow: {
-      flexDirection: 'row',
-      alignItems: 'center',
-      gap: Space.xs,
-    },
-    nextStepText: {
+    detailText: {
       fontSize: TypographyV2.meta.size,
-      fontFamily: TypographyV2.meta.fontFamily,
+      fontFamily: FontFamily.medium,
       color: colors.textSecondary,
     },
     footerRow: {

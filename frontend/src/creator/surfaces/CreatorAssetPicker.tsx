@@ -22,6 +22,7 @@ import { DrawingWorkspaceAdapter } from '../tools/drawing/DrawingWorkspaceAdapte
 import type { DrawingScene } from '../tools/drawing/DrawingCompositionStage';
 import { AudioBrowserSheet } from './audio/AudioBrowserSheet';
 import type { AudioConfig as NewAudioConfig } from './audio/AudioTypes';
+import { namespaceT } from '../../i18n/i18n';
 import { baseLayer, TEXT_COLORS, SHAPE_COLORS } from './pickers/pickerShared';
 import { MediaPicker } from './pickers/MediaPicker';
 import { ProductPicker } from './pickers/ProductPicker';
@@ -269,7 +270,7 @@ function AudioBrowserAdapter({ onClose, onAddLayer, editingLayer, scene }: { onC
     // Pass the real AudioConfig through to the music payload — every
     // mix setting the user authored persists.
     const payload = {
-      trackName: config.trackName ?? (config.trackId ? 'Selected track' : 'Original audio'),
+      trackName: config.trackName ?? (config.trackId ? namespaceT('creator')('audio.selectedTrack') : namespaceT('creator')('audio.originalAudio')),
       artistName: config.artistName ?? '',
       previewUrl: config.previewUrl,
       trackId: config.trackId ?? undefined,

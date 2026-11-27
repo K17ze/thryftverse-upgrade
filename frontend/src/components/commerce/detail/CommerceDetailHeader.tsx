@@ -111,7 +111,7 @@ export function CommerceDetailHeader({
           style={({ pressed }) => [styles.hitTarget, pressed && styles.pressed]}
         >
           <AppIcon
-            name="chevron-back"
+            concept="back"
             size={IconSize.lg}
             color={colors.textPrimary}
             decorative

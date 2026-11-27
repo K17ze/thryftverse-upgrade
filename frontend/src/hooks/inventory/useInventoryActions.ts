@@ -9,7 +9,6 @@ import {
 import { ApiRequestError, parseApiError } from '../../lib/apiClient';
 import { createStableId } from '../../utils/createStableId';
 import { useToast } from '../../context/ToastContext';
-import { t } from '../../i18n';
 import { namespaceT } from '../../i18n/i18n';
 import { useHaptic } from '../useHaptic';
 import { useStore } from '../../store/useStore';
@@ -68,7 +67,7 @@ export function useInventoryActions({
   const [pendingActionIds, setPendingActionIds] = useState<Set<string>>(new Set());
 
   const [confirmSheet, setConfirmSheet] = useState<InventoryConfirmSheetState>(
-    () => ({ visible: false, title: '', message: '', confirmLabel: t('inventory.confirm'), cancelLabel: t('inventory.confirmCancel'), onConfirm: () => {}, variant: 'default' as const }));
+    () => ({ visible: false, title: '', message: '', confirmLabel: namespaceT('common')('buttons.confirm'), cancelLabel: namespaceT('common')('buttons.cancel'), onConfirm: () => {}, variant: 'default' as const }));
 
   // Bulk edit sheet state — the screen renders <BulkEditSheet> off these.
   const [bulkEditVisible, setBulkEditVisible] = useState(false);
@@ -181,8 +180,8 @@ export function useInventoryActions({
       }
       show(
         landed === nextStatus
-          ? (isPaused ? t('inventory.rowResumed') : t('inventory.rowPaused'))
-          : t('manage.stateChanged'),
+          ? (isPaused ? namespaceT('inventory')('outcome.rowResumed') : namespaceT('inventory')('outcome.rowPaused'))
+          : namespaceT('listing')('manage.stateChanged'),
         landed === nextStatus ? 'success' : 'info',
       );
     } catch (err) {
@@ -207,10 +206,10 @@ export function useInventoryActions({
     haptic.light();
     setConfirmSheet({
       visible: true,
-      title: t('inventory.confirmDeleteTitle'),
-      message: t('inventory.confirmDeleteMessage', { title: item.title }),
-      confirmLabel: t('inventory.confirmDeleteLabel'),
-      cancelLabel: t('inventory.confirmCancel'),
+      title: namespaceT('inventory')('confirm.deleteTitle'),
+      message: namespaceT('inventory')('confirm.deleteMessage', { title: item.title }),
+      confirmLabel: namespaceT('common')('buttons.delete'),
+      cancelLabel: namespaceT('common')('buttons.cancel'),
       variant: 'danger',
       onConfirm: async () => {
         if (pendingActionIds.has(item.id)) return;
@@ -220,7 +219,7 @@ export function useInventoryActions({
           await deleteListingOnApi(item.id);
           // 'delete' compound pattern — confirmed destructive commit.
           haptic.patterns.delete();
-          show(t('inventory.rowDeleted'), 'success');
+          show(namespaceT('inventory')('outcome.rowDeleted'), 'success');
         } catch (err) {
           // Re-fetch to restore on failure
           void load(true);
@@ -289,16 +288,16 @@ export function useInventoryActions({
       // Build truthful toast message
       if (response.state === 'complete') {
         show(resume
-          ? t('inventory.bulkAllResumed', { count: ids.length, plural: ids.length === 1 ? '' : 's' })
-          : t('inventory.bulkAllPaused', { count: ids.length, plural: ids.length === 1 ? '' : 's' }), 'success');
+          ? namespaceT('inventory')('outcome.allResumed', { count: ids.length })
+          : namespaceT('inventory')('outcome.allPaused', { count: ids.length }), 'success');
         exitSelectionMode();
       } else {
         const parts: string[] = [];
         if (applied.length > 0) parts.push(resume
-          ? t('inventory.bulkResumed', { count: applied.length })
-          : t('inventory.bulkPaused', { count: applied.length }));
-        if (rejected.length > 0) parts.push(t('inventory.bulkFailed', { count: rejected.length }));
-        if (unknown.length > 0) parts.push(t('inventory.bulkChecking', { count: unknown.length }));
+          ? namespaceT('inventory')('outcome.resumed', { applied: applied.length })
+          : namespaceT('inventory')('outcome.paused', { applied: applied.length }));
+        if (rejected.length > 0) parts.push(namespaceT('inventory')('outcome.failed', { rejected: rejected.length }));
+        if (unknown.length > 0) parts.push(namespaceT('inventory')('outcome.checking', { unknown: unknown.length }));
         show(parts.join(' · '), applied.length > 0 ? 'success' : 'error');
         if (applied.length === ids.length) exitSelectionMode();
       }
@@ -333,10 +332,10 @@ export function useInventoryActions({
     haptic.light();
     setConfirmSheet({
       visible: true,
-      title: t('inventory.confirmBulkDeleteTitle', { count: ids.length, plural: ids.length === 1 ? '' : 's' }),
-      message: t('manage.deleteMessage'),
-      confirmLabel: t('inventory.confirmDeleteLabel'),
-      cancelLabel: t('inventory.confirmCancel'),
+      title: namespaceT('inventory')('confirm.bulkDeleteTitle', { count: ids.length }),
+      message: namespaceT('listing')('manage.deleteMessage'),
+      confirmLabel: namespaceT('common')('buttons.delete'),
+      cancelLabel: namespaceT('common')('buttons.cancel'),
       variant: 'danger',
       onConfirm: async () => {
         setPendingActionIds((prev) => {
@@ -377,13 +376,13 @@ export function useInventoryActions({
           if (response.state === 'complete') {
             // 'delete' compound pattern — all items confirmed deleted.
             haptic.patterns.delete();
-            show(t('inventory.bulkAllDeleted', { count: ids.length, plural: ids.length === 1 ? '' : 's' }), 'success');
+            show(namespaceT('inventory')('outcome.allDeleted', { count: ids.length }), 'success');
             exitSelectionMode();
           } else {
             const parts: string[] = [];
-            if (applied.length > 0) parts.push(t('inventory.bulkDeleted', { count: applied.length }));
-            if (rejected.length > 0) parts.push(t('inventory.bulkFailed', { count: rejected.length }));
-            if (unknown.length > 0) parts.push(t('inventory.bulkChecking', { count: unknown.length }));
+            if (applied.length > 0) parts.push(namespaceT('inventory')('outcome.deleted', { applied: applied.length }));
+            if (rejected.length > 0) parts.push(namespaceT('inventory')('outcome.failed', { rejected: rejected.length }));
+            if (unknown.length > 0) parts.push(namespaceT('inventory')('outcome.checking', { unknown: unknown.length }));
             show(parts.join(' · '), applied.length > 0 ? 'success' : 'error');
             if (applied.length === ids.length) exitSelectionMode();
           }
@@ -479,15 +478,15 @@ export function useInventoryActions({
         }
       }
       if (response.state === 'complete') {
-        show(t('inventory.bulkAllUpdated', { count: ids.length, plural: ids.length === 1 ? '' : 's' }), 'success');
+        show(namespaceT('inventory')('outcome.allUpdated', { count: ids.length }), 'success');
         // The sheet owns dismissal — a complete batch can still carry
         // client-side skips it needs to report in the result view.
         exitSelectionMode();
       } else {
         const parts: string[] = [];
-        if (applied.length > 0) parts.push(t('inventory.bulkUpdated', { count: applied.length }));
-        if (rejected.length > 0) parts.push(t('inventory.bulkFailed', { count: rejected.length }));
-        if (unknown.length > 0) parts.push(t('inventory.bulkChecking', { count: unknown.length }));
+        if (applied.length > 0) parts.push(namespaceT('inventory')('outcome.updated', { applied: applied.length }));
+        if (rejected.length > 0) parts.push(namespaceT('inventory')('outcome.failed', { rejected: rejected.length }));
+        if (unknown.length > 0) parts.push(namespaceT('inventory')('outcome.checking', { unknown: unknown.length }));
         show(parts.join(' · '), applied.length > 0 ? 'success' : 'error');
         if (applied.length === ids.length) {
           exitSelectionMode();

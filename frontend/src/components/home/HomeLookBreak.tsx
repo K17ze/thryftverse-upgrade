@@ -8,6 +8,7 @@ import { useAppTheme, type ThemeColors } from '../../theme/ThemeContext';
 import { Space, Radius } from '../../theme/designTokens';
 import { TypographyV2, MAX_FONT_SCALE } from '../../theme/typography.v2';
 import { useHaptic } from '../../hooks/useHaptic';
+import { useAppTranslation } from '../../i18n/useAppTranslation';
 import { useNavigation } from '@react-navigation/native';
 import { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { RootStackParamList } from '../../navigation/types';
@@ -38,6 +39,7 @@ export function HomeLookBreak({ looks, windowWidth, gridInset }: HomeLookBreakPr
   const { colors } = useAppTheme();
   const styles = React.useMemo(() => createStyles(colors), [colors]);
   const haptic = useHaptic();
+  const { t } = useAppTranslation('home');
   const navigation = useNavigation<NavT>();
 
   return (
@@ -45,7 +47,7 @@ export function HomeLookBreak({ looks, windowWidth, gridInset }: HomeLookBreakPr
       <View style={styles.inner}>
         <View style={styles.headerRow}>
           <Text style={styles.headerLabel} maxFontSizeMultiplier={1.4}>
-            Looks to shop
+            {t('looks.shopLabel')}
           </Text>
         </View>
         <HorizontalRail contentContainerStyle={styles.scrollContent}>
@@ -55,8 +57,11 @@ export function HomeLookBreak({ looks, windowWidth, gridInset }: HomeLookBreakPr
               onPress={() => { haptic.light(); navigation.navigate('LookDetail', { lookId: look.id }); }}
               style={styles.lookCard}
               accessibilityRole="button"
-              accessibilityLabel={`Open Look${look.title ? ` ${look.title}` : ''}${look.sellerUsername ? ` by @${look.sellerUsername}` : ''}${look.taggedCount ? `, ${look.taggedCount} tagged items` : ''}`}
-              accessibilityHint="Opens Look details"
+              accessibilityLabel={t('looks.cardA11y', {
+                title: look.title ? ` ${look.title}` : '',
+                creator: look.sellerUsername ?? '',
+                tagged: look.taggedCount ? t('looks.taggedSuffix', { count: look.taggedCount }) : '' })}
+              accessibilityHint={t('looks.cardA11yHint')}
             >
               <CachedImage
                 uri={look.mediaUri}
@@ -83,7 +88,7 @@ export function HomeLookBreak({ looks, windowWidth, gridInset }: HomeLookBreakPr
                 ) : null}
                 {look.taggedCount && look.taggedCount > 0 ? (
                   <Text style={[styles.overlayText, styles.taggedText]} numberOfLines={1} maxFontSizeMultiplier={MAX_FONT_SCALE.content}>
-                    {look.taggedCount} items
+                    {t('looks.itemsCount', { count: look.taggedCount })}
                   </Text>
                 ) : null}
               </View>

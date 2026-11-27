@@ -21,6 +21,16 @@
  */
 import type { CreatorLayer } from '../../core/projectStore/composition';
 import type { BrushType } from '../../core/projectStore/composition/drawingTypes';
+import { CREATOR_DRAW_TOOL_IDS } from '../../../../../packages/domain/creatorCompositionVocabulary';
+import {
+  DEFAULT_DRAW_TOOL,
+  DEFAULT_EMOJI_CHARACTER,
+  DEFAULT_EMOJI_STAMP_JITTER,
+  DEFAULT_EMOJI_STAMP_SIZE,
+  DEFAULT_EMOJI_STAMP_SPACING,
+  DEFAULT_STROKE_COLOR,
+  DEFAULT_STROKE_WIDTH,
+} from '../../../../modules/thryft-media-export/src/drawingDefaults';
 import { DRAWING_EMOJI_ARTWORK_ID } from '../../../../modules/thryft-media-export/src/drawingEmojiArtwork';
 
 export const DRAWING_DOC_VERSION = 1;
@@ -28,10 +38,10 @@ export const DRAWING_DOC_VERSION = 1;
 type DrawPayload = Extract<CreatorLayer, { type: 'draw' }>['payload'];
 type DrawStrokePayload = DrawPayload['strokes'][number];
 
-const VALID_TOOLS = new Set<BrushType>([
-  'pen', 'marker', 'highlighter', 'neon', 'glow', 'chalk', 'eraser', 'emoji',
-  'wiggle', 'electricity', 'glitter', 'water', 'pixelate',
-]);
+// The tool list is the shared vocabulary — `CREATOR_DRAW_TOOL_IDS`, which the drift gate compares against
+// the brush catalog and both document schemas. Restating the ids here is what let a renamed tool be
+// silently rewritten to the default instead of failing where the rename happened.
+const VALID_TOOLS = new Set<BrushType>(CREATOR_DRAW_TOOL_IDS);
 const HEX_RE = /^#(?:[0-9a-fA-F]{3}|[0-9a-fA-F]{6}|[0-9a-fA-F]{8})$/;
 
 function finite(value: unknown): value is number {
@@ -53,10 +63,10 @@ function migrateStroke(raw: DrawStrokePayload): DrawStrokePayload | null {
     : [];
   if (points.length === 0) return null;
 
-  const tool = VALID_TOOLS.has(stroke.tool as BrushType) ? (stroke.tool as BrushType) : 'pen';
-  const width = finite(stroke.width) && stroke.width > 0 ? clamp(stroke.width, 0.05, 10000) : 4;
+  const tool = VALID_TOOLS.has(stroke.tool as BrushType) ? (stroke.tool as BrushType) : DEFAULT_DRAW_TOOL;
+  const width = finite(stroke.width) && stroke.width > 0 ? clamp(stroke.width, 0.05, 10000) : DEFAULT_STROKE_WIDTH;
   const opacity = finite(stroke.opacity) ? clamp(stroke.opacity, 0, 1) : undefined;
-  const color = typeof stroke.color === 'string' && HEX_RE.test(stroke.color) ? stroke.color : '#ffffff';
+  const color = typeof stroke.color === 'string' && HEX_RE.test(stroke.color) ? stroke.color : DEFAULT_STROKE_COLOR;
   const sourceWidth = finite(stroke.sourceWidth) && stroke.sourceWidth > 0 ? stroke.sourceWidth : undefined;
   const sourceHeight = finite(stroke.sourceHeight) && stroke.sourceHeight > 0 ? stroke.sourceHeight : undefined;
 
@@ -66,21 +76,22 @@ function migrateStroke(raw: DrawStrokePayload): DrawStrokePayload | null {
     width,
     opacity,
     tool,
-    // Emoji stamp params are required schema fields with defaults — every
-    // stroke carries them, matching what the adapter writes.
+    // Emoji stamp params are required schema fields — every stroke carries them, and the values a stroke
+    // recovers to are the ones `modules/thryft-media-export/src/drawingDefaults.ts` states, the same file
+    // the schemas default to and the renderers read.
     emojiSize: finite(stroke.emojiSize) && stroke.emojiSize > 0
       ? clamp(stroke.emojiSize, 0.05, 10000)
-      : 32,
+      : DEFAULT_EMOJI_STAMP_SIZE,
     emojiSpacing: finite(stroke.emojiSpacing) && stroke.emojiSpacing > 0
       ? clamp(stroke.emojiSpacing, 0.05, 10000)
-      : 24,
-    emojiJitter: finite(stroke.emojiJitter) ? clamp(stroke.emojiJitter, 0, 1) : 0,
+      : DEFAULT_EMOJI_STAMP_SPACING,
+    emojiJitter: finite(stroke.emojiJitter) ? clamp(stroke.emojiJitter, 0, 1) : DEFAULT_EMOJI_STAMP_JITTER,
     sourceWidth,
     sourceHeight,
   };
 
   if (tool === 'emoji') {
-    migrated.emoji = typeof stroke.emoji === 'string' && stroke.emoji.length > 0 ? stroke.emoji : '🔥';
+    migrated.emoji = typeof stroke.emoji === 'string' && stroke.emoji.length > 0 ? stroke.emoji : DEFAULT_EMOJI_CHARACTER;
     migrated.emojiRotation = finite(stroke.emojiRotation) ? clamp(stroke.emojiRotation, 0, 180) : undefined;
     migrated.emojiArtworkId =
       typeof stroke.emojiArtworkId === 'string' && stroke.emojiArtworkId.length > 0

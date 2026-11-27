@@ -62,7 +62,7 @@ export function AuctionSellerActions(props: Props) {
         >
           <AppIcon name={action.icon} size={IconGrammar.standard} color={action.destructive ? colors.dangerText : colors.textSecondary} decorative />
           <Text style={[styles.label, { color: action.destructive ? colors.dangerText : colors.textPrimary }]}>{action.label}</Text>
-          {!action.destructive ? <AppIcon name="chevron-forward" size={IconSize.sm} color="textMuted" decorative /> : null}
+          {!action.destructive ? <AppIcon concept="forward" size={IconSize.sm} color="textMuted" decorative /> : null}
         </Pressable>
       ))}
       <View style={{ height: Space.md }} />

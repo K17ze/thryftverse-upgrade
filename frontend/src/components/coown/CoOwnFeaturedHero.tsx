@@ -7,6 +7,8 @@ import { Elevation, LetterSpacing, Radius, Space, Stroke } from '../../theme/des
 import { TypographyV2 } from '../../theme/typography.v2';
 import { CachedImage } from '../CachedImage';
 import { withAlpha } from '../../utils/color';
+import { useAppTranslation } from '../../i18n/useAppTranslation';
+import { ASSET_MARKET_STATUS_KEYS, type CoOwnAssetMarketStatus } from './marketSessionState';
 
 export interface CoOwnFeaturedHeroProps {
   imageUri?: string | null;
@@ -14,7 +16,7 @@ export interface CoOwnFeaturedHeroProps {
   unitPrice: string;
   availableUnits: number;
   totalUnits: number;
-  status: 'open' | 'closed' | 'paused';
+  status: CoOwnAssetMarketStatus;
   issuerLabel?: string;
   onPress?: () => void;
   onAction?: () => void;
@@ -36,13 +38,13 @@ export function CoOwnFeaturedHero({
   index = 0,
 }: CoOwnFeaturedHeroProps) {
   const { colors } = useAppTheme();
+  const { t } = useAppTranslation('coOwn');
   const styles = React.useMemo(() => createStyles(colors), [colors]);
   const { width } = useWindowDimensions();
   const imageHeight = Math.min(width * 0.62, 280);
   const allocatedPct = totalUnits > 0 ? Math.round(((totalUnits - availableUnits) / totalUnits) * 100) : 0;
 
-  const statusLabel =
-    status === 'open' ? 'Available' : status === 'paused' ? 'Paused' : 'Fully allocated';
+  const statusLabel = t(ASSET_MARKET_STATUS_KEYS[status]);
   const statusColor =
     status === 'open' ? colors.successText : status === 'paused' ? colors.textSecondary : colors.textMuted;
   // Over-media status badge — the StatusIconChip grammar: disc = status ink

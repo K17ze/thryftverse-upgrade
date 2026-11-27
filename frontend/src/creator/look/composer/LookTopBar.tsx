@@ -44,6 +44,7 @@ export function LookTopBar({
   selectLayers,
   haptic,
   selectedLayer,
+  isEditingText,
   selectLayer,
   setShowOverflow,
   handleBack,
@@ -71,6 +72,7 @@ export function LookTopBar({
   selectLayers: CreatorContextValue['selectLayers'];
   haptic: ReturnType<typeof useHaptic>;
   selectedLayer: CreatorLayer | null;
+  isEditingText?: boolean;
   selectLayer: CreatorContextValue['selectLayer'];
   setShowOverflow: (show: boolean) => void;
   handleBack: () => void;
@@ -114,21 +116,15 @@ export function LookTopBar({
             <ComposerIconButton
               onPress={onQuickSaveDraft}
               disabled={isQuickSaving}
+              busy={autosaveStatus === 'saving' || isQuickSaving}
               style={{ opacity: isQuickSaving ? 0.5 : 1 }}
               label={t('composer.saveDraft')}
               hint={t('composer.saveDraftHint')}
             >
               <AppIcon concept="bookmark" size="standard" color="scrimTextPrimary" decorative />
+              <ComposerAutosaveAffordance isSaving={autosaveStatus === 'saving'} colors={colors} />
             </ComposerIconButton>
           ) : null}
-
-          {/* Subtle autosave indicator — spinner while a save is in
-              flight. Look's autosave status carries no timestamp, so the
-              transient "saved" check is a Poster-only refinement. */}
-          <ComposerAutosaveAffordance
-            isSaving={autosaveStatus === 'saving'}
-            colors={colors}
-          />
         </>
       }
       onUndo={handleUndo}
@@ -164,6 +160,7 @@ export function LookTopBar({
       }
       primaryLabel={t('composer.next')}
       primaryHint={t('composer.nextHint')}
+      primaryDisabled={isEditingText}
       onPrimary={() => { haptic.medium(); setShowPublish(true); }}
     />
   );

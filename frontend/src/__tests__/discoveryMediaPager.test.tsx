@@ -19,6 +19,7 @@ vi.mock('../components/DoubleTapHeart', () => ({ DoubleTapHeart: (props: Record<
 vi.mock('../components/ui/SaveToCollectionModal', () => ({ SaveToCollectionModal: () => null }));
 vi.mock('../theme/ThemeContext', () => ({ useAppTheme: () => ({ colors: LIGHT_COLORS }) }));
 vi.mock('../hooks/useReducedMotion', () => ({ useReducedMotion: () => true }));
+vi.mock('../i18n/useAppTranslation', () => ({ useAppTranslation: () => ({ t: (key: string) => key }) }));
 vi.mock('../components/MediaPreview', () => ({ MediaPreview: (props: Record<string, unknown>) => React.createElement('media-preview', props) }));
 // HomeDiscoveryCard paints its DEP-008 bottom scrim with expo-linear-gradient;
 // the native gradient view has no test-renderer host, so stub it.
@@ -64,6 +65,50 @@ describe('discovery photo inspection', () => {
     expect(item.isVideo).toBe(true);
     expect(item.media.posterUri).toBe('verified-poster.jpg');
     expect(item.gallery).toBeUndefined();
+    expect(item.media.measurementKey).toBeUndefined();
+  });
+
+  it('updates a legacy cover frame from its decoded dimensions and keeps the same geometry when revisited', async () => {
+    const makeItem = (uri: string) => toHomeDiscoveryItemVM({ ...listing, id: 'decoded-home-cover', images: [uri] }, options);
+    const render = (uri: string) => <HomeDiscoveryCard item={makeItem(uri)} tileWidth={168} formatPrice={() => '£40'} onPress={vi.fn()} onLongPress={vi.fn()} />;
+    let tree!: TestRenderer.ReactTestRenderer;
+    const frameHeight = () => tree.root.findAllByType('View' as never)
+      .map(node => node.props.style?.[1]?.height).find(height => typeof height === 'number');
+    await act(async () => { tree = TestRenderer.create(render('landscape-cover.jpg')); });
+    expect(frameHeight()).toBe(224);
+    await act(async () => tree.root.findByType('media-preview' as never).props.onLoad({ source: { width: 1200, height: 800 } }));
+    expect(frameHeight()).toBe(112);
+    await act(async () => tree.update(render('replacement-cover.jpg')));
+    expect(frameHeight()).toBe(224);
+    await act(async () => tree.update(render('landscape-cover.jpg')));
+    expect(frameHeight()).toBe(112);
+    await act(async () => tree.unmount());
+  });
+
+  it('keeps the title and feed menu as distinct actions outside the media press target', async () => {
+    const item = toHomeDiscoveryItemVM({ ...listing, images: ['cover.jpg'], likes: 12, promoted: true, disclosure: 'Sponsored' }, options);
+    const open = vi.fn();
+    const showOptions = vi.fn();
+    let tree!: TestRenderer.ReactTestRenderer;
+    await act(async () => {
+      tree = TestRenderer.create(<HomeDiscoveryCard item={item} tileWidth={170} formatPrice={() => '£40'} onPress={open}
+        onLongPress={vi.fn()} onFeedOptions={showOptions} />);
+    });
+    const pressTargets = tree.root.findAllByType('tile-pressable' as never);
+    const media = pressTargets[0];
+    const menu = pressTargets.find(node => node.props.accessibilityLabel === 'hide.affordance')!;
+    expect(media.findAllByProps({ accessibilityLabel: 'hide.affordance' })).toHaveLength(0);
+    expect(media.findAllByProps({ accessibilityLabel: 'Save item' })).toHaveLength(0);
+    expect(tree.root.findAllByProps({ accessibilityLabel: 'Save item' }).length).toBeGreaterThan(0);
+    expect(media.props.accessibilityLabel).toContain('Sponsored');
+    expect(menu.props.style).toMatchObject({ width: 44, height: 44 });
+    menu.props.onPress();
+    expect(showOptions).toHaveBeenCalledWith(item);
+    expect(open).not.toHaveBeenCalled();
+    const caption = tree.root.findAllByType('Pressable' as never).find(node => node.props.accessibilityLabel?.includes('Jacket, £40'))!;
+    caption.props.onPress();
+    expect(open).toHaveBeenCalledWith('listing');
+    await act(async () => tree.unmount());
   });
 
   it('updates the page from visible items, fits the complete photo and exposes accessible paging/open actions', async () => {

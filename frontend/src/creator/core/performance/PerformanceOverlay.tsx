@@ -448,7 +448,7 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
     fontSize: TypographyV2.meta.size,
     fontVariant: ['tabular-nums'] },
   toggleBtn: {
-    width: 44,
+    width: Control.hit,
     height: Control.chromeCompact,
     borderRadius: Radius.sm,
     backgroundColor: colors.mediaOverlayScrim,

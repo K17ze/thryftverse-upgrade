@@ -1,6 +1,7 @@
 import { type SharedValue } from 'react-native-reanimated';
 import { CommerceMediaStage } from '../../commerce';
 import { CommerceDetailMediaRail } from './CommerceDetailMediaRail';
+import { useAppTranslation } from '../../../i18n/useAppTranslation';
 import type { ProductMediaItem } from '../../../platform/product';
 
 /**
@@ -49,6 +50,8 @@ export interface CommerceMediaHeroProps {
   showThumbnailStrip: boolean;
   onRailSave: () => void;
   onOverflow: () => void;
+  playbackSuspended?: boolean;
+  mediaLabel?: string;
 }
 
 export function CommerceMediaHero({
@@ -78,7 +81,10 @@ export function CommerceMediaHero({
   showThumbnailStrip,
   onRailSave,
   onOverflow,
+  playbackSuspended,
+  mediaLabel,
 }: CommerceMediaHeroProps) {
+  const { t: tt } = useAppTranslation('listing');
   return (
     <>
       {/* ── Zone A — Media stage ──
@@ -103,7 +109,10 @@ export function CommerceMediaHero({
         onMediaLongPress={onMediaLongPress}
         onZoomStart={onZoomStart}
         onOpenFullscreen={onOpenFullscreen}
+        playbackSuspended={playbackSuspended}
+        mediaLabel={mediaLabel}
         heightFraction={heightFraction}
+        capIntrinsicHeight
         initialIndex={initialIndex}
         onActiveIndexChange={onActiveIndexChange}
         bigHeartOpacity={bigHeartOpacity}
@@ -125,18 +134,16 @@ export function CommerceMediaHero({
         rightActions={[
           {
             icon: 'share-outline',
-            label: 'Share',
+            label: tt('detail.media.share'),
             onPress: onShare,
           },
           {
             // 'bookmark' is a state-grammar pair — `isActive` resolves its
             // outline/filled members via AppIcon's `focused` in the rail.
             icon: 'bookmark',
-            label: savePending ? 'Updating Saved' : isSaved ? 'Saved' : 'Save',
+            label: savePending ? tt('detail.media.savePending') : isSaved ? tt('detail.media.saved') : tt('detail.media.save'),
             busy: savePending,
-            accessibilityHint: onSaveLongPress
-              ? 'Tap to save. Long-press to file into a collection.'
-              : undefined,
+            accessibilityHint: onSaveLongPress ? tt('detail.media.saveHint') : undefined,
             onPress: onRailSave,
             onLongPress: onSaveLongPress,
             isActive: isSaved,

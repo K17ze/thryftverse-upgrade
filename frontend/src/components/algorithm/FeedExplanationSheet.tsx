@@ -203,7 +203,7 @@ export function FeedExplanationSheet({
             wears the demo badge (and mock data always does). ── */}
         {explanation?.isDemo === true && (
           <View style={[styles.demoPill, { backgroundColor: colors.surfaceAlt }]}>
-            <AppIcon name="information-circle-outline" size={IconSize.xs} color={colors.textSecondary} accessible={false} />
+            <AppIcon concept="info" size={IconSize.xs} color={colors.textSecondary} accessible={false} />
             <Text style={styles.demoPillText}>{t('explanation.demo')}</Text>
           </View>
         )}

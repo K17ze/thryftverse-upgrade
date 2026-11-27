@@ -684,7 +684,7 @@ function MessageBubbleBase({
                     ) : null}
                   </>
                 ) : (
-                  <AppIcon name="checkmark" size={IconSize.xs} color={metaColor} accessibilityLabel={t('conversation.messageSent')} />
+                  <AppIcon concept="check" size={IconSize.xs} color={metaColor} accessibilityLabel={t('conversation.messageSent')} />
                 )}
               </View>
             ) : null}

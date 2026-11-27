@@ -26,7 +26,7 @@ import { getListingCoverUri } from '../utils/media';
 import { AppButton } from '../components/ui/AppButton';
 import { PriceInput } from '../components/ui/PriceInput';
 import { AnimatedPressable } from '../components/AnimatedPressable';
-import { Control, Elevation, HitSlop, LetterSpacing, Radius, Space, Stroke, Typography, ZIndex } from '../theme/designTokens';
+import { Control, Elevation, HitSlop, LetterSpacing, Radius, Space, Stroke, Typography, ZIndex, ThumbSize, MediaTile } from '../theme/designTokens';
 import { IconSize } from '../theme/iconTokens';
 import { AppIcon } from '../components/common/AppIcon';
 import { TypographyV2 } from '../theme/typography.v2';
@@ -441,7 +441,7 @@ export default function CreateAuctionScreen() {
           }}
           hitSlop={{ top: HitSlop.around(IconSize.md), bottom: HitSlop.around(IconSize.md), left: 12, right: 12 }}
           accessibilityRole="button"
-          accessibilityLabel="Go back"
+          accessibilityLabel={t('common:accessibility.goBack')}
         >
           <AppIcon name="arrow-back" size={IconSize.md} color="textPrimary" decorative />
         </Pressable>
@@ -571,6 +571,8 @@ export default function CreateAuctionScreen() {
                           haptics.selection();
                           setStartInMinutes(win.minutes);
                         }}
+                        accessibilityRole="button"
+                        accessibilityState={{ selected: isSelected }}
                       >
                         <View style={styles.windowTileTop}>
                           <View style={[styles.windowIconWrap, isSelected && styles.windowIconWrapSelected]}>
@@ -621,6 +623,8 @@ export default function CreateAuctionScreen() {
                           haptics.selection();
                           setDurationHours(opt.hours);
                         }}
+                        accessibilityRole="button"
+                        accessibilityState={{ selected: isSelected }}
                       >
                         <Text style={[styles.durationChipLabel, isSelected && styles.durationChipLabelSelected]}>
                           {t(opt.labelKey, { defaultValue: opt.label })}
@@ -665,7 +669,8 @@ export default function CreateAuctionScreen() {
                       setStage(0);
                     }}
                   
-                    accessibilityRole="button">
+                    accessibilityRole="button"
+                    accessibilityLabel={t('auction.create.editTiming')}>
                     <Text style={styles.recapEditText}>{t('auction.create.editTiming')}</Text>
                   </Pressable>
                 </View>
@@ -709,22 +714,25 @@ export default function CreateAuctionScreen() {
                     <Pressable
                       style={styles.presetChip}
                       onPress={() => applyStartingBidRatio(0.5)}
-                    
-                      accessibilityRole="button">
+                      accessibilityRole="button"
+                      accessibilityLabel={t('auction.create.presetFloor50')}
+                    >
                       <Text style={styles.presetChipText}>{t('auction.create.presetFloor50')}</Text>
                     </Pressable>
                     <Pressable
                       style={styles.presetChip}
                       onPress={() => applyStartingBidRatio(0.7)}
-                    
-                      accessibilityRole="button">
+                      accessibilityRole="button"
+                      accessibilityLabel={t('auction.create.presetValue70')}
+                    >
                       <Text style={styles.presetChipText}>{t('auction.create.presetValue70')}</Text>
                     </Pressable>
                     <Pressable
                       style={styles.presetChip}
                       onPress={() => applyStartingBidRatio(0.9)}
-                    
-                      accessibilityRole="button">
+                      accessibilityRole="button"
+                      accessibilityLabel={t('auction.create.presetRetail90')}
+                    >
                       <Text style={styles.presetChipText}>{t('auction.create.presetRetail90')}</Text>
                     </Pressable>
                   </View>
@@ -801,23 +809,26 @@ export default function CreateAuctionScreen() {
                     <Pressable
                       style={styles.presetChip}
                       onPress={() => applyReservePreset('plus20')}
-                    
-                      accessibilityRole="button">
+                      accessibilityRole="button"
+                      accessibilityLabel={t('auction.create.presetReserve20')}
+                    >
                       <Text style={styles.presetChipText}>{t('auction.create.presetReserve20')}</Text>
                     </Pressable>
                     <Pressable
                       style={styles.presetChip}
                       onPress={() => applyReservePreset('retail')}
-                    
-                      accessibilityRole="button">
+                      accessibilityRole="button"
+                      accessibilityLabel={t('auction.create.presetReserveRetail')}
+                    >
                       <Text style={styles.presetChipText}>{t('auction.create.presetReserveRetail')}</Text>
                     </Pressable>
                     {reservePriceInput ? (
                       <Pressable
                         style={styles.presetChipClear}
                         onPress={() => applyReservePreset('none')}
-                      
-                        accessibilityRole="button">
+                        accessibilityRole="button"
+                        accessibilityLabel={t('auction.create.clearReserve')}
+                      >
                         <Text style={styles.presetChipClearText}>{t('auction.create.clearReserve')}</Text>
                       </Pressable>
                     ) : null}
@@ -910,6 +921,8 @@ export default function CreateAuctionScreen() {
                           haptics.selection();
                           setAntiSnipingMode(opt.mode);
                         }}
+                        accessibilityRole="button"
+                        accessibilityState={{ selected: isSelected }}
                       >
                         <Text style={[styles.durationChipLabel, isSelected && styles.durationChipLabelSelected]}>
                           {t(opt.labelKey, { defaultValue: opt.label })}
@@ -995,7 +1008,8 @@ export default function CreateAuctionScreen() {
                     setStage(0);
                   }}
                 
-                  accessibilityRole="button">
+                  accessibilityRole="button"
+                  accessibilityLabel={t('auction.create.backToTiming')}>
                   <AppIcon name="arrow-back" size={IconSize.compact} color="textPrimary" decorative />
                   <Text style={styles.dockBackText}>{t('auction.create.backToTiming')}</Text>
                 </Pressable>
@@ -1260,8 +1274,8 @@ function createStyles(colors: ThemeColors, isDark: boolean) {
       alignItems: 'center',
     },
     pieceHeroImageWrap: {
-      width: 90,
-      height: 110,
+      width: MediaTile.sm.width,
+      height: MediaTile.sm.height,
       borderRadius: Radius.md,
       overflow: 'hidden',
       position: 'relative',
@@ -1430,8 +1444,8 @@ function createStyles(colors: ThemeColors, isDark: boolean) {
       borderColor: colors.border,
     },
     recapImage: {
-      width: 44,
-      height: 44,
+      width: ThumbSize.row,
+      height: ThumbSize.row,
       borderRadius: Radius.sm,
     },
     recapMeta: {

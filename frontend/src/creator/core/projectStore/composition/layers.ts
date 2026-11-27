@@ -4,6 +4,14 @@ import { TEXT_ANIMATION_IDS, TEXT_TREATMENT_IDS } from '../../../../../modules/t
 import { MOTION_EFFECT_IDS } from '../../../../../modules/thryft-media-export/src/motionEffects';
 import { GRID_LAYOUT_MAX_INTRO_MS, GRID_LAYOUT_MAX_SIZE, GRID_LAYOUT_MIN_SIZE } from '../../../../../modules/thryft-media-export/src/gridLayout';
 import type { GreenScreenRecipe } from '../../../../../modules/thryft-media-export/src/chromaKey';
+import {
+  DEFAULT_DRAW_TOOL,
+  DEFAULT_EMOJI_STAMP_JITTER,
+  DEFAULT_EMOJI_STAMP_SIZE,
+  DEFAULT_EMOJI_STAMP_SPACING,
+  DEFAULT_STROKE_COLOR,
+  DEFAULT_STROKE_WIDTH,
+} from '../../../../../modules/thryft-media-export/src/drawingDefaults';
 // The speed bounds, easing set and curve record come from the same vendored
 // contract the backend mirrors (`backend/api/src/lib/media/speedCurve.ts`) and
 // both native export paths read the same numbers
@@ -621,21 +629,24 @@ const DecorativeLayerPayloadSchema = z.object({
   opacity: z.number().min(0).max(1).default(1),
 });
 
-// Draw layer — freehand strokes (Instagram/Snapchat parity: pen, marker,
-// highlighter, neon, eraser, emoji). Points are normalized 0-1 relative to layer bounds.
+// Draw layer — freehand strokes. The tool list is `CREATOR_DRAW_TOOL_IDS` (the brush catalog's ids), not a
+// list restated here. Points are normalized 0-1 relative to layer bounds.
 const DrawStrokeSchema = z.object({
   points: z.array(z.object({ x: z.number(), y: z.number() })),
-  color: z.string().default('#ffffff'),
-  width: z.number().min(0.05).max(10000).default(4),
+  color: z.string().default(DEFAULT_STROKE_COLOR),
+  width: z.number().min(0.05).max(10000).default(DEFAULT_STROKE_WIDTH),
   opacity: z.number().min(0).max(1).optional(),
-  tool: z.enum(CREATOR_DRAW_TOOL_IDS).default('pen'),
+  tool: z.enum(CREATOR_DRAW_TOOL_IDS).default(DEFAULT_DRAW_TOOL),
   // Emoji brush config — present only when tool === 'emoji'.
   emoji: z.string().optional(),
   // These are authored units, not the physical slider range. Transformed
   // layers legitimately store smaller values to retain the chosen screen size.
-  emojiSize: z.number().positive().max(10000).default(32),
-  emojiSpacing: z.number().positive().max(10000).default(24),
-  emojiJitter: z.number().min(0).max(1).default(0),
+  // The value a stroke recovers to is `modules/thryft-media-export/src/drawingDefaults.ts` — the same file
+  // the web schema defaults to, the migration seam reads, and both renderers read. A stored record and the
+  // picture drawn from it cannot disagree about what an omitted field meant.
+  emojiSize: z.number().positive().max(10000).default(DEFAULT_EMOJI_STAMP_SIZE),
+  emojiSpacing: z.number().positive().max(10000).default(DEFAULT_EMOJI_STAMP_SPACING),
+  emojiJitter: z.number().min(0).max(1).default(DEFAULT_EMOJI_STAMP_JITTER),
   emojiRotation: z.number().min(0).max(180).optional(),
   emojiArtworkId: z.string().max(80).optional(),
   // Logical size of the drawing surface the stroke was authored on — emoji

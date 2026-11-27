@@ -1,9 +1,4 @@
-/**
- * LayerRow — a single layer row for CreatorLayersSheet: thumbnail,
- * name, visibility/overflow/drag actions in normal mode and reorder
- * chevrons in reorder mode. Extracted verbatim from
- * CreatorLayersSheet.tsx.
- */
+/** A selectable layer with visibility, overflow and a dedicated drag handle. */
 import React, { useCallback, useEffect, useMemo } from 'react';
 import { View, Text, type ScrollView } from 'react-native';
 import { Image as ExpoImage } from 'expo-image';
@@ -17,7 +12,7 @@ import Reanimated, {
   withTiming,
   runOnJS,
   type SharedValue } from 'react-native-reanimated';
-import { HitSlop, IconGrammar } from '../../../theme/designTokens';
+import { Control, HitSlop, IconGrammar } from '../../../theme/designTokens';
 import { AppIcon } from '../../../components/common/AppIcon';
 import { CreatorGlyph, IONICONS_MATCH_STROKE } from '../../controls/CreatorGlyph';
 import type { ThemeColors } from '../../../theme/ThemeContext';
@@ -25,10 +20,10 @@ import { AnimatedPressable } from '../../../components/AnimatedPressable';
 import { SwipeableRow } from '../../../components/SwipeableRow';
 import { Motion } from '../../../theme/motionTokens';
 import type { CreatorLayer } from '../../core/projectStore/composition';
+import type { UseLayerOps } from '../../core/session/useLayerOps';
 import { getLayerAccentColor } from '../../../components/poster/shared/layerAccents';
 import { LAYER_GLYPHS, LAYER_ICONS, getLayerColor, getLayerDisplayName } from './layersSheetShared';
 import { styles } from './layersSheetStyles';
-import { IconSize } from '../../../theme/iconTokens';
 import { useAppTranslation } from '../../../i18n/useAppTranslation';
 
 export interface LayerRowLayout { id: string; pageId: string; index: number; y: number; height: number }
@@ -48,20 +43,19 @@ interface LayerRowProps {
   contentHeight: SharedValue<number>;
   isSelected: boolean;
   isDragging: boolean;
-  reorderMode: boolean;
   colors: ThemeColors;
   thumbSource: { uri: string } | null;
   reduceMotion: boolean;
-  onLongPressRow: (id: string) => void;
   onSelect: (id: string) => void;
   onReorder: (id: string, dir: 'forward' | 'backward') => void;
   onVisibility: (id: string) => void;
   onQuickDelete: (id: string) => void;
   onQuickLock: (id: string) => void;
   onOverflow: (layer: CreatorLayer) => void;
+  onRowFocusTarget: (id: string, node: View | null) => void;
   onDragStart: (id: string) => void;
   onDragFinish: () => void;
-  onDrop: (pageId: string, id: string, frontIndex: number) => void;
+  onDrop: UseLayerOps['moveLayerInStack'];
 }
 
 export function LayerRow({
@@ -78,17 +72,16 @@ export function LayerRow({
   contentHeight,
   isSelected,
   isDragging,
-  reorderMode,
   colors,
   thumbSource,
   reduceMotion,
-  onLongPressRow,
   onSelect,
   onReorder,
   onVisibility,
   onQuickDelete,
   onQuickLock,
   onOverflow,
+  onRowFocusTarget,
   onDragStart,
   onDragFinish,
   onDrop }: LayerRowProps) {
@@ -135,16 +128,21 @@ export function LayerRow({
     return () => edgeScrollFrame.setActive(false);
   }, [edgeScrollFrame, isDragging, dragEnabled]);
   const layerId = layer.id;
+  const rowFocusRef = useCallback((node: View | null) => onRowFocusTarget(layerId, node), [layerId, onRowFocusTarget]);
   const layoutKey = `${pageId}:${layerId}`;
   const canMove = dragEnabled && !layer.locked && total > 1;
   const layerName = getLayerDisplayName(layer);
-  const rowA11y = t('layersSheet.rowA11y', {
-    name: layerName,
+  const layerState = [
+    layerName,
+    layer.locked && t('layers.stateLocked'),
+    layer.hidden && t('layers.stateHidden'),
+    isSelected && t('layers.stateSelected'),
+  ].filter(Boolean).join(', ');
+  const rowA11y = t('a11yCanvas.layerPosition', {
+    base: layerState,
     index: index + 1,
     total,
-    locked: layer.locked ? `, ${t('layers.stateLocked')}` : '',
-    hidden: layer.hidden ? `, ${t('layers.stateHidden')}` : '',
-    selected: isSelected ? `, ${t('layers.stateSelected')}` : '' });
+  });
   useEffect(() => () => {
     const next = { ...rowLayouts.value };
     delete next[layoutKey];
@@ -154,6 +152,7 @@ export function LayerRow({
     .enabled(canMove)
     .activateAfterLongPress(300)
     .onStart(() => {
+      if (stackDrag.value) return;
       const current = rowLayouts.value[layoutKey];
       const rows = Object.values(rowLayouts.value).filter(row => row.pageId === pageId).sort((a, b) => a.index - b.index);
       if (!current || rows.length !== total) return;
@@ -172,8 +171,10 @@ export function LayerRow({
     })
     .onEnd((_event, success) => {
       if (!success || !dragging.value) return;
-      const target = stackDrag.value?.toIndex ?? index;
-      if (target !== index) runOnJS(onDrop)(pageId, layerId, target);
+      const active = stackDrag.value;
+      if (!active || active.id !== layerId || active.fromIndex === active.toIndex) return;
+      const anchor = dragRows.value.find(row => row.index === active.toIndex);
+      if (anchor) runOnJS(onDrop)(pageId, layerId, anchor.id, active.toIndex < active.fromIndex ? 'front' : 'back');
     })
     .onFinalize(() => {
       dragY.value = 0;
@@ -196,39 +197,34 @@ export function LayerRow({
       zIndex: dragging.value ? 1 : 0 };
   });
 
-  // Refined thumbnail appearance: subtle opacity fade (0→1, 150ms, ease-out).
-  // Replaces the old excessive spring scale. Respects reduceMotion.
-  const thumbOpacity = useSharedValue(reduceMotion ? 1 : 0);
+  const visibleOpacity = layer.hidden ? 0.5 : 1;
+  const thumbOpacity = useSharedValue(reduceMotion ? visibleOpacity : 0);
   useEffect(() => {
     if (reduceMotion) {
-      thumbOpacity.value = 1;
+      thumbOpacity.value = visibleOpacity;
     } else {
-      thumbOpacity.value = withTiming(1, { duration: Motion.duration.deleteDismiss, easing: Motion.easing.entrance });
+      thumbOpacity.value = withTiming(visibleOpacity, { duration: Motion.duration.deleteDismiss, easing: Motion.easing.entrance });
     }
-  }, [reduceMotion, thumbOpacity]);
+  }, [reduceMotion, thumbOpacity, visibleOpacity]);
   const thumbAnimatedStyle = useAnimatedStyle(() => ({ opacity: thumbOpacity.value }));
 
   const rowContent = (
     <View
       style={[
         styles.layerRow,
-        {
-          borderBottomColor: colors.borderSubtle,
-          opacity: layer.locked ? 0.5 : (layer.hidden ? 0.3 : 1) },
-        isSelected && !reorderMode && { backgroundColor: colors.brandSubtle },
+        { borderBottomColor: colors.borderSubtle },
+        isSelected && { backgroundColor: colors.brandSubtle },
         isDragging && { backgroundColor: colors.surface },
       ]}
     >
       <AnimatedPressable
-        onPress={() => { if (!reorderMode) onSelect(layer.id); }}
-        onLongPress={() => onLongPressRow(layer.id)}
+        onPress={() => onSelect(layer.id)}
         style={styles.rowMain}
         accessibilityLabel={rowA11y}
-        accessibilityHint={reorderMode ? t('layersSheet.rowHintReorder') : t('layersSheet.rowHint')}
         accessibilityRole="button"
-        
+        hitSlop={HitSlop.around(Control.row)}
       >
-        <Reanimated.View style={[styles.thumbnail, { backgroundColor: `${getLayerColor(layer.type, colors)}20` }, layer.hidden && styles.thumbnailHidden, thumbAnimatedStyle]}>
+        <Reanimated.View style={[styles.thumbnail, { backgroundColor: `${getLayerColor(layer.type, colors)}20` }, thumbAnimatedStyle]}>
           {thumbSource ? (
             <ExpoImage source={thumbSource} style={styles.thumbnailImage} contentFit="cover" cachePolicy="memory-disk" recyclingKey={thumbSource.uri} enforceEarlyResizing />
           ) : LAYER_GLYPHS[layer.type] ? (
@@ -261,65 +257,34 @@ export function LayerRow({
       </AnimatedPressable>
 
       <View style={styles.rowActions}>
-        {reorderMode ? (
-          <>
-            <AnimatedPressable
-              onPress={() => onReorder(layer.id, 'forward')}
-              disabled={layer.locked || index === 0}
-              accessibilityState={{ disabled: layer.locked || index === 0 }}
-              style={styles.actionBtnLarge}
-              accessibilityLabel={t('layersSheet.moveUpA11y')}
-              accessibilityHint={t('layersSheet.moveUpHint')}
-              accessibilityRole="button"
-              
-            >
-              <AppIcon concept="chevron-up" size="standard" color={layer.locked || index === 0 ? 'textMuted' : 'brand'} decorative />
-            </AnimatedPressable>
-            <AnimatedPressable
-              onPress={() => onReorder(layer.id, 'backward')}
-              disabled={layer.locked || index === total - 1}
-              accessibilityState={{ disabled: layer.locked || index === total - 1 }}
-              style={styles.actionBtnLarge}
-              accessibilityLabel={t('layersSheet.moveDownA11y')}
-              accessibilityHint={t('layersSheet.moveDownHint')}
-              accessibilityRole="button"
-              
-            >
-              <AppIcon concept="chevron-down" size="standard" color={layer.locked || index === total - 1 ? 'textMuted' : 'brand'} decorative />
-            </AnimatedPressable>
-          </>
-        ) : (
-          <>
-            <AnimatedPressable
-              onPress={() => onVisibility(layer.id)}
-              style={styles.actionBtn}
-              accessibilityLabel={layer.hidden ? t('layersSheet.showA11y') : t('layersSheet.hideA11y')}
-              accessibilityHint={t('layersSheet.visibilityHint')}
-              accessibilityRole="button"
-              hitSlop={HitSlop.around(IconSize.lg)}
-            >
-              <AppIcon name={layer.hidden ? 'eye-off-outline' : 'eye-outline'} size="lg" color="textSecondary" decorative />
-            </AnimatedPressable>
-            <AnimatedPressable
-              onPress={() => onOverflow(layer)}
-              style={styles.actionBtn}
-              accessibilityLabel={t('layersSheet.moreA11y')}
-              accessibilityHint={t('layersSheet.moreHint')}
-              accessibilityRole="button"
-              hitSlop={HitSlop.around(IconSize.md)}
-            >
-              <AppIcon name="ellipsis-horizontal" size="md" color="textMuted" decorative />
-            </AnimatedPressable>
-          </>
-        )}
+        <AnimatedPressable
+          onPress={() => onVisibility(layer.id)}
+          style={styles.actionBtn}
+          accessibilityLabel={layer.hidden ? t('layersSheet.showA11y') : t('layersSheet.hideA11y')}
+          accessibilityHint={t('layersSheet.visibilityHint')}
+          accessibilityRole="button"
+          hitSlop={HitSlop.around(Control.hit, HitSlop.floor)}
+        >
+          <AppIcon name={layer.hidden ? 'eye-off-outline' : 'eye-outline'} size="standard" color="textSecondary" decorative />
+        </AnimatedPressable>
+        <AnimatedPressable
+          onPress={() => onOverflow(layer)}
+          style={styles.actionBtn}
+          accessibilityLabel={t('layersSheet.moreA11y')}
+          accessibilityHint={t('layersSheet.moreHint')}
+          accessibilityRole="button"
+          hitSlop={HitSlop.around(Control.hit, HitSlop.floor)}
+        >
+          <AppIcon name="ellipsis-horizontal" size="standard" color="textSecondary" decorative />
+        </AnimatedPressable>
         <GestureDetector gesture={panGesture}>
           <Reanimated.View>
-            <AnimatedPressable onPress={() => onLongPressRow(layer.id)} disabled={!canMove}
+            <AnimatedPressable onPress={() => onSelect(layer.id)} disabled={!canMove}
               style={styles.actionBtn} accessibilityRole="button"
-              accessibilityState={{ disabled: !canMove }}
-              accessibilityLabel={t('layersSheet.reorderA11y', { name: layerName })}
-              accessibilityHint={t('layersSheet.dragHandleHint')}>
-              <AppIcon name="reorder-three-outline" size="standard" color="textMuted" decorative />
+              accessibilityLabel={t('layersSheet.reorderLayerA11y')}
+              accessibilityHint={t('layersSheet.dragHandleHint')}
+              hitSlop={HitSlop.around(Control.hit, HitSlop.floor)}>
+              <AppIcon name="reorder-three-outline" size="standard" color={canMove ? 'textSecondary' : 'textMuted'} decorative />
             </AnimatedPressable>
           </Reanimated.View>
         </GestureDetector>
@@ -333,29 +298,22 @@ export function LayerRow({
       rowLayouts.value = { ...rowLayouts.value, [layoutKey]: { id: layer.id, pageId, index, y, height } };
     }}>
       <SwipeableRow
+        focusTargetRef={rowFocusRef}
         accessibilityLabel={rowA11y}
-        accessibilityHint={reorderMode
-          ? t('layersSheet.swipeHintReorder')
-          : t('layersSheet.swipeHint')}
+        accessibilityHint={t('layersSheet.swipeHint')}
         extraAccessibilityActions={[
           ...(!layer.locked && index > 0 ? [{ name: 'moveUp', label: t('layersSheet.moveUpA11y'), onPress: () => onReorder(layer.id, 'forward') }] : []),
           ...(!layer.locked && index < total - 1 ? [{ name: 'moveDown', label: t('layersSheet.moveDownA11y'), onPress: () => onReorder(layer.id, 'backward') }] : []),
           { name: 'visibility', label: layer.hidden ? t('layersSheet.showA11y') : t('layersSheet.hideA11y'), onPress: () => onVisibility(layer.id) },
           { name: 'more', label: t('layersSheet.moreA11y'), onPress: () => onOverflow(layer) },
         ]}
-        // Mirror the inner AnimatedPressable handlers so the accessible row exposes
-        // truthful activate/longpress actions — touches still resolve to the
-        // inner pressable first via responder negotiation (same pattern as
-        // InboxScreen's conversation rows).
-        onPress={reorderMode ? undefined : () => onSelect(layer.id)}
-        onLongPress={() => onLongPressRow(layer.id)}
-        longPressActionLabel={t('layersSheet.reorderLayerA11y')}
-        leftAction={reorderMode ? undefined : {
+        onPress={() => onSelect(layer.id)}
+        leftAction={{
           icon: layer.locked ? 'lock-open-outline' : 'lock-closed',
           label: layer.locked ? t('layersSheet.unlock') : t('layersSheet.lock'),
           onPress: () => onQuickLock(layer.id),
           color: colors.commerceTrust }}
-        rightAction={reorderMode || layer.locked ? undefined : {
+        rightAction={layer.locked ? undefined : {
           icon: 'trash-outline',
           label: t('layersSheet.delete'),
           onPress: () => onQuickDelete(layer.id),

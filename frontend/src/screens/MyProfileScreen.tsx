@@ -29,6 +29,7 @@ import { OfflineBanner } from '../components/OfflineBanner';
 import { openProfile } from '../navigation/openProfile';
 import { openProductDetail } from '../platform/product/openProductDetail';
 import { useAppTranslation } from '../i18n/useAppTranslation';
+import { classifyMutationFailure } from '../lib/requestOutcome';
 import type { Listing } from '../domain';
 import {
   ProfileHeaderHero,
@@ -46,8 +47,7 @@ import {
   useMyProfileCompletion,
   useMyProfileScroll,
   COVER_HEIGHT,
-  GRID_COLS,
-  CARD_ASPECT,
+  shopCardHeight,
   type MyProfileTab } from '../hooks/myprofile';
 
 type NavT = NativeStackNavigationProp<RootStackParamList>;
@@ -60,7 +60,10 @@ export default function MyProfileScreen() {
 
   const navigation = useNavigation<NavT>();
   const insets = useSafeAreaInsets();
-  const scrollRef = React.useRef<Reanimated.ScrollView>(null);
+  // Whichever surface owns this screen's scroll: the closet list on the Shop
+  // tab, the storefront ScrollView on every other tab. Only one is mounted at a
+  // time, so one ref serves both.
+  const scrollRef = React.useRef<any>(null);
   useScrollToTop(scrollRef);
   const [activeTab, setActiveTab] = React.useState<MyProfileTab>('listings');
   // Y offset of the tab-content block inside the scroll view — measured by
@@ -81,14 +84,26 @@ export default function MyProfileScreen() {
   // past return date already expired the pause buyers see — the owner
   // banner follows the same truth instead of claiming a stale pause.
   const awayActive = isSellerAwayNow(holidayMode, holidayModeUntil);
-  // Account-preference writes are optimistic — when the server write fails
-  // the store rolls back and resolves false; surface that instead of
-  // leaving the seller staring at a toggle that quietly flipped back.
+  // Account-preference writes are optimistic — when the server write fails the
+  // store rolls back and hands the failure here. Surface which kind of failure
+  // it was instead of leaving the seller staring at a toggle that quietly
+  // flipped back: "never sent", "no answer" and "refused" ask for different
+  // things from the reader.
   const persistAccountPreferences = useCallback(
-    (updates: Parameters<typeof updateAccountPreferences>[0]) => {
-      void updateAccountPreferences(updates).then((persisted) => {
-        if (!persisted) showToast(tt('holiday.saveFailed'), 'error');
-      });
+    async (updates: Parameters<typeof updateAccountPreferences>[0]) => {
+      try {
+        await updateAccountPreferences(updates);
+      } catch (error) {
+        const outcome = classifyMutationFailure(error);
+        showToast(
+          outcome === 'not_sent'
+            ? tt('holiday.mutation.offline')
+            : outcome === 'unknown'
+              ? tt('holiday.mutation.unconfirmed')
+              : tt('holiday.saveFailed'),
+          'error',
+        );
+      }
     },
     [updateAccountPreferences, showToast, tt],
   );
@@ -167,29 +182,56 @@ export default function MyProfileScreen() {
   // Parallax scroll for cover
   const { scrollY, scrollHandler } = useMyProfileScroll();
 
+  // Land on the tab rail from either scroll owner: the closet list exposes
+  // scrollToOffset, the storefront ScrollView exposes scrollTo. The measured
+  // offset is absolute inside the scrolling content in both, and the rail sits
+  // just below the measured block, so land short of it to keep the rail visible.
+  const scrollToTabRail = useCallback(() => {
+    const offset = Math.max(0, tabContentYRef.current - 64);
+    const node = scrollRef.current;
+    if (!node) return;
+    if (typeof node.scrollToOffset === 'function') {
+      node.scrollToOffset({ offset, animated: !reducedMotion });
+    } else {
+      node.scrollTo?.({ y: offset, animated: !reducedMotion });
+    }
+  }, [reducedMotion]);
+
+  // Switching INTO the Shop tab mounts a new scroll owner, so its header has
+  // to be measured before anything can scroll to it. The measurement is the
+  // trigger — no timer, no guess: whichever arrives first does the scroll.
+  const pendingTabScroll = React.useRef(false);
+  const handleTabContentLayout = useCallback((y: number) => {
+    tabContentYRef.current = y;
+    if (pendingTabScroll.current) {
+      pendingTabScroll.current = false;
+      scrollToTabRail();
+    }
+  }, [scrollToTabRail]);
+
   // "For sale" stat → select the listings tab and scroll it into view.
-  // A stat that only vibrates is a dead affordance (FRESH-06); the tab
-  // rail sits just above the measured content block, so land slightly
-  // above it to keep the rail visible.
+  // A stat that only vibrates is a dead affordance (FRESH-06).
   const handlePressListings = useCallback(() => {
     haptic.light();
+    if (activeTab === 'listings') {
+      scrollToTabRail();
+    } else {
+      pendingTabScroll.current = true;
+    }
     setActiveTab('listings');
-    scrollRef.current?.scrollTo({
-      y: Math.max(0, tabContentYRef.current - 64),
-      animated: !reducedMotion,
-    });
-  }, [haptic, reducedMotion]);
+  }, [haptic, activeTab, scrollToTabRail]);
 
   // Rating seam → select the reviews tab and scroll it into view, same
   // contract as the "For sale" stat (FRESH-06).
   const handlePressReviews = useCallback(() => {
     haptic.light();
+    if (activeTab === 'reviews') {
+      scrollToTabRail();
+    } else {
+      pendingTabScroll.current = true;
+    }
     setActiveTab('reviews');
-    scrollRef.current?.scrollTo({
-      y: Math.max(0, tabContentYRef.current - 64),
-      animated: !reducedMotion,
-    });
-  }, [haptic, reducedMotion]);
+  }, [haptic, activeTab, scrollToTabRail]);
 
   // Seller review response — the owner replies to buyer-authored reviews
   // from the Reviews tab (the public-profile composer path is unreachable
@@ -255,22 +297,21 @@ export default function MyProfileScreen() {
     [coOwnHoldings.length, haptic, navigation, tt]
   );
 
-  // Depop shop mosaic — edge-to-edge square cells with 2pt gutters
-  // (grid_spacing / item_grid_square_product evidence).
-  // Grid gap is the shared feed grammar — `Space.sm` (8pt), the same value
-  // ClosetGridItem splits across its cell gutters.
-  const CARD_WIDTH = (SCREEN_WIDTH - Space.sm * (GRID_COLS - 1)) / GRID_COLS;
-  const CARD_HEIGHT = CARD_WIDTH * CARD_ASPECT; // 1:1 square grid
+  // Depop shop mosaic: equal square cells, exactly 8pt between neighbours and
+  // a 4pt outer rail. The tile size is the published `FeedLayout.tileWidth`
+  // result for this window, resolved by the same helper the grid's cells pad
+  // against, so the media height the screen asks for is the width the grid
+  // actually renders (the two used to disagree by a column's worth of gutter).
+  const cardHeight = shopCardHeight(SCREEN_WIDTH);
 
   const renderListingItem = useCallback(
-    ({ item, index }: { item: Listing; index: number }) => {
+    ({ item }: { item: Listing; index: number }) => {
       const isFeatured = isItemFeatured(item.id, item.featured);
       const featuredRank = isFeatured ? getItemFeaturedRank(item.id, item.featured) : 0;
       return (
         <ClosetGridItem
           item={item}
-          index={index}
-          cardHeight={CARD_HEIGHT}
+          cardHeight={cardHeight}
           isReorderMode={isReorderMode}
           isFeatured={isFeatured}
           featuredRank={featuredRank}
@@ -291,7 +332,7 @@ export default function MyProfileScreen() {
         />
       );
     },
-    [navigation, formatFromFiat, CARD_HEIGHT, isReorderMode, isItemFeatured, getItemFeaturedRank, handleTogglePin, handleShiftFeatured]
+    [navigation, formatFromFiat, cardHeight, isReorderMode, isItemFeatured, getItemFeaturedRank, handleTogglePin, handleShiftFeatured]
   );
 
   const tabs = React.useMemo(
@@ -325,6 +366,132 @@ export default function MyProfileScreen() {
 
   const memberSince = formatMemberSince(user.createdAt);
 
+  /* The storefront chrome — identity block, away indicator, utility rail.
+     On the Shop tab it becomes the closet list's header; on every other tab
+     it stays the top of the ScrollView. Same nodes in both, so the two paths
+     cannot drift apart. */
+  const profileChrome = (
+    <View>
+      <MyProfileIdentityHero
+        avatarUri={displayAvatar}
+        displayName={user.displayName || user.username}
+        username={user.username}
+        bio={user.bio ?? undefined}
+        location={user.location ?? undefined}
+        website={user.website ?? null}
+        memberSince={memberSince}
+        sellerTrust={sellerTrust}
+        responseTimeLabel={sellerTrust?.responseTimeLabel ?? null}
+        followerCount={followCounts.followerCount}
+        followingCount={followCounts.followingCount}
+        rating={sellerTrust?.rating ?? myReviewSummary?.ratingAverage ?? null}
+        reviewCount={myReviewCount}
+        listingCount={allOwnedListings.length}
+        followCountsStatus={followCountsStatus}
+        onEditProfile={() => navigation.navigate('EditProfile', {})}
+        onPressFollowers={() => { haptic.light(); navigation.navigate('ConnectionList', { userId: currentUser!.id, mode: 'followers' }); }}
+        onPressFollowing={() => { haptic.light(); navigation.navigate('ConnectionList', { userId: currentUser!.id, mode: 'following' }); }}
+        onPressListings={handlePressListings}
+        onPressRating={myReviewCount > 0 ? handlePressReviews : undefined}
+      />
+
+      {/* Away-mode indicator — shown while the holiday-mode flag is on;
+          opens the management sheet (quick resume / return date / away
+          message). `ended` covers the expired-flag case so the owner
+          sees the same truth buyers do. */}
+      {holidayMode ? (
+        <AwayModeBanner
+          returnDate={awayActive ? holidayModeUntil : null}
+          ended={!awayActive}
+          onPress={() => { haptic.light(); setAwaySheetVisible(true); }}
+        />
+      ) : null}
+
+      {/* ── 8. COMPACT MARKETPLACE UTILITY RAIL ── */}
+      <ProfileUtilityRail items={utilityItems} />
+
+    </View>
+  );
+
+  // Curated shop window — featured listings lead the shop grid inside the Shop
+  // tab (ShopRail returns null when empty), so the tab rail stays under the
+  // identity block.
+  const shopRail = (
+    <ShopRail
+      items={shopRailItems}
+      onPressItem={(id, listingKind) => { haptic.light(); navigation.navigate('ManageListing', { itemId: id, listingKind }); }}
+    />
+  );
+
+  const completionPanel = (
+    <CompletionGrowthPanel
+      showCompletionPrompt={showCompletionPrompt}
+      showGrowthPrompt={showGrowthPrompt}
+      completionPercent={completion.percent}
+      completionDone={completion.done}
+      completionTotal={completion.total}
+      completionCtaLabel={completionCta.label}
+      completionCtaFocus={completionCta.focus}
+      showFirstListingGrowth={showFirstListingGrowth}
+      showAudienceGrowth={showAudienceGrowth}
+      onDismissCompletion={() => { haptic.light(); dismissCompletion(); }}
+      onDismissGrowth={() => { haptic.light(); dismissGrowth(); }}
+      onCompleteProfile={(focus) => { haptic.light(); navigation.navigate('EditProfile', focus ? { focus } : {}); }}
+      onListFirstItem={() => { haptic.light(); navigation.navigate('Sell'); }}
+      onGrowAudience={() => { haptic.light(); navigation.navigate('CreatorAnalyticsDashboard'); }}
+    />
+  );
+
+  const storefrontProps = {
+    tabs,
+    activeKey: activeTab,
+    onTabChange: (key: MyProfileTab) => setActiveTab(key),
+    onTabContentLayout: handleTabContentLayout,
+    reducedMotion,
+    listings: allOwnedListings,
+    shopRail,
+    reorderMode: isReorderMode,
+    isSaving: isSavingReorder,
+    onToggleReorder: () => {
+      if (isReorderMode) {
+        void handleSaveReorder();
+      } else {
+        handleToggleReorderMode();
+      }
+    },
+    onStartSelling: () => navigation.navigate('Sell'),
+    onImport: () => navigation.navigate('CatalogImportStart'),
+    renderItem: renderListingItem,
+    looks: myLooks,
+    looksLoading,
+    looksError,
+    onRetryLooks: () => { void loadMyLooks(); },
+    onCreateLook: () => navigation.navigate('CreatorStudio', { type: 'look' }),
+    looksNavigation: navigation,
+    boards: boardItems,
+    boardsLoading,
+    boardsError,
+    onRetryBoards: () => { void loadMyBoards(); },
+    onPressBoard: (moodboardId: string) => { haptic.light(); navigation.navigate('MoodboardEditor', { moodboardId }); },
+    onCreateBoard: () => { haptic.light(); navigation.navigate('MoodboardEditor', {}); },
+    coOwnHoldings,
+    website: user.website ?? null,
+    sellerTrust,
+    shopAnnouncement: myStorefront?.announcement ?? null,
+    shopPolicies: myStorefront?.policies ?? null,
+    onViewPortfolio: () => { haptic.light(); navigation.navigate('CoOwnHub'); },
+    onEditShop: () => { haptic.light(); navigation.navigate('EditProfile', {}); },
+    reviewSummary: myReviewSummary,
+    reviewCount: myReviewCount,
+    reviewsLoading,
+    reviewsError,
+    reviews: myReviews,
+    onRefetchReviews: refetchReviews,
+    onOpenReviewer: (uid: string) => openProfile(navigation, uid, currentUser?.id),
+    onOpenListing: (lid: string) => openProductDetail(navigation, { referenceKind: 'listing', canonicalId: lid, sourceSurface: 'MyProfileReview' }),
+    onRespond: handleOpenResponseComposer,
+  };
+
   return (
     <View testID="profile-screen" style={[styles.container, { backgroundColor: colors.background }]}>
       <StatusBar barStyle={!isDark ? 'dark-content' : 'light-content'} backgroundColor={colors.background} />
@@ -342,130 +509,35 @@ export default function MyProfileScreen() {
         onShare={handleShare}
       />
 
-      <Reanimated.ScrollView
-        ref={scrollRef}
-        showsVerticalScrollIndicator={false}
-        contentContainerStyle={[styles.scrollContent, { paddingTop: COVER_HEIGHT }]}
-        onScroll={scrollHandler}
-        scrollEventThrottle={16}
-      >
-        {/* ── 3-9: IDENTITY HERO + ACTIONS ── */}
-        <View>
-          <MyProfileIdentityHero
-            avatarUri={displayAvatar}
-            displayName={user.displayName || user.username}
-            username={user.username}
-            bio={user.bio ?? undefined}
-            location={user.location ?? undefined}
-            website={user.website ?? null}
-            memberSince={memberSince}
-            sellerTrust={sellerTrust}
-            responseTimeLabel={sellerTrust?.responseTimeLabel ?? null}
-            followerCount={followCounts.followerCount}
-            followingCount={followCounts.followingCount}
-            rating={sellerTrust?.rating ?? myReviewSummary?.ratingAverage ?? null}
-            reviewCount={myReviewCount}
-            listingCount={allOwnedListings.length}
-            followCountsStatus={followCountsStatus}
-            onEditProfile={() => navigation.navigate('EditProfile', {})}
-            onPressFollowers={() => { haptic.light(); navigation.navigate('ConnectionList', { userId: currentUser!.id, mode: 'followers' }); }}
-            onPressFollowing={() => { haptic.light(); navigation.navigate('ConnectionList', { userId: currentUser!.id, mode: 'following' }); }}
-            onPressListings={handlePressListings}
-            onPressRating={myReviewCount > 0 ? handlePressReviews : undefined}
-          />
-
-          {/* Away-mode indicator — shown while the holiday-mode flag is on;
-              opens the management sheet (quick resume / return date / away
-              message). `ended` covers the expired-flag case so the owner
-              sees the same truth buyers do. */}
-          {holidayMode ? (
-            <AwayModeBanner
-              returnDate={awayActive ? holidayModeUntil : null}
-              ended={!awayActive}
-              onPress={() => { haptic.light(); setAwaySheetVisible(true); }}
-            />
-          ) : null}
-
-          {/* ── 8. COMPACT MARKETPLACE UTILITY RAIL ── */}
-          <ProfileUtilityRail items={utilityItems} />
-
-        </View>
-
+      {activeTab === 'listings' ? (
+        /* ── SHOP TAB ── the closet is the scroll. The cover reserve, the
+           identity block, the tab rail, the curated window and the growth
+           panel are items of that one list, so a seller's whole inventory
+           recycles instead of mounting eagerly behind a nested scroller. */
         <StorefrontTabs
-          tabs={tabs}
-          activeKey={activeTab}
-          onTabChange={(key) => setActiveTab(key)}
-          onTabContentLayout={(y) => { tabContentYRef.current = y; }}
-          reducedMotion={reducedMotion}
-          listings={allOwnedListings}
-          shopRail={
-            /* Curated shop window — featured listings lead the shop grid
-               inside the Shop tab (ShopRail returns null when empty), so
-               the tab rail stays pinned under the identity block. */
-            <ShopRail
-              items={shopRailItems}
-              onPressItem={(id, listingKind) => { haptic.light(); navigation.navigate('ManageListing', { itemId: id, listingKind }); }}
-            />
-          }
-          reorderMode={isReorderMode}
-          isSaving={isSavingReorder}
-          onToggleReorder={() => {
-            if (isReorderMode) {
-              void handleSaveReorder();
-            } else {
-              handleToggleReorderMode();
-            }
-          }}
-          onStartSelling={() => navigation.navigate('Sell')}
-          onImport={() => navigation.navigate('CatalogImportStart')}
-          renderItem={renderListingItem}
-          looks={myLooks}
-          looksLoading={looksLoading}
-          looksError={looksError}
-          onRetryLooks={() => { void loadMyLooks(); }}
-          onCreateLook={() => navigation.navigate('CreatorStudio', { type: 'look' })}
-          looksNavigation={navigation}
-          boards={boardItems}
-          boardsLoading={boardsLoading}
-          boardsError={boardsError}
-          onRetryBoards={() => { void loadMyBoards(); }}
-          onPressBoard={(moodboardId) => { haptic.light(); navigation.navigate('MoodboardEditor', { moodboardId }); }}
-          onCreateBoard={() => { haptic.light(); navigation.navigate('MoodboardEditor', {}); }}
-          coOwnHoldings={coOwnHoldings}
-          website={user.website ?? null}
-          sellerTrust={sellerTrust}
-          shopAnnouncement={myStorefront?.announcement ?? null}
-          shopPolicies={myStorefront?.policies ?? null}
-          onViewPortfolio={() => { haptic.light(); navigation.navigate('CoOwnHub'); }}
-          onEditShop={() => { haptic.light(); navigation.navigate('EditProfile', {}); }}
-          reviewSummary={myReviewSummary}
-          reviewCount={myReviewCount}
-          reviewsLoading={reviewsLoading}
-          reviewsError={reviewsError}
-          reviews={myReviews}
-          onRefetchReviews={refetchReviews}
-          onOpenReviewer={(uid) => openProfile(navigation, uid, currentUser?.id)}
-          onOpenListing={(lid) => openProductDetail(navigation, { referenceKind: 'listing', canonicalId: lid, sourceSurface: 'MyProfileReview' })}
-          onRespond={handleOpenResponseComposer}
+          {...storefrontProps}
+          listingsChrome={profileChrome}
+          listingsFooter={completionPanel}
+          scrollOwnerRef={scrollRef}
+          scrollHandler={scrollHandler}
+          coverInset={COVER_HEIGHT}
         />
+      ) : (
+        <Reanimated.ScrollView
+          ref={scrollRef}
+          showsVerticalScrollIndicator={false}
+          contentContainerStyle={[styles.scrollContent, { paddingTop: COVER_HEIGHT }]}
+          onScroll={scrollHandler}
+          scrollEventThrottle={16}
+        >
+          {/* ── 3-9: IDENTITY HERO + ACTIONS ── */}
+          {profileChrome}
 
-        <CompletionGrowthPanel
-          showCompletionPrompt={showCompletionPrompt}
-          showGrowthPrompt={showGrowthPrompt}
-          completionPercent={completion.percent}
-          completionDone={completion.done}
-          completionTotal={completion.total}
-          completionCtaLabel={completionCta.label}
-          completionCtaFocus={completionCta.focus}
-          showFirstListingGrowth={showFirstListingGrowth}
-          showAudienceGrowth={showAudienceGrowth}
-          onDismissCompletion={() => { haptic.light(); dismissCompletion(); }}
-          onDismissGrowth={() => { haptic.light(); dismissGrowth(); }}
-          onCompleteProfile={(focus) => { haptic.light(); navigation.navigate('EditProfile', focus ? { focus } : {}); }}
-          onListFirstItem={() => { haptic.light(); navigation.navigate('Sell'); }}
-          onGrowAudience={() => { haptic.light(); navigation.navigate('CreatorAnalyticsDashboard'); }}
-        />
-      </Reanimated.ScrollView>
+          <StorefrontTabs {...storefrontProps} />
+
+          {completionPanel}
+        </Reanimated.ScrollView>
+      )}
 
       {user ? (
         <AwayModeSheet

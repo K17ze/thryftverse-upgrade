@@ -1,10 +1,13 @@
+import { DEFAULT_EMOJI_ROTATION_RANGE } from './drawingDefaults.js';
+
 interface Point { x: number; y: number }
 export interface EmojiStamp extends Point { rotation: number }
 const noise = (seed: number) => { const value = Math.sin(seed * 12.9898) * 43758.5453; return value - Math.floor(value); };
 
-/** Independent server implementation of the persisted exact-distance stamp contract. */
+/** Independent server implementation of the persisted exact-distance stamp contract. Its defaults come from
+ * `drawingDefaults.ts`, the verbatim copy of the file the app trees read. */
 export function layoutEmojiStamps(points: Point[], spacing: number, jitter: number, size: number,
-  seed = 0, rotationRange = 15): EmojiStamp[] {
+  seed = 0, rotationRange = DEFAULT_EMOJI_ROTATION_RANGE): EmojiStamp[] {
   if (!points.length) return [];
   if (!Number.isFinite(spacing) || spacing <= 0 || !Number.isFinite(size) || size <= 0
     || !Number.isFinite(jitter) || !Number.isFinite(rotationRange)

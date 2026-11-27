@@ -1,6 +1,52 @@
-import type { Message } from '../../domain';
+import type { Conversation, Message } from '../../domain';
+import type { InboxSegment } from '../../hooks/inbox/types';
+import { classifyConversation } from '../../utils/conversationClassification';
 import type { InboxDeliveryStatus } from '../chat/InboxConversationRow';
 import { formatActivityTimestamp } from '../../utils/dateFormat';
+
+interface InboxFolderSelection {
+  conversations: Conversation[];
+  archivedIds: string[];
+  requestIds: string[];
+  segment: InboxSegment;
+  searchQuery: string;
+  currentUserId?: string;
+  participantNames: ReadonlyMap<string, string>;
+}
+
+export function selectInboxConversations({
+  conversations, archivedIds, requestIds, segment, searchQuery, currentUserId, participantNames,
+}: InboxFolderSelection): Conversation[] {
+  const query = searchQuery.trim().toLowerCase();
+  const archived = new Set(archivedIds);
+  const requests = new Set(requestIds);
+
+  return conversations.filter((conversation) => {
+    if (requests.has(conversation.id) !== (segment === 'requests')) return false;
+    if (segment !== 'requests' && archived.has(conversation.id) !== (segment === 'archived')) return false;
+    if (segment === 'unread' && !conversation.unread) return false;
+    if (segment === 'groups' && conversation.type !== 'group') return false;
+    if (segment === 'buying' && !classifyConversation(conversation, currentUserId).isBuying) return false;
+    if (segment === 'selling' && !classifyConversation(conversation, currentUserId).isSelling) return false;
+    if (!query) return true;
+
+    const counterpartyId = conversation.participantIds?.find((id) => id !== 'me' && id !== currentUserId);
+    const title = conversation.type === 'group'
+      ? conversation.title ?? ''
+      : (counterpartyId ? participantNames.get(counterpartyId) ?? '' : '');
+    return [
+      title,
+      conversation.context?.listing?.title ?? '',
+      conversation.lastMessage ?? '',
+      ...conversation.messages.slice(-10).map((message) => message.text ?? message.systemTitle ?? ''),
+    ].some((text) => text.toLowerCase().includes(query));
+  }).sort((a, b) => {
+    const byPin = Number(!!b.isPinned) - Number(!!a.isPinned);
+    if (byPin) return byPin;
+    const byUnread = Number(!!b.unread) - Number(!!a.unread);
+    return byUnread || b.lastMessageTime.localeCompare(a.lastMessageTime);
+  });
+}
 
 // Inbox timestamps arrive in mixed formats: ISO strings from the API and
 // optimistic labels like "just now" written by local appends. Render a
@@ -29,5 +75,5 @@ export function deriveInboxDeliveryStatus(message?: Message): InboxDeliveryStatu
   }
   if (message.readStatus === 'read') return 'read';
   if (message.readStatus === 'delivered') return 'delivered';
-  return 'sent';
+  return message.status === 'sent' ? 'sent' : undefined;
 }

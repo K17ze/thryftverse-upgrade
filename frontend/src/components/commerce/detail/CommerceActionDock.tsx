@@ -48,6 +48,7 @@ export interface CommerceActionDockProps {
   onBrowseSimilar: () => void;
   onBuyNow: () => void;
   onMakeOffer: () => void;
+  offerPending?: boolean;
   onEnquire: () => void;
   onRequestViewing: () => void;
 }
@@ -65,12 +66,17 @@ export function CommerceActionDock({
   onBrowseSimilar,
   onBuyNow,
   onMakeOffer,
+  offerPending = false,
   onEnquire,
   onRequestViewing,
 }: CommerceActionDockProps) {
   const { colors } = useAppTheme();
   const { t: tt } = useAppTranslation('listing');
   const styles = React.useMemo(() => createStyles(colors), [colors]);
+  const checkOfferAction = offerPending ? {
+    label: tt('offers:make.recovery.check', { defaultValue: 'Check offer' }),
+    onPress: onMakeOffer,
+  } : undefined;
 
   // ── Shipping hint ──
   // Only facts the PDP endpoint actually emits: who pays shipping. The
@@ -88,7 +94,7 @@ export function CommerceActionDock({
     return (
       <CommerceDetailStateDock
         value={formattedPrice}
-        valueLabel="Your listing"
+        valueLabel={tt('detail.dock.yourListing')}
         thumbnailUri={item.images?.[0]}
         primaryAction={{
           label: t('product.manageListing'),
@@ -103,12 +109,14 @@ export function CommerceActionDock({
       <CommerceDetailStateDock
         stateBadge={
           <Text style={[styles.dockStateBadge, { color: colors.successText }]} maxFontSizeMultiplier={MAX_FONT_SCALE.content}>
-            Sold
+            {tt('detail.dock.sold')}
           </Text>
         }
-        subtitle="This item has been sold"
+        // No subtitle: the badge already states the terminal fact — a second
+        // line repeating "sold" is the same word twice, not more information.
+        secondaryAction={checkOfferAction}
         primaryAction={{
-          label: 'More like this',
+          label: tt('detail.similar.moreLikeThis'),
           onPress: onBrowseSimilar,
         }}
       />
@@ -116,24 +124,21 @@ export function CommerceActionDock({
   }
 
   if (!capabilities.isAvailable) {
-    const unavailableCopy = (() => {
+    const reasonKey = (() => {
       switch (capabilities.unavailableReason) {
-        case 'reserved':
-          return { label: 'Reserved', subtitle: 'This item is currently held for another buyer' };
-        case 'paused':
-          return { label: 'Paused', subtitle: 'The seller has paused this listing' };
-        case 'draft':
-          return { label: 'Not published', subtitle: 'This listing is not available to buy' };
-        case 'missing_price':
-          return { label: 'Price unavailable', subtitle: 'The seller has not supplied a valid price' };
-        case 'missing_seller':
-          return { label: 'Seller unavailable', subtitle: 'Seller details could not be verified' };
-        case 'status_unknown':
-          return { label: 'Status unavailable', subtitle: 'Purchase availability could not be verified' };
-        default:
-          return { label: 'Unavailable', subtitle: 'This listing is no longer available' };
+        case 'reserved': return 'unavailableReserved';
+        case 'paused': return 'unavailablePaused';
+        case 'draft': return 'unavailableDraft';
+        case 'missing_price': return 'unavailableMissingPrice';
+        case 'missing_seller': return 'unavailableMissingSeller';
+        case 'status_unknown': return 'unavailableUnknown';
+        default: return 'unavailableGeneric';
       }
     })();
+    const unavailableCopy = {
+      label: tt(`detail.dock.${reasonKey}`),
+      subtitle: tt(`detail.dock.${reasonKey}Body`),
+    };
     return (
       <CommerceDetailStateDock
         stateBadge={
@@ -142,6 +147,7 @@ export function CommerceActionDock({
           </Text>
         }
         subtitle={unavailableCopy.subtitle}
+        secondaryAction={checkOfferAction}
         primaryAction={{
           label: t('product.browseSimilar'),
           onPress: onBrowseSimilar,
@@ -160,10 +166,11 @@ export function CommerceActionDock({
       <CommerceDetailStateDock
         stateBadge={
           <Text style={[styles.dockStateBadge, { color: colors.textSecondary }]} maxFontSizeMultiplier={MAX_FONT_SCALE.content}>
-            Unavailable
+            {tt('detail.dock.unavailableGeneric')}
           </Text>
         }
-        subtitle="This seller's account is currently restricted"
+        subtitle={tt('detail.dock.sellerRestricted')}
+        secondaryAction={checkOfferAction}
         primaryAction={{
           label: t('product.browseSimilar'),
           onPress: onBrowseSimilar,
@@ -181,10 +188,11 @@ export function CommerceActionDock({
       <CommerceDetailStateDock
         stateBadge={
           <Text style={[styles.dockStateBadge, { color: colors.textSecondary }]} maxFontSizeMultiplier={MAX_FONT_SCALE.content}>
-            Blocked
+            {tt('detail.dock.blocked')}
           </Text>
         }
-        subtitle="You blocked this seller"
+        subtitle={tt('detail.blockedSeller')}
+        secondaryAction={checkOfferAction}
         primaryAction={{
           label: t('product.browseSimilar'),
           onPress: onBrowseSimilar,
@@ -218,6 +226,7 @@ export function CommerceActionDock({
             ? tt('common:awayMode.dockPausedWithDate', { date: backOn })
             : seller.awayMessage || tt('common:awayMode.dockPausedNoDate')
         }
+        secondaryAction={checkOfferAction}
         primaryAction={{
           label: t('product.browseSimilar'),
           onPress: onBrowseSimilar,
@@ -238,14 +247,14 @@ export function CommerceActionDock({
   // navigation pattern used by the SellerInfoCard message action.
   const enquireAction = capabilities.canEnquire
     ? {
-        label: 'Enquire',
+        label: tt('detail.dock.enquire'),
         onPress: onEnquire,
       }
     : undefined;
 
   const requestViewingAction = capabilities.canRequestViewing
     ? {
-        label: 'Request viewing',
+        label: tt('detail.dock.requestViewing'),
         onPress: onRequestViewing,
       }
     : undefined;
@@ -255,12 +264,12 @@ export function CommerceActionDock({
     onPress: onBuyNow,
   };
 
-  const makeOfferAction = capabilities.canOffer
+  const makeOfferAction = checkOfferAction ?? (capabilities.canOffer
     ? {
-        label: 'Make offer',
+        label: tt('detail.makeOffer'),
         onPress: onMakeOffer,
       }
-    : undefined;
+    : undefined);
 
   // Brokered assets: enquire + request viewing replace buy/offer.
   if (capabilities.commerceTier === 'brokered') {

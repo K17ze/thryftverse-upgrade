@@ -81,7 +81,7 @@ export function SupportEvidenceFileList({
               {file.kind === 'document' ? (
                 <View style={styles.docTile}>
                   <AppIcon
-                    name="document-text-outline"
+                    concept="document"
                     size="md"
                     color="textSecondary"
                     decorative
@@ -113,7 +113,7 @@ export function SupportEvidenceFileList({
                 >
                   <AppIcon
                     decorative
-                    name="refresh-outline"
+                    concept="refresh"
                     size="md"
                     color="textInverse"
                   />
@@ -122,7 +122,7 @@ export function SupportEvidenceFileList({
 
               {file.status === 'uploaded' ? (
                 <View style={styles.doneBadge}>
-                  <AppIcon name="checkmark" size="micro" color="textInverse" decorative />
+                  <AppIcon concept="check" size="micro" color="textInverse" decorative />
                 </View>
               ) : null}
 
@@ -175,7 +175,7 @@ export function SupportEvidenceFileList({
               accessibilityRole="button"
               accessibilityLabel={t('addCameraA11y')}
             >
-              <AppIcon name="camera-outline" size="md" color="brand" decorative />
+              <AppIcon concept="camera" size="md" color="brand" decorative />
               <Text style={styles.addBtnText}>{t('camera')}</Text>
             </AnimatedPressable>
           ) : null}

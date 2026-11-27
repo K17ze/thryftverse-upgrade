@@ -72,7 +72,7 @@ export function SellProgressBanner({
                 <Text style={[styles.subline, { color: colors.textMuted, flex: 1 }]} numberOfLines={2}>
                   {missingLabel}
                 </Text>
-                <AppIcon name="chevron-forward" size={IconSize.xs} color="textMuted" opticalCenter accessible={false} />
+                <AppIcon concept="forward" size={IconSize.xs} color="textMuted" opticalCenter accessible={false} />
               </Pressable>
             ) : (
               <Text style={[styles.subline, { color: colors.textMuted }]} numberOfLines={2}>

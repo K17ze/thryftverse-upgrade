@@ -27,6 +27,8 @@ import type {
   EffectNode as CompositionEffectNode,
   RecipeNode,
 } from '../../core/projectStore/composition';
+import { CURVES_EFFECT_ID } from './colorRecipeNodes';
+import { LUT_EFFECT_ID } from './lutRecipeNodes';
 
 function toRecipeNode(node: RenderNode): RecipeNode | null {
   switch (node.type) {
@@ -87,6 +89,33 @@ export function buildFilterEffectNode(
 
 type PersistedFilterNode = Extract<CompositionEffectNode, { type: 'filter' }>;
 
+function isPresetSlot(node: CompositionEffectNode): node is PersistedFilterNode {
+  return node.type === 'filter' && node.id !== CURVES_EFFECT_ID && node.id !== LUT_EFFECT_ID;
+}
+
+export function getPresetFilter(nodes: readonly CompositionEffectNode[]): PersistedFilterNode | undefined {
+  return nodes.find(isPresetSlot);
+}
+
+/** Replace the rail's filter slot while preserving the authored curves and LUT. */
+export function withPresetFilter(
+  nodes: readonly CompositionEffectNode[],
+  replacement?: CompositionEffectNode,
+): CompositionEffectNode[] {
+  const existing = nodes.findIndex(isPresetSlot);
+  const kept: CompositionEffectNode[] = nodes.filter((node) => !isPresetSlot(node));
+  if (!replacement) return kept;
+  const firstGrade = kept.findIndex((node) => node.type === 'filter');
+  const insertAt = existing >= 0 ? existing : firstGrade >= 0 ? firstGrade : kept.length;
+  kept.splice(insertAt, 0, replacement);
+  return kept;
+}
+
+export function withPresetAmount(nodes: readonly CompositionEffectNode[], amount: number): CompositionEffectNode[] {
+  const index = nodes.findIndex(isPresetSlot);
+  return nodes.map((node, i) => i === index ? { ...node, amount } : node);
+}
+
 /**
  * The preset id a filter rail should show as selected for a layer's effect stack.
  *
@@ -101,7 +130,7 @@ type PersistedFilterNode = Extract<CompositionEffectNode, { type: 'filter' }>;
  * would claim the layer is unfiltered when it is carrying a look.
  */
 export function resolveFilterSelection(nodes: readonly CompositionEffectNode[]): string {
-  const filter = nodes.find((node): node is PersistedFilterNode => node.type === 'filter');
+  const filter = getPresetFilter(nodes);
   if (!filter || isIdentityFilterId(filter.id)) return IDENTITY_FILTER_ID;
   return filter.id;
 }

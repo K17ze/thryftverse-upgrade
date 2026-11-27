@@ -6,6 +6,10 @@ import { FlagshipNavigationRow } from '../flagship/FlagshipNavigationRow';
 import { useAppTheme } from '../../theme/ThemeContext';
 import { Radius } from '../../theme/designTokens';
 import { useSavedSearchAlerts } from '../../hooks/useSavedSearchAlerts';
+// Side-effect import: initializes i18next so namespaced copy resolves even
+// when this view mounts outside the app shell (tests, previews).
+import '../../i18n/i18n';
+import { useAppTranslation } from '../../i18n/useAppTranslation';
 import type { BrowseStyles } from './browseStyles';
 
 interface BrowseHeaderProps {
@@ -21,6 +25,7 @@ export function BrowseHeader({
   displayCount,
   backendLoading }: BrowseHeaderProps) {
   const navigation = useNavigation<any>();
+  const { t } = useAppTranslation('browse');
 
   return (
     <>
@@ -34,14 +39,14 @@ export function BrowseHeader({
           <AppIconButton
             name="back"
             onPress={() => navigation.goBack()}
-            accessibilityLabel="Go back"
+            accessibilityLabel={t('common:accessibility.goBack')}
           />
         ) : (
           null
         )}
         <View style={styles.titleContainer}>
-          <Text style={styles.hugeTitle} accessibilityRole="header" numberOfLines={2}>{title}</Text>
-          <Text style={styles.itemCountText} accessibilityLiveRegion="polite">{backendLoading ? 'Loading…' : `${displayCount} items`}</Text>
+          <Text style={styles.hugeTitle} accessibilityRole="header" numberOfLines={1}>{title}</Text>
+          <Text style={styles.itemCountText} accessibilityLiveRegion="polite">{backendLoading ? t('header.loading') : t('header.shown', { count: displayCount })}</Text>
         </View>
         <View style={styles.headerActions}>
           {/* Pulse + saved searches are header icons, not menu rows — compact
@@ -50,9 +55,8 @@ export function BrowseHeader({
               product in. */}
           <AppIconButton
             name="fire"
-            variant="outline"
             onPress={() => navigation.navigate('PulseFeed')}
-            accessibilityLabel="Pulse feed"
+            accessibilityLabel={t('header.pulseFeedA11y')}
           />
           {/* Depop DEP-053: the saved-search toolbar affordance carries a
               highlight dot when a saved search has new matches — the same
@@ -60,32 +64,24 @@ export function BrowseHeader({
           <SavedSearchAlertDot>
             <AppIconButton
               name="bookmark"
-              variant="outline"
               onPress={() => navigation.navigate('SavedSearches')}
-              accessibilityLabel="Saved searches"
+              accessibilityLabel={t('header.savedSearchesA11y')}
             />
           </SavedSearchAlertDot>
           <AppIconButton
             name="search"
             onPress={() => navigation.navigate('UnifiedDiscovery')}
-            accessibilityLabel="Search listings"
+            accessibilityLabel={t('header.searchA11y')}
           />
         </View>
       </View>
 
-      {/* The taxonomy index is the fourth thing this header has to reach, and a
-          fourth 48pt icon would not fit the existing grammar: four 48pt boxes
-          plus 4pt gaps (204pt) against 32pt of horizontal padding and a 44pt
-          back control leave the flexing title under 80pt on a 360dp screen —
-          less on a 320dp one. It is a full-width labelled row instead, at the
-          canonical `Control.row` 48pt height, so the header stays legible and
-          the entry stays a real target. */}
       <FlagshipNavigationRow
-        title="All categories"
+        title={t('header.allCategories')}
         icon="grid-outline"
         onPress={() => navigation.navigate('CategoryTree')}
-        accessibilityLabel="All categories"
-        accessibilityHint="Browse the full category tree"
+        accessibilityLabel={t('header.allCategories')}
+        accessibilityHint={t('header.allCategoriesHint')}
         separator={false}
       />
 

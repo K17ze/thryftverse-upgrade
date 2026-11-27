@@ -179,11 +179,7 @@ const LEGACY_ACCENT_CONSUMERS: { file: string; reason: string }[] = [
     file: 'components/Toast.tsx',
     reason: 'the info variant draws its border and glyph in the accent while success and error draw the status trios — the one severity mark this app signs with the brand note instead of a status colour. Candidate for the render-backed pass that decides what info severity looks like without it.',
   },
-  {
-    file: 'components/Confetti.tsx',
-    reason: 'celebration particles draw from a four-value mix that includes both warm accents alongside dangerText and surfaceElevated — particle fills on a transient overlay, the closest this app gets to content colour inside chrome. Migration candidate: a celebration palette is not a theme statement.',
-  },
-  {
+    {
     file: 'components/coown/syndicate/SyndicateStatusTag.tsx',
     reason: 'status semantics, not ornament: the funded states "Fully funded" and "Member cap reached" draw this dot while every other syndicate phase draws textMuted or coownUp. The warm dot is how a funded pool reads as funded.',
   },

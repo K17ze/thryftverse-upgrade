@@ -214,7 +214,7 @@ export default function CustomBotsScreen({ navigation }: Props) {
         {!isLoading && !loadError && customBots.length === 0 && (
           <View style={styles.empty}>
             <View style={styles.emptyMark}>
-              <AppIcon name="chatbubble-ellipses-outline" size={IconSize.lg} color="textPrimary" opticalCenter accessible={false} />
+              <AppIcon concept="inbox" size={IconSize.lg} color="textPrimary" opticalCenter accessible={false} />
             </View>
             <Text style={styles.emptyTitle}>{t('myBots.emptyTitle')}</Text>
             <Caption color={colors.textSecondary} style={styles.emptyText}>

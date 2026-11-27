@@ -1,5 +1,5 @@
 import React, { useCallback } from 'react';
-import { View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 import { ListRenderItem } from '@shopify/flash-list';
 import { useNavigation } from '@react-navigation/native';
 import { NativeStackNavigationProp } from '@react-navigation/native-stack';
@@ -43,6 +43,7 @@ export default function NotificationsScreen() {
     isLoading,
     isLoadingMore,
     loadMoreFailed,
+    retryPage,
     hasSyncError,
     isRefreshing,
     activeFilter,
@@ -60,6 +61,7 @@ export default function NotificationsScreen() {
   } = useNotificationFeed();
 
   const {
+    isMarkingAllRead,
     handleSwipeMarkRead,
     handleSwipeDismiss,
     handleMarkAllAsRead,
@@ -80,7 +82,6 @@ export default function NotificationsScreen() {
         return (
           <NotificationSectionHeader
             sectionTitle={item.sectionTitle}
-            unreadCount={item.unreadCount}
             isAttention={item.isAttention}
             itemCount={item.itemCount}
           />
@@ -108,69 +109,78 @@ export default function NotificationsScreen() {
     ]
   );
 
+  const hiddenForFilters = overflowVisible ? 'no-hide-descendants' : 'auto';
+
   return (
     <FlagshipScreen
       header={
-        <FlagshipHeader
-          title={t('screen.title')}
-          onBack={() => navigation.goBack()}
-          rightAction={
-            <NotificationHeaderActions
-              activeFilter={activeFilter}
-              unreadCount={unreadCount}
-              onOpenFilters={() => setOverflowVisible(true)}
-              onOpenPreferences={() => navigation.navigate('NotificationPreferences')}
-              onMarkAllRead={handleMarkAllAsRead}
-            />
-          }
-        />
+        <View accessibilityElementsHidden={overflowVisible} importantForAccessibility={hiddenForFilters}>
+          <FlagshipHeader
+            title={t('screen.title')}
+            onBack={() => navigation.goBack()}
+            rightAction={
+              <NotificationHeaderActions
+                unreadCount={unreadCount}
+                isMarkingAllRead={isMarkingAllRead}
+                onOpenPreferences={() => navigation.navigate('NotificationPreferences')}
+                onMarkAllRead={handleMarkAllAsRead}
+              />
+            }
+          />
+        </View>
       }
       scrollEnabled={false}
       contentStyle={{ paddingHorizontal: 0, paddingTop: 0 }}
     >
+      <View
+        style={styles.feed}
+        accessibilityElementsHidden={overflowVisible}
+        importantForAccessibility={hiddenForFilters}
+      >
+        <NotificationFilterTabs
+          activeFilter={activeFilter}
+          unreadCount={unreadCount}
+          onSelect={setActiveFilter}
+          onOpenFilters={() => setOverflowVisible(true)}
+        />
 
-      {/* Primary filter tabs — pill-style, always visible */}
-      <NotificationFilterTabs
-        activeFilter={activeFilter}
-        filterCounts={filterCounts ?? EMPTY_FILTER_COUNTS}
-        onSelect={setActiveFilter}
-      />
+        {quietActive ? (
+          <QuietHoursBadge onPress={() => navigation.navigate('NotificationPreferences')} />
+        ) : null}
 
-      {quietActive ? (
-        <QuietHoursBadge onPress={() => navigation.navigate('NotificationPreferences')} />
-      ) : null}
+        {isOffline ? (
+          <OfflineBanner onRetry={() => void handleRefresh()} />
+        ) : null}
 
-      {isOffline ? (
-        <OfflineBanner onRetry={() => void handleRefresh()} />
-      ) : null}
+        {/* Sync error banner — visible when refresh fails but cached notifications exist */}
+        {hasSyncError && notifications.length > 0 ? (
+          <View style={{ paddingHorizontal: Space.md, marginBottom: Space.sm }}>
+            <SyncRetryBanner
+              message={t('syncError.message')}
+              onRetry={() => void syncNotifications()}
+              isRetrying={isLoading}
+              telemetryContext="notifications_sync"
+            />
+          </View>
+        ) : null}
 
-      {/* Sync error banner — visible when refresh fails but cached notifications exist */}
-      {hasSyncError && notifications.length > 0 ? (
-        <View style={{ paddingHorizontal: Space.md, marginBottom: Space.sm }}>
-          <SyncRetryBanner
-            message={t('syncError.message')}
-            onRetry={() => void syncNotifications()}
-            isRetrying={isLoading}
-            telemetryContext="notifications_sync"
-          />
-        </View>
-      ) : null}
-
-      <NotificationsList
-        data={flattenedData}
-        renderItem={renderListItem}
-        refreshing={isRefreshing}
-        onRefresh={handleRefresh}
-        onEndReached={loadMore}
-        isLoading={isLoading}
-        isLoadingMore={isLoadingMore}
-        loadMoreFailed={loadMoreFailed}
-        hasSyncError={hasSyncError}
-        hasNotifications={notifications.length > 0}
-        activeFilter={activeFilter}
-        onRetry={() => void syncNotifications()}
-        onDiscover={() => navigation.navigate('MainTabs')}
-      />
+        <NotificationsList
+          data={flattenedData}
+          renderItem={renderListItem}
+          refreshing={isRefreshing}
+          onRefresh={handleRefresh}
+          onEndReached={loadMore}
+          isLoading={isLoading}
+          isLoadingMore={isLoadingMore}
+          loadMoreFailed={loadMoreFailed}
+          onRetryPage={() => void retryPage()}
+          hasSyncError={hasSyncError}
+          hasNotifications={notifications.length > 0}
+          activeFilter={activeFilter}
+          onRetry={() => void syncNotifications()}
+          onDiscover={() => navigation.navigate('MainTabs')}
+        />
+      </View>
 
       {/* Filter sheet — all filters behind a single overflow funnel icon */}
       <NotificationFilterSheet
@@ -186,3 +196,5 @@ export default function NotificationsScreen() {
     </FlagshipScreen>
   );
 }
+
+const styles = StyleSheet.create({ feed: { flex: 1, minHeight: 0 } });

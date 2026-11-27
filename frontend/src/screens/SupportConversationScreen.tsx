@@ -44,8 +44,10 @@ export default function SupportConversationScreen({ navigation, route }: Props) 
     loadError,
     hasMore,
     isLoadingMore,
+    pageError,
     handleLoadMore,
-    handleRetryLoad } = useSupportConversationData({ conversationId, show });
+    retryLoadMore,
+    handleRetryLoad } = useSupportConversationData({ conversationId });
 
   // ── List plumbing: ref, initial scroll-to-bottom, derived listData ──
   const { listRef, listData, scrollToBottom } = useSupportMessageList({
@@ -191,7 +193,9 @@ export default function SupportConversationScreen({ navigation, route }: Props) 
         listData={listData}
         listRef={listRef}
         isLoadingMore={isLoadingMore}
+        pageError={pageError}
         onLoadMore={handleLoadMore}
+        onRetryPage={() => void retryLoadMore()}
         onRetryMessage={handleRetry}
       />
     </FlagshipScreen>

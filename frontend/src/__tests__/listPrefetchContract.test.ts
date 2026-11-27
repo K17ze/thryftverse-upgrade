@@ -84,6 +84,7 @@ interface PassThroughEntry {
 // the JSX that receives its `onEndReached`. The leaf columns are the files
 // that carry `ListPrefetch.*` for these lists.
 const PASS_THROUGH: PassThroughEntry[] = [
+  { file: 'screens/HomeScreen.tsx', leaf: 'components/home/HomeMasonryFeed.tsx' },
   { file: 'components/browse/BrowseResults.tsx', leaf: 'components/discover/PinterestMasonryGrid.tsx' },
   { file: 'screens/BrowseScreen.tsx', leaf: 'components/discover/PinterestMasonryGrid.tsx', via: 'components/browse/BrowseResults.tsx' },
   { file: 'components/discovery/DiscoveryFeedView.tsx', leaf: 'components/discover/PinterestMasonryGrid.tsx' },
@@ -93,6 +94,7 @@ const PASS_THROUGH: PassThroughEntry[] = [
   { file: 'screens/AuctionHomeScreen.tsx', leaf: 'components/auctionhome/ScopeComposition.tsx' },
   { file: 'screens/NotificationsScreen.tsx', leaf: 'components/notifications/NotificationsList.tsx' },
   { file: 'screens/InventoryManagementScreen.tsx', leaf: 'components/inventory/InventoryList.tsx' },
+  { file: 'screens/InboxScreen.tsx', leaf: 'components/inbox/InboxList.tsx' },
   { file: 'creator/surfaces/pickers/MediaPicker.tsx', leaf: 'creator/surfaces/pickers/MediaPickerGrid.tsx' },
   { file: 'creator/tools/MediaBrowser/MediaBrowserSheet.tsx', leaf: 'creator/tools/MediaBrowser/MediaGrid.tsx' },
 ];

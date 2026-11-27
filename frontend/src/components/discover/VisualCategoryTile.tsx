@@ -1,8 +1,6 @@
 import React from 'react';
 import { View, Text, StyleSheet, useWindowDimensions } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
-import { IconSize } from '../../theme/iconTokens';
-import { AppIcon } from '../common/AppIcon';
 import { AnimatedPressable } from '../AnimatedPressable';
 import { CachedImage } from '../CachedImage';
 import { useAppTheme, type ThemeColors } from '../../theme/ThemeContext';
@@ -11,9 +9,12 @@ import { TypographyV2 } from '../../theme/typography.v2';
 
 interface Props {
   title: string;
+  /** Caller-owned supporting line. The tile has no words of its own. */
   subtitle?: string;
   imageUri?: string;
-  count?: number;
+  /** Spoken name for the whole tile. A category tile is read as the category
+   *  it opens, not as "a tile". */
+  accessibilityLabel?: string;
   onPress: () => void;
   size?: 'large' | 'medium' | 'small';
 }
@@ -22,7 +23,7 @@ export function VisualCategoryTile({
   title,
   subtitle,
   imageUri,
-  count,
+  accessibilityLabel,
   onPress,
   size = 'medium' }: Props) {
   const { colors, isDark } = useAppTheme();
@@ -45,7 +46,7 @@ export function VisualCategoryTile({
       style={[styles.card, { width: dims.width, height: dims.height, borderRadius: dims.radius }]}
       onPress={onPress}
       activeOpacity={0.92}
-      accessibilityLabel={`${title} category`}
+      accessibilityLabel={accessibilityLabel ?? title}
       accessibilityRole="button"
     >
       <CachedImage
@@ -68,12 +69,6 @@ export function VisualCategoryTile({
         <Text style={[styles.title, { fontSize: dims.titleRole.size, letterSpacing: dims.titleRole.letterSpacing }]} numberOfLines={1}>{title}</Text>
         {subtitle ? (
           <Text style={styles.subtitle} numberOfLines={1}>{subtitle}</Text>
-        ) : null}
-        {count !== undefined ? (
-          <View style={styles.countRow}>
-            <AppIcon name="shirt-outline" size={IconSize.micro} color={colors.scrimTextSecondary} accessible={false} />
-            <Text style={styles.countText}>{count} items</Text>
-          </View>
         ) : null}
       </View>
     </AnimatedPressable>
@@ -101,15 +96,5 @@ function createStyles(colors: ThemeColors) {
     fontSize: TypographyV2.meta.size,
     color: colors.scrimTextSecondary,
     marginTop: Space.xxs,
-    ...GlyphShadow.label },
-  countRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: Space.xs,
-    marginTop: Space.xsSm },
-  countText: {
-    fontFamily: Typography.family.medium,
-    fontSize: TypographyV2.meta.size,
-    color: colors.scrimTextSecondary,
-    letterSpacing: TypographyV2.meta.letterSpacing } });
+    ...GlyphShadow.label } });
 }

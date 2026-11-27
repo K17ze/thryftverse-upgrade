@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { ListPrefetch } from '../../constants/listPrefetch';
 import {
   View,
@@ -9,13 +9,15 @@ import {
 import { AppRefreshControl } from '../AppRefreshControl';
 import { FlashList, type ListRenderItem } from '@shopify/flash-list';
 import { StatusIconChip } from '../common/StatusIconChip';
+import { ListPaginationFooter, type ListPaginationFooterState } from '../ListPaginationFooter';
 import { useAppTheme, type ThemeColors } from '../../theme/ThemeContext';
-import { Control, Space, Radius, Stroke } from '../../theme/designTokens';
+import { Space, Radius, Stroke } from '../../theme/designTokens';
 import { TypographyV2 } from '../../theme/typography.v2';
 import { getWalletLedger, type WalletLedgerItem } from '../../services/walletApi';
 import { formatRelativeTime, formatDayLabel } from '../../utils/dateFormat';
 import { formatCoOwnIze } from '../../utils/currency';
 import { getLedgerKindMeta, isSupportedLedgerCurrency } from './ledgerViewModels';
+import { WALLET_TRANSACTION_ROW_HEIGHT } from './walletViewModels';
 import { useStore } from '../../store/useStore';
 import { useFormattedPrice } from '../../hooks/useFormattedPrice';
 import { EmptyState } from '../EmptyState';
@@ -227,6 +229,25 @@ export function WalletTransactionHistory({
 
   const getItemType = useCallback((item: FlattenedListItem) => item.type, []);
 
+  // Day grouping is pure derivation from the rows in hand, and it walks the whole
+  // ledger. Derived on every render, it re-ran on each pagination toggle — a
+  // ledger is exactly the list long enough for that to show up while scrolling.
+  const flattenedData = useMemo<FlattenedListItem[]>(
+    () => flattenSections(groupByDate(items)),
+    [items],
+  );
+
+  // What the last row may truthfully say. `end` is a claim about the ledger and
+  // only the ledger's own exhausted cursor may make it; a page that could not be
+  // read is not the end of someone's money history.
+  const paginationState: ListPaginationFooterState | null = pageError
+    ? 'error'
+    : isLoadingMore
+      ? 'loading'
+      : !hasMore && items.length > 0
+        ? 'end'
+        : null;
+
   if (isLoading) {
     return (
       <View style={styles.loadingContainer}>
@@ -270,9 +291,6 @@ export function WalletTransactionHistory({
     );
   }
 
-  const sections = groupByDate(items);
-  const flattenedData = flattenSections(sections);
-
   return (
     <View style={styles.container}>
       {isOffline && <OfflineBanner compact />}
@@ -289,20 +307,18 @@ export function WalletTransactionHistory({
         ItemSeparatorComponent={() => <View style={styles.separator} />}
         onEndReached={() => { if (!pageError) void loadMore(); }}
         onEndReachedThreshold={ListPrefetch.feed}
-        ListFooterComponent={
-          pageError ? (
-            <Pressable
-              onPress={() => { setPageError(false); void loadMore(); }}
-              accessibilityRole="button"
-              accessibilityLabel={t('wallet.history.loadMoreRetryA11y')}
-              style={{ minHeight: Control.row, padding: Space.md }}
-            >
-              <Text style={{ color: colors.textPrimary }}>{t('wallet.history.loadMoreRetry')}</Text>
-            </Pressable>
-          ) : isLoadingMore ? (
-            <Text style={{ color: colors.textMuted, padding: Space.md }}>{t('wallet.history.loadingMore')}</Text>
-          ) : null
-        }
+        ListFooterComponent={paginationState ? (
+          <ListPaginationFooter
+            state={paginationState}
+            labels={{
+              loading: t('wallet.history.loadingMore'),
+              failed: t('wallet.history.loadMoreFailed'),
+              retry: t('wallet.history.retry'),
+              end: t('wallet.history.end'),
+            }}
+            onRetry={() => { setPageError(false); void loadMore(); }}
+          />
+        ) : null}
       />
       <WalletLedgerDetailSheet item={selectedItem} onClose={() => setSelectedItem(null)} />
     </View>
@@ -326,7 +342,8 @@ function createStyles(colors: ThemeColors) {
       alignItems: 'center',
       paddingVertical: Space.smPlus,
       gap: Space.smPlus,
-      minHeight: Control.row },
+      // DenseValueRow (Design.md C2) puts a flat row in the 52–64pt band.
+      minHeight: WALLET_TRANSACTION_ROW_HEIGHT },
     txContent: {
       flex: 1,
       gap: Space.xxs },

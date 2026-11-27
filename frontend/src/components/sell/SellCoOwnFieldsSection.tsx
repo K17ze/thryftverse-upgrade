@@ -2,7 +2,7 @@ import React from 'react';
 import { View, Text, TextInput } from 'react-native';
 import { useAppTheme } from '../../theme/ThemeContext';
 import { AnimatedPressable } from '../AnimatedPressable';
-import { t } from '../../i18n';
+import { useAppTranslation } from '../../i18n/useAppTranslation';
 import { AppIcon } from '../common/AppIcon';
 import { IconSize } from '../../theme/iconTokens';
 import { PriceInput } from '../ui/PriceInput';
@@ -45,6 +45,7 @@ export function SellCoOwnFieldsSection({
 }: SellCoOwnFieldsSectionProps) {
   const { colors } = useAppTheme();
   const themed = useSellFormThemedStyles();
+  const { t } = useAppTranslation('listing');
   // The valuation slot shares sell-now's `price` semantics — GBP on the
   // wire — while the per-share price prefills CreateCoOwn as a
   // display-denominated amount (`unitPriceDisplay`). The per-share helper
@@ -53,7 +54,7 @@ export function SellCoOwnFieldsSection({
   return (
     <>
       <View style={styles.fieldGroup}>
-        <Text style={[styles.fieldLabel, themed.fieldLabel]}>{t('listing.create.totalValuation')}</Text>
+        <Text style={[styles.fieldLabel, themed.fieldLabel]}>{t('create.totalValuation')}</Text>
         <PriceInput
           variant="field"
           currencyCode="GBP"
@@ -61,14 +62,14 @@ export function SellCoOwnFieldsSection({
           onChangeText={onChangePrice}
           placeholder="0"
           maxLength={8}
-          accessibilityLabel={t('listing.create.totalValuation')}
+          accessibilityLabel={t('create.totalValuation')}
         />
         {errors.price ? <Text style={[styles.fieldError, themed.fieldError]}>{errors.price}</Text> : null}
         <SellHairline />
       </View>
 
       <View style={styles.fieldGroup}>
-        <Text style={[styles.fieldLabel, themed.fieldLabel]}>{t('listing.create.shareCount')}</Text>
+        <Text style={[styles.fieldLabel, themed.fieldLabel]}>{t('create.shareCount')}</Text>
         <TextInput
           style={[styles.fieldInput, themed.fieldInput]}
           placeholder="20"
@@ -76,15 +77,15 @@ export function SellCoOwnFieldsSection({
           keyboardType="number-pad"
           value={shareCountInput}
           onChangeText={onShareCountChange}
-          accessibilityLabel={t('listing.create.shareCount')}
+          accessibilityLabel={t('create.shareCount')}
         />
-        <Text style={[styles.fieldHelper, themed.fieldHelper]}>{t('listing.create.maxShares')}</Text>
+        <Text style={[styles.fieldHelper, themed.fieldHelper]}>{t('create.maxShares')}</Text>
         {errors.shareCount ? <Text style={[styles.fieldError, themed.fieldError]}>{errors.shareCount}</Text> : null}
         <SellHairline />
       </View>
 
       <View style={styles.fieldGroup}>
-        <Text style={[styles.fieldLabel, themed.fieldLabel]}>{t('listing.create.sharePrice', { code: currencyCode })}</Text>
+        <Text style={[styles.fieldLabel, themed.fieldLabel]}>{t('create.sharePrice', { code: currencyCode })}</Text>
         {/* Display-denominated — prefills CreateCoOwn's `unitPriceDisplay`,
             which converts display→GBP at issuance. */}
         <PriceInput
@@ -93,19 +94,19 @@ export function SellCoOwnFieldsSection({
           onChangeText={onSharePriceChange}
           placeholder="0.00"
           maxLength={8}
-          accessibilityLabel={t('listing.create.sharePrice', { code: currencyCode })}
+          accessibilityLabel={t('create.sharePrice', { code: currencyCode })}
         />
         {errors.sharePrice ? <Text style={[styles.fieldError, themed.fieldError]}>{errors.sharePrice}</Text> : null}
         {Number(price) > 0 && Number(shareCountInput) > 0 ? (
           <Text style={[styles.fieldHelper, themed.fieldHelper]}>
-            {t('listing.create.perShare', { amount: `${gbpSymbol}${(Number(price) / Number(shareCountInput)).toFixed(2)}` })}
+            {t('create.perShare', { amount: `${gbpSymbol}${(Number(price) / Number(shareCountInput)).toFixed(2)}` })}
           </Text>
         ) : null}
         <SellHairline />
       </View>
 
       <View style={styles.fieldGroup}>
-        <Text style={[styles.fieldLabel, themed.fieldLabel]}>{t('listing.create.offeringWindow')}</Text>
+        <Text style={[styles.fieldLabel, themed.fieldLabel]}>{t('create.offeringWindow')}</Text>
         <View style={styles.toggleRow}>
           {OFFERING_WINDOWS.map((h) => {
             const active = offeringWindowHours === h;

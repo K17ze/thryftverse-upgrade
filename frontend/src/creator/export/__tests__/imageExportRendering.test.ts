@@ -546,8 +546,13 @@ describe('a stroke is painted with the same passes on every surface', () => {
     expect(workspace).toContain('seed={strokes.length}');               // the live one is the next index
     expect(read('../../core/drawing/EmojiStroke.tsx')).toContain('layoutEmojiStamps(points, spacing, jitter, size, seed, rotation)');
     expect(layerContent).toContain('seed={index}');
-    expect(layerContent).toContain('stroke.emojiRotation ?? 15');
-    expect(renderer).toContain('layoutEmojiStamps(points, (stroke.emojiSpacing ?? 24) * scale');
-    expect(renderer).toContain('stroke.emojiRotation ?? 15');
+    // What a stroke recovers to when a field is absent is no longer written by any surface. Replay and
+    // export read it through the one resolver, and neither keeps a numeric fallback of its own — the
+    // behaviour those literals used to imply is asserted where it can be executed, in
+    // `creator/tools/drawing/emojiArtwork.test.ts` and `creator/tools/drawing/drawingDocumentAdapter.test.ts`.
+    expect(layerContent).toContain('emojiStrokeFields(stroke)');
+    expect(renderer).toContain('emojiStrokeFields(stroke)');
+    expect(layerContent).not.toMatch(/emojiSize \?\?|emojiSpacing \?\?|emojiJitter \?\?|emojiRotation \?\?/);
+    expect(renderer).not.toMatch(/emojiSize \?\?|emojiSpacing \?\?|emojiJitter \?\?|emojiRotation \?\?/);
   });
 });

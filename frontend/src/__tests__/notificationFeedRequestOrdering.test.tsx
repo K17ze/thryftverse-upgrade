@@ -110,3 +110,49 @@ describe('notification feed request ordering', () => {
     await act(async () => { renderer.unmount(); });
   });
 });
+
+describe('notification feed window continuation', () => {
+  it('does not re-read a page that already failed while the user scrolls', async () => {
+    mocks.userId = 'user_a';
+    mocks.list
+      .mockReset()
+      .mockResolvedValueOnce({
+        items: [{ id: 'n1', read: false }],
+        nextCursor: 'CURSOR_1',
+        filterCounts: { unread: 1 },
+      })
+      .mockRejectedValueOnce(new Error('offline'))
+      .mockResolvedValueOnce({
+        items: [{ id: 'n2', read: false }],
+        nextCursor: null,
+        filterCounts: { unread: 2 },
+      });
+
+    let feed!: ReturnType<typeof useNotificationFeed>;
+    function Harness() { feed = useNotificationFeed(); return null; }
+    let renderer!: ReactTestRenderer;
+    await act(async () => { renderer = create(<Harness />); });
+    await act(async () => { feed.syncNotifications(); });
+
+    await act(async () => { feed.loadMore(); });
+    // The rows already fetched stay; the failure is the footer's, not the feed's.
+    expect(feed.notifications.map((item) => item.id)).toEqual(['n1']);
+    expect(feed.loadMoreFailed).toBe(true);
+
+    // Reaching the end of the feed is a passive ask. Left unchecked it becomes a
+    // request loop against the same broken page while the user reads.
+    const callsAfterFailure = mocks.list.mock.calls.length;
+    await act(async () => { feed.loadMore(); feed.loadMore(); });
+    expect(mocks.list.mock.calls.length).toBe(callsAfterFailure);
+
+    // The footer's retry is deliberate, and asks for the same page.
+    await act(async () => { feed.retryPage(); });
+    expect(mocks.list).toHaveBeenLastCalledWith(
+      expect.objectContaining({ cursor: 'CURSOR_1' }),
+    );
+    expect(feed.notifications.map((item) => item.id)).toEqual(['n1', 'n2']);
+    expect(feed.loadMoreFailed).toBe(false);
+
+    await act(async () => { renderer.unmount(); });
+  });
+});

@@ -6,12 +6,12 @@ import { Control, HitSlop } from '../../theme/designTokens';
 import { MAX_FONT_SCALE } from '../../theme/typography.v2';
 import { haptics } from '../../utils/haptics';
 import { useAppTranslation } from '../../i18n/useAppTranslation';
-import { formatWalletBalance } from './walletViewModels';
+import type { CoOwn1ZeBalance } from '../coown';
+import { formatWalletBalance, getWalletPendingBalanceRows } from './walletViewModels';
 import { walletScreenStyles as styles } from './walletScreenStyles';
 
 export interface WalletBalanceHeroProps {
-  /** Spendable 1ZE balance (available bucket). */
-  available: number;
+  balance: CoOwn1ZeBalance;
   /** Privacy eye state (spec 17 viewport 1). */
   balanceHidden: boolean;
   /** At-par USD equivalent label — rendered only when balance is shown. */
@@ -22,16 +22,18 @@ export interface WalletBalanceHeroProps {
 /**
  * WalletBalanceHero — flat, largest text on screen (spec 17 viewport 1):
  * "Spendable now" label, privacy eye toggle, the 1ZE figure (or mask),
- * and the at-par USD equivalent. Markup and a11y strings are lifted
- * verbatim from WalletScreen.
+ * the at-par USD equivalent, and evidenced funds in flight.
  */
 export function WalletBalanceHero({
-  available,
+  balance,
   balanceHidden,
   usdLabel,
   onTogglePrivacy }: WalletBalanceHeroProps) {
   const { t } = useAppTranslation('commerce');
   const { colors } = useAppTheme();
+  const { available } = balance;
+  const pendingRows = getWalletPendingBalanceRows(balance);
+  const hiddenLabel = t('commerce:wallet.balanceHidden');
 
   return (
     <View style={styles.balanceHero}>
@@ -58,7 +60,7 @@ export function WalletBalanceHero({
       {balanceHidden ? (
         <Text
           style={[styles.balanceMasked, { color: colors.textMuted }]}
-          accessibilityLabel={t('commerce:wallet.balanceHidden')}
+          accessibilityLabel={hiddenLabel}
           accessibilityHint={t('commerce:wallet.a11y.activateEyeToReveal')}
          maxFontSizeMultiplier={MAX_FONT_SCALE.content}>
           ••••••
@@ -79,6 +81,27 @@ export function WalletBalanceHero({
             {usdLabel}
             <Text style={styles.localFiatSuffix}> USD · at par</Text>
           </Text>
+        </View>
+      )}
+      {pendingRows.length > 0 && (
+        <View style={styles.balanceDeltaGroup}>
+          {pendingRows.map((row) => (
+            <View
+              key={row.key}
+              style={[styles.balanceDeltaRow, { borderTopColor: colors.border }]}
+              accessible
+              accessibilityRole="text"
+              accessibilityLabel={balanceHidden ? `${row.label}. ${hiddenLabel}` : row.accessibilityLabel}
+            >
+              <AppIcon concept="clock" size="sm" color="textMuted" decorative />
+              <Text style={[styles.balanceDeltaText, { color: colors.textSecondary }]} maxFontSizeMultiplier={MAX_FONT_SCALE.content}>
+                {row.label}
+              </Text>
+              <Text style={[styles.balanceDeltaValue, { color: colors.textSecondary }]} maxFontSizeMultiplier={MAX_FONT_SCALE.content}>
+                {balanceHidden ? '••••' : `${row.amount} 1ZE`}
+              </Text>
+            </View>
+          ))}
         </View>
       )}
     </View>

@@ -98,10 +98,11 @@ import {
   deleteCollectionOnApi,
 } from '../services/collectionsApi';
 import { fetchSavedList, fetchWishlistMembership, setSavedListItem, writeWishlistMembership, type SavedListResult } from '../services/savedListsApi';
-import { trackListingInteraction } from '../services/listingsApi';
+import { trackListingInteraction, type ListingReturnPolicyInput } from '../services/listingsApi';
 import { parseApiError } from '../lib/apiClient';
 import { OFFLINE_WRITE_QUEUED_CODE, useOfflineQueue } from '../lib/offlineQueue';
 import { namespaceT } from '../i18n/i18n';
+import { upsertSupportTicket } from './supportTicketCache';
 
 // Saved-search network mutations and hydration are ordered per account-scope
 // generation. A hydration that overlaps an optimistic change must not publish
@@ -362,23 +363,23 @@ export interface DraftListing {
    *  `autoRelistMax` on the wire (0 = off; on = up to 3 relists per the
    *  GAP auto_relist_max ∈ {0..3} contract). */
   autoRelist?: boolean;
-  /** Structured shipping contract (GAP shared wire, authored by the
-   *  shipping section — FE3). Optional draft keys carried here so the
-   *  draft round-trips them; this lane does not read them. */
-  shippingOptions?: {
-    mode: 'flat' | 'calculated' | 'free';
-    options: { key: string; label: string; priceGbp: number; estimatedDays: string }[];
-    dispatchDays: number;
-    localPickup: boolean;
-  };
+  /** The seller's stated handling time for this item, in business days.
+   *  Written by the sell draft lane (hooks/sell/listingDraftModel.ts);
+   *  absent = no statement, so the published listing makes no dispatch claim.
+   *  Wire contract: shipping_options.dispatchDays (migration 395). */
   dispatchDays?: number;
-  /** Per-listing return policy (GAP shared wire — FE3 authored). */
-  returnPolicy?: {
-    accepted: boolean;
-    windowDays: number;
-    refundType: 'money_back' | 'money_back_or_replacement';
-    returnShippingPayer: 'buyer' | 'seller';
-  };
+  /** The seller's stated delivery expectation for this item, in days.
+   *  Absent = no estimate published: this app does not state a shipping
+   *  speed on a seller's behalf. Wire contract: the estimatedDays of the
+   *  shipping_options service (migration 395). */
+  deliveryEstimate?: number;
+  /** In-person collection offered for this item. Wire contract:
+   *  shipping_options.localPickup. */
+  localPickup?: boolean;
+  /** Per-listing return policy the seller authored (migration 395). Absent =
+   *  the listing keeps the platform policy on the PDP. Same type as the wire
+   *  contract — a refusal is already the complete value. */
+  returnPolicy?: ListingReturnPolicyInput;
 }
 
 export interface UserLook {
@@ -606,6 +607,10 @@ function deriveConversationStateArrays(conversations: Conversation[]) {
 }
 
 // Collection for organizing saved items (like boards)
+export function isDeviceCollectionId(id: string): boolean {
+  return /^collection_\d+_[A-Za-z0-9]+$/.test(id);
+}
+
 export interface Collection {
   id: string;
   name: string;
@@ -684,7 +689,7 @@ interface StoreState {
   collections: Collection[];
   createCollection: (name: string, description?: string, isPrivate?: boolean) => string;
   createCollectionOnApi: (name: string, description?: string, isPrivate?: boolean) => Promise<string>;
-  loadCollectionsFromApi: () => Promise<void>;
+  loadCollectionsFromApi: (options?: { fresh?: boolean }) => Promise<void>;
   deleteCollection: (id: string) => void;
   deleteCollectionOnApi: (id: string) => Promise<void>;
   renameCollection: (id: string, name: string) => void;
@@ -793,11 +798,17 @@ interface StoreState {
 
   // Settings preferences
   accountPreferences: AccountPreferences;
-  /** Applies updates optimistically and persists them server-side. Resolves
-   *  `true` when the write landed; on failure the previous preferences are
-   *  restored and it resolves `false` so callers can render honest
-   *  feedback instead of a premature success toast. */
-  updateAccountPreferences: (updates: Partial<AccountPreferences>) => Promise<boolean>;
+  /**
+   * Applies updates optimistically, then persists them server-side. The
+   * rejection is handed back to the surface that asked: a settings switch that
+   * flipped and flipped back is only honest if the reader is told why, and the
+   * three ways a write fails — never sent, answered too late to know, refused —
+   * need three different answers. Resolves quietly when the answer arrives after
+   * the reader has left this account: that write belongs to a session that no
+   * longer exists, and neither the new account's state nor this screen should
+   * react to it.
+   */
+  updateAccountPreferences: (updates: Partial<AccountPreferences>) => Promise<void>;
   /** Rehydrate server-canonical account preferences (holidayMode etc.) —
    *  called at login so a stale locally-persisted flag can't diverge from
    *  the server truth that commerce gates on. */
@@ -805,7 +816,7 @@ interface StoreState {
   paymentPreferences: PaymentPreferences;
   updatePaymentPreferences: (updates: Partial<PaymentPreferences>) => void;
   postagePreferences: PostagePreferences;
-  updatePostagePreferences: (updates: Partial<PostagePreferences>) => void;
+  updatePostagePreferences: (updates: Partial<PostagePreferences>) => Promise<void>;
   hydratePostagePreferences: () => Promise<void>;
   personalisationPreferences: PersonalisationPreferences;
   /** True when local personalisation choices were made without a session
@@ -817,10 +828,12 @@ interface StoreState {
    *  persisted locally and flagged `personalisationPendingSync` — the
    *  server write is impossible without a session and pretending otherwise
    *  would surface a false "could not save" on every onboarding tap.
-   *  Authenticated writes persist server-side; on failure the previous
-   *  preferences are restored and it resolves `false` so callers can render
-   *  honest feedback instead of a premature success toast. */
-  updatePersonalisationPreferences: (updates: Partial<PersonalisationPreferences>) => Promise<boolean>;
+   *  Authenticated writes persist server-side, and a refusal is handed back to
+   *  the surface that asked after restoring the previous preferences, so the
+   *  reader is told whether the write was never sent, unconfirmed, or refused.
+   *  A late answer for an account the reader has left resolves quietly — it
+   *  must not touch the current account's settings. */
+  updatePersonalisationPreferences: (updates: Partial<PersonalisationPreferences>) => Promise<void>;
   /** Reconciles personalisation after auth: pushes pending local choices
    *  when flagged, otherwise hydrates the server-canonical values so a
    *  returning account's saved preferences survive a reinstall. */
@@ -926,10 +939,10 @@ interface StoreState {
   // Support tickets
   supportTickets: SupportTicket[];
   createSupportTicket: (ticket: Omit<SupportTicket, 'id' | 'status' | 'createdAt' | 'updatedAt'>) => string;
-  createSupportTicketOnApi: (ticket: Omit<SupportTicket, 'id' | 'status' | 'createdAt' | 'updatedAt'>) => Promise<string>;
+  createSupportTicketOnApi: (ticket: Omit<SupportTicket, 'id' | 'status' | 'createdAt' | 'updatedAt'>, idempotencyKey?: string) => Promise<string>;
   loadSupportTicketsFromApi: () => Promise<void>;
   loadSupportTicketsForOrderFromApi: (orderId: string) => Promise<void>;
-  updateSupportTicketStatus: (id: string, status: SupportTicket['status']) => Promise<void>;
+  updateSupportTicketStatus: (id: string, status: SupportTicket['status']) => Promise<SupportTicket>;
   getSupportTicketsForOrder: (orderId: string) => SupportTicket[];
   // Marketplace chat settings
   offersInChatEnabled: boolean;
@@ -1076,6 +1089,11 @@ function resetTransientPrivateState(): Pick<StoreState,
 }
 
 let savedProductWrite: Promise<void> = Promise.resolve();
+let collectionsRead: {
+  accountId: string | undefined;
+  scope: ReturnType<typeof getAccountScope>;
+  request: Promise<void>;
+} | undefined;
 const wishlistWriteQueues = new Map<number, Promise<void>>();
 
 interface WishlistIntent {
@@ -1488,31 +1506,58 @@ export const useStore = create<StoreState>()(
     }));
     return apiCollection.id;
   },
-  loadCollectionsFromApi: async () => {
+  loadCollectionsFromApi: async (options) => {
     const accountId = get().currentUser?.id;
     const accountScope = getAccountScope();
-    const apiCollections = await listCollectionsFromApi();
-    if (!isAccountScopeCurrent(accountScope) || !get().isAuthenticated || !accountId || get().currentUser?.id !== accountId) {
-      throw new Error(namespaceT('common')('errors.sessionChangedRetry'));
+    const assertOwner = () => {
+      if (!isAccountScopeCurrent(accountScope) || !get().isAuthenticated || !accountId || get().currentUser?.id !== accountId) {
+        throw new Error(namespaceT('common')('errors.sessionChangedRetry'));
+      }
+    };
+    assertOwner();
+
+    if (collectionsRead?.scope === accountScope && collectionsRead.accountId === accountId) {
+      if (!options?.fresh) return collectionsRead.request;
+      // A read started before an uncertain write cannot confirm its result.
+      await collectionsRead.request.catch(() => {});
+      assertOwner();
+      return get().loadCollectionsFromApi();
     }
-    const remoteIds = new Set(apiCollections.map((collection) => collection.id));
-    set((state) => ({
-      collections: [
-        ...apiCollections.map((c) => ({
-          id: c.id,
-          name: c.name,
-          description: c.description ?? undefined,
-          isPrivate: c.isPrivate,
-          itemIds: c.itemIds,
-          coverImages: c.coverImages ?? [],
-          createdAt: new Date(c.createdAt).getTime(),
-          updatedAt: new Date(c.updatedAt).getTime(),
-        })),
-        // Local-id collections (legacy local path / pre-auth creates) aren't
-        // server rows — dropping them would silently wipe user-made boards.
-        ...state.collections.filter((c) => /^collection_\d+_[A-Za-z0-9]+$/.test(c.id) && !remoteIds.has(c.id)),
-      ],
-    }));
+
+    const request = (async () => {
+      let before: Collection[];
+      let apiCollections: Awaited<ReturnType<typeof listCollectionsFromApi>>;
+      do {
+        before = get().collections;
+        apiCollections = await listCollectionsFromApi();
+        assertOwner();
+        // A confirmed edit can arrive while the list is in flight. Reread
+        // instead of replacing the edited collection with an older snapshot.
+      } while (get().collections !== before);
+
+      const remoteIds = new Set(apiCollections.map(collection => collection.id));
+      set({
+        collections: [
+          ...apiCollections.map(c => ({
+            id: c.id,
+            name: c.name,
+            description: c.description ?? undefined,
+            isPrivate: c.isPrivate,
+            itemIds: c.itemIds,
+            coverImages: c.coverImages ?? [],
+            createdAt: new Date(c.createdAt).getTime(),
+            updatedAt: new Date(c.updatedAt).getTime(),
+          })),
+          ...before.filter(c => isDeviceCollectionId(c.id) && !remoteIds.has(c.id)),
+        ],
+      });
+    })();
+    collectionsRead = { accountId, scope: accountScope, request };
+    try {
+      await request;
+    } finally {
+      if (collectionsRead?.request === request) collectionsRead = undefined;
+    }
   },
   deleteCollection: (id) =>
     set((state) => ({
@@ -2461,13 +2506,18 @@ export const useStore = create<StoreState>()(
       accountPreferences: { ...state.accountPreferences, ...updates },
     }));
     return updateUserAccountPreferences(updates)
-      .then(() => isAccountScopeCurrent(scope))
-      .catch(() => {
-        if (!isAccountScopeCurrent(scope)) return false;
-        // Rollback on failure — restore previous state so the UI stays
-        // truthful (same convention as updatePostagePreferences).
-        set({ accountPreferences: prev });
-        return false;
+      .then(() => {
+        // Nothing to adopt: this endpoint answers with an empty 204, so the
+        // optimistic value stands unless the server says otherwise. A late
+        // answer for an account the reader has left changes nothing here.
+      })
+      .catch((error) => {
+        if (isAccountScopeCurrent(scope)) {
+          // Rollback on failure — restore previous state so the UI stays
+          // truthful (same convention as updatePostagePreferences).
+          set({ accountPreferences: prev });
+        }
+        throw error;
       });
   },
   hydrateAccountPreferences: async () => {
@@ -2497,17 +2547,35 @@ export const useStore = create<StoreState>()(
     })),
 
   postagePreferences: { carrierKey: 'evri', freeShipping: false, bundleDiscount: true, bundleDiscountPct: 0, combinedPostage: false },
+  /**
+   * Optimistic, then persisted — and the rejection is handed back to the
+   * surface that asked. It already rolls the visible state back, so a settings
+   * row that flipped and flipped back without explanation was the store
+   * keeping a fact to itself: the reader saw a control that lied, then a
+   * control that silently changed its mind. The caller owns what the reader is
+   * told about why.
+   */
   updatePostagePreferences: (updates) => {
     const scope = getAccountScope();
     const prev = get().postagePreferences;
     set((state) => ({
       postagePreferences: { ...state.postagePreferences, ...updates },
     }));
-    void updateUserPostagePreferences(updates).catch(() => {
-      if (!isAccountScopeCurrent(scope)) return;
-      // Rollback on failure — restore previous state so UI stays truthful
-      set({ postagePreferences: prev });
-    });
+    return updateUserPostagePreferences(updates)
+      .then((postage) => {
+        // The answered row replaces the optimistic one. The server validates the
+        // percent bound and answers with the carrier this account actually has;
+        // keeping our guess would leave the screen showing a setting the server
+        // declined to store.
+        if (isAccountScopeCurrent(scope)) set({ postagePreferences: postage });
+      })
+      .catch((error) => {
+        if (isAccountScopeCurrent(scope)) {
+          // Rollback on failure — restore previous state so UI stays truthful
+          set({ postagePreferences: prev });
+        }
+        throw error;
+      });
   },
   hydratePostagePreferences: async () => {
     const scope = getAccountScope();
@@ -2541,17 +2609,22 @@ export const useStore = create<StoreState>()(
     // the moment an account exists.
     if (!get().isAuthenticated) {
       set({ personalisationPendingSync: true });
-      return Promise.resolve(true);
+      return Promise.resolve();
     }
 
     return updateUserPersonalisation(updates)
-      .then(() => isAccountScopeCurrent(scope))
-      .catch(() => {
-        if (!isAccountScopeCurrent(scope)) return false;
-        // Rollback on failure — restore previous state so the UI stays
-        // truthful (same convention as updatePostagePreferences).
-        set({ personalisationPreferences: prev });
-        return false;
+      .then(() => {
+        // This endpoint answers with an empty 204, so the optimistic choice
+        // stands unless the server refuses it. A late answer for an account the
+        // reader has left applies to neither account.
+      })
+      .catch((error) => {
+        if (isAccountScopeCurrent(scope)) {
+          // Rollback on failure — restore previous state so the UI stays
+          // truthful (same convention as updatePostagePreferences).
+          set({ personalisationPreferences: prev });
+        }
+        throw error;
       });
   },
   syncPersonalisationPreferences: async () => {
@@ -2672,7 +2745,7 @@ export const useStore = create<StoreState>()(
   markConversationRead: (id) => {
     set((state) => ({
       conversations: state.conversations.map((c) =>
-        c.id === id ? { ...c, unread: false, markedUnread: false } : c
+        c.id === id ? { ...c, unread: false, unreadCount: 0, markedUnread: false } : c
       ),
     }));
     // P0.7: Fire-and-forget read-receipt to the backend. Don't block the UI
@@ -3332,28 +3405,23 @@ export const useStore = create<StoreState>()(
     }));
     return id;
   },
-  createSupportTicketOnApi: async (ticket) => {
+  createSupportTicketOnApi: async (ticket, idempotencyKey) => {
     const scope = getAccountScope();
     const apiTicket = await createSupportTicketOnApi(
       ticket.orderId,
       ticket.topicId,
       ticket.topicLabel,
       ticket.details,
-      ticket.evidenceMediaUrls
+      ticket.evidenceMediaUrls,
+      idempotencyKey,
     );
     assertAccountScopeCurrent(scope);
     set((state) => ({
-      supportTickets: [
-        ...state.supportTickets,
-        {
-          ...ticket,
-          id: apiTicket.id,
-          status: apiTicket.status as SupportTicket['status'],
-          evidenceMediaUrls: apiTicket.evidenceMediaUrls,
-          createdAt: new Date(apiTicket.createdAt).getTime(),
-          updatedAt: new Date(apiTicket.updatedAt).getTime(),
-        },
-      ],
+      supportTickets: upsertSupportTicket(state.supportTickets, {
+        ...apiTicket,
+        createdAt: new Date(apiTicket.createdAt).getTime(),
+        updatedAt: new Date(apiTicket.updatedAt).getTime(),
+      }),
     }));
     return apiTicket.id;
   },
@@ -3399,13 +3467,17 @@ export const useStore = create<StoreState>()(
   },
   updateSupportTicketStatus: async (id, status) => {
     const scope = getAccountScope();
-    await updateSupportTicketStatusOnApi(id, status);
+    const apiTicket = await updateSupportTicketStatusOnApi(id, status);
     assertAccountScopeCurrent(scope);
+    const updatedTicket: SupportTicket = {
+      ...apiTicket,
+      createdAt: new Date(apiTicket.createdAt).getTime(),
+      updatedAt: new Date(apiTicket.updatedAt).getTime(),
+    };
     set((state) => ({
-      supportTickets: state.supportTickets.map((t) =>
-        t.id === id ? { ...t, status, updatedAt: Date.now() } : t
-      ),
+      supportTickets: upsertSupportTicket(state.supportTickets, updatedTicket),
     }));
+    return updatedTicket;
   },
   getSupportTicketsForOrder: (orderId) =>
     get().supportTickets.filter((t) => t.orderId === orderId),

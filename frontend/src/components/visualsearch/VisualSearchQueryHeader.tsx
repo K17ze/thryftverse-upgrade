@@ -58,7 +58,7 @@ function VisualSearchQueryHeaderBase({
       <View style={styles.queryThumbWrap}>
         {previewFailed ? (
           <View style={styles.queryThumb}>
-            <AppIcon name="image-outline" size={IconSize.lg} color={colors.textMuted} accessible={false} />
+            <AppIcon concept="image" size={IconSize.lg} color={colors.textMuted} accessible={false} />
           </View>
         ) : (
           <CachedImage
@@ -93,7 +93,7 @@ function VisualSearchQueryHeaderBase({
           accessibilityLabel={t('query.retakeLabel')}
           accessibilityHint={t('query.retakeHint')}
         >
-          <AppIcon name="camera-outline" size={IconSize.compact} color={colors.textPrimary} accessible={false} />
+          <AppIcon concept="camera" size={IconSize.compact} color={colors.textPrimary} accessible={false} />
           <Text style={styles.queryActionText}>{t('query.retake')}</Text>
         </AnimatedPressable>
         <AnimatedPressable

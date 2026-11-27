@@ -58,7 +58,7 @@ const NESTED_RECEIPT = [
   "  const { t } = useAppTranslation('messaging');",
   '  return (',
   '    <AppIcon',
-  '      name="checkmark"',
+  '      concept="check"',
   '      accessibilityLabel={',
   "        status === 'read'",
   "          ? 'Open document'",

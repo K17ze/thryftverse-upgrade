@@ -3,8 +3,10 @@ import { View, Text, StyleSheet, Pressable, useWindowDimensions } from 'react-na
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { AppIcon } from '../common/AppIcon';
 import { useAppTheme } from '../../theme/ThemeContext';
-import { Space, Radius, Stroke, Control, PressScale } from '../../theme/designTokens';
+import { AvatarSize, Control, DockConstants, PressScale, Radius, Space, Stroke } from '../../theme/designTokens';
 import { TypographyV2 } from '../../theme/typography.v2';
+import { SkeletonGeometry } from '../../theme/skeletonGeometry';
+import { IconSize } from '../../theme/iconTokens';
 
 export type CommerceStateType = 'loading' | 'error' | 'unavailable';
 
@@ -160,22 +162,22 @@ function CommerceDetailSkeleton({
 
       {/* Identity seam */}
       <View style={styles.skeletonIdentity}>
-        <View style={[styles.skeletonLine, { width: 90, height: TypographyV2.meta.lineHeight, backgroundColor: colors.surfaceAlt }]} />
+        <View style={[styles.skeletonLine, { width: SkeletonGeometry.width.minimal, height: TypographyV2.meta.lineHeight, backgroundColor: colors.surfaceAlt }]} />
         <View style={{ height: Space.xs }} />
-        <View style={[styles.skeletonLine, { width: '80%', height: TypographyV2.screenTitle.lineHeight, backgroundColor: colors.surfaceAlt }]} />
+        <View style={[styles.skeletonLine, { width: SkeletonGeometry.width.long, height: TypographyV2.screenTitle.lineHeight, backgroundColor: colors.surfaceAlt }]} />
         <View style={{ height: Space.xs }} />
-        <View style={[styles.skeletonLine, { width: '45%', height: TypographyV2.priceList.lineHeight, backgroundColor: colors.surfaceAlt }]} />
+        <View style={[styles.skeletonLine, { width: SkeletonGeometry.width.short, height: TypographyV2.priceList.lineHeight, backgroundColor: colors.surfaceAlt }]} />
       </View>
 
       {/* Transaction surface */}
       <View style={[styles.skeletonSurface, { backgroundColor: colors.surface }]}>
-        <View style={[styles.skeletonLine, { width: '30%', height: TypographyV2.meta.lineHeight, backgroundColor: colors.surfaceAlt }]} />
+        <View style={[styles.skeletonLine, { width: SkeletonGeometry.width.brief, height: TypographyV2.meta.lineHeight, backgroundColor: colors.surfaceAlt }]} />
         <View style={{ height: Space.xs }} />
-        <View style={[styles.skeletonLine, { width: '55%', height: TypographyV2.priceHero.lineHeight, backgroundColor: colors.surfaceAlt }]} />
+        <View style={[styles.skeletonLine, { width: SkeletonGeometry.width.mid, height: TypographyV2.priceHero.lineHeight, backgroundColor: colors.surfaceAlt }]} />
         <View style={{ height: Space.sm }} />
         <View style={styles.skeletonRow}>
           <View style={[styles.skeletonLine, { flex: 1, height: TypographyV2.body.lineHeight, backgroundColor: colors.surfaceAlt }]} />
-          <View style={[styles.skeletonLine, { width: 80, height: TypographyV2.body.lineHeight, backgroundColor: colors.surfaceAlt }]} />
+          <View style={[styles.skeletonLine, { width: SkeletonGeometry.width.minimal, height: TypographyV2.body.lineHeight, backgroundColor: colors.surfaceAlt }]} />
         </View>
       </View>
 
@@ -196,34 +198,34 @@ function CommerceDetailSkeleton({
       <View style={styles.skeletonSellerRow}>
         <View style={[styles.skeletonAvatar, { backgroundColor: colors.surfaceAlt }]} />
         <View style={styles.skeletonSellerLines}>
-          <View style={[styles.skeletonLine, { width: '38%', height: TypographyV2.bodyStrong.lineHeight, backgroundColor: colors.surfaceAlt }]} />
+          <View style={[styles.skeletonLine, { width: SkeletonGeometry.width.short, height: TypographyV2.bodyStrong.lineHeight, backgroundColor: colors.surfaceAlt }]} />
           <View style={{ height: Space.xs }} />
-          <View style={[styles.skeletonLine, { width: '26%', height: TypographyV2.meta.lineHeight, backgroundColor: colors.surfaceAlt }]} />
+          <View style={[styles.skeletonLine, { width: SkeletonGeometry.width.minimal, height: TypographyV2.meta.lineHeight, backgroundColor: colors.surfaceAlt }]} />
         </View>
         <View style={[styles.skeletonLine, styles.skeletonFollowPill, { backgroundColor: colors.surfaceAlt }]} />
       </View>
 
       {/* Section placeholder */}
       <View style={styles.skeletonSection}>
-        <View style={[styles.skeletonLine, { width: '40%', height: TypographyV2.body.lineHeight, backgroundColor: colors.surfaceAlt }]} />
+        <View style={[styles.skeletonLine, { width: SkeletonGeometry.width.short, height: TypographyV2.body.lineHeight, backgroundColor: colors.surfaceAlt }]} />
         <View style={{ height: Space.sm }} />
-        <View style={[styles.skeletonLine, { width: '100%', height: TypographyV2.body.lineHeight, backgroundColor: colors.surfaceAlt }]} />
+        <View style={[styles.skeletonLine, { width: SkeletonGeometry.width.full, height: TypographyV2.body.lineHeight, backgroundColor: colors.surfaceAlt }]} />
         <View style={{ height: Space.xs }} />
-        <View style={[styles.skeletonLine, { width: '85%', height: TypographyV2.body.lineHeight, backgroundColor: colors.surfaceAlt }]} />
+        <View style={[styles.skeletonLine, { width: SkeletonGeometry.width.long, height: TypographyV2.body.lineHeight, backgroundColor: colors.surfaceAlt }]} />
       </View>
 
       {/* Section placeholder */}
       <View style={styles.skeletonSection}>
-        <View style={[styles.skeletonLine, { width: '35%', height: TypographyV2.body.lineHeight, backgroundColor: colors.surfaceAlt }]} />
+        <View style={[styles.skeletonLine, { width: SkeletonGeometry.width.brief, height: TypographyV2.body.lineHeight, backgroundColor: colors.surfaceAlt }]} />
         <View style={{ height: Space.sm }} />
         <View style={styles.skeletonRow}>
           <View style={[styles.skeletonLine, { flex: 1, height: TypographyV2.body.lineHeight, backgroundColor: colors.surfaceAlt }]} />
-          <View style={[styles.skeletonLine, { width: 60, height: TypographyV2.body.lineHeight, backgroundColor: colors.surfaceAlt }]} />
+          <View style={[styles.skeletonLine, { width: SkeletonGeometry.width.minimal, height: TypographyV2.body.lineHeight, backgroundColor: colors.surfaceAlt }]} />
         </View>
         <View style={{ height: Space.xs }} />
         <View style={styles.skeletonRow}>
           <View style={[styles.skeletonLine, { flex: 1, height: TypographyV2.body.lineHeight, backgroundColor: colors.surfaceAlt }]} />
-          <View style={[styles.skeletonLine, { width: 60, height: TypographyV2.body.lineHeight, backgroundColor: colors.surfaceAlt }]} />
+          <View style={[styles.skeletonLine, { width: SkeletonGeometry.width.minimal, height: TypographyV2.body.lineHeight, backgroundColor: colors.surfaceAlt }]} />
         </View>
       </View>
 
@@ -242,7 +244,7 @@ function CommerceDetailSkeleton({
         ]}
         pointerEvents="none"
       >
-        <View style={[styles.skeletonLine, { width: 72, height: TypographyV2.priceList.lineHeight, backgroundColor: colors.surfaceAlt }]} />
+        <View style={[styles.skeletonLine, { width: SkeletonGeometry.width.minimal, height: TypographyV2.priceList.lineHeight, backgroundColor: colors.surfaceAlt }]} />
         <View style={[styles.skeletonCta, { backgroundColor: colors.surfaceAlt }]} />
       </View>
     </View>
@@ -327,8 +329,9 @@ const styles = StyleSheet.create({
     gap: Space.sm,
     paddingVertical: Space.smPlus },
   skeletonTrustIcon: {
-    width: 16,
-    height: 16,
+    // The trust row's glyph is an `AppIcon size="sm"`; the placeholder reserves that rung.
+    width: IconSize.sm,
+    height: IconSize.sm,
     borderRadius: Radius.sm },
   // ── Seller strip silhouette ──
   // Circle + two text lines + a small pill block mirrors the one-row
@@ -340,14 +343,17 @@ const styles = StyleSheet.create({
     paddingHorizontal: Space.md,
     paddingTop: Space.lg },
   skeletonAvatar: {
-    width: 48,
-    height: 48,
+    // The party strip draws `AvatarSize.thread`; the loading silhouette draws the same rung.
+    width: AvatarSize.thread,
+    height: AvatarSize.thread,
     borderRadius: Radius.full },
   skeletonSellerLines: {
     flex: 1 },
   skeletonFollowPill: {
-    width: 64,
-    height: 30 },
+    // The strip's follow control is a `flex: 1` text button: its height is the body line it carries plus
+    // its own `paddingVertical`, and its width is a share of the row rather than 64pt of it.
+    width: SkeletonGeometry.width.brief,
+    height: TypographyV2.body.lineHeight + Space.smMd * 2 },
   // ── Dock silhouette ──
   // Absolute bottom bar echoing the sticky action dock — hairline top
   // border, value line left, CTA block right. Drawn on the canvas so no
@@ -365,6 +371,7 @@ const styles = StyleSheet.create({
     paddingTop: Space.smMd,
     borderTopWidth: StyleSheet.hairlineWidth },
   skeletonCta: {
-    width: 112,
-    height: 40,
+    // The dock's primary action box, stated once in `DockConstants` and read here and there.
+    width: DockConstants.primaryActionMinWidth,
+    height: DockConstants.primaryButtonHeight,
     borderRadius: Radius.md } });

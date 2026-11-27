@@ -30,6 +30,29 @@ export function isCheckoutReady(
   return Boolean(savedAddress && savedPaymentMethod?.id);
 }
 
+/**
+ * Resolve the item subtotal used for checkout estimates. A hydrated order is
+ * authoritative; otherwise ordinary single-listing checkout multiplies the
+ * unit price by the selected quantity. Bundle pricing remains server-owned,
+ * so its pre-order estimate preserves the existing single-listing preview.
+ */
+export function resolveCheckoutSubtotalGbp(input: {
+  boundOrderSubtotalGbp?: number | null;
+  unitPriceGbp?: number | null;
+  quantity?: number;
+  isBundle?: boolean;
+}): number | undefined {
+  if (typeof input.boundOrderSubtotalGbp === 'number' && Number.isFinite(input.boundOrderSubtotalGbp)) {
+    return input.boundOrderSubtotalGbp;
+  }
+  if (typeof input.unitPriceGbp !== 'number' || !Number.isFinite(input.unitPriceGbp)) return undefined;
+  if (input.isBundle) return input.unitPriceGbp;
+  const quantity = typeof input.quantity === 'number' && Number.isFinite(input.quantity)
+    ? Math.max(1, Math.floor(input.quantity))
+    : 1;
+  return Number((input.unitPriceGbp * quantity).toFixed(2));
+}
+
 // ── Checkout stage tracking ──────────────────────────────────────────────
 
 export type CheckoutStage =
@@ -190,11 +213,27 @@ export function toPostageOptionFromQuote(quote: ShippingQuoteItem): CheckoutPost
     label: quote.label,
     etaLabel: toEtaLabelFromRange(quote.etaMinDays, quote.etaMaxDays),
     priceFromGbp: quote.priceFromGbp,
-    buyerPostageGbp: quote.buyerPostageGbp,
+    // A seller-covered quote bills the buyer £0 postage — that is what the
+    // order write persists. Quotes minted before postage model v2 carry no
+    // buyerPostageGbp, and `?? priceFromGbp` downstream would then charge
+    // the carrier's label price beside a "Free delivery — covered by
+    // seller" row: an overstated total the server reprices away. Default the
+    // buyer charge to 0 only for the seller-paid classification; a
+    // buyer-paid quote with no figure keeps the honest fallback.
+    buyerPostageGbp:
+      quote.buyerPostageGbp ?? (quote.shippingPayer === 'seller' ? 0 : undefined),
     sellerCovered: quote.shippingPayer === 'seller',
     liveQuote: quote.live,
     tracking: quote.tracking,
   };
+}
+
+export function isSelectableShippingQuote(quote: ShippingQuoteItem, now = Date.now()): boolean {
+  const price = quote.buyerPostageGbp ?? quote.priceFromGbp;
+  return typeof quote.quoteId === 'string' && quote.quoteId.trim().length > 0
+    && typeof quote.carrierId === 'string' && quote.carrierId.trim().length > 0
+    && (quote.shippingPayer === 'seller' || Number.isFinite(price) && price >= 0)
+    && (quote.expiresAt == null || Date.parse(quote.expiresAt) > now);
 }
 
 /** Chooses a current server-issued quote without inventing a carrier match. */
@@ -203,10 +242,8 @@ export function selectRefreshedShippingQuote(
   quotes: readonly ShippingQuoteItem[],
   recommendedQuote?: ShippingQuoteItem | null
 ): ShippingQuoteItem | null {
-  const persistedQuotes = quotes.filter(
-    (quote): quote is ShippingQuoteItem & { quoteId: string } =>
-      typeof quote.quoteId === 'string' && quote.quoteId.trim().length > 0
-  );
+  const now = Date.now();
+  const persistedQuotes = quotes.filter((quote) => isSelectableShippingQuote(quote, now));
 
   if (current.quoteId?.trim()) {
     const exact = persistedQuotes.find((quote) => quote.quoteId === current.quoteId);
@@ -247,6 +284,9 @@ export function buildOrderSignature(params: {
   /** Item verification add-on — part of the signature so toggling it
    *  produces a fresh order rather than mutating a stale one. */
   verificationRequested?: boolean;
+  /** Selected units are part of the order identity even when fee rounding
+   *  happens to leave the same displayed charge. */
+  quantity?: number;
   /** Declared same-seller bundle siblings — part of the signature so a
    *  changed bundle selection re-keys the order rather than silently
    *  replaying a create made under a different declared set. Sorted
@@ -265,6 +305,7 @@ export function buildOrderSignature(params: {
     params.walletDebit?.toFixed(2) ?? 'none',
     params.paymentGatewayId ?? 'none',
     params.verificationRequested ? 'verified' : 'none',
+    String(params.quantity && Number.isFinite(params.quantity) ? Math.max(1, Math.floor(params.quantity)) : 1),
     params.bundleListingIds && params.bundleListingIds.length > 0
       ? [...params.bundleListingIds].sort().join(',')
       : 'none',

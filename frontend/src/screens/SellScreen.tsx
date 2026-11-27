@@ -21,7 +21,7 @@ import { BottomSheetPicker } from '../components/BottomSheetPicker';
 import { ListingCameraSheet } from '../components/listing/ListingCameraSheet';
 import { ListingPublishFooter } from '../components/listing/ListingPublishFooter';
 import { KeyboardAwareScrollView, type KeyboardAwareScrollViewRef } from '../platform/keyboard/KeyboardProvider';
-import { t, getI18nLocale } from '../i18n';
+import { getI18nLocale } from '../i18n/i18n';
 import { useAppTranslation } from '../i18n/useAppTranslation';
 import { CONDITION_DESCRIPTION_I18N_KEYS } from '../contracts/taxonomy';
 import { formatDateRange } from '../utils/dateFormat';
@@ -150,7 +150,8 @@ export default function SellScreen() {
 
   const {
     title, desc, price, originalPrice, minOfferPct, acceptsOffers, tags, sustainabilityTags, tagInput, category, subcategory, brand, size, condition,
-    shippingMethod, shippingPayer, shippingSheetOpen, listingMode,
+    shippingMethod, shippingPayer, shippingSheetOpen,
+    dispatchDays, deliveryEstimate, localPickup, returnPolicy, listingMode,
     shareCountInput, sharePriceInput, offeringWindowHours, authPhotos,
     startingBid, reservePrice, auctionDurationHours,
     attributes, scheduledAt, autoRelist,
@@ -159,6 +160,7 @@ export default function SellScreen() {
   const {
     setTitle, setDesc, setOriginalPrice, setMinOfferPct, setAcceptsOffers, setTagInput,
     setShippingMethod, setShippingPayer, setShippingSheetOpen,
+    setDispatchDays, setDeliveryEstimate, setLocalPickup, setReturnPolicy,
     setSharePriceInput, setOfferingWindowHours,
     setAuthPhotos, setStartingBid, setReservePrice, setAuctionDurationHours,
     setAttributes, setScheduledAt, setAutoRelist,
@@ -349,7 +351,7 @@ export default function SellScreen() {
     try {
       const permission = await ImagePicker.requestMediaLibraryPermissionsAsync();
       if (!permission.granted) {
-        setErrorMsg(t('listing.create.errorGalleryAccess'));
+        setErrorMsg(tListing('create.errorGalleryAccess'));
         return;
       }
       const remaining = Math.max(1, SELL_AUTH_PHOTO_MAX - authPhotos.length);
@@ -376,9 +378,9 @@ export default function SellScreen() {
       setErrors((p) => ({ ...p, authPhotos: '' }));
       haptics.success();
     } catch {
-      setErrorMsg(t('listing.create.errorPhotoLibrary'));
+      setErrorMsg(tListing('create.errorPhotoLibrary'));
     }
-  }, [authPhotos, mediaSpec, setAuthPhotos, setErrors, setErrorMsg]);
+  }, [authPhotos, mediaSpec, setAuthPhotos, setErrors, setErrorMsg, tListing]);
 
   const openPicker = useCallback(
     (mode: Exclude<PickerMode, null>) => setPickerMode(mode),
@@ -396,7 +398,7 @@ export default function SellScreen() {
             onPress={() => navigation.goBack()}
             accessibilityLabel={tListing('create.a11y.closeAndGoBack')}
           />
-          <Text style={[styles.navTitle, themed.navTitle]}>{t('listing.create.title')}</Text>
+          <Text style={[styles.navTitle, themed.navTitle]}>{tListing('title')}</Text>
           {/* Transient "Saved" indicator — subtle checkmark that fades after
               1.5s; never a toast (audit 04). */}
           <View style={styles.navDraftStatus}>
@@ -407,7 +409,7 @@ export default function SellScreen() {
                 style={styles.navDraftSavedRow}
               >
                 <AppIcon name="checkmark-circle" focused size={IconSize.micro} color="successText" opticalCenter accessible={false} />
-                <Text style={[styles.navDraftText, { color: colors.successText }]}>{t('listing.create.saved')}</Text>
+                <Text style={[styles.navDraftText, { color: colors.successText }]}>{tListing('saved')}</Text>
               </Reanimated.View>
             ) : null}
           </View>
@@ -559,6 +561,10 @@ export default function SellScreen() {
           <SellShippingSection
             shippingMethod={shippingMethod}
             shippingPayer={shippingPayer}
+            dispatchDays={dispatchDays}
+            deliveryEstimate={deliveryEstimate}
+            localPickup={localPickup}
+            returnPolicy={returnPolicy}
             onOpenShippingSheet={() => setShippingSheetOpen(true)}
             onSectionLayout={trackSectionY('shipping')}
           />
@@ -687,8 +693,16 @@ export default function SellScreen() {
         onClose={() => setShippingSheetOpen(false)}
         shippingMethod={shippingMethod}
         shippingPayer={shippingPayer}
+        dispatchDays={dispatchDays}
+        deliveryEstimate={deliveryEstimate}
+        localPickup={localPickup}
+        returnPolicy={returnPolicy}
         onSetShippingMethod={setShippingMethod}
         onSetShippingPayer={setShippingPayer}
+        onSetDispatchDays={setDispatchDays}
+        onSetDeliveryEstimate={setDeliveryEstimate}
+        onSetLocalPickup={setLocalPickup}
+        onSetReturnPolicy={setReturnPolicy}
       />
 
       {/* Flagship camera sheet — replaces system camera for listing photos.

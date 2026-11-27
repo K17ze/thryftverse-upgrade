@@ -56,6 +56,22 @@ it('retains the JSON media type when an offline write is queued', async () => {
   expect(new Headers(queued.options.headers).get('Content-Type')).toBe('application/json');
 });
 
+it('keeps interactive listing saves out of the offline queue', async () => {
+  const init = { method: 'PATCH', body: '{"title":"Updated"}' };
+  network.getNetworkStateAsync.mockResolvedValue({ isInternetReachable: false });
+  await expect(fetchJson('/listings/listing1', init, { immediateWrite: true }))
+    .rejects.toMatchObject({ details: { status: 'not_sent' } });
+  expect(fetchMock).not.toHaveBeenCalled();
+  expect(useOfflineQueue.getState().queue).toHaveLength(0);
+
+  network.getNetworkStateAsync.mockResolvedValue({ isInternetReachable: true });
+  fetchMock.mockRejectedValue(new TypeError('Network request failed'));
+  await expect(fetchJson('/listings/listing1', init, { immediateWrite: true }))
+    .rejects.toMatchObject({ details: { status: 'unknown' } });
+  expect(fetchMock).toHaveBeenCalledOnce();
+  expect(useOfflineQueue.getState().queue).toHaveLength(0);
+});
+
 it.each(['/collections', 'collections/', '/collections?source=outfit'])('does not queue collection creation at %s while offline, while other writes remain queued', async (path) => {
   network.getNetworkStateAsync.mockResolvedValue({ isInternetReachable: false });
 

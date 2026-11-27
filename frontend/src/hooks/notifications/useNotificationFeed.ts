@@ -46,6 +46,10 @@ export function useNotificationFeed() {
   const [loadMoreFailed, setLoadMoreFailed] = React.useState(false);
   const [cursor, setCursor] = React.useState<string | null>(null);
   const [hasMore, setHasMore] = React.useState(false);
+  // The cursor whose page already failed. Scrolling to the end of the feed is a
+  // passive ask; on a weak connection it would re-issue the same broken page on
+  // every pass. The footer's retry is the deliberate one.
+  const failedCursorRef = React.useRef<string | null>(null);
   const [hasSyncError, setHasSyncError] = React.useState(false);
   const [activeFilter, setActiveFilter] = React.useState<NotificationFilter>('all');
   const [overflowVisible, setOverflowVisible] = React.useState(false);
@@ -119,6 +123,7 @@ export function useNotificationFeed() {
         setHasMore(!!nextCursor);
         setHasSyncError(false);
         setLoadMoreFailed(false);
+        failedCursorRef.current = null;
         if (filterCounts) {
           const counts = filterCounts as Record<NotificationFilter, number>;
           setServerFilterCounts(counts);
@@ -137,9 +142,10 @@ export function useNotificationFeed() {
     [activeFilter, filterOptionsFor, setNotificationCount]
   );
 
-  const loadMore = React.useCallback(
-    async () => {
+  const requestMorePage = React.useCallback(
+    async (explicitRetry: boolean) => {
       if (!hasMore || isLoadingMore || !cursor) return;
+      if (!explicitRetry && failedCursorRef.current === cursor) return;
       const generation = requestGeneration.current;
       setIsLoadingMore(true);
       setLoadMoreFailed(false);
@@ -157,15 +163,30 @@ export function useNotificationFeed() {
         });
         setCursor(nextCursor);
         setHasMore(!!nextCursor);
+        failedCursorRef.current = null;
       } catch {
         // Surface a retryable footer instead of silently failing — otherwise
         // the user has no signal that more items exist but failed to load.
-        if (generation === requestGeneration.current) setLoadMoreFailed(true);
+        if (generation === requestGeneration.current) {
+          failedCursorRef.current = cursor;
+          setLoadMoreFailed(true);
+        }
       } finally {
         if (generation === requestGeneration.current) setIsLoadingMore(false);
       }
     },
     [cursor, hasMore, isLoadingMore, activeFilter, filterOptionsFor]
+  );
+
+  const loadMore = React.useCallback(
+    () => requestMorePage(false),
+    [requestMorePage]
+  );
+
+  /** The footer's deliberate retry of the page that failed. */
+  const retryPage = React.useCallback(
+    () => requestMorePage(true),
+    [requestMorePage]
   );
 
   // Stable ref so the focus effect doesn't re-subscribe (and double-fetch)
@@ -328,6 +349,8 @@ export function useNotificationFeed() {
     flattenedData,
     syncNotifications,
     loadMore,
+    /** Deliberate retry of the page that failed, from the feed's footer. */
+    retryPage,
     handleRefresh,
   };
 }

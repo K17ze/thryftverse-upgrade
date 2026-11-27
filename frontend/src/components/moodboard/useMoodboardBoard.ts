@@ -12,7 +12,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 
 import { useHaptic } from '../../hooks/useHaptic';
-import { t } from '../../i18n';
+import { namespaceT } from '../../i18n/i18n';
 import { useConnectivity } from '../../hooks/useConnectivity';
 import { useRealtimeEvent } from '../../platform/realtime/useRealtimeEvent';
 import { useStore } from '../../store/useStore';
@@ -136,6 +136,11 @@ export function useMoodboardBoard({ moodboardId }: { moodboardId?: string }) {
 
   // ── Data loading ──
   const loadAll = useCallback(async () => {
+    // Every word this hook shows belongs to the maintained `moodboard` namespace —
+    // the same catalogue the moodboard components read through useAppTranslation.
+    // Resolved where the copy is used, not at module scope, so it follows the
+    // active language rather than the order modules happened to be imported in.
+    const t = namespaceT('moodboard');
     setLoading(true);
     setError(null);
     try {
@@ -149,7 +154,7 @@ export function useMoodboardBoard({ moodboardId }: { moodboardId?: string }) {
       if (moodboardId) {
         const mb = await fetchMoodboardDetail(moodboardId);
         if (!mb) {
-          setError(t('moodboard.hooks.notFound'));
+          setError(t('hooks.notFound'));
           return;
         }
         setMoodboard(mb);
@@ -170,7 +175,7 @@ export function useMoodboardBoard({ moodboardId }: { moodboardId?: string }) {
           // rather than silently minting a second board.
           const existing = await fetchMoodboardDetail(createdMoodboardIdRef.current);
           if (!existing) {
-            setError(t('moodboard.hooks.notFound'));
+            setError(t('hooks.notFound'));
             return;
           }
           setMoodboard(existing);
@@ -181,7 +186,7 @@ export function useMoodboardBoard({ moodboardId }: { moodboardId?: string }) {
         let mb: Moodboard | null = null;
         try {
           mb = await createMoodboard(
-            t('moodboard.hooks.untitled'),
+            t('hooks.untitled'),
             DEFAULT_THEME_ID,
             { creationKey },
           );
@@ -201,7 +206,7 @@ export function useMoodboardBoard({ moodboardId }: { moodboardId?: string }) {
         track('moodboard_created', { moodboard_id: mb.id });
       }
     } catch {
-      setError(t('moodboard.hooks.loadError'));
+      setError(t('hooks.loadError'));
     } finally {
       setLoading(false);
     }
@@ -250,6 +255,7 @@ export function useMoodboardBoard({ moodboardId }: { moodboardId?: string }) {
   // outcomes honest — e.g. flushOutbox reports 'unreconciled' instead of
   // 'applied' when the post-drain fetch fails.
   const reconcileBoard = useCallback(async (): Promise<boolean> => {
+    const t = namespaceT('moodboard');
     if (!moodboard) return false;
     // Preserve the pre-reconcile local version so the compare sheet can show
     // "your version" truthfully after the server state replaces it.
@@ -270,7 +276,7 @@ export function useMoodboardBoard({ moodboardId }: { moodboardId?: string }) {
       setSyncStatus('error');
       setConflictDetail({
         currentRevision: boardRevisionRef.current,
-        message: t('moodboard.hooks.verifyFailed') });
+        message: t('hooks.verifyFailed') });
       return false;
     }
   }, [moodboard]);
@@ -283,6 +289,7 @@ export function useMoodboardBoard({ moodboardId }: { moodboardId?: string }) {
   // 'synced' is only reported when the queue is fully drained.
   const drainingRef = useRef(false);
   const flushOutbox = useCallback(async (): Promise<SubmitBoardOpsOutcome> => {
+    const t = namespaceT('moodboard');
     if (!isDbAvailable()) return 'failed';
     // Rows already enqueued are durable intent — whether we are offline or
     // another drain owns the queue right now, they will be retried.
@@ -314,7 +321,7 @@ export function useMoodboardBoard({ moodboardId }: { moodboardId?: string }) {
           setSyncStatus('conflict');
           setConflictDetail({
             currentRevision: boardRevisionRef.current,
-            message: 'Another edit changed this board. Your canvas has been updated to the latest version.' });
+            message: t('hooks.conflictUpdated') });
           haptic.warning();
           return 'conflict';
         }
@@ -322,7 +329,7 @@ export function useMoodboardBoard({ moodboardId }: { moodboardId?: string }) {
           setSyncStatus('error');
           setConflictDetail({
             currentRevision: boardRevisionRef.current,
-            message: 'You no longer have permission to edit this board. Your unsaved work is preserved locally.' });
+            message: t('hooks.forbidden') });
           haptic.error();
           return 'forbidden';
         }
@@ -392,6 +399,7 @@ export function useMoodboardBoard({ moodboardId }: { moodboardId?: string }) {
   // on unknown outcomes.
   const handleOperationResponse = useCallback(
     (response: MoodboardOperationResponse) => {
+      const t = namespaceT('moodboard');
       if (response.outcome === 'applied' || response.outcome === 'duplicate') {
         boardRevisionRef.current = response.revision;
         setSyncStatus('synced');
@@ -401,7 +409,7 @@ export function useMoodboardBoard({ moodboardId }: { moodboardId?: string }) {
         setSyncStatus('conflict');
         setConflictDetail({
           currentRevision: response.currentRevision,
-          message: 'Another edit changed this board. Your canvas has been updated to the latest version.' });
+          message: t('hooks.conflictUpdated') });
         haptic.warning();
         // Re-fetch the canonical board state.
         void reconcileBoard();
@@ -409,7 +417,7 @@ export function useMoodboardBoard({ moodboardId }: { moodboardId?: string }) {
         setSyncStatus('error');
         setConflictDetail({
           currentRevision: boardRevisionRef.current,
-          message: 'You no longer have permission to edit this board. Your unsaved work is preserved locally.' });
+          message: t('hooks.forbidden') });
         haptic.error();
       }
     },

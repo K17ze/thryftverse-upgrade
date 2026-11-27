@@ -1,4 +1,4 @@
-import React, { useMemo } from 'react';
+import React, { useMemo, useState } from 'react';
 import {
   View,
   Text,
@@ -15,8 +15,10 @@ import { Radius, Elevation, Space } from '../theme/designTokens';
 import { RouteProp, useNavigation, useRoute } from '@react-navigation/native';
 import { RootStackParamList } from '../navigation/types';
 import { useStore } from '../store/useStore';
+import { getBrowseContextFilters } from '../store/browseFilterContexts';
 import { useBackendData } from '../context/BackendDataContext';
 import { useTaxonomy } from '../context/TaxonomyContext';
+import { BottomSheetPicker } from '../components/BottomSheetPicker';
 import { SyncRetryBanner } from '../components/SyncRetryBanner';
 import { SyncStatusPill } from '../components/SyncStatusPill';
 import { AnimatedPressable } from '../components/AnimatedPressable';
@@ -25,7 +27,8 @@ import { useReducedMotion } from '../hooks/useReducedMotion';
 import { useFeatureFlag } from '../analytics';
 import { track } from '../analytics/track';
 import {
-  getContextualSortOptions } from '../components/filters/filterTypes';
+  useContextualSortOptions,
+  useSortLabel } from '../components/filters/useContextualSortOptions';
 import { createFilterStyles } from '../components/filters/filterStyles';
 import { FilterSheetHeader } from '../components/filters/FilterSheetHeader';
 import { FilterAppliedRail, type AppliedFilterChip } from '../components/filters/FilterAppliedRail';
@@ -45,6 +48,7 @@ import { useFilterSheet } from '../hooks/filters/useFilterSheet';
 import { useFilterScreenState } from '../hooks/filters/useFilterScreenState';
 import { useFilterResultCount } from '../hooks/filters/useFilterResultCount';
 import { useFacetCounts } from '../hooks/filters/useFacetCounts';
+import { useCatalogueFilterFacets } from '../hooks/filters/useCatalogueFilterFacets';
 import { useFormattedPrice } from '../hooks/useFormattedPrice';
 // Side-effect import: initializes i18next for this screen's namespaced copy.
 import '../i18n/i18n';
@@ -137,10 +141,14 @@ const sellerRatingStyles = StyleSheet.create({
 export default function FilterScreen() {
   const navigation = useNavigation<any>();
   const route = useRoute<FilterRoute>();
-  const browseFilters = useStore((state) => state.browseFilters);
+  const browseContextKey = route.params?.browseContextKey;
+  const browseFilters = useStore((state) => browseContextKey
+    ? getBrowseContextFilters(state, browseContextKey)
+    : state.browseFilters);
   const updateBrowseFilters = useStore((state) => state.updateBrowseFilters);
+  const updateForContext = useStore((state) => state.updateBrowseFiltersForContext);
   const { listings, source, isSyncing, lastError, refreshListings } = useBackendData();
-  const { brands: taxonomyBrands } = useTaxonomy();
+  const { categories: taxonomyCategories, brands: taxonomyBrands } = useTaxonomy();
   const { colors } = useAppTheme();
   const { t } = useAppTranslation('filters');
   const { currencySymbol } = useFormattedPrice();
@@ -159,15 +167,21 @@ export default function FilterScreen() {
   const categoryId = route.params?.categoryId ?? 'search';
   const title = route.params?.title;
   const subcategoryId = route.params?.subcategoryId;
+  const [categoryPickerVisible, setCategoryPickerVisible] = useState(false);
 
   // "Ending soon" is only meaningful for auction listings — the canonical
   // predicate also honors a query mentioning auctions so a search for
   // "auction watch" doesn't silently hide the option.
   const isSearchContext = categoryId === 'search';
-  const sortOptions = React.useMemo(
-    () => getContextualSortOptions(categoryId, browseFilters.query || undefined),
-    [categoryId, browseFilters.query],
-  );
+  const searchQuery = route.params?.searchQuery?.trim() ?? '';
+  const useLiveCatalogue = isSearchContext && searchQuery.length >= 2;
+  // The sort list for this context, with its words. The sheet keeps a sort the
+  // user just picked selectable, so removing its chip cannot make the row vanish.
+  const sortOptions = useContextualSortOptions(
+    categoryId,
+    searchQuery || browseFilters.query,
+    browseFilters.sort);
+  const sortLabel = useSortLabel();
 
   const {
     activeSort,
@@ -202,38 +216,143 @@ export default function FilterScreen() {
     reducedMotion,
     onClose: navigation.goBack });
 
+  const parsedMin = priceMin.trim() ? Number(priceMin.trim()) : null;
+  const parsedMax = priceMax.trim() ? Number(priceMax.trim()) : null;
+  const priceValueInvalid = [parsedMin, parsedMax].some(value => value != null && (!Number.isFinite(value) || value < 0));
+  const priceRangeInvalid = parsedMin != null && parsedMax != null && parsedMin > parsedMax;
+  const priceInvalid = priceValueInvalid || priceRangeInvalid;
+  const catalogueRequest = useMemo(() => ({
+    query: searchQuery,
+    brands: [...selectedBrands].sort(),
+    sizes: [...selectedSizes].sort(),
+    condition: selectedCondition === 'Any' ? undefined : selectedCondition,
+    priceMin: parsedMin ?? undefined,
+    priceMax: parsedMax ?? undefined,
+    acceptsOffers: openToOffers || undefined,
+    minSellerRating: sellerRating ?? undefined,
+  }), [searchQuery, selectedBrands, selectedSizes, selectedCondition, parsedMin, parsedMax, openToOffers, sellerRating]);
+  const catalogue = useCatalogueFilterFacets(catalogueRequest, useLiveCatalogue && !priceInvalid);
+  const brandMatches = catalogue.groups?.brands;
+  const sizeMatches = catalogue.groups?.sizes;
+  const liveBrandMatches = catalogue.data?.groups.brands;
+  const liveSizeMatches = catalogue.data?.groups.sizes;
+  const catalogueFallback = liveBrandMatches?.matchLeg === 'fallback' || liveSizeMatches?.matchLeg === 'fallback';
+  const catalogueTruncated = liveBrandMatches?.truncated || liveSizeMatches?.truncated;
+  const catalogueSizeCounts = React.useMemo(
+    () => liveSizeMatches ? new Map(liveSizeMatches.options.map(option => [option.value, option.count])) : undefined,
+    [liveSizeMatches],
+  );
+
   // Brand facet — the curated taxonomy is the canonical list; brands seen
   // in the listing snapshot but missing from the taxonomy are appended so
   // nothing selectable disappears. Synonyms/display keys become the search
   // keywords for the in-facet search input.
   const brandOptions = React.useMemo<BrandOption[]>(() => {
-    const options: BrandOption[] = taxonomyBrands.map((node) => ({
+    const curated: BrandOption[] = taxonomyBrands.map((node) => ({
       name: node.name,
       keywords: [node.displayKey, ...(node.synonyms ?? [])] }));
-    const known = new Set(options.map((o) => o.name.toLowerCase()));
-    const extras = new Set<string>();
-    for (const listing of listings) {
-      const brand = listing.brand?.trim();
-      if (brand && !known.has(brand.toLowerCase())) extras.add(brand);
+    const byName = new Map(curated.map(option => [option.name.toLowerCase(), option]));
+    const options: BrandOption[] = (brandMatches?.options ?? []).map(option => ({
+      name: option.label,
+      value: option.value,
+      count: liveBrandMatches ? option.count : undefined,
+      keywords: byName.get(option.label.toLowerCase())?.keywords ?? [],
+    }));
+    if (!brandMatches || brandMatches.truncated) {
+      const known = new Set(options.map(option => option.name.toLowerCase()));
+      options.push(...curated.filter(option => !known.has(option.name.toLowerCase())));
+      const extras = new Set<string>();
+      for (const option of curated) known.add(option.name.toLowerCase());
+      for (const listing of listings) {
+        const brand = listing.brand?.trim();
+        if (brand && !known.has(brand.toLowerCase())) {
+          known.add(brand.toLowerCase());
+          extras.add(brand);
+        }
+      }
+      for (const name of Array.from(extras).sort((a, b) => a.localeCompare(b))) {
+        options.push({ name, keywords: [] });
+      }
     }
+    const values = new Set(options.map(option => option.value ?? option.name));
     for (const brand of selectedBrands) {
-      if (brand && !known.has(brand.toLowerCase())) extras.add(brand);
-    }
-    for (const name of Array.from(extras).sort((a, b) => a.localeCompare(b))) {
-      options.push({ name, keywords: [] });
+      if (!values.has(brand)) options.push({ name: brand.trim(), value: brand, keywords: [] });
     }
     return options;
-  }, [taxonomyBrands, listings, selectedBrands]);
+  }, [taxonomyBrands, listings, selectedBrands, brandMatches, liveBrandMatches]);
 
   const sizeOptions = React.useMemo(() => {
-    return Array.from(
-      new Set(
-        listings
-          .map((listing) => listing.size?.trim())
-          .filter((size): size is string => Boolean(size)),
-      ),
-    );
-  }, [listings]);
+    const fromSnapshot = !sizeMatches || sizeMatches.truncated
+      ? listings.map(listing => listing.size?.trim()).filter((size): size is string => Boolean(size))
+      : [];
+    return Array.from(new Set([
+      ...(sizeMatches?.options.map(option => option.value) ?? []),
+      ...fromSnapshot,
+      ...selectedSizes,
+    ]));
+  }, [listings, selectedSizes, sizeMatches]);
+
+  // Category picker — the context row used to push the full CategoryTree
+  // screen on top of this sheet. Picking a category is a picker task, not a
+  // destination, so it now opens the shared BottomSheetPicker in place. Every
+  // CategoryTree leaf resolved to the same top-level CategoryDetail anyway
+  // (the detail page owns the subcategory rail), so the flat list loses
+  // nothing; the CategoryTree route stays registered for its real callers —
+  // the Browse header row, the command palette, and deep links.
+  const topLevelCategories = React.useMemo(() => {
+    const seen = new Set<string>();
+    return taxonomyCategories
+      .filter((node) => node.parentId === null)
+      .filter((node) => {
+        const key = node.name.trim().toLowerCase();
+        if (seen.has(key)) return false;
+        seen.add(key);
+        return true;
+      })
+      .slice()
+      .sort((a, b) => a.sortOrder - b.sortOrder);
+  }, [taxonomyCategories]);
+
+  const categoryPickerOptions = React.useMemo(
+    () => topLevelCategories.map((node) => node.name),
+    [topLevelCategories],
+  );
+
+  // Each top-level row carries its section names as definition copy — the
+  // same "the picker teaches the scale" grammar BottomSheetPicker's
+  // optionDescriptions exists for.
+  const categoryPickerDescriptions = React.useMemo(() => {
+    const descriptions: Record<string, string> = {};
+    for (const node of topLevelCategories) {
+      const sections = taxonomyCategories
+        .filter((child) => child.parentId === node.id)
+        .slice()
+        .sort((a, b) => a.sortOrder - b.sortOrder)
+        .map((child) => child.name);
+      if (sections.length > 0) {
+        descriptions[node.name] = sections.join(', ');
+      }
+    }
+    return descriptions;
+  }, [topLevelCategories, taxonomyCategories]);
+
+  // CategoryDetail resolves a top-level node by id OR name (same normalize
+  // the tree relied on), so the picked name is a valid categoryId.
+  const selectedCategoryName = React.useMemo(() => {
+    const target = categoryId.trim().toLowerCase();
+    if (!target || target === 'search' || target === 'all') return undefined;
+    return topLevelCategories.find(
+      (node) =>
+        node.id.trim().toLowerCase() === target ||
+        node.name.trim().toLowerCase() === target,
+    )?.name;
+  }, [categoryId, topLevelCategories]);
+
+  const handleCategoryPick = (categoryName: string) => {
+    // `push` — same stack semantics the tree's leaf taps used, so Back from
+    // the category page returns to this filter sheet.
+    navigation.push('CategoryDetail', { categoryId: categoryName });
+  };
 
   const filterStatus = React.useMemo(
     () =>
@@ -246,7 +365,7 @@ export default function FilterScreen() {
     [isSyncing, lastError, source, t],
   );
 
-  const showFilterLoadingState = isSyncing && listings.length === 0 && !lastError;
+  const showFilterLoadingState = !useLiveCatalogue && isSyncing && listings.length === 0 && !lastError;
 
   const resultCount = useFilterResultCount({
     listings,
@@ -279,28 +398,19 @@ export default function FilterScreen() {
     openToOffers,
     minSellerRating: sellerRating });
 
-  // Min must not exceed max — surfaced inline on the price row so Apply is
-  // blocked honestly rather than silently applying an inverted range.
-  const parsedMinForCheck = priceMin.trim() ? Number(priceMin.trim()) : null;
-  const parsedMaxForCheck = priceMax.trim() ? Number(priceMax.trim()) : null;
-  const priceRangeInvalid =
-    parsedMinForCheck != null && !Number.isNaN(parsedMinForCheck) &&
-    parsedMaxForCheck != null && !Number.isNaN(parsedMaxForCheck) &&
-    parsedMinForCheck > parsedMaxForCheck;
-
   const handleApply = () => {
-    if (priceRangeInvalid) return;
-    const parsedMin = priceMin.trim() ? Number(priceMin.trim()) : null;
-    const parsedMax = priceMax.trim() ? Number(priceMax.trim()) : null;
-    updateBrowseFilters({
+    if (priceInvalid) return;
+    const updates: Parameters<typeof updateBrowseFilters>[0] = {
       sort: activeSort,
       brands: selectedBrands,
       sizes: selectedSizes,
       condition: selectedCondition as typeof browseFilters.condition,
-      priceMin: parsedMin != null && !Number.isNaN(parsedMin) ? parsedMin : null,
-      priceMax: parsedMax != null && !Number.isNaN(parsedMax) ? parsedMax : null,
+      priceMin: parsedMin,
+      priceMax: parsedMax,
       openToOffers,
-      minSellerRating: sellerRating });
+      minSellerRating: sellerRating };
+    if (browseContextKey) updateForContext(browseContextKey, updates);
+    else updateBrowseFilters(updates);
     track('filter_applied', { filter_name: 'sort', filter_value: activeSort });
     for (const brand of selectedBrands) {
       track('filter_applied', { filter_name: 'brand', filter_value: brand });
@@ -325,9 +435,7 @@ export default function FilterScreen() {
 
   const applyLabel = showFilterLoadingState
     ? t('loadingOptions')
-    : isSearchContext
-      ? t('apply')
-      : t('showItems', { count: resultCount });
+    : t('apply');
 
   // Applied-selection rail — one removable chip per draft facet value plus
   // a trailing "Clear all", mirroring the refinement panel's selected-strip
@@ -335,10 +443,13 @@ export default function FilterScreen() {
   const appliedChips = React.useMemo<AppliedFilterChip[]>(() => {
     const chips: AppliedFilterChip[] = [];
     if (activeSort !== 'Recommended') {
+      // The chip names the sort the user actually chose — "Price: lowest
+      // first" — not the persisted enum the sort menu never shows them.
+      const label = sortLabel(activeSort);
       chips.push({
         key: 'sort',
-        label: t('applied.sort', { value: activeSort }),
-        a11yRemoveLabel: t('applied.removeSortA11y', { value: activeSort }),
+        label: t('applied.sort', { value: label }),
+        a11yRemoveLabel: t('applied.removeSortA11y', { value: label }),
         onRemove: () => setActiveSort('Recommended') });
     }
     for (const brand of selectedBrands) {
@@ -398,6 +509,7 @@ export default function FilterScreen() {
     return chips;
   }, [
     activeSort,
+    sortLabel,
     selectedBrands,
     selectedSizes,
     selectedCondition,
@@ -447,25 +559,44 @@ export default function FilterScreen() {
                 selection plus Clear all (eBay's applied-facet rail). */}
             <FilterAppliedRail chips={appliedChips} onClearAll={handleClear} />
 
-            {/* Quiet meta block — capability line + sync state scroll with
-                the controls rather than occupying the sticky chrome. */}
-            <View style={filterStyles.statusRow}>
-              {/* In search context the count is computed against the local
-                  catalog snapshot, not the live query result — showing a
-                  number would overstate precision. Show the honest
-                  capability instead. */}
-              <Text style={filterStyles.statusMeta}>
-                {isSearchContext
-                  ? t('appliesToSearch')
-                  : t('matchesCurrent', { count: resultCount })}
-              </Text>
-              <SyncStatusPill tone={filterStatus.tone} label={filterStatus.label} compact />
-            </View>
+            {useLiveCatalogue ? (
+              <View style={filterStyles.statusRow}>
+                <View style={filterStyles.catalogueContext}>
+                  <Text style={filterStyles.contextText} numberOfLines={2}>
+                    {t('catalogue.query', { query: searchQuery, defaultValue: 'Results for “{{query}}”' })}
+                  </Text>
+                  {catalogue.loading ? (
+                    <Text style={filterStyles.statusMeta} accessibilityLiveRegion="polite">
+                      {t('catalogue.loading', { defaultValue: 'Checking matching options…' })}
+                    </Text>
+                  ) : null}
+                  {catalogueFallback ? (
+                    <Text style={filterStyles.statusMeta}>
+                      {t('catalogue.fallback', { defaultValue: 'Some options include similar matches.' })}
+                    </Text>
+                  ) : null}
+                  {catalogueTruncated ? (
+                    <Text style={filterStyles.statusMeta}>
+                      {t('catalogue.truncated', { defaultValue: 'Counts cover the most common options.' })}
+                    </Text>
+                  ) : null}
+                </View>
+              </View>
+            ) : (
+              <View style={filterStyles.statusRow}>
+                <Text style={filterStyles.statusMeta}>
+                  {isSearchContext
+                    ? t('appliesToSearch')
+                    : t('catalogue.loadedMatches', { count: resultCount, defaultValue: '{{count}} matches in loaded items' })}
+                </Text>
+                <SyncStatusPill tone={filterStatus.tone} label={filterStatus.label} compact />
+              </View>
+            )}
 
             <View style={filterStyles.contextActionRow}>
               <AnimatedPressable
                 style={filterStyles.contextIdentity}
-                onPress={() => navigation.navigate('CategoryTree', { categoryPrefix: categoryId === 'search' ? '' : categoryId })}
+                onPress={() => setCategoryPickerVisible(true)}
                 activeOpacity={0.85}
                 accessibilityRole="button"
                 accessibilityLabel={t('openCategoryTree')}
@@ -473,7 +604,7 @@ export default function FilterScreen() {
               >
                 <AppIcon name="funnel-outline" size={IconSize.sm} color="textPrimary" accessible={false} />
                 <Text style={filterStyles.contextText} numberOfLines={1}>
-                  {title ?? categoryId}
+                  {useLiveCatalogue ? t('catalogue.browseCategories', { defaultValue: 'Browse categories' }) : title ?? categoryId}
                 </Text>
               </AnimatedPressable>
             </View>
@@ -484,7 +615,16 @@ export default function FilterScreen() {
               onApplyPreset={applyPresetSelection}
             />
 
-            {lastError ? (
+            {useLiveCatalogue && catalogue.failed ? (
+              <SyncRetryBanner
+                message={t('catalogue.unavailable', { defaultValue: 'Matching counts are unavailable. You can still apply filters.' })}
+                onRetry={() => void catalogue.retry()}
+                isRetrying={catalogue.loading}
+                telemetryContext="search_facets"
+                containerStyle={filterStyles.syncRetryBanner}
+                actionStyle={filterStyles.syncRetryBtn}
+              />
+            ) : !useLiveCatalogue && lastError ? (
               <SyncRetryBanner
                 message={t('syncDelayed')}
                 onRetry={() => void refreshListings()}
@@ -513,7 +653,7 @@ export default function FilterScreen() {
                   brandOptions={brandOptions}
                   selectedBrands={selectedBrands}
                   onToggleBrand={toggleBrand}
-                  counts={facetCounts.brandCounts}
+                  counts={useLiveCatalogue ? undefined : facetCounts.brandCounts}
                 />
 
                 <FilterSizeSection
@@ -522,7 +662,8 @@ export default function FilterScreen() {
                   sizeOptions={sizeOptions}
                   selectedSizes={selectedSizes}
                   onToggleSize={toggleSize}
-                  counts={facetCounts.sizeCounts}
+                  counts={useLiveCatalogue ? undefined : facetCounts.sizeCounts}
+                  catalogueCounts={catalogueSizeCounts}
                 />
 
                 <FilterConditionSection
@@ -530,7 +671,7 @@ export default function FilterScreen() {
                   onToggle={() => toggleSection('condition')}
                   value={selectedCondition}
                   onChange={setSelectedCondition}
-                  counts={facetCounts.conditionCounts}
+                  counts={useLiveCatalogue ? undefined : facetCounts.conditionCounts}
                 />
 
                 {/* Seller rating — the eBay refinement panel's rating floor.
@@ -555,7 +696,9 @@ export default function FilterScreen() {
                     setPriceMin('');
                     setPriceMax('');
                   }}
-                  error={priceRangeInvalid ? t('price.invalidRange') : undefined}
+                  error={priceValueInvalid
+                    ? t('price.invalidValue', { defaultValue: 'Enter a price of 0 or more.' })
+                    : priceRangeInvalid ? t('price.invalidRange') : undefined}
                 />
 
                 {/* Open to offers — eBay's "Accepts offers" facet: a single
@@ -605,10 +748,23 @@ export default function FilterScreen() {
       <Reanimated.View style={[styles.footerDock, dockStyle]}>
         <FilterFooter
           applyLabel={priceRangeInvalid ? t('fixPriceRange') : applyLabel}
-          applyDisabled={showFilterLoadingState || priceRangeInvalid}
+          applyDisabled={showFilterLoadingState || priceInvalid}
           onApply={handleApply}
         />
       </Reanimated.View>
+
+      {/* Category picker — in-sheet replacement for the CategoryTree push.
+          Rendered last so its overlay sits above the filter sheet and dock. */}
+      <BottomSheetPicker
+        visible={categoryPickerVisible}
+        onClose={() => setCategoryPickerVisible(false)}
+        title={t('categoryPickerTitle')}
+        options={categoryPickerOptions}
+        selectedValue={selectedCategoryName}
+        onSelect={handleCategoryPick}
+        searchable
+        optionDescriptions={categoryPickerDescriptions}
+      />
     </View>
   );
 }

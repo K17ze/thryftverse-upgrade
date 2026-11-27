@@ -471,7 +471,7 @@ export default function NewMessageScreen({ navigation, route }: Props) {
               </View>
               <View style={styles.quickActionBody}>
                 <BodyEmphasis numberOfLines={1}>{t('newMessage.requests')}</BodyEmphasis>
-                <Caption color={colors.textMuted} numberOfLines={1}>{t('newMessage.requestsPending', { count: messageRequests.length, plural: messageRequests.length === 1 ? '' : 's' })}</Caption>
+                <Caption color={colors.textMuted} numberOfLines={1}>{t('newMessage.requestsPending', { count: messageRequests.length })}</Caption>
               </View>
               <View style={styles.quickActionBadge}>
                 <Text style={styles.quickActionBadgeText}>{messageRequests.length}</Text>

@@ -67,9 +67,11 @@ for (const file of files) {
   const forwardsHandlerToChild =
     (/onScroll=\{?\s*[A-Za-z_$][\w$]*\s*\}?/.test(src) ||
       // Named-prop forwarding: the handler reaches a child component via a
-      // *ScrollHandler={…} prop (PosterComposerScreen → PosterTimelineDock),
-      // which owns the animated scroll container itself.
-      /\w*ScrollHandler\s*=\s*\{/.test(src)) &&
+      // *crollHandler={…} prop (PosterComposerScreen → PosterTimelineDock,
+      // ClosetScreen/CollectionDetailScreen → ClosetMediaGrid), which owns the
+      // animated scroll container itself. The prop name is lowercase at these
+      // call sites, so the name match must not depend on its first letter.
+      /\w*scrollhandler\s*=\s*\{/i.test(src)) &&
     !/<\s*(ScrollView|FlatList|FlashList)\b[^>]*onScroll/.test(src);
   // Hook-returns-handler pattern: a custom hook creates the scroll handler
   // and returns it for the consumer to wire onto its own animated scroll

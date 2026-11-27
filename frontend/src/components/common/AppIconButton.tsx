@@ -8,6 +8,9 @@
  * 3. Native Spring Feedback: 0.97 scale tap spring with reduced-motion support.
  * 4. Light Haptics: Tactile feedback on press.
  * 5. Optical Glyph Scaling: Uses normalized IconSize tokens.
+ * 6. State-Change Transition: a `selected` toggle transitions its glyph through the
+ *    shared transition in AppIcon instead of cutting between the outline and filled
+ *    faces (AGENTS.md §17, §27.9 S1). The transition lives in AppIcon, not here.
  */
 import React, { useCallback, memo } from 'react';
 import {
@@ -322,7 +325,17 @@ export const AppIconButton = memo(function AppIconButton({
             name={name}
             size={size}
             color={resolvedColor}
-            variant={selected ? 'filled' : variant}
+            // `selected` resolves through `focused` — the prop AppIcon documents as the
+            // one a toggle uses — rather than by flipping `variant`. That is what lets the
+            // shared state-change transition (the StateSwapBox in components/common/AppIcon.tsx)
+            // reach this control instead of cutting straight from outline to filled, the same
+            // thing creator/controls/CreatorIconButton.tsx:136 already does for its backplate.
+            // It is passed only when the state is on: at rest this control keeps the exact
+            // glyph it renders today, because AppIcon's `variant` path leaves a raw glyph
+            // name untouched and changing that for the unselected call sites would be a
+            // guess made without a device to look at.
+            focused={selected ? true : undefined}
+            variant={variant}
             accessible={false}
           />
         )}

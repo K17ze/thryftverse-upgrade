@@ -17,7 +17,7 @@ import { CreatorGlyph, IONICONS_MATCH_STROKE, type CreatorGlyphName } from '../c
 import { IconSize } from '../../theme/iconTokens';
 import { SheetContainer } from '../shared/CreatorAnimations';
 import { AnimatedPressable } from '../../components/AnimatedPressable';
-import { Control, Space, Radius, FontFamily, LetterSpacing } from '../../theme/designTokens';
+import { ButtonGeometry, Control, Space, Radius, FontFamily, LetterSpacing } from '../../theme/designTokens';
 import { TypographyV2 } from '../../theme/typography.v2';
 import { useAppTheme } from '../../theme/ThemeContext';
 import { useHaptic } from '../../hooks/useHaptic';
@@ -222,7 +222,7 @@ const styles = StyleSheet.create({
     paddingTop: Space.sm,
     paddingBottom: Space.xs },
   gotItBtn: {
-    height: 50,
+    height: ButtonGeometry.lg.minHeight, // ButtonGeometry.lg (48): this button's radius and label already match that rung - only the height was off-grid at 50,
     borderRadius: Radius.lg,
     alignItems: 'center',
     justifyContent: 'center' },

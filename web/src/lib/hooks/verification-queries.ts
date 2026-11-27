@@ -81,21 +81,21 @@ export function useRespondToVerificationDemand() {
     mutationFn: async (input: {
       assetId: string;
       demandId: number;
-      evidenceUrl: string;
+      evidenceUrls: string[];
       evidenceNotes?: string;
     }): Promise<Partial<SellerVerificationDemand>> => {
       if (DATA_MODE === 'live') {
         return verificationService.respondToVerificationDemand(
           input.assetId,
           input.demandId,
-          input.evidenceUrl,
+          input.evidenceUrls,
           input.evidenceNotes,
         );
       }
       await tick(120);
       return respondToFixtureDemand(
         input.demandId,
-        input.evidenceUrl,
+        input.evidenceUrls,
         input.evidenceNotes,
       );
     },

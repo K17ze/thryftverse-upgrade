@@ -7,7 +7,9 @@ import { useAppTheme } from '../../theme/ThemeContext';
 import { Motion } from '../../theme/motionTokens';
 import { useToast } from '../../context/ToastContext';
 import { useCreator } from '../core/session/CreatorContext';
-import { fitCanvasViewport } from '../engine/canvasGeometry';
+import { Control } from '../../theme/designTokens';
+import { editorDockHeightLimit, useEditorCanvasViewport } from '../shared/useEditorCanvasViewport';
+import { TOP_BAR_HEIGHT } from '../shared/safeZone';
 import { type NativeStackNavigationProp, type RootStackParamList, type CreatorInitialMedia } from '../../navigation/types';
 import { useHaptic } from '../../hooks/useHaptic';
 import { useReducedMotion } from '../../hooks/useReducedMotion';
@@ -37,6 +39,7 @@ import { usePosterTimelineZoom } from './composer/usePosterTimelineZoom';
 import { usePosterToolActions } from './composer/usePosterToolActions';
 import { usePosterLayerSheetOps } from './composer/usePosterLayerSheetOps';
 import { usePosterToolRail } from './composer/usePosterToolRail';
+import type { CompositionContext } from '../core/toolRegistry';
 import { invalidDurationAlertIfNeeded } from './timeline';
 import { registerPublishVeto } from '../publish/publishGuards';
 
@@ -171,8 +174,14 @@ function PosterComposerInner({ onEntryTypeChange, openEntry }: {
   // Full-bleed media (width=1, height=1) describes how media fits INSIDE
   // this authored canvas via contentFit="cover" (cropping as needed); it
   // does not redefine the canvas geometry itself.
-  const canvasViewport = useMemo(() => fitCanvasViewport(screenWidth, screenHeight, document.canvas.aspectRatio),
-    [screenWidth, screenHeight, document.canvas.aspectRatio]);
+  const topClearance = insets.top + TOP_BAR_HEIGHT + (document.pages.length > 1 ? Control.row : 0);
+  const maxDockHeight = editorDockHeightLimit(screenHeight, topClearance, insets.bottom);
+  const isTimeline = bottomSurface === 'timeline';
+  const { frame: canvasViewport, bottomClearance, onDockLayout } = useEditorCanvasViewport({
+    width: screenWidth, height: screenHeight, aspectRatio: document.canvas.aspectRatio,
+    topClearance, bottomInset: insets.bottom, bottomSurface: isTimeline ? 'timeline' : 'tools',
+    estimatedDockHeight: isTimeline ? Math.min(220, maxDockHeight) : 72,
+  });
   const canvasWidth = canvasViewport?.width ?? 0;
   const canvasHeight = canvasViewport?.height ?? 0;
   const canvasVerticalOffset = canvasViewport?.top ?? 0;
@@ -515,6 +524,49 @@ function PosterComposerInner({ onEntryTypeChange, openEntry }: {
     haptic,
   });
 
+  // ── Composition snapshot for rail active-state derivation ─────────
+  // Feeds deriveToolActiveState inside buildPosterToolRail: which mode
+  // surface is open (draw picker, crop editor, cutout preview) and what
+  // the composition already contains (effects stack, attached mask,
+  // interactive layers), so a tool's selected state reflects the live
+  // composer instead of only flashing on press.
+  const toolCompositionContext = useMemo<CompositionContext>(() => {
+    const layers = page?.layers ?? [];
+    const layerTypes = new Set(layers.map((layer) => layer.type));
+    const pageHasMediaWithEffects = layers.some(
+      (layer) => layer.type === 'media' && (layer.payload.effects?.length ?? 0) > 0,
+    );
+    // Effects scope to the selected media when one is selected; the
+    // default context has no selection scope, so it reads page-wide.
+    const selectedMediaEffects = selectedLayer?.type === 'media'
+      ? (selectedLayer.payload.effects?.length ?? 0) > 0
+      : undefined;
+    return {
+      // Mode-persistent surfaces — the tool owning the open mode shows
+      // its selected state (the rail reads as a mode indicator).
+      drawMode: edit.pickerMode === 'draw',
+      cropMode: crop.cropMode,
+      cutoutPreview: crop.cutoutPreviewTarget != null,
+      hasEffects: selectedMediaEffects ?? pageHasMediaWithEffects,
+      hasMask: selectedLayer?.maskRef != null,
+      safeZoneVisible: ui.showSafeZone,
+      // Interactive-layer presence on the active page; an open picker
+      // for the same family counts as active too — the picker surface
+      // IS that tool's mode.
+      hasDraw: layerTypes.has('draw'),
+      hasMusic: layerTypes.has('music') || edit.pickerMode === 'music',
+      hasGif: layerTypes.has('gif') || edit.pickerMode === 'gif',
+      hasQuiz: layerTypes.has('quiz') || edit.pickerMode === 'quiz',
+      hasQuestion: layerTypes.has('question') || edit.pickerMode === 'question',
+      hasEmojiSlider: layerTypes.has('emojiSlider') || edit.pickerMode === 'emojiSlider',
+      hasCountdown: layerTypes.has('countdown') || edit.pickerMode === 'countdown',
+      hasLink: layerTypes.has('link') || edit.pickerMode === 'link',
+      hasLocation: layerTypes.has('location') || edit.pickerMode === 'location',
+      hasHashtag: layerTypes.has('hashtag') || edit.pickerMode === 'hashtag',
+      hasVote: layerTypes.has('vote') || edit.pickerMode === 'vote',
+    };
+  }, [page, selectedLayer, edit.pickerMode, crop.cropMode, crop.cutoutPreviewTarget, ui.showSafeZone]);
+
   // -- Tool groups for ContextToolRail (extracted to usePosterToolRail) --
   // The hook owns the toolGroups memo (buildPosterToolRail), the active
   // ToolContext resolution, the dynamic overflow tool list, the draft
@@ -530,6 +582,7 @@ function PosterComposerInner({ onEntryTypeChange, openEntry }: {
     cutoutSupported: crop.cutoutSupported,
     showSafeZone: ui.showSafeZone,
     bottomSurface,
+    compositionContext: toolCompositionContext,
     onEntryTypeChange,
     setShowPreview: ui.setShowPreview,
     setShowSafeZone: ui.setShowSafeZone,
@@ -606,6 +659,9 @@ function PosterComposerInner({ onEntryTypeChange, openEntry }: {
       canvasHeight={canvasHeight}
       canvasVerticalOffset={canvasVerticalOffset}
       canvasHorizontalOffset={canvasHorizontalOffset}
+      maxDockHeight={maxDockHeight}
+      bottomClearance={bottomClearance}
+      onDockLayout={onDockLayout}
       haptic={haptic}
       creator={creator}
       page={page}

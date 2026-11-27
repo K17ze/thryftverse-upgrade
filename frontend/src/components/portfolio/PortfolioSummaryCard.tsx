@@ -57,7 +57,7 @@ export function PortfolioSummaryCard({
   const todayChangeText = hasTodayChange ? formatAmount(todayChangeGbp) : '';
 
   return (
-    <View style={[styles.summaryCard, { backgroundColor: colors.background, borderColor: colors.border }]}>
+    <View style={styles.summaryCard}>
       <Text style={[styles.summaryLabel, { color: colors.textMuted }]}>Portfolio value</Text>
       <Text style={[styles.summaryValue, { color: colors.textPrimary }]}>
         {totalValueText}

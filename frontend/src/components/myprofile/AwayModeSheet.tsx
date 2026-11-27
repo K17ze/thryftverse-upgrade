@@ -206,7 +206,7 @@ export function AwayModeSheet({
               profile and in the paused purchase dock. */}
           <View style={[styles.row, styles.rowStack]}>
             <View style={styles.rowHead}>
-              <AppIcon name="chatbubble-outline" size={IconSize.md} color="textMuted" accessible={false} />
+              <AppIcon concept="chat" size={IconSize.md} color="textMuted" accessible={false} />
               <View style={styles.rowText}>
                 <Text style={styles.rowTitle}>{tt('holiday.sheet.messageLabel')}</Text>
                 <Text style={styles.rowSub} maxFontSizeMultiplier={MAX_FONT_SCALE.content}>

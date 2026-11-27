@@ -6,6 +6,11 @@
  * every toggle in the AccessibilitySettingsScreen must perform the
  * represented action — this context makes that possible.
  *
+ * `reducedMotion` is published to `platform/haptics/hapticGate` as well as
+ * served through the context, so the toggle governs haptics too — including in
+ * code that cannot read a hook. A setting that only reduced animation would not
+ * be the setting the label says it is.
+ *
  * Per audit 12: "reduced motion verified", "all flagship screens work at
  * 200% text", "no essential action is color-only".
  */
@@ -18,6 +23,7 @@ import {
   getStoredAccessibilityPreferences,
   setStoredAccessibilityPreferences,
 } from '../preferences/accessibilityPreferences';
+import { setAppReducedMotion } from '../platform/haptics/hapticGate';
 
 interface AccessibilityPreferencesContextValue {
   /** User-selected text size. */
@@ -49,6 +55,11 @@ export function AccessibilityPreferencesProvider({
     DEFAULT_ACCESSIBILITY_PREFERENCES
   );
   const [isHydrated, setIsHydrated] = React.useState(false);
+  /**
+   * Whether a preference has been changed in this session. A deliberate change
+   * is already written to storage, so it outranks an in-flight hydrate read.
+   */
+  const userEdited = React.useRef(false);
 
   // Hydrate from AsyncStorage on mount
   React.useEffect(() => {
@@ -56,7 +67,13 @@ export function AccessibilityPreferencesProvider({
     getStoredAccessibilityPreferences()
       .then((stored) => {
         if (!mounted) return;
-        setPrefs(stored);
+        // A read that started before a user change must not overwrite it.
+        // Without this guard, a preference toggled in the window between mount
+        // and hydration silently reverts to the stored value — a control that
+        // looks like it did nothing (AGENTS.md §11).
+        if (!userEdited.current) {
+          setPrefs(stored);
+        }
         setIsHydrated(true);
       })
       .catch(() => {
@@ -72,11 +89,9 @@ export function AccessibilityPreferencesProvider({
       key: K,
       value: AccessibilityPreferences[K]
     ) => {
-      setPrefs((prev) => {
-        const next = { ...prev, [key]: value };
-        void setStoredAccessibilityPreferences({ [key]: value });
-        return next;
-      });
+      userEdited.current = true;
+      setPrefs((prev) => ({ ...prev, [key]: value }));
+      void setStoredAccessibilityPreferences({ [key]: value });
     },
     []
   );
@@ -93,6 +108,19 @@ export function AccessibilityPreferencesProvider({
     (enabled: boolean) => updatePref('highContrast', enabled),
     [updatePref]
   );
+
+  /**
+   * Publish the in-app reduced-motion preference to the haptics gate.
+   *
+   * Haptics are fired from places that cannot read a hook — plain helpers and
+   * Reanimated worklets — so the gate holds its own copy of the setting. It can
+   * only honour the in-app half if the owner of that preference pushes it,
+   * which is what this does: the setting takes effect for haptics the moment it
+   * is changed or hydrated, and no surface has to wire it (AGENTS.md §11, §18).
+   */
+  React.useEffect(() => {
+    setAppReducedMotion(prefs.reducedMotion);
+  }, [prefs.reducedMotion]);
 
   const value = React.useMemo<AccessibilityPreferencesContextValue>(
     () => ({
@@ -121,12 +149,18 @@ export function AccessibilityPreferencesProvider({
   );
 }
 
+const DEFAULT_CONTEXT_VALUE: AccessibilityPreferencesContextValue = {
+  textSize: DEFAULT_ACCESSIBILITY_PREFERENCES.textSize,
+  textSizeScale: 1.0,
+  reducedMotion: DEFAULT_ACCESSIBILITY_PREFERENCES.reducedMotion,
+  highContrast: DEFAULT_ACCESSIBILITY_PREFERENCES.highContrast,
+  isHydrated: true,
+  setTextSize: () => {},
+  setReducedMotion: () => {},
+  setHighContrast: () => {},
+};
+
 export function useAccessibilityPreferences(): AccessibilityPreferencesContextValue {
   const ctx = React.useContext(AccessibilityPreferencesContext);
-  if (!ctx) {
-    throw new Error(
-      'useAccessibilityPreferences must be used within an AccessibilityPreferencesProvider'
-    );
-  }
-  return ctx;
+  return ctx ?? DEFAULT_CONTEXT_VALUE;
 }

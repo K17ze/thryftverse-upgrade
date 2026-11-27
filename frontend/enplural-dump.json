@@ -1,0 +1,254 @@
+{
+ "auth.validation.passwordMin": {
+  "one": "Password must be at least {{count}} character.",
+  "other": "Password must be at least {{count}} characters."
+ },
+ "coOwn.chart.age.days": {
+  "one": "{{count}} day ago",
+  "other": "{{count}} days ago"
+ },
+ "coOwn.chart.age.hours": {
+  "one": "{{count}} hour ago",
+  "other": "{{count}} hours ago"
+ },
+ "coOwn.chart.age.minutes": {
+  "one": "{{count}} minute ago",
+  "other": "{{count}} minutes ago"
+ },
+ "coOwn.chart.summary.template": {
+  "one": "{{currency}} {{range}} chart: {{count}} candle, opened {{opened}}, high {{high}}, low {{low}}, last close {{close}}, {{change}}, volume {{volume}}{{age}}.",
+  "other": "{{currency}} {{range}} chart: {{count}} candles, opened {{opened}}, high {{high}}, low {{low}}, last close {{close}}, {{change}}, volume {{volume}}{{age}}."
+ },
+ "coOwn.corporateAction.deadline.closesIn": {
+  "one": "{{date}} · closes in {{count}} day",
+  "other": "{{date}} · closes in {{count}} days"
+ },
+ "coOwn.detail.identity.units": {
+  "one": "{{formatted}} unit",
+  "other": "{{formatted}} units"
+ },
+ "coOwn.detail.related.unitsLeft": {
+  "one": "{{count}} left",
+  "other": "{{count}} left"
+ },
+ "coOwn.diligence.costs.settlementHours": {
+  "one": "~{{count}} hour",
+  "other": "~{{count}} hours"
+ },
+ "coOwn.diligence.ownership.holders": {
+  "one": "{{count}} holder",
+  "other": "{{count}} holders"
+ },
+ "coOwn.distributions.aggregate.paymentsLine": {
+  "one": "{{count}} payment · latest {{date}}",
+  "other": "{{count}} payments · latest {{date}}"
+ },
+ "coOwn.distributions.summary.settledCount": {
+  "one": "{{count}} settled distribution",
+  "other": "{{count}} settled distributions"
+ },
+ "coOwn.ownership.unitsLabel": {
+  "one": "{{formatted}} unit",
+  "other": "{{formatted}} units"
+ },
+ "coOwn.recurring.runs": {
+  "one": "{{count}} run",
+  "other": "{{count}} runs"
+ },
+ "commerce.auction.dock.live.bidsSoFar": {
+  "one": "{{count}} bid so far",
+  "other": "{{count}} bids so far"
+ },
+ "commerce.auction.presentation.a11y.bids": {
+  "one": ", {{count}} bid",
+  "other": ", {{count}} bids"
+ },
+ "commerce.auction.presentation.msg.soldWithBidsAwaiting": {
+  "one": "Sold with {{count}} bid · awaiting payment",
+  "other": "Sold with {{count}} bids · awaiting payment"
+ },
+ "commerce.bag.addMore": {
+  "one": "Add {{count}} more item for {{pct}}% off",
+  "other": "Add {{count}} more items for {{pct}}% off"
+ },
+ "commerce.bag.sellerItems": {
+  "one": "{{count}} item from {{seller}}",
+  "other": "{{count}} items from {{seller}}"
+ },
+ "commerce.bag.subtotal": {
+  "one": "Subtotal ({{count}} item)",
+  "other": "Subtotal ({{count}} items)"
+ },
+ "commerce.order.receipt.etaDay": {
+  "one": "{{count}} day",
+  "other": "{{count}} days"
+ },
+ "commerce.preBidSheet.context.preBidWord": {
+  "one": "pre-bid",
+  "other": "pre-bids"
+ },
+ "creator.composer.autoCutApplied": {
+  "one": "Cut {{count}} clip on beat",
+  "other": "Cut {{count}} clips on beat"
+ },
+ "creator.composer.history.addFrames": {
+  "one": "Add {{count}} frame",
+  "other": "Add {{count}} frames"
+ },
+ "creator.composer.history.uploadsResumed": {
+  "one": "Resumed {{count}} upload",
+  "other": "Resumed {{count}} uploads"
+ },
+ "creator.mediaBrowser.albumA11y": {
+  "one": "{{title}} album, {{count}} item",
+  "other": "{{title}} album, {{count}} items"
+ },
+ "creator.mediaBrowser.albumCount": {
+  "one": "{{count}} item",
+  "other": "{{count}} items"
+ },
+ "creator.mediaBrowser.nextA11y": {
+  "one": "Next, {{count}} selected",
+  "other": "Next, {{count}} selected"
+ },
+ "creator.mediaBrowser.nextCount": {
+  "one": "Next ({{count}})",
+  "other": "Next ({{count}})"
+ },
+ "galleria.desk.composer.meta.readSuffix": {
+  "one": " · about {{count}} minute to read",
+  "other": " · about {{count}} minutes to read"
+ },
+ "galleria.desk.composer.meta.words": {
+  "one": "{{count}} word",
+  "other": "{{count}} words"
+ },
+ "galleria.desk.list.counts.drafts": {
+  "one": "{{count}} draft",
+  "other": "{{count}} drafts"
+ },
+ "galleria.desk.list.counts.published": {
+  "one": "{{count}} story",
+  "other": "{{count}} stories"
+ },
+ "groups.members.addedCount": {
+  "one": "{{count}} member added",
+  "other": "{{count}} members added"
+ },
+ "groups.members.totalCount": {
+  "one": "{{count}} member",
+  "other": "{{count}} members"
+ },
+ "listing.detail.buying.dispatchDays": {
+  "one": "Within {{days}} business day",
+  "other": "Within {{days}} business days"
+ },
+ "listing.detail.sheets.returnWindow": {
+  "one": "{{count}} day",
+  "other": "{{count}} days"
+ },
+ "listing.qa.viewAll": {
+  "one": "View all {{count}} question",
+  "other": "View all {{count}} questions"
+ },
+ "liveShopping.sections.replay": {
+  "one": "{{count}} replay",
+  "other": "{{count}} replays"
+ },
+ "messaging.agentPicker.activeAgents": {
+  "one": "{{name}} is active. Tap to manage agents.",
+  "other": "{{count}} agents are active. Tap to manage agents."
+ },
+ "messaging.orders.extensionRequestedBody": {
+  "one": "The seller asked for {{count}} more day to dispatch.",
+  "other": "The seller asked for {{count}} more days to dispatch."
+ },
+ "messaging.orders.repeatBuyer": {
+  "one": "You've sold to this buyer before.",
+  "other": "You've sold to this buyer {{count}} times."
+ },
+ "orders.eta.window.day": {
+  "one": "{{count}} day",
+  "other": "{{count}} days"
+ },
+ "orders.hint.etaDay": {
+  "one": "{{count}} day",
+  "other": "{{count}} days"
+ },
+ "orders.returnCase.account.special.attachmentsRemoved.acted": {
+  "one": "took {{count}} attachment off this return",
+  "other": "took {{count}} attachments off this return"
+ },
+ "orders.returnCase.account.special.attachmentsRemoved.unnamed": {
+  "one": "{{count}} attachment was taken off this return",
+  "other": "{{count}} attachments were taken off this return"
+ },
+ "orders.returnCase.evidenceShortfall.aux": {
+  "one": "has",
+  "other": "have"
+ },
+ "orders.returnCase.evidenceShortfall.unit": {
+  "one": "photograph",
+  "other": "photographs"
+ },
+ "poster.activity.viewedFramesA11y": {
+  "one": "{{user}} viewed {{count}} frame",
+  "other": "{{user}} viewed {{count}} frames"
+ },
+ "promotions.shopBoost.confirm.message": {
+  "one": "{{boosted}} boosted listing leaves Sponsored placements and no further daily fees post. Spend already charged stays on your ledger.",
+  "other": "{{boosted}} boosted listings leave Sponsored placements and no further daily fees post. Spend already charged stays on your ledger."
+ },
+ "promotions.shopBoost.sheet.estimate": {
+  "one": "{{count}} live listing — up to {{amount}}/day total",
+  "other": "{{count}} live listings — up to {{amount}}/day total"
+ },
+ "promotions.shopBoost.spend.impressions": {
+  "one": "{{formatted}} impression",
+  "other": "{{formatted}} impressions"
+ },
+ "promotions.shopBoost.spend.taps": {
+  "one": "{{formatted}} tap",
+  "other": "{{formatted}} taps"
+ },
+ "promotions.shopBoost.status.line": {
+  "one": "{{formatted}} listing boosted · {{price}}/day each · up to {{total}}/day",
+  "other": "{{formatted}} listings boosted · {{price}}/day each · up to {{total}}/day"
+ },
+ "settings.security.passkeys.count": {
+  "one": "{{count}} passkey registered",
+  "other": "{{count}} passkeys registered"
+ },
+ "settings.security.sessions.otherCount": {
+  "one": "{{count}} other session",
+  "other": "{{count}} other sessions"
+ },
+ "settings.security.sessions.revokedCount": {
+  "one": "{{count}} session revoked",
+  "other": "{{count}} sessions revoked"
+ },
+ "settings.sync.collectionDiscardConfirmBody": {
+  "one": "This will permanently discard {{count}} action. Check your collections first; its preserved collection create may already have succeeded. This can't be undone.",
+  "other": "This will permanently discard {{count}} actions. Check your collections first; a preserved collection create among them may already have succeeded. This can't be undone."
+ },
+ "settings.sync.collectionReviewBody": {
+  "one": "A preserved collection create may already have succeeded. Check your collections before discarding it. Other failed actions can still be retried.",
+  "other": "{{count}} preserved collection creates may already have succeeded. Check your collections before discarding them. Other failed actions can still be retried."
+ },
+ "settings.sync.collectionReviewOnlyBody": {
+  "one": "A preserved collection create may already have succeeded. Check your collections before discarding it.",
+  "other": "{{count}} preserved collection creates may already have succeeded. Check your collections before discarding them."
+ },
+ "settings.sync.reviewBody": {
+  "one": "A preserved wishlist or collection write may already have succeeded. Check your wishlist and collections before discarding it. Other failed actions can still be retried.",
+  "other": "{{count}} preserved wishlist or collection writes may already have succeeded. Check your wishlist and collections before discarding them. Other failed actions can still be retried."
+ },
+ "settings.sync.reviewDiscardConfirmBody": {
+  "one": "This will permanently discard {{count}} action. Check your wishlist and collections first; a preserved write may already have succeeded. This can't be undone.",
+  "other": "This will permanently discard {{count}} actions. Check your wishlist and collections first; a preserved write may already have succeeded. This can't be undone."
+ },
+ "settings.sync.reviewOnlyBody": {
+  "one": "A preserved wishlist or collection write may already have succeeded. Check your wishlist and collections before discarding it.",
+  "other": "{{count}} preserved wishlist or collection writes may already have succeeded. Check your wishlist and collections before discarding them."
+ }
+}

@@ -168,7 +168,7 @@ export function ProfileHeaderHero({
               accessibilityHint={tt('accessibility.shareProfileHint')}
             >
               <View style={styles.topUtilityVisible}>
-                <AppIcon concept="share" size="compact" color="scrimTextPrimary" decorative />
+                <AppIcon concept="share" size="standard" color="scrimTextPrimary" decorative />
               </View>
             </AnimatedPressable>
           </View>
@@ -225,7 +225,8 @@ function createStyles(colors: ThemeColors) {
       right: Space.smMd,
       flexDirection: 'row',
       alignItems: 'center',
-      justifyContent: 'space-between' },
+      justifyContent: 'flex-end',
+      gap: Space.xs },
     topUtilityRight: {
       flexDirection: 'row',
       alignItems: 'center',
@@ -235,17 +236,13 @@ function createStyles(colors: ThemeColors) {
       height: Control.hit,
       alignItems: 'center',
       justifyContent: 'center' },
-    // The chrome plate a 44pt glyph box draws — `Control.chrome` (36pt) is
-    // the published size for a contained control's visible background.
     topUtilityVisible: {
-      width: Control.chrome,
-      height: Control.chrome,
+      width: Control.chromeCompact,
+      height: Control.chromeCompact,
       borderRadius: RadiusRoleValue.elevatedPanel,
-      borderWidth: StyleSheet.hairlineWidth,
       alignItems: 'center',
       justifyContent: 'center',
-      backgroundColor: colors.overlay,
-      borderColor: colors.scrimTextTertiary },
+      backgroundColor: colors.mediaOverlayScrim },
     // Collapsed header
     floatingHeader: {
       position: 'absolute',

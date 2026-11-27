@@ -103,14 +103,13 @@ import type { ListingCommerceContext } from '../platform/product/listingDetailCo
 
 function renderSection(
   commerce: ListingCommerceContext,
-  options: { purchaseSummary?: string; onShowPurchaseDetails?: () => void } = {},
+  options: { onShowPurchaseDetails?: () => void } = {},
 ) {
   const onShowPurchaseDetails = options.onShowPurchaseDetails ?? vi.fn();
   let renderer: TestRenderer.ReactTestRenderer | null = null;
   act(() => {
     renderer = TestRenderer.create(
       <ItemDetailBuyingSection
-        purchaseSummary={options.purchaseSummary ?? 'terms present'}
         commerce={commerce}
         listingId="l1"
         onShowPurchaseDetails={onShowPurchaseDetails}
@@ -177,7 +176,7 @@ describe('purchase-information ownership (audit finding 04)', () => {
       });
       const shipping = shippingRow(renderer)!;
       expect(shipping.props.accessibilityLabel).toBe(
-        `Shipping and returns. ${sellerCoveredPostageLabel()} · No returns`);
+        `Shipping and returns. ${sellerCoveredPostageLabel()} · Seller does not accept returns`);
       expect(shipping.props.accessibilityState.expanded).toBe(false);
       act(() => renderer.unmount());
     });
@@ -190,7 +189,7 @@ describe('purchase-information ownership (audit finding 04)', () => {
         returnPolicy: { accepted: true, windowDays: 14 },
       });
       const shipping = shippingRow(renderer)!;
-      expect(shipping.props.accessibilityLabel).toBe('Shipping and returns. Shipping: £3.49 · 14-day returns');
+      expect(shipping.props.accessibilityLabel).toBe('Shipping and returns. Listed shipping £3.49 · 14-day returns');
       act(() => renderer.unmount());
     });
 
@@ -199,6 +198,7 @@ describe('purchase-information ownership (audit finding 04)', () => {
         ...baseCommerce,
         shippingPayer: null,
         returnPolicy: null,
+        estimatedTotal: 45,
       });
       const shipping = shippingRow(renderer)!;
       expect(shipping.props.accessibilityLabel).toBe(
@@ -217,8 +217,8 @@ describe('purchase-information ownership (audit finding 04)', () => {
       const shipping = shippingRow(renderer)!;
       act(() => shipping.props.onPress());
       expect(shippingRow(renderer)!.props.accessibilityState.expanded).toBe(true);
-      expect(countOccurrences(renderer, 'Shipping cost')).toBeGreaterThan(0);
-      expect(countOccurrences(renderer, 'Return window')).toBeGreaterThan(0);
+      expect(countOccurrences(renderer, 'Checkout postage')).toBeGreaterThan(0);
+      expect(countOccurrences(renderer, 'Return policy')).toBeGreaterThan(0);
       expect(countOccurrences(renderer, 'Items must be unworn.')).toBeGreaterThan(0);
       act(() => renderer.unmount());
     });
@@ -265,7 +265,7 @@ describe('purchase-information ownership (audit finding 04)', () => {
       expect(row.props.accessibilityLabel.toLowerCase()).not.toContain('return');
       // The shipping disclosure remains the owner of delivery/returns facts.
       expect(shippingRow(renderer)!.props.accessibilityLabel).toBe(
-        'Shipping and returns. Shipping: £3.49 · 14-day returns',
+        'Shipping and returns. Listed shipping £3.49 · Royal Mail · 14-day returns',
       );
       act(() => renderer.unmount());
     });
@@ -353,14 +353,14 @@ describe('purchase-information ownership (audit finding 04)', () => {
         protectionPolicy: { available: true, label: 'Buyer Protection', summary: 'x' },
         returnPolicy: { accepted: false },
       });
-      expect(countOccurrences(renderer, 'No returns')).toBe(1);
+      expect(countOccurrences(renderer, 'Seller does not accept returns')).toBe(1);
       expect(costsRow(renderer)!.props.accessibilityLabel.toLowerCase()).not.toContain('return');
       act(() => renderer.unmount());
     });
   });
 
-  it('renders nothing when the derivation gate is empty', () => {
-    const { renderer } = renderSection(baseCommerce, { purchaseSummary: '' });
+  it('renders nothing when neither terms nor availability are supplied', () => {
+    const { renderer } = renderSection(baseCommerce);
     expect(buttons(renderer)).toHaveLength(0);
     expect(getAllText(renderer)).toHaveLength(0);
     act(() => renderer.unmount());

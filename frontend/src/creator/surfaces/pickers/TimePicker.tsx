@@ -69,7 +69,7 @@ export const TimePicker = React.memo(function TimePicker({ onClose, onAddLayer, 
     <PickerShell title={isEditing ? t('stickers.time.editTitle') : t('stickers.time.addTitle')} onClose={onClose} compact>
       <View style={styles.textPickerBody}>
         <View style={styles.stickerPreviewPill}>
-          <AppIcon name="time-outline" size="sm" color="textInverse" decorative />
+          <AppIcon concept="clock" size="sm" color="textInverse" decorative />
           <Text style={styles.stickerPreviewPillText}>{previewStr}</Text>
         </View>
         <Text style={styles.pickerSectionLabel}>{t('stickers.time.sectionLabel')}</Text>

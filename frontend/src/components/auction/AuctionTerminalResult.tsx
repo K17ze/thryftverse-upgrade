@@ -89,9 +89,9 @@ export function AuctionTerminalResult({
             accessibilityRole="button"
             accessibilityLabel="Discover similar auctions"
           >
-            <AppIcon name="search-outline" size={IconSize.xs} color="brand" decorative />
+            <AppIcon concept="search" size={IconSize.xs} color="brand" decorative />
             <Text style={[styles.discoverLinkInlineText, { color: colors.brand }]}>Discover similar</Text>
-            <AppIcon name="chevron-forward" size={IconSize.micro} color="brand" decorative />
+            <AppIcon concept="forward" size={IconSize.micro} color="brand" decorative />
           </Pressable>
         </>
       )}

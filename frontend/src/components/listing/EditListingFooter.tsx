@@ -2,11 +2,12 @@ import React from 'react';
 import { View, Text, StyleSheet, Pressable, ActivityIndicator } from 'react-native';
 import { useAppTheme } from '../../theme/ThemeContext';
 import type { ThemeColors } from '../../theme/ThemeContext';
-import { Control, Space, Typography, Radius, Stroke} from '../../theme/designTokens';
+import { Control, Space, State, Typography, Radius, Stroke } from '../../theme/designTokens';
 import { TypographyV2 } from '../../theme/typography.v2';
 import { AppIcon } from '../common/AppIcon';
 import { IconSize } from '../../theme/iconTokens';
 import { t } from '../../i18n';
+import { useAppTranslation } from '../../i18n/useAppTranslation';
 import type { EditListingSaveStage } from './editListingViewModels';
 
 /**
@@ -27,6 +28,9 @@ interface EditListingFooterProps {
   saveStage: EditListingSaveStage;
   errorMsg: string | null;
   onPreview: () => void;
+  onViewListing?: () => void;
+  onCheckSave?: () => void;
+  onRetrySave?: () => void;
   onSave: () => void;
   bottomInset: number;
   /** Coarse save state driving the button label. Defaults to 'dirty'. */
@@ -41,7 +45,7 @@ interface EditListingFooterProps {
 function getStageText(stage: EditListingSaveStage): string | null {
   switch (stage) {
     case 'uploading_media':
-      return 'Saving…';
+      return 'Uploading photos and videos…';
     case 'updating_listing':
       return 'Saving…';
     case 'completed':
@@ -59,36 +63,45 @@ export function EditListingFooter({
   saveStage,
   errorMsg,
   onPreview,
+  onViewListing,
+  onCheckSave,
+  onRetrySave,
   onSave,
   bottomInset,
   saveState = 'dirty',
   onPublish,
   publishDisabled = false }: EditListingFooterProps) {
   const { colors } = useAppTheme();
+  const { t: listingT } = useAppTranslation('listing');
   const styles = React.useMemo(() => createStyles(colors), [colors]);
-  const stageText = getStageText(saveStage);
+  const stageText = saveStage === 'checking_revision'
+    ? listingT('edit.revisionChecking', { defaultValue: 'Checking your save…' })
+    : saveStage === 'unconfirmed' ? errorMsg : getStageText(saveStage);
   const showFeedback = stageText !== null || (errorMsg !== null && saveStage !== 'idle');
 
   // State-aware save button label + affordance. The manual save flow
   // (`isSaving` / `saveStage`) still drives the spinner during an active
   // upload/patch; this layer only changes the resting label.
   const saving = isSaving || saveState === 'saving';
-  const saveLabel = saving
-    ? t('listing.edit.savingButton')
-    : saveState === 'saved'
-      ? t('listing.edit.saved')
-      : saveState === 'offline'
-        ? t('listing.edit.offlineChanges')
-        : t('listing.edit.saveButton');
+  const previewLabel = onRetrySave
+    ? listingT('edit.revisionRetry', { defaultValue: 'Retry same save' })
+    : onViewListing ? listingT('edit.viewListing', { defaultValue: 'View listing' }) : 'Preview';
+  let saveLabel = t('listing.edit.saveButton');
+  if (saving) {
+    saveLabel = saveStage === 'checking_revision' && stageText ? stageText : t('listing.edit.savingButton');
+  } else if (onCheckSave) saveLabel = listingT('edit.revisionCheck', { defaultValue: 'Check save' });
+  else if (saveState === 'saved') saveLabel = t('listing.edit.saved');
+  else if (saveState === 'offline') saveLabel = t('listing.edit.offlineChanges');
   const saveAffordance: 'default' | 'success' | 'warning' =
-    saveState === 'saved' ? 'success' : saveState === 'offline' ? 'warning' : 'default';
+    onCheckSave ? 'default' : saveState === 'saved' ? 'success' : saveState === 'offline' ? 'warning' : 'default';
+  const previewDisabled = saving || (onRetrySave != null && saveDisabled);
 
   return (
     <View style={[styles.container, { paddingBottom: Math.max(bottomInset, Space.sm) }]}>
       {/* Save feedback */}
       {showFeedback && (
         <View style={styles.feedbackRow}>
-          {saveStage !== 'failed_recoverable' && saveStage !== 'idle' && saveStage !== 'completed' && (
+          {isSaving && (
             <ActivityIndicator size="small" color={colors.brand} />
           )}
           {saveStage === 'failed_recoverable' && (
@@ -102,7 +115,7 @@ export function EditListingFooter({
               styles.feedbackText,
               saveStage === 'failed_recoverable' && styles.feedbackTextError,
             ]}
-            numberOfLines={2}
+            numberOfLines={saveStage === 'unconfirmed' ? undefined : 2}
             accessibilityLiveRegion="polite"
             accessibilityLabel={errorMsg && saveStage === 'failed_recoverable' ? errorMsg : undefined}
           >
@@ -114,12 +127,14 @@ export function EditListingFooter({
       {/* Action buttons */}
       <View style={styles.actionRow}>
         <Pressable
-          style={styles.previewBtn}
-          onPress={onPreview}
+          style={[styles.previewBtn, previewDisabled && styles.previewBtnDisabled]}
+          onPress={onRetrySave ?? onViewListing ?? onPreview}
+          disabled={previewDisabled}
           accessibilityRole="button"
-          accessibilityLabel="Preview listing"
+          accessibilityLabel={previewLabel}
+          accessibilityState={{ disabled: previewDisabled }}
         >
-          <Text style={styles.previewText}>Preview</Text>
+          <Text style={styles.previewText}>{previewLabel}</Text>
         </Pressable>
         <Pressable
           style={[
@@ -131,7 +146,7 @@ export function EditListingFooter({
             saveAffordance === 'warning' && styles.saveBtnWarning,
             saveDisabled && styles.saveBtnDisabled,
           ]}
-          onPress={onSave}
+          onPress={onCheckSave ?? onSave}
           disabled={saveDisabled}
           accessibilityRole="button"
           accessibilityLabel={saveLabel}
@@ -229,6 +244,8 @@ function createStyles(colors: ThemeColors) {
     fontSize: TypographyV2.bodyStrong.size,
     fontFamily: TypographyV2.bodyStrong.fontFamily,
     color: colors.textPrimary },
+  previewBtnDisabled: {
+    opacity: State.disabledOpacity },
   saveBtn: {
     flex: 1.5,
     height: 48,

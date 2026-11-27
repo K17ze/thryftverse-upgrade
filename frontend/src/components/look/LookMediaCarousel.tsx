@@ -29,11 +29,12 @@ import { TypographyV2 } from '../../theme/typography.v2';
 import { ImageEmptyGraphic } from '../ImageEmptyGraphic';
 import { useReducedMotion } from '../../hooks/useReducedMotion';
 import { useAppTranslation } from '../../i18n/useAppTranslation';
+import { useCommercePhotoZoom } from '../../hooks/useCommercePhotoZoom';
 import { Motion } from '../../theme/motionTokens';
 
-// ── Zoom bounds (matches CommerceMediaStage gesture matrix) ──
+// ── Zoom bounds (inline media: 4×, matching the product-page inline gallery;
+//    the full-bleed stage allows 5× because the frame is the whole screen) ──
 const MAX_ZOOM = 4;
-const MIN_ZOOM = 1;
 /** When the natural image ratio diverges from the frame by more than this
  *  factor, switch to `contain` so the full outfit stays visible instead of
  *  being heavily cropped. Art-directed cover is the default; contain is the
@@ -115,6 +116,8 @@ interface MediaPageProps {
   height: number;
   pageIndex: number;
   totalPages: number;
+  pageKey: string;
+  setZoomLock: (key: string, locked: boolean) => void;
   onZoomStart?: () => void;
   onSingleTap?: () => void;
   onMediaLoad?: () => void;
@@ -126,6 +129,8 @@ const MediaPage = React.memo(function MediaPage({
   height,
   pageIndex,
   totalPages,
+  pageKey,
+  setZoomLock,
   onZoomStart,
   onSingleTap,
   onMediaLoad }: MediaPageProps) {
@@ -139,40 +144,15 @@ const MediaPage = React.memo(function MediaPage({
   // Detected natural aspect ratio (width/height) from onLoad. Used to pick
   // cover vs contain so extreme aspect ratios don't crop the outfit away.
   const [naturalRatio, setNaturalRatio] = useState<number | null>(null);
-  // Track zoom state in React state so the pan gesture can be disabled when
-  // not zoomed. When pan is always active, it captures horizontal swipes and
-  // prevents the parent FlatList from paging. Only enabling pan when zoomed
-  // > 1x lets horizontal swipes pass through to the FlatList for pagination.
-  const [isZoomed, setIsZoomed] = useState(false);
-  const scale = useSharedValue(1);
-  const savedScale = useSharedValue(1);
-  const translateX = useSharedValue(0);
-  const translateY = useSharedValue(0);
-  const savedTranslateX = useSharedValue(0);
-  const savedTranslateY = useSharedValue(0);
-
-  const pinch = Gesture.Pinch()
-    .onUpdate((e) => {
-      const ns = savedScale.value * e.scale;
-      scale.value = Math.min(Math.max(ns, MIN_ZOOM), MAX_ZOOM);
-    })
-    .onStart(() => {
-      if (onZoomStart) runOnJS(onZoomStart)();
-    })
-    .onEnd(() => {
-      if (scale.value < MIN_ZOOM) {
-        scale.value = withSpring(MIN_ZOOM);
-        translateX.value = withSpring(0);
-        translateY.value = withSpring(0);
-        savedScale.value = MIN_ZOOM;
-        savedTranslateX.value = 0;
-        savedTranslateY.value = 0;
-        runOnJS(setIsZoomed)(false);
-      } else {
-        savedScale.value = scale.value;
-        runOnJS(setIsZoomed)(true);
-      }
-    });
+  // One zoom engine for the whole app. This page used to carry its own pinch
+  // (no max-zoom recovery when a pinch was cancelled, no lock handed back to
+  // the list), which is why a magnified outfit here could be paged away by an
+  // accidental horizontal drag while the same could not happen on a product
+  // page. The hook reports the lock; `scrollEnabled` on the list holds it.
+  const {
+    isZoomed, pinch, updateZoomMode, scale, savedScale,
+    translateX, translateY, savedTranslateX, savedTranslateY,
+  } = useCommercePhotoZoom(pageKey, MAX_ZOOM, setZoomLock, onZoomStart);
 
   const pan = Gesture.Pan()
     .enabled(isZoomed)
@@ -192,6 +172,8 @@ const MediaPage = React.memo(function MediaPage({
         savedTranslateY.value = 0;
         translateX.value = withSpring(0, Motion.spring.settle);
         translateY.value = withSpring(0, Motion.spring.settle);
+        // Back at 1× the page no longer owns horizontal travel.
+        runOnJS(updateZoomMode)(false);
         return;
       }
       const maxX = (width * (zoom - 1)) / 2;
@@ -206,7 +188,8 @@ const MediaPage = React.memo(function MediaPage({
 
   const doubleTap = Gesture.Tap()
     .numberOfTaps(2)
-    .onEnd(() => {
+    .onEnd((_event, success) => {
+      if (!success) return;
       if (scale.value > 1) {
         scale.value = withSpring(1, Motion.spring.press);
         translateX.value = withSpring(0);
@@ -214,12 +197,13 @@ const MediaPage = React.memo(function MediaPage({
         savedScale.value = 1;
         savedTranslateX.value = 0;
         savedTranslateY.value = 0;
-        runOnJS(setIsZoomed)(false);
+        runOnJS(updateZoomMode)(false);
       } else {
-        const target = reducedMotion ? 2 : 2.5;
-        scale.value = withSpring(target, Motion.spring.success);
+        // One zoom grammar across the app: 3× normally, 2× under reduced motion.
+        const target = reducedMotion ? 2 : 3;
+        scale.value = withSpring(target, Motion.spring.lift);
         savedScale.value = target;
-        runOnJS(setIsZoomed)(true);
+        runOnJS(updateZoomMode)(true);
       }
     });
 
@@ -274,7 +258,7 @@ const MediaPage = React.memo(function MediaPage({
               accessibilityLabel={t('detail.retryImage')}
               accessibilityRole="button"
             >
-              <AppIcon name="refresh-outline" size={IconSize.compact} color={colors.textSecondary} accessible={false} />
+              <AppIcon concept="refresh" size={IconSize.compact} color={colors.textSecondary} accessible={false} />
               <Text style={subComponentStyles.retryText}>{t('common:buttons.retry')}</Text>
             </Pressable>
           </ImageEmptyGraphic>
@@ -528,7 +512,7 @@ const VideoPage = React.memo(function VideoPage({
             accessibilityLabel={t('detail.retryVideo')}
             accessibilityRole="button"
           >
-            <AppIcon name="refresh-outline" size={IconSize.compact} color={colors.textSecondary} accessible={false} />
+            <AppIcon concept="refresh" size={IconSize.compact} color={colors.textSecondary} accessible={false} />
             <Text style={subComponentStyles.retryText}>{t('common:buttons.retry')}</Text>
           </Pressable>
         </ImageEmptyGraphic>
@@ -792,6 +776,14 @@ function LookMediaCarouselImpl({
   const reducedMotion = useReducedMotion();
   const [activeIndex, setActiveIndex] = useState(0);
   const listRef = useRef<FlatList<LookMediaCarouselPage>>(null);
+  // Which page currently holds a zoom. The list owns that decision, exactly as
+  // the product-detail pager does: a magnified outfit cannot be paged away
+  // under the user's fingers, and nothing else in the app arbitrates it
+  // differently.
+  const [zoomLockedPage, setZoomLockedPage] = useState<string | null>(null);
+  const setZoomLock = useCallback((key: string, locked: boolean) => {
+    setZoomLockedPage((previous) => (locked ? key : previous === key ? null : previous));
+  }, []);
 
   const carouselHeight = screenWidth / aspectRatio;
 
@@ -895,6 +887,7 @@ function LookMediaCarouselImpl({
         horizontal
         pagingEnabled
         showsHorizontalScrollIndicator={false}
+        scrollEnabled={zoomLockedPage == null}
         onViewableItemsChanged={onViewableItemsChanged}
         viewabilityConfig={viewabilityConfig.current}
         renderItem={({ item, index }) =>
@@ -916,6 +909,8 @@ function LookMediaCarouselImpl({
               height={carouselHeight}
               pageIndex={index}
               totalPages={pages.length}
+              pageKey={item.id}
+              setZoomLock={setZoomLock}
               onZoomStart={handleZoomStart}
               onSingleTap={handleSingleTap}
               onMediaLoad={index === 0 ? onFirstMediaLoad : undefined}

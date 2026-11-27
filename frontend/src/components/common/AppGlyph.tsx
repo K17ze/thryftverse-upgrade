@@ -21,13 +21,26 @@
  *     layer is consumed here and nowhere else; `creator/controls/glyphs/glyphShared.ts`
  *     paints a fixed 2.0 units and `HouseGlyphs.tsx` resolves its own privately.
  *
- * Where this family is actually reached: one product component, `SettingsRow.tsx`,
- * through its `glyph` prop — 20 row call sites across four settings files, each at
- * `IconSize.md` (20pt). Those same four files ask the same primitive for 130
- * `AppIcon` rows at `IconSize.lg` (24pt, the Ionicons font). One shared row
- * primitive offering two icon families at two optical sizes is an icon-grammar
- * defect in the settings region, and the wave-29 audit records it as the open
- * decision it is. Nothing about this file's own drawing answers it.
+ * Where this family is actually reached, re-measured 2026-11-19 against the call
+ * sites: one product component, `SettingsRow.tsx`, through its `glyph` prop — 20 row
+ * call sites across four files (SettingsAccountSection 8, SettingsExperienceSection 8,
+ * AccountControlScreen 3, SettingsHelpLegalSection 1). They do not draw at `IconSize.md`
+ * any more. `SettingsRow` pins both of its channels to `ICON_SLOT_SIZE = IconSize.lg`,
+ * so all 20 are centred at 24pt in the same 28×28 slot its 131 font-channel row calls
+ * use. The paragraph this one replaces described the pre-fix geometry as fact — 20 rows
+ * at 20pt against 130 at 24pt, "an icon-grammar defect … recorded as the open decision
+ * it is" — and the code closed that defect at the shared primitive on 2026-11-13 (the
+ * reasoning is on `SettingsRow`'s own header, lines 12-20, and the row-by-row list is in
+ * `.flagship/scripts/settings-row-icon-branch.cjs`). A header that states superseded
+ * geometry as current is the kind of claim a later reader acts on.
+ *
+ * What is still open, and still not answered from a comment: which family the settings
+ * region should draw (this licensed set, or the font the region uses 131 times), and what
+ * line weight an authored glyph needs beside a font glyph. `AppGlyph` takes its weight from
+ * `strokeFor(size)`, so at 24pt every glyph here draws 2.0pt; `creator/controls/glyphs/glyphShared.ts`
+ * publishes `IONICONS_MATCH_STROKE = 1.5` as its own department's answer to that second
+ * question, and it is private to the creator rails. No measurement of the font's weight at
+ * 24pt exists in this repository. Both are rendered-weight decisions for a device.
  *
  * Source set: coolicons by Kryston Schwarze — 41 glyphs curated from the
  * 1320-icon 24×24 stroke-2 set (https://www.figma.com/design/O4upkgYOzNJKLftWhGJNCp,

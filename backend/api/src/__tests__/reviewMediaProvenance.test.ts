@@ -37,9 +37,9 @@ function createReply() {
 }
 
 /**
- * Fake pool answering the pre-transaction queries on both routes:
- * order lookup, existing-review check, and the upload_finalizations
- * provenance join. `ownedUrls` simulates the caller's own uploads.
+ * Fake pool answering review reads and the upload_finalizations provenance
+ * join. Transaction-backed route writes are supplied by `connect()` below.
+ * `ownedUrls` simulates the caller's own uploads.
  */
 function createFakePool(opts: { ownedUrls?: string[]; orderExists?: boolean; orderStatus?: string }) {
   const owned = new Set(opts.ownedUrls ?? []);
@@ -75,13 +75,28 @@ function createFakePool(opts: { ownedUrls?: string[]; orderExists?: boolean; ord
       }
       return { rows: [], rowCount: 0 };
     },
-    // The provenance gate runs before the transaction — if it passes, the
-    // route checks out a client. Returning a stub lets the "owned" case
-    // proceed far enough to prove the gate didn't fire; the insert itself
-    // is covered elsewhere.
+    // Return a canonical ticket row for the support create route. Review tests
+    // use the same client stub but only assert that provenance validation passed.
     async connect() {
       return {
-        async query() { return { rows: [], rowCount: 0 }; },
+        async query(sql: string, params?: unknown[]) {
+          const text = sql.replace(/\s+/g, ' ').trim();
+          if (text.startsWith('SELECT id, buyer_id, seller_id FROM orders')) {
+            return { rows: [{ id: 'order_1234', buyer_id: 'user_1', seller_id: 'seller_1' }], rowCount: 1 };
+          }
+          if (text.startsWith('INSERT INTO support_tickets')) {
+            return {
+              rows: [{
+                id: params?.[0], order_id: params?.[2], topic_id: params?.[3],
+                topic_label: params?.[4], details: params?.[5], status: 'open',
+                evidence_media_urls: params?.[6],
+                created_at: '2026-01-01T12:00:00.000Z', updated_at: '2026-01-01T12:00:00.000Z',
+              }],
+              rowCount: 1,
+            };
+          }
+          return { rows: [], rowCount: 0 };
+        },
         release() {},
       };
     },
@@ -100,13 +115,83 @@ function register(db: Pool) {
   return handlers;
 }
 
-const authed = (body?: unknown) => ({
+const authed = (body?: unknown, headers: Record<string, string> = {}) => ({
   authUser: { userId: 'user_1' },
   body,
   params: {},
   query: {},
-  headers: {},
+  headers,
 });
+
+function createTicketReplayPool(options: { existingOpen?: Record<string, unknown> } = {}) {
+  const rows = new Map<string, Record<string, unknown>>();
+  const statements: string[] = [];
+  const insertedParams: unknown[][] = [];
+  const notifications: Record<string, unknown>[] = [];
+  const db = {
+    async query(sql: string, params?: unknown[]) {
+      const text = sql.replace(/\s+/g, ' ').trim();
+      if (text.startsWith('SELECT uf.public_url, ma.canonical_url')) {
+        const urls = (params?.[1] as string[]) ?? [];
+        return { rows: urls.map((url) => ({ public_url: url, canonical_url: null })), rowCount: urls.length };
+      }
+      return { rows: [], rowCount: 0 };
+    },
+    async connect() {
+      return {
+        async query(sql: string, params?: unknown[]) {
+          const text = sql.replace(/\s+/g, ' ').trim();
+          statements.push(text);
+          if (text === 'BEGIN' || text === 'COMMIT' || text === 'ROLLBACK') return { rows: [], rowCount: 0 };
+          if (text.startsWith('SELECT id, buyer_id, seller_id FROM orders')) {
+            return { rows: [{ id: 'order_1234', buyer_id: 'user_1', seller_id: 'seller_1' }], rowCount: 1 };
+          }
+          if (text.startsWith('SELECT id, order_id, topic_id, topic_label, details, status')) {
+            const row = rows.get(String(params?.[0]));
+            return { rows: row ? [row] : [], rowCount: row ? 1 : 0 };
+          }
+          if (text.startsWith('SELECT id FROM support_tickets')) {
+            const existing = options.existingOpen;
+            return { rows: existing ? [existing] : [], rowCount: existing ? 1 : 0 };
+          }
+          if (text.startsWith('INSERT INTO support_tickets')) {
+            insertedParams.push(params ?? []);
+            const row = {
+              id: params?.[0], order_id: params?.[2], topic_id: params?.[3],
+              topic_label: params?.[4], details: params?.[5], status: 'open',
+              evidence_media_urls: params?.[6],
+              created_at: '2026-01-01T12:00:00.000Z', updated_at: '2026-01-01T12:01:00.000Z',
+            };
+            rows.set(String(row.id), row);
+            return { rows: [row], rowCount: 1 };
+          }
+          return { rows: [], rowCount: 0 };
+        },
+        release() {},
+      };
+    },
+  } as unknown as Pool;
+  return { db, rows, statements, insertedParams, notifications };
+}
+
+function registerTicketPool(pool: ReturnType<typeof createTicketReplayPool>) {
+  const { app, handlers } = createRouteHarness();
+  registerSupportReviewRoutes({
+    app,
+    db: pool.db,
+    createApiError: (code: string, message: string) => Object.assign(new Error(message), { code }),
+    queueUserNotification: async (input) => { pool.notifications.push(input); return null; },
+  });
+  return handlers;
+}
+
+const supportTicketPayload = {
+  orderId: 'order_1234',
+  topicId: 'item_not_as_described',
+  topicLabel: 'Item not as described',
+  details: 'The item arrived damaged.',
+  evidenceMediaUrls: [],
+};
 
 const reviewParams = (orderId: string) => ({
   authUser: { userId: 'user_1' },
@@ -174,4 +259,119 @@ test('support ticket POST accepts owned evidence URLs', async () => {
   const reply = createReply();
   const res = await handlers.get('POST /support/tickets')!(req, reply);
   assert.equal(res.ok, true);
+});
+
+test('support ticket create locks the authorized order and returns the persisted canonical row', async () => {
+  const pool = createTicketReplayPool();
+  const handlers = registerTicketPool(pool);
+  const reply = createReply();
+  const res = await handlers.get('POST /support/tickets')!(authed(supportTicketPayload), reply);
+
+  assert.equal(reply.statusCode, 201);
+  assert.equal(res.ticket.createdAt, '2026-01-01T12:00:00.000Z');
+  assert.equal(res.ticket.updatedAt, '2026-01-01T12:01:00.000Z');
+  assert.match(pool.statements[1], /WHERE id = \$1 AND \(buyer_id = \$2 OR seller_id = \$2\).*FOR UPDATE/);
+  assert.ok(pool.statements.includes('COMMIT'));
+  assert.match(pool.statements.find((sql) => sql.startsWith('INSERT INTO support_tickets'))!, /RETURNING id, order_id/);
+  assert.equal(pool.notifications.length, 1);
+  assert.deepEqual(pool.notifications[0].route, { screen: 'OrderDetail', params: { orderId: 'order_1234' } });
+  assert.deepEqual(pool.notifications[0].payload, { orderId: 'order_1234', topicLabel: 'Item not as described' });
+});
+
+test('keyed support ticket retry replays the exact owner-scoped canonical row', async () => {
+  const pool = createTicketReplayPool();
+  const handlers = registerTicketPool(pool);
+  const key = '550e8400-e29b-41d4-a716-446655440000';
+  const firstReply = createReply();
+  const first = await handlers.get('POST /support/tickets')!(authed(supportTicketPayload, { 'idempotency-key': key }), firstReply);
+  const replayReply = createReply();
+  const replay = await handlers.get('POST /support/tickets')!(authed(supportTicketPayload, { 'idempotency-key': key }), replayReply);
+
+  assert.equal(firstReply.statusCode, 201);
+  assert.equal(replayReply.statusCode, 200);
+  assert.deepEqual(replay.ticket, first.ticket);
+  assert.equal(pool.insertedParams.length, 1);
+  assert.equal(pool.notifications.length, 1);
+});
+
+test('support ticket idempotency key cannot be reused with a different request', async () => {
+  const pool = createTicketReplayPool();
+  const handlers = registerTicketPool(pool);
+  const key = '550e8400-e29b-41d4-a716-446655440000';
+  await handlers.get('POST /support/tickets')!(authed(supportTicketPayload, { 'idempotency-key': key }), createReply());
+  const reply = createReply();
+  const res = await handlers.get('POST /support/tickets')!(authed({ ...supportTicketPayload, details: 'Changed details.' }, { 'idempotency-key': key }), reply);
+
+  assert.equal(reply.statusCode, 409);
+  assert.equal(res.code, 'IDEMPOTENCY_KEY_REUSED');
+  assert.equal(pool.insertedParams.length, 1);
+});
+
+test('open support ticket conflict returns only that owner-visible ticket id', async () => {
+  const pool = createTicketReplayPool({ existingOpen: { id: 'ticket_existing' } });
+  const handlers = registerTicketPool(pool);
+  const reply = createReply();
+  const res = await handlers.get('POST /support/tickets')!(authed(supportTicketPayload), reply);
+
+  assert.equal(reply.statusCode, 409);
+  assert.equal(res.code, 'RESOLUTION_ALREADY_OPEN');
+  assert.equal(res.ticketId, 'ticket_existing');
+  assert.ok(pool.statements.includes('ROLLBACK'));
+  assert.equal(pool.insertedParams.length, 0);
+});
+
+test('invalid support ticket idempotency key is rejected before persistence', async () => {
+  const pool = createTicketReplayPool();
+  const handlers = registerTicketPool(pool);
+  const reply = createReply();
+  const res = await handlers.get('POST /support/tickets')!(authed(supportTicketPayload, { 'idempotency-key': 'short' }), reply);
+
+  assert.equal(reply.statusCode, 400);
+  assert.equal(res.code, 'INVALID_IDEMPOTENCY_KEY');
+  assert.equal(pool.statements.length, 0);
+});
+
+test('support ticket status PATCH returns the canonical owner-scoped ticket', async () => {
+  const returnedTicket = {
+    id: 'ticket_123',
+    order_id: 'order_1234',
+    topic_id: 'delivery',
+    topic_label: 'Delivery',
+    details: 'The parcel is late.',
+    status: 'closed',
+    evidence_media_urls: null,
+    created_at: '2026-01-01T12:00:00.000Z',
+    updated_at: '2026-01-02T12:00:00.000Z',
+  };
+  let queryText = '';
+  let queryParams: unknown[] = [];
+  const db = {
+    async query(sql: string, params?: unknown[]) {
+      queryText = sql.replace(/\s+/g, ' ').trim();
+      queryParams = params ?? [];
+      return { rows: [returnedTicket], rowCount: 1 };
+    },
+  } as unknown as Pool;
+  const handlers = register(db);
+  const req = authed({ status: 'closed' });
+  req.params = { ticketId: 'ticket_123' };
+
+  const res = await handlers.get('PATCH /support/tickets/:ticketId/status')!(req, createReply());
+
+  assert.match(queryText, /WHERE id = \$2 AND user_id = \$3/);
+  assert.deepEqual(queryParams, ['closed', 'ticket_123', 'user_1']);
+  assert.deepEqual(res, {
+    ok: true,
+    ticket: {
+      id: 'ticket_123',
+      orderId: 'order_1234',
+      topicId: 'delivery',
+      topicLabel: 'Delivery',
+      details: 'The parcel is late.',
+      status: 'closed',
+      evidenceMediaUrls: [],
+      createdAt: '2026-01-01T12:00:00.000Z',
+      updatedAt: '2026-01-02T12:00:00.000Z',
+    },
+  });
 });

@@ -9,7 +9,7 @@ import { useAppTranslation } from '../../i18n/useAppTranslation';
 import { AppIcon } from '../common/AppIcon';
 import { IconSize } from '../../theme/iconTokens';
 import { EmptyState } from '../EmptyState';
-import { LoadMoreFooter } from './LoadMoreFooter';
+import { ListPaginationFooter } from '../ListPaginationFooter';
 import { ListPrefetch } from '../../constants/listPrefetch';
 import {
   AuctionSkeletons,
@@ -89,7 +89,8 @@ export function ScopeComposition({
   onBrowseLive,
   onViewBids,
   isLoadingMore = false,
-  paginationError = null,
+  pageFailed = false,
+  onRetryPage,
   headerContent = null,
   categoryWorlds = [],
   categoryCardWidth,
@@ -120,7 +121,10 @@ export function ScopeComposition({
   /** Watch-vs-bid split — link into the bidder's own activity (MyBids). */
   onViewBids?: () => void;
   isLoadingMore?: boolean;
-  paginationError?: string | null;
+  /** A page of the window failed; the rows already loaded stay on screen. */
+  pageFailed?: boolean;
+  /** The footer's deliberate retry of the page that failed. */
+  onRetryPage?: () => void;
   /** Home header, segment rail, attention strip, filter chips and offline
    *  banner. Rendered above the rows by the owning list so none of them
    *  introduce a second scroll surface. */
@@ -143,6 +147,15 @@ export function ScopeComposition({
   const { colors } = useAppTheme();
   const styles = useMemo(() => createStyles(colors), [colors]);
   const { t } = useAppTranslation('commerce');
+
+  // The words for the shared end-of-window row. The browse window has no
+  // honest 'end' claim to make — the confirmed result count already says when
+  // the filter is exhausted — so no `end` label is passed.
+  const paginationCopy = useMemo(() => ({
+    loading: t('auction.home.loadingMore'),
+    failed: t('auction.home.loadMoreFailed'),
+    retry: t('auction.home.retryMore'),
+  }), [t]);
 
   const browseKeyExtractor = useCallback((item: AuctionHomeItem) => item.id, []);
 
@@ -181,7 +194,7 @@ export function ScopeComposition({
             icon="eye-outline"
             title="Sign in to see watched auctions"
             subtitle="Your watchlist lives on your account — sign in to view it."
-            ctaLabel="Sign in"
+            ctaLabel={t('checkout.signIn')}
             onCtaPress={onAuthenticate}
           />
         );
@@ -191,7 +204,7 @@ export function ScopeComposition({
             icon="cloud-offline-outline"
             title="Filter failed"
             subtitle="Try again"
-            ctaLabel="Retry"
+            ctaLabel={t('common:buttons.retry')}
             onCtaPress={onRetryBrowse}
           />
         );
@@ -201,14 +214,16 @@ export function ScopeComposition({
             icon="filter-outline"
             title="No matches"
             subtitle="Try adjusting your filters"
-            ctaLabel="Clear filters"
+            ctaLabel={t('common:buttons.clearFilters')}
             onCtaPress={onClearFilters}
           />
         );
       default:
         return undefined;
     }
-  }, [browseResult.status, onAuthenticate, onRetryBrowse, onClearFilters]);
+  // t belongs in the dependencies: this memo holds words the user reads, so a
+  // language change has to rebuild it the same way an offline change does.
+  }, [browseResult.status, onAuthenticate, onRetryBrowse, onClearFilters, t]);
 
   const homeRows = useMemo<HomeRow[]>(() => {
     const rows: HomeRow[] = [];
@@ -432,8 +447,14 @@ export function ScopeComposition({
         ListHeaderComponent={headerContent}
         ListEmptyComponent={browseEmptyState}
         ListFooterComponent={
-          browseResult.status === 'ready'
-            ? <LoadMoreFooter isLoadingMore={isLoadingMore} error={paginationError} onRetry={onEndReached} />
+          browseResult.status === 'ready' && (isLoadingMore || pageFailed)
+            ? (
+              <ListPaginationFooter
+                state={isLoadingMore ? 'loading' : 'error'}
+                labels={paginationCopy}
+                onRetry={onRetryPage ?? onEndReached}
+              />
+            )
             : null
         }
       />

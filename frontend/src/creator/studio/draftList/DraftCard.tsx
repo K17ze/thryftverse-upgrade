@@ -124,7 +124,7 @@ export function DraftCard({
             accessibilityElementsHidden
             importantForAccessibility="no-hide-descendants"
           >
-            <AppIcon name="warning-outline" size="xs" color="mediaOverlayText" decorative />
+            <AppIcon concept="warning" size="xs" color="mediaOverlayText" decorative />
           </View>
         )}
 
@@ -140,7 +140,7 @@ export function DraftCard({
             accessibilityElementsHidden
             importantForAccessibility="no-hide-descendants"
           >
-            {selected && <AppIcon name="checkmark" size="xs" color="mediaOverlayText" decorative />}
+            {selected && <AppIcon concept="check" size="xs" color="mediaOverlayText" decorative />}
           </View>
         )}
 

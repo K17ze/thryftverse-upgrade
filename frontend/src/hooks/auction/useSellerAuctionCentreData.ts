@@ -22,13 +22,12 @@ export interface UseSellerAuctionCentreDataResult {
   error: string | null;
   cursor: string | null;
   loadingMore: boolean;
-  /** Set when a load-more page fetch fails — the footer renders a retry row
-   *  instead of silently swallowing the failure. */
-  loadMoreError: string | null;
+  /** The last page fetch failed. A fact only — the footer supplies the words. */
+  pageError: boolean;
   fetchAuctions: (isRefresh: boolean) => Promise<void>;
   handleRefresh: () => void;
   handleLoadMore: () => Promise<void>;
-  /** Clears the pagination error and retries the next page. */
+  /** Clears the pagination failure and re-reads the same cursor. */
   retryLoadMore: () => void;
 }
 
@@ -40,9 +39,11 @@ export function useSellerAuctionCentreData(): UseSellerAuctionCentreDataResult {
   const [error, setError] = React.useState<string | null>(null);
   const [cursor, setCursor] = React.useState<string | null>(null);
   const [loadingMore, setLoadingMore] = React.useState(false);
-  const [loadMoreError, setLoadMoreError] = React.useState<string | null>(null);
+  const [pageError, setPageError] = React.useState(false);
 
   const requestIdRef = useRef(0);
+  // The cursor whose page already failed, so passive scrolling cannot re-fire it.
+  const failedCursorRef = useRef<string | null>(null);
 
   const fetchAuctions = React.useCallback(async (isRefresh: boolean) => {
     const reqId = ++requestIdRef.current;
@@ -54,7 +55,8 @@ export function useSellerAuctionCentreData(): UseSellerAuctionCentreDataResult {
       setAllItems(result.items.map(toViewModel));
       setCursor(result.nextCursor);
       // A successful fresh page supersedes any stale pagination error.
-      setLoadMoreError(null);
+      setPageError(false);
+      failedCursorRef.current = null;
     } catch {
       if (reqId === requestIdRef.current) {
         setError('Unable to load your auctions');
@@ -136,10 +138,14 @@ export function useSellerAuctionCentreData(): UseSellerAuctionCentreDataResult {
     void fetchAuctions(true);
   }, [fetchAuctions]);
 
-  const handleLoadMore = React.useCallback(async () => {
+  const requestMorePage = React.useCallback(async (explicitRetry: boolean) => {
     if (!cursor || loadingMore) return;
+    // Reaching the end of the seller's auction list is a passive ask; the
+    // footer's retry is the deliberate one. Left undifferentiated the failed
+    // page re-fires on every scroll.
+    if (!explicitRetry && failedCursorRef.current === cursor) return;
     setLoadingMore(true);
-    setLoadMoreError(null);
+    setPageError(false);
     try {
       const result = await listAuctions({ seller: 'me', status: 'all', sort: 'endingSoon', cursor, limit: 50 });
       setAllItems((prev) => {
@@ -148,18 +154,25 @@ export function useSellerAuctionCentreData(): UseSellerAuctionCentreDataResult {
         return [...prev, ...newItems];
       });
       setCursor(result.nextCursor);
+      failedCursorRef.current = null;
     } catch {
       // Non-fatal — the footer renders a retry row so the failure is visible
-      // and recoverable without a pull-to-refresh.
-      setLoadMoreError('Unable to load more auctions');
+      // and recoverable without a pull-to-refresh. The screen owns the wording.
+      failedCursorRef.current = cursor;
+      setPageError(true);
     } finally {
       setLoadingMore(false);
     }
   }, [cursor, loadingMore]);
 
+  const handleLoadMore = React.useCallback(
+    () => requestMorePage(false),
+    [requestMorePage]
+  );
+
   const retryLoadMore = React.useCallback(() => {
-    void handleLoadMore();
-  }, [handleLoadMore]);
+    void requestMorePage(true);
+  }, [requestMorePage]);
 
   return {
     activeTab,
@@ -172,7 +185,7 @@ export function useSellerAuctionCentreData(): UseSellerAuctionCentreDataResult {
     error,
     cursor,
     loadingMore,
-    loadMoreError,
+    pageError,
     fetchAuctions,
     handleRefresh,
     handleLoadMore,

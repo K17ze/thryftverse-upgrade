@@ -22,10 +22,12 @@ import type { NativeStackNavigationProp, RootStackParamList } from '../../naviga
 import type { CreatorLayer } from '../core/projectStore/composition';
 import type { useHaptic } from '../../hooks/useHaptic';
 import type { ToastType } from '../../context/ToastContext';
-import type {
-  ToolGroup,
-  ToolDefinition,
-  ToolContext,
+import {
+  deriveToolActiveState,
+  type CompositionContext,
+  type ToolGroup,
+  type ToolDefinition,
+  type ToolContext,
 } from '../core/toolRegistry';
 import type { CreatorToolRailLane } from './plugins/CreatorToolPlugin';
 import { TEXT_STYLE_PRESETS } from '../tools/text/textStylePresets';
@@ -96,6 +98,16 @@ export interface BuildPosterToolRailInput {
   showSafeZone: boolean;
   /** The active bottom surface ('tools' | 'timeline' | 'effects' | null). */
   bottomSurface: BottomSurface;
+  /**
+   * Optional composition snapshot consumed by `deriveToolActiveState`.
+   * When provided, any tool whose id maps to a live mode — draw workspace
+   * (`drawMode`), crop editor (`cropMode`), cutout preview
+   * (`cutoutPreview`), applied effects (`hasEffects`), attached mask
+   * (`hasMask`) — renders its selected state on the rail and in the
+   * overflow sheet. The screen wires pickerMode/crop/cutout state through
+   * `usePosterToolRail` into this field.
+   */
+  compositionContext?: CompositionContext;
   /** Callback when the user switches to moodboard. */
   onEntryTypeChange: (type: 'look' | 'poster' | 'moodboard') => void;
 
@@ -199,6 +211,7 @@ export function buildPosterToolRail({
   pageCount,
   cutoutSupported,
   bottomSurface,
+  compositionContext,
   onEntryTypeChange,
   setShowPreview,
   setShowTemplates,
@@ -249,7 +262,10 @@ export function buildPosterToolRail({
     onPress,
     accessibilityLabel,
     accessibilityHint,
-    active,
+    // Explicit per-tool state (e.g. timeline open) ORs with the derived
+    // mode state — a tool stays truthful in both lanes.
+    active: active === true
+      || (compositionContext !== undefined && deriveToolActiveState(id, compositionContext)),
     capabilityId,
   });
 
@@ -270,6 +286,7 @@ export function buildPosterToolRail({
   const sharedOverflow = (context: ToolContext): ToolDefinition[] => [
     mk('transitions', t('poster.toolRail.transitions'), 'swap-horizontal-outline', () => { haptic.light(); openSheet('transitions'); }, t('poster.toolRail.transitions'), t('poster.toolRail.transitionsHint'), 'transition'),
     mk('layers', t('poster.toolRail.layers'), 'layers-outline', () => { openSheet('layers'); }, t('poster.toolRail.layers'), t('poster.toolRail.layersHint'), 'layers'),
+    mk('captions', t('poster.toolRail.captions'), 'chatbox-ellipses-outline', () => { haptic.light(); openSheet('captions'); }, t('poster.toolRail.captions'), t('poster.toolRail.captionsHint'), 'caption'),
     mk('preview', t('poster.toolRail.preview'), 'eye-outline', () => { setShowPreview(true); }, t('poster.toolRail.preview'), t('poster.toolRail.previewHint'), 'preview'),
     ...pluginItems(context, 'overflow'),
     mk('templates', t('poster.toolRail.templates'), 'grid-outline', () => { setShowTemplates(true); }, t('poster.toolRail.templates'), t('poster.toolRail.templatesHint'), 'templates'),
@@ -308,11 +325,12 @@ export function buildPosterToolRail({
     primary: [
       mk('text', t('poster.toolRail.text'), 'text', handleAddText, t('poster.toolRail.addTextA11y'), t('poster.toolRail.textPickerHint'), 'text', undefined, 'stickerText'),
       mk('stickers', t('poster.toolRail.stickers'), 'happy-outline', handleAddStickers, t('poster.toolRail.addStickersA11y'), t('poster.toolRail.stickerPickerHint'), 'sticker'),
+      mk('layers', t('poster.toolRail.layers'), 'layers-outline', () => { openSheet('layers'); }, t('poster.toolRail.layers'), t('poster.toolRail.layersHint'), 'layers'),
       mk('draw', t('poster.toolRail.draw'), 'brush-outline', handleDraw, t('poster.toolRail.draw'), t('poster.toolRail.drawHint'), 'drawing', undefined, 'layerDraw'),
       ...productOverflow,
     ],
     overflow: [
-      mk('effects', t('poster.toolRail.effects'), 'color-filter-outline', handleAddEffects, t('poster.toolRail.effects'), t('poster.toolRail.effectsPhotoHint'), 'filter', undefined, 'imageFilter'),
+      mk('effects', t('poster.toolRail.effects'), 'color-filter-outline', handleAddEffects, t('poster.toolRail.effects'), t('poster.toolRail.effectsPhotoHint'), 'filter', bottomSurface === 'effects', 'imageFilter'),
       mk('gif', t('poster.toolRail.gif'), 'film-outline', () => setPickerMode('gif'), t('poster.toolRail.addGifA11y'), t('poster.toolRail.gifPickerHint'), 'gif', undefined, 'layerGif'),
       mk('music', t('poster.toolRail.music'), 'musical-notes-outline', () => setPickerMode('music'), t('poster.toolRail.addMusicA11y'), t('poster.toolRail.musicPickerHint'), 'music', undefined, 'stickerMusic'),
       mk('shape', t('poster.toolRail.shape'), 'shapes-outline', () => setPickerMode('shape'), t('poster.toolRail.addShapeA11y'), t('poster.toolRail.shapePickerHint'), 'shape', undefined, 'layerDecorative'),
@@ -392,8 +410,8 @@ export function buildPosterToolRail({
       : [
           mk('replace', t('poster.toolRail.replace'), 'swap-horizontal-outline', () => { if (selectedLayer) handleEditLayer(selectedLayer); }, t('poster.toolRail.replacePhotoA11y'), t('poster.toolRail.replacePhotoHint'), 'replace'),
           mk('crop', t('poster.toolRail.crop'), 'crop-outline', handleCropAction, t('poster.toolRail.crop'), t('poster.toolRail.cropHint'), 'crop'),
-          mk('adjust', t('poster.toolRail.adjust'), 'options-outline', handleAdjustAction, t('poster.toolRail.adjust'), t('poster.toolRail.adjustHint'), 'adjust'),
-          mk('effects', t('poster.toolRail.effects'), 'color-filter-outline', handleAddEffects, t('poster.toolRail.effects'), t('poster.toolRail.effectsFilterHint'), 'filter'),
+          mk('adjust', t('poster.toolRail.adjust'), 'options-outline', handleAdjustAction, t('poster.toolRail.adjust'), t('poster.toolRail.adjustHint'), 'adjust', bottomSurface === 'effects'),
+          mk('effects', t('poster.toolRail.effects'), 'color-filter-outline', handleAddEffects, t('poster.toolRail.effects'), t('poster.toolRail.effectsFilterHint'), 'filter', bottomSurface === 'effects'),
         ],
     overflow: [
       // Motion — the animated transform overlay (handheld / ken-burns /

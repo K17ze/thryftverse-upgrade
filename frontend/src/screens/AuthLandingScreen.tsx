@@ -235,7 +235,7 @@ export default function AuthLandingScreen() {
         <View style={styles.footer}>
           {isOffline ? (
             <View style={styles.offlineNotice} accessibilityLiveRegion="polite">
-              <AppIcon name="cloud-offline-outline" size="xs" color="warningText" decorative />
+              <AppIcon concept="offline" size="xs" color="warningText" decorative />
               <Text style={styles.offlineNoticeText} maxFontSizeMultiplier={MAX_FONT_SCALE.utility}>
                 {t('errors.offline')}
               </Text>

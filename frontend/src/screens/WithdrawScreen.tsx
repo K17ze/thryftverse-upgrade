@@ -81,6 +81,7 @@ export default function WithdrawScreen() {
     loadWithdrawals,
     withdrawalsHasMore,
     withdrawalsLoadingMore,
+    withdrawalsPageError,
     loadMoreWithdrawals,
   } = useWithdrawData({ userId: currentUser?.id });
 
@@ -194,7 +195,7 @@ export default function WithdrawScreen() {
         contentStyle={{ paddingHorizontal: 0, paddingTop: 0 }}
       >
         <View style={styles.balanceErrorWrap}>
-          <AppIcon name="cloud-offline-outline" size="xxl" color="textMuted" decorative />
+          <AppIcon concept="offline" size="xxl" color="textMuted" decorative />
           <Text style={[styles.balanceErrorTitle, { color: colors.textPrimary }]}>
             {balanceError}
           </Text>
@@ -272,7 +273,7 @@ export default function WithdrawScreen() {
     >
       {isOffline && (
         <View style={[styles.offlineBanner, { backgroundColor: colors.dangerSubtle, borderBottomColor: colors.border }]}>
-          <AppIcon name="cloud-offline-outline" size="sm" color="dangerText" decorative />
+          <AppIcon concept="offline" size="sm" color="dangerText" decorative />
           <Text style={[styles.offlineBannerText, { color: colors.textPrimary }]}>
             {t('offlineBanner')}
           </Text>
@@ -311,6 +312,7 @@ export default function WithdrawScreen() {
           onRetry={() => currentUser?.id && loadWithdrawals(currentUser.id)}
           hasMore={withdrawalsHasMore}
           isLoadingMore={withdrawalsLoadingMore}
+          pageError={withdrawalsPageError}
           onLoadMore={currentUser?.id ? () => void loadMoreWithdrawals(currentUser.id) : undefined}
         />
       </KeyboardAwareScrollView>

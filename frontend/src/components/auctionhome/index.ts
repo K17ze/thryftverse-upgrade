@@ -4,6 +4,5 @@ export { ScopeComposition } from './ScopeComposition';
 export { FilterChipsBar } from './FilterChipsBar';
 export { DiscoverySections } from './DiscoverySections';
 export { SearchOverlay } from './SearchOverlay';
-export { LoadMoreFooter } from './LoadMoreFooter';
 export { EmptyMarketState } from './EmptyMarketState';
 export { EndingSoonRail } from './EndingSoonRail';

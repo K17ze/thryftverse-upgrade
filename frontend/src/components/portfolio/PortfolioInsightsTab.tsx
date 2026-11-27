@@ -16,6 +16,8 @@ import type {
   PortfolioPerformers,
 } from './portfolioViewModels';
 import type { BoundCurrencyRenderer } from '../../utils/currency';
+import { formatQuoteAge } from '../../utils/quoteAge';
+import { useAppTranslation } from '../../i18n/useAppTranslation';
 import { portfolioScreenStyles as styles } from './portfolioScreenStyles';
 
 export interface PortfolioInsightsTabProps {
@@ -35,18 +37,6 @@ export interface PortfolioInsightsTabProps {
   onToggleAllocation: () => void;
   onPositionPress: (position: CoOwnPositionVM) => void;
   onOpenWatchlist: () => void;
-}
-
-/** Format age in seconds to a human-readable string (same grammar as
- *  CoOwnPositionCard's mark age). */
-function formatMarkAge(ageSeconds: number): string {
-  if (ageSeconds < 60) return 'just now';
-  const mins = Math.floor(ageSeconds / 60);
-  if (mins < 60) return `${mins}m ago`;
-  const hours = Math.floor(mins / 60);
-  if (hours < 24) return `${hours}h ago`;
-  const days = Math.floor(hours / 24);
-  return `${days}d ago`;
 }
 
 /**
@@ -71,6 +61,7 @@ export function PortfolioInsightsTab({
   onOpenWatchlist,
 }: PortfolioInsightsTabProps) {
   const { colors } = useAppTheme();
+  const { t } = useAppTranslation('coOwn');
 
   return (
     <>
@@ -117,10 +108,10 @@ export function PortfolioInsightsTab({
       {performers.best && performers.best.avgEntryPriceGbp > 0 && (() => {
         const bestMark = performers.best!.mark;
         const bestPosition = performers.best!;
-        const markSourceLabel = bestMark?.source === 'last' ? 'Last trade' : 'Reference price';
+        const markSourceLabel = bestMark?.source === 'last' ? t('detail.price.lastTrade') : t('detail.price.reference');
         const markAgeLabel = bestMark?.ageSeconds != null
-          ? formatMarkAge(bestMark.ageSeconds)
-          : bestMark ? 'unknown' : undefined;
+          ? formatQuoteAge(bestMark.ageSeconds, t)
+          : bestMark ? t('money.position.markAgeUnknown') : undefined;
         // The storytelling price is a mark: when no mark exists the label
         // degrades to '—' rather than dividing a null marked value.
         const lastPrice = bestMark?.price
@@ -144,27 +135,27 @@ export function PortfolioInsightsTab({
           style={[styles.watchlistRow, { borderBottomColor: colors.border }]}
           onPress={onOpenWatchlist}
           accessibilityRole="button"
-          accessibilityLabel={`Open watchlist with ${watchlistCount} watched assets`}
+          accessibilityLabel={t('portfolio.watchlistA11y', { count: watchlistCount })}
           scaleValue={0.98}
           hapticFeedback="light"
         >
           <View style={styles.watchlistBody}>
-            <Text style={[styles.watchlistTitle, { color: colors.textPrimary }]}>Watchlist</Text>
+            <Text style={[styles.watchlistTitle, { color: colors.textPrimary }]}>{t('portfolio.watchlistTitle')}</Text>
             <Text style={[styles.watchlistSub, { color: colors.textSecondary }]} numberOfLines={1}>
-              {watchlistCount} {watchlistCount === 1 ? 'asset' : 'assets'} watched
+              {t('portfolio.watchlistCount', { count: watchlistCount })}
             </Text>
           </View>
-          <AppIcon name="chevron-forward" size="sm" color="textMuted" accessible={false} />
+          <AppIcon concept="forward" size="sm" color="textMuted" accessible={false} />
         </AnimatedPressable>
       )}
 
       {/* Ownership rights — what Co-Own entitles */}
       <View style={[styles.rightsCard, { borderBottomColor: colors.border }]}>
         <View style={styles.rightsHeader}>
-          <AppIcon name="document-text-outline" size="xs" color="textSecondary" accessible={false} />
-          <Text style={[styles.rightsTitle, { color: colors.textPrimary }]}>Rights depend on the instrument</Text>
+          <AppIcon concept="document" size="xs" color="textSecondary" accessible={false} />
+          <Text style={[styles.rightsTitle, { color: colors.textPrimary }]}>{t('portfolio.rightsTitle')}</Text>
         </View>
-        <Text style={[styles.rightsText, { color: colors.textSecondary }]}>Open a position to review.</Text>
+        <Text style={[styles.rightsText, { color: colors.textSecondary }]}>{t('portfolio.rightsBody')}</Text>
       </View>
     </>
   );

@@ -13,6 +13,7 @@ import { Text, View,
   type TextStyle,
   type ViewStyle,
 } from 'react-native';
+import { Control, HitSlop } from '../../../theme/designTokens';
 import { AppIcon } from '../../../components/common/AppIcon';
 import type { ThemeColors } from '../../../theme/ThemeContext';
 import { useAppTranslation } from '../../../i18n/useAppTranslation';
@@ -105,7 +106,7 @@ export function PosterPageSegments({
             accessibilityHint={t('composer.frameHint')}
             accessibilityRole="button"
             accessibilityState={{ selected: i === activePageIndex }}
-            hitSlop={0}
+            hitSlop={HitSlop.around(Control.hit, HitSlop.floor)}
           >
             <View style={styles.pageSegmentTrack}>
               <View
@@ -130,7 +131,7 @@ export function PosterPageSegments({
             accessibilityLabel={t('composer.addFrame')}
             accessibilityHint={t('composer.addFrameHint')}
             accessibilityRole="button"
-            hitSlop={0}
+            hitSlop={HitSlop.around(Control.row)}
           >
             <View style={styles.pageSegmentAdd}>
               <AppIcon concept="add" size="sm" color="scrimTextSecondary" decorative />

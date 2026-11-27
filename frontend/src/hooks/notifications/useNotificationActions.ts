@@ -87,6 +87,8 @@ export function useNotificationActions({
   const setNotificationCount = useStore((state) => state.setNotificationCount);
   const userId = useStore((state) => state.currentUser?.id ?? null);
   const identity = React.useRef({ userId, generation: 0, mounted: true });
+  const bulkReadInFlight = React.useRef<number | null>(null);
+  const [bulkReadGeneration, setBulkReadGeneration] = React.useState<number | null>(null);
   if (identity.current.userId !== userId) {
     identity.current = { userId, generation: identity.current.generation + 1, mounted: true };
   }
@@ -179,19 +181,23 @@ export function useNotificationActions({
   );
 
   const handleMarkAllAsRead = React.useCallback(async () => {
+    const { generation, userId: owner } = identity.current;
+    if (bulkReadInFlight.current === generation) return;
     if (!hasUnread) {
       show(t('toasts.allCaughtUp'), 'info');
       return;
     }
 
-    haptics.success();
-    const { generation, userId: owner } = identity.current;
+    bulkReadInFlight.current = generation;
+    setBulkReadGeneration(generation);
+    haptics.tap();
     const previousNotifications = notifications;
     setNotifications((previous) => previous.map((item) => ({ ...item, read: true })));
     try {
       await markAllNotificationsRead();
       if (!isCurrent(generation, owner)) return;
       setNotificationCount(0);
+      haptics.success();
       show(t('toasts.markedAllRead'), 'success');
       onMutated?.();
     } catch {
@@ -202,6 +208,11 @@ export function useNotificationActions({
       ));
       onMutated?.();
       show(t('toasts.markAllFailed'), 'error');
+    } finally {
+      if (bulkReadInFlight.current === generation) {
+        bulkReadInFlight.current = null;
+        if (isCurrent(generation, owner)) setBulkReadGeneration(null);
+      }
     }
   }, [hasUnread, notifications, show, setNotifications, setNotificationCount, onMutated]);
 
@@ -329,6 +340,7 @@ export function useNotificationActions({
   );
 
   return {
+    isMarkingAllRead: bulkReadGeneration === identity.current.generation,
     handleSwipeMarkRead,
     handleSwipeDismiss,
     handleMarkAllAsRead,

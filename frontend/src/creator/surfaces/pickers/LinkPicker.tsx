@@ -94,7 +94,7 @@ export const LinkPicker = React.memo(function LinkPicker({ onClose, onAddLayer, 
     <PickerShell title={isEditing ? t('stickers.link.editTitle') : t('stickers.link.addTitle')} onClose={onClose} compact>
       <View style={styles.textPickerBody}>
         <View style={styles.stickerPreviewPill}>
-          <AppIcon name="link-outline" size="sm" color="textInverse" decorative />
+          <AppIcon concept="link" size="sm" color="textInverse" decorative />
           <Text style={styles.stickerPreviewPillText}>{ctaText || t('stickers.link.defaultCta')}</Text>
         </View>
         <Text style={styles.pickerSectionLabel}>{t('stickers.link.urlLabel')}</Text>

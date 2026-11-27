@@ -8,8 +8,8 @@
 
 import type { OrderAuthentication } from '@/lib/contracts/domain';
 import type { AppIconName } from '@/components/ui/Icon';
-import { resolveOrderAuthenticationPresentation } from '../../../../../packages/domain/orderAuthenticationPresentation';
-import type { AuthenticationIconId } from '../../../../../packages/domain/orderAuthenticationPresentation';
+import { resolveOrderAuthenticationPresentation } from '../../../../packages/domain/orderAuthenticationPresentation';
+import type { AuthenticationIconId } from '../../../../packages/domain/orderAuthenticationPresentation';
 
 export type AuthenticationTone = 'muted' | 'info' | 'success' | 'danger';
 

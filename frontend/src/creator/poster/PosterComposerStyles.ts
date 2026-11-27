@@ -216,6 +216,22 @@ function createCanvasOverlayStyles(colors: ThemeColors) {
       lineHeight: TypographyV2.body.lineHeight,
       color: colors.scrimTextTertiary,
     },
+    // Single primary action under the empty hint — same quiet brand-text
+    // grammar as the timeline empty dock's Add CTA and the draft-error
+    // retry, sized to the 44pt control row.
+    canvasEmptyCta: {
+      marginTop: Space.xs,
+      minHeight: Control.row,
+      minWidth: 44,
+      justifyContent: 'center',
+      alignItems: 'center',
+      paddingHorizontal: Space.lg,
+    },
+    canvasEmptyCtaText: {
+      fontFamily: FontFamily.semibold,
+      fontSize: TypographyV2.body.size,
+      lineHeight: TypographyV2.body.lineHeight,
+    },
     // ── Draft load error overlay ──
     canvasErrorOverlay: {
       ...StyleSheet.absoluteFill,
@@ -358,8 +374,8 @@ function createBottomRailStyles(colors: ThemeColors) {
       color: colors.scrimTextTertiary,
     },
     bottomStoryPostBtn: {
-      width: 44,
-      height: 44,
+      width: Control.hit,
+      height: Control.hit,
       borderRadius: Radius.full,
       justifyContent: 'center',
       alignItems: 'center',
@@ -477,7 +493,7 @@ function createTimelineStyles(colors: ThemeColors) {
       alignItems: 'center',
     },
     timelineDoneBtn: {
-      minWidth: 44,
+      minWidth: Control.hit,
       minHeight: Control.row,
       justifyContent: 'center',
       alignItems: 'center',
@@ -489,7 +505,7 @@ function createTimelineStyles(colors: ThemeColors) {
       fontSize: TypographyV2.body.size,
     },
     timelineAutoCutBtn: {
-      minWidth: 44,
+      minWidth: Control.hit,
       minHeight: Control.row,
       justifyContent: 'center',
       alignItems: 'center',
@@ -531,7 +547,7 @@ function createTimelineStyles(colors: ThemeColors) {
       flexDirection: 'row',
       alignItems: 'center',
       justifyContent: 'space-between',
-      minHeight: 52,
+      minHeight: Control.row, // the timeline's empty row is a text row holding a 44pt control: the published row rung (48), not a 52 typed here
     },
     timelineEmptyText: {
       fontFamily: FontFamily.regular,
@@ -541,7 +557,7 @@ function createTimelineStyles(colors: ThemeColors) {
       flexShrink: 1,
     },
     timelineEmptyCta: {
-      minWidth: 44,
+      minWidth: Control.hit,
       minHeight: Control.row,
       justifyContent: 'center',
       alignItems: 'center',
@@ -619,7 +635,7 @@ function createEffectsStyles(colors: ThemeColors) {
       gap: Space.xxs,
       alignSelf: 'flex-start',
       paddingVertical: Space.xxs,
-      minHeight: Control.hit,
+      minHeight: Control.row,
     },
     curvesBackText: {
       fontSize: FontSize.body,

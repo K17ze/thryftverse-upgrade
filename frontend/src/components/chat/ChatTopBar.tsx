@@ -2,7 +2,7 @@ import React from 'react';
 import { View, Text, StyleSheet, TextInput, Pressable } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useAppTheme, type ThemeColors } from '../../theme/ThemeContext';
-import { Space, Radius, Control, AvatarSize, IconGrammar } from '../../theme/designTokens';
+import { ChromeGeometry, Space, Radius, Control, AvatarSize, IconGrammar } from '../../theme/designTokens';
 import { IconSize } from '../../theme/iconTokens';
 import { AppIcon } from '../common/AppIcon';
 import { TypographyV2, MAX_FONT_SCALE } from '../../theme/typography.v2';
@@ -269,7 +269,7 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     paddingHorizontal: Space.sm,
-    paddingVertical: Space.sm - 1,
+    paddingVertical: Space.xs,
     gap: Space.xs },
   searchFieldWrap: {
     flex: 1,
@@ -279,7 +279,8 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
     paddingVertical: 0,
     backgroundColor: colors.surfaceAlt,
     borderRadius: Radius.lg,
-    minHeight: 38 },
+    minHeight: ChromeGeometry.searchField }, // 48, the published search capsule. This row is the in-chat search row, not the 56pt message bar, so the field can carry the real capsule height; the row's own Space.xs padding puts its open height at 64. It drew 38 before — 10pt below the published band, and the reason in-chat search reads as a stripped-down field next to every other search surface in the app
+
   searchFieldIcon: {
     marginRight: Space.xs },
   searchInput: {
@@ -307,7 +308,10 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     paddingHorizontal: Space.sm,
-    paddingVertical: Space.sm - 1,
+    // Compact chrome: declared 4pt step instead of an off-grid 7pt. The
+    // declared Control.topBar floor keeps the touch rows at 56pt, so the
+    // saved space goes back to the message list, not to the controls.
+    paddingVertical: Space.xs,
     gap: Space.xs,
     minHeight: Control.topBar },
   backBtn: {

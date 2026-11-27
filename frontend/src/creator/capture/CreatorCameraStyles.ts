@@ -1,5 +1,5 @@
 import { StyleSheet } from 'react-native';
-import { Typography, Radius, Space, Stroke, Control } from '../../theme/designTokens';
+import { DockConstants, ButtonGeometry, Typography, Radius, Space, Stroke, Control } from '../../theme/designTokens';
 import { TypographyV2 } from '../../theme/typography.v2';
 
 // ── CreatorCamera styles ──────────────────────────────────────────────
@@ -38,7 +38,7 @@ export const styles = StyleSheet.create({
     fontFamily: Typography.family.regular },
   cameraInitErrorBtn: {
     marginTop: Space.md,
-    height: 50,
+    height: ButtonGeometry.lg.minHeight, // ButtonGeometry.lg (48): this button's radius and label already match that rung - only the height was off-grid at 50,
     paddingHorizontal: Space.xl,
     borderRadius: Radius.lg,
     alignItems: 'center',
@@ -48,7 +48,7 @@ export const styles = StyleSheet.create({
     fontSize: TypographyV2.bodyStrong.size },
   cameraInitErrorGalleryBtn: {
     marginTop: Space.sm,
-    height: 44,
+    height: Control.hit,
     paddingHorizontal: Space.md,
     alignItems: 'center',
     justifyContent: 'center' },
@@ -255,8 +255,8 @@ export const styles = StyleSheet.create({
     gap: Space.xs,
     zIndex: 20 },
   sideRailBtn: {
-    width: 44,
-    height: 44,
+    width: Control.hit,
+    height: Control.hit,
     borderRadius: Radius.full,
     alignItems: 'center',
     justifyContent: 'center' },
@@ -391,8 +391,8 @@ export const styles = StyleSheet.create({
   // Flip camera — transparent 44pt target. No persistent dark plate; the
   // bottom scrim provides legibility over bright previews.
   flipBtn: {
-    width: 44,
-    height: 44,
+    width: Control.hit,
+    height: Control.hit,
     borderRadius: Radius.full,
     alignItems: 'center',
     justifyContent: 'center' },
@@ -447,7 +447,7 @@ export const styles = StyleSheet.create({
     // color applied inline via colors.scrimTextPrimary
   },
   reviewPrimaryBtn: {
-    height: 52,
+    height: DockConstants.primaryButtonHeight,
     paddingHorizontal: Space.lg,
     borderRadius: Radius.full,
     // backgroundColor applied inline via colors.textPrimary (theme token)
@@ -492,7 +492,7 @@ export const styles = StyleSheet.create({
     fontSize: TypographyV2.body.size,
   },
   reviewPrimaryFullBtn: {
-    height: 52,
+    height: DockConstants.primaryButtonHeight,
     borderRadius: Radius.full,
     alignItems: 'center',
     justifyContent: 'center',

@@ -13,6 +13,7 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
+import { getIconName } from '../../../theme/iconTokens';
 
 import { exportHarness } from './skiaExportHarness';
 
@@ -167,8 +168,8 @@ describe('the icon face is loaded only when a pill needs one', () => {
     // The gate asks the geometry module; the renderer checks the glyph table.
     // A name that is not in the table is a refusal, not a substitute mark.
     const source = readFileSync(fileURLToPath(new URL('../../canvas/layers/LocationLayerContent.tsx', import.meta.url)), 'utf8');
-    const name = source.match(/name="([^"]+)"/)?.[1];
-    expect(name).toBeDefined();
-    expect(stickerGlyphCharacter(name!)).not.toBeNull();
+    expect(source).toContain('concept="location"');
+    expect(stickerGlyphCharacter(getIconName('location'))).not.toBeNull();
+    expect(stickerGlyphCharacter('not-a-glyph')).toBeNull();
   });
 });

@@ -281,8 +281,11 @@ export function buildCommerceContext(
     buyerProtectionFee: extras?.buyerProtectionFee,
     estimatedTotal: extras?.estimatedTotal,
     currency: 'GBP',
-    shippingMethod: extras?.shippingMethod ?? null,
-    shippingPayer: extras?.shippingPayer ?? null,
+    shippingPrice: extras?.shippingPrice,
+    shippingMethod: extras?.shippingMethod !== undefined ? extras.shippingMethod : listing.shippingMethod ?? null,
+    shippingPayer: extras?.shippingPayer !== undefined
+      ? extras.shippingPayer
+      : listing.shippingPayer === 'seller' || listing.shippingPayer === 'buyer' ? listing.shippingPayer : null,
     shippingOptions: extras?.shippingOptions ?? null,
     estimatedDeliveryStart: extras?.estimatedDeliveryStart ?? null,
     estimatedDeliveryEnd: extras?.estimatedDeliveryEnd ?? null,

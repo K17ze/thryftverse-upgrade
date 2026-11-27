@@ -110,8 +110,10 @@ describe('discovery recent searches', () => {
     expect(recentRows).toHaveLength(2);
     expect(recentRows[0].props.style[0].minHeight).toBeGreaterThanOrEqual(44);
     expect(recentRows[1].props.style[0].minHeight).toBeGreaterThanOrEqual(44);
-    expect(recentRows[0].findByType('AppIcon' as never).props.name).toBe('time-outline');
-    expect(recentRows[1].findByType('AppIcon' as never).props.name).toBe('time-outline');
+    // A history row carries the app's own clock noun, not a vendor glyph name.
+    // `iconConceptVocabulary.test.ts` asserts that `clock` renders `time-outline`.
+    expect(recentRows[0].findByType('AppIcon' as never).props.concept).toBe('clock');
+    expect(recentRows[1].findByType('AppIcon' as never).props.concept).toBe('clock');
 
     act(() => recentRows[1].props.onPress());
     expect(onPickTerm).toHaveBeenCalledWith('linen jacket');

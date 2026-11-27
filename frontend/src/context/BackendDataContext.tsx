@@ -1,7 +1,7 @@
 import React from 'react';
 import type { Listing } from '../domain';
 import { MOCK_LISTINGS, MOCK_USERS } from '../data/mockData';
-import { getApiBaseUrl } from '../lib/apiClient';
+import { getApiBaseUrl, type NetworkErrorType } from '../lib/apiClient';
 import { fetchHomeFeed } from '../services/feedApi';
 import {
   ENABLE_RUNTIME_MOCKS,
@@ -18,10 +18,22 @@ interface BackendDataContextValue {
   apiBaseUrl: string;
   isSyncing: boolean;
   lastError: string | null;
+  /** Classified kind of the last failed sync; null after any successful
+   *  refresh. Written in the same epoch-guarded branches as `lastError`, so
+   *  a stale response can never overwrite fresh metadata. */
+  lastErrorKind: NetworkErrorType | null;
+  /** True only when an immediate Retry can plausibly succeed. False for
+   *  cancellation, offline, deterministic 4xx and unknown outcomes — the
+   *  UI must not offer an immediate Retry for those. */
+  lastErrorRetryable: boolean;
   hasMore: boolean;
   isLoadingMore: boolean;
+  /** The last continuation page failed. The rows and the cursor are unchanged;
+   *  `retryLoadMoreListings` re-reads that same page. */
+  loadMoreError: boolean;
   refreshListings: () => Promise<void>;
   loadMoreListings: () => Promise<void>;
+  retryLoadMoreListings: () => Promise<void>;
   updateListing: (id: string, updates: Partial<Listing>) => void;
   deleteListing: (id: string) => void;
 }
@@ -48,6 +60,8 @@ export function BackendDataProvider({ children }: { children: React.ReactNode })
   const [source, setSource] = React.useState<BackendDataContextValue['source']>('api');
   const [isSyncing, setIsSyncing] = React.useState(false);
   const [lastError, setLastError] = React.useState<string | null>(null);
+  const [lastErrorKind, setLastErrorKind] = React.useState<NetworkErrorType | null>(null);
+  const [lastErrorRetryable, setLastErrorRetryable] = React.useState(false);
   const [cursor, setCursor] = React.useState<string | undefined>(undefined);
   const [hasMore, setHasMore] = React.useState(false);
   const [isLoadingMore, setIsLoadingMore] = React.useState(false);
@@ -74,11 +88,19 @@ export function BackendDataProvider({ children }: { children: React.ReactNode })
   const refreshEpochRef = React.useRef(0);
   const refreshInFlightRef = React.useRef(0);
   const loadMoreInFlightRef = React.useRef(false);
+  // The cursor whose next page failed. Passive onEndReached must not keep
+  // re-reading a page that already failed; only an explicit retry may. The
+  // key self-invalidates whenever the window moves, and a refresh replaces the
+  // window outright.
+  const loadMoreFailedCursorRef = React.useRef<string | null>(null);
+  const [loadMoreError, setLoadMoreError] = React.useState(false);
 
   const refreshListings = React.useCallback(async () => {
     const epoch = ++refreshEpochRef.current;
     refreshInFlightRef.current += 1;
     setIsSyncing(true);
+    loadMoreFailedCursorRef.current = null;
+    setLoadMoreError(false);
     // Home feed — GET /feed/home is the canonical blended feed endpoint:
     // it serves ranked listing units (including promoted "Sponsored" slots
     // with disclosure + promotionId) plus poster/look units. Only listing
@@ -100,6 +122,8 @@ export function BackendDataProvider({ children }: { children: React.ReactNode })
         setCursor(result.nextCursor ?? undefined);
         setHasMore(Boolean(result.nextCursor));
         setLastError(result.error ?? null);
+        setLastErrorKind(null);
+        setLastErrorRetryable(false);
         setSource('api');
       } else if (ENABLE_RUNTIME_MOCKS) {
         // fixture-design mode: substitute demo listings so design work proceeds
@@ -109,6 +133,8 @@ export function BackendDataProvider({ children }: { children: React.ReactNode })
         setCursor(undefined);
         setHasMore(false);
         setLastError(null);
+        setLastErrorKind(null);
+        setLastErrorRetryable(false);
         setSource('fixture');
       } else if (result.failed) {
         // FRESH-02: the request failed — keep the last-good listings rather
@@ -120,6 +146,12 @@ export function BackendDataProvider({ children }: { children: React.ReactNode })
         const hadLastGood = listingsRef.current.length > 0;
         setSource(hadLastGood ? 'cache' : 'api');
         setLastError(result.error ?? 'Couldn’t refresh the feed.');
+        // Typed failure metadata travels with the display string so the
+        // status surface can decide whether a Retry is truthful. A caller
+        // cancellation reaches this branch as `retryable: false`; it stays
+        // an attributed failure, never an ambiguous success.
+        setLastErrorKind(result.errorKind ?? null);
+        setLastErrorRetryable(result.retryable ?? false);
         if (IS_INTEGRATION_TRUTH_MODE) {
           console.warn(
             `[BackendDataContext] listings refresh failed; keeping ${listingsRef.current.length} ` +
@@ -133,6 +165,8 @@ export function BackendDataProvider({ children }: { children: React.ReactNode })
         setCursor(undefined);
         setHasMore(false);
         setLastError(result.error ?? null);
+        setLastErrorKind(null);
+        setLastErrorRetryable(false);
         // integration-truth mode keeps source as 'api' so consumers can tell the
         // API was the source of truth (even when it returned an empty page).
         setSource('api');
@@ -154,15 +188,17 @@ export function BackendDataProvider({ children }: { children: React.ReactNode })
     }
   }, []);
 
-  const loadMoreListings = React.useCallback(async () => {
+  const requestMoreListings = React.useCallback(async (explicitRetry: boolean) => {
     // The ref closes the window React state leaves open: FlashList can fire
     // onEndReached twice before `isLoadingMore` re-renders into this closure,
     // which would request the same cursor twice.
     if (!hasMore || !cursor || isLoadingMore || isSyncing || loadMoreInFlightRef.current) return;
+    if (!explicitRetry && loadMoreFailedCursorRef.current === cursor) return;
+    const pageCursor = cursor;
     loadMoreInFlightRef.current = true;
     setIsLoadingMore(true);
     try {
-      const result = await fetchHomeFeed(cursor);
+      const result = await fetchHomeFeed(pageCursor);
       if (result.listings.length > 0) {
         setListings((prev) => {
           const existingIds = new Set(prev.map((l) => l.id));
@@ -171,18 +207,45 @@ export function BackendDataProvider({ children }: { children: React.ReactNode })
         });
         setCursor(result.nextCursor ?? undefined);
         setHasMore(Boolean(result.nextCursor));
+        loadMoreFailedCursorRef.current = null;
+        setLoadMoreError(false);
+      } else if (result.failed || result.error) {
+        // A failed page is not the end of the feed. The rows on screen and the
+        // cursor that would continue them both stay exactly as they were; the
+        // only new fact is that this page could not be read.
+        loadMoreFailedCursorRef.current = pageCursor;
+        setLoadMoreError(true);
+        recordListingsSync(0, result.error ?? 'load-more-failed');
       } else {
+        // A successful page with no rows is a genuine end of feed.
         setCursor(undefined);
         setHasMore(false);
+        loadMoreFailedCursorRef.current = null;
+        setLoadMoreError(false);
       }
-      recordListingsSync(result.listings.length, result.error ?? null);
+      if (result.listings.length > 0) {
+        recordListingsSync(result.listings.length, result.error ?? null);
+      }
     } catch {
+      loadMoreFailedCursorRef.current = pageCursor;
+      setLoadMoreError(true);
       recordListingsSync(0, 'load-more-failed');
     } finally {
       loadMoreInFlightRef.current = false;
       setIsLoadingMore(false);
     }
   }, [hasMore, cursor, isLoadingMore, isSyncing]);
+
+  const loadMoreListings = React.useCallback(
+    () => requestMoreListings(false),
+    [requestMoreListings]
+  );
+
+  /** Re-reads the exact page that failed, from an explicit affordance. */
+  const retryLoadMoreListings = React.useCallback(
+    () => requestMoreListings(true),
+    [requestMoreListings]
+  );
 
   const updateListing = React.useCallback((id: string, updates: Partial<Listing>) => {
     setListings((prev) =>
@@ -205,14 +268,18 @@ export function BackendDataProvider({ children }: { children: React.ReactNode })
       apiBaseUrl,
       isSyncing,
       lastError,
+      lastErrorKind,
+      lastErrorRetryable,
       hasMore,
       isLoadingMore,
+      loadMoreError,
       refreshListings,
       loadMoreListings,
+      retryLoadMoreListings,
       updateListing,
       deleteListing,
     }),
-    [apiBaseUrl, deleteListing, isSyncing, lastError, listings, refreshListings, loadMoreListings, hasMore, isLoadingMore, source, updateListing]
+    [apiBaseUrl, deleteListing, isSyncing, lastError, lastErrorKind, lastErrorRetryable, listings, refreshListings, loadMoreListings, retryLoadMoreListings, hasMore, isLoadingMore, loadMoreError, source, updateListing]
   );
 
   return (

@@ -545,7 +545,7 @@ export class CreatorDraftService {
     const meta: DraftMeta = {
       id: doc.id,
       type: doc.type,
-      title: doc.metadata.title || doc.metadata.caption.slice(0, 40) || `Untitled ${doc.type}`,
+      title: doc.metadata.title || doc.metadata.caption.slice(0, 40) || namespaceT('creator')('entry.untitledType', { type: namespaceT('creator')(`draftList.type${doc.type === 'poster' ? 'Poster' : 'Look'}`) }),
       updatedAt: doc.updatedAt,
       // Preserve existing folder assignment when re-saving a draft
       folderId: existingIdx >= 0 ? items[existingIdx].folderId : undefined,
@@ -623,7 +623,7 @@ export class CreatorDraftService {
       const trimmed = name.trim();
       const folder: Folder = {
         id: createStableId('folder'),
-        name: trimmed || 'New Folder',
+        name: trimmed || namespaceT('creator')('folderOrganize.newFolder'),
         createdAt: new Date().toISOString(),
       };
       const folders = await this.getFoldersRaw();

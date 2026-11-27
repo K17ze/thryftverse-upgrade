@@ -4,7 +4,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { AnimatedPressable } from '../AnimatedPressable';
 import { AppIcon } from '../common/AppIcon';
 import { NativeSheet } from '../../platform/native';
-import { Control, ButtonGeometry, DockConstants, HitSlop, Radius, Space, Stroke, Typography } from '../../theme/designTokens';
+import { Control, ButtonGeometry, DockConstants, FieldGeometry, HitSlop, Radius, Space, Stroke, Typography } from '../../theme/designTokens';
 import { Motion } from '../../theme/motionTokens';
 import { TypographyV2 } from '../../theme/typography.v2';
 import { useAppTheme } from '../../theme/ThemeContext';
@@ -457,7 +457,10 @@ const styles = StyleSheet.create({
     fontSize: TypographyV2.body.size,
     lineHeight: TypographyV2.body.lineHeight,
     fontFamily: TypographyV2.body.fontFamily,
-    minHeight: 80,
+    // Details is a paragraph field: three lines of body visible inside its own Space.md padding, capped at
+    // six so the sheet's actions stay reachable. The 80 it carried held 2.4 lines of the type it renders.
+    minHeight: FieldGeometry.multiline(3, TypographyV2.body, Space.md),
+    maxHeight: FieldGeometry.cap(6, TypographyV2.body, Space.md),
     textAlignVertical: 'top' },
   // ── Submit button ──
   submitBtn: {
@@ -473,6 +476,16 @@ const styles = StyleSheet.create({
     lineHeight: TypographyV2.bodyStrong.lineHeight,
     fontFamily: TypographyV2.bodyStrong.fontFamily },
   // ── Block confirmation ──
+  // Two companion controls in one row take the published control rung as a pair:
+  // ButtonGeometry.lg is 48pt with Radius.xl (16). Taking the height from that rung and
+  // the corner from the dock rung drew a box that belonged to neither. Measured
+  // 2026-11-20 across the eight reference packages
+  // (.flagship/metrics/reference-layout-geometry-wave68.json): 48dp is the only control
+  // height present in every package that names control classes (depop 15 heights and 10
+  // minHeight, coinbase 4 and 3, ebay 2, snapchat 3, robinhood 1); the taller band those
+  // packages use for a bar's dominant action is 54-60dp (ebay 54, snapchat 56, robinhood
+  // 60). The pill above is the one full-width CTA of this sheet; a row of two buttons
+  // beside each other is a surface control, so it draws the surface rung.
   confirmRow: {
     flexDirection: 'row',
     gap: Space.md,
@@ -480,7 +493,7 @@ const styles = StyleSheet.create({
   cancelBtn: {
     flex: 1,
     height: ButtonGeometry.lg.minHeight,
-    borderRadius: Radius.full,
+    borderRadius: ButtonGeometry.lg.radius,
     borderWidth: StyleSheet.hairlineWidth,
     alignItems: 'center',
     justifyContent: 'center' },
@@ -491,7 +504,7 @@ const styles = StyleSheet.create({
   confirmBlockBtn: {
     flex: 1,
     height: ButtonGeometry.lg.minHeight,
-    borderRadius: Radius.full,
+    borderRadius: ButtonGeometry.lg.radius,
     alignItems: 'center',
     justifyContent: 'center' },
   confirmBlockBtnText: {

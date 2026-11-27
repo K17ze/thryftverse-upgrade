@@ -345,6 +345,28 @@ export interface TradeEligibility {
   message?: string;
 }
 
+/**
+ * A reason the trade flow stopped. `key` names a message the surface renders in
+ * the reader's language; `verbatim` carries text the server wrote in its own
+ * words, which no client catalogue can restate.
+ *
+ * These functions are pure domain logic with no translation runtime to reach, so
+ * they name the message and never write it. English sentences returned from here
+ * reached the reader untranslated in every locale.
+ */
+export type TradeBlockReason =
+  | { key: string; params?: Record<string, string | number> }
+  | { verbatim: string };
+
+/** Resolve a domain reason into the reader's language. `t` is passed in so this
+ * module stays free of the translation runtime. */
+export function describeTradeBlockReason(
+  reason: TradeBlockReason,
+  t: (key: string, options?: Record<string, unknown>) => string,
+): string {
+  return 'verbatim' in reason ? reason.verbatim : t(reason.key, reason.params);
+}
+
 export interface TradeQuoteInput {
   orderMode: TradeOrderMode;
   side: TradeSide;
@@ -381,10 +403,115 @@ export interface TradeSubmitInput extends TradeQuoteInput {
   maxUnits?: number;
 }
 
+/** Returns the first reason the submit button is disabled, or null if enabled.
+ *  Per spec 05 §1: "Review button disabled-with-reason for all 7 failure conditions." */
+export function getTradeSubmitDisabledReason(input: {
+  assetFound: boolean;
+  eligibility: TradeEligibility;
+  quote: TradeQuote;
+  hasIncompleteRights?: boolean;
+  maxUnits?: number;
+}): TradeBlockReason | null {
+  if (!input.assetFound) return { key: 'trade.error.assetNotFound' };
+  if (input.hasIncompleteRights) return { key: 'trade.blocked.rightsIncomplete' };
+  if (!input.eligibility.ok) {
+    return input.eligibility.message
+      ? { verbatim: input.eligibility.message }
+      : { key: 'trade.alerts.restrictedTitle' };
+  }
+  if (!input.quote.isValidQty) return { key: 'trade.blocked.invalidQuantity' };
+  if (input.quote.quantity > (input.maxUnits ?? CO_OWN_MAX_UNITS)) {
+    return { key: 'trade.blocked.maxPerOrder', params: { max: input.maxUnits ?? CO_OWN_MAX_UNITS } };
+  }
+  if (input.quote.orderMode === 'limit' && !input.quote.hasLimitPrice) return { key: 'trade.blocked.missingLimitPrice' };
+  return null;
+}
+
 export interface TradeSubmitDecision {
   ok: boolean;
-  kind: 'error' | 'queue' | 'execute';
-  message: string;
+  kind: 'queue' | 'execute';
+  /** Present only when the flow stopped. A decision the flow accepts has no
+   * reason to explain — the outcome copy belongs to the surface that renders it. */
+  reason?: TradeBlockReason;
+}
+
+export function evaluateTradeSubmit(input: TradeSubmitInput): TradeSubmitDecision {
+  const quote = buildTradeQuote(input);
+
+  if (!input.assetFound) {
+    return {
+      ok: false,
+      kind: 'execute',
+      reason: { key: 'trade.error.assetNotFound' },
+    };
+  }
+
+  if (!input.eligibility.ok) {
+    return {
+      ok: false,
+      kind: 'execute',
+      reason: input.eligibility.message
+        ? { verbatim: input.eligibility.message }
+        : { key: 'trade.error.complianceRequired' },
+    };
+  }
+
+  if (!quote.isValidQty) {
+    return {
+      ok: false,
+      kind: 'execute',
+      reason: { key: 'trade.blocked.invalidQuantity' },
+    };
+  }
+
+  const maxUnits = input.maxUnits ?? CO_OWN_MAX_UNITS;
+  if (quote.quantity > maxUnits) {
+    return {
+      ok: false,
+      kind: 'execute',
+      reason: { key: 'trade.blocked.quantityRange', params: { max: maxUnits } },
+    };
+  }
+
+  if (input.side === 'sell' && quote.quantity > input.maxSellUnits) {
+    return {
+      ok: false,
+      kind: 'execute',
+      reason: { key: 'trade.blocked.insufficientUnits' },
+    };
+  }
+
+  if (input.orderMode === 'limit') {
+    if (!quote.hasLimitPrice) {
+      return {
+        ok: false,
+        kind: 'execute',
+        reason: { key: 'trade.blocked.missingOfferPrice' },
+      };
+    }
+
+    const buyNotCrossing = input.side === 'buy' && quote.limitPrice < input.marketPrice * 0.995;
+    const sellNotCrossing = input.side === 'sell' && quote.limitPrice > input.marketPrice * 1.005;
+
+    if (buyNotCrossing || sellNotCrossing) {
+      // The order rests rather than crosses. What that means for the reader is
+      // outcome copy, owned by the surface that shows the outcome.
+      return { ok: true, kind: 'queue' };
+    }
+  }
+
+  return { ok: true, kind: 'execute' };
+}
+
+
+/** Confirmation policy uses the server's reserved tokens, never a GBP quotation. */
+export function tradeConfirmationHold(input: { side: TradeSide; reservedIze: number; units: number; totalUnits: number }) {
+  const exceedsValueBand = input.side === 'buy' && Number.isFinite(input.reservedIze) && input.reservedIze > 5000;
+  const exceedsFloatBand = input.totalUnits > 0 && input.units > 0.05 * input.totalUnits;
+  return {
+    requireHold: exceedsValueBand || exceedsFloatBand,
+    reasonKey: exceedsFloatBand ? 'trade.hold.floatBand' : 'trade.hold.valueBand',
+  };
 }
 
 export function sanitizeTradeQuantityInput(rawValue: string, maxUnits = CO_OWN_MAX_UNITS) {
@@ -452,107 +579,4 @@ export function isTradeSubmitEnabled(input: {
   );
 }
 
-/** Returns the first reason the submit button is disabled, or null if enabled.
- *  Per spec 05 §1: "Review button disabled-with-reason for all 7 failure conditions." */
-export function getTradeSubmitDisabledReason(input: {
-  assetFound: boolean;
-  eligibility: TradeEligibility;
-  quote: TradeQuote;
-  hasIncompleteRights?: boolean;
-  maxUnits?: number;
-}): string | null {
-  if (!input.assetFound) return 'Asset not loaded';
-  if (input.hasIncompleteRights) return 'Rights incomplete — not yet tradable';
-  if (!input.eligibility.ok) return input.eligibility.message ?? 'Trading restricted';
-  if (!input.quote.isValidQty) return 'Enter a valid quantity';
-  if (input.quote.quantity > (input.maxUnits ?? CO_OWN_MAX_UNITS)) return `Maximum ${input.maxUnits ?? CO_OWN_MAX_UNITS} units per order`;
-  if (input.quote.orderMode === 'limit' && !input.quote.hasLimitPrice) return 'Enter a limit price';
-  return null;
-}
 
-export function evaluateTradeSubmit(input: TradeSubmitInput): TradeSubmitDecision {
-  const quote = buildTradeQuote(input);
-
-  if (!input.assetFound) {
-    return {
-      ok: false,
-      kind: 'error',
-      message: 'Asset not found',
-    };
-  }
-
-  if (!input.eligibility.ok) {
-    return {
-      ok: false,
-      kind: 'error',
-      message: input.eligibility.message ?? 'Compliance checks required',
-    };
-  }
-
-  if (!quote.isValidQty) {
-    return {
-      ok: false,
-      kind: 'error',
-      message: 'Enter a valid quantity',
-    };
-  }
-
-  const maxUnits = input.maxUnits ?? CO_OWN_MAX_UNITS;
-  if (quote.quantity > maxUnits) {
-    return {
-      ok: false,
-      kind: 'error',
-      message: `Quantity must be between 1 and ${maxUnits}`,
-    };
-  }
-
-  if (input.side === 'sell' && quote.quantity > input.maxSellUnits) {
-    return {
-      ok: false,
-      kind: 'error',
-      message: 'Not enough units in holdings',
-    };
-  }
-
-  if (input.orderMode === 'limit') {
-    if (!quote.hasLimitPrice) {
-      return {
-        ok: false,
-        kind: 'error',
-        message: 'Enter a valid offer price',
-      };
-    }
-
-    const buyNotCrossing = input.side === 'buy' && quote.limitPrice < input.marketPrice * 0.995;
-    const sellNotCrossing = input.side === 'sell' && quote.limitPrice > input.marketPrice * 1.005;
-
-    if (buyNotCrossing || sellNotCrossing) {
-      return {
-        ok: true,
-        kind: 'queue',
-        message: input.side === 'buy'
-          ? 'Offer sent to owners. Raise your offer for instant fill.'
-          : 'Ask sent to owners. Lower your ask for instant fill.',
-      };
-    }
-  }
-
-  return {
-    ok: true,
-    kind: 'execute',
-    message: 'Order can execute',
-  };
-}
-
-
-/** Confirmation policy uses the server's reserved tokens, never a GBP quotation. */
-export function tradeConfirmationHold(input: { side: TradeSide; reservedIze: number; units: number; totalUnits: number }) {
-  const exceedsValueBand = input.side === 'buy' && Number.isFinite(input.reservedIze) && input.reservedIze > 5000;
-  const exceedsFloatBand = input.totalUnits > 0 && input.units > 0.05 * input.totalUnits;
-  return {
-    requireHold: exceedsValueBand || exceedsFloatBand,
-    reason: exceedsFloatBand
-      ? 'Large order relative to asset supply — press and hold to confirm.'
-      : 'High-value order — press and hold to confirm.',
-  };
-}

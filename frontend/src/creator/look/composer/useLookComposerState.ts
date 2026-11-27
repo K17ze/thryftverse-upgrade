@@ -11,7 +11,7 @@
  */
 
 import { useCallback, useEffect, useMemo, useReducer, useRef, useState } from 'react';
-import type { LayoutChangeEvent } from 'react-native';
+import type { View } from 'react-native';
 import type { CreatorLayer } from '../../core/projectStore/composition';
 import type { AssetPickerMode } from '../../shared/assetPickerModes';
 import { useCreatorColorHistory } from '../../color';
@@ -101,10 +101,7 @@ export function useLookComposerState({
   // ── Canvas layout ref for drag-to-canvas coordinate conversion ──
   // Stores the canvas container's screen-space position so drag-to-canvas
   // drop coordinates can be converted to normalized (0–1) canvas coordinates.
-  const canvasLayoutRef = useRef<{ x: number; y: number; width: number; height: number } | null>(null);
-  const handleCanvasLayout = useCallback((e: LayoutChangeEvent) => {
-    canvasLayoutRef.current = e.nativeEvent.layout;
-  }, []);
+  const canvasViewRef = useRef<View>(null);
 
   // ── State machine dispatch wrappers ──────────────────────────────────
   // These preserve the (show: boolean) => void signatures expected by
@@ -173,8 +170,7 @@ export function useLookComposerState({
     setConfirmSheet,
     multiSelectMode,
     setMultiSelectMode,
-    canvasLayoutRef,
-    handleCanvasLayout,
+    canvasViewRef,
     setShowLayers,
     setShowPreview,
     setShowPublish,

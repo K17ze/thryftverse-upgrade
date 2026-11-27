@@ -19,12 +19,19 @@ import { ADJUST_PARAM_MAP, computeAutoAdjust, isAutoAdjustNode } from '../tools/
 import {
   buildFilterEffectNode,
   resolveFilterSelection,
+  getPresetFilter,
+  withPresetAmount,
+  withPresetFilter,
 } from '../tools/effects/filterNode';
+import { cubeLutTextToRecipeNode } from '../tools/effects/lutCube';
+import { pickCubeLutFile } from '../tools/effects/lutFileImport';
 import {
-  getToneChannels,
-  withToneChannels,
-} from '../tools/effects/colorRecipeNodes';
-import type { ToneChannels } from '../tools/effects/colorRecipeNodes';
+  getAppliedLut,
+  lutImportErrorText,
+  withLutNode,
+} from '../tools/effects/lutRecipeNodes';
+import type { LutRecipeNode } from '../tools/effects/lutCube';
+import { useToast } from '../../context/ToastContext';
 import { useAppTranslation } from '../../i18n/useAppTranslation';
 
 // ── Types ────────────────────────────────────────────────────────────
@@ -53,23 +60,6 @@ type UpdateLayerLiveFn = (
   updates: Partial<CreatorLayer>,
 ) => void;
 
-/**
- * Rewrite only the FIRST `filter` node's `amount`. The intensity rail
- * addresses the node `resolveFilterSelection` highlights and
- * `currentFilterAmount` reads — the first filter node in stack order.
- * AI effect nodes (`ai:`) can coexist after a preset filter because
- * `handleAIEffectApply` keeps non-ai filters; mapping every filter node
- * silently retuned those too.
- */
-function withFirstFilterAmount(nodes: readonly EffectNode[], value: number): EffectNode[] {
-  let updated = false;
-  return nodes.map((n) => {
-    if (n.type !== 'filter' || updated) return n;
-    updated = true;
-    return { ...n, amount: value };
-  });
-}
-
 // ── Hook ─────────────────────────────────────────────────────────────
 
 export function useLookEffects(
@@ -78,6 +68,7 @@ export function useLookEffects(
   updateLayerLive: UpdateLayerLiveFn,
 ) {
   const { t } = useAppTranslation('creator');
+  const { show } = useToast();
   // ── Derived media layer & effect state ────────────────────────────
   const selectedMediaLayer: MediaLayer | null =
     selectedLayer?.type === 'media' ? selectedLayer : null;
@@ -111,7 +102,7 @@ export function useLookEffects(
   // overrides this during slider drag for immediate UI response; it
   // resets to null on commit so the derived value re-syncs.
   const currentFilterAmount = useMemo(() => {
-    const filterNode = currentEffects.find((n) => n.type === 'filter');
+    const filterNode = getPresetFilter(currentEffects);
     return filterNode?.type === 'filter' ? filterNode.amount : 1;
   }, [currentEffects]);
 
@@ -131,10 +122,7 @@ export function useLookEffects(
     (presetId: string) => {
       if (!selectedMediaLayer) return;
       setLiveFilterAmount(null);
-      const newEffects: EffectNode[] = [
-        ...currentEffects.filter((n) => n.type !== 'filter'),
-        buildFilterEffectNode(presetId),
-      ];
+      const newEffects = withPresetFilter(currentEffects, buildFilterEffectNode(presetId));
       updateLayer(
         selectedMediaLayer.id,
         {
@@ -155,7 +143,7 @@ export function useLookEffects(
     (value: number) => {
       if (!selectedMediaLayer) return;
       setLiveFilterAmount(value);
-      const newEffects = withFirstFilterAmount(currentEffects, value);
+      const newEffects = withPresetAmount(currentEffects, value);
       updateLayerLive(selectedMediaLayer.id, {
         type: 'media',
         payload: { ...selectedMediaLayer.payload, effects: newEffects },
@@ -168,7 +156,7 @@ export function useLookEffects(
     (value: number) => {
       if (!selectedMediaLayer) return;
       setLiveFilterAmount(null);
-      const newEffects = withFirstFilterAmount(currentEffects, value);
+      const newEffects = withPresetAmount(currentEffects, value);
       updateLayer(
         selectedMediaLayer.id,
         {
@@ -256,41 +244,56 @@ export function useLookEffects(
     );
   }, [selectedMediaLayer, currentEffects, updateLayer, t]);
 
-  // ── Tone curves (G8) — same recipe-carried contract as the poster
-  // surface; preview streams via updateLayerLive, commit pushes one
-  // history entry per gesture.
-  const currentToneChannels = useMemo(
-    () => getToneChannels(currentEffects),
+  // ── Imported .cube LUT — same persisted recipe-carrier contract as
+  // the poster surface (lutRecipeNodes.ts). One history entry per
+  // successful import; failures toast the honest reason, write nothing.
+  const currentLut = useMemo<LutRecipeNode | null>(
+    () => getAppliedLut(currentEffects),
     [currentEffects],
   );
 
-  const handleToneChannelsPreview = useCallback(
-    (channels: ToneChannels) => {
-      if (!selectedMediaLayer) return;
-      updateLayerLive(selectedMediaLayer.id, {
-        type: 'media',
-        payload: {
-          ...selectedMediaLayer.payload,
-          effects: withToneChannels(currentEffects, channels),
-        },
-      });
-    },
-    [selectedMediaLayer, currentEffects, updateLayerLive],
-  );
+  const handleLutImport = useCallback(async () => {
+    if (!selectedMediaLayer) return;
+    const picked = await pickCubeLutFile();
+    if (picked.kind === 'cancelled') return;
+    if (picked.kind === 'too-large') {
+      show(t('effects.lut.errors.tooLarge'), 'error');
+      return;
+    }
+    if (picked.kind !== 'ok') {
+      show(t('effects.lut.errors.generic'), 'error');
+      return;
+    }
+    let lutNode: LutRecipeNode | null;
+    try {
+      lutNode = cubeLutTextToRecipeNode(picked.text);
+    } catch (error) {
+      show(lutImportErrorText(t, error), 'error');
+      return;
+    }
+    if (!lutNode) {
+      show(t('effects.lut.errors.identity'), 'info');
+      return;
+    }
+    updateLayer(selectedMediaLayer.id, {
+      type: 'media',
+      payload: {
+        ...selectedMediaLayer.payload,
+        effects: withLutNode(currentEffects, lutNode),
+      },
+    }, t('composer.history.importLut'));
+  }, [selectedMediaLayer, currentEffects, updateLayer, show, t]);
 
-  const handleToneChannelsCommit = useCallback(
-    (channels: ToneChannels | null) => {
-      if (!selectedMediaLayer) return;
-      updateLayer(selectedMediaLayer.id, {
-        type: 'media',
-        payload: {
-          ...selectedMediaLayer.payload,
-          effects: withToneChannels(currentEffects, channels),
-        },
-      }, t('composer.history.editCurves'));
-    },
-    [selectedMediaLayer, currentEffects, updateLayer, t],
-  );
+  const handleLutRemove = useCallback(() => {
+    if (!selectedMediaLayer) return;
+    updateLayer(selectedMediaLayer.id, {
+      type: 'media',
+      payload: {
+        ...selectedMediaLayer.payload,
+        effects: withLutNode(currentEffects, null),
+      },
+    }, t('composer.history.removeLut'));
+  }, [selectedMediaLayer, currentEffects, updateLayer, t]);
 
   // ── Auto-adjust (one-tap color correction) ────────────────────────
   // Toggles the conservative auto-adjust preset on the selected media
@@ -390,9 +393,9 @@ export function useLookEffects(
     handleEffectAdjustChange,
     handleEffectAdjustCommit,
     handleEffectReset,
-    currentToneChannels,
-    handleToneChannelsPreview,
-    handleToneChannelsCommit,
+    currentLut,
+    handleLutImport,
+    handleLutRemove,
     autoAdjustActive,
     handleAutoAdjust,
     handleAIEffectApply,

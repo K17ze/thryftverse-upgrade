@@ -97,23 +97,19 @@ export function useDemandResponseWorkflow(demandId: number) {
       return;
     }
     if (!canSubmit) return;
-    const primaryUrl = evidence[0].uploadedUrl ?? evidence[0].uri;
-    const extraUrls = evidence.slice(1).map((e) => e.uploadedUrl ?? e.uri);
+    // Every attached photo is evidence, so all of them are sent. This used to
+    // send the first one and fold the rest into the notes text as a sentence,
+    // which is why an answered demand showed a single photograph of a set the
+    // seller had taken several pictures of.
+    const evidenceUrls = evidence.map((e) => e.uploadedUrl ?? e.uri);
     const trimmed = notes.trim();
-    const composed = trimmed
-      ? extraUrls.length
-        ? `${trimmed}\n\nEvidence photos: ${[primaryUrl, ...extraUrls].join(', ')}`
-        : trimmed
-      : extraUrls.length
-        ? `Evidence photos: ${[primaryUrl, ...extraUrls].join(', ')}`
-        : undefined;
 
     respond.mutate(
       {
         assetId: demand.assetId,
         demandId: demand.id,
-        evidenceUrl: primaryUrl,
-        evidenceNotes: composed,
+        evidenceUrls,
+        evidenceNotes: trimmed || undefined,
       },
       {
         onSuccess: () => {

@@ -11,7 +11,8 @@
  */
 import {
   Control,
-  HitSlop } from '../../../theme/designTokens';
+  HitSlop,
+  Space } from '../../../theme/designTokens';
 import React from 'react';
 import type { MultiDragCommit } from '../../shared/useMultiSelect';
 import {
@@ -32,6 +33,9 @@ import type { EdgeInsets } from 'react-native-safe-area-context';
 import type { ThemeColors } from '../../../theme/ThemeContext';
 import { ScrimChrome } from '../../shared/scrimChrome';
 import { useAppTranslation } from '../../../i18n/useAppTranslation';
+import { posterDraftExportSignal, useProgressSignal } from '../../export/progressSignal';
+import { ExportProgressBar } from '../../export/ExportProgress';
+import { requestPosterMediaIntake } from './posterMediaIntake';
 import { CreatorCanvas, isFullBleedMediaLayer, type VideoPlayerRef } from '../../canvas/CreatorCanvas';
 import { useLayerPinning } from '../../canvas/useLayerPinning';
 import { promoteCanvasLayerSelection } from '../../core/a11y/CanvasAccessibilityLabels';
@@ -81,6 +85,8 @@ export interface PosterCanvasStageStyles {
   canvasEmptyHint: ViewStyle;
   canvasEmptyHintTitle: TextStyle;
   canvasEmptyHintSubtitle: TextStyle;
+  canvasEmptyCta: ViewStyle;
+  canvasEmptyCtaText: TextStyle;
   canvasErrorOverlay: ViewStyle;
   canvasErrorTitle: TextStyle;
   canvasErrorSubtitle: TextStyle;
@@ -247,6 +253,13 @@ export function PosterCanvasStage({
   isExportingDraft,
 }: PosterCanvasStageProps) {
   const { t } = useAppTranslation('creator');
+  // Draft-export progress reaches this chip through the shared signal —
+  // usePosterDraftExport lives three surfaces up and the intermediate
+  // chrome cannot grow a prop for it. `null` = the phase is still
+  // indeterminate (gate, permission, prepare); a number is real 0..1
+  // pipeline progress and flips the chip to determinate.
+  const exportSignal = useProgressSignal(posterDraftExportSignal);
+  const exportPct = exportSignal.active ? exportSignal.progress : null;
   // An editingTextLayerId with no committed layer is a caption DRAFT —
   // the editor renders from this template and nothing enters the document
   // (or history) until the user types and confirms.
@@ -503,30 +516,73 @@ export function PosterCanvasStage({
         {/* Export render-in-progress — a quiet scrim chip floating above
             the bottom rail. Non-blocking (pointerEvents="none"): the user
             can keep editing while the frame renders; completion and
-            failure are announced by toast. */}
+            failure are announced by toast. Once the pipeline reports real
+            0..1 progress the chip goes determinate — bar + percent replace
+            the spinner because the number IS the activity signal. */}
         {isExportingDraft && (
           <View
             style={[styles.canvasExportChipWrap, { bottom: insets.bottom + EXPORT_CHIP_LIFT }]}
             pointerEvents="none"
             accessibilityLiveRegion="polite"
-            accessibilityLabel={t('composer.exportingA11y')}
+            accessibilityLabel={
+              exportPct != null
+                ? t('composer.exportingProgress', { pct: Math.round(exportPct * 100) })
+                : t('composer.exportingA11y')
+            }
           >
-            <View style={[styles.canvasLoadingPill, { backgroundColor: ScrimChrome.chip }]}>
-              <ActivityIndicator size="small" color={colors.scrimTextPrimary} />
-              <Text style={[styles.canvasLoadingText, { color: colors.scrimTextPrimary }]}>{t('composer.exporting')}</Text>
-            </View>
+            {exportPct != null ? (
+              <View style={[styles.canvasLoadingPill, {
+                backgroundColor: ScrimChrome.chip,
+                flexDirection: 'column',
+                alignItems: 'stretch',
+                gap: Space.xs,
+                minWidth: 168,
+                paddingVertical: Space.sm,
+              }]}>
+                <Text style={[styles.canvasLoadingText, { color: colors.scrimTextPrimary, textAlign: 'center' }]}>
+                  {t('composer.exportingProgress', { pct: Math.round(exportPct * 100) })}
+                </Text>
+                <ExportProgressBar
+                  progress={exportPct}
+                  trackColor={ScrimChrome.inactiveTrack}
+                  fillColor={colors.scrimTextPrimary}
+                  accessibilityLabel={t('composer.exportingA11y')}
+                />
+              </View>
+            ) : (
+              <View style={[styles.canvasLoadingPill, { backgroundColor: ScrimChrome.chip }]}>
+                <ActivityIndicator size="small" color={colors.scrimTextPrimary} />
+                <Text style={[styles.canvasLoadingText, { color: colors.scrimTextPrimary }]}>{t('composer.exporting')}</Text>
+              </View>
+            )}
           </View>
         )}
 
-        {/* Empty frame hint — authored two-line empty state */}
+        {/* Empty frame hint — authored two-line empty state with ONE
+            truthful primary action. The CTA publishes a media-intake
+            request; usePosterLayerEditFlow owns setPickerMode and opens
+            the same 'media' picker the timeline empty dock uses.
+            box-none keeps the hint text non-interactive while the button
+            alone takes touches. */}
         {!hasContent && !isLoadingDraft && !draftError && entryComplete && !selectedLayer && (
-          <View style={styles.canvasEmptyHint} pointerEvents="none">
+          <View style={styles.canvasEmptyHint} pointerEvents="box-none">
             <Text style={[styles.canvasEmptyHintTitle, { color: colors.scrimTextSecondary }]}>
               {t('composer.addMedia')}
             </Text>
             <Text style={styles.canvasEmptyHintSubtitle}>
               {t('composer.addMediaSubtitle')}
             </Text>
+            <AnimatedPressable
+              onPress={() => { haptic.light(); requestPosterMediaIntake(); }}
+              style={styles.canvasEmptyCta}
+              accessibilityLabel={t('composer.addMedia')}
+              accessibilityHint={t('composer.addMediaHint')}
+              accessibilityRole="button"
+            >
+              <Text style={[styles.canvasEmptyCtaText, { color: colors.brand }]}>
+                {t('composer.add')}
+              </Text>
+            </AnimatedPressable>
           </View>
         )}
 

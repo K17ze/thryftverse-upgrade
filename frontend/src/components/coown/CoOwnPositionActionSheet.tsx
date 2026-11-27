@@ -5,13 +5,15 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { AppIcon } from '../common/AppIcon';
 import type { IoniconsGlyphName } from '../../theme/iconTokens';
 import { useAppTheme } from '../../theme/ThemeContext';
-import { Control, LetterSpacing, Radius, Space, State, Stroke } from '../../theme/designTokens';
+import { Control, LetterSpacing, Radius, Space, State, Stroke, ThumbSize } from '../../theme/designTokens';
 import { TypographyV2 } from '../../theme/typography.v2';
 import { formatFullCount } from '../../utils/numberFormat';
 import { formatRatePercent, percentNumberToRatio } from '../../utils/currency';
 import { CachedImage } from '../CachedImage';
 import { AnimatedPressable } from '../AnimatedPressable';
 import { BottomSheet } from '../BottomSheet';
+import { useAppTranslation } from '../../i18n/useAppTranslation';
+import { POSITION_STATUS_KEYS, type CoOwnAssetMarketStatus } from './marketSessionState';
 
 export interface CoOwnPositionAction {
   label: string;
@@ -29,7 +31,7 @@ export interface CoOwnPositionActionSheetProps {
   unitsOwned: number;
   ownershipPct: number | null;
   currentValueLabel: string;
-  statusLabel: string;
+  status: CoOwnAssetMarketStatus | null;
   actions: CoOwnPositionAction[];
 }
 
@@ -41,17 +43,22 @@ export function CoOwnPositionActionSheet({
   unitsOwned,
   ownershipPct,
   currentValueLabel,
-  statusLabel,
+  status,
   actions,
 }: CoOwnPositionActionSheetProps) {
   const { colors } = useAppTheme();
+  const { t } = useAppTranslation('coOwn');
   const insets = useSafeAreaInsets();
+  // The state word is resolved here, in the component that renders it, from the
+  // shared market-state vocabulary. PortfolioScreen used to pass an English
+  // string built by a formatter, so the sheet could never say "Pausado".
+  const statusLabel = status ? t(POSITION_STATUS_KEYS[status]) : null;
   return (
     <BottomSheet visible={visible} onDismiss={onClose} snapPoint={0.7} scrollable={false}>
       <View accessibilityViewIsModal onAccessibilityEscape={onClose} style={[styles.content, { paddingBottom: insets.bottom + Space.md }]}>
 
         <View style={{ alignItems: 'flex-end' }}>
-          <Pressable onPress={onClose} accessibilityRole="button" accessibilityLabel="Close position actions"
+          <Pressable onPress={onClose} accessibilityRole="button" accessibilityLabel={t('common:buttons.close')}
             style={({ pressed }) => ({ minWidth: 44, minHeight: Control.hit, alignItems: 'center', justifyContent: 'center', opacity: pressed ? 0.65 : 1 })}
             hitSlop={Control.glyphHitSlop}>
             <AppIcon concept="close" size="lg" color="textPrimary" decorative />
@@ -71,7 +78,7 @@ export function CoOwnPositionActionSheet({
             <View style={styles.identity}>
               <Text style={[styles.title, { color: colors.textPrimary }]} numberOfLines={2}>{title}</Text>
               <Text style={[styles.subtitle, { color: colors.textSecondary }]}>
-                {formatFullCount(unitsOwned)} units{ownershipPct != null ? ` · ${formatRatePercent(percentNumberToRatio(ownershipPct), 2)} ownership` : ''} · {statusLabel}
+                {formatFullCount(unitsOwned)} units{ownershipPct != null ? ` · ${formatRatePercent(percentNumberToRatio(ownershipPct), 2)} ownership` : ''}{statusLabel ? ` · ${statusLabel}` : ''}
               </Text>
               <Text style={[styles.value, { color: colors.textPrimary }]}>{currentValueLabel}</Text>
             </View>
@@ -128,14 +135,14 @@ const styles = StyleSheet.create({
     gap: Space.md,
   },
   imageWrap: {
-    width: 64,
-    height: 64,
+    width: ThumbSize.sm,
+    height: ThumbSize.sm,
     borderRadius: Radius.md,
     overflow: 'hidden',
   },
   image: {
-    width: 64,
-    height: 64,
+    width: ThumbSize.sm,
+    height: ThumbSize.sm,
   },
   imageFallback: {
     flex: 1,

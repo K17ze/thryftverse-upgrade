@@ -176,7 +176,13 @@ export function createLoginScreenStyles(colors: ThemeColors) {
   infoText: { color: colors.successText, fontSize: TypographyV2.meta.size, fontFamily: TypographyV2.meta.fontFamily, textAlign: 'center', marginBottom: Space.smMd },
   errorText: { color: colors.dangerText, fontSize: TypographyV2.meta.size, fontFamily: TypographyV2.meta.fontFamily, textAlign: 'center', marginBottom: Space.smMd },
   primaryBtnDisabled: { opacity: 0.45 },
-  primaryText: { color: colors.textInverse, fontSize: TypographyV2.body.size, fontFamily: TypographyV2.body.fontFamily },
+  // The label follows the same published component as the box above it.
+  // Design.md:213 `components.button-primary` is brand fill, text-inverse label at
+  // body-strong, `{rounded.full}`, 52px; `primaryBtn` already draws the box and the
+  // height from those tokens, so the label reading body (14/400) was the half that
+  // had drifted — the sign-up wall's CTA read body/bold and the creator publish CTA
+  // read body-strong, three label grammars for one published component.
+  primaryText: { color: colors.textInverse, fontSize: TypographyV2.bodyStrong.size, fontFamily: TypographyV2.bodyStrong.fontFamily, letterSpacing: TypographyV2.bodyStrong.letterSpacing },
   switchRow: {
     marginTop: Space.sm + 6,
     flexDirection: 'row',

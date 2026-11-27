@@ -8,7 +8,7 @@ import {
   TextInput,
 } from 'react-native';
 import { useAppTheme, type ThemeColors } from '../../theme/ThemeContext';
-import { HitSlop, Radius, Space } from '../../theme/designTokens';
+import { HitSlop, Radius, Space, AvatarSize } from '../../theme/designTokens';
 import { TypographyV2 } from '../../theme/typography.v2';
 import { AnimatedPressable } from '../AnimatedPressable';
 import { Caption, BodyEmphasis } from '../ui/Text';
@@ -205,13 +205,13 @@ const createStyles = (colors: ThemeColors) =>
       paddingHorizontal: Space.xs,
     },
     avatar: {
-      width: 44,
-      height: 44,
+      width: AvatarSize.thread,
+      height: AvatarSize.thread,
       borderRadius: Radius.full,
     },
     avatarFallback: {
-      width: 44,
-      height: 44,
+      width: AvatarSize.thread,
+      height: AvatarSize.thread,
       borderRadius: Radius.full,
       justifyContent: 'center',
       alignItems: 'center',

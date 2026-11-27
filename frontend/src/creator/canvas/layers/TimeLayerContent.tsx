@@ -27,7 +27,7 @@ export function TimeLayerContent({ layer }: { layer: Extract<CreatorLayer, { typ
       borderRadius: Radius.md,
       backgroundColor: payload.backgroundColor ?? colors.mediaOverlayScrim,
       minWidth: 80 }} accessibilityLabel={timeStr ? t('layers.timeA11y', { time: timeStr }) : t('layers.timeName')} accessibilityRole="text" accessibilityHint={t('layers.timeHint')}>
-      <AppIcon name="time-outline" size={IconGrammar.metadata} color={payload.textColor} decorative />
+      <AppIcon concept="clock" size={IconGrammar.metadata} color={payload.textColor} decorative />
       <Text style={{ fontFamily: TypographyV2.meta.fontFamily, fontSize: TypographyV2.caption.size, color: payload.textColor }} numberOfLines={1}>
         {timeStr}
       </Text>

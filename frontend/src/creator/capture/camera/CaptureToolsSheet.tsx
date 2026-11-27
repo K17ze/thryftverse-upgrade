@@ -437,7 +437,7 @@ export function CaptureToolsSheet({
         {showLayout && (
           <View style={styles.section}>
             <View style={styles.rowLabelWrap}>
-              <AppIcon name="grid-outline" size="standard" color="textSecondary" decorative />
+              <AppIcon concept="dashboard" size="standard" color="textSecondary" decorative />
               <Text style={[styles.rowLabel, { color: colors.textPrimary }]}>{t('camera.toolsLayout')}</Text>
             </View>
             <View style={styles.chipRow}>

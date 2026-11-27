@@ -173,8 +173,8 @@ describe('AppIcon — state grammar wiring', () => {
   });
 
   it('raw outline name + focused resolves the filled pair member', () => {
-    expect(glyphOf(<AppIcon name="heart-outline" focused />)).toBe('heart');
-    expect(glyphOf(<AppIcon name="bookmark-outline" focused />)).toBe('bookmark');
+    expect(glyphOf(<AppIcon concept="heart" focused />)).toBe('heart');
+    expect(glyphOf(<AppIcon concept="bookmark" focused />)).toBe('bookmark');
   });
 
   it('raw filled name + focused={false} resolves the outline pair member', () => {
@@ -196,8 +196,8 @@ describe('AppIcon — state grammar wiring', () => {
   });
 
   it('filled-at-rest glyphs are untouched when no state is declared', () => {
-    expect(glyphOf(<AppIcon name="chevron-forward" />)).toBe('chevron-forward');
-    expect(glyphOf(<AppIcon name="heart-outline" />)).toBe('heart-outline');
+    expect(glyphOf(<AppIcon concept="forward" />)).toBe('chevron-forward');
+    expect(glyphOf(<AppIcon concept="heart" />)).toBe('heart-outline');
   });
 
   it('concept + focused resolves the same pair', () => {

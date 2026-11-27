@@ -76,7 +76,7 @@ export function EditListingDetailsSection({
               {t('listing:edit.formatFixedPrice')}
             </Text>
           </View>
-          <AppIcon name="lock-closed-outline" size={IconSize.sm} color="textMuted" opticalCenter accessible={false} />
+          <AppIcon concept="lock" size={IconSize.sm} color="textMuted" opticalCenter accessible={false} />
         </View>
         <Text style={[styles.fieldRequiredHint, themed.fieldRequiredHint]}>
           {t('listing:edit.formatHelper')}

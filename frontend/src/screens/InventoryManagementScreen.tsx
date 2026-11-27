@@ -10,7 +10,6 @@ import { NativeStackScreenProps, RootStackParamList } from '../navigation/types'
 import { useAppTheme } from '../theme/ThemeContext';
 import { AppIcon } from '../components/common/AppIcon';
 import { IconSize } from '../theme/iconTokens';
-import { t } from '../i18n';
 import { useAppTranslation } from '../i18n/useAppTranslation';
 import { FlagshipScreen, FlagshipHeader, FlagshipState, SkeletonBlock, SkeletonTextLine } from '../components/flagship';
 import { Control, Radius, Space } from '../theme/designTokens';
@@ -167,7 +166,7 @@ export default function InventoryManagementScreen({ navigation }: Props) {
   // ── States ──
   if (isLoading) {
     return (
-      <FlagshipScreen header={<FlagshipHeader title={t('inventory.title')} onBack={() => navigation.goBack()} />}>
+      <FlagshipScreen header={<FlagshipHeader title={ti('title')} onBack={() => navigation.goBack()} />}>
         {/* EBAY-011: same-slot skeleton reserving the list's final geometry
             (search bar, summary strip, filter rail, sort row, item rows)
             instead of a generic centred shimmer. */}
@@ -178,12 +177,12 @@ export default function InventoryManagementScreen({ navigation }: Props) {
 
   if (error && listings.length === 0) {
     return (
-      <FlagshipScreen header={<FlagshipHeader title={t('inventory.title')} onBack={() => navigation.goBack()} />}>
+      <FlagshipScreen header={<FlagshipHeader title={ti('title')} onBack={() => navigation.goBack()} />}>
         <FlagshipState
           variant={isOffline ? 'offline' : 'error'}
-          title={isOffline ? t('inventory.offlineTitle') : t('inventory.loadErrorTitle')}
+          title={isOffline ? ti('offlineTitle') : ti('loadErrorTitle')}
           subtitle={error}
-          actionLabel={t('inventory.retry')}
+          actionLabel={ti('retry')}
           onAction={() => void load()}
         />
       </FlagshipScreen>
@@ -197,7 +196,7 @@ export default function InventoryManagementScreen({ navigation }: Props) {
     <FlagshipScreen
       header={
         <FlagshipHeader
-          title={t('inventory.title')}
+          title={ti('title')}
           onBack={() => navigation.goBack()}
           rightAction={
             <View style={styles.headerActions}>
@@ -205,7 +204,7 @@ export default function InventoryManagementScreen({ navigation }: Props) {
                 style={styles.headerAction}
                 onPress={() => setPromotionsOpen(true)}
                 accessibilityRole="button"
-                accessibilityLabel={t('inventory.managePromotions')}
+                accessibilityLabel={ti('managePromotions')}
                 hapticFeedback="light"
               >
                 <AppIcon name="megaphone-outline" size={IconSize.lg} color="textPrimary" opticalCenter accessible={false} />
@@ -214,7 +213,7 @@ export default function InventoryManagementScreen({ navigation }: Props) {
                 style={styles.headerAction}
                 onPress={() => navigation.navigate('Sell')}
                 accessibilityRole="button"
-                accessibilityLabel={t('inventory.createListing')}
+                accessibilityLabel={ti('createListing')}
                 hapticFeedback="light"
               >
                 <AppIcon name="add-circle-outline" size={IconSize.lg} color="textPrimary" opticalCenter accessible={false} />
@@ -273,9 +272,9 @@ export default function InventoryManagementScreen({ navigation }: Props) {
           >
             <EmptyState
               icon="bag-handle-outline"
-              title={t('inventory.emptyTitle')}
-              subtitle={t('inventory.emptySubtitle')}
-              ctaLabel={t('inventory.emptyCta')}
+              title={ti('emptyTitle')}
+              subtitle={ti('emptySubtitle')}
+              ctaLabel={ti('emptyCta')}
               onCtaPress={() => navigation.navigate('Sell')}
             />
           </ScrollView>
@@ -284,10 +283,10 @@ export default function InventoryManagementScreen({ navigation }: Props) {
             <EmptyState
               icon="filter-outline"
               title={searchQuery
-                ? t('inventory.filteredEmptyTitle')
+                ? ti('filteredEmptyTitle')
                 : ti(emptyKeys.titleKey)}
               subtitle={searchQuery
-                ? t('inventory.filteredEmptySearch', { query: searchQuery, filter: activeFilter })
+                ? ti('filteredEmptySearch', { query: searchQuery, filter: activeFilter })
                 : undefined}
               ctaLabel={!searchQuery && emptyKeys.ctaKey ? ti(emptyKeys.ctaKey) : undefined}
               onCtaPress={!searchQuery && emptyKeys.ctaKey ? () => navigation.navigate('Sell') : undefined}
@@ -375,7 +374,7 @@ export default function InventoryManagementScreen({ navigation }: Props) {
           promoteTarget ? promotions.liveByListingId.get(promoteTarget.id) ?? null : null
         }
         onCreated={() => {
-          showToast(t('inventory.promotionStarted'), 'success');
+          showToast(ti('promotionStarted'), 'success');
           void promotions.refresh();
         }}
         onManagePromotions={() => {

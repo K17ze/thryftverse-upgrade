@@ -32,6 +32,25 @@ import { fetchConversationPresenceFromApi, type PeerPresenceSnapshot } from './c
  *  created (see backend/api/src/index.ts → publishRealtimeEvent). */
 export const CHAT_MESSAGE_EVENT = 'chat.message.created';
 
+// ── Active-thread tracker ────────────────────────────────────────────
+// The inbox tab stays mounted while a thread is open in Chat/GroupChat, so
+// its realtime handler sees the same `chat.message.created` events the open
+// screen does. Without a shared "which thread is on screen" signal the inbox
+// would flag the conversation the user is actively reading as unread on
+// every incoming message. Chat screens register their conversationId here
+// on mount/switch and clear it on unmount; the inbox handler treats that
+// thread like an own-message for badge purposes (the row still updates its
+// preview, it just isn't marked unread).
+let activeChatConversationId: string | null = null;
+
+export function setActiveChatConversation(conversationId: string | null): void {
+  activeChatConversationId = conversationId;
+}
+
+export function getActiveChatConversation(): string | null {
+  return activeChatConversationId;
+}
+
 /** Forward-ready typing indicator event type. The backend protocol reserves
  *  this type for composer typing state; the client handles it gracefully
  *  even if the server isn't emitting it yet. */

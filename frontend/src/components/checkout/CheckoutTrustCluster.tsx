@@ -38,7 +38,8 @@ interface Props {
  * at `commerce.checkout.buyerProtection` and `commerce.checkout.securePayment`.
  *
  * Placement is unchanged: the payment row sits inline under the payment method row, where
- * card-security anxiety peaks, rather than in a footer badge.
+ * card-security anxiety peaks, rather than in a footer badge. The notes now share one flat
+ * wrapping row so the evidence stays readable in the same viewport as the commit decision.
  */
 function CheckoutTrustClusterBase({ protection, returnsLabel, cardBackedTender = false }: Props) {
   const { colors } = useAppTheme();
@@ -51,7 +52,7 @@ function CheckoutTrustClusterBase({ protection, returnsLabel, cardBackedTender =
   if (!showProtection && !showPayment && !showReturns) return null;
 
   return (
-    <View style={styles.trustCluster}>
+    <View style={styles.trustCluster} accessibilityRole="text">
       {showProtection ? (
         <View style={styles.trustRow}>
           <View style={styles.trustIconSlot}>
@@ -65,7 +66,7 @@ function CheckoutTrustClusterBase({ protection, returnsLabel, cardBackedTender =
       {showPayment ? (
         <View style={styles.trustRow}>
           <View style={styles.trustIconSlot}>
-            <AppIcon concept="lock" variant="filled" size={IconSize.xs} color="textMuted" decorative />
+            <AppIcon concept="lock" variant="filled" size={IconSize.sm} color="textMuted" decorative />
           </View>
           <Text style={[styles.trustText, { color: colors.textMuted }]} maxFontSizeMultiplier={MAX_FONT_SCALE.content}>
             {t('checkout.securePayment')}
@@ -75,7 +76,7 @@ function CheckoutTrustClusterBase({ protection, returnsLabel, cardBackedTender =
       {showReturns ? (
         <View style={styles.trustRow}>
           <View style={styles.trustIconSlot}>
-            <AppIcon name="return-down-back-outline" size={IconSize.xs} color="textMuted" decorative />
+            <AppIcon name="return-down-back-outline" size={IconSize.sm} color="textMuted" decorative />
           </View>
           <Text style={[styles.trustText, { color: colors.textMuted }]} maxFontSizeMultiplier={MAX_FONT_SCALE.content}>
             {returnsLabel}
@@ -92,8 +93,12 @@ export { CheckoutTrustCluster };
 
 const styles = StyleSheet.create({
   trustCluster: {
-    flexDirection: 'column',
-    gap: Space.xs,
+    // One flat wrapping row instead of a stacked card list: the three
+    // evidence-backed notes fit in the same viewport and read as one strip.
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    alignItems: 'center',
+    gap: Space.smPlus,
     paddingVertical: Space.sm,
     // No horizontal padding: the icon slot below is the same 22pt column the
     // selection rows above reserve, so the trust notes align to the row
@@ -103,7 +108,8 @@ const styles = StyleSheet.create({
   trustRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: Space.smPlus,
+    gap: Space.xs,
+    flexShrink: 1,
   },
   trustIconSlot: {
     width: CHECKOUT_SELECTION_ICON_SLOT,

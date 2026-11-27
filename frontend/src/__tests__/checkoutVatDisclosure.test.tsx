@@ -36,6 +36,10 @@ vi.mock('react-native', () => {
     // the module fails to load and the whole suite contributes no tests at all.
     Platform: { OS: 'ios', select: (choices: Record<string, unknown>) => choices.ios ?? choices.default },
     I18nManager: { isRTL: false, forceRTL: () => {}, allowRTL: () => {} },
+    AccessibilityInfo: {
+      isReduceMotionEnabled: () => Promise.resolve(false),
+      addEventListener: () => ({ remove: () => {} }),
+    },
   };
 });
 
@@ -163,7 +167,7 @@ describe('CheckoutFooter VAT disclosure', () => {
     const delivery = texts.indexOf('Delivery');
     const vat = texts.indexOf('VAT included');
     const vatValue = texts.indexOf('£7.00');
-    const protection = texts.indexOf('Buyer protection');
+    const protection = texts.indexOf('Buyer protection fee');
     const wallet = texts.indexOf('Wallet applied');
     const total = texts.indexOf('Total');
 

@@ -28,6 +28,7 @@ import {
 import { ICON_FONT_MODULES, STICKER_GLYPH_FACE, STICKER_GLYPH_NAMES, STICKER_GLYPH_CODEPOINTS, stickerGlyphCharacter } from '../../../../modules/thryft-media-export/src/stickerGlyphs';
 import { TEXT_FONT_MODULES } from '../../../../modules/thryft-media-export/src/textFonts';
 import { Space, Radius, IconGrammar } from '../../../theme/designTokens';
+import { getIconName } from '../../../theme/iconTokens';
 import { TypographyV2 } from '../../../theme/typography.v2';
 
 const read = (relative: string) => readFileSync(
@@ -129,13 +130,13 @@ describe('every sticker pill shares the inset and label the composer applies', (
 });
 
 describe('the icon half of a pill comes from the icon set the interface uses', () => {
-  it('the glyph names are the ones the components pass to Ionicons', () => {
-    expect(location).toMatch(/name="location-outline"/);
-    expect(time).toMatch(/name="time-outline"/);
-    expect(link).toMatch(/name="link-outline"/);
-    expect(STICKER_GLYPH_NAMES.location).toBe('location-outline');
-    expect(STICKER_GLYPH_NAMES.time).toBe('time-outline');
-    expect(STICKER_GLYPH_NAMES.link).toBe('link-outline');
+  it('exports the Ionicons glyphs resolved by the component concepts', () => {
+    expect(location).toContain('concept="location"');
+    expect(time).toContain('concept="clock"');
+    expect(link).toContain('concept="link"');
+    expect(STICKER_GLYPH_NAMES.location).toBe(getIconName('location'));
+    expect(STICKER_GLYPH_NAMES.time).toBe(getIconName('clock'));
+    expect(STICKER_GLYPH_NAMES.link).toBe(getIconName('link'));
     expect(LOCATION_CHIP.glyph).toBe(STICKER_GLYPH_NAMES.location);
     expect(TIME_CHIP.glyph).toBe(STICKER_GLYPH_NAMES.time);
     expect(LINK_CHIP.glyph).toBe(STICKER_GLYPH_NAMES.link);

@@ -59,6 +59,15 @@ function emptyData(maxPinned = DEFAULT_MAX_PINNED, maxRecent = DEFAULT_MAX_RECEN
   return { pinned: [], recent: [], maxPinned, maxRecent };
 }
 
+// ── Module-private serialization map ─────────────────────────────────
+
+/**
+ * Per-storageKey tail of settled Promise<void> chains.
+ * All read-modify-write operations across class instances sharing the same
+ * storageKey are serialized through this map so no two mutations interleave.
+ */
+const mutationTails = new Map<string, Promise<void>>();
+
 // ── Manager ──────────────────────────────────────────────────────────
 
 /**
@@ -78,53 +87,108 @@ export class ToolPersonalization {
 
   /** Loads the persisted record, or an empty record when none exists. */
   async loadData(): Promise<ToolPersonalizationData> {
+    let raw: string | null;
     try {
-      const raw = await AsyncStorage.getItem(this.storageKey);
-      if (!raw) return emptyData();
+      raw = await AsyncStorage.getItem(this.storageKey);
+    } catch {
+      // Real storage failure — reject rather than silently overwrite.
+      throw new Error(`ToolPersonalization: failed to read ${this.storageKey}`);
+    }
+
+    if (!raw) return emptyData();
+
+    try {
       const parsed = JSON.parse(raw) as Partial<ToolPersonalizationData>;
+      // Malformed JSON fields fall back to safe defaults.
+      const maxPinned =
+        typeof parsed.maxPinned === 'number' && Number.isInteger(parsed.maxPinned) && parsed.maxPinned > 0
+          ? parsed.maxPinned
+          : DEFAULT_MAX_PINNED;
+      const maxRecent =
+        typeof parsed.maxRecent === 'number' && Number.isInteger(parsed.maxRecent) && parsed.maxRecent > 0
+          ? parsed.maxRecent
+          : DEFAULT_MAX_RECENT;
       return {
         pinned: Array.isArray(parsed.pinned) ? parsed.pinned : [],
         recent: Array.isArray(parsed.recent) ? parsed.recent : [],
-        maxPinned: typeof parsed.maxPinned === 'number' ? parsed.maxPinned : DEFAULT_MAX_PINNED,
-        maxRecent: typeof parsed.maxRecent === 'number' ? parsed.maxRecent : DEFAULT_MAX_RECENT,
+        maxPinned,
+        maxRecent,
       };
     } catch {
-      // Corrupt or unreadable record — start clean rather than crash.
+      // Corrupt JSON — start clean rather than crash.
       return emptyData();
     }
   }
 
   /** Persists a full record. */
   async saveData(data: ToolPersonalizationData): Promise<void> {
-    try {
-      await AsyncStorage.setItem(this.storageKey, JSON.stringify(data));
-    } catch {
-      // Storage failures are non-fatal for personalization; the rail still
-      // works with in-memory state for the session.
-    }
+    await AsyncStorage.setItem(this.storageKey, JSON.stringify(data));
+  }
+
+  /**
+   * Serialises a read-modify-write cycle per storageKey across all class
+   * instances. The caller's mutation function receives the freshly loaded
+   * data and returns the next committed snapshot (or null to skip writing).
+   *
+   * Queue recovery: if a write fails, the tail is cleaned only when this
+   * call is still the owner, so subsequent callers are not blocked by a
+   * stale rejected promise.
+   */
+  private async mutate(
+    fn: (data: ToolPersonalizationData) => Promise<ToolPersonalizationData | null>,
+  ): Promise<ToolPersonalizationData> {
+    const key = this.storageKey;
+    // Wait for any in-flight mutation on the same storageKey.
+    const previous = mutationTails.get(key) ?? Promise.resolve();
+
+    const operation = previous.then(async () => {
+      const data = await this.loadData();
+      const next = await fn(data);
+      if (next !== null) {
+
+        await this.saveData(next);
+      }
+      return next ?? data;
+    });
+
+    const settledTail = operation.then(() => undefined, () => undefined);
+    mutationTails.set(key, settledTail);
+
+    settledTail.finally(() => {
+      // Clean tail only if we are still the owner (no newer caller replaced us).
+      if (mutationTails.get(key) === settledTail) {
+        mutationTails.delete(key);
+      }
+    });
+
+    return operation;
   }
 
   /**
    * Pins a tool. If the tool is already pinned this is a no-op. If pinning
    * would exceed `maxPinned`, the oldest pin (by `pinnedAt`) is evicted so
    * the cap is never exceeded.
+   *
+   * Legacy API: void return for callers that do not need the snapshot.
    */
   async pinTool(toolId: string): Promise<void> {
-    const data = await this.loadData();
-    if (data.pinned.some((p) => p.toolId === toolId)) return;
-    const next: PinnedTool[] = [...data.pinned, { toolId, pinnedAt: new Date().toISOString() }];
-    // Evict oldest first when over cap.
-    while (next.length > data.maxPinned) {
-      next.shift();
-    }
-    await this.saveData({ ...data, pinned: next });
+    await this.mutate(async (data) => {
+      if (data.pinned.some((p) => p.toolId === toolId)) return null; // no-op
+      const next: PinnedTool[] = [...data.pinned, { toolId, pinnedAt: new Date().toISOString() }];
+      // Evict oldest first when over cap.
+      while (next.length > data.maxPinned) {
+        next.shift();
+      }
+      return { ...data, pinned: next };
+    });
   }
 
   /** Removes a pin. No-op when the tool was not pinned. */
   async unpinTool(toolId: string): Promise<void> {
-    const data = await this.loadData();
-    if (!data.pinned.some((p) => p.toolId === toolId)) return;
-    await this.saveData({ ...data, pinned: data.pinned.filter((p) => p.toolId !== toolId) });
+    await this.mutate(async (data) => {
+      if (!data.pinned.some((p) => p.toolId === toolId)) return null; // no-op
+      return { ...data, pinned: data.pinned.filter((p) => p.toolId !== toolId) };
+    });
   }
 
   /**
@@ -132,21 +196,60 @@ export class ToolPersonalization {
    * and trims the recent list to `maxRecent` (keeping the most recently used).
    */
   async recordToolUse(toolId: string): Promise<void> {
-    const data = await this.loadData();
-    const now = new Date().toISOString();
-    const existing = data.recent.find((r) => r.toolId === toolId);
-    let recent: RecentTool[];
-    if (existing) {
-      recent = data.recent.map((r) =>
-        r.toolId === toolId ? { ...r, lastUsedAt: now, useCount: r.useCount + 1 } : r,
-      );
-    } else {
-      recent = [...data.recent, { toolId, lastUsedAt: now, useCount: 1 }];
-    }
-    // Sort by recency and cap.
-    recent.sort((a, b) => (a.lastUsedAt < b.lastUsedAt ? 1 : -1));
-    recent = recent.slice(0, data.maxRecent);
-    await this.saveData({ ...data, recent });
+    await this.mutate(async (data) => {
+      const now = new Date().toISOString();
+      const existing = data.recent.find((r) => r.toolId === toolId);
+      let recent: RecentTool[];
+      if (existing) {
+        recent = data.recent.map((r) =>
+          r.toolId === toolId ? { ...r, lastUsedAt: now, useCount: r.useCount + 1 } : r,
+        );
+      } else {
+        recent = [...data.recent, { toolId, lastUsedAt: now, useCount: 1 }];
+      }
+      // Sort by recency and cap.
+      recent.sort((a, b) => (a.lastUsedAt < b.lastUsedAt ? 1 : -1));
+      recent = recent.slice(0, data.maxRecent);
+      return { ...data, recent };
+    });
+  }
+
+  /**
+   * Sets the pinned state of a tool to an explicit desired value.
+   *
+   * Idempotent: if the tool is already in the requested state, returns the
+   * current snapshot without writing. When pinning and at cap, rejects with
+   * an Error — never evicts another pin. Returns the committed snapshot on
+   * success.
+   */
+  async setToolPinned(toolId: string, pinned: boolean): Promise<ToolPersonalizationData> {
+    return this.mutate(async (data) => {
+      const isCurrentlyPinned = data.pinned.some((p) => p.toolId === toolId);
+
+      if (pinned) {
+        // Already pinned — idempotent, no write.
+        if (isCurrentlyPinned) return null;
+
+        // Cap validation before mutation: reject rather than evict.
+        if (data.pinned.length >= data.maxPinned) {
+          throw new Error(
+            `ToolPersonalization: cannot pin "${toolId}" — already at maxPinned (${data.maxPinned}).`,
+          );
+        }
+
+        const next: PinnedTool[] = [
+          ...data.pinned,
+          { toolId, pinnedAt: new Date().toISOString() },
+        ];
+        return { ...data, pinned: next };
+      } else {
+        // Already unpinned — idempotent, no write.
+        if (!isCurrentlyPinned) return null;
+
+        const next = data.pinned.filter((p) => p.toolId !== toolId);
+        return { ...data, pinned: next };
+      }
+    });
   }
 
   /** Returns the pinned list (most-recently-pinned last). */

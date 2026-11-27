@@ -1,6 +1,6 @@
 import React, { useMemo } from 'react';
 import { View, Text, StyleSheet, Pressable } from 'react-native';
-import { Control, HitSlop, Radius, Space } from '../../theme/designTokens';
+import { Control, HitSlop, Radius, Space, ThumbSize, RowGeometry } from '../../theme/designTokens';
 import { TypographyV2, MAX_FONT_SCALE } from '../../theme/typography.v2';
 import { useAppTheme, type ThemeColors } from '../../theme/ThemeContext';
 import type { IoniconsGlyphName } from '../../theme/iconTokens';
@@ -509,17 +509,19 @@ const createStyles = (colors: ThemeColors) =>
       borderBottomWidth: StyleSheet.hairlineWidth,
       borderBottomColor: colors.border,
     },
+    // Media at ThumbSize.row, row at RowGeometry.withMedia: 48 + Space.xs x2 = 56. The thumbnail is 4pt
+    // larger and the row 12pt shorter than the 44pt media plus Space.md padding that used to drive it.
     rowMain: {
       flexDirection: 'row',
       alignItems: 'center',
       gap: Space.smMd,
       paddingHorizontal: Space.md,
-      paddingVertical: Space.smMd,
-      minHeight: Control.row + Space.md,
+      paddingVertical: Space.xs,
+      minHeight: RowGeometry.withMedia,
     },
     thumb: {
-      width: 44,
-      height: 44,
+      width: ThumbSize.row,
+      height: ThumbSize.row,
       borderRadius: Radius.md,
       backgroundColor: colors.surfaceAlt,
     },

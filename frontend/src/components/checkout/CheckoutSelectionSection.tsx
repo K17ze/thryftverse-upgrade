@@ -20,6 +20,7 @@ interface Props {
   imageUrl: string;
   seller: SellerInfo;
   priceLabel: string;
+  quantity?: number;
   onPressSeller?: () => void;
   onPressMessage?: () => void;
   /** Row-config objects — the screen owns all derived text/conditional
@@ -54,6 +55,7 @@ export function CheckoutSelectionSection({
   imageUrl,
   seller,
   priceLabel,
+  quantity,
   onPressSeller,
   onPressMessage,
   addressRow,
@@ -71,6 +73,7 @@ export function CheckoutSelectionSection({
         imageUrl={imageUrl}
         seller={seller}
         priceLabel={priceLabel}
+        quantity={quantity}
         onPressSeller={onPressSeller}
         onPressMessage={onPressMessage}
       />

@@ -3,7 +3,7 @@ import { View, Text, StyleSheet, Pressable } from 'react-native';
 import { Motion } from '../../theme/motionTokens';
 import { AppIcon } from '../common/AppIcon';
 import { useAppTheme } from '../../theme/ThemeContext';
-import { Control, LetterSpacing, PressScale, Radius, Space } from '../../theme/designTokens';
+import { Control, LetterSpacing, PressScale, Radius, Space, ThumbSize, RowGeometry } from '../../theme/designTokens';
 import { TypographyV2 } from '../../theme/typography.v2';
 import { CachedImage } from '../CachedImage';
 import { CoOwnDepthPreview } from './CoOwnDepthPreview';
@@ -11,6 +11,7 @@ import { formatFullCount } from '../../utils/numberFormat';
 import { FEE_RATE_PERCENT_DIGITS, formatCoOwnQuoteGbp, formatRatePercent, percentNumberToRatio } from '../../utils/currency';
 import { IconSize } from '../../theme/iconTokens';
 import { getCoOwnMaxOrderDisplayValue } from '../../utils/coOwnTradeTicket';
+import { useAppTranslation } from '../../i18n/useAppTranslation';
 
 export type CoOwnTradeSide = 'buy' | 'sell';
 export type CoOwnTradeMode = 'market' | 'limit';
@@ -121,16 +122,22 @@ export function CoOwnTradeComposer({
   children,
 }: CoOwnTradeComposerProps) {
   const { colors } = useAppTheme();
+  const { t } = useAppTranslation('coOwn');
   const [detailsExpanded, setDetailsExpanded] = useState(false);
   const isBuy = side === 'buy';
   const maxForSide = getCoOwnMaxOrderDisplayValue(maxUnits, isBuy || sellableUnits !== null);
   const isLiveBook = bookSource === 'live';
-  const fillEstimateLabel = isLiveBook ? 'Live estimate' : 'Estimated fill (illustrative)';
+  const fillEstimateLabel = isLiveBook
+    ? t('money.composer.fillLiveEstimate')
+    : t('money.composer.fillEstimateIllustrative');
+  const priceBasis = orderType === 'limit' ? t('money.composer.priceBasisLimit')
+    : orderType === 'protected_instant' && (fillEstimate?.unitsFilled ?? 0) > 0
+      ? t('money.composer.priceBasisEstimatedFill') : t('money.composer.priceBasisReference');
 
   // A quote in GBP cannot predict the token reservation without the server's FX snapshot.
   const reservationLine = isBuy
-    ? 'The server confirms your 1ZE reservation at review.'
-    : `${formatFullCount(units)} units selected; reservation confirmed at review.`;
+    ? t('money.composer.reservationBuy')
+    : t('money.composer.reservationSell', { formatted: formatFullCount(units) });
 
   return (
     <View style={styles.wrap}>
@@ -147,11 +154,12 @@ export function CoOwnTradeComposer({
         </View>
         <View style={styles.productBody}>
           <Text style={[styles.productTitle, { color: colors.textPrimary }]} numberOfLines={2}>{title}</Text>
-          <Text style={[styles.productPrice, { color: colors.textSecondary }]} numberOfLines={1}>{unitPriceLabel} / unit</Text>
+          <Text style={[styles.productPrice, { color: colors.textPrimary }]}>{unitPriceLabel}</Text>
+          <Text style={[styles.productPriceBasis, { color: colors.textSecondary }]}>{priceBasis}</Text>
         </View>
         <View style={[styles.sidePill, { backgroundColor: isBuy ? colors.coownUpSubtle : colors.coownDownSubtle }]}>
           <Text style={[styles.sideText, { color: isBuy ? colors.coownUp : colors.coownDown }]} numberOfLines={1}>
-            {isBuy ? 'BUY' : 'SELL'}
+            {isBuy ? t('money.composer.sideBuy') : t('money.composer.sideSell')}
           </Text>
         </View>
       </View>
@@ -160,18 +168,18 @@ export function CoOwnTradeComposer({
       <View style={[styles.availRow, { borderColor: colors.border }]}>
         <View style={styles.availItem}>
           <Text style={[styles.availLabel, { color: colors.textMuted }]} numberOfLines={1}>
-            {isBuy ? 'Executable now' : 'Available to sell'}
+            {isBuy ? t('money.composer.availableNow') : t('money.composer.availableToSell')}
           </Text>
           <Text style={[styles.availValue, { color: colors.textPrimary }]} numberOfLines={1}>
             {isBuy
               ? formatFullCount(availableUnits)
-              : sellableUnits == null ? 'Unavailable' : formatFullCount(sellableUnits)}
+              : sellableUnits == null ? t('money.composer.unavailable') : formatFullCount(sellableUnits)}
           </Text>
         </View>
         <View style={[styles.availItem, { borderLeftWidth: StyleSheet.hairlineWidth, borderLeftColor: colors.border }]}>
-          <Text style={[styles.availLabel, { color: colors.textMuted }]} numberOfLines={1}>Max per order</Text>
+          <Text style={[styles.availLabel, { color: colors.textMuted }]} numberOfLines={1}>{t('money.composer.maxPerOrder')}</Text>
           <Text style={[styles.availValue, { color: colors.textPrimary }]} numberOfLines={1}>
-            {maxForSide === null ? 'Unavailable' : formatFullCount(maxForSide)}
+            {maxForSide === null ? t('money.composer.unavailable') : formatFullCount(maxForSide)}
           </Text>
         </View>
       </View>
@@ -183,20 +191,22 @@ export function CoOwnTradeComposer({
       <View style={styles.quoteCard}>
         <View style={styles.quoteRow}>
           <Text style={[styles.quoteLabel, { color: colors.textSecondary }]} numberOfLines={1}>
-            {units} units × {unitPriceLabel}
+            {t('money.composer.orderQuote', { units, price: unitPriceLabel })}
           </Text>
           <View style={styles.quoteValueWrap}>{grossLabel}</View>
         </View>
         <View style={[styles.quoteRow, { borderColor: colors.border }]}>
           <Text style={[styles.quoteLabel, { color: colors.textMuted }]} numberOfLines={1}>
-            {feeRate == null ? 'Fee unavailable' : `Fee (${formatRatePercent(feeRate, FEE_RATE_PERCENT_DIGITS)})`}
+            {feeRate == null
+              ? t('money.composer.feeUnavailable')
+              : t('money.composer.feeLabel', { rate: formatRatePercent(feeRate, FEE_RATE_PERCENT_DIGITS) })}
           </Text>
           <View style={styles.quoteValueWrap}>{feeLabel}</View>
         </View>
         <View style={[styles.totalRow, { borderColor: colors.border }]}>
           <View style={styles.totalLabelWrap}>
             <Text style={[styles.totalLabel, { color: colors.textPrimary }]} numberOfLines={1}>
-              {isBuy ? 'Total cost' : 'Net proceeds'}
+              {isBuy ? t('money.composer.totalCost') : t('money.composer.netProceeds')}
             </Text>
             <Text style={[styles.totalCaption, { color: colors.textMuted }]} numberOfLines={1}>{totalCaption}</Text>
           </View>
@@ -222,11 +232,11 @@ export function CoOwnTradeComposer({
           ]}
           onPress={() => setDetailsExpanded((prev) => !prev)}
           accessibilityRole="button"
-          accessibilityLabel={detailsExpanded ? 'Collapse details' : 'Expand details'}
+          accessibilityLabel={detailsExpanded ? t('money.composer.collapseDetailsA11y') : t('money.composer.expandDetailsA11y')}
           accessibilityState={{ expanded: detailsExpanded }}
         >
           <Text style={[styles.detailsToggleText, { color: colors.textSecondary }]}>
-            Details
+            {t('money.composer.detailsToggle')}
           </Text>
           <AppIcon
             name={detailsExpanded ? 'chevron-up-outline' : 'chevron-down-outline'}
@@ -246,7 +256,7 @@ export function CoOwnTradeComposer({
           {(fillEstimate || depthContext) && !isLiveBook && (
             <View style={styles.illustrativeNoteWrap}>
               <Text style={[styles.illustrativeNote, { color: colors.textMuted }]}>
-                Illustrative — not live market data. Actual fill depends on the real order book at execution.
+                {t('money.composer.illustrativeNote')}
               </Text>
             </View>
           )}
@@ -255,12 +265,18 @@ export function CoOwnTradeComposer({
           {fillEstimate && (
             <View style={styles.detailBlock}>
               <Text style={[styles.detailHeader, { color: colors.textMuted }]}>{fillEstimateLabel}</Text>
-              <DetailRow label="Avg fill price" value={formatCoOwnQuoteGbp(fillEstimate.avgFillPrice)} colors={colors} />
-              <DetailRow label="Worst price" value={formatCoOwnQuoteGbp(fillEstimate.worstPrice)} colors={colors} />
-              <DetailRow label="Units" value={String(fillEstimate.unitsFilled)} colors={colors} />
-              <DetailRow label="Gross" value={formatCoOwnQuoteGbp(fillEstimate.gross)} colors={colors} />
-              <DetailRow label={feeRate == null ? 'Fee unavailable' : `Fee (${formatRatePercent(feeRate, FEE_RATE_PERCENT_DIGITS)})`} value={feeLabel} colors={colors} />
-              <DetailRow label="Total" value={totalLabel} colors={colors} emphasis />
+              <DetailRow label={t('money.composer.averageFillPrice')} value={formatCoOwnQuoteGbp(fillEstimate.avgFillPrice)} colors={colors} />
+              <DetailRow label={t('money.composer.worstPrice')} value={formatCoOwnQuoteGbp(fillEstimate.worstPrice)} colors={colors} />
+              <DetailRow label={t('money.composer.units')} value={String(fillEstimate.unitsFilled)} colors={colors} />
+              <DetailRow label={t('money.composer.gross')} value={formatCoOwnQuoteGbp(fillEstimate.gross)} colors={colors} />
+              <DetailRow
+                label={feeRate == null
+                  ? t('money.composer.feeUnavailable')
+                  : t('money.composer.feeLabel', { rate: formatRatePercent(feeRate, FEE_RATE_PERCENT_DIGITS) })}
+                value={feeLabel}
+                colors={colors}
+              />
+              <DetailRow label={t('money.composer.total')} value={totalLabel} colors={colors} emphasis />
             </View>
           )}
 
@@ -279,16 +295,16 @@ export function CoOwnTradeComposer({
           {/* Duration */}
           {duration && (
             <View style={styles.detailBlock}>
-              <Text style={[styles.detailHeader, { color: colors.textMuted }]}>Duration</Text>
+              <Text style={[styles.detailHeader, { color: colors.textMuted }]}>{t('money.composer.duration')}</Text>
               <View style={styles.durationRow}>
                 <View style={[styles.durationChip, { backgroundColor: duration === 'GFD' ? colors.brand : colors.surfaceAlt }]}>
                   <Text style={[styles.durationText, { color: duration === 'GFD' ? colors.background : colors.textSecondary }]}>
-                    GFD
+                    {t('money.composer.durationGfd')}
                   </Text>
                 </View>
                 <View style={[styles.durationChip, { backgroundColor: duration === 'GTC90' ? colors.brand : colors.surfaceAlt }]}>
                   <Text style={[styles.durationText, { color: duration === 'GTC90' ? colors.background : colors.textSecondary }]}>
-                    GTC 90d
+                    {t('money.composer.durationGtc90')}
                   </Text>
                 </View>
               </View>
@@ -298,12 +314,12 @@ export function CoOwnTradeComposer({
           {/* After this order */}
           {postTradePreview && (
             <View style={styles.detailBlock}>
-              <Text style={[styles.detailHeader, { color: colors.textMuted }]}>After this order</Text>
+              <Text style={[styles.detailHeader, { color: colors.textMuted }]}>{t('money.composer.afterThisOrder')}</Text>
               <Text style={[styles.postTradeText, { color: colors.textPrimary }]}>
-                {postTradePreview.unitsAfter} units · {formatRatePercent(percentNumberToRatio(postTradePreview.ownershipPct), 2)} of outstanding
+                {t('money.composer.postTradeUnitsOfOutstanding', { units: postTradePreview.unitsAfter, pct: formatRatePercent(percentNumberToRatio(postTradePreview.ownershipPct), 2) })}
               </Text>
               <Text style={[styles.postTradeDenom, { color: colors.textMuted }]}>
-                {formatFullCount(postTradePreview.outstandingUnits)} outstanding
+                {t('money.composer.postTradeOutstanding', { formatted: formatFullCount(postTradePreview.outstandingUnits) })}
               </Text>
             </View>
           )}
@@ -348,7 +364,7 @@ export function CoOwnTradeComposer({
         <View style={[styles.riskDisclosureRow, { borderColor: colors.borderSubtle }]}>
           <AppIcon concept="warning" size={IconSize.xs} color="textMuted" decorative />
           <Text style={[styles.riskDisclosureText, { color: colors.textMuted }]}>
-            Fractional ownership is irrevocable. Subject to corporate actions. No guaranteed return. Past performance does not indicate future results.
+            {t('money.composer.riskNote')}
           </Text>
         </View>
       ) : null}
@@ -393,19 +409,21 @@ const styles = StyleSheet.create({
   wrap: {
     gap: Space.md,
   },
+  // Item media at ThumbSize.row and the row at RowGeometry.withMedia: 48 + Space.xs x2 = 56. The attachment was 56 inside Space.sm padding, which made a 72pt row and left the row with no padding of its own.
   productCard: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: Space.md,
-    paddingVertical: Space.sm,
+    minHeight: RowGeometry.withMedia,
+    paddingVertical: Space.xs,
   },
   imageWrap: {
     borderRadius: Radius.md,
     overflow: 'hidden',
   },
   image: {
-    width: 56,
-    height: 56,
+    width: ThumbSize.row,
+    height: ThumbSize.row,
   },
   imageFallback: {
     alignItems: 'center',
@@ -422,6 +440,11 @@ const styles = StyleSheet.create({
     lineHeight: TypographyV2.bodyStrong.lineHeight,
   },
   productPrice: {
+    fontSize: TypographyV2.bodyStrong.size,
+    fontFamily: TypographyV2.bodyStrong.fontFamily,
+    fontVariant: ['tabular-nums'],
+  },
+  productPriceBasis: {
     fontSize: TypographyV2.meta.size,
     fontFamily: TypographyV2.meta.fontFamily,
   },

@@ -17,6 +17,7 @@ import { TradeHeader } from '../components/trade';
 import { SkeletonLoader } from '../components/SkeletonLoader';
 import { AnimatedPressable } from '../components/AnimatedPressable';
 import { CachedImage } from '../components/CachedImage';
+import { ListPaginationFooter } from '../components/ListPaginationFooter';
 import { Meta, Body, BodyEmphasis } from '../components/ui/Text';
 import { ChromeGeometry, Space, Radius, Typography, Control, LetterSpacing } from '../theme/designTokens';
 import { TypographyV2, MAX_FONT_SCALE } from '../theme/typography.v2';
@@ -175,6 +176,11 @@ export default function MyBidsScreen() {
   const [error, setError] = React.useState<string | null>(null);
   const [nextCursor, setNextCursor] = React.useState<string | null>(null);
   const [isLoadingMore, setIsLoadingMore] = React.useState(false);
+  // A failed *page* is a different fact from a failed *list*: the rows already
+  // on screen are still true, and the honest response is a retry at the bottom
+  // of them, not a screen that pretends there are no bids at all. The words
+  // for it live in the locale; the screen only carries the fact.
+  const [pageFailed, setPageFailed] = React.useState(false);
 
   // See the clock comment above: this is the only `serverNow` stamp the
   // screen can reach, so each first-page fetch refreshes the offset.
@@ -221,8 +227,15 @@ export default function MyBidsScreen() {
         setNextCursor(result.nextCursor);
       }
       setError(null);
+      setPageFailed(false);
     } catch {
-      setError('Failed to load activity');
+      if (cursor) {
+        // The window already on screen stays true. The footer's retry re-issues
+        // this same cursor — nothing is dropped and nothing is claimed.
+        setPageFailed(true);
+      } else {
+        setError('Failed to load activity');
+      }
     } finally {
       setLoading(false);
       setRefreshing(false);
@@ -241,6 +254,14 @@ export default function MyBidsScreen() {
   }, [items, endingSoonest]);
 
   React.useEffect(() => {
+    // Switching tabs opens a new window. The previous tab's rows are not this
+    // tab's rows, and its cursor cannot page it — carrying either across would
+    // show the wrong activity while the new one loads, or page it from the
+    // wrong place.
+    setItems([]);
+    setNextCursor(null);
+    setError(null);
+    setPageFailed(false);
     setLoading(true);
     void fetchItems(filter);
   }, [filter, fetchItems]);
@@ -274,11 +295,38 @@ export default function MyBidsScreen() {
     void fetchItems(filter);
   }, [fetchItems, filter]);
 
-  const loadMore = React.useCallback(() => {
+  const requestMore = React.useCallback((explicitRetry: boolean) => {
     if (!nextCursor || isLoadingMore) return;
+    // Scrolling to the bottom must not keep re-firing a page that already
+    // failed — that turns one network blip into a request loop. The footer's
+    // retry is the deliberate path back, and taking it means the failure is
+    // being retried, so the row stops claiming it while the request is live.
+    if (pageFailed && !explicitRetry) return;
+    if (explicitRetry) setPageFailed(false);
     setIsLoadingMore(true);
     void fetchItems(filter, nextCursor);
-  }, [nextCursor, isLoadingMore, fetchItems, filter]);
+  }, [nextCursor, isLoadingMore, pageFailed, fetchItems, filter]);
+
+  const loadMore = React.useCallback(() => requestMore(false), [requestMore]);
+  const retryMore = React.useCallback(() => requestMore(true), [requestMore]);
+
+  // The end-of-window row is the shared app primitive; only the words are
+  // local. They differ because the windows differ — a watched auction is not a
+  // bid — and the end claim has to name what it has run out of.
+  const paginationCopy = useMemo(() => ({
+    loading: filter === 'watching'
+      ? t('auction.activity.loadingWatching')
+      : t('auction.activity.loadingBids'),
+    failed: t('auction.activity.loadMoreFailed'),
+    retry: t('auction.activity.retryMore'),
+    end: filter === 'watching'
+      ? t('auction.activity.endWatching')
+      : filter === 'won'
+        ? t('auction.activity.endWon')
+        : filter === 'lost'
+          ? t('auction.activity.endLost')
+          : t('auction.activity.endActive'),
+  }), [filter, t]);
 
   const renderBidItem = useCallback(({ item }: { item: ActivityItem }) => {
     const stateInfo = getStateInfo(item.bidState, colors);
@@ -503,10 +551,15 @@ export default function MyBidsScreen() {
           )
         }
         ListFooterComponent={
-          isLoadingMore ? (
-            <View style={styles.loadMoreWrap}>
-              <SkeletonLoader width="100%" height={80} borderRadius={Radius.none} />
-            </View>
+          // The end of the window is the only place this screen talks about the
+          // request. `nextCursor === null` is the server saying there is nothing
+          // further, so the end row is a fact rather than decoration.
+          sortedItems.length === 0 ? null : isLoadingMore ? (
+            <ListPaginationFooter state="loading" labels={paginationCopy} onRetry={retryMore} />
+          ) : pageFailed ? (
+            <ListPaginationFooter state="error" labels={paginationCopy} onRetry={retryMore} />
+          ) : nextCursor === null ? (
+            <ListPaginationFooter state="end" labels={paginationCopy} onRetry={retryMore} />
           ) : null
         }
         refreshControl={
@@ -566,8 +619,6 @@ function createStyles(colors: ThemeColors) {
   loadingWrap: {
     paddingHorizontal: Space.md,
     paddingTop: Space.sm },
-  loadMoreWrap: {
-    paddingVertical: Space.sm },
   // ── Activity row — edge-aligned imagery, no bordered card ──
   activityRow: {
     flexDirection: 'row',

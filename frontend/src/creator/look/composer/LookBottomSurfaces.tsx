@@ -1,5 +1,5 @@
 import React from 'react';
-import { View, Text, StyleSheet, ScrollView, Switch } from 'react-native';
+import { View, Text, StyleSheet, ScrollView, Switch, type LayoutChangeEvent } from 'react-native';
 import Reanimated, { useAnimatedStyle } from 'react-native-reanimated';
 import { LinearGradient } from 'expo-linear-gradient';
 import { AppIcon } from '../../../components/common/AppIcon';
@@ -11,12 +11,14 @@ import { useAppTheme } from '../../../theme/ThemeContext';
 import { useAppTranslation } from '../../../i18n/useAppTranslation';
 import type { CreatorLayer } from '../../core/projectStore/composition';
 import { AnimatedPressable } from '../../../components/AnimatedPressable';
+import { FlagshipState } from '../../../components/flagship/FlagshipState';
 import { useHaptic } from '../../../hooks/useHaptic';
+import { BottomSurfaceTransition } from '../../shared/BottomSurfaceTransition';
 import { LookSourceTray, SourceTrayPeek, type LookSourceTrayProps } from '../LookSourceTray';
-import { LookEdgeToolRail } from './LookEdgeToolRail';
-import { type ToolContext, type ToolGroup } from '../../core/toolRegistry';
-import { EffectPreviewRail, AdjustPanel, FILTER_PRESETS, AutoAdjustButton, ToneCurveEditor } from '../../tools/effects';
-import type { ToneChannels } from '../../tools/effects';
+import { ResolvedContextToolRail, type ContextToolRailModel } from '../../controls/ContextToolRail';
+import { EffectPreviewRail, AdjustPanel, FILTER_PRESETS, AutoAdjustButton, ToneCurveEditor, LutImportRow } from '../../tools/effects';
+import type { LutRecipeNode } from '../../tools/effects';
+import type { BoundToneCurve } from '../../tools/effects/useToneCurvePreview';
 import { LayoutPreviewRail } from '../layout/LayoutPreviewRail';
 import { LOOK_CELL_GAP_MAX, LOOK_CELL_GAP_MIN } from '../../canvas/layout/autoCompose';
 import { CreatorSlider } from '../../controls/CreatorSlider';
@@ -28,33 +30,29 @@ import { lookComposerStyles as styles } from '../LookComposerStyles';
 // ── Bottom surface state machine ───────────────────────────────────────
 // Per spec: "One lower interaction surface at a time." The Look screen
 // shows exactly ONE bottom surface at any moment. The default is 'tools'
-// — the right-edge tool rail (LookEdgeToolRail) plus the source-tray peek.
+// — the contextual rail, with a source preview when items are available.
 // Tapping "Items" / "Layout" / "Effects" swaps the bottom surface to that
 // panel; closing the panel returns to 'tools'. This replaces the old
 // pattern of multiple permanent rails competing with the canvas.
 export type BottomSurface = 'tools' | 'items' | 'layout' | 'effects' | null;
 
-/** Height of the composer top bar the edge rail clears (topBar style). */
-const TOP_BAR_HEIGHT = 52;
-/** Vertical clearance the rail keeps above the source-tray peek strip. */
-const PEEK_CLEARANCE = 96;
-
 type SelectedMediaLayer = Extract<CreatorLayer, { type: 'media' }> | null;
 
 // ── Bottom surfaces (presentational) ────────────────────────────────
-// Renders the single active bottom surface: 'tools' (the right-edge
-// LookEdgeToolRail + source-tray peek), 'items' (LookSourceTray drawer),
+// Renders the single active bottom surface: 'tools', 'items' (LookSourceTray drawer),
 // 'layout' (LayoutPreviewRail panel), or 'effects' (EffectPreviewRail +
 // AI effects + AdjustPanel).
 export function LookBottomSurfaces({
   bottomSurface,
   insets,
+  maxDockHeight,
+  onDockLayout,
   chromeFadeStyle,
   isManipulating,
   sourcePeekThumbs,
   handleOpenItems,
-  activeToolContext,
-  toolGroups,
+  railModel,
+  moreSummary,
   haptic,
   setShowOverflow,
   handleCloseSurface,
@@ -89,17 +87,20 @@ export function LookBottomSurfaces({
   handleEffectAdjustChange,
   handleEffectAdjustCommit,
   handleEffectReset,
-  currentToneChannels,
-  handleToneChannelsPreview,
-  handleToneChannelsCommit }: {
+  toneCurve,
+  currentLut,
+  handleLutImport,
+  handleLutRemove }: {
   bottomSurface: BottomSurface;
   insets: EdgeInsets;
+  maxDockHeight?: number;
+  onDockLayout?: (event: LayoutChangeEvent) => void;
   chromeFadeStyle: ReturnType<typeof useAnimatedStyle>;
   isManipulating: boolean;
   sourcePeekThumbs: string[];
   handleOpenItems: () => void;
-  activeToolContext: ToolContext;
-  toolGroups: ToolGroup[];
+  railModel: ContextToolRailModel;
+  moreSummary: { count: number; firstLabel?: string };
   haptic: ReturnType<typeof useHaptic>;
   setShowOverflow: (show: boolean) => void;
   handleCloseSurface: () => void;
@@ -137,9 +138,11 @@ export function LookBottomSurfaces({
   handleEffectAdjustChange: React.ComponentProps<typeof AdjustPanel>['onChange'];
   handleEffectAdjustCommit: React.ComponentProps<typeof AdjustPanel>['onCommit'];
   handleEffectReset: React.ComponentProps<typeof AdjustPanel>['onReset'];
-  currentToneChannels: ToneChannels | null;
-  handleToneChannelsPreview: (channels: ToneChannels) => void;
-  handleToneChannelsCommit: (channels: ToneChannels | null) => void;
+  toneCurve: BoundToneCurve;
+  /** Imported .cube LUT node on the selected layer (null = none). */
+  currentLut: LutRecipeNode | null;
+  handleLutImport: () => Promise<void>;
+  handleLutRemove: () => void;
 }) {
   const { t } = useAppTranslation('creator');
   const [showCurves, setShowCurves] = React.useState(false);
@@ -152,70 +155,50 @@ export function LookBottomSurfaces({
           Effects swaps the surface; closing returns to 'tools'. No
           permanent rails compete with the canvas. */}
 
-      {/* ── 'tools' surface: edge tool rail + source-tray peek ── */}
-      {/* The tool set adapts to the current selection state, but its chrome
-          now matches the capture-review evidence (oct13-snapchat/
-          04-capture-review.xml): a vertical icon-only column pinned to the
-          right edge of the canvas — not a labelled bottom bar. The column
-          recedes with the shared chrome fade while a layer is manipulated,
-          and a trailing "More" cell opens the overflow sheet.
-          The only remaining bottom element is the source-tray peek strip,
-          and it renders (with its scrim) only when it has thumbnails and
-          the default tool context is active — a selected-layer rail does
-          not compete with creative supply. */}
-      {bottomSurface === 'tools' && (
-        <>
-          <LookEdgeToolRail
-            context={activeToolContext}
-            groups={toolGroups}
-            onOverflowPress={() => { haptic.selection(); setShowOverflow(true); }}
-            topInset={insets.top + TOP_BAR_HEIGHT}
-            bottomInset={insets.bottom + (sourcePeekThumbs.length > 0 && activeToolContext === 'look-default' ? PEEK_CLEARANCE : Space.lg)}
-            isManipulating={isManipulating}
-            chromeFadeStyle={chromeFadeStyle}
-          />
-          {sourcePeekThumbs.length > 0 && activeToolContext === 'look-default' && (
-            <Reanimated.View style={[styles.bottomBarContainer, { paddingBottom: insets.bottom }, chromeFadeStyle]} pointerEvents={isManipulating ? 'none' : 'auto'}>
-              <LinearGradient
-                colors={Scrim.bottom.colors}
-                locations={Scrim.bottom.locations}
-                style={StyleSheet.absoluteFill}
-                pointerEvents="none"
-              />
-              <View style={styles.bottomBar}>
-                {/* ── Source tray peek strip (§8.3: creative supply peeking
-                    from the bottom edge). Tapping opens the full items
-                    surface. */}
-                <SourceTrayPeek
-                  thumbnailUris={sourcePeekThumbs}
-                  onPress={handleOpenItems}
-                />
-              </View>
-            </Reanimated.View>
-          )}
-        </>
-      )}
+      {/* The tools rail stays mounted inside BottomSurfaceTransition so a
+          surface swap plays the shared slide+fade exit instead of
+          hard-unmounting — same spec the SlideUpSurface panels use. The
+          inner container keeps its own absolute bottom anchoring + inset,
+          so bottomInset=0 here. pointerEvents 'box-none' preserves the
+          rail's historic touch-through-gaps behaviour while active. */}
+      <BottomSurfaceTransition active={bottomSurface === 'tools'} bottomInset={0} pointerEvents="box-none">
+        <Reanimated.View style={[styles.bottomBarContainer, { paddingBottom: insets.bottom }, chromeFadeStyle]} pointerEvents={isManipulating ? 'none' : 'box-none'}>
+          {/* Scrim grammar: the rail is transient chrome floating over the
+              canvas — always-dark Scrim.bottom, never a themed panel fill.
+              Modal work surfaces (items/layout/effects) take colors.surface
+              instead; see the panel comments below. */}
+          <LinearGradient colors={Scrim.bottom.colors} locations={Scrim.bottom.locations} style={StyleSheet.absoluteFill} pointerEvents="none" />
+          <View style={styles.bottomBar} onLayout={onDockLayout}>
+            {sourcePeekThumbs.length > 0 && railModel.contract.groupId === 'look-default' && (
+              <SourceTrayPeek thumbnailUris={sourcePeekThumbs} onPress={handleOpenItems} />
+            )}
+            <ResolvedContextToolRail
+              model={railModel}
+              moreSummary={moreSummary}
+              onOverflowPress={() => { haptic.selection(); setShowOverflow(true); }}
+            />
+          </View>
+        </Reanimated.View>
+      </BottomSurfaceTransition>
 
       {/* ── 'items' surface: Items drawer (LookSourceTray expanded) ── */}
       {/* Replaces the tools rail temporarily. Shows Closet / Listings /
           Search tabs. Tapping an item adds it to the canvas. Closing
           the drawer returns to 'tools'. The LookSourceTray's peek bar
-          acts as the drawer header with a close chevron. */}
-      {bottomSurface === 'items' && (
-        <SlideUpSurface>
-          <View style={[styles.bottomBarContainer, { paddingBottom: insets.bottom }]}>
-            <View style={styles.bottomBar}>
-              <LookSourceTray
-                expanded={true}
-                onToggle={handleCloseSurface}
-                onAddItem={handleSourceTrayAddItem}
-                onDropProduct={handleDropProduct}
-                onCanvasListingIds={onCanvasListingIds}
-              />
-            </View>
-          </View>
-        </SlideUpSurface>
-      )}
+          acts as the drawer header with a close chevron.
+          Material rule: panels are modal work surfaces — opaque themed
+          fill (colors.surface family inside each panel), not the always-
+          dark Scrim.bottom the transient tools rail uses. */}
+      <SlideUpSurface active={bottomSurface === 'items'} bottomInset={insets.bottom} onLayout={onDockLayout}>
+        <LookSourceTray
+          expanded
+          maxHeight={maxDockHeight}
+          onToggle={handleCloseSurface}
+          onAddItem={handleSourceTrayAddItem}
+          onDropProduct={handleDropProduct}
+          onCanvasListingIds={onCanvasListingIds}
+        />
+      </SlideUpSurface>
 
       {/* ── 'layout' surface: Layout panel ── */}
       {/* Layout panel — single surface using LayoutPreviewRail with real
@@ -223,14 +206,12 @@ export function LookBottomSurfaces({
           been removed: the thumbnail rail IS the style picker now, which
           is the Instagram/Canva pattern. One engine, one coordinate
           convention, one commit path. Closing the panel returns to 'tools'. */}
-      {bottomSurface === 'layout' && (
-        <SlideUpSurface>
-          <View style={[styles.bottomBarContainer, { paddingBottom: insets.bottom }]}>
-            <View style={styles.bottomBar}>
+      <SlideUpSurface active={bottomSurface === 'layout'} bottomInset={insets.bottom} onLayout={onDockLayout}>
               <LookLayoutPanel
                 title={t('look.layout.title')}
                 onClose={handleCloseSurface}
                 colors={colors}
+                maxHeight={maxDockHeight}
               >
                 {mediaLayers.some(layer => layer.manuallyPositioned && !layer.locked && !layer.hidden) && (
                   <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', minHeight: Control.row, paddingHorizontal: Space.md }}>
@@ -274,35 +255,43 @@ export function LookBottomSurfaces({
                   )}
                   </>
                 ) : (
-                  <Text style={[styles.layoutEmptyText, { color: colors.textMuted }]}>
-                    {mediaLayers.length > 0 ? t('look.layout.addPhotosNew') : t('look.layout.addPhotosFirst')}
-                  </Text>
+                  <FlagshipState
+                    compact
+                    variant="empty"
+                    title={mediaLayers.length > 0 ? t('look.layout.addPhotosNew') : t('look.layout.addPhotosFirst')}
+                    actionLabel={t('look.toolRail.items')}
+                    onAction={handleOpenItems}
+                  />
                 )}
               </LookLayoutPanel>
-            </View>
-          </View>
         </SlideUpSurface>
-      )}
 
       {/* ── 'effects' surface: Effects panel (includes AI effects) ── */}
       {/* Replaces the tools rail temporarily. Shows the EffectPreviewRail
           (filter thumbnails), an AI Effects entry button, the AutoAdjust
           button, and the AdjustPanel (fine-tuning sliders). AI effects
-          are folded in here — no separate AI destination. */}
-      {bottomSurface === 'effects' && selectedMediaLayer && (
-        <SlideUpSurface>
-          <View style={[styles.bottomBarContainer, { paddingBottom: insets.bottom }]}>
-            <View style={[styles.effectsSurface, { paddingBottom: insets.bottom + Space.sm, backgroundColor: colors.surface }]}>
+          are folded in here — no separate AI destination.
+          Material parity with the Poster's effects sheet: both are modal
+          work surfaces on an opaque themed fill — the Poster reaches it
+          through SheetContainer (surfaceElevated + backdrop + swipe
+          dismiss), the Look docks it as a bottom panel with its own
+          header + Done. Same material role, each composer's own chrome
+          grammar — the split is intentional, not drift. */}
+      <SlideUpSurface active={bottomSurface === 'effects' && !!selectedMediaLayer} bottomInset={insets.bottom} onLayout={onDockLayout}>
+            <View style={[styles.effectsSurface, { maxHeight: maxDockHeight, backgroundColor: colors.surface }]}>
               <View style={[styles.effectsSheetHeader, { borderBottomColor: colors.border }]}>
                 <Text style={[styles.effectsSheetTitle, { color: colors.textPrimary }]}>
-                  {t('effects.title')}
+                  {showCurves ? t('effects.curves.title') : t('effects.title')}
                 </Text>
                 <AnimatedPressable
-                  onPress={handleCloseSurface}
+                  onPress={() => {
+                    setShowCurves(false);
+                    handleCloseSurface();
+                  }}
                   style={styles.effectsSheetDone}
                   accessibilityLabel={t('effects.done')}
                   accessibilityHint={t('effects.doneHint')}
-                  
+                  accessibilityRole="button"
                 >
                   <Text style={[styles.effectsSheetDoneText, { color: colors.brand }]}>
                     {t('effects.done')}
@@ -311,7 +300,8 @@ export function LookBottomSurfaces({
               </View>
               <ScrollView
                 showsVerticalScrollIndicator={false}
-              style={styles.effectsSheetScroll}
+                nestedScrollEnabled
+                style={styles.effectsSheetScroll}
             >
               {showCurves ? (
                 <>
@@ -320,8 +310,7 @@ export function LookBottomSurfaces({
                     style={styles.curvesBackBtn}
                     accessibilityRole="button"
                     accessibilityLabel={t('effects.curves.back')}
-                    hitSlop={8}
-                  >
+                                      >
                     <AppIcon name="chevron-back" size="sm" color="textSecondary" decorative />
                     <Text style={[styles.curvesBackText, { color: colors.textSecondary }]}>
                       {t('effects.curves.back')}
@@ -330,11 +319,7 @@ export function LookBottomSurfaces({
                   <Text style={[styles.curvesHint, { color: colors.textMuted }]}>
                     {t('effects.curves.hint')}
                   </Text>
-                  <ToneCurveEditor
-                    channels={currentToneChannels}
-                    onPreview={handleToneChannelsPreview}
-                    onCommit={handleToneChannelsCommit}
-                  />
+                  <ToneCurveEditor key={toneCurve.targetKey} {...toneCurve} />
                 </>
               ) : (
                 <>
@@ -381,6 +366,15 @@ export function LookBottomSurfaces({
                 </Text>
                 <AppIcon concept="forward" size="sm" color="textMuted" decorative />
               </AnimatedPressable>
+              {/* Imported .cube LUT — same row grammar; pick → parse →
+                  apply in place, applied lattice + remove underneath. */}
+              <LutImportRow
+                appliedSize={currentLut?.size ?? null}
+                onImport={handleLutImport}
+                onRemove={handleLutRemove}
+                rowStyle={[styles.aiEffectsBtn, { backgroundColor: colors.surfaceAlt, borderColor: colors.border }]}
+                labelStyle={[styles.aiEffectsBtnText, { color: colors.textPrimary }]}
+              />
               <View style={[styles.effectsAdjustWrap, { borderTopColor: colors.border }]}>
                 <View style={styles.effectsAutoRow}>
                   <AutoAdjustButton
@@ -399,17 +393,16 @@ export function LookBottomSurfaces({
               )}
             </ScrollView>
           </View>
-        </View>
         </SlideUpSurface>
-      )}
 
       {/* ── 'effects' surface empty state ── */}
       {/* When the user opens Effects without a media layer selected, show a
-          minimal prompt instead of the full effects panel. */}
-      {bottomSurface === 'effects' && !selectedMediaLayer && (
-        <SlideUpSurface>
-          <View style={[styles.bottomBarContainer, { paddingBottom: insets.bottom }]}>
-            <View style={[styles.effectsSurface, { paddingBottom: insets.bottom + Space.sm, backgroundColor: colors.surface }]}>
+          designed empty state instead of the full effects panel. The single
+          recovery action exists only when the canvas has no media at all —
+          with media present but unselected, the truthful next step is a tap
+          on the canvas, which no panel control can perform. */}
+      <SlideUpSurface active={bottomSurface === 'effects' && !selectedMediaLayer} bottomInset={insets.bottom} onLayout={onDockLayout}>
+            <View style={[styles.effectsSurface, { maxHeight: maxDockHeight, backgroundColor: colors.surface }]}>
               <View style={[styles.effectsSheetHeader, { borderBottomColor: colors.border }]}>
                 <Text style={[styles.effectsSheetTitle, { color: colors.textPrimary }]}>
                   {t('effects.title')}
@@ -419,22 +412,25 @@ export function LookBottomSurfaces({
                   style={styles.effectsSheetDone}
                   accessibilityLabel={t('effects.done')}
                   accessibilityHint={t('effects.doneHint')}
-                  
+                  accessibilityRole="button"
                 >
                   <Text style={[styles.effectsSheetDoneText, { color: colors.brand }]}>
                     {t('effects.done')}
                   </Text>
                 </AnimatedPressable>
               </View>
-              <View style={styles.effectsEmptyState}>
-                <Text style={[styles.effectsEmptyText, { color: colors.textMuted }]}>
-                  {t('effects.empty')}
-                </Text>
-              </View>
+              <ScrollView style={styles.effectsSheetScroll} contentContainerStyle={styles.effectsEmptyState}>
+                <FlagshipState
+                  compact
+                  variant="empty"
+                  title={t('effects.empty')}
+                  subtitle={mediaLayers.length === 0 ? t('look.sourceTray.browseItemsHint') : undefined}
+                  actionLabel={mediaLayers.length === 0 ? t('look.toolRail.items') : undefined}
+                  onAction={mediaLayers.length === 0 ? handleOpenItems : undefined}
+                />
+              </ScrollView>
             </View>
-          </View>
         </SlideUpSurface>
-      )}
     </>
   );
 }

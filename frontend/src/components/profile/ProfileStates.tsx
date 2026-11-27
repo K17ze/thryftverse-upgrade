@@ -63,7 +63,7 @@ export function ProfileErrorState({ onRetry, onBack }: BaseProps & { onRetry: ()
         accessibilityRole="button"
         accessibilityLabel={t('states.retryProfileA11y')}
       >
-        <AppIcon name="cloud-offline-outline" size="xxl" color="textMuted" decorative />
+        <AppIcon concept="offline" size="xxl" color="textMuted" decorative />
         <Text style={styles.stateText}>{t('states.errorTitle')}</Text>
         <Text style={styles.stateSubtext}>{t('states.tapToRetry')}</Text>
       </Pressable>

@@ -8,6 +8,7 @@ import type {
 import type { CreatorInitialMedia } from '../creator/core/projectStore/composition/entryMedia';
 // The catalogue-import flow's source union lives with the API contract; the param list below names it.
 import type { CatalogSource } from '../services/catalogImportApi';
+import type { BrowseFilterState } from '../store/useStore';
 
 // ---------------------------------------------------------------------------
 // Navigator migration: @react-navigation/stack → @react-navigation/native-stack
@@ -79,12 +80,23 @@ export type RootStackParamList = {
   MainTabs: NavigatorScreenParams<TabParamList> | undefined;
 
   // ── Commerce ──
-  CategoryDetail: { categoryId: string };
+  CategoryDetail: {
+    categoryId: string;
+    /**
+     * Section of `categoryId` to narrow the page to. The category page owns
+     * its own drill-down, so a section arrives here rather than on Browse —
+     * the buyer keeps the category's sort, filters and scroll context instead
+     * of being moved to another surface. A value outside the category's own
+     * tree is ignored and the whole category shows.
+     */
+    subcategoryId?: string;
+  };
   Browse: {
     categoryId: string;
     subcategoryId?: string;
     title: string;
     searchQuery?: string;
+    initialFilters?: Partial<BrowseFilterState>;
   };
   ItemDetail: {
     itemId: string;
@@ -319,6 +331,8 @@ export type RootStackParamList = {
         categoryId?: string;
         title?: string;
         subcategoryId?: string;
+        browseContextKey?: string;
+        searchQuery?: string;
       }
     | undefined;
   ListingSuccess:
@@ -331,7 +345,6 @@ export type RootStackParamList = {
         /** Server-committed status from the create response — a held publish
          *  is 'risk_pending', surfaced honestly as "under review". */
         status?: string;
-        smartSellEnabled?: boolean;
       }
     | undefined;
 

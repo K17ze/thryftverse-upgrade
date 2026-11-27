@@ -5,12 +5,15 @@ import {
   addLayerToPage,
   updateLayerInPage,
   removeLayerFromPage,
+  getAllLayersSorted,
   reorderLayerZ,
   moveLayerToIndex,
   duplicateLayerInPage,
 } from '../projectStore/composition';
 import { CreatorAnalytics } from '../../shared/creatorAnalytics';
 import { layerEditHistoryKey, type HistoryCoalescing, type HistoryPushOptions } from '../projectStore/history';
+import { namespaceT } from '../../../i18n/i18n';
+import { layerTypeLabel } from '../../shared/layerUtils';
 
 export interface UseLayerOpsOptions {
   document: CreatorDocument;
@@ -31,7 +34,7 @@ export interface UseLayerOps {
    *  photo-overlay — so the caller can offer a fallback (e.g. "add as
    *  new frame") instead of failing silently. */
   addLayer: (layer: CreatorLayer) => boolean;
-  updateLayer: (id: string, updates: Partial<CreatorLayer>, label?: string) => void;
+  updateLayer: (id: string, updates: Partial<CreatorLayer>, label?: string, options?: { discrete?: boolean }) => void;
   /** Live (no-history) layer update — mutates document state without pushing
       to the undo/redo stack. */
   updateLayerLive: (id: string, updates: Partial<CreatorLayer>) => void;
@@ -40,7 +43,7 @@ export interface UseLayerOps {
   removeLayer: (id: string) => void;
   duplicateLayer: (id: string) => void;
   reorderLayer: (id: string, direction: 'front' | 'forward' | 'backward' | 'back') => void;
-  moveLayerInStack: (pageId: string, id: string, frontIndex: number) => void;
+  moveLayerInStack: (pageId: string, id: string, anchorId: string, side: 'front' | 'back') => void;
   toggleLayerLock: (id: string) => void;
   toggleLayerVisibility: (id: string) => void;
   alignLayerToCenter: (layerId: string) => void;
@@ -118,7 +121,7 @@ export function useLayerOps({
     }
     setDocumentState((prev) => {
       const doc = addLayerToPage(prev, activePageIndex, layer);
-      pushHistory(doc, `Add ${layer.type} layer`, false);
+      pushHistory(doc, namespaceT('creator')('composer.history.addLayerTyped', { type: layerTypeLabel(layer.type, document.type) }), false);
       setIsDirty(true);
       return doc;
     });
@@ -127,7 +130,7 @@ export function useLayerOps({
     return true;
   }, [activePageIndex, pushHistory, document.type, document.pages, setDocumentState, setIsDirty, setSelectedLayerId]);
 
-  const updateLayer = useCallback((id: string, updates: Partial<CreatorLayer>, label?: string) => {
+  const updateLayer = useCallback<UseLayerOps['updateLayer']>((id, updates, label, options) => {
     setDocumentState((prev) => {
       const page = prev.pages[activePageIndex];
       if (!page?.layers.some((layer) => layer.id === id)) return prev;
@@ -138,7 +141,7 @@ export function useLayerOps({
       // The same key finalizes a live preview of this property set, so a
       // slider drag lands as ONE entry instead of 'Adjust' + the commit.
       const editKey = layerEditHistoryKey(page.id, id, updates);
-      pushHistory(doc, label ?? 'Update layer', editKey, { previewKey: editKey });
+      pushHistory(doc, label ?? namespaceT('creator')('composer.history.updateLayer'), options?.discrete ? false : editKey, { previewKey: editKey });
       setIsDirty(true);
       return doc;
     });
@@ -217,7 +220,7 @@ export function useLayerOps({
       const page = prev.pages[activePageIndex];
       if (page?.id !== pageId || !page.layers.some((layer) => layer.id === id && !layer.locked)) return prev;
       const doc = removeLayerFromPage(prev, activePageIndex, id);
-      pushHistory(doc, 'Remove layer', false);
+      pushHistory(doc, namespaceT('creator')('composer.history.removeLayer'), false);
       setIsDirty(true);
       return doc;
     });
@@ -228,7 +231,7 @@ export function useLayerOps({
     setDocumentState((prev) => {
       const doc = duplicateLayerInPage(prev, activePageIndex, id);
       if (doc === prev) return prev;
-      pushHistory(doc, 'Duplicate layer', false);
+      pushHistory(doc, namespaceT('creator')('composer.history.duplicateLayer'), false);
       setIsDirty(true);
       return doc;
     });
@@ -239,7 +242,7 @@ export function useLayerOps({
     setDocumentState((prev) => {
       const doc = reorderLayerZ(prev, activePageIndex, id, direction);
       if (doc === prev) return prev;
-      pushHistory(doc, `Move ${direction}`, false);
+      pushHistory(doc, namespaceT('creator')('composer.history.moveLayerDir', { direction: namespaceT('creator')(`composer.history.zOrder.${direction}`) }), false);
       setIsDirty(true);
       return doc;
     });
@@ -251,19 +254,24 @@ export function useLayerOps({
       const layer = prev.pages[activePageIndex]?.layers.find((l) => l.id === id);
       if (!layer) return prev;
       const doc = updateLayerInPage(prev, activePageIndex, id, { locked: !layer.locked });
-      pushHistory(doc, layer.locked ? 'Unlock layer' : 'Lock layer', false);
+      pushHistory(doc, namespaceT('creator')(layer.locked ? 'composer.history.unlockLayer' : 'composer.history.lockLayer'), false);
       setIsDirty(true);
       return doc;
     });
   }, [activePageIndex, pushHistory, setDocumentState, setIsDirty]);
 
-  const moveLayerInStack = useCallback((pageId: string, id: string, frontIndex: number) => {
+  const moveLayerInStack = useCallback<UseLayerOps['moveLayerInStack']>((pageId, id, anchorId, side) => {
     setDocumentState(prev => {
       const page = prev.pages[activePageIndex];
       if (!page || page.id !== pageId) return prev;
-      const doc = moveLayerToIndex(prev, activePageIndex, id, page.layers.length - 1 - frontIndex);
+      // The drag preview uses a snapshot. Resolve its destination in the
+      // current draw order so intervening edits cannot retarget the drop.
+      const remaining = getAllLayersSorted(page).filter(layer => layer.id !== id);
+      const anchorIndex = remaining.findIndex(layer => layer.id === anchorId);
+      if (anchorIndex < 0) return prev;
+      const doc = moveLayerToIndex(prev, activePageIndex, id, anchorIndex + (side === 'front' ? 1 : 0));
       if (doc === prev) return prev;
-      pushHistory(doc, 'Reorder layer', false);
+      pushHistory(doc, namespaceT('creator')('composer.history.reorderLayer'), false);
       setIsDirty(true);
       return doc;
     });
@@ -274,7 +282,7 @@ export function useLayerOps({
       const layer = prev.pages[activePageIndex]?.layers.find((l) => l.id === id);
       if (!layer) return prev;
       const doc = updateLayerInPage(prev, activePageIndex, id, { hidden: !layer.hidden });
-      pushHistory(doc, layer.hidden ? 'Show layer' : 'Hide layer', false);
+      pushHistory(doc, namespaceT('creator')(layer.hidden ? 'composer.history.showLayer' : 'composer.history.hideLayer'), false);
       setIsDirty(true);
       return doc;
     });

@@ -133,7 +133,7 @@ export function LanguagePickerSheet({
               >
                 <Text style={styles.endonym}>{info.endonym}</Text>
                 {isSelected ? (
-                  <AppIcon name="checkmark" size={IconSize.md} color="brand" opticalCenter accessible={false} />
+                  <AppIcon concept="check" size={IconSize.md} color="brand" opticalCenter accessible={false} />
                 ) : null}
               </Pressable>
             );

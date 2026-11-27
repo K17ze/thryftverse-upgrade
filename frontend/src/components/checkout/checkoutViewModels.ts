@@ -79,12 +79,17 @@ export function resolveCheckoutReturnsTrustLabel(
   options?: { isBundle?: boolean },
 ): string | null {
   if (options?.isBundle === true || policy == null) return null;
-  if (policy.accepted === false) return 'Returns not accepted';
+  const t = namespaceT('commerce');
+  if (policy.accepted === false) return t('checkout.returns.notAccepted');
   if (policy.accepted === true) {
     const days = typeof policy.windowDays === 'number' ? policy.windowDays : null;
-    if (days == null) return 'Returns accepted';
-    const freePostage = policy.returnShippingPayer === 'seller' ? ' · free return postage' : '';
-    return `${days}-day returns${freePostage}`;
+    if (days == null) return t('checkout.returns.accepted');
+    // The window and who carries the return postage are one promise, so they
+    // are one sentence: a seller-paid return postage belongs in the same
+    // label as the window it applies to, never as a second row.
+    return policy.returnShippingPayer === 'seller'
+      ? t('checkout.returns.windowDaysFreePostage', { count: days })
+      : t('checkout.returns.windowDays', { count: days });
   }
   // Legacy payloads carry accepted:null — the server-authored summary is
   // the honest fallback; without one the row stays hidden.
@@ -232,7 +237,15 @@ export interface CheckoutPaymentMethodLike {
   details?: string;
 }
 
+export type CheckoutPartialDataRegion = 'shipping' | 'address' | 'payment';
+
 export interface CheckoutPartialDataPrompt {
+  /** The region that actually failed. Regions that are live are deliberately
+   *  absent from the prompt list: they keep their own controls and are never
+   *  muted by a different region's failure. */
+  region: CheckoutPartialDataRegion;
+  /** Localized region name, used only to scope the retry's a11y label. */
+  regionLabel: string;
   icon: IoniconName;
   message: string;
   action: { label: string; onPress: () => void };
@@ -250,53 +263,69 @@ interface PartialDataPromptInput {
   onAddPayment: () => void;
 }
 
-export function buildPartialDataPrompt({
-  isHydrating,
-  isInteractionLocked,
-  shippingError,
-  addressLoaded,
-  paymentLoaded,
-  hasCarrier,
-  onRetryHydrate,
-  onAddAddress,
-  onAddPayment,
-}: PartialDataPromptInput): CheckoutPartialDataPrompt | null {
-  if (isHydrating || isInteractionLocked) return null;
+/**
+ * All failed checkout regions, each with its OWN retry. This replaces the
+ * old early-return single prompt: when two regions were unavailable only the
+ * first was retried and the other region's live controls read as dead. Live
+ * regions are simply not in this list — the selection rows keep their own
+ * handlers and are never greyed out by a sibling failure.
+ */
+export function buildPartialDataPrompts(input: PartialDataPromptInput): CheckoutPartialDataPrompt[] {
+  const {
+    isHydrating,
+    isInteractionLocked,
+    shippingError,
+    addressLoaded,
+    paymentLoaded,
+    hasCarrier,
+    onRetryHydrate,
+    onAddAddress,
+    onAddPayment,
+  } = input;
+  if (isHydrating || isInteractionLocked) return [];
   const t = namespaceT('commerce');
+  const prompts: CheckoutPartialDataPrompt[] = [];
 
   // Shipping quote failed but address + payment are ready → proceed with
   // standard (estimated) shipping. The carrier is still selected, only the
   // live quote is unavailable.
   if (shippingError && addressLoaded && paymentLoaded && hasCarrier) {
-    return {
-      icon: 'information-circle-outline' as const,
+    prompts.push({
+      region: 'shipping',
+      regionLabel: t('checkout.delivery'),
+      icon: 'information-circle-outline',
       message: t('checkout.shippingQuoteUnavailable'),
       action: { label: t('checkout.tryAgain'), onPress: onRetryHydrate },
-    };
+    });
   }
 
-  // Address missing but payment methods loaded → prompt to add an address.
-  if (!addressLoaded && paymentLoaded) {
-    return {
-      icon: 'location-outline' as const,
+  // Address missing → prompt to add an address. Independent of payment so two
+  // simultaneous gaps produce two independently retryable prompts.
+  if (!addressLoaded) {
+    prompts.push({
+      region: 'address',
+      regionLabel: t('checkout.deliveryAddress'),
+      icon: 'location-outline',
       message: t('checkout.addDeliveryAddressToContinue'),
       action: { label: t('checkout.addAddress'), onPress: onAddAddress },
-    };
+    });
   }
 
-  // Payment methods missing but address loaded → prompt to add a payment method.
-  if (!paymentLoaded && addressLoaded) {
-    return {
-      icon: 'card-outline' as const,
+  // Payment methods missing → prompt to add a payment method.
+  if (!paymentLoaded) {
+    prompts.push({
+      region: 'payment',
+      regionLabel: t('checkout.paymentMethod'),
+      icon: 'card-outline',
       message: t('checkout.addPaymentMethodToContinue'),
       action: {
         label: t('checkout.addPayment'),
         onPress: onAddPayment,
       },
-    };
+    });
   }
 
-  return null;
+  return prompts;
 }
 
 export function getCheckoutAddressSubtitle(savedAddress: CheckoutAddressLike | null): string {
@@ -308,6 +337,7 @@ export function getCheckoutAddressSubtitle(savedAddress: CheckoutAddressLike | n
 export function getCheckoutPayLabel({
   stage,
   isSubmitting,
+  payDisabled,
   useOnezePayment,
   onezeRequiredIze,
   orderReleased,
@@ -316,6 +346,9 @@ export function getCheckoutPayLabel({
 }: {
   stage: CheckoutStage;
   isSubmitting: boolean;
+  /** Eligibility/lock gate — a blocked idle checkout must not still promise
+   *  "Pay £X"; it says why it cannot pay (distinct disabled copy). */
+  payDisabled: boolean;
   useOnezePayment: boolean;
   /** Required 1ZE amount (server figure wins over the client estimate). */
   onezeRequiredIze: number;
@@ -326,6 +359,13 @@ export function getCheckoutPayLabel({
   formattedTotal: string;
 }): string {
   const t = namespaceT('commerce');
+  // A succeeded payment is a terminal, committed state. The old fall-through
+  // printed "Pay £X" on an order that was already paid — a false promise that
+  // the commit-state shape must not reinforce.
+  if (stage === 'payment_succeeded') return checkoutStageLabel(stage) || t('checkout.orderPlaced');
+  if (payDisabled && !isSubmitting && stage === 'idle') {
+    return t('checkout.error.cannotPayTitle');
+  }
   return isSubmitting
     ? checkoutStageLabel(stage) || t('checkout.processing')
     : orderReleased
@@ -341,6 +381,44 @@ export function getCheckoutPayLabel({
           : walletAvailable
             ? t('checkout.payWithCard')
             : t('checkout.payAmount', { amount: formattedTotal });
+}
+
+/**
+ * The six visually distinct states of the single commit action. The label is
+ * resolved separately (`getCheckoutPayLabel`); this drives SHAPE — fill, border,
+ * icon and whether the action can be pressed at all.
+ */
+export type CheckoutCommitState = 'ready' | 'disabled' | 'pending' | 'committed' | 'failed' | 'unknown';
+
+export function resolveCheckoutCommitState({
+  stage,
+  isSubmitting,
+  isCheckingPaymentStatus,
+  payDisabled,
+}: {
+  stage: CheckoutStage;
+  isSubmitting: boolean;
+  isCheckingPaymentStatus: boolean;
+  payDisabled: boolean;
+}): CheckoutCommitState {
+  // Terminal states win over the generic submitting flag: an unknown outcome
+  // must never be presented as an active, retryable payment.
+  if (stage === 'payment_succeeded') return 'committed';
+  if (stage === 'unknown_outcome') return 'unknown';
+  if (stage === 'payment_failed') return 'failed';
+  // Pending covers both the in-flight request and the "bank has not confirmed
+  // yet" stage — neither is a failure and neither invites another tap.
+  if (
+    stage === 'payment_pending'
+    || isSubmitting
+    || isCheckingPaymentStatus
+    || stage === 'creating_order'
+    || stage === 'opening_payment'
+    || stage === 'authenticating'
+    || stage === 'awaiting_payment'
+  ) return 'pending';
+  if (payDisabled) return 'disabled';
+  return 'ready';
 }
 
 // ── Progress indicator ──
@@ -390,6 +468,7 @@ export function computeCheckoutStepCompletion({
 // clear automatically as fields become valid — no manual reset needed.
 export function computeCheckoutRowErrors({
   partialDataIcon,
+  partialDataIcons,
   hasCarrier,
   hasAttemptedPay,
   hasSavedAddressId,
@@ -398,6 +477,8 @@ export function computeCheckoutRowErrors({
   hasSavedPaymentMethodId,
 }: {
   partialDataIcon: IoniconName | undefined;
+  /** All failed-region icons when multiple partial-data prompts render. */
+  partialDataIcons?: readonly IoniconName[];
   hasCarrier: boolean;
   hasAttemptedPay: boolean;
   hasSavedAddressId: boolean;
@@ -411,10 +492,15 @@ export function computeCheckoutRowErrors({
   inlineAddressError: string | undefined;
   inlinePaymentError: string | undefined;
 } {
-  const suppressAddressError = partialDataIcon === 'location-outline';
-  const suppressPaymentError = partialDataIcon === 'card-outline';
+  // A failed region's own inline error is suppressed only when that region's
+  // banner is present — with multiple banners the check must scan all of them,
+  // not just the first (otherwise a live region reads as a second failure).
+  const icons: readonly IoniconName[] = partialDataIcons
+    ?? (partialDataIcon ? [partialDataIcon] : []);
+  const suppressAddressError = icons.includes('location-outline');
+  const suppressPaymentError = icons.includes('card-outline');
   const suppressShippingError =
-    partialDataIcon === 'information-circle-outline' && hasCarrier;
+    icons.includes('information-circle-outline') && hasCarrier;
 
   const t = namespaceT('commerce');
   const inlineAddressError = hasAttemptedPay && !hasSavedAddressId ? t('checkout.deliveryAddressRequired') : undefined;

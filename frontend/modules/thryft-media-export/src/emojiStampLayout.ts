@@ -12,6 +12,8 @@
  * pixels, or export pixels) — the caller scales points/spacing/size first.
  */
 
+import { DEFAULT_EMOJI_ROTATION_RANGE } from './drawingDefaults';
+
 export interface EmojiStampPoint {
   x: number;
   y: number;
@@ -31,8 +33,8 @@ export function seededJitter(seed: number): number {
  * on the nearest point sample). The first point is always stamped.
  *
  * Jitter offsets scale with stamp size (± jitter × size / 4 each axis)
- * and rotation ranges ±15° — all seeded by `seedBase` + stamp index so
- * the layout is stable for a given stroke.
+ * and rotation ranges over `DEFAULT_EMOJI_ROTATION_RANGE` unless the caller passes its own range — all
+ * seeded by `seedBase` + stamp index so the layout is stable for a given stroke.
  */
 export function layoutEmojiStamps(
   points: { x: number; y: number }[],
@@ -40,7 +42,7 @@ export function layoutEmojiStamps(
   jitter: number,
   stampSize: number,
   seedBase = 0,
-  rotationRange = 15,
+  rotationRange = DEFAULT_EMOJI_ROTATION_RANGE,
 ): EmojiStampPoint[] {
   if (points.length === 0) return [];
   if (!Number.isFinite(spacing) || spacing <= 0 || !Number.isFinite(stampSize) || stampSize <= 0

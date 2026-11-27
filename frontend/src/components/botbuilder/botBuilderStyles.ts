@@ -94,9 +94,6 @@ export function createBotBuilderStyles(colors: ThemeColors) {
     fontFamily: Typography.family.regular,
     fontSize: TypographyV2.meta.size,
     lineHeight: TypographyV2.meta.lineHeight },
-  multilineShort: { minHeight: Control.row * 2, alignItems: 'flex-start' },
-  instructionsInput: { minHeight: 156, alignItems: 'flex-start' },
-  multilineInput: { textAlignVertical: 'top', paddingTop: Space.smMd },
   fieldLabel: {
     color: colors.textSecondary,
     fontFamily: Typography.family.semibold,

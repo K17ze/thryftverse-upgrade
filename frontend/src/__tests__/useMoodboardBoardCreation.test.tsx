@@ -92,8 +92,10 @@ vi.mock('../storage/moodboardOutbox', () => ({
   getMoodboardOutboxPendingCount: vi.fn(async () => 0),
 }));
 
-// Echo keys — the assertions care WHICH copy ran, not the words.
+// Echo keys — the assertions care WHICH copy ran, not the words. The board hook
+// reaches its copy through the namespaced translator, so that is what is echoed.
 vi.mock('../i18n', () => ({ t: (key: string) => key }));
+vi.mock('../i18n/i18n', () => ({ namespaceT: () => (key: string) => key }));
 
 const THEME = {
   id: 'theme-linen',
@@ -120,7 +122,9 @@ const SESSION_KEY = (scope: string) => `@thryftverse_moodboard_creation:${scope}
 function makeBoard(id: string): Moodboard {
   return {
     id,
-    title: 'moodboard.hooks.untitled',
+    // A server-supplied title. Nothing here reads it; the create-request title is
+    // asserted separately, from the copy the hook asked for.
+    title: 'Board committed server-side',
     description: '',
     curator: 'maker',
     curatorAvatar: '',
@@ -189,7 +193,7 @@ describe('dropped create response — orphan recovery', () => {
       string,
       { creationKey?: string },
     ];
-    expect(title).toBe('moodboard.hooks.untitled');
+    expect(title).toBe('hooks.untitled');
     expect(theme).toBe('theme-linen');
     expect(options.creationKey).toMatch(/^mbcreate_/);
 
@@ -215,7 +219,7 @@ describe('dropped create response — orphan recovery', () => {
 
     // No phantom board — the editor reports the real failure.
     expect(hook.moodboard).toBeNull();
-    expect(hook.error).toBe('moodboard.hooks.loadError');
+    expect(hook.error).toBe('hooks.loadError');
     // The key is still unresolved so the next attempt lands in the same
     // server-side dedupe slot.
     expect(sessionRecord()?.boardId).toBeNull();
@@ -236,7 +240,7 @@ describe('retry and relaunch carry one dedupe slot', () => {
     api.fetchMoodboardByCreationKey.mockResolvedValue(null);
 
     const r1 = await mountEditor();
-    expect(hook.error).toBe('moodboard.hooks.loadError');
+    expect(hook.error).toBe('hooks.loadError');
     act(() => { r1.unmount(); });
 
     const r2 = await mountEditor();

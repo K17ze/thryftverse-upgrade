@@ -3,8 +3,8 @@ import { showWishlistChangeOutcome } from './wishlistFeedback';
 
 describe('showWishlistChangeOutcome', () => {
   it.each([
-    [{ state: 'confirmed', present: true }, 'Added to wishlist', 'success'],
-    [{ state: 'confirmed', present: false }, 'Removed from wishlist', 'success'],
+    [{ state: 'confirmed', present: true }, 'Added to your wishlist.', 'success'],
+    [{ state: 'confirmed', present: false }, 'Removed from your wishlist.', 'success'],
     [
       { state: 'pending', present: true },
       'Wishlist change is waiting to sync. Check your wishlist to confirm.',
@@ -12,7 +12,7 @@ describe('showWishlistChangeOutcome', () => {
     ],
     [
       { state: 'conflict', present: false },
-      'Wishlist changed elsewhere. Review it before making another change.',
+      'Wishlist changed elsewhere. Review it in your wishlist.',
       'info',
     ],
     [{ state: 'local', present: true }, 'Saved on this device only.', 'info'],

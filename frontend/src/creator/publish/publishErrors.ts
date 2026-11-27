@@ -14,7 +14,8 @@
 import { ApiRequestError } from '../../lib/apiClient';
 import {
   PublishAsyncFailedError,
-  PublishAsyncTimeoutError } from '../../services/creatorPublicationsApi';
+  PublishAsyncTimeoutError,
+  PublishAsyncUnknownError } from '../../services/creatorPublicationsApi';
 import { CreatorDocumentConflictError } from '../../services/creatorDocumentsApi';
 import { isNetworkError } from './publishWorkflowShared';
 
@@ -132,6 +133,19 @@ export function toPublishFlowError(err: unknown): PublishFlowError {
       'publication_failed',
       err.failureReason ?? 'The post could not be published.',
       { messageKey: err.failureReason ? undefined : 'publish.publicationFailedFallback' },
+    );
+  }
+
+  // Checked BEFORE its TimeoutError superclass: the server reported a
+  // published row but no authoritative id could be verified. That is the
+  // same unknown-outcome state, but timeout copy ("still processing") would
+  // misdescribe what the server actually said. A dedicated messageKey keeps
+  // the state honest without turning the missing id into success.
+  if (err instanceof PublishAsyncUnknownError) {
+    return new PublishFlowError(
+      'publication_timeout',
+      'The publication result could not be confirmed',
+      { messageKey: 'publish.networkUnknownDetail' },
     );
   }
 

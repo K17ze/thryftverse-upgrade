@@ -1,6 +1,6 @@
 import { useCallback } from 'react';
 
-import { useStore } from '../../store/useStore';
+import type { BrowseFilterState } from '../../store/useStore';
 
 /**
  * Derived filter status for BrowseScreen: whether facet filters are active
@@ -8,9 +8,10 @@ import { useStore } from '../../store/useStore';
  * at all (drives the filtered-empty vs regular-empty states), and the
  * clear-all action. Extracted verbatim.
  */
-export function useBrowseFilterStatus() {
-  const browseFilters = useStore((state) => state.browseFilters);
-  const updateBrowseFilters = useStore((state) => state.updateBrowseFilters);
+export function useBrowseFilterStatus(
+  browseFilters: BrowseFilterState,
+  updateBrowseFilters: (updates: Partial<BrowseFilterState>) => void,
+) {
 
   const hasActiveFilters =
     browseFilters.brands.length > 0 ||

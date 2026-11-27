@@ -184,7 +184,7 @@ export default function CatalogImportStartScreen() {
                   Upload a CSV or export from your current platform. We’ll turn it into private drafts.
                 </Text>
               </View>
-              <AppIcon name="chevron-forward" size={Control.icon} color="textSecondary" accessible={false} />
+              <AppIcon concept="forward" size={Control.icon} color="textSecondary" accessible={false} />
             </AnimatedPressable>
           </Reanimated.View>
         )}
@@ -252,7 +252,7 @@ function BackButton({
       accessibilityLabel="Go back"
       style={styles.backHit}
     >
-      <AppIcon name="chevron-back" size={Control.icon} color="textPrimary" accessible={false} />
+      <AppIcon concept="back" size={Control.icon} color="textPrimary" accessible={false} />
     </AnimatedPressable>
   );
 }

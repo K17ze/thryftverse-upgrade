@@ -15,14 +15,16 @@ import { RadiusRoleValue } from '../../theme/surfaceRadiusRules';
 import { Motion } from '../../theme/motionTokens';
 import { useHaptic } from '../../hooks/useHaptic';
 import { useReducedMotion } from '../../hooks/useReducedMotion';
+import { useAppTranslation } from '../../i18n/useAppTranslation';
 import { useWindowGutter } from '../../hooks/useBreakpoint';
 import { pageStateNamesThisLoadFailure } from './feedStatusPolicy';
+import { useBackendData } from '../../context/BackendDataContext';
 import type { DynamicSignalChip } from '../../services/algorithmicSignalsService';
 
 export type FeedMode = 'foryou' | 'following';
 
 const FEED_TABS: readonly FeedMode[] = ['foryou', 'following'];
-const FEED_TAB_LABELS: Record<FeedMode, string> = { foryou: 'For you', following: 'Following' };
+const FEED_TAB_LABEL_KEYS: Record<FeedMode, string> = { foryou: 'tabs.foryou', following: 'tabs.following' };
 
 // Shared underline grammar — same as ProfileTabRail: 40% of the active tab's
 // measured width, brand stroke, tabSwitch timing, cubic-out; reduced motion
@@ -34,7 +36,13 @@ export interface HomeFeedHeaderProps {
   // Feed tabs
   feedMode: FeedMode;
   onFeedModeChange: (mode: FeedMode) => void;
-  followingListingsCount: number;
+  /**
+   * Listings the Following tab can state as a total, or `null` when it cannot.
+   * The feed is windowed: while the server still offers a cursor, any number
+   * here is the size of what happens to be loaded, not of what exists — so no
+   * number is shown. (§11: null means no render.)
+   */
+  followingListingCount: number | null;
 
   // Signal chips
   signals: DynamicSignalChip[];
@@ -66,7 +74,12 @@ export interface HomeFeedHeaderProps {
 
   // Following feed state
   followingError: string | null;
-  followingHasFollowing: boolean;
+  /**
+   * True only when the follow list was read and came back empty. An unread
+   * follow list is unknown, not empty, and must not be described as "follow
+   * sellers to see their drops".
+   */
+  followingHasNoSellers: boolean;
   onFollowingRefresh: () => void;
 
   // For You feed state
@@ -85,7 +98,7 @@ export interface HomeFeedHeaderProps {
 export function HomeFeedHeader({
   feedMode,
   onFeedModeChange,
-  followingListingsCount,
+  followingListingCount,
   signals,
   selectedSignal,
   onSelectSignal,
@@ -104,7 +117,7 @@ export function HomeFeedHeader({
   feedFilteredEmpty,
   onClearFilter,
   followingError,
-  followingHasFollowing,
+  followingHasNoSellers,
   onFollowingRefresh,
   forYouError,
   forYouIsEmpty,
@@ -113,12 +126,20 @@ export function HomeFeedHeader({
   onBrowse,
   gridTileWidth }: HomeFeedHeaderProps) {
   const { colors } = useAppTheme();
+  // Typed failure metadata from the canonical listings sync. This header is
+  // the single presentation owner of the home status surface, so it reads
+  // the classified error here rather than pushing it through screen props.
+  // Retry is only offered when the failure can actually be retried.
+  const { lastErrorKind, lastErrorRetryable } = useBackendData();
+  const syncErrorRetryable = lastErrorRetryable && lastErrorKind !== 'cancelled';
   // The header lives inside the feed's counter-inset wrapper, so its
   // page-level pads are the edge rail — the window gutter (eBay EBAY-003)
   // widens them with the window class.
   const windowGutter = useWindowGutter();
   const styles = React.useMemo(() => createStyles(colors, windowGutter), [colors, windowGutter]);
   const haptic = useHaptic();
+  const { t } = useAppTranslation('home');
+  const { t: tc } = useAppTranslation('common');
   const reducedMotion = useReducedMotion();
 
   // One shared animated underline for the feed-mode rail — mirrors the
@@ -180,7 +201,9 @@ export function HomeFeedHeader({
     return (
       <View style={styles.newListingsBannerWrap}>
         <AppButton
-          title={`${newListingCount} new ${newListingCount === 1 ? 'drop' : 'drops'} ready`}
+          title={newListingCount === 1
+            ? t('newListings.bannerSingular', { count: newListingCount })
+            : t('newListings.bannerPlural', { count: newListingCount })}
           variant="primary"
           size="sm"
           align="center"
@@ -237,7 +260,7 @@ export function HomeFeedHeader({
       <View style={styles.feedTabBar} accessibilityRole="tablist">
         {FEED_TABS.map((option) => {
           const isSelected = feedMode === option;
-          const label = FEED_TAB_LABELS[option];
+          const label = t(FEED_TAB_LABEL_KEYS[option]);
           return (
             <AnimatedPressable
               key={option}
@@ -257,16 +280,18 @@ export function HomeFeedHeader({
               }}
               accessibilityRole="tab"
               accessibilityLabel={option === 'foryou'
-                ? 'For you feed'
-                : `Following feed${followingListingsCount > 0 ? `, ${followingListingsCount} listings` : ''}`}
+                ? t('feed.tabForyouA11y')
+                : followingListingCount
+                  ? t('feed.tabFollowingCountA11y', { count: followingListingCount })
+                  : t('feed.tabFollowingA11y')}
               accessibilityState={{ selected: isSelected }}
             >
               <Text style={[styles.feedTabLabel, isSelected && styles.feedTabLabelActive]} numberOfLines={1} maxFontSizeMultiplier={MAX_FONT_SCALE.utility}>
                 {label}
               </Text>
-              {option === 'following' && followingListingsCount > 0 ? (
+              {option === 'following' && followingListingCount ? (
                 <Text style={[styles.feedTabCount, isSelected && styles.feedTabCountActive]} maxFontSizeMultiplier={MAX_FONT_SCALE.utility}>
-                  {followingListingsCount}
+                  {followingListingCount}
                 </Text>
               ) : null}
             </AnimatedPressable>
@@ -279,7 +304,7 @@ export function HomeFeedHeader({
 
       {/* G2: Dynamic quick signal chips driven by user algorithm topics & recommendation vectors.
           Horizontal scroll rail with haptic feedback and closed-loop learning. */}
-      <ScrollView
+      {(signals.length > 1 || signals.some(signal => signal.kind !== 'all')) && <ScrollView
         horizontal
         showsHorizontalScrollIndicator={false}
         style={styles.signalRail}
@@ -296,7 +321,7 @@ export function HomeFeedHeader({
               onPress={() => onSelectSignal(signal)}
               activeOpacity={0.85}
               accessibilityRole="button"
-              accessibilityLabel={`Filter by ${signal.label}${signal.isPersonalized ? ', personalized' : ''}`}
+              accessibilityLabel={`${t('feed.signalA11y', { label: signal.label })}${signal.isPersonalized ? t('feed.signalPersonalized') : ''}`}
               accessibilityState={{ selected: active }}
             >
               <View style={[styles.signalChip, active && styles.signalChipActive]}>
@@ -310,7 +335,7 @@ export function HomeFeedHeader({
             </AnimatedPressable>
           );
         })}
-      </ScrollView>
+      </ScrollView>}
 
       {renderNewListingsBanner()}
 
@@ -320,21 +345,40 @@ export function HomeFeedHeader({
       {isOffline && feedDataLength > 0 ? (
         <OfflineBanner onRetry={onRetry} />
       ) : hasSyncError && !pageStatePresentsLoadFailure ? (
-        <SyncRetryBanner
-          // Honest copy: a 'cache' source means the last successfully
-          // loaded page is being kept after a failed refresh — it is not
-          // a persisted offline cache (F-home-banner-truth).
-          message={feedDataLength > 0
-            ? "Couldn't refresh — showing your last loaded items."
-            : "Couldn't load the feed."}
-          onRetry={onRetry}
-          isRetrying={isSyncing || isRefreshing}
-          telemetryContext="home_feed_sync"
-          containerStyle={styles.feedStatusBanner}
-        />
+        // Typed metadata decides whether an immediate Retry is truthful.
+        // Cancellation, deterministic 4xx, offline and unknown outcomes
+        // cannot be fixed by tapping again: keep the honest copy and drop
+        // the action that promises recovery. Never claim success here.
+        syncErrorRetryable ? (
+          <SyncRetryBanner
+            // Honest copy: a 'cache' source means the last successfully
+            // loaded page is being kept after a failed refresh — it is not
+            // a persisted offline cache (F-home-banner-truth).
+            message={feedDataLength > 0
+              ? t('feed.refreshFailedCached')
+              : t('feed.loadFailed')}
+            onRetry={onRetry}
+            isRetrying={isSyncing || isRefreshing}
+            telemetryContext="home_feed_sync"
+            containerStyle={styles.feedStatusBanner}
+          />
+        ) : (
+          <View
+            style={[styles.feedStatusBanner, styles.syncErrorStatic, styles.syncErrorRow]}
+            accessibilityRole="alert"
+            accessibilityLiveRegion="polite"
+          >
+            <AppIcon concept="info" size="sm" color="textSecondary" accessible={false} />
+            <Text style={styles.degradedText} maxFontSizeMultiplier={MAX_FONT_SCALE.utility}>
+              {feedDataLength > 0
+                ? t('feed.refreshFailedCached')
+                : t('feed.loadFailed')}
+            </Text>
+          </View>
+        )
       ) : feedModeError !== null && feedDataLength > 0 ? (
         <SyncRetryBanner
-          message={feedMode === 'following' ? feedModeError : "Couldn't refresh — showing your last loaded items."}
+          message={feedMode === 'following' ? feedModeError : t('feed.refreshFailedCached')}
           onRetry={onFeedModeRetry}
           isRetrying={isSyncing || isRefreshing}
           telemetryContext="home_feed_mode"
@@ -344,7 +388,7 @@ export function HomeFeedHeader({
         <View style={styles.degradedRow}>
           <AppIcon concept="info" size="sm" color="textSecondary" accessible={false} />
           <Text style={styles.degradedText} maxFontSizeMultiplier={MAX_FONT_SCALE.utility}>
-            Recommendations are limited right now.
+            {t('feed.recommendationsLimited')}
           </Text>
         </View>
       ) : null}
@@ -357,11 +401,11 @@ export function HomeFeedHeader({
             <EmptyState
               density="compact"
               icon="cloud-offline-outline"
-              title="You are offline"
-              subtitle="Connect to the internet to load listings."
-              ctaLabel="Retry"
+              title={t('feed.offlineTitle')}
+              subtitle={t('feed.offlineSubtitle')}
+              ctaLabel={tc('buttons.retry')}
               onCtaPress={onRetry}
-              secondaryCtaLabel="Browse all"
+              secondaryCtaLabel={t('feed.browseAll')}
               onSecondaryCtaPress={onBrowse}
             />
           </View>
@@ -372,10 +416,10 @@ export function HomeFeedHeader({
             <EmptyState
               density="compact"
               preset="filtered-no-results"
-              title={`No matches for “${selectedSignal.label}”`}
-              ctaLabel="Clear filter"
+              title={t('feed.filteredTitle', { label: selectedSignal.label })}
+              ctaLabel={t('feed.clearFilter')}
               onCtaPress={onClearFilter}
-              secondaryCtaLabel="Browse all"
+              secondaryCtaLabel={t('feed.browseAll')}
               onSecondaryCtaPress={onBrowse}
             />
           </View>
@@ -384,11 +428,11 @@ export function HomeFeedHeader({
             <EmptyState
               density="compact"
               icon="cloud-offline-outline"
-              title="Couldn't load your Following feed"
-              subtitle={followingError ?? 'Pull to refresh or browse all listings.'}
-              ctaLabel="Retry"
+              title={t('feed.followingErrorTitle')}
+              subtitle={followingError ?? t('feed.pullToRefreshHint')}
+              ctaLabel={tc('buttons.retry')}
               onCtaPress={onFollowingRefresh}
-              secondaryCtaLabel="Browse all"
+              secondaryCtaLabel={t('feed.browseAll')}
               onSecondaryCtaPress={onBrowse}
             />
           </View>
@@ -396,15 +440,15 @@ export function HomeFeedHeader({
           <View style={{ flex: 1 }}>
             <EmptyState
               density="compact"
-              title={followingHasFollowing ? 'No new drops yet' : 'Follow sellers to see their drops'}
-              subtitle={followingHasFollowing
-                ? 'Pull to refresh.'
-                : 'Tap follow on seller profiles to build your feed.'
+              title={followingHasNoSellers ? t('empty.followingNoSellersTitle') : t('empty.followingNoNewTitle')}
+              subtitle={followingHasNoSellers
+                ? t('empty.followingNoSellersSubtitle')
+                : t('empty.followingNoNewSubtitle')
               }
-              ctaLabel={followingHasFollowing ? 'Refresh' : 'Discover sellers'}
-              onCtaPress={followingHasFollowing ? onRetry : onBrowse}
-              secondaryCtaLabel={followingHasFollowing ? 'Browse all' : undefined}
-              onSecondaryCtaPress={followingHasFollowing ? onBrowse : undefined}
+              ctaLabel={followingHasNoSellers ? t('empty.followingDiscoverSellers') : t('feed.refresh')}
+              onCtaPress={followingHasNoSellers ? onBrowse : onRetry}
+              secondaryCtaLabel={followingHasNoSellers ? undefined : t('empty.followingBrowseAll')}
+              onSecondaryCtaPress={followingHasNoSellers ? undefined : onBrowse}
             />
           </View>
         ) : forYouHasError ? (
@@ -412,11 +456,11 @@ export function HomeFeedHeader({
             <EmptyState
               density="compact"
               icon="cloud-offline-outline"
-              title="Couldn't load your feed"
-              subtitle={forYouError ?? 'Pull to refresh or browse all listings.'}
-              ctaLabel="Retry"
+              title={t('feed.forYouErrorTitle')}
+              subtitle={forYouError ?? t('feed.pullToRefreshHint')}
+              ctaLabel={tc('buttons.retry')}
               onCtaPress={onForYouRefresh}
-              secondaryCtaLabel="Browse all"
+              secondaryCtaLabel={t('feed.browseAll')}
               onSecondaryCtaPress={onBrowse}
             />
           </View>
@@ -424,9 +468,9 @@ export function HomeFeedHeader({
           <View style={{ flex: 1 }}>
             <EmptyState
               density="compact"
-              title="Nothing picked for you yet"
-              subtitle="Your feed builds as you browse and save."
-              ctaLabel="Browse all"
+              title={t('feed.forYouEmptyTitle')}
+              subtitle={t('feed.forYouEmptySubtitle')}
+              ctaLabel={t('feed.browseAll')}
               onCtaPress={onBrowse}
             />
           </View>
@@ -437,11 +481,11 @@ export function HomeFeedHeader({
           <View style={{ flex: 1 }}>
             <EmptyState
               density="compact"
-              title="No drops live yet"
-              subtitle="Pull to refresh or browse categories."
-              ctaLabel="Browse all"
+              title={t('empty.forYouNoDropsTitle')}
+              subtitle={t('empty.forYouNoDropsSubtitle')}
+              ctaLabel={t('feed.browseAll')}
               onCtaPress={onBrowse}
-              secondaryCtaLabel="Refresh"
+              secondaryCtaLabel={t('feed.refresh')}
               onSecondaryCtaPress={onRetry}
             />
           </View>
@@ -455,7 +499,7 @@ const createStyles = (colors: ThemeColors, gutter: number) => StyleSheet.create(
   feedTabBar: {
     minHeight: Control.row,
     marginHorizontal: gutter,
-    marginBottom: Space.sm,
+    marginBottom: Space.xxs,
     flexDirection: 'row',
     alignItems: 'stretch',
     gap: Space.md },
@@ -500,21 +544,14 @@ const createStyles = (colors: ThemeColors, gutter: number) => StyleSheet.create(
     gap: Space.xs,
     alignItems: 'center' },
   signalChip: {
-    // Compact explore-chip grammar — same as the upgraded UnifiedDiscovery
-    // and DiscoverScene category chips: ~28pt chrome, hairline outline,
-    // dark fill ONLY for the selected chip; personalisation via the brand
-    // dot, never a second fill.
     paddingHorizontal: Space.smMd,
-    paddingVertical: Space.sm,
+    paddingVertical: Space.xs,
     borderRadius: RadiusRoleValue.pillAvatar,
-    borderWidth: StyleSheet.hairlineWidth,
-    borderColor: colors.borderSubtle,
     flexDirection: 'row',
     alignItems: 'center',
     gap: Space.xs },
   signalChipActive: {
-    backgroundColor: colors.textPrimary,
-    borderColor: colors.textPrimary },
+    backgroundColor: colors.textPrimary },
   signalDot: {
     width: Space.xsSm,
     height: Space.xsSm,
@@ -559,6 +596,20 @@ const createStyles = (colors: ThemeColors, gutter: number) => StyleSheet.create(
     marginTop: Space.sm,
     marginHorizontal: gutter,
     marginBottom: Space.xxs },
+  // Message-only sibling of SyncRetryBanner for errors an immediate Retry
+  // cannot fix. Same container grammar, no action — one system, not two.
+  syncErrorStatic: {
+    backgroundColor: colors.surfaceAlt,
+    borderWidth: Stroke.standard,
+    borderColor: colors.border,
+    borderRadius: Radius.lg },
+  syncErrorRow: {
+    minHeight: Control.row,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: Space.xs,
+    paddingHorizontal: Space.smMd,
+    paddingVertical: Space.sm },
   degradedRow: {
     flexDirection: 'row',
     alignItems: 'center',

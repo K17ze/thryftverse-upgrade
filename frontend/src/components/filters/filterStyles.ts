@@ -86,6 +86,7 @@ export function createFilterStyles(colors: ThemeColors) {
     alignItems: 'center',
     justifyContent: 'space-between',
     gap: Space.smPlus },
+  catalogueContext: { flex: 1, gap: Space.xxs },
   statusMeta: {
     color: colors.textMuted,
     fontSize: TypographyV2.meta.size,

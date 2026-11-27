@@ -16,32 +16,28 @@ import { useStore } from '../../store/useStore';
 import { useToast } from '../../context/ToastContext';
 import { useSignupWall } from '../../hooks/useSignupWall';
 import { BottomSheet } from '../BottomSheet';
-import { sellerCoveredPostageLabel } from '../../utils/checkoutFlow';
 import { FullscreenMediaViewer, SizeGuideSheet, ListingQA } from '../product';
 import {
   CommerceDetailMetricRow,
   MakeOfferSheet,
   type MakeOfferSheetProps,
 } from '../commerce/detail';
+import { ShippingReturnsInfo } from '../commerce/detail/ShippingReturnsInfo';
 import type { ListingCommerceContext, ProductMediaItem } from '../../platform/product';
 import type { ItemDetailMediaResult } from '../../hooks/itemDetail/useItemDetailMedia';
 import type {
   ItemDetailOverlayVisibility,
   ItemDetailOverlayControls,
 } from '../../hooks/itemDetail/useItemDetailOverlays';
-import { Space, FontFamily, Control, IconGrammar, Radius } from '../../theme/designTokens';
+import { Control, FontFamily, HitSlop, IconGrammar, Radius, Space } from '../../theme/designTokens';
 import { SheetChrome } from '../../theme/sheetChrome';
 import { TypographyV2, MAX_FONT_SCALE } from '../../theme/typography.v2';
 import { DEFAULT_CURRENCY_CODE } from '../../constants/currencies';
 import type { useFormattedPrice } from '../../hooks/useFormattedPrice';
 import type { ItemDetailConditionMeta } from '../../hooks/itemDetail/itemDetailDerived';
+import { resolveListingPurchaseTerms } from '../../platform/product/listingPurchaseTerms';
 
 type FormatFromFiat = ReturnType<typeof useFormattedPrice>['formatFromFiat'];
-
-// Per-unit qualifier for multi-unit selections. The listing namespace ships
-// no per-item key; the literal follows the derived layer's copy convention
-// (e.g. 'Price drop', '1 person likes this').
-const PER_ITEM_QUALIFIER = 'per item';
 
 export interface ItemDetailSheetsProps {
   /** The resolved listing (non-null — sheets only render with an item). */
@@ -91,6 +87,7 @@ export interface ItemDetailSheetsProps {
   onReport: () => void;
   /** Make-offer completion payload handler (toast + optional Chat nav). */
   onOfferSent: MakeOfferSheetProps['onSent'];
+  canSubmitOffer?: boolean;
 }
 
 /**
@@ -125,6 +122,7 @@ export function ItemDetailSheets({
   onSearchImage,
   onReport,
   onOfferSent,
+  canSubmitOffer,
 }: ItemDetailSheetsProps) {
   const { colors } = useAppTheme();
   const { t: translate } = useAppTranslation('listing');
@@ -144,8 +142,12 @@ export function ItemDetailSheets({
       ? Math.max(1, Math.floor(selectedQuantity))
       : 1;
   const multiUnit = quantity > 1;
-  const exclShipping =
-    commerce.shippingPayer === 'seller' ? null : translate('detail.sheets.exclShipping');
+  const terms = resolveListingPurchaseTerms(commerce);
+  const perItem = multiUnit ? translate('detail.buying.perItem') : undefined;
+  const estimateQualifier = [
+    perItem,
+    terms.sellerCoversPostage ? null : translate('detail.sheets.exclShipping'),
+  ].filter(Boolean).join(' · ');
 
   const handleSendToChat = React.useCallback(async (conversationId: string) => {
     setChatPickerVisible(false);
@@ -174,6 +176,7 @@ export function ItemDetailSheets({
       <SaveToCollectionModal
         visible={visibility.collection}
         itemId={item.id}
+        itemPreview={{ title: displayTitle, imageUri: item.images?.[0], brand: item.brand ?? undefined }}
         onClose={dismiss.collection}
       />
 
@@ -223,28 +226,39 @@ export function ItemDetailSheets({
         visible={visibility.purchaseDetails}
         onDismiss={dismiss.purchaseDetails}
         snapPoint={0.72}
-      >
-        <View style={[styles.purchaseSheetHeader, { borderBottomColor: colors.borderSubtle }]}>
-          <View>
-            <Text style={[styles.purchaseSheetTitle, { color: colors.textPrimary }]} maxFontSizeMultiplier={MAX_FONT_SCALE.heading}>
+        variant="transaction"
+        header={(
+          <View style={[styles.purchaseSheetHeader, { borderBottomColor: colors.borderSubtle }]}>
+            <Text style={[styles.purchaseSheetTitle, { color: colors.textPrimary }]}
+              accessibilityRole="header" maxFontSizeMultiplier={MAX_FONT_SCALE.heading}>
               {translate('detail.sheets.purchaseTitle')}
             </Text>
-            <Text style={[styles.purchaseSheetSubtitle, { color: colors.textMuted }]} maxFontSizeMultiplier={MAX_FONT_SCALE.content}>
-              {translate('sellerPolicies.checkoutReview')}
-            </Text>
+            <AnimatedPressable
+              onPress={dismiss.purchaseDetails}
+              style={styles.sheetCloseTarget}
+              scaleValue={0.98}
+              hapticFeedback="light"
+              hitSlop={HitSlop.around(Control.hit, HitSlop.floor)}
+              accessibilityLabel={translate('detail.sheets.purchaseCloseA11y')}
+              accessibilityRole="button"
+            >
+              <AppIcon name="close" size={IconGrammar.standard} color="textSecondary" decorative />
+            </AnimatedPressable>
           </View>
-          <AnimatedPressable
-            onPress={dismiss.purchaseDetails}
-            style={styles.sheetCloseTarget}
-            scaleValue={0.98}
-            hapticFeedback="light"
-            accessibilityLabel={translate('detail.sheets.purchaseCloseA11y')}
-            accessibilityRole="button"
-          >
-            <AppIcon name="close" size={IconGrammar.standard} color="textSecondary" decorative />
-          </AnimatedPressable>
-        </View>
+        )}
+      >
         <View style={styles.purchaseSheetBody}>
+          {formattedProtectionTotal ? (
+            <View style={[styles.purchaseEstimate, { borderBottomColor: colors.borderSubtle }]}>
+              <Text style={[styles.purchaseEstimateLabel, { color: colors.textSecondary }]}>{translate('detail.sheets.estimatedTotal')}</Text>
+              <Text style={[styles.purchaseEstimateValue, { color: colors.textPrimary }]} maxFontSizeMultiplier={MAX_FONT_SCALE.financial}>
+                {formattedProtectionTotal}
+              </Text>
+              {estimateQualifier ? (
+                <Text style={[styles.purchasePolicyText, { color: colors.textSecondary }]}>{estimateQualifier}</Text>
+              ) : null}
+            </View>
+          ) : null}
           {multiUnit ? (
             <CommerceDetailMetricRow
               label={translate('detail.quantity.label')}
@@ -255,67 +269,31 @@ export function ItemDetailSheets({
             <CommerceDetailMetricRow
               label={translate('detail.sheets.itemPrice')}
               value={formattedPrice}
-              subLabel={multiUnit ? PER_ITEM_QUALIFIER : undefined}
+              subLabel={perItem}
             />
           ) : null}
-          {commerce.buyerProtectionFee != null ? (
+          {terms.buyerProtectionFee != null ? (
             <CommerceDetailMetricRow
               label={translate('detail.sheets.buyerProtectionFee')}
-              value={formatFromFiat(commerce.buyerProtectionFee, DEFAULT_CURRENCY_CODE, { displayMode: 'fiat' })}
-              subLabel={multiUnit ? PER_ITEM_QUALIFIER : undefined}
+              value={formatFromFiat(terms.buyerProtectionFee, DEFAULT_CURRENCY_CODE, { displayMode: 'fiat' })}
+              subLabel={perItem}
             />
           ) : null}
-          <CommerceDetailMetricRow
-            label={translate('detail.sheets.shipping')}
-            value={
-              commerce.shippingPayer === 'seller'
-                ? sellerCoveredPostageLabel()
-                : translate('detail.sheets.calculatedAtCheckout')
-            }
-            muted={commerce.shippingPayer !== 'seller'}
-          />
-          {formattedProtectionTotal ? (
-            <CommerceDetailMetricRow
-              label={translate('detail.sheets.estimatedTotal')}
-              value={formattedProtectionTotal}
-              subLabel={
-                multiUnit
-                  ? exclShipping
-                    ? `${PER_ITEM_QUALIFIER} · ${exclShipping}`
-                    : PER_ITEM_QUALIFIER
-                  : exclShipping ?? undefined
-              }
-              emphasis
-              large
-              separated
-            />
+          {commerce.protectionPolicy ? (
+            <View style={[styles.purchaseProtection, { borderTopColor: colors.borderSubtle }]}>
+              <Text style={[styles.purchaseProtectionHeading, { color: colors.textPrimary }]} accessibilityRole="header">
+                {commerce.protectionPolicy.available
+                  ? commerce.protectionPolicy.label || translate('detail.sheets.buyerProtection')
+                  : translate('detail.buying.protectionUnavailable')}
+              </Text>
+              {commerce.protectionPolicy.summary?.trim() ? (
+                <Text style={[styles.purchasePolicyText, { color: colors.textSecondary }]}>
+                  {commerce.protectionPolicy.summary}
+                </Text>
+              ) : null}
+            </View>
           ) : null}
-          <CommerceDetailMetricRow
-            label={translate('detail.sheets.deliveryMethod')}
-            value={commerce.shippingMethod ?? translate('detail.sheets.confirmedAtCheckout')}
-            muted={!commerce.shippingMethod}
-          />
-          <CommerceDetailMetricRow
-            label={translate('detail.sheets.buyerProtection')}
-            value={commerce.protectionPolicy?.available ? commerce.protectionPolicy.label : translate('detail.sheets.notIncluded')}
-            subLabel={commerce.protectionPolicy?.summary ?? undefined}
-          />
-          <CommerceDetailMetricRow
-            label={translate('detail.sheets.returns')}
-            value={
-              commerce.returnPolicy?.accepted === true
-                ? commerce.returnPolicy.windowDays
-                  ? translate('detail.sheets.returnWindow', { count: commerce.returnPolicy.windowDays })
-                  : translate('detail.sheets.accepted')
-                : commerce.returnPolicy?.accepted === false
-                  ? translate('detail.sheets.notAccepted')
-                  // accepted === null — undetermined; prefer the
-                  // server-authored summary, else the truthful
-                  // checkout-confirmation fallback. Null is not
-                  // "not accepted".
-                  : commerce.returnPolicy?.summary ?? translate('detail.sheets.confirmedAtCheckout')
-            }
-          />
+          <ShippingReturnsInfo commerce={commerce} presentation="sheet" />
           <SellerPolicyDisclosure key={item.id} policies={commerce.sellerPolicies} initiallyExpanded />
           {commerce.authenticity && commerce.authenticity.status !== 'not_offered' && (
             <CommerceDetailMetricRow
@@ -439,6 +417,7 @@ export function ItemDetailSheets({
 
       <MakeOfferSheet
         visible={visibility.makeOffer}
+        canSubmitOffer={canSubmitOffer}
         onDismiss={dismiss.makeOffer}
         listing={item ? {
           id: item.id,
@@ -543,19 +522,30 @@ const styles = StyleSheet.create({
     gap: Space.sm,
   },
   purchaseSheetTitle: {
+    flex: 1,
     fontSize: TypographyV2.sectionTitle.size,
     lineHeight: TypographyV2.sectionTitle.lineHeight,
     fontFamily: FontFamily.semibold,
   },
-  purchaseSheetSubtitle: {
-    marginTop: Space.xxs,
-    fontSize: TypographyV2.meta.size,
-    lineHeight: TypographyV2.meta.lineHeight,
-    fontFamily: FontFamily.regular,
-  },
   purchaseSheetBody: {
     paddingHorizontal: Space.md,
     paddingTop: Space.sm,
+    paddingBottom: Space.md,
+  },
+  purchaseEstimate: { paddingTop: Space.xs, paddingBottom: Space.md, gap: Space.xxs, borderBottomWidth: StyleSheet.hairlineWidth },
+  purchaseEstimateLabel: {
+    fontSize: TypographyV2.bodyStrong.size, lineHeight: TypographyV2.bodyStrong.lineHeight, fontFamily: TypographyV2.bodyStrong.fontFamily,
+  },
+  purchaseEstimateValue: {
+    fontSize: TypographyV2.priceHero.size, lineHeight: TypographyV2.priceHero.lineHeight,
+    fontFamily: TypographyV2.priceHero.fontFamily, fontVariant: ['tabular-nums'],
+  },
+  purchaseProtection: { paddingTop: Space.sm, gap: Space.xs, borderTopWidth: StyleSheet.hairlineWidth },
+  purchaseProtectionHeading: {
+    fontSize: TypographyV2.bodyStrong.size, lineHeight: TypographyV2.bodyStrong.lineHeight, fontFamily: TypographyV2.bodyStrong.fontFamily,
+  },
+  purchasePolicyText: {
+    fontSize: TypographyV2.bodyCopy.size, lineHeight: TypographyV2.bodyCopy.lineHeight, fontFamily: TypographyV2.bodyCopy.fontFamily,
   },
   qaSheetHeader: {
     flexDirection: 'row',

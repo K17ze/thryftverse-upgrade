@@ -187,7 +187,7 @@ export default function AppealScreen({ navigation, route }: Props) {
                 <View key={file.id} style={styles.evidenceTileWrap}>
                   {file.kind === 'document' ? (
                     <View style={styles.submittedDocTile}>
-                      <AppIcon name="document-text-outline" size="md" color="textSecondary" decorative />
+                      <AppIcon concept="document" size="md" color="textSecondary" decorative />
                       <Text style={styles.submittedDocName} numberOfLines={1}>
                         {file.fileName}
                       </Text>
@@ -202,7 +202,7 @@ export default function AppealScreen({ navigation, route }: Props) {
                   <View style={styles.evidenceStateBadge}>
                     {/* The badge carries the state on its own — no text accompanies it, so the
                         glyph has to say what it means to a screen reader. */}
-                    <AppIcon name="checkmark" size="micro" color="textInverse" accessibilityLabel="Evidence uploaded" />
+                    <AppIcon concept="check" size="micro" color="textInverse" accessibilityLabel="Evidence uploaded" />
                   </View>
                 </View>
               ))}
@@ -291,7 +291,7 @@ export default function AppealScreen({ navigation, route }: Props) {
       >
         <View style={styles.complete}>
           <AppIcon
-            name="time-outline"
+            concept="clock"
             size="xl"
             color="textMuted"
             decorative
@@ -381,7 +381,7 @@ export default function AppealScreen({ navigation, route }: Props) {
           <View style={styles.decisionIcon}>
             <AppIcon
               decorative
-              name="lock-closed-outline"
+              concept="lock"
               size="md"
               color="textPrimary"
             />

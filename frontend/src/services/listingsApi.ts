@@ -1,4 +1,5 @@
 import type { StorefrontPolicies } from './storefrontApi';
+import { appendListingFacetSelections } from './listingFacetParams';
 import { fetchJson } from '../lib/apiClient';
 import {
   mapBackendListingToListing,
@@ -47,6 +48,26 @@ export interface ListingShippingOptionsPayload {
   dispatchDays?: number;
   localPickup?: boolean;
 }
+
+/** The same object on the write side (create body / PATCH whitelist).
+ *  Validated by backend/api/src/lib/listingCommerceFields.ts, which rejects
+ *  unknown keys rather than ignoring them. */
+export type ListingShippingOptionsInput = ListingShippingOptionsPayload;
+
+/** Seller-authored return terms on the write side — the stored contract,
+ *  not the PDP's resolved `returnPolicy` view above (that one is tri-state
+ *  and may carry the statutory fallback). A refused policy carries nothing
+ *  else: the server normalises `{ accepted: false }` to exactly that
+ *  (lib/listingCommerceFields.ts) because a window, a refund type and a
+ *  return-postage payer only exist for returns the seller accepts. */
+export type ListingReturnPolicyInput =
+  | { accepted: false }
+  | {
+      accepted: true;
+      windowDays: number;
+      refundType: 'money_back' | 'money_back_or_replacement';
+      returnShippingPayer: 'buyer' | 'seller';
+    };
 
 export interface ListingEngagementSummaryApi {
   listingId: string;
@@ -298,10 +319,9 @@ export async function fetchFilteredListings(options?: {
   if (options?.query) params.set('q', options.query.trim());
   if (options?.category) params.set('category', options.category);
   if (options?.subcategory) params.set('subcategory', options.subcategory);
-  if (options?.brands?.length) params.set('brands', options.brands.join(','));
-  else if (options?.brand) params.set('brand', options.brand);
-  if (options?.sizes?.length) params.set('sizes', options.sizes.join(','));
-  else if (options?.size) params.set('size', options.size);
+  if (options) appendListingFacetSelections(params, options);
+  if (!options?.brands?.length && options?.brand) params.set('brand', options.brand);
+  if (!options?.sizes?.length && options?.size) params.set('size', options.size);
   if (options?.condition) params.set('condition', options.condition);
   if (options?.minPrice !== undefined) params.set('minPrice', String(options.minPrice));
   if (options?.maxPrice !== undefined) params.set('maxPrice', String(options.maxPrice));
@@ -647,6 +667,15 @@ export interface ListingCreateBody {
   originalPriceGbp?: number;
   shippingMethod?: string;
   shippingPayer?: string;
+  /** Structured shipping contract (listings.shipping_options JSONB,
+   *  migration 395). The legacy pair above is what checkout pricing reads;
+   *  this object is what the PDP advertises to buyers. Both are written
+   *  from one decision so they can never disagree. */
+  shippingOptions?: ListingShippingOptionsInput;
+  /** Per-listing return policy (listings.return_policy JSONB). Absent = the
+   *  listing keeps the platform statutory policy on the PDP; a declared
+   *  `{ accepted: false }` is the seller refusing returns outright. */
+  returnPolicy?: ListingReturnPolicyInput;
   materialComposition?: string;
   weightKg?: number;
   /** Structured per-category specifics — validated server-side against the
@@ -1021,16 +1050,31 @@ export async function trackListingInteraction(
   );
 }
 
-export async function patchListingOnApi(
-  listingId: string,
-  patch: Partial<Omit<ListingCreateBody, 'id' | 'sellerId'>> & {
+export type ListingPatchInput = Omit<
+  Partial<Omit<ListingCreateBody, 'id' | 'sellerId'>>,
+  'shippingOptions' | 'returnPolicy'
+> & {
     /**
      * Optimistic-concurrency guard — the `updatedAt` read when the listing
      * was loaded. The backend rejects the write with 409 when the stored
      * timestamp has moved on (another device/session edited the listing).
      */
     expectedUpdatedAt?: string | null;
-  }
+    /**
+     * The commerce contracts are nullable on the wire (lib/listingPatch.ts
+     * accepts `.nullable().optional()` on both columns): `undefined` means
+     * this surface has no control over the column, `null` means the seller
+     * removed the promise and the column must be cleared. They are restated
+     * here rather than inherited so that distinction survives typing.
+     */
+    shippingOptions?: ListingShippingOptionsInput | null;
+    returnPolicy?: ListingReturnPolicyInput | null;
+};
+
+export async function patchListingOnApi(
+  listingId: string,
+  patch: ListingPatchInput,
+  options?: { immediateWrite?: boolean },
 ): Promise<{ ok: boolean; listingId: string; updatedAt?: string; status?: string }> {
   // `status` is the landing status — a publish transition held by risk or
   // moderation returns 'risk_pending', not the requested 'active'.
@@ -1038,7 +1082,7 @@ export async function patchListingOnApi(
     method: 'PATCH',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({...patch,...(patch.sustainabilityTags!==undefined?{sustainabilityTags:parseSellerSustainabilityTags(patch.sustainabilityTags)}:{})}),
-  });
+  }, options);
 }
 
 export async function deleteListingOnApi(listingId: string): Promise<{ ok: boolean }> {
@@ -1102,7 +1146,7 @@ export async function fetchUserListingsFromApi(
   return fetchJson<ListingsResponse>(`/users/${encodeURIComponent(userId)}/listings${qs ? `?${qs}` : ''}`, { signal: options?.signal });
 }
 
-export async function createListingImageOnApi(body: {
+export interface ListingImageInput {
   id: string;
   listingId: string;
   imageUrl: string;
@@ -1115,12 +1159,14 @@ export async function createListingImageOnApi(body: {
   blurhash?: string | null;
   focalX?: number | null;
   focalY?: number | null;
-}): Promise<{ ok: boolean }> {
+}
+
+export async function createListingImageOnApi(body: ListingImageInput, options?: { immediateWrite?: boolean }): Promise<{ ok: boolean }> {
   return fetchJson<{ ok: boolean }>('/listing-images', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify(body),
-  });
+  }, options);
 }
 
 export async function fetchRelatedListings(listingId: string): Promise<{ ok: boolean; items?: DisplayReadyListing[]; error?: string }> {

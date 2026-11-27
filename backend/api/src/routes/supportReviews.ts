@@ -31,6 +31,13 @@ const supportTicketBodySchema = z.object({
   evidenceMediaUrls: z.array(z.string().url()).max(5).optional(),
 });
 
+// A version-4 UUID is the wire format for client-generated high-entropy keys.
+// Its constrained shape also makes the deterministic ticket id safe to persist
+// in the existing TEXT primary key without a new table.
+const supportTicketIdempotencyKeySchema = z.string()
+  .uuid()
+  .regex(/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i);
+
 const orderIdParamsSchema = z.object({
   orderId: z.string().min(4).max(64),
 });
@@ -168,117 +175,156 @@ export const registerSupportReviewRoutes = ({
       return { ok: false, error: "Unauthorized", code: "UNAUTHORIZED" };
     }
 
-    const orderResult = await db.query<{ id: string }>(
-      "SELECT id FROM orders WHERE id = $1 AND (buyer_id = $2 OR seller_id = $2) LIMIT 1",
-      [payload.orderId, userId],
-    );
-
-    if (!orderResult.rowCount) {
-      reply.code(403);
+    const rawIdempotencyKey = request.headers["idempotency-key"];
+    const parsedIdempotencyKey = rawIdempotencyKey === undefined
+      ? undefined
+      : supportTicketIdempotencyKeySchema.safeParse(rawIdempotencyKey);
+    if (parsedIdempotencyKey && !parsedIdempotencyKey.success) {
+      reply.code(400);
       return {
         ok: false,
-        error: "Order not found or not accessible",
-        code: "ORDER_ACCESS_DENIED",
+        error: "Idempotency-Key must be a version-4 UUID",
+        code: "INVALID_IDEMPOTENCY_KEY",
       };
     }
-
-    const existingOpen = await db.query<{ id: string }>(
-      `SELECT id FROM support_tickets WHERE user_id = $1 AND order_id = $2 AND status = 'open' LIMIT 1`,
-      [userId, payload.orderId],
-    );
-
-    if (existingOpen.rowCount) {
-      reply.code(409);
-      return {
-        ok: false,
-        error:
-          "You already have an open request for this order. Please close it before creating a new one.",
-        code: "RESOLUTION_ALREADY_OPEN",
-      };
-    }
-
-    const ticketId = `ticket_${crypto.randomUUID()}`;
+    const idempotencyKey = parsedIdempotencyKey?.success
+      ? parsedIdempotencyKey.data.toLowerCase()
+      : undefined;
+    const ticketId = idempotencyKey
+      ? `ticket_${crypto.createHash("sha256").update(userId).update("\0").update(idempotencyKey).digest("hex")}`
+      : `ticket_${crypto.randomUUID()}`;
     const evidenceUrls = payload.evidenceMediaUrls ?? [];
 
-    const unownedEvidence = await findUnownedMediaUrls(db, userId, evidenceUrls);
-    if (unownedEvidence.length > 0) {
-      reply.code(422);
-      return {
-        ok: false,
-        error: "Evidence media must come from your own uploads",
-        code: "MEDIA_NOT_OWNED",
-      };
+    const client = await db.connect();
+    let createdTicket: SupportTicketRow | null = null;
+    let orderParties: { buyer_id: string; seller_id: string } | null = null;
+    try {
+      await client.query("BEGIN");
+      const orderResult = await client.query<{ id: string; buyer_id: string; seller_id: string }>(
+        `SELECT id, buyer_id, seller_id FROM orders
+         WHERE id = $1 AND (buyer_id = $2 OR seller_id = $2)
+         LIMIT 1 FOR UPDATE`,
+        [payload.orderId, userId],
+      );
+
+      if (!orderResult.rowCount) {
+        await client.query("ROLLBACK");
+        reply.code(403);
+        return {
+          ok: false,
+          error: "Order not found or not accessible",
+          code: "ORDER_ACCESS_DENIED",
+        };
+      }
+      orderParties = orderResult.rows[0];
+
+      // A keyed retry is resolved before the open-ticket gate. Its deterministic
+      // primary key is scoped to this authenticated owner and the key itself,
+      // while the stored request fields prove that the key was not recycled.
+      if (idempotencyKey) {
+        const replay = await client.query<SupportTicketRow>(
+          `SELECT id, order_id, topic_id, topic_label, details, status,
+                  evidence_media_urls, created_at, updated_at
+           FROM support_tickets WHERE id = $1 AND user_id = $2 LIMIT 1`,
+          [ticketId, userId],
+        );
+        if (replay.rowCount) {
+          await client.query("COMMIT");
+          const row = replay.rows[0];
+          const sameRequest = row.order_id === payload.orderId
+            && row.topic_id === payload.topicId
+            && row.topic_label === payload.topicLabel
+            && row.details === payload.details
+            && JSON.stringify(row.evidence_media_urls ?? []) === JSON.stringify(evidenceUrls);
+          if (!sameRequest) {
+            reply.code(409);
+            return {
+              ok: false,
+              error: "Idempotency key was already used with a different support ticket request",
+              code: "IDEMPOTENCY_KEY_REUSED",
+            };
+          }
+          reply.code(200);
+          return { ok: true, ticket: serializeSupportTicket(row) };
+        }
+      }
+
+      const existingOpen = await client.query<{ id: string }>(
+        `SELECT id FROM support_tickets
+         WHERE user_id = $1 AND order_id = $2 AND status = 'open'
+         LIMIT 1`,
+        [userId, payload.orderId],
+      );
+
+      if (existingOpen.rowCount) {
+        await client.query("ROLLBACK");
+        reply.code(409);
+        return {
+          ok: false,
+          error: "You already have an open request for this order. Please close it before creating a new one.",
+          code: "RESOLUTION_ALREADY_OPEN",
+          ticketId: existingOpen.rows[0].id,
+        };
+      }
+
+      const unownedEvidence = await findUnownedMediaUrls(db, userId, evidenceUrls);
+      if (unownedEvidence.length > 0) {
+        await client.query("ROLLBACK");
+        reply.code(422);
+        return {
+          ok: false,
+          error: "Evidence media must come from your own uploads",
+          code: "MEDIA_NOT_OWNED",
+        };
+      }
+
+      const inserted = await client.query<SupportTicketRow>(
+        `INSERT INTO support_tickets (
+           id, user_id, order_id, topic_id, topic_label, details, status,
+           evidence_media_urls, created_at, updated_at
+         )
+         VALUES ($1, $2, $3, $4, $5, $6, 'open', $7, NOW(), NOW())
+         RETURNING id, order_id, topic_id, topic_label, details, status,
+                   evidence_media_urls, created_at, updated_at`,
+        [ticketId, userId, payload.orderId, payload.topicId, payload.topicLabel, payload.details, evidenceUrls],
+      );
+      createdTicket = inserted.rows[0];
+      await client.query("COMMIT");
+    } catch (error) {
+      await client.query("ROLLBACK");
+      throw error;
+    } finally {
+      client.release();
     }
 
-    await db.query(
-      `
-        INSERT INTO support_tickets (
-          id, user_id, order_id, topic_id, topic_label, details, status,
-          evidence_media_urls, created_at, updated_at
-        )
-        VALUES ($1, $2, $3, $4, $5, $6, 'open', $7, NOW(), NOW())
-      `,
-      [
-        ticketId,
-        userId,
-        payload.orderId,
-        payload.topicId,
-        payload.topicLabel,
-        payload.details,
-        evidenceUrls,
-      ],
-    );
-
-    const orderParties = await db.query<{
-      buyer_id: string;
-      seller_id: string;
-    }>("SELECT buyer_id, seller_id FROM orders WHERE id = $1 LIMIT 1", [
-      payload.orderId,
-    ]);
-    if (orderParties.rows[0]) {
-      const otherPartyId =
-        orderParties.rows[0].buyer_id === userId
-          ? orderParties.rows[0].seller_id
-          : orderParties.rows[0].buyer_id;
-      try {
-        await queueUserNotification({
-          userId: otherPartyId,
-          title: "Support request opened",
-          body: `A support request was opened for order: ${payload.topicLabel}`,
-          eventType: "resolution_opened",
-          actorUserId: userId,
-          payload: {
-            ticketId,
-            orderId: payload.orderId,
-            topicLabel: payload.topicLabel,
-          },
-          route: { screen: "SupportTicketDetail", params: { ticketId } },
-          idempotencyKey: `resolution_opened_${ticketId}`,
-          metadata: { source: "support_ticket" },
-        });
-      } catch (error) {
-        app.log.error(
-          { err: error, ticketId },
-          "Failed to queue resolution_opened notification",
-        );
-      }
+    if (!createdTicket || !orderParties) throw new Error("Support ticket transaction completed without its canonical row");
+    const otherPartyId = orderParties.buyer_id === userId
+      ? orderParties.seller_id
+      : orderParties.buyer_id;
+    try {
+      await queueUserNotification({
+        userId: otherPartyId,
+        title: "Support request opened",
+        body: `A support request was opened for order: ${payload.topicLabel}`,
+        eventType: "resolution_opened",
+        actorUserId: userId,
+        payload: {
+          orderId: payload.orderId,
+          topicLabel: payload.topicLabel,
+        },
+        route: { screen: "OrderDetail", params: { orderId: payload.orderId } },
+        idempotencyKey: `resolution_opened_${ticketId}`,
+        metadata: { source: "support_ticket" },
+      });
+    } catch (error) {
+      app.log.error(
+        { err: error, ticketId },
+        "Failed to queue resolution_opened notification",
+      );
     }
 
     reply.code(201);
-    return {
-      ok: true,
-      ticket: {
-        id: ticketId,
-        orderId: payload.orderId,
-        topicId: payload.topicId,
-        topicLabel: payload.topicLabel,
-        details: payload.details,
-        status: "open",
-        evidenceMediaUrls: evidenceUrls,
-        createdAt: new Date().toISOString(),
-        updatedAt: new Date().toISOString(),
-      },
-    };
+    return { ok: true, ticket: serializeSupportTicket(createdTicket) };
   });
 
   app.get("/support/tickets", async (request) => {
@@ -338,12 +384,13 @@ export const registerSupportReviewRoutes = ({
       return { ok: false, error: "Unauthorized" };
     }
 
-    const result = await db.query(
+    const result = await db.query<SupportTicketRow>(
       `
         UPDATE support_tickets
         SET status = $1, updated_at = NOW()
         WHERE id = $2 AND user_id = $3
-        RETURNING id
+        RETURNING id, order_id, topic_id, topic_label, details, status,
+                  evidence_media_urls, created_at, updated_at
       `,
       [status, ticketId, userId],
     );
@@ -353,7 +400,7 @@ export const registerSupportReviewRoutes = ({
       return { ok: false, error: "Ticket not found" };
     }
 
-    return { ok: true, ticketId, status };
+    return { ok: true, ticket: serializeSupportTicket(result.rows[0]) };
   });
 
   app.get("/orders/:orderId/review", async (request, reply) => {

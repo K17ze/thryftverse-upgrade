@@ -6,6 +6,7 @@ import { Space, Radius, Control, ZIndex } from '../../theme/designTokens';
 import { TypographyV2 } from '../../theme/typography.v2';
 import { haptics } from '../../utils/haptics';
 import { useAppTranslation } from '../../i18n/useAppTranslation';
+import type { SupportTopicId } from '../../utils/supportTopics';
 
 // Inline expansion that lets the buyer pick a specific issue type before
 // navigating to support. Object-specific categories per spec:
@@ -13,7 +14,7 @@ import { useAppTranslation } from '../../i18n/useAppTranslation';
 // parcel issue, missing contents.
 
 export type IssueCategory = {
-  id: string;
+  id: SupportTopicId | 'track_return';
   label: string;
   description: string;
 };

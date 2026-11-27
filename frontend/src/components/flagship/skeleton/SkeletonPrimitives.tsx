@@ -2,11 +2,14 @@ import React, { memo } from 'react';
 import {
   View,
   useWindowDimensions,
+  StyleProp,
   ViewStyle,
   DimensionValue,
 } from 'react-native';
 import { useAppTheme } from '../../../theme/ThemeContext';
 import { Radius } from '../../../theme/designTokens';
+import { TypographyV2, type TypographyV2RoleName } from '../../../theme/typography.v2';
+import { SkeletonGeometry } from '../../../theme/skeletonGeometry';
 import { ShimmerSweepOverlay } from './shimmerSweep';
 
 /**
@@ -48,13 +51,18 @@ export const SkeletonBlock = memo(function SkeletonBlock({
   width,
   height,
   radius = Radius.sm,
+  backgroundColor,
   style,
   shimmer = true,
 }: {
   width: number | string;
   height: DimensionValue;
   radius?: number;
-  style?: ViewStyle;
+  /** The fill a surface's placeholder needs. Left unset it takes `colors.surfaceAlt`, the placeholder tone the
+   *  flagship layouts use; `SkeletonLoader` passes `colors.surface` because every consumer of that entry point
+   *  has always drawn on it. One implementation, two entry points, no second placeholder engine. */
+  backgroundColor?: string;
+  style?: StyleProp<ViewStyle>;
   shimmer?: boolean;
 }) {
   const theme = useAppTheme();
@@ -66,7 +74,7 @@ export const SkeletonBlock = memo(function SkeletonBlock({
           width: resolveWidth(width),
           height,
           borderRadius: radius,
-          backgroundColor: theme.colors.surfaceAlt,
+          backgroundColor: backgroundColor ?? theme.colors.surfaceAlt,
           overflow: 'hidden',
         },
         style,
@@ -102,26 +110,39 @@ export const SkeletonCircle = memo(function SkeletonCircle({
 });
 
 /**
- * Skeleton text line — for text placeholders. Defaults to a 14pt-tall line
- * (matching `TypographyV2.body.size`) with a small radius so it reads as a
- * line of text rather than a card.
+ * Skeleton text line — a placeholder for a line of text.
+ *
+ * Its height is the line it stands in for: pass the `role` and the block takes `TypographyV2[role].lineHeight`.
+ * It used to default to a 14pt bar, which is the height of no text role in this app (the smallest is 16pt) —
+ * a placeholder that reserves less than the content that replaces it is a layout jump, not a loading state.
+ * The measured reason is in `theme/skeletonGeometry.ts`: across the reference packages, 84 of 95 placeholder
+ * layouts declare no dimension at all, and the widths the app's own placeholders were typing by hand
+ * (478 literal props against 196 derived ones, `.flagship/ops/wave78SkeletonCallSites.cjs`) now default to a
+ * proportion of the row from `SkeletonGeometry.width`.
+ *
+ * `height` remains as the documented override for the cases where a placeholder must sit on a baseline rather
+ * than fill a line (§29 optical authority); a call site that names it must say why.
  */
 export const SkeletonTextLine = memo(function SkeletonTextLine({
-  width,
-  height = 14,
+  width = SkeletonGeometry.width.long,
+  role = 'body',
+  height,
   style,
   shimmer = true,
 }: {
-  width: number | string;
+  width?: number | string;
+  /** The text role this line stands in for. The block reserves that role's line height. */
+  role?: TypographyV2RoleName;
   height?: number;
   style?: ViewStyle;
   shimmer?: boolean;
 }) {
+  const line = height ?? TypographyV2[role].lineHeight;
   return (
     <SkeletonBlock
       width={width}
-      height={height}
-      radius={Math.min(height / 2, Radius.sm)}
+      height={line}
+      radius={Math.min(line / 2, Radius.sm)}
       style={style}
       shimmer={shimmer}
     />

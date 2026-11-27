@@ -9,8 +9,10 @@ import { TypographyV2 } from '../../theme/typography.v2';
 import { CachedImage } from '../CachedImage';
 import { IconSize } from '../../theme/iconTokens';
 import { withAlpha } from '../../utils/color';
+import { useAppTranslation } from '../../i18n/useAppTranslation';
+import { ASSET_MARKET_STATUS_KEYS, type CoOwnAssetMarketStatus } from './marketSessionState';
 
-export type CoOwnAssetStatus = 'open' | 'closed' | 'paused';
+export type CoOwnAssetStatus = CoOwnAssetMarketStatus;
 
 export interface CoOwnFeaturedAssetProps {
   imageUri?: string | null;
@@ -42,12 +44,13 @@ export function CoOwnFeaturedAsset({
   index = 0,
 }: CoOwnFeaturedAssetProps) {
   const { colors } = useAppTheme();
+  const { t } = useAppTranslation('coOwn');
   const styles = React.useMemo(() => createStyles(colors), [colors]);
   const { height } = useWindowDimensions();
   // Editorial hero: 60% of viewport height, capped at 420px for tablets
   const heroHeight = Math.min(height * 0.6, 420);
 
-  const statusLabel = status === 'open' ? 'Available' : status === 'paused' ? 'Paused' : 'Fully allocated';
+  const statusLabel = t(ASSET_MARKET_STATUS_KEYS[status]);
   const statusColor = status === 'open' ? colors.successText : status === 'paused' ? colors.textSecondary : colors.textMuted;
 
   return (

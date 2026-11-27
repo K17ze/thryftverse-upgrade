@@ -57,7 +57,7 @@ export const THUMB = 48;
 export const ROW_HEIGHT = 64;
 export const ROW_GAP = Space.sm;
 
-export type OverflowAction = 'front' | 'back' | 'duplicate' | 'delete';
+export type OverflowAction = 'front' | 'back' | 'toggleLock' | 'duplicate' | 'delete';
 
 export function getLayerDisplayName(layer: CreatorLayer): string {
   // Resolved at call time — a module-level translator would freeze the

@@ -9,12 +9,14 @@ import { isVideoUri } from '../../utils/media';
 import { safeValidateDocument, type CreatorDocument } from '../../creator/core/projectStore/composition';
 import { CreatorCanvas } from '../../creator/canvas/CreatorCanvas';
 import type { PosterStory } from '../../services/postersApi';
+import { useAppTranslation } from '../../i18n/useAppTranslation';
 
 const POSTER_CARD_WIDTH = 76;
 const POSTER_CARD_HEIGHT = 135;
 
 export const PosterStoryArtwork = React.memo(function PosterStoryArtwork({ story }: { story: PosterStory }) {
   const { colors } = useAppTheme();
+  const { t } = useAppTranslation('home');
   const styles = React.useMemo(() => createStyles(colors), [colors]);
   const firstFrame = story.frames[0];
   const composition = React.useMemo<CreatorDocument | null>(() => {
@@ -65,7 +67,7 @@ export const PosterStoryArtwork = React.memo(function PosterStoryArtwork({ story
   return (
     <View style={[styles.posterTextArtwork, { backgroundColor }]}>
       <Text style={styles.posterTextArtworkCopy} numberOfLines={5} maxFontSizeMultiplier={MAX_FONT_SCALE.content}>
-        {firstFrame?.caption || 'Poster'}
+        {firstFrame?.caption || t('poster.fallback')}
       </Text>
     </View>
   );

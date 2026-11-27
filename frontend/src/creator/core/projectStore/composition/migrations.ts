@@ -12,6 +12,7 @@ import {
   POSTER_DEFAULT_ASPECT_RATIO,
   POSTER_DEFAULT_BACKGROUND,
 } from './constants';
+import { resizeDocumentAspect } from './resizeAspect';
 
 // ── Legacy poster frame type (migrated from PosterFrameStrip.tsx) ──
 export interface ComposerFrame {
@@ -398,13 +399,11 @@ const MIGRATIONS: DocumentMigration[] = [
         doc.type === 'poster' &&
         Math.abs(doc.canvas.aspectRatio - LEGACY_POSTER_LANDSCAPE_RATIO) < 0.001
       ) {
-        return {
-          ...doc,
-          canvas: {
-            ...doc.canvas,
-            aspectRatio: POSTER_DEFAULT_ASPECT_RATIO,
-          },
-        };
+        // The old correction rewrote the canvas field and left the composition behind. Layer
+        // boxes are normalized per axis against the frame's aspect, so a 16:9 poster opened in a
+        // 9:16 frame rendered every one of its layers stretched sideways — a document that was
+        // "migrated" into a form its own author had never drawn.
+        return resizeDocumentAspect(doc, POSTER_DEFAULT_ASPECT_RATIO);
       }
       return doc;
     },

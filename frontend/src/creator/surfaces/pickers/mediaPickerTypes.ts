@@ -59,11 +59,13 @@ export const MEDIA_CATEGORIES: { key: MediaCategory; labelKey: string }[] = [
 ];
 
 /**
- * Reject videos exceeding the max supported duration (60s) before they
- * enter the selection. This prevents the user from building a selection
- * that will be rejected downstream by the editor or upload pipeline.
+ * Reject videos exceeding the max supported duration (60s) before they enter the
+ * selection: the user must not be able to build a selection that the editor or
+ * upload pipeline will refuse. The rule is shared with the other media picker
+ * and declared once, in `creator/shared/assetPickerLimits.ts`; re-exported here
+ * so this module's existing import path is unchanged.
  */
-export const MAX_VIDEO_DURATION_MS = 60_000;
+export { MAX_VIDEO_DURATION_MS } from '../../shared/assetPickerLimits';
 
 /**
  * Per-tab layout measurements recorded from each tab's onLayout. Drives

@@ -100,7 +100,7 @@ export function ModelPermissionsStep({
             onSelect={(value) => onProviderConnectionChange(value || null)}
           />
           <View style={styles.caution}>
-            <AppIcon name="key-outline" size={IconSize.sm} color="textSecondary" opticalCenter accessible={false} />
+            <AppIcon concept="key" size={IconSize.sm} color="textSecondary" opticalCenter accessible={false} />
             <Text style={styles.cautionText}>
               {t('builder.fields.providerKeyCaution')}
             </Text>

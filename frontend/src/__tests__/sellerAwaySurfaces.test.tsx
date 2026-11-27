@@ -169,6 +169,15 @@ describe('seller-away surfaces (react-test-renderer)', () => {
     expect(hasText(renderer, 'Make offer')).toBe(false);
   });
 
+  it('keeps an existing offer check available when the seller is away', () => {
+    const renderer = renderTree(
+      <CommerceActionDock {...dockProps} seller={awaySeller} offerPending />
+    );
+    expect(hasText(renderer, 'Check offer')).toBe(true);
+    expect(hasText(renderer, 'Make offer')).toBe(false);
+    act(() => renderer.unmount());
+  });
+
   it('renders no return-date copy when the seller never published one', () => {
     const openEnded: SellerTrustSummary = {
       id: 'seller_1',
@@ -214,7 +223,6 @@ describe('seller-away surfaces (react-test-renderer)', () => {
     const renderer = renderTree(
       <CommerceTrustDossier
         seller={seller}
-        commerce={commerce}
       />
     );
     expect(hasText(renderer, 'Seller away')).toBe(true);
@@ -234,7 +242,6 @@ describe('seller-away surfaces (react-test-renderer)', () => {
     const renderer = renderTree(
       <CommerceTrustDossier
         seller={seller}
-        commerce={commerce}
       />
     );
     expect(hasText(renderer, 'Ships in 2 days')).toBe(true);

@@ -38,6 +38,7 @@ import {
 import {
   exportabilityBlockCopy,
 } from '../../export/exportability';
+import { lookVideoSaveSignal } from '../../export/progressSignal';
 import type { OnDeviceVideoSaveCause } from '../../export/videoExportAdapter';
 import type { VideoExportUnsupportedReason } from '../../../../modules/thryft-video-export/src';
 import type { CreatorDocument, CreatorPage } from '../../core/projectStore/composition';
@@ -181,6 +182,18 @@ export function useLookVideoSave({
 }): LookVideoSaveResult {
   const { t } = useAppTranslation('creator');
   const [state, setState] = useState<VideoSaveState>({ status: 'idle', progress: 0 });
+
+  // The overflow row that reports this save lives inside LookOverflowMenu's
+  // group list — a different subtree than this hook — so progress travels
+  // through the shared signal rather than props. `progress` is null while
+  // idle so a stale snapshot can never read as "0% of a save".
+  useEffect(() => {
+    lookVideoSaveSignal.publish(
+      state.status === 'saving'
+        ? { active: true, progress: state.progress }
+        : { active: false, progress: null },
+    );
+  }, [state]);
 
   const canSaveVideo = page
     ? describeOnDeviceVideoSave(document, page.id).supported
@@ -343,7 +356,12 @@ export function useLookVideoSave({
 
   // Leaving the composer leaves the save with it. An encode that outlives the
   // screen would finish into a file no one asked for any more.
-  useEffect(() => () => { cancelRef.current?.(); }, []);
+  useEffect(() => () => {
+    cancelRef.current?.();
+    // Never leave the signal claiming a save is running after the surface
+    // that owned it is gone.
+    lookVideoSaveSignal.publish({ active: false, progress: null });
+  }, []);
 
   return { canSaveVideo, state, start, stop, warmUp };
 }

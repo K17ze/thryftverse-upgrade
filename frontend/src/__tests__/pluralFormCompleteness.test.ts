@@ -58,6 +58,10 @@ const AWAITING_THEIR_SCREEN = [
   'looks.detail.followers',
   'looks.detail.mediaA11y',
   'looks.detail.piecesTagged',
+  // The sell flow's tag nudge moved from the flat table's hand-rolled `{plural}`
+  // argument into real plural forms when the sell surface moved onto the namespaced
+  // catalogues. English has both forms; the other twelve await the sell pass.
+  'listing.create.addMoreTags',
   'moodboard.editor.canvasItems',
   'moodboard.editor.canvasSelected',
   'moodboard.home.itemCount',
@@ -84,6 +88,12 @@ const AWAITING_THEIR_SCREEN = [
   'visualSearch.refine.facetA11yCount',
   'visualSearch.results.coverage',
   'visualSearch.results.provenanceFilterOnly',
+  // The category index's tile captions. The counts are structural (how many
+  // sections a category has), and the English pair arrived with the screen
+  // that renders them; the other twelve languages await the same pass as the
+  // rest of the browse/category surface they sit in.
+  'browse.category.sectionCount',
+  'browse.category.subcategoryCount',
   'visualSearch.results.provenanceHeuristic',
   'visualSearch.results.provenanceSecondary',
   // The "Download my data" summary count, and the retention schedule the privacy screens now read from
@@ -181,6 +191,125 @@ const AWAITING_THEIR_SCREEN = [
   'returns.summaryWaiting',
   'reviews.existingStars',
   'reviews.photosAttachedToast',
+  // The co-own money surfaces (the order-count chip on the asset dock, the open-order
+  // caption in the wallet breakdown, the watchlist count and the trade-history summary)
+  // were given their English plural pairs by this pass, because the components pass
+  // `count`. Their twelve other languages are owed by the translation pass that
+  // localises the co-own money surface as a unit. The shared age ladder is NOT listed
+  // here, because it needed no translation: the long register sat complete and
+  // grammar-correct in all twelve catalogues under coOwn.chart.age, and the compact
+  // register sat there too under coOwn.detail.staleness.age* — both paths nothing asks
+  // any more. Both moved onto the live key, so the spoken age of a quote now reads in
+  // Arabic, Russian and Japanese as well as English.
+  'coOwn.money.dock.openOrdersA11y',
+  'coOwn.money.dock.openOrdersChip',
+  'coOwn.money.position.bidDepthUnits',
+  'coOwn.money.position.partialLiquidity',
+  'coOwn.money.walletBreakdown.openOrdersCaption',
+  'coOwn.portfolio.watchlistA11y',
+  'coOwn.portfolio.watchlistCount',
+  'coOwn.priceChart.summaryTrades',
+  // The co-own risk disclosure and the seller-accountability panel had no
+  // translation hook at all: their sentences were English literals in a module, and the
+  // panel built its values by splicing fragments and hand-appending plural 's'. They are
+  // catalogue copy now, with English plural pairs because the components pass `count`.
+  // The whole co-own trust surface — the standing disclosures, the recourse rows, the
+  // verification vocabulary — is still English-only in the twelve other catalogues, so
+  // these forms arrive with the translation pass that localises that surface as a unit,
+  // not as five pairs that would still be surrounded by English.
+  'coOwn.diligence.recourse.history.triggers',
+  'coOwn.diligence.recourse.totalLiability.across',
+  'coOwn.diligence.recourse.verificationDemands.active',
+  'coOwn.riskDisclosure.title',
+  'coOwn.riskDisclosure.viewAllA11y',
+  // The seller's verification-request list had no translation hook at all: its
+  // header, loading, error and empty states, its section headings, its status
+  // badge (which read the raw server enum aloud) and its pending-count summary
+  // were English literals in the screen. They are catalogue copy now, with
+  // English plural pairs because the screen passes `count`; the two verbs the
+  // screen owes its own translation pass with.
+  'coOwn.verification.daysLeft',
+  'coOwn.verification.summaryPending',
+  // The response half of the same flow: the attached-count confirmation after a
+  // gallery upload, and the deadline countdown. Both were hand-rolled in the
+  // screen (`${uploaded.length} photo${uploaded.length > 1 ? 's' : ''}`, and a
+  // `1 day remaining` / `${daysLeft} days remaining` ladder).
+  'coOwn.verification.response.attached',
+  'coOwn.verification.response.daysRemaining',
+  // The listing-management console moved off the retired flat translation table
+  // onto the maintained catalogue. Its counters were hand-rolled there as
+  // `{count} offer{plural}` with a `plural: n === 1 ? '' : 's'` argument at
+  // every call site; those are English plural pairs now, and the substitution
+  // is gone with them. The twelve other languages are owed by the pass that
+  // localises the seller console as one surface.
+  'listing.manage.offerCount',
+  'listing.manage.offersReceived',
+  'listing.manage.viewOffersActive',
+  'listing.manage.saveCount',
+  'listing.manage.questionCount',
+  'listing.manage.questionsToReview',
+  'listing.manage.daysCount',
+  'listing.manage.offerToLikersSubtitle',
+  'listing.manage.offerSentToLikers',
+  // The seller inventory console's action outcomes, retired from the flat
+  // translation table onto the maintained inventory namespace. The full-selection
+  // forms named a noun ("{count} listing{plural} paused") with a `plural:`
+  // argument computed at each call site; those are English plural pairs now. The
+  // partial-result forms count no noun, so they take named slots ({applied},
+  // {rejected}, {unknown}) and keep the honest split between what applied, what
+  // was rejected and what is still unconfirmed.
+  'inventory.outcome.allPaused',
+  'inventory.outcome.allResumed',
+  'inventory.outcome.allDeleted',
+  'inventory.outcome.allUpdated',
+  'inventory.confirm.bulkDeleteTitle',
+  // The seller shipping-preferences screen stated a carrier's delivery estimate as
+  // "{days} day{plural}", with the plural computed at the call site in English.
+  // It is English plural pairs now; the other twelve await their translation.
+  'postage.eta.day',
+  // The seller's auction centre had its header, its create controls and its empty-state call to
+  // action as English literals in the screen, and its auction count as a hand-rolled
+  // `${total} ${total === 1 ? 'auction' : 'auctions'}`. Those are catalogue copy now, with an
+  // English plural pair because the screen passes `count`. The rest of that surface — the title,
+  // the create verbs, the empty state and the pagination row — is new English-only copy too, so
+  // this plural arrives with the translation pass that localises the seller auction centre as one
+  // surface rather than as one pair sitting inside twelve catalogues that still read English there.
+  'commerce.auction.sellerCentre.countAuction',
+  // The catalog-import review workbench had no translation hook at all: its filter tabs, its
+  // summary line, its approval gate and its three attestation sentences were English literals in
+  // the screen, and its counts were built by splicing strings and hand-appending plural 's' at
+  // five call sites — including "${n} need attention", which read "1 need attention". Those are
+  // catalogue copy now, with English plural pairs where English itself changes form. The whole
+  // surface is new English-only copy in all twelve catalogues, so these forms arrive with the
+  // translation pass that localises the import workbench as one surface.
+  'catalogImport.review.approveDrafts',
+  'catalogImport.review.confirmBody',
+  'catalogImport.review.reviewIssues',
+  'catalogImport.review.summaryAttention',
+  // The collections family had no translation hook on three of its four screens. Its counts were
+  // hand-inflected at six call sites — "1 unavailable items", "Manage items, 1 items in
+  // collection", "Check 1 item that could not be confirmed" — and its headers, form labels,
+  // confirmation sheets, toasts and per-item accessibility labels were English literals. The whole
+  // family is catalogue copy now, with English plural pairs where English itself changes form, and
+  // one shared pair for the fact three surfaces state about a collection (how many items it holds)
+  // so the board card, the collection header and the save-to-collection row cannot drift apart.
+  // All of it is new English-only copy in twelve catalogues, so these forms arrive with the
+  // translation pass that localises collections as one surface.
+  'collection.count',
+  'collection.create.toastUnconfirmed',
+  'collection.edit.manageItemsA11y',
+  'collection.unavailableItems',
+  // The delivery expectation a seller states on a listing. The item page and the
+  // sell flow read this one phrase (components/sell/shippingOptionsModel.ts and
+  // platform/product/listingPurchaseTerms.ts), so the seller's own number and the
+  // buyer's sentence about it cannot drift apart.
+  'listing.detail.buying.transitDays',
+  // The returns window the checkout trust row and the item page both print for
+  // the same policy (components/checkout/checkoutViewModels.ts
+  // resolveCheckoutReturnsTrustLabel). These replace literals that were English
+  // text inside the money path.
+  'commerce.checkout.returns.windowDays',
+  'commerce.checkout.returns.windowDaysFreePostage',
 ].sort();
 
 const readCatalogue = (lang: SupportedLocale) =>

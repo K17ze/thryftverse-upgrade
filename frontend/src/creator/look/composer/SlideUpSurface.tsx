@@ -1,26 +1,31 @@
-import React, { useEffect } from 'react';
-import Reanimated, { useSharedValue, useAnimatedStyle, withTiming } from 'react-native-reanimated';
-import { useMotionConfig } from '../../../hooks/useMotionConfig';
-import { Motion } from '../../../theme/motionTokens';
+import React from 'react';
+import type { LayoutChangeEvent } from 'react-native';
+import { BottomSurfaceTransition } from '../../shared/BottomSurfaceTransition';
 
-// ── SlideUpSurface — wraps a bottom surface with a slide-up entrance ──
-// Per spec: "Reanimated for surface transitions (slide in/out)." Each
-// bottom surface (items, layout, effects) slides up from below when it
-// mounts. Under reduced motion, the transition is instant.
+// ── SlideUpSurface — bottom-anchored host for the Look composer's panels ──
+// Per spec: "Reanimated for surface transitions (slide in/out)." The slide +
+// fade itself now lives in the shared BottomSurfaceTransition primitive
+// (creator/shared) so the Look panels, the Poster docks and the tools rails
+// all share one motion spec: Motion.tier.deliberate on Motion.easing.entrance
+// in, Motion.easing.exit out, instant under reduced motion.
+//
+// `active` defaults to true for the original mount-only usage; the
+// LookBottomSurfaces call sites pass the live bottomSurface discriminator so
+// closing a panel plays the exit leg instead of hard-unmounting.
 // Per §5.14: entrance uses timing (ease-out), not spring — spring is
 // reserved for direct manipulation or mode selection.
-export function SlideUpSurface({ children }: { children: React.ReactNode }) {
-  const motionConfig = useMotionConfig();
-  const translateY = useSharedValue(1);
-  useEffect(() => {
-    if (motionConfig.isReducedMotion) {
-      translateY.value = 0;
-    } else {
-      translateY.value = withTiming(0, { duration: Motion.tier.deliberate, easing: Motion.easing.entrance });
-    }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
-  const animStyle = useAnimatedStyle(() => ({
-    transform: [{ translateY: translateY.value * 300 }] }));
-  return <Reanimated.View style={animStyle}>{children}</Reanimated.View>;
+export function SlideUpSurface({
+  children, bottomInset, onLayout, active = true,
+}: {
+  children: React.ReactNode;
+  bottomInset: number;
+  onLayout?: (event: LayoutChangeEvent) => void;
+  /** Whether this surface is the active bottom surface (default: mounted = active). */
+  active?: boolean;
+}) {
+  return (
+    <BottomSurfaceTransition active={active} bottomInset={bottomInset} onLayout={onLayout}>
+      {children}
+    </BottomSurfaceTransition>
+  );
 }

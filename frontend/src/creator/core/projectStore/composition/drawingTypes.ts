@@ -5,11 +5,20 @@
  * (pen, marker, highlighter, neon, eraser, emoji). Points are normalized
  * 0–1 relative to the drawing canvas bounds, so a drawing can be rendered
  * at any resolution.
+ *
+ * BrushType is the persisted tool vocabulary, not a second copy of it. It comes from
+ * CREATOR_DRAW_TOOL_IDS — the zero-import domain module the draw-layer payload validates against
+ * (composition/layers.ts:631 `tool: z.enum(CREATOR_DRAW_TOOL_IDS)`) and the web document port reads,
+ * with packages/domain/creatorCompositionSchema.test.cjs holding that vocabulary and
+ * CREATOR_DRAWING_TOOL_CATALOG (the toolbar order) in step with each other. Writing the same thirteen
+ * ids out again here put the workspace outside that gate: a brush added to the vocabulary would have
+ * reached the app as a rejected save, and a brush added here would not have persisted. Derived from the
+ * vocabulary, the mismatch is a compile error in the file that owns the brush table — DrawingBrushes.ts
+ * is `Record<BrushType, BrushSpec>` — which is where adding a brush belongs.
  */
+import { CREATOR_DRAW_TOOL_IDS } from '../../../../../../packages/domain/creatorCompositionVocabulary';
 
-export type BrushType =
-  | 'pen' | 'marker' | 'highlighter' | 'neon' | 'glow' | 'chalk' | 'eraser' | 'emoji'
-  | 'wiggle' | 'electricity' | 'glitter' | 'water' | 'pixelate';
+export type BrushType = (typeof CREATOR_DRAW_TOOL_IDS)[number];
 
 /**
  * Emoji brush configuration. Each stamp uses pinned licensed SVG artwork

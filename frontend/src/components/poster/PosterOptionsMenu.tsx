@@ -73,7 +73,7 @@ function PosterOptionsMenuImpl({
               accessibilityLabel={t('options.saveToCameraRoll')}
               accessibilityHint={t('options.saveToCameraRollHint')}
             >
-              <AppIcon name="download-outline" size={IconSize.md} color="textPrimary" opticalCenter accessible={false} />
+              <AppIcon concept="download" size={IconSize.md} color="textPrimary" opticalCenter accessible={false} />
               <Text style={styles.itemText}>{t('options.saveToCameraRoll')}</Text>
             </Pressable>
           )}

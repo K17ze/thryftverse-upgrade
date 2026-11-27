@@ -5,9 +5,8 @@
  * Two gates, both duplicated server-side (the client gate exists to keep
  * ineligible topics out of the picker, not to authorise anything):
  *
- *  - Role: buyer-semantics topics (claims against the purchase — not
- *    received, not as described, damaged, wrong item, return) must not be
- *    fileable by the seller viewing the same order.
+ *  - Role: buyer-semantics topics (claims about receipt, condition, contents,
+ *    authenticity, or return) must not be fileable by the seller viewing the order.
  *  - Status: a topic only appears while the order is in a status where the
  *    claim is meaningful (e.g. 'not_received' only once the parcel has
  *    shipped or failed/returned; 'not_as_described' only after delivery).
@@ -20,25 +19,37 @@ export interface SupportTopicRule {
   id: string;
   label: string;
   description: string;
-  requiresStatus: string[] | null;
+  requiresStatus: readonly string[] | null;
   /** Buyer-claim semantics — never fileable by the seller. */
   buyerOnly?: boolean;
+  /** Offered from state-specific order context, not the general topic picker. */
+  contextualOnly?: boolean;
 }
 
-export const SUPPORT_TOPIC_RULES: SupportTopicRule[] = [
+export const SUPPORT_TOPIC_RULES = [
   // 'delivery_failed'/'returned' belong in "not received" — a failed or
   // returned parcel is precisely the not-received case for the buyer.
   { id: 'not_received', label: 'Item not received', description: 'My order has not arrived within the expected timeframe.', requiresStatus: ['shipped', 'in transit', 'out for delivery', 'delivered', 'delivery failed', 'returned'], buyerOnly: true },
   { id: 'not_as_described', label: 'Not as described', description: 'The item condition, size, or authenticity does not match the listing.', requiresStatus: ['delivered'], buyerOnly: true },
+  { id: 'counterfeit', label: 'Authenticity issue', description: 'The item may not be authentic.', requiresStatus: ['delivered'], buyerOnly: true },
   { id: 'damaged', label: 'Item arrived damaged', description: 'The item was damaged during shipping or arrived broken.', requiresStatus: ['delivered'], buyerOnly: true },
+  { id: 'parcel_issue', label: 'Parcel issue', description: 'The parcel was damaged, opened, or tampered with.', requiresStatus: ['shipped', 'in transit', 'out for delivery', 'delivered', 'delivery failed', 'returned'], buyerOnly: true },
+  { id: 'missing_contents', label: 'Missing contents', description: 'Parts or items are missing from the parcel.', requiresStatus: ['delivered'], buyerOnly: true },
+  { id: 'carrier_not_scanned', label: 'Carrier has not scanned parcel', description: 'The seller marked the parcel as sent, but tracking has not updated.', requiresStatus: ['shipped', 'in transit', 'out for delivery'], buyerOnly: true, contextualOnly: true },
+  { id: 'delivery_delayed', label: 'Delivery is delayed', description: 'Tracking has not updated for this delivery.', requiresStatus: ['shipped', 'in transit', 'out for delivery'], buyerOnly: true, contextualOnly: true },
+  { id: 'parcel_not_found', label: 'Parcel not found', description: 'The order says delivered, but the parcel is missing.', requiresStatus: ['delivered'], buyerOnly: true, contextualOnly: true },
+  { id: 'item_problem', label: 'Problem with the item', description: 'Something is wrong with the item that arrived.', requiresStatus: ['delivered'], buyerOnly: true, contextualOnly: true },
   { id: 'wrong_item', label: 'Wrong item sent', description: 'I received a different item than what I ordered.', requiresStatus: ['delivered'], buyerOnly: true },
   { id: 'return', label: 'Request a return', description: 'I want to return the item for a refund.', requiresStatus: ['delivered', 'completed'], buyerOnly: true },
   { id: 'payment_issue', label: 'Payment issue', description: 'There was a problem with payment or billing.', requiresStatus: ['created', 'paid'] },
   { id: 'other', label: 'Other issue', description: 'Something else is wrong with my order.', requiresStatus: null },
-];
+] as const satisfies readonly SupportTopicRule[];
 
-export function filterSupportTopics(
-  topics: SupportTopicRule[],
+/** Stable category codes passed from order detail and stored on support tickets. */
+export type SupportTopicId = typeof SUPPORT_TOPIC_RULES[number]['id'];
+
+export function filterSupportTopics<T extends SupportTopicRule>(
+  topics: readonly T[],
   input: {
     /** Normalised order status (already lowercased/space-normalised). */
     orderStatus: string;
@@ -47,9 +58,14 @@ export function filterSupportTopics(
     /** True once the order payload has loaded — before that we cannot prove role. */
     orderLoaded: boolean;
     deliveredAt: string | null;
+    /** Explicit issue chosen from an order-state prompt may expose its rule. */
+    contextualTopicId?: string;
   },
-): SupportTopicRule[] {
+): T[] {
   return topics.filter((topic) => {
+    if (topic.contextualOnly && topic.id !== input.contextualTopicId) {
+      return false;
+    }
     // Until the order loads we cannot prove the viewer is the buyer —
     // withhold buyer-only topics rather than flash them to a seller.
     if (topic.buyerOnly && (!input.orderLoaded || !input.viewerIsBuyer)) {

@@ -12,7 +12,8 @@ import TestRenderer, { act } from 'react-test-renderer';
 
 // ── apiClient boundary ─────────────────────────────────────────────────────
 const fetchJson = vi.fn();
-vi.mock('../lib/apiClient', () => ({
+vi.mock('../lib/apiClient', async (importOriginal) => ({
+  ...await importOriginal<typeof import('../lib/apiClient')>(),
   fetchJson: (...args: unknown[]) => fetchJson(...args),
 }));
 
@@ -55,12 +56,15 @@ import {
   clearRecentSearches,
 } from '../services/searchHistory';
 import {
-  getContextualSortOptions,
+  contextualSortValues,
   isAuctionSortContext,
+  isSortValueAllowedInContext,
 } from '../components/filters/filterTypes';
 import { useBrowseSavedSearch } from '../hooks/browse/useBrowseSavedSearch';
 import { useBrowseListings } from '../hooks/browse/useBrowseListings';
 import type { Listing } from '../domain/listing';
+import type { BrowseFilterState } from '../store/useStore';
+import { DEFAULT_BROWSE_FILTERS } from '../store/browseFilterContexts';
 import type { DynamicSignalChip } from '../services/algorithmicSignalsService';
 
 // ── AsyncStorage — in-memory backing over the setup mock ───────────────────
@@ -199,10 +203,11 @@ describe('fetchFilteredListings — request serialization', () => {
     }
   });
 
-  it('serializes multi-select sizes as CSV — the /search/listings contract', async () => {
+  it('serializes multi-select sizes as encoded CSV for browse', async () => {
     await fetchFilteredListings({ sizes: ['M', 'UK 9'] });
     const params = calledParams();
-    expect(params.get('sizes')).toBe('M,UK 9');
+    expect(params.get('facetEncoding')).toBe('uri');
+    expect(params.get('sizes')?.split(',').map(decodeURIComponent)).toEqual(['M', 'UK 9']);
     expect(params.get('size')).toBeNull();
   });
 
@@ -220,14 +225,25 @@ describe('fetchFilteredListings — request serialization', () => {
 describe('contextual sort options', () => {
   it('hides Ending soon outside auction contexts', () => {
     expect(isAuctionSortContext('sneakers')).toBe(false);
-    expect(getContextualSortOptions('sneakers').map((o) => o.value)).not.toContain('Ending soon');
+    expect(contextualSortValues('sneakers')).not.toContain('Ending soon');
   });
 
   it('offers Ending soon for an auction category OR an auction query', () => {
     expect(isAuctionSortContext('auction-watches')).toBe(true);
     expect(isAuctionSortContext('search', 'auction watch')).toBe(true);
-    expect(getContextualSortOptions('auction-watches').map((o) => o.value)).toContain('Ending soon');
-    expect(getContextualSortOptions('search', 'auction watch').map((o) => o.value)).toContain('Ending soon');
+    expect(contextualSortValues('auction-watches')).toContain('Ending soon');
+    expect(contextualSortValues('search', 'auction watch')).toContain('Ending soon');
+  });
+
+  // BrowseScreen and the stored sort preference both honour a persisted sort
+  // only when the current context offers it. A sort saved from an auction
+  // category must not survive into a fixed-price browse.
+  it('rejects a context-invalid sort and accepts a context-valid one', () => {
+    expect(isSortValueAllowedInContext('Price: Low to High', 'sneakers')).toBe(true);
+    expect(isSortValueAllowedInContext('Ending soon', 'sneakers')).toBe(false);
+    expect(isSortValueAllowedInContext('Ending soon', 'auction-watches')).toBe(true);
+    expect(isSortValueAllowedInContext('Newest', 'search', 'auction watch')).toBe(true);
+    expect(isSortValueAllowedInContext('Price: Newest first', 'sneakers')).toBe(false);
   });
 });
 
@@ -276,10 +292,14 @@ describe('recordRecentSearch — persistence contract', () => {
 // ============================================================================
 // Saved-search completeness (useBrowseSavedSearch)
 // ============================================================================
-function renderSavedSearchHook(options: { searchQuery?: string; title: string; categoryId: string }) {
+function renderSavedSearchHook(options: { searchQuery?: string; categoryId: string; subcategory?: string }) {
   let captured: ReturnType<typeof useBrowseSavedSearch> | undefined;
   function Probe() {
-    captured = useBrowseSavedSearch(options);
+    captured = useBrowseSavedSearch({
+      ...options,
+      searchQuery: options.searchQuery ?? '',
+      browseFilters: { ...DEFAULT_BROWSE_FILTERS, ...h.storeState.browseFilters } as BrowseFilterState,
+    });
     return null;
   }
   act(() => {
@@ -299,7 +319,7 @@ const BASE_FILTERS = {
 };
 
 const matchingSaved = {
-  query: 'Sneakers',
+  query: '',
   filters: {
     brands: ['Nike'],
     sizes: ['UK 9'],
@@ -315,7 +335,7 @@ describe('useBrowseSavedSearch — truthful saved state', () => {
   it('reports saved only when every dimension matches, including price', () => {
     h.storeState.browseFilters = { ...BASE_FILTERS };
     h.storeState.savedSearches = [{ id: 's1', createdAt: '', ...matchingSaved }];
-    const read = renderSavedSearchHook({ title: 'Sneakers', categoryId: 'sneakers' });
+    const read = renderSavedSearchHook({ categoryId: 'sneakers' });
     expect(read().isCurrentSaved).toBe(true);
   });
 
@@ -325,25 +345,25 @@ describe('useBrowseSavedSearch — truthful saved state', () => {
       id: 's1', createdAt: '',
       ...matchingSaved,
       filters: { ...matchingSaved.filters, minPrice: undefined, maxPrice: undefined } }];
-    const read = renderSavedSearchHook({ title: 'Sneakers', categoryId: 'sneakers' });
+    const read = renderSavedSearchHook({ categoryId: 'sneakers' });
     expect(read().isCurrentSaved).toBe(false);
   });
 
   it('is not saved when only the sort differs', () => {
     h.storeState.browseFilters = { ...BASE_FILTERS, sort: 'Price: Low to High' };
     h.storeState.savedSearches = [{ id: 's1', createdAt: '', ...matchingSaved }];
-    const read = renderSavedSearchHook({ title: 'Sneakers', categoryId: 'sneakers' });
+    const read = renderSavedSearchHook({ categoryId: 'sneakers' });
     expect(read().isCurrentSaved).toBe(false);
   });
 
   it('persists the full selection — query, facets, sort, price and category', async () => {
     h.storeState.browseFilters = { ...BASE_FILTERS };
-    const read = renderSavedSearchHook({ title: 'Sneakers', categoryId: 'sneakers' });
+    const read = renderSavedSearchHook({ categoryId: 'sneakers' });
     await act(async () => {
       await read().handleSaveSearch();
     });
     expect(h.addSavedSearch).toHaveBeenCalledWith({
-      query: 'Sneakers',
+      query: '',
       filters: {
         brands: ['Nike'],
         sizes: ['UK 9'],
@@ -356,9 +376,26 @@ describe('useBrowseSavedSearch — truthful saved state', () => {
     expect(h.show).toHaveBeenCalled();
   });
 
+  it('saves Explore facets without introducing the page title as search text', async () => {
+    h.storeState.browseFilters = { ...BASE_FILTERS };
+    const read = renderSavedSearchHook({ categoryId: 'all' });
+    expect(read().canSaveSearch).toBe(true);
+    await act(async () => { await read().handleSaveSearch(); });
+    expect(h.addSavedSearch).toHaveBeenCalledWith(expect.objectContaining({
+      query: '',
+      filters: expect.objectContaining({ brands: ['Nike'], category: undefined }),
+    }));
+  });
+
+  it('declines a subcategory save that the alert matcher cannot replay', () => {
+    h.storeState.browseFilters = { ...BASE_FILTERS };
+    const read = renderSavedSearchHook({ categoryId: 'shoes', subcategory: 'sneakers' });
+    expect(read().canSaveSearch).toBe(false);
+  });
+
   it('keeps the unscoped category out of the payload', () => {
     h.storeState.browseFilters = { ...BASE_FILTERS };
-    const read = renderSavedSearchHook({ searchQuery: 'boots', title: 'Search', categoryId: 'search' });
+    const read = renderSavedSearchHook({ searchQuery: 'boots', categoryId: 'search' });
     act(() => {
       read().handleSaveSearch();
     });
@@ -368,12 +405,12 @@ describe('useBrowseSavedSearch — truthful saved state', () => {
 
   it('persists the offer and seller-rating facets', () => {
     h.storeState.browseFilters = { ...BASE_FILTERS, openToOffers: true, minSellerRating: 4.8 };
-    const read = renderSavedSearchHook({ title: 'Sneakers', categoryId: 'sneakers' });
+    const read = renderSavedSearchHook({ categoryId: 'sneakers' });
     act(() => {
       read().handleSaveSearch();
     });
     expect(h.addSavedSearch).toHaveBeenCalledWith({
-      query: 'Sneakers',
+      query: '',
       filters: {
         brands: ['Nike'],
         sizes: ['UK 9'],
@@ -393,7 +430,7 @@ describe('useBrowseSavedSearch — truthful saved state', () => {
       id: 's1', createdAt: '',
       ...matchingSaved,
       filters: { ...matchingSaved.filters, minSellerRating: 4.8 } }];
-    const read = renderSavedSearchHook({ title: 'Sneakers', categoryId: 'sneakers' });
+    const read = renderSavedSearchHook({ categoryId: 'sneakers' });
     expect(read().isCurrentSaved).toBe(false);
   });
 
@@ -403,14 +440,14 @@ describe('useBrowseSavedSearch — truthful saved state', () => {
       id: 's1', createdAt: '',
       ...matchingSaved,
       filters: { ...matchingSaved.filters, minSellerRating: 4.8 } }];
-    const read = renderSavedSearchHook({ title: 'Sneakers', categoryId: 'sneakers' });
+    const read = renderSavedSearchHook({ categoryId: 'sneakers' });
     expect(read().isCurrentSaved).toBe(true);
   });
 
   it('is not saved when the offers facet differs', () => {
     h.storeState.browseFilters = { ...BASE_FILTERS, openToOffers: true };
     h.storeState.savedSearches = [{ id: 's1', createdAt: '', ...matchingSaved }];
-    const read = renderSavedSearchHook({ title: 'Sneakers', categoryId: 'sneakers' });
+    const read = renderSavedSearchHook({ categoryId: 'sneakers' });
     expect(read().isCurrentSaved).toBe(false);
   });
 });

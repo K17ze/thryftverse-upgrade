@@ -11,6 +11,14 @@ import {
 import { RouteProp, useIsFocused, useNavigation, useRoute } from '@react-navigation/native';
 import Reanimated, { FadeIn } from 'react-native-reanimated';
 import { useTaxonomy } from '../context/TaxonomyContext';
+import { normalizeTaxonomyToken as normalize } from '../contracts/taxonomy';
+import { branchTokens,
+  buildCategoryIndex,
+  childrenOf,
+  findRowByToken,
+  parentOf,
+  resolveSectionInBranch,
+  rootOf } from '../utils/categoryTree';
 import { AppIcon } from '../components/common/AppIcon';
 import { useBackendData } from '../context/BackendDataContext';
 import { useReducedMotion } from '../hooks/useReducedMotion';
@@ -22,7 +30,8 @@ import { PinterestMasonryGrid } from '../components/discover/PinterestMasonryGri
 import { DISCOVERY_GRID_PADDING } from '../presentation/unifiedDiscoveryStyles';
 import { MasonrySkeleton } from '../components/skeletons/MasonrySkeleton';
 import { FilterAppliedRail, type AppliedFilterChip } from '../components/filters/FilterAppliedRail';
-import { getContextualSortOptions, type SortOption } from '../components/filters/filterTypes';
+import type { SortOption } from '../components/filters/filterTypes';
+import { useContextualSortOptions } from '../components/filters/useContextualSortOptions';
 import { RootStackParamList } from '../navigation/types';
 import { openProductDetail } from '../platform/product/openProductDetail';
 import { ChromeGeometry, Space, Typography, Control, Stroke, Radius, HitSlop, FeedLayout } from '../theme/designTokens';
@@ -37,17 +46,17 @@ import { IconSize } from '../theme/iconTokens';
 import '../i18n/i18n';
 import { useAppTranslation } from '../i18n/useAppTranslation';
 
-const normalize = (value?: string) =>
-  (value ?? '').trim().toLocaleLowerCase().replace(/[^a-z0-9]+/g, '-');
-
 type CategoryDetailRoute = RouteProp<RootStackParamList, 'CategoryDetail'>;
 
 export default function CategoryDetailScreen() {
   const navigation = useNavigation<any>();
   const route = useRoute<CategoryDetailRoute>();
-  const { listings, isSyncing, lastError, refreshListings, hasMore, isLoadingMore, loadMoreListings } = useBackendData();
+  const { listings, isSyncing, lastError, refreshListings, hasMore, isLoadingMore, loadMoreError, loadMoreListings, retryLoadMoreListings } = useBackendData();
   const { colors } = useAppTheme();
   const { t } = useAppTranslation('filters');
+  // The category surface shares Browse's states verbatim — the same words for
+  // an empty category, the same search control, the same filter pill grammar.
+  const { t: browseT } = useAppTranslation('browse');
   const { formatFromFiat } = useFormattedPrice();
   const reducedMotionEnabled = useReducedMotion();
   const { width: windowWidth } = useWindowDimensions();
@@ -57,19 +66,16 @@ export default function CategoryDetailScreen() {
   const categoryId = route.params?.categoryId as string | undefined;
   // Context-scoped filters: this surface owns the `category:<id>` bucket so
   // its filter state never leaks into Browse/Search surfaces (or vice versa).
+  // The bucket is activated below, once the route is resolved to the category
+  // row that owns it — see the `category` memo.
   const isFocused = useIsFocused();
-  useEffect(() => {
-    if (isFocused && categoryId) {
-      useStore.getState().activateBrowseContext(`category:${categoryId}`);
-    }
-  }, [isFocused, categoryId]);
   const browseFilters = useStore((state) => state.browseFilters);
   const updateBrowseFilters = useStore((state) => state.updateBrowseFilters);
   const haptic = useHaptic();
   const isSavedProduct = useStore((state) => state.isSavedProduct);
   // Two-tier save: tap = quick-save, long-press = file to a collection.
   // The hook also owns the one-shot "Add to a list" teaching toast.
-  const { savePickerItemId, handleQuickSave, handleSaveLongPress, closeSavePicker } = useSaveToCollectionPicker();
+  const { savePickerItemId, savePickerPreview, handleQuickSave, handleSaveLongPress, closeSavePicker } = useSaveToCollectionPicker();
   const { categories } = useTaxonomy();
   const [sortMenuOpen, setSortMenuOpen] = useState(false);
 
@@ -117,39 +123,95 @@ export default function CategoryDetailScreen() {
     void loadMoreListings();
   }, [loadMoreListings]);
 
-  const category = useMemo(() => {
-    const target = normalize(categoryId);
-    return categories
-      .filter((candidate) => candidate.parentId === null)
-      .find(
-        (candidate) =>
-          normalize(candidate.id) === target || normalize(candidate.name) === target
-      );
-  }, [categoryId, categories]);
+  /**
+   * Resolve the category this page is addressed by.
+   *
+   * A route names a category by id or by display name, and — as the discovery
+   * search's own suggestion test shows — it can name a *section* ("women-shoes")
+   * rather than a top-level category. A category page is still owned by its
+   * top-level row: that row carries the filter bucket, the listings scope and
+   * the "All …" row the section came from. So a section request resolves up to
+   * its owner and keeps the section as the narrowing, instead of rendering
+   * "Category unavailable" for a category that exists.
+   */
+  const categoryIndex = useMemo(() => buildCategoryIndex(categories), [categories]);
 
-  // Canonical sort vocabulary — the same contextual option list the filter
-  // sheet and the browse sort menu read (labels + the auction-only
-  // 'Ending soon'), so one persisted sort value never shows two names.
-  const sortOptions = React.useMemo(
-    () => (category ? getContextualSortOptions(category.id, browseFilters.query) : []),
-    [category, browseFilters.query],
+  const requestedRoot = useMemo(
+    () => findRowByToken(categoryIndex, categoryId),
+    [categoryIndex, categoryId],
   );
 
-  const subcategories = useMemo(
-    () => (category ? categories.filter((candidate) => candidate.parentId === category.id) : []),
-    [category, categories],
+  const category = useMemo(
+    () => (requestedRoot ? rootOf(categoryIndex, requestedRoot) : undefined),
+    [categoryIndex, requestedRoot],
   );
+
+  // One filter bucket per category, whatever the route looked like: the whole
+  // category page and a section narrowed from it are the same browsing
+  // context, so narrowing never resets the buyer's filters and an unresolvable
+  // route keeps whatever bucket it addressed before.
+  useEffect(() => {
+    const bucketId = category?.id ?? categoryId;
+    if (isFocused && bucketId) {
+      useStore.getState().activateBrowseContext(`category:${bucketId}`);
+    }
+  }, [isFocused, category?.id, categoryId]);
+
+  /**
+   * The section this page is narrowed to. It travels as a route param so Back
+   * unwinds one section at a time — a drill-down inside a category behaves
+   * like every other hierarchy in the app, and the category's sort, filters
+   * and filter bucket stay intact across the narrowing. A value that is not
+   * inside this category (a stale deep link, a renamed section) falls back to
+   * the whole category: the page shows listings, never an empty grid.
+   */
+  const requestedSection = route.params?.subcategoryId ??
+    // The route itself named a section: same narrowing, one param fewer.
+    (requestedRoot && requestedRoot.parentId !== null ? requestedRoot.id : undefined);
+
+  const activeNode = useMemo(
+    () => (category ? resolveSectionInBranch(categoryIndex, category, requestedSection) : undefined),
+    [category, categoryIndex, requestedSection],
+  );
+
+  // The rows the rail offers next. A narrowed row drills deeper when it has
+  // children of its own; a leaf offers nothing and the rail is not rendered.
+  const railRows = useMemo(
+    () => (activeNode ? childrenOf(categoryIndex, activeNode) : []),
+    [activeNode, categoryIndex],
+  );
+
+  // The row one step up: named on the rail so the buyer can see which whole
+  // category the current section came from.
+  const parentRow = useMemo(() => {
+    if (!activeNode || !category || activeNode.id === category.id) return undefined;
+    return parentOf(categoryIndex, activeNode);
+  }, [activeNode, category, categoryIndex]);
+
+  // Only a real narrowing travels to the filter sheet. The un-narrowed page's
+  // active node IS the category, and sending that id as a subcategory would
+  // make the sheet count a section named after the category — zero rows.
+  const narrowedSectionId = parentRow ? activeNode?.id : undefined;
+
+  // The whole branch of the row on screen: a listing filed deeper than the
+  // section still belongs to it.
+  const activeTokens = useMemo(
+    () => (activeNode ? branchTokens(categoryIndex, activeNode) : new Set<string>()),
+    [activeNode, categoryIndex],
+  );
+
+  // Canonical sort vocabulary — the same contextual list the filter sheet, the
+  // browse bar and the search results sheet read, words included, so one
+  // persisted sort value never shows two names. It is scoped to the section
+  // actually on screen, because that is the listings the sort applies to.
+  const sortOptions = useContextualSortOptions(
+    activeNode?.id ?? 'search',
+    browseFilters.query,
+    browseFilters.sort);
 
   const gridData = useMemo(() => {
     if (!category) return [];
-    const categoryTokens = new Set([
-      normalize(category.id),
-      normalize(category.name),
-      ...subcategories.flatMap((subcategory) => [
-        normalize(subcategory.id),
-        normalize(subcategory.name),
-      ]),
-    ]);
+    const categoryTokens = activeTokens;
 
     const selectedBrands = new Set(browseFilters.brands.map((brand) => brand.toLowerCase()));
     const selectedSizes = new Set(browseFilters.sizes.map((size) => size.toLowerCase()));
@@ -221,7 +283,7 @@ export default function CategoryDetailScreen() {
     }
 
     return sorted;
-  }, [category, subcategories, listings, browseFilters.brands, browseFilters.sizes, browseFilters.condition, browseFilters.sort, browseFilters.priceMin, browseFilters.priceMax, browseFilters.openToOffers, browseFilters.minSellerRating]);
+  }, [category, activeTokens, listings, browseFilters.brands, browseFilters.sizes, browseFilters.condition, browseFilters.sort, browseFilters.priceMin, browseFilters.priceMax, browseFilters.openToOffers, browseFilters.minSellerRating]);
 
   const styles = useMemo(
     () =>
@@ -258,6 +320,13 @@ export default function CategoryDetailScreen() {
           color: colors.textPrimary,
           fontFamily: Typography.family.medium,
           fontSize: TypographyV2.meta.size },
+        // The row the page is currently inside is filled — the same active
+        // language the sort and filter pills use two rows below it. One
+        // selection grammar per surface, not a second one.
+        categoryChipActive: {
+          backgroundColor: colors.surfaceAlt },
+        categoryChipTextActive: {
+          fontFamily: Typography.family.semibold },
         filterBar: {
           paddingBottom: Space.sm },
         filterRow: {
@@ -384,13 +453,13 @@ export default function CategoryDetailScreen() {
       <FlagshipScreen
         scrollEnabled={false}
         contentStyle={{ paddingHorizontal: 0, paddingTop: 0 }}
-        header={<FlagshipHeader title="Category" onBack={() => navigation.goBack()} />}
+        header={<FlagshipHeader title={browseT('category.title')} onBack={() => navigation.goBack()} />}
       >
         <EmptyState
           icon="grid-outline"
-          title="Category unavailable"
-          subtitle="This category may have moved. Browse the current marketplace categories instead."
-          ctaLabel="Browse marketplace"
+          title={browseT('category.unavailableTitle')}
+          subtitle={browseT('category.unavailableBody')}
+          ctaLabel={browseT('category.unavailableCta')}
           onCtaPress={() =>
             navigation.replace('Browse', { categoryId: 'all', title: 'Browse' })
           }
@@ -399,8 +468,8 @@ export default function CategoryDetailScreen() {
     );
   }
 
-  const listingCountText = `${gridData.length} ${gridData.length === 1 ? 'listing' : 'listings'}`;
-  // Canonical sort label — the same string the sort menu and the filter
+  const listingCountText = browseT('header.shown', { count: gridData.length });
+  // Canonical sort label — the same words the sort menu and the filter
   // sheet show for the persisted value.
   const displaySort: string =
     sortOptions.find((opt) => opt.value === browseFilters.sort)?.label ?? browseFilters.sort;
@@ -411,7 +480,7 @@ export default function CategoryDetailScreen() {
       contentStyle={{ paddingHorizontal: 0, paddingTop: 0 }}
       header={
         <FlagshipHeader
-          title={category.name}
+          title={activeNode?.name ?? category.name}
           subtitle={listingCountText}
           onBack={() => navigation.goBack()}
           rightAction={
@@ -420,7 +489,7 @@ export default function CategoryDetailScreen() {
               onPress={() => navigation.navigate('UnifiedDiscovery')}
               activeOpacity={0.8}
               accessibilityRole="button"
-              accessibilityLabel="Search listings"
+              accessibilityLabel={browseT('header.searchA11y')}
               hitSlop={HitSlop.around(IconSize.md)}
             >
               <AppIcon concept="search" variant="filled" size="md" color="textPrimary" decorative />
@@ -430,47 +499,78 @@ export default function CategoryDetailScreen() {
       }
     >
       <View style={styles.content}>
-        {/* Subcategory chips — pill-style */}
-        <ScrollView
-          horizontal
-          showsHorizontalScrollIndicator={false}
-          contentContainerStyle={styles.categoryRail}
-        >
-          {subcategories.map((subcategory) => (
-            <AnimatedPressable
-              key={subcategory.id}
-              style={styles.categoryChip}
-              onPress={() =>
-                navigation.navigate('Browse', {
-                  categoryId: category.id,
-                  subcategoryId: subcategory.id,
-                  title: subcategory.name })
-              }
-              activeOpacity={0.7}
-              scaleValue={0.97}
-              accessibilityRole="button"
-              accessibilityLabel={`Browse ${subcategory.name}`}
-            >
-              <Text style={styles.categoryChipText} maxFontSizeMultiplier={MAX_FONT_SCALE.content}>{subcategory.name}</Text>
-            </AnimatedPressable>
-          ))}
-        </ScrollView>
+        {/* Section rail — this page's own drill-down. A section narrows the
+            category in place (pushed, so Back walks back out one section at a
+            time and the sort, filters and filter bucket survive the trip)
+            instead of handing the buyer to another surface. When narrowed, the
+            row that came before it is named first so the page never loses the
+            category it belongs to. A leaf category shows no rail at all. */}
+        {railRows.length > 0 || parentRow ? (
+          <ScrollView
+            horizontal
+            showsHorizontalScrollIndicator={false}
+            contentContainerStyle={styles.categoryRail}
+          >
+            {parentRow ? (
+              <AnimatedPressable
+                key={`all:${parentRow.id}`}
+                style={[styles.categoryChip, styles.categoryChipActive]}
+                // Up one row of the tree, whatever brought the buyer here. If
+                // that page is already in the stack this walks back to it; if
+                // it is not, this page re-addresses itself. Either way the row
+                // shows the category it names.
+                onPress={() => navigation.navigate('CategoryDetail', { categoryId: parentRow.id })}
+                activeOpacity={0.7}
+                scaleValue={0.97}
+                accessibilityRole="button"
+                accessibilityLabel={browseT('category.railAll', { category: parentRow.name })}
+                accessibilityHint={browseT('category.railAllHint', { category: parentRow.name })}
+              >
+                <Text style={[styles.categoryChipText, styles.categoryChipTextActive]} maxFontSizeMultiplier={MAX_FONT_SCALE.content}>
+                  {browseT('category.railAll', { category: parentRow.name })}
+                </Text>
+              </AnimatedPressable>
+            ) : null}
+            {railRows.map((row) => (
+              <AnimatedPressable
+                key={row.id}
+                style={styles.categoryChip}
+                onPress={() =>
+                  navigation.push('CategoryDetail', {
+                    categoryId: category.id,
+                    subcategoryId: row.id })
+                }
+                activeOpacity={0.7}
+                scaleValue={0.97}
+                accessibilityRole="button"
+                accessibilityLabel={row.name}
+                accessibilityHint={browseT('category.railNarrowHint', { subcategory: row.name })}
+              >
+                <Text style={styles.categoryChipText} maxFontSizeMultiplier={MAX_FONT_SCALE.content}>{row.name}</Text>
+              </AnimatedPressable>
+            ))}
+          </ScrollView>
+        ) : null}
 
         {/* Sort/filter bar — pill-style matching discovery category bar */}
         <View style={styles.filterBar}>
           <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.filterRow}>
             <AnimatedPressable
               style={[styles.filterPill, hasActiveFilters && styles.filterPillActive]}
-              onPress={() => navigation.navigate('Filter', { categoryId: category.id, title: category.name })}
+              onPress={() =>
+                navigation.navigate('Filter', {
+                  categoryId: category.id,
+                  subcategoryId: narrowedSectionId,
+                  title: activeNode?.name ?? category.name })}
               activeOpacity={0.85}
               accessibilityRole="button"
-              accessibilityLabel="Open filters"
+              accessibilityLabel={browseT('filterBar.openFiltersA11y')}
               accessibilityState={{ selected: hasActiveFilters }}
-              accessibilityHint={hasActiveFilters ? 'Filters are applied' : 'Opens filter options'}
+              accessibilityHint={hasActiveFilters ? browseT('filterBar.filtersAppliedHint') : browseT('filterBar.openFilterHint')}
             >
               <AppIcon name="options" size="xs" color={hasActiveFilters ? 'textPrimary' : 'textMuted'} decorative />
               <Text style={[styles.filterPillText, hasActiveFilters && styles.filterPillTextActive]} maxFontSizeMultiplier={MAX_FONT_SCALE.content}>
-                {hasActiveFilters ? 'Filter on' : 'Filter'}
+                {hasActiveFilters ? browseT('filterBar.filterOn') : browseT('filterBar.filter')}
               </Text>
             </AnimatedPressable>
             <AnimatedPressable
@@ -478,7 +578,8 @@ export default function CategoryDetailScreen() {
               onPress={() => setSortMenuOpen((v) => !v)}
               activeOpacity={0.85}
               accessibilityRole="button"
-              accessibilityLabel={`Sort by ${displaySort}`}
+              accessibilityLabel={t('sortOptions.currentA11y', { label: displaySort })}
+              accessibilityHint={t('sortOptions.openA11y')}
               accessibilityState={{ expanded: sortMenuOpen }}
             >
               <AppIcon concept="sort" variant="filled" size="xs" color={browseFilters.sort !== 'Recommended' ? 'textPrimary' : 'textMuted'} decorative />
@@ -490,10 +591,15 @@ export default function CategoryDetailScreen() {
             {browseFilters.condition !== 'Any' && (
               <AnimatedPressable
                 style={[styles.filterPill, styles.filterPillActive]}
-                onPress={() => navigation.navigate('Filter', { categoryId: category.id, title: category.name })}
+                onPress={() =>
+                  navigation.navigate('Filter', {
+                    categoryId: category.id,
+                    subcategoryId: narrowedSectionId,
+                    title: activeNode?.name ?? category.name })}
                 activeOpacity={0.85}
                 accessibilityRole="button"
-                accessibilityLabel={`Condition: ${browseFilters.condition}`}
+                accessibilityLabel={browseT('filterBar.conditionA11y')}
+                accessibilityHint={browseT('filterBar.conditionSelectedHint', { condition: browseFilters.condition })}
               >
                 <Text style={[styles.filterPillText, styles.filterPillTextActive]} maxFontSizeMultiplier={MAX_FONT_SCALE.content}>{browseFilters.condition}</Text>
               </AnimatedPressable>
@@ -552,6 +658,8 @@ export default function CategoryDetailScreen() {
               hasMore={hasMore}
               isLoadingMore={isLoadingMore}
               onEndReached={handleLoadMore}
+              pageError={loadMoreError}
+              onRetryPage={() => void retryLoadMoreListings()}
               enableImagePrefetch
             />
           </Reanimated.View>
@@ -559,9 +667,9 @@ export default function CategoryDetailScreen() {
           <View style={styles.emptyWrap}>
             <EmptyState
               icon="filter-outline"
-              title="No items match your filters"
-              subtitle="Try adjusting your filters or clearing them."
-              ctaLabel="Clear filters"
+              title={t('noMatchTitle')}
+              subtitle={t('noMatchHint')}
+              ctaLabel={t('clearAll')}
               onCtaPress={handleClearFilters}
             />
           </View>
@@ -569,13 +677,13 @@ export default function CategoryDetailScreen() {
           <View style={styles.emptyWrap}>
             <EmptyState
               icon={lastError ? 'cloud-offline-outline' : 'shirt-outline'}
-              title={lastError ? 'Couldn’t load listings' : 'No listings yet'}
+              title={lastError ? browseT('category.loadFailedTitle') : browseT('results.emptyTitle')}
               subtitle={
                 lastError
-                  ? 'Check your connection and try loading this category again.'
-                  : `New ${category.name.toLocaleLowerCase()} listings will appear here as sellers publish them.`
+                  ? browseT('category.loadFailedBody')
+                  : browseT('results.emptyHint')
               }
-              ctaLabel={lastError ? 'Try again' : 'Browse all'}
+              ctaLabel={lastError ? browseT('results.tryAgain') : browseT('results.exploreAll')}
               onCtaPress={
                 lastError
                   ? refreshListings
@@ -593,6 +701,7 @@ export default function CategoryDetailScreen() {
       <SaveToCollectionModal
         visible={savePickerItemId !== null}
         itemId={savePickerItemId ?? ''}
+        itemPreview={savePickerPreview}
         onClose={closeSavePicker}
       />
     </FlagshipScreen>

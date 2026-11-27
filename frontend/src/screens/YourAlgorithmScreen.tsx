@@ -46,8 +46,9 @@ import {
   removeTopic,
   addTopic } from '../services/algorithmTransparencyApi';
 import { formatSignalLabel } from '../services/algorithmicSignalsService';
-import { Space, Radius, FontFamily, Control, HitSlop } from '../theme/designTokens';
+import { ButtonGeometry, Control, FontFamily, HitSlop, Radius, Space } from '../theme/designTokens';
 import { TypographyV2 } from '../theme/typography.v2';
+import { SkeletonGeometry } from '../theme/skeletonGeometry';
 import { useAppTranslation } from '../i18n/useAppTranslation';
 
 type Props = NativeStackScreenProps<RootStackParamList, 'YourAlgorithm'>;
@@ -549,11 +550,11 @@ function LoadingSkeleton({
 }) {
   return (
     <View style={styles.skeletonWrap}>
-      <View style={[styles.skeletonChip, { width: 88, backgroundColor: colors.surfaceAlt }]} />
-      <View style={[styles.skeletonChip, { width: 64, backgroundColor: colors.surfaceAlt }]} />
-      <View style={[styles.skeletonChip, { width: 96, backgroundColor: colors.surfaceAlt }]} />
-      <View style={[styles.skeletonChip, { width: 72, backgroundColor: colors.surfaceAlt }]} />
-      <View style={[styles.skeletonChip, { width: 80, backgroundColor: colors.surfaceAlt }]} />
+      <View style={[styles.skeletonChip, { width: SkeletonGeometry.width.minimal, backgroundColor: colors.surfaceAlt }]} />
+      <View style={[styles.skeletonChip, { width: SkeletonGeometry.width.micro, backgroundColor: colors.surfaceAlt }]} />
+      <View style={[styles.skeletonChip, { width: SkeletonGeometry.width.minimal, backgroundColor: colors.surfaceAlt }]} />
+      <View style={[styles.skeletonChip, { width: SkeletonGeometry.width.micro, backgroundColor: colors.surfaceAlt }]} />
+      <View style={[styles.skeletonChip, { width: SkeletonGeometry.width.minimal, backgroundColor: colors.surfaceAlt }]} />
     </View>
   );
 }
@@ -593,7 +594,7 @@ function createStyles(colors: ReturnType<typeof useAppTheme>['colors']) {
       flexWrap: 'wrap',
       gap: Space.sm },
     chip: {
-      minHeight: Control.hit - 8,
+      minHeight: ButtonGeometry.sm.minHeight,
       borderRadius: Radius.md,
       paddingHorizontal: Space.md,
       flexDirection: 'row',
@@ -618,7 +619,8 @@ function createStyles(colors: ReturnType<typeof useAppTheme>['colors']) {
       paddingHorizontal: Space.md,
       paddingTop: Space.lg },
     skeletonChip: {
-      height: Control.hit - 8,
+      // The chip this screen draws is a small control: the placeholder reserves `ButtonGeometry.sm`.
+      height: ButtonGeometry.sm.minHeight,
       borderRadius: Radius.md },
     sheetScrim: {
       flex: 1,

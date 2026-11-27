@@ -134,10 +134,10 @@ describe('status nouns are not drawn below the trust-mark floor', () => {
   });
 
   it('the offline state asked for at 14pt is drawn at 16pt', () => {
-    expect(askedSizeOf('cloud-offline-outline', <AppIcon name="cloud-offline-outline" size={IconSize.xs} />)).toBe(16);
+    expect(askedSizeOf('cloud-offline-outline', <AppIcon concept="offline" size={IconSize.xs} />)).toBe(16);
   });
 
   it('a borrowed glyph that carries no status claim keeps the size its caller asked for', () => {
-    expect(askedSizeOf('time-outline', <AppIcon name="time-outline" size={IconSize.micro} />)).toBe(12);
+    expect(askedSizeOf('time-outline', <AppIcon concept="clock" size={IconSize.micro} />)).toBe(12);
   });
 });

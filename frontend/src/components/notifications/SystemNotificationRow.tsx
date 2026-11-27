@@ -1,6 +1,7 @@
 import React, { useMemo } from 'react';
 import { Text, StyleSheet, AccessibilityActionEvent, AccessibilityActionInfo } from 'react-native';
 import type { IoniconsGlyphName } from '../../theme/iconTokens';
+import { resolveStatusAccent, type StatusAccent } from '../../theme/statusAccents';
 import { useAppTheme, type ThemeColors } from '../../theme/ThemeContext';
 import { useAppTranslation } from '../../i18n/useAppTranslation';
 import {
@@ -29,7 +30,7 @@ export interface SystemNotificationRowProps {
   event: NotificationEventV2;
   time: string;
   aggregatedCount?: number;
-  inAttentionSection?: boolean;
+  isUnread?: boolean;
   onPress: () => void;
   onAction?: () => void;
   /** Quiet action affordance for action-required events without a bespoke
@@ -45,7 +46,7 @@ export interface SystemNotificationRowProps {
 
 interface SystemVisual {
   icon: IoniconsGlyphName;
-  accentKey: 'warningText' | 'dangerText' | 'brand' | 'successText';
+  accentKey: StatusAccent;
   statusLabel: string;
   actionLabel?: string;
 }
@@ -58,15 +59,22 @@ type AppTFunction = ReturnType<typeof useAppTranslation>['t'];
  * Per-type icon/accent/label resolution for system-role events. Exported so
  * the coverage test can audit every system union member without rendering.
  * The default branch (information-circle) is the marker for genuinely
- * unregistered event types — registered types each own a distinct metaphor.
+ *  unregistered event types. Registered types resolve a mark for the SUBJECT they name — the house noun where
+ *  this product draws one (`case` for a support or resolution case, `protection` for a trust outcome) or a literal
+ *  mark where it does not — with the STATE carried by the accent and the label, which is what the commerce and
+ *  financial families already do and what the icon grammar requires (AGENTS.md §38.2, and the reference
+ *  construction recorded in notificationRowIconCoverage.test.ts:137-149).
  */
 export function resolveSystemVisual(eventType: NotificationEventV2['eventType'], t: AppTFunction): SystemVisual {
   const label = (key: string) => String(t(`rows.system.${key}`));
   switch (eventType) {
     case 'resolution_opened':
-      return { icon: 'alert-circle-outline', accentKey: 'warningText', statusLabel: label('disputeOpened'), actionLabel: t('actions.respond') };
+      // A resolution IS a case file, and this app draws one: the same house noun the commerce family uses for
+      // support_case_opened. The state (open, needs a response) is the warning accent plus the copy — the
+      // construction the commerce and financial families already run and the icon grammar requires (§38.2).
+      return { icon: 'case', accentKey: 'warningText', statusLabel: label('disputeOpened'), actionLabel: t('actions.respond') };
     case 'resolution_status_changed':
-      return { icon: 'document-text-outline', accentKey: 'brand', statusLabel: label('statusUpdated') };
+      return { icon: 'case', accentKey: 'brand', statusLabel: label('statusUpdated') };
     case 'review_moderated':
       // Moderation hid the review — the eye-off metaphor reads "taken down".
       return { icon: 'eye-off-outline', accentKey: 'warningText', statusLabel: label('reviewModerated') };
@@ -79,20 +87,25 @@ export function resolveSystemVisual(eventType: NotificationEventV2['eventType'],
     case 'scheduled_publication_failed':
       return { icon: 'close-circle-outline', accentKey: 'dangerText', statusLabel: label('publicationFailed') };
     case 'support.operator_reply':
-      return { icon: 'chatbubble-ellipses-outline', accentKey: 'brand', statusLabel: label('operatorReply') };
+      // The subject is still the case; 'Support replied' is the copy that says what happened to it.
+      return { icon: 'case', accentKey: 'brand', statusLabel: label('operatorReply') };
     case 'support.information_requested':
       // Support is waiting on the customer — the help glyph plus the reply
       // affordance mirrors resolveCardActionLabel's actions.reply.
-      return { icon: 'help-circle-outline', accentKey: 'warningText', statusLabel: label('infoRequested'), actionLabel: t('actions.reply') };
+      // The reply affordance is what asks, not a help mark bolted onto the row.
+      return { icon: 'case', accentKey: 'warningText', statusLabel: label('infoRequested'), actionLabel: t('actions.reply') };
     case 'support.case_resolved':
-      return { icon: 'checkmark-circle-outline', accentKey: 'successText', statusLabel: label('caseResolved') };
+      return { icon: 'case', accentKey: 'successText', statusLabel: label('caseResolved') };
     case 'support.appeal_requested':
-      return { icon: 'document-attach-outline', accentKey: 'warningText', statusLabel: label('infoRequested'), actionLabel: t('actions.reply') };
+      return { icon: 'case', accentKey: 'warningText', statusLabel: label('infoRequested'), actionLabel: t('actions.reply') };
     case 'support.resolution_accepted':
-      return { icon: 'checkmark-done-outline', accentKey: 'successText', statusLabel: label('caseResolved') };
+      return { icon: 'case', accentKey: 'successText', statusLabel: label('caseResolved') };
     case 'ops_alert':
       // Platform-level service broadcast — the megaphone.
-      return { icon: 'megaphone-outline', accentKey: 'warningText', statusLabel: label('opsAlert') };
+      // `megaphone-outline` is on the family deny-list (NOVELTY_METAPHORS) and AGENTS.md §38.2 bans it — this
+      // file says so about a rocket two lines below. An ops notice has no product subject, so a literal alert
+      // mark carries it, the way the commerce family carries a delivery failure.
+      return { icon: 'alert-circle-outline', accentKey: 'warningText', statusLabel: label('opsAlert') };
     case 'safety_outcome':
       // Trust & Safety reached a decision — the house protection mark.
       return { icon: 'protection', accentKey: 'brand', statusLabel: label('safetyOutcome') };
@@ -122,7 +135,7 @@ export function SystemNotificationRow({
   event,
   time,
   aggregatedCount,
-  inAttentionSection = false,
+  isUnread = !event.readAt,
   onPress,
   onAction,
   actionLabel,
@@ -135,8 +148,7 @@ export function SystemNotificationRow({
   const styles = useMemo(() => createStyles(colors), [colors]);
 
   const visual = useMemo(() => resolveSystemVisual(event.eventType, t), [event.eventType, t]);
-  const accentColor = colors[visual.accentKey] ?? colors.brand;
-  const isUnread = !event.readAt;
+  const accentColor = resolveStatusAccent(colors, visual.accentKey);
 
   // Title vs Body deduplication:
   const titleText = event.title || visual.statusLabel;
@@ -174,9 +186,9 @@ export function SystemNotificationRow({
   return (
     <NotificationRowBase
       event={event}
+      isUnread={isUnread}
       time={time}
       aggregatedCount={aggregatedCount}
-      inAttentionSection={inAttentionSection}
       onPress={onPress}
       actionLabel={hasVisualAction ? visual.actionLabel : actionLabel}
       onActionPress={hasVisualAction ? (onAction ?? onPress) : onActionPress}
@@ -187,7 +199,7 @@ export function SystemNotificationRow({
       trailing={trailing}
       accessibilityLabel={accessibilityLabel}
     >
-      <Text style={[styles.title, isUnread && styles.titleUnread]} numberOfLines={1}>
+      <Text style={[styles.title, isUnread && styles.titleUnread]} numberOfLines={2}>
         {titleText}
       </Text>
       <Text style={styles.body} numberOfLines={2}>

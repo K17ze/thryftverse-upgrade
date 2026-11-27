@@ -78,7 +78,7 @@ export function SellerInfoCard({
   // ── Depop-grade subline — the two facts a buyer reads on a seller
   //    strip: star rating (with review count) and completed sales.
   //    Response rate / dispatch are deliberately NOT repeated here —
-  //    the first-viewport trust dossier already owns those facts, and
+  //    the downstream trust dossier owns those facts, and
   //    restating them inside the strip is duplication, not signal.
   //    When neither reputation fact exists the subline falls back to
   //    location; with neither, the row carries the name alone. ──
@@ -203,7 +203,7 @@ export function SellerInfoCard({
             accessibilityHint={tt('detail.messageSellerHint')}
           >
             <AppIcon
-              name="chatbubble-ellipses-outline"
+              concept="inbox"
               size={IconSize.md}
               color={colors.textSecondary}
               decorative

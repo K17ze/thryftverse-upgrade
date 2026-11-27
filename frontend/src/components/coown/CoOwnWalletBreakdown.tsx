@@ -20,6 +20,7 @@ import { CoOwnNumericText } from '../ui/CoOwnNumericText';
 import { haptics } from '../../utils/haptics';
 import type { CoOwn1ZeBalance as CanonicalCoOwn1ZeBalance, CoOwnReconciliationState } from '../../data/coOwnModels';
 import { IconSize } from '../../theme/iconTokens';
+import { useAppTranslation } from '../../i18n/useAppTranslation';
 
 /**
  * The 1ZE balance — aligned to the canonical model in coOwnModels.ts.
@@ -73,6 +74,7 @@ export function CoOwnWalletBreakdown({
   onTogglePrivacy,
 }: CoOwnWalletBreakdownProps) {
   const { colors } = useAppTheme();
+  const { t } = useAppTranslation('coOwn');
 
   const settledClaim =
     balance.settledCustomerClaim ??
@@ -84,19 +86,23 @@ export function CoOwnWalletBreakdown({
     <View
       style={styles.container}
       accessibilityRole="summary"
-      accessibilityLabel={`Wallet breakdown. Spendable now ${balance.available} 1ZE. Settled customer claim ${settledClaim} 1ZE. Withdrawable ${withdrawable} 1ZE.`}
+      accessibilityLabel={t('money.walletBreakdown.a11ySummary', {
+        available: balance.available,
+        claim: settledClaim,
+        withdrawable,
+      })}
     >
       {/* ── Spendable now hero — dominant object (spec 17 viewport 1) ── */}
       <View style={styles.heroCard}>
         <View style={styles.heroHeader}>
-          <Text style={[styles.heroLabel, { color: colors.textMuted }]}>Spendable now</Text>
+          <Text style={[styles.heroLabel, { color: colors.textMuted }]}>{t('money.walletBreakdown.spendableNow')}</Text>
           {onTogglePrivacy && (
             <Pressable
               hitSlop={HitSlop.around(IconSize.compact)}
               onPress={() => { haptics.tap(); onTogglePrivacy(); }}
               accessibilityRole="button"
-              accessibilityLabel={balanceHidden ? 'Show balance' : 'Hide balance'}
-              accessibilityHint="Toggles privacy for your wallet balance"
+              accessibilityLabel={balanceHidden ? t('money.walletBreakdown.showBalanceA11y') : t('money.walletBreakdown.hideBalanceA11y')}
+              accessibilityHint={t('money.walletBreakdown.toggleBalanceHint')}
               style={styles.eyeToggle}
             >
               <AppIcon
@@ -111,8 +117,8 @@ export function CoOwnWalletBreakdown({
         {balanceHidden ? (
           <Text
             style={[styles.heroMasked, { color: colors.textMuted }]}
-            accessibilityLabel="Balance hidden"
-            accessibilityHint="Activate the eye control to reveal your spendable balance"
+            accessibilityLabel={t('money.walletBreakdown.balanceHiddenA11y')}
+            accessibilityHint={t('money.walletBreakdown.balanceHiddenHint')}
           >
             ••••••
           </Text>
@@ -127,7 +133,7 @@ export function CoOwnWalletBreakdown({
         {localFiatLabel && !balanceHidden && (
           <View style={styles.localFiatRow}>
             <AppIcon concept="payout" size="micro" color="textMuted" decorative />
-            <Text style={[styles.localFiatText, { color: colors.textMuted }]} numberOfLines={1} accessibilityLabel={`${localFiatLabel}${localFiatSource ? ` · ${localFiatSource}` : ''}`}>
+            <Text style={[styles.localFiatText, { color: colors.textMuted }]} numberOfLines={1} accessibilityLabel={localFiatSource ? t('money.walletBreakdown.localFiatWithSource', { label: localFiatLabel, source: localFiatSource }) : localFiatLabel}>
               {localFiatLabel}
               {localFiatSource ? ` · ${localFiatSource}` : ''}
             </Text>
@@ -139,13 +145,13 @@ export function CoOwnWalletBreakdown({
       <View style={[styles.sectionCard, { borderTopColor: colors.border }]}>
         <View style={styles.sectionHeader}>
           <Text style={[styles.sectionTitle, { color: colors.textMuted }]}>
-            Settled claim
+            {t('money.walletBreakdown.settledClaimSection')}
           </Text>
           {safeguardingPartner && (
             <View style={[styles.safeguardChip, { backgroundColor: colors.brandSubtle }]}>
               <AppIcon concept="lock" size="micro" color="brand" decorative />
               <Text style={[styles.safeguardChipText, { color: colors.brand }]} numberOfLines={1}>
-                Safeguarded at {safeguardingPartner}
+                {t('money.walletBreakdown.safeguardedAt', { partner: safeguardingPartner })}
               </Text>
             </View>
           )}
@@ -153,36 +159,36 @@ export function CoOwnWalletBreakdown({
 
         {settledClaim === 0 ? (
           <Text style={[styles.emptyClaimText, { color: colors.textMuted }]}>
-            No settled 1ZE yet. Add 1ZE to start trading Co-Own units.
+            {t('money.walletBreakdown.emptyClaim')}
           </Text>
         ) : (
           <>
             <BalanceRow
-              label="Available"
+              label={t('money.walletBreakdown.available')}
               value={balance.available}
-              caption="← spendable now"
+              caption={t('money.walletBreakdown.spendableCaption')}
               colors={colors}
               emphasis
             />
             {balance.reservedForOrders > 0 && (
               <BalanceRow
-                label="Reserved for orders"
+                label={t('money.walletBreakdown.reservedForOrders')}
                 value={balance.reservedForOrders}
-                caption={openBuyOrderCount ? `${openBuyOrderCount} open ${openBuyOrderCount === 1 ? 'order' : 'orders'}` : undefined}
+                caption={openBuyOrderCount ? t('money.walletBreakdown.openOrdersCaption', { count: openBuyOrderCount }) : undefined}
                 colors={colors}
               />
             )}
             {balance.redemptionInProgress > 0 && (
               <BalanceRow
-                label="Redemption pending"
+                label={t('money.walletBreakdown.redemptionPending')}
                 value={balance.redemptionInProgress}
-                caption={redemptionEta ? `to GBP · ETA ${redemptionEta}` : undefined}
+                caption={redemptionEta ? t('money.walletBreakdown.redemptionCaption', { eta: redemptionEta }) : undefined}
                 colors={colors}
               />
             )}
             {balance.otherHolds > 0 && (
               <BalanceRow
-                label="Other holds"
+                label={t('money.walletBreakdown.otherHolds')}
                 value={balance.otherHolds}
                 colors={colors}
               />
@@ -193,7 +199,7 @@ export function CoOwnWalletBreakdown({
         {/* Total settled claim */}
         <View style={[styles.totalRow, { borderColor: colors.border }]}>
           <Text style={[styles.totalLabel, { color: colors.textPrimary }]}>
-            Settled customer claim
+            {t('money.walletBreakdown.settledCustomerClaim')}
           </Text>
           <CoOwnNumericText
             value={settledClaim}
@@ -208,19 +214,19 @@ export function CoOwnWalletBreakdown({
       {(balance.pendingDeposit > 0 || balance.unsettledSaleProceeds > 0) && (
         <View style={[styles.sectionCard, { borderTopColor: colors.border }]}>
           <Text style={[styles.sectionTitle, { color: colors.textMuted }]}>
-            Pending
+            {t('money.walletBreakdown.pendingSection')}
           </Text>
           <Text style={[styles.pendingNote, { color: colors.textMuted }]}>
-            Not yet settled — separate from your settled claim.
+            {t('money.walletBreakdown.pendingNote')}
           </Text>
           <BalanceRow
-            label="Pending deposit"
+            label={t('money.walletBreakdown.pendingDeposit')}
             value={balance.pendingDeposit}
-            caption={pendingDepositEta ? `settling ${pendingDepositEta}` : undefined}
+            caption={pendingDepositEta ? t('money.walletBreakdown.settlingCaption', { eta: pendingDepositEta }) : undefined}
             colors={colors}
           />
           <BalanceRow
-            label="Unsettled sale proceeds"
+            label={t('money.walletBreakdown.unsettledSaleProceeds')}
             value={balance.unsettledSaleProceeds}
             caption={unsettledProceedsEta}
             colors={colors}
@@ -233,7 +239,7 @@ export function CoOwnWalletBreakdown({
         <View style={styles.withdrawableLeft}>
           <AppIcon name="withdraw" size={IconSize.sm} color="textSecondary" decorative />
           <Text style={[styles.withdrawableLabel, { color: colors.textSecondary }]}>
-            Withdrawable
+            {t('money.walletBreakdown.withdrawable')}
           </Text>
         </View>
         <CoOwnNumericText
@@ -261,8 +267,16 @@ function BalanceRow({
   colors: ReturnType<typeof useAppTheme>['colors'];
   emphasis?: boolean;
 }) {
+  const { t } = useAppTranslation('coOwn');
+
   return (
-    <View style={styles.balanceRow} accessibilityRole="text" accessibilityLabel={`${label}: ${value} 1ZE${caption ? `, ${caption}` : ''}`}>
+    <View
+      style={styles.balanceRow}
+      accessibilityRole="text"
+      accessibilityLabel={caption
+        ? t('money.walletBreakdown.balanceRowA11yWithCaption', { label, value, caption })
+        : t('money.walletBreakdown.balanceRowA11y', { label, value })}
+    >
       <View style={styles.balanceLabelCol}>
         <Text
           style={[

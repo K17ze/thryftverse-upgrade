@@ -18,9 +18,7 @@
  *
  * The curves node is a SIBLING of the preset filter, not a replacement:
  * `withToneChannels` upserts only the `CURVES_EFFECT_ID` node and leaves
- * every other effect untouched. The existing filter-select handler still
- * clears all `type:'filter'` nodes on preset pick — curves reset with the
- * look, matching the sheet's single-filter-slot semantics.
+ * every other effect untouched. The preset rail edits its own filter slot.
  */
 import type {
   CreatorDocument,
@@ -77,14 +75,14 @@ function channelsEmpty(channels: ToneChannels): boolean {
 /**
  * Upsert (or remove, when `channels` is null/empty) the curves carrier
  * node in an effect stack. Returns a NEW array — the input is never
- * mutated. Non-curves effects keep their order and identity; the curves
- * node is appended last so the grade applies over any preset look.
+ * mutated. Replace an existing grade in place. New grades apply after the
+ * authored stack.
  */
 export function withToneChannels(
   effects: readonly EffectNode[],
   channels: ToneChannels | null,
 ): EffectNode[] {
-  const kept = effects.filter((n) => !isCurvesFilter(n));
+  const kept: EffectNode[] = effects.filter((n) => !isCurvesFilter(n));
   if (!channels || channelsEmpty(channels)) return kept;
   const recipeNode: CurvesRecipeNode = {
     type: 'curves',
@@ -99,7 +97,9 @@ export function withToneChannels(
     amount: 1,
     recipe: [recipeNode],
   };
-  return [...kept, node];
+  const position = effects.findIndex(isCurvesFilter);
+  kept.splice(position >= 0 ? position : kept.length, 0, node);
+  return kept;
 }
 
 /**

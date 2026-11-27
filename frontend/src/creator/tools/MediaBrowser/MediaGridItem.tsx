@@ -133,7 +133,7 @@ export function CameraTile({ onPress, colors, styles }: CameraTileProps) {
       accessibilityHint={t('mediaBrowser.cameraHint')}
       hitSlop={HitSlop.around(IconSize.hero)}
     >
-      <AppIcon name="camera-outline" size={IconSize.hero} color="brand" opticalCenter={true} accessible={false} />
+      <AppIcon concept="camera" size={IconSize.hero} color="brand" opticalCenter={true} accessible={false} />
     </AnimatedPressable>
   );
 }

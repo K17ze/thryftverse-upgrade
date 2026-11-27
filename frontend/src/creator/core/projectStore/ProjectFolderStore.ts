@@ -21,6 +21,7 @@ import { persist, createJSONStorage } from 'zustand/middleware';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 
 import { createStableId } from '../../../utils/createStableId';
+import { namespaceT } from '../../../i18n/i18n';
 import type { ProjectFolder, FolderCollection } from './ProjectFolderTypes';
 import { FOLDERS_STORAGE_KEY } from './ProjectFolderTypes';
 
@@ -50,7 +51,7 @@ export const useProjectFolderStore = create<ProjectFolderState>()(
         const trimmed = name.trim();
         const folder: ProjectFolder = {
           id: createStableId('folder'),
-          name: trimmed || 'New Folder',
+          name: trimmed || namespaceT('creator')('folderOrganize.newFolder'),
           createdAt: Date.now(),
           projectIds: [],
         };

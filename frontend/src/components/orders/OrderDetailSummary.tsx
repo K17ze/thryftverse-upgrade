@@ -3,7 +3,7 @@ import { View, Text, StyleSheet, Pressable } from 'react-native';
 import { AppIcon } from '../common/AppIcon';
 import { CachedImage } from '../CachedImage';
 import { useAppTheme, type ThemeColors } from '../../theme/ThemeContext';
-import { Space, Radius } from '../../theme/designTokens';
+import { Space, Radius, MediaTile } from '../../theme/designTokens';
 import { TypographyV2 } from '../../theme/typography.v2';
 import { Motion } from '../../theme/motionTokens';
 import { useAppTranslation } from '../../i18n/useAppTranslation';
@@ -69,8 +69,8 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
     gap: Space.md,
     paddingVertical: Space.sm },
   image: {
-    width: 96,
-    height: 120,
+    width: MediaTile.sm.width,
+    height: MediaTile.sm.height,
     borderRadius: Radius.md,
     backgroundColor: colors.surfaceAlt },
   info: {

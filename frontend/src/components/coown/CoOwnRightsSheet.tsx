@@ -26,6 +26,8 @@ import { readerLocale } from '../../utils/readerLocale';
 import { IconSize } from '../../theme/iconTokens';
 
 export interface CoOwnRightsRow {
+  /** Stable identity of the rights question this row answers. */
+  id?: CoOwnRightsRowId;
   label: string;
   answer: string;
   documentUri?: string;
@@ -65,22 +67,95 @@ export interface CoOwnRightsSheetProps {
   disclosureVersion: string;
 }
 
-/** The 13 canonical rights labels (§01 §4). */
-export const CANONICAL_RIGHTS_LABELS: readonly string[] = [
-  'Title holder',
-  'Your interest',
-  'Voting rights',
-  'Distributions',
-  'Operating costs',
-  'Reserve',
-  'Borrowing',
-  'Dilution / pre-emption',
-  'Transfer eligibility',
-  'Use / access rights',
-  'Exit & proceeds',
-  'If costs exceed reserves',
-  'Insolvency priority',
-] as const;
+/**
+ * The 13 canonical rights questions (§01 §4).
+ *
+ * A question is identified by a stable id, never by its English label. The
+ * label is read from the `diligence.rightsLabels.<id>` catalogue — the same 13
+ * strings in every reader language — and the structured answer is reached
+ * through the id too. Previously both were keyed on the English prose, so a
+ * reworded label detached a row from the data that answers it, and any surface
+ * that skipped the lookup table rendered English rows to every reader.
+ */
+export type CoOwnRightsRowId =
+  | 'titleHolder'
+  | 'yourInterest'
+  | 'votingRights'
+  | 'distributions'
+  | 'operatingCosts'
+  | 'reserve'
+  | 'borrowing'
+  | 'dilution'
+  | 'transferEligibility'
+  | 'useAccess'
+  | 'exitProceeds'
+  | 'costsExceedReserves'
+  | 'insolvencyPriority';
+
+export const COOWN_RIGHTS_ROW_IDS: readonly CoOwnRightsRowId[] = [
+  'titleHolder',
+  'yourInterest',
+  'votingRights',
+  'distributions',
+  'operatingCosts',
+  'reserve',
+  'borrowing',
+  'dilution',
+  'transferEligibility',
+  'useAccess',
+  'exitProceeds',
+  'costsExceedReserves',
+  'insolvencyPriority',
+];
+
+export const coOwnRightsLabelKey = (id: CoOwnRightsRowId) => `diligence.rightsLabels.${id}`;
+
+/** Which question an asset's rights record answers. A question not listed here
+ *  has no structured source yet and reads as unconfirmed until one exists. */
+const RIGHTS_ANSWER_FIELDS: Partial<Record<CoOwnRightsRowId, keyof CoOwnRightsAnswers>> = {
+  distributions: 'economicRights',
+  votingRights: 'votingRights',
+  operatingCosts: 'feeRights',
+  exitProceeds: 'exitRights',
+};
+
+export interface CoOwnRightsAnswers {
+  economicRights?: string | null;
+  votingRights?: string | null;
+  exitRights?: string | null;
+  feeRights?: string | null;
+}
+
+/**
+ * Builds the 13-row table in one place, for every surface that shows it.
+ * The asset detail Overview and the due-diligence surface previously built it
+ * twice, each with its own English-keyed lookup, and they had already diverged:
+ * one translated the labels and one did not.
+ */
+export function buildCoOwnRightsRows(input: {
+  answers: CoOwnRightsAnswers | null | undefined;
+  tbcReason?: string | null;
+  tbcEtaDate?: string | null;
+  documentUri?: string;
+  translate: (key: string, options?: Record<string, unknown>) => string;
+}): CoOwnRightsRow[] {
+  return COOWN_RIGHTS_ROW_IDS.map((id) => {
+    const field = RIGHTS_ANSWER_FIELDS[id];
+    const answer = field ? input.answers?.[field] ?? null : null;
+    const label = input.translate(coOwnRightsLabelKey(id));
+    const document = input.documentUri ? { documentUri: input.documentUri } : {};
+    if (answer) return { id, label, answer, isTbc: false, ...document };
+    return {
+      id,
+      label,
+      answer: input.tbcReason ?? input.translate('diligence.rights.tbc'),
+      isTbc: true,
+      tbcReason: input.tbcReason ?? null,
+      tbcEtaDate: input.tbcEtaDate ?? null,
+      ...document,
+    };
+  });
+}
 
 function RightsRowItem({
   row,
@@ -219,7 +294,7 @@ export function CoOwnRightsSheet({
           contentContainerStyle={{ paddingBottom: Space.lg }}
         >
           {rights.map((row, i) => (
-            <RightsRowItem key={i} row={row} colors={colors} />
+            <RightsRowItem key={row.id ?? i} row={row} colors={colors} />
           ))}
         </ScrollView>
       </View>

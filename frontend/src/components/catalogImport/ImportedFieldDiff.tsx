@@ -73,7 +73,7 @@ export function ImportedFieldDiff({
             {resolvedValue ?? '\u2014'}
           </Text>
           {isEditable ? (
-            <AppIcon name="chevron-forward" size={Control.iconCompact} color="textMuted" style={styles.chevron} accessible={false} />
+            <AppIcon concept="forward" size={Control.iconCompact} color="textMuted" style={styles.chevron} accessible={false} />
           ) : null}
         </View>
       </View>

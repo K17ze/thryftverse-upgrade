@@ -4,7 +4,7 @@ import type { Ionicons } from '@expo/vector-icons';
 import { useAppTheme, type ThemeColors } from '../../theme/ThemeContext';
 import { AppIcon } from '../common/AppIcon';
 import { IconSize } from '../../theme/iconTokens';
-import { Control, Space, Radius } from '../../theme/designTokens';
+import { Control, Space, Radius, State } from '../../theme/designTokens';
 import { TypographyV2 } from '../../theme/typography.v2';
 import { useAppTranslation } from '../../i18n/useAppTranslation';
 
@@ -26,11 +26,18 @@ const AUDIENCE_OPTIONS: AudienceOption[] = [
 interface AudiencePreferenceGridProps {
   selectedGenders: string[];
   onSelect: (gender: string) => void;
+  /** True while the account write for a previous selection is still open. The
+   *  tiles cannot be honoured during that window, so they are disabled rather
+   *  than left looking live — a tile that presses and then deselects itself
+   *  back reads as a control that does not work. */
+  disabled?: boolean;
 }
 
 export function AudiencePreferenceGrid({
   selectedGenders,
-  onSelect }: AudiencePreferenceGridProps) {
+  onSelect,
+  disabled = false,
+}: AudiencePreferenceGridProps) {
   const { colors } = useAppTheme();
   const { t } = useAppTranslation('personalisation');
   const styles = React.useMemo(() => createStyles(colors), [colors]);
@@ -48,10 +55,12 @@ export function AudiencePreferenceGrid({
             style={[
               styles.tile,
               isSelected && styles.tileSelected,
+              disabled && styles.tileDisabled,
             ]}
             onPress={() => onSelect(option.key)}
+            disabled={disabled}
             accessibilityRole="button"
-            accessibilityState={{ selected: isSelected }}
+            accessibilityState={{ selected: isSelected, disabled }}
             accessibilityLabel={t('audience.a11y', {
               label,
               subtitle,
@@ -104,6 +113,9 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
   tileSelected: {
     borderColor: colors.textPrimary,
     backgroundColor: colors.surfaceAlt },
+  // Canonical disabled dim — the same 0.48 every other disabled control in the
+  // app uses, so a tile that cannot be written looks like one.
+  tileDisabled: { opacity: State.disabledOpacity },
   tileHeader: {
     flexDirection: 'row',
     alignItems: 'center',

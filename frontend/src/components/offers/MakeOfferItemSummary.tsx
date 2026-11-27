@@ -101,7 +101,7 @@ export function MakeOfferItemSummary({
         accessibilityLabel={actionLabel}
         accessibilityHint={t('offers:make.a11y.opensChatSeller')}
       >
-        <AppIcon name="chatbubble-ellipses-outline" size="md" color="textSecondary" accessible={false} />
+        <AppIcon concept="inbox" size="md" color="textSecondary" accessible={false} />
         {named ? (
           <View style={styles.counterpartyInfo}>
             <Text
@@ -126,7 +126,7 @@ export function MakeOfferItemSummary({
             {t('offers:make.action.messageSeller')}
           </Text>
         )}
-        <AppIcon name="chevron-forward" size="sm" color="textMuted" accessible={false} />
+        <AppIcon concept="forward" size="sm" color="textMuted" accessible={false} />
       </Pressable>
       </View>
     </>

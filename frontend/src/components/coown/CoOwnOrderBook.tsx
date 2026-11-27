@@ -20,6 +20,8 @@ import { TypographyV2 } from '../../theme/typography.v2';
 import { buildDepthRows } from '../../utils/orderBookDepth';
 import { formatFullCount } from '../../utils/numberFormat';
 import { basisPointsSpoken, formatBasisPoints, groupedNumber } from '../../utils/currency';
+import { formatQuoteAge } from '../../utils/quoteAge';
+import type { CoOwnMarketMode } from '../../data/coOwnModels';
 
 /**
  * Order-book row height = the canonical 44pt touch target — levels are
@@ -41,7 +43,13 @@ const SIZE_COL_WIDTH = 80;
  * executable quotes are never truncated or abbreviated to fit.
  */
 const RAIL_LAYOUT_MIN_WIDTH = PRICE_COL_WIDTH + SIZE_COL_WIDTH + 70;
-export type CoOwnBookMode = 'continuous' | 'call_auction' | 'rfq' | 'halted' | 'closed';
+/**
+ * Book render mode is the venue session — the same five-member union the
+ * market snapshot carries and the market surfaces resolve against. It was
+ * declared a third time here; a book mode that drifts from the contract mode
+ * is how a closed venue ends up drawing a live, tappable ladder.
+ */
+export type CoOwnBookMode = CoOwnMarketMode;
 
 export interface CoOwnBookLevel {
   price: number;
@@ -87,10 +95,12 @@ export function CoOwnOrderBook({
 }: CoOwnOrderBookProps) {
   const { colors } = useAppTheme();
   const { t } = useAppTranslation('coOwn');
+  // Halted trading is one of the exchange states the whole product shares a
+  // wording for, so it resolves through the shared state vocabulary rather
+  // than a book-local sentence.
+  const { t: stateCopy } = useAppTranslation('stateCopy');
   // A11y suffix for levels carrying the viewer's resting order.
-  const yourLevelA11y = t('orderBook.yourLevelA11y', {
-    defaultValue: 'includes your resting order',
-  });
+  const yourLevelA11y = t('orderBook.yourLevelA11y');
 
   // ── Responsive financial layout (audit F10) ──
   // Measure the real width the book is given (the card insets differ
@@ -135,9 +145,9 @@ export function CoOwnOrderBook({
     return (
       <View style={containerStyle} onLayout={onContainerLayout}>
         <View style={styles.rfqBlock}>
-          <Text style={[styles.rfqTitle, { color: colors.textPrimary }]}>Request for quote</Text>
+          <Text style={[styles.rfqTitle, { color: colors.textPrimary }]}>{t('market.rfqTitle')}</Text>
           <Text style={[styles.rfqSubtitle, { color: colors.textSecondary }]}>
-            This instrument trades by RFQ. Request a quote from the market maker.
+            {t('market.rfqBody')}
           </Text>
           <Pressable
             style={[styles.rfqBtn, { backgroundColor: colors.brand }]}
@@ -145,9 +155,11 @@ export function CoOwnOrderBook({
             disabled={!onRequestQuote}
             accessibilityState={{ disabled: !onRequestQuote }}
             accessibilityRole="button"
-            accessibilityLabel="Request quote"
+            accessibilityLabel={t('market.rfqAction')}
           >
-            <Text style={[styles.rfqBtnText, { color: colors.background }]}>{onRequestQuote ? 'Request quote' : 'Quotes unavailable'}</Text>
+            <Text style={[styles.rfqBtnText, { color: colors.background }]}>
+              {onRequestQuote ? t('market.rfqAction') : t('market.rfqUnavailable')}
+            </Text>
           </Pressable>
         </View>
       </View>
@@ -156,13 +168,14 @@ export function CoOwnOrderBook({
 
   // Halted / closed — flat inline notice + frozen levels
   if (mode === 'halted' || mode === 'closed') {
-    const label = mode === 'halted' ? 'Trading halted' : 'Market closed';
+    const title = mode === 'halted' ? stateCopy('variants.halted.headline') : t('market.marketClosed');
+    const body = mode === 'halted' ? stateCopy('variants.halted.body') : t('market.closedBody');
     return (
       <View style={containerStyle} onLayout={onContainerLayout}>
         <View style={styles.haltedBlock}>
-          <Text style={[styles.haltedTitle, { color: colors.textSecondary }]}>{label}</Text>
+          <Text style={[styles.haltedTitle, { color: colors.textSecondary }]}>{title}</Text>
           <Text style={[styles.haltedSubtitle, { color: colors.textMuted }]}>
-            Order book frozen. No new orders accepted.
+            {body}
           </Text>
         </View>
         {/* Show frozen book levels with reduced opacity */}
@@ -216,22 +229,15 @@ export function CoOwnOrderBook({
   return (
     <View style={containerStyle} onLayout={onContainerLayout}>
       {/* Header — hidden when embedded (parent section provides the title) */}
+      {/* Header — hidden when embedded (parent section provides the title) */}
       {!embedded ? (
         <View style={styles.headerRow}>
-          <Text style={[styles.headerTitle, { color: colors.textPrimary }]}>Order book</Text>
-          {isCallAuction && (
-            <View style={[styles.auctionBadge, { backgroundColor: colors.warningSubtle }]}>
-              <AppIcon concept="pending" size="micro" color="warningText" decorative />
-              <Text style={[styles.auctionBadgeText, { color: colors.warningText }]}>Call auction</Text>
-            </View>
-          )}
+          <Text style={[styles.headerTitle, { color: colors.textPrimary }]}>{t('market.orderBookTitle')}</Text>
+          {isCallAuction && <AuctionBadge colors={colors} label={t('market.modeCallAuction')} />}
         </View>
       ) : isCallAuction ? (
         <View style={styles.headerRow}>
-          <View style={[styles.auctionBadge, { backgroundColor: colors.warningSubtle }]}>
-            <AppIcon concept="pending" size="micro" color="warningText" decorative />
-            <Text style={[styles.auctionBadgeText, { color: colors.warningText }]}>Call auction</Text>
-          </View>
+          <AuctionBadge colors={colors} label={t('market.modeCallAuction')} />
         </View>
       ) : null}
 
@@ -244,14 +250,16 @@ export function CoOwnOrderBook({
           same order the stacked rows use. */}
       {stackedLayout ? (
         <View style={[styles.colHeaderRow, styles.colHeaderRowStacked, { borderColor: colors.border }]}>
-          <Text style={[styles.colHeaderStacked, { color: colors.textMuted }]}>Price · GBP</Text>
-          <Text style={[styles.colHeaderStacked, { color: colors.textMuted }]}>Units · Total units</Text>
+          <Text style={[styles.colHeaderStacked, { color: colors.textMuted }]}>{t('market.columnPrice')}</Text>
+          <Text style={[styles.colHeaderStacked, { color: colors.textMuted }]}>
+            {`${t('market.columnUnits')} · ${t('market.columnCumulative')}`}
+          </Text>
         </View>
       ) : (
         <View style={[styles.colHeaderRow, { borderColor: colors.border }]}>
-          <Text style={[styles.colHeader, styles.colHeaderPrice, { color: colors.textMuted }]}>Price · GBP</Text>
-          <Text style={[styles.colHeader, styles.colHeaderSize, { color: colors.textMuted }]}>Units</Text>
-          <Text style={[styles.colHeader, { color: colors.textMuted, textAlign: 'right' }]}>Total units</Text>
+          <Text style={[styles.colHeader, styles.colHeaderPrice, { color: colors.textMuted }]}>{t('market.columnPrice')}</Text>
+          <Text style={[styles.colHeader, styles.colHeaderSize, { color: colors.textMuted }]}>{t('market.columnUnits')}</Text>
+          <Text style={[styles.colHeader, { color: colors.textMuted, textAlign: 'right' }]}>{t('market.columnCumulative')}</Text>
         </View>
       )}
 
@@ -301,10 +309,13 @@ export function CoOwnOrderBook({
           <View
             style={styles.imbalanceWrap}
             accessibilityRole="text"
-            accessibilityLabel={`Order book imbalance: ${Math.round(bidShare * 100)}% bids, ${Math.round((1 - bidShare) * 100)}% asks across visible depth`}
+            accessibilityLabel={t('market.imbalanceA11y', {
+              bid: Math.round(bidShare * 100),
+              ask: Math.round((1 - bidShare) * 100),
+            })}
           >
             <Text style={[styles.imbalanceLabel, { color: colors.coownUp }]}>
-              {`Bid ${Math.round(bidShare * 100)}%`}
+              {t('market.imbalanceBid', { pct: Math.round(bidShare * 100) })}
             </Text>
             <View style={[styles.imbalanceTrack, { backgroundColor: colors.coownDown }]}>
               <View
@@ -315,11 +326,11 @@ export function CoOwnOrderBook({
               />
             </View>
             <Text style={[styles.imbalanceLabel, { color: colors.coownDown }]}>
-              {`${Math.round((1 - bidShare) * 100)}% Ask`}
+              {t('market.imbalanceAsk', { pct: Math.round((1 - bidShare) * 100) })}
             </Text>
           </View>
           <Text style={[styles.imbalanceScope, { color: colors.textMuted }]}>
-            Share of resting units across visible depth
+            {t('market.imbalanceScope')}
           </Text>
         </View>
       ) : null}
@@ -327,9 +338,9 @@ export function CoOwnOrderBook({
       {/* Empty state — flat inline notice, no centered icon box */}
       {bids.length === 0 && asks.length === 0 && (
         <View style={styles.emptyBlock}>
-          <Text style={[styles.emptyText, { color: colors.textMuted }]}>No open orders</Text>
+          <Text style={[styles.emptyText, { color: colors.textMuted }]}>{t('market.noBidsOrAsks')}</Text>
           <Text style={[styles.emptyHint, { color: colors.textSecondary }]}>
-            Place a limit order or request a quote to start trading.
+            {t('market.startTradingHint')}
           </Text>
         </View>
       )}
@@ -525,21 +536,25 @@ function BookSide({
   /** Localised a11y suffix for marked levels. */
   yourLevelA11y?: string;
 }) {
+  const { t } = useAppTranslation('coOwn');
+  // The side label is always shown so the reader knows which half of the
+  // book they are reading, including when that half is empty.
+  const sideLabel = side === 'bid' ? t('market.sideBids') : t('market.sideAsks');
+
   // For asks, we want highest price at top (reverse of natural ascending)
 
   // Per-side empty states are differentiated (U25): "No bids" when only
-  // asks exist, "No asks" when only bids exist, "No open orders" when the
-  // entire book is empty (handled in the main render). The side label is
-  // always shown so the user knows which side they are reading.
+  // asks exist, "No asks" when only bids exist, "No bids or asks" when the
+  // entire book is empty (handled in the main render).
   if (levels.length === 0) {
     return (
       <View style={styles.sideWrap}>
         <Text style={[styles.sideLabelText, { color: side === 'bid' ? colors.coownUp : colors.coownDown }]}>
-          {side === 'bid' ? 'Bids' : 'Asks'}
+          {sideLabel}
         </Text>
         <View style={styles.sideEmptyWrap}>
           <Text style={[styles.sideEmptyText, { color: colors.textMuted }]}>
-            No {side === 'bid' ? 'bids' : 'asks'}
+            {side === 'bid' ? t('market.noBids') : t('market.noAsks')}
           </Text>
         </View>
       </View>
@@ -554,7 +569,7 @@ function BookSide({
   return (
     <View style={styles.sideWrap}>
       <Text style={[styles.sideLabelText, { color: side === 'bid' ? colors.coownUp : colors.coownDown }]}>
-        {side === 'bid' ? 'Bids' : 'Asks'}
+        {sideLabel}
       </Text>
       {rows.map(({ level, cumulative }) => {
         // Depth fills scale by cumulative units at this level relative to
@@ -606,6 +621,8 @@ function SpreadRow({
   const spread = bestBid != null && bestAsk != null ? bestAsk - bestBid : null;
   const mid = bestBid != null && bestAsk != null ? (bestBid + bestAsk) / 2 : null;
   const spreadBps = spread != null && mid != null && mid > 0 ? (spread / mid) * 10000 : null;
+  const { t } = useAppTranslation('coOwn');
+  const formatAgeLabel = (ageSeconds: number): string => formatQuoteAge(ageSeconds, t, 'long');
   // Trade-side inference (tick rule): a last price at/above the ask was a
   // buy lift, at/below the bid a sell hit, inside the spread is neutral.
   // Mirrors how Polymarket/Robinhood colour the last print on the band.
@@ -632,20 +649,50 @@ function SpreadRow({
   const spreadText = spread != null ? groupedNumber(spread) : '—';
   const lastPriceText = lastPrice != null ? groupedNumber(lastPrice) : '';
 
+  /* The spoken band is assembled from the same keys the rest of the book speaks.
+   * Before this it was one English sentence built with commas and conditionals —
+   * an Arabic reader hearing a screen-reader band say "best bid … last trade …
+   * buy-side" while the band itself was in Arabic. Each part is now a translated
+   * sentence fragment carrying its own slots; the joiner is the only thing the
+   * component still owns. The trade-side inference stays out of the spoken form:
+   * it colours the last print, the band never shows it as text, and an a11y
+   * label that says more than the screen invites a claim the user cannot check. */
+  const spokenParts = [
+    bestBid != null
+      ? t('market.bidPriceA11y', { price: `${bestBidText} GBP` })
+      : t('market.bidUnavailable'),
+    bestAsk != null
+      ? t('market.askPriceA11y', { price: `${bestAskText} GBP` })
+      : t('market.askUnavailable'),
+  ];
+  if (spread != null) {
+    spokenParts.push(
+      spreadBps != null
+        ? t('market.spreadBpsA11y', {
+            price: spreadText,
+            basisPoints: basisPointsSpoken(formatBasisPoints(spreadBps)),
+          })
+        : t('market.spreadA11y', { price: spreadText }),
+    );
+  }
+  if (lastPrice != null) {
+    spokenParts.push(
+      lastAgeSeconds != null
+        ? t('market.lastTradeAgeA11y', { price: lastPriceText, age: formatAgeLabel(lastAgeSeconds) })
+        : t('market.lastTradeA11y', { price: lastPriceText }),
+    );
+  }
+
   return (
     <View
       style={[styles.spreadRow, { borderColor: colors.border, backgroundColor: bandColor }]}
       accessibilityRole="text"
-      accessibilityLabel={
-        `Best bid ${bestBid != null ? `${bestBidText} GBP` : 'none'}, best ask ${bestAsk != null ? `${bestAskText} GBP` : 'none'}` +
-        (spread != null ? `, spread ${spreadText} GBP${spreadBps != null ? `, ${basisPointsSpoken(formatBasisPoints(spreadBps))}` : ''}` : '') +
-        (lastPrice != null ? `, last trade ${lastPriceText} GBP${lastSide ? `, ${lastSide}-side` : ''}${lastAgeSeconds != null ? `, ${formatAge(lastAgeSeconds)}` : ''}` : '')
-      }
+      accessibilityLabel={spokenParts.join(', ')}
     >
       {/* Bid half — continues the bid depth-bar axis (bars grow from
           the left) into the band. */}
       <View style={[styles.spreadSide, bestBid != null && { backgroundColor: colors.coownUpSubtle }]}>
-        <Text style={[styles.spreadSideLabel, { color: colors.textMuted }]}>Bid</Text>
+        <Text style={[styles.spreadSideLabel, { color: colors.textMuted }]}>{t('market.bid')}</Text>
         <Text style={[styles.spreadSideValue, { color: bestBid != null ? colors.coownUp : colors.textMuted }]}>
           {bestBidText}
         </Text>
@@ -654,7 +701,7 @@ function SpreadRow({
       {/* Neutral centre — spread magnitude + last trade, stacked. */}
       <View style={styles.spreadCenter}>
         <Text style={[styles.spreadCenterMeta, { color: colors.textMuted }]}>
-          Spread{' '}
+          {t('market.spread')}{' '}
           <Text style={[styles.spreadCenterValue, { color: colors.textSecondary }]}>
             {spreadText}
             {spreadBps != null ? ` · ${formatBasisPoints(spreadBps)}` : ''}
@@ -662,9 +709,9 @@ function SpreadRow({
         </Text>
         {lastPrice != null && (
           <Text style={[styles.spreadCenterMeta, { color: colors.textMuted }]}>
-            Last{' '}
+            {t('market.lastTradeLabel')}{' '}
             <Text style={{ color: lastColor }}>{lastPriceText}</Text>
-            {lastAgeSeconds != null ? ` · ${formatAge(lastAgeSeconds)}` : ''}
+            {lastAgeSeconds != null ? ` · ${formatAgeLabel(lastAgeSeconds)}` : ''}
           </Text>
         )}
       </View>
@@ -672,7 +719,7 @@ function SpreadRow({
       {/* Ask half — ask depth bars grow from the right, so the red
           tone anchors the right edge. */}
       <View style={[styles.spreadSide, styles.spreadSideRight, bestAsk != null && { backgroundColor: colors.coownDownSubtle }]}>
-        <Text style={[styles.spreadSideLabel, { color: colors.textMuted }]}>Ask</Text>
+        <Text style={[styles.spreadSideLabel, { color: colors.textMuted }]}>{t('market.ask')}</Text>
         <Text style={[styles.spreadSideValue, { color: bestAsk != null ? colors.coownDown : colors.textMuted }]}>
           {bestAskText}
         </Text>
@@ -681,15 +728,21 @@ function SpreadRow({
   );
 }
 
-/** Format age in seconds to a human-readable string. */
-function formatAge(ageSeconds: number): string {
-  if (ageSeconds < 60) return 'just now';
-  const mins = Math.floor(ageSeconds / 60);
-  if (mins < 60) return `${mins}m ago`;
-  const hours = Math.floor(mins / 60);
-  if (hours < 24) return `${hours}h ago`;
-  const days = Math.floor(hours / 24);
-  return `${days}d ago`;
+/** Call-auction marker. The same marker in both header forms (standalone
+ *  and embedded), so the two cannot drift apart. */
+function AuctionBadge({
+  colors,
+  label,
+}: {
+  colors: ReturnType<typeof useAppTheme>['colors'];
+  label: string;
+}) {
+  return (
+    <View style={[styles.auctionBadge, { backgroundColor: colors.warningSubtle }]}>
+      <AppIcon concept="pending" size="micro" color="warningText" decorative />
+      <Text style={[styles.auctionBadgeText, { color: colors.warningText }]}>{label}</Text>
+    </View>
+  );
 }
 
 const styles = StyleSheet.create({

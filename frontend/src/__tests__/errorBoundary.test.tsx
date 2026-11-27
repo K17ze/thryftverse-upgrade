@@ -59,27 +59,10 @@ vi.mock('../hooks/useReducedMotion', () => ({
   useReducedMotion: () => false,
 }));
 
-vi.mock('react-native-reanimated', () => {
-  const React = require('react');
-  const easing = () => () => 0;
-  return {
-    FadeIn: { duration: () => ({}) },
-    Easing: {
-      ease: easing(), linear: easing(), quad: easing(), cubic: easing(), poly: easing, bounce: easing,
-      in: easing, out: easing, inOut: easing, bezier: easing, sin: easing(), circle: easing(),
-      exp: easing(), elastic: easing, back: easing,
-    },
-    default: {
-      View: React.forwardRef((props: any, ref: any) =>
-        React.createElement('ReanimatedView', { ref, ...props })
-      ),
-      Text: React.forwardRef((props: any, ref: any) =>
-        React.createElement('ReanimatedText', { ref, ...props })
-      ),
-    },
-  };
-});
-
+// No local `vi.mock('react-native-reanimated')`: the shared one in
+// src/__tests__/setup.ts carries `createAnimatedComponent`, which
+// ScreenErrorBoundary needs to wrap the fallback at all. This subset omitted
+// it, so the boundary's own tests could not load the boundary.
 vi.mock('@expo/vector-icons', () => ({
   Ionicons: 'Ionicons',
 }));

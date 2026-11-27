@@ -29,7 +29,7 @@ import {
   useFollowMutation } from '../platform/server';
 import { haptics } from '../utils/haptics';
 import type { FollowListUser } from '../services/profileApi';
-import { ChromeGeometry, Radius, Space, Stroke, Control, HitSlop } from '../theme/designTokens';
+import { ChromeGeometry, Radius, Space, Stroke, Control, HitSlop, AvatarSize } from '../theme/designTokens';
 import { TypographyV2 } from '../theme/typography.v2';
 import { IconSize } from '../theme/iconTokens';
 
@@ -355,7 +355,7 @@ function createStyles(colors: ThemeColors) {
     rowPressed: { opacity: 0.6 },
     rowDivider: { height: StyleSheet.hairlineWidth, backgroundColor: colors.border, marginLeft: Space.md + 44 + Space.md },
     avatarWrap: {},
-    avatar: { width: 44, height: 44, borderRadius: Radius.xxl },
+    avatar: { width: AvatarSize.thread, height: AvatarSize.thread, borderRadius: Radius.xxl },
     avatarFallback: { backgroundColor: colors.surfaceAlt, alignItems: 'center', justifyContent: 'center' },
     avatarInitials: { fontSize: TypographyV2.bodyStrong.size, fontFamily: TypographyV2.bodyStrong.fontFamily, color: colors.textSecondary },
     identityCol: { flex: 1 },
@@ -382,7 +382,7 @@ function createStyles(colors: ThemeColors) {
     followingBtnText: {
       color: colors.textSecondary },
     skeletonRow: { flexDirection: 'row', alignItems: 'center', gap: Space.md, paddingVertical: Space.smPlus, paddingHorizontal: Space.md, minHeight: Space.xxl + Space.xxl + Space.xs },
-    skeletonAvatar: { width: 44, height: 44, borderRadius: Radius.xxl, backgroundColor: colors.surfaceAlt },
+    skeletonAvatar: { width: AvatarSize.thread, height: AvatarSize.thread, borderRadius: Radius.xxl, backgroundColor: colors.surfaceAlt },
     skeletonIdentity: { flex: 1, gap: Space.xs },
     skeletonName: { width: '40%', height: TypographyV2.body.size, borderRadius: Radius.sm, backgroundColor: colors.surfaceAlt },
     skeletonHandle: { width: '28%', height: TypographyV2.meta.size, borderRadius: Radius.sm, backgroundColor: colors.surfaceAlt },

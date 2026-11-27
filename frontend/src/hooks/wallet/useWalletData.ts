@@ -67,6 +67,8 @@ export function useWalletData() {
   // input and the fiatCurrency buy-1ze is asked to debit. null whenever the
   // pocket read failed (availableFiatBalance is null at the same time).
   const [fiatPocketCurrency, setFiatPocketCurrency] = useState<string | null>(null);
+  const [currencyBalances, setCurrencyBalances] = useState<Awaited<ReturnType<typeof getCurrencyBalances>> | null>(null);
+  const [currencyBalancesError, setCurrencyBalancesError] = useState(false);
   const [sellerBalances, setSellerBalances] = useState<SellerBalancesSummary | null>(null);
   // Distinct from isError: the seller-balance fetch is swallowed inside
   // Promise.all so a failure must surface as its own flag — otherwise a
@@ -75,16 +77,17 @@ export function useWalletData() {
   const [isLoading, setIsLoading] = React.useState(true);
   const [isError, setIsError] = React.useState(false);
   const [refreshing, setRefreshing] = React.useState(false);
+  const requestEpoch = useRef(0);
 
   // ── Balance hydration ──
   // `silent` skips the full-screen skeleton — used for focus refetches so
   // already-rendered balances never flash loading chrome.
   const loadBalance = React.useCallback((silent: boolean = false) => {
     if (!currentUser?.id) { setIsLoading(false); return; }
+    const epoch = ++requestEpoch.current;
     let cancelled = false;
     if (!silent) setIsLoading(true);
-    setIsError(false);
-    setSellerBalancesError(false);
+    const isCurrent = () => !cancelled && epoch === requestEpoch.current;
 
     Promise.all([
       getIzePosition(currentUser.id, currencyCode),
@@ -94,7 +97,8 @@ export function useWalletData() {
       getCurrencyBalances(currentUser.id).catch(() => null),
     ])
       .then(([position, sellerWallet, currencyBalances]) => {
-        if (cancelled) return;
+        if (!isCurrent()) return;
+        setIsError(false);
         setBalance({
           available: position.balances.availableIze,
           reservedForOrders: position.balances.reservedForOrders,
@@ -124,26 +128,30 @@ export function useWalletData() {
             ? minorUnitsToMajor(currencyBalances.fiatBalanceMinor, currencyBalances.fiatCurrency)
             : null
         );
+        // On failure, hide unknown pocket amounts and keep their retry state.
+        // The Add money funding source also remains null until the read succeeds.
+        setCurrencyBalancesError(currencyBalances === null);
+        setCurrencyBalances(currencyBalances);
         // A null here means the fetch failed (the API resolves an object
         // otherwise) — flag it so the screen can refuse the empty state.
         setSellerBalancesError(sellerWallet === null);
-        if (sellerWallet) {
-          setSellerBalances({
+        setSellerBalances(sellerWallet
+          ? {
             availableGbp: sellerWallet.balances.availableGbp,
             pendingGbp: sellerWallet.balances.pendingGbp,
             heldInReserveGbp: sellerWallet.balances.heldInReserveGbp,
             exceptionHeldGbp: sellerWallet.balances.exceptionHeldGbp,
-            pendingBreakdown: sellerWallet.pendingBreakdown });
-        }
+            pendingBreakdown: sellerWallet.pendingBreakdown }
+          : null);
       })
       .catch((err) => {
-        if (cancelled) return;
+        if (!isCurrent()) return;
         const parsed = parseApiError(err, t('commerce.wallet.error.unableToLoad'));
         show(parsed.message, 'error');
         setIsError(true);
       })
       .finally(() => {
-        if (!cancelled) {
+        if (isCurrent()) {
           setIsLoading(false);
           // Finish refresh when the request settles — no fixed timer (spec 17).
           setRefreshing(false);
@@ -154,8 +162,8 @@ export function useWalletData() {
   }, [currentUser?.id, currencyCode, show]);
 
   React.useEffect(() => {
-    const cleanup = loadBalance();
-    return cleanup;
+    loadBalance();
+    return () => { requestEpoch.current += 1; };
   }, [loadBalance]);
 
   // Refetch balances on screen focus — pushed screens keep Wallet mounted,
@@ -187,6 +195,8 @@ export function useWalletData() {
     balance,
     availableFiatBalance,
     fiatPocketCurrency,
+    currencyBalances,
+    currencyBalancesError,
     sellerBalances,
     sellerBalancesError,
     isLoading,

@@ -49,7 +49,7 @@ export function SettingsBalanceCard({ walletBalance, walletBalanceFailed }: Sett
 
   return (
     <AnimatedPressable
-      style={[styles.balanceCard, { backgroundColor: colors.surfaceAlt, borderColor: colors.border }]}
+      style={[styles.balanceCard, { borderTopColor: colors.border, borderBottomColor: colors.border }]}
       onPress={() => navigation.navigate('Wallet')}
       activeOpacity={0.88}
       scaleValue={0.98}
@@ -63,11 +63,10 @@ export function SettingsBalanceCard({ walletBalance, walletBalanceFailed }: Sett
           {balanceLabel}
         </Text>
       </View>
-      <View style={styles.balanceCardRight}>
-        <View style={[styles.walletJumpBtn, { backgroundColor: colors.surface, borderColor: colors.border }]}>
-          <Text style={[styles.walletJumpBtnText, { color: colors.textPrimary }]}>{ts('balance.wallet')}</Text>
-          <AppIcon name="forward" size={IconSize.xs} color="textMuted" opticalCenter accessible={false} />
-        </View>
+      <View style={[styles.balanceCardRight, styles.walletJumpBtn]}>
+        {/* Quiet affordance inside the one button — no nested pill/card. */}
+        <Text style={[styles.walletJumpBtnText, { color: colors.textSecondary }]}>{ts('balance.wallet')}</Text>
+        <AppIcon name="forward" size={IconSize.xs} color="textMuted" opticalCenter accessible={false} />
       </View>
     </AnimatedPressable>
   );

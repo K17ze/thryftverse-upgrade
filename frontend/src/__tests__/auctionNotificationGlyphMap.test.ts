@@ -5,6 +5,7 @@ import { fileURLToPath } from 'node:url';
 import { namespaceT } from '../i18n/i18n';
 import { NotificationEventRegistry, type NotificationEventType } from '../services/notificationsApi';
 import { resolveAuctionVisual } from '../components/notifications/AuctionNotificationRow';
+import { STATUS_ACCENT_KEYS } from '../theme/statusAccents';
 import { isHouseGlyphName } from '../components/common/HouseGlyphs';
 
 /**
@@ -72,7 +73,10 @@ const LITERAL_UNIVERSALS = new Set([
   'information-circle-outline',
 ]);
 
-const VALID_ACCENT_KEYS = new Set(['dangerText', 'successText', 'warningText', 'brand', 'textSecondary']);
+// The accent contract lives in the code it governs (src/theme/statusAccents.ts), so this guard reads it
+// from there instead of keeping a second copy: widening what counts as a status accent now happens once,
+// in the owner, and this test follows it.
+const VALID_ACCENT_KEYS: ReadonlySet<string> = new Set<string>(STATUS_ACCENT_KEYS);
 
 const t = namespaceT('notifications') as unknown as Parameters<typeof resolveAuctionVisual>[1];
 

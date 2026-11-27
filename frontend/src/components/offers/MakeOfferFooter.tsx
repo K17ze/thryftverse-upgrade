@@ -72,7 +72,7 @@ export function MakeOfferFooter({
         <AppButton
           style={styles.sendBtn}
           title={t('offers:make.action.messageSeller')}
-          icon={<AppIcon name="chatbubble-ellipses-outline" size="sm" color="textInverse" accessible={false} />}
+          icon={<AppIcon concept="inbox" size="sm" color="textInverse" accessible={false} />}
           variant="primary"
           size="lg"
           onPress={onMessageSeller}

@@ -20,7 +20,7 @@ export function InventorySearchBar({ value, onChangeText, colors, styles }: Inve
   const { t } = useAppTranslation('inventory');
   return (
     <View style={styles.searchWrap}>
-      <AppIcon name="search-outline" size={IconSize.sm} color="textMuted" style={styles.searchIcon} accessible={false} />
+      <AppIcon concept="search" size={IconSize.sm} color="textMuted" style={styles.searchIcon} accessible={false} />
       <TextInput autoCorrect={false} autoCapitalize="none"
         style={styles.searchInput}
         placeholder={t('search.placeholder')}

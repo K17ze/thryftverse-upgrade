@@ -4,7 +4,7 @@
  * orchestrator and the extracted components under cutoutPreview/.
  */
 import { StyleSheet } from 'react-native';
-import { Space, Radius, Typography, FontFamily, Stroke, Control } from '../../../theme/designTokens';
+import { ButtonGeometry, Space, Radius, Typography, FontFamily, Stroke, Control } from '../../../theme/designTokens';
 import { TypographyV2 } from '../../../theme/typography.v2';
 import { SheetChrome } from '../../../theme/sheetChrome';
 
@@ -145,7 +145,7 @@ export const styles = StyleSheet.create({
     borderTopWidth: StyleSheet.hairlineWidth },
   footerBtn: {
     flex: 1,
-    height: 50,
+    height: ButtonGeometry.lg.minHeight, // ButtonGeometry.lg (48): this button's radius and label already match that rung - only the height was off-grid at 50,
     borderRadius: Radius.lg,
     alignItems: 'center',
     justifyContent: 'center' },
@@ -182,7 +182,7 @@ export const styles = StyleSheet.create({
     fontSize: TypographyV2.body.size,
     lineHeight: TypographyV2.body.lineHeight },
   onboardingCta: {
-    height: 50,
+    height: ButtonGeometry.lg.minHeight, // ButtonGeometry.lg (48): this button's radius and label already match that rung - only the height was off-grid at 50,
     borderRadius: Radius.lg,
     alignItems: 'center',
     justifyContent: 'center' },

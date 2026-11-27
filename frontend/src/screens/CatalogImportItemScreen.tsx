@@ -407,7 +407,7 @@ export default function CatalogImportItemScreen() {
             ))
           ) : (
             <View style={styles.mediaPlaceholder}>
-              <AppIcon name="image-outline" size={Control.icon} color="textMuted" accessible={false} />
+              <AppIcon concept="image" size={Control.icon} color="textMuted" accessible={false} />
             </View>
           )}
         </ScrollView>
@@ -600,7 +600,7 @@ function BackButton({
       accessibilityLabel="Go back"
       style={stylesShared.backHit}
     >
-      <AppIcon name="chevron-back" size={Control.icon} color="textPrimary" accessible={false} />
+      <AppIcon concept="back" size={Control.icon} color="textPrimary" accessible={false} />
     </AnimatedPressable>
   );
 }

@@ -205,3 +205,18 @@ export const CREATOR_LAYER_GEOMETRY_LIMITS = {
   rotation: { min: -360, max: 360 },
   opacity: { min: 0, max: 1 },
 } as const;
+
+// The bounds a document's output format may be authored at. `aspectRatio` is
+// width / height, so 1 is square and anything below 1 is portrait. These used to
+// be inline `.min()/.max()` literals in the native document schema, the web
+// document schema and the route that accepts the document, plus a third copy as
+// clamp constants in the renderers — four declarations of one contract, with
+// nothing between them stopping a format one surface allowed from being rejected
+// or silently clamped by another. The document schemas validate against this
+// table and a canvas resize refuses anything outside it before it changes
+// anything (frontend/src/creator/core/projectStore/composition/resizeAspect.ts);
+// the backend keeps its literal copies, and the drift gate below pins them here.
+export const CREATOR_CANVAS_ASPECT_LIMITS = {
+  min: 0.3,
+  max: 3,
+} as const;

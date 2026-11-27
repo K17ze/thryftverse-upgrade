@@ -10,6 +10,7 @@ import {
 } from '../../services/commerceApi';
 import { haptics } from '../../utils/haptics';
 import {
+  isSelectableShippingQuote,
   toPostageOptionFromQuote,
   type CheckoutPostageOption,
 } from '../../utils/checkoutFlow';
@@ -228,8 +229,15 @@ export function useCheckoutSelectionActions({
   // re-created by the payment flow).
   const handleSelectDeliveryOption = useCallback(async (quote: ShippingQuoteItem) => {
     if (interactionLocked || deliveryPendingRef.current || !quote.quoteId?.trim()) return;
-    const available = latestQuotesRef.current.find(candidate => candidate.quoteId === quote.quoteId);
-    if (!available) return;
+    const available = latestQuotesRef.current.find(candidate =>
+      candidate.quoteId === quote.quoteId && isSelectableShippingQuote(candidate));
+    if (!available) {
+      showInfo(
+        namespaceT('commerce')('checkout.error.deliveryChangedTitle'),
+        namespaceT('commerce')('checkout.error.deliveryChangedBody')
+      );
+      return;
+    }
     haptics.tap();
     setHasAttemptedPay(false);
     if (quote.quoteId === selectedQuoteId) {
@@ -244,7 +252,8 @@ export function useCheckoutSelectionActions({
         const cancelled = await cancelStaleOrder();
         if (!cancelled || !mountedRef.current) return;
       }
-      const currentQuote = latestQuotesRef.current.find(candidate => candidate.quoteId === quote.quoteId);
+      const currentQuote = latestQuotesRef.current.find(candidate =>
+        candidate.quoteId === quote.quoteId && isSelectableShippingQuote(candidate));
       if (!currentQuote) {
         showInfo(
           namespaceT('commerce')('checkout.error.deliveryChangedTitle'),

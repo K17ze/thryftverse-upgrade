@@ -507,7 +507,7 @@ export default function DeleteAccountScreen({ navigation }: Props) {
                     { backgroundColor: colors.surface, borderColor: colors.border },
                   ]}
                 >
-                  <AppIcon name="information-circle-outline" size={IconSize.sm} color="textMuted" opticalCenter accessible={false} />
+                  <AppIcon concept="info" size={IconSize.sm} color="textMuted" opticalCenter accessible={false} />
                   <Text style={[styles.oauthNoticeText, { color: colors.textSecondary }]}>
                     {t('accountDeletion.oauth.contactSupport')}
                   </Text>

@@ -39,8 +39,8 @@ export function createStyles(colors: ThemeColors) {
       textAlign: 'center',
     },
     closeBtn: {
-      width: 44,
-      height: 44,
+      width: Control.hit,
+      height: Control.hit,
       justifyContent: 'center',
       alignItems: 'center',
     },

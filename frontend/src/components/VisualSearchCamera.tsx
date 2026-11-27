@@ -193,7 +193,7 @@ export default function VisualSearchCamera({
     return (
       <View style={styles.permissionOverlay}>
         <View style={styles.permissionContent}>
-          <AppIcon name="camera-outline" size={IconSize.display} color={colors.textSecondary} accessible={false} />
+          <AppIcon concept="camera" size={IconSize.display} color={colors.textSecondary} accessible={false} />
           <Text style={styles.permissionTitle} accessibilityRole="header">{t('camera.permissionTitle')}</Text>
           <Text style={styles.permissionText}>
             {t('camera.permissionBody')}
@@ -225,7 +225,7 @@ export default function VisualSearchCamera({
     return (
       <View style={styles.permissionOverlay}>
         <View style={styles.permissionContent}>
-          <AppIcon name="camera-outline" size={IconSize.display} color={colors.textSecondary} accessible={false} />
+          <AppIcon concept="camera" size={IconSize.display} color={colors.textSecondary} accessible={false} />
           <Text style={styles.permissionTitle} accessibilityRole="header">{t('camera.noCameraTitle')}</Text>
           <Text style={styles.permissionText}>
             {t('camera.noCameraBody')}
@@ -296,7 +296,7 @@ export default function VisualSearchCamera({
             accessibilityHint={t('camera.savedSearchesHint')}
             accessibilityRole="button"
           >
-            <AppIcon name="time-outline" size={IconSize.lg} color={colors.scrimTextPrimary} glyphStyle={styles.topIcon} accessible={false} />
+            <AppIcon concept="clock" size={IconSize.lg} color={colors.scrimTextPrimary} glyphStyle={styles.topIcon} accessible={false} />
           </Pressable>
           <Pressable
             style={styles.topIconBtn}
@@ -331,7 +331,7 @@ export default function VisualSearchCamera({
 
         <Pressable
           onPress={handleShutterPress}
-          hitSlop={24}
+          hitSlop={HitSlop.around(SHUTTER_SIZE)}
           disabled={isCapturing}
           accessibilityLabel={t('camera.takePhoto')}
           accessibilityHint={t('camera.takePhotoHint')}

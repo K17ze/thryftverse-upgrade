@@ -1,5 +1,6 @@
 /**
- * ItemDetailTrustBlock — bottom-of-scroll transactional trust tail.
+ * ItemDetailTrustBlock — transactional trust band, mounted after the seller
+ * identity strip and before buying terms (and the always-on commitment dock).
  *
  * eBay parity (research doc 117, §1.5/§2.6): marketplace trust renders as
  * quiet one-line rows with a leading glyph — flat, hairline-separated,
@@ -220,7 +221,7 @@ export function ItemDetailTrustBlock({
                   </Text>
                 ) : null}
                 <AppIcon
-                  name="chevron-forward"
+                  concept="forward"
                   size={IconSize.xs}
                   color={colors.textMuted}
                   decorative
@@ -270,7 +271,7 @@ const styles = StyleSheet.create({
   container: {
     marginHorizontal: Space.md,
     // Section-gap rung (eBay `baseline_unit_3x` = 24dp rhythm) between the
-    // last discovery section and this hairline-separated band.
+    // identity chapter above and this hairline-separated trust band.
     marginTop: Space.lg,
     borderTopWidth: StyleSheet.hairlineWidth,
   },

@@ -45,6 +45,7 @@ import {
   processCoOwnDripReinvestment,
   processAutoFeedbackSweep,
   processSearchIndexSync,
+  processCreatorTranscriptionJob,
   processSupportAgentTurnJob,
   processVendorSyncJob,
   processVerificationSlaSweep,
@@ -202,6 +203,9 @@ async function main(): Promise<void> {
       },
       handleSearchIndexSyncJob: async ({ reason }) => {
         await processSearchIndexSync({ reason });
+      },
+      handleCreatorTranscriptionJob: async (job) => {
+        await processCreatorTranscriptionJob(job);
       },
       handleVendorSyncJob: async ({ vendorName }) => {
         await processVendorSyncJob({ vendorName });

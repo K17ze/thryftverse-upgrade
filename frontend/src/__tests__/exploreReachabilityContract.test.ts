@@ -115,8 +115,8 @@ describe('Explore tab: the browse surface, not a search field', () => {
   it('exposes pulse and saved searches as header icons on the browse surface', () => {
     // Entry-point grammar is header iconography, not stacked menu rows —
     // PulseFeed and SavedSearches live as compact AppIconButtons in
-    // BrowseHeader; CategoryTree is reached through FilterScreen and the
-    // command palette.
+    // BrowseHeader; CategoryTree is reached through the Browse header row
+    // and the command palette (FilterScreen picks categories in-sheet now).
     const header = read(join(SRC, 'components', 'browse', 'BrowseHeader.tsx'));
     expect(header, 'BrowseHeader lost the PulseFeed entry').toMatch(/navigate\('PulseFeed'\)/);
     expect(header, 'BrowseHeader lost the SavedSearches entry').toMatch(/navigate\('SavedSearches'\)/);

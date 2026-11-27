@@ -13,7 +13,7 @@ import { AppButton } from './AppButton';
 import { AppInput } from './AppInput';
 import { CachedImage } from '../CachedImage';
 import { Meta, Headline } from './Text';
-import { Control, HitSlop, LetterSpacing, Radius, Space } from '../../theme/designTokens'
+import { Control, HitSlop, LetterSpacing, Radius, Space, ThumbSize } from '../../theme/designTokens'
 import { TypographyV2 } from '../../theme/typography.v2';
 import { useAppTheme } from '../../theme/ThemeContext';
 import { useAppTranslation } from '../../i18n/useAppTranslation';
@@ -563,7 +563,7 @@ export function PreBidSheet({
             />
           ) : (
             <View style={styles.itemThumbPlaceholder}>
-              <AppIcon name="image-outline" size={IconSize.md} color={themed.textMuted} decorative />
+              <AppIcon concept="image" size={IconSize.md} color={themed.textMuted} decorative />
             </View>
           )}
           <View style={styles.itemHeaderText}>
@@ -797,19 +797,19 @@ export function PreBidSheet({
                 own terms block. */}
             <View style={styles.commitmentBlock}>
               <View style={styles.commitmentRow}>
-                <AppIcon name="information-circle-outline" size={IconSize.xs} color={themed.textSecondary} decorative />
+                <AppIcon concept="info" size={IconSize.xs} color={themed.textSecondary} decorative />
                 <Text style={styles.commitmentText}>
                   {t('preBidSheet.review.commitmentOrder')}
                 </Text>
               </View>
               <View style={styles.commitmentRow}>
-                <AppIcon name="time-outline" size={IconSize.xs} color={themed.textSecondary} decorative />
+                <AppIcon concept="clock" size={IconSize.xs} color={themed.textSecondary} decorative />
                 <Text style={styles.commitmentText}>
                   {t('preBidSheet.review.commitmentWithdraw')}
                 </Text>
               </View>
               <View style={styles.commitmentRow}>
-                <AppIcon name="lock-closed-outline" size={IconSize.xs} color={themed.textSecondary} decorative />
+                <AppIcon concept="lock" size={IconSize.xs} color={themed.textSecondary} decorative />
                 <Text style={styles.commitmentText}>
                   {t('preBidSheet.review.commitmentRules')}
                 </Text>
@@ -952,22 +952,24 @@ const createStyles = (themed: {
   container: {
     paddingHorizontal: Space.md,
     paddingBottom: Space.md },
+  // Item summary row around a ThumbSize.row thumbnail: 48 + Space.xs x2 = RowGeometry.withMedia, the same
+  // media-row height the inbox rows use.
   itemHeader: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: Space.sm,
-    paddingVertical: Space.sm },
+    paddingVertical: Space.xs },
   itemThumb: {
-    width: 44,
-    height: 44,
+    width: ThumbSize.row,
+    height: ThumbSize.row,
     borderRadius: Radius.md },
   itemThumbContainer: {
-    width: 44,
-    height: 44,
+    width: ThumbSize.row,
+    height: ThumbSize.row,
     borderRadius: Radius.md },
   itemThumbPlaceholder: {
-    width: 44,
-    height: 44,
+    width: ThumbSize.row,
+    height: ThumbSize.row,
     borderRadius: Radius.md,
     backgroundColor: themed.surfaceAlt,
     alignItems: 'center',

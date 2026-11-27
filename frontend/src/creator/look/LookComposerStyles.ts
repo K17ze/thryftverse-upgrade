@@ -90,10 +90,9 @@ export const lookComposerStyles = StyleSheet.create({
     // above it sits at 120, ordered against this rung by construction).
     zIndex: ZIndex.sticky },
   bottomBar: {
+    paddingHorizontal: Space.sm,
     paddingVertical: Space.xs },
   // ── Layout panel ──
-  layoutPanel: {
-    maxHeight: '70%' },
   layoutPanelContent: {
     paddingVertical: Space.sm },
   layoutEmptyText: {
@@ -107,7 +106,6 @@ export const lookComposerStyles = StyleSheet.create({
   effectsSurface: {
     borderTopLeftRadius: Radius.sheet,
     borderTopRightRadius: Radius.sheet,
-    maxHeight: '85%',
     overflow: 'hidden' },
   // ── Overflow menu ──
   overflowContainer: {
@@ -127,8 +125,8 @@ export const lookComposerStyles = StyleSheet.create({
     ...StyleSheet.absoluteFill,
     zIndex: -1 },
   overflowQualityRow: {
-    paddingHorizontal: 16,
-    paddingVertical: 10,
+    paddingHorizontal: Space.md,
+    paddingVertical: Space.smPlus,
   },
   overflowSectionDivider: {
     height: StyleSheet.hairlineWidth,
@@ -138,6 +136,12 @@ export const lookComposerStyles = StyleSheet.create({
     gap: Space.sm },
   overflowGroupGap: {
     marginTop: Space.md },
+  // Determinate track under the running save's Stop row — inset to the
+  // row's own horizontal padding so the bar reads as belonging to that
+  // action, not as a separate element.
+  overflowItemProgress: {
+    paddingHorizontal: Space.md,
+    paddingBottom: Space.xs },
   // ── Effects surface (shared header styles) ──
   // Effects-sheet header cell. 44 was a local guess; the sheet authority names 60
   // (Pinterest `bottom_sheet_header_cell_height`), and `minHeight` lets the row
@@ -161,6 +165,7 @@ export const lookComposerStyles = StyleSheet.create({
     fontFamily: Typography.family.semibold,
     fontSize: TypographyV2.body.size },
   effectsSheetScroll: {
+    flexShrink: 1,
     paddingVertical: Space.sm },
   effectsEmptyState: {
     paddingVertical: Space.xl * 2,
@@ -181,7 +186,7 @@ export const lookComposerStyles = StyleSheet.create({
     gap: Space.xxs,
     alignSelf: 'flex-start',
     paddingVertical: Space.xxs,
-    minHeight: Control.hit },
+    minHeight: Control.row },
   curvesBackText: {
     fontSize: FontSize.body,
     fontFamily: FontFamily.semibold },

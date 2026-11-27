@@ -27,6 +27,7 @@ import { TypographyV2 } from '../theme/typography.v2';
 import { useFormattedPrice } from '../hooks/useFormattedPrice';
 import { useStore } from '../store/useStore';
 import { offerHistoryParams } from '../hooks/offers/offerHistoryParams';
+import { OfferAttemptRecovery } from '../components/offers/OfferAttemptRecovery';
 
 
 type Props = NativeStackScreenProps<RootStackParamList, 'MakeOffer'>;
@@ -94,6 +95,7 @@ export default function MakeOfferScreen({ navigation, route }: Props) {
     errorMsg,
     setErrorMsg,
     isSubmitting,
+    recovery,
     showReview,
     setShowReview,
     expiryHours,
@@ -132,6 +134,28 @@ export default function MakeOfferScreen({ navigation, route }: Props) {
   const { colors } = useAppTheme();
   const { formatFromFiat } = useFormattedPrice();
   const currentUserId = useStore((state) => state.currentUser?.id);
+
+  if (recovery && !confirmedOffer) {
+    return (
+      <FlagshipScreen
+        ref={a11yRef}
+        header={<FlagshipHeader
+          title={t('make.recovery.title', { defaultValue: 'Offer confirmation pending' })}
+          onBack={() => navigation.goBack()}
+          backIcon="close"
+        />}
+        contentStyle={styles.content}
+      >
+        <Text accessibilityRole="header" style={{ color: colors.textPrimary, fontFamily: TypographyV2.sectionTitle.fontFamily,
+          fontSize: TypographyV2.sectionTitle.size, lineHeight: TypographyV2.sectionTitle.lineHeight }}>
+          {title}
+        </Text>
+        <OfferAttemptRecovery {...recovery} />
+        <AppButton title={t('offers:make.action.viewOffers')} variant="secondary" size="lg"
+          onPress={() => navigation.navigate('Offers', { listingId: itemId, segment: 'sent' })} />
+      </FlagshipScreen>
+    );
+  }
 
   if (confirmedOffer) {
     return (

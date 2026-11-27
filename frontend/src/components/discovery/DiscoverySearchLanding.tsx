@@ -130,10 +130,10 @@ export function DiscoverySearchLanding({
               activeOpacity={0.85}
               // Rows already declare the 44pt box; slop would only reach
               // into the neighbouring row's target.
-              hitSlop={0}
+              hitSlop={HitSlop.around(SearchLayout.suggestionRowHeight)}
             >
               <AppIcon
-                name="search-outline"
+                concept="search"
                 size={IconSize.sm}
                 color="textPrimary"
                 accessible={false}
@@ -158,7 +158,7 @@ export function DiscoverySearchLanding({
                 styles.suggestionRow,
                 (showExactRow || index > 0) && styles.suggestionRowBorder]}
               activeOpacity={0.85}
-              hitSlop={0}
+              hitSlop={HitSlop.around(SearchLayout.suggestionRowHeight)}
             >
               <AppIcon
                 name={SUGGESTION_GLYPH[suggestion.type]}
@@ -212,10 +212,10 @@ export function DiscoverySearchLanding({
                     activeOpacity={0.85}
                     // Rows meet the minimum themselves; slop would overlap
                     // the adjacent history row.
-                    hitSlop={0}
+                    hitSlop={HitSlop.around(SearchLayout.suggestionRowHeight)}
                   >
                     <AppIcon
-                      name="time-outline"
+                      concept="clock"
                       size={IconSize.sm}
                       color="textMuted"
                       accessible={false}
@@ -248,7 +248,7 @@ export function DiscoverySearchLanding({
                       styles.suggestionRow,
                       index > 0 && styles.suggestionRowBorder]}
                     activeOpacity={0.85}
-                    hitSlop={0}
+                    hitSlop={HitSlop.around(SearchLayout.suggestionRowHeight)}
                   >
                     <AppIcon
                       concept="trending"

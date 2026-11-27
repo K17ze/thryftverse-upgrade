@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   View,
   Text,
@@ -26,9 +26,9 @@ import { ConfirmationSheet } from '../components/ConfirmationSheet';
 import { ConversationListSkeleton } from '../components/skeletons/ConversationListSkeleton';
 import { useBackendData } from '../context/BackendDataContext';
 import { blockUser } from '../services/profileApi';
-import { deleteConversationOnApi, acceptMessageRequestOnApi } from '../services/chatApi';
 import { useAppTranslation } from '../i18n/useAppTranslation';
 import { formatInboxTimestamp } from '../components/inbox/inboxViewModels';
+import { CURRENCIES, type SupportedCurrencyCode } from '../constants/currencies';
 
 type NavT = NativeStackNavigationProp<RootStackParamList>;
 
@@ -54,6 +54,11 @@ export default function MessageRequestsScreen() {
 
   const [pendingId, setPendingId] = useState<string | null>(null);
   const [pendingAction, setPendingAction] = useState<PendingAction>(null);
+  const activeAction = useRef(false);
+  const offlineRef = useRef(isOffline);
+  useEffect(() => {
+    offlineRef.current = isOffline;
+  }, [isOffline]);
   const [confirmSheet, setConfirmSheet] = useState<{
     visible: boolean;
     title: string;
@@ -78,23 +83,30 @@ export default function MessageRequestsScreen() {
     );
   };
 
-  const handleAccept = async (id: string) => {
-    if (pendingId) return;
-    haptic.medium();
+  const runRequestAction = async (id: string, action: Exclude<PendingAction, null>, run: () => Promise<void>) => {
+    if (activeAction.current || offlineRef.current) return;
+    activeAction.current = true;
     setPendingId(id);
-    setPendingAction('accept');
+    setPendingAction(action);
     try {
-      await acceptMessageRequestOnApi(id);
-      acceptMessageRequest(id);
-      show(t('requests.accepted'), 'success');
-      navigation.navigate('Chat', { conversationId: id });
-    } catch {
-      show(t('requests.acceptError'), 'error');
+      await run();
     } finally {
+      activeAction.current = false;
       setPendingId(null);
       setPendingAction(null);
     }
   };
+
+  const handleAccept = (id: string) => runRequestAction(id, 'accept', async () => {
+    haptic.medium();
+    try {
+      await acceptMessageRequest(id);
+      show(t('requests.accepted'), 'success');
+      navigation.navigate('Chat', { conversationId: id });
+    } catch {
+      show(t('requests.acceptError'), 'error');
+    }
+  });
 
   const handleDelete = (id: string) => {
     if (pendingId) return;
@@ -104,52 +116,53 @@ export default function MessageRequestsScreen() {
       message: t('requests.deleteConfirmationMessage'),
       confirmLabel: t('common.delete'),
       variant: 'danger',
-      onConfirm: async () => {
+      onConfirm: () => {
         setConfirmSheet((s) => ({ ...s, visible: false }));
-        haptic.heavy();
-        setPendingId(id);
-        setPendingAction('delete');
-        try {
-          await deleteConversationOnApi(id, 'me');
-          declineMessageRequest(id);
-          show(t('requests.deleted'), 'info');
-        } catch {
-          show(t('requests.deleteError'), 'error');
-        } finally {
-          setPendingId(null);
-          setPendingAction(null);
-        }
+        void runRequestAction(id, 'delete', async () => {
+          haptic.heavy();
+          try {
+            // Archive is a separate state. A fresh message can reopen a
+            // declined request and should stay discoverable when it does.
+            await declineMessageRequest(id);
+            show(t('requests.deleted'), 'info');
+          } catch {
+            show(t('requests.deleteError'), 'error');
+          }
+        });
       } });
   };
 
   const handleBlock = (id: string, name: string) => {
     if (pendingId) return;
+    const counterpartyId = resolveCounterpartyId(id);
+    if (!counterpartyId) {
+      show(t('requests.blockError'), 'error');
+      return;
+    }
     setConfirmSheet({
       visible: true,
       title: t('requests.blockConfirmationTitle', { name }),
       message: t('requests.blockConfirmationMessage'),
       confirmLabel: t('common.block'),
       variant: 'danger',
-      onConfirm: async () => {
+      onConfirm: () => {
         setConfirmSheet((s) => ({ ...s, visible: false }));
-        haptic.heavy();
-        setPendingId(id);
-        setPendingAction('block');
-        const counterpartyId = resolveCounterpartyId(id);
-        try {
-          if (counterpartyId) {
+        void runRequestAction(id, 'block', async () => {
+          haptic.heavy();
+          try {
             await blockUser(counterpartyId);
             addBlockedUser(counterpartyId);
+          } catch {
+            show(t('requests.blockError'), 'error');
+            return;
           }
-          await deleteConversationOnApi(id, 'me');
-          declineMessageRequest(id);
           show(t('requests.blocked', { name }), 'info');
-        } catch {
-          show(t('requests.blockError'), 'error');
-        } finally {
-          setPendingId(null);
-          setPendingAction(null);
-        }
+          try {
+            await declineMessageRequest(id);
+          } catch {
+            show(t('requests.declineError'), 'error');
+          }
+        });
       } });
   };
 
@@ -171,12 +184,19 @@ export default function MessageRequestsScreen() {
     const counterpartyProfile = counterpartyId
       ? item.participantProfiles?.find((p) => p.id === counterpartyId)
       : undefined;
-    const displayTitle = item.title ?? counterpartyProfile?.displayName ?? t('common.thryftUser');
+    const displayTitle = counterpartyProfile?.displayName || counterpartyProfile?.username ||
+      item.title || t('common.thryftUser');
     const username = counterpartyProfile?.username;
     const avatarUri =
       item.avatar ??
-      (counterpartyId ? profileMediaOverrides[counterpartyId]?.avatar ?? undefined : undefined);
+      (counterpartyId ? profileMediaOverrides[counterpartyId]?.avatar ?? counterpartyProfile?.avatar ?? undefined : undefined);
+    const context = item.context?.listing;
     const listing = item.itemId ? listings.find((l) => l.id === item.itemId) : undefined;
+    const listingTitle = context?.title ?? listing?.title;
+    const listingImage = context?.imageUrl ?? listing?.images?.[0];
+    const currency = (context?.currency.toUpperCase() ?? 'GBP') as SupportedCurrencyCode;
+    const price = context?.price ?? listing?.price;
+    const priceLabel = price != null && Object.hasOwn(CURRENCIES, currency) ? formatFromFiat(price, currency) : null;
     const isPending = pendingId === item.id;
 
     const renderActionContent = (action: PendingAction, label: string) =>
@@ -223,19 +243,17 @@ export default function MessageRequestsScreen() {
 
           {/* Marketplace context — flat hairline row, not a nested card.
               No card-on-card: this shares the row's surface, separated by a hairline. */}
-          {listing && (
+          {listingTitle && (
             <View style={styles.listingContext}>
-              {listing.images?.[0] ? (
-                <CachedImage uri={listing.images[0]} style={styles.listingThumb} contentFit="cover" />
+              {listingImage ? (
+                <CachedImage uri={listingImage} style={styles.listingThumb} contentFit="cover" />
               ) : (
                 <View style={styles.listingThumbPlaceholder}>
                   <AppIcon name="bag" size="xs" color="textMuted" accessible={false} />
                 </View>
               )}
-              <Text style={styles.listingTitle} numberOfLines={1}>{listing.title}</Text>
-              {listing.price != null && (
-                <Text style={styles.listingPrice}>{formatFromFiat(listing.price, 'GBP')}</Text>
-              )}
+              <Text style={styles.listingTitle} numberOfLines={2}>{listingTitle}</Text>
+              {priceLabel && <Text style={styles.listingPrice}>{priceLabel}</Text>}
             </View>
           )}
 
@@ -248,10 +266,10 @@ export default function MessageRequestsScreen() {
               activeOpacity={0.85}
               scaleValue={0.97}
               hapticFeedback="light"
-              disabled={isPending || isOffline}
+              disabled={!!pendingId || isOffline}
               accessibilityRole="button"
               accessibilityLabel={t('requests.deleteMessageRequest')}
-              accessibilityState={{ busy: isPending && pendingAction === 'delete', disabled: isPending }}
+              accessibilityState={{ busy: isPending && pendingAction === 'delete', disabled: !!pendingId || isOffline }}
             >
               {renderActionContent('delete', t('common.delete'))}
             </AnimatedPressable>
@@ -261,10 +279,10 @@ export default function MessageRequestsScreen() {
               activeOpacity={0.85}
               scaleValue={0.97}
               hapticFeedback="medium"
-              disabled={isPending || isOffline}
+              disabled={!!pendingId || isOffline}
               accessibilityRole="button"
               accessibilityLabel={t('requests.acceptMessageRequest')}
-              accessibilityState={{ busy: isPending && pendingAction === 'accept', disabled: isPending }}
+              accessibilityState={{ busy: isPending && pendingAction === 'accept', disabled: !!pendingId || isOffline }}
             >
               {renderActionContent('accept', t('common.accept'))}
             </AnimatedPressable>
@@ -279,10 +297,10 @@ export default function MessageRequestsScreen() {
               activeOpacity={0.7}
               scaleValue={0.97}
               hapticFeedback="medium"
-              disabled={isPending || isOffline}
+              disabled={!!pendingId || isOffline}
               accessibilityRole="button"
               accessibilityLabel={t('common.blockWithName', { name: displayTitle })}
-              accessibilityState={{ busy: isPending && pendingAction === 'block', disabled: isPending || isOffline }}
+              accessibilityState={{ busy: isPending && pendingAction === 'block', disabled: !!pendingId || isOffline }}
               style={styles.safetyLink}
             >
               <AppIcon name="ban" size="micro" color="dangerText" accessible={false} />
@@ -319,7 +337,7 @@ export default function MessageRequestsScreen() {
     >
       {isOffline ? (
         <View style={styles.offlineNotice}>
-          <AppIcon name="cloud-offline-outline" size="sm" color="textMuted" accessible={false} />
+          <AppIcon concept="offline" size="sm" color="textMuted" accessible={false} />
           <Caption color={colors.textMuted} style={styles.offlineNoticeText}>
             {t('requests.offlineNotice')}
           </Caption>

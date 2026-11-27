@@ -25,6 +25,12 @@ export function useReducedMotion() {
   React.useEffect(() => {
     let mounted = true;
 
+    if (typeof AccessibilityInfo?.isReduceMotionEnabled !== 'function') {
+      return () => {
+        mounted = false;
+      };
+    }
+
     AccessibilityInfo.isReduceMotionEnabled()
       .then((enabled) => {
         if (mounted) {

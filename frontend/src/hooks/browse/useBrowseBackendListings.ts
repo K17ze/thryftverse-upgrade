@@ -13,11 +13,12 @@ interface UseBrowseBackendListingsOptions {
   title?: string;
   searchQuery?: string;
   /**
-   * The owning surface's browse-filter context key. Both effects are gated
-   * on this being the store's active context so a backgrounded or
-   * just-pushed screen never reads/writes another surface's filter bucket.
+   * The owning surface's browse-filter context key. Requests are gated on
+   * this being the store's active context so a screen never reads or writes
+   * another surface's filter bucket.
    */
   contextKey: string;
+  enabled?: boolean;
   /**
    * Shared with the pull-to-refresh timer — the fetch effect's cleanup
    * clears any pending refresh-end timeout, exactly as the original
@@ -39,10 +40,9 @@ const SORT_MAP: Record<string, 'newest' | 'price_asc' | 'price_desc' | 'most_lik
   'Ending soon': 'ending_soon' };
 
 /**
- * Keeps browseFilters.query in sync with the route's search context, then
- * fetches backend-filtered listings whenever any backend-capable filter is
- * active. Extracted verbatim from BrowseScreen — both effects retain their
- * original order (query-sync first, fetch second).
+ * Applies a route's search seed once, then fetches backend-filtered listings
+ * whenever any backend-capable filter is active. The store owns edits to the
+ * query after the seed has been applied.
  *
  * Pagination: the response `nextCursor` is retained so the grid can load
  * subsequent pages with the same filter set. Any filter/category change
@@ -54,10 +54,11 @@ export function useBrowseBackendListings({
   title,
   searchQuery,
   contextKey,
+  enabled = true,
   refreshTimerRef }: UseBrowseBackendListingsOptions) {
   const browseFilters = useStore((state) => state.browseFilters);
   const updateBrowseFilters = useStore((state) => state.updateBrowseFilters);
-  const isActiveContext = useStore((state) => state.browseContextKey === contextKey);
+  const isActiveContext = useStore((state) => state.browseContextKey === contextKey) && enabled;
 
   const [backendListings, setBackendListings] = useState<Listing[] | null>(null);
   const [backendLoading, setBackendLoading] = useState(false);
@@ -78,24 +79,24 @@ export function useBrowseBackendListings({
   const requestParamsRef = useRef<Parameters<typeof fetchFilteredListings>[0] | null>(null);
   const requestGenerationRef = useRef(0);
   const pageRequestPendingRef = useRef(false);
-
-  useEffect(() => {
-    if (!isActiveContext) return;
-    if (categoryId === 'search' && searchQuery && browseFilters.query !== searchQuery) {
-      updateBrowseFilters({ query: searchQuery });
-      return;
-    }
-
-    if (categoryId !== 'search' && browseFilters.query) {
-      updateBrowseFilters({ query: '' });
-    }
-  }, [categoryId, searchQuery, browseFilters.query, updateBrowseFilters, isActiveContext]);
+  const appliedRouteSeedRef = useRef<{ contextKey: string; query: string } | null>(null);
+  const routeQuery = categoryId === 'search' ? searchQuery?.trim() ?? '' : '';
 
   useEffect(() => {
     const generation = ++requestGenerationRef.current;
     pageRequestPendingRef.current = false;
     setBackendLoadingMore(false);
     if (!isActiveContext) return;
+
+    const previousSeed = appliedRouteSeedRef.current;
+    if (previousSeed?.contextKey !== contextKey || previousSeed.query !== routeQuery) {
+      appliedRouteSeedRef.current = { contextKey, query: routeQuery };
+      if (routeQuery && routeQuery !== browseFilters.query) {
+        updateBrowseFilters({ query: routeQuery });
+        return;
+      }
+    }
+
     // Every backend-capable dimension must participate — a price-only or
     // query-only filter still routes through the catalogue so the narrowed
     // result set comes from the server, not just the in-memory page.
@@ -172,7 +173,7 @@ export function useBrowseBackendListings({
     };
     // `backendRetryTick` re-issues the identical request — the serialized
     // params are rebuilt from the same browseFilters so retry is truthful.
-  }, [browseFilters, categoryId, subcategoryId, title, isActiveContext, backendRetryTick]);
+  }, [browseFilters, categoryId, subcategoryId, title, isActiveContext, backendRetryTick, contextKey, routeQuery, updateBrowseFilters]);
 
   // Re-issue the failed first-page request with the unchanged filter set.
   const retryBackendListings = useCallback(() => {

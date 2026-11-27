@@ -68,6 +68,11 @@ declare module 'i18next' {
       photoEnhance: (typeof flattenedResources)['photoEnhance'];
       lookDetail: (typeof flattenedResources)['lookDetail'];
       collection: (typeof flattenedResources)['collection'];
+      // Sold-comparable captions ("N similar sold", "sold for X–Y") are asked by the
+      // sell flow, the edit-listing flow and the product detail alike. The flat keys
+      // already carried the namespace name in their own names, so `comps` is the home
+      // both the old call sites and the new ones resolve to.
+      comps: (typeof flattenedResources)['comps'];
       // The age gate is its own namespace rather than part of `verification`: it is a
       // pre-authentication self-declaration shown before any account exists, whereas
       // `verification` is identity document work inside an account. Conflating them would
@@ -125,6 +130,17 @@ declare module 'i18next' {
       // Referral/invite surface — code + link sharing, rewards summary,
       // history rows, loyalty tiers and the how-it-works explainer.
       referrals: (typeof flattenedResources)['referrals'];
+      // Seller shipping-preferences surface (default carrier, free-shipping and
+      // bundle toggles, per-carrier cost/ETA/tracking lines). Buyer-facing postage
+      // copy stays under `commerce.checkout.postage`; this namespace owns only what
+      // the seller sets. Carrier delivery estimates carry i18next plurals so no
+      // call site computes an English "s".
+      postage: (typeof flattenedResources)['postage'];
+      // Catalog-import review workbench — readiness filter tabs, the one-line
+      // batch summary, the approval gate and its three seller attestations.
+      // Counts carry i18next plurals: "1 needs attention" and "12 need
+      // attention" are different sentences, not one sentence plus an "s".
+      catalogImport: (typeof flattenedResources)['catalogImport'];
     };
   }
 }

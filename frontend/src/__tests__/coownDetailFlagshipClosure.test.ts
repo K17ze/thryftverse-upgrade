@@ -17,6 +17,14 @@ function readSection(name: string): string {
   return readFileSync(resolve(COMPONENTS, `coown/asset-detail/${name}`), 'utf-8');
 }
 
+/** The copy the reader actually sees. A test that only matched the English
+ *  string in JSX would pass for a component that had been re-labelled in
+ *  code and would fail for one that had moved to the catalogue, which is the
+ *  opposite of what it should detect. */
+function readEn(): { coOwn: Record<string, any> } {
+  return JSON.parse(readFileSync(resolve(__dirname, '../i18n/locales/en.json'), 'utf-8'));
+}
+
 describe('co-own-detail flagship closure (spec 03_COOWN)', () => {
   const src = readScreen('AssetDetailScreen.tsx');
   const modalsSrc = readComponent('coown/asset-detail/AssetDetailModals.tsx');
@@ -50,8 +58,11 @@ describe('co-own-detail flagship closure (spec 03_COOWN)', () => {
   describe('reference price label', () => {
     it('shows appraisal/reference price in the overview details', () => {
       const overviewDetails = readSection('AssetOverviewDetails.tsx');
-      expect(overviewDetails).toContain('Appraisal / unit');
-      expect(overviewDetails).toContain('Valuation estimate, not a tradable price');
+      const en = readEn();
+      expect(overviewDetails).toContain("t('assetStory.appraisalPerUnit')");
+      expect(overviewDetails).toContain("t('assetStory.appraisalNotTradable')");
+      expect(en.coOwn.assetStory.appraisalPerUnit).toBe('Appraisal / unit');
+      expect(en.coOwn.assetStory.appraisalNotTradable).toBe('Valuation estimate, not a tradable price');
     });
 
     it('does not label reference price as "Last trade" without proof', () => {
@@ -97,16 +108,14 @@ describe('co-own-detail flagship closure (spec 03_COOWN)', () => {
       // F12: the chart is always mounted so range controls and retry
       // survive loading/empty/error states; the section feeds it the
       // resolved candles (embedded data valid only for 1W) plus the
-      // state-specific empty copy. The empty title is driven by chartLoading,
-      // which is historyLoading OR a stale (asset/range-mismatched) history —
-      // a strict superset of the old historyLoading-only gate, so the loading
-      // copy also covers the window where another asset's prices would otherwise
-      // flash. Pin the guard so the honesty improvement cannot silently regress.
+      // state-specific empty copy. A mismatched asset or range is still loading.
       const overviewSection = readSection('AssetOverviewSection.tsx');
       expect(overviewSection).toContain('<CoOwnCandleChart');
-      expect(overviewSection).toContain('const chartLoading = historyLoading || !historyIsCurrent');
+      expect(overviewSection).toContain("history?.assetId === asset.id && history.range === candleRange");
+      expect(overviewSection).toContain("const chartLoading = !currentHistory || currentHistory.status === 'loading'");
       expect(overviewSection).toContain('emptyStateTitle={chartLoading');
-      expect(overviewSection).toContain("candleRange === '1W' ? candleData : []");
+      expect(overviewSection).toContain("currentHistory?.status !== 'ready' && candleRange === '1W'");
+      expect(overviewSection).toContain('usingEmbedded ? candleData : []');
     });
   });
 
@@ -128,7 +137,7 @@ describe('co-own-detail flagship closure (spec 03_COOWN)', () => {
       // refactor. The excerpt is shown with a "Read the full story" CTA.
       const overviewDetails = readSection('AssetOverviewDetails.tsx');
       expect(overviewDetails).toContain('asset.provenance');
-      expect(overviewDetails).toContain('Asset story & due diligence');
+      expect(overviewDetails).toContain("t('assetStory.storyDiligenceLink')");
     });
   });
 
@@ -171,16 +180,23 @@ describe('co-own-detail flagship closure (spec 03_COOWN)', () => {
     const dockSrc = readComponent('coown/asset-detail/AssetDetailDock.tsx');
 
     it('holder primary action is "Sell"', () => {
-      // The holder branch should have label: 'Sell' as primary
-      expect(dockSrc).toMatch(/isSellPrimary[\s\S]*?label: 'Sell'[\s\S]*?onTradePress\('sell'\)/);
+      // The holder branch should carry the sell action as primary; the label
+      // itself is catalogue copy under money.actions.
+      const en = readEn();
+      expect(dockSrc).toMatch(/isSellPrimary[\s\S]*?label: t\('money\.actions\.sell'\)[\s\S]*?onTradePress\('sell'\)/);
+      expect(en.coOwn.money.actions.sell).toBe('Sell');
     });
 
     it('holder secondary action is "Buy more"', () => {
-      expect(dockSrc).toContain("'Buy more'");
+      const en = readEn();
+      expect(dockSrc).toContain("t('money.actions.buyMore')");
+      expect(en.coOwn.money.actions.buyMore).toBe('Buy more');
     });
 
     it('non-holder primary action is "Buy units"', () => {
-      expect(dockSrc).toContain("'Buy units'");
+      const en = readEn();
+      expect(dockSrc).toContain("t('money.actions.buyUnits')");
+      expect(en.coOwn.money.actions.buyUnits).toBe('Buy units');
     });
   });
 
@@ -195,7 +211,9 @@ describe('co-own-detail flagship closure (spec 03_COOWN)', () => {
       // The risk disclosure row moved to AssetOverviewDetails during the
       // Wave 32 refactor.
       const overviewDetails = readSection('AssetOverviewDetails.tsx');
-      expect(overviewDetails).toContain('label="Risk disclosure"');
+      const en = readEn();
+      expect(overviewDetails).toContain("label={t('trustSheets.openRiskDisclosure')}");
+      expect(en.coOwn.trustSheets.openRiskDisclosure).toBe('Risk disclosure');
       expect(overviewDetails).not.toContain('label="View risk disclosure"');
     });
 
@@ -240,8 +258,10 @@ describe('co-own-detail flagship closure (spec 03_COOWN)', () => {
   describe('NAV vs reference label', () => {
     it('shows appraisal with honest sublabel, not "Last trade vs NAV"', () => {
       const overviewDetails = readSection('AssetOverviewDetails.tsx');
-      expect(overviewDetails).toContain('Appraisal / unit');
-      expect(overviewDetails).toContain('Valuation estimate, not a tradable price');
+      const en = readEn();
+      expect(overviewDetails).toContain("t('assetStory.appraisalPerUnit')");
+      expect(overviewDetails).toContain("t('assetStory.appraisalNotTradable')");
+      expect(en.coOwn.assetStory.appraisalNotTradable).toBe('Valuation estimate, not a tradable price');
       expect(overviewDetails).not.toContain('Last trade vs NAV');
     });
   });
@@ -275,12 +295,15 @@ describe('co-own-detail flagship closure (spec 03_COOWN)', () => {
   // ── §12 Dock cleanup (spec 09 upgrade) ──
   describe('dock cleanup', () => {
     const dockSrc = readComponent('coown/asset-detail/AssetDetailDock.tsx');
+    // The tradable variant is the one that carries the sell action. Its label
+    // is catalogue copy now, so the anchor is the ask, not the English word.
+    const tradableDock = /<CommerceDetailStateDock[\s\S]*?label: t\('money\.actions\.sell'\)/;
 
     it('does not show thumbnail in dock (avoids ecommerce cart look)', () => {
       // Per spec 09: avoid putting a thumbnail into dock if it makes the
       // dock look like an ecommerce cart when the asset hero is already clear.
       // The thumbnailUri prop should not be passed in the tradable dock.
-      const dockMatch = dockSrc.match(/<CommerceDetailStateDock[\s\S]*?label: 'Sell'/);
+      const dockMatch = dockSrc.match(tradableDock);
       expect(dockMatch).toBeTruthy();
       expect(dockMatch![0]).not.toContain('thumbnailUri');
     });
@@ -289,7 +312,7 @@ describe('co-own-detail flagship closure (spec 03_COOWN)', () => {
       // The dock stays visible while scrolling — the hero price scrolls
       // away. The dock should show the dominant price so the user always
       // sees the actionable value next to the Buy/Sell buttons.
-      const dockMatch = dockSrc.match(/<CommerceDetailStateDock[\s\S]*?label: 'Sell'/);
+      const dockMatch = dockSrc.match(tradableDock);
       expect(dockMatch).toBeTruthy();
       expect(dockMatch![0]).toContain('value={');
       expect(dockMatch![0]).toContain('valueLabel=');

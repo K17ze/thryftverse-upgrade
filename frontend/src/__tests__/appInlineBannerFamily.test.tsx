@@ -327,7 +327,10 @@ describe('ExtractionStatusBanner — controls stay controls, outcomes render thr
     const trigger = tree.root.findByType('trigger-button' as React.ElementType);
     expect(trigger.props.accessibilityLabel).toBe('Extract fields from photo');
     const icon = iconOf(tree);
-    expect(icon.props.name).toBe('scan-outline');
+    // The row asks the registry for the scanner by its own word; `scan` is the
+    // `SemanticIconMap` noun whose outline slot is `scan-outline`, and
+    // `iconConceptVocabulary.test.ts` asserts that concept renders that glyph.
+    expect(icon.props.concept).toBe('scan');
     expect(icon.props.size).toBe(18);
     await act(async () => trigger.props.onPress());
     expect(onTrigger).toHaveBeenCalledOnce();

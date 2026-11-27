@@ -1,10 +1,11 @@
 import React, { useState, useCallback, useMemo, useEffect, useRef } from 'react';
-import { View, Text } from 'react-native';
+import { BackHandler, Keyboard, View, Text } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { useNavigation, useRoute, RouteProp } from '@react-navigation/native';
+import { useFocusEffect, useNavigation, usePreventRemove, useRoute, type NavigationAction, type RouteProp } from '@react-navigation/native';
 import { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { RootStackParamList } from '../navigation/types';
 import { useConnectivity } from '../hooks/useConnectivity';
+import { useToast } from '../context/ToastContext';
 import { Space, DockConstants } from '../theme/designTokens';
 import { haptics } from '../utils/haptics';
 import { sanitizeDecimalInput } from '../utils/currencyAuthoringFlows';
@@ -59,6 +60,7 @@ export default function EditListingScreen() {
   const insets = useSafeAreaInsets();
   const themed = useEditListingThemedStyles();
   const { isOffline } = useConnectivity();
+  const { show: showToast } = useToast();
   const navigation = useNavigation<NavT>();
   const route = useRoute<RouteT>();
   const { itemId, focus } = route.params as EditListingRouteParams;
@@ -95,13 +97,14 @@ export default function EditListingScreen() {
     categoryNames: categoryOptions,
     categoryNodes: categories,
   });
-  const { isSaving, saveStage, handleSave } = useEditListingSave({
+  const { isSaving, saveStage, handleSave, pendingRevision, canRetryRevision, checkFailed, checkSave, retrySameSave } = useEditListingSave({
     itemId,
     isOwner: derived.isOwner,
     expectedUpdatedAt: listing?.updatedAt ?? null,
     values: form.values,
     mediaItems: media.mediaItems,
     removedRemoteIds: media.removedRemoteIds,
+    initialRemoteOrder: media.initialRemoteOrder,
     uploadQueueRef: media.uploadQueueRef,
     setMediaItems: media.setMediaItems,
     setErrorMsg: form.setErrorMsg,
@@ -152,30 +155,34 @@ export default function EditListingScreen() {
   }, [focus, isLoading, loadError]);
 
   /* ── discard confirmation ── */
-  const [confirmSheet, setConfirmSheet] = useState<{
-    visible: boolean;
-    title: string;
-    message: string;
-    confirmLabel: string;
-    cancelLabel: string;
-    onConfirm: () => void;
-    variant: 'default' | 'danger';
-  }>({ visible: false, title: '', message: '', confirmLabel: 'Confirm', cancelLabel: 'Cancel', onConfirm: () => {}, variant: 'default' });
-
-  const handleCancel = useCallback(() => {
-    if (hasChanges) {
-      setConfirmSheet({
-        visible: true,
-        title: t('listing:edit.discardTitle'),
-        message: t('listing:edit.discardMessage'),
-        confirmLabel: t('listing:edit.discard'),
-        cancelLabel: t('listing:edit.keepEditing'),
-        variant: 'danger',
-        onConfirm: () => navigation.goBack() });
-    } else {
-      navigation.goBack();
+  const [discardAction, setDiscardAction] = useState<NavigationAction | null>(null);
+  const saveCompleted = saveStage === 'completed';
+  const saveUnconfirmed = pendingRevision && !saveCompleted;
+  const editLocked = isSaving || saveUnconfirmed || saveCompleted;
+  usePreventRemove(isOwner && !saveCompleted && (hasChanges || isSaving || saveUnconfirmed), ({ data }) => {
+    if (isSaving) {
+      showToast(t('listing:edit.savingButton'), 'info');
+      return;
     }
-  }, [hasChanges, navigation, t]);
+    setDiscardAction((current) => current ?? data.action);
+  });
+  useFocusEffect(useCallback(() => {
+    if (!discardAction) return;
+    const subscription = BackHandler.addEventListener('hardwareBackPress', () => {
+      setDiscardAction(null);
+      return true;
+    });
+    return () => subscription.remove();
+  }, [discardAction]));
+
+  useEffect(() => {
+    if (editLocked) Keyboard.dismiss();
+  }, [editLocked]);
+
+  // The route guard needs the committed save state before the screen can close.
+  useEffect(() => {
+    if (saveCompleted && !isSaving) navigation.goBack();
+  }, [isSaving, navigation, saveCompleted]);
 
   /* ── preview handler ── */
   const handlePreview = useCallback(() => {
@@ -241,7 +248,7 @@ export default function EditListingScreen() {
     haptics.selection();
   }, [pickerMode, form.setCategory, form.setSubcategory, form.setBrand, form.setSize, form.setCondition, setPickerMode]);
 
-  const saveDisabled = !hasChanges || isSaving;
+  const saveDisabled = !hasChanges || editLocked;
   // Coarse footer affordance — clean forms rest on "Saved", unsaved edits
   // made offline read as amber "Offline changes" instead of a dead Save.
   const saveState: EditListingSaveState = isSaving
@@ -251,11 +258,29 @@ export default function EditListingScreen() {
       : hasChanges
         ? 'dirty'
         : 'saved';
+  let recoveryMessage = t('listing:edit.revisionPending');
+  if (isOffline) recoveryMessage = t('listing:edit.revisionOffline');
+  else if (canRetryRevision) recoveryMessage = t('listing:edit.revisionMissing');
+  else if (checkFailed) recoveryMessage = t('listing:edit.revisionCheckFailed');
+  const recoveryFooter = saveUnconfirmed ? (
+    <EditListingFooter
+      isSaving={isSaving}
+      saveDisabled={isSaving || isOffline}
+      saveStage={saveStage}
+      errorMsg={recoveryMessage}
+      onPreview={handlePreview}
+      onViewListing={() => navigation.navigate('ItemDetail', { itemId })}
+      onCheckSave={checkSave}
+      onRetrySave={canRetryRevision ? retrySameSave : undefined}
+      onSave={handleSave}
+      bottomInset={insets.bottom}
+    />
+  ) : null;
 
   /* ── loading state ── */
   if (isLoading) {
     return (
-      <FlagshipScreen header={<FlagshipHeader title={t('listing:create.editTitle')} onBack={() => navigation.goBack()} />}>
+      <FlagshipScreen header={<FlagshipHeader title={t('listing:create.editTitle')} variant="modal" onClose={() => navigation.goBack()} />}>
         <EditListingLoadingState />
       </FlagshipScreen>
     );
@@ -263,8 +288,9 @@ export default function EditListingScreen() {
 
   if (loadError) {
     return (
-      <FlagshipScreen header={<FlagshipHeader title={t('listing:create.editTitle')} onBack={() => navigation.goBack()} />}>
+      <FlagshipScreen header={<FlagshipHeader title={t('listing:create.editTitle')} variant="modal" onClose={() => navigation.goBack()} />}>
         <EditListingErrorState onRetry={retry} />
+        {recoveryFooter}
       </FlagshipScreen>
     );
   }
@@ -274,11 +300,15 @@ export default function EditListingScreen() {
       header={
         <FlagshipHeader
           title={t('listing:create.editTitle')}
-          onBack={handleCancel}
-          backIcon="close"
+          variant="modal"
+          onClose={() => navigation.goBack()}
           rightAction={
             <Text style={[styles.navStatusText, themed.navStatusText, hasChanges && styles.navStatusUnsaved, hasChanges && themed.navStatusUnsaved]}>
-              {hasChanges ? t('listing:edit.unsaved') : t('listing:create.saved')}
+              {isSaving
+                ? t('listing:edit.savingButton')
+                : saveUnconfirmed
+                ? t('listing:edit.saveUnconfirmed')
+                : hasChanges ? t('listing:edit.unsaved') : t('listing:create.saved')}
             </Text>
           }
         />
@@ -295,7 +325,7 @@ export default function EditListingScreen() {
           showsVerticalScrollIndicator={false}
         >
           {/* ── 2. LISTING MEDIA STUDIO ── */}
-          {isOwner ? (
+          {isOwner && !editLocked ? (
             <ListingMediaStudio
               items={media.mediaItems}
               queueItems={media.queueState.items}
@@ -321,7 +351,7 @@ export default function EditListingScreen() {
               maxCount={media.mediaSpec.maxCount}
               reorderEnabled={false}
               canRemoveItem={() => false}
-              lockedNote={t('listing:edit.noPermission')}
+              lockedNote={isOwner ? undefined : t('listing:edit.noPermission')}
               isOffline={isOffline}
             />
           )}
@@ -345,7 +375,7 @@ export default function EditListingScreen() {
             condition={form.condition}
             brandlessValid={completeness.policy.brandlessValid}
             sizelessValid={completeness.policy.sizelessValid}
-            isEditingRestricted={isEditingRestricted}
+            isEditingRestricted={isEditingRestricted || editLocked}
             onOpenPicker={setPickerMode}
             onFormatLayout={trackSectionY('format')}
           />
@@ -358,7 +388,7 @@ export default function EditListingScreen() {
             onMaterialCompositionChange={form.setMaterialComposition}
             weightKg={form.weightKg}
             onWeightKgChange={form.setWeightKg}
-            isEditingRestricted={isEditingRestricted}
+            isEditingRestricted={isEditingRestricted || editLocked}
           />
 
           {/* ── 5. PRICING ── */}
@@ -376,7 +406,7 @@ export default function EditListingScreen() {
             discountPercent={discountPercent}
             soldComps={soldComps}
             priceVsMarket={priceVsMarket}
-            isEditingRestricted={isEditingRestricted}
+            isEditingRestricted={isEditingRestricted || editLocked}
             onSectionLayout={trackSectionY('price')}
           />
 
@@ -384,7 +414,7 @@ export default function EditListingScreen() {
           <EditListingDescriptionSection
             description={form.description}
             onChangeDescription={form.setDescription}
-            isEditingRestricted={isEditingRestricted}
+            isEditingRestricted={isEditingRestricted || editLocked}
           />
 
           {/* ── 7. SHIPPING ── */}
@@ -393,7 +423,7 @@ export default function EditListingScreen() {
             onToggleShippingMethod={() => form.setShippingMethod(form.shippingMethod === 'standard' ? 'express' : 'standard')}
             shippingPayer={form.shippingPayer}
             onToggleShippingPayer={() => form.setShippingPayer(form.shippingPayer === 'buyer' ? 'seller' : 'buyer')}
-            isEditingRestricted={isEditingRestricted}
+            isEditingRestricted={isEditingRestricted || editLocked}
             onSectionLayout={trackSectionY('shipping')}
           />
 
@@ -410,7 +440,7 @@ export default function EditListingScreen() {
         </KeyboardAwareScrollView>
 
       {/* ── 9. STICKY PREVIEW/SAVE FOOTER ── */}
-      {isOwner && (
+      {recoveryFooter ?? (isOwner && (
         <EditListingFooter
           isSaving={isSaving}
           saveDisabled={saveDisabled}
@@ -421,10 +451,10 @@ export default function EditListingScreen() {
           onSave={handleSave}
           bottomInset={insets.bottom}
         />
-      )}
+      ))}
 
       <BottomSheetPicker
-        visible={pickerMode !== null}
+        visible={pickerMode !== null && !editLocked}
         onClose={() => setPickerMode(null)}
         title={pickerMode === 'Condition' ? t('condition.pickerTitle') : pickerMode ?? t('listing:edit.select')}
         options={getPickerOptions()}
@@ -435,20 +465,26 @@ export default function EditListingScreen() {
       />
 
       <ConfirmationSheet
-        visible={confirmSheet.visible}
-        onDismiss={() => setConfirmSheet((s) => ({ ...s, visible: false }))}
-        title={confirmSheet.title}
-        message={confirmSheet.message}
-        confirmLabel={confirmSheet.confirmLabel}
-        cancelLabel={confirmSheet.cancelLabel}
-        onConfirm={() => { confirmSheet.onConfirm(); setConfirmSheet((s) => ({ ...s, visible: false })); }}
-        variant={confirmSheet.variant}
+        visible={discardAction !== null}
+        onDismiss={() => setDiscardAction(null)}
+        title={saveUnconfirmed ? t('listing:edit.leaveUnconfirmedTitle') : t('listing:edit.discardTitle')}
+        message={saveUnconfirmed
+          ? t('listing:edit.leaveUnconfirmedMessage')
+          : t('listing:edit.discardMessage')}
+        confirmLabel={saveUnconfirmed ? t('listing:edit.leaveEditor') : t('listing:edit.discard')}
+        cancelLabel={t('listing:edit.keepEditing')}
+        onConfirm={() => {
+          if (!discardAction) return;
+          setDiscardAction(null);
+          navigation.dispatch(discardAction);
+        }}
+        variant="danger"
       />
 
       {/* Flagship camera sheet — replaces system camera for listing photos.
           The capture cap comes from the media spec, not a hardcoded count. */}
       <ListingCameraSheet
-        visible={media.cameraSheetVisible}
+        visible={media.cameraSheetVisible && !editLocked}
         onClose={() => media.setCameraSheetVisible(false)}
         onCapture={media.handleCameraCapture}
         maxPhotos={Math.max(0, media.mediaSpec.maxCount - media.mediaItems.length)}

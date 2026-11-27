@@ -4,8 +4,7 @@
  * Extracted from MediaBrowserSheet — pure extraction, no behavior change.
  */
 import { StyleSheet } from 'react-native';
-import {
-  Space,
+import { Control, ButtonGeometry, Space,
   Radius,
   Typography,
   Stroke,
@@ -29,8 +28,8 @@ export function createStyles(colors: ThemeColors, tileSize: number) {
       color: colors.textPrimary,
       flex: 1 },
     closeBtn: {
-      width: 44,
-      height: 44,
+      width: Control.hit,
+      height: Control.hit,
       justifyContent: 'center',
       alignItems: 'center',
       borderRadius: Radius.sm },
@@ -152,9 +151,6 @@ export function createStyles(colors: ThemeColors, tileSize: number) {
     mediaGridSelectionText: {
       fontSize: TypographyV2.meta.size,
       fontFamily: Typography.family.bold },
-    gridFooter: {
-      paddingVertical: Space.md,
-      alignItems: 'center' },
 
     // ── States ──
     centerState: {
@@ -173,7 +169,7 @@ export function createStyles(colors: ThemeColors, tileSize: number) {
       lineHeight: TypographyV2.bodyCopy.lineHeight },
     stateBtn: {
       paddingHorizontal: Space.lg,
-      height: 44,
+      height: Control.hit,
       borderRadius: Radius.md,
       justifyContent: 'center',
       alignItems: 'center',
@@ -191,7 +187,7 @@ export function createStyles(colors: ThemeColors, tileSize: number) {
       paddingVertical: Space.sm,
       borderTopWidth: StyleSheet.hairlineWidth },
     confirmBtn: {
-      height: 50,
+      height: ButtonGeometry.lg.minHeight, // ButtonGeometry.lg (48): this button's radius and label already match that rung - only the height was off-grid at 50,
       borderRadius: Radius.lg,
       flexDirection: 'row',
       justifyContent: 'center',

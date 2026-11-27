@@ -124,7 +124,6 @@ function renderSection(
   act(() => {
     renderer = TestRenderer.create(
       <ItemDetailBuyingSection
-        purchaseSummary="terms present"
         commerce={baseCommerce}
         listingId="listing-1"
         onShowPurchaseDetails={vi.fn()}

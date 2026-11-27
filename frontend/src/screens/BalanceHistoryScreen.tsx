@@ -1,5 +1,5 @@
 import React, { useMemo, useState, useCallback, useEffect } from 'react';
-import { View, Text, StyleSheet, Pressable, ActivityIndicator } from 'react-native';
+import { View, Text, StyleSheet, Pressable } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { NativeStackScreenProps } from '@react-navigation/native-stack';
 import { RootStackParamList } from '../navigation/types';
@@ -11,7 +11,7 @@ import { listUserTransactions, UserTransaction } from '../services/commerceApi';
 import { FlagshipScreen, FlagshipHeader, FlagshipState, SkeletonBlock, SkeletonTextLine } from '../components/flagship';
 import { Control, Radius, Space } from '../theme/designTokens';
 import { AppIcon } from '../components/common/AppIcon';
-import { TypographyV2 } from '../theme/typography.v2';
+import { MAX_FONT_SCALE, TypographyV2 } from '../theme/typography.v2';
 import { useScreenCaptureProtection } from '../platform/screenCapture';
 import { useAppTranslation } from '../i18n/useAppTranslation';
 import { readerLocale } from '../utils/readerLocale';
@@ -232,7 +232,7 @@ export default function BalanceHistoryScreen({ navigation }: Props) {
                 accessibilityRole="button"
                 accessibilityLabel={t('commerce:wallet.history.loadMoreRetryA11y')}
               >
-                <Text style={[styles.loadMoreText, { color: colors.textPrimary }]}>
+                <Text style={[styles.loadMoreText, { color: colors.textPrimary }]} maxFontSizeMultiplier={MAX_FONT_SCALE.utility}>
                   {t('commerce:wallet.history.loadMoreRetry')}
                 </Text>
               </Pressable>
@@ -242,12 +242,17 @@ export default function BalanceHistoryScreen({ navigation }: Props) {
                 onPress={() => void handleLoadMore()}
                 disabled={isLoadingMore}
                 accessibilityRole="button"
-                accessibilityLabel="Load more transactions"
+                accessibilityLabel={t('commerce:wallet.history.loadMoreA11y')}
+                accessibilityState={{ disabled: isLoadingMore, busy: isLoadingMore }}
               >
                 {isLoadingMore ? (
-                  <ActivityIndicator size="small" color={colors.textMuted} />
+                  <Text style={[styles.loadMoreText, { color: colors.textMuted }]} maxFontSizeMultiplier={MAX_FONT_SCALE.utility}>
+                    {t('commerce:wallet.history.loadingMore')}
+                  </Text>
                 ) : (
-                  <Text style={styles.loadMoreText}>Load more</Text>
+                  <Text style={styles.loadMoreText} maxFontSizeMultiplier={MAX_FONT_SCALE.utility}>
+                    {t('commerce:wallet.history.loadMore')}
+                  </Text>
                 )}
               </Pressable>
             ) : null}

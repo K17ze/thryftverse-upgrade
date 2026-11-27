@@ -210,6 +210,10 @@ interface Props {
   isLoadingMore?: boolean;
   /** When false and not loading more, show end-of-list state. */
   hasMore?: boolean;
+  /** The last page could not be read. The loaded rows and the cursor are
+   *  untouched, so passive paging is held and the footer offers the retry. */
+  pageError?: boolean;
+  onRetryPage?: () => void;
   numColumns?: number;
   visualOnly?: boolean;
   gap?: number;
@@ -299,6 +303,8 @@ export function PinterestMasonryGrid({
   isLoading = false,
   isLoadingMore = false,
   hasMore = true,
+  pageError = false,
+  onRetryPage,
   numColumns = 2,
   // Pinterest gutter: 9pt between tiles — the packaged home-feed value
   // (`dimen/pin_grid_cell_margin` = 9dp default in base.apk). Tight enough
@@ -492,6 +498,29 @@ export function PinterestMasonryGrid({
             />
           </View>
         </View>
+      ) : pageError && items.length > 0 && onRetryPage ? (
+        // The window is not over — this page could not be read. Same failure
+        // grammar as a stale module row, so a broken read reads identically
+        // wherever it lands in the wall.
+        <AnimatedPressable
+          onPress={onRetryPage}
+          accessibilityRole="button"
+          accessibilityLabel={t('grid.loadMoreRetryA11y')}
+          hitSlop={HitSlop.around(32)}
+          activeOpacity={0.85}
+          style={[styles.railRetryRow, { marginHorizontal: gap / 2 }]}
+        >
+          <Text
+            style={styles.railRetryText}
+            numberOfLines={1}
+            maxFontSizeMultiplier={MAX_FONT_SCALE.utility}
+          >
+            {t('grid.loadMoreFailed')}
+          </Text>
+          <Text style={styles.railRetryAction} maxFontSizeMultiplier={MAX_FONT_SCALE.utility}>
+            {t('grid.loadMoreRetry')}
+          </Text>
+        </AnimatedPressable>
       ) : !hasMore && items.length > 0 ? (
         <View style={styles.endOfList}>
           <View style={styles.endOfListHairline} />
@@ -500,7 +529,7 @@ export function PinterestMasonryGrid({
       ) : null}
       {listFooterAccessory}
       </View>,
-    [isLoadingMore, hasMore, items.length, footerTileWidth, styles, t, listFooterAccessory],
+    [isLoadingMore, pageError, onRetryPage, hasMore, items.length, footerTileWidth, gap, styles, t, listFooterAccessory],
   );
 
   // Keep the same scroll owner in every state: callers' category header,
@@ -540,7 +569,7 @@ export function PinterestMasonryGrid({
       extraData={savedProducts}
       keyExtractor={keyExtractor}
       getItemType={getItemType}
-      onEndReached={onEndReached}
+      onEndReached={pageError ? undefined : onEndReached}
       onEndReachedThreshold={ListPrefetch.feed}
       overrideItemLayout={overrideItemLayout}
       onScroll={onScroll}
@@ -615,7 +644,7 @@ function DiscoveryMediaImage({
         importantForAccessibility="no-hide-descendants"
         style={[style as StyleProp<ViewStyle>, { alignItems: 'center', justifyContent: 'center' }]}
       >
-        <AppIcon name="image-outline" size={IconSize.compact} color={colors.textMuted} accessible={false} />
+        <AppIcon concept="image" size={IconSize.compact} color={colors.textMuted} accessible={false} />
       </View>
     );
   }
@@ -825,7 +854,7 @@ function LookDiscoveryTile({
         {unit.itemIds.length > 0 ? (
           <View style={{ position: 'absolute', top: Space.sm, right: Space.sm }}>
             <AppIcon
-              name="bag-handle-outline"
+              concept="cart"
               size={IconSize.sm}
               color={colors.scrimTextPrimary}
               glyphStyle={{ ...GlyphShadow.glyph, textShadowColor: colors.mediaOverlayScrim }}

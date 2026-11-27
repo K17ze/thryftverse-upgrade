@@ -4,7 +4,7 @@
  * orchestrator and the extracted components under cutoutSheet/.
  */
 import { StyleSheet } from 'react-native';
-import { Control, Space, Radius, FontFamily, Stroke, Typography, ZIndex } from '../../../theme/designTokens';
+import { ButtonGeometry, Control, Space, Radius, FontFamily, Stroke, Typography, ZIndex } from '../../../theme/designTokens';
 import { TypographyV2 } from '../../../theme/typography.v2';
 import { SheetChrome } from '../../../theme/sheetChrome';
 
@@ -101,7 +101,7 @@ export const styles = StyleSheet.create({
     borderTopWidth: StyleSheet.hairlineWidth },
   footerBtn: {
     flex: 1,
-    height: 50,
+    height: ButtonGeometry.lg.minHeight, // ButtonGeometry.lg (48): this button's radius and label already match that rung - only the height was off-grid at 50,
     borderRadius: Radius.lg,
     alignItems: 'center',
     justifyContent: 'center' },

@@ -23,7 +23,7 @@ import Reanimated, {
 } from 'react-native-reanimated';
 import { useAppTheme, type ThemeColors } from '../../theme/ThemeContext';
 import { AppIcon } from '../../components/common/AppIcon';
-import { Space, Radius, Elevation, Control } from '../../theme/designTokens';
+import { Control, Elevation, HitSlop, Radius, Space } from '../../theme/designTokens';
 import { Motion } from '../../theme/motionTokens';
 import { useReducedMotion } from '../../hooks/useReducedMotion';
 
@@ -100,7 +100,7 @@ export function LayerFloatingMenu({ visible, actions, x, y, bounds }: LayerFloat
           // the next cell in a six-action bar (theme/designTokens.ts:649-652 — "a control
           // that declares its own target box … does not need this"). Stating 0 is the
           // opt-out the repo already uses (creator/controls/CreatorPrimaryButton.tsx:98).
-          hitSlop={0}
+          hitSlop={HitSlop.around(Control.hit, HitSlop.floor)}
           disabled={action.disabled}
           accessibilityState={{ disabled: !!action.disabled }}
           accessibilityRole="button"

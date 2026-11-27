@@ -1,6 +1,7 @@
 import React, { useMemo } from 'react';
 import { Text, StyleSheet, AccessibilityActionEvent, AccessibilityActionInfo } from 'react-native';
 import type { IoniconsGlyphName } from '../../theme/iconTokens';
+import { resolveStatusAccent, type StatusAccent } from '../../theme/statusAccents';
 import { useAppTheme, type ThemeColors } from '../../theme/ThemeContext';
 import { useAppTranslation } from '../../i18n/useAppTranslation';
 import { useFormattedPrice } from '../../hooks/useFormattedPrice';
@@ -32,7 +33,7 @@ export interface FinancialNotificationRowProps {
   event: NotificationEventV2;
   time: string;
   aggregatedCount?: number;
-  inAttentionSection?: boolean;
+  isUnread?: boolean;
   onPress: () => void;
   actionLabel?: string;
   onActionPress?: () => void;
@@ -45,7 +46,7 @@ export interface FinancialNotificationRowProps {
 
 interface FinancialVisual {
   icon: IoniconsGlyphName;
-  accentKey: 'successText' | 'warningText' | 'dangerText' | 'brand';
+  accentKey: StatusAccent;
   typeLabel: string;
 }
 
@@ -131,7 +132,7 @@ export function FinancialNotificationRow({
   event,
   time,
   aggregatedCount,
-  inAttentionSection = false,
+  isUnread = !event.readAt,
   onPress,
   actionLabel,
   onActionPress,
@@ -144,8 +145,7 @@ export function FinancialNotificationRow({
   const styles = useMemo(() => createStyles(colors), [colors]);
 
   const visual = useMemo(() => resolveFinancialVisual(event.eventType, t), [event.eventType, t]);
-  const accentColor = colors[visual.accentKey] ?? colors.brand;
-  const isUnread = !event.readAt;
+  const accentColor = resolveStatusAccent(colors, visual.accentKey);
 
   // Structured amount from the payload — never from prose text.
   const amount = readPayloadNumber(event.payload, 'amountGbp') ?? readPayloadNumber(event.payload, 'amount');
@@ -169,9 +169,9 @@ export function FinancialNotificationRow({
   return (
     <NotificationRowBase
       event={event}
+      isUnread={isUnread}
       time={time}
       aggregatedCount={aggregatedCount}
-      inAttentionSection={inAttentionSection}
       onPress={onPress}
       actionLabel={actionLabel}
       onActionPress={onActionPress}
@@ -181,7 +181,7 @@ export function FinancialNotificationRow({
       leading={leading}
       accessibilityLabel={accessibilityLabel}
     >
-      <Text style={[styles.title, isUnread && styles.titleUnread]} numberOfLines={1}>
+      <Text style={[styles.title, isUnread && styles.titleUnread]} numberOfLines={2}>
         {event.title || visual.typeLabel}
       </Text>
       {amountText ? (

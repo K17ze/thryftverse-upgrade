@@ -15,17 +15,21 @@ export function useDiscoveryCategoryListings(activeCategory: string, chip: Dynam
   const key = JSON.stringify(options) ?? 'all';
   const activeKey = useRef(key);
   useLayoutEffect(() => { activeKey.current = key; }, [key]);
-  const [state, setState] = useState<{ key: string; listings: Listing[]; cursor?: string | null; loading: boolean; loadingMore: boolean; error?: string }>({
+  const [state, setState] = useState<{ key: string; listings: Listing[]; cursor?: string | null; loading: boolean; loadingMore: boolean; error?: string; pageError?: boolean }>({
     key: 'all', listings: [], loading: false, loadingMore: false,
   });
   const epoch = useRef(0);
   const paging = useRef<number | null>(null);
   const refreshing = useRef<number | null>(null);
+  // The cursor whose page already failed. Passive scrolling must not re-read it;
+  // only an explicit retry may. Cleared whenever the window is replaced.
+  const failedCursor = useRef<string | null>(null);
   const refresh = useCallback(async () => {
     if (activeKey.current !== key) return;
     const request = ++epoch.current;
     paging.current = null;
     refreshing.current = request;
+    failedCursor.current = null;
     if (!options) return;
     setState(previous => ({ key, listings: previous.key === key ? previous.listings : [], cursor: previous.key === key ? previous.cursor : undefined, loading: true, loadingMore: false }));
     const result = await fetchFilteredListings(options);
@@ -35,24 +39,36 @@ export function useDiscoveryCategoryListings(activeCategory: string, chip: Dynam
       ...previous, key, loading: false, loadingMore: false,
       listings: result.error ? previous.listings : result.listings,
       cursor: result.error ? previous.cursor : result.nextCursor, error: result.error,
+      // A fresh window carries no memory of a previous page failure.
+      pageError: false,
     }));
   }, [options, key]);
   useEffect(() => {
     void refresh();
     return () => { epoch.current += 1; };
   }, [refresh]);
-  const loadMore = useCallback(async () => {
+  const requestMore = useCallback(async (explicitRetry: boolean) => {
     if (!options || activeKey.current !== key || state.key !== key || state.loading || !state.cursor || refreshing.current === epoch.current || paging.current === epoch.current) return;
+    if (!explicitRetry && failedCursor.current === state.cursor) return;
     const request = epoch.current;
+    const cursor = state.cursor;
     paging.current = request;
     setState(previous => ({ ...previous, loadingMore: true, error: undefined }));
-    const result = await fetchFilteredListings({ ...options, cursor: state.cursor });
+    const result = await fetchFilteredListings({ ...options, cursor });
     if (request !== epoch.current) return;
     paging.current = null;
     setState(previous => {
-      if (result.error) return { ...previous, loadingMore: false, error: result.error };
+      if (result.error) {
+        // The cursor is deliberately left where it was: the window still has
+        // more data, the same page is what needs re-reading. A page failure is
+        // recorded separately from a feed failure — the rows on screen are real
+        // and the surface is not "broken".
+        failedCursor.current = cursor;
+        return { ...previous, loadingMore: false, error: result.error, pageError: true };
+      }
+      failedCursor.current = null;
       const seen = new Set(previous.listings.map(item => item.id));
-      return { ...previous, loadingMore: false, cursor: result.nextCursor,
+      return { ...previous, loadingMore: false, cursor: result.nextCursor, pageError: false,
         listings: [...previous.listings, ...result.listings.filter(item => {
           if (seen.has(item.id)) return false;
           seen.add(item.id);
@@ -60,6 +76,9 @@ export function useDiscoveryCategoryListings(activeCategory: string, chip: Dynam
         })] };
     });
   }, [options, key, state.key, state.loading, state.cursor]);
+  const loadMore = useCallback(() => requestMore(false), [requestMore]);
+  /** Deliberate re-read of the page that failed, from the pagination footer. */
+  const retryPage = useCallback(() => requestMore(true), [requestMore]);
   const current = state.key === key;
   return {
     listings: current ? state.listings : [],
@@ -67,6 +86,7 @@ export function useDiscoveryCategoryListings(activeCategory: string, chip: Dynam
     loadingMore: current && state.loadingMore,
     hasMore: current && Boolean(state.cursor),
     error: current ? state.error : undefined,
-    refresh, loadMore,
+    pageError: current && Boolean(state.pageError),
+    refresh, loadMore, retryPage,
   };
 }

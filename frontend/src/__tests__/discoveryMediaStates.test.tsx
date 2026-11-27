@@ -175,6 +175,10 @@ const findFallbacks = (root: TestRenderer.ReactTestInstance) =>
 const findIcon = (root: TestRenderer.ReactTestInstance, name: string) =>
   root.findAll((n) => n.type === ('Ionicons' as unknown) && n.props?.name === name);
 
+const findAccessibleText = (root: TestRenderer.ReactTestInstance, text: string) =>
+  root.findAll((node) => typeof node.props.accessibilityLabel === 'string'
+    && node.props.accessibilityLabel.includes(text));
+
 beforeEach(() => {
   h.reducedMotion = false;
 });
@@ -229,9 +233,7 @@ describe('PinterestMasonryGrid — media failure keeps a coherent tile (finding 
     // identity (title + creator) still renders over the scrim.
     expect(findImages(renderer.root)).toHaveLength(0);
     expect(findFallbacks(renderer.root)).toHaveLength(1);
-    const json = JSON.stringify(renderer.toJSON());
-    expect(json).toContain('Summer fit');
-    expect(json).toContain('look by ana');
+    expect(findAccessibleText(renderer.root, 'Summer fit, look by ana').length).toBeGreaterThan(0);
 
     await act(async () => renderer.unmount());
   });
@@ -245,7 +247,7 @@ describe('PinterestMasonryGrid — media failure keeps a coherent tile (finding 
     });
 
     expect(findFallbacks(renderer.root)).toHaveLength(1);
-    expect(JSON.stringify(renderer.toJSON())).toContain('Poster by bob');
+    expect(findAccessibleText(renderer.root, 'Poster by bob').length).toBeGreaterThan(0);
 
     await act(async () => renderer.unmount());
   });
@@ -263,7 +265,7 @@ describe('PinterestMasonryGrid — media failure keeps a coherent tile (finding 
 
     expect(findImages(renderer.root)).toHaveLength(2);
     expect(findFallbacks(renderer.root)).toHaveLength(1);
-    expect(JSON.stringify(renderer.toJSON())).toContain('Autumn tones');
+    expect(findAccessibleText(renderer.root, 'Autumn tones, moodboard by Studio K').length).toBeGreaterThan(0);
 
     await act(async () => renderer.unmount());
   });

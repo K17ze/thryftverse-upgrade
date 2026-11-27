@@ -2,6 +2,8 @@ import { useCallback } from 'react';
 import type { Dispatch, SetStateAction } from 'react';
 import type { CreatorDocument } from '../projectStore/composition';
 import type { HistoryCoalescing } from '../projectStore/history';
+import { resizeDocumentAspect } from '../projectStore/composition';
+import { namespaceT } from '../../../i18n/i18n';
 
 export interface UseDocumentOpsOptions {
   setDocumentState: Dispatch<SetStateAction<CreatorDocument>>;
@@ -15,6 +17,8 @@ export interface UseDocumentOps {
       drafts but must not pollute undo (e.g. playheadMs). */
   updateMetadataLive: (updates: Partial<CreatorDocument['metadata']>) => void;
   updateCanvas: (updates: Partial<CreatorDocument['canvas']>) => void;
+  /** Change the canvas format and re-authorise the composition to fit the new frame. */
+  resizeCanvasAspect: (aspectRatio: number) => void;
 }
 
 /** Document-level mutations: metadata and canvas settings. */
@@ -26,7 +30,7 @@ export function useDocumentOps({
   const updateMetadata = useCallback((updates: Partial<CreatorDocument['metadata']>) => {
     setDocumentState((prev) => {
       const doc = { ...prev, metadata: { ...prev.metadata, ...updates }, updatedAt: new Date().toISOString() };
-      pushHistory(doc, 'Update settings', JSON.stringify(['metadata', Object.keys(updates).sort()]));
+      pushHistory(doc, namespaceT('creator')('composer.history.updateSettings'), JSON.stringify(['metadata', Object.keys(updates).sort()]));
       setIsDirty(true);
       return doc;
     });
@@ -46,11 +50,29 @@ export function useDocumentOps({
   const updateCanvas = useCallback((updates: Partial<CreatorDocument['canvas']>) => {
     setDocumentState((prev) => {
       const doc = { ...prev, canvas: { ...prev.canvas, ...updates }, updatedAt: new Date().toISOString() };
-      pushHistory(doc, 'Update canvas', JSON.stringify(['canvas', Object.keys(updates).sort()]));
+      pushHistory(doc, namespaceT('creator')('composer.history.updateCanvas'), JSON.stringify(['canvas', Object.keys(updates).sort()]));
       setIsDirty(true);
       return doc;
     });
   }, [pushHistory, setDocumentState, setIsDirty]);
 
-  return { updateMetadata, updateMetadataLive, updateCanvas };
+  /**
+   * Change the canvas format. Not `updateCanvas({ aspectRatio })`: layer boxes are normalized
+   * per axis, so the frame's aspect is baked into the shape of everything on it, and a format
+   * change that only writes the canvas field leaves every layer distorted. The composition layer
+   * owns the answer; this wraps it in one undoable document write. An unusable ratio or the same
+   * frame is a no-op that records nothing.
+   */
+  const resizeCanvasAspect = useCallback((aspectRatio: number) => {
+    setDocumentState((prev) => {
+      const resized = resizeDocumentAspect(prev, aspectRatio);
+      if (resized === prev) return prev;
+      const doc = { ...resized, updatedAt: new Date().toISOString() };
+      pushHistory(doc, namespaceT('creator')('composer.history.resizeCanvas'), JSON.stringify(['canvas', 'aspectRatio']));
+      setIsDirty(true);
+      return doc;
+    });
+  }, [pushHistory, setDocumentState, setIsDirty]);
+
+  return { updateMetadata, updateMetadataLive, updateCanvas, resizeCanvasAspect };
 }

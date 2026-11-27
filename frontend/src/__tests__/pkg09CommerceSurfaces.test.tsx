@@ -424,8 +424,9 @@ import { ClosetGrid } from '../components/myprofile/ClosetGrid';
 import { CheckoutFooter } from '../components/checkout/CheckoutFooter';
 import { ItemDetailItemDetails } from '../components/itemdetail/ItemDetailItemDetails';
 import { ListingQA } from '../components/product/ListingQA';
-import { formatPositionStatusLabel } from '../components/portfolio/portfolioViewModels';
+import { formatPositionStatusLabelKey } from '../components/portfolio/portfolioViewModels';
 import { useCheckoutPaymentFlow } from '../hooks/checkout/useCheckoutPaymentFlow';
+import { calculatePlatformChargeGbp } from '../utils/currencyAuthoringFlows';
 import type { Listing } from '../domain';
 import type { CoOwnPositionVM } from '../services/coOwnPortfolio';
 import type { CheckoutPostageOption } from '../utils/checkoutFlow';
@@ -563,8 +564,28 @@ describe('FRESH-04 — platform-pay tender rail', () => {
     googlePayEnabled: true,
   };
 
+  // A created order is server-priced: backend `orderPricing.ts` stores the
+  // subtotal, the platform charge and the quoted postage, and the flow refuses
+  // to open any payment sheet for an order whose stored amount it cannot
+  // validate (useCheckoutPaymentFlow L854). An order stub without totals is a
+  // different contract than the endpoint actually has, and quietly turned both
+  // wallet-tender cases into a test of the price guard.
+  const serverPricedOrder = (orderId: string) => {
+    const subtotalGbp = 100;
+    const platformChargeGbp = calculatePlatformChargeGbp(subtotalGbp);
+    const postageFeeGbp = 3.49;
+    return {
+      id: orderId,
+      status: 'created',
+      subtotalGbp,
+      platformChargeGbp,
+      postageFeeGbp,
+      totalGbp: Number((subtotalGbp + platformChargeGbp + postageFeeGbp).toFixed(2)),
+    };
+  };
+
   beforeEach(() => {
-    createOrderMock.mockReset().mockResolvedValue({ id: 'order-1', status: 'created' });
+    createOrderMock.mockReset().mockResolvedValue(serverPricedOrder('order-1'));
     completeOrderCheckoutMock.mockReset().mockResolvedValue({});
     cancelOrderMock.mockReset().mockResolvedValue({});
     getOrderMock.mockReset().mockResolvedValue(null);
@@ -667,11 +688,26 @@ describe('FRESH-04 — footer tender mapping + device gate', () => {
         walletPayDisabled={false}
       />,
     );
+    const walletKey = 'checkout.footer.payApplePayA11y';
     const walletBtn = findHost(renderer, 'Pressable').find(
-      (n) => typeof n.props.accessibilityLabel === 'string'
-        && n.props.accessibilityLabel.includes('Apple Pay'),
+      (n) => n.props.accessibilityLabel === walletKey,
     );
     expect(walletBtn).toBeTruthy();
+    // Copy reaches this harness as catalogue keys by design (see the
+    // useAppTranslation mock). The assertion therefore names the copy the
+    // control carries, then resolves that key in the catalogue the app serves:
+    // a branded tender button whose label does not name the tender is the
+    // defect this case exists to catch.
+    const en = JSON.parse(readSource('i18n/locales/en.json'));
+    // The catalogues are nested JSON; the dotted form is i18next's path
+    // syntax, so the lookup has to walk it the way the runtime does.
+    const catalogueValue = ['commerce', ...walletKey.split('.')].reduce<unknown>(
+      (node, segment) => (node && typeof node === 'object')
+        ? (node as Record<string, unknown>)[segment]
+        : undefined,
+      en as unknown,
+    );
+    expect(catalogueValue).toContain('Apple Pay');
     await act(async () => {
       walletBtn!.props.onPress();
     });
@@ -725,17 +761,17 @@ describe('FRESH-05 — portfolio sheet status', () => {
     createdAt: '2026-01-01T00:00:00Z',
   } as unknown as CoOwnPositionVM;
 
-  it('labels a paused position Paused — never collapses it to Closed', () => {
-    expect(formatPositionStatusLabel({ ...basePosition, status: 'paused' })).toBe('Paused');
-    expect(formatPositionStatusLabel({ ...basePosition, status: 'open' })).toBe('Active');
-    expect(formatPositionStatusLabel({ ...basePosition, status: 'closed' })).toBe('Closed');
+  it('maps a paused position to its own label key — never collapses it to Closed', () => {
+    expect(formatPositionStatusLabelKey({ ...basePosition, status: 'paused' })).toBe('ownership.status.paused');
+    expect(formatPositionStatusLabelKey({ ...basePosition, status: 'open' })).toBe('money.position.statusActive');
+    expect(formatPositionStatusLabelKey({ ...basePosition, status: 'closed' })).toBe('money.position.statusClosed');
   });
 
-  it('the action sheet uses the shared status formatter, not an isOpen binary', () => {
+  it('the action sheet uses the shared status mapping, not an isOpen binary', () => {
     const src = SCREENS('PortfolioScreen.tsx');
     // Old code: actionSheetAsset.isOpen ? 'Active' : 'Closed' — a paused
     // position rendered "Closed".
-    expect(src).toContain('formatPositionStatusLabel(actionSheetAsset)');
+    expect(src).toContain('formatPositionStatus(actionSheetAsset)');
     expect(src).not.toMatch(/isOpen \? 'Active' : 'Closed'/);
   });
 });
@@ -752,17 +788,24 @@ describe('FRESH-06 — For sale stat is wired to the listings tab', () => {
     const handler = src.match(/const handlePressListings = useCallback\(\(\) => \{([\s\S]*?)\}, \[/);
     expect(handler).toBeTruthy();
     expect(handler![1]).toContain("setActiveTab('listings')");
-    expect(handler![1]).toContain('scrollTo');
+    // The scroll goes through the screen's single scroll-owner helper, which
+    // knows that the Shop tab's owner is a FlashList (scrollToOffset) and every
+    // other tab's owner is a ScrollView (scrollTo).
+    expect(handler![1]).toContain('scrollToTabRail()');
+    const owner = src.match(/const scrollToTabRail = useCallback\(\(\) => \{([\s\S]*?)\}, \[/);
+    expect(owner).toBeTruthy();
+    expect(owner![1]).toContain('scrollToOffset');
+    expect(owner![1]).toContain('scrollTo');
     // The scroll target is the measured tab-content offset, not a guess.
     expect(src).toContain('onTabContentLayout');
   });
 });
 
 // ════════════════════════════════════════════════════════════════════════════
-// FRESH-07 — reorder grid virtualization
+// FRESH-07 — the closet grid recycles instead of mounting eagerly
 // ════════════════════════════════════════════════════════════════════════════
 
-describe('FRESH-07 — reorder mounts the closet on a virtualized surface', () => {
+describe('FRESH-07 — the closet mounts on a virtualized scrolling surface', () => {
   const makeListings = (n: number) =>
     Array.from({ length: n }, (_, i) => ({
       id: `l${i}`,
@@ -782,32 +825,65 @@ describe('FRESH-07 — reorder mounts the closet on a virtualized surface', () =
     renderItem: () => <React.Fragment />,
   });
 
+  /** The browsing surface — a list that is not the reorder modal's own list. */
+  const outsideModal = (renderer: TestRenderer.ReactTestRenderer) =>
+    findHost(renderer, 'FlashList').filter((node) => {
+      let parent = node.parent;
+      while (parent) {
+        if (parent.type === ('Modal' as never)) return false;
+        parent = parent.parent;
+      }
+      return true;
+    });
+
   it('the profile grid renders the full closet — the profile IS the inventory surface', async () => {
     const listings = makeListings(1000);
-    const renderer = await mount(<ClosetGrid {...gridProps(listings, true)} />);
-    const lists = findHost(renderer, 'FlashList');
-    // No preview cap and no "View all" overflow — the whole closet renders
-    // on the profile grid (vertical stacking).
-    const nonScrolling = lists.filter((n) => n.props.scrollEnabled === false);
-    expect(nonScrolling.length).toBe(1);
-    expect((nonScrolling[0].props.data as unknown[]).length).toBe(1000);
-  });
-
-  it('the full closet renders inside a scrollable (virtualized) list, not the nested grid', async () => {
-    const listings = makeListings(1000);
-    const renderer = await mount(<ClosetGrid {...gridProps(listings, true)} />);
-    const lists = findHost(renderer, 'FlashList');
-    const scrollable = lists.filter(
-      (n) => n.props.scrollEnabled !== false,
-    );
-    // A dedicated reorder surface holds the full set in a real scrolling
-    // list — recycling bounds mounted cells.
-    expect(scrollable.length).toBeGreaterThanOrEqual(1);
-    const fullList = scrollable.find(
+    const renderer = await mount(<ClosetGrid {...gridProps(listings, false)} />);
+    const browsing = outsideModal(renderer).filter(
       (n) => (n.props.data as unknown[]).length === 1000,
     );
-    expect(fullList).toBeTruthy();
-    expect(fullList!.props.scrollEnabled).not.toBe(false);
+    // No preview cap and no "View all" overflow: the whole closet is handed to
+    // the list. It used to be `scrollEnabled={false}` nested inside the
+    // screen's ScrollView — a VirtualizedList that is not the scroller has no
+    // viewport bounding its mounted cells, so 1000 tiles mounted 1000 media
+    // views eagerly.
+    expect(browsing.length).toBe(1);
+    expect(browsing[0].props.scrollEnabled).not.toBe(false);
+    expect(browsing[0].props.numColumns).toBe(3);
+  });
+
+  it('no list the grid renders is asked to stop scrolling so a parent can own the scroll', async () => {
+    const listings = makeListings(1000);
+    const renderer = await mount(<ClosetGrid {...gridProps(listings, true)} />);
+    for (const node of findHost(renderer, 'FlashList')) {
+      expect(node.props.scrollEnabled).not.toBe(false);
+    }
+
+    // The browsing list owns its own states: stable keys, the empty closet as
+    // the list's body, and keyboard behaviour on the surface the user scrolls.
+    const primary = outsideModal(renderer).find(
+      (n) => (n.props.data as unknown[]).length === 1000,
+    )!;
+    expect(primary.props.keyExtractor(primary.props.data[0], 0)).toBe('l0');
+    expect(primary.props.ListEmptyComponent).toBeTruthy();
+    expect(primary.props.keyboardShouldPersistTaps).toBe('handled');
+  });
+
+  it('reorder opens a dedicated surface that holds the same full closet', async () => {
+    const listings = makeListings(1000);
+    const renderer = await mount(<ClosetGrid {...gridProps(listings, true)} />);
+    const modal = findHost(renderer, 'Modal')[0];
+    expect(modal).toBeTruthy();
+    expect(modal.props.visible).toBe(true);
+    const held = findHost(renderer, 'FlashList').filter(
+      (n) => (n.props.data as unknown[]).length === 1000,
+    );
+    // Both surfaces hold the full set on real scrolling lists, so the reorder
+    // grid recycles too — and Done still runs the same save path.
+    expect(held.length).toBeGreaterThanOrEqual(2);
+    for (const node of held) {
+      expect(node.props.scrollEnabled).not.toBe(false);
+    }
   });
 });
 
@@ -838,9 +914,10 @@ describe('FRESH-09 — condition-photo semantics', () => {
       <ItemDetailItemDetails {...detailsProps(() => {})} />,
     );
     // Old code: "View condition photos" jumped to the LAST image and
-    // presented it as flaw evidence.
-    expect(hasText(renderer, 'View condition photos')).toBe(false);
-    expect(hasText(renderer, 'View all photos')).toBe(true);
+    // presented it as flaw evidence. The jump now carries the generic gallery
+    // copy — keys are the rendered copy in this harness.
+    expect(hasText(renderer, 'viewConditionPhotos')).toBe(false);
+    expect(hasText(renderer, 'detail.itemDetails.viewAllPhotos')).toBe(true);
   });
 
   it('the gallery jump opens the photo set from the start, not an arbitrary last shot', async () => {
@@ -849,7 +926,7 @@ describe('FRESH-09 — condition-photo semantics', () => {
       <ItemDetailItemDetails {...detailsProps(openViewer)} />,
     );
     const jump = findHost(renderer, 'Pressable').find(
-      (n) => n.props.accessibilityLabel === 'View all item photos',
+      (n) => n.props.accessibilityLabel === 'detail.itemDetails.viewAllPhotosA11y',
     );
     expect(jump).toBeTruthy();
     await act(async () => {

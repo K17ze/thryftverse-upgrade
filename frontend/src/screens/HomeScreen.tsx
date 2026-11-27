@@ -23,7 +23,7 @@ import { useAppTheme, type ThemeColors } from '../theme/ThemeContext';
 
 // Typography simplified - using direct font names
 import { fetchLooksFromApi } from '../services/looksApi';
-import { useNavigation, useScrollToTop, useFocusEffect } from '@react-navigation/native';
+import { useNavigation, useScrollToTop, useFocusEffect, useIsFocused } from '@react-navigation/native';
 import { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { RootStackParamList } from '../navigation/types';
 import { useStore, useIsGuest } from '../store/useStore';
@@ -59,7 +59,8 @@ import { matchesSignal, type DynamicSignalChip } from '../services/algorithmicSi
 import { HomeHeader } from '../components/home/HomeHeader';
 import { PostingIndicator } from '../creator/publish/PostingIndicator';
 import { HomeMasonryFeed, type FeedDataItem, type LookFeedMarker, extractFeedImageUri } from '../components/home/HomeMasonryFeed';
-import { composeHomeFeed } from '../presentation/homeFeedComposition';
+import { HomeFeedFooter } from '../components/home/HomeFeedFooter';
+import { composeHomeFeed, firstViewableHomeClip } from '../presentation/homeFeedComposition';
 import { HomeSupportingRails, NO_RECENT_ENTRIES } from '../components/home/HomeSupportingRails';
 import { useRecentlyViewedListings } from '../hooks/useRecentlyViewed';
 import { HomeFeedHeader, type FeedMode } from '../components/home/HomeFeedHeader';
@@ -101,6 +102,7 @@ export default function HomeScreen() {
   const { colors, isDark } = useAppTheme();
   const styles = React.useMemo(() => createStyles(colors), [colors]);
   const navigation = useNavigation<NavT>();
+  const isFocused = useIsFocused();
   // Home is nested HomeStack → BottomTabs → RootStack. Global overlays are
   // owned by RootStack and must not be dispatched into the tab-local stack.
   const rootNavigation = navigation
@@ -116,6 +118,9 @@ export default function HomeScreen() {
   // Second namespace for the one piece of palette chrome this screen owns:
   // the localized name of the long-press action on the search button.
   const { t: tp } = useAppTranslation('commandPalette');
+  // The peek overlay is the Home surface's own quick-preview composition, so its
+  // copy belongs to the Home namespace the screen's header and rails already read.
+  const { t: th } = useAppTranslation('home');
   const openCommandPalette = useCommandPaletteStore((s) => s.open);
   const haptic = useHaptic();
   const reducedMotionEnabled = useReducedMotion();
@@ -176,15 +181,14 @@ export default function HomeScreen() {
     recommendationItemsSource: React.useCallback(() => forYouFeed.items, [forYouFeed.items]),
   });
 
-  // Viewability-driven video autoplay: only the most-visible feed tile plays
-  // its video. Settlement delay (350ms) avoids spinning up players during fast
-  // scrolling. Offscreen items pause immediately, releasing decode resources
-  // (AGENTS.md §16, §27.8 — one active player across the surface).
+  const [isForeground, setIsForeground] = React.useState(() => AppState.currentState === 'active');
   const {
-    activeIndex: activePlaybackIndex,
+    activeKey: activePlaybackKey,
     viewabilityConfig: playbackViewabilityConfig,
-    onViewableItemsChanged: onPlaybackViewableItemsChanged,
-    reset: resetPlayback } = useViewabilityPlayback(350);
+    setCandidateKey: setPlaybackCandidate,
+    reset: resetPlayback } = useViewabilityPlayback(
+    isFocused && isForeground && !reducedMotionEnabled && !peekItem && !hideSheetItem,
+  );
 
   const {
     onViewableItemsChanged: onImpressionViewableItemsChanged,
@@ -313,6 +317,7 @@ export default function HomeScreen() {
     }, 55000);
 
     const appStateSubscription = AppState.addEventListener('change', (nextState) => {
+      setIsForeground(nextState === 'active');
       if (nextState === 'active') {
         runSilentRefresh();
       }
@@ -642,12 +647,29 @@ export default function HomeScreen() {
     feedOpacity.value = 0;
     feedOpacity.value = withTiming(1, {
       duration: reducedMotionEnabled ? 0 : Motion.duration.fast });
-    // Reset viewability playback when the feed content swaps so a stale
-    // activeIndex does not cause a now-offscreen video to keep playing.
+    // Drop the old candidate when switching feeds or refinements.
     resetPlayback();
     lastPrefetchedIndexRef.current = -1;
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [feedMode, selectedSignalChip.filterKey]);
+
+  // FlashList reports changed indices. Recheck their identities when a
+  // refresh, hide or rail insertion replaces what those indices point to.
+  // Deferred one frame: recomputing synchronously in the effect races the
+  // RecyclerView layout pass for the new data and throws index-out-of-bounds.
+  React.useEffect(() => {
+    if (!isFocused || !isForeground) return;
+    const frame = requestAnimationFrame(() => {
+      try {
+        scrollRef.current?.recomputeViewableItems?.();
+      } catch {
+        // Best-effort viewability refresh: FlashList throws index-out-of-bounds
+        // when layouts lag a data swap. The next scroll/data event recomputes
+        // anyway — never let this take down the feed.
+      }
+    });
+    return () => cancelAnimationFrame(frame);
+  }, [feedGridData, feedMode, selectedSignalChip.filterKey, isFocused, isForeground]);
 
   const closePeek = React.useCallback(() => {
     setPeekItem(null);
@@ -696,7 +718,7 @@ export default function HomeScreen() {
       : undefined;
     const attribution: FeedbackAttribution = {
       surface: 'home',
-      requestId: served ? forYouFeed.requestId : undefined,
+      requestId: served?.serveRequestId ?? (served ? forYouFeed.requestId : undefined),
       position: served?.position,
       model: served?.model,
       policyVersion: served ? forYouFeed.policyVersion : undefined,
@@ -744,8 +766,44 @@ export default function HomeScreen() {
     (rootNavigation ?? navigation).navigate('VisualSearch', { initialImageUri: seedUri });
   }, [peekItem, closePeek, haptic, rootNavigation, navigation]);
 
+  // One pagination view for whichever tab is on screen. Both Home feeds are
+  // now server-windowed: For You pages the ranked recommendation slate, the
+  // Following tab pages the server-side join of the account's follows. The two
+  // tabs are one surface, so the scroll affordance, the footer and the end
+  // marker are decided the same way for both.
+  // Two paths on purpose. `loadMore` is what scrolling asks for, and a hook
+  // refuses it once the page at that position has already failed; `retryPage`
+  // is what the footer's button asks for and always re-issues the cursor the
+  // window is holding.
+  const feedPagination = React.useMemo(() => (
+    feedMode === 'following'
+      ? {
+        hasMore: followingFeed.hasMore,
+        isPaginating: followingFeed.isLoadingMore,
+        error: followingFeed.loadMoreError,
+        loadMore: () => { void followingFeed.loadNextPage(); },
+        retryPage: () => { void followingFeed.retryPage(); },
+      }
+      : {
+        hasMore: forYouFeed.hasMore,
+        isPaginating: forYouFeed.isPaginating,
+        error: forYouFeed.paginationError,
+        loadMore: () => { void forYouFeed.loadNextPage(); },
+        retryPage: () => { void forYouFeed.retryPage(); },
+      }
+  ), [feedMode, followingFeed.hasMore, followingFeed.isLoadingMore, followingFeed.loadMoreError, followingFeed.loadNextPage, followingFeed.retryPage, forYouFeed.hasMore, forYouFeed.isPaginating, forYouFeed.paginationError, forYouFeed.loadNextPage, forYouFeed.retryPage]);
+
+  // Continue the feed that is on screen as the user scrolls toward its end.
+  // Each hook refuses to request a page once its cursor is exhausted, so
+  // reaching the end never spins on the backend.
+  const handleEndReached = React.useCallback(() => {
+    if (!feedPagination.hasMore) return;
+    feedPagination.loadMore();
+  }, [feedPagination]);
+
   const handleViewableItemsChanged = React.useCallback((info: { changed: import('react-native').ViewToken[]; viewableItems: import('react-native').ViewToken[] }) => {
-    onPlaybackViewableItemsChanged(info);
+    if (!isFocused || !isForeground) return;
+    setPlaybackCandidate(firstViewableHomeClip(info.viewableItems, feedGridData));
     if (feedMode === 'foryou') onImpressionViewableItemsChanged(info);
     const maxVisibleIndex = info.viewableItems.reduce((max, token) => {
       const idx = typeof token.index === 'number' ? token.index : -1;
@@ -762,7 +820,7 @@ export default function HomeScreen() {
     if (uris.length > 0) {
       void preloadCriticalImages(uris, { priority: 'normal', cachePolicy: 'disk' });
     }
-  }, [onPlaybackViewableItemsChanged, onImpressionViewableItemsChanged, feedGridData, feedMode]);
+  }, [isFocused, isForeground, setPlaybackCandidate, onImpressionViewableItemsChanged, feedGridData, feedMode]);
 
   return (
     <SafeAreaView style={styles.container} edges={['left', 'right']}>
@@ -788,16 +846,15 @@ export default function HomeScreen() {
         ref={scrollRef}
         feedOpacity={feedOpacity}
         data={feedGridData}
-        contentContainerStyle={[styles.feedContent, { paddingHorizontal: feedGridInset, paddingTop: headerExpandedHeight + Space.sm }]}
+        contentContainerStyle={[styles.feedContent, { paddingHorizontal: feedGridInset, paddingTop: headerExpandedHeight }]}
         onScroll={scrollHandler}
         scrollEventThrottle={16}
         viewabilityConfig={playbackViewabilityConfig}
         onViewableItemsChanged={handleViewableItemsChanged}
-        // No onEndReached: the rendered feeds (For You recommendations,
-        // Following) are complete lists — the recommendation endpoint has
-        // no cursor and Following composes all followed sellers upfront.
-        // Paginating the unseen `listings` store would fetch data nothing
-        // renders, and a "Loading more" footer would lie.
+        onEndReached={handleEndReached}
+        // Both tabs are windowed feeds that continue as far as their source
+        // honestly goes: `handleEndReached` asks for the next page only while
+        // the server kept offering a cursor.
         ListHeaderComponent={
           // The header counter-insets the feed content pad so its chrome
           // (tabs, chips, banners, skeleton rail) keeps the 16pt keyline it
@@ -806,7 +863,14 @@ export default function HomeScreen() {
           <HomeFeedHeader
             feedMode={feedMode}
             onFeedModeChange={setFeedMode}
-            followingListingsCount={followingFeed.listings.length}
+            // The tab badge is a total, and a windowed feed only knows its
+            // total once the window closes. While a cursor remains, the honest
+            // value is unknown and no number is drawn.
+            followingListingCount={
+              followingFeed.hasMore || followingFeed.isLoadingMore || followingFeed.loadMoreError
+                ? null
+                : followingFeed.listings.length
+            }
             signals={dynamicSignals}
             selectedSignal={selectedSignalChip}
             onSelectSignal={handleSelectSignal}
@@ -825,7 +889,7 @@ export default function HomeScreen() {
             feedFilteredEmpty={feedFilteredEmpty}
             onClearFilter={handleClearFeedFilter}
             followingError={followingFeed.error}
-            followingHasFollowing={followingFeed.hasFollowing}
+            followingHasNoSellers={followingFeed.membershipKnown && !followingFeed.hasFollowing}
             onFollowingRefresh={() => void followingFeed.refresh()}
             forYouError={forYouFeed.error}
             forYouIsEmpty={forYouIsEmpty}
@@ -838,16 +902,15 @@ export default function HomeScreen() {
         }
         supportingContent={supportingContent}
         ListFooterComponent={
-          // The feed is genuinely finite — an end marker is honest; a
-          // "loading more" affordance is not.
-          feedGridData.length > 0 ? (
-            <View style={{ alignItems: 'center', paddingVertical: Space.lg, gap: Space.sm }}>
-              <View style={{ width: 40, height: StyleSheet.hairlineWidth, backgroundColor: colors.border }} />
-              <Text style={{ color: colors.textMuted, fontSize: TypographyV2.meta.size, fontFamily: TypographyV2.meta.fontFamily }} maxFontSizeMultiplier={1.8}>
-                {t('grid.endOfList')}
-              </Text>
-            </View>
-          ) : null
+          // The last row of either tab reflects its real state: a loading-more
+          // affordance while a page is in flight, a truthful retry when a page
+          // failed (what is already loaded stays put), and an end marker only
+          // when the window honestly has nothing more to give.
+          feedGridData.length === 0 ? null
+            : feedPagination.isPaginating ? <HomeFeedFooter state="loading" onRetry={() => {}} />
+              : feedPagination.error ? <HomeFeedFooter state="error" onRetry={feedPagination.retryPage} />
+                : !feedPagination.hasMore ? <HomeFeedFooter state="end" onRetry={() => {}} />
+                  : null
         }
         refreshControl={
           <AppRefreshControl
@@ -866,7 +929,7 @@ export default function HomeScreen() {
         onTilePress={handleTilePress}
         onTileLongPress={handleTileLongPress}
         onHideTile={handleHideTile}
-        activePlaybackIndex={activePlaybackIndex}
+        activePlaybackKey={activePlaybackKey}
       />
 
       {/* Floating feed controls — refresh pill inflates once the user has
@@ -908,7 +971,7 @@ export default function HomeScreen() {
           style={styles.peekBackdrop}
           onPress={closePeek}
           accessibilityRole="button"
-          accessibilityLabel="Close preview"
+          accessibilityLabel={th('peek.closeBackdropA11y')}
         >
           <View style={[StyleSheet.absoluteFill, { backgroundColor: colors.overlay }]} />
 
@@ -935,20 +998,20 @@ export default function HomeScreen() {
 
                 <View style={styles.peekActionsRow}>
                   <AppButton
-                    title="Close"
+                    title={t('common:buttons.close')}
                     variant="secondary"
                     size="sm"
                     align="center"
                     style={styles.peekGhostBtn}
                     titleStyle={styles.peekGhostText}
                     onPress={closePeek}
-                    accessibilityLabel="Close preview"
-                    accessibilityHint="Closes the quick listing preview"
+                    accessibilityLabel={th('peek.closeA11y')}
+                    accessibilityHint={th('peek.closeHint')}
                     accessibilityRole="button"
                   />
 
                   <AppButton
-                    title="View Listing"
+                    title={th('peek.viewListing')}
                     variant="primary"
                     size="sm"
                     align="center"
@@ -962,8 +1025,8 @@ export default function HomeScreen() {
                       }
                       closePeek();
                     }}
-                    accessibilityLabel="Open listing details"
-                    accessibilityHint="Navigates to full listing details"
+                    accessibilityLabel={th('peek.viewListingA11y')}
+                    accessibilityHint={th('peek.viewListingHint')}
                     accessibilityRole="button"
                   />
                 </View>
@@ -980,12 +1043,12 @@ export default function HomeScreen() {
                     onPress={handlePeekSearchImage}
                     hapticFeedback="none"
                     accessibilityRole="button"
-                    accessibilityLabel={`Search image for ${peekItem.identity.primary}`}
-                    accessibilityHint="Opens visual search seeded with this item's photo"
+                    accessibilityLabel={th('peek.searchImageA11y', { title: peekItem.identity.primary })}
+                    accessibilityHint={th('peek.searchImageHint')}
                   >
                     <AppIcon name="images" size="sm" color="textPrimary" decorative />
                     <Text style={styles.peekSearchText} numberOfLines={1} maxFontSizeMultiplier={1.8}>
-                      Search image
+                      {th('peek.searchImage')}
                     </Text>
                   </AnimatedPressable>
                 ) : null}

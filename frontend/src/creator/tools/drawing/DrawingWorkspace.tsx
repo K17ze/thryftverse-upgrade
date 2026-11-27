@@ -38,6 +38,12 @@ import { useAppTheme } from '../../../theme/ThemeContext';
 import { ConfirmationSheet } from '../../../components/ConfirmationSheet';
 import { AnimatedPressable } from '../../../components/AnimatedPressable';
 import {
+  DEFAULT_EMOJI_CHARACTER,
+  DEFAULT_EMOJI_STAMP_JITTER,
+  DEFAULT_EMOJI_STAMP_SIZE,
+  DEFAULT_EMOJI_STAMP_SPACING,
+} from '../../../../modules/thryft-media-export/src/drawingDefaults';
+import {
   useCreatorColorHistory,
   toHexString,
   fromHexString,
@@ -76,8 +82,6 @@ interface DrawingWorkspaceProps {
   commitEnabled?: boolean;
   initialDrawing?: DrawingDocument;
 }
-
-const DEFAULT_EMOJI = '🔥';
 
 const SNAP_TIMING = { duration: Motion.duration.snapToGuide, easing: Motion.easing.entrance };
 
@@ -141,11 +145,13 @@ export function DrawingWorkspace({
 
   // ── Emoji brush state ──
   const [emojiBrush, setEmojiBrush] = useState<EmojiBrushConfig>({
-    emoji: DEFAULT_EMOJI,
-    size: 32,
-    spacing: 24,
+    emoji: DEFAULT_EMOJI_CHARACTER,
+    size: DEFAULT_EMOJI_STAMP_SIZE,
+    spacing: DEFAULT_EMOJI_STAMP_SPACING,
+    // A brush the user is about to draw with starts unrotated. That is a different decision from the
+    // range a stored stroke recovers to when it never declared one, which `drawingDefaults.ts` owns.
     rotation: 0,
-    jitter: 0 });
+    jitter: DEFAULT_EMOJI_STAMP_JITTER });
 
   // Recent color history (persisted via AsyncStorage, spec §4).
   const { recents, commitColor: commitRecentColor } = useCreatorColorHistory();

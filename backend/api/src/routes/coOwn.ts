@@ -8,7 +8,7 @@ import type { AuthRole, AuthenticatedUser } from '../lib/auth.js';
 import { COOWN_POLICY, COMMERCE_POLICY_VERSION } from '../lib/commercePolicies.js';
 import { formatGbp } from '../lib/moneyFormat.js';
 import { startCoOwnRecurringOrderScheduler } from '../lib/coOwnRecurringScheduler.js';
-import { loadCoOwnWindowMetricsPage } from '../lib/coOwnWindowMetrics.js';
+import { loadCoOwnPriceHistory, loadCoOwnWindowMetricsPage } from '../lib/coOwnWindowMetrics.js';
 import { evaluateProtectionCap } from '../lib/coOwnProtection.js';
 import { estimateCoOwnFills, isValidCoOwnReferencePrice } from '../lib/coOwnPreviewEstimate.js';
 import { publishRealtimeEvent } from '../lib/realtime.js';
@@ -553,6 +553,16 @@ function hashCoOwnReservationPayload(payload: {
     .digest('hex');
 }
 
+function stableJsonValue(value: unknown): unknown {
+  if (Array.isArray(value)) return value.map(stableJsonValue);
+  if (value == null || typeof value !== 'object') return value;
+  return Object.fromEntries(
+    Object.entries(value as Record<string, unknown>)
+      .sort(([left], [right]) => left < right ? -1 : left > right ? 1 : 0)
+      .map(([key, nested]) => [key, stableJsonValue(nested)])
+  );
+}
+
 async function getCoOwnOrderIdempotentResponse(
   client: DbQueryable,
   input: {
@@ -1089,151 +1099,23 @@ app.get('/co-own/distributions', async (request, reply) => {
 /* ── Co-Own Price History (OHLCV) ── */
 
 // GET /co-own/assets/:assetId/price-history — aggregated OHLCV candles
-app.get('/co-own/assets/:assetId/price-history', async (request) => {
-  const paramsSchema = z.object({ assetId: z.string().min(2).max(128) });
-  const { assetId } = paramsSchema.parse(request.params);
-
-  const querySchema = z.object({
+app.get('/co-own/assets/:assetId/price-history', async (request, reply) => {
+  const { assetId } = z.object({ assetId: z.string().min(2).max(128) }).parse(request.params);
+  const { interval, limit, from, to } = z.object({
     interval: z.enum(['1h', '4h', '1d', '1w']).default('1d'),
     limit: z.coerce.number().int().min(1).max(500).default(100),
     from: z.string().datetime().optional(),
     to: z.string().datetime().optional(),
-  });
-  const { interval, limit, from, to } = querySchema.parse(request.query);
-
-  // Reject reversed/invalid date windows (B05).
-  if (from && to && new Date(from) > new Date(to)) {
-    return { ok: false, error: 'Invalid date range: from must precede to' };
-  }
+  }).parse(request.query);
 
   const fromDate = from ? new Date(from) : null;
   const toDate = to ? new Date(to) : null;
-
-  // First try the pre-aggregated table, but only if it is fresh (B05).
-  // A cache hit is only authoritative when no settled trade exists after
-  // the latest cached bucket — otherwise the cache is stale and we must
-  // fall through to real-time aggregation from coOwn_trades.
-  const cached = await db.query<{
-    bucket_start: string;
-    open_gbp_minor: string | number;
-    high_gbp_minor: string | number;
-    low_gbp_minor: string | number;
-    close_gbp_minor: string | number;
-    volume_units: string | number;
-    trade_count: string | number;
-  }>(
-    `SELECT bucket_start, open_gbp_minor, high_gbp_minor, low_gbp_minor, close_gbp_minor,
-            volume_units, trade_count
-     FROM coown_price_history
-     WHERE asset_id = $1 AND interval = $2
-       ${fromDate ? 'AND bucket_start >= $4' : ''}
-       ${toDate ? 'AND bucket_start <= $5' : ''}
-     ORDER BY bucket_start DESC
-     LIMIT $3`,
-    fromDate && toDate
-      ? [assetId, interval, limit, fromDate, toDate]
-      : fromDate
-        ? [assetId, interval, limit, fromDate]
-        : toDate
-          ? [assetId, interval, limit, toDate]
-          : [assetId, interval, limit]
-  );
-
-  let cacheIsFresh = cached.rows.length > 0;
-  if (cacheIsFresh) {
-    // Check whether any settled trade is newer than the latest cached bucket.
-    const latestCachedBucket = cached.rows[0].bucket_start;
-    const newerTrade = await db.query<{ id: string }>(
-      `SELECT id FROM coOwn_trades
-       WHERE asset_id = $1 AND created_at > $2
-       LIMIT 1`,
-      [assetId, latestCachedBucket]
-    );
-    if (newerTrade.rows.length > 0) {
-      cacheIsFresh = false;
-    }
+  if (fromDate && toDate && fromDate > toDate) {
+    return reply.code(400).send({ ok: false, error: 'Invalid date range: from must precede to' });
   }
 
-  if (cacheIsFresh) {
-    return {
-      ok: true,
-      interval,
-      candles: cached.rows.reverse().map((row) => ({
-        timestamp: row.bucket_start,
-        openGbpMinor: Number(row.open_gbp_minor),
-        highGbpMinor: Number(row.high_gbp_minor),
-        lowGbpMinor: Number(row.low_gbp_minor),
-        closeGbpMinor: Number(row.close_gbp_minor),
-        volumeUnits: Number(row.volume_units),
-        tradeCount: Number(row.trade_count),
-      })),
-    };
-  }
-
-  // Fallback: aggregate from canonical settled trades in coOwn_trades (B04).
-  // coOwn_trades stores unit_price_gbp in major units (GBP); the response
-  // contract uses minor units (pence), so we multiply by 100.
-  const intervalClause: Record<string, string> = {
-    '1h': "date_trunc('hour', created_at)",
-    '4h': "date_trunc('hour', created_at) - (EXTRACT(HOUR FROM created_at)::int % 4) * INTERVAL '1 hour'",
-    '1d': "date_trunc('day', created_at)",
-    '1w': "date_trunc('week', created_at)",
-  };
-
-  const dateFilterParts: string[] = [];
-  const queryParams: (string | number | Date)[] = [assetId];
-  let paramIdx = 2;
-  if (fromDate) {
-    dateFilterParts.push(`created_at >= $${paramIdx}`);
-    queryParams.push(fromDate);
-    paramIdx++;
-  }
-  if (toDate) {
-    dateFilterParts.push(`created_at <= $${paramIdx}`);
-    queryParams.push(toDate);
-    paramIdx++;
-  }
-  const dateFilter = dateFilterParts.length > 0 ? `AND ${dateFilterParts.join(' AND ')}` : '';
-  queryParams.push(limit);
-
-  const result = await db.query<{
-    bucket_start: string;
-    open_gbp_minor: string | number;
-    high_gbp_minor: string | number;
-    low_gbp_minor: string | number;
-    close_gbp_minor: string | number;
-    volume_units: string | number;
-    trade_count: string | number;
-  }>(
-    `SELECT
-       ${intervalClause[interval]} AS bucket_start,
-       (array_agg(ROUND(unit_price_gbp * 100) ORDER BY created_at ASC))[1] AS open_gbp_minor,
-       MAX(ROUND(unit_price_gbp * 100)) AS high_gbp_minor,
-       MIN(ROUND(unit_price_gbp * 100)) AS low_gbp_minor,
-       (array_agg(ROUND(unit_price_gbp * 100) ORDER BY created_at DESC))[1] AS close_gbp_minor,
-       SUM(units)::int AS volume_units,
-       COUNT(*)::int AS trade_count
-     FROM coOwn_trades
-     WHERE asset_id = $1 ${dateFilter}
-     GROUP BY 1
-     ORDER BY bucket_start DESC
-     LIMIT $${paramIdx}`,
-    queryParams
-  );
-
-  return {
-    ok: true,
-    interval,
-    candles: result.rows.reverse().map((row) => ({
-      timestamp: row.bucket_start,
-      openGbpMinor: Number(row.open_gbp_minor),
-      highGbpMinor: Number(row.high_gbp_minor),
-      lowGbpMinor: Number(row.low_gbp_minor),
-      closeGbpMinor: Number(row.close_gbp_minor),
-      volumeUnits: Number(row.volume_units),
-      tradeCount: Number(row.trade_count),
-    })),
-  };
+  const candles = await loadCoOwnPriceHistory(db, assetId, interval, limit, fromDate, toDate);
+  return { ok: true, interval, candles };
 });
 
 /* ── Co-Own Corporate Actions (public market data) ── */
@@ -6141,6 +6023,33 @@ app.get('/co-own/assets/:assetId/buyout-offers', async (request, reply) => {
   };
 });
 
+// Reconcile an unknown create outcome without exposing another bidder's
+// activity. This receipt is keyed by the authenticated bidder, asset, and
+// client command key rather than by client-supplied identity.
+app.get('/co-own/assets/:assetId/buyout-offers/lookup-by-key/:idempotencyKey', async (request, reply) => {
+  const paramsSchema = z.object({
+    assetId: z.string().min(2),
+    idempotencyKey: z.string().min(8).max(140),
+  });
+  if (!request.authUser?.userId) {
+    reply.code(401);
+    return { ok: false, error: 'Authentication required' };
+  }
+  const { assetId, idempotencyKey } = paramsSchema.parse(request.params);
+  const result = await db.query<{ response_body: Record<string, unknown> }>(
+    `SELECT response_body
+       FROM coown_buyout_offer_idempotency
+      WHERE asset_id = $1 AND bidder_user_id = $2 AND idempotency_key = $3
+      LIMIT 1`,
+    [assetId, request.authUser.userId, idempotencyKey]
+  );
+  const body = result.rows[0]?.response_body;
+  const offer = body && typeof body.offer === 'object' && body.offer !== null
+    ? body.offer
+    : null;
+  return { ok: true, offer };
+});
+
 app.post('/co-own/assets/:assetId/buyout-offers', {
   config: {
     rateLimit: {
@@ -6156,6 +6065,7 @@ app.post('/co-own/assets/:assetId/buyout-offers', {
     targetUnits: z.number().int().min(1).max(COOWN_POLICY.maxBuyoutUnits).optional(),
     expiresInHours: z.number().int().min(1).max(168).default(24),
     metadata: z.record(z.unknown()).optional(),
+    idempotencyKey: z.string().min(8).max(140).optional(),
   }).strict();
 
   const { assetId } = paramsSchema.parse(request.params);
@@ -6174,6 +6084,48 @@ app.post('/co-own/assets/:assetId/buyout-offers', {
   let amlAlert: { alertId: string; status: string } | null = null;
   try {
     await client.query('BEGIN');
+
+    const requestHash = crypto.createHash('sha256').update(JSON.stringify({
+      offerPriceGbp: roundTo(payload.offerPriceGbp, 4),
+      targetUnits: payload.targetUnits ?? null,
+      expiresInHours: payload.expiresInHours,
+      metadata: stableJsonValue(payload.metadata ?? {}),
+    })).digest('hex');
+
+    // Serialize same-key requests before checking the receipt. The lock and
+    // receipt insert share the offer transaction, so a retry can only observe
+    // either the committed original result or no command at all.
+    if (payload.idempotencyKey) {
+      await client.query(
+        `SELECT pg_advisory_xact_lock(hashtextextended($1, 0))`,
+        [JSON.stringify(['coown-buyout', assetId, payload.bidderUserId, payload.idempotencyKey])]
+      );
+      const replay = await client.query<{
+        request_hash: string;
+        response_status: number;
+        response_body: Record<string, unknown>;
+      }>(
+        `SELECT request_hash, response_status, response_body
+           FROM coown_buyout_offer_idempotency
+          WHERE asset_id = $1 AND bidder_user_id = $2 AND idempotency_key = $3
+          LIMIT 1`,
+        [assetId, payload.bidderUserId, payload.idempotencyKey]
+      );
+      const existing = replay.rows[0];
+      if (existing) {
+        await client.query('COMMIT');
+        if (existing.request_hash !== requestHash) {
+          reply.code(409);
+          return {
+            ok: false,
+            code: 'IDEMPOTENCY_KEY_REUSED',
+            error: 'Idempotency key was already used with different buyout terms',
+          };
+        }
+        reply.code(existing.response_status);
+        return existing.response_body;
+      }
+    }
 
     const assetResult = await client.query<{
       id: string;
@@ -6385,6 +6337,42 @@ app.post('/co-own/assets/:assetId/buyout-offers', {
       deduplicationKey: `coown_buyout_opened_${offerId}`,
     });
 
+    const responseBody = {
+      ok: true,
+      offer: {
+        id: inserted.rows[0].id,
+        assetId,
+        bidderUserId: payload.bidderUserId,
+        offerPriceGbp: roundTo(payload.offerPriceGbp, 4),
+        targetUnits,
+        acceptedUnits: 0,
+        status: 'open',
+        expiresAt,
+        createdAt: inserted.rows[0].created_at,
+        updatedAt: inserted.rows[0].updated_at,
+      },
+      aml: amlAlert
+        ? { alertId: amlAlert.alertId, status: amlAlert.status }
+        : null,
+    };
+
+    if (payload.idempotencyKey) {
+      await client.query(
+        `INSERT INTO coown_buyout_offer_idempotency (
+           asset_id, bidder_user_id, idempotency_key, request_hash,
+           offer_id, response_status, response_body
+         ) VALUES ($1, $2, $3, $4, $5, 201, $6::jsonb)`,
+        [
+          assetId,
+          payload.bidderUserId,
+          payload.idempotencyKey,
+          requestHash,
+          inserted.rows[0].id,
+          toJsonString(responseBody),
+        ]
+      );
+    }
+
     await client.query('COMMIT');
 
     publishRealtimeEvent({
@@ -6413,27 +6401,7 @@ app.post('/co-own/assets/:assetId/buyout-offers', {
     });
 
     reply.code(201);
-    return {
-      ok: true,
-      offer: {
-        id: inserted.rows[0].id,
-        assetId,
-        bidderUserId: payload.bidderUserId,
-        offerPriceGbp: roundTo(payload.offerPriceGbp, 4),
-        targetUnits,
-        acceptedUnits: 0,
-        status: 'open',
-        expiresAt,
-        createdAt: inserted.rows[0].created_at,
-        updatedAt: inserted.rows[0].updated_at,
-      },
-      aml: amlAlert
-        ? {
-          alertId: amlAlert.alertId,
-          status: amlAlert.status,
-        }
-        : null,
-    };
+    return responseBody;
   } catch (error) {
     await client.query('ROLLBACK');
     reply.code(500);
@@ -7262,39 +7230,18 @@ app.get('/co-own/assets/:assetId', async (request, reply) => {
     bestAskGbp: snap?.best_ask_gbp ? Number(snap.best_ask_gbp) : null,
   };
 
-  const candleResult = await db.query<{
-    bucket_day: string;
-    open_price: string;
-    high_price: string;
-    low_price: string;
-    close_price: string;
-    total_volume: string;
-  }>(
-    `
-      SELECT
-        date_trunc('day', created_at) AS bucket_day,
-        (array_agg(unit_price_gbp ORDER BY created_at ASC, id ASC))[1]::text AS open_price,
-        MAX(unit_price_gbp)::text AS high_price,
-        MIN(unit_price_gbp)::text AS low_price,
-        (array_agg(unit_price_gbp ORDER BY created_at DESC, id DESC))[1]::text AS close_price,
-        SUM(units)::text AS total_volume
-      FROM coOwn_trades
-      WHERE asset_id = $1
-        AND settlement_status = 'settled'
-        AND created_at >= NOW() - INTERVAL '7 days'
-      GROUP BY bucket_day
-      ORDER BY bucket_day ASC
-    `,
-    [assetId]
-  );
-
-  const candles = candleResult.rows.map((c) => ({
-    timestamp: c.bucket_day,
-    openGbp: Number(c.open_price),
-    highGbp: Number(c.high_price),
-    lowGbp: Number(c.low_price),
-    closeGbp: Number(c.close_price),
-    volume: Number(c.total_volume),
+  const historyAsOf = new Date();
+  const weekStart = new Date(historyAsOf.getTime() - 7 * 86_400_000);
+  const week = await loadCoOwnPriceHistory(db, assetId, '1d', 8, weekStart, historyAsOf);
+  const candles = week.map((c) => ({
+    timestamp: c.timestamp,
+    periodStart: c.periodStart,
+    periodEnd: c.periodEnd,
+    openGbp: c.openGbpMinor / 100,
+    highGbp: c.highGbpMinor / 100,
+    lowGbp: c.lowGbpMinor / 100,
+    closeGbp: c.closeGbpMinor / 100,
+    volume: c.volumeUnits,
   }));
 
   const rightsResult = await db.query<{
@@ -7574,6 +7521,7 @@ type CoOwnVerificationDemandRow = {
   status: string;
   responded_at: Date | string | null;
   evidence_url: string | null;
+  evidence_urls: string[] | null;
   evidence_notes: string | null;
   inspector_verdict: string | null;
   created_at: Date | string;
@@ -7586,7 +7534,12 @@ const serializeVerificationDemand = (row: CoOwnVerificationDemandRow) => ({
   deadline: new Date(row.deadline).toISOString(),
   status: row.status,
   respondedAt: row.responded_at ? new Date(row.responded_at).toISOString() : null,
+  // The set is the answer. `evidenceUrl` stays, because it is the first item of
+  // that set and every consumer that already renders "the evidence" reads it. A
+  // demand answered before the set existed had one URL, and one URL is a
+  // one-item answer: it serializes as one, not as nothing.
   evidenceUrl: row.evidence_url,
+  evidenceUrls: row.evidence_urls ?? (row.evidence_url ? [row.evidence_url] : []),
   evidenceNotes: row.evidence_notes,
   inspectorVerdict: row.inspector_verdict,
   createdAt: new Date(row.created_at).toISOString(),
@@ -7684,7 +7637,7 @@ app.get('/co-own/assets/:assetId/recourse', async (request, reply) => {
     `
       SELECT
         id, requested_by, demand_type, deadline, status,
-        responded_at, evidence_url, evidence_notes,
+        responded_at, evidence_url, evidence_urls, evidence_notes,
         inspector_verdict, created_at
       FROM coown_verification_demands
       WHERE asset_id = $1
@@ -8407,7 +8360,7 @@ app.post('/co-own/assets/:assetId/verification-demand', async (request, reply) =
         ) VALUES ($1, $2, $3, NOW() + ($4 || ' days')::interval)
         RETURNING
           id, requested_by, demand_type, deadline, status,
-          responded_at, evidence_url, evidence_notes,
+          responded_at, evidence_url, evidence_urls, evidence_notes,
           inspector_verdict, created_at
       `,
       [assetId, requesterId, body.demandType, body.deadlineDays]
@@ -8542,12 +8495,26 @@ app.post('/co-own/assets/:assetId/verification-demand/:demandId/respond', async 
     assetId: z.string().min(2),
     demandId: z.coerce.number().int().positive(),
   });
+  // A verification answer is the set of photographs the custodian attached to the
+  // demand. `evidenceUrl` is still accepted as the one-item form it always was,
+  // so a client written against the old shape keeps working; what gets stored is
+  // always the set. The cap is the app's own picker limit
+  // (VerificationResponseScreen MAX_EVIDENCE_PHOTOS) — a demand answered with
+  // more evidence than the app can attach is a shape neither side has.
+  const MAX_VERIFICATION_EVIDENCE = 6;
   const bodySchema = z.object({
-    evidenceUrl: z.string().min(1).max(2048),
+    evidenceUrls: z.array(z.string().min(1).max(2048)).max(MAX_VERIFICATION_EVIDENCE).optional(),
+    evidenceUrl: z.string().min(1).max(2048).optional(),
     evidenceNotes: z.string().max(4000).optional(),
-  });
+  }).refine(
+    (value) => (value.evidenceUrls?.length ?? 0) > 0 || Boolean(value.evidenceUrl),
+    { message: 'At least one evidence URL is required to respond to a verification demand' },
+  );
   const { assetId, demandId } = paramsSchema.parse(request.params);
   const body = bodySchema.parse(request.body);
+  const evidenceUrls = body.evidenceUrls?.length
+    ? body.evidenceUrls
+    : [body.evidenceUrl as string];
 
   const demandResult = await db.query<{
     id: number | string;
@@ -8587,16 +8554,19 @@ app.post('/co-own/assets/:assetId/verification-demand/:demandId/respond', async 
         UPDATE coown_verification_demands
         SET status = 'responded',
             responded_at = NOW(),
-            evidence_url = $3,
-            evidence_notes = $4,
+            evidence_urls = $3,
+            evidence_url = $4,
+            evidence_notes = $5,
             updated_at = NOW()
         WHERE id = $1 AND asset_id = $2 AND status = 'pending'
         RETURNING
           id, requested_by, demand_type, deadline, status,
-          responded_at, evidence_url, evidence_notes,
+          responded_at, evidence_url, evidence_urls, evidence_notes,
           inspector_verdict, created_at
       `,
-      [demandId, assetId, body.evidenceUrl, body.evidenceNotes ?? null]
+      // The set is stored, and `evidence_url` is its first entry — the same
+      // value it held when one URL was all the contract could carry.
+      [demandId, assetId, evidenceUrls, evidenceUrls[0], body.evidenceNotes ?? null]
     );
     const row = updated.rows[0];
     if (!row) {
@@ -8624,7 +8594,7 @@ app.post('/co-own/assets/:assetId/verification-demand/:demandId/respond', async 
       `,
       [
         assetId,
-        toJsonString({ demandId, demandType: row.demand_type, evidenceUrl: body.evidenceUrl }),
+        toJsonString({ demandId, demandType: row.demand_type, evidenceUrls, evidenceUrl: evidenceUrls[0] }),
         request.authUser.userId,
       ]
     );
@@ -8697,7 +8667,7 @@ app.get('/co-own/seller/:userId/verification-demands', async (request, reply) =>
     `
       SELECT
         d.id, d.asset_id, d.requested_by, d.demand_type, d.deadline,
-        d.status, d.responded_at, d.evidence_url, d.evidence_notes,
+        d.status, d.responded_at, d.evidence_url, d.evidence_urls, d.evidence_notes,
         d.inspector_verdict, d.created_at,
         a.title AS asset_title,
         a.image_url AS asset_image_url

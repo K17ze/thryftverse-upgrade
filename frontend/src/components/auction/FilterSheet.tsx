@@ -156,7 +156,7 @@ export const FilterSheet = memo(function FilterSheet({
                   {opt.label}
                 </Text>
                 {selected && (
-                  <AppIcon name="checkmark" size={IconSize.sm} color="textPrimary" accessible={false} />
+                  <AppIcon concept="check" size={IconSize.sm} color="textPrimary" accessible={false} />
                 )}
               </Pressable>
             );
@@ -175,7 +175,7 @@ export const FilterSheet = memo(function FilterSheet({
           >
             <Text style={styles.filterSortRowText}>Any price</Text>
             {draftBrowse.priceMin == null && draftBrowse.priceMax == null && (
-              <AppIcon name="checkmark" size={IconSize.sm} color="textPrimary" accessible={false} />
+              <AppIcon concept="check" size={IconSize.sm} color="textPrimary" accessible={false} />
             )}
           </Pressable>
           {PRICE_PRESETS.map((preset) => {
@@ -203,7 +203,7 @@ export const FilterSheet = memo(function FilterSheet({
                 <Text style={[styles.filterSortRowText, selected && styles.filterSortRowTextActive]}>
                   {presetLabel}
                 </Text>
-                {selected && <AppIcon name="checkmark" size={IconSize.sm} color="textPrimary" accessible={false} />}
+                {selected && <AppIcon concept="check" size={IconSize.sm} color="textPrimary" accessible={false} />}
               </Pressable>
             );
           })}
@@ -242,7 +242,7 @@ export const FilterSheet = memo(function FilterSheet({
                       )}
                     </View>
                     <View style={styles.filterCheckbox}>
-                      {selected && <AppIcon name="checkmark" size={IconSize.sm} color="textPrimary" accessible={false} />}
+                      {selected && <AppIcon concept="check" size={IconSize.sm} color="textPrimary" accessible={false} />}
                     </View>
                   </Pressable>
                 );

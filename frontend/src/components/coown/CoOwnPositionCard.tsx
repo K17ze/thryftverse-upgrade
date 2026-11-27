@@ -3,7 +3,7 @@ import { View, Text, StyleSheet, Pressable } from 'react-native';
 import { Motion } from '../../theme/motionTokens';
 import { AppIcon } from '../common/AppIcon';
 import { useAppTheme } from '../../theme/ThemeContext';
-import { Control, LetterSpacing, Radius, Space, State, Stroke } from '../../theme/designTokens';
+import { Control, LetterSpacing, Radius, Space, State, Stroke, ThumbSize } from '../../theme/designTokens';
 import { TypographyV2 } from '../../theme/typography.v2';
 import { CachedImage } from '../CachedImage';
 import { CoOwnNumericText } from '../ui/CoOwnNumericText';
@@ -11,8 +11,11 @@ import type { CoOwnPositionState as CanonicalCoOwnPositionState } from '../../da
 import { formatFullCount } from '../../utils/numberFormat';
 import { formatRatePercent, groupedNumber, percentNumberToRatio } from '../../utils/currency';
 import { readerLocale } from '../../utils/readerLocale';
+import { formatQuoteAge } from '../../utils/quoteAge';
+import { useAppTranslation } from '../../i18n/useAppTranslation';
+import { POSITION_STATUS_KEYS, type CoOwnAssetMarketStatus } from './marketSessionState';
 
-export type CoOwnPositionStatus = 'open' | 'closed' | 'paused';
+export type CoOwnPositionStatus = CoOwnAssetMarketStatus;
 
 /** Phase 3: mark source + age for the position row.
  * U38: 'reference' replaces 'mid' — a reference price is NOT a
@@ -123,10 +126,11 @@ export function CoOwnPositionCard({
   lockupEndDate,
 }: CoOwnPositionCardProps) {
   const { colors } = useAppTheme();
+  const { t } = useAppTranslation('coOwn');
   const [expanded, setExpanded] = React.useState(false);
   React.useEffect(() => setExpanded(false), [positionId, title, imageUri]);
 
-  const statusLabel = status === 'open' ? 'Active' : status === 'paused' ? 'Paused' : 'Closed';
+  const statusLabel = t(POSITION_STATUS_KEYS[status]);
   const statusColor = status === 'open' ? colors.successText : status === 'paused' ? colors.textSecondary : colors.textMuted;
 
   // Mark source label + age
@@ -135,20 +139,20 @@ export function CoOwnPositionCard({
   // source name beside a fabricated number or a bare dash.
   const markSourceLabel = mark
     ? mark.price == null
-      ? 'No mark'
+      ? t('money.position.markSourceNone')
       : mark.source === 'last'
-        ? 'Last'
+        ? t('money.position.markSourceLast')
         : mark.source === 'nav'
-          ? 'NAV'
-          : 'Reference'
+          ? t('money.position.markSourceNav')
+          : t('money.position.markSourceReference')
     : null;
   // U38: When the reference price has no timestamp, freshness is unknown
   // — never implied fresh. Show "unknown" instead of hiding the age.
   // No mark → no age line at all ("unknown" would age a price that
   // doesn't exist).
   const markAgeLabel = mark?.ageSeconds != null
-    ? formatAge(mark.ageSeconds)
-    : (mark && mark.price != null ? 'unknown' : null);
+    ? formatQuoteAge(mark.ageSeconds, t)
+    : (mark && mark.price != null ? t('money.position.markAgeUnknown') : null);
   const isStaleMark = mark?.isStale ?? false;
   const markColor = isStaleMark ? colors.textMuted : colors.textPrimary;
 
@@ -162,24 +166,32 @@ export function CoOwnPositionCard({
   // separate prop, then fall back to totalUnits
   const supply = positionState?.outstandingUnits ?? outstandingUnits ?? totalUnits;
   const ownershipLabel = supply > 0
-    ? `${formatFullCount(settledUnits)} of ${formatFullCount(supply)} units · ${formatRatePercent(percentNumberToRatio(ownershipPct), 2)}`
-    : `${formatFullCount(settledUnits)} units`;
+    ? t('money.position.unitsOfSupply', {
+        settled: formatFullCount(settledUnits),
+        supply: formatFullCount(supply),
+        pct: formatRatePercent(percentNumberToRatio(ownershipPct), 2),
+      })
+    : t('money.position.unitsOnly', { count: settledUnits });
 
   // Lockup / holding period — only render a chip when the lockup is still
   // in the future. Past lockups are not shown (no chrome for resolved state).
   const lockupActive = lockupEndDate ? new Date(lockupEndDate).getTime() > Date.now() : false;
   const lockupLabel = lockupActive
-    ? `Locked until ${new Date(lockupEndDate!).toLocaleDateString(readerLocale(), { month: 'short', year: 'numeric' })}`
+    ? t('money.position.lockedUntil', {
+        date: new Date(lockupEndDate!).toLocaleDateString(readerLocale(), { month: 'short', year: 'numeric' }),
+      })
     : null;
   const lockupA11y = lockupActive
-    ? `Position locked until ${new Date(lockupEndDate!).toLocaleDateString(readerLocale(), { month: 'long', year: 'numeric' })}`
+    ? t('money.position.lockedUntilA11y', {
+        date: new Date(lockupEndDate!).toLocaleDateString(readerLocale(), { month: 'long', year: 'numeric' }),
+      })
     : '';
 
   return (
     <View>
         <View style={[styles.root, { backgroundColor: colors.background, borderColor: colors.border }]}>
           <Pressable onPress={onPress} disabled={!onPress} accessibilityRole="button"
-            accessibilityLabel={`${title}, ${settledUnits} settled units, ${statusLabel}`}
+            accessibilityLabel={t('money.position.cardA11y', { title, units: settledUnits, status: statusLabel })}
             style={({ pressed }) => ({ opacity: pressed ? 0.72 : 1 })}>
           <View style={styles.mediaRow}>
             <View style={styles.imageWrap}>
@@ -209,7 +221,7 @@ export function CoOwnPositionCard({
                 )}
                 {isStaleMark && (
                   <View style={[styles.staleBadge, { backgroundColor: colors.warningSubtle }]}>
-                    <Text style={[styles.staleBadgeText, { color: colors.warningText }]}>Stale mark</Text>
+                    <Text style={[styles.staleBadgeText, { color: colors.warningText }]}>{t('money.position.staleMark')}</Text>
                   </View>
                 )}
               </View>
@@ -225,10 +237,10 @@ export function CoOwnPositionCard({
           {/* Phase 3: position state — settled/reserved/pending split */}
           {positionState && (reservedUnits > 0 || pendingInUnits > 0 || pendingOutUnits > 0) && (
             <View style={[styles.stateRow, { borderColor: colors.border }]}>
-              <StateItem label="Settled" value={settledUnits} colors={colors} />
-              {reservedUnits > 0 && <StateItem label="Reserved" value={reservedUnits} colors={colors} />}
-              {pendingInUnits > 0 && <StateItem label="Pending in" value={pendingInUnits} colors={colors} />}
-              {pendingOutUnits > 0 && <StateItem label="Pending out" value={pendingOutUnits} colors={colors} />}
+              <StateItem label={t('money.position.settledUnits')} value={settledUnits} colors={colors} />
+              {reservedUnits > 0 && <StateItem label={t('money.position.reservedUnits')} value={reservedUnits} colors={colors} />}
+              {pendingInUnits > 0 && <StateItem label={t('money.position.pendingIn')} value={pendingInUnits} colors={colors} />}
+              {pendingOutUnits > 0 && <StateItem label={t('money.position.pendingOut')} value={pendingOutUnits} colors={colors} />}
             </View>
           )}
 
@@ -237,7 +249,9 @@ export function CoOwnPositionCard({
             <View style={[styles.settlementBadge, { backgroundColor: colors.warningSubtle }]}>
               <AppIcon name="hourglass-outline" size="micro" color="warningText" decorative />
               <Text style={[styles.settlementBadgeText, { color: colors.warningText }]} numberOfLines={1}>
-                Settling{settlementEtaLabel ? ` · ${settlementEtaLabel}` : ''} · {pendingInUnits} units pending
+                {settlementEtaLabel
+                  ? t('money.position.settlingBadgeWithEta', { eta: settlementEtaLabel, units: pendingInUnits })
+                  : t('money.position.settlingBadge', { units: pendingInUnits })}
               </Text>
             </View>
           )}
@@ -246,14 +260,16 @@ export function CoOwnPositionCard({
               units follow as concise secondary context, not equally-weighted
               tiles. Hierarchy, not a grid. */}
           <View style={[styles.heroRow, { borderColor: colors.border }]}>
-            <Text style={[styles.heroLabel, { color: colors.textMuted }]} numberOfLines={1}>Marked value</Text>
+            <Text style={[styles.heroLabel, { color: colors.textMuted }]} numberOfLines={1}>{t('money.position.markedValue')}</Text>
             <Text style={[styles.heroValue, { color: colors.textPrimary }]} >{currentValueLabel}</Text>
           </View>
 
           <Pressable onPress={() => setExpanded(value => !value)} accessibilityRole="button"
-            accessibilityState={{ expanded }} accessibilityLabel={`${expanded ? 'Hide' : 'Show'} position breakdown for ${title}`}
+            accessibilityState={{ expanded }} accessibilityLabel={expanded
+              ? t('money.position.breakdownA11yHide', { title })
+              : t('money.position.breakdownA11yShow', { title })}
             style={({ pressed }) => ({ minHeight: Control.hit, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', opacity: pressed ? 0.72 : 1 })}>
-            <Text style={[styles.ownership, { color: colors.textSecondary }]}>{expanded ? 'Hide breakdown' : 'Position breakdown'}</Text>
+            <Text style={[styles.ownership, { color: colors.textSecondary }]}>{expanded ? t('money.position.hideBreakdown') : t('money.position.positionBreakdown')}</Text>
             <AppIcon concept={expanded ? 'chevron-up' : 'chevron-down'} size="md" color="textMuted" decorative />
           </Pressable>
           {expanded && <View style={{ gap: Space.sm }}>
@@ -261,7 +277,7 @@ export function CoOwnPositionCard({
           {mark && markValueLabel && (
             <View style={[styles.markRow, { borderColor: colors.border }]}>
               <View style={styles.markSourceCol}>
-                <Text style={[styles.markLabel, { color: colors.textMuted }]}>Mark</Text>
+                <Text style={[styles.markLabel, { color: colors.textMuted }]}>{t('money.position.markLabel')}</Text>
                 <Text style={[styles.markSource, { color: markColor }]}>
                   {markSourceLabel}{mark.price != null ? ` ${groupedNumber(mark.price, 2)}` : ''}
                   {markAgeLabel && (
@@ -270,7 +286,7 @@ export function CoOwnPositionCard({
                 </Text>
               </View>
               <View style={styles.markValueCol}>
-                <Text style={[styles.markValueLabel, { color: colors.textMuted }]}>Mark value</Text>
+                <Text style={[styles.markValueLabel, { color: colors.textMuted }]}>{t('money.position.markValue')}</Text>
                 <Text style={[styles.markValue, { color: markColor }]} numberOfLines={1}>
                   {markValueLabel}
                 </Text>
@@ -286,24 +302,24 @@ export function CoOwnPositionCard({
           {/* U37: Concise cost/P&L context — compact hairline rows */}
           <View style={styles.contextRows}>
             <View style={[styles.contextRow, { borderBottomColor: colors.border }]}>
-              <Text style={[styles.contextLabel, { color: colors.textSecondary }]} numberOfLines={1}>Average entry / unit</Text>
+              <Text style={[styles.contextLabel, { color: colors.textSecondary }]} numberOfLines={1}>{t('money.position.averageEntryPerUnit')}</Text>
               <Text style={[styles.contextValue, { color: colors.textPrimary }]} numberOfLines={1}>{avgEntryLabel ?? '—'}</Text>
             </View>
             {unrealizedLabel ? (
               <View style={[styles.contextRow, { borderBottomColor: colors.border }]}>
-                <Text style={[styles.contextLabel, { color: colors.textSecondary }]} numberOfLines={1}>Unrealised</Text>
+                <Text style={[styles.contextLabel, { color: colors.textSecondary }]} numberOfLines={1}>{t('money.position.unrealised')}</Text>
                 <Text style={[styles.contextValue, { color: colors.textPrimary }]} numberOfLines={1}>{unrealizedLabel}</Text>
               </View>
             ) : null}
             {realizedLabel ? (
               <View style={[styles.contextRow, { borderBottomColor: colors.border }]}>
-                <Text style={[styles.contextLabel, { color: colors.textSecondary }]} numberOfLines={1}>Realised</Text>
+                <Text style={[styles.contextLabel, { color: colors.textSecondary }]} numberOfLines={1}>{t('money.position.realised')}</Text>
                 <Text style={[styles.contextValue, { color: colors.textPrimary }]} numberOfLines={1}>{realizedLabel}</Text>
               </View>
             ) : null}
             {estimatedSaleProceedsLabel ? (
               <View style={[styles.contextRow, { borderBottomColor: colors.border }]}>
-                <Text style={[styles.contextLabel, { color: colors.textSecondary }]} numberOfLines={1}>Est. sale proceeds</Text>
+                <Text style={[styles.contextLabel, { color: colors.textSecondary }]} numberOfLines={1}>{t('money.position.estimatedSaleProceeds')}</Text>
                 <Text style={[styles.contextValue, { color: colors.textPrimary }]} numberOfLines={1}>{estimatedSaleProceedsLabel}</Text>
               </View>
             ) : null}
@@ -334,12 +350,12 @@ export function CoOwnPositionCard({
           {navPerUnitLabel && (
             <View style={styles.navRow}>
               <Text style={[styles.navLabel, { color: colors.textMuted }]} numberOfLines={1}>
-                NAV/unit {navPerUnitLabel}
+                {t('money.position.navPerUnit')} {navPerUnitLabel}
                 {navValuedAt && ` · ${navValuedAt}`}
               </Text>
               {premiumLastNavPct != null && (
                 <View style={styles.premiumRow}>
-                  <Text style={[styles.premiumLabel, { color: colors.textMuted }]}>Premium last/NAV</Text>
+                  <Text style={[styles.premiumLabel, { color: colors.textMuted }]}>{t('money.position.premiumLastNav')}</Text>
                   <Text
                     style={[
                       styles.premiumValue,
@@ -364,7 +380,7 @@ export function CoOwnPositionCard({
             <View style={styles.distributionRow}>
               <AppIcon concept="payout" size="micro" color="textMuted" decorative />
               <Text style={[styles.distributionText, { color: colors.textSecondary }]} numberOfLines={1}>
-                Distributions received: {distributionsLabel}
+                {t('money.position.distributionsReceived', { value: distributionsLabel })}
               </Text>
             </View>
           )}
@@ -404,11 +420,11 @@ export function CoOwnPositionCard({
                 disabled={status !== 'open'}
                 accessibilityState={{ disabled: status !== 'open' }}
                 accessibilityRole="button"
-                accessibilityLabel={status === 'open' ? `Buy more units of ${title}` : `Buy unavailable — ${statusLabel}`}
-                accessibilityHint={status === 'open' ? undefined : `Item is ${statusLabel.toLowerCase()}`}
+                accessibilityLabel={status === 'open' ? t('money.actions.buyMoreA11y', { title }) : t('money.actions.buyUnavailableA11y', { status: statusLabel })}
+                accessibilityHint={status === 'open' ? undefined : t('money.actions.itemStatusHint', { status: statusLabel.toLowerCase() })}
               >
                 <Text style={[styles.buyBtnText, { color: status === 'open' ? colors.coownUp : colors.textMuted }]}>
-                  {status === 'open' ? 'Buy more' : statusLabel}
+                  {status === 'open' ? t('money.actions.buyMore') : statusLabel}
                 </Text>
               </Pressable>
             ) : null}
@@ -419,11 +435,11 @@ export function CoOwnPositionCard({
                 disabled={!sellable}
                 accessibilityState={{ disabled: !sellable }}
                 accessibilityRole="button"
-                accessibilityLabel={sellable ? `Sell units of ${title}` : `Sell unavailable for ${title}`}
-                accessibilityHint={sellable ? undefined : 'No sellable units'}
+                accessibilityLabel={sellable ? t('money.actions.sellA11y', { title }) : t('money.actions.sellUnavailableA11y', { title })}
+                accessibilityHint={sellable ? undefined : t('money.actions.noSellableUnitsA11y')}
               >
                 <Text style={[styles.sellBtnText, { color: sellable ? colors.coownDown : colors.textMuted }]}>
-                  {sellable ? 'Sell' : 'No sellable'}
+                  {sellable ? t('money.actions.sell') : t('money.actions.noSellable')}
                 </Text>
               </Pressable>
             ) : null}
@@ -431,7 +447,7 @@ export function CoOwnPositionCard({
               onPress={onPress}
               style={styles.detailBtn}
               accessibilityRole="button"
-              accessibilityLabel={`View ${title} details`}
+              accessibilityLabel={t('money.actions.viewDetailsA11y', { title })}
             >
               <AppIcon concept="chevron-right" size="md" color="textMuted" decorative />
             </Pressable>}
@@ -439,17 +455,6 @@ export function CoOwnPositionCard({
         </View>
     </View>
   );
-}
-
-/** Format age in seconds to a human-readable string. */
-function formatAge(ageSeconds: number): string {
-  if (ageSeconds < 60) return 'just now';
-  const mins = Math.floor(ageSeconds / 60);
-  if (mins < 60) return `${mins}m ago`;
-  const hours = Math.floor(mins / 60);
-  if (hours < 24) return `${hours}h ago`;
-  const days = Math.floor(hours / 24);
-  return `${days}d ago`;
 }
 
 /** A position state item — label + value. */
@@ -486,14 +491,14 @@ const styles = StyleSheet.create({
     gap: Space.md,
   },
   imageWrap: {
-    width: 72,
-    height: 72,
+    width: ThumbSize.md,
+    height: ThumbSize.md,
     borderRadius: Radius.md,
     overflow: 'hidden',
   },
   image: {
-    width: 72,
-    height: 72,
+    width: ThumbSize.md,
+    height: ThumbSize.md,
   },
   imageFallback: {
     alignItems: 'center',

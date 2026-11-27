@@ -307,7 +307,7 @@ export function LookMediaComposer({
             <ActivityIndicator size="large" color={colors.brand} />
           ) : (
             <>
-              <AppIcon name="camera-outline" size={IconSize.hero} color="textMuted" accessible={false} />
+              <AppIcon concept="camera" size={IconSize.hero} color="textMuted" accessible={false} />
               <Text style={styles.placeholderTitle}>{t('composer.placeholderTitle')}</Text>
               <Text style={styles.placeholderSubtitle}>
                 {multiMode
@@ -333,7 +333,7 @@ export function LookMediaComposer({
             accessibilityRole="button"
             accessibilityLabel={t('composer.takePhoto')}
           >
-            <AppIcon name="camera-outline" size={IconSize.md} color="textSecondary" accessible={false} />
+            <AppIcon concept="camera" size={IconSize.md} color="textSecondary" accessible={false} />
             <Text style={styles.sourceBtnText}>{t('composer.camera')}</Text>
           </Pressable>
         </View>
@@ -696,7 +696,7 @@ function ThumbItem({
               accessibilityRole="button"
               accessibilityLabel={t('composer.moveEarlier')}
             >
-              <AppIcon name="chevron-back" size={IconSize.sm} color="scrimTextPrimary" accessible={false} />
+              <AppIcon concept="back" size={IconSize.sm} color="scrimTextPrimary" accessible={false} />
             </Pressable>
             <Pressable
               style={styles.reorderArrowBtn}
@@ -706,7 +706,7 @@ function ThumbItem({
               accessibilityRole="button"
               accessibilityLabel={t('composer.moveLater')}
             >
-              <AppIcon name="chevron-forward" size={IconSize.sm} color="scrimTextPrimary" accessible={false} />
+              <AppIcon concept="forward" size={IconSize.sm} color="scrimTextPrimary" accessible={false} />
             </Pressable>
           </View>
         )}

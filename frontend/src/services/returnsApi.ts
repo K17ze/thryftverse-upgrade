@@ -329,12 +329,16 @@ interface StepInResponse {
 export async function requestReturn(
   orderId: string,
   input: RequestReturnInput,
+  idempotencyKey?: string,
 ): Promise<ReturnRequestResponse> {
   return fetchJson<ReturnRequestResponse>(
     `/orders/${encodeURIComponent(orderId)}/return-request`,
     {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
+      headers: {
+        'Content-Type': 'application/json',
+        ...(idempotencyKey ? { 'Idempotency-Key': idempotencyKey } : {}),
+      },
       body: JSON.stringify(input),
     },
   );

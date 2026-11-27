@@ -213,7 +213,7 @@ export default function EmailNotificationsScreen({ navigation }: Props) {
                 delivered. When a real sender gate ships, remove the banner
                 and re-enable the rows. */}
             <View style={styles.unavailableNotice} accessibilityLiveRegion="polite">
-              <AppIcon name="mail-outline" size="sm" color="textSecondary" decorative />
+              <AppIcon concept="mail" size="sm" color="textSecondary" decorative />
               <View style={styles.unavailableNoticeText}>
                 <Text style={styles.unavailableTitle}>{t('email.unavailableTitle')}</Text>
                 <Text style={styles.unavailableBody}>{t('email.unavailableBody')}</Text>

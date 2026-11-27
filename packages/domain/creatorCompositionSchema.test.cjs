@@ -30,9 +30,14 @@
  *      This is the same "verbatim port" invariant the web↔native parity
  *      test enforces behaviourally on fixtures; this enforces it
  *      structurally on the schema source itself.
- *   4. Each `z.discriminatedUnion('type', ...)` member set equals the
- *      canonical member list in the vocabulary module — on native, web, AND
- *      backend (backend keeps inline literals; the gate is its contract).
+ *   4. Each layer / recipe-node / effect-node member set equals the canonical
+ *      member list in the vocabulary module — on native, web, AND backend. The
+ *      API boundary declares the layer contract as a split, `CreatorLayerSchema
+ *      = z.union([KnownLayerSchema, OpaqueLayerSchema])`, on purpose: known kinds validate
+ *      strictly, an unknown kind is stored as opaque JSONB rather than rejected. The gate reads the
+ *      split, asserts the known half equals the vocabulary, asserts the opaque half cannot accept a
+ *      known kind, and asserts that guard is derived from the union it guards rather than hand-listed.
+ *      A contract the gate cannot see is a contract nobody is checking.
  *   5. Every inline `z.enum([...])` member set in the backend schema is a
  *      subset of the union of all vocabulary member sets — backend may be
  *      narrower but never invent a member.
@@ -96,6 +101,23 @@ function parseGeometryLimits(src) {
 
 const GEOMETRY_LIMITS = parseGeometryLimits(vocabCode);
 const GEOMETRY_FIELDS = VOCAB.CREATOR_LAYER_GEOMETRY_FIELDS ?? [];
+
+function parseCanvasAspectLimits(src) {
+  const block = src.match(/CREATOR_CANVAS_ASPECT_LIMITS\s*=\s*\{([\s\S]*?)\}\s*as const/);
+  assert.ok(block, 'CREATOR_CANVAS_ASPECT_LIMITS object not found in vocabulary module');
+  const out = {};
+  const re = /(min|max):\s*(-?[\d.]+)/g;
+  let m;
+  while ((m = re.exec(block[1]))) out[m[1]] = Number(m[2]);
+  assert.deepEqual(
+    Object.keys(out).sort(),
+    ['max', 'min'],
+    'CREATOR_CANVAS_ASPECT_LIMITS must declare exactly min and max',
+  );
+  return out;
+}
+
+const CANVAS_ASPECT_LIMITS = parseCanvasAspectLimits(vocabCode);
 
 // ── Schema source extraction ───────────────────────────────────────
 
@@ -206,12 +228,31 @@ function catchMultiset(src) {
 function unionMemberSet(src, unionName) {
   const marker = `${unionName} = z.discriminatedUnion('type', [`;
   const start = src.indexOf(marker);
-  assert.ok(start >= 0, `${unionName} discriminated union not found`);
+  const split = splitUnionParts(src, unionName);
+  assert.ok(
+    start >= 0,
+    split.length
+      ? `${unionName} is not a discriminated union on this surface — it is z.union([${split.join(', ')}]). Read the named part instead.`
+      : `${unionName} discriminated union not found`,
+  );
   const end = src.indexOf('\n]);', start);
   assert.ok(end > start, `${unionName} union body not terminated`);
   const body = src.slice(start, end);
   const members = [...body.matchAll(/type:\s*z\.literal\(\s*'([^']+)'\s*\)/g)].map((m) => m[1]);
   return new Set(members);
+}
+
+/**
+ * The members of a `z.union([A, B])` alias, when a surface builds a contract out of named parts
+ * instead of one inline union. Returns the part names in declaration order, or [] if the name is not
+ * a split union. The API boundary uses this shape on purpose (see
+ * backend/api/src/routes/creatorDocuments.ts:402-424): known layer kinds validate strictly, an
+ * unknown kind is preserved as opaque JSONB rather than rejected.
+ */
+function splitUnionParts(src, unionName) {
+  const m = src.match(new RegExp(`const ${unionName} = z\\.union\\(\\[([^\\]]*)\\]`, 's'));
+  if (!m) return [];
+  return m[1].split(',').map((part) => part.trim()).filter(Boolean);
 }
 
 function multisetDiff(a, b) {
@@ -359,9 +400,35 @@ test('discriminated-union member sets equal the vocabulary on all three surfaces
     );
   }
   // Backend is a lenient subset — it declares the layer union and the
-  // effect-node union but no recipe-node union.
+  // effect-node union but no recipe-node union. The layer union is not one inline
+  // discriminated union here: it is the documented known|opaque split, and each half has its own
+  // contract, so the gate reads both halves instead of insisting on a shape that does not exist.
+  const backendLayerParts = splitUnionParts(backendSrc, 'CreatorLayerSchema');
+  assert.deepEqual(
+    backendLayerParts,
+    ['KnownLayerSchema', 'OpaqueLayerSchema'],
+    'backend CreatorLayerSchema is no longer the documented known|opaque split',
+  );
+  assertSetEqual(
+    [...unionMemberSet(backendSrc, 'KnownLayerSchema')],
+    VOCAB.CREATOR_LAYER_TYPES,
+    'backend KnownLayerSchema members',
+  );
+  // The escape hatch is only safe while a known kind cannot take it. This is what stops a malformed
+  // `text` layer from being stored as unvalidated JSONB instead of failing strict validation.
+  assert.match(
+    backendSrc,
+    /const OpaqueLayerSchema[\s\S]{0,400}?type:\s*z\.string\(\)\.refine\(\s*\(t\)\s*=>\s*!KNOWN_LAYER_TYPES\.has\(t\)/,
+    'backend OpaqueLayerSchema no longer refuses a known layer type',
+  );
+  // And the guard is only trustworthy while it is derived from the union it guards. A hand-maintained
+  // copy of the layer list here would drift from the schema two lines above it.
+  assert.match(
+    backendSrc,
+    /const KNOWN_LAYER_TYPES = new Set\(\s*KnownLayerSchema\.options\.map/,
+    'backend KNOWN_LAYER_TYPES is not derived from KnownLayerSchema',
+  );
   for (const [unionName, expected] of [
-    ['CreatorLayerSchema', VOCAB.CREATOR_LAYER_TYPES],
     ['EffectNodeSchema', VOCAB.CREATOR_EFFECT_NODE_TYPES],
   ]) {
     assertSetEqual(
@@ -423,6 +490,39 @@ test('both authoring schemas consume the shared geometry-limits table', () => {
     const uses = (src.match(/CREATOR_LAYER_GEOMETRY_LIMITS\./g) ?? []).length;
     // 7 fields × (min + max) = 14 bound references.
     assert.equal(uses, 14, `${label} schema must reference CREATOR_LAYER_GEOMETRY_LIMITS 14 times (got ${uses})`);
+  }
+});
+
+// The canvas format bounds have four copies in the shipped code: the native document schema, the web
+// document schema, the route that accepts a document, and the two renderers that clamp a ratio while
+// painting one. The first two are caught by the port-parity test above; the last two would only ever
+// show up as a published frame quietly painted at a ratio its author did not ask for. All of them are
+// pinned to the one table here.
+test('CREATOR_CANVAS_ASPECT_LIMITS equals every remaining copy of the canvas-format bounds', () => {
+  const canvas = webSrc.match(
+    /aspectRatio:\s*z\s*\.number\(\)\s*\.min\(CREATOR_CANVAS_ASPECT_LIMITS\.min\)\s*\.max\(CREATOR_CANVAS_ASPECT_LIMITS\.max\)/,
+  );
+  const native = nativeSrc.match(
+    /aspectRatio:\s*z\s*\.number\(\)\s*\.min\(CREATOR_CANVAS_ASPECT_LIMITS\.min\)\s*\.max\(CREATOR_CANVAS_ASPECT_LIMITS\.max\)/,
+  );
+  assert.ok(canvas, 'web canvas schema does not take its aspect bounds from CREATOR_CANVAS_ASPECT_LIMITS');
+  assert.ok(native, 'native canvas schema does not take its aspect bounds from CREATOR_CANVAS_ASPECT_LIMITS');
+
+  const route = backendSrc.match(/aspectRatio:\s*z\.number\(\)\s*\.min\((-?[\d.]+)\)\s*\.max\((-?[\d.]+)\)/);
+  assert.ok(route, 'backend route does not declare canvas aspectRatio bounds');
+  assert.equal(Number(route[1]), CANVAS_ASPECT_LIMITS.min, 'backend accepted aspect ratio floor drifted');
+  assert.equal(Number(route[2]), CANVAS_ASPECT_LIMITS.max, 'backend accepted aspect ratio ceiling drifted');
+
+  const renderer = stripComments(read('backend/api/src/lib/media/compositionRenderer.ts'));
+  const sequence = stripComments(read('backend/api/src/lib/media/compositionVideoSequence.ts'));
+  const clamps = [
+    renderer.match(/clamp\(\s*doc\.canvas\.aspectRatio,\s*(-?[\d.]+),\s*(-?[\d.]+)\s*\)/),
+    sequence.match(/numberInRange\(\s*canvas\['aspectRatio'\]\s*,\s*-?[\d.]+,\s*(-?[\d.]+),\s*(-?[\d.]+)\s*\)/),
+  ];
+  for (const clamp of clamps) {
+    assert.ok(clamp, 'a backend canvas renderer no longer clamps the aspect ratio to the shared bounds');
+    assert.equal(Number(clamp[1]), CANVAS_ASPECT_LIMITS.min, 'backend renderer clamps below the shared floor');
+    assert.equal(Number(clamp[2]), CANVAS_ASPECT_LIMITS.max, 'backend renderer clamps above the shared ceiling');
   }
 });
 

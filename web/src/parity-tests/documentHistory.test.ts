@@ -14,7 +14,16 @@ interface TestDoc {
   pages: number;
 }
 
+/** Web edit-origin context — mirrors the native HistoryContext shape with
+ *  pageIndex in place of pageId (the composer owns an index, not an id). */
+interface TestContext {
+  pageIndex: number | null;
+  selectedLayerIds: string[];
+}
+
 const doc = (title: string, pages = 1): TestDoc => ({ id: "doc_1", title, pages });
+const ctx = (pageIndex: number | null, selectedLayerIds: string[] = []): TestContext =>
+  ({ pageIndex, selectedLayerIds });
 
 describe("document history (GAP-EDIT-02)", () => {
   it("keeps the native history contract: 50 steps, 600ms coalesce window", () => {
@@ -28,6 +37,9 @@ describe("document history (GAP-EDIT-02)", () => {
     const window = /const COALESCE_WINDOW_MS = (\d+);/.exec(native)?.[1];
     expect(maxHistory).toBe(String(MAX_HISTORY_ENTRIES));
     expect(window).toBe(String(HISTORY_COALESCE_WINDOW_MS));
+    // The restore shape must carry the popped entry's context like native —
+    // undo()/redo() surface { document, context } instead of a bare document.
+    expect(native).toContain("context: entry.context ?? null");
   });
 
   it("round-trips push → undo → redo", () => {
@@ -36,10 +48,10 @@ describe("document history (GAP-EDIT-02)", () => {
     expect(stack.canRedo).toBe(false);
     expect(stack.push(doc("edited"))).toBe(true);
     expect(stack.canUndo).toBe(true);
-    expect(stack.undo()).toEqual(doc("start"));
+    expect(stack.undo()).toEqual({ document: doc("start"), context: null });
     expect(stack.canUndo).toBe(false);
     expect(stack.canRedo).toBe(true);
-    expect(stack.redo()).toEqual(doc("edited"));
+    expect(stack.redo()).toEqual({ document: doc("edited"), context: null });
     expect(stack.canRedo).toBe(false);
     expect(stack.document).toEqual(doc("edited"));
   });
@@ -58,8 +70,8 @@ describe("document history (GAP-EDIT-02)", () => {
     stack.push(doc("ab"), { coalesceKey: "title", now: 1300 });
     stack.push(doc("abc"), { coalesceKey: "title", now: 1599 });
     expect(stack.depth).toBe(1);
-    expect(stack.undo()).toEqual(doc("start"));
-    expect(stack.redo()).toEqual(doc("abc"));
+    expect(stack.undo()).toEqual({ document: doc("start"), context: null });
+    expect(stack.redo()).toEqual({ document: doc("abc"), context: null });
   });
 
   it("starts a fresh step when the window expires or the key changes", () => {
@@ -68,9 +80,9 @@ describe("document history (GAP-EDIT-02)", () => {
     stack.push(doc("b"), { coalesceKey: "title", now: 1000 + HISTORY_COALESCE_WINDOW_MS });
     stack.push(doc("c"), { coalesceKey: "pages", now: 1700 });
     expect(stack.depth).toBe(3);
-    expect(stack.undo()).toEqual(doc("b"));
-    expect(stack.undo()).toEqual(doc("a"));
-    expect(stack.undo()).toEqual(doc("start"));
+    expect(stack.undo()).toEqual({ document: doc("b"), context: null });
+    expect(stack.undo()).toEqual({ document: doc("a"), context: null });
+    expect(stack.undo()).toEqual({ document: doc("start"), context: null });
   });
 
   it("does not fold across an undo barrier", () => {
@@ -80,7 +92,7 @@ describe("document history (GAP-EDIT-02)", () => {
     stack.push(doc("x"), { coalesceKey: "title", now: 1100 });
     expect(stack.depth).toBe(1);
     expect(stack.document).toEqual(doc("x"));
-    expect(stack.undo()).toEqual(doc("start"));
+    expect(stack.undo()).toEqual({ document: doc("start"), context: null });
   });
 
   it("does not fold across a redo barrier", () => {
@@ -91,7 +103,7 @@ describe("document history (GAP-EDIT-02)", () => {
     stack.redo();
     stack.push(doc("c"), { coalesceKey: "pages", now: 2100 });
     expect(stack.depth).toBe(3);
-    expect(stack.undo()).toEqual(doc("b"));
+    expect(stack.undo()).toEqual({ document: doc("b"), context: null });
   });
 
   it("drops the redo branch when a new edit lands after undo", () => {
@@ -103,7 +115,7 @@ describe("document history (GAP-EDIT-02)", () => {
     stack.push(doc("c"));
     expect(stack.canRedo).toBe(false);
     expect(stack.redo()).toBeNull();
-    expect(stack.undo()).toEqual(doc("a"));
+    expect(stack.undo()).toEqual({ document: doc("a"), context: null });
   });
 
   it("caps the stack at the native depth, discarding the oldest step", () => {
@@ -130,7 +142,7 @@ describe("document history (GAP-EDIT-02)", () => {
     expect(stack.redo()).toBeNull();
     expect(stack.document).toEqual(doc("server-canonical"));
     stack.push(doc("next-edit"));
-    expect(stack.undo()).toEqual(doc("server-canonical"));
+    expect(stack.undo()).toEqual({ document: doc("server-canonical"), context: null });
   });
 
   it("ignores clock regressions instead of coalescing backwards", () => {
@@ -138,6 +150,66 @@ describe("document history (GAP-EDIT-02)", () => {
     stack.push(doc("a"), { coalesceKey: "title", now: 5000 });
     stack.push(doc("b"), { coalesceKey: "title", now: 4000 });
     expect(stack.depth).toBe(2);
+  });
+});
+
+describe("edit context (page/selection restore)", () => {
+  it("returns the popped entry's context on undo and redo", () => {
+    const stack = new DocumentHistoryStack<TestDoc, TestContext>(doc("start"));
+    stack.push(doc("a"), { context: ctx(2, ["layer_1"]) });
+    stack.push(doc("b"), { context: ctx(0) });
+    // Undoing the "b" edit lands on its before-state with b's edit context.
+    expect(stack.undo()).toEqual({ document: doc("a"), context: ctx(0) });
+    expect(stack.undo()).toEqual({
+      document: doc("start"),
+      context: ctx(2, ["layer_1"]),
+    });
+    expect(stack.canUndo).toBe(false);
+    // Redo replays each entry with the same captured context.
+    expect(stack.redo()).toEqual({
+      document: doc("a"),
+      context: ctx(2, ["layer_1"]),
+    });
+    expect(stack.redo()).toEqual({ document: doc("b"), context: ctx(0) });
+    expect(stack.document).toEqual(doc("b"));
+  });
+
+  it("restores null context for entries pushed without one", () => {
+    const stack = new DocumentHistoryStack<TestDoc, TestContext>(doc("start"));
+    stack.push(doc("a"));
+    stack.push(doc("b"), {});
+    expect(stack.undo()).toEqual({ document: doc("a"), context: null });
+    expect(stack.undo()).toEqual({ document: doc("start"), context: null });
+  });
+
+  it("keeps the context captured when a coalesced edit began", () => {
+    const stack = new DocumentHistoryStack<TestDoc, TestContext>(doc("start"));
+    stack.push(doc("a"), { coalesceKey: "title", now: 1000, context: ctx(1) });
+    stack.push(doc("ab"), { coalesceKey: "title", now: 1200, context: ctx(3) });
+    stack.push(doc("abc"), { coalesceKey: "title", now: 1400, context: ctx(4) });
+    expect(stack.depth).toBe(1);
+    expect(stack.undo()).toEqual({ document: doc("start"), context: ctx(1) });
+    expect(stack.redo()).toEqual({ document: doc("abc"), context: ctx(1) });
+  });
+
+  it("does not fold context across an undo barrier", () => {
+    const stack = new DocumentHistoryStack<TestDoc, TestContext>(doc("start"));
+    stack.push(doc("a"), { coalesceKey: "title", now: 1000, context: ctx(1) });
+    stack.undo();
+    stack.push(doc("x"), { coalesceKey: "title", now: 1100, context: ctx(2) });
+    expect(stack.depth).toBe(1);
+    expect(stack.undo()).toEqual({ document: doc("start"), context: ctx(2) });
+  });
+
+  it("clears contexts with the stacks on reset", () => {
+    const stack = new DocumentHistoryStack<TestDoc, TestContext>(doc("start"));
+    stack.push(doc("a"), { context: ctx(2) });
+    stack.undo();
+    stack.reset(doc("fresh"));
+    expect(stack.canUndo).toBe(false);
+    expect(stack.canRedo).toBe(false);
+    stack.push(doc("b"), { context: ctx(1) });
+    expect(stack.undo()).toEqual({ document: doc("fresh"), context: ctx(1) });
   });
 });
 

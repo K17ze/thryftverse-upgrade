@@ -2,7 +2,7 @@ import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { View, Text, Image, StyleSheet, TextInput } from 'react-native';
 import { useAudioPlayer, useAudioPlayerStatus } from 'expo-audio';
 import { AppIcon } from '../../../components/common/AppIcon';
-import { Space, Radius, Typography, FontFamily, Control, Stroke, HitSlop } from '../../../theme/designTokens';
+import { ChromeGeometry, Space, Radius, Typography, FontFamily, Control, Stroke, HitSlop, ThumbSize } from '../../../theme/designTokens';
 import { TypographyV2 } from '../../../theme/typography.v2';
 import { useAppTheme, type ThemeColors } from '../../../theme/ThemeContext';
 import { useAppTranslation } from '../../../i18n/useAppTranslation';
@@ -511,7 +511,8 @@ function createStyles(colors: ThemeColors) {
     searchBar: {
       flexDirection: 'row',
       alignItems: 'center',
-      height: 36,
+      height: ChromeGeometry.searchField, // the published search capsule (48) rather than a 36pt bar invented for this sheet — Design.md publishes 44–48 for a search field and this app cites 48 from Pinterest/eBay
+
       borderRadius: Radius.sm,
       paddingHorizontal: Space.sm,
       marginBottom: Space.md },
@@ -589,8 +590,8 @@ function createStyles(colors: ThemeColors) {
       alignItems: 'center',
       gap: Space.sm },
     artworkPreview: {
-      width: 48,
-      height: 48,
+      width: ThumbSize.row,
+      height: ThumbSize.row,
       borderRadius: Radius.xs,
       backgroundColor: colors.surfaceAlt },
     artworkButton: {
@@ -690,7 +691,7 @@ function createStyles(colors: ThemeColors) {
       fontFamily: TypographyV2.body.fontFamily,
       fontSize: TypographyV2.body.size },
     voiceoverStopBtn: {
-      minHeight: Control.hit,
+      minHeight: Control.row,
       borderRadius: Radius.sm,
       justifyContent: 'center',
       paddingHorizontal: Space.md },
@@ -698,12 +699,12 @@ function createStyles(colors: ThemeColors) {
       fontFamily: Typography.family.semibold,
       fontSize: TypographyV2.body.size },
     voiceoverUseBtn: {
-      minHeight: Control.hit,
+      minHeight: Control.row,
       borderRadius: Radius.sm,
       justifyContent: 'center',
       paddingHorizontal: Space.md },
     voiceoverGhostBtn: {
-      minHeight: Control.hit,
+      minHeight: Control.row,
       justifyContent: 'center',
       paddingHorizontal: Space.sm },
     voiceoverErrorRow: {

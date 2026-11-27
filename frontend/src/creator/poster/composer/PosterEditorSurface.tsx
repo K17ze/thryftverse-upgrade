@@ -7,8 +7,9 @@
  * dock, tool rail dock, frame tray, overflow surface, and the sheet
  * stack. All state/handlers arrive pre-built via the composer hooks.
  */
+import { useToneCurvePreview } from '../../tools/effects/useToneCurvePreview';
 import React from 'react';
-import { StyleSheet, View } from 'react-native';
+import { StyleSheet, View, type LayoutChangeEvent } from 'react-native';
 import type { EdgeInsets } from 'react-native-safe-area-context';
 import type { RouteProp } from '@react-navigation/native';
 import type { PanGesture } from 'react-native-gesture-handler';
@@ -19,7 +20,6 @@ import type { CreatorPage } from '../../core/projectStore/composition';
 import type { CreatorContextValue } from '../../core/session/CreatorContext';
 import type { useHaptic } from '../../../hooks/useHaptic';
 import { FrameTray } from '../FrameTray';
-import { BOTTOM_CHROME_HEIGHT } from '../../shared/safeZone';
 import { PerformanceOverlay } from '../../core/performance/PerformanceOverlay';
 import { createStyles } from '../PosterComposerStyles';
 import { PosterTopBar } from '../PosterTopBar';
@@ -31,6 +31,7 @@ import type { UsePosterPlaybackResult } from '../usePosterPlayback';
 import type { UsePosterTimelineResult } from '../usePosterTimeline';
 import { PosterRecoveryBanner } from './PosterRecoveryBanner';
 import { DraftSaveFailure } from '../../shared/DraftSaveFailure';
+import { BottomSurfaceTransition } from '../../shared/BottomSurfaceTransition';
 import { PosterCanvasStage } from './PosterCanvasStage';
 import { usePosterPageTransition } from '../transitions/engine/usePosterPageTransition';
 import { PosterPageSegments } from './PosterPageSegments';
@@ -72,6 +73,9 @@ export interface PosterEditorSurfaceProps {
   canvasHeight: number;
   canvasVerticalOffset: number;
   canvasHorizontalOffset: number;
+  maxDockHeight: number;
+  bottomClearance: number;
+  onDockLayout: (event: LayoutChangeEvent) => void;
   /** Haptic engine. */
   haptic: Haptic;
   /** The CreatorContext value (document + mutations + selection). */
@@ -120,6 +124,9 @@ export function PosterEditorSurface({
   canvasHeight,
   canvasVerticalOffset,
   canvasHorizontalOffset,
+  maxDockHeight,
+  bottomClearance,
+  onDockLayout,
   haptic,
   creator,
   page,
@@ -176,6 +183,7 @@ export function PosterEditorSurface({
   } = creator;
 
   const { selectedLayer } = canvas;
+  const toneCurve = useToneCurvePreview(page, effects.selectedMediaLayer, updateLayer);
 
   // The page transition inside its window — derived from the same
   // PlaybackClock snapshot that drives media/overlay/keyframe playback, so
@@ -214,7 +222,7 @@ export function PosterEditorSurface({
         colors={colors}
         insets={insets}
         document={document}
-        page={page}
+        page={toneCurve.previewPage ?? page}
         canvasWidth={canvasWidth}
         canvasHeight={canvasHeight}
         canvasVerticalOffset={canvasVerticalOffset}
@@ -285,6 +293,7 @@ export function PosterEditorSurface({
         chromeFadeStyle={chromeFadeStyle}
         isManipulating={ui.isManipulating}
         hasSelection={!!selectedLayer}
+        isEditingText={!!ui.editingTextLayerId}
         haptic={haptic}
         selectLayer={selectLayer}
         openSheet={ui.openSheet}
@@ -343,12 +352,21 @@ export function PosterEditorSurface({
       {/* The timeline expands for video, multiple clips, or explicit user
           request. For a single-photo poster the timeline is hidden by
           default so the canvas remains dominant. When another bottom
-          surface (effects) is active, the timeline is suppressed. */}
-      {zoom.shouldShowTimeline && timeline.timelineClips.length > 0 && (
+          surface (effects) is active, the timeline is suppressed.
+          BottomSurfaceTransition stays mounted and plays the shared
+          slide+fade on every bottomSurface swap (enter AND exit) — the
+          docks used to hard-unmount here. bottomInset=0: each dock owns
+          its own safe-area inset internally. */}
+      <BottomSurfaceTransition
+        active={zoom.shouldShowTimeline && timeline.timelineClips.length > 0}
+        bottomInset={0}
+      >
         <PosterTimelineDock
           styles={styles}
           colors={colors}
           bottomInset={insets.bottom}
+          maxHeight={maxDockHeight}
+          onLayout={onDockLayout}
           screenWidth={screenWidth}
           playbackState={playback.playbackState}
           handleTimelineOperation={timeline.handleTimelineOperation}
@@ -394,37 +412,39 @@ export function PosterEditorSurface({
           inlineTextEditing={!!ui.editingTextLayerId}
           onInlineEditBlocked={onInlineEditBlocked}
         />
-      )}
+      </BottomSurfaceTransition>
 
-      {ui.bottomSurface === 'timeline' && timeline.timelineClips.length === 0 && media.hasContent && (
+      <BottomSurfaceTransition
+        active={ui.bottomSurface === 'timeline' && timeline.timelineClips.length === 0 && media.hasContent}
+        bottomInset={0}
+      >
         <PosterTimelineEmptyDock
           styles={styles}
           colors={colors}
           bottomInset={insets.bottom}
+          onLayout={onDockLayout}
           haptic={haptic}
           setPickerMode={edit.setPickerMode}
         />
-      )}
+      </BottomSurfaceTransition>
 
       {/* The rail owns the bottom edge while editing tools are active. */}
-      {ui.bottomSurface === 'tools' && (
+      <BottomSurfaceTransition active={ui.bottomSurface === 'tools'} bottomInset={0}>
         <PosterToolRailDock
           styles={styles}
-          colors={colors}
           bottomInset={insets.bottom}
+          onLayout={onDockLayout}
           chromeFadeStyle={chromeFadeStyle}
           isManipulating={ui.isManipulating}
           hasMultipleFrames={hasMultipleFrames}
           selectedLayer={selectedLayer}
-          showShareShortcut={!!selectedLayer || ui.multiSelectMode}
           activePageIndex={activePageIndex}
           pageCount={pageCount}
-          activeToolContext={toolRail.activeToolContext}
-          toolGroups={toolRail.toolGroups}
           openSheet={ui.openSheet}
-          haptic={haptic}
+          railModel={toolRail.railModel}
+          moreSummary={toolRail.moreSummary}
         />
-      )}
+      </BottomSurfaceTransition>
 
       {/* ── Frame organizer (transient) ── */}
       {/* Per Design.md: the frame organizer is a transient surface for
@@ -441,7 +461,7 @@ export function PosterEditorSurface({
           onCollapse={() => { ui.setShowFrameTray(false); ui.setVideoInfoFrameIndex(null); }}
           onReorderPage={reorderPages}
           onDeletePage={removePage}
-          bottomOffset={insets.bottom + BOTTOM_CHROME_HEIGHT}
+          bottomOffset={bottomClearance}
           onVideoBadgePress={(i) => {
             ui.setVideoInfoFrameIndex((prev) => (prev === i ? null : i));
           }}
@@ -471,6 +491,8 @@ export function PosterEditorSurface({
           overflowDestructive={toolRail.overflowDestructive}
           exportQuality={toolRail.canExportDraft ? toolRail.exportQuality : null}
           onExportQualityChange={toolRail.setExportQuality}
+          visibleToolIds={toolRail.visibleToolIds}
+          shortcuts={toolRail.railModel.shortcuts}
         />
       )}
 
@@ -491,6 +513,8 @@ export function PosterEditorSurface({
         reorderLayer={reorderLayer}
         showPreview={ui.showPreview}
         showLayers={ui.showLayers}
+        showCaptions={ui.showCaptions}
+        playheadMs={playback.playbackState.currentTimeMs}
         showPublish={ui.showPublish}
         showSettings={ui.showSettings}
         showHelp={ui.showHelp}
@@ -549,9 +573,10 @@ export function PosterEditorSurface({
         handleEffectAdjustChange={effects.handleEffectAdjustChange}
         handleEffectAdjustCommit={effects.handleEffectAdjustCommit}
         handleEffectReset={effects.handleEffectReset}
-        currentToneChannels={effects.currentToneChannels}
-        handleToneChannelsPreview={effects.handleToneChannelsPreview}
-        handleToneChannelsCommit={effects.handleToneChannelsCommit}
+        toneCurve={toneCurve.editor}
+        currentLut={effects.currentLut}
+        handleLutImport={effects.handleLutImport}
+        handleLutRemove={effects.handleLutRemove}
         filterAmount={effects.filterAmount}
         handleEffectIntensityChange={effects.handleEffectIntensityChange}
         handleEffectIntensityCommit={effects.handleEffectIntensityCommit}

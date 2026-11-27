@@ -528,9 +528,34 @@ for (const file of sourceFiles(scanRoot(process.argv))) {
     // i18next picks a plural form of the key name when the call passes a
     // count, so key_one / key_other satisfy a lookup for key. A static audit
     // that ignores that reports a defect where the runtime resolves fine.
-    // The count may arrive as `{ count: n }` or as the shorthand `{ count }`,
-    // which is how the canvas multi-select passes it; both select a plural form.
-    const countOption = /^\s*,\s*\{[^}]*\bcount\s*(?:[:,}?])/.test(tail);
+    // The count may arrive as `{ count: n }`, or as the shorthand `{ count }`
+    // the canvas multi-select uses, or after a template literal, as the poster
+    // activity rows pass it. Matching the argument list fails on the last of
+    // those three: `[^}]*` stops at the closing brace of an `@${item.username}`
+    // interpolation, the count that follows goes unseen, and the audit reports a
+    // defect for a call the runtime answers happily. So the arguments are
+    // scanned, with quoted and template segments blanked so their punctuation
+    // cannot stand in for the structure of the options object.
+    const optionsText = tail
+      .replace(/`(?:[^`\\]|\\.)*`/g, (segment) => ' '.repeat(segment.length))
+      .replace(/'(?:[^'\\]|\\.)*'|"(?:[^"\\]|\\.)*"/g, (segment) => ' '.repeat(segment.length));
+    const countOption = (() => {
+      let depth = 0;
+      for (let i = 0; i < optionsText.length; i += 1) {
+        const ch = optionsText[i];
+        if (ch === '{' || ch === '(' || ch === '[') depth += 1;
+        else if (ch === '}' || ch === ')' || ch === ']') depth -= 1;
+        else if (depth > 0 && /[A-Za-z_$]/.test(ch)) {
+          const word = /^[A-Za-z_$][A-Za-z0-9_$]*/.exec(optionsText.slice(i))[0];
+          i += word.length - 1;
+          if (word !== 'count') continue;
+          // `{ count: n }`, the shorthand `{ count }`, `{ count, title: x }` and
+          // `{ count: getCount() }` all select a plural form at runtime.
+          if (/^\s*[:},(|]/.test(optionsText.slice(i + 1))) return true;
+        }
+      }
+      return false;
+    })();
     const pluralForms = countOption
       ? ['_zero', '_one', '_two', '_few', '_many', '_other']
       : [];

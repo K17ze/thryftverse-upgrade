@@ -11,7 +11,6 @@ import { PriceInput } from '../ui/PriceInput';
 import { AppIcon } from '../../components/common/AppIcon';
 import { IconSize } from '../../theme/iconTokens';
 import { haptics } from '../../utils/haptics';
-import { t } from '../../i18n';
 import { useAppTranslation } from '../../i18n/useAppTranslation';
 import FeeBreakdownSheet from './FeeBreakdownSheet';
 
@@ -52,6 +51,7 @@ function AuctionFieldsSection({
   guidanceHint }: AuctionFieldsSectionProps) {
   const { colors } = useAppTheme();
   const { t: tSell } = useAppTranslation('sell');
+  const { t } = useAppTranslation('listing');
   const { currencyCode, fxRates } = useCurrencyContext();
   const [feesVisible, setFeesVisible] = useState(false);
 
@@ -67,12 +67,12 @@ function AuctionFieldsSection({
 
   const showProceeds = hasValidStartingBid && startingBidGbp > 0;
   const durationA11y = (h: number) =>
-    `${t('listing.create.duration')}: ${h < 72 ? `${h}h` : `${h / 24}d`}`;
+    `${t('create.duration')}: ${h < 72 ? `${h}h` : `${h / 24}d`}`;
 
   return (
     <>
       <View style={styles.fieldGroup}>
-        <Text style={[styles.fieldLabel, { color: colors.textMuted }]}>{t('listing.create.startingBid')}</Text>
+        <Text style={[styles.fieldLabel, { color: colors.textMuted }]}>{t('create.startingBid')}</Text>
         {/* Display-denominated entry (converted to GBP by CreateAuctionScreen
             on publish) — the field's glyph is the reader's currency. */}
         <PriceInput
@@ -82,7 +82,7 @@ function AuctionFieldsSection({
           placeholder="0"
           maxLength={8}
           returnKeyType="done"
-          accessibilityLabel={t('listing.create.startingBid')}
+          accessibilityLabel={t('create.startingBid')}
         />
         {errors.startingBid ? <Text style={[styles.fieldError, { color: colors.dangerText }]}>{errors.startingBid}</Text> : null}
 
@@ -90,7 +90,7 @@ function AuctionFieldsSection({
             sell_now price input gets, applied to the auction floor. */}
         {guidanceHint ? (
           <View style={styles.guidanceRow}>
-            <AppIcon name="bag-handle-outline" size={IconSize.micro} color="textMuted" opticalCenter accessible={false} />
+            <AppIcon concept="cart" size={IconSize.micro} color="textMuted" opticalCenter accessible={false} />
             <Text style={[styles.guidanceText, { color: colors.textMuted }]}>{guidanceHint}</Text>
           </View>
         ) : null}
@@ -108,9 +108,9 @@ function AuctionFieldsSection({
             accessibilityLabel={tSell('fees.openA11y')}
           >
             <View style={styles.proceedsLeft}>
-              <AppIcon name="wallet-outline" size={IconSize.sm} color="textSecondary" accessible={false} />
+              <AppIcon concept="wallet" size={IconSize.sm} color="textSecondary" accessible={false} />
               <Text style={[styles.proceedsLabel, { color: colors.textMuted }]}>
-                {t('listing.create.youReceiveFromBid')}
+                {t('create.youReceiveFromBid')}
               </Text>
             </View>
             <View style={styles.proceedsRight}>
@@ -118,7 +118,7 @@ function AuctionFieldsSection({
                 {gbpSymbol}{(startingBidGbp - calculatePlatformChargeGbp(startingBidGbp)).toFixed(2)}
               </Text>
               <Text style={[styles.proceedsFeeHint, { color: colors.textMuted }]}>
-                {t('listing.create.afterFee', { amount: `${gbpSymbol}${calculatePlatformChargeGbp(startingBidGbp).toFixed(2)}` })}
+                {t('create.afterFee', { amount: `${gbpSymbol}${calculatePlatformChargeGbp(startingBidGbp).toFixed(2)}` })}
               </Text>
               <AppIcon name="forward" size={IconSize.micro} color="textMuted" opticalCenter accessible={false} />
             </View>
@@ -129,7 +129,7 @@ function AuctionFieldsSection({
       </View>
 
       <View style={styles.fieldGroup}>
-        <Text style={[styles.fieldLabel, { color: colors.textMuted }]}>{t('listing.create.reservePriceOptional')}</Text>
+        <Text style={[styles.fieldLabel, { color: colors.textMuted }]}>{t('create.reservePriceOptional')}</Text>
         <PriceInput
           variant="field"
           value={reservePrice}
@@ -137,13 +137,13 @@ function AuctionFieldsSection({
           placeholder="0"
           maxLength={8}
           returnKeyType="done"
-          accessibilityLabel={t('listing.create.reservePriceOptional')}
+          accessibilityLabel={t('create.reservePriceOptional')}
         />
         <View style={[styles.hairline, { backgroundColor: colors.border }]} />
       </View>
 
       <View style={styles.fieldGroup}>
-        <Text style={[styles.fieldLabel, { color: colors.textMuted }]}>{t('listing.create.duration')}</Text>
+        <Text style={[styles.fieldLabel, { color: colors.textMuted }]}>{t('create.duration')}</Text>
         <View style={styles.toggleRow}>
           {AUCTION_DURATIONS.map((h) => {
             const active = auctionDurationHours === h;

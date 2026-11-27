@@ -16,7 +16,7 @@
 import React from 'react';
 import { View, Text, StyleSheet } from 'react-native';
 import { useAppTheme, type ThemeColors } from '../../theme/ThemeContext';
-import { Space, Radius, FontFamily, Control } from '../../theme/designTokens';
+import { Space, Radius, FontFamily, Control, ThumbSize } from '../../theme/designTokens';
 import { TypographyV2 } from '../../theme/typography.v2';
 import { AnimatedPressable } from '../AnimatedPressable';
 import { AppIcon } from '../common/AppIcon';
@@ -369,7 +369,7 @@ function createStyles(colors: ThemeColors) {
       borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: colors.borderSubtle,
     },
     orderCopy: { flex: 1, minWidth: 0 },
-    thumb: { width: 64, height: 64, borderRadius: Radius.md },
+    thumb: { width: ThumbSize.sm, height: ThumbSize.sm, borderRadius: Radius.md },
     thumbEmpty: { backgroundColor: colors.surfaceAlt, alignItems: 'center', justifyContent: 'center' },
     orderTitle: {
       marginTop: Space.xs,
@@ -472,8 +472,8 @@ function createStyles(colors: ThemeColors) {
     // ── Skeletons — media-shaped, no spinners ──
     skeletonCard: { flexDirection: 'row', alignItems: 'center', gap: Space.sm, minHeight: 88 },
     skeletonThumb: {
-      width: 64,
-      height: 64,
+      width: ThumbSize.sm,
+      height: ThumbSize.sm,
       borderRadius: Radius.md,
       backgroundColor: colors.surfaceAlt,
     },

@@ -1,13 +1,16 @@
 import { describe, expect, it } from 'vitest';
 import { BRUSH_SPECS, SELECTABLE_BRUSHES, brushSpec } from './DrawingBrushes';
 import type { BrushType } from '../../core/projectStore/composition/drawingTypes';
+import { CREATOR_DRAWING_TOOL_CATALOG } from '../../../../../packages/domain/creatorCatalogs';
 import en from '../../../i18n/locales/en.json';
 
-const ALL_BRUSHES: BrushType[] = [
-  'pen', 'marker', 'highlighter', 'neon', 'glow', 'chalk',
-  'wiggle', 'electricity', 'glitter', 'water', 'pixelate',
-  'eraser', 'emoji',
-];
+// The order the toolbar offers brushes in is the catalog order: DrawingBrushes.ts builds
+// SELECTABLE_BRUSHES by mapping CREATOR_DRAWING_TOOL_CATALOG. Written out by hand, the list below was a
+// fourth copy of the same thirteen ids, so this file could keep passing while the brush table the
+// workspace can draw and the ids the composition can persist had drifted apart. Read from the catalog,
+// the assertions say what they are meant to say: every catalog tool has a spec, none is missing, none is
+// invented here, and the rail order is the catalog order.
+const ALL_BRUSHES = CREATOR_DRAWING_TOOL_CATALOG.map((brush) => brush.id);
 
 describe('DrawingBrushes — parametric brush metadata', () => {
   it('ships a spec for every brush type the stroke schema accepts', () => {

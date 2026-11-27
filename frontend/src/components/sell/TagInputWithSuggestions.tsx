@@ -60,7 +60,7 @@ function TagInputWithSuggestions({
         accessibilityRole="button"
         accessibilityLabel={`Add tag ${item.query}`}
       >
-        <AppIcon name="bag-handle-outline" size={IconSize.sm} color="textMuted" accessible={false} />
+        <AppIcon concept="cart" size={IconSize.sm} color="textMuted" accessible={false} />
         <Text style={[styles.tagSuggestionText, { color: colors.textPrimary }]} numberOfLines={1}>
           {item.query}
         </Text>

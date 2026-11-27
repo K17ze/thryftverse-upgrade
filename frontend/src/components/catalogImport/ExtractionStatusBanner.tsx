@@ -97,7 +97,7 @@ export function ExtractionStatusBanner({
           accessibilityRole="button"
           accessibilityLabel="Extract fields from photo"
         >
-          <AppIcon name="scan-outline" size={Control.iconCompact} color="brand" accessible={false} />
+          <AppIcon concept="scan" size={Control.iconCompact} color="brand" accessible={false} />
           <Text style={styles.triggerText}>Extract fields from photo</Text>
         </AnimatedPressable>
       </View>

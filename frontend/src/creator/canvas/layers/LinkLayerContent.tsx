@@ -36,7 +36,7 @@ export function LinkLayerContent({ layer }: { layer: Extract<CreatorLayer, { typ
       borderRadius: Radius.md,
       backgroundColor: payload.backgroundColor,
       minWidth: 120 }} accessibilityLabel={[t('layers.linkName'), cta, host].filter(Boolean).join(', ')} accessibilityRole="link" accessibilityHint={t('layers.linkHint')}>
-      <AppIcon name="link-outline" size={IconGrammar.metadata} color={payload.textColor} decorative />
+      <AppIcon concept="link" size={IconGrammar.metadata} color={payload.textColor} decorative />
       <View style={{ flexShrink: 1 }}>
         <Text style={{ fontFamily: TypographyV2.meta.fontFamily, fontSize: TypographyV2.caption.size, color: payload.textColor }} numberOfLines={1}>
           {cta}

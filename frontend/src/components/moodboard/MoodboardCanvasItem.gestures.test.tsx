@@ -1,6 +1,7 @@
 import React from 'react';
 import TestRenderer, { act } from 'react-test-renderer';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { AspectRatio } from '../../theme/designTokens';
 
 const mocks = vi.hoisted(() => ({
   gestures: [] as Array<{ kind: string; callbacks: Record<string, (...args: any[]) => void> }>,
@@ -63,7 +64,7 @@ describe('CanvasItem simultaneous transform callbacks', () => {
       title: 'Test item',
       caption: '',
       price: 10,
-      aspectRatio: 1,
+      aspectRatio: AspectRatio.square,
       position: { x: 0.5, y: 0.5, scale: 1, rotation: 0 },
       addedAt: '2026-01-01T00:00:00.000Z',
       isDemo: false,

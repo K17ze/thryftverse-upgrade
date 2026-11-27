@@ -11,6 +11,8 @@
 import { describe, it, expect, vi } from 'vitest';
 
 import { buildLookGlobalOverflow } from '../lookGlobalOverflow';
+import { buildRailContract } from '../../../controls/railContract';
+import type { ToolDefinition } from '../../../core/toolRegistry';
 // Resolves defaultValue (with {{var}} interpolation) so label assertions
 // and label-based dedup still see the English copy.
 const translate = ((key: string, opts?: Record<string, unknown>) => {
@@ -157,4 +159,65 @@ describe('the rest of the group is unchanged', () => {
     });
     expect(result.overflowContextTools).toHaveLength(0);
   });
+
+  it('dedups on id only — a shared label never drops a distinct tool', () => {
+    // Two context tools resolving to the same translated label are still two
+    // different actions; label equality must not silently remove one.
+    const { result } = build({
+      contextOverflowTools: [
+        { id: 'ctx-tool-a', label: 'Same words', icon: 'star', onPress: vi.fn(), accessibilityLabel: 'A' } as never,
+        { id: 'ctx-tool-b', label: 'Same words', icon: 'star', onPress: vi.fn(), accessibilityLabel: 'B' } as never,
+      ],
+    });
+    expect(result.overflowContextTools.map((t) => t.id)).toEqual(['ctx-tool-a', 'ctx-tool-b']);
+  });
+
+  it('keeps a context tool whose label matches a global label but whose id differs', () => {
+    const { result } = build({
+      canSaveVideo: true,
+      contextOverflowTools: [{
+        id: 'ctx-save-variant',
+        label: 'Save video', // same resolved copy as the global 'look-save-video' row
+        icon: 'download-outline',
+        onPress: vi.fn(),
+        accessibilityLabel: 'Save video variant',
+      } as never],
+    });
+    expect(result.overflowContextTools.map((t) => t.id)).toEqual(['ctx-save-variant']);
+  });
+});
+
+it('omits pinned stickers and global look-layers, includes layout in overflow', () => {
+  const toolFactory = (id: string, label: string): ToolDefinition => ({
+    id,
+    label,
+    icon: 'star',
+    accessibilityLabel: label,
+    onPress: vi.fn(),
+  });
+
+  const text = toolFactory('text', 'Text');
+  const items = toolFactory('items', 'Items');
+  const lookLayers = toolFactory('look-layers', 'Look Layers');
+  const layout = toolFactory('layout', 'Layout');
+  const stickers = toolFactory('stickers', 'Stickers');
+
+  const contract = buildRailContract({
+    context: 'look-default',
+    groups: [
+      {
+        context: 'look-default',
+        primary: [text, items, lookLayers, layout],
+        overflow: [stickers],
+      },
+    ],
+    pinnedToolIds: new Set(['stickers']),
+    primaryLimit: 4,
+  });
+
+  const { result } = build({contextOverflowTools: contract.overflow, railToolIds: contract.cells.map((cell) => cell.id)});
+
+  expect(result.overflowContextTools.map(t => t.id)).toEqual(['layout']);
+  expect(result.globalOverflowGroups.flatMap(group=>group.items)).not.toContainEqual(expect.objectContaining({ id: 'look-layers' }));
+  expect(result.moreSummary).toEqual({ count: 1, firstLabel: 'Layout' });
 });

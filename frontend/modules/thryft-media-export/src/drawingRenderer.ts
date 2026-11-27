@@ -1,5 +1,5 @@
 import { BlendMode, ClipOp, PaintStyle, Skia, StrokeCap, StrokeJoin, BlurStyle, ColorChannel, TileMode, type SkCanvas, type SkSVG } from '@shopify/react-native-skia';
-import { drawingPaintPasses, drawingWidthScale, traceDrawingPath, type DrawingStroke } from './drawingGeometry';
+import { drawingPaintPasses, drawingWidthScale, emojiStrokeFields, traceDrawingPath, type DrawingStroke } from './drawingGeometry';
 import { displaceStrokePolyline, doodleFlickerAlpha, layoutBrushStamps, layoutDoodleSpecks, layoutPixelBlocks, stampPhasePx, stampRotationDeg, toothColorMatrix, whiteMixColor, type ResolvedStamp } from './brushGraph';
 import { emojiArtworkBounds, requireDrawingEmojiArtwork } from './drawingEmojiArtwork';
 import { layoutEmojiStamps } from './emojiStampLayout';
@@ -39,17 +39,18 @@ export function drawDrawingLayer(canvas: SkCanvas, layer: DrawingLayer, canvasWi
         }
         const points = stroke.points.map(point => ({ x: x + point.x * width, y: y + point.y * height }));
         if (stroke.tool === 'emoji') {
-          const artwork = requireDrawingEmojiArtwork(stroke.emoji ?? '', stroke.emojiArtworkId);
+          const fields = emojiStrokeFields(stroke);
+          const artwork = requireDrawingEmojiArtwork(fields.emoji, stroke.emojiArtworkId);
           const svg = emojiResources.get(artwork.sha256);
           if (!svg) throw new Error('Required emoji artwork was not loaded. Your drawing is preserved.');
           const scale = drawingWidthScale(stroke.sourceWidth, width);
-          const size = (stroke.emojiSize ?? 32) * scale;
+          const size = fields.size * scale;
           const bounds = emojiArtworkBounds(artwork, size);
           const paint = Skia.Paint(); paint.setAlphaf(stroke.opacity ?? 1);
           canvas.saveLayer(paint);
           try {
-            for (const stamp of layoutEmojiStamps(points, (stroke.emojiSpacing ?? 24) * scale,
-              stroke.emojiJitter ?? 0, size, index, stroke.emojiRotation ?? 15)) {
+            for (const stamp of layoutEmojiStamps(points, fields.spacing * scale,
+              fields.jitter, size, index, fields.rotationRange)) {
               canvas.save();
               try {
                 canvas.rotate(stamp.rotation, stamp.x, stamp.y);

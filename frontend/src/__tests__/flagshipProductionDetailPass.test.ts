@@ -38,7 +38,7 @@ describe("neutral flagship production detail pass", () => {
     expect(masonry).toContain("useReducedMotion");
     expect(masonry).not.toContain("charCodeAt");
     // Phase 5: aspect ratio resolution moved to the presentation view model
-    expect(vm).toContain("resolveListingMediaHeightRatio(listing)");
+    expect(vm).toContain("resolvePrimaryListingMediaAspectRatio(listing, primaryMediaUri)");
     expect(home).not.toContain("resolveTileAspectRatio");
   });
 

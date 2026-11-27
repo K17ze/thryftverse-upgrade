@@ -13,7 +13,7 @@ import {
   type PixelBlock,
   type ResolvedBrush,
 } from "../../../../frontend/modules/thryft-media-export/src/brushGraph";
-import { drawingWidthScale, traceDrawingPath } from "../../../../frontend/modules/thryft-media-export/src/drawingGeometry";
+import { drawingWidthScale, emojiStrokeFields, traceDrawingPath } from "../../../../frontend/modules/thryft-media-export/src/drawingGeometry";
 import { emojiArtworkBounds, getDrawingEmojiArtwork } from "../../../../frontend/modules/thryft-media-export/src/drawingEmojiArtwork";
 import { layoutEmojiStamps } from "../../../../frontend/modules/thryft-media-export/src/emojiStampLayout";
 
@@ -136,17 +136,18 @@ export function buildDrawingPreviewModel(
   const specks = brush.animated?.kind === "glitter" && brush.animated.specks
     ? layoutDoodleSpecks(drawPoints, brush.animated.specks, frameTime, seed).filter((speck) => speck.alpha > 0.02)
     : [];
-  const emoji = stroke.tool === "emoji" ? getDrawingEmojiArtwork(stroke.emoji ?? "🔥", stroke.emojiArtworkId) : null;
-  const emojiSize = (stroke.emojiSize ?? 32) * scale;
+  const fields = emojiStrokeFields(stroke);
+  const emoji = stroke.tool === "emoji" ? getDrawingEmojiArtwork(fields.emoji, stroke.emojiArtworkId) : null;
+  const emojiSize = fields.size * scale;
   const emojiBounds = emoji ? emojiArtworkBounds(emoji, emojiSize) : { width: emojiSize, height: emojiSize };
   const emojiStamps = stroke.tool === "emoji"
     ? layoutEmojiStamps(
       points,
-      (stroke.emojiSpacing ?? 24) * scale,
-      stroke.emojiJitter ?? 0,
+      fields.spacing * scale,
+      fields.jitter,
       emojiSize,
       seed,
-      stroke.emojiRotation ?? 15,
+      fields.rotationRange,
     )
     : [];
 

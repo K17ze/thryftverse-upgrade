@@ -28,7 +28,6 @@ export { SellerAuctionSummary } from './SellerAuctionSummary';
 export { SellerAuctionTabRail } from './SellerAuctionTabRail';
 export type { SellerAuctionTab } from './SellerAuctionTabRail';
 export { SellerAuctionEmptyState } from './SellerAuctionEmptyState';
-export { SellerAuctionLoadMore } from './SellerAuctionLoadMore';
 export type { Segment } from './AuctionSegmentRail';
 export type { AuctionHeaderAction, AuctionHeaderActionKey } from './AuctionMarketHeader';
 export type { SellerTab, FlatListItem, SellerStats } from './sellerAuctionCentreViewModels';

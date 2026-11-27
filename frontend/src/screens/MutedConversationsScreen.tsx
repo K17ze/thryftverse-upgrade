@@ -9,7 +9,7 @@ import { useAppTheme, type ThemeColors } from '../theme/ThemeContext';
 import { ChromeGeometry, Space} from '../theme/designTokens';
 import { FlagshipScreen, FlagshipHeader, FlagshipState } from '../components/flagship';
 import { EmptyState } from '../components/EmptyState';
-import { ConversationListSkeleton } from '../components/SkeletonLoader';
+import { ConversationManagementRowSkeleton } from '../components/chat/ConversationManagementRowSkeleton';
 import { ConversationManagementRow } from '../components/chat/ConversationManagementRow';
 import type { Conversation } from '../domain';
 import { useToast } from '../context/ToastContext';
@@ -74,7 +74,7 @@ export default function MutedConversationsScreen() {
     >
       {!ready ? (
         <View style={styles.skeletonWrap}>
-          <ConversationListSkeleton count={5} />
+          <ConversationManagementRowSkeleton count={5} />
         </View>
       ) : loadError && mutedConversations.length === 0 ? (
         <FlagshipState

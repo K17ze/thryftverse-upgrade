@@ -46,8 +46,8 @@ export function PurposeStep({
         placeholder={t('builder.fields.instructionsPlaceholder')}
         multiline
         maxLength={8000}
-        inputContainerStyle={styles.instructionsInput}
-        inputStyle={styles.multilineInput}
+        minRows={6}
+        maxRows={12}
         errorText={instructionError}
         helperText={t('builder.fields.instructionsCounter', { count: instructions.length })}
         accessibilityLabel={t('builder.fields.instructionsA11y')}

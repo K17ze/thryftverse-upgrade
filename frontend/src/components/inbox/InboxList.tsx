@@ -1,5 +1,5 @@
-import React, { useMemo } from 'react';
-import { View, Text, StyleSheet } from 'react-native';
+import React from 'react';
+import { Platform, View, Text, StyleSheet } from 'react-native';
 import { AppRefreshControl } from '../AppRefreshControl';
 import { AppIcon } from '../common/AppIcon';
 import { FlashList, type FlashListProps, type FlashListRef } from '@shopify/flash-list';
@@ -7,7 +7,8 @@ import Reanimated, { useSharedValue, useAnimatedScrollHandler } from 'react-nati
 import { useNavigation } from '@react-navigation/native';
 import { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { useAppTheme } from '../../theme/ThemeContext';
-import { ChromeGeometry, Space, Control, FontFamily } from '../../theme/designTokens';
+import { AvatarSize, ChromeGeometry, Control, FontFamily, HitSlop, RowGeometry, Space } from '../../theme/designTokens';
+import { INBOX_AVATAR_SLOT_WIDTH } from '../chat/InboxConversationRow';
 import { TypographyV2 } from '../../theme/typography.v2';
 import { RadiusRoleValue } from '../../theme/surfaceRadiusRules';
 import { AnimatedPressable } from '../AnimatedPressable';
@@ -15,12 +16,17 @@ import { SkeletonLoader } from '../SkeletonLoader';
 import { RefreshIndicator } from '../RefreshIndicator';
 import { useReducedMotion } from '../../hooks/useReducedMotion';
 import { useAppTranslation } from '../../i18n/useAppTranslation';
+import { ListPrefetch } from '../../constants/listPrefetch';
 import type { Conversation } from '../../domain';
 import { RootStackParamList } from '../../navigation/types';
 
 type NavT = NativeStackNavigationProp<RootStackParamList>;
 
-const AnimatedFlashList = Reanimated.createAnimatedComponent(FlashList) as unknown as React.ComponentClass<FlashListProps<Conversation>>;
+// On web: use plain FlashList (Reanimated 4.x crashes with createAnimatedComponent
+// on web — issue #9266). LIST_RENDERING_POLICY.md §2.5 web fallback.
+const AnimatedFlashList = (Platform.OS === 'web'
+  ? FlashList
+  : Reanimated.createAnimatedComponent(FlashList)) as unknown as React.ComponentClass<FlashListProps<Conversation>>;
 
 export interface InboxListProps {
   listRef: React.RefObject<FlashListRef<Conversation> | null>;
@@ -35,6 +41,13 @@ export interface InboxListProps {
   // Friend-story rail — scrolls away with the conversation rows (same
   // pattern as the Home feed, where the rail is the list header).
   listHeader?: FlashListProps<Conversation>['ListHeaderComponent'];
+  /** Reaching the end of the window asks for the page after the cursor the
+   *  server returned. The hook decides whether such a page exists. */
+  onEndReached: () => void;
+  /** The end-of-window row: loading or failed. There is deliberately no "end
+   *  of inbox" marker — a conversation list that announces its own bottom is
+   *  decoration, and `hasMore: false` needs no announcement. */
+  listFooter?: FlashListProps<Conversation>['ListFooterComponent'];
 }
 
 export function InboxList({
@@ -48,18 +61,13 @@ export function InboxList({
   requestsCount,
   emptyComponent,
   listHeader,
+  onEndReached,
+  listFooter,
 }: InboxListProps) {
   const { colors } = useAppTheme();
   const navigation = useNavigation<NavT>();
   const reducedMotion = useReducedMotion();
   const { t: tr } = useAppTranslation('messaging');
-  const t = useMemo(() => ({
-    requestsAvatar: { backgroundColor: colors.brandSubtle },
-    requestsBadge: { backgroundColor: colors.textPrimary },
-    requestsBadgeText: { color: colors.textInverse },
-    requestsBannerText: { color: colors.textPrimary },
-    requestsBannerSub: { color: colors.textMuted },
-  }), [colors]);
 
   const scrollY = useSharedValue(0);
   const scrollHandler = useAnimatedScrollHandler({
@@ -76,43 +84,42 @@ export function InboxList({
       {isLoading && !data.length ? (
         <View style={styles.skeletonList}>
           {Array.from({ length: 6 }).map((_, i) => (
-            <View key={i} style={styles.skeletonRow}>
-              <SkeletonLoader width={40} height={40} borderRadius={RadiusRoleValue.pillAvatar} />
-              <View style={styles.skeletonText}>
-                <SkeletonLoader width="70%" height={16} borderRadius={RadiusRoleValue.compactControl} />
-                <SkeletonLoader width="40%" height={14} borderRadius={RadiusRoleValue.compactControl} />
+            <View key={i}>
+              <View style={styles.skeletonRow}>
+                <View style={styles.skeletonAvatarSlot}>
+                  <SkeletonLoader
+                    width={AvatarSize.thread}
+                    height={AvatarSize.thread}
+                    borderRadius={RadiusRoleValue.pillAvatar}
+                  />
+                </View>
+                <View style={styles.skeletonText}>
+                  <View style={styles.skeletonTopLine}>
+                    <SkeletonLoader width="45%" height={TypographyV2.meta.lineHeight} borderRadius={RadiusRoleValue.compactControl} />
+                    <SkeletonLoader width={24} height={TypographyV2.meta.size} borderRadius={RadiusRoleValue.compactControl} />
+                  </View>
+                  <SkeletonLoader width="70%" height={TypographyV2.meta.lineHeight} borderRadius={RadiusRoleValue.compactControl} />
+                </View>
               </View>
+              <View style={[styles.skeletonSeparator, { backgroundColor: colors.border }]} />
             </View>
           ))}
         </View>
       ) : (
         <>
           {showRequestsBanner && (
-            <View style={styles.requestsBanner}>
-              <AnimatedPressable
-                onPress={() => navigation.navigate('MessageRequests')}
-                activeOpacity={0.85}
-                scaleValue={0.98}
-                hapticFeedback="light"
-                accessibilityLabel={tr('requests.bannerA11y', { count: requestsCount })}
-                accessibilityRole="button"
-                style={styles.requestsBannerTap}
-              >
-                <View style={[styles.requestsAvatar, t.requestsAvatar]}>
-                  <AppIcon name="mail-unread-outline" size={Control.iconCompact} color="brand" decorative />
-                </View>
-                <View style={{ flex: 1 }}>
-                  <Text style={[styles.requestsBannerText, t.requestsBannerText]}>{tr('requests.title')}</Text>
-                  <Text style={[styles.requestsBannerSub, t.requestsBannerSub]}>
-                    {tr('requests.pendingCount', { count: requestsCount, plural: requestsCount === 1 ? '' : 's' })}
-                  </Text>
-                </View>
-                <View style={[styles.requestsBadge, t.requestsBadge]}>
-                  <Text style={[styles.requestsBadgeText, t.requestsBadgeText]}>{requestsCount}</Text>
-                </View>
-                <AppIcon name="chevron-forward" size="sm" color="textMuted" decorative />
-              </AnimatedPressable>
-            </View>
+            <AnimatedPressable
+              onPress={() => navigation.navigate('MessageRequests')}
+              hapticFeedback="light"
+              hitSlop={HitSlop.around(Control.row)}
+              accessibilityLabel={tr('requests.bannerA11y', { count: requestsCount })}
+              accessibilityRole="button"
+              style={[styles.requestsBannerTap, { borderBottomColor: colors.border }]}
+            >
+              <AppIcon concept="mail-unread" size="sm" color="textSecondary" decorative />
+              <Text style={[styles.requestsBannerText, { color: colors.textPrimary }]}>{tr('requests.title')}</Text>
+              <AppIcon concept="forward" size="sm" color="textMuted" decorative />
+            </AnimatedPressable>
           )}
           <AnimatedFlashList
             ref={listRef as unknown as React.Ref<React.Component<FlashListProps<Conversation>>>}
@@ -123,6 +130,10 @@ export function InboxList({
             renderItem={renderItem}
             onScroll={scrollHandler}
             scrollEventThrottle={16}
+            onEndReached={onEndReached}
+            // An ordered record list: the notifications and orders rails use
+            // this rung, and a conversation list is the same kind of rail.
+            onEndReachedThreshold={ListPrefetch.history}
             refreshControl={
               <AppRefreshControl
                 refreshing={refreshing}
@@ -134,6 +145,7 @@ export function InboxList({
             }
             ListEmptyComponent={emptyComponent}
             ListHeaderComponent={listHeader}
+            ListFooterComponent={listFooter}
           />
         </>
       )}
@@ -152,56 +164,52 @@ const styles = StyleSheet.create({
     paddingTop: Space.xsSm,
   },
   skeletonList: {
-    paddingHorizontal: Space.mdLg,
-    paddingTop: Space.md,
-    gap: Space.md,
+    paddingTop: Space.xsSm,
   },
   skeletonRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: Space.sm + 6,
+    gap: Space.sm,
+    paddingHorizontal: Space.md,
+    // Same geometry as the real conversation row (RowGeometry.withMedia, and the same Space.xs padding around
+    // the same AvatarSize.thread block), so loading and final sit at the same height. Before this the pair
+    // was 68 loading against a 64 final row — a visible shift on every cold inbox open.
+    paddingVertical: Space.xs,
+    minHeight: RowGeometry.withMedia,
+  },
+  skeletonAvatarSlot: {
+    width: INBOX_AVATAR_SLOT_WIDTH,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
   skeletonText: {
     flex: 1,
-    gap: Space.xsSm,
+    gap: Space.xxs,
   },
-  requestsBanner: {
-    marginHorizontal: Space.md,
-    marginBottom: Space.sm,
+  skeletonTopLine: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    gap: Space.sm,
+  },
+  skeletonSeparator: {
+    height: StyleSheet.hairlineWidth,
+    marginLeft: Space.md + INBOX_AVATAR_SLOT_WIDTH + Space.sm,
+    marginRight: Space.md,
   },
   requestsBannerTap: {
+    minHeight: Control.row,
     flexDirection: 'row',
     alignItems: 'center',
     gap: Space.sm,
-    paddingVertical: Space.smPlus,
+    paddingVertical: Space.sm,
     paddingHorizontal: Space.md,
-  },
-  requestsAvatar: {
-    width: Control.chrome,
-    height: Control.chrome,
-    borderRadius: RadiusRoleValue.pillAvatar,
-    justifyContent: 'center',
-    alignItems: 'center',
-  },
-  requestsBadge: {
-    width: Space.lg,
-    height: Space.lg,
-    borderRadius: RadiusRoleValue.compactControl,
-    justifyContent: 'center',
-    alignItems: 'center',
-  },
-  requestsBadgeText: {
-    fontSize: TypographyV2.body.size,
-    fontFamily: FontFamily.bold,
+    borderBottomWidth: StyleSheet.hairlineWidth,
   },
   requestsBannerText: {
+    flex: 1,
     fontSize: TypographyV2.body.size,
     fontFamily: FontFamily.semibold,
     letterSpacing: TypographyV2.body.letterSpacing,
-  },
-  requestsBannerSub: {
-    fontSize: TypographyV2.body.size,
-    fontFamily: FontFamily.regular,
-    marginTop: Space.xxs,
   },
 });

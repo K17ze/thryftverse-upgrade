@@ -9,6 +9,7 @@ import { BottomSheet } from '../../BottomSheet';
 import { FullscreenMediaViewer } from '../../product';
 import { SaveToCollectionModal } from '../../ui/SaveToCollectionModal';
 import { ShareSheet } from '../../ShareSheet';
+import { useAppTranslation } from '../../../i18n/useAppTranslation';
 import {
   CoOwnFirstTradeGuide,
   CoOwnRightsSheet,
@@ -150,13 +151,15 @@ export const AssetDetailModals = React.memo(function AssetDetailModals({
   onAcknowledgeRisk,
 }: AssetDetailModalsProps) {
   const { colors } = useAppTheme();
+  const { t } = useAppTranslation('coOwn');
 
   return (
     <>
       {/* Save to collection + share */}
       <SaveToCollectionModal
         visible={social.collectionModalVisible}
-        itemId={asset.id}
+        itemId={asset.listingId}
+        itemPreview={{ title: asset.title, imageUri: images[0] }}
         onClose={social.closeCollectionPicker}
       />
       <ShareSheet
@@ -193,9 +196,9 @@ export const AssetDetailModals = React.memo(function AssetDetailModals({
         disclosureVersion={
           asset.rights
             ? asset.rights.version
-              ? `Rights v${asset.rights.version}`
-              : 'Version not available'
-            : 'Unpublished'
+              ? t('diligence.meta.rightsVersion', { version: asset.rights.version })
+              : t('diligence.meta.versionUnavailable')
+            : t('diligence.meta.unpublished')
         }
         rights={rightsRows}
       />
@@ -208,13 +211,13 @@ export const AssetDetailModals = React.memo(function AssetDetailModals({
       >
         <View style={[styles.riskDisclosureSheetHeader, { borderBottomColor: colors.borderSubtle }]}>
           <Text style={[styles.riskDisclosureSheetTitle, { color: colors.textPrimary }]}>
-            Risk disclosure
+            {t('trustSheets.riskDisclosureTitle')}
           </Text>
           <Pressable
             onPress={() => onCloseSheet('riskDisclosure')}
             hitSlop={{ top: HitSlop.around(IconSize.lg), bottom: HitSlop.around(IconSize.lg), left: 12, right: 12 }}
             style={({ pressed }) => [styles.sheetCloseTarget, pressed && { opacity: 0.85, transform: [{ scale: PressScale.gentle }] }]}
-            accessibilityLabel="Close risk disclosure"
+            accessibilityLabel={t('trustSheets.riskDisclosureCloseA11y')}
             accessibilityRole="button"
           >
             <AppIcon name="close" size={IconSize.lg} color="textSecondary" accessible={false} />
@@ -245,13 +248,13 @@ export const AssetDetailModals = React.memo(function AssetDetailModals({
       >
         <View style={[styles.riskDisclosureSheetHeader, { borderBottomColor: colors.borderSubtle }]}>
           <Text style={[styles.riskDisclosureSheetTitle, { color: colors.textPrimary }]}>
-            Asset dossier
+            {t('trustSheets.dossierTitle')}
           </Text>
           <Pressable
             onPress={() => onCloseSheet('dossier')}
             hitSlop={{ top: HitSlop.around(IconSize.lg), bottom: HitSlop.around(IconSize.lg), left: 12, right: 12 }}
             style={({ pressed }) => [styles.sheetCloseTarget, pressed && { opacity: 0.85, transform: [{ scale: PressScale.gentle }] }]}
-            accessibilityLabel="Close asset dossier"
+            accessibilityLabel={t('trustSheets.dossierCloseA11y')}
             accessibilityRole="button"
           >
             <AppIcon name="close" size={IconSize.lg} color="textSecondary" accessible={false} />
@@ -277,13 +280,13 @@ export const AssetDetailModals = React.memo(function AssetDetailModals({
       >
         <View style={[styles.riskDisclosureSheetHeader, { borderBottomColor: colors.borderSubtle }]}>
           <Text style={[styles.riskDisclosureSheetTitle, { color: colors.textPrimary }]} accessibilityRole="header">
-            Asset prospectus
+            {t('trustSheets.prospectusTitle')}
           </Text>
           <Pressable
             onPress={() => onCloseSheet('prospectus')}
             hitSlop={{ top: HitSlop.around(IconSize.lg), bottom: HitSlop.around(IconSize.lg), left: 12, right: 12 }}
             style={({ pressed }) => [styles.sheetCloseTarget, pressed && { opacity: 0.85, transform: [{ scale: PressScale.gentle }] }]}
-            accessibilityLabel="Close asset prospectus"
+            accessibilityLabel={t('trustSheets.prospectusCloseA11y')}
             accessibilityRole="button"
           >
             <AppIcon name="close" size={IconSize.lg} color="textSecondary" accessible={false} />
@@ -377,6 +380,7 @@ function CoOwnAssetDossierSheetContent({
   onOpenProspectus?: () => void;
 }) {
   const { colors } = useAppTheme();
+  const { t } = useAppTranslation('coOwn');
 
   // Map asset contract → CoOwnAssetDossier structured props.
   // NOTE: the asset contract only exposes a freeform `provenance` string,
@@ -403,8 +407,8 @@ function CoOwnAssetDossierSheetContent({
     asset.custodyCoverageGbp != null;
   const assetProtection = hasAssetProtectionData
     ? {
-        custodian: asset.custodianName ?? 'Custodian not published',
-        location: asset.custodianLocation ?? 'Location not published',
+        custodian: asset.custodianName ?? t('trustSheets.custodianUnpublished'),
+        location: asset.custodianLocation ?? t('trustSheets.locationUnpublished'),
         insured: asset.custodyInsured,
         insurer: asset.custodyInsurer ?? undefined,
         policyRef: asset.custodyPolicyRef ?? undefined,
@@ -427,17 +431,17 @@ function CoOwnAssetDossierSheetContent({
     ? {
         value: asset.appraisalValueGbp,
         currency: '1ZE' as const,
-        valuedAt: asset.appraisalValuedAt ?? 'Date not published',
+        valuedAt: asset.appraisalValuedAt ?? t('trustSheets.valuationDateUnpublished'),
         valuer: asset.appraisalValuer ?? undefined,
       }
     : undefined;
 
   // Document references — surfaced as tappable chips inside the sheet
   const dossierDocuments: { label: string; url: string; accessibilityLabel: string }[] = [];
-  if (asset.escrowTermsUrl) dossierDocuments.push({ label: 'Escrow terms', url: asset.escrowTermsUrl, accessibilityLabel: 'Open escrow terms' });
-  if (asset.safeguardingEvidenceUrl) dossierDocuments.push({ label: 'Safeguarding evidence', url: asset.safeguardingEvidenceUrl, accessibilityLabel: 'Open safeguarding evidence' });
-  if (asset.safeguardingTermsUrl) dossierDocuments.push({ label: 'Safeguarding terms', url: asset.safeguardingTermsUrl, accessibilityLabel: 'Open safeguarding terms' });
-  if (asset.buyerProtectionTermsUrl) dossierDocuments.push({ label: 'Buyer protection', url: asset.buyerProtectionTermsUrl, accessibilityLabel: 'Open buyer protection terms' });
+  if (asset.escrowTermsUrl) dossierDocuments.push({ label: t('prospectus.docs.escrowTerms'), url: asset.escrowTermsUrl, accessibilityLabel: t('prospectus.docs.escrowTermsA11y') });
+  if (asset.safeguardingEvidenceUrl) dossierDocuments.push({ label: t('prospectus.docs.safeguardingEvidence'), url: asset.safeguardingEvidenceUrl, accessibilityLabel: t('prospectus.docs.safeguardingEvidenceA11y') });
+  if (asset.safeguardingTermsUrl) dossierDocuments.push({ label: t('prospectus.docs.safeguardingTerms'), url: asset.safeguardingTermsUrl, accessibilityLabel: t('prospectus.docs.safeguardingTermsA11y') });
+  if (asset.buyerProtectionTermsUrl) dossierDocuments.push({ label: t('prospectus.docs.buyerProtection'), url: asset.buyerProtectionTermsUrl, accessibilityLabel: t('prospectus.docs.buyerProtectionA11y') });
   const hasDocuments = dossierDocuments.length > 0;
 
   return (
@@ -448,7 +452,7 @@ function CoOwnAssetDossierSheetContent({
       {asset.provenance ? (
         <View style={dossierStyles.provenanceBlock}>
           <Text style={[dossierStyles.provenanceHeader, { color: colors.textPrimary }]}>
-            Provenance
+            {t('dossier.sections.provenance')}
           </Text>
           <Text style={[dossierStyles.provenanceText, { color: colors.textSecondary }]}>
             {asset.provenance}
@@ -477,7 +481,7 @@ function CoOwnAssetDossierSheetContent({
               accessibilityRole="link"
               accessibilityLabel={doc.accessibilityLabel}
             >
-              <AppIcon name="document-text-outline" size={IconSize.micro} color="brand" accessible={false} />
+              <AppIcon concept="document" size={IconSize.micro} color="brand" accessible={false} />
               <Text style={[dossierStyles.docChipText, { color: colors.brand }]} numberOfLines={1}>
                 {doc.label}
               </Text>
@@ -513,46 +517,46 @@ function CoOwnAssetDossierSheetContent({
         const fmtPct = (v: number | null | undefined) => formatTableRatePercent(v);
         const fmtRatio = (v: number | null | undefined) => formatContractRatePercent(v);
         const fmtGbp = (v: number | null | undefined) =>
-          v == null ? 'Not published' : formatCoOwnIze(v);
+          v == null ? t('trustSheets.feeNotPublished') : formatCoOwnIze(v);
         return (
           <View style={dossierStyles.feeBlock}>
             <Text style={[dossierStyles.feeHeader, { color: colors.textPrimary }]}>
-              Fees
+              {t('prospectus.sections.fees')}
             </Text>
             {asset.tradingFeeRate != null && (
               <View style={dossierStyles.feeRow}>
                 <Text style={[dossierStyles.feeLabel, { color: colors.textMuted }]}>
-                  Platform trading fee
+                  {t('trustSheets.feeTradingLabel')}
                 </Text>
                 <Text style={[dossierStyles.feeValue, { color: colors.textPrimary }]}>
-                  {fmtRatio(asset.tradingFeeRate)} per execution
+                  {t('trustSheets.feeTradingValue', { rate: fmtRatio(asset.tradingFeeRate) })}
                 </Text>
               </View>
             )}
             {fs?.managementFeePct != null && (
               <View style={dossierStyles.feeRow}>
                 <Text style={[dossierStyles.feeLabel, { color: colors.textMuted }]}>
-                  Management fee
+                  {t('prospectus.fees.management')}
                 </Text>
                 <Text style={[dossierStyles.feeValue, { color: colors.textPrimary }]}>
-                  {fmtPct(fs.managementFeePct)} per year
+                  {t('trustSheets.feeManagementValue', { rate: fmtPct(fs.managementFeePct) })}
                 </Text>
               </View>
             )}
             {fs?.performanceFeePct != null && (
               <View style={dossierStyles.feeRow}>
                 <Text style={[dossierStyles.feeLabel, { color: colors.textMuted }]}>
-                  Performance fee
+                  {t('prospectus.fees.performance')}
                 </Text>
                 <Text style={[dossierStyles.feeValue, { color: colors.textPrimary }]}>
-                  {fmtPct(fs.performanceFeePct)} of profit
+                  {t('trustSheets.feePerformanceValue', { rate: fmtPct(fs.performanceFeePct) })}
                 </Text>
               </View>
             )}
             {fs?.platformFeePct != null && (
               <View style={dossierStyles.feeRow}>
                 <Text style={[dossierStyles.feeLabel, { color: colors.textMuted }]}>
-                  Platform fee
+                  {t('prospectus.fees.platform')}
                 </Text>
                 <Text style={[dossierStyles.feeValue, { color: colors.textPrimary }]}>
                   {fmtPct(fs.platformFeePct)}
@@ -562,7 +566,7 @@ function CoOwnAssetDossierSheetContent({
             {fs?.sourcingFeeGbp != null && (
               <View style={dossierStyles.feeRow}>
                 <Text style={[dossierStyles.feeLabel, { color: colors.textMuted }]}>
-                  Sourcing fee
+                  {t('prospectus.fees.sourcing')}
                 </Text>
                 <Text style={[dossierStyles.feeValue, { color: colors.textPrimary }]}>
                   {fmtGbp(fs.sourcingFeeGbp)}
@@ -572,7 +576,7 @@ function CoOwnAssetDossierSheetContent({
             {asset.rights?.feeRights && (
               <View style={dossierStyles.feeRow}>
                 <Text style={[dossierStyles.feeLabel, { color: colors.textMuted }]}>
-                  Rights / operating costs
+                  {t('trustSheets.feeRightsLabel')}
                 </Text>
                 <Text style={[dossierStyles.feeValue, { color: colors.textPrimary }]}>
                   {asset.rights.feeRights}
@@ -591,12 +595,12 @@ function CoOwnAssetDossierSheetContent({
           hitSlop={HitSlop.around(IconSize.xs)}
           style={({ pressed }) => [dossierStyles.diligenceLink, pressed && { opacity: 0.7 }]}
           accessibilityRole="button"
-          accessibilityLabel="View asset prospectus"
+          accessibilityLabel={t('trustSheets.openProspectusA11y')}
         >
           <Text style={[dossierStyles.diligenceLinkText, { color: colors.brand }]}>
-            View asset prospectus
+            {t('trustSheets.openProspectus')}
           </Text>
-          <AppIcon name="chevron-forward" size={IconSize.xs} color="brand" accessible={false} />
+          <AppIcon concept="forward" size={IconSize.xs} color="brand" accessible={false} />
         </Pressable>
       ) : null}
 
@@ -606,12 +610,12 @@ function CoOwnAssetDossierSheetContent({
         hitSlop={HitSlop.around(IconSize.xs)}
         style={({ pressed }) => [dossierStyles.diligenceLink, pressed && { opacity: 0.7 }]}
         accessibilityRole="button"
-        accessibilityLabel="Open risk disclosure"
+        accessibilityLabel={t('trustSheets.openRiskDisclosureA11y')}
       >
         <Text style={[dossierStyles.diligenceLinkText, { color: colors.brand }]}>
-          Risk disclosure
+          {t('trustSheets.openRiskDisclosure')}
         </Text>
-        <AppIcon name="chevron-forward" size={IconSize.xs} color="brand" accessible={false} />
+        <AppIcon concept="forward" size={IconSize.xs} color="brand" accessible={false} />
       </Pressable>
 
       {/* Full due diligence link — navigates to the due diligence screen */}
@@ -620,12 +624,12 @@ function CoOwnAssetDossierSheetContent({
         hitSlop={HitSlop.around(IconSize.xs)}
         style={({ pressed }) => [dossierStyles.diligenceLink, pressed && { opacity: 0.7 }]}
         accessibilityRole="button"
-        accessibilityLabel="Open full due diligence"
+        accessibilityLabel={t('trustSheets.openDueDiligenceA11y')}
       >
         <Text style={[dossierStyles.diligenceLinkText, { color: colors.brand }]}>
-          Full due diligence
+          {t('trustSheets.openDueDiligence')}
         </Text>
-        <AppIcon name="chevron-forward" size={IconSize.xs} color="brand" accessible={false} />
+        <AppIcon concept="forward" size={IconSize.xs} color="brand" accessible={false} />
       </Pressable>
     </View>
   );

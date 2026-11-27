@@ -148,6 +148,17 @@ export function ChatMessageItem({
       letterSpacing: LetterSpacing.caps,
       textTransform: 'uppercase' },
 
+    // Quiet date chip — same small-card radius and hairline stroke the
+    // commerce cards use, so the separator reads as part of the message
+    // surface rather than loose uppercase text floating in the list.
+    datePill: {
+      paddingHorizontal: Space.smPlus,
+      paddingVertical: Space.xxs,
+      borderRadius: Radius.sm,
+      borderWidth: StyleSheet.hairlineWidth,
+      borderColor: colors.border,
+      backgroundColor: colors.surfaceAlt },
+
     msgRow: {
       flexDirection: "column",
       width: "100%",
@@ -195,16 +206,19 @@ export function ChatMessageItem({
       maxWidth: "78%",
       paddingHorizontal: Space.smMd,
       paddingVertical: Space.sm - 1,
-      borderRadius: Radius.md,
+      borderRadius: Radius.chat,
       borderWidth: StyleSheet.hairlineWidth,
       borderColor: colors.border,
       backgroundColor: colors.surfaceAlt },
 
     tombstoneMe: {
-      alignSelf: "flex-end" },
+      alignSelf: "flex-end",
+      // Capsule with the tail on the sender's side, matching MessageBubble.
+      borderBottomRightRadius: Radius.sm },
 
     tombstoneThem: {
-      alignSelf: "flex-start" },
+      alignSelf: "flex-start",
+      borderBottomLeftRadius: Radius.sm },
 
     tombstoneText: {
       fontSize: TypographyV2.meta.size,
@@ -248,7 +262,9 @@ export function ChatMessageItem({
   const dateSeparator =
     showDateSeparator && dateLabel ? (
       <View style={styles.dateWrap}>
-        <Text style={styles.dateText}>{dateLabel}</Text>
+        <View style={styles.datePill}>
+          <Text style={styles.dateText}>{dateLabel}</Text>
+        </View>
       </View>
     ) : null;
 

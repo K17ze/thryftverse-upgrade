@@ -143,7 +143,12 @@ import { quietWindowDecision } from './lib/workerHelpers.js';
 import { getSloTracker } from './lib/sloTracker.js';
 import { fetchVitalsReport } from './lib/vitalsReport.js';
 import { queueUserNotification as queueCanonicalUserNotification } from './lib/workerRuntime.js';
-import { listingPatchSchema, listingAttributesSchema } from './lib/listingPatch.js';
+import { listingPatchSchema, listingAttributesSchema, type ListingPatchBody } from './lib/listingPatch.js';
+import { attachListingMedia, listingAttachmentSchema } from './lib/media/attachListingMedia.js';
+import {
+  listingRevisionHash, listingRevisionIdSchema, listingRevisionReceipt, listingRevisionSchema,
+  readListingRevision, writeListingRevision,
+} from './lib/listingRevision.js';
 import { canListingTransition } from './lib/listingCommandService.js';
 import { validateListingAttributes, type ListingAttributes } from './lib/categoryAttributes.js';
 import { fetchSellerAwayState } from './lib/sellerAway.js';
@@ -324,6 +329,7 @@ import { registerKycSessionRoutes } from './routes/kycSession.js';
 import { createKysely } from './lib/kysely.js';
 import { encryptMessageBody, resolveMessageBody } from './lib/messageEncryption.js';
 import { registerCreatorDocumentRoutes } from './routes/creatorDocuments.js';
+import { registerCreatorTranscriptionRoutes } from './routes/creatorTranscriptions.js';
 import { registerCreatorPublicationRoutes } from './routes/creatorPublications.js';
 import { registerCreatorAnalyticsRoutes } from './routes/creatorAnalytics.js';
 import { registerNotificationRoutes } from './routes/notifications.js';
@@ -19986,7 +19992,23 @@ app.get('/listings/:listingId/recommendations', async (request, reply) => {
   };
 });
 
-app.patch('/listings/:listingId', async (request, reply) => {
+app.patch('/listings/:listingId', (request, reply) => applyListingPatch(request, reply, false));
+app.post('/listings/:listingId/revisions', (request, reply) => applyListingPatch(request, reply, true));
+app.get('/listings/:listingId/revisions/:revisionId', async (request, reply) => {
+  const sellerId = resolveAuthenticatedUserId(request);
+  const { listingId, revisionId } = z.object({
+    listingId: z.string().min(2),
+    revisionId: listingRevisionIdSchema,
+  }).parse(request.params);
+  const record = await readListingRevision(db, listingId, sellerId, revisionId);
+  if (!record) {
+    reply.code(404);
+    return { ok: false, code: 'LISTING_REVISION_NOT_FOUND' };
+  }
+  return listingRevisionReceipt(listingId, revisionId, record);
+});
+
+async function applyListingPatch(request: FastifyRequest, reply: FastifyReply, useReceipt: boolean) {
   const actorUserId = resolveAuthenticatedUserId(request);
   const paramsSchema = z.object({ listingId: z.string().min(2) });
   const { listingId } = paramsSchema.parse(request.params);
@@ -19994,7 +20016,9 @@ app.patch('/listings/:listingId', async (request, reply) => {
   // Field whitelist is the shared listingPatchSchema (lib/listingPatch.ts)
   // — the same contract the seller-hub batch 'edit' command reuses, so the
   // two surfaces can never drift.
-  const payload = listingPatchSchema.parse(request.body);
+  const revision = useReceipt ? listingRevisionSchema.parse(request.body) : undefined;
+  const requestHash = revision ? listingRevisionHash(revision) : undefined;
+  const payload: ListingPatchBody = revision?.changes ?? listingPatchSchema.parse(request.body);
 
   const sets: string[] = [];
   const values: unknown[] = [];
@@ -20052,11 +20076,13 @@ app.patch('/listings/:listingId', async (request, reply) => {
     || payload.attachmentOrder !== undefined
     || payload.coverMediaId !== undefined;
 
-  if (sets.length === 0 && !hasMediaManifestOps) {
+  if (!revision && sets.length === 0 && !hasMediaManifestOps) {
     return { ok: true, listingId };
   }
 
-  sets.push('updated_at = NOW()');
+  sets.push(revision
+    ? "updated_at = GREATEST(clock_timestamp(), updated_at + interval '1 millisecond')"
+    : 'updated_at = NOW()');
   values.push(listingId);
 
   // Hoisted so the post-commit tail (index sync, execution bookkeeping,
@@ -20072,6 +20098,7 @@ app.patch('/listings/:listingId', async (request, reply) => {
   let priceOutboxEventId: string | null = null;
   let coverMediaAssetId: string | null = null;
   let patchedUpdatedAt: Date | string | null = null;
+  let patchedStatus: string | null = null;
   try {
     await client.query('BEGIN');
     const existing = await client.query<{
@@ -20106,6 +20133,20 @@ app.patch('/listings/:listingId', async (request, reply) => {
       await client.query('ROLLBACK');
       reply.code(403);
       return { ok: false, error: 'Only the seller can update this listing' };
+    }
+
+    // Check before the version guard. A replay after commit naturally
+    // carries the earlier version and must return the original receipt.
+    if (revision && requestHash) {
+      const record = await readListingRevision(client, listingId, actorUserId, revision.revisionId);
+      if (record) {
+        await client.query('COMMIT');
+        if (record.request_hash !== requestHash) {
+          reply.code(409);
+          return { ok: false, code: 'LISTING_REVISION_MISMATCH', error: 'Revision ID was used with different changes' };
+        }
+        return listingRevisionReceipt(listingId, revision.revisionId, record);
+      }
     }
 
     // Optimistic concurrency: when the editor sends the `updatedAt` it read,
@@ -20429,6 +20470,45 @@ app.patch('/listings/:listingId', async (request, reply) => {
         };
       }
 
+      if (revision) {
+        const order = payload.attachmentOrder ?? [];
+        if (order.length === 0 && (payload.status ?? existing.rows[0].status) === 'active') {
+          await client.query('ROLLBACK');
+          reply.code(422);
+          return { ok: false, code: 'LISTING_PHOTO_REQUIRED', error: 'An active listing needs at least one photo' };
+        }
+        // A small number of older listings have only listings.image_url.
+        // Keep their existing cover when adding a structured attachment.
+        if (revision.legacyCoverId) {
+          const legacy = await client.query(
+            `INSERT INTO listing_images (id, listing_id, image_url, sort_order)
+             SELECT $1, id, image_url, $3
+               FROM listings
+              WHERE id = $2 AND image_url IS NOT NULL
+                AND NOT EXISTS (SELECT 1 FROM listing_images WHERE listing_id = $2)
+             ON CONFLICT (id) DO NOTHING RETURNING id`,
+            [revision.legacyCoverId, listingId, order.indexOf(revision.legacyCoverId)],
+          );
+          if (!legacy.rowCount) {
+            await client.query('ROLLBACK');
+            reply.code(409);
+            return { ok: false, code: 'MEDIA_MANIFEST_MISMATCH', error: 'Listing media changed since this edit started' };
+          }
+        }
+        // All attachments share the listing transaction. Acquire upload
+        // locks by finalization ID to keep a consistent cross-listing order.
+        const attachments = [...revision.attachments].sort((a, b) => a.finalizationId.localeCompare(b.finalizationId));
+        for (const attachment of attachments) {
+          const failure = await attachListingMedia(client, listingId, actorUserId, attachment, config.mediaPublicationGateEnabled);
+          if (failure) {
+            await client.query('ROLLBACK');
+            const { status, ...error } = failure;
+            reply.code(status);
+            return { ok: false, ...error };
+          }
+        }
+      }
+
       // Every manifest id must reference a listing_images row owned by this
       // listing — a manifest built against another listing's rows would
       // otherwise reorder/delete across listings silently.
@@ -20437,12 +20517,15 @@ app.patch('/listings/:listingId', async (request, reply) => {
         ...(payload.removedAttachmentIds ?? []),
         ...(payload.coverMediaId ? [payload.coverMediaId] : []),
       ]));
-      if (manifestIds.length > 0) {
-        const owned = await client.query<{ id: string }>(
-          `SELECT id FROM listing_images WHERE listing_id = $1 AND id = ANY($2)`,
-          [listingId, manifestIds],
-        );
-        if (owned.rowCount !== manifestIds.length) {
+      if (revision || manifestIds.length > 0) {
+        const owned = revision
+          ? await client.query<{ id: string }>('SELECT id FROM listing_images WHERE listing_id = $1', [listingId])
+          : await client.query<{ id: string }>(
+              'SELECT id FROM listing_images WHERE listing_id = $1 AND id = ANY($2)',
+              [listingId, manifestIds],
+            );
+        const ownedIds = new Set(owned.rows.map((item) => item.id));
+        if (ownedIds.size !== manifestIds.length || manifestIds.some((id) => !ownedIds.has(id))) {
           await client.query('ROLLBACK');
           reply.code(422);
           return {
@@ -20502,7 +20585,7 @@ app.patch('/listings/:listingId', async (request, reply) => {
       // Resolve the cover URL server-side from the attachment row — the
       // media was verified at attach time, so this path bypasses the
       // upload-finalization requirement below.
-      if (payload.coverMediaId !== undefined) {
+      if (payload.coverMediaId !== undefined || (revision && payload.attachmentOrder)) {
         const coverRowId = payload.coverMediaId ?? payload.attachmentOrder?.[0] ?? null;
         if (coverRowId) {
           const coverRow = await client.query<{ image_url: string }>(
@@ -20533,6 +20616,8 @@ app.patch('/listings/:listingId', async (request, reply) => {
     }
 
     const previousPriceGbp = Number(existing.rows[0].price_gbp);
+    const clearCover = revision && payload.attachmentOrder?.length === 0;
+    if (clearCover) sets.push('image_url = NULL');
     // The effective cover URL: a manifest-resolved attachment URL wins over
     // the raw `imageUrl` payload field (they are equal when the client is
     // consistent — enforced above).
@@ -20576,7 +20661,7 @@ app.patch('/listings/:listingId', async (request, reply) => {
            ON asset.id = finalization.media_asset_id
          WHERE finalization.id = $1
          LIMIT 1
-         FOR UPDATE`,
+         FOR UPDATE OF finalization`,
         [payload.coverFinalizationId],
       );
       const verifiedCover = cover.rows[0];
@@ -20620,11 +20705,12 @@ app.patch('/listings/:listingId', async (request, reply) => {
         : null;
       }
     }
-    const patchUpdate = await client.query<{ updated_at: Date | string }>(
-      `UPDATE listings SET ${sets.join(', ')} WHERE id = $${idx} RETURNING updated_at`,
+    const patchUpdate = await client.query<{ updated_at: Date | string; status: string }>(
+      `UPDATE listings SET ${sets.join(', ')} WHERE id = $${idx} RETURNING updated_at, status`,
       values,
     );
     patchedUpdatedAt = patchUpdate.rows[0]?.updated_at ?? null;
+    patchedStatus = patchUpdate.rows[0]?.status ?? null;
 
     if (payload.priceGbp !== undefined && payload.priceGbp !== previousPriceGbp) {
       const insertedEvent = await client.query<{ id: number }>(
@@ -20689,6 +20775,10 @@ app.patch('/listings/:listingId', async (request, reply) => {
       );
     }
 
+    if (revision && requestHash) {
+      if (!patchedStatus || !patchedUpdatedAt) throw new Error('Listing revision update did not return a saved row');
+      await writeListingRevision(client, listingId, actorUserId, revision.revisionId, requestHash, patchedStatus, patchedUpdatedAt);
+    }
     await client.query('COMMIT');
 
     // Saved-search matcher — a PATCH that transitions a listing into
@@ -20788,13 +20878,14 @@ app.patch('/listings/:listingId', async (request, reply) => {
   return {
     ok: true,
     listingId,
+    ...(revision ? { revisionId: revision.revisionId } : {}),
     alertEvaluation,
-    status: patchPublishHeld ? 'risk_pending' : (payload.status ?? priorListingStatus),
+    status: patchedStatus ?? (patchPublishHeld ? 'risk_pending' : (payload.status ?? priorListingStatus)),
     updatedAt: patchedUpdatedAt instanceof Date
       ? patchedUpdatedAt.toISOString()
       : patchedUpdatedAt,
   };
-});
+}
 
 app.delete('/listings/:listingId', async (request, reply) => {
   const actorUserId = resolveAuthenticatedUserId(request);
@@ -21074,20 +21165,7 @@ app.get('/users/:userId/listings', async (request) => {
 
 app.post('/listing-images', async (request, reply) => {
   const actorUserId = resolveAuthenticatedUserId(request);
-  const bodySchema = z.object({
-    id: z.string().min(2),
-    listingId: z.string().min(2),
-    imageUrl: z.string().url(),
-    sortOrder: z.number().int().min(0).default(0),
-    mediaWidth: z.number().int().positive().optional(),
-    mediaHeight: z.number().int().positive().optional(),
-    mediaType: z.enum(['image', 'video']).default('image'),
-    finalizationId: z.string().min(2).max(120),
-    posterUrl: z.string().url().nullable().optional(),
-    blurhash: z.string().min(1).max(200).nullable().optional(),
-    focalX: z.number().min(0).max(1).nullable().optional(),
-    focalY: z.number().min(0).max(1).nullable().optional(),
-  });
+  const bodySchema = listingAttachmentSchema.extend({ listingId: z.string().min(2) });
 
   const payload = bodySchema.parse(request.body);
 
@@ -21118,158 +21196,12 @@ app.post('/listing-images', async (request, reply) => {
       return { ok: false, error: 'Media cannot be changed in the current listing state' };
     }
 
-    const finalization = await client.query<{
-      public_url: string;
-      content_type: string;
-      status: string;
-      owner_id: string;
-      media_asset_id: string | null;
-      media_asset_status: string | null;
-      canonical_url: string | null;
-      asset_blurhash: string | null;
-      asset_width: number | null;
-      asset_height: number | null;
-      asset_focal_x: string | number | null;
-      asset_focal_y: string | number | null;
-      asset_poster_url: string | null;
-    }>(
-      `SELECT finalization.public_url, finalization.content_type,
-              finalization.status, finalization.owner_id,
-              finalization.media_asset_id,
-              asset.status AS media_asset_status,
-              asset.canonical_url,
-              asset.blurhash AS asset_blurhash,
-              asset.width AS asset_width,
-              asset.height AS asset_height,
-              asset.focal_x AS asset_focal_x,
-              asset.focal_y AS asset_focal_y,
-              asset.metadata->>'posterUrl' AS asset_poster_url
-       FROM upload_finalizations finalization
-       LEFT JOIN media_assets asset
-         ON asset.id = finalization.media_asset_id
-       WHERE finalization.id = $1
-       LIMIT 1
-       FOR UPDATE`,
-      [payload.finalizationId],
-    );
-    if (!finalization.rowCount) {
+    const failure = await attachListingMedia(client, payload.listingId, actorUserId, payload, config.mediaPublicationGateEnabled);
+    if (failure) {
       await client.query('ROLLBACK');
-      reply.code(422);
-      return { ok: false, error: 'Verified upload finalization not found' };
-    }
-    const verifiedUpload = finalization.rows[0];
-    const mediaPrefix = payload.mediaType === 'video' ? 'video/' : 'image/';
-    if (
-      verifiedUpload.owner_id !== actorUserId
-      || verifiedUpload.status !== 'finalized'
-      || (
-        verifiedUpload.public_url !== payload.imageUrl
-        && verifiedUpload.canonical_url !== payload.imageUrl
-      )
-      || !verifiedUpload.content_type.startsWith(mediaPrefix)
-    ) {
-      await client.query('ROLLBACK');
-      reply.code(422);
-      return { ok: false, error: 'Listing media does not match the verified upload' };
-    }
-    if (
-      config.mediaPublicationGateEnabled
-      && (
-        verifiedUpload.media_asset_status !== 'published'
-        || !verifiedUpload.canonical_url
-      )
-    ) {
-      await client.query('ROLLBACK');
-      reply.code(409);
-      return {
-        ok: false,
-        error: 'Listing media is still being processed or moderated',
-        code: 'MEDIA_NOT_PUBLISHED',
-        mediaStatus: verifiedUpload.media_asset_status ?? 'missing',
-      };
-    }
-    const resolvedMediaUrl = config.mediaPublicationGateEnabled
-      ? verifiedUpload.canonical_url
-      : verifiedUpload.public_url;
-
-    const attached = await client.query<{ id: string }>(
-      `
-        INSERT INTO listing_images (
-          id, listing_id, image_url, sort_order, media_width, media_height,
-          media_type, poster_url, blurhash, focal_x, focal_y
-        )
-        VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11)
-        ON CONFLICT (id) DO UPDATE
-        SET image_url = EXCLUDED.image_url,
-            sort_order = EXCLUDED.sort_order,
-            media_width = EXCLUDED.media_width,
-            media_height = EXCLUDED.media_height,
-            media_type = EXCLUDED.media_type,
-            poster_url = EXCLUDED.poster_url,
-            blurhash = EXCLUDED.blurhash,
-            focal_x = EXCLUDED.focal_x,
-            focal_y = EXCLUDED.focal_y
-        WHERE listing_images.listing_id = EXCLUDED.listing_id
-        RETURNING id
-      `,
-      [
-        payload.id,
-        payload.listingId,
-        resolvedMediaUrl,
-        payload.sortOrder,
-        // Prefer processor-measured dimensions (post-EXIF-orientation) over
-        // the client-declared values — the client reports the file's raw
-        // dims, which flip portrait↔landscape when orientation is baked in.
-        verifiedUpload.asset_width ?? payload.mediaWidth ?? null,
-        verifiedUpload.asset_height ?? payload.mediaHeight ?? null,
-        payload.mediaType,
-        // Prefer the client-supplied poster (e.g. a cover frame the client
-        // rendered) but fall back to the pipeline-generated poster still —
-        // without it a video listing's `uri` is an m3u8 playlist no image
-        // context can render.
-        payload.posterUrl ?? verifiedUpload.asset_poster_url ?? null,
-        // Backfill the blurhash the media pipeline computed — the client
-        // never holds it because processing finishes after upload.
-        payload.blurhash ?? verifiedUpload.asset_blurhash ?? null,
-        payload.focalX ?? (verifiedUpload.asset_focal_x == null ? null : Number(verifiedUpload.asset_focal_x)),
-        payload.focalY ?? (verifiedUpload.asset_focal_y == null ? null : Number(verifiedUpload.asset_focal_y)),
-      ],
-    );
-    if (!attached.rowCount) {
-      await client.query('ROLLBACK');
-      reply.code(409);
-      return { ok: false, error: 'Media attachment ID belongs to another listing' };
-    }
-
-    await client.query(
-      `UPDATE upload_finalizations
-       SET scope = 'listing_media',
-           scope_ref_id = $2,
-           updated_at = NOW()
-       WHERE id = $1`,
-      [payload.finalizationId, payload.listingId],
-    );
-    if (
-      verifiedUpload.media_asset_id
-      && verifiedUpload.media_asset_status === 'published'
-    ) {
-      await client.query(
-        `INSERT INTO media_bindings (
-           id, media_asset_id, owner_id, target_type,
-           target_ref_id, role, sort_order
-         )
-         VALUES ($1, $2, $3, 'listing', $4, $5, $6)
-         ON CONFLICT (media_asset_id, target_type, target_ref_id, role)
-         DO UPDATE SET removed_at = NULL, sort_order = EXCLUDED.sort_order`,
-        [
-          `mbind_${crypto.randomUUID()}`,
-          verifiedUpload.media_asset_id,
-          actorUserId,
-          payload.listingId,
-          payload.mediaType,
-          payload.sortOrder,
-        ],
-      );
+      const { status, ...error } = failure;
+      reply.code(status);
+      return { ok: false, ...error };
     }
     await client.query('COMMIT');
 
@@ -44130,6 +44062,10 @@ const start = async () => {
           const { processVerificationSlaSweep } = await import('./workers/handlers/verificationSlaSweepHandler.js');
           await processVerificationSlaSweep({ reason: job.reason, batchSize: job.batchSize });
         },
+        handleCreatorTranscriptionJob: async (job) => {
+          const { processCreatorTranscriptionJob } = await import('./workers/handlers/creatorTranscriptionHandler.js');
+          await processCreatorTranscriptionJob(job);
+        },
       });
     } else {
       app.log.info('[api] background workers disabled â€” running in separate container');
@@ -44318,6 +44254,8 @@ registerPosterStoryRoutes({ app, db, resolveAuthenticatedUserId });
 // â”€â”€ Creator document routes (server-side draft persistence) â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
 
 registerCreatorDocumentRoutes({ app, db, resolveAuthenticatedUserId });
+
+registerCreatorTranscriptionRoutes({ app, db, resolveAuthenticatedUserId });
 
 // â”€â”€ Creator publication orchestrator (P0 fix â€” creates real projections) â”€â”€
 

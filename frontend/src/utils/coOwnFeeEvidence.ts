@@ -12,9 +12,13 @@ export function resolveCoOwnFeeEvidence(value: number | null | undefined) {
   };
 }
 
-/** Financial review must stop before preview/reservation if fee evidence is absent. */
+/** Financial review must stop before preview/reservation if fee evidence is absent.
+ * The block names the catalogue message rather than writing a sentence: callers
+ * render it in the reader's language. */
+export const CO_OWN_FEE_REVIEW_BLOCK_KEY = 'trade.blocked.feeReview';
+
 export function getCoOwnFeeReviewBlock(rate: number | null): string | null {
-  return rate === null ? 'Trading fee unavailable — refresh the asset before reviewing' : null;
+  return rate === null ? CO_OWN_FEE_REVIEW_BLOCK_KEY : null;
 }
 
 /** Human readable contract disclosure; absent evidence never inherits a schedule. */

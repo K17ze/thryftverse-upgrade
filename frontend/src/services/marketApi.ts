@@ -1,4 +1,5 @@
 import { ApiRequestError, fetchJson, fetchWithAuth, parseApiError } from '../lib/apiClient';
+import type { BackendListingRow } from './listingMapper';
 import { ENABLE_RUNTIME_MOCKS } from '../constants/runtimeFlags';
 import { warnIfMockSuppressed } from '../utils/mockGate';
 import {
@@ -580,6 +581,8 @@ export interface CoOwnMarketSnapshot {
 /** Co-Own OHLC candle. Per spec 03_COOWN §4. */
 export interface CoOwnCandle {
   timestamp: string;
+  periodStart?: string;
+  periodEnd?: string;
   openGbp: number;
   highGbp: number;
   lowGbp: number;
@@ -2650,6 +2653,16 @@ export async function listCoOwnBuyoutOffers(
   return payload.items;
 }
 
+export async function lookupCoOwnBuyoutOfferByKey(
+  assetId: string,
+  idempotencyKey: string,
+): Promise<MarketCoOwnBuyoutOffer | null> {
+  const payload = await fetchJson<{ ok: true; offer: MarketCoOwnBuyoutOffer | null }>(
+    `/co-own/assets/${encodeURIComponent(assetId)}/buyout-offers/lookup-by-key/${encodeURIComponent(idempotencyKey)}`,
+  );
+  return payload.offer;
+}
+
 // U46: Accept a buyout offer (holder response). The holder commits a number
 // of their units to the bidder at the offer price. The backend records the
 // acceptance and updates the offer's accepted_units; the offer remains
@@ -2919,6 +2932,10 @@ export interface CoOwnVerificationDemand {
   deadline: string;
   status: 'pending' | 'responded' | 'compliant' | 'failed' | 'expired' | 'withdrawn';
   respondedAt: string | null;
+  /** Every evidence item the custodian attached, in the order they attached it.
+   *  `evidenceUrl` is its first entry and is kept for the surfaces that show a
+   *  single thumbnail; the set is what was actually submitted. */
+  evidenceUrls: string[];
   evidenceUrl: string | null;
   evidenceNotes: string | null;
   inspectorVerdict: 'compliant' | 'failed' | 'inconclusive' | null;
@@ -2985,14 +3002,17 @@ export async function createVerificationDemand(
 export async function respondToVerificationDemand(
   assetId: string,
   demandId: number,
-  evidenceUrl: string,
+  evidenceUrls: string[],
   evidenceNotes?: string
 ): Promise<{ ok: true; demand: Partial<CoOwnVerificationDemand> }> {
   return fetchJson<{ ok: true; demand: Partial<CoOwnVerificationDemand> }>(
     `/co-own/assets/${encodeURIComponent(assetId)}/verification-demand/${demandId}/respond`,
     {
       method: 'POST',
-      body: JSON.stringify({ evidenceUrl, evidenceNotes }),
+      // The set is sent as a set. It used to be sent as one URL plus the rest
+      // written into the notes text, which lost the difference between evidence
+      // and a sentence about evidence.
+      body: JSON.stringify({ evidenceUrls, evidenceNotes }),
     }
   );
 }
@@ -3243,6 +3263,51 @@ export async function fetchFollowingActivity(
   return { items: payload.items, nextCursor: payload.nextCursor };
 }
 
+/* ─── Feed: Following listings (server-composed window) ─── */
+
+/**
+ * One window of listings from sellers the caller follows, joined and ordered by
+ * the server (`/feed/following/listings`). Rows arrive as ordinary listing
+ * payloads — media records, primary geometry, live-auction fields included — so
+ * they map through the same `mapBackendListing` path as every other listing
+ * surface.
+ *
+ * `hasMore` and `nextCursor` are required, not optional: the server asks for one
+ * row beyond the window and only offers a continuation when that row exists. A
+ * response that cannot say which is a contract failure, so this boundary throws
+ * instead of guessing whether the feed continues.
+ */
+export interface FollowingListingWindow {
+  items: BackendListingRow[];
+  hasMore: boolean;
+  nextCursor: string | null;
+}
+
+export async function fetchFollowingListingWindow(
+  options: { limit: number; cursor?: string | null }
+): Promise<FollowingListingWindow> {
+  const query = toQuery({ limit: options.limit, cursor: options.cursor ?? undefined });
+  const payload = await fetchJson<{
+    ok: true;
+    items: BackendListingRow[] | null;
+    nextCursor: string | null | undefined;
+  }>(`/feed/following/listings${query}`);
+
+  const items = payload.items ?? [];
+  if (typeof payload.nextCursor !== 'string' && payload.nextCursor !== null) {
+    throw new Error('Following feed response is missing a pagination cursor');
+  }
+  const nextCursor = payload.nextCursor;
+
+  return {
+    items,
+    // The window's own end is decided by the server's probe. Inferring
+    // "probably more" from a full page would keep a finished feed paging.
+    hasMore: nextCursor !== null,
+    nextCursor,
+  };
+}
+
 /* ─── Co-Own Price Alerts ─── */
 
 export interface CoOwnPriceAlert {
@@ -3293,6 +3358,8 @@ export async function toggleCoOwnPriceAlert(id: string, active: boolean): Promis
 
 export interface PriceCandle {
   timestamp: string;
+  periodStart?: string;
+  periodEnd?: string;
   openGbpMinor: number;
   highGbpMinor: number;
   lowGbpMinor: number;

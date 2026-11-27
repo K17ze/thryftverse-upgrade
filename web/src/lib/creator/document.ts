@@ -41,6 +41,14 @@ import {
   GRID_LAYOUT_MIN_SIZE,
 } from '../../../../frontend/modules/thryft-media-export/src/gridLayout';
 import { MAX_TEXT_COLOR_RANGES } from '../../../../frontend/modules/thryft-media-export/src/textColorRanges';
+import {
+  DEFAULT_DRAW_TOOL,
+  DEFAULT_EMOJI_STAMP_JITTER,
+  DEFAULT_EMOJI_STAMP_SIZE,
+  DEFAULT_EMOJI_STAMP_SPACING,
+  DEFAULT_STROKE_COLOR,
+  DEFAULT_STROKE_WIDTH,
+} from '../../../../frontend/modules/thryft-media-export/src/drawingDefaults';
 // Composition-local vocabularies — the same zero-import domain module the
 // native composition schema reads, so an enum member added on native cannot
 // drift here. The drift gate packages/domain/creatorCompositionSchema.test.cjs
@@ -48,6 +56,7 @@ import { MAX_TEXT_COLOR_RANGES } from '../../../../frontend/modules/thryft-media
 // discriminants still match.
 import {
   CREATOR_BACKGROUND_TYPES,
+  CREATOR_CANVAS_ASPECT_LIMITS,
   CREATOR_CHROME_THEMES,
   CREATOR_CONTENT_FITS,
   CREATOR_DECORATIVE_SHAPES,
@@ -504,17 +513,20 @@ const DecorativeLayerPayloadSchema = z.object({
 // layer bounds.
 const DrawStrokeSchema = z.object({
   points: z.array(z.object({ x: z.number(), y: z.number() })),
-  color: z.string().default('#ffffff'),
-  width: z.number().min(0.05).max(10000).default(4),
+  color: z.string().default(DEFAULT_STROKE_COLOR),
+  width: z.number().min(0.05).max(10000).default(DEFAULT_STROKE_WIDTH),
   opacity: z.number().min(0).max(1).optional(),
   // Full tool vocabulary shared with native — glow/chalk/wiggle/
   // electricity/glitter/water/pixelate strokes authored on a newer build
-  // must not be rejected here.
-  tool: z.enum(CREATOR_DRAW_TOOL_IDS).default('pen'),
+  // must not be rejected here. The default a stroke without one recovers to is the same constant the
+  // native schema and the migration seam use.
+  tool: z.enum(CREATOR_DRAW_TOOL_IDS).default(DEFAULT_DRAW_TOOL),
   emoji: z.string().optional(),
-  emojiSize: z.number().positive().max(10000).default(32),
-  emojiSpacing: z.number().positive().max(10000).default(24),
-  emojiJitter: z.number().min(0).max(1).default(0),
+  // The value a stroke recovers to is the shared `drawingDefaults.ts`, the file the native schema defaults
+  // to and both renderers read. Two documents cannot mean two different drawings.
+  emojiSize: z.number().positive().max(10000).default(DEFAULT_EMOJI_STAMP_SIZE),
+  emojiSpacing: z.number().positive().max(10000).default(DEFAULT_EMOJI_STAMP_SPACING),
+  emojiJitter: z.number().min(0).max(1).default(DEFAULT_EMOJI_STAMP_JITTER),
   emojiRotation: z.number().min(0).max(180).optional(),
   emojiArtworkId: z.string().max(80).optional(),
   // Logical size of the drawing surface the stroke was authored on.
@@ -831,7 +843,11 @@ export const CreatorDocumentSchema = z.object({
   // WYSIWYG render contract version. Optional; absent on legacy docs.
   renderVersion: z.string().optional(),
   canvas: z.object({
-    aspectRatio: z.number().min(0.3).max(3).default(0.8),
+    aspectRatio: z
+      .number()
+      .min(CREATOR_CANVAS_ASPECT_LIMITS.min)
+      .max(CREATOR_CANVAS_ASPECT_LIMITS.max)
+      .default(LOOK_DEFAULT_ASPECT_RATIO),
     background: CreatorBackgroundSchema,
     fps: z.number().min(1).max(120).optional(),
     // The app theme the author composed sticker chrome in — the server

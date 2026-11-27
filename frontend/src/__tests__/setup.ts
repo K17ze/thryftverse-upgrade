@@ -160,6 +160,9 @@ vi.mock('react-native-reanimated', () => {
     },
     useSharedValue: (v: any) => ({ value: v }),
     useAnimatedStyle: () => ({}),
+    // UI-thread text readouts (Playhead scrub bubble, ClipThumb live
+    // trim/slip badge) drive TextInput props through this hook.
+    useAnimatedProps: () => ({}),
     useAnimatedScrollHandler: () => ({}),
     interpolate: () => 0,
     interpolateColor: () => 'black',
@@ -175,6 +178,11 @@ vi.mock('react-native-reanimated', () => {
     cancelAnimation: () => {},
     withSequence: (...args: any[]) => args,
     withDelay: (_d: any, v: any) => v,
+    // The shared skeleton shimmer loops a sequence through this. Omitting it makes
+    // every test that renders a loading state fail at mount, which reads as a
+    // screen defect rather than a missing builder in the mock.
+    withRepeat: (animation: any, _count?: number, _reverse?: boolean) => animation,
+    withDecay: (options: any) => options,
     runOnJS: (fn: any) => fn,
     useReducedMotion: () => false,
     Easing: {
@@ -193,6 +201,19 @@ vi.mock('react-native-reanimated', () => {
       bezierFn: (_x1: number, _y1: number, _x2: number, _y2: number) => (t: any) => t,
       quad: (t: any) => t,
       linear: (t: any) => t,
+      // The rest of the curve family, modelled with the shape the real module
+      // has: `poly`, `elastic` and `back` take a parameter and return the
+      // curve; the others are the curve itself. A file that needs one of them
+      // should not have to keep a private copy of this whole mock — a missing
+      // builder presents as an import-time crash in every test that loads the
+      // motion tokens, not as one file's failure.
+      poly: (_n: number) => (t: any) => t,
+      sin: (t: any) => t,
+      circle: (t: any) => t,
+      exp: (t: any) => t,
+      bounce: (t: any) => t,
+      elastic: (_n: number) => (t: any) => t,
+      back: (_n: number) => (t: any) => t,
     },
   };
 });
@@ -250,13 +271,21 @@ vi.mock('expo-image-picker', () => ({
   cameraType: { back: 'back', front: 'front' },
 }));
 
-vi.mock('expo-haptics', () => ({
-  impactAsync: vi.fn(),
-  notificationAsync: vi.fn(),
-  selectionAsync: vi.fn(),
-  ImpactFeedbackStyle: { Light: 'Light', Medium: 'Medium', Heavy: 'Heavy' },
-  NotificationFeedbackType: { Success: 'Success', Warning: 'Warning', Error: 'Error' },
-}));
+// The real module resolves a Promise from every haptic call, and the app's
+// haptic wrapper chains `.catch()` onto it (hooks/useHaptic.ts). A mock that
+// returns undefined makes the first press of any AnimatedPressable throw
+// inside the haptic wrapper, which reads as a crash in the control under test
+// rather than as an incomplete mock.
+vi.mock('expo-haptics', () => {
+  const resolved = vi.fn(() => Promise.resolve());
+  return {
+    impactAsync: resolved,
+    notificationAsync: resolved,
+    selectionAsync: resolved,
+    ImpactFeedbackStyle: { Light: 'Light', Medium: 'Medium', Heavy: 'Heavy' },
+    NotificationFeedbackType: { Success: 'Success', Warning: 'Warning', Error: 'Error' },
+  };
+});
 
 vi.mock('expo-image', () => {
   const React = require('react');

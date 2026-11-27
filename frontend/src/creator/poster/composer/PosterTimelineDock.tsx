@@ -18,6 +18,7 @@ import {
   Text,
   StyleSheet,
   ScrollView,
+  type LayoutChangeEvent,
   type ViewStyle,
   type TextStyle,
 } from 'react-native';
@@ -99,6 +100,8 @@ export interface PosterTimelineDockProps {
   colors: ThemeColors;
   /** Bottom safe-area inset (positions the dock above home chrome). */
   bottomInset: number;
+  maxHeight?: number;
+  onLayout?: (event: LayoutChangeEvent) => void;
   screenWidth: number;
   /** Playback snapshot (isPlaying, currentTimeMs) — transport + playhead. */
   playbackState: PlaybackState;
@@ -188,6 +191,7 @@ export interface PosterTimelineEmptyDockProps {
   colors: ThemeColors;
   /** Bottom safe-area inset. */
   bottomInset: number;
+  onLayout?: (event: LayoutChangeEvent) => void;
   /** Haptic engine (light on the Add CTA). */
   haptic: Haptic;
   /** Opens the media asset picker. */
@@ -198,6 +202,8 @@ export function PosterTimelineDock({
   styles,
   colors,
   bottomInset,
+  maxHeight,
+  onLayout,
   screenWidth,
   playbackState,
   handleTimelineOperation,
@@ -268,8 +274,9 @@ export function PosterTimelineDock({
     <View
       style={[
         styles.timelineContainer,
-        { bottom: bottomInset },
+        { bottom: bottomInset, maxHeight },
       ]}
+      onLayout={onLayout}
     >
       {/* Translucent scrim dock — media stays visible behind the timeline;
           the themed `surface` fill used to cut a solid band across the
@@ -360,6 +367,7 @@ export function PosterTimelineDock({
         </AnimatedPressable>
       </View>
 
+      <ScrollView nestedScrollEnabled style={dockContentStyle.scroll}>
       {/* ── Pinch-to-zoom + horizontally scrollable tracks ──────────
           A GestureDetector (Pinch) wraps a horizontal ScrollView. All
           tracks share the same scaledTrackWidth so clip, ruler, overlay,
@@ -373,6 +381,7 @@ export function PosterTimelineDock({
           <Reanimated.ScrollView
             ref={timelineScrollRef}
             horizontal
+            nestedScrollEnabled
             showsHorizontalScrollIndicator={false}
             scrollEnabled={timelineZoomScale > 1}
             onScroll={timelineScrollHandler}
@@ -534,6 +543,7 @@ export function PosterTimelineDock({
           onToggleLock={() => toggleClipLock(selectedClip.id)}
         />
       )}
+      </ScrollView>
     </View>
   );
 }
@@ -542,12 +552,13 @@ export function PosterTimelineEmptyDock({
   styles,
   colors,
   bottomInset,
+  onLayout,
   haptic,
   setPickerMode,
 }: PosterTimelineEmptyDockProps) {
   const { t } = useAppTranslation('creator');
   return (
-    <View style={[styles.timelineContainer, { bottom: bottomInset }]}>
+    <View style={[styles.timelineContainer, { bottom: bottomInset }]} onLayout={onLayout}>
       <View style={[StyleSheet.absoluteFill, { backgroundColor: colors.mediaOverlayScrim }]} />
       <View style={styles.timelineEmptyRow}>
         <Text style={styles.timelineEmptyText}>{t('composer.addFirstClip')}</Text>
@@ -564,3 +575,7 @@ export function PosterTimelineEmptyDock({
     </View>
   );
 }
+
+const dockContentStyle = StyleSheet.create({
+  scroll: { flexShrink: 1 },
+});

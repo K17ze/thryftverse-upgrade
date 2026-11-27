@@ -587,7 +587,7 @@ export default function SupportCaseDetailScreen({ navigation, route }: Props) {
                   <AppIcon name={contextLinkIcon(link.kind)} size="sm" color="textSecondary" decorative />
                   <Text style={styles.contextLabel}>{contextLinkLabel(link.kind, t)}</Text>
                   <Text style={styles.contextId}>#{link.id.slice(-8).toUpperCase()}</Text>
-                  <AppIcon name="chevron-forward" size="sm" color="textMuted" decorative />
+                  <AppIcon concept="forward" size="sm" color="textMuted" decorative />
                 </AnimatedPressable>
                 {index < contextLinks.length - 1 && <View style={styles.hairline} />}
               </React.Fragment>
@@ -676,8 +676,8 @@ export default function SupportCaseDetailScreen({ navigation, route }: Props) {
             placeholder={t('case.messagePlaceholder')}
             multiline
             appearance="filled"
-            inputStyle={styles.messageInput}
-            inputContainerStyle={styles.messageInputContainer}
+            minRows={2}
+            maxRows={6}
           />
           <AppButton
             title={t('case.send')}
@@ -702,7 +702,7 @@ export default function SupportCaseDetailScreen({ navigation, route }: Props) {
           available, contacting support is the only way back, and the notice says that. */}
       {!canSendMessage && (
         <View style={styles.closedNotice}>
-          <AppIcon name="lock-closed-outline" size="sm" color="textMuted" decorative />
+          <AppIcon concept="lock" size="sm" color="textMuted" decorative />
           <Text style={styles.closedNoticeText}>
             {canAppeal ? t('case.closedNoticeAppealable') : t('case.closedNotice')}
           </Text>
@@ -867,11 +867,6 @@ function createStyles(colors: ThemeColors) {
     // ── Message input ──
     messageSection: {
       gap: Space.sm },
-    messageInputContainer: {
-      minHeight: 72,
-      alignItems: 'flex-start' },
-    messageInput: {
-      paddingVertical: Space.sm },
     sendBtn: {
       alignSelf: 'flex-start' },
 

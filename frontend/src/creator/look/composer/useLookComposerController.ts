@@ -19,7 +19,8 @@ import { useHaptic } from '../../../hooks/useHaptic';
 import type { NativeStackNavigationProp, RootStackParamList } from '../../../navigation/types';
 import { useCreator, type CreatorContextValue } from '../../core/session/CreatorContext';
 import type { VideoPlayerRef } from '../../canvas/CreatorCanvas';
-import { fitCanvasViewport } from '../../engine/canvasGeometry';
+import { editorDockHeightLimit, useEditorCanvasViewport } from '../../shared/useEditorCanvasViewport';
+import { TOP_BAR_HEIGHT } from '../../shared/safeZone';
 import { useMultiSelect } from '../../shared/useMultiSelect';
 import { useLookEffects } from '../useLookEffects';
 import { useLookComposerState } from './useLookComposerState';
@@ -98,8 +99,13 @@ export function useLookComposerController({ openEntry }: { openEntry?: boolean }
   // contentFit="cover" filling the authored canvas, not by changing the
   // canvas dimensions. This ensures editor, viewer, thumbnail, and export
   // all use the same coordinate space.
-  const canvasViewport = useMemo(() => fitCanvasViewport(screenWidth, screenHeight, creator.document.canvas.aspectRatio),
-    [screenWidth, screenHeight, creator.document.canvas.aspectRatio]);
+  const topClearance = insets.top + TOP_BAR_HEIGHT;
+  const maxDockHeight = editorDockHeightLimit(screenHeight, topClearance, insets.bottom);
+  const { frame: canvasViewport, onDockLayout } = useEditorCanvasViewport({
+    width: screenWidth, height: screenHeight, aspectRatio: creator.document.canvas.aspectRatio,
+    topClearance, bottomInset: insets.bottom, bottomSurface: cs.bottomSurface,
+    estimatedDockHeight: cs.bottomSurface === 'tools' ? 112 : Math.min(maxDockHeight, 300),
+  });
   const canvasWidth = canvasViewport?.width ?? 0;
   const canvasHeight = canvasViewport?.height ?? 0;
   const canvasVerticalOffset = canvasViewport?.top ?? 0;
@@ -262,9 +268,9 @@ export function useLookComposerController({ openEntry }: { openEntry?: boolean }
     videoSaveProgress: videoSave.state.progress,
     handleSaveVideo: videoSave.start,
     handleStopVideoSave: videoSave.stop,
-    contextOverflowTools: tools.contextOverflowTools,
+    contextOverflowTools: tools.railModel.contract.overflow,
+    railToolIds: tools.railModel.contract.cells.map((c) => c.id),
     t });
-
   const layout = useLookLayoutState({
     page,
     canvasWidth,
@@ -285,6 +291,8 @@ export function useLookComposerController({ openEntry }: { openEntry?: boolean }
     canvasHeight,
     canvasVerticalOffset,
     canvasHorizontalOffset,
+    maxDockHeight,
+    onDockLayout,
     page,
     selectedLayer,
     showEntryScreen,

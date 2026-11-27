@@ -4,8 +4,11 @@ import TestRenderer, { act } from 'react-test-renderer';
 import { describe, expect, it, vi } from 'vitest';
 
 const colors = vi.hoisted(() => ({ textPrimary: '#171717', textSecondary: '#555555', textMuted: '#777777', borderSubtle: '#dddddd' }));
-vi.mock('react-native', () => ({ View: 'View', Text: 'Text', Pressable: 'Pressable',
-  StyleSheet: { create: (styles: unknown) => styles, hairlineWidth: 1 } }));
+// No local `vi.mock('react-native')` — the shared surface in
+// src/__tests__/reactNativeTestSurface.ts is the only React Native the app is
+// tested against. This subset omitted `Platform`, which the disclosure row's
+// shared press control reaches for, so the file failed to load rather than
+// testing anything.
 vi.mock('../theme/ThemeContext', () => ({ useAppTheme: () => ({ colors }) }));
 const translations = vi.hoisted((): Record<string, string> => ({
   'listing:sellerPolicies.title': 'Seller’s shop policies', 'listing:sellerPolicies.shipping': 'Shipping',
@@ -46,16 +49,20 @@ describe('CheckoutSellerPolicies', () => {
   it('uses the real disclosure and labels the saved quote source without inventing platform terms', () => {
     const tree = render(snapshot);
     const toggle = tree.root.findByType(Pressable);
-    expect(toggle.props.accessibilityState.expanded).toBe(false);
+    // Policies are evidence the buyer reads BEFORE commitment: expanded at rest,
+    // with a real collapse control that does not remove the provenance text.
+    expect(toggle.props.accessibilityState.expanded).toBe(true);
     expect(allText(tree.root)).toContain('Shop policies saved with this quote');
-    act(() => toggle.props.onPress());
-    expect(tree.root.findByType(Pressable).props.accessibilityState.expanded).toBe(true);
     const visible = allText(tree.root).join(' ');
     expect(visible).toContain('Ships in protective packaging.');
     expect(visible).toContain('Ask the seller before a return.');
     expect(visible).not.toMatch(/eligible|accepted|day return/i);
     expect(visible).not.toContain('internal-storefront-42');
     expect(visible).not.toContain('2026-10-19T12:00:00Z');
+    act(() => tree.root.findByType(Pressable).props.onPress());
+    expect(tree.root.findByType(Pressable).props.accessibilityState.expanded).toBe(false);
+    act(() => tree.root.findByType(Pressable).props.onPress());
+    expect(tree.root.findByType(Pressable).props.accessibilityState.expanded).toBe(true);
   });
 
   it('opens receipt policies and identifies the order snapshot source', () => {

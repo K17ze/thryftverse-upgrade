@@ -164,12 +164,13 @@ describe('product-detail-flagship-reconstruction: Co-Own market snapshot backend
   });
 
   it('backend aggregates OHLC candles from settled trades', () => {
-    expect(backendSrc).toContain('date_trunc');
-    expect(backendSrc).toContain('open_price');
-    expect(backendSrc).toContain('high_price');
-    expect(backendSrc).toContain('low_price');
-    expect(backendSrc).toContain('close_price');
-    expect(backendSrc).toContain("INTERVAL '7 days'");
+    const history = readBackend('lib/coOwnWindowMetrics.ts');
+    expect(backendSrc).toContain('loadCoOwnPriceHistory(db, assetId, interval, limit, fromDate, toDate)');
+    expect(history).toContain('date_bin');
+    expect(history).toContain("t.settlement_status = 'settled'");
+    for (const field of ['open_gbp_minor', 'high_gbp_minor', 'low_gbp_minor', 'close_gbp_minor']) {
+      expect(history).toContain(field);
+    }
   });
 
   it('backend returns candles array in the asset response', () => {

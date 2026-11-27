@@ -60,6 +60,8 @@ export function deriveLifecycleState(asset: MarketCoOwnAsset): AssetLifecycleSta
 
 /** Candle data point shape expected by CoOwnCandleChart. */
 export interface CandleDataPoint {
+  periodStart?: number;
+  periodEnd?: number;
   t: number;
   o: number;
   h: number;

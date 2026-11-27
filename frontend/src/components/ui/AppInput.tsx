@@ -9,7 +9,7 @@ import {
   TextStyle,
   View,
   ViewStyle } from 'react-native';
-import { Control, Radius, Space, State, Stroke } from '../../theme/designTokens';
+import { Control, FieldGeometry, Radius, Space, State, Stroke } from '../../theme/designTokens';
 import { AppIcon } from '../common/AppIcon';
 import { TypographyV2 } from '../../theme/typography.v2';
 import { useAppTheme } from '../../theme/ThemeContext';
@@ -47,8 +47,15 @@ interface AppInputCustomProps {
   leftIcon?: string;
   /** Trailing React node (alias for `suffix`, section variant). */
   rightAction?: React.ReactNode;
-  /** Override the input row min-height (section variant). */
+  /** Override the input row min-height (section variant). Prefer `minRows` — a field is authored in lines. */
   minHeight?: number;
+  /** How many lines this field is meant to show before it grows. The field's floor is then those lines of its own
+   *  type plus its own padding (`FieldGeometry.multiline`), which is how the reference apps author a field: none
+   *  of the 278 input elements read in their compiled layouts state a pixel height, they state a line count.
+   *  Defaults to `FieldGeometry.defaultRows`. */
+  minRows?: number;
+  /** How many lines the field caps its own growth at, so a long answer cannot push the controls under it away. */
+  maxRows?: number;
 }
 
 type AppInputProps = Omit<TextInputProps, 'style'> & AppInputCustomProps & (
@@ -71,6 +78,8 @@ export const AppInput = forwardRef<TextInput, AppInputProps>(function AppInput(
     rightAction,
     leftIcon,
     minHeight,
+    minRows,
+    maxRows,
     value,
     placeholder,
     placeholderTextColor,
@@ -126,7 +135,17 @@ export const AppInput = forwardRef<TextInput, AppInputProps>(function AppInput(
       }
     })();
 
-    const resolvedMinHeight = minHeight ?? (multiline ? 120 : Control.row);
+    // A field's height is the lines it is for, not a constant every field inherits. The old default was a bare
+    // `120` for every multiline field in the app — 21 of them across return cases, support conversations,
+    // collections, syndicates, the gallery desk and the bot builder. The text carries its own padding
+    // (`sectionStyles.input` / `inputMultiline`, Space.md), which is what the derivation consumes.
+    const fieldRows = minRows ?? FieldGeometry.defaultRows;
+    const resolvedMinHeight = minHeight ?? (multiline
+      ? FieldGeometry.multiline(fieldRows, TypographyV2.bodyStrong, Space.md)
+      : Control.row);
+    const resolvedMaxHeight = multiline && typeof maxRows === 'number'
+      ? FieldGeometry.cap(maxRows, TypographyV2.bodyStrong, Space.md)
+      : undefined;
     const leftIconColor = hasError ? colors.dangerText : isFocused ? colors.brand : colors.textMuted;
     // The visible supporting line is the hint; an error replaces it. Never
     // announce copy the user cannot see (CO-9).
@@ -151,7 +170,7 @@ export const AppInput = forwardRef<TextInput, AppInputProps>(function AppInput(
           style={[
             sectionStyles.inputRow,
             sectionAppearanceStyle,
-            { borderColor: sectionBorderColor, minHeight: resolvedMinHeight },
+            { borderColor: sectionBorderColor, minHeight: resolvedMinHeight, maxHeight: resolvedMaxHeight },
             !editable && sectionStyles.inputRowDisabled,
             inputContainerStyle,
           ]}
@@ -245,6 +264,16 @@ export const AppInput = forwardRef<TextInput, AppInputProps>(function AppInput(
           styles.inputWrap,
           appearanceStyle,
           { borderColor: appearanceBorderColor },
+          // A multiline field is not a bar: its text starts at the top of the box, and the box carries a floor only
+          // when the screen has said how many lines it means to show. Across the reference apps' compiled layouts
+          // 277 of 278 input elements author no height at all; the ones that need one author a line count.
+          multiline && styles.inputWrapMultiline,
+          multiline && typeof minRows === 'number'
+            ? { minHeight: FieldGeometry.multiline(minRows, TypographyV2.bodyStrong, Space.smMd) }
+            : null,
+          multiline && typeof maxRows === 'number'
+            ? { maxHeight: FieldGeometry.cap(maxRows, TypographyV2.bodyStrong, Space.smMd) }
+            : null,
           !editable && styles.inputWrapDisabled,
           inputContainerStyle,
         ]}
@@ -261,7 +290,7 @@ export const AppInput = forwardRef<TextInput, AppInputProps>(function AppInput(
           placeholder={placeholder}
           placeholderTextColor={placeholderTextColor ?? colors.textMuted}
           multiline={multiline}
-          style={[styles.input, { color: colors.textPrimary }, inputStyle]}
+          style={[styles.input, { color: colors.textPrimary }, multiline && styles.inputMultiline, inputStyle]}
           accessibilityLabel={passedAccessibilityLabel ?? label ?? placeholder}
           accessibilityLabelledBy={label ? (passedAccessibilityLabelledBy ?? labelId) : passedAccessibilityLabelledBy}
           accessibilityHint={resolvedHint}
@@ -302,6 +331,11 @@ const styles = StyleSheet.create({
     gap: Space.sm },
   inputWrapDisabled: {
     opacity: State.disabledInputOpacity },
+  /** The box a multiline field is drawn in: the text starts at the top and the box grows with it. A field with a
+   *  declared line count also gets a floor (see the call site); one without a declared line count carries no
+   *  authored height, which is what 277 of the 278 reference input elements do. */
+  inputWrapMultiline: {
+    alignItems: 'flex-start' },
   prefixText: {
     fontSize: TypographyV2.meta.size,
     fontFamily: TypographyV2.meta.fontFamily },
@@ -313,6 +347,12 @@ const styles = StyleSheet.create({
     fontSize: TypographyV2.bodyStrong.size,
     fontFamily: TypographyV2.bodyStrong.fontFamily,
     paddingVertical: Space.smMd },
+  /** The line height a multiline field's arithmetic is built on. A caller asking for `minRows` lines is asking for
+   *  `rows × this line height + Space.smMd × 2` (FieldGeometry.multiline); if the field let the font choose its
+   *  own line spacing the arithmetic would not be the render. */
+  inputMultiline: {
+    textAlignVertical: 'top',
+    lineHeight: TypographyV2.bodyStrong.lineHeight },
   helperText: {
     marginTop: Space.sm,
     fontSize: TypographyV2.meta.size,
@@ -356,7 +396,11 @@ const sectionStyles = StyleSheet.create({
   inputMultiline: {
     textAlignVertical: 'top',
     paddingTop: Space.md,
-    paddingBottom: Space.md },
+    paddingBottom: Space.md,
+    // The height this primitive reserves for a multiline field is `rows × this line height + padding`
+    // (FieldGeometry.multiline). A line count only means something if the text grows on that line height, so the
+    // field declares it instead of letting the font's own spacing decide how tall a line is.
+    lineHeight: TypographyV2.bodyStrong.lineHeight },
   trailingNode: {
     marginLeft: Space.xxs },
   helperText: {

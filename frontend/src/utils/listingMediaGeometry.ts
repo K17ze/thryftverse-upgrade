@@ -1,4 +1,3 @@
-import type { Listing } from '../domain';
 import { AspectRatio } from "../theme/designTokens";
 import { findListingCoverMedia, findListingMediaRecord, getListingCoverUri } from './media';
 
@@ -153,19 +152,14 @@ export function resolveListingMediaAspectRatio(listing: MediaGeometrySource): nu
   return resolveServerListingMediaAspectRatio(listing) ?? DEFAULT_LISTING_MEDIA_ASPECT_RATIO;
 }
 
-/** Height divided by width, for components that calculate an explicit height. */
-export function resolveListingMediaHeightRatio(listing: Listing): number {
-  // Home may render the first media item as video, unlike the image-only
-  // discovery grid. Its top-level geometry describes that first item.
-  const firstUri = listing.images?.[0];
-  const firstMedia = firstUri ? findListingMediaRecord(listing.media, firstUri) : undefined;
+/** Geometry of Home's selected cover, which may be a playable video. */
+export function resolvePrimaryListingMediaAspectRatio(listing: MediaGeometrySource, coverUri: string): number | null {
+  if (!coverUri) return null;
+  const firstMedia = findListingMediaRecord(listing.media, coverUri);
   const recordRatio = firstMedia ? ratioFromDimensions(firstMedia.width, firstMedia.height) : null;
   const firstRecord = listing.media?.[0];
-  const hasConflictingFirstRecord = Boolean(firstUri && firstRecord && firstMedia !== firstRecord);
-  const ratio = (hasConflictingFirstRecord
-    ? recordRatio
-    : normalizeMediaAspectRatio(listing.mediaAspectRatio)
-      ?? ratioFromDimensions(listing.mediaWidth, listing.mediaHeight)
-      ?? recordRatio) ?? DEFAULT_LISTING_MEDIA_ASPECT_RATIO;
-  return 1 / ratio;
+  if (recordRatio != null) return recordRatio;
+  if ((firstRecord && firstMedia !== firstRecord) || listing.images?.[0] !== coverUri) return null;
+  return normalizeMediaAspectRatio(listing.mediaAspectRatio)
+    ?? ratioFromDimensions(listing.mediaWidth, listing.mediaHeight);
 }

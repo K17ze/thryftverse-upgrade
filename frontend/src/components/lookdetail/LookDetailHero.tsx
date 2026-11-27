@@ -135,7 +135,7 @@ function LookDetailHeroImpl({
           accessibilityLabel={visualSearchA11yLabel}
           accessibilityHint={visualSearchA11yHint}
         >
-          <AppIcon name="scan-outline" size={IconSize.md} color={colors.scrimTextPrimary} accessible={false} />
+          <AppIcon concept="scan" size={IconSize.md} color={colors.scrimTextPrimary} accessible={false} />
         </AnimatedPressable>
       ) : null}
     </View>

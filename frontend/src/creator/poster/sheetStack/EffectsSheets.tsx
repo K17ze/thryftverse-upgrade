@@ -16,8 +16,9 @@ import type { ThemeColors } from '../../../theme/ThemeContext';
 import type { useHaptic } from '../../../hooks/useHaptic';
 import { GlassSheet } from '../GlassSheet';
 import { AnimatedPressable } from '../../../components/AnimatedPressable';
-import { EffectPreviewRail, AdjustPanel, FILTER_PRESETS, AutoAdjustButton, ToneCurveEditor } from '../../tools/effects';
-import type { ToneChannels } from '../../tools/effects';
+import { EffectPreviewRail, AdjustPanel, FILTER_PRESETS, AutoAdjustButton, ToneCurveEditor, LutImportRow } from '../../tools/effects';
+import type { LutRecipeNode } from '../../tools/effects';
+import type { BoundToneCurve } from '../../tools/effects/useToneCurvePreview';
 import { useAppTranslation } from '../../../i18n/useAppTranslation';
 import { AIEffectBrowserSheet } from '../../tools/effects/AIEffectBrowserSheet';
 import type { AdjustNode } from '../../tools/effects';
@@ -46,9 +47,10 @@ interface EffectsSheetsProps {
   handleEffectAdjustChange: (parameter: string, value: number) => void;
   handleEffectAdjustCommit: (parameter: string, value: number) => void;
   handleEffectReset: () => void;
-  currentToneChannels: ToneChannels | null;
-  handleToneChannelsPreview: (channels: ToneChannels) => void;
-  handleToneChannelsCommit: (channels: ToneChannels | null) => void;
+  toneCurve: BoundToneCurve;
+  currentLut: LutRecipeNode | null;
+  handleLutImport: () => Promise<void>;
+  handleLutRemove: () => void;
   setBottomSurface: (surface: 'tools' | 'timeline' | 'effects' | null) => void;
   activeAIEffectId: string | null;
   handleAIEffectApply: (effectId: string, intensity: number) => void;
@@ -77,9 +79,10 @@ export function EffectsSheets({
   handleEffectAdjustChange,
   handleEffectAdjustCommit,
   handleEffectReset,
-  currentToneChannels,
-  handleToneChannelsPreview,
-  handleToneChannelsCommit,
+  toneCurve,
+  currentLut,
+  handleLutImport,
+  handleLutRemove,
   setBottomSurface,
   activeAIEffectId,
   handleAIEffectApply,
@@ -99,8 +102,8 @@ export function EffectsSheets({
           `effects` array (EffectNode[]) via updateLayer. */}
       {showEffectsSheet && selectedMediaLayer && (
         <GlassSheet
-          title={t('effects.title')}
-          onClose={() => { haptic.light(); setBottomSurface('tools'); }}
+          title={showCurves ? t('effects.curves.title') : t('effects.title')}
+          onClose={() => { haptic.light(); setShowCurves(false); setBottomSurface('tools'); }}
           doneHint={t('effects.closeHint')}
           paddingBottom={sheetPaddingBottom}
         >
@@ -115,8 +118,7 @@ export function EffectsSheets({
                   style={styles.curvesBackBtn}
                   accessibilityRole="button"
                   accessibilityLabel={t('effects.curves.back')}
-                  hitSlop={8}
-                >
+                                  >
                   <AppIcon name="chevron-back" size="sm" color="textSecondary" decorative />
                   <Text style={[styles.curvesBackText, { color: colors.textSecondary }]}>
                     {t('effects.curves.back')}
@@ -125,11 +127,7 @@ export function EffectsSheets({
                 <Text style={[styles.curvesHint, { color: colors.textMuted }]}>
                   {t('effects.curves.hint')}
                 </Text>
-                <ToneCurveEditor
-                  channels={currentToneChannels}
-                  onPreview={handleToneChannelsPreview}
-                  onCommit={handleToneChannelsCommit}
-                />
+                <ToneCurveEditor key={toneCurve.targetKey} {...toneCurve} />
               </>
             ) : (
               <>
@@ -174,6 +172,16 @@ export function EffectsSheets({
               </Text>
               <AppIcon concept="forward" size="sm" color="textMuted" decorative />
             </AnimatedPressable>
+            {/* Imported .cube LUT — same row grammar; runs the pick →
+                parse → apply flow in place and reports the applied
+                lattice with its own remove target underneath. */}
+            <LutImportRow
+              appliedSize={currentLut?.size ?? null}
+              onImport={handleLutImport}
+              onRemove={handleLutRemove}
+              rowStyle={[styles.aiEffectsBtn, { backgroundColor: colors.surfaceAlt, borderColor: colors.border }]}
+              labelStyle={[styles.aiEffectsBtnText, { color: colors.textPrimary }]}
+            />
             <View style={styles.effectsAdjustWrap}>
               <View style={styles.effectsAutoRow}>
                 <AutoAdjustButton

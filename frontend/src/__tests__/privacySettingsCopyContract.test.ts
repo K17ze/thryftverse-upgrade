@@ -138,10 +138,18 @@ describe('privacy & safety settings copy contract', () => {
   });
 
   it('reports a rejected write instead of letting a switch slide back', () => {
-    // Every path that persists through the store checks what the store reports.
-    expect(SCREEN.match(/if \(!saved\) show\(/g) ?? []).toHaveLength(3);
+    // Every path that persists through the store handles the failure the store
+    // hands back, and names which kind of failure it was: a request never sent,
+    // an answer that never came, and a refusal are three different things for
+    // the reader to act on.
+    expect(SCREEN.match(/try \{[\s\S]{0,60}?await updateAccountPreferences\(/g) ?? []).toHaveLength(3);
+    expect(SCREEN.match(/classifyMutationFailure\(/g) ?? []).toHaveLength(2);
     expect(SCREEN).toContain("t('myProfile:holiday.saveFailed')");
+    expect(SCREEN).toContain("t('myProfile:holiday.mutation.offline')");
+    expect(SCREEN).toContain("t('myProfile:holiday.mutation.unconfirmed')");
     expect(SCREEN).toContain("t('privacySettings.toast.privateProfileFailed')");
+    expect(SCREEN).toContain("t('privacySettings.mutation.offline')");
+    expect(SCREEN).toContain("t('privacySettings.mutation.unconfirmed')");
     expect(SCREEN).toContain("t('privacySettings.toast.activityStatusFailed')");
     expect(SCREEN).toContain("t('privacySettings.toast.searchVisibilityFailed')");
   });

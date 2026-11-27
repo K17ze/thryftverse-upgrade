@@ -17,6 +17,7 @@ import { View, Text, StyleSheet, Pressable } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { AppIcon } from '../common/AppIcon';
 import { useAppTheme } from '../../theme/ThemeContext';
+import { useAppTranslation } from '../../i18n/useAppTranslation';
 import { Control, Radius, Space, Stroke } from '../../theme/designTokens';
 import { TypographyV2 } from '../../theme/typography.v2';
 import { AnimatedPressable } from '../AnimatedPressable';
@@ -46,30 +47,45 @@ export interface CoOwnConciergeCTAProps {
   onContactConcierge?: () => void;
 }
 
-const REASON_CONFIG: Record<ConciergeReason, { title: string; message: string; icon: React.ComponentProps<typeof Ionicons>['name'] }> = {
+/* Reason → header copy. Two key sources, deliberately:
+ *   ns: 'state' → the shared state-copy catalogue. `variants.halted` and
+ *         `variants.restricted` already say "Trading halted" and "Not eligible
+ *         in your region", authored and translated in every shipped locale; this
+ *         component carried its own private English copies of the same two
+ *         states, which is how two surfaces drift apart in 13 languages.
+ *   ns: 'app'   → this namespace, for the three thin-market cases the shared
+ *         catalogue does not cover. Those are new English strings and honest
+ *         translation debt. */
+type ReasonCopy = { ns: 'state' | 'app'; key: string };
+
+const REASON_CONFIG: Record<ConciergeReason, {
+  icon: React.ComponentProps<typeof Ionicons>['name'];
+  title: ReasonCopy;
+  body: ReasonCopy;
+}> = {
   no_opposite_side: {
-    title: 'No sellers right now',
-    message: 'There are no open sell orders for this asset. Request a quote and the market maker will seek a counterparty.',
+    title: { ns: 'app', key: 'concierge.noOppositeSideTitle' },
+    body: { ns: 'app', key: 'concierge.noOppositeSideBody' },
     icon: 'search-outline',
   },
   wide_spread: {
-    title: 'Wide spread',
-    message: 'The bid-ask spread is wide, indicating thin liquidity. A quote request may get you a better price than a market order.',
+    title: { ns: 'app', key: 'concierge.wideSpreadTitle' },
+    body: { ns: 'app', key: 'concierge.wideSpreadBody' },
     icon: 'swap-horizontal-outline',
   },
   no_recent_trades: {
-    title: 'No recent trades',
-    message: 'This asset has not traded recently. Request a quote for an indicative price, or join the next call auction.',
+    title: { ns: 'app', key: 'concierge.noRecentTradesTitle' },
+    body: { ns: 'app', key: 'concierge.noRecentTradesBody' },
     icon: 'time-outline',
   },
   halted: {
-    title: 'Trading halted',
-    message: 'Trading is temporarily halted. Contact concierge for assistance.',
+    title: { ns: 'state', key: 'variants.halted.headline' },
+    body: { ns: 'state', key: 'variants.halted.body' },
     icon: 'pause-circle-outline',
   },
   restricted: {
-    title: 'Not eligible in your region',
-    message: 'This instrument is not available for trading in your jurisdiction. Contact concierge for eligibility information.',
+    title: { ns: 'state', key: 'variants.restricted.headline' },
+    body: { ns: 'state', key: 'variants.restricted.body' },
     icon: 'lock-closed-outline',
   },
 };
@@ -86,7 +102,10 @@ export function CoOwnConciergeCTA({
   onContactConcierge,
 }: CoOwnConciergeCTAProps) {
   const { colors } = useAppTheme();
+  const { t } = useAppTranslation('coOwn');
+  const { t: stateCopy } = useAppTranslation('stateCopy');
   const config = REASON_CONFIG[reason];
+  const copy = (slot: ReasonCopy) => (slot.ns === 'state' ? stateCopy(slot.key) : t(slot.key));
 
   const handleRequestQuote = () => {
     haptics.tap();
@@ -109,7 +128,7 @@ export function CoOwnConciergeCTA({
         <AppIcon name={config.icon} size="standard" color="brand" decorative />
         <View style={styles.headerText}>
           <Text style={[styles.title, { color: colors.textPrimary }]} numberOfLines={2}>
-            {config.title}
+            {copy(config.title)}
           </Text>
           {assetTitle && (
             <Text style={[styles.assetTitle, { color: colors.textMuted }]} numberOfLines={1}>
@@ -121,7 +140,7 @@ export function CoOwnConciergeCTA({
 
       {/* Message */}
       <Text style={[styles.message, { color: colors.textSecondary }]}>
-        {config.message}
+        {copy(config.body)}
       </Text>
 
       {/* Context details */}
@@ -129,13 +148,13 @@ export function CoOwnConciergeCTA({
         <View style={[styles.contextRow, { borderColor: colors.border }]}>
           {spreadLabel && (
             <View style={styles.contextItem}>
-              <Text style={[styles.contextLabel, { color: colors.textMuted }]}>Spread</Text>
+              <Text style={[styles.contextLabel, { color: colors.textMuted }]}>{t('market.spread')}</Text>
               <Text style={[styles.contextValue, { color: colors.textSecondary }]}>{spreadLabel}</Text>
             </View>
           )}
           {lastTradeAgeLabel && (
             <View style={styles.contextItem}>
-              <Text style={[styles.contextLabel, { color: colors.textMuted }]}>Last trade</Text>
+              <Text style={[styles.contextLabel, { color: colors.textMuted }]}>{t('concierge.lastTradeLabel')}</Text>
               <Text style={[styles.contextValue, { color: colors.textSecondary }]}>{lastTradeAgeLabel}</Text>
             </View>
           )}
@@ -147,14 +166,14 @@ export function CoOwnConciergeCTA({
         <View style={[styles.auctionCard, { backgroundColor: colors.warningSubtle, borderColor: colors.warningBorder }]}>
           <View style={styles.auctionHeader}>
             <AppIcon concept="pending" size="xs" color="warningText" decorative />
-            <Text style={[styles.auctionTitle, { color: colors.warningText }]}>Next call auction</Text>
+            <Text style={[styles.auctionTitle, { color: colors.warningText }]}>{t('concierge.nextAuctionTitle')}</Text>
           </View>
           <Text style={[styles.auctionTime, { color: colors.textSecondary }]}>
             {nextAuctionLabel}
           </Text>
           {indicativeAuctionPriceLabel && (
             <Text style={[styles.auctionPrice, { color: colors.textMuted }]}>
-              Indicative uncrossing: {indicativeAuctionPriceLabel}
+              {t('concierge.indicativeUncrossing', { price: indicativeAuctionPriceLabel })}
             </Text>
           )}
         </View>
@@ -167,10 +186,14 @@ export function CoOwnConciergeCTA({
             onPress={handleRequestQuote}
             style={[styles.primaryBtn, { backgroundColor: colors.brand }]}
             accessibilityRole="button"
-            accessibilityLabel={`Request quote for ${assetTitle ?? 'this asset'}`}
+            accessibilityLabel={
+              assetTitle
+                ? t('concierge.requestQuoteA11y', { asset: assetTitle })
+                : t('concierge.requestQuoteA11yNoAsset')
+            }
           >
             <AppIcon name="chatbubbles-outline" size="sm" color="background" decorative />
-            <Text style={[styles.primaryBtnText, { color: colors.background }]}>Request quote</Text>
+            <Text style={[styles.primaryBtnText, { color: colors.background }]}>{t('concierge.requestQuoteAction')}</Text>
           </Pressable>
         )}
         {onJoinAuction && nextAuctionLabel && (
@@ -178,10 +201,14 @@ export function CoOwnConciergeCTA({
             onPress={handleJoinAuction}
             style={[styles.secondaryBtn, { borderColor: colors.border }]}
             accessibilityRole="button"
-            accessibilityLabel={`Join the next call auction for ${assetTitle ?? 'this asset'}`}
+            accessibilityLabel={
+              assetTitle
+                ? t('concierge.joinAuctionA11y', { asset: assetTitle })
+                : t('concierge.joinAuctionA11yNoAsset')
+            }
           >
             <AppIcon concept="people" size="sm" color="textPrimary" decorative />
-            <Text style={[styles.secondaryBtnText, { color: colors.textPrimary }]}>Join auction</Text>
+            <Text style={[styles.secondaryBtnText, { color: colors.textPrimary }]}>{t('concierge.joinAuctionAction')}</Text>
           </Pressable>
         )}
         {onContactConcierge && (
@@ -189,13 +216,13 @@ export function CoOwnConciergeCTA({
             onPress={handleContactConcierge}
             style={styles.conciergeRow}
             accessibilityRole="button"
-            accessibilityLabel="Contact concierge"
+            accessibilityLabel={t('concierge.contactAction')}
             scaleValue={0.98}
             hapticFeedback="light"
           >
             <AppIcon name="headset-outline" size="xs" color="textSecondary" decorative />
             <Text style={[styles.conciergeText, { color: colors.textSecondary }]}>
-              Contact concierge
+              {t('concierge.contactAction')}
             </Text>
             <AppIcon concept="forward" size={IconSize.xs} color="textMuted" decorative />
           </AnimatedPressable>

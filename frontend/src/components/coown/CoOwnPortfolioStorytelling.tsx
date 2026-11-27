@@ -15,6 +15,7 @@ import { useAppTheme } from '../../theme/ThemeContext';
 import { Space, Radius } from '../../theme/designTokens';
 import { TypographyV2 } from '../../theme/typography.v2';
 import { formatRatePercent, percentNumberToRatio, ratePercentSpoken } from '../../utils/currency';
+import { useAppTranslation } from '../../i18n/useAppTranslation';
 
 export interface CoOwnPortfolioStorytellingProps {
   /** Premium of last/NAV percentage (positive = market above NAV). */
@@ -46,6 +47,7 @@ export function CoOwnPortfolioStorytelling({
   compact,
 }: CoOwnPortfolioStorytellingProps) {
   const { colors } = useAppTheme();
+  const { t } = useAppTranslation('coOwn');
 
   const hasPremium = premiumPct != null;
   const isPositivePremium = (premiumPct ?? 0) > 0;
@@ -64,17 +66,19 @@ export function CoOwnPortfolioStorytelling({
     ? formatRatePercent(percentNumberToRatio(premiumPct!), 1, { signed: true })
     : '';
   const premiumSpoken = hasPremium
-    ? `${isPositivePremium ? 'trading above' : isNegativePremium ? 'trading below' : 'trading in line with'} the latest independent valuation, ${ratePercentSpoken(premiumFigure)}`
+    ? t(isPositivePremium ? 'portfolioStory.spokenAbove' : isNegativePremium ? 'portfolioStory.spokenBelow' : 'portfolioStory.spokenInLine', {
+      rate: ratePercentSpoken(premiumFigure),
+    })
     : '';
 
   // Explanation text based on premium direction
   const explanation = !hasPremium
-    ? 'Market price and fundamental value (NAV) are not yet available for comparison.'
+    ? t('portfolioStory.explanationNone')
     : isPositivePremium
-      ? `The market is trading ${premiumMagnitude} above the latest independent valuation (NAV). This premium reflects market demand — it is not an appraisal gain. The NAV is the fundamental value; the last trade price is what the market is currently paying.`
+      ? t('portfolioStory.explanationAbove', { rate: premiumMagnitude })
       : isNegativePremium
-        ? `The market is trading ${premiumMagnitude} below the latest independent valuation (NAV). This discount may reflect thin liquidity or near-term uncertainty — it is not a loss in fundamental value.`
-        : `The market is trading in line with the latest independent valuation (NAV).`;
+        ? t('portfolioStory.explanationBelow', { rate: premiumMagnitude })
+        : t('portfolioStory.explanationInLine');
 
   return (
     <View style={[
@@ -84,9 +88,9 @@ export function CoOwnPortfolioStorytelling({
     ]}>
       {/* Header */}
       <View style={styles.headerRow}>
-        <AppIcon name="information-circle-outline" size="xs" color="textMuted" accessible={false} />
+        <AppIcon concept="info" size="xs" color="textMuted" accessible={false} />
         <Text style={[styles.headerTitle, { color: colors.textPrimary }]}>
-          Market price vs fundamental value
+          {t('portfolioStory.title')}
         </Text>
       </View>
 
@@ -99,7 +103,7 @@ export function CoOwnPortfolioStorytelling({
                   "Last trade" — a reference-priced mark under a "Last
                   trade" header lies about where the number came from. */}
               <Text style={[styles.comparisonLabel, { color: colors.textMuted }]} numberOfLines={1}>
-                {markSourceLabel ?? 'Last trade'}
+                {markSourceLabel ?? t('detail.price.lastTrade')}
               </Text>
               <Text style={[styles.comparisonValue, { color: colors.textPrimary }]} numberOfLines={1}>
                 {lastPriceLabel}
@@ -114,14 +118,14 @@ export function CoOwnPortfolioStorytelling({
           {navPerUnitLabel && (
             <View style={styles.comparisonItem}>
               <Text style={[styles.comparisonLabel, { color: colors.textMuted }]} numberOfLines={1}>
-                NAV/unit
+                {t('money.position.navPerUnit')}
               </Text>
               <Text style={[styles.comparisonValue, { color: colors.textPrimary }]} numberOfLines={1}>
                 {navPerUnitLabel}
               </Text>
               {navValuedAt && (
                 <Text style={[styles.comparisonAge, { color: colors.textMuted }]} numberOfLines={1}>
-                  valued {navValuedAt}
+                  {t('portfolioStory.valuedAt', { date: navValuedAt })}
                 </Text>
               )}
             </View>
@@ -150,7 +154,7 @@ export function CoOwnPortfolioStorytelling({
             styles.premiumLabel,
             { color: colors.textMuted },
           ]}>
-            Premium last/NAV
+            {t('money.position.premiumLastNav')}
           </Text>
           <Text style={[
             styles.premiumValue,
@@ -180,9 +184,9 @@ export function CoOwnPortfolioStorytelling({
       {/* Stale mark warning */}
       {isStaleMark && (
         <View style={[styles.staleWarning, { backgroundColor: colors.warningSubtle }]}>
-          <AppIcon name="time-outline" size="micro" color="warningText" accessible={false} />
+          <AppIcon concept="clock" size="micro" color="warningText" accessible={false} />
           <Text style={[styles.staleWarningText, { color: colors.warningText }]}>
-            Mark is stale ({markAgeLabel}). The mark is more than 24h old — treat the price with caution.
+            {t('portfolioStory.staleMark', { age: markAgeLabel ?? '' })}
           </Text>
         </View>
       )}

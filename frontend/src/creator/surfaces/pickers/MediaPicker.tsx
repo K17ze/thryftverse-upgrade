@@ -43,6 +43,24 @@ import { MediaPickerGrid } from './MediaPickerGrid';
 import { MediaPickerPermissionGate } from './MediaPickerStates';
 import { MediaPickerPreview } from './MediaPickerPreview';
 import { IconSize } from '../../../theme/iconTokens';
+import type { ListPaginationFooterState } from '../../../components/ListPaginationFooter';
+
+const PAGE_SIZE = 60;
+
+/**
+ * The device library's row shape is not the app's. Duration in particular comes
+ * back in seconds from the legacy API and everything downstream measures
+ * milliseconds, so the conversion happens here and nowhere else.
+ */
+function mapPageAssets(rows: MediaLibrary.Asset[]) {
+  return rows.map((a) => ({
+    id: a.id,
+    uri: a.uri,
+    mediaType: (a.mediaType === 'video' ? 'video' : 'image') as MediaAsset['mediaType'],
+    width: a.width,
+    height: a.height,
+    durationMs: a.duration != null ? Math.round(a.duration * 1000) : undefined }));
+}
 
 // ── Media Picker ───────────────────────────────────────────────────
 // The sheet orchestrates state + data loading; the grid, tabs, album
@@ -79,6 +97,11 @@ export const MediaPicker = React.memo(function MediaPicker({ onClose, onAddLayer
   const [status, requestPermission] = MediaLibrary.usePermissions();
   const [assets, setAssets] = useState<MediaAsset[]>([]);
   const [isLoading, setIsLoading] = useState(false);
+  // Two failures, kept apart on purpose: the library could not be read at all,
+  // versus one page of it could not be read while every thumbnail already on
+  // screen remains a real asset of the user's library.
+  const [loadError, setLoadError] = useState(false);
+  const [pageError, setPageError] = useState(false);
   const [hasMore, setHasMore] = useState(true);
   const [loadingMore, setLoadingMore] = useState(false);
   const [isRefreshing, setIsRefreshing] = useState(false);
@@ -90,7 +113,14 @@ export const MediaPicker = React.memo(function MediaPicker({ onClose, onAddLayer
   // engines). This ensures the selection order matches the user's tap order.
   const [selectedIds, setSelectedIds] = useState<string[]>([]);
   const [activeCategory, setActiveCategory] = useState<MediaCategory>(placement === 'overlay' ? 'photos' : 'recent');
-  const cursorRef = useRef<string | undefined>(undefined);
+  const cursorRef = useRef<string | null>(null);
+  // The cursor whose page could not be read. Scrolling must not re-fire it;
+  // only an explicit retry may.
+  const failedCursorRef = useRef<string | null>(null);
+  // Window guards in refs, so the loader's identity does not change on every
+  // pagination event — see the load effect below.
+  const hasMoreRef = useRef(true);
+  const loadingMoreRef = useRef(false);
   const mountedRef = useRef(true);
 
   // ── Album/source model ──
@@ -128,62 +158,107 @@ export const MediaPicker = React.memo(function MediaPicker({ onClose, onAddLayer
     return () => { mountedRef.current = false; };
   }, []);
 
-  // Load media when permission is granted or album changes
-  const loadRecentMedia = useCallback(async (reset: boolean) => {
-    if (reset) {
-      setIsLoading(true);
-      cursorRef.current = undefined;
-    } else {
-      if (!hasMore || loadingMore) return;
-      setLoadingMore(true);
+  const buildPageOptions = useCallback(
+    (after: string | null): MediaLibrary.AssetsOptions => {
+      const opts: MediaLibrary.AssetsOptions = {
+        first: PAGE_SIZE,
+        mediaType: ['photo', 'video'],
+        sortBy: [['creationTime', false]] };
+      if (after) opts.after = after;
+      // When an album is selected, scope the query to that album's assets.
+      if (activeAlbumId) opts.album = activeAlbumId;
+      return opts;
+    },
+    [activeAlbumId],
+  );
+
+  /** Open a window. Its failure means nothing is readable. */
+  const loadFirstPage = useCallback(async () => {
+    setIsLoading(true);
+    setLoadError(false);
+    setPageError(false);
+    failedCursorRef.current = null;
+    cursorRef.current = null;
+    hasMoreRef.current = true;
+    setHasMore(true);
+    try {
+      const page = await MediaLibrary.getAssetsAsync(buildPageOptions(null));
+      if (!mountedRef.current) return;
+      setAssets(mapPageAssets(page.assets));
+      cursorRef.current = page.endCursor;
+      hasMoreRef.current = page.hasNextPage;
+      setHasMore(page.hasNextPage);
+    } catch {
+      // Nothing of this library is readable. Without this fact the grid would
+      // fall through to its "no media" state and describe an unreadable library
+      // as an empty one.
+      setAssets([]);
+      setLoadError(true);
+      hasMoreRef.current = false;
+      setHasMore(false);
+    } finally {
+      if (mountedRef.current) setIsLoading(false);
+    }
+  }, [buildPageOptions]);
+
+  /** Extend a window. Its failure changes nothing about the rows in hand. */
+  const requestMorePage = useCallback(async (explicitRetry: boolean) => {
+    const pendingCursor = cursorRef.current;
+    if (!hasMoreRef.current || loadingMoreRef.current) return;
+    if (!explicitRetry && failedCursorRef.current === pendingCursor) return;
+
+    loadingMoreRef.current = true;
+    setLoadingMore(true);
+    if (explicitRetry) {
+      failedCursorRef.current = null;
+      setPageError(false);
     }
 
     try {
-      const opts: MediaLibrary.AssetsOptions = {
-        first: 60,
-        mediaType: ['photo', 'video'],
-        sortBy: [['creationTime', false]] };
-      if (!reset && cursorRef.current) {
-        opts.after = cursorRef.current;
-      }
-      // When an album is selected, scope the query to that album's assets.
-      if (activeAlbumId) {
-        opts.album = activeAlbumId;
-      }
-
-      const page = await MediaLibrary.getAssetsAsync(opts);
+      const page = await MediaLibrary.getAssetsAsync(buildPageOptions(pendingCursor));
       if (!mountedRef.current) return;
-
-      const mapped: MediaAsset[] = page.assets.map((a) => ({
-        id: a.id,
-        uri: a.uri,
-        mediaType: a.mediaType === 'video' ? 'video' : 'image',
-        width: a.width,
-        height: a.height,
-        // Legacy expo-media-library returns duration in seconds; normalize
-        // to milliseconds at the boundary so all downstream logic uses one
-        // consistent unit.
-        durationMs: a.duration != null ? Math.round(a.duration * 1000) : undefined }));
-
-      setAssets((prev) => reset ? mapped : [...prev, ...mapped]);
+      const mapped = mapPageAssets(page.assets);
+      setAssets((prev) => {
+        const seen = new Set(prev.map((a) => a.id));
+        return [...prev, ...mapped.filter((a) => !seen.has(a.id))];
+      });
       cursorRef.current = page.endCursor;
+      hasMoreRef.current = page.hasNextPage;
       setHasMore(page.hasNextPage);
+      failedCursorRef.current = null;
+      setPageError(false);
     } catch {
-      if (reset) setAssets([]);
-      setHasMore(false);
+      // The library would not hand over the next page. The thumbnails already
+      // shown are still its assets, and the window is still open: `hasMore` is
+      // the library's claim, not this request's outcome, so it is left alone.
+      failedCursorRef.current = pendingCursor;
+      setPageError(true);
     } finally {
-      if (mountedRef.current) {
-        if (reset) setIsLoading(false);
-        else setLoadingMore(false);
-      }
+      loadingMoreRef.current = false;
+      if (mountedRef.current) setLoadingMore(false);
     }
-  }, [hasMore, loadingMore, activeAlbumId]);
+  }, [buildPageOptions]);
 
+  /** Scrolling reached the end of the grid. */
+  const loadMore = useCallback(() => {
+    void requestMorePage(false);
+  }, [requestMorePage]);
+
+  /** The creator asked for that page again. */
+  const retryPage = useCallback(() => {
+    void requestMorePage(true);
+  }, [requestMorePage]);
+
+  // Open the window when permission is granted, and when the album changes
+  // (through `loadFirstPage`'s own identity). Deliberately not keyed to the
+  // pagination guards: keyed to those, this effect re-opened the first page
+  // after every successful "load more", discarding the pages already on screen
+  // and asking the device library for the same 60 assets again.
   useEffect(() => {
-    if (status && status.granted) {
-      loadRecentMedia(true);
+    if (status?.granted) {
+      void loadFirstPage();
     }
-  }, [status, loadRecentMedia]);
+  }, [status?.granted, loadFirstPage]);
 
   // ── Pull-to-refresh ──────────────────────────────────────────────
   // Reloads the first page of the media library. Distinct from the initial
@@ -191,11 +266,11 @@ export const MediaPicker = React.memo(function MediaPicker({ onClose, onAddLayer
   const handleRefresh = useCallback(async () => {
     setIsRefreshing(true);
     try {
-      await loadRecentMedia(true);
+      await loadFirstPage();
     } finally {
       if (mountedRef.current) setIsRefreshing(false);
     }
-  }, [loadRecentMedia]);
+  }, [loadFirstPage]);
 
   // ── Category tab switch with spring indicator ────────────────────
   const handleCategorySwitch = useCallback((cat: MediaCategory) => {
@@ -229,18 +304,38 @@ export const MediaPicker = React.memo(function MediaPicker({ onClose, onAddLayer
     return assets;
   }, [assets, activeCategory, placement]);
 
+  // What the last row of this grid may truthfully say. `end` is a claim about
+  // the library and only the library's own `hasNextPage: false` may make it; a
+  // page that could not be read is not the end of the picker, and an idle
+  // window says nothing at all because scrolling is what asks for the next page.
+  const paginationState: ListPaginationFooterState | null = pageError
+    ? 'error'
+    : loadingMore
+      ? 'loading'
+      : !hasMore && filteredAssets.length > 0
+        ? 'end'
+        : null;
+
   const toggleSelect = useCallback((asset: MediaAsset) => {
     // Video preflight — reject videos exceeding the max supported duration
     // before they enter the selection (see MAX_VIDEO_DURATION_MS).
     if (asset.mediaType === 'video') {
       if (placement === 'overlay') {
         haptic.error();
-        showToast('Photo stickers are images only', 'error');
+        showToast(t('stickers.media.overlayIsImagesOnly'), 'error');
         return;
       }
       if (asset.durationMs != null && asset.durationMs > MAX_VIDEO_DURATION_MS) {
         haptic.error();
-        showToast(`Video is ${Math.floor(asset.durationMs / 1000)}s — max 60s`, 'error');
+        // The same sentence the media browser uses for the same rule, from one
+        // key: two pickers, one limit, one vocabulary.
+        showToast(
+          t('mediaBrowser.videoTooLong', {
+            seconds: Math.floor(asset.durationMs / 1000),
+            max: MAX_VIDEO_DURATION_MS / 1000,
+          }),
+          'error',
+        );
         return;
       }
     }
@@ -252,7 +347,7 @@ export const MediaPicker = React.memo(function MediaPicker({ onClose, onAddLayer
       if (prev.length >= 10) return prev;
       return [...prev, asset.id];
     });
-  }, [haptic, showToast, placement]);
+  }, [haptic, showToast, placement, t]);
 
   // Aspect-preserved overlay bounds: renderedW = width·canvasW,
   // renderedH = height·canvasH, so keeping the photo's own aspect means
@@ -326,7 +421,7 @@ export const MediaPicker = React.memo(function MediaPicker({ onClose, onAddLayer
   }, []);
 
   // Album row select — haptic + close dropdown + reset to the unfiltered
-  // "Recent" category (the album scoping happens inside loadRecentMedia).
+  // "Recent" category (the album scoping happens inside `buildPageOptions`).
   const handleAlbumSelect = useCallback((albumId: string | null) => {
     haptic.selection();
     setActiveAlbumId(albumId);
@@ -339,11 +434,11 @@ export const MediaPicker = React.memo(function MediaPicker({ onClose, onAddLayer
   const handleManageLimitedAccess = useCallback(async () => {
     try {
       await MediaLibrary.presentPermissionsPickerAsync();
-      loadRecentMedia(true);
+      void loadFirstPage();
     } catch {
       handleOpenSettings();
     }
-  }, [loadRecentMedia, handleOpenSettings]);
+  }, [loadFirstPage, handleOpenSettings]);
 
   const selectedCount = selectedIds.length;
 
@@ -379,7 +474,7 @@ export const MediaPicker = React.memo(function MediaPicker({ onClose, onAddLayer
       accessibilityRole="button"
       
     >
-      <AppIcon name="camera-outline" size={IconGrammar.hero} color="textPrimary" opticalCenter={true} accessible={false} />
+      <AppIcon concept="camera" size={IconGrammar.hero} color="textPrimary" opticalCenter={true} accessible={false} />
       <Text style={[styles.mediaCameraHeroLabel, { color: colors.textPrimary }]}>
         {t('stickers.media.cameraLabel')}
       </Text>
@@ -445,6 +540,8 @@ export const MediaPicker = React.memo(function MediaPicker({ onClose, onAddLayer
         {!showAlbumPicker && (
           <MediaPickerGrid
             isLoading={isLoading}
+            loadError={loadError}
+            onRetryLoad={() => void loadFirstPage()}
             isEmpty={filteredAssets.length === 0}
             isLimitedAccess={status?.accessPrivileges === 'limited'}
             onManageLimitedAccess={handleManageLimitedAccess}
@@ -454,10 +551,11 @@ export const MediaPicker = React.memo(function MediaPicker({ onClose, onAddLayer
             onTakePhoto={handleTakePhoto}
             gridData={gridData}
             renderItem={renderItem}
-            onEndReached={() => loadRecentMedia(false)}
+            onEndReached={pageError ? undefined : loadMore}
             onRefresh={handleRefresh}
             isRefreshing={isRefreshing}
-            loadingMore={loadingMore}
+            paginationState={paginationState}
+            onRetryPage={retryPage}
             header={cameraHero}
             colors={colors}
             styles={styles}

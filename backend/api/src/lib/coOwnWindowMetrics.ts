@@ -3,13 +3,86 @@ import type {CoOwnWindowInterval,CoOwnWindowMetricsPage,CoOwnWindowMetricsRow} f
 
 type Queryable=Pick<Pool|PoolClient,'query'>;
 
-const BUCKET_EXPRESSION:Record<CoOwnWindowInterval,string>={
-  '1h':"date_trunc('hour', created_at)",
-  '4h':"date_trunc('hour', created_at) - (EXTRACT(HOUR FROM created_at)::int % 4) * INTERVAL '1 hour'",
-  '1d':"date_trunc('day', created_at)",
-  '1w':"date_trunc('week', created_at)",
+const BUCKET_SIZE: Record<CoOwnWindowInterval, { sql: string; hours: number }> = {
+  '1h': { sql: '1 hour', hours: 1 },
+  '4h': { sql: '4 hours', hours: 4 },
+  '1d': { sql: '1 day', hours: 24 },
+  '1w': { sql: '7 days', hours: 168 },
 };
 const DEFAULT_LIMIT:Record<CoOwnWindowInterval,number>={'1h':24,'4h':42,'1d':30,'1w':52};
+
+// A Monday at midnight UTC anchors every interval regardless of session timezone.
+function bucketExpression(interval: CoOwnWindowInterval) {
+  return `date_bin(INTERVAL '${BUCKET_SIZE[interval].sql}', t.created_at, TIMESTAMPTZ '1970-01-05 00:00:00+00')`;
+}
+
+const SETTLED_CANDLE_AGGREGATES = `
+  (array_agg(ROUND(t.unit_price_gbp * 100) ORDER BY t.created_at ASC, t.id ASC))[1] AS open_gbp_minor,
+  MAX(ROUND(t.unit_price_gbp * 100)) AS high_gbp_minor,
+  MIN(ROUND(t.unit_price_gbp * 100)) AS low_gbp_minor,
+  (array_agg(ROUND(t.unit_price_gbp * 100) ORDER BY t.created_at DESC, t.id DESC))[1] AS close_gbp_minor,
+  SUM(t.units)::bigint AS volume_units,
+  COUNT(*)::bigint AS trade_count
+`;
+
+interface CandleRow {
+  bucket_start: Date | string;
+  open_gbp_minor: string | number;
+  high_gbp_minor: string | number;
+  low_gbp_minor: string | number;
+  close_gbp_minor: string | number;
+  volume_units: string | number;
+  trade_count: string | number;
+}
+
+function toPriceCandle(row: CandleRow) {
+  const candle = {
+    timestamp: new Date(row.bucket_start).toISOString(),
+    openGbpMinor: Number(row.open_gbp_minor),
+    highGbpMinor: Number(row.high_gbp_minor),
+    lowGbpMinor: Number(row.low_gbp_minor),
+    closeGbpMinor: Number(row.close_gbp_minor),
+    volumeUnits: Number(row.volume_units),
+    tradeCount: Number(row.trade_count),
+  };
+  const { timestamp: _timestamp, ...amounts } = candle;
+  if (!Object.values(amounts).every(Number.isSafeInteger)) {
+    throw new Error('Co-Own candle exceeds safe integer precision');
+  }
+  return candle;
+}
+
+/** Return settled bars for the exact half-open window. Pending and reversed trades never enter the plot. */
+export async function loadCoOwnPriceHistory(
+  db: Queryable,
+  assetId: string,
+  interval: CoOwnWindowInterval,
+  limit: number,
+  from: Date | null,
+  to: Date | null,
+) {
+  const result = await db.query<CandleRow>(`
+    SELECT ${bucketExpression(interval)} AS bucket_start, ${SETTLED_CANDLE_AGGREGATES}
+      FROM coOwn_trades t
+     WHERE t.asset_id = $1 AND t.settlement_status = 'settled'
+       AND t.created_at >= COALESCE($2::timestamptz, '-infinity'::timestamptz)
+       AND t.created_at < COALESCE($3::timestamptz, 'infinity'::timestamptz)
+     GROUP BY 1
+     ORDER BY bucket_start DESC
+     LIMIT $4
+  `, [assetId, from, to, limit]);
+
+  return result.rows.reverse().map((row) => {
+    const candle = toPriceCandle(row);
+    const start = Date.parse(candle.timestamp);
+    const end = start + BUCKET_SIZE[interval].hours * 3_600_000;
+    return {
+      ...candle,
+      periodStart: new Date(Math.max(start, from?.getTime() ?? start)).toISOString(),
+      periodEnd: new Date(Math.min(end, to?.getTime() ?? end)).toISOString(),
+    };
+  });
+}
 
 /** One bounded DB read for all instruments in an asset page. The leaderboard
  * still requests every asset page and ranks the complete universe client-side;
@@ -21,19 +94,10 @@ export async function loadCoOwnWindowMetricsPage(
 ):Promise<CoOwnWindowMetricsPage>{
   if(!assetIds.length)return {interval,items:[]};
   const limit=DEFAULT_LIMIT[interval];
-  const bucket=BUCKET_EXPRESSION[interval];
-  const result=await db.query<{
-    asset_id:string;bucket_start:Date|string;open_gbp_minor:string|number;high_gbp_minor:string|number;
-    low_gbp_minor:string|number;close_gbp_minor:string|number;volume_units:string|number;trade_count:string|number;
-  }>(`
+  const bucket=bucketExpression(interval);
+  const result=await db.query<CandleRow & { asset_id: string }>(`
     WITH buckets AS (
-      SELECT t.asset_id, ${bucket} AS bucket_start,
-        (array_agg(ROUND(t.unit_price_gbp * 100) ORDER BY t.created_at ASC,t.id ASC))[1] AS open_gbp_minor,
-        MAX(ROUND(t.unit_price_gbp * 100)) AS high_gbp_minor,
-        MIN(ROUND(t.unit_price_gbp * 100)) AS low_gbp_minor,
-        (array_agg(ROUND(t.unit_price_gbp * 100) ORDER BY t.created_at DESC,t.id DESC))[1] AS close_gbp_minor,
-        SUM(t.units)::bigint AS volume_units,
-        COUNT(*)::bigint AS trade_count
+      SELECT t.asset_id, ${bucket} AS bucket_start, ${SETTLED_CANDLE_AGGREGATES}
       FROM coOwn_trades t
       WHERE t.asset_id=ANY($1::text[]) AND t.settlement_status='settled'
       GROUP BY t.asset_id,${bucket}
@@ -50,16 +114,7 @@ export async function loadCoOwnWindowMetricsPage(
   for(const row of result.rows){
     const item=rowsById.get(row.asset_id);
     if(!item)continue;
-    const candle={
-      timestamp:row.bucket_start instanceof Date?row.bucket_start.toISOString():new Date(row.bucket_start).toISOString(),
-      openGbpMinor:Number(row.open_gbp_minor),highGbpMinor:Number(row.high_gbp_minor),
-      lowGbpMinor:Number(row.low_gbp_minor),closeGbpMinor:Number(row.close_gbp_minor),
-      volumeUnits:Number(row.volume_units),tradeCount:Number(row.trade_count),
-    };
-    if(Object.values(candle).some((value)=>typeof value==='number'&&!Number.isSafeInteger(value))){
-      throw new Error(`Co-Own window metric for ${row.asset_id} exceeds safe integer precision`);
-    }
-    item.candles.push(candle);
+    item.candles.push(toPriceCandle(row));
   }
   return {interval,items:assetIds.map((id)=>rowsById.get(id)!).filter(Boolean)};
 }

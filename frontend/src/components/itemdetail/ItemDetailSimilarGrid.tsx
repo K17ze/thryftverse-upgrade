@@ -1,6 +1,7 @@
 import React from 'react';
-import { View, Text, StyleSheet } from 'react-native';
+import { View, Text, StyleSheet, Pressable } from 'react-native';
 import { useAppTheme } from '../../theme/ThemeContext';
+import { AppIcon } from '../common/AppIcon';
 import { AnimatedPressable } from '../AnimatedPressable';
 import { CachedImage } from '../CachedImage';
 import { ImageEmptyGraphic } from '../ImageEmptyGraphic';
@@ -11,9 +12,11 @@ import {
   type RecommendationSection,
 } from '../../platform/product';
 import { CommerceDetailSection } from '../commerce/detail';
+import { buildRelatedBrowseParams, type RelatedBrowseParams } from './relatedBrowseRoute';
 import { Space, FontFamily, AspectRatio, HitSlop } from '../../theme/designTokens';
 import { TypographyV2, numericPriceListStyle, MAX_FONT_SCALE } from '../../theme/typography.v2';
 import { RadiusRoleValue } from '../../theme/surfaceRadiusRules';
+import { SkeletonGeometry } from '../../theme/skeletonGeometry';
 import { DEFAULT_CURRENCY_CODE } from '../../constants/currencies';
 import type { useFormattedPrice } from '../../hooks/useFormattedPrice';
 import { useAppTranslation } from '../../i18n/useAppTranslation';
@@ -32,6 +35,10 @@ export interface ItemDetailSimilarGridProps {
   /** True while the recommendations query is fetching — render ratio-parity
    *  placeholders in the final grid geometry so arrival causes no layout shift. */
   loading?: boolean;
+  /** Deep-link into the same-scope browse surface. The grid owns the scope
+   *  because it knows which section it actually rendered; the caller owns
+   *  navigation and receives the fully-built params. */
+  onSeeMore?: (params: RelatedBrowseParams) => void;
 }
 
 /**
@@ -47,6 +54,7 @@ export function ItemDetailSimilarGrid({
   formatFromFiat,
   onPressItem,
   loading = false,
+  onSeeMore,
 }: ItemDetailSimilarGridProps) {
   const { colors } = useAppTheme();
   const { t } = useAppTranslation('listing');
@@ -68,8 +76,35 @@ export function ItemDetailSimilarGrid({
     ? t('detail.similar.moreCategory', { category: itemCategory.toLowerCase() })
     : t('detail.similar.moreLikeThis'));
 
+  // "See all" only exists when there is an honest same-scope destination: the
+  // grid renders a bounded preview, and the deep link carries the exact category
+  // (or brand) scope the previewed items came from. No scope → no affordance.
+  let seeMoreAction: React.ReactNode = null;
+  if (onSeeMore) {
+    const seeMoreParams = buildRelatedBrowseParams({
+      category: itemCategory,
+      brand: itemBrand,
+      title: discoveryLabel,
+    });
+    if (seeMoreParams) {
+      const openSeeMore = () => onSeeMore(seeMoreParams);
+      seeMoreAction = (
+        <Pressable
+          onPress={openSeeMore}
+          hitSlop={HitSlop.around(IconSize.xs)}
+          accessibilityRole="button"
+          accessibilityLabel={t('detail.similar.seeMoreA11y')}
+          style={({ pressed }) => [styles.seeMore, pressed && { opacity: 0.6 }]}
+        >
+          <Text style={[styles.seeMoreText, { color: colors.textPrimary }]}>{t('detail.similar.seeMore')}</Text>
+          <AppIcon concept="chevron-right" size="xs" color="textMuted" decorative />
+        </Pressable>
+      );
+    }
+  }
+
   return (
-    <CommerceDetailSection label={discoveryLabel} divider variant="discovery">
+    <CommerceDetailSection label={discoveryLabel} divider variant="discovery" trailing={seeMoreAction}>
       <View style={styles.moreLikeThisGrid}>
         {similarItems.map((simItem, simIndex) => {
           const simPriceFormatted = simItem.price != null
@@ -136,8 +171,8 @@ function SimilarGridSkeleton({ colors }: { colors: ReturnType<typeof useAppTheme
         {[0, 1].map((i) => (
           <View key={i} style={styles.moreLikeThisCard} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
             <View style={[styles.moreLikeThisImage, { backgroundColor: colors.surfaceAlt }]} />
-            <View style={[styles.skeletonBar, { backgroundColor: colors.surfaceAlt, width: '82%' }]} />
-            <View style={[styles.skeletonBar, { backgroundColor: colors.surfaceAlt, width: '46%' }]} />
+            <View style={[styles.skeletonBarTitle, { backgroundColor: colors.surfaceAlt, width: SkeletonGeometry.width.long }]} />
+            <View style={[styles.skeletonBarPrice, { backgroundColor: colors.surfaceAlt, width: SkeletonGeometry.width.short }]} />
           </View>
         ))}
       </View>
@@ -146,6 +181,20 @@ function SimilarGridSkeleton({ colors }: { colors: ReturnType<typeof useAppTheme
 }
 
 const styles = StyleSheet.create({
+  // ── "See all" trailing action ──
+  // The quiet section-level affordance references use: plain text + chevron on
+  // a transparent 44pt target, matching the rails' "See all" grammar.
+  seeMore: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: Space.xxs,
+    paddingVertical: Space.xxs,
+  },
+  seeMoreText: {
+    fontSize: TypographyV2.meta.size,
+    lineHeight: TypographyV2.meta.lineHeight,
+    fontFamily: FontFamily.medium,
+  },
   // ── More like this grid ──
   // Discovery density: at least two meaningful media objects.
   // 2-column grid with gap Space.sm (8px) between cards.
@@ -168,8 +217,14 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
-  skeletonBar: {
-    height: 12,
+  // The two text lines the populated card draws: a title at `itemTitle` and a price at `priceList`.
+  // The placeholder reserves those line heights, so the grid does not grow when a card lands.
+  skeletonBarTitle: {
+    height: TypographyV2.itemTitle.lineHeight,
+    marginTop: Space.xs,
+  },
+  skeletonBarPrice: {
+    height: TypographyV2.priceList.lineHeight,
     marginTop: Space.xs,
   },
   moreLikeThisPrice: {

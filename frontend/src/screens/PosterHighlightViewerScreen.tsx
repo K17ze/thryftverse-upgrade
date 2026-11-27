@@ -21,6 +21,7 @@ import { AnimatedPressable } from '../components/AnimatedPressable';
 import { SkeletonLoader } from '../components/SkeletonLoader';
 import { CachedImage } from '../components/CachedImage';
 import { Video } from '../components/compat/Video';
+import type { VideoPlayer } from 'expo-video';
 import { PosterProgressSegments } from '../components/poster/PosterProgressSegments';
 import { fetchPosterHighlightById, type PosterHighlight } from '../services/postersApi';
 import { useHaptic } from '../hooks/useHaptic';
@@ -71,8 +72,15 @@ export default function PosterHighlightViewerScreen({ route, navigation }: Props
   const [reloadKey, setReloadKey] = React.useState(0);
   const [videoPosition, setVideoPosition] = React.useState(0);
   const [videoDuration, setVideoDuration] = React.useState(0);
-  const playerRef = React.useRef<any>(null);
+  const playerRef = React.useRef<VideoPlayer | null>(null);
   const scrubberBarWidth = React.useRef(0);
+  // Latest playback values + throttle marker — onPlaybackStatusUpdate fires
+  // every ~200ms; writing two React states per tick re-renders the whole
+  // viewer ~5×/s. Refs always hold the latest values; state flushes at a
+  // ~500ms cadence, with an immediate flush on the end-of-video tick so
+  // auto-advance never waits on the throttle window. Same contract as
+  // PosterViewerScreen's videoPlaybackRef.
+  const videoPlaybackRef = React.useRef({ position: 0, duration: 0, lastSync: 0 });
   // Caption expand/collapse — 3-line clamp with "more" tap.
   const [captionExpanded, setCaptionExpanded] = React.useState(false);
 
@@ -111,6 +119,7 @@ export default function PosterHighlightViewerScreen({ route, navigation }: Props
     setCaptionExpanded(false);
     setVideoPosition(0);
     setVideoDuration(0);
+    videoPlaybackRef.current = { position: 0, duration: 0, lastSync: 0 };
   }, [activeFrame?.frameId]);
 
   // Android hardware back button — dismiss the viewer (matches close button
@@ -183,6 +192,80 @@ export default function PosterHighlightViewerScreen({ route, navigation }: Props
     setMediaRetryKey((k) => k + 1);
     setProgress(0);
   };
+
+  // Throttled playback-status sync — the player ticks every ~200ms; writing
+  // two React states per tick re-renders the whole viewer ~5×/s. Refs hold
+  // the latest values; state flushes at ~500ms cadence with an immediate
+  // flush on the end-of-video tick so auto-advance never waits on the
+  // throttle window. Stable identity keeps the compat Video from
+  // re-subscribing its timeUpdate listener every render.
+  const handlePlaybackStatusUpdate = React.useCallback(
+    (status: { positionMillis: number; durationMillis: number; isPlaying: boolean }) => {
+      const st = videoPlaybackRef.current;
+      st.position = status.positionMillis;
+      st.duration = status.durationMillis;
+      const now = Date.now();
+      if (now - st.lastSync >= 500 || didVideoReachEnd(st.position, st.duration)) {
+        st.lastSync = now;
+        setVideoPosition(st.position);
+        setVideoDuration(st.duration);
+      }
+    },
+    []
+  );
+
+  // Seek the video player to a 0..1 ratio of its duration. `currentTime` on
+  // expo-video is SECONDS while position/duration here are millis.
+  const seekToRatio = React.useCallback(
+    (ratio: number) => {
+      const player = playerRef.current;
+      const duration = videoPlaybackRef.current.duration;
+      if (!player || duration <= 0) return;
+      const clamped = Math.max(0, Math.min(1, ratio));
+      player.currentTime = clamped * (duration / 1000);
+      setVideoPosition(clamped * duration);
+      setVideoDuration(duration);
+    },
+    []
+  );
+
+  // Scrubber seek — the pan gesture reports x in the bar's own coordinate
+  // space, so the ratio is x / measured bar width. Fires on touch-down
+  // (tap seek) and continuously while dragging.
+  const handleScrubSeek = React.useCallback(
+    (x: number) => {
+      const barWidth = scrubberBarWidth.current || 1;
+      seekToRatio(x / barWidth);
+    },
+    [seekToRatio]
+  );
+
+  const scrubGesture = React.useMemo(
+    () =>
+      Gesture.Pan()
+        .minDistance(0)
+        .onStart((e) => {
+          runOnJS(() => haptic.light())();
+          runOnJS(handleScrubSeek)(e.x);
+        })
+        .onUpdate((e) => {
+          runOnJS(handleScrubSeek)(e.x);
+        }),
+    [handleScrubSeek, haptic]
+  );
+
+  // Screen-reader seek — adjustable controls need discrete actions; ±5s is
+  // the platform-standard scrub increment.
+  const handleScrubAccessibilityAction = React.useCallback(
+    (event: { nativeEvent: { actionName: string } }) => {
+      const st = videoPlaybackRef.current;
+      if (st.duration <= 0) return;
+      const delta = event.nativeEvent.actionName === 'increment' ? 5_000 : -5_000;
+      seekToRatio((st.position + delta) / st.duration);
+      haptic.selection();
+    },
+    [seekToRatio, haptic]
+  );
 
   // Auto-advance timer (image frames only; video frames advance on
   // playback end — a wall-clock duration would cut a longer video short).
@@ -283,7 +366,7 @@ export default function PosterHighlightViewerScreen({ route, navigation }: Props
       <View style={styles.container}>
         <StatusBar barStyle="light-content" />
         <View style={styles.errorBody}>
-          <AppIcon name="bookmark-outline" size={ERROR_ICON_SIZE} color="scrimTextSecondary" accessible={false} />
+          <AppIcon concept="bookmark" size={ERROR_ICON_SIZE} color="scrimTextSecondary" accessible={false} />
           <Text style={styles.errorText}>{t('highlight.empty')}</Text>
           <View style={styles.errorBtnRow}>
             <AnimatedPressable
@@ -324,10 +407,7 @@ export default function PosterHighlightViewerScreen({ route, navigation }: Props
             resizeMode="cover"
             onError={() => setMediaError(true)}
             playerRef={playerRef}
-            onPlaybackStatusUpdate={(status) => {
-              setVideoPosition(status.positionMillis);
-              setVideoDuration(status.durationMillis);
-            }}
+            onPlaybackStatusUpdate={handlePlaybackStatusUpdate}
           />
         ) : activeFrame.mediaUrl ? (
           <CachedImage
@@ -345,9 +425,27 @@ export default function PosterHighlightViewerScreen({ route, navigation }: Props
         )}
       </View>
 
-      {/* Media error overlay with retry */}
+      {/* Media error overlay with retry. The overlay covers the top bar
+          (zIndex above ZIndex.elevated), so it carries its own close
+          affordance — without it a persistently failing frame traps the
+          user in the viewer with no way out. */}
       {mediaError && (
         <View style={styles.mediaErrorOverlay}>
+          <AnimatedPressable
+            onPress={() => {
+              haptic.light();
+              navigation.goBack();
+            }}
+            style={[styles.iconBtn, styles.mediaErrorClose]}
+            scaleValue={0.97}
+            hapticFeedback="light"
+            activeOpacity={0.85}
+            accessibilityLabel={t('highlight.closeLabel')}
+            accessibilityHint={t('highlight.closeHint')}
+            accessibilityRole="button"
+          >
+            <AppIcon name="close" size={IconSize.lg} color="scrimTextPrimary" accessible={false} />
+          </AnimatedPressable>
           <AppIcon name="alert-circle-outline" size={ERROR_ICON_SIZE} color="scrimTextSecondary" accessible={false} />
           <Text style={styles.mediaErrorText}>{t('highlight.mediaError')}</Text>
           <AnimatedPressable
@@ -360,7 +458,7 @@ export default function PosterHighlightViewerScreen({ route, navigation }: Props
             accessibilityHint={t('highlight.mediaRetryHint')}
             accessibilityRole="button"
           >
-            <AppIcon name="refresh-outline" size={IconSize.sm} color="scrimTextPrimary" accessible={false} />
+            <AppIcon concept="refresh" size={IconSize.sm} color="scrimTextPrimary" accessible={false} />
             <Text style={styles.retryBtnText}>{t('common:buttons.retry')}</Text>
           </AnimatedPressable>
         </View>
@@ -390,36 +488,6 @@ export default function PosterHighlightViewerScreen({ route, navigation }: Props
         >
           <AppIcon name={isMuted ? 'volume-mute-outline' : 'volume-high-outline'} size={IconSize.md} color="scrimTextPrimary" accessible={false} />
         </AnimatedPressable>
-      )}
-
-      {/* Scrubber bar for video frames */}
-      {isVideo && !mediaError && videoDuration > 0 && (
-        <View
-          style={[styles.scrubberWrap, { bottom: insets.bottom + 160 }]}
-          pointerEvents="box-none"
-          onLayout={(e) => { scrubberBarWidth.current = e.nativeEvent.layout.width; }}
-        >
-          <Pressable
-            style={styles.scrubberBar}
-            onPress={(e) => {
-              const barWidth = scrubberBarWidth.current || 1;
-              const ratio = Math.max(0, Math.min(1, e.nativeEvent.locationX / barWidth));
-              if (playerRef.current && videoDuration > 0) {
-                playerRef.current.currentTime = ratio * (videoDuration / 1000);
-                setVideoPosition(ratio * videoDuration);
-              }
-              haptic.light();
-            }}
-            accessibilityLabel={t('highlight.seekLabel')}
-            accessibilityRole="adjustable"
-            accessibilityHint={t('highlight.seekHint')}
-          >
-            <View style={styles.scrubberTrack}>
-              <View style={[styles.scrubberFill, { width: videoProgress * (scrubberBarWidth.current || 0) }]} />
-              <View style={[styles.scrubberHandle, { left: videoProgress * (scrubberBarWidth.current || 0) }]} />
-            </View>
-          </Pressable>
-        </View>
       )}
 
       {/* Dark overlay for readability */}
@@ -475,14 +543,37 @@ export default function PosterHighlightViewerScreen({ route, navigation }: Props
         </View>
       )}
 
-      {/* Tap zones for frame navigation — only for multi-frame highlights.
-          Single-frame highlights have no navigation, so tap zones are
-          omitted to avoid confusing empty press targets. */}
-      {!isSingleFrame && (
+      {/* Tap zones for frame navigation. Multi-frame highlights navigate on
+          tap; a single-frame VIDEO highlight still needs the hold-to-pause
+          affordance the zones carry, so the layer renders for it too — the
+          single zone below only pauses, it never navigates. Single-frame
+          image/text highlights omit the layer entirely (nothing to pause,
+          nothing to navigate — empty press targets would lie). */}
+      {(!isSingleFrame || isVideo) && (
         <View
           style={[styles.tapLayer, { top: insets.top + 52, bottom: insets.bottom + 24 }]}
           pointerEvents="box-none"
         >
+          {isSingleFrame ? (
+            <Pressable
+              style={styles.tapZoneFull}
+              onLongPress={() => {
+                setIsPaused(true);
+                haptic.light();
+                AccessibilityInfo.announceForAccessibility(t('viewer.paused'));
+              }}
+              onPressOut={() => {
+                if (isPaused) {
+                  setIsPaused(false);
+                  AccessibilityInfo.announceForAccessibility(t('viewer.resumed'));
+                }
+              }}
+              accessibilityLabel={t('highlight.holdToPause')}
+              accessibilityHint={t('highlight.holdToPauseHint')}
+              accessibilityRole="button"
+            />
+          ) : (
+            <>
           <Pressable
             style={styles.tapLeft}
             onPress={goPrevFrame}
@@ -517,40 +608,73 @@ export default function PosterHighlightViewerScreen({ route, navigation }: Props
             accessibilityLabel={t('highlight.nextFrame')}
             accessibilityRole="button"
           />
+            </>
+          )}
         </View>
       )}
 
-      {/* Caption (if present and not a text-only frame).
-          3-line clamp with "more" tap to expand.
-          Tappable (not pointerEvents="none") so the user can expand/collapse. */}
-      {activeFrame.caption && activeFrame.mediaUrl && (
-        <Pressable
-          style={[styles.captionWrap, { bottom: insets.bottom + 24 }]}
-          onPress={() => { haptic.selection(); setCaptionExpanded((v) => !v); }}
-          accessibilityLabel={captionExpanded ? t('viewer.captionCollapse') : t('viewer.captionExpand')}
-          accessibilityRole="button"
-          accessibilityHint={t('viewer.captionHint')}
-        >
-          <Text
-            style={styles.captionText}
-            numberOfLines={captionExpanded ? undefined : 3}
+      {/* Bottom chrome — the video scrubber, caption and frame counter share
+          one column anchored to the safe-area bottom. The scrubber used to be
+          pinned at a magic `bottom + 160` offset that a tall caption (or a
+          large Dynamic Type size) could overlap; composing them in one
+          column makes the collision impossible by construction. */}
+      <View
+        style={[styles.bottomChrome, { bottom: insets.bottom }]}
+        pointerEvents="box-none"
+      >
+        {isVideo && !mediaError && videoDuration > 0 ? (
+          <GestureDetector gesture={scrubGesture}>
+            <View
+              style={styles.scrubberBar}
+              onLayout={(e) => { scrubberBarWidth.current = e.nativeEvent.layout.width; }}
+              accessibilityRole="adjustable"
+              accessibilityLabel={t('highlight.seekLabel')}
+              accessibilityHint={t('highlight.seekHint')}
+              accessibilityValue={{ min: 0, max: 100, now: Math.round(videoProgress * 100) }}
+              accessibilityActions={[
+                { name: 'increment', label: t('highlight.seekForward') },
+                { name: 'decrement', label: t('highlight.seekBack') },
+              ]}
+              onAccessibilityAction={handleScrubAccessibilityAction}
+            >
+              <View style={styles.scrubberTrack}>
+                <View style={[styles.scrubberFill, { width: videoProgress * (scrubberBarWidth.current || 0) }]} />
+                <View style={[styles.scrubberHandle, { left: videoProgress * (scrubberBarWidth.current || 0) }]} />
+              </View>
+            </View>
+          </GestureDetector>
+        ) : null}
+
+        {/* Caption (if present and not a text-only frame).
+            3-line clamp with "more" tap to expand. */}
+        {activeFrame.caption && activeFrame.mediaUrl ? (
+          <Pressable
+            onPress={() => { haptic.selection(); setCaptionExpanded((v) => !v); }}
+            accessibilityLabel={captionExpanded ? t('viewer.captionCollapse') : t('viewer.captionExpand')}
+            accessibilityRole="button"
+            accessibilityHint={t('viewer.captionHint')}
           >
-            {activeFrame.caption}
-            {!captionExpanded && (
-              <Text style={styles.captionMore}>{t('viewer.captionMore')}</Text>
-            )}
-          </Text>
-        </Pressable>
-      )}
+            <Text
+              style={styles.captionText}
+              numberOfLines={captionExpanded ? undefined : 3}
+            >
+              {activeFrame.caption}
+              {!captionExpanded && (
+                <Text style={styles.captionMore}>{t('viewer.captionMore')}</Text>
+              )}
+            </Text>
+          </Pressable>
+        ) : null}
 
-      {/* Frame counter — hidden for single-frame highlights */}
-      {!isSingleFrame && (
-        <View style={[styles.frameCounter, { bottom: insets.bottom + 8 }]} pointerEvents="none">
-          <Text style={styles.frameCounterText}>
-            {frameIndex + 1} / {highlight.frames.length}
-          </Text>
-        </View>
-      )}
+        {/* Frame counter — hidden for single-frame highlights */}
+        {!isSingleFrame ? (
+          <View style={styles.frameCounter} pointerEvents="none">
+            <Text style={styles.frameCounterText}>
+              {frameIndex + 1} / {highlight.frames.length}
+            </Text>
+          </View>
+        ) : null}
+      </View>
         </View>
       </GestureDetector>
     </GestureHandlerRootView>
@@ -647,10 +771,23 @@ function createStyles(colors: ThemeColors) {
       flex: 1 },
     tapRight: {
       flex: 1 },
-    captionWrap: {
+    tapZoneFull: {
+      flex: 1 },
+    // Bottom chrome column — scrubber, caption, counter stack in one
+    // measured flow anchored to the safe-area bottom (no magic offsets).
+    bottomChrome: {
       position: 'absolute',
-      left: Space.md,
-      right: Space.md },
+      left: 0,
+      right: 0,
+      paddingHorizontal: Space.md,
+      gap: Space.xs,
+      zIndex: 6 },
+    mediaErrorClose: {
+      position: 'absolute',
+      top: Space.smMd,
+      right: Space.smMd },
+    frameCounter: {
+      alignItems: 'center' },
     captionText: {
       color: colors.scrimTextPrimary,
       fontSize: TypographyV2.bodyCopy.size,
@@ -669,11 +806,6 @@ function createStyles(colors: ThemeColors) {
       fontFamily: TypographyV2.screenTitle.fontFamily,
       textAlign: 'center',
       padding: Space.lg },
-    frameCounter: {
-      position: 'absolute',
-      left: 0,
-      right: 0,
-      alignItems: 'center' },
     frameCounterText: {
       color: colors.scrimTextSecondary,
       fontSize: TypographyV2.meta.size,
@@ -728,11 +860,6 @@ function createStyles(colors: ThemeColors) {
       justifyContent: 'center',
       alignItems: 'center',
       zIndex: 12 },
-    scrubberWrap: {
-      position: 'absolute',
-      left: Space.lg,
-      right: Space.lg,
-      zIndex: 11 },
     scrubberBar: {
       height: Control.row,
       justifyContent: 'center' },

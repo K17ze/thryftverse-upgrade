@@ -1,6 +1,6 @@
 import { useCallback } from 'react';
 
-import { useStore } from '../../store/useStore';
+import { useStore, type BrowseFilterState } from '../../store/useStore';
 import { useToast } from '../../context/ToastContext';
 // Side-effect import: initializes i18next for namespaced copy in the toast.
 import '../../i18n/i18n';
@@ -8,9 +8,10 @@ import { useAppTranslation } from '../../i18n/useAppTranslation';
 import { browseFilterSignature, savedSearchFilterSignature, savedSearchQueryKey } from '../../utils/savedSearchIdentity';
 
 interface UseBrowseSavedSearchOptions {
-  searchQuery?: string;
-  title: string;
+  searchQuery: string;
   categoryId: string;
+  subcategory?: string;
+  browseFilters: BrowseFilterState;
 }
 
 /**
@@ -22,33 +23,39 @@ interface UseBrowseSavedSearchOptions {
  */
 export function useBrowseSavedSearch({
   searchQuery,
-  title,
-  categoryId }: UseBrowseSavedSearchOptions) {
-  const browseFilters = useStore((state) => state.browseFilters);
+  categoryId,
+  subcategory,
+  browseFilters,
+}: UseBrowseSavedSearchOptions) {
   const addSavedSearch = useStore((state) => state.addSavedSearch);
   const savedSearches = useStore((state) => state.savedSearches);
   const { show } = useToast();
   const { t } = useAppTranslation('browse');
 
-  // Save search — only available when there's a query or category to save
-  const saveSearchLabel = searchQuery || title;
+  const query = searchQuery.trim();
   const savedCategory = categoryId !== 'search' && categoryId !== 'all' ? categoryId : undefined;
+  // Alerts currently have no subcategory matcher. Saving here would widen them.
+  const canSaveSearch = !subcategory && Boolean(query || savedCategory
+    || browseFilters.brands.length || browseFilters.sizes.length
+    || browseFilters.condition !== 'Any' || browseFilters.priceMin != null
+    || browseFilters.priceMax != null || browseFilters.openToOffers
+    || browseFilters.minSellerRating != null);
   // Truthful saved-state: the pill only reports "Saved" when a stored search
   // matches the FULL live selection — the same query+filters identity the
   // store dedupes on and the server matcher keys on. Comparing a subset
   // would tell the user a search is saved while silently dropping their
   // price bounds, sort choice, or category.
   const liveFilterSignature = browseFilterSignature({ ...browseFilters, category: savedCategory ?? null });
-  const liveQueryKey = savedSearchQueryKey(saveSearchLabel);
+  const liveQueryKey = savedSearchQueryKey(query);
   const isCurrentSaved = savedSearches.some(
     (s) => s.syncStatus === 'confirmed' && savedSearchQueryKey(s.query) === liveQueryKey &&
     savedSearchFilterSignature(s.filters) === liveFilterSignature
   );
 
   const handleSaveSearch = useCallback(async function saveSearch() {
-    if (!saveSearchLabel || saveSearchLabel === 'Browse All') return;
+    if (!canSaveSearch) return;
     const result = await addSavedSearch({
-      query: saveSearchLabel,
+      query,
       filters: {
         brands: browseFilters.brands,
         sizes: browseFilters.sizes,
@@ -71,7 +78,7 @@ export function useBrowseSavedSearch({
     else show(t('filterBar.failedToast', { defaultValue: 'Saved on this device, but could not sync.' }), 'error', {
       action: { label: t('filterBar.retryToast', { defaultValue: 'Retry' }), onPress: () => { void saveSearch(); } },
     });
-  }, [saveSearchLabel, browseFilters, savedCategory, addSavedSearch, show, t]);
+  }, [canSaveSearch, query, browseFilters, savedCategory, addSavedSearch, show, t]);
 
-  return { saveSearchLabel, isCurrentSaved, handleSaveSearch };
+  return { canSaveSearch, isCurrentSaved, handleSaveSearch };
 }

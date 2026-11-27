@@ -1,35 +1,24 @@
 /**
  * PosterToolRailDock — the default bottom surface of the Poster composer.
  *
- * The tool strip follows the active editing context. More stays at its
- * trailing edge, and the share shortcut appears when selection replaces
- * the primary Next action in the top bar.
+ * The tool strip follows the active editing context. More stays at its trailing edge.
  *
  * Rendered by the parent only when `bottomSurface === 'tools'` — one
  * bottom surface at a time per the spec. The rail recedes during active
  * layer manipulation via the shared `chromeFadeStyle`.
  */
 import React from 'react';
-import { View, Text, StyleSheet, type ViewStyle, type TextStyle } from 'react-native';
-import { AppIcon } from '../../../components/common/AppIcon';
+import { View, Text, StyleSheet, type LayoutChangeEvent, type ViewStyle, type TextStyle } from 'react-native';
 import Reanimated, { useAnimatedStyle } from 'react-native-reanimated';
 import { LinearGradient } from 'expo-linear-gradient';
 import { Scrim } from '../../../theme/designTokens';
-import type { ThemeColors } from '../../../theme/ThemeContext';
-import { AnimatedPressable } from '../../../components/AnimatedPressable';
 import { useAppTranslation } from '../../../i18n/useAppTranslation';
-import { ContextToolRail } from '../ContextToolRail';
+import { ResolvedContextToolRail } from '../../controls/ContextToolRail';
+import type { ContextToolRailModel } from '../../controls/ContextToolRail';
 import type { CreatorLayer } from '../../core/projectStore/composition';
-import type { ToolContext, ToolGroup } from '../../core/toolRegistry';
-import type { useHaptic } from '../../../hooks/useHaptic';
 import type { ActiveSheet } from '../useActiveSheet';
 
 // ── Types ────────────────────────────────────────────────────────────
-
-/**
- * The haptic engine returned by useHaptic.
- */
-type Haptic = ReturnType<typeof useHaptic>;
 
 /**
  * The subset of the screen's StyleSheet styles the tool rail renders. The
@@ -43,16 +32,14 @@ export interface PosterToolRailDockStyles {
   frameCountText: TextStyle;
   frameCountDivider: TextStyle;
   contextRail: ViewStyle;
-  bottomStoryPostBtn: ViewStyle;
 }
 
 export interface PosterToolRailDockProps {
   /** Screen styles (the parent's full createStyles() object). */
   styles: PosterToolRailDockStyles;
-  /** Theme colors. */
-  colors: ThemeColors;
   /** Bottom safe-area inset (padding under the rail). */
   bottomInset: number;
+  onLayout?: (event: LayoutChangeEvent) => void;
   /** Reanimated animated opacity — recedes chrome during manipulation. */
   chromeFadeStyle: ReturnType<typeof useAnimatedStyle>;
   /** Whether the rail should ignore touches (layer being dragged). */
@@ -60,45 +47,45 @@ export interface PosterToolRailDockProps {
   hasMultipleFrames: boolean;
   /** Currently selected layer (suppresses the frame badge when set). */
   selectedLayer: CreatorLayer | null;
-  showShareShortcut: boolean;
   activePageIndex: number;
   pageCount: number;
-  /** The resolved ToolContext (editor mode + selection state). */
-  activeToolContext: ToolContext;
-  /** Tool groups from buildPosterToolRail. */
-  toolGroups: ToolGroup[];
-  /** Opens a mutually-exclusive sheet ('overflow' for More, 'publish' for Send). */
+  /** Opens the tools overflow sheet. */
   openSheet: (sheet: Exclude<ActiveSheet, null>) => void;
-  /** Haptic engine (medium on Send). */
-  haptic: Haptic;
+  /** The resolved rail model from usePosterToolRail. */
+  railModel: ContextToolRailModel;
+  /** Summary data for the "More" button. */
+  moreSummary: { count: number; firstLabel?: string };
 }
 
 export function PosterToolRailDock({
   styles,
-  colors,
   bottomInset,
+  onLayout,
   chromeFadeStyle,
   isManipulating,
   hasMultipleFrames,
   selectedLayer,
-  showShareShortcut,
   activePageIndex,
   pageCount,
-  activeToolContext,
-  toolGroups,
   openSheet,
-  haptic,
+  railModel,
+  moreSummary,
 }: PosterToolRailDockProps) {
   const { t } = useAppTranslation('creator');
   return (
     <Reanimated.View style={[styles.bottomRailContainer, { paddingBottom: bottomInset }, chromeFadeStyle]} pointerEvents={isManipulating ? 'none' : 'auto'}>
+      {/* Material rule: the rail is transient chrome floating over media —
+          always-dark Scrim.bottom, never a themed panel fill. Opaque themed
+          surfaces (colors.surface / surfaceElevated) are reserved for modal
+          work surfaces — the effects sheet, the Look items/layout/effects
+          panels — which own the bottom edge until dismissed. */}
       <LinearGradient
         colors={Scrim.bottom.colors}
         locations={Scrim.bottom.locations}
         style={StyleSheet.absoluteFill}
         pointerEvents="none"
       />
-      <View style={styles.bottomRailContent}>
+      <View style={styles.bottomRailContent} onLayout={onLayout}>
         {/* Frame position label — non-interactive; page dots at top
             handle navigation. The frame organizer is in the More menu. */}
         {hasMultipleFrames && !selectedLayer && (
@@ -115,26 +102,14 @@ export function PosterToolRailDock({
         )}
 
         <View style={styles.bottomRailGlassDock}>
-          <ContextToolRail
-            context={activeToolContext}
-            groups={toolGroups}
+          <ResolvedContextToolRail
+            model={railModel}
             onOverflowPress={() => openSheet('overflow')}
             style={styles.contextRail}
+            moreSummary={moreSummary}
           />
         </View>
 
-        {showShareShortcut && (
-          <AnimatedPressable
-            onPress={() => { haptic.medium(); openSheet('publish'); }}
-            style={[styles.bottomStoryPostBtn, { backgroundColor: colors.brand }]}
-            accessibilityRole="button"
-            accessibilityLabel={t('composer.shareStory')}
-            accessibilityHint={t('composer.shareStoryHint')}
-            hitSlop={0}
-          >
-            <AppIcon name="paper-plane" size="lg" color="textInverse" decorative />
-          </AnimatedPressable>
-        )}
       </View>
     </Reanimated.View>
   );

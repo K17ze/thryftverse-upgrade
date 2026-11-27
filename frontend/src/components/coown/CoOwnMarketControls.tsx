@@ -5,7 +5,7 @@ import { AppIcon } from '../common/AppIcon';
 import { useAppTheme } from '../../theme/ThemeContext';
 import { ModalBottomSheet } from '../ModalBottomSheet';
 import { TypographyV2 } from '../../theme/typography.v2';
-import { Control, Space } from '../../theme/designTokens';
+import { Control, Space, RowGeometry } from '../../theme/designTokens';
 import { AppInput } from '../ui/AppInput';
 import { AnimatedPressable } from '../AnimatedPressable';
 
@@ -105,7 +105,10 @@ const styles = StyleSheet.create({
   content: { paddingHorizontal: Space.mdLg },
   sheetHeader: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingTop: Space.smMd, paddingBottom: Space.sm },
   heading: { fontSize: TypographyV2.sectionTitle.size, fontFamily: TypographyV2.sectionTitle.fontFamily },
-  option: { minHeight: 68, paddingVertical: Space.md, flexDirection: 'row', alignItems: 'center', gap: Space.smMd, borderTopWidth: StyleSheet.hairlineWidth },
+  // RowGeometry.target: this option's height is its label line + description line + Space.md padding, which
+  // already adds up to 68 on its own. The number that used to sit here was a restatement of the row's own
+  // arithmetic rather than an owner, and it would have stayed 68 if the copy changed. Nothing renders differently.
+  option: { minHeight: RowGeometry.target, paddingVertical: Space.md, flexDirection: 'row', alignItems: 'center', gap: Space.smMd, borderTopWidth: StyleSheet.hairlineWidth },
   optionCopy: { flex: 1, gap: Space.xs },
   optionLabel: { fontSize: TypographyV2.body.size, fontFamily: TypographyV2.bodyStrong.fontFamily },
   description: { fontSize: TypographyV2.meta.size, fontFamily: TypographyV2.meta.fontFamily },

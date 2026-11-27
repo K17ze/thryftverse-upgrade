@@ -17,6 +17,7 @@ import { Motion } from '../theme/motionTokens';
 import { isVideoUri } from '../utils/media';
 import type { ListingMediaDerivative } from '../contracts/listingMedia';
 import { ImageEmptyGraphic } from './ImageEmptyGraphic';
+import { ImageFailureState } from './ui/ImageFailureState';
 import { AppIcon } from './common/AppIcon';
 import { useAppTheme } from '../theme/ThemeContext';
 import { Radius, Stroke} from '../theme/designTokens';
@@ -40,6 +41,17 @@ interface CachedImageProps {
   emptyLabel?: string;
   emptyIcon?: string;
   onError?: () => void;
+  /**
+   * Stable media identity used for the failed-media frame and recycling key.
+   * Defaults to the canonical `uri`; pass an asset id when the same media can
+   * appear behind a rotating signed URL. Never derived from `emptyLabel`.
+   */
+  mediaId?: string;
+  /**
+   * Fired when the user taps Retry on a terminal failed image. The component
+   * owns the real re-request; this is for analytics only.
+   */
+  onRetry?: () => void;
   onLoad?: (event: { source: { width: number; height: number } }) => void;
   /**
    * Phase 6: Focal point for art-directed crops.
@@ -222,6 +234,56 @@ export function resolveCachedImageSourceUri(
   return result;
 }
 
+function appendCacheBuster(uri: string, cacheBuster?: string): string {
+  if (!cacheBuster || !uri) return uri;
+  const separator = uri.includes('?') ? '&' : '?';
+  return `${uri}${separator}cb=${encodeURIComponent(cacheBuster)}`;
+}
+
+/**
+ * Distinct delivery sources for one media item, in fallback order. The first
+ * entry is exactly what `resolveCachedImageSourceUri` returns, so prefetch
+ * schedulers and the rendered image still share one cache key. Later entries
+ * are real, different renditions: on a 404 the image layer can advance to the
+ * next source instead of declaring a terminal failure after one bad URL.
+ */
+export function resolveCachedImageSourceCandidates(
+  uri: string,
+  options: {
+    downscaleWidth?: number;
+    derivatives?: ListingMediaDerivative[];
+    cacheBuster?: string;
+    mediaKind?: 'image' | 'video';
+  } = {},
+): string[] {
+  const { downscaleWidth, derivatives, cacheBuster, mediaKind } = options;
+  const candidates: string[] = [];
+  const add = (value?: string) => {
+    if (typeof value === 'string' && value.length > 0 && !candidates.includes(value)) {
+      candidates.push(value);
+    }
+  };
+  add(resolveCachedImageSourceUri(uri, options));
+
+  const isVideoSource = mediaKind === 'video' || (mediaKind == null && isVideoUri(uri));
+  if (!isVideoSource && downscaleWidth && downscaleWidth > 0 && derivatives && derivatives.length > 0) {
+    const ladder = derivatives
+      .filter((d) => typeof d.url === 'string' && d.url.length > 0
+        && d.variant !== 'lqip' && typeof d.width === 'number' && d.width > 0)
+      .sort((a, b) => {
+        const dw = (a.width ?? 0) - (b.width ?? 0);
+        if (dw !== 0) return dw;
+        return (DERIVATIVE_FORMAT_RANK[a.format] ?? 4) - (DERIVATIVE_FORMAT_RANK[b.format] ?? 4);
+      });
+    for (const derivative of ladder) {
+      add(appendCacheBuster(derivative.url, cacheBuster));
+    }
+  }
+  // The original URI is always the last honest fallback.
+  add(appendCacheBuster(uri, cacheBuster));
+  return candidates;
+}
+
 function CachedImageComponent({
   uri,
   mediaKind,
@@ -237,6 +299,8 @@ function CachedImageComponent({
   emptyLabel,
   emptyIcon,
   onError,
+  mediaId,
+  onRetry,
   onLoad,
   focalPoint,
   shouldPlay = false,
@@ -254,6 +318,8 @@ function CachedImageComponent({
   const styles = React.useMemo(() => createStyles(colors), [colors]);
   const [loaded, setLoaded] = useState(false);
   const [failed, setFailed] = useState(false);
+  const [sourceCursor, setSourceCursor] = useState(0);
+  const [retryNonce, setRetryNonce] = useState(0);
   const reducedMotionEnabled = useReducedMotion();
   const shimmerX = useSharedValue(-1);
   const imageOpacity = useSharedValue(0);
@@ -262,9 +328,11 @@ function CachedImageComponent({
   React.useEffect(() => {
     setLoaded(false);
     setFailed(false);
+    setSourceCursor(0);
+    setRetryNonce(0);
     imageOpacity.value = 0;
     previewOpacity.value = previewUri ? 1 : 0;
-  }, [imageOpacity, previewOpacity, previewUri, uri]);
+  }, [imageOpacity, previewOpacity, previewUri, uri, mediaId]);
 
   React.useEffect(() => {
     if (loaded || reducedMotionEnabled) {
@@ -311,10 +379,22 @@ function CachedImageComponent({
   // scheduler agree on the exact disk-cache key. The `downscaleWidth` prop
   // is logical dp; the resolver handles dp → physical px conversion, the
   // `media[].derivatives` ladder, and CDN-param fallback.
-  const sourceUri = React.useMemo(
-    () => resolveCachedImageSourceUri(uri, { downscaleWidth, derivatives, cacheBuster, mediaKind }),
+  // Media identity is the canonical URI (or an explicit stable asset id),
+  // never the display label. It keys recycling and the failed frame's tone so
+  // the same asset looks identical on every screen and after recycling.
+  const mediaIdentity = mediaId || uri;
+
+  // Real recovery ladder: the first candidate is the exact prefetch cache key;
+  // later candidates are distinct renditions tried only after a real error.
+  const sourceCandidates = React.useMemo(
+    () => resolveCachedImageSourceCandidates(uri, { downscaleWidth, derivatives, cacheBuster, mediaKind }),
     [uri, cacheBuster, downscaleWidth, derivatives, mediaKind],
   );
+  const activeSource = sourceCandidates[Math.min(sourceCursor, sourceCandidates.length - 1)] ?? uri;
+  // A URL fragment is never sent to the server, so signed/presigned sources
+  // stay valid, while expo-image sees a distinct cache key and truly
+  // re-requests on a user retry. No success is asserted until onLoad fires.
+  const sourceUri = retryNonce > 0 ? `${activeSource}#ci-retry-${retryNonce}` : activeSource;
 
   // Video resize follows the media contract's `fit`, forwarded by callers
   // via `contentFit` — a media item that declares 'contain' must not be
@@ -370,12 +450,35 @@ function CachedImageComponent({
   }, [imageOpacity, previewOpacity, reducedMotionEnabled, onLoad]);
 
   const handleError = React.useCallback(() => {
+    // A single bad rendition is not a terminal failure. Advance to the next
+    // distinct source, which is a real network request, and keep waiting for
+    // a real onLoad/onError. `onError` fires only when all sources fail.
+    const nextIndex = sourceCursor + 1;
+    if (nextIndex < sourceCandidates.length) {
+      setSourceCursor(nextIndex);
+      setLoaded(false);
+      imageOpacity.value = 0;
+      previewOpacity.value = previewUri ? 1 : 0;
+      return;
+    }
     setFailed(true);
     setLoaded(true);
     imageOpacity.value = withTiming(1, { duration: Motion.duration.instant });
     previewOpacity.value = withTiming(0, { duration: Motion.duration.touch });
     onError?.();
-  }, [imageOpacity, previewOpacity, onError]);
+  }, [imageOpacity, previewOpacity, onError, sourceCursor, sourceCandidates, previewUri]);
+
+  const handleRetry = React.useCallback(() => {
+    // Go back to the first rendition and force a fresh request. Never set
+    // `loaded` here — only a real decoded onLoad may claim success.
+    setFailed(false);
+    setLoaded(false);
+    setSourceCursor(0);
+    setRetryNonce((nonce) => nonce + 1);
+    imageOpacity.value = 0;
+    previewOpacity.value = previewUri ? 1 : 0;
+    onRetry?.();
+  }, [imageOpacity, previewOpacity, previewUri, onRetry]);
 
   // Honest placeholder for missing images — no blank rectangles
   if (!uri) {
@@ -407,10 +510,13 @@ function CachedImageComponent({
       {/* Premium fallback for failed loads (404, network error, etc.) —
           never leaves a broken/blank image rectangle. */}
       {failed ? (
-        <ImageEmptyGraphic
-          label={emptyLabel}
+        <ImageFailureState
+          mediaId={mediaIdentity}
+          caption={emptyLabel}
           icon={emptyIcon}
+          onRetry={handleRetry}
           style={[styles.image, style]}
+          accessibilityElementsHidden={accessibilityElementsHidden}
         />
       ) : (
       <>
@@ -438,7 +544,7 @@ function CachedImageComponent({
             transition={Motion.duration.instant}
             cachePolicy="memory-disk"
             priority={effectivePriority}
-            recyclingKey={`preview-${sourceUri}`}
+            recyclingKey={`preview-${mediaIdentity}`}
             enforceEarlyResizing
           />
         </Reanimated.View>
@@ -450,6 +556,7 @@ function CachedImageComponent({
       >
         {isVideoSource ? (
           <Video
+            key={`video-${retryNonce}`}
             source={{ uri: sourceUri }}
             style={[styles.image, style as StyleProp<ViewStyle>]}
             resizeMode={videoResizeMode}
@@ -464,6 +571,7 @@ function CachedImageComponent({
           />
         ) : useNativeImage ? (
           <NativeImage
+            key={`native-${retryNonce}`}
             source={{ uri: sourceUri }}
             style={[styles.image, style]}
             resizeMode={nativeResizeMode}
@@ -472,6 +580,7 @@ function CachedImageComponent({
           />
         ) : (
           <ExpoImage
+            key={`image-${retryNonce}`}
             source={{ uri: sourceUri }}
             style={[styles.image, style]}
             contentFit={contentFit}
@@ -482,7 +591,7 @@ function CachedImageComponent({
             priority={effectivePriority}
             onLoad={handleLoad}
             onError={handleError}
-            recyclingKey={sourceUri}
+            recyclingKey={mediaIdentity}
             enforceEarlyResizing
           />
         )}
@@ -534,6 +643,8 @@ function cachedImagePropsEqual(prev: CachedImageProps, next: CachedImageProps): 
     prev.accessibilityElementsHidden !== next.accessibilityElementsHidden ||
     prev.accessible !== next.accessible ||
     prev.onError !== next.onError ||
+    prev.mediaId !== next.mediaId ||
+    prev.onRetry !== next.onRetry ||
     prev.onLoad !== next.onLoad
   ) {
     return false;

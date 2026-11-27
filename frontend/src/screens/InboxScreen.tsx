@@ -1,4 +1,4 @@
-import React, { useCallback, useRef } from 'react';
+import React, { useCallback, useMemo, useRef } from 'react';
 import { View, StyleSheet } from 'react-native';
 import { useNavigation, useScrollToTop, useRoute, RouteProp } from '@react-navigation/native';
 import { NativeStackNavigationProp } from '@react-navigation/native-stack';
@@ -26,6 +26,7 @@ import { InboxList } from '../components/inbox/InboxList';
 import { InboxEmptyState } from '../components/inbox/InboxEmptyState';
 import { InboxRow } from '../components/inbox/InboxRow';
 import { InboxSheets } from '../components/inbox/InboxSheets';
+import { ListPaginationFooter } from '../components/ListPaginationFooter';
 import { useAppTranslation } from '../i18n/useAppTranslation';
 
 type NavT = NativeStackNavigationProp<RootStackParamList>;
@@ -47,6 +48,11 @@ export default function InboxScreen() {
     isOffline,
     loadConversations,
     handleRefresh,
+    hasMoreConversations,
+    loadingMoreConversations,
+    paginationError,
+    loadMoreConversations,
+    retryConversationPage,
   } = useInboxData();
 
   // Realtime subscriptions — new-message events live-update inbox rows and
@@ -70,6 +76,7 @@ export default function InboxScreen() {
     visibleConversations,
     buyingUnreadCount,
     sellingUnreadCount,
+    requestsCount,
     messageRequests,
   } = useInboxFilters(route.params?.listingId);
 
@@ -99,6 +106,7 @@ export default function InboxScreen() {
   const profileMediaOverrides = useStore((state) => state.profileMediaOverrides);
   const markConversationRead = useStore((state) => state.markConversationRead);
   const { listings } = useBackendData();
+  const listingById = useMemo(() => new Map(listings.map((listing) => [listing.id, listing])), [listings]);
 
   const listRef = useRef<FlashListRef<Conversation>>(null);
   useScrollToTop(listRef);
@@ -106,6 +114,14 @@ export default function InboxScreen() {
   // Everything behind the sheets is hidden from screen readers while a sheet
   // is open — the sheets render outside the a11y wrap below.
   const sheetsOpen = actionSheet.visible || confirmSheet.visible;
+
+  // The window footer's words belong to the messaging namespace; its geometry
+  // and its states belong to the app-wide pagination footer.
+  const inboxWindowLabels = useMemo(() => ({
+    loading: t('inbox.loadMoreLoading'),
+    failed: t('inbox.loadMoreFailed'),
+    retry: t('inbox.loadMoreRetry'),
+  }), [t]);
 
   const handleOpenConversation = useCallback((id: string) => {
     markConversationRead(id);
@@ -120,33 +136,44 @@ export default function InboxScreen() {
     setFilterExpanded(false);
   }, [setSegment, setFilterExpanded]);
 
+  const handleShowAllListings = useCallback(() => {
+    setListingFilterId(undefined);
+    navigation.setParams({ listingId: undefined });
+  }, [navigation, setListingFilterId]);
+
   // FlashList v2 performance: memoized renderItem prevents full re-render of
   // all visible conversation rows on every parent state change.
   // (Audit §FlashList v2 / LIST_RENDERING_POLICY.md §3.1)
-  const renderItem = useCallback(({ item, index }: { item: ConvoItem; index: number }) => (
-    <InboxRow
+  const renderItem = useCallback(({ item, index }: { item: ConvoItem; index: number }) => {
+    const listing = item.itemId ? listingById.get(item.itemId) : undefined;
+    return <InboxRow
       item={item}
       index={index}
       currentUserId={currentUser?.id}
       participantNameLookup={participantNameLookup}
       isRequest={messageRequests.includes(item.id)}
+      isArchived={segment === 'archived'}
+      requestActionsDisabled={isOffline}
       isMuted={mutedIds.includes(item.id)}
       profileMediaOverrides={profileMediaOverrides}
-      itemThumbUri={item.itemId ? (listings.find((l) => l.id === item.itemId)?.images?.[0] ?? null) : undefined}
+      itemThumbUri={listing?.images?.[0]}
+      itemListingTitle={listing?.title}
       onOpenConversation={handleOpenConversation}
       onQuickActions={handleQuickActions}
       onToggleRead={handleToggleRead}
       onArchive={handleArchive}
       onAcceptRequest={handleAcceptRequest}
       onDeclineRequest={handleDeclineRequest}
-    />
-  ), [
+    />;
+  }, [
     currentUser,
     participantNameLookup,
     messageRequests,
+    segment,
+    isOffline,
     mutedIds,
     profileMediaOverrides,
-    listings,
+    listingById,
     handleOpenConversation,
     handleQuickActions,
     handleToggleRead,
@@ -166,22 +193,21 @@ export default function InboxScreen() {
         accessibilityElementsHidden={sheetsOpen}
         importantForAccessibility={sheetsOpen ? 'no-hide-descendants' : 'auto'}
       >
-        <InboxHeader
-          username={currentUser?.username}
-          filterExpanded={filterExpanded}
-          segment={segment}
-          onToggleFilters={() => setFilterExpanded((v) => !v)}
-        />
+        <InboxHeader />
         <InboxFilters
           searchQuery={searchQuery}
           onSearchQueryChange={setSearchQuery}
           segment={segment}
-          onSelectSegment={setSegment}
+          onSelectSegment={(next) => {
+            setSegment(next);
+            setFilterExpanded(false);
+          }}
           onSelectSecondaryFilter={handleSelectSecondaryFilter}
           filterExpanded={filterExpanded}
+          onToggleFilters={() => setFilterExpanded((value) => !value)}
           buyingUnreadCount={buyingUnreadCount}
           sellingUnreadCount={sellingUnreadCount}
-          requestsCount={messageRequests.length}
+          requestsCount={requestsCount}
         />
         {isOffline && (
           <OfflineBanner message={t('inbox.offlineBanner')} />
@@ -194,7 +220,7 @@ export default function InboxScreen() {
         {listingFilterId && (
           <InboxListingFilterBanner
             title={filteredListingTitle ?? t('inbox.listingFallback')}
-            onShowAll={() => setListingFilterId(undefined)}
+            onShowAll={handleShowAllListings}
           />
         )}
         <InboxList
@@ -204,9 +230,31 @@ export default function InboxScreen() {
           refreshing={refreshing}
           onRefresh={handleRefresh}
           isLoading={isLoading}
-          showRequestsBanner={segment === 'all' && messageRequests.length > 0 && !filterExpanded}
-          requestsCount={messageRequests.length}
-          listHeader={<HomeStoryRail postersLoading={postersLoading} posters={posters} />}
+          showRequestsBanner={segment === 'requests' && requestsCount > 0 && !listingFilterId && !searchQuery.trim()}
+          requestsCount={requestsCount}
+          listHeader={segment === 'all' && !listingFilterId && !searchQuery.trim()
+            ? <HomeStoryRail postersLoading={postersLoading} posters={posters} />
+            : undefined}
+          onEndReached={loadMoreConversations}
+          listFooter={
+            // Only the states the window is actually in. A conversation list
+            // with nothing more to load says nothing — the rows it has are all
+            // there is, and that needs no marker (unlike the For-You wall,
+            // whose ranked slate genuinely ends).
+            loadingMoreConversations ? (
+              <ListPaginationFooter
+                state="loading"
+                labels={inboxWindowLabels}
+                onRetry={() => {}}
+              />
+            ) : paginationError && hasMoreConversations ? (
+              <ListPaginationFooter
+                state="error"
+                labels={inboxWindowLabels}
+                onRetry={retryConversationPage}
+              />
+            ) : null
+          }
           emptyComponent={
             <InboxEmptyState
               syncError={syncError}
@@ -215,9 +263,9 @@ export default function InboxScreen() {
               searchQuery={searchQuery}
               segment={segment}
               onRetry={loadConversations}
-              onShowAll={() => setListingFilterId(undefined)}
+              onShowAll={handleShowAllListings}
               onClearSearch={() => setSearchQuery('')}
-              onViewAll={() => setSegment('all')}
+              onViewAll={() => handleSelectSecondaryFilter('all')}
             />
           }
         />

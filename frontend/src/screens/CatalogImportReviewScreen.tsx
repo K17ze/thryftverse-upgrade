@@ -27,10 +27,13 @@ import {
   Control,
   AspectRatio,
   DockConstants } from '../theme/designTokens';
-import { TypographyV2 } from '../theme/typography.v2';
+import { TypographyV2, MAX_FONT_SCALE } from '../theme/typography.v2';
+import { SkeletonGeometry } from '../theme/skeletonGeometry';
 import { AnimatedPressable } from '../components/AnimatedPressable';
 import { BottomSheet } from '../components/BottomSheet';
 import { EmptyState } from '../components/EmptyState';
+import { ListPaginationFooter, type ListPaginationFooterState } from '../components/ListPaginationFooter';
+import { useAppTranslation } from '../i18n/useAppTranslation';
 import { ImportListingTile } from '../components/catalogImport/ImportListingTile';
 import { useCatalogImportItems } from '../hooks/useCatalogImportItems';
 import { ListPrefetch } from '../constants/listPrefetch';
@@ -50,15 +53,15 @@ type FilterKey = 'all' | 'ready' | 'needs_input' | 'duplicate' | 'excluded';
 
 interface FilterTab {
   key: FilterKey;
-  label: string;
+  labelKey: string;
   filter: { readiness?: ItemReadiness; decision?: SellerDecision };
 }
 
 const FILTER_TABS: FilterTab[] = [
-  { key: 'all', label: 'Ready', filter: { readiness: 'ready' } },
-  { key: 'needs_input', label: 'Needs input', filter: { readiness: 'needs_input' } },
-  { key: 'duplicate', label: 'Duplicates', filter: { readiness: 'probable_duplicate' } },
-  { key: 'excluded', label: 'Excluded', filter: { readiness: 'excluded' } },
+  { key: 'all', labelKey: 'review.tabs.ready', filter: { readiness: 'ready' } },
+  { key: 'needs_input', labelKey: 'review.tabs.needsInput', filter: { readiness: 'needs_input' } },
+  { key: 'duplicate', labelKey: 'review.tabs.duplicates', filter: { readiness: 'probable_duplicate' } },
+  { key: 'excluded', labelKey: 'review.tabs.excluded', filter: { readiness: 'excluded' } },
 ];
 
 const TILE_SKELETON_COUNT = 6;
@@ -67,9 +70,9 @@ const TILE_SKELETON_COUNT = 6;
 // attestations collected on the consent screen. Approval cannot synthesize
 // them; the seller must check each one explicitly.
 const APPROVE_ATTESTATIONS = [
-  'I own or have permission to reuse the listing text and media',
-  'The imported facts, condition, price, and quantity are accurate',
-  'The files contain no buyer or customer personal data',
+  'review.attest.ownRights',
+  'review.attest.factsAccurate',
+  'review.attest.noPersonalData',
 ] as const;
 
 export default function CatalogImportReviewScreen() {
@@ -78,10 +81,12 @@ export default function CatalogImportReviewScreen() {
   const route = useRoute<ReviewRoute>();
   const { batchId } = route.params;
   const { colors } = useAppTheme();
+  const { t } = useAppTranslation('catalogImport');
   const styles = useMemo(() => createStyles(colors), [colors]);
 
-  const { items, summary, loading, error, hasMore, loadMore, refresh, filter, setFilter } =
-    useCatalogImportItems(batchId);
+  const {
+    items, summary, loading, loadingMore, error, pageError, hasMore, loadMore, retryPage, refresh, filter, setFilter,
+  } = useCatalogImportItems(batchId);
 
   const [approving, setApproving] = useState(false);
   const [approveError, setApproveError] = useState<string | null>(null);
@@ -173,21 +178,35 @@ export default function CatalogImportReviewScreen() {
 
   const summaryText = useMemo(() => {
     const parts: string[] = [];
-    if (readyCount > 0) parts.push(`${readyCount} ready`);
-    if (needsInputCount > 0) parts.push(`${needsInputCount} need attention`);
-    if (parts.length === 0) return 'No items yet';
+    if (readyCount > 0) parts.push(t('review.summaryReady', { count: readyCount }));
+    if (needsInputCount > 0) parts.push(t('review.summaryAttention', { count: needsInputCount }));
+    if (parts.length === 0) return t('review.summaryEmpty');
     return parts.join(' · ');
-  }, [readyCount, needsInputCount]);
+  }, [readyCount, needsInputCount, t]);
+
+  // What the last row of this list may truthfully say. `end` is a claim about
+  // the batch, and only the server's absent cursor may make it; a failed page
+  // never becomes the end of the review, and an idle window says nothing at all
+  // because scrolling is what asks for the next page.
+  const paginationState: ListPaginationFooterState | null = pageError
+    ? 'error'
+    : loadingMore
+      ? 'loading'
+      : !hasMore && items.length > 0
+        ? 'end'
+        : null;
 
   // ── Loading ────────────────────────────────────────────────────────────────
   if (loading && items.length === 0) {
     return (
       <View style={[styles.screen, { backgroundColor: colors.background }]}>
         <View style={[styles.topBar, { paddingTop: insets.top }]}>
-          <BackButton colors={colors} onPress={() => navigation.goBack()} />
+          <BackButton colors={colors} onPress={() => navigation.goBack()} label={t('common:accessibility.goBack')} />
         </View>
         <View style={styles.summaryWrap}>
-          <Text style={styles.summaryText}>Loading…</Text>
+          <Text style={styles.summaryText} maxFontSizeMultiplier={MAX_FONT_SCALE.utility}>
+            {t('common:states.loading')}
+          </Text>
         </View>
         <View style={styles.gridWrap}>
           <FlashList
@@ -208,13 +227,13 @@ export default function CatalogImportReviewScreen() {
     return (
       <View style={[styles.screen, { backgroundColor: colors.background }]}>
         <View style={[styles.topBar, { paddingTop: insets.top }]}>
-          <BackButton colors={colors} onPress={() => navigation.goBack()} />
+          <BackButton colors={colors} onPress={() => navigation.goBack()} label={t('common:accessibility.goBack')} />
         </View>
         <EmptyState
           icon="cloud-offline-outline"
-          title="Couldn’t load items"
-          subtitle="Check your connection and try again."
-          ctaLabel="Try again"
+          title={t('review.loadFailedTitle')}
+          subtitle={t('review.loadFailedBody')}
+          ctaLabel={t('review.retryCta')}
           onCtaPress={() => { void refresh(); }}
         />
       </View>
@@ -226,12 +245,12 @@ export default function CatalogImportReviewScreen() {
     return (
       <View style={[styles.screen, { backgroundColor: colors.background }]}>
         <View style={[styles.topBar, { paddingTop: insets.top }]}>
-          <BackButton colors={colors} onPress={() => navigation.goBack()} />
+          <BackButton colors={colors} onPress={() => navigation.goBack()} label={t('common:accessibility.goBack')} />
         </View>
         <EmptyState
           icon="checkmark-done-outline"
-          title="No items to review"
-          subtitle="All items have been processed."
+          title={t('review.emptyTitle')}
+          subtitle={t('review.emptyBody')}
         />
       </View>
     );
@@ -240,7 +259,7 @@ export default function CatalogImportReviewScreen() {
   return (
     <View style={[styles.screen, { backgroundColor: colors.background }]}>
       <View style={[styles.topBar, { paddingTop: insets.top }]}>
-        <BackButton colors={colors} onPress={() => navigation.goBack()} />
+        <BackButton colors={colors} onPress={() => navigation.goBack()} label={t('common:accessibility.goBack')} />
       </View>
 
       {/* ── Summary line — single line, not metric cards ── */}
@@ -260,7 +279,7 @@ export default function CatalogImportReviewScreen() {
         {FILTER_TABS.map((tab) => (
           <FilterTabButton
             key={tab.key}
-            label={tab.label}
+            label={t(tab.labelKey)}
             active={activeFilterKey === tab.key}
             colors={colors}
             onPress={() => handleSelectFilter(tab)}
@@ -278,8 +297,20 @@ export default function CatalogImportReviewScreen() {
           paddingVertical: Space.sm,
           paddingBottom: insets.bottom + DockConstants.singleActionHeight + Space.md }}
         keyExtractor={(item) => item.id}
-        onEndReached={() => { if (hasMore) void loadMore(); }}
+        onEndReached={pageError ? undefined : () => { if (hasMore) void loadMore(); }}
         onEndReachedThreshold={ListPrefetch.feed}
+        ListFooterComponent={paginationState ? (
+          <ListPaginationFooter
+            state={paginationState}
+            labels={{
+              loading: t('review.pagination.loadingMore'),
+              failed: t('review.pagination.loadMoreFailed'),
+              retry: t('review.pagination.retry'),
+              end: t('review.pagination.end'),
+            }}
+            onRetry={() => void retryPage()}
+          />
+        ) : null}
         showsVerticalScrollIndicator={false}
       />
 
@@ -294,8 +325,8 @@ export default function CatalogImportReviewScreen() {
         ]}
       >
         {issueCount > 0 ? (
-          <Text style={styles.issueLine} numberOfLines={1}>
-            {`Review ${issueCount} issue${issueCount === 1 ? '' : 's'}`}
+          <Text style={styles.issueLine} numberOfLines={1} maxFontSizeMultiplier={MAX_FONT_SCALE.utility}>
+            {t('review.reviewIssues', { count: issueCount })}
           </Text>
         ) : null}
 
@@ -314,14 +345,14 @@ export default function CatalogImportReviewScreen() {
           disabled={issueCount > 0 || approving}
           hapticFeedback="medium"
           accessibilityRole="button"
-          accessibilityLabel={`Approve ${readyCount} drafts`}
+          accessibilityLabel={t('review.approveDrafts', { count: readyCount })}
           accessibilityState={{ disabled: issueCount > 0 || approving }}
         >
           {approving ? (
             <ActivityIndicator size="small" color={colors.textInverse} />
           ) : (
-            <Text style={styles.dockButtonText}>
-              {`Approve ${readyCount} draft${readyCount === 1 ? '' : 's'}`}
+            <Text style={styles.dockButtonText} maxFontSizeMultiplier={MAX_FONT_SCALE.utility}>
+              {t('review.approveDrafts', { count: readyCount })}
             </Text>
           )}
         </AnimatedPressable>
@@ -336,14 +367,16 @@ export default function CatalogImportReviewScreen() {
         variant="transaction"
       >
         <View style={styles.sheetBody}>
-          <Text style={styles.sheetTitle}>Confirm what you're approving</Text>
-          <Text style={styles.sheetSub}>
-            {`${readyCount} draft${readyCount === 1 ? '' : 's'} will be created in your shop.`}
+          <Text style={styles.sheetTitle} maxFontSizeMultiplier={MAX_FONT_SCALE.heading}>
+            {t('review.confirmTitle')}
+          </Text>
+          <Text style={styles.sheetSub} maxFontSizeMultiplier={MAX_FONT_SCALE.content}>
+            {t('review.confirmBody', { count: readyCount })}
           </Text>
 
-          {APPROVE_ATTESTATIONS.map((label, i) => (
+          {APPROVE_ATTESTATIONS.map((labelKey, i) => (
             <AnimatedPressable
-              key={label}
+              key={labelKey}
               style={styles.attestRow}
               onPress={() =>
                 setAttestations((prev) => prev.map((v, idx) => (idx === i ? !v : v)))
@@ -351,14 +384,16 @@ export default function CatalogImportReviewScreen() {
               hapticFeedback="selection"
               accessibilityRole="checkbox"
               accessibilityState={{ checked: attestations[i] }}
-              accessibilityLabel={label}
+              accessibilityLabel={t(labelKey)}
             >
               <View style={[styles.checkbox, attestations[i] && styles.checkboxChecked]}>
                 {attestations[i] ? (
-                  <AppIcon name="checkmark" size={Control.icon} color="textInverse" accessible={false} />
+                  <AppIcon concept="check" size={Control.icon} color="textInverse" accessible={false} />
                 ) : null}
               </View>
-              <Text style={styles.attestLabel}>{label}</Text>
+              <Text style={styles.attestLabel} maxFontSizeMultiplier={MAX_FONT_SCALE.content}>
+                {t(labelKey)}
+              </Text>
             </AnimatedPressable>
           ))}
 
@@ -374,14 +409,14 @@ export default function CatalogImportReviewScreen() {
             disabled={!allAttested || approving}
             hapticFeedback="medium"
             accessibilityRole="button"
-            accessibilityLabel={`Approve ${readyCount} drafts`}
+            accessibilityLabel={t('review.approveDrafts', { count: readyCount })}
             accessibilityState={{ disabled: !allAttested || approving }}
           >
             {approving ? (
               <ActivityIndicator size="small" color={colors.textInverse} />
             ) : (
-              <Text style={styles.dockButtonText}>
-                {`Approve ${readyCount} draft${readyCount === 1 ? '' : 's'}`}
+              <Text style={styles.dockButtonText} maxFontSizeMultiplier={MAX_FONT_SCALE.utility}>
+                {t('review.approveDrafts', { count: readyCount })}
               </Text>
             )}
           </AnimatedPressable>
@@ -466,12 +501,14 @@ const createSkeletonStyles = (colors: ThemeColors) =>
       aspectRatio: AspectRatio.square,
       borderRadius: Radius.md,
       backgroundColor: colors.surfaceAlt },
+    // The two lines the candidate row draws (`itemTitle` then `meta`), reserved at their own line heights.
     line: {
-      height: 10,
+      height: TypographyV2.itemTitle.lineHeight,
       borderRadius: Radius.sm,
       backgroundColor: colors.surfaceAlt },
     lineShort: {
-      width: '60%' } });
+      height: TypographyV2.meta.lineHeight,
+      width: SkeletonGeometry.width.mid } });
 
 // ── Back button — transparent 44pt hit, 22pt glyph, no chrome ────────────────
 const backHitStyle = {
@@ -482,19 +519,21 @@ const backHitStyle = {
 
 function BackButton({
   colors,
-  onPress }: {
+  onPress,
+  label }: {
   colors: ThemeColors;
   onPress: () => void;
+  label: string;
 }) {
   return (
     <AnimatedPressable
       onPress={onPress}
       hapticFeedback="light"
       accessibilityRole="button"
-      accessibilityLabel="Go back"
+      accessibilityLabel={label}
       style={backHitStyle}
     >
-      <AppIcon name="chevron-back" size={Control.icon} color="textPrimary" accessible={false} />
+      <AppIcon concept="back" size={Control.icon} color="textPrimary" accessible={false} />
     </AnimatedPressable>
   );
 }

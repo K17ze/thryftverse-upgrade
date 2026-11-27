@@ -6,8 +6,9 @@ import { useAppTheme } from '../../theme/ThemeContext';
 import { Space } from '../../theme/designTokens';
 import {
   NotificationListEmpty,
-  NotificationListFooter,
-  NotificationListLoadMoreError } from './NotificationListStates';
+  NotificationListFooter } from './NotificationListStates';
+import { ListPaginationFooter } from '../ListPaginationFooter';
+import { useAppTranslation } from '../../i18n/useAppTranslation';
 import type {
   NotificationFilter,
   NotificationListItem } from './notificationViewModels';
@@ -21,8 +22,11 @@ export interface NotificationsListProps {
   onEndReached: () => void;
   isLoading: boolean;
   isLoadingMore: boolean;
-  /** A page-2+ fetch failed — renders a retryable footer row. */
+  /** A deeper page failed — renders a retryable footer row. */
   loadMoreFailed: boolean;
+  /** The footer's deliberate retry of that page. Passive scrolling does not
+   *  re-read it; this control is the only thing that does. */
+  onRetryPage: () => void;
   hasSyncError: boolean;
   hasNotifications: boolean;
   activeFilter: NotificationFilter;
@@ -45,6 +49,7 @@ export function NotificationsList({
   isLoading,
   isLoadingMore,
   loadMoreFailed,
+  onRetryPage,
   hasSyncError,
   hasNotifications,
   activeFilter,
@@ -52,6 +57,7 @@ export function NotificationsList({
   onDiscover,
 }: NotificationsListProps) {
   const { colors } = useAppTheme();
+  const { t } = useAppTranslation('notifications');
 
   const getItemType = useCallback(
     (item: NotificationListItem) => item.type,
@@ -107,9 +113,19 @@ export function NotificationsList({
       }
       ListFooterComponent={
         isLoadingMore ? (
+          // Loading more looks like the rows that are coming, not a spinner at
+          // the foot of a list that appears to have stopped.
           <NotificationListFooter />
         ) : loadMoreFailed ? (
-          <NotificationListLoadMoreError onRetry={onEndReached} />
+          <ListPaginationFooter
+            state="error"
+            labels={{
+              loading: t('states.loadingMore'),
+              failed: t('states.loadMoreFailed'),
+              retry: t('states.retry'),
+            }}
+            onRetry={onRetryPage}
+          />
         ) : null
       }
     />

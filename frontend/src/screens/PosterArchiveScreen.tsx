@@ -338,7 +338,7 @@ export default function PosterArchiveScreen({ navigation }: Props) {
             <View style={styles.cardOverlayRight}>
               {viewCount != null && (
                 <View style={styles.viewCountPill}>
-                  <AppIcon name="eye-outline" size={IconSize.micro} color="scrimTextPrimary" accessible={false} />
+                  <AppIcon concept="eye" size={IconSize.micro} color="scrimTextPrimary" accessible={false} />
                   <Text style={styles.viewCountText}>{viewCount}</Text>
                 </View>
               )}
@@ -415,12 +415,12 @@ export default function PosterArchiveScreen({ navigation }: Props) {
             />
           ) : (
             <View style={[styles.cardPlaceholder, { backgroundColor: colors.surfaceAlt }]}>
-              <AppIcon name="bookmark-outline" size={IconSize.xl} color="textMuted" accessible={false} />
+              <AppIcon concept="bookmark" size={IconSize.xl} color="textMuted" accessible={false} />
             </View>
           )}
           <View style={styles.cardOverlay}>
             <View style={[styles.statusPill, styles.statusHighlight]}>
-              <AppIcon name="bookmark-outline" size={IconSize.micro} color="scrimTextPrimary" accessible={false} />
+              <AppIcon concept="bookmark" size={IconSize.micro} color="scrimTextPrimary" accessible={false} />
               <Text style={styles.statusText}>{t('archive.highlightPill')}</Text>
             </View>
             {frameCount > 1 && (
@@ -446,7 +446,7 @@ export default function PosterArchiveScreen({ navigation }: Props) {
             accessibilityRole="button"
             accessibilityHint={t('archive.manageHint')}
           >
-            <AppIcon name="ellipsis-horizontal" size={IconSize.sm} color="textMuted" accessible={false} />
+            <AppIcon concept="more" size={IconSize.sm} color="textMuted" accessible={false} />
           </AnimatedPressable>
         </View>
       </AnimatedPressable>
@@ -475,7 +475,7 @@ export default function PosterArchiveScreen({ navigation }: Props) {
             accessibilityHint={t('archive.backHint')}
             accessibilityRole="button"
           >
-            <AppIcon name="chevron-back" size={IconSize.lg} color="textPrimary" accessible={false} />
+            <AppIcon concept="back" size={IconSize.lg} color="textPrimary" accessible={false} />
           </AnimatedPressable>
           <Text style={styles.topTitle}>{t('archive.title')}</Text>
           <View style={styles.iconBtn} />
@@ -513,14 +513,14 @@ export default function PosterArchiveScreen({ navigation }: Props) {
             accessibilityHint={t('archive.backHint')}
             accessibilityRole="button"
           >
-            <AppIcon name="chevron-back" size={IconSize.lg} color="textPrimary" accessible={false} />
+            <AppIcon concept="back" size={IconSize.lg} color="textPrimary" accessible={false} />
           </AnimatedPressable>
           <Text style={styles.topTitle}>{t('archive.title')}</Text>
           <View style={styles.iconBtn} />
         </View>
         <View style={styles.errorBody}>
           <View style={styles.errorIconWrap}>
-            <AppIcon name="cloud-offline-outline" size={IconSize.hero} color="textMuted" accessible={false} />
+            <AppIcon concept="offline" size={IconSize.hero} color="textMuted" accessible={false} />
           </View>
           <Text style={styles.errorTitle}>{t('archive.loadFailed')}</Text>
           <Text style={styles.errorHint}>{t('archive.loadFailedHint')}</Text>
@@ -534,7 +534,7 @@ export default function PosterArchiveScreen({ navigation }: Props) {
             accessibilityHint={t('archive.retryHint')}
             accessibilityRole="button"
           >
-            <AppIcon name="refresh-outline" size={IconSize.compact} color="textInverse" accessible={false} />
+            <AppIcon concept="refresh" size={IconSize.compact} color="textInverse" accessible={false} />
             <Text style={styles.retryBtnText}>{t('common:buttons.retry')}</Text>
           </AnimatedPressable>
         </View>
@@ -557,7 +557,7 @@ export default function PosterArchiveScreen({ navigation }: Props) {
           accessibilityHint={t('archive.backHint')}
           accessibilityRole="button"
         >
-          <AppIcon name="chevron-back" size={IconSize.lg} color="textPrimary" accessible={false} />
+          <AppIcon concept="back" size={IconSize.lg} color="textPrimary" accessible={false} />
         </AnimatedPressable>
         <Text style={styles.topTitle}>{t('archive.title')}</Text>
         {/* Create-highlight entry — only meaningful on the highlights tab;
@@ -618,7 +618,7 @@ export default function PosterArchiveScreen({ navigation }: Props) {
       {filter !== 'highlights' && (
         <View style={styles.searchRow}>
           <View style={styles.searchBar}>
-            <AppIcon name="search-outline" size={IconSize.compact} color="textMuted" accessible={false} />
+            <AppIcon concept="search" size={IconSize.compact} color="textMuted" accessible={false} />
             <TextInput autoCorrect={false} autoCapitalize="none"
               value={searchQuery}
               onChangeText={setSearchQuery}
@@ -731,7 +731,7 @@ export default function PosterArchiveScreen({ navigation }: Props) {
           accessibilityHint={t('archive.renameHint')}
           accessibilityRole="button"
         >
-          <AppIcon name="create-outline" size={IconSize.lg} color="textPrimary" accessible={false} />
+          <AppIcon concept="edit" size={IconSize.lg} color="textPrimary" accessible={false} />
           <Text style={styles.sheetRowText}>{t('archive.renameHighlight')}</Text>
         </AnimatedPressable>
         <AnimatedPressable
@@ -856,7 +856,8 @@ function createStyles(colors: ThemeColors, cardW: number) {
     flexDirection: 'row',
     alignItems: 'center',
     gap: Space.xsSm,
-    height: 40,
+    height: ChromeGeometry.searchField, // the published search capsule (48: Pinterest `comp_searchfield_minimum_height`, eBay 48dp) instead of a 40pt bar written for this screen
+
     paddingHorizontal: Space.md,
     borderRadius: Radius.md,
     backgroundColor: colors.surfaceAlt,

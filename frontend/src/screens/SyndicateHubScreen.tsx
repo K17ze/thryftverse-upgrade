@@ -39,7 +39,6 @@ import {
   CoOwnOfflineBanner,
   CoOwnSegmentTabs,
   CoOwnStateCanvas,
-  COOWN_POSITION_CARD_WIDTH,
   type CoOwnAssetStatus,
   type CoOwnHubSegment,
   type CoOwnMarketHighlight,
@@ -103,9 +102,6 @@ type HubRow =
   | { kind: 'instrumentRow'; key: string; assets: HubAsset[] }
   | { kind: 'instrumentsEmpty'; key: 'instruments-empty' };
 
-const POSITION_CARD_WIDTH = COOWN_POSITION_CARD_WIDTH;
-const POSITION_CARD_GAP = 12;
-const POSITION_SNAP_INTERVAL = POSITION_CARD_WIDTH + POSITION_CARD_GAP;
 // Catalogue page size for both the first load and each onEndReached page.
 const CATALOGUE_PAGE_SIZE = 60;
 // Watchlist page size — the endpoint mirrors the catalogue's paging
@@ -217,6 +213,11 @@ export default function CoOwnHubScreen() {
   const hasLoadedRef = React.useRef(false);
   // Catalogue pagination — refs because they drive fetch logic, not render.
   const nextCursorRef = React.useRef<string | null>(null);
+  // The cursor whose page already failed, per lane. Passive scrolling must not
+  // re-read a page that already failed; only the footer's explicit retry may.
+  // Both are cleared whenever a window is replaced (refresh, criteria change).
+  const failedCatalogueCursorRef = React.useRef<string | null>(null);
+  const failedWatchCursorRef = React.useRef<string | null>(null);
   const loadingMoreRef = React.useRef(false);
   // Watchlist pagination — the watchlist endpoint pages the same way, and
   // in the watchlist segment it IS the displayed catalogue.
@@ -295,6 +296,8 @@ export default function CoOwnHubScreen() {
     const accountEpoch = opts?.catalogueOnly ? accountLoadEpochRef.current : ++accountLoadEpochRef.current;
     nextCursorRef.current = null;
     watchNextCursorRef.current = null;
+    failedCatalogueCursorRef.current = null;
+    failedWatchCursorRef.current = null;
     // U07: Don't flash the loading skeleton when we already have data
     // (e.g., returning from AssetDetail). Only show it on first load.
     setIsSyncing(true);
@@ -371,13 +374,16 @@ export default function CoOwnHubScreen() {
 
   // Infinite scroll — fetch the next catalogue page. Guarded by refs so
   // repeated onEndReached calls cannot fire concurrent requests. On failure
-  // the cursor is preserved so the footer retry resumes in place.
-  const handleLoadMore = React.useCallback(() => {
+  // the cursor is preserved so the footer retry resumes in place, and the
+  // failed cursor is remembered so scrolling past the end of the list does
+  // not keep re-reading the page that just failed.
+  const requestMorePage = React.useCallback((explicitRetry: boolean) => {
     // In the watchlist segment the watchlist endpoint is the displayed
     // catalogue — infinite scroll pages it, not the public tape.
     if (segmentRef.current === 'watchlist') {
       const cursor = watchNextCursorRef.current;
       if (!cursor || watchLoadingMoreRef.current) return;
+      if (!explicitRetry && failedWatchCursorRef.current === cursor) return;
       const epoch = watchEpochRef.current;
       watchLoadingMoreRef.current = true;
       setIsLoadingMore(true);
@@ -393,6 +399,7 @@ export default function CoOwnHubScreen() {
           // flight — its cursor no longer belongs to the current data set.
           if (!mountedRef.current || epoch !== watchEpochRef.current) return;
           watchNextCursorRef.current = page.nextCursor;
+          failedWatchCursorRef.current = null;
           setWatchedAssets((prev) => {
             const seen = new Set(prev.map((asset) => asset.id));
             const fresh = page.items.map(mapAssetItem).filter((asset) => !seen.has(asset.id));
@@ -401,6 +408,7 @@ export default function CoOwnHubScreen() {
         })
         .catch(() => {
           if (!mountedRef.current || epoch !== watchEpochRef.current) return;
+          failedWatchCursorRef.current = cursor;
           setLoadMoreError(true);
         })
         .finally(() => {
@@ -411,6 +419,7 @@ export default function CoOwnHubScreen() {
     }
     const cursor = nextCursorRef.current;
     if (!cursor || loadingMoreRef.current) return;
+    if (!explicitRetry && failedCatalogueCursorRef.current === cursor) return;
     const epoch = catalogueEpochRef.current;
     loadingMoreRef.current = true;
     setIsLoadingMore(true);
@@ -429,6 +438,7 @@ export default function CoOwnHubScreen() {
         // flight — its cursor no longer belongs to the current data set.
         if (!mountedRef.current || epoch !== catalogueEpochRef.current) return;
         nextCursorRef.current = page.nextCursor;
+        failedCatalogueCursorRef.current = null;
         setRemoteAssets((prev) => {
           const seen = new Set(prev.map((asset) => asset.id));
           const fresh = page.items.map(mapAssetItem).filter((asset) => !seen.has(asset.id));
@@ -437,6 +447,7 @@ export default function CoOwnHubScreen() {
       })
       .catch(() => {
         if (!mountedRef.current || epoch !== catalogueEpochRef.current) return;
+        failedCatalogueCursorRef.current = cursor;
         setLoadMoreError(true);
       })
       .finally(() => {
@@ -444,6 +455,18 @@ export default function CoOwnHubScreen() {
         if (mountedRef.current) setIsLoadingMore(false);
       });
   }, [mapAssetItem]);
+
+  /** Passive continuation from `onEndReached`. */
+  const handleLoadMore = React.useCallback(
+    () => requestMorePage(false),
+    [requestMorePage]
+  );
+
+  /** The footer's deliberate retry of the page that failed. */
+  const retryLoadMore = React.useCallback(
+    () => requestMorePage(true),
+    [requestMorePage]
+  );
 
   // U07: Re-fetch on initial focus only. On subsequent focuses (returning
   // from AssetDetail), do a silent refresh that preserves scroll position
@@ -478,11 +501,13 @@ export default function CoOwnHubScreen() {
     // Invalidate the previous query immediately, including its page cursor.
     catalogueEpochRef.current += 1;
     nextCursorRef.current = null;
+    failedCatalogueCursorRef.current = null;
     if (activeSegment === 'watchlist') {
       // The watchlist is the displayed catalogue here — its pages answer to
       // the same criteria, so its epoch and cursor die with them too.
       watchEpochRef.current += 1;
       watchNextCursorRef.current = null;
+      failedWatchCursorRef.current = null;
     }
     // Rows from different criteria cannot represent this result set. Keep
     // personal holdings/watchlist intact, but retire the previous catalogue.
@@ -527,6 +552,24 @@ export default function CoOwnHubScreen() {
   const yourPositions = positionSnapshot.ownerId === actingUserId
     ? positionSnapshot.items.filter(position => position.unitsOwned > 0) : [];
 
+  // One portfolio value drawn from the same bounded projection as the rows.
+  // Unpriced positions are excluded and named, never rendered as a zero;
+  // a failed holdings fetch is surfaced once by `holdingsError`, not here;
+  // the change is shown only when every position reports a real P&L.
+  const portfolioValue = React.useMemo(() => {
+    const priced = yourPositions.filter(position =>
+      position.currentValueGbp != null && Number.isFinite(position.currentValueGbp));
+    const changes = yourPositions.map(position => position.unrealizedPnlGbp);
+    const changeAvailable = yourPositions.length > 0
+      && changes.every(change => change != null && Number.isFinite(change));
+    return {
+      pricedCount: priced.length,
+      unpricedCount: yourPositions.length - priced.length,
+      totalGbp: priced.reduce((sum, position) => sum + (position.currentValueGbp ?? 0), 0),
+      changeGbp: changeAvailable ? changes.reduce<number>((sum, change) => sum + (change ?? 0), 0) : null,
+    };
+  }, [yourPositions]);
+
   const headerRightAction = (
     <>
       <View style={styles.headerActions}>
@@ -536,7 +579,7 @@ export default function CoOwnHubScreen() {
         </AnimatedPressable>
         <AnimatedPressable style={styles.headerAction} onPress={() => setDepartmentMenuOpen(true)}
           accessibilityRole="button" accessibilityLabel={t('hub.a11y.menu')} accessibilityState={{ expanded: departmentMenuOpen }}>
-          <AppIcon name="ellipsis-horizontal" size="standard" color="textPrimary" decorative />
+          <AppIcon concept="more" size="standard" color="textPrimary" decorative />
         </AnimatedPressable>
       </View>
       <ModalBottomSheet visible={departmentMenuOpen} onDismiss={() => setDepartmentMenuOpen(false)} snapPoint={0.75}>
@@ -726,22 +769,28 @@ export default function CoOwnHubScreen() {
     const costBasisGbp = item.unitsOwned * item.avgEntryPriceGbp;
     const pnl = item.unrealizedPnlGbp;
     const gainLossPct = pnl != null && costBasisGbp > 0 ? pnl / costBasisGbp * 100 : null;
+    // Catalogue owns up/down/unchanged; 'flat' was a raw-key leak at zero P&L.
+    const gainDirection = (gainLossPct ?? 0) > 0 ? 'up' : (gainLossPct ?? 0) < 0 ? 'down' : 'unchanged';
+    const hasMark = item.currentValueGbp != null && Number.isFinite(item.currentValueGbp);
     return (
       <CoOwnCompactPositionCard
         imageUri={item.imageUrl}
         title={item.title}
         categoryLabel={item.mark?.source === 'last' ? t('hub.labels.lastSettled') : t('hub.labels.referenceValuation')}
         unitPriceLabel={item.unitPriceGbp != null ? formatGbp(item.unitPriceGbp) : t('hub.labels.unpriced')}
-        localReferenceLabel={item.unitPriceGbp != null ? 'per unit' : ''}
+        localReferenceLabel={item.unitPriceGbp != null ? t('hub.tile.perUnit') : ''}
         unitsOwned={item.unitsOwned}
         ownershipPct={item.totalUnits > 0 ? item.ownershipPct : null}
-        positionValueLabel={item.currentValueGbp != null ? formatGbp(item.currentValueGbp) : t('hub.labels.valuationUnavailable')}
+        positionValueLabel={hasMark ? formatGbp(item.currentValueGbp!) : t('hub.labels.valuationUnavailable')}
         gainLossLabel={pnl != null ? `${pnl > 0 ? '+' : pnl < 0 ? '−' : ''}${formatGbp(Math.abs(pnl))}` : undefined}
         gainLossPct={gainLossPct}
+        valueState={hasMark ? 'available' : 'unknown'}
+        valueStateLabel={hasMark ? undefined : t('hub.labels.valuationUnavailable')}
+        directionWord={gainLossPct != null ? t(`chart.summary.direction.${gainDirection}`) : undefined}
         onPress={() => navigation.navigate('AssetDetail', { assetId: item.assetId })}
       />
     );
-  }, [formatGbp, navigation]);
+  }, [formatGbp, navigation, t]);
 
   const renderRow = React.useCallback(({ item }: { item: HubRow }) => {
     if (item.kind === 'highlights') {
@@ -788,20 +837,45 @@ export default function CoOwnHubScreen() {
             </View>
           ) : null}
           {yourPositions.length > 0 ? (
-            <FlashList
-              data={yourPositions}
-              renderItem={renderPosition}
-              keyExtractor={(position) => position.assetId}
-              horizontal
-              showsHorizontalScrollIndicator={false}
-              contentContainerStyle={styles.positionsContent}
-              ItemSeparatorComponent={() => <View style={styles.positionSeparator} />}
-              snapToInterval={POSITION_SNAP_INTERVAL}
-              snapToAlignment="start"
-              decelerationRate="fast"
-              disableIntervalMomentum
-              accessibilityLabel={t('hub.positions.listA11y')}
-            />
+            <View style={styles.portfolioBlock}>
+              {/* One dominant value, one evidenced delta. Both come from the
+                  same projection as the rows; an unpriced portfolio reads as
+                  a dash with a reason, never a fabricated zero. */}
+              <View
+                style={styles.valueHero}
+                accessibilityRole="summary"
+                accessibilityLabel={`${t('create.review.totalValue')}: ${portfolioValue.pricedCount > 0 ? formatGbp(portfolioValue.totalGbp) : t('hub.labels.valuationUnavailable')}${portfolioValue.changeGbp != null ? `, ${formatGbp(Math.abs(portfolioValue.changeGbp))} ${portfolioValue.changeGbp > 0 ? t('chart.summary.direction.up') : portfolioValue.changeGbp < 0 ? t('chart.summary.direction.down') : t('chart.summary.direction.unchanged')}` : `, ${t('chart.summary.changeUnavailable')}`}${portfolioValue.unpricedCount > 0 ? `, ${portfolioValue.unpricedCount} ${t('hub.labels.unpriced')}` : ''}`}
+              >
+                <Text style={[styles.valueLabel, { color: colors.textMuted }]} maxFontSizeMultiplier={MAX_FONT_SCALE.utility}>
+                  {t('create.review.totalValue')}
+                </Text>
+                <Text style={[styles.valueAmount, { color: colors.textPrimary }]}>
+                  {portfolioValue.pricedCount > 0 ? formatGbp(portfolioValue.totalGbp) : '—'}
+                </Text>
+                <View style={styles.valueMetaRow}>
+                  {portfolioValue.changeGbp != null ? (
+                    <Text style={[styles.valueChange, { color: portfolioValue.changeGbp > 0 ? colors.coownUp : portfolioValue.changeGbp < 0 ? colors.coownDown : colors.textSecondary }]}>
+                      {`${portfolioValue.changeGbp > 0 ? '+' : portfolioValue.changeGbp < 0 ? '−' : ''}${formatGbp(Math.abs(portfolioValue.changeGbp))} · ${portfolioValue.changeGbp > 0 ? t('chart.summary.direction.up') : portfolioValue.changeGbp < 0 ? t('chart.summary.direction.down') : t('chart.summary.direction.unchanged')}`}
+                    </Text>
+                  ) : (
+                    <Text style={[styles.valueChangeUnavailable, { color: colors.textSecondary }]}>
+                      {t('chart.summary.changeUnavailable')}
+                    </Text>
+                  )}
+                  {portfolioValue.unpricedCount > 0 ? (
+                    <Text style={[styles.valueNote, { color: colors.textSecondary }]} maxFontSizeMultiplier={MAX_FONT_SCALE.utility}>
+                      {`${portfolioValue.unpricedCount} ${t('hub.labels.unpriced')} · ${t('hub.labels.valuationUnavailable')}`}
+                    </Text>
+                  ) : null}
+                </View>
+              </View>
+              {/* Flat comparable rows. Five fit the first viewport; the
+                  section's single "All N" action is the only primary action
+                  and leads to the full Portfolio surface. */}
+              <View accessibilityLabel={t('hub.positions.listA11y')}>
+                {yourPositions.slice(0, 5).map(position => renderPosition({ item: position }))}
+              </View>
+            </View>
           ) : null}
         </View>
       );
@@ -959,14 +1033,14 @@ export default function CoOwnHubScreen() {
     </View>
   ) : loadMoreError ? (
     <AnimatedPressable
-      onPress={handleLoadMore}
+      onPress={retryLoadMore}
       style={styles.listFooter}
       accessibilityRole="button"
       accessibilityLabel={t('hub.a11y.retryLoadingMore')}
       accessibilityHint={t('hub.a11y.retryLoadingMoreHint')}
     >
       <Text style={[styles.listFooterText, { color: colors.textSecondary }]} maxFontSizeMultiplier={1.25}>
-        Couldn't load more — tap to retry
+        {t('hub.pagination.loadMoreFailed')}
       </Text>
     </AnimatedPressable>
   ) : null;
@@ -1168,11 +1242,50 @@ const styles = StyleSheet.create({
     lineHeight: TypographyV2.meta.lineHeight,
     fontFamily: TypographyV2.meta.fontFamily,
   },
-  positionsContent: {
-    paddingHorizontal: Space.md,
+  portfolioBlock: {
+    paddingBottom: Space.sm,
   },
-  positionSeparator: {
-    width: POSITION_CARD_GAP,
+  valueHero: {
+    paddingHorizontal: Space.md,
+    paddingBottom: Space.md,
+    gap: Space.xxs,
+  },
+  valueLabel: {
+    fontSize: TypographyV2.meta.size,
+    lineHeight: TypographyV2.meta.lineHeight,
+    fontFamily: TypographyV2.meta.fontFamily,
+    letterSpacing: LetterSpacing.caps,
+    textTransform: 'uppercase',
+  },
+  // The dominant number reflows at 200% text scaling; it is never shrunk
+  // with adjustsFontSizeToFit or clipped with numberOfLines.
+  valueAmount: {
+    fontSize: TypographyV2.hero.size,
+    lineHeight: TypographyV2.hero.lineHeight,
+    fontFamily: TypographyV2.hero.fontFamily,
+    fontVariant: ['tabular-nums'],
+  },
+  valueMetaRow: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    alignItems: 'baseline',
+    gap: Space.sm,
+  },
+  valueChange: {
+    fontSize: TypographyV2.body.size,
+    lineHeight: TypographyV2.body.lineHeight,
+    fontFamily: TypographyV2.body.fontFamily,
+    fontVariant: ['tabular-nums'],
+  },
+  valueChangeUnavailable: {
+    fontSize: TypographyV2.body.size,
+    lineHeight: TypographyV2.body.lineHeight,
+    fontFamily: TypographyV2.body.fontFamily,
+  },
+  valueNote: {
+    fontSize: TypographyV2.meta.size,
+    lineHeight: TypographyV2.meta.lineHeight,
+    fontFamily: TypographyV2.meta.fontFamily,
   },
   inlineState: {
     minHeight: Space.xxl + Space.xxl + Space.lg,

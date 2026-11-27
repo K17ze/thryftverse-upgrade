@@ -11,6 +11,7 @@ import { Control, Space, Radius, Stroke } from '../../../theme/designTokens';
 import { FontFamily } from '../../../theme/fontFamily';
 import { TypographyV2, MAX_FONT_SCALE } from '../../../theme/typography.v2';
 import { haptics } from '../../../utils/haptics';
+import { useAppTranslation } from '../../../i18n/useAppTranslation';
 import { useReducedMotion } from '../../../hooks/useReducedMotion';
 import { Motion } from '../../../theme/motionTokens';
 
@@ -49,16 +50,23 @@ export function useCoOwnScroll() {
   return useContext(CoOwnScrollContext);
 }
 
+/**
+ * The label keys are a literal union, not `string`. A plain `string` annotation
+ * degrades the `detailTabs.*` template to i18next's catch-all return union,
+ * which is not a valid React child (same rule as ProfileSheets' REPORT_REASONS).
+ */
+type TabLabelKey = 'overview' | 'market' | 'ownership';
+
 interface TabOption {
   key: CoOwnDetailTab;
-  label: string;
+  labelKey: TabLabelKey;
   badge?: boolean;
 }
 
-const TABS: TabOption[] = [
-  { key: 'overview', label: 'Overview' },
-  { key: 'market', label: 'Market' },
-  { key: 'ownership', label: 'Ownership' },
+const TABS: readonly TabOption[] = [
+  { key: 'overview', labelKey: 'overview' },
+  { key: 'market', labelKey: 'market' },
+  { key: 'ownership', labelKey: 'ownership' },
 ];
 
 const TAB_HEIGHT = Control.row;
@@ -93,6 +101,7 @@ export function CoOwnSegmentNav({
   hasUnclaimedDistributions,
 }: CoOwnSegmentNavProps) {
   const { colors } = useAppTheme();
+  const { t } = useAppTranslation('coOwn');
   const reducedMotionHook = useReducedMotion();
   const { scrollToY } = useCoOwnScroll();
   const tabWidths = useRef<Record<string, number>>({});
@@ -170,10 +179,11 @@ export function CoOwnSegmentNav({
         // the actionable state, not just "dot".
         const badgeA11yLabel =
           tab.key === 'market'
-            ? 'You have active orders'
+            ? t('detailTabs.badgeOrders')
             : tab.key === 'ownership'
-              ? 'You have an actionable distribution to claim'
+              ? t('detailTabs.badgeDistribution')
               : undefined;
+        const tabLabel = t(`detailTabs.${tab.labelKey}`);
         // Badge colour encodes the type of actionable state: brand for
         // open orders, warning for claimable distributions.
         const badgeColor = tab.key === 'ownership' ? colors.warningText : colors.brand;
@@ -191,8 +201,8 @@ export function CoOwnSegmentNav({
             style={({ pressed }) => [styles.tabButton, pressed && { opacity: 0.6 }]}
             accessibilityRole="tab"
             accessibilityState={{ selected: isActive }}
-            accessibilityLabel={`${tab.label} section${showBadge && badgeA11yLabel ? `, ${badgeA11yLabel}` : ''}`}
-            accessibilityHint={isActive ? 'Currently selected' : `Switch to ${tab.label}`}
+            accessibilityLabel={`${tabLabel} ${t('detailTabs.sectionA11y')}${showBadge && badgeA11yLabel ? `, ${badgeA11yLabel}` : ''}`}
+            accessibilityHint={isActive ? t('detailTabs.selectedHint') : t('detailTabs.switchHint', { tab: tabLabel })}
           >
             <View style={styles.tabContent}>
               <Text
@@ -207,7 +217,7 @@ export function CoOwnSegmentNav({
                 ]}
                 maxFontSizeMultiplier={MAX_FONT_SCALE.content}
               >
-                {tab.label}
+                {tabLabel}
               </Text>
               {showBadge ? (
                 <View

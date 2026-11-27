@@ -86,7 +86,7 @@ export function ListingPublishFooter({
             <ActivityIndicator size="small" color={colors.brand} />
           )}
           {publicationStage === 'failed_recoverable' && (
-            <AppIcon name="warning-outline" size={IconSize.xs} color="dangerText" opticalCenter accessible={false} />
+            <AppIcon concept="warning" size={IconSize.xs} color="dangerText" opticalCenter accessible={false} />
           )}
           <Text
             style={[
@@ -130,7 +130,7 @@ export function ListingPublishFooter({
           accessibilityRole="button"
           accessibilityLabel="Preview listing"
         >
-          <AppIcon name="eye-outline" size={IconSize.sm} color="textSecondary" opticalCenter accessible={false} style={{ marginRight: Space.sm }} />
+          <AppIcon concept="eye" size={IconSize.sm} color="textSecondary" opticalCenter accessible={false} style={{ marginRight: Space.sm }} />
           <Text style={styles.previewText}>Preview</Text>
         </Pressable>
         <Pressable

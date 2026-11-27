@@ -169,6 +169,11 @@ export const composerChromeStyles = StyleSheet.create({
     marginLeft: -Space.xs,
     marginTop: Space.xsSm,
   },
+  autosaveStatus: {
+    position: 'absolute',
+    top: Space.xxs,
+    right: Space.xxs,
+  },
 });
 
 // ── Primitives ───────────────────────────────────────────────────────
@@ -176,6 +181,7 @@ export const composerChromeStyles = StyleSheet.create({
 export interface ComposerIconButtonProps {
   onPress?: () => void;
   disabled?: boolean;
+  busy?: boolean;
   /** Merged over the ghost box (disabled opacity, etc.). */
   style?: ViewStyle;
   /** Accessibility label — required; every chrome control is named. */
@@ -189,6 +195,7 @@ export interface ComposerIconButtonProps {
 export function ComposerIconButton({
   onPress,
   disabled,
+  busy,
   style,
   label,
   hint,
@@ -202,7 +209,7 @@ export function ComposerIconButton({
       accessibilityLabel={label}
       accessibilityHint={hint}
       accessibilityRole="button"
-      accessibilityState={{ disabled: !!disabled }}
+      accessibilityState={{ disabled: !!disabled, busy }}
       hitSlop={CHROME_HIT_SLOP}
     >
       {children}
@@ -222,22 +229,19 @@ export function ComposerAutosaveAffordance({
   showSavedCheck?: boolean;
   colors: ThemeColors;
 }) {
-  const { t } = useAppTranslation('creator');
-  if (isSaving) {
-    return <ActivityIndicator size={12} color={colors.scrimTextSecondary} />;
-  }
-  if (showSavedCheck) {
-    return (
-      <View
-        accessible
-        accessibilityLabel={t('composer.autosaved')}
-        accessibilityHint={t('composer.autosavedHint')}
-      >
-        <AppIcon name="checkmark-circle" size="micro" color="scrimTextSecondary" decorative />
-      </View>
-    );
-  }
-  return null;
+  if (!isSaving && !showSavedCheck) return null;
+  return (
+    <View
+      style={composerChromeStyles.autosaveStatus}
+      pointerEvents="none"
+      accessibilityElementsHidden
+      importantForAccessibility="no-hide-descendants"
+    >
+      {isSaving
+        ? <ActivityIndicator size={12} color={colors.scrimTextSecondary} />
+        : <AppIcon name="checkmark-circle" size="micro" color="scrimTextSecondary" decorative />}
+    </View>
+  );
 }
 
 // ── The template ─────────────────────────────────────────────────────
@@ -287,9 +291,10 @@ export interface ComposerTopBarProps {
   multiSelectCount?: number;
   onSelectAll?: () => void;
 
-  // ── Primary CTA (default mode) ──
+  // ── Primary CTA ──
   primaryLabel?: string;
   primaryHint?: string;
+  primaryDisabled?: boolean;
   onPrimary?: () => void;
 }
 
@@ -316,6 +321,7 @@ export function ComposerTopBar({
   onSelectAll,
   primaryLabel,
   primaryHint,
+  primaryDisabled = false,
   onPrimary,
 }: ComposerTopBarProps) {
   const { t } = useAppTranslation('creator');
@@ -369,6 +375,22 @@ export function ComposerTopBar({
     </ComposerIconButton>
   ) : null;
 
+  const primaryButton = onPrimary && primaryLabel ? (
+    <AnimatedPressable
+      onPress={onPrimary}
+      disabled={primaryDisabled}
+      style={[composerChromeStyles.primaryPill, { backgroundColor: colors.brand, opacity: primaryDisabled ? 0.5 : 1 }]}
+      accessibilityRole="button"
+      accessibilityLabel={primaryLabel}
+      accessibilityHint={primaryHint}
+      accessibilityState={{ disabled: primaryDisabled }}
+      scaleValue={PressFeedback.tap}
+      hitSlop={PILL_HIT_SLOP}
+    >
+      <Text style={[composerChromeStyles.primaryPillText, { color: colors.textInverse }]}>{primaryLabel}</Text>
+    </AnimatedPressable>
+  ) : null;
+
   return (
     <Reanimated.View
       style={[composerChromeStyles.container, { paddingTop: topInset }, chromeFadeStyle]}
@@ -403,6 +425,7 @@ export function ComposerTopBar({
                     <AppIcon name="checkmark-done-outline" size="standard" color="scrimTextPrimary" decorative />
                   </ComposerIconButton>
                 ) : null}
+                {primaryButton}
               </View>
             </>
           ) : mode === 'selection' ? (
@@ -415,6 +438,7 @@ export function ComposerTopBar({
               <View style={composerChromeStyles.right}>
                 {undoButton}
                 {overflowButton}
+                {primaryButton}
               </View>
             </>
           ) : (
@@ -443,20 +467,7 @@ export function ComposerTopBar({
 
               <View style={composerChromeStyles.rightGroup}>
                 {trailingActions}
-                {onPrimary && primaryLabel ? (
-                  <AnimatedPressable
-                    onPress={onPrimary}
-                    style={[composerChromeStyles.primaryPill, { backgroundColor: colors.brand }]}
-                    accessibilityLabel={primaryLabel}
-                    accessibilityHint={primaryHint}
-                    scaleValue={PressFeedback.tap}
-                    hitSlop={PILL_HIT_SLOP}
-                  >
-                    <Text style={[composerChromeStyles.primaryPillText, { color: colors.textInverse }]}>
-                      {primaryLabel}
-                    </Text>
-                  </AnimatedPressable>
-                ) : null}
+                {primaryButton}
               </View>
             </>
           )}

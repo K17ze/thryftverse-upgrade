@@ -29,12 +29,12 @@ import { haptics } from '../utils/haptics';
 import { formatCoOwnIze } from '../utils/currency';
 import { FlagshipScreen, FlagshipHeader } from '../components/flagship';
 import { ConfirmationSheet } from '../components/ConfirmationSheet';
+import { ListPaginationFooter, type ListPaginationFooterState } from '../components/ListPaginationFooter';
+import { useAppTranslation } from '../i18n/useAppTranslation';
 import { CoOwnStateCanvas } from '../components/coown';
 import { useInvalidateCoOwnAsset } from '../platform/server';
 import { useReducedMotion } from '../hooks/useReducedMotion';
 import type { OrderStatus } from '../data/coOwnModels';
-import { t } from '../i18n';
-import { IconSize } from '../theme/iconTokens';
 
 
 type NavT = NativeStackNavigationProp<RootStackParamList>;
@@ -239,6 +239,7 @@ export default function CoOwnOrderHistoryScreen() {
   const navigation = useNavigation<NavT>();
   const route = useRoute<CoOwnOrderHistoryRoute>();
   const { colors } = useAppTheme();
+  const { t } = useAppTranslation('coOwn');
   const { show } = useToast();
   const invalidateCoOwnAsset = useInvalidateCoOwnAsset();
   const currentUser = useStore((state) => state.currentUser);
@@ -281,6 +282,10 @@ export default function CoOwnOrderHistoryScreen() {
   // cursor/hasMore are preserved so the same page can be retried; the list
   // footer surfaces a retry affordance while this flag is set.
   const [loadMoreError, setLoadMoreError] = React.useState(false);
+  // The cursor whose page already failed. This list's cursor is a keyset pair,
+  // so the fact is keyed by that pair rather than by a boolean: it self-invalidates
+  // the moment the window legitimately moves.
+  const failedCursorKeyRef = React.useRef<string | null>(null);
   const [refreshing, setRefreshing] = React.useState(false);
   const [cancellingOrderId, setCancellingOrderId] = React.useState<string | null>(null);
   // U26: orders whose cancel was definitively rejected by the server.
@@ -307,6 +312,7 @@ export default function CoOwnOrderHistoryScreen() {
     // A fresh sync replaces the whole list, so any prior load-more error
     // is no longer relevant.
     setLoadMoreError(false);
+    failedCursorKeyRef.current = null;
     try {
       const page = await listUserMarketHistory(viewerId, { channel: 'co-own', limit: PAGE_SIZE });
       setRemoteEntries(mapRemoteHistoryToEntries(page.items));
@@ -325,8 +331,10 @@ export default function CoOwnOrderHistoryScreen() {
     }
   }, [viewerId]);
 
-  const loadMoreRemoteHistory = React.useCallback(async () => {
+  const requestMorePage = React.useCallback(async (explicitRetry: boolean) => {
     if (!isRemoteAvailable || !hasMoreRemote || !nextCursor || isLoadingMore || isSyncingRemote) return;
+    const cursorKey = `${nextCursor.cursorTs}|${nextCursor.cursorId}`;
+    if (!explicitRetry && failedCursorKeyRef.current === cursorKey) return;
     if (!viewerId) return;
     setIsLoadingMore(true);
     try {
@@ -346,17 +354,30 @@ export default function CoOwnOrderHistoryScreen() {
       setHasMoreRemote(page.pageInfo.hasMore);
       setNextCursor(page.pageInfo.nextCursor ?? null);
       setLoadMoreError(false);
+      failedCursorKeyRef.current = null;
     } catch {
       // U35: Preserve the already-loaded rows, the cursor and the hasMore
       // flag. Clearing them would silently turn a transient fetch failure
       // into a false end-of-history. The list footer surfaces a retry
       // affordance (driven by `loadMoreError`) so the user can re-attempt
       // the exact same cursor-based fetch.
+      failedCursorKeyRef.current = cursorKey;
       setLoadMoreError(true);
     } finally {
       setIsLoadingMore(false);
     }
   }, [hasMoreRemote, isLoadingMore, isRemoteAvailable, isSyncingRemote, nextCursor, viewerId]);
+
+  const loadMoreRemoteHistory = React.useCallback(
+    () => requestMorePage(false),
+    [requestMorePage]
+  );
+
+  /** The footer's deliberate retry of the page that failed. */
+  const retryLoadMoreHistory = React.useCallback(
+    () => requestMorePage(true),
+    [requestMorePage]
+  );
 
   const requestCancelOrder = React.useCallback((item: HistoryEntry) => {
     if (!viewerId || item.source !== 'backend') return;
@@ -640,37 +661,28 @@ export default function CoOwnOrderHistoryScreen() {
     colors.brand,
   ]);
 
-  // U35: List footer. Shows a "Load more" spinner while fetching the next
-  // page, or a retry affordance when the last "load more" failed — without
-  // clearing the already-loaded rows, cursor or hasMore flag.
+  // U35: List footer. A failed page keeps the loaded rows, the cursor and the
+  // hasMore flag, and offers the deliberate retry that passive scrolling no
+  // longer performs.
   const renderListFooter = useCallback(() => {
-    if (loadMoreError) {
-      return (
-        <View style={styles.footerRetryWrap}>
-          <AnimatedPressable
-            style={[styles.footerRetryButton, { backgroundColor: colors.surfaceAlt }]}
-            onPress={() => { haptics.tap(); void loadMoreRemoteHistory(); }}
-            activeOpacity={0.72}
-            accessibilityRole="button"
-            accessibilityLabel="Retry loading more orders"
-          >
-            <AppIcon concept="refresh" size={IconSize.sm} color="textSecondary" decorative />
-            <Text style={[styles.footerRetryText, { color: colors.textSecondary }]} numberOfLines={1}>
-              Couldn’t load more — retry
-            </Text>
-          </AnimatedPressable>
-        </View>
-      );
-    }
-    if (isLoadingMore) {
-      return (
-        <View style={styles.footerLoadingWrap}>
-          <Text style={[styles.footerLoadingText, { color: colors.textMuted }]}>Loading more…</Text>
-        </View>
-      );
-    }
-    return null;
-  }, [loadMoreError, isLoadingMore, colors.surfaceAlt, colors.textSecondary, colors.textMuted, loadMoreRemoteHistory]);
+    const state: ListPaginationFooterState | null = loadMoreError
+      ? 'error'
+      : isLoadingMore
+        ? 'loading'
+        : null;
+    if (!state) return null;
+    return (
+      <ListPaginationFooter
+        state={state}
+        labels={{
+          loading: t('marketHistory.loadingMore'),
+          failed: t('marketHistory.loadMoreFailed'),
+          retry: t('marketHistory.retry'),
+        }}
+        onRetry={() => { haptics.tap(); void retryLoadMoreHistory(); }}
+      />
+    );
+  }, [loadMoreError, isLoadingMore, retryLoadMoreHistory, t]);
 
   return (
     <FlagshipScreen
@@ -959,33 +971,5 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     paddingVertical: Space.smPlus,
-  },
-  // U35: footer retry / loading affordances
-  footerRetryWrap: {
-    paddingVertical: Space.md,
-    paddingHorizontal: Space.md,
-    alignItems: 'center',
-  },
-  footerRetryButton: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: Space.xs + 1,
-    paddingHorizontal: Space.md,
-    paddingVertical: Space.sm,
-    borderRadius: Radius.md,
-  },
-  footerRetryText: {
-    fontSize: TypographyV2.meta.size,
-    lineHeight: TypographyV2.meta.lineHeight,
-    fontFamily: TypographyV2.meta.fontFamily,
-  },
-  footerLoadingWrap: {
-    paddingVertical: Space.md,
-    alignItems: 'center',
-  },
-  footerLoadingText: {
-    fontSize: TypographyV2.meta.size,
-    lineHeight: TypographyV2.meta.lineHeight,
-    fontFamily: TypographyV2.meta.fontFamily,
   },
 });

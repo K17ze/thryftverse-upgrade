@@ -61,8 +61,7 @@ export function IdentityStep({
         placeholder={t('builder.fields.descriptionPlaceholder')}
         multiline
         maxLength={240}
-        inputContainerStyle={styles.multilineShort}
-        inputStyle={styles.multilineInput}
+        minRows={3}
         accessibilityLabel={t('builder.fields.descriptionA11y')}
       />
       <AppInput

@@ -17,6 +17,7 @@ export const MAX_SUPPORTED_SCHEMA_VERSION = LATEST_DOCUMENT_VERSION;
 
 import { walkMediaReferences, isLocalUri } from './mediaReferenceWalker';
 import { compilePinsToKeyframes } from '../../engine/pinResolver';
+import { namespaceT } from '../../../i18n/i18n';
 
 // ── Contract validation result ────────────────────────────────────
 export interface ContractValidationResult {
@@ -46,7 +47,7 @@ export function validateDocumentStructure(doc: CreatorDocument): ContractValidat
   // 1. Schema validation via Zod
   const schemaResult = safeValidateDocument(doc);
   if (!schemaResult.success || !schemaResult.data) {
-    errors.push(`Schema validation failed: ${schemaResult.error}`);
+    errors.push(namespaceT('creator')('publish.validation.schemaFailed', { error: schemaResult.error ?? '' }));
     return { valid: false, errors, warnings: [] };
   }
 
@@ -57,34 +58,32 @@ export function validateDocumentStructure(doc: CreatorDocument): ContractValidat
     validated.version < MIN_SUPPORTED_SCHEMA_VERSION ||
     validated.version > MAX_SUPPORTED_SCHEMA_VERSION
   ) {
-    errors.push(
-      `Unsupported schema version ${validated.version}. Supported: ${MIN_SUPPORTED_SCHEMA_VERSION}-${MAX_SUPPORTED_SCHEMA_VERSION}`,
-    );
+    errors.push(namespaceT('creator')('publish.validation.unsupportedVersion', { version: validated.version, min: MIN_SUPPORTED_SCHEMA_VERSION, max: MAX_SUPPORTED_SCHEMA_VERSION }));
   }
 
   // 3. Document type check
   if (validated.type !== 'look' && validated.type !== 'poster') {
-    errors.push(`Invalid document type: ${validated.type}`);
+    errors.push(namespaceT('creator')('publish.validation.invalidType', { type: validated.type }));
   }
 
   // 4. Pages check
   if (validated.pages.length === 0) {
-    errors.push('Document must have at least one page');
+    errors.push(namespaceT('creator')('publish.validation.emptyPages'));
   }
 
   if (validated.type === 'look' && validated.pages.length !== 1) {
-    errors.push('Look documents must have exactly one page');
+    errors.push(namespaceT('creator')('publish.validation.lookSinglePage'));
   }
 
   if (validated.pages.length > 10) {
-    errors.push('Documents cannot have more than 10 pages');
+    errors.push(namespaceT('creator')('publish.validation.tooManyPages'));
   }
 
   // 5. Look-specific: must have at least one media layer
   if (validated.type === 'look') {
     const hasMedia = validated.pages[0].layers.some((l) => l.type === 'media');
     if (!hasMedia) {
-      errors.push('Look documents must contain at least one media layer');
+      errors.push(namespaceT('creator')('publish.validation.lookNeedsMedia'));
     }
   }
 
@@ -95,7 +94,7 @@ export function validateDocumentStructure(doc: CreatorDocument): ContractValidat
         (l) => l.type === 'media' || l.type === 'text',
       );
       if (!hasContent) {
-        errors.push(`Page ${page.id}: must contain at least one media or text layer`);
+        errors.push(namespaceT('creator')('publish.validation.pageNeedsContent', { page: page.id }));
       }
     }
   }
@@ -105,7 +104,7 @@ export function validateDocumentStructure(doc: CreatorDocument): ContractValidat
     for (const layer of page.layers) {
       if (layer.type === 'vote') {
         if (layer.payload.options.length < 2 || layer.payload.options.length > 4) {
-          errors.push(`Layer ${layer.id}: vote must have 2-4 options`);
+          errors.push(namespaceT('creator')('publish.validation.voteOptions', { layer: layer.id }));
         }
       }
     }
@@ -127,9 +126,7 @@ export function validateDocumentStructure(doc: CreatorDocument): ContractValidat
   for (const page of validated.pages) {
     for (const layer of page.layers) {
       if (layer.type === 'product' && !layer.payload.listingId) {
-        errors.push(
-          `Layer ${layer.id}: product tag has no listing — select a listing or remove the tag before publishing`,
-        );
+        errors.push(namespaceT('creator')('publish.validation.productNoListing', { layer: layer.id }));
       }
     }
   }
@@ -198,7 +195,7 @@ export function validateForPublish(doc: CreatorDocument): ContractValidationResu
   // registry-backed backgrounds, masks and GIF still frames.
   for (const ref of walkMediaReferences(validated)) {
     if (isLocalUri(ref.uri)) {
-      errors.push(`Layer ${ref.layerId}: ${ref.field} is a local URI — must be uploaded before publish`);
+      errors.push(namespaceT('creator')('publish.validation.localUri', { layer: ref.layerId, field: ref.field }));
     }
   }
 
@@ -252,7 +249,7 @@ export function serialiseToLookPayload(doc: CreatorDocument): {
   remixAttribution: { sourceDocumentId?: string; sourceCreatorId?: string };
 } {
   if (doc.type !== 'look') {
-    throw new Error('Cannot serialise non-look document to look payload');
+    throw new Error(namespaceT('creator')('publish.validation.serialiseNonLook'));
   }
 
   const page = doc.pages[0];
@@ -261,7 +258,7 @@ export function serialiseToLookPayload(doc: CreatorDocument): {
   const mediaLayers = page.layers.filter((l) => l.type === 'media' && !l.hidden);
 
   if (mediaLayers.length === 0) {
-    throw new Error('Look document must have a media layer');
+    throw new Error(namespaceT('creator')('publish.validation.lookMediaRequired'));
   }
 
   // For collage looks with multiple media layers, use the largest as primary
@@ -441,7 +438,7 @@ export function serialiseToPosterPayload(doc: CreatorDocument): {
   remixAttribution: { sourceDocumentId?: string; sourceCreatorId?: string };
 } {
   if (doc.type !== 'poster') {
-    throw new Error('Cannot serialise non-poster document to poster payload');
+    throw new Error(namespaceT('creator')('publish.validation.serialiseNonPoster'));
   }
 
   // The frames array is the transport record, declared once in services/postersApi.ts.

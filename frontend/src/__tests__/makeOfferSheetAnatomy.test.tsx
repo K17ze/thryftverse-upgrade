@@ -28,6 +28,8 @@ import { StyleSheet } from 'react-native';
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { setAccountScope } from '../lib/accountScope';
+import { appStorage } from '../storage/mmkv';
 
 const COLORS = {
   background: '#ffffff',
@@ -77,10 +79,8 @@ vi.mock('@tanstack/react-query', () => ({
 vi.mock('../services/listingOffersApi', () => ({
   createListingOfferOnApi: vi.fn(),
   lookupOfferByIdempotencyKey: vi.fn(),
-}));
-
-vi.mock('../hooks/useUnknownOutcomeReconciliation', () => ({
-  useUnknownOutcomeReconciliation: () => ({ reconcile: vi.fn() }),
+  offerBelowFloorFromError: vi.fn(() => null),
+  sellerAwayFromError: vi.fn(() => null),
 }));
 
 vi.mock('../utils/haptics', () => ({
@@ -119,7 +119,7 @@ import { MakeOfferSheet } from '../components/commerce/detail/MakeOfferSheet';
 import { AppButton } from '../components/ui/AppButton';
 import { Space, Stroke, Control } from '../theme/designTokens';
 import { TypographyV2 } from '../theme/typography.v2';
-import { createListingOfferOnApi, type ListingOffer } from '../services/listingOffersApi';
+import { createListingOfferOnApi, lookupOfferByIdempotencyKey, type ListingOffer } from '../services/listingOffersApi';
 
 const submit = vi.mocked(createListingOfferOnApi);
 
@@ -132,6 +132,12 @@ const LISTING = {
 
 const OFFER = {
   id: 'off_1',
+  listingId: 'lst_1',
+  offerPriceGbp: 40,
+  originalPriceGbp: 100,
+  offeredByUserId: 'buyer_1',
+  sellerId: 'seller_1',
+  parentOfferId: null,
   conversationId: 'conv_1',
   expiresAt: '2026-11-03T12:00:00.000Z',
   counterRound: 0,
@@ -141,19 +147,25 @@ function renderSheet(overrides: Record<string, unknown> = {}) {
   const onSent = vi.fn();
   const onDismiss = vi.fn();
   let renderer: TestRenderer.ReactTestRenderer | null = null;
+  const element = (visible: boolean) => (
+    <MakeOfferSheet
+      onDismiss={onDismiss}
+      listing={LISTING}
+      sellerId="seller_1"
+      onSent={onSent}
+      {...overrides}
+      visible={visible}
+    />
+  );
   act(() => {
-    renderer = TestRenderer.create(
-      <MakeOfferSheet
-        visible
-        onDismiss={onDismiss}
-        listing={LISTING}
-        sellerId="seller_1"
-        onSent={onSent}
-        {...overrides}
-      />,
-    );
+    renderer = TestRenderer.create(element(true));
   });
-  return { renderer: renderer!, onSent, onDismiss };
+  return {
+    renderer: renderer!,
+    onSent,
+    onDismiss,
+    setVisible: (visible: boolean) => act(() => renderer!.update(element(visible))),
+  };
 }
 
 type Renderer = TestRenderer.ReactTestRenderer;
@@ -182,6 +194,8 @@ const pressReview = (renderer: Renderer) => {
 };
 
 beforeEach(() => {
+  appStorage.clearAll();
+  setAccountScope('buyer_1');
   submit.mockReset();
   submit.mockResolvedValue(OFFER);
 });
@@ -304,6 +318,7 @@ describe('review → confirm', () => {
         expiryHours: 48,
         metadata: { originalPriceGbp: 100, source: 'detail_sheet' },
       }),
+      expect.objectContaining({ ownerId: 'buyer_1' }),
     );
     expect(onSent).toHaveBeenCalledTimes(1);
     expect(onSent).toHaveBeenCalledWith(
@@ -340,6 +355,69 @@ describe('review → confirm', () => {
     expect(submit).not.toHaveBeenCalled();
 
     act(() => renderer.unmount());
+  });
+
+  it('restores a pending amount on reopen and reuses the exact attempt after a missing result', async () => {
+    submit.mockRejectedValueOnce(new Error('response lost'));
+    const first = renderSheet();
+    typeAmount(first.renderer, '40.00');
+    pressReview(first.renderer);
+    await act(async () => { await buttonByTitle(first.renderer, 'Confirm and send')!.props.onPress(); });
+    expect(first.onSent).not.toHaveBeenCalled();
+    act(() => first.renderer.unmount());
+
+    const resumed = renderSheet({ conversationId: 'different-conversation' });
+    expect(inputInstances(resumed.renderer)).toHaveLength(0);
+    expect(buttonByTitle(resumed.renderer, 'Retry same offer')).toBeUndefined();
+    vi.mocked(lookupOfferByIdempotencyKey).mockResolvedValueOnce({ status: 'safe_to_retry' });
+    await act(async () => { await buttonByTitle(resumed.renderer, 'Check offer')!.props.onPress(); });
+    expect(submit).toHaveBeenCalledTimes(1);
+    await act(async () => { await buttonByTitle(resumed.renderer, 'Retry same offer')!.props.onPress(); });
+    expect(submit).toHaveBeenCalledTimes(2);
+    expect(submit.mock.calls[1][0]).toEqual(submit.mock.calls[0][0]);
+    expect(resumed.onSent).toHaveBeenCalledOnce();
+    act(() => resumed.renderer.unmount());
+  });
+
+  it('lets the buyer check an old offer on a closed listing without showing a resend', async () => {
+    submit.mockRejectedValueOnce(new Error('response lost'));
+    const first = renderSheet();
+    typeAmount(first.renderer, '40');
+    pressReview(first.renderer);
+    await act(async () => { await buttonByTitle(first.renderer, 'Confirm and send')!.props.onPress(); });
+    act(() => first.renderer.unmount());
+    const resumed = renderSheet({ canSubmitOffer: false });
+    vi.mocked(lookupOfferByIdempotencyKey).mockResolvedValueOnce({ status: 'safe_to_retry' });
+    await act(async () => { await buttonByTitle(resumed.renderer, 'Check offer')!.props.onPress(); });
+    expect(buttonByTitle(resumed.renderer, 'Retry same offer')).toBeUndefined();
+    expect(submit).toHaveBeenCalledOnce();
+    act(() => resumed.renderer.unmount());
+  });
+
+  it.each(['hidden', 'unmounted'])('recovers a confirmed response when the sheet is %s', async (dismissal) => {
+    let finishSubmission!: (offer: ListingOffer) => void;
+    submit.mockImplementationOnce(() => new Promise((resolve) => { finishSubmission = resolve; }));
+    const first = renderSheet();
+    typeAmount(first.renderer, '40');
+    pressReview(first.renderer);
+    let sending: Promise<void>;
+    act(() => { sending = buttonByTitle(first.renderer, 'Confirm and send')!.props.onPress(); });
+    if (dismissal === 'hidden') first.setVisible(false);
+    else act(() => first.renderer.unmount());
+
+    await act(async () => {
+      finishSubmission(OFFER);
+      await sending;
+    });
+    expect(first.onSent).not.toHaveBeenCalled();
+
+    const resumed = dismissal === 'hidden' ? first : renderSheet();
+    if (resumed === first) resumed.setVisible(true);
+    vi.mocked(lookupOfferByIdempotencyKey).mockResolvedValueOnce({ status: 'acknowledged', value: OFFER });
+    await act(async () => { await buttonByTitle(resumed.renderer, 'Check offer')!.props.onPress(); });
+    expect(resumed.onSent).toHaveBeenCalledOnce();
+    expect(submit).toHaveBeenCalledOnce();
+    act(() => resumed.renderer.unmount());
   });
 });
 
@@ -393,13 +471,13 @@ describe('review fee rows — 40/60 label:value split', () => {
   });
 });
 
-describe('explainer row — the sheet explains before it asks for money (DEP-035/038)', () => {
+describe('explainer row — offer terms before review', () => {
   const explainerNode = (renderer: Renderer) =>
     renderer.root.findAll((node) => node.props.testID === 'offer-explainer-card')[0];
   const hasText = (renderer: Renderer, text: string) =>
     textInstances(renderer).some((node) => node.props.children === text);
 
-  it('is a declared card, present on the compose step before the amount field, stating the real flow', () => {
+  it('shows the fixed offer window between the amount and Review', () => {
     const { renderer } = renderSheet();
 
     const explainer = explainerNode(renderer);
@@ -409,14 +487,14 @@ describe('explainer row — the sheet explains before it asks for money (DEP-035
     expect(sheetStyle.minHeight).toBe(Control.explainerRow);
     expect(sheetStyle.borderTopWidth).toBe(Stroke.hairline); // the 1dp rule before it (DEP-035)
 
-    // Document order: the explainer precedes the amount entry, exactly as the
-    // reference sheet sequences item card → explainer → price entry.
+    // The amount leads compose. The terms are visible before Review.
     const docOrder = renderer.root.findAll(() => true);
-    expect(docOrder.indexOf(explainer)).toBeLessThan(docOrder.indexOf(inputInstances(renderer)[0]));
+    expect(docOrder.indexOf(inputInstances(renderer)[0])).toBeLessThan(docOrder.indexOf(explainer));
+    expect(docOrder.indexOf(explainer)).toBeLessThan(docOrder.indexOf(buttonByTitle(renderer, 'Review offer')!));
 
     // The mechanism line states only what this app implements.
     expect(
-      hasText(renderer, 'Send an offer and the seller can accept, decline or counter. Your offer stays valid for the time you choose below.'),
+      hasText(renderer, 'The seller can accept, decline or counter. Your offer expires after 48 hours.'),
       'mechanism line is missing',
     ).toBe(true);
     // No floor on this listing → no invented floor line (F08).

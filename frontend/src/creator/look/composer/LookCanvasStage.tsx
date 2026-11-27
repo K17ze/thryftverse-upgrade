@@ -2,7 +2,6 @@ import React from 'react';
 import {
   View,
   Text,
-  LayoutChangeEvent,
   ActivityIndicator } from 'react-native';
 import { AnimatedPressable } from '../../../components/AnimatedPressable';
 import type { SharedValue } from 'react-native-reanimated';
@@ -32,7 +31,7 @@ import { lookComposerStyles as styles } from '../LookComposerStyles';
 export function LookCanvasStage({
   canvasVerticalOffset,
   canvasHorizontalOffset,
-  handleCanvasLayout,
+  canvasViewRef,
   document,
   page,
   layoutPreviewPage,
@@ -77,7 +76,7 @@ export function LookCanvasStage({
   colors }: {
   canvasVerticalOffset: number;
   canvasHorizontalOffset: number;
-  handleCanvasLayout: (e: LayoutChangeEvent) => void;
+  canvasViewRef: React.RefObject<View | null>;
   document: CreatorDocument;
   page: CreatorPage;
   layoutPreviewPage?: CreatorPage | null;
@@ -134,6 +133,10 @@ export function LookCanvasStage({
       ? ({ ...buildPosterTextLayer(), id: editingTextLayerId } as TextLayer)
       : null
   ), [editingTextLayerId, page]);
+  const layerContentOverrides = React.useMemo<ReadonlyMap<string, React.ReactNode> | undefined>(() => (
+    editingTextLayerId && page?.layers.some((layer) => layer.id === editingTextLayerId && layer.type === 'text')
+      ? new Map([[editingTextLayerId, null]]) : undefined
+  ), [editingTextLayerId, page]);
 
   // ── Object pinning (Snap press-and-hold grammar) ──────────────────
   // Same grammar as the Poster composer: "Pin to object" arms the
@@ -168,7 +171,11 @@ export function LookCanvasStage({
       {/* Look is spatial. The 4:5 canvas sits in a neutral dark workspace
           with breathing room. Media objects are directly manipulated. */}
       <View style={styles.canvasStage}>
-        <View style={[{ position: 'absolute', top: canvasVerticalOffset, left: canvasHorizontalOffset, width: canvasWidth }, Elevation.subtle]} onLayout={handleCanvasLayout}>
+        <View
+          ref={canvasViewRef}
+          collapsable={false}
+          style={[{ position: 'absolute', top: canvasVerticalOffset, left: canvasHorizontalOffset, width: canvasWidth }, Elevation.subtle]}
+        >
           <CreatorCanvas
             document={document}
             page={layoutPreviewPage ?? page}
@@ -178,6 +185,7 @@ export function LookCanvasStage({
             videoPlayerRef={videoPlayerRef}
             selectedLayerId={selectedLayerId}
             selectedLayerIds={selectedLayerIds}
+            layerContentOverrides={layerContentOverrides}
             onLayerPress={handleLayerPress}
             onAccessibilityLayerSelect={handleAccessibilityLayerSelect}
             onCanvasPress={handleCanvasPress}

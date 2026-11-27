@@ -30,15 +30,7 @@ export function useProductSave(itemId: string, onOrganize?: () => void) {
       // new save, light tap for removal. Nothing fires on failure.
       if (nextSaved) haptic.patterns.save(); else haptic.light();
       if (nextSaved) ProductAnalytics.itemSave(itemId);
-      // Pinterest saved-view grammar: name the destination board when the
-      // item lands in exactly one named collection; fail closed to a generic
-      // "Saved" when there is no single named destination (never invent one).
-      const destination = nextSaved && result.persisted
-        ? useStore.getState().getItemCollections(itemId)
-        : [];
-      const savedLabel = result.persisted
-        ? (destination.length === 1 && destination[0].name ? `Saved to ${destination[0].name}` : 'Saved')
-        : 'Saved on this device';
+      const savedLabel = result.persisted ? 'Saved' : 'Saved on this device';
       show(nextSaved ? savedLabel : 'Removed from Saved',
         result.persisted ? 'success' : 'info',
         nextSaved && onOrganize ? { action: { label: 'Organize', onPress: onOrganize } } : undefined);

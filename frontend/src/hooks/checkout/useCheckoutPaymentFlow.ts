@@ -33,6 +33,7 @@ import {
   type CheckoutPostageOption,
   buildOrderSignature,
   checkoutSettlementOrderId,
+  resolveCheckoutSubtotalGbp,
 } from '../../utils/checkoutFlow';
 import { checkoutTotalsDiverge, isCheckoutPricingValid } from '../../components/checkout/checkoutViewModels';
 import { calculatePlatformChargeGbp } from '../../utils/currencyAuthoringFlows';
@@ -284,6 +285,12 @@ export function useCheckoutPaymentFlow({
   // estimate. The server recomputes postage at order write — this only
   // feeds signatures, totals estimates and the bound-order equality check.
   const buyerPostageGbp = postageOption.buyerPostageGbp ?? postageOption.priceFromGbp;
+  const itemSubtotalGbp = resolveCheckoutSubtotalGbp({
+    boundOrderSubtotalGbp: boundOrder?.subtotalGbp,
+    unitPriceGbp: item?.price,
+    quantity,
+    isBundle: (bundleListingIds?.length ?? 0) > 1 || (boundOrder?.bundleListingIds?.length ?? 0) > 1,
+  });
 
   const isSubmitting = stage === 'creating_order' || stage === 'opening_payment' || stage === 'authenticating' || stage === 'awaiting_payment';
   // unknown_outcome locks checkout interactions: the intent may already be
@@ -298,7 +305,7 @@ export function useCheckoutPaymentFlow({
     // — the banner communicates state; eligibility blocks the attempt.
     if (isOffline) return false;
     // Order-bound: totals come from the order, not the listing.
-    const subtotalGbp = boundOrder ? boundOrder.subtotalGbp : item?.price;
+    const subtotalGbp = itemSubtotalGbp;
     if (subtotalGbp == null) return false;
     if (isHydrating || isInteractionLocked) return false;
     if (!savedAddressId) return false;
@@ -325,7 +332,7 @@ export function useCheckoutPaymentFlow({
       if (!isPaymentMethodAllowed(checkoutCapabilities, savedPaymentMethod.type)) return false;
     }
     return true;
-  }, [userId, isOffline, item, boundOrder, boundOrderId, isHydrating, isInteractionLocked, savedAddressId, savedPaymentMethod?.id, postageOption.carrierId, postageOption.quoteId, checkoutCapabilities, savedPaymentMethod?.type, useBalance, walletBalance, buyerPostageGbp, useOnezePayment, onezeBalance, onezeRequiredIze, onezeRequiredEstimateIze, paymentIssue]);
+  }, [userId, isOffline, item, itemSubtotalGbp, boundOrder, boundOrderId, isHydrating, isInteractionLocked, savedAddressId, savedPaymentMethod?.id, postageOption.carrierId, postageOption.quoteId, checkoutCapabilities, savedPaymentMethod?.type, useBalance, walletBalance, buyerPostageGbp, useOnezePayment, onezeBalance, onezeRequiredIze, onezeRequiredEstimateIze, paymentIssue]);
 
   // --- Platform-pay (Apple Pay / Google Pay) eligibility ---
   // The wallet tender supplies its own payment credential at confirm time,
@@ -336,7 +343,7 @@ export function useCheckoutPaymentFlow({
   const platformPayEligible = useMemo(() => {
     if (!userId) return false;
     if (isOffline) return false;
-    const subtotalGbp = boundOrder ? boundOrder.subtotalGbp : item?.price;
+    const subtotalGbp = itemSubtotalGbp;
     if (subtotalGbp == null) return false;
     if (isHydrating || isInteractionLocked) return false;
     if (!savedAddressId) return false;
@@ -344,7 +351,7 @@ export function useCheckoutPaymentFlow({
     if (paymentIssue === 'sold' || paymentIssue === 'seller_unavailable') return false;
     if (useOnezePayment) return false;
     return true;
-  }, [userId, isOffline, item, boundOrder, isHydrating, isInteractionLocked, savedAddressId, postageOption.carrierId, postageOption.quoteId, paymentIssue, useOnezePayment]);
+  }, [userId, isOffline, item, itemSubtotalGbp, boundOrder, isHydrating, isInteractionLocked, savedAddressId, postageOption.carrierId, postageOption.quoteId, paymentIssue, useOnezePayment]);
 
   // --- Mount / unmount ---
   useEffect(() => {
@@ -584,7 +591,7 @@ export function useCheckoutPaymentFlow({
     const listingId = boundOrder?.listingId ?? item?.id ?? itemId;
     // The order's stored totals are authoritative when bound — the listing
     // still shows the pre-offer list price.
-    const itemPriceGbp = boundOrder?.subtotalGbp ?? item?.price ?? 0;
+    const itemPriceGbp = itemSubtotalGbp ?? 0;
     const PLATFORM_CHARGE = boundOrder?.platformChargeGbp ?? calculatePlatformChargeGbp(itemPriceGbp);
     const POSTAGE_FEE = buyerPostageGbp;
     const expectedTotalGbp = itemPriceGbp + PLATFORM_CHARGE + POSTAGE_FEE;
@@ -608,6 +615,7 @@ export function useCheckoutPaymentFlow({
       walletDebit: !isPlatformPayTender && useBalance && !boundOrderId ? Math.min(walletBalance, itemPriceGbp + PLATFORM_CHARGE + POSTAGE_FEE) : undefined,
       paymentGatewayId: useOnezePayment ? 'oneze_internal' : isPlatformPayTender ? 'stripe_platform_pay' : undefined,
       verificationRequested,
+      quantity,
       bundleListingIds,
     });
 
@@ -1471,6 +1479,7 @@ export function useCheckoutPaymentFlow({
     platformPayEligible,
     userId,
     item,
+    itemSubtotalGbp,
     boundOrderId,
     boundOrder,
     boundReservationId,
@@ -1528,7 +1537,7 @@ export function useCheckoutPaymentFlow({
         pendingIntentIdRef.current = null;
         const statusItemId = boundOrder?.listingId ?? item?.id;
         if (statusItemId) {
-          const statusSubtotal = boundOrder?.subtotalGbp ?? item?.price ?? 0;
+          const statusSubtotal = itemSubtotalGbp ?? 0;
           track('purchase_completed', {
             item_id: statusItemId,
             total: statusSubtotal
@@ -1572,6 +1581,7 @@ export function useCheckoutPaymentFlow({
     handleSettlementNavigation,
     handleTerminalIntentFailure,
     item,
+    itemSubtotalGbp,
     boundOrder,
     boundOrderId,
     buyerPostageGbp,

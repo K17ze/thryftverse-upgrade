@@ -20,7 +20,6 @@
 import React from 'react';
 import {
   ActivityIndicator,
-  Alert,
   ScrollView,
   StyleSheet,
   Text,
@@ -33,8 +32,10 @@ import { AnimatedPressable } from '../../AnimatedPressable';
 import { CachedImage } from '../../CachedImage';
 import { useAppTheme } from '../../../theme/ThemeContext';
 import { TypographyV2 } from '../../../theme/typography.v2';
-import { Control, LetterSpacing, Radius, Space, Stroke } from '../../../theme/designTokens';
+import { Control, LetterSpacing, Radius, RowGeometry, Space, Stroke, ThumbSize } from '../../../theme/designTokens';
 import { useToast } from '../../../context/ToastContext';
+import { useConfirmation } from '../../../hooks/useConfirmation';
+import { parseApiError } from '../../../lib/apiClient';
 import { createStableId } from '../../../utils/createStableId';
 import { getCategoryFocalPoint } from '../../../utils/media';
 import { formatCoOwnGbp, formatRatePercent } from '../../../utils/currency';
@@ -126,6 +127,8 @@ export function SyndicatePoolsPanel({
   const [detailError, setDetailError] = React.useState<string | null>(null);
   const [amountInput, setAmountInput] = React.useState('');
   const [busy, setBusy] = React.useState<'contribute' | 'withdraw' | 'execute' | 'dissolve' | null>(null);
+  // Every money-moving confirmation on this panel goes through one surface.
+  const confirmation = useConfirmation();
 
   const load = React.useCallback(async (mode: 'initial' | 'refresh' = 'initial') => {
     if (mode === 'initial') setLoading(true);
@@ -215,6 +218,13 @@ export function SyndicatePoolsPanel({
     }
   }, [selectedId]);
 
+  /**
+   * Runs a pool action and propagates it: the open pool is re-read, the list
+   * is re-read, so the row on the hub and this panel agree. A failure is
+   * rethrown rather than swallowed into a toast — the caller states it where the
+   * person acted. A confirmation states it inline in the sheet with the retry
+   * still live; the inline contribute control states it as a toast.
+   */
   const runAction = React.useCallback(async (
     kind: 'contribute' | 'withdraw' | 'execute' | 'dissolve',
     fn: () => Promise<unknown>,
@@ -226,13 +236,10 @@ export function SyndicatePoolsPanel({
       show(successMessage, 'success');
       await refreshDetail();
       await load('refresh');
-    } catch (err) {
-      const message = err instanceof Error ? err.message : t('pools.errors.generic');
-      show(message, 'error');
     } finally {
       setBusy(null);
     }
-  }, [load, refreshDetail, show, t]);
+  }, [load, refreshDetail, show]);
 
   // ── Detail actions ──────────────────────────────────────────────────
 
@@ -252,13 +259,15 @@ export function SyndicatePoolsPanel({
       return;
     }
     const key = createStableId('syn_contrib');
+    // The inline control owns its own failure: no confirmation sheet is open to
+    // carry it, so the reason goes to the toast.
     void runAction(
       'contribute',
       () => contributeToSyndicate(detail.id, amount, key).then((r) => r.syndicate),
       amount >= remainingGbp(detail, detailAsset) - 0.005
         ? t('pools.contribute.recordedFunded')
         : t('pools.contribute.recorded'),
-    );
+    ).catch((err) => show(parseApiError(err, t('pools.errors.generic')).message, 'error'));
     setAmountInput('');
   }, [amountInput, detail, detailAsset, runAction, show, userId, t]);
 
@@ -266,69 +275,57 @@ export function SyndicatePoolsPanel({
     if (!detail || !userId) return;
     const member = memberByUserId(detail, userId);
     if (!member || member.contributionGbp <= 0) return;
-    Alert.alert(
-      t('pools.withdraw.title'),
-      t('pools.withdraw.message', { amount: formatCoOwnGbp(member.contributionGbp) }),
-      [
-        { text: t('pools.withdraw.keep'), style: 'cancel' },
-        {
-          text: t('pools.withdraw.confirm'),
-          style: 'destructive',
-          onPress: () => {
-            const key = createStableId('syn_withdraw');
-            void runAction(
-              'withdraw',
-              () => withdrawFromSyndicate(detail.id, member.contributionGbp, key),
-              t('pools.withdraw.done'),
-            );
-          },
-        },
-      ],
-    );
-  }, [detail, runAction, userId, t]);
+    // The key belongs to the intent, not to the attempt. Taken at the moment
+    // the person decides, the same key replays on the sheet's retry — so a
+    // withdrawal whose response was lost cannot be taken twice.
+    const key = createStableId('syn_withdraw');
+    confirmation.ask({
+      title: t('pools.withdraw.title'),
+      message: t('pools.withdraw.message', { amount: formatCoOwnGbp(member.contributionGbp) }),
+      confirmLabel: t('pools.withdraw.confirm'),
+      cancelLabel: t('pools.withdraw.keep'),
+      variant: 'danger',
+      failureCopy: t('pools.errors.generic'),
+      onConfirm: () => runAction(
+        'withdraw',
+        () => withdrawFromSyndicate(detail.id, member.contributionGbp, key),
+        t('pools.withdraw.done'),
+      ),
+    });
+  }, [confirmation, detail, runAction, t, userId]);
 
   const handleExecute = React.useCallback(() => {
     if (!detail || !detailAsset || !userId) return;
-    Alert.alert(
-      t('pools.execute.title'),
-      t('pools.execute.message', { units: detail.unitsTarget, asset: detailAsset.title }),
-      [
-        { text: t('pools.execute.notYet'), style: 'cancel' },
-        {
-          text: t('pools.execute.confirm'),
-          onPress: () => {
-            void runAction(
-              'execute',
-              () => executeSyndicate(detail.id),
-              t('pools.execute.done'),
-            );
-          },
-        },
-      ],
-    );
-  }, [detail, detailAsset, runAction, userId, t]);
+    confirmation.ask({
+      title: t('pools.execute.title'),
+      message: t('pools.execute.message', { units: detail.unitsTarget, asset: detailAsset.title }),
+      confirmLabel: t('pools.execute.confirm'),
+      cancelLabel: t('pools.execute.notYet'),
+      failureCopy: t('pools.errors.generic'),
+      onConfirm: () => runAction(
+        'execute',
+        () => executeSyndicate(detail.id),
+        t('pools.execute.done'),
+      ),
+    });
+  }, [confirmation, detail, detailAsset, runAction, t, userId]);
 
   const handleDissolve = React.useCallback(() => {
     if (!detail || !userId) return;
-    Alert.alert(
-      t('pools.dissolve.title'),
-      t('pools.dissolve.message'),
-      [
-        { text: t('pools.dissolve.keep'), style: 'cancel' },
-        {
-          text: t('pools.dissolve.confirm'),
-          style: 'destructive',
-          onPress: () => {
-            void runAction(
-              'dissolve',
-              () => dissolveSyndicate(detail.id),
-              t('pools.dissolve.done'),
-            );
-          },
-        },
-      ],
-    );
-  }, [detail, runAction, userId, t]);
+    confirmation.ask({
+      title: t('pools.dissolve.title'),
+      message: t('pools.dissolve.message'),
+      confirmLabel: t('pools.dissolve.confirm'),
+      cancelLabel: t('pools.dissolve.keep'),
+      variant: 'danger',
+      failureCopy: t('pools.errors.generic'),
+      onConfirm: () => runAction(
+        'dissolve',
+        () => dissolveSyndicate(detail.id),
+        t('pools.dissolve.done'),
+      ),
+    });
+  }, [confirmation, detail, runAction, t, userId]);
 
   // ── Render ──────────────────────────────────────────────────────────
 
@@ -370,6 +367,7 @@ export function SyndicatePoolsPanel({
 
   if (selectedId) {
     return (
+      <>
       <PoolDetail
         syndicate={detail}
         asset={detailAsset}
@@ -388,6 +386,10 @@ export function SyndicatePoolsPanel({
         onRetry={() => void openDetail(selectedId)}
         colors={colors}
       />
+      {/* The confirmation the pool actions open. `PoolDetail` is a segment, not
+          a screen, so the overlay is mounted with the segment that can open it. */}
+      {confirmation.node}
+      </>
     );
   }
 
@@ -872,16 +874,19 @@ const styles = StyleSheet.create({
     fontSize: TypographyV2.bodyStrong.size,
     fontFamily: TypographyV2.bodyStrong.fontFamily,
   },
+  // The pool row's stand-in when a pool cannot be read. It has to draw the same geometry SyndicateRow draws,
+  // or the list reflows when the network comes back: media at ThumbSize.row, row floor at RowGeometry.withMedia,
+  // Space.xs padding around it.
   fallbackRow: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: Space.smPlus,
-    paddingVertical: Space.smPlus,
-    minHeight: Control.row,
+    paddingVertical: Space.xs,
+    minHeight: RowGeometry.withMedia,
   },
   fallbackThumb: {
-    width: 56,
-    height: 56,
+    width: ThumbSize.row,
+    height: ThumbSize.row,
     borderRadius: Radius.md,
     alignItems: 'center',
     justifyContent: 'center',
@@ -950,8 +955,8 @@ const styles = StyleSheet.create({
     paddingVertical: Space.xxs,
   },
   targetThumb: {
-    width: 64,
-    height: 64,
+    width: ThumbSize.sm,
+    height: ThumbSize.sm,
     borderRadius: Radius.md,
   },
   targetBody: { flex: 1, minWidth: 0, gap: Space.xxs },

@@ -84,27 +84,70 @@ const walk = (dir: string, acc: string[] = []): string[] => {
   return acc;
 };
 
-/** Occurrences of a hex (upper-case value) as code, not comment. A trailing
- * `//` comment is stripped; a line that is only a comment is skipped; the match
- * must be a full six-digit hex not followed by another hex digit, so an
- * #RRGGBBAA alpha variant is a different token, not this one. Same rules as
- * scripts/count-color-roles.mjs. */
-const findHex = (value: string): { file: string; line: number }[] => {
-  const out: { file: string; line: number }[] = [];
-  // Built per line: a /g regex kept across matching calls carries its lastIndex
-  // onto the next line and silently skips matches.
+type Hit = { file: string; line: number };
+type Scan = { hex: Map<string, Hit[]>; canvasInkDefaults: string[] };
+
+/* One pass over the tree, every registered value matched in the same pass.
+ * The first version of this gate asked for one value at a time: each `findHex`
+ * walked `src` again, read every file again and built a `new RegExp` for every
+ * line of every file — ~32 traversals for this file's own value list, ~24s, and
+ * a test that timed out under a loaded suite while passing on its own. The
+ * values are not the expensive part; re-reading the tree is. The registers below
+ * are named here rather than passed in, so a value added to a register is
+ * scanned without anyone remembering to extend a call list. */
+const WATCHED = (): string[] => [
+  ...PLACEHOLDER_LIGHT,
+  ...Object.keys(PLACEHOLDER_DARK_SHARED),
+  ...Object.keys(BRAND_MARKS),
+  // The canvas ink. CANVAS_INK_REGISTER is keyed by file path, not by value, so
+  // it contributes no value here — the one value it registers is named directly.
+  '1A1A1A',
+];
+
+/* Occurrences of a hex as code, not comment. A trailing `//` comment is stripped;
+ * a line that is only a comment is skipped; the match must be a full six-digit
+ * hex not followed by another hex digit, so an #RRGGBBAA alpha variant is a
+ * different token, not this one. Same rules as scripts/count-color-roles.mjs.
+ * One shared regex serves every line: `matchAll` copies the regex rather than
+ * advancing this one's `lastIndex`, so the per-line carry-over that made the
+ * original build a fresh expression per line cannot happen here. */
+const HEX_IN_CODE = /#([0-9a-fA-F]{6})(?![0-9a-f])/g;
+const CANVAS_INK_FALLBACK = /(\?\?|\|\|)\s*['"]#1a1a1a['"]/i;
+
+let scan: Scan | null = null;
+const scanSources = (): Scan => {
+  if (scan) return scan;
+  const watched = new Set(WATCHED().map((v) => v.toUpperCase()));
+  const hex = new Map<string, Hit[]>();
+  const canvasInkDefaults: string[] = [];
   for (const file of walk(SRC)) {
-    const text = readFileSync(file, 'utf8');
-    text.split(/\r?\n/).forEach((ln, i) => {
-      const trimmed = ln.trim();
-      if (/^(\/\/|\*|\/\*|\*\/)/.test(trimmed)) return;
-      const code = ln.replace(/\/\/.*$/, '');
-      const re = new RegExp(`#${value}(?![0-9a-f])`, 'gi');
-      [...code.matchAll(re)].forEach(() => out.push({ file: path.relative(SRC, file).replace(/\\/g, '/'), line: i + 1 }));
-    });
+    const rel = path.relative(SRC, file).replace(/\\/g, '/');
+    const lines = readFileSync(file, 'utf8').split(/\r?\n/);
+    for (let i = 0; i < lines.length; i += 1) {
+      const trimmed = lines[i].trim();
+      if (/^(\/\/|\*|\/\*|\*\/)/.test(trimmed)) continue;
+      const code = lines[i].replace(/\/\/.*$/, '');
+      // A `?? '#1a1a1a'` beside the definition is a second default being
+      // invented at a call site; that is a different question from "where is
+      // this hex written", so it is recorded beside the hit, not as one.
+      if (rel !== CANVAS_INK_DEFINITION && CANVAS_INK_FALLBACK.test(code)) {
+        canvasInkDefaults.push(`${rel}:${i + 1}  "${trimmed.slice(0, 80)}"`);
+      }
+      for (const m of code.matchAll(HEX_IN_CODE)) {
+        const value = m[1].toUpperCase();
+        if (!watched.has(value)) continue;
+        const bucket = hex.get(value);
+        if (bucket) bucket.push({ file: rel, line: i + 1 });
+        else hex.set(value, [{ file: rel, line: i + 1 }]);
+      }
+    }
   }
-  return out;
+  scan = { hex, canvasInkDefaults };
+  return scan;
 };
+
+/** Occurrences of one upper-case hex outside its own definition file. */
+const findHex = (value: string): Hit[] => scanSources().hex.get(value.toUpperCase()) ?? [];
 
 const outside = (value: string, ...definitions: string[]) =>
   findHex(value).filter((h) => !definitions.includes(h.file));
@@ -177,18 +220,10 @@ const BRAND_MARKS: Record<string, string> = {
 describe('a color role is defined in one place and its uses are registered', () => {
   it('the canvas-ink default is one named constant, and no call site invents its own fallback to it', () => {
     expect(POSTER_DEFAULT_BACKGROUND).toBe('#1a1a1a');
-    const fallbacks: string[] = [];
-    for (const file of walk(SRC)) {
-      const rel = path.relative(SRC, file).replace(/\\/g, '/');
-      if (rel === CANVAS_INK_DEFINITION) continue;
-      const text = readFileSync(file, 'utf8');
-      text.split(/\r?\n/).forEach((ln, i) => {
-        const trimmed = ln.trim();
-        if (/^(\/\/|\*|\/\*|\*\/)/.test(trimmed)) return;
-        const code = ln.replace(/\/\/.*$/, '');
-        if (/(\?\?|\|\|)\s*['"]#1a1a1a['"]/i.test(code)) fallbacks.push(`${rel}:${i + 1}  "${trimmed.slice(0, 80)}"`);
-      });
-    }
+    // Collected in the same pass as the occurrences above: "this hex appears
+    // here" and "this hex appears here as a fallback someone re-derived" are two
+    // questions about the same read of the tree.
+    const fallbacks = scanSources().canvasInkDefaults;
     // Wave-36 closed eight such sites (PosterHighlightViewer, PosterViewer,
     // postersApi story cache, the pages schema default, the video-export
     // predicate, BackgroundSheet x2, PosterViewer's text-frame fallback). This

@@ -378,7 +378,7 @@ describe('AssetOverviewSection — ranged price history', () => {
     // never silently return an arbitrary latest-N slice.
     expect(fetchCoOwnPriceHistory).toHaveBeenCalledWith(
       'asset-1',
-      expect.objectContaining({ interval: '4h', limit: 42 }),
+      expect.objectContaining({ interval: '4h', limit: 43 }),
     );
     const call = fetchCoOwnPriceHistory.mock.calls.at(-1)?.[1] as { from: string; to: string };
     expect(typeof call.from).toBe('string');
@@ -394,7 +394,7 @@ describe('AssetOverviewSection — ranged price history', () => {
     await act(async () => {});
     expect(fetchCoOwnPriceHistory).toHaveBeenLastCalledWith(
       'asset-1',
-      expect.objectContaining({ interval: '1d', limit: 30 }),
+      expect.objectContaining({ interval: '1d', limit: 31 }),
     );
 
     fetchCoOwnPriceHistory.mockResolvedValue({ interval: '1h', candles: [] });
@@ -404,6 +404,28 @@ describe('AssetOverviewSection — ranged price history', () => {
       'asset-1',
       expect.objectContaining({ interval: '1h', limit: 48 }),
     );
+  });
+
+  it('requests enough weekly buckets for the full one-year and five-year chart windows', async () => {
+    fetchCoOwnPriceHistory.mockResolvedValue({ interval: '1w', candles: [] });
+    renderOverview({ candleRange: '1Y' });
+    await act(async () => {});
+    expect(fetchCoOwnPriceHistory).toHaveBeenLastCalledWith(
+      'asset-1',
+      expect.objectContaining({ interval: '1w', limit: 54 }),
+    );
+
+    fetchCoOwnPriceHistory.mockResolvedValue({ interval: '1w', candles: [] });
+    renderOverview({ candleRange: 'ALL' });
+    await act(async () => {});
+    expect(fetchCoOwnPriceHistory).toHaveBeenLastCalledWith(
+      'asset-1',
+      expect.objectContaining({ interval: '1w', limit: 262 }),
+    );
+    const call = fetchCoOwnPriceHistory.mock.calls.at(-1)?.[1] as { from: string; to: string };
+    const expectedFrom = new Date(call.to);
+    expectedFrom.setUTCFullYear(expectedFrom.getUTCFullYear() - 5);
+    expect(call.from).toBe(expectedFrom.toISOString());
   });
 
   it('renders history candles converted from minor units to GBP', async () => {

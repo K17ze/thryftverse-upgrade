@@ -19,6 +19,7 @@ import { RootStackParamList } from '../navigation/types';
 import { AppIcon } from '../components/common/AppIcon';
 import { IconSize } from '../theme/iconTokens';
 import { useAppTranslation } from '../i18n/useAppTranslation';
+import { classifyMutationFailure } from '../lib/requestOutcome';
 
 type PreferencePickerMode = 'categories' | 'brands' | 'members' | null;
 type ActivePickerMode = Exclude<PreferencePickerMode, null>;
@@ -90,6 +91,38 @@ export default function PersonalisationScreen() {
     navigation.replace('AuthLanding');
   }, [haptic, navigation]);
 
+  // Every preference on this page writes the same way. Before, the audience
+  // tiles wrote silently — a tile that deselected itself back explained nothing
+  // — while the three rows below it toasted. One path now: the write is issued
+  // once at a time, controls that cannot be honoured are visibly disabled while
+  // one is in flight, and a failure is named as the kind of failure it was
+  // (never sent, unconfirmed, or refused). Nothing here claims a preference was
+  // saved before the answer arrives, and nothing toasts about a change the
+  // reader can already see.
+  const [pendingWrite, setPendingWrite] = useState(false);
+  const commitPreference = useCallback(
+    async (updates: Parameters<typeof updatePersonalisationPreferences>[0], refusalCopy: string) => {
+      if (pendingWrite) return;
+      setPendingWrite(true);
+      try {
+        await updatePersonalisationPreferences(updates);
+      } catch (error) {
+        const outcome = classifyMutationFailure(error);
+        show(
+          outcome === 'not_sent'
+            ? t('mutation.offline')
+            : outcome === 'unknown'
+              ? t('mutation.unconfirmed')
+              : refusalCopy,
+          'error',
+        );
+      } finally {
+        setPendingWrite(false);
+      }
+    },
+    [pendingWrite, show, t, updatePersonalisationPreferences],
+  );
+
   const handleSkip = useCallback(() => {
     haptic.light();
     navigation.replace('AuthLanding');
@@ -100,7 +133,7 @@ export default function PersonalisationScreen() {
       haptic.light();
 
       if (gender === 'All') {
-        void updatePersonalisationPreferences({ genderFilter: ['All'] });
+        void commitPreference({ genderFilter: ['All'] }, t('mutation.failed'));
         return;
       }
 
@@ -117,9 +150,9 @@ export default function PersonalisationScreen() {
         next = [...withoutAll, gender];
       }
 
-      void updatePersonalisationPreferences({ genderFilter: next });
+      void commitPreference({ genderFilter: next }, t('mutation.failed'));
     },
-    [genderFilter, updatePersonalisationPreferences, haptic]
+    [genderFilter, commitPreference, t, haptic]
   );
 
   // Picker options are canonical values synced to the account — the picker
@@ -146,17 +179,6 @@ export default function PersonalisationScreen() {
       ? preferenceLabel('members', membersPref)
       : undefined;
 
-  // Applies an optimistic update and only toasts once the write resolves —
-  // success on persist, honest failure when the store rolls back.
-  const applyPreference = useCallback(
-    (updates: Parameters<typeof updatePersonalisationPreferences>[0], successMessage: string) => {
-      void updatePersonalisationPreferences(updates).then((saved) => {
-        show(saved ? successMessage : t('toasts.saveFailed'), saved ? 'success' : 'error');
-      });
-    },
-    [updatePersonalisationPreferences, show, t]
-  );
-
   const handleSelectPreference = (label: string) => {
     if (!pickerMode) return;
     // The picker emits the translated label — resolve it back to the
@@ -164,15 +186,15 @@ export default function PersonalisationScreen() {
     const option = PICKER_OPTION_SETS[pickerMode].find((o) => t(o.labelKey) === label);
     if (!option) return;
     if (pickerMode === 'categories') {
-      applyPreference({ categoriesAndSizesPref: option.value }, t('toasts.categoriesUpdated'));
+      void commitPreference({ categoriesAndSizesPref: option.value }, t('mutation.failed'));
       return;
     }
     if (pickerMode === 'brands') {
-      applyPreference({ brandsPref: option.value }, t('toasts.brandsUpdated'));
+      void commitPreference({ brandsPref: option.value }, t('mutation.failed'));
       return;
     }
     if (pickerMode === 'members') {
-      applyPreference({ membersPref: option.value }, t('toasts.membersUpdated'));
+      void commitPreference({ membersPref: option.value }, t('mutation.failed'));
     }
   };
 
@@ -184,13 +206,13 @@ export default function PersonalisationScreen() {
       confirmLabel: t('reset.sheetConfirm'),
       onConfirm: () => {
         haptic.medium();
-        void updatePersonalisationPreferences({
+        // A reset is a different promise from a preference change, so its
+        // refusal keeps its own words.
+        void commitPreference({
           genderFilter: DEFAULT_GENDER_FILTER,
           categoriesAndSizesPref: DEFAULT_CATEGORIES_PREF,
           brandsPref: DEFAULT_BRANDS_PREF,
-          membersPref: DEFAULT_MEMBERS_PREF }).then((saved) => {
-          show(saved ? t('reset.toastSaved') : t('reset.toastFailed'), saved ? 'success' : 'error');
-        });
+          membersPref: DEFAULT_MEMBERS_PREF }, t('reset.toastFailed'));
       } });
   };
 
@@ -217,6 +239,7 @@ export default function PersonalisationScreen() {
           <AudiencePreferenceGrid
             selectedGenders={genderFilter}
             onSelect={handleSelectGender}
+            disabled={pendingWrite}
           />
         </SettingsSection>
 
@@ -254,6 +277,7 @@ export default function PersonalisationScreen() {
             onPress={handleReset}
             accessibilityRole="button"
             accessibilityLabel={t('reset.buttonA11y')}
+            accessibilityState={{ disabled: pendingWrite }}
           >
             <AppIcon name="refresh" size={IconSize.sm} color="textMuted" accessible={false} />
             <Text style={[styles.resetBtnText, { color: colors.textMuted }]}>{t('reset.button')}</Text>

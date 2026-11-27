@@ -438,7 +438,7 @@ export const CanvasItem = React.memo(function CanvasItem({
             accessible={false}
           >
             {isSelected && (
-              <AppIcon name="checkmark" size={IconSize.micro} color={colors.textInverse} accessible={false} />
+              <AppIcon concept="check" size={IconSize.micro} color={colors.textInverse} accessible={false} />
             )}
           </View>
         )}

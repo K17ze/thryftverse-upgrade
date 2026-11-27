@@ -12,7 +12,7 @@ import { TypographyV2 } from '../theme/typography.v2';
 import { AnimatedPressable } from '../components/AnimatedPressable';
 import { FlagshipScreen, FlagshipHeader, FlagshipState } from '../components/flagship';
 import { EmptyState } from '../components/EmptyState';
-import { ConversationListSkeleton } from '../components/SkeletonLoader';
+import { ConversationManagementRowSkeleton } from '../components/chat/ConversationManagementRowSkeleton';
 import {
   ConversationManagementRow,
   resolveConversationIdentity } from '../components/chat/ConversationManagementRow';
@@ -166,7 +166,7 @@ export default function ArchivedConversationsScreen() {
     >
       {!ready ? (
         <View style={styles.skeletonWrap}>
-          <ConversationListSkeleton count={5} />
+          <ConversationManagementRowSkeleton count={5} />
         </View>
       ) : loadError && archivedConversations.length === 0 ? (
         <FlagshipState

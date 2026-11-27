@@ -6,6 +6,7 @@ import type { ListingMediaDraftItem } from '../../utils/mediaUploadAsset';
 import type { TaxonomyNode } from '../../contracts/taxonomy';
 import type { ListingMode } from '../../constants/listingModes';
 import type { ListingAttributes } from '../../services/categoryAttributes';
+import type { ReturnPolicy } from '../../components/sell/shippingOptionsModel';
 import {
   readSellDraft,
   buildSellDraftPatch,
@@ -51,6 +52,10 @@ interface SellDraftPersistenceSetters {
   setListingMode: React.Dispatch<React.SetStateAction<ListingMode>>;
   setShippingMethod: React.Dispatch<React.SetStateAction<'standard' | 'express' | null>>;
   setShippingPayer: React.Dispatch<React.SetStateAction<'buyer' | 'seller' | null>>;
+  setDispatchDays: React.Dispatch<React.SetStateAction<number | null>>;
+  setDeliveryEstimate: React.Dispatch<React.SetStateAction<number | null>>;
+  setLocalPickup: React.Dispatch<React.SetStateAction<boolean>>;
+  setReturnPolicy: React.Dispatch<React.SetStateAction<ReturnPolicy | null>>;
   setStartingBid: React.Dispatch<React.SetStateAction<string>>;
   setReservePrice: React.Dispatch<React.SetStateAction<string>>;
   setAuctionDurationHours: React.Dispatch<React.SetStateAction<number>>;
@@ -136,6 +141,10 @@ export function useSellDraftPersistence(
         listingMode: setters.setListingMode,
         shippingMethod: setters.setShippingMethod,
         shippingPayer: setters.setShippingPayer,
+        dispatchDays: setters.setDispatchDays,
+        deliveryEstimate: setters.setDeliveryEstimate,
+        localPickup: setters.setLocalPickup,
+        returnPolicy: setters.setReturnPolicy,
         startingBid: setters.setStartingBid,
         reservePrice: setters.setReservePrice,
         auctionDurationHours: setters.setAuctionDurationHours,
@@ -197,6 +206,10 @@ export function useSellDraftPersistence(
       listingMode: setters.setListingMode,
       shippingMethod: setters.setShippingMethod,
       shippingPayer: setters.setShippingPayer,
+      dispatchDays: setters.setDispatchDays,
+      deliveryEstimate: setters.setDeliveryEstimate,
+      localPickup: setters.setLocalPickup,
+      returnPolicy: setters.setReturnPolicy,
       startingBid: setters.setStartingBid,
       reservePrice: setters.setReservePrice,
       auctionDurationHours: setters.setAuctionDurationHours,
@@ -254,7 +267,7 @@ export function useSellDraftPersistence(
   const persistSnapshot = useMemo(
     () => values,
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [values.mediaDraftItems, values.title, values.desc, values.price, values.originalPrice, values.minOfferPct, values.acceptsOffers, values.brand, values.size, values.condition, values.category, values.subcategory, values.tags, values.sustainabilityTags, values.listingMode, values.shippingMethod, values.shippingPayer, values.startingBid, values.reservePrice, values.auctionDurationHours, values.coOwnEnabled, values.shareCountInput, values.sharePriceInput, values.offeringWindowHours, values.authPhotos, values.attributes, values.scheduledAt, values.autoRelist],
+    [values.mediaDraftItems, values.title, values.desc, values.price, values.originalPrice, values.minOfferPct, values.acceptsOffers, values.brand, values.size, values.condition, values.category, values.subcategory, values.tags, values.sustainabilityTags, values.listingMode, values.shippingMethod, values.shippingPayer, values.dispatchDays, values.deliveryEstimate, values.localPickup, values.returnPolicy, values.startingBid, values.reservePrice, values.auctionDurationHours, values.coOwnEnabled, values.shareCountInput, values.sharePriceInput, values.offeringWindowHours, values.authPhotos, values.attributes, values.scheduledAt, values.autoRelist],
   );
   const debouncedPersistSnapshot = useDebouncedValue(
     persistSnapshot,
@@ -289,7 +302,7 @@ export function useSellDraftPersistence(
       isInitialMountRef.current = false;
       commitPersist(false);
     }
-  }, [values.mediaDraftItems, values.title, values.desc, values.price, values.originalPrice, values.minOfferPct, values.acceptsOffers, values.brand, values.size, values.condition, values.category, values.subcategory, values.tags, values.sustainabilityTags, values.listingMode, values.shippingMethod, values.shippingPayer, values.startingBid, values.reservePrice, values.auctionDurationHours, values.coOwnEnabled, values.shareCountInput, values.sharePriceInput, values.offeringWindowHours, values.authPhotos, values.attributes, values.scheduledAt, values.autoRelist, commitPersist]);
+  }, [values.mediaDraftItems, values.title, values.desc, values.price, values.originalPrice, values.minOfferPct, values.acceptsOffers, values.brand, values.size, values.condition, values.category, values.subcategory, values.tags, values.sustainabilityTags, values.listingMode, values.shippingMethod, values.shippingPayer, values.dispatchDays, values.deliveryEstimate, values.localPickup, values.returnPolicy, values.startingBid, values.reservePrice, values.auctionDurationHours, values.coOwnEnabled, values.shareCountInput, values.sharePriceInput, values.offeringWindowHours, values.authPhotos, values.attributes, values.scheduledAt, values.autoRelist, commitPersist]);
 
   // Debounced commit trigger: fires SELL_DRAFT_PERSIST_DEBOUNCE_MS after the
   // last field change — the same trailing edge the hand-rolled timer kept.

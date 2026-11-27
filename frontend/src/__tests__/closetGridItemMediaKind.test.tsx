@@ -11,12 +11,13 @@ vi.mock('../components/common/AppIcon', () => ({ AppIcon: () => null }));
 vi.mock('expo-linear-gradient', () => ({ LinearGradient: () => null }));
 
 import { ClosetGridItem } from '../components/myprofile/ClosetGridItem';
+import { shopTileWidth } from '../hooks/myprofile';
 import type { Listing } from '../domain';
 
 const renderTile = (item: Listing) => {
   let tree!: TestRenderer.ReactTestRenderer;
   act(() => {
-    tree = TestRenderer.create(<ClosetGridItem item={item} index={0} cardHeight={120}
+    tree = TestRenderer.create(<ClosetGridItem item={item} cardHeight={120}
       isReorderMode={false} isFeatured={false} featuredRank={0} priceLabel="£20"
       onPress={() => {}} onTogglePin={() => {}} onShiftLeft={() => {}} onShiftRight={() => {}} />);
   });
@@ -43,6 +44,19 @@ describe('ClosetGridItem media kind', () => {
     expect(tree.root.findByType('cached-image' as never).props).toMatchObject({
       uri: 'https://media.example/opaque', mediaKind: 'video',
     });
+    act(() => tree.unmount());
+  });
+
+  // The mosaic renders its cells from the published FeedLayout width, so the
+  // rendition the tile requests must be that same width — not a whole column's
+  // worth more. A tile that asks for a wider image than it draws is the same
+  // layout/tile disagreement that made the shop grid's cells unequal.
+  it('requests its rendition at the width the grid actually renders', () => {
+    const item = { id: 'item', title: 'Coat', images: ['https://media.example/a.jpg'], media: [] } as unknown as Listing;
+    const tree = renderTile(item);
+    const { downscaleWidth } = tree.root.findByType('cached-image' as never).props;
+    expect(downscaleWidth).toBe(shopTileWidth(375));
+    expect(downscaleWidth).toBeLessThan(Math.floor(375 / 3));
     act(() => tree.unmount());
   });
 });

@@ -1,10 +1,33 @@
 import React from 'react';
-import { View, Text, StyleSheet, ViewStyle } from 'react-native';
-import { AnimatedPressable } from '../AnimatedPressable';
-import { AppIcon } from '../common/AppIcon';
-import { useAppTheme } from '../../theme/ThemeContext';
-import { Space, Control, Typography, PressScale } from '../../theme/designTokens';
-import { TypographyV2 } from '../../theme/typography.v2';
+import { ViewStyle } from 'react-native';
+import { FlagshipHeader, type FlagshipHeaderVariant } from '../flagship/FlagshipHeader';
+
+/**
+ * ScreenHeader is an adapter over the app's one screen-chrome owner, `FlagshipHeader`.
+ *
+ * Until 2026-11-21 this file was a second implementation of the same role: its own 56pt bar with
+ * 12pt horizontal and 6pt vertical padding, while every flagship screen drew `FlagshipHeader`'s 56pt
+ * bar at 16pt / 8pt. Same role, same name in the reader's eye, two grammars — the "inconsistent
+ * primitives" defect. The eleven call sites (My Orders, My Returns, Offers, Order Receipt ×5, Saved
+ * Searches, Order detail chrome, Settings page, AI PoweredListing, Asset due diligence) now draw the
+ * same bar as the rest of the app.
+ *
+ * The variant names stay as they were because that is the vocabulary these call sites use; they map
+ * onto the owner's variants. `minimal` mapped to the owner's `pushed` bar: in the previous
+ * implementation `minimal`, `modal`-as-used-here and `standard` produced identical output — the name
+ * described nothing. `backButtonColor` is gone: no call site ever passed it, and the owner paints the
+ * back glyph `textPrimary`, which is what every one of them wanted.
+ *
+ * Geometry is not restated here on purpose. The bar is `Control.topBar` (56pt) with `Space.md` /
+ * `Space.xs` padding, and `Control.topBar`'s own comment carries the reference basis (a 56dp
+ * `bundle_items_header_height`), which this round confirmed against the reference packages' compiled
+ * chrome: snapchat writes its bar heights as literal 56dp ×4, depop authors one widget
+ * `com.depop.depop_toolbar.DepopToolbar` declared by 42 of its layouts, ebay declares
+ * `MaterialToolbar` ×41 and `AppBarLayout` ×30, and where chrome files contain literals at all they
+ * are 24dp glyphs and 12–16sp labels (.flagship/ops/wave69ReferenceNavigationChrome.cjs →
+ * .flagship/metrics/reference-navigation-chrome-wave69.json). One chrome widget, referenced everywhere,
+ * is what the references ship; this file is now part of that one widget instead of a second one.
+ */
 export type ScreenHeaderVariant = 'standard' | 'large' | 'minimal' | 'modal';
 
 interface ScreenHeaderProps {
@@ -14,10 +37,16 @@ interface ScreenHeaderProps {
   variant?: ScreenHeaderVariant;
   style?: ViewStyle;
   showBackButton?: boolean;
-  backButtonColor?: string;
   backIcon?: string;
   subtitle?: string;
 }
+
+const OWNER_VARIANT: Record<ScreenHeaderVariant, FlagshipHeaderVariant> = {
+  standard: 'pushed',
+  large: 'large',
+  minimal: 'pushed',
+  modal: 'modal',
+};
 
 export function ScreenHeader({
   title,
@@ -26,98 +55,18 @@ export function ScreenHeader({
   variant = 'standard',
   style,
   showBackButton = true,
-  backButtonColor,
-  backIcon = 'chevron-back',
+  backIcon,
   subtitle }: ScreenHeaderProps) {
-  const { colors } = useAppTheme();
-  const titleSize = variant === 'large' ? TypographyV2.screenTitle.size : TypographyV2.sectionTitle.size;
-  const titleFamily = variant === 'large' ? Typography.family.bold : Typography.family.semibold;
-  const titleLineHeight = variant === 'large' ? TypographyV2.screenTitle.lineHeight : TypographyV2.sectionTitle.lineHeight;
-
   return (
-    <View style={[styles.header, style]}>
-      {showBackButton && onBack ? (
-        <AnimatedPressable
-          style={styles.backBtn}
-          onPress={onBack}
-          accessibilityRole="button"
-          accessibilityLabel="Go back"
-          accessibilityHint="Returns to the previous screen"
-          scaleValue={PressScale.icon}
-          hapticFeedback="light"
-          activeOpacity={0.62}
-        >
-          <AppIcon name={backIcon} size="standard" color={backButtonColor ?? colors.textPrimary} decorative />
-        </AnimatedPressable>
-      ) : (
-        <View style={styles.backBtnPlaceholder} accessible={false} />
-      )}
-
-      <View style={styles.titleContainer}>
-        <Text
-          style={[
-            styles.title,
-            { color: colors.textPrimary },
-            {
-              fontSize: titleSize,
-              fontFamily: titleFamily,
-              lineHeight: titleLineHeight,
-              letterSpacing: variant === 'large' ? TypographyV2.screenTitle.letterSpacing : TypographyV2.sectionTitle.letterSpacing },
-          ]}
-          numberOfLines={1}
-          accessibilityRole="header"
-        >
-          {title}
-        </Text>
-        {subtitle ? (
-          <Text style={[styles.subtitle, { color: colors.textSecondary }]} numberOfLines={1}>
-            {subtitle}
-          </Text>
-        ) : null}
-      </View>
-
-      <View style={styles.rightSlot}>
-        {rightAction || <View style={styles.spacer} accessible={false} />}
-      </View>
-    </View>
+    <FlagshipHeader
+      title={title}
+      subtitle={subtitle}
+      onBack={onBack}
+      rightAction={rightAction}
+      variant={OWNER_VARIANT[variant]}
+      style={style}
+      showBackButton={showBackButton}
+      backIcon={backIcon}
+    />
   );
 }
-
-// The same app-bar row height `AppHeader` declares: 56pt inside the references'
-// 56–64dp header band, matching the 56dp bottom tab bar. No theme token names
-// a screen header row, so the value is named once per header component.
-const HEADER_MIN_HEIGHT = 56;
-
-const styles = StyleSheet.create({
-  header: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    paddingHorizontal: Space.smMd,
-    paddingVertical: Space.xsSm,
-    minHeight: HEADER_MIN_HEIGHT },
-  backBtn: {
-    width: Control.hit,
-    height: Control.hit,
-    justifyContent: 'center',
-    alignItems: 'center' },
-  backBtnPlaceholder: {
-    width: Control.hit },
-  titleContainer: {
-    flex: 1,
-    alignItems: 'center',
-    marginHorizontal: Space.sm },
-  title: {
-    textAlign: 'center' },
-  subtitle: {
-    fontSize: TypographyV2.meta.size,
-    lineHeight: TypographyV2.meta.lineHeight,
-    fontFamily: TypographyV2.meta.fontFamily,
-    marginTop: Space.xxs,
-    textAlign: 'center' },
-  rightSlot: {
-    minWidth: Control.hit,
-    alignItems: 'flex-end',
-    justifyContent: 'center' },
-  spacer: {
-    width: Control.hit } });

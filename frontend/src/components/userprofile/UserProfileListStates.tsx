@@ -13,6 +13,7 @@ import { UserProfileAboutTab } from './UserProfileAboutTab';
 import { UserProfileBoardsTab } from './UserProfileBoardsTab';
 import type { BoardItem } from '../profile/boardItems';
 import type { UserProfileTab, UserProfileShopSegment } from '../../hooks/userprofile';
+import { SHOP_COLS, CARD_ASPECT } from '../../hooks/userprofile/constants';
 
 interface UserProfileListStatesProps {
   activeTab: UserProfileTab;
@@ -54,8 +55,11 @@ export function UserProfileListStates({
 }: UserProfileListStatesProps) {
   const { colors } = useAppTheme();
   const { width } = useWindowDimensions();
-  // Matches the settled shop grid: edge-to-edge 3 columns at an 8pt gap.
-  const tileWidth = (width - Space.md) / 3;
+  // Matches the settled shop grid exactly: edge-to-edge SHOP_COLS columns
+  // at the shared Space.sm gap, with the same CARD_ASPECT the screen passes
+  // to ProfileShopTile. One geometry source ⇒ no skeleton→content shift.
+  const tileWidth = (width - Space.sm * (SHOP_COLS - 1)) / SHOP_COLS;
+  const tileHeight = tileWidth * CARD_ASPECT;
   const { t } = useAppTranslation('profile');
   const MUTED = colors.textMuted;
   const TEXT = colors.textPrimary;
@@ -83,7 +87,7 @@ export function UserProfileListStates({
   }
   if (isLoading) return activeTab === 'Listings' ? (
     <View accessibilityLabel={t('shop.loading')} accessibilityState={{ busy: true }} style={styles.loadingGrid}>
-      {Array.from({ length: 6 }, (_, index) => <View key={index} style={{ width: tileWidth }}><SkeletonLoader width="100%" height={tileWidth} borderRadius={Radius.xl} /></View>)}
+      {Array.from({ length: 6 }, (_, index) => <View key={index} style={{ width: tileWidth }}><SkeletonLoader width="100%" height={tileHeight} borderRadius={Radius.xl} /></View>)}
     </View>
   ) : null;
   if (hasError) {

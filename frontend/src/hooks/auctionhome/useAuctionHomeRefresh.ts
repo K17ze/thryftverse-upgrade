@@ -20,7 +20,7 @@ export function useAuctionHomeRefresh({
   debouncedQuery,
   browseState,
   setRefreshing,
-  setPaginationError,
+  clearSearchPageFailure,
   searchReqIdRef,
   setSearchState,
   setBrowseRefreshTick,
@@ -31,7 +31,7 @@ export function useAuctionHomeRefresh({
   debouncedQuery: string;
   browseState: AuctionBrowseState;
   setRefreshing: React.Dispatch<React.SetStateAction<boolean>>;
-  setPaginationError: React.Dispatch<React.SetStateAction<string | null>>;
+  clearSearchPageFailure: () => void;
   searchReqIdRef: React.MutableRefObject<number>;
   setSearchState: React.Dispatch<React.SetStateAction<AuctionSearchState>>;
   setBrowseRefreshTick: React.Dispatch<React.SetStateAction<number>>;
@@ -40,7 +40,7 @@ export function useAuctionHomeRefresh({
   return useCallback(() => {
     setRefreshing(true);
     if (isSearching && debouncedQuery.trim().length > 0) {
-      setPaginationError(null);
+      clearSearchPageFailure();
       const reqId = ++searchReqIdRef.current;
       setSearchState(createSearchState(debouncedQuery, 'loading'));
       listAuctions({ query: debouncedQuery, status: scopeToApiStatus(browseState.scope), sort: sortToApiSort(browseState.sort) ?? 'endingSoon', limit: 30 })
@@ -59,11 +59,12 @@ export function useAuctionHomeRefresh({
           }
         });
     } else if (isBrowsing) {
-      setPaginationError(null);
+      // Bumping the tick re-opens the browse window, and the browse hook
+      // clears its own page failure when a new window opens.
       setBrowseRefreshTick((t) => t + 1);
       void fetchHome().finally(() => setRefreshing(false));
     } else {
       void fetchHome();
     }
-  }, [fetchHome, isSearching, debouncedQuery, isBrowsing, browseState.scope, browseState.sort]);
+  }, [clearSearchPageFailure, fetchHome, isSearching, debouncedQuery, isBrowsing, browseState.scope, browseState.sort]);
 }

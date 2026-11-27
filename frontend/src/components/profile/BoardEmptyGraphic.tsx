@@ -7,7 +7,14 @@ import { Typography, Space, Radius, Stroke} from '../../theme/designTokens';
 import { TypographyV2 } from '../../theme/typography.v2';
 
 interface BoardEmptyGraphicProps {
-  title: string;
+  /**
+   * Optional headline. This graphic is the picture of an empty board; when the
+   * surface already states the absence in its own title — which every caller
+   * except a bare grid does — putting the same sentence inside the graphic
+   * repeats the heading twice in one viewport. Callers that show their own
+   * title pass nothing and get the decorative composition.
+   */
+  title?: string;
   subtitle?: string;
   icon?: string;
   size?: number;
@@ -59,7 +66,7 @@ export function BoardEmptyGraphic({
         <View style={[styles.iconRing, { backgroundColor: iconRingBg, borderColor: iconRingBorder }]}>
           <AppIcon name={icon} size="xl" color="textMuted" decorative />
         </View>
-        <Text style={[styles.title, { color: titleColor }]}>{title}</Text>
+        {title ? <Text style={[styles.title, { color: titleColor }]}>{title}</Text> : null}
         {subtitle ? <Text style={[styles.subtitle, { color: subtitleColor }]}>{subtitle}</Text> : null}
       </View>
     </View>

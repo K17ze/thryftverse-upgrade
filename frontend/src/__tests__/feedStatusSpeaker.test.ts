@@ -106,7 +106,18 @@ describe('the home feed header is actually wired to that policy', () => {
 
   it('the banner about retained content is not suppressed by the policy', () => {
     // Retained-listings copy is a different statement about a different state; it must stay reachable.
-    expect(src).toContain("Couldn't refresh — showing your last loaded items.");
+    // The copy is namespaced (home:feed.refreshFailedCached) — the source contract
+    // is that the retained-content branch still resolves that key.
+    expect(src).toContain("t('feed.refreshFailedCached')");
+  });
+
+  it('offers an immediate Retry only for a classified retryable sync error', () => {
+    // Cancellation and deterministic client errors are not fixed by tapping
+    // again; the header must gate the action on the typed metadata, with the
+    // same copy used for the message-only path.
+    expect(src).toContain("const syncErrorRetryable = lastErrorRetryable && lastErrorKind !== 'cancelled';");
+    expect(src).toContain('syncErrorRetryable ? (');
+    expect(src).toContain('accessibilityLiveRegion="polite"');
   });
 });
 

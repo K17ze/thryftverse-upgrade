@@ -1,5 +1,5 @@
 import React from 'react';
-import { View, Text } from 'react-native';
+import { View, Text, ScrollView } from 'react-native';
 import { useAppTheme } from '../../../theme/ThemeContext';
 import { AnimatedPressable } from '../../../components/AnimatedPressable';
 import { lookComposerStyles as styles } from '../LookComposerStyles';
@@ -13,15 +13,17 @@ export const LookLayoutPanel = React.memo(function LookLayoutPanel({
   title,
   onClose,
   colors,
+  maxHeight,
   children }: {
   title?: string;
   onClose: () => void;
   colors: ReturnType<typeof useAppTheme>['colors'];
+  maxHeight?: number;
   children: React.ReactNode;
 }) {
   const { t } = useAppTranslation('creator');
   return (
-    <View style={styles.layoutPanel}>
+    <View style={[styles.effectsSurface, { backgroundColor: colors.surface, maxHeight }]}>
       <View style={[styles.effectsSheetHeader, { borderBottomColor: colors.border }]}>
         <Text style={[styles.effectsSheetTitle, { color: colors.textPrimary }]}>
           {title}
@@ -31,16 +33,16 @@ export const LookLayoutPanel = React.memo(function LookLayoutPanel({
           style={styles.effectsSheetDone}
           accessibilityLabel={t('common:buttons.done')}
           accessibilityHint={t('look.layout.closeHint')}
-          
+          accessibilityRole="button"
         >
           <Text style={[styles.effectsSheetDoneText, { color: colors.brand }]}>
             {t('common:buttons.done')}
           </Text>
         </AnimatedPressable>
       </View>
-      <View style={styles.layoutPanelContent}>
+      <ScrollView style={styles.effectsSheetScroll} contentContainerStyle={styles.layoutPanelContent} nestedScrollEnabled>
         {children}
-      </View>
+      </ScrollView>
     </View>
   );
 });

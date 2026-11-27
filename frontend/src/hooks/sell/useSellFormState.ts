@@ -1,6 +1,7 @@
 import { useState, useCallback } from 'react';
 import type { ListingMode } from '../../constants/listingModes';
 import type { ListingAttributes } from '../../services/categoryAttributes';
+import type { ReturnPolicy } from '../../components/sell/shippingOptionsModel';
 
 /**
  * Owns the local useState slots for the sell listing form: title, description,
@@ -31,6 +32,18 @@ export function useSellFormState() {
   const [shippingMethod, setShippingMethod] = useState<'standard' | 'express' | null>(null);
   const [shippingPayer, setShippingPayer] = useState<'buyer' | 'seller' | null>(null);
   const [shippingSheetOpen, setShippingSheetOpen] = useState(false);
+  /** Handling time the seller states, in business days. null = no statement,
+   *  so nothing is sent and no dispatch claim appears on the listing. */
+  const [dispatchDays, setDispatchDays] = useState<number | null>(null);
+  /** Delivery expectation the seller states, in days. null = nothing stated:
+   *  no transit estimate is published, because this flow will not state a
+   *  shipping speed on the seller's behalf. */
+  const [deliveryEstimate, setDeliveryEstimate] = useState<number | null>(null);
+  /** In-person collection offered for this item. */
+  const [localPickup, setLocalPickup] = useState(false);
+  /** The seller's own returns terms. null = never authored, which keeps the
+   *  listing on the platform policy rather than a terms page we invented. */
+  const [returnPolicy, setReturnPolicy] = useState<ReturnPolicy | null>(null);
 
   const [listingMode, setListingMode] = useState<ListingMode>('sell_now');
 
@@ -73,6 +86,10 @@ export function useSellFormState() {
     setShippingMethod(null);
     setShippingPayer(null);
     setShippingSheetOpen(false);
+    setDispatchDays(null);
+    setDeliveryEstimate(null);
+    setLocalPickup(false);
+    setReturnPolicy(null);
     setListingMode('sell_now');
     setCoOwnEnabled(false);
     setShareCountInput('');
@@ -106,6 +123,10 @@ export function useSellFormState() {
       shippingMethod,
       shippingPayer,
       shippingSheetOpen,
+      dispatchDays,
+      deliveryEstimate,
+      localPickup,
+      returnPolicy,
       listingMode,
       coOwnEnabled,
       shareCountInput,
@@ -137,6 +158,10 @@ export function useSellFormState() {
       setShippingMethod,
       setShippingPayer,
       setShippingSheetOpen,
+      setDispatchDays,
+      setDeliveryEstimate,
+      setLocalPickup,
+      setReturnPolicy,
       setListingMode,
       setCoOwnEnabled,
       setShareCountInput,

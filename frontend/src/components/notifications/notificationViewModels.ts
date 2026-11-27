@@ -99,9 +99,7 @@ export const OVERFLOW_FILTERS: { key: NotificationFilter }[] = [
 // label-everything). The filter sheet is a selection list, not a settings
 // catalogue: label + count + checkmark is the complete grammar.
 //
-// Primary pill-style filter tabs — always visible at the top of the list.
-// The most useful commerce/social filters get direct one-tap access; the
-// remaining filters stay behind the overflow funnel icon.
+// High-frequency scopes get one-tap access. The filter sheet lists every scope.
 export const PRIMARY_FILTERS: { key: NotificationFilter }[] = [
   { key: 'all' },
   { key: 'unread' },
@@ -110,13 +108,6 @@ export const PRIMARY_FILTERS: { key: NotificationFilter }[] = [
 
 export function filterLabelForKey(key: NotificationFilter): string {
   return namespaceT('notifications')(`filters.${key}`);
-}
-
-/** Primary-tab label — 'order' reads 'Purchases' on the tabs, 'Orders' in the sheet. */
-export function primaryFilterLabelForKey(key: NotificationFilter): string {
-  return key === 'order'
-    ? namespaceT('notifications')('filters.orderPrimary')
-    : filterLabelForKey(key);
 }
 
 /**
@@ -442,7 +433,17 @@ function getNotificationGroupKey(createdAt: string): NotificationGroupKey {
   if (Number.isNaN(created.getTime())) return 'earlier';
 
   const startOfToday = new Date(now.getFullYear(), now.getMonth(), now.getDate());
-  const startOfYesterday = new Date(startOfToday.getTime() - 86_400_000);
+  // The previous calendar day, built as a calendar day. Subtracting 86,400,000 ms from local
+  // midnight is not yesterday: on the two transitions of a daylight-saving year a local day is
+  // 23 or 25 hours, so a fixed 24-hour step lands an hour off the true boundary. Measured
+  // 2026-11-19 in Europe/London against the shipped rule: on 30 March 2026 the boundary sat at
+  // 28 March 23:00 instead of 29 March 00:00, so a notification created at 28 March 23:30 —
+  // two calendar days back — appeared under "Yesterday"; on 26 October 2026 the boundary sat at
+  // 25 October 01:00 instead of 00:00, so a notification created at 25 October 00:30 — genuinely
+  // yesterday, the first hour of the 25-hour day — was hidden under "Earlier". Ordinary days are
+  // unaffected (both formulas give the same boundary). `Date` resolves day 0 to the previous
+  // month's last day, so this stays one expression and is correct in every offset the app ships to.
+  const startOfYesterday = new Date(now.getFullYear(), now.getMonth(), now.getDate() - 1);
 
   if (created >= startOfToday) return 'today';
   if (created >= startOfYesterday) return 'yesterday';
@@ -480,6 +481,23 @@ export function groupNotifications(notifications: NotificationCard[]): Notificat
   }
 
   return sections;
+}
+
+/**
+ * The event object a role presenter should render. Aggregated cards carry a
+ * composed sentence ("Alex and 2 others dropped the price on X") in
+ * `card.text`; social rows already render aggregation through
+ * `aggregatedActors`, but the other role presenters only read
+ * `event.title`/`event.body` — without this override an aggregated
+ * commerce/auction/financial/system card silently showed just the primary
+ * event. Returns the event unchanged for non-aggregated cards and for the
+ * social role (which has its own aggregation path).
+ */
+export function resolveNotificationDisplayEvent(card: NotificationCard): NotificationEventV2 {
+  if (card.aggregatedCount != null && card.aggregatedCount > 1 && card.v2Event.semanticRole !== 'social') {
+    return { ...card.v2Event, title: card.text, body: '' };
+  }
+  return card.v2Event;
 }
 
 /**

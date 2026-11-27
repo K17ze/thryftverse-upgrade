@@ -2,7 +2,7 @@ import React from 'react';
 import { View, Text, StyleSheet, Pressable, Linking } from 'react-native';
 import { Motion } from '../../theme/motionTokens';
 import { useAppTheme } from '../../theme/ThemeContext';
-import { LetterSpacing, Radius, Space, Stroke } from '../../theme/designTokens';
+import { LetterSpacing, Radius, Space, Stroke, AvatarSize } from '../../theme/designTokens';
 import { TypographyV2 } from '../../theme/typography.v2';
 import { CachedImage } from '../CachedImage';
 import { AppIcon } from '../common/AppIcon';
@@ -205,8 +205,8 @@ const styles = StyleSheet.create({
     overflow: 'hidden',
   },
   avatar: {
-    width: 48,
-    height: 48,
+    width: AvatarSize.thread,
+    height: AvatarSize.thread,
     borderRadius: Radius.xxl,
   },
   avatarFallback: {

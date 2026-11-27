@@ -15,13 +15,12 @@ import { Space, FontFamily, GlyphShadow, HitSlop, Radius, Control } from '../../
 import { TypographyV2, MAX_FONT_SCALE } from '../../theme/typography.v2';
 import { RadiusRoleValue } from '../../theme/surfaceRadiusRules';
 import { useAppTranslation } from '../../i18n/useAppTranslation';
-import { GRID_COLS } from '../../hooks/myprofile';
+import { shopTileWidth } from '../../hooks/myprofile/constants';
 import { findListingMediaRecord, isVideoUri, getCategoryFocalPoint } from '../../utils/media';
 import type { Listing } from '../../domain';
 
 export interface ClosetGridItemProps {
   item: Listing;
-  index: number;
   cardHeight: number;
   isReorderMode: boolean;
   isFeatured: boolean;
@@ -34,16 +33,19 @@ export interface ClosetGridItemProps {
 }
 
 /**
- * Single closet-grid cell — listing media with pinned badge, sold overlay and
+ * Single closet-grid tile — listing media with pinned badge, sold overlay and
  * reorder-mode controls (rank badge, pin toggle, shift arrows). Feed grammar:
- * Radius.xl media corner with an 8pt (`Space.sm`) cell gap, no caption row —
- * the price rides in the accessibility label instead.
- * Extracted from MyProfileScreen's renderListingItem; FlashList tuning stays
- * in ClosetGrid.
+ * Radius.xl media corner with no caption row — the price rides in the
+ * accessibility label instead.
+ *
+ * The tile is only the tile. The 8pt gutter belongs to the grid's cell
+ * (ClosetGrid.renderCell), because FlashList sizes cells from its own content
+ * box and a margin here would not move the column boundary.
+ * Extracted from MyProfileScreen's renderListingItem; FlashList tuning stays in
+ * ClosetGrid.
  */
 export function ClosetGridItem({
   item,
-  index,
   cardHeight,
   isReorderMode,
   isFeatured,
@@ -57,7 +59,6 @@ export function ClosetGridItem({
   const { t: tt } = useAppTranslation('myProfile');
   const { width: windowWidth } = useWindowDimensions();
   const styles = React.useMemo(() => createStyles(colors), [colors]);
-  const colIndex = index % GRID_COLS;
 
   // Canonical media record for the rendered cover — supplies the pipeline
   // blurhash/LQIP placeholder and authored focal point so the tile never
@@ -73,26 +74,15 @@ export function ClosetGridItem({
   const renderedMediaKind = coverIsVideo && !primaryMedia?.poster ? 'video' : 'image';
 
   return (
-    <View
-      style={{
-        // Edge-to-edge mosaic: outer columns touch the screen edge, inner
-        // gutters split `Space.sm` evenly so the inter-cell gap is exactly
-        // 8pt — the same media grammar the feed ships.
-        paddingLeft: colIndex === 0 ? 0 : Space.xs,
-        paddingRight: colIndex === GRID_COLS - 1 ? 0 : Space.xs,
-        paddingBottom: Space.sm,
-      }}
+    <AnimatedPressable
+      onPress={onPress}
+      accessibilityRole="button"
+      accessibilityLabel={
+        tt('listings.manageA11y', { title: item.title, price: priceLabel }) +
+        (isFeatured ? `, ${tt('listings.tilePinned')}` : '') +
+        (item.isSold ? `, ${tt('listings.sold')}` : '')
+      }
     >
-      <AnimatedPressable
-        style={styles.gridCard}
-        onPress={onPress}
-        accessibilityRole="button"
-        accessibilityLabel={
-          tt('listings.manageA11y', { title: item.title, price: priceLabel }) +
-          (isFeatured ? `, ${tt('listings.tilePinned')}` : '') +
-          (item.isSold ? `, ${tt('listings.sold')}` : '')
-        }
-      >
         <SharedTransitionView
           style={[styles.gridImageWrap, { height: cardHeight }]}
           sharedTransitionTag={`image-${item.id}-0`}
@@ -109,7 +99,10 @@ export function ClosetGridItem({
             // category heuristic is the fallback when the record carries none.
             focalPoint={primaryMedia?.focalPoint ?? getCategoryFocalPoint(item.subcategory || item.category)}
             derivatives={coverIsVideo ? undefined : primaryMedia?.derivatives}
-            downscaleWidth={Math.floor(windowWidth / GRID_COLS)}
+            // The rendition is requested at the width this tile is actually
+            // drawn at, so the mosaic neither upscales a small rendition nor
+            // downloads bytes the layout never shows.
+            downscaleWidth={shopTileWidth(windowWidth)}
           />
           {isFeatured ? (
             <View style={styles.pinnedBadge} pointerEvents="none">
@@ -192,15 +185,13 @@ export function ClosetGridItem({
               ) : null}
             </View>
           ) : null}
-        </SharedTransitionView>
-      </AnimatedPressable>
-    </View>
+      </SharedTransitionView>
+    </AnimatedPressable>
   );
 }
 
 function createStyles(colors: ThemeColors) {
   return StyleSheet.create({
-    gridCard: {},
     // Radius.xl media corner — the feed pin grammar (Pinterest `pin_radius`
     // = 16dp), shared by every profile grid tile.
     gridImageWrap: {

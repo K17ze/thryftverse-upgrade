@@ -1,6 +1,6 @@
 import React from 'react';
 import { View, Text, type LayoutChangeEvent } from 'react-native';
-import { t } from '../../i18n';
+import { useAppTranslation } from '../../i18n/useAppTranslation';
 import type { PickerMode } from '../../utils/sellScreenLogic';
 import { SellPickerRow, SellHairline } from './SellFieldChrome';
 import { sellFormStyles as styles, useSellFormThemedStyles } from './sellFormStyles';
@@ -44,17 +44,18 @@ export function SellDetailsSection({
   onSectionLayout,
 }: SellDetailsSectionProps) {
   const themed = useSellFormThemedStyles();
+  const { t } = useAppTranslation('listing');
   return (
     <View style={styles.sectionGroup} onLayout={onSectionLayout}>
-      <Text style={[styles.sectionHeading, themed.sectionHeading]}>{t('listing.create.details')}</Text>
+      <Text style={[styles.sectionHeading, themed.sectionHeading]}>{t('create.details')}</Text>
 
       <SellPickerRow
-        label={t('listing.create.category')}
+        label={t('create.category')}
         value={categoryLabel}
-        placeholder={t('listing.create.selectCategory')}
+        placeholder={t('create.selectCategory')}
         status={categoryLabel ? 'filled' : 'required'}
         onPress={() => onOpenPicker('Category')}
-        accessibilityLabel="Select category"
+        accessibilityLabel={t('create.selectCategory')}
       />
       {errors.category ? <Text style={[styles.fieldError, themed.fieldError]}>{errors.category}</Text> : null}
 
@@ -66,41 +67,41 @@ export function SellDetailsSection({
         <>
           <SellHairline />
           <SellPickerRow
-            label={t('listing.create.subcategory')}
+            label={t('create.subcategory')}
             value={subcategoryLabel}
-            placeholder={t('listing.create.selectSubcategory')}
+            placeholder={t('create.selectSubcategory')}
             status={subcategoryLabel ? 'filled' : 'optional'}
             onPress={() => onOpenPicker('Subcategory')}
-            accessibilityLabel="Select item type"
+            accessibilityLabel={t('create.selectSubcategory')}
           />
         </>
       ) : null}
       <SellHairline />
 
       <SellPickerRow
-        label={t('listing.create.brand')}
+        label={t('create.brand')}
         value={brand}
-        placeholder={t('listing.create.selectBrand')}
+        placeholder={t('create.selectBrand')}
         status={brand ? 'filled' : brandlessValid ? 'optional' : 'required'}
         onPress={() => onOpenPicker('Brand')}
-        accessibilityLabel="Select brand"
+        accessibilityLabel={t('create.selectBrand')}
       />
       {!brand ? (
         <Text style={[styles.fieldHelper, themed.fieldHelper]}>
           {brandlessValid
-            ? t('listing.create.brandHelperOptional')
-            : t('listing.create.brandHelperRequired')}
+            ? t('create.brandHelperOptional')
+            : t('create.brandHelperRequired')}
         </Text>
       ) : null}
       <SellHairline />
 
       <SellPickerRow
-        label={t('listing.create.size')}
+        label={t('create.size')}
         value={size}
-        placeholder={t('listing.create.selectSize')}
+        placeholder={t('create.selectSize')}
         status={size ? 'filled' : sizelessValid ? 'optional' : 'required'}
         onPress={() => onOpenPicker('Size')}
-        accessibilityLabel="Select size"
+        accessibilityLabel={t('create.selectSize')}
       />
       {errors.size ? <Text style={[styles.fieldError, themed.fieldError]}>{errors.size}</Text> : null}
       <SellHairline />

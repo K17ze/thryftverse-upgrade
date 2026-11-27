@@ -11,11 +11,12 @@ import Reanimated, {
 import { useAppTheme, type ThemeColors } from '../../theme/ThemeContext';
 import { useMotionConfig } from '../../hooks/useMotionConfig';
 import { Motion } from '../../theme/motionTokens';
-import { Space, Radius, Typography, Stroke, IconSize, ThumbSize } from '../../theme/designTokens';
+import { Space, Radius, Typography, Stroke, IconSize, ThumbSize, RowGeometry } from '../../theme/designTokens';
 import { TypographyV2 } from '../../theme/typography.v2';
 import { CachedImage } from '../CachedImage';
 import { AnimatedPressable } from '../AnimatedPressable';
 import { AppIcon } from '../common/AppIcon';
+import { SwipeableRow, type SwipeAction } from '../SwipeableRow';
 import { useAppTranslation } from '../../i18n/useAppTranslation';
 import type { CommerceStatusTone } from '../../utils/conversationClassification';
 
@@ -122,6 +123,7 @@ export interface InboxConversationRowProps {
   onPress: () => void;
   onLongPress?: () => void;
   accessibilityHint?: string;
+  swipeActions?: { left: SwipeAction; right: SwipeAction };
   /**
    * TestID for Maestro/automation semantic selectors. When provided,
    * passes through to the underlying Pressable so Maestro flows can
@@ -199,6 +201,7 @@ function InboxConversationRowBase({
   onPress,
   onLongPress,
   accessibilityHint,
+  swipeActions,
   testID }: InboxConversationRowProps) {
   const { colors } = useAppTheme();
   const { t } = useAppTranslation('messaging');
@@ -309,14 +312,17 @@ function InboxConversationRowBase({
   if (replyGlyph) accessibilityParts.push(replyGlyph.a11y);
   if (signalLabel) accessibilityParts.push(signalLabel);
 
-  return (
+  const rowLabel = accessibilityParts.filter(Boolean).join(', ');
+  const pressable = (
     <AnimatedPressable
       onPress={onPress}
       onLongPress={onLongPress}
       activeOpacity={0.85}
       scaleValue={0.98}
       hapticFeedback="light"
-      accessibilityLabel={accessibilityParts.join(', ')}
+      accessible={!swipeActions}
+      importantForAccessibility={swipeActions ? 'no-hide-descendants' : 'auto'}
+      accessibilityLabel={rowLabel}
       accessibilityRole="button"
       accessibilityHint={accessibilityHint ?? 'Opens the conversation thread. Long press for quick actions'}
       testID={testID}
@@ -372,7 +378,7 @@ function InboxConversationRowBase({
             )}
             {draftText ? (
               <Text style={styles.draftLabel} numberOfLines={1}>
-                Draft
+                {t('conversation.draft')}
               </Text>
             ) : null}
             {deliveryIcon ? (
@@ -450,6 +456,20 @@ function InboxConversationRowBase({
       </View>
     </AnimatedPressable>
   );
+  if (!swipeActions) return pressable;
+
+  return (
+    <SwipeableRow
+      accessibilityLabel={rowLabel}
+      accessibilityHint={accessibilityHint}
+      onPress={onPress}
+      onLongPress={onLongPress}
+      leftAction={swipeActions.left}
+      rightAction={swipeActions.right}
+    >
+      {pressable}
+    </SwipeableRow>
+  );
 }
 
 export const InboxConversationRow = React.memo(InboxConversationRowBase);
@@ -458,10 +478,16 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
   row: {
     flexDirection: 'row',
     alignItems: 'center',
-    paddingVertical: Space.sm,
+    paddingVertical: Space.xs,
     paddingHorizontal: Space.md,
     gap: Space.sm,
-    minHeight: 68 },
+    // RowGeometry.withMedia (56): this row's height belongs to its 48dp `AvatarSize.thread` media block,
+    // which is how the references do it — the platform's own two-line item is a 58dp box around a 48dp image,
+    // and that file is present in coinbase, depop, ebay, pinterest and robinhood. 56 is what this app's
+    // spacing scale can express around a 48 block (Space.xs ×2); the declared number is the rendered number.
+    // The old 68 was 12pt of slack above the media, which is why the inbox listed four rows where it can
+    // show six.
+    minHeight: RowGeometry.withMedia },
   rowUnread: {},
   // The declared 56dp leading column (see INBOX_AVATAR_SLOT_WIDTH). The
   // avatar art is 48dp (`AvatarSize.thread`) and is centred in it, so the
@@ -530,7 +556,8 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
   memberCount: {
     fontSize: TypographyV2.meta.size,
     fontFamily: TypographyV2.bodyStrong.fontFamily,
-    color: colors.textMuted },
+    color: colors.textMuted,
+    fontVariant: ['tabular-nums'] as ['tabular-nums'] },
   draftLabel: {
     fontSize: TypographyV2.meta.size,
     fontFamily: TypographyV2.bodyStrong.fontFamily,
@@ -587,7 +614,8 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
     fontSize: TypographyV2.meta.size,
     fontFamily: Typography.family.semibold,
     color: colors.textInverse,
-    lineHeight: TypographyV2.meta.lineHeight },
+    lineHeight: TypographyV2.meta.lineHeight,
+    fontVariant: ['tabular-nums'] as ['tabular-nums'] },
   unreadBadgeTextMuted: {
     color: colors.textMuted },
   // Delivery status glyph — sits before the preview on the bottom line.

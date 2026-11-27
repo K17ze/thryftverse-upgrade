@@ -6,6 +6,7 @@ import { useStore } from '../store/useStore';
 import { useToast } from '../context/ToastContext';
 import { isSellerAwayNow } from '../components/myprofile/awayMode';
 import { useAppTranslation } from '../i18n/useAppTranslation';
+import { classifyMutationFailure } from '../lib/requestOutcome';
 import { SettingsSection } from '../components/settings/SettingsSection';
 import { SettingsRow } from '../components/settings/SettingsRow';
 import { AppDatePicker } from '../components/primitives/AppDatePicker';
@@ -135,10 +136,42 @@ export default function PrivacySettingsScreen({ navigation }: Props) {
 
   // Account-backed preferences roll back inside the store when the server
   // rejects the write. The screen reports that instead of letting a switch
-  // quietly slide back to where it started.
+  // quietly slide back to where it started — and names which kind of failure
+  // it was, because "nothing changed" and "we never heard back" are different
+  // things for the reader to act on.
+  const reportAccountPreferenceFailure = (error: unknown, refusalCopy: string) => {
+    const outcome = classifyMutationFailure(error);
+    show(
+      outcome === 'not_sent'
+        ? t('privacySettings.mutation.offline')
+        : outcome === 'unknown'
+          ? t('privacySettings.mutation.unconfirmed')
+          : refusalCopy,
+      'error',
+    );
+  };
+
+  // Holiday-mode writes are the same three outcomes, but the promise they
+  // break is the shop's, not the profile's, so they keep their own words —
+  // the same owner MyProfileScreen uses for the same setting.
+  const reportHolidayFailure = (error: unknown) => {
+    const outcome = classifyMutationFailure(error);
+    show(
+      outcome === 'not_sent'
+        ? t('myProfile:holiday.mutation.offline')
+        : outcome === 'unknown'
+          ? t('myProfile:holiday.mutation.unconfirmed')
+          : t('myProfile:holiday.saveFailed'),
+      'error',
+    );
+  };
+
   const persistPrivateProfile = async (privateProfile: boolean) => {
-    const saved = await updateAccountPreferences({ privateProfile });
-    if (!saved) show(t('privacySettings.toast.privateProfileFailed'), 'error');
+    try {
+      await updateAccountPreferences({ privateProfile });
+    } catch (error) {
+      reportAccountPreferenceFailure(error, t('privacySettings.toast.privateProfileFailed'));
+    }
   };
 
   const persistShopPause = async (paused: boolean) => {
@@ -147,17 +180,23 @@ export default function PrivacySettingsScreen({ navigation }: Props) {
     // state later. Turning it on after an expired return clears the stale
     // "until" too, otherwise the flag would stay on while buyers keep seeing a
     // live shop and the toggle would snap straight back off.
-    const saved = await updateAccountPreferences(paused
-      ? { holidayMode: true, holidayModeUntil: null }
-      : { holidayMode: false, holidayModeUntil: null, awayMessage: null });
-    if (!saved) show(t('myProfile:holiday.saveFailed'), 'error');
+    try {
+      await updateAccountPreferences(paused
+        ? { holidayMode: true, holidayModeUntil: null }
+        : { holidayMode: false, holidayModeUntil: null, awayMessage: null });
+    } catch (error) {
+      reportHolidayFailure(error);
+    }
   };
 
   // One write, not two: moving the return date must not first clear the date
   // it is being asked to store.
   const persistReturnDate = async (date: Date) => {
-    const saved = await updateAccountPreferences({ holidayModeUntil: date.toISOString() });
-    if (!saved) show(t('myProfile:holiday.saveFailed'), 'error');
+    try {
+      await updateAccountPreferences({ holidayModeUntil: date.toISOString() });
+    } catch (error) {
+      reportHolidayFailure(error);
+    }
   };
 
   return (

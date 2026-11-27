@@ -473,6 +473,56 @@ describe('purchase-history list states', () => {
 
     act(() => tree.unmount());
   });
+
+  it('does not re-issue a ledger page that already failed while the reader scrolls', async () => {
+    h.listUserOrders
+      .mockResolvedValueOnce({ items: [ORDER], nextCursor: 'cur-2', needsActionCount: 0 })
+      .mockRejectedValueOnce(new Error('network down'))
+      .mockResolvedValueOnce({
+        items: [{ ...ORDER, id: 'order-3d8a', listingTitle: 'Suede field boot' }],
+        nextCursor: null,
+        needsActionCount: 0,
+      });
+
+    const tree = await mount();
+    const list = hostNodes(tree, 'FlashList')[0];
+    await act(async () => {
+      list.props.onEndReached();
+    });
+
+    // The page failed where the reader can see it, and the rows it could not
+    // add did not take the loaded ones with it.
+    expect(text(tree)).toContain('Vintage leather jacket');
+    expect(text(tree)).toContain("Couldn't load more orders.");
+
+    // Scrolling past a page that already failed is not a reason to ask for it
+    // again: on a weak connection that is a request loop.
+    const callsAfterFailure = h.listUserOrders.mock.calls.length;
+    await act(async () => {
+      list.props.onEndReached();
+    });
+    await act(async () => {
+      list.props.onEndReached();
+    });
+    expect(h.listUserOrders).toHaveBeenCalledTimes(callsAfterFailure);
+
+    // The footer's retry is the deliberate ask, and it re-reads the same cursor.
+    const retries = hostNodes(tree, 'Pressable').filter(
+      (node) => node.props.accessibilityLabel === 'Retry',
+    );
+    expect(retries).toHaveLength(1);
+    await act(async () => {
+      retries[0]!.props.onPress();
+    });
+    expect(h.listUserOrders).toHaveBeenLastCalledWith(
+      expect.anything(),
+      expect.objectContaining({ cursor: 'cur-2' }),
+    );
+    expect(text(tree)).toContain('Suede field boot');
+    expect(text(tree)).toContain('All orders loaded');
+
+    act(() => tree.unmount());
+  });
 });
 
 describe('order quantity disclosure', () => {

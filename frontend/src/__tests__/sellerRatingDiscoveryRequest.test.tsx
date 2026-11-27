@@ -21,8 +21,10 @@ const mocks = vi.hoisted(() => ({
   activateBrowseContext: vi.fn(),
   state: {} as {
     currentUser: { id: string } | null;
+    browseContextKey: string;
+    browseFiltersByContext: Record<string, typeof DEFAULT_BROWSE_FILTERS>;
     browseFilters: typeof DEFAULT_BROWSE_FILTERS;
-    updateBrowseFilters: ReturnType<typeof vi.fn>;
+    updateBrowseFiltersForContext: ReturnType<typeof vi.fn>;
     activateBrowseContext: ReturnType<typeof vi.fn>;
   },
 }));
@@ -33,7 +35,11 @@ vi.mock('../lib/apiClient', () => ({
 vi.mock('../services/feedApi', () => ({
   searchListingsFromApi: (...args: unknown[]) => mocks.searchListings(...args),
 }));
-vi.mock('../services/profileApi', () => ({ searchUsers: vi.fn(async () => []) }));
+vi.mock('../services/profileApi', () => ({
+  searchUsers: vi.fn(async () => []),
+  searchUsersPage: vi.fn(async () => ({ items: [], nextCursor: null })),
+  USER_SEARCH_PAGE_LIMIT: 20,
+}));
 vi.mock('../services/searchHistory', () => ({
   recordRecentSearch: vi.fn(async () => undefined),
 }));
@@ -71,8 +77,10 @@ beforeEach(() => {
   mocks.activateBrowseContext.mockReset();
   mocks.state = {
     currentUser: { id: 'user-1' },
+    browseContextKey: 'discovery',
+    browseFiltersByContext: {},
     browseFilters: { ...DEFAULT_BROWSE_FILTERS, minSellerRating: 4.8 },
-    updateBrowseFilters: mocks.updateBrowseFilters,
+    updateBrowseFiltersForContext: mocks.updateBrowseFilters,
     activateBrowseContext: mocks.activateBrowseContext,
   };
 });
@@ -103,11 +111,12 @@ describe('useDiscoverySearch — seller-rating floor request', () => {
 
     act(() => latest.clearSearchFilters());
     expect(mocks.updateBrowseFilters).toHaveBeenCalledWith(
+      'discovery',
       expect.objectContaining({ minSellerRating: null }),
     );
 
     act(() => latest.removeSearchFilter('rating'));
-    expect(mocks.updateBrowseFilters).toHaveBeenLastCalledWith({ minSellerRating: null });
+    expect(mocks.updateBrowseFilters).toHaveBeenLastCalledWith('discovery', { minSellerRating: null });
     await act(async () => renderer.unmount());
   });
 });

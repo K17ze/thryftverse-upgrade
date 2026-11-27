@@ -26,26 +26,34 @@ export interface UseAuctionSearchResult {
   searchQuery: string;
   debouncedQuery: string;
   isLoadingMoreSearch: boolean;
+  /** A page failed and the overlay stopped where it stopped. A fact, not a
+   *  sentence — the footer's copy belongs to the locale. */
+  searchPageFailed: boolean;
   searchReqIdRef: React.MutableRefObject<number>;
   recentSearches: string[];
   saveRecentSearch: (term: string) => Promise<void>;
   clearRecentSearches: () => void;
   handleSearchChange: (text: string) => void;
   handleClearSearch: () => void;
+  /** Passive scroll. Refuses while a page is already known to have failed. */
   loadMoreSearch: () => Promise<void>;
+  /** The footer's deliberate retry: re-issues the cursor the window held. */
+  retrySearchPage: () => Promise<void>;
+  /** Pull-to-refresh opens a new window over the same query, so the previous
+   *  window's page failure must stop being claimed. */
+  clearSearchPageFailure: () => void;
 }
 
 export function useAuctionSearch({
   browseState,
-  setPaginationError,
 }: {
   browseState: AuctionBrowseState;
-  setPaginationError: React.Dispatch<React.SetStateAction<string | null>>;
 }): UseAuctionSearchResult {
   const [searchOverlayVisible, setSearchOverlayVisible] = useState(false);
   const [searchState, setSearchState] = useState<AuctionSearchState>(IDLE_SEARCH_STATE);
   const [searchQuery, setSearchQuery] = useState('');
   const [isLoadingMoreSearch, setIsLoadingMoreSearch] = useState(false);
+  const [searchPageFailed, setSearchPageFailed] = useState(false);
 
   // ── Recent auction searches (persisted, per audit doc 07) ──
   const [recentSearches, setRecentSearches] = useState<string[]>([]);
@@ -99,15 +107,15 @@ export function useAuctionSearch({
     } else {
       setSearchState(createSearchState(text, 'loading'));
     }
-    setPaginationError(null);
-  }, [setPaginationError]);
+    setSearchPageFailed(false);
+  }, []);
 
   const handleClearSearch = useCallback(() => {
     searchReqIdRef.current++;
     setSearchQuery('');
     setSearchState(IDLE_SEARCH_STATE);
-    setPaginationError(null);
-  }, [setPaginationError]);
+    setSearchPageFailed(false);
+  }, []);
 
   useEffect(() => {
     const d = debouncedSearchInputs;
@@ -116,6 +124,9 @@ export function useAuctionSearch({
       return;
     }
     const reqId = ++searchReqIdRef.current;
+    // A new query is a new window; a page failure from the previous query
+    // describes a request that no longer exists.
+    setSearchPageFailed(false);
     setSearchState(createSearchState(d.query, 'loading'));
     listAuctions({ query: d.query, status: scopeToApiStatus(d.scope), sort: sortToApiSort(d.sort) ?? 'endingSoon', limit: 30 })
       .then((result) => {
@@ -137,14 +148,19 @@ export function useAuctionSearch({
     return () => { searchReqIdRef.current++; };
   }, []);
 
-  const loadMoreSearch = useCallback(async () => {
+  const requestMoreSearch = useCallback(async (explicitRetry: boolean) => {
     if (!searchState.cursor || isLoadingMoreSearch) return;
+    // Scrolling must not keep re-firing a page that already failed. The
+    // footer's retry is the deliberate path back, and taking it means the
+    // failure is being retried, so the row stops claiming it while live.
+    if (searchPageFailed && !explicitRetry) return;
+    if (explicitRetry) setSearchPageFailed(false);
     setIsLoadingMoreSearch(true);
-    setPaginationError(null);
     const reqId = ++searchReqIdRef.current;
     try {
       const result = await listAuctions({ query: debouncedQuery, status: scopeToApiStatus(browseState.scope), sort: sortToApiSort(browseState.sort) ?? 'endingSoon', cursor: searchState.cursor, limit: 30 });
       if (reqId !== searchReqIdRef.current) return;
+      setSearchPageFailed(false);
       setSearchState((prev) => {
         const existingIds = new Set(prev.items.map((a) => a.id));
         const newItems = result.items.map(toViewModel).filter((a: AuctionHomeItem) => !existingIds.has(a.id));
@@ -152,14 +168,19 @@ export function useAuctionSearch({
       });
     } catch {
       if (reqId === searchReqIdRef.current) {
-        setPaginationError('Failed to load more results');
+        // The results already on screen stay; only the next page is unknown.
+        setSearchPageFailed(true);
       }
     } finally {
       if (reqId === searchReqIdRef.current) {
         setIsLoadingMoreSearch(false);
       }
     }
-  }, [searchState.cursor, isLoadingMoreSearch, debouncedQuery, browseState.scope, browseState.sort, setPaginationError]);
+  }, [searchState.cursor, isLoadingMoreSearch, searchPageFailed, debouncedQuery, browseState.scope, browseState.sort]);
+
+  const loadMoreSearch = useCallback(() => requestMoreSearch(false), [requestMoreSearch]);
+  const retrySearchPage = useCallback(() => requestMoreSearch(true), [requestMoreSearch]);
+  const clearSearchPageFailure = useCallback(() => setSearchPageFailed(false), []);
 
   return {
     searchOverlayVisible,
@@ -169,6 +190,7 @@ export function useAuctionSearch({
     searchQuery,
     debouncedQuery,
     isLoadingMoreSearch,
+    searchPageFailed,
     searchReqIdRef,
     recentSearches,
     saveRecentSearch,
@@ -176,5 +198,7 @@ export function useAuctionSearch({
     handleSearchChange,
     handleClearSearch,
     loadMoreSearch,
+    retrySearchPage,
+    clearSearchPageFailure,
   };
 }

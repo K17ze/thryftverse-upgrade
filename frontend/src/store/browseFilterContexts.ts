@@ -1,5 +1,7 @@
 import type { BrowseFilterState } from './useStore';
 
+export const DISCOVERY_BROWSE_CONTEXT = 'discovery';
+
 export const DEFAULT_BROWSE_FILTERS: BrowseFilterState = {
   query: '',
   sort: 'Recommended',
@@ -16,6 +18,10 @@ export interface BrowseFilterContextState {
   browseContextKey: string;
   browseFiltersByContext: Record<string, BrowseFilterState>;
   browseFilters: BrowseFilterState;
+}
+
+export function getBrowseContextFilters(state: BrowseFilterContextState, key: string): BrowseFilterState {
+  return (state.browseContextKey === key ? state.browseFilters : state.browseFiltersByContext[key]) ?? DEFAULT_BROWSE_FILTERS;
 }
 
 /** Swap the active context. Returns null when the key is already active. */

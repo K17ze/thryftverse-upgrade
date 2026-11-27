@@ -139,7 +139,7 @@ export function ItemDetailItemDetails({
               <Text style={[styles.conditionEvidenceJumpText, { color: colors.brand }]} maxFontSizeMultiplier={MAX_FONT_SCALE.utility}>
                 {t('detail.itemDetails.viewAllPhotos')}
               </Text>
-              <AppIcon name="chevron-forward" size={IconSize.compact} color="brand" decorative />
+              <AppIcon concept="forward" size={IconSize.compact} color="brand" decorative />
             </AnimatedPressable>
           ) : null}
         </View>

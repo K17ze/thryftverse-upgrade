@@ -417,7 +417,7 @@ export function CreatorPreviewOverlay({ visible, onClose, onPublish }: CreatorPr
       {/* Offline banner — quiet, bottom-anchored. Publish is gated above. */}
       {isOffline && (
         <SafeAreaView style={styles.offlineBanner} edges={['bottom']}>
-          <AppIcon name="cloud-offline-outline" size="xs" color={ScrimChrome.warning} decorative />
+          <AppIcon concept="offline" size="xs" color={ScrimChrome.warning} decorative />
           <Text style={[styles.offlineText, { color: ScrimChrome.warning }]} numberOfLines={1}>
             {t('composer.offlinePreview')}
           </Text>
@@ -447,8 +447,8 @@ const styles = StyleSheet.create({
     paddingHorizontal: Space.sm,
     paddingVertical: Space.xs },
   topBtn: {
-    width: 44,
-    height: 44,
+    width: Control.hit,
+    height: Control.hit,
     justifyContent: 'center',
     alignItems: 'center',
     borderRadius: Radius.full },
@@ -486,7 +486,7 @@ const styles = StyleSheet.create({
     textAlign: 'center' },
   stateAction: {
     paddingHorizontal: Space.lg,
-    height: 44,
+    height: Control.hit,
     borderRadius: Radius.full,
     justifyContent: 'center',
     alignItems: 'center' },

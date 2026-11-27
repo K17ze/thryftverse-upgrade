@@ -1,7 +1,7 @@
 import React, { useState, useCallback } from 'react';
 import { View, Text, StyleSheet, Pressable, TextInput } from 'react-native';
 import { useAppTheme, type ThemeColors } from '../../theme/ThemeContext';
-import { Space, Radius, HitSlop, Control } from '../../theme/designTokens';
+import { FieldGeometry, Space, Radius, HitSlop, Control } from '../../theme/designTokens';
 import { TypographyV2 } from '../../theme/typography.v2';
 import { AppIcon } from '../common/AppIcon';
 import { AppButton } from '../ui/AppButton';
@@ -223,10 +223,14 @@ function createStyles(colors: ThemeColors) {
     borderColor: colors.border,
     padding: Space.md },
   input: {
-    minHeight: 100,
-    maxHeight: 200,
+    // This field declares no padding of its own — its card pads it — so its height is exactly the lines it holds:
+    // three of body visible, eight at most. FieldGeometry with padding 0 is the honest reading of a field whose
+    // padding belongs to the surface around it. lineHeight is declared because the reservation is built on it.
+    minHeight: FieldGeometry.multiline(3, TypographyV2.body, 0),
+    maxHeight: FieldGeometry.cap(8, TypographyV2.body, 0),
     color: colors.textPrimary,
     fontSize: TypographyV2.body.size,
+    lineHeight: TypographyV2.body.lineHeight,
     fontFamily: TypographyV2.body.fontFamily,
     textAlignVertical: 'top' },
   charCount: {

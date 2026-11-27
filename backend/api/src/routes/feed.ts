@@ -342,6 +342,8 @@ async function decorateFeedIdentity(
  *   GET /feed/home       — mixed listings/posters/looks home feed (public)
  *   GET /feed/trending   — trending listings by engagement velocity (public)
  *   GET /feed/following  — social activity feed from followed users (auth)
+ *   GET /feed/following/listings — listings from followed sellers, joined and
+ *     keyset-paged on (created_at, id) (auth) — the Home "Following" tab
  *   GET /feed/discover   — heterogeneous discovery feed with constrained composition (public)
  */
 export const registerFeedRoutes = ({ app, db, readDb }: FeedRouteDependencies): void => {

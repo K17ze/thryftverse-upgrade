@@ -117,6 +117,7 @@ export function useLookFloatingMenu({
       id: 'delete',
       icon: 'trash-outline',
       label: t('look.floatingMenu.delete'),
+      disabled: selectedLayer?.locked,
       onPress: () => { removeLayer(selectedLayerId); haptic.medium(); },
       destructive: true,
     });

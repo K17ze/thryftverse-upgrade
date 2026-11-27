@@ -2,7 +2,6 @@ import React from 'react';
 import { View, Text, type LayoutChangeEvent } from 'react-native';
 import { useAppTheme } from '../../theme/ThemeContext';
 import { DebouncedTextInput } from '../ui/DebouncedTextInput';
-import { t } from '../../i18n';
 import { useAppTranslation } from '../../i18n/useAppTranslation';
 import { SellFieldLabel, SellHairline } from './SellFieldChrome';
 import { sellFormStyles as styles, useSellFormThemedStyles } from './sellFormStyles';
@@ -36,14 +35,15 @@ export function SellDescriptionSection({
   const { colors } = useAppTheme();
   const themed = useSellFormThemedStyles();
   const { t: tSell } = useAppTranslation('sell');
+  const { t } = useAppTranslation('listing');
   const trimmed = description.trim().length;
   return (
     <View style={styles.sectionGroup} onLayout={onSectionLayout}>
-      <Text style={[styles.sectionHeading, themed.sectionHeading]}>{t('listing.create.description')}</Text>
+      <Text style={[styles.sectionHeading, themed.sectionHeading]}>{t('create.description')}</Text>
 
       <View style={styles.fieldGroup}>
         <SellFieldLabel
-          label={t('listing.create.description')}
+          label={t('create.description')}
           status={trimmed >= 10 ? 'filled' : 'required'}
         />
         <DebouncedTextInput
@@ -52,18 +52,18 @@ export function SellDescriptionSection({
           debounceMs={400}
           onImmediateChange={onImmediateChange}
           onChangeText={onChangeDescription}
-          placeholder={t('listing.create.descriptionPlaceholder')}
+          placeholder={t('create.descriptionPlaceholder')}
           placeholderTextColor={colors.textMuted}
           multiline
           textAlignVertical="top"
           maxLength={SELL_DESCRIPTION_MAX}
-          accessibilityLabel={t('listing.create.description')}
+          accessibilityLabel={t('create.description')}
         />
         <Text style={[styles.fieldHelper, trimmed < 10 ? themed.charCountWarn : themed.fieldHelper]}>
           {trimmed < 10
-            ? t('listing.create.charCountMin', { count: description.length })
+            ? t('create.charCountMin', { count: description.length })
             : description.length < 60
-              ? t('listing.create.charCountMore', { count: description.length })
+              ? t('create.charCountMore', { count: description.length })
               : tSell('form.counter', { count: description.length, max: SELL_DESCRIPTION_MAX })}
         </Text>
         {error ? <Text style={[styles.fieldError, themed.fieldError]}>{error}</Text> : null}

@@ -31,6 +31,7 @@ import {
   useSettingsPickers,
   useSettingsActions } from '../hooks/settings';
 import { Space } from '../theme/designTokens';
+import { useWindowGutter } from '../hooks/useBreakpoint';
 
 type Props = NativeStackScreenProps<RootStackParamList, 'Settings'>;
 
@@ -41,6 +42,7 @@ type Props = NativeStackScreenProps<RootStackParamList, 'Settings'>;
  */
 export default function SettingsScreen({ navigation }: Props) {
   const { t: ts } = useAppTranslation('settings');
+  const gutter = useWindowGutter();
 
   const {
     isHydrating,
@@ -99,24 +101,24 @@ export default function SettingsScreen({ navigation }: Props) {
     <View testID="settings-screen" style={{ flex: 1 }}>
     <FlagshipScreen
       header={
-        <FlagshipHeader
-          title={ts('header.title')}
-          onBack={() => navigation.goBack()}
-        />
+        <>
+          <FlagshipHeader
+            title={ts('header.title')}
+            onBack={() => navigation.goBack()}
+          />
+          <View style={{ paddingHorizontal: gutter, paddingTop: Space.xs, paddingBottom: Space.sm }}>
+            <AppSearchBar
+              placeholder={ts('search.placeholder')}
+              value={searchQuery}
+              onChangeText={setSearchQuery}
+              containerStyle={styles.searchField}
+            />
+          </View>
+        </>
       }
     >
       {/* ── Offline banner ── */}
       <OfflineBanner />
-
-      {/* ── INLINE SEARCH — filters settings in-place ── */}
-      <View style={{ marginBottom: Space.md }}>
-        <AppSearchBar
-          placeholder={ts('search.placeholder')}
-          value={searchQuery}
-          onChangeText={setSearchQuery}
-          containerStyle={styles.searchField}
-        />
-      </View>
 
       {isHydrating ? (
         /* ── HYDRATION SKELETON — persist store loading user/session data ── */
@@ -138,11 +140,9 @@ export default function SettingsScreen({ navigation }: Props) {
           {/* ── Thryft Balance Card — Depop flagship benchmark (settings reference.png) ── */}
           <SettingsBalanceCard walletBalance={walletBalance} walletBalanceFailed={walletBalanceFailed} />
 
-          {/* ── ACCOUNT HEALTH INDICATOR — compact status pills ──
-              Shows completed security steps at a glance. Each pill is a
-              checkmark + label. Incomplete steps are omitted (not shown as
-              red warnings — the Verification row in Edit Profile is the
-              single verification entry point). */}
+          {/* ── ACCOUNT HEALTH — one dotted line of evidenced account facts.
+              Incomplete steps are omitted rather than shown as warnings —
+              the Verification row in Edit Profile is the single entry point. */}
           <SettingsHealthPills />
 
           {/* ── YOUR ACCOUNT (profile, security, privacy) ── */}

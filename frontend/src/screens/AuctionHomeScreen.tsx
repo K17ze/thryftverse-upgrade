@@ -64,9 +64,6 @@ export default function AuctionHomeScreen() {
     setScope,
     removeFilterChip } = useAuctionHomeFilters();
 
-  // ── Pagination error (shared by search + browse) ──
-  const [paginationError, setPaginationError] = useState<string | null>(null);
-
   // ── Home data, facets, server clock (extracted) ──
   const {
     homeData,
@@ -96,13 +93,18 @@ export default function AuctionHomeScreen() {
     handleSearchChange,
     handleClearSearch,
     isLoadingMoreSearch,
-    loadMoreSearch } = useAuctionSearch({ browseState, setPaginationError });
+    searchPageFailed,
+    loadMoreSearch,
+    retrySearchPage,
+    clearSearchPageFailure } = useAuctionSearch({ browseState });
 
   // ── Browse results (extracted) ──
   const {
     browseResult,
     isLoadingMoreBrowse,
-    loadMoreBrowse } = useAuctionBrowse({ browseState, browseRefreshTick, setPaginationError });
+    browsePageFailed,
+    loadMoreBrowse,
+    retryBrowsePage } = useAuctionBrowse({ browseState, browseRefreshTick });
 
   const isBrowsing = hasActiveFilters(browseState);
   const isSearching = searchState.status !== 'idle';
@@ -114,7 +116,7 @@ export default function AuctionHomeScreen() {
     debouncedQuery,
     browseState,
     setRefreshing,
-    setPaginationError,
+    clearSearchPageFailure,
     searchReqIdRef,
     setSearchState,
     setBrowseRefreshTick,
@@ -252,7 +254,8 @@ export default function AuctionHomeScreen() {
         onRefresh={handleRefresh}
         onEndReached={loadMoreSearch}
         isLoadingMore={isLoadingMoreSearch}
-        paginationError={paginationError}
+        pageFailed={searchPageFailed}
+        onRetryPage={retrySearchPage}
         recentSearches={recentSearches}
         onClearRecentSearches={clearRecentSearches}
         onSelectCategory={handleSearchChange}
@@ -368,7 +371,8 @@ export default function AuctionHomeScreen() {
         onRefresh={handleRefresh}
         onEndReached={loadMoreBrowse}
         isLoadingMore={isLoadingMoreBrowse}
-        paginationError={paginationError}
+        pageFailed={browsePageFailed}
+        onRetryPage={retryBrowsePage}
         onRetryBrowse={() => setBrowseRefreshTick((t) => t + 1)}
         onClearFilters={clearAllFilters}
         onAuthenticate={() => navigation.navigate('AuthLanding')}

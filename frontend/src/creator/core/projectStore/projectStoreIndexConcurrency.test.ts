@@ -119,11 +119,11 @@ describe('ProjectStore index mutation serialization', () => {
     ]);
 
     expect((await store.loadProject(project.projectId))?.name).toBe(
-      'Untitled look first second',
+      'Untitled Look first second',
     );
     expect(await store.saveProject(project)).toBe(false);
     expect((await store.loadProject(project.projectId))?.name).toBe(
-      'Untitled look first second',
+      'Untitled Look first second',
     );
   });
 

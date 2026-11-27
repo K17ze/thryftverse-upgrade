@@ -4,6 +4,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { NativeStackScreenProps, NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { RootStackParamList } from '../navigation/types';
 import { useAppTheme } from '../theme/ThemeContext';
+import { useAppTranslation } from '../i18n/useAppTranslation';
 import { Space } from '../theme/designTokens';
 import { TypographyV2 } from '../theme/typography.v2';
 import { RadiusRoleValue } from '../theme/surfaceRadiusRules';
@@ -29,6 +30,7 @@ import { useInvalidateCoOwnAsset } from '../platform/server';
 import { track } from '../analytics/track';
 import { tradeConfirmationHold } from '../utils/tradeFlow';
 import { readerLocale } from '../utils/readerLocale';
+import { formatFullCount } from '../utils/numberFormat';
 
 
 type Props = NativeStackScreenProps<RootStackParamList, 'TradeConfirm'>;
@@ -81,6 +83,7 @@ export default function TradeConfirmScreen({ navigation, route }: Props) {
     ticketDuration,
   } = route.params;
   const { colors } = useAppTheme();
+  const { t } = useAppTranslation('coOwn');
   const insets = useSafeAreaInsets();
   const { isVeryCompact: isCompactDock } = useBreakpoint();
   const haptic = useHaptic();
@@ -146,9 +149,10 @@ export default function TradeConfirmScreen({ navigation, route }: Props) {
   const routeFloatUnits = [routePublicFloatUnits, routeCirculatingUnits]
     .find((v): v is number => typeof v === 'number' && Number.isFinite(v) && v > 0);
   const floatUnits = routeFloatUnits ?? fetchedFloatUnits ?? 0;
-  const { requireHold, reason: holdReasonLabel } = tradeConfirmationHold({
+  const { requireHold, reasonKey: holdReasonKey } = tradeConfirmationHold({
     side, reservedIze: maxReserved1ze, units: quantity, totalUnits: floatUnits,
   });
+  const holdReasonLabel = t(holdReasonKey);
 
   // Per spec 05 §3.2: receipt must show max reserved (full obligation).
   // For buys: total including fee. For sells: units being sold.
@@ -160,14 +164,19 @@ export default function TradeConfirmScreen({ navigation, route }: Props) {
   // rule, which the module does not own: a non-finite quote field reads as an em-dash, never as a figure.
   const maxReservedLabel = isBuy
     ? formatCoOwnIze(maxReserved1ze, 3)
-    : `${Number.isFinite(quantity) ? quantity : '—'} units`;
+    : Number.isFinite(quantity)
+      ? t('trade.confirm.maxReservedUnits', { units: quantity })
+      : '—';
   // U30: Protection price label for protected_market orders (max buy / min sell).
   const protectionPriceLabel = protectionPriceGbp != null && protectionPriceGbp > 0
     ? formatCoOwnQuoteGbp(protectionPriceGbp)
     : undefined;
   // U30: Duration label with human-readable expiry for resting limit orders.
+  // The ticket names these durations as short chips with plain-language
+  // accessible names; a receipt states them in full, as a record of what was
+  // agreed rather than as a control label.
   const durationLabel = ticketOrderType === 'limit'
-    ? (ticketDuration === 'GTC90' ? 'GTC · 90 days' : 'GFD · end of day')
+    ? t(ticketDuration === 'GTC90' ? 'trade.duration.gtc90A11y' : 'trade.duration.gfdA11y')
     : undefined;
   const reservationExpiryMs = Date.parse(reservationExpiresAt);
   const previewExpiryMs = Date.parse(previewValidUntil);
@@ -275,20 +284,20 @@ export default function TradeConfirmScreen({ navigation, route }: Props) {
   }, [assetId, reservationId]);
 
   // Per spec 05 §3.2: market warning for illiquid assets.
-  const marketWarning = 'Co-Own units are illiquid. Exit may require time or may not be possible at the quoted price.';
+  const marketWarning = t('trade.confirm.illiquidityWarning');
 
   const handleConfirm = async () => {
     if (isSubmitting) return;
 
     if (isExpired) {
-      show('This quote expired. Return to refresh the live market preview.', 'info');
+      show(t('trade.confirm.state.quoteExpired'), 'info');
       return;
     }
 
     // U32: Do not auto-submit when the quote has changed since the reservation.
     // The user must return to the ticket for a fresh preview before committing.
     if (quoteChanged) {
-      show('Quote changed since reservation. Return to review the updated price.', 'info');
+      show(t('trade.confirm.state.quoteChanged'), 'info');
       return;
     }
 
@@ -296,16 +305,16 @@ export default function TradeConfirmScreen({ navigation, route }: Props) {
     // incomplete quote — the receipt would misrepresent the obligation.
     // Defence in depth: the button is also disabled via commitBlocked.
     if (feeUnavailable) {
-      show('Fee unavailable — refresh the quote before confirming.', 'info');
+      show(t('trade.confirm.state.feeUnavailable'), 'info');
       return;
     }
     if (!quoteComplete) {
-      show('This quote is incomplete. Return to the ticket for a fresh market preview.', 'info');
+      show(t('trade.confirm.state.quoteIncomplete'), 'info');
       return;
     }
 
     if (!currentUser?.id) {
-      show('Sign in is required to place an order.', 'error');
+      show(t('trade.error.signInRequired'), 'error');
       return;
     }
 
@@ -315,9 +324,9 @@ export default function TradeConfirmScreen({ navigation, route }: Props) {
     // Hold-to-submit remains the commitment device when the gate is off or
     // the device has no enrolled biometric.
     if (biometricGate.isAvailable) {
-      const authenticated = await biometricGate.authenticate('Authenticate to place this order');
+      const authenticated = await biometricGate.authenticate(t('trade.confirm.biometricReason'));
       if (!authenticated) {
-        show(biometricGate.error ?? 'Authentication required to place the order.', 'info');
+        show(biometricGate.error ?? t('trade.confirm.biometricRequired'), 'info');
         return;
       }
     }
@@ -354,8 +363,8 @@ export default function TradeConfirmScreen({ navigation, route }: Props) {
       if (remoteOrder.order.status === 'rejected') {
         // U32: Rejection — show the engine's reason so the user knows why.
         const rejectReason = remoteOrder.order.remainingUnits != null && remoteOrder.order.remainingUnits > 0
-          ? `Order rejected by matching engine. ${remoteOrder.order.remainingUnits} units unfilled.`
-          : 'Order rejected by matching engine.';
+          ? t('trade.confirm.outcome.rejectedUnfilled', { units: formatFullCount(remoteOrder.order.remainingUnits) })
+          : t('trade.confirm.outcome.rejected');
         show(rejectReason, 'error');
         // Definitive rejection — a genuinely new order needs a new key.
         idempotencyKeyRef.current = null;
@@ -367,17 +376,20 @@ export default function TradeConfirmScreen({ navigation, route }: Props) {
       // with explicit quantities so the user knows the exact outcome.
       if (remoteOrder.order.status === 'filled') {
         const filledQty = remoteOrder.order.filledUnits ?? quantity;
-        show(`Filled immediately: ${filledQty} units executed.`, 'success');
+        show(t('trade.confirm.outcome.filled', { units: formatFullCount(filledQty) }), 'success');
       } else if (remoteOrder.order.status === 'partially_filled') {
         const filledQty = remoteOrder.order.filledUnits ?? 0;
         const restingQty = remoteOrder.order.remainingUnits ?? (quantity - filledQty);
-        show(`Partial fill: ${filledQty} units filled, ${restingQty} units resting on the book.`, 'info');
+        show(t('trade.confirm.outcome.partial', {
+          filled: formatFullCount(filledQty),
+          resting: formatFullCount(restingQty),
+        }), 'info');
       } else {
         // 'open' — the full quantity is resting on the order book.
         const restingQty = remoteOrder.order.remainingUnits ?? quantity;
-        show(`Resting order: ${restingQty} units placed on the order book.`, 'info');
+        show(t('trade.confirm.outcome.resting', { units: formatFullCount(restingQty) }), 'info');
       }
-      if (remoteOrder.aml?.alertId) show('Trade is flagged for AML review.', 'info');
+      if (remoteOrder.aml?.alertId) show(t('trade.confirm.outcome.amlFlag'), 'info');
       // Keep telemetry aligned with the server outcome. An open or partially
       // filled order is a placement, not an execution.
       if (remoteOrder.order.status === 'filled') {
@@ -401,7 +413,7 @@ export default function TradeConfirmScreen({ navigation, route }: Props) {
       // history screen can offer a route back to the asset.
       goOrderHistory({ orderId: String(remoteOrder.order.id), assetId });
     } catch (error) {
-      const parsedError = parseApiError(error, 'Unable to submit order');
+      const parsedError = parseApiError(error, t('trade.error.submitFailed'));
       if (!parsedError.isNetworkError) {
         show(parsedError.message, parsedError.status && parsedError.status >= 500 ? 'error' : 'info');
         // Non-network failure at this point is treated as recoverable-but-distinct
@@ -421,29 +433,29 @@ export default function TradeConfirmScreen({ navigation, route }: Props) {
             // status. Mirror that status instead of treating acknowledgement
             // as execution.
             if (lookup.order.status === 'rejected') {
-              show('Order rejected by matching engine.', 'error');
+              show(t('trade.confirm.outcome.rejected'), 'error');
             } else if (lookup.order.status === 'filled') {
-              show('Filled immediately. Check order history for details.', 'success');
+              show(t('trade.confirm.outcome.filledConfirmed'), 'success');
             } else if (lookup.order.status === 'partially_filled') {
-              show('Partial fill. Remaining units are resting on the book.', 'info');
+              show(t('trade.confirm.outcome.partialConfirmed'), 'info');
             } else {
-              show('Resting order placed on the server order book.', 'info');
+              show(t('trade.confirm.outcome.restingConfirmed'), 'info');
             }
             goOrderHistory({ orderId: String(lookup.order.id), assetId });
             return;
           }
           if (lookup.status === 'processing') {
-            show('Result not confirmed. Check order history before trying again.', 'info');
+            show(t('trade.confirm.outcome.unknown'), 'info');
             // Outcome unknown — pass the idempotency key so the history screen
             // can locate the order once the server finishes processing it.
             goOrderHistory({ idempotencyKey: idempotencyKeyRef.current!, assetId });
             return;
           }
           // safe_to_retry — no record found, keep the key for safe retry
-          show('Order was not placed. Please retry.', 'error');
+          show(t('trade.confirm.outcome.notPlaced'), 'error');
         } catch {
           // Lookup itself failed — keep the key so retry is a safe no-op
-          show('Trading engine unavailable. Retry once connection is restored.', 'error');
+          show(t('trade.confirm.outcome.engineUnavailable'), 'error');
         }
       }
     } finally {
@@ -469,7 +481,7 @@ export default function TradeConfirmScreen({ navigation, route }: Props) {
     const ok = await fetchMarketData();
     setIsRefreshingQuote(false);
     if (!ok) {
-      show('Unable to refresh quote data. Return to the ticket for a fresh quote.', 'info');
+      show(t('trade.confirm.state.quoteRefreshFailed'), 'info');
     }
   };
 
@@ -481,8 +493,8 @@ export default function TradeConfirmScreen({ navigation, route }: Props) {
       contentStyle={{ paddingHorizontal: 0, paddingTop: 0 }}
       header={
         <FlagshipHeader
-          title="Confirm order"
-          subtitle={isBuy ? 'Review your buy' : 'Review your sell'}
+          title={t('trade.confirm.title')}
+          subtitle={t(isBuy ? 'trade.confirm.subtitleBuy' : 'trade.confirm.subtitleSell')}
           onBack={handleBack}
         />
       }
@@ -497,7 +509,7 @@ export default function TradeConfirmScreen({ navigation, route }: Props) {
         {/* Trade receipt — product identity, order details, totals */}
         <CoOwnTradeReceipt
           imageUri={assetImageUrl}
-          title={assetTitle ?? 'Co-Own asset'}
+          title={assetTitle ?? t('trade.confirm.unnamedAsset')}
           side={side}
           orderType={ticketOrderType}
           units={quantity}
@@ -506,21 +518,24 @@ export default function TradeConfirmScreen({ navigation, route }: Props) {
           limitPriceLabel={ticketOrderType === 'limit' ? formatCoOwnQuoteGbp(limitPriceGbp) : undefined}
           protectionPriceLabel={protectionPriceLabel}
           durationLabel={durationLabel}
-          avgFillPriceLabel={averageFillPriceGbp > 0 ? formatCoOwnQuoteGbp(averageFillPriceGbp) : 'No immediate fill'}
-          worstPriceLabel={worstPriceGbp > 0 ? formatCoOwnQuoteGbp(worstPriceGbp) : 'No immediate fill'}
+          avgFillPriceLabel={averageFillPriceGbp > 0 ? formatCoOwnQuoteGbp(averageFillPriceGbp) : t('money.composer.noImmediateFill')}
+          worstPriceLabel={worstPriceGbp > 0 ? formatCoOwnQuoteGbp(worstPriceGbp) : t('money.composer.noImmediateFill')}
           grossLabel={formatCoOwnQuoteGbp(totalValue)}
           feeLabel={formatCoOwnQuoteGbp(fee)}
           totalLabel={formatCoOwnQuoteGbp(netValue)}
           totalCaption={feeUnavailable
-            ? 'Fee unavailable — refresh quote'
-            : isBuy
-              ? `Including ${formatRatePercent(feeRate as number, FEE_RATE_PERCENT_DIGITS)} fee`
-              : `After ${formatRatePercent(feeRate as number, FEE_RATE_PERCENT_DIGITS)} fee`}
+            ? t('money.composer.captionQuoteFeeUnavailable')
+            : t(isBuy ? 'money.composer.captionIncludingFee' : 'money.composer.captionAfterFee', {
+              rate: formatRatePercent(feeRate as number, FEE_RATE_PERCENT_DIGITS),
+            })}
           settlementLabel={settlementLabel}
           status={isExpired ? 'expired' : 'preview'}
           timestamp={marketDataTimestamp
-            ? `Quote ${secondsRemaining}s · market ${new Date(marketDataTimestamp).toLocaleTimeString(readerLocale(), { hour: '2-digit', minute: '2-digit', second: '2-digit' })}`
-            : `Quote ${secondsRemaining}s · primary allocation price`}
+            ? t('trade.confirm.countdown', {
+              seconds: secondsRemaining,
+              time: new Date(marketDataTimestamp).toLocaleTimeString(readerLocale(), { hour: '2-digit', minute: '2-digit', second: '2-digit' }),
+            })
+            : t('trade.confirm.countdownPrimary', { seconds: secondsRemaining })}
           maxReservedLabel={maxReservedLabel}
           marketWarning={marketWarning}
 
@@ -530,12 +545,22 @@ export default function TradeConfirmScreen({ navigation, route }: Props) {
             unfilled units, so the user knows the outcome before confirming. */}
         <View style={[styles.remainderCard, { backgroundColor: colors.surface, borderColor: colors.border }]}>
           <Text style={[styles.remainderHeader, { color: colors.textMuted }]}>
-            {ticketOrderType === 'limit' ? 'Resting order' : 'Immediate order'}
+            {t(ticketOrderType === 'limit' ? 'trade.confirm.orderKindResting' : 'trade.confirm.orderKindImmediate')}
           </Text>
+          {/* The same sentences the ticket used to describe what the order does,
+              so the commitment step and the drafting step say the same thing. */}
           <Text style={[styles.remainderText, { color: colors.textSecondary }]}>
             {ticketOrderType === 'limit'
-              ? `${isBuy ? 'Buy' : 'Sell'} ${quantity} units at your limit or ${isBuy ? 'lower' : 'higher'}. The order stays open until filled or expired.`
-              : `${isBuy ? 'Buy' : 'Sell'} up to ${quantity} units within your price limit. Any unfilled amount is canceled.`}
+              ? t(isBuy ? 'trade.fields.fillHintLimitBuy' : 'trade.fields.fillHintLimitSell', {
+                units: formatFullCount(quantity),
+                price: formatCoOwnQuoteGbp(limitPriceGbp),
+              })
+              : protectionPriceLabel
+                ? t(isBuy ? 'trade.fields.fillHintBuyInstant' : 'trade.fields.fillHintSellInstant', {
+                  units: formatFullCount(quantity),
+                  price: protectionPriceLabel,
+                })
+                : t('trade.fields.fillHintProtectedWaiting')}
           </Text>
         </View>
 
@@ -544,10 +569,10 @@ export default function TradeConfirmScreen({ navigation, route }: Props) {
         {isExpired && (
           <View style={[styles.quoteChangedCard, { backgroundColor: colors.surfaceAlt, borderColor: colors.borderSubtle }]}>
             <Text style={[styles.remainderHeader, { color: colors.textPrimary }]}>
-              Quote expired
+              {t('trade.confirm.state.quoteExpiredTitle')}
             </Text>
             <Text style={[styles.remainderText, { color: colors.textSecondary }]}>
-              This reservation has lapsed. Cancel to return to the ticket and request a fresh market preview.
+              {t('trade.confirm.state.quoteExpiredBody')}
             </Text>
           </View>
         )}
@@ -558,10 +583,10 @@ export default function TradeConfirmScreen({ navigation, route }: Props) {
         {quoteChanged && !isExpired && (
           <View style={[styles.quoteChangedCard, { backgroundColor: colors.warningSubtle, borderColor: colors.warningBorder }]}>
             <Text style={[styles.remainderHeader, { color: colors.warningText }]}>
-              Quote changed
+              {t('trade.confirm.state.quoteChangedTitle')}
             </Text>
             <Text style={[styles.remainderText, { color: colors.textSecondary }]}>
-              The live market price has moved against this quote since it was reserved. Return to the ticket to review the updated price before confirming.
+              {t('trade.confirm.state.quoteChangedBody')}
             </Text>
           </View>
         )}
@@ -573,22 +598,20 @@ export default function TradeConfirmScreen({ navigation, route }: Props) {
         {commitBlocked && !isExpired && (
           <View style={[styles.quoteChangedCard, { backgroundColor: colors.warningSubtle, borderColor: colors.warningBorder }]}>
             <Text style={[styles.remainderHeader, { color: colors.warningText }]}>
-              {feeUnavailable ? 'Fee unavailable' : 'Quote incomplete'}
+              {t(feeUnavailable ? 'money.composer.feeUnavailable' : 'trade.confirm.blocked.incompleteTitle')}
             </Text>
             <Text style={[styles.remainderText, { color: colors.textSecondary }]}>
-              {feeUnavailable
-                ? 'The fee rate for this quote could not be confirmed. You cannot commit to an order with an unknown fee — retry, or return to the ticket for a fresh quote.'
-                : 'This quote is missing required fields and cannot be committed. Return to the ticket for a fresh market preview.'}
+              {t(feeUnavailable ? 'trade.confirm.blocked.feeUnknownBody' : 'trade.confirm.blocked.fieldsMissingBody')}
             </Text>
             {feeUnavailable && (
               <AppButton
-                title="Retry quote data"
+                title={t('trade.confirm.retryQuoteAction')}
                 variant="secondary"
                 size="sm"
                 onPress={handleRetryQuoteData}
                 loading={isRefreshingQuote}
                 style={styles.retryBtn}
-                accessibilityLabel="Retry fetching quote data"
+                accessibilityLabel={t('trade.confirm.retryQuoteA11y')}
               />
             )}
           </View>
@@ -604,17 +627,17 @@ export default function TradeConfirmScreen({ navigation, route }: Props) {
       <CoOwnStickyActionDock>
         <View style={[styles.dockRow, isCompactDock && styles.dockRowCompact]}>
           <AppButton
-            title="Cancel"
+            title={t('common:buttons.cancel')}
             variant="secondary"
             size="lg"
             style={[styles.cancelBtn, isCompactDock && styles.cancelBtnCompact]}
             onPress={handleCancel}
             hapticFeedback="medium"
-            accessibilityLabel="Cancel order"
+            accessibilityLabel={t('trade.confirm.cancelA11y')}
           />
           <HoldToSubmitButton
             requireHold={requireHold}
-            title={isBuy ? 'Confirm buy' : 'Confirm sell'}
+            title={t(isBuy ? 'trade.confirm.ctaBuy' : 'trade.confirm.ctaSell')}
             iconName={isBuy ? 'arrow-up-circle-outline' : 'arrow-down-circle-outline'}
             // Direction-coloured commit — the final action carries the
             // same green/red grammar as the ticket and book, so the
@@ -623,16 +646,19 @@ export default function TradeConfirmScreen({ navigation, route }: Props) {
             onSubmit={handleConfirm}
             disabled={isSubmitting || isReleasing || isExpired || quoteChanged || commitBlocked}
             accessibilityLabel={isExpired
-              ? 'Quote expired. Return to refresh.'
+              ? t('trade.confirm.hint.quoteExpired')
               : quoteChanged
-                ? 'Quote changed. Return to review the updated price.'
+                ? t('trade.confirm.hint.quoteChanged')
                 : feeUnavailable
-                  ? 'Fee unavailable. Refresh quote data before confirming.'
+                  ? t('trade.confirm.hint.feeUnavailable')
                   : !quoteComplete
-                    ? 'Quote incomplete. Return to the ticket for a fresh preview.'
+                    ? t('trade.confirm.hint.quoteIncomplete')
                     : requireHold
-                      ? `${isBuy ? 'Confirm buy order' : 'Confirm sell order'}. ${holdReasonLabel} Quote expires in ${secondsRemaining} seconds.`
-                      : `${isBuy ? 'Confirm buy order' : 'Confirm sell order'}. Quote expires in ${secondsRemaining} seconds.`}
+                      ? t(isBuy ? 'trade.confirm.holdBuyA11y' : 'trade.confirm.holdSellA11y', {
+                        reason: holdReasonLabel,
+                        seconds: secondsRemaining,
+                      })
+                      : t(isBuy ? 'trade.confirm.buyA11y' : 'trade.confirm.sellA11y', { seconds: secondsRemaining })}
           />
         </View>
       </CoOwnStickyActionDock>

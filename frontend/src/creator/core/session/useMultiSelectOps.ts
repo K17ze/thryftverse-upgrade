@@ -4,6 +4,7 @@ import type { CreatorDocument, CreatorLayer } from '../projectStore/composition'
 import { updateLayerInPage } from '../projectStore/composition';
 import type { HistoryCoalescing, HistoryPushOptions } from '../projectStore/history';
 import { CreatorAnalytics } from '../../shared/creatorAnalytics';
+import { namespaceT } from '../../../i18n/i18n';
 
 export interface UseMultiSelectOpsOptions {
   document: CreatorDocument;
@@ -53,7 +54,7 @@ export function useMultiSelectOps({
       const pages = [...prev.pages];
       pages[activePageIndex] = { ...page, layers: page.layers.filter((layer) => !selected.has(layer.id)) };
       const doc = { ...prev, pages, updatedAt: new Date().toISOString() };
-      pushHistory(doc, 'Remove selected layers', false);
+      pushHistory(doc, namespaceT('creator')('composer.history.removeSelectedLayers'), false);
       setIsDirty(true);
       return doc;
     });
@@ -131,7 +132,7 @@ export function useMultiSelectOps({
       page.layers = [...unselected, ...selected].map((l, i) => ({ ...l, zIndex: i }));
       pages[activePageIndex] = page;
       const doc = { ...prev, pages, updatedAt: new Date().toISOString() };
-      pushHistory(doc, 'Bring to front', false);
+      pushHistory(doc, namespaceT('creator')('composer.history.bringToFront'), false);
       setIsDirty(true);
       return doc;
     });
@@ -152,7 +153,7 @@ export function useMultiSelectOps({
       page.layers = [...selected, ...unselected].map((l, i) => ({ ...l, zIndex: i }));
       pages[activePageIndex] = page;
       const doc = { ...prev, pages, updatedAt: new Date().toISOString() };
-      pushHistory(doc, 'Send to back', false);
+      pushHistory(doc, namespaceT('creator')('composer.history.sendToBack'), false);
       setIsDirty(true);
       return doc;
     });

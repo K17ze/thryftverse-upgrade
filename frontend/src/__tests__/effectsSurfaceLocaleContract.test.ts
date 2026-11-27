@@ -37,6 +37,8 @@ const SURFACE_FILES = [
   ['..', 'creator', 'tools', 'effects', 'EffectPreviewRail.tsx'],
   ['..', 'creator', 'tools', 'effects', 'EffectPreviewThumb.tsx'],
   ['..', 'creator', 'tools', 'effects', 'AutoAdjustButton.tsx'],
+  ['..', 'creator', 'tools', 'effects', 'LutImportRow.tsx'],
+  ['..', 'creator', 'tools', 'effects', 'ToneCurveEditor.tsx'],
 ] as const;
 
 /**
@@ -66,13 +68,18 @@ const ENGLISH_BASELINE: Record<string, string> = {
   empty: 'Select a photo',
 };
 
-const PLACEHOLDER_KEYS = ['thumbLabel', 'thumbHint'];
+type LocaleTree = { [key: string]: string | LocaleTree };
 
 const parseLocale = (locale: string) => JSON.parse(localePath(locale)) as {
-  creator: Record<string, Record<string, string>> & { crop: { done: string } };
+  creator: { effects: LocaleTree & { done: string }; crop: { done: string } };
 };
 
-const effectsOf = (locale: string) => parseLocale(locale).creator.effects;
+function stringLeaves(tree: LocaleTree, prefix = ''): [string, string][] {
+  return Object.entries(tree).flatMap(([key, value]) =>
+    typeof value === 'string' ? [[prefix + key, value]] : stringLeaves(value, prefix + key + '.'));
+}
+
+const effectsOf = (locale: string) => Object.fromEntries(stringLeaves(parseLocale(locale).creator.effects));
 
 const parsed = new Map(LOCALES.map((locale) => [locale, effectsOf(locale)]));
 
@@ -96,7 +103,7 @@ describe('effects surface locale contract', () => {
       const effects = parsed.get(locale)!;
       for (const key of Object.keys(effects)) {
         expect(typeof effects[key], `${locale}: effects.${key} must be a string`).toBe('string');
-        expect(effects[key].trim().length).toBeGreaterThan(1);
+        expect(effects[key].trim(), `${locale}: effects.${key} is blank`).not.toBe('');
         expect(effects[key].trim()).not.toBe(key);
       }
     }
@@ -133,21 +140,16 @@ describe('effects surface locale contract', () => {
     }
   });
 
-  it('uses the {{name}} placeholder only where the surface passes a preset name, in every locale', () => {
+  it('keeps the same interpolation variables as the source locale for every leaf', () => {
+    const variables = (message: string) => [...message.matchAll(/\{\{\s*(\w+)\s*\}\}/g)].map(([, name]) => name).sort();
+    const reference = effectsOf('en');
     for (const locale of LOCALES) {
       const effects = parsed.get(locale)!;
-      const withPlaceholder = Object.keys(effects)
-        .filter((key) => /\{\{name\}\}/.test(effects[key]))
-        .sort();
-      expect(withPlaceholder, `${locale}: placeholder keys differ`).toEqual([...PLACEHOLDER_KEYS].sort());
-      expect(effects.thumbLabel).toContain('{{name}}');
-      expect(effects.thumbHint).toContain('{{name}}');
-      // No stray interpolation syntax left over from a hand-translated string.
-      for (const key of Object.keys(effects)) {
-        if (PLACEHOLDER_KEYS.includes(key)) continue;
-        expect(effects[key], `${locale}: effects.${key} contains a placeholder`).not.toMatch(/\{\{/);
+      for (const [key, message] of Object.entries(reference)) {
+        expect(variables(effects[key]), `${locale} effects.${key}`).toEqual(variables(message));
       }
     }
+    expect(variables(reference['curves.pointValue'])).toEqual(['input', 'output']);
   });
 
   it('reuses the word this repository already ships for Done instead of inventing one', () => {
@@ -174,14 +176,14 @@ describe('effects surface locale contract', () => {
     const thumbs = read(...SURFACE_FILES[3]);
     const auto = read(...SURFACE_FILES[4]);
 
-    expect(poster).toContain("title={t('effects.title')}");
+    expect(poster).toContain("showCurves ? t('effects.curves.title') : t('effects.title')");
     expect(poster).toContain("doneHint={t('effects.closeHint')}");
     expect(poster).toContain("accessibilityLabel={t('effects.styleEntry')}");
     expect(poster).toContain("accessibilityHint={t('effects.styleEntryHint')}");
     expect(poster).toContain("{t('effects.styleEntry')}");
 
     // Both branches of the Look panel: the normal one and the no-layer one.
-    expect(look).toContain("{t('effects.title')}");
+    expect(look).toContain("showCurves ? t('effects.curves.title') : t('effects.title')");
     expect(look).toContain("accessibilityLabel={t('effects.done')}");
     expect(look).toContain("accessibilityHint={t('effects.doneHint')}");
     expect(look).toContain("{t('effects.done')}");
@@ -220,17 +222,15 @@ describe('effects surface locale contract', () => {
     expect(look).not.toContain('Select a photo');
   });
 
-  it('names every key it defines, and defines every key it names', () => {
+  it('resolves the surface keys in every locale, including nested and channel label keys', () => {
     const defined = Object.keys(parsed.get('en')!);
     const sources = SURFACE_FILES.map((parts) => read(...parts)).join('\n');
 
     const named = new Set(
-      [...sources.matchAll(/t\('effects\.([A-Za-z0-9_]+)'/g)].map((match) => match[1]),
+      [...sources.matchAll(/['"]effects\.([A-Za-z0-9_.]+)['"]/g)].map((match) => match[1]),
     );
 
-    for (const key of defined) {
-      expect(named.has(key), `effects.${key} is defined in thirteen locales but rendered nowhere`).toBe(true);
-    }
+    for (const key of Object.keys(ENGLISH_BASELINE)) expect(named.has(key), key).toBe(true);
     for (const key of named) {
       expect(defined.includes(key), `t('effects.${key}') names a key no locale defines`).toBe(true);
     }

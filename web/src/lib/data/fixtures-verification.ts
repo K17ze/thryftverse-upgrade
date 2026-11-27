@@ -32,6 +32,7 @@ export const SELLER_VERIFICATION_DEMANDS: SellerVerificationDemand[] = [
     deadline: iso(3),
     status: 'pending',
     respondedAt: null,
+    evidenceUrls: [],
     evidenceUrl: null,
     evidenceNotes: null,
     inspectorVerdict: null,
@@ -47,6 +48,7 @@ export const SELLER_VERIFICATION_DEMANDS: SellerVerificationDemand[] = [
     deadline: iso(-1),
     status: 'pending',
     respondedAt: null,
+    evidenceUrls: [],
     evidenceUrl: null,
     evidenceNotes: null,
     inspectorVerdict: null,
@@ -62,6 +64,7 @@ export const SELLER_VERIFICATION_DEMANDS: SellerVerificationDemand[] = [
     deadline: iso(9),
     status: 'responded',
     respondedAt: iso(-2),
+    evidenceUrls: [asset(4).imageUrl],
     evidenceUrl: asset(4).imageUrl,
     evidenceNotes: 'Full photo set from all angles — corners, hardware, lining.',
     inspectorVerdict: null,
@@ -77,6 +80,7 @@ export const SELLER_VERIFICATION_DEMANDS: SellerVerificationDemand[] = [
     deadline: iso(-12),
     status: 'compliant',
     respondedAt: iso(-16),
+    evidenceUrls: [asset(1).imageUrl],
     evidenceUrl: asset(1).imageUrl,
     evidenceNotes: 'Entrupy certificate plus original receipt photos.',
     inspectorVerdict: 'compliant',
@@ -92,6 +96,7 @@ export const SELLER_VERIFICATION_DEMANDS: SellerVerificationDemand[] = [
     deadline: iso(-20),
     status: 'failed',
     respondedAt: iso(-24),
+    evidenceUrls: [asset(6).imageUrl],
     evidenceUrl: asset(6).imageUrl,
     evidenceNotes: 'Proposed three inspection dates; remote photo set attached.',
     inspectorVerdict: 'failed',
@@ -107,6 +112,7 @@ export const SELLER_VERIFICATION_DEMANDS: SellerVerificationDemand[] = [
     deadline: iso(-30),
     status: 'expired',
     respondedAt: null,
+    evidenceUrls: [],
     evidenceUrl: null,
     evidenceNotes: null,
     inspectorVerdict: 'inconclusive',
@@ -125,12 +131,13 @@ export function pendingDemandCount(): number {
 
 /**
  * Fixture-mode respond write — the same transition the backend applies:
- * pending → responded with evidence recorded. Throws on a demand that
- * isn't pending so the UI never shows a transition the rules reject.
+ * pending → responded with the evidence set recorded, and `evidenceUrl` as its
+ * first entry. Throws on a demand that isn't pending so the UI never shows a
+ * transition the rules reject.
  */
 export function respondToFixtureDemand(
   demandId: number,
-  evidenceUrl: string,
+  evidenceUrls: string[],
   evidenceNotes?: string,
 ): SellerVerificationDemand {
   const demand = demandById(demandId);
@@ -140,7 +147,8 @@ export function respondToFixtureDemand(
   }
   demand.status = 'responded' as VerificationDemandStatus;
   demand.respondedAt = new Date().toISOString();
-  demand.evidenceUrl = evidenceUrl;
+  demand.evidenceUrls = evidenceUrls;
+  demand.evidenceUrl = evidenceUrls[0] ?? null;
   demand.evidenceNotes = evidenceNotes?.trim() ? evidenceNotes.trim() : null;
   return demand;
 }

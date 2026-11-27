@@ -162,7 +162,7 @@ export function MoodboardCommentsSheet({
                 accessibilityRole="button"
                 hitSlop={{ top: HitSlop.around(Control.icon), bottom: HitSlop.around(Control.icon), left: 8, right: 8 }}
               >
-                <AppIcon name="flag-outline" size={Control.icon} color={colors.textMuted} accessible={false} />
+                <AppIcon concept="flag" size={Control.icon} color={colors.textMuted} accessible={false} />
               </AnimatedPressable>
             )}
             {isAuthor && (

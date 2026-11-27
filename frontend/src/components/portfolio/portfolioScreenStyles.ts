@@ -28,15 +28,12 @@ export const portfolioScreenStyles = StyleSheet.create({
     fontFamily: FontFamily.regular,
     letterSpacing: TypographyV2.body.letterSpacing,
   },
-  // ── Portfolio summary — the one dominant panel above the fold ──
-  // Per AGENTS.md §4 surface budget: one dominant non-media panel is allowed.
-  // Calm financial presentation: flat canvas, hairline border, generous padding.
-  // 24pt section spacing after the card (Space.lg).
+  // Portfolio value leads on the page canvas; no enclosing card chrome.
   summaryCard: {
-    paddingVertical: Space.md,
-    paddingHorizontal: Space.xs,
-    gap: Space.sm,
-    marginBottom: Space.sm,
+    paddingTop: Space.md,
+    paddingBottom: Space.sm,
+    gap: Space.xs,
+    marginBottom: Space.xs,
   },
   // Label uses captionElevated per Design.md financial UI spec — quiet,
   // professional, not competing with the value below.

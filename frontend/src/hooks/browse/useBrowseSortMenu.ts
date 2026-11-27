@@ -2,7 +2,7 @@ import { useCallback, useEffect, useState } from 'react';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 
 import { useStore } from '../../store/useStore';
-import { getSortOptions } from '../../components/browse/sortOptions';
+import { isSortValueAllowedInContext } from '../../components/filters/filterTypes';
 
 const BROWSE_SORT_PREF_KEY = 'thryftverse:browse-sort-pref:v1';
 
@@ -15,7 +15,12 @@ const BROWSE_SORT_PREF_KEY = 'thryftverse:browse-sort-pref:v1';
  * Writes target this surface's context bucket explicitly so an async
  * preference restore can never clobber a sort staged on another surface.
  */
-export function useBrowseSortMenu(categoryId: string, searchQuery: string | undefined, contextKey: string) {
+export function useBrowseSortMenu(
+  categoryId: string,
+  searchQuery: string | undefined,
+  contextKey: string,
+  restorePreference = true,
+) {
   const updateForContext = useStore((state) => state.updateBrowseFiltersForContext);
 
   const [sortMenuOpen, setSortMenuOpen] = useState(false);
@@ -27,8 +32,10 @@ export function useBrowseSortMenu(categoryId: string, searchQuery: string | unde
   }, [updateForContext, contextKey]);
 
   useEffect(() => {
+    if (!restorePreference) return;
+    let cancelled = false;
     AsyncStorage.getItem(BROWSE_SORT_PREF_KEY).then((stored) => {
-      if (!stored || !getSortOptions(categoryId, searchQuery).some((opt) => opt.value === stored)) {
+      if (cancelled || !stored || !isSortValueAllowedInContext(stored, categoryId, searchQuery)) {
         return;
       }
       // Only restore when nothing is staged in this context — the async read
@@ -41,7 +48,8 @@ export function useBrowseSortMenu(categoryId: string, searchQuery: string | unde
         updateForContext(contextKey, { sort: stored as any });
       }
     }).catch(() => {});
-  }, [updateForContext, categoryId, searchQuery, contextKey]);
+    return () => { cancelled = true; };
+  }, [updateForContext, categoryId, searchQuery, contextKey, restorePreference]);
 
   return { sortMenuOpen, setSortMenuOpen, handleSortSelect };
 }

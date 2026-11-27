@@ -45,9 +45,9 @@ export function CompletedOrderSummary({
         accessibilityRole="button"
         accessibilityLabel={t('orderDetail.completed.viewReceiptA11y')}
       >
-        <AppIcon name="receipt-outline" size={IconGrammar.standard} color="brand" accessible={false} />
+        <AppIcon concept="receipt" size={IconGrammar.standard} color="brand" accessible={false} />
         <Text style={[styles.completedActionText, themed.actionText]}>{t('orderDetail.completed.viewReceipt')}</Text>
-        <AppIcon name="chevron-forward" size={IconSize.sm} color="textMuted" accessible={false} />
+        <AppIcon concept="forward" size={IconSize.sm} color="textMuted" accessible={false} />
       </Pressable>
 
       {!hasReview ? (
@@ -58,9 +58,9 @@ export function CompletedOrderSummary({
           accessibilityRole="button"
           accessibilityLabel={t('orderDetail.completed.leaveReviewA11y')}
         >
-          <AppIcon name="star-outline" size={IconGrammar.standard} color="brand" accessible={false} />
+          <AppIcon concept="star" size={IconGrammar.standard} color="brand" accessible={false} />
           <Text style={[styles.completedActionText, themed.actionText]}>{t('orderDetail.completed.leaveReview')}</Text>
-          <AppIcon name="chevron-forward" size={IconSize.sm} color="textMuted" accessible={false} />
+          <AppIcon concept="forward" size={IconSize.sm} color="textMuted" accessible={false} />
         </Pressable>
       ) : null}
 
@@ -71,9 +71,9 @@ export function CompletedOrderSummary({
         accessibilityRole="button"
         accessibilityLabel={t('orderDetail.completed.buyAgainA11y')}
       >
-        <AppIcon name="bag-outline" size={IconGrammar.standard} color="brand" accessible={false} />
+        <AppIcon concept="bag" size={IconGrammar.standard} color="brand" accessible={false} />
         <Text style={[styles.completedActionText, themed.actionText]}>{t('orderDetail.completed.buyAgain')}</Text>
-        <AppIcon name="chevron-forward" size={IconSize.sm} color="textMuted" accessible={false} />
+        <AppIcon concept="forward" size={IconSize.sm} color="textMuted" accessible={false} />
       </Pressable>
 
       <Pressable
@@ -83,9 +83,9 @@ export function CompletedOrderSummary({
         accessibilityRole="button"
         accessibilityLabel={t('orderDetail.completed.supportHistoryA11y')}
       >
-        <AppIcon name="help-circle-outline" size={IconGrammar.standard} color="brand" accessible={false} />
+        <AppIcon concept="help" size={IconGrammar.standard} color="brand" accessible={false} />
         <Text style={[styles.completedActionText, themed.actionText]}>{t('orderDetail.completed.supportHistory')}</Text>
-        <AppIcon name="chevron-forward" size={IconSize.sm} color="textMuted" accessible={false} />
+        <AppIcon concept="forward" size={IconSize.sm} color="textMuted" accessible={false} />
       </Pressable>
     </View>
   );

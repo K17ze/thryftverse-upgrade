@@ -1,11 +1,14 @@
 import React from 'react';
 import { describe, expect, it, vi } from 'vitest';
 import TestRenderer, { act } from 'react-test-renderer';
-import { Pressable } from 'react-native';
+import { Pressable, StyleSheet } from 'react-native';
 const colors = vi.hoisted(() => ({ textPrimary: '#171717', textSecondary: '#555555', textMuted: '#777777', borderSubtle: '#dddddd' }));
 
-vi.mock('react-native', () => ({ View: 'View', Text: 'Text', Pressable: 'Pressable',
-  StyleSheet: { create: (styles: unknown) => styles, hairlineWidth: 1 } }));
+// No local `vi.mock('react-native')`: this file needs `Platform` (the shared
+// press control reaches for it) and the shared surface in
+// src/__tests__/reactNativeTestSurface.ts is the one React Native the app is
+// tested against. A private subset here is a second RN that disagrees with the
+// first, and it failed the moment a component used an API the subset omitted.
 vi.mock('../theme/ThemeContext', () => ({ useAppTheme: () => ({ colors }) }));
 vi.mock('../i18n/useAppTranslation', () => ({ useAppTranslation: () => ({ t: (key: string) => ({
   'sellerPolicies.title': 'Seller’s shop policies', 'sellerPolicies.shipping': 'Shipping',
@@ -55,7 +58,14 @@ describe('SellerPolicyDisclosure', () => {
     const collapsed = render(policies);
     expect(collapsed.root.findByProps({ numberOfLines: 2 }).props.children)
       .toBe('Shipping: Long seller-authored shipping details');
-    expect(collapsed.root.findByType(Pressable).props.style({ pressed: false })[0].minHeight).toBeGreaterThanOrEqual(44);
+    // The row is an AnimatedPressable now, so the touch target reaches the
+    // press control as a composed style array, not a function-style prop.
+    // Flattened is what the control actually renders — the 44pt minimum is the
+    // contract being asserted here, not the shape of the prop.
+    const pressStyle = StyleSheet.flatten(
+      collapsed.root.findByType(Pressable).props.style,
+    ) as { minHeight?: number };
+    expect(pressStyle.minHeight).toBeGreaterThanOrEqual(44);
 
     const expanded = render(policies, true);
     expect(expanded.root.findByType(Pressable).props.accessibilityState.expanded).toBe(true);

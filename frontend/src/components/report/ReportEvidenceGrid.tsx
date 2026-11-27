@@ -43,7 +43,7 @@ export function ReportEvidenceGrid({ items, mode, styles, onRemove }: ReportEvid
             <View style={styles.evidenceStateBadge}>
               {/* Same badge the editable grid draws at :75, which declares the glyph decorative:
                   the photo tile itself is the content, the check only marks its state. */}
-              <AppIcon name="checkmark" size="micro" color="textInverse" decorative />
+              <AppIcon concept="check" size="micro" color="textInverse" decorative />
             </View>
           </View>
         ))}
@@ -72,7 +72,7 @@ export function ReportEvidenceGrid({ items, mode, styles, onRemove }: ReportEvid
           ) : null}
           {item.state === 'attached' ? (
             <View style={styles.evidenceStateBadge}>
-              <AppIcon name="checkmark" size="micro" color="textInverse" decorative />
+              <AppIcon concept="check" size="micro" color="textInverse" decorative />
             </View>
           ) : null}
           {item.state === 'attached' ? (

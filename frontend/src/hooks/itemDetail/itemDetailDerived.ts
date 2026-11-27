@@ -89,7 +89,6 @@ export interface ItemDetailDerived {
   socialProofLine: string | undefined;
   attributeLine: string;
   conditionMeta: ItemDetailConditionMeta | null;
-  secondaryLine: string | undefined;
   /**
    * Canonical PDP media — the single ProductMediaItem mapping shared by
    * the hero stage and the fullscreen viewer. Prefers typed
@@ -103,7 +102,6 @@ export interface ItemDetailDerived {
   scrollBottomPadding: number;
   priceInsightRows: ItemDetailPriceInsightRow[];
   priceInsightSummary: string | undefined;
-  purchaseSummary: string;
   sellerStatsLine: string | undefined;
   sellerVerified: boolean;
 }
@@ -223,9 +221,12 @@ export function buildItemDetailDerived(
   // Condition is deliberately absent here — the condition chip in the
   // same identity block already renders the grade, so repeating it in
   // the attribute line is adjacent duplication, not information.
+  // Category is dropped when it IS the eyebrow (no brand): the identity
+  // block already shows `brand ?? category`, so repeating it beside the
+  // size reads as the same fact twice.
   const attributeLine = [
     item.size,
-    item.category,
+    item.brand ? item.category : null,
   ].filter(Boolean).join(' · ');
 
   // Condition colour-coding + definition. Maps each ListingCondition to a
@@ -248,10 +249,6 @@ export function buildItemDetailDerived(
     }
   })();
 
-  const secondaryLine = [
-    formattedProtectionTotal ? `${formattedProtectionTotal} with Buyer Protection` : null,
-  ].filter(Boolean).join(' · ') || undefined;
-
   const mediaItems = mediaFromListing(item);
 
   // ── Dock geometry ──
@@ -264,7 +261,7 @@ export function buildItemDetailDerived(
   // ── Price insight rows (only truthful facts) ──
   const priceInsightRows: Array<{ label: string; value: string; muted?: boolean }> = [];
   if (hasDiscount && discountPercent && discountPercent > 0) {
-    priceInsightRows.push({ label: 'Price drop', value: `-${Math.round(discountPercent)}%` });
+    priceInsightRows.push({ label: t('product.priceDrop'), value: `-${Math.round(discountPercent)}%` });
   }
   if (
     soldComps &&
@@ -280,7 +277,7 @@ export function buildItemDetailDerived(
     priceInsightRows.push({
       label: soldWindow
         ? t('comps.similarSoldWindow', { count: soldComps.sampleSize, window: soldWindow })
-        : `${soldComps.sampleSize} similar sold`,
+        : t('product.similarSoldCount', { count: soldComps.sampleSize }),
       value: `${formatFromFiat(soldComps.minPrice, soldComps.currency)}–${formatFromFiat(soldComps.maxPrice, soldComps.currency)}`,
       muted: true,
     });
@@ -288,7 +285,7 @@ export function buildItemDetailDerived(
   const latestPriceEvent = priceHistory[0];
   if (latestPriceEvent) {
     priceInsightRows.push({
-      label: 'Previous price',
+      label: t('product.previousPrice'),
       value: formatFromFiat(latestPriceEvent.previousPrice, latestPriceEvent.currency),
       muted: true,
     });
@@ -298,7 +295,7 @@ export function buildItemDetailDerived(
     : null;
   if (daysListed != null && daysListed >= 3) {
     priceInsightRows.push({
-      label: 'Time on market',
+      label: t('product.timeOnMarket'),
       value: daysListed === 1 ? '1 day' : `${daysListed} days`,
       muted: true,
     });
@@ -308,47 +305,19 @@ export function buildItemDetailDerived(
   // the most material fact; the full breakdown expands on tap.
   const priceInsightSummary = (() => {
     if (hasDiscount && discountPercent && discountPercent > 0) {
-      return `Reduced ${Math.round(discountPercent)}%`;
+      return t('product.priceReduced', { percent: Math.round(discountPercent) });
     }
     if (soldComps && soldComps.sampleSize >= 2) {
-      return `${soldComps.sampleSize} similar sold`;
+      return t('product.similarSoldCount', { count: soldComps.sampleSize });
     }
     if (latestPriceEvent) {
-      return `Previous ${formatFromFiat(latestPriceEvent.previousPrice, latestPriceEvent.currency)}`;
+      return t('product.previousPriceValue', { price: formatFromFiat(latestPriceEvent.previousPrice, latestPriceEvent.currency) });
     }
     if (daysListed != null && daysListed >= 3) {
-      return daysListed === 1 ? '1 day on market' : `${daysListed} days on market`;
+      return t(daysListed === 1 ? 'product.dayOnMarket' : 'product.daysOnMarket', { count: daysListed });
     }
     return undefined;
   })();
-
-  // ── Purchase detail rows (compact summary + disclosure) ──
-  const purchaseSummary = [
-    commerce.sellerPolicies && Object.values(commerce.sellerPolicies).some(value => value?.trim())
-      ? 'Seller shop policies' : null,
-    commerce.shippingMethod,
-    commerce.protectionPolicy?.available ? commerce.protectionPolicy.label : null,
-    commerce.returnPolicy
-      ? commerce.returnPolicy.accepted === true
-        ? commerce.returnPolicy.windowDays
-          ? `Returns within ${commerce.returnPolicy.windowDays} days`
-          : 'Returns accepted'
-        : commerce.returnPolicy.accepted === false
-          ? 'No returns'
-          // accepted === null — undetermined; the server emits a
-          // human-readable summary ("Return policy confirmed at
-          // checkout…"). Null is not "no returns".
-          : commerce.returnPolicy.summary ?? null
-      : null,
-    commerce.authenticity && commerce.authenticity.status !== 'not_offered'
-      ? commerce.authenticity.label
-        ?? (commerce.authenticity.status === 'verified'
-          ? 'Verified'
-          : commerce.authenticity.status === 'in_progress'
-            ? 'Verification in progress'
-            : 'Eligible')
-      : null,
-  ].filter(Boolean).join(' · ');
 
   // ── First-viewport seller trust row ──
   // Compact stats line for the rich seller row: sales · rating ·
@@ -389,14 +358,12 @@ export function buildItemDetailDerived(
     socialProofLine: signalLine,
     attributeLine,
     conditionMeta,
-    secondaryLine,
     mediaItems,
     isDualActionDock,
     dockHeight,
     scrollBottomPadding,
     priceInsightRows,
     priceInsightSummary,
-    purchaseSummary,
     sellerStatsLine,
     sellerVerified,
   };

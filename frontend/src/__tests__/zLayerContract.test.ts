@@ -80,10 +80,22 @@ describe('z-layers: global rungs named, local ordinals registered', () => {
 
   it('the named grammar holds its ground', () => {
     const { named } = scanZLiterals();
-    // Re-based 2026-11-05 43→40: commit f2efc2eb0 (authored outside this
-    // campaign) shrank three named usages in chrome surfaces. Verified via
-    // HEAD-vs-working-tree diff: no ZIndex.* removal since. Ratchet rises
-    // only from here.
-    expect(named).toBeGreaterThanOrEqual(40);
+    // Re-based 2026-11-25 40→37, each removed declaration accounted for against
+    // d26654f3 rather than assumed:
+    //   • primitives/AppPopover.tsx and primitives/AppTooltip.tsx were deleted.
+    //     At HEAD nothing imported them but primitives/index.ts — two named rungs
+    //     went with dead code, not with a surface that lost its layer.
+    //   • ChatMediaPreviewScreen.tsx dropped its two local `elevated`
+    //     declarations because the screen is now a composition over
+    //     media/MediaStage.tsx, which owns the stacking of its own chrome. The
+    //     rungs moved to the layer that draws them; they were not removed.
+    // FullscreenMediaViewer.tsx's three rungs likewise moved into MediaStage, and
+    // the screen keeps one named rung for the actions it still renders itself.
+    // Nothing lost a layer without another layer taking it. Ratchet rises here.
+    // Re-based 2026-11-27 37→36 for one further removal, accounted for the same
+    // way: `components/Confetti.tsx` carried a named rung and was deleted whole,
+    // with no consumer at HEAD - the rung left with a primitive that drew nothing
+    // for no one, not with a surface that lost its layer.
+    expect(named).toBeGreaterThanOrEqual(36);
   });
 });

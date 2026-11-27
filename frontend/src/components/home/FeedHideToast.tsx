@@ -22,7 +22,7 @@ import { useAppTheme, type ThemeColors } from '../../theme/ThemeContext';
 import { useReducedMotion } from '../../hooks/useReducedMotion';
 import { AnimatedPressable } from '../AnimatedPressable';
 import { Elevation, FontFamily, HitSlop, Radius, Space } from '../../theme/designTokens';
-import { TypographyV2 } from '../../theme/typography.v2';
+import { TypographyV2, MAX_FONT_SCALE } from '../../theme/typography.v2';
 import { Motion } from '../../theme/motionTokens';
 import { useAppTranslation } from '../../i18n/useAppTranslation';
 import { IconSize } from '../../theme/iconTokens';
@@ -83,7 +83,7 @@ export function FeedHideToast({
       accessibilityLiveRegion="polite"
     >
       <View style={styles.toast}>
-        <Text style={styles.message} numberOfLines={2} maxFontSizeMultiplier={1.8}>
+        <Text style={styles.message} numberOfLines={2} maxFontSizeMultiplier={MAX_FONT_SCALE.content}>
           {message}
         </Text>
         <AnimatedPressable
@@ -95,7 +95,7 @@ export function FeedHideToast({
           accessibilityLabel={t('hide.undo')}
           accessibilityHint={t('hide.undoHint')}
         >
-          <Text style={styles.undoText} maxFontSizeMultiplier={1.8}>
+          <Text style={styles.undoText} maxFontSizeMultiplier={MAX_FONT_SCALE.content}>
             {t('hide.undo')}
           </Text>
         </AnimatedPressable>
@@ -108,7 +108,7 @@ export function FeedHideToast({
           accessibilityLabel={t('hide.tune')}
           accessibilityHint={t('hide.tuneHint')}
         >
-          <Text style={styles.tuneText} numberOfLines={1} maxFontSizeMultiplier={1.8}>
+          <Text style={styles.tuneText} numberOfLines={1} maxFontSizeMultiplier={MAX_FONT_SCALE.content}>
             {t('hide.tune')}
           </Text>
         </AnimatedPressable>

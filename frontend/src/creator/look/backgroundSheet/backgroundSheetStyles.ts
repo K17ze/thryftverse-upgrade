@@ -4,7 +4,7 @@
  * orchestrator and the extracted components under backgroundSheet/.
  */
 import { StyleSheet } from 'react-native';
-import { Space, Radius, Typography, FontFamily, Stroke, Control } from '../../../theme/designTokens';
+import { ButtonGeometry, Space, Radius, Typography, FontFamily, Stroke, Control } from '../../../theme/designTokens';
 import { TypographyV2 } from '../../../theme/typography.v2';
 import type { ThemeColors } from '../../../theme/ThemeContext';
 import { SheetChrome } from '../../../theme/sheetChrome';
@@ -158,7 +158,7 @@ export function createStyles(colors: ThemeColors) {
       borderTopWidth: StyleSheet.hairlineWidth },
     footerBtn: {
       flex: 1,
-      height: 50,
+      height: ButtonGeometry.lg.minHeight, // ButtonGeometry.lg (48): this button's radius and label already match that rung - only the height was off-grid at 50,
       borderRadius: Radius.lg,
       alignItems: 'center',
       justifyContent: 'center' },

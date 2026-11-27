@@ -3,8 +3,9 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useHaptic } from '../useHaptic';
 import { useDebouncedValue } from '../useDebouncedValue';
 import { useStore, type BrowseFilterState } from '../../store/useStore';
-import { searchListingsFromApi, type ListingSearchSort } from '../../services/feedApi';
-import { searchUsers, type UserSearchResult } from '../../services/profileApi';
+import { DISCOVERY_BROWSE_CONTEXT, getBrowseContextFilters } from '../../store/browseFilterContexts';
+import { searchListingsFromApi, type ListingSearchSort, type SearchApiResult } from '../../services/feedApi';
+import { searchUsersPage, USER_SEARCH_PAGE_LIMIT, type UserSearchResult } from '../../services/profileApi';
 import { recordRecentSearch } from '../../services/searchHistory';
 import { buildListingFeedUnit, type DiscoveryFeedUnit } from '../../contracts/discoveryFeedUnit';
 import { AspectRatio } from '../../theme/designTokens';
@@ -18,6 +19,12 @@ const SEARCH_DEBOUNCE_MS = 180;
 const PEOPLE_SEARCH_DEBOUNCE_MS = 300;
 /** Page size for item search — matches the limit sent to /search/listings. */
 const SEARCH_PAGE_SIZE = 50;
+
+function hasNextSearchPage(result: SearchApiResult, page: number): boolean {
+  return result.total === undefined
+    ? result.items.length >= SEARCH_PAGE_SIZE
+    : page * SEARCH_PAGE_SIZE < result.total;
+}
 
 // Stable empty results for the exposure guard — a fresh `[]` per render
 // would churn every memo downstream of `searchResults`.
@@ -73,23 +80,13 @@ export function useDiscoverySearch(initialQuery?: string) {
   const [peopleRetryCount, setPeopleRetryCount] = useState(0);
   const normalizedQuery = query.trim().toLowerCase();
 
-  // ── Search filters — the shared browseFilters contract is the single
-  //  source of truth the Filter sheet edits. Search requests serialize the
-  //  backend-supported subset (brands, sizes, condition, price bounds,
-  //  sustainability, sort); the query text itself stays local to this
-  //  screen so the sheet's `query` field never overwrites it.
-  const browseFilters = useStore((state) => state.browseFilters);
-  const updateBrowseFilters = useStore((state) => state.updateBrowseFilters);
-
-  // Context-scoped filters: discovery owns the `discovery` bucket, so the
-  // old blunt reset-on-mount is unnecessary — facet filters applied in
-  // Browse/Category surfaces live in their own buckets and can no longer
-  // bleed in, while this surface's own applied filters persist across the
-  // Filter-sheet push (the sheet writes the still-active discovery bucket).
-  const activateBrowseContext = useStore((state) => state.activateBrowseContext);
-  useEffect(() => {
-    activateBrowseContext('discovery');
-  }, [activateBrowseContext]);
+  // This screen and its filter sheet own the same bucket even when another
+  // tab is active or a result covers the screen.
+  const browseFilters = useStore(state => getBrowseContextFilters(state, DISCOVERY_BROWSE_CONTEXT));
+  const updateForContext = useStore(state => state.updateBrowseFiltersForContext);
+  const updateBrowseFilters = useCallback((updates: Partial<BrowseFilterState>) => {
+    updateForContext(DISCOVERY_BROWSE_CONTEXT, updates);
+  }, [updateForContext]);
 
   const searchFilters = useMemo(() => ({
     limit: SEARCH_PAGE_SIZE,
@@ -116,7 +113,6 @@ export function useDiscoverySearch(initialQuery?: string) {
 
   const clearSearchFilters = useCallback(() => {
     updateBrowseFilters({
-      sort: 'Recommended',
       brands: [],
       sizes: [],
       condition: 'Any',
@@ -185,6 +181,7 @@ export function useDiscoverySearch(initialQuery?: string) {
   // Typo-tolerance transparency: true only when the backend reported a
   // retrieval fallback (no exact matches → similar items). Never inferred.
   const [searchUsedFallback, setSearchUsedFallback] = useState(false);
+  const [searchResultTotal, setSearchResultTotal] = useState<number>();
   const [searchPage, setSearchPage] = useState(1);
   const [searchHasMore, setSearchHasMore] = useState(false);
   const [isSearchingMore, setIsSearchingMore] = useState(false);
@@ -194,7 +191,30 @@ export function useDiscoverySearch(initialQuery?: string) {
   const [peopleErrorFor, setPeopleErrorFor] = useState('');
   const [peopleRequestFor, setPeopleRequestFor] = useState('');
   const [peopleLoadingFor, setPeopleLoadingFor] = useState('');
+  // The People scope is a windowed rail like every other list in the app: the
+  // server hands back a cursor and the client carries it. Page state belongs to
+  // the identity that produced it, so every field below is cleared with the
+  // identity (see the bookkeeping effect) and re-earned from the response.
+  const [peopleHasMore, setPeopleHasMore] = useState(false);
+  const [peopleIsLoadingMore, setPeopleIsLoadingMore] = useState(false);
+  // A failed page is not a failed search: the people already on screen stay,
+  // and only the missing page is retried.
+  const [peoplePageError, setPeoplePageError] = useState<string | null>(null);
+  const peopleCursorRef = useRef<string | null>(null);
+  // Same role as `pageInFlightEpochRef` on the items lane: keyed by the people
+  // request id, so a new query is never blocked by a dead page request.
+  const peoplePageInFlightRef = useRef<number | null>(null);
   const [searchScope, setSearchScope] = useState<DiscoverySearchScope>('items');
+  const lastRouteQuery = useRef(initialQuery);
+  useEffect(() => {
+    if (lastRouteQuery.current === initialQuery) return;
+    lastRouteQuery.current = initialQuery;
+    if (initialQuery === undefined) return;
+    setQuery(initialQuery);
+    setCommittedQuery(initialQuery.trim());
+    setSearchScope('items');
+    setIsSearchFocused(false);
+  }, [initialQuery]);
   // The visible item state belongs to the complete request, not just its
   // text. A filter/sort edit changes the answer immediately, while the next
   // network request intentionally waits for the debounce.
@@ -287,6 +307,7 @@ export function useDiscoverySearch(initialQuery?: string) {
       setSearchError(null);
       setSearchPageError(null);
       setSearchUsedFallback(false);
+      setSearchResultTotal(undefined);
       setSearchPage(1);
       setSearchHasMore(false);
       setIsSearchingMore(false);
@@ -336,6 +357,7 @@ export function useDiscoverySearch(initialQuery?: string) {
           ]));
           setSearchHasMore(false);
           setSearchUsedFallback(false);
+          setSearchResultTotal(undefined);
           setSearchError(d.t('errors.searchUnavailableBody'));
         } else {
           setSearchError(null);
@@ -367,6 +389,11 @@ export function useDiscoverySearch(initialQuery?: string) {
                 promoted: item.promoted === true ? true : undefined,
                 disclosure: item.disclosure ?? null,
                 promotionId: item.promotionId ?? null,
+                // Who pays postage, straight off the search row. The summary
+                // contract narrows it and the card states only the
+                // seller-covered case — platform/product/listingPurchaseTerms.ts
+                // owns what a card is allowed to say about postage.
+                shippingPayer: item.shippingPayer ?? null,
                 createdAt: item.createdAt },
               item.imageUrl ?? item.images?.[0] ?? '',
               // The Search API does not currently return media dimensions or
@@ -384,9 +411,8 @@ export function useDiscoverySearch(initialQuery?: string) {
               d.normalizedQuery, d.searchScope, d.searchRetryCount, d.searchFilters, d.currentUserId ?? null,
             ]));
             setSearchPage(1);
-            // Page-based API has no total count — a full page is the only
-            // honest signal that another page may exist.
-            setSearchHasMore(result.items.length >= SEARCH_PAGE_SIZE);
+            setSearchResultTotal(result.total);
+            setSearchHasMore(hasNextSearchPage(result, 1));
             setSearchUsedFallback(
               result.fallback === true || Boolean(result.retrievalMeta?.fallbackReason),
             );
@@ -434,7 +460,8 @@ export function useDiscoverySearch(initialQuery?: string) {
           return;
         }
         setSearchPage(nextPage);
-        setSearchHasMore(result.items.length >= SEARCH_PAGE_SIZE);
+        setSearchHasMore(hasNextSearchPage(result, nextPage));
+        if (result.total !== undefined) setSearchResultTotal(result.total);
         if (result.items.length === 0) return;
         setSearchResults((prev) => {
           const seen = new Set(prev.map((u) => u.id));
@@ -459,6 +486,11 @@ export function useDiscoverySearch(initialQuery?: string) {
                 promoted: item.promoted === true ? true : undefined,
                 disclosure: item.disclosure ?? null,
                 promotionId: item.promotionId ?? null,
+                // Who pays postage, straight off the search row. The summary
+                // contract narrows it and the card states only the
+                // seller-covered case — platform/product/listingPurchaseTerms.ts
+                // owns what a card is allowed to say about postage.
+                shippingPayer: item.shippingPayer ?? null,
                 createdAt: item.createdAt },
               item.imageUrl ?? item.images?.[0] ?? '',
               item.aspectRatio ??
@@ -501,6 +533,11 @@ export function useDiscoverySearch(initialQuery?: string) {
   //  the cleanup invalidates any in-flight people fetch, the role the old
   //  effect's `cancelled` flag played. ──
   useEffect(() => {
+    peopleCursorRef.current = null;
+    peoplePageInFlightRef.current = null;
+    setPeopleHasMore(false);
+    setPeopleIsLoadingMore(false);
+    setPeoplePageError(null);
     if (!canSearchPeople) {
       setPeopleResults([]);
       setPeopleResultsFor('');
@@ -532,13 +569,15 @@ export function useDiscoverySearch(initialQuery?: string) {
     setPeopleRequestFor(requestIdentity);
     setPeopleLoadingFor(requestIdentity);
     setPeopleError(null);
-    searchUsers(d.normalizedQuery, 20)
-      .then((results) => {
-        if (reqId === peopleReqIdRef.current) {
-          setPeopleResults(results);
-          setPeopleResultsFor(requestIdentity);
-          setPeopleErrorFor('');
-        }
+    peopleCursorRef.current = null;
+    searchUsersPage({ query: d.normalizedQuery, limit: USER_SEARCH_PAGE_LIMIT })
+      .then((page) => {
+        if (reqId !== peopleReqIdRef.current) return;
+        setPeopleResults(page.items);
+        setPeopleResultsFor(requestIdentity);
+        setPeopleErrorFor('');
+        peopleCursorRef.current = page.nextCursor;
+        setPeopleHasMore(page.nextCursor !== null);
       })
       .catch(() => {
         // A failed people search is an error state, not "No people found" —
@@ -546,6 +585,8 @@ export function useDiscoverySearch(initialQuery?: string) {
         if (reqId === peopleReqIdRef.current) {
           setPeopleResults([]);
           setPeopleResultsFor(requestIdentity);
+          peopleCursorRef.current = null;
+          setPeopleHasMore(false);
           setPeopleError(d.t('errors.peopleUnavailableBody'));
           setPeopleErrorFor(requestIdentity);
         }
@@ -556,6 +597,70 @@ export function useDiscoverySearch(initialQuery?: string) {
         }
       });
   }, [debouncedPeopleSearchInputs]);
+
+  // ── People pagination ──
+  // Carries the cursor the server produced and appends the rows it hands back,
+  // deduped by id. The retry path deliberately does NOT bump
+  // `peopleRetryCount`: that would create a new request identity and hide the
+  // people already on screen, which are still true.
+  const requestMorePeople = useCallback((explicitRetry: boolean) => {
+    if (
+      normalizedQuery.length < 2 ||
+      searchScope !== 'people' ||
+      peopleResultsFor !== currentPeopleIdentity ||
+      !peopleHasMore ||
+      (peoplePageError != null && !explicitRetry)
+    ) {
+      return;
+    }
+    const cursor = peopleCursorRef.current;
+    if (!cursor) return;
+    const reqId = peopleReqIdRef.current;
+    if (peoplePageInFlightRef.current === reqId) return;
+    if (peopleIsLoadingMore) return;
+    peoplePageInFlightRef.current = reqId;
+    setPeopleIsLoadingMore(true);
+    setPeoplePageError(null);
+    searchUsersPage({ query: normalizedQuery, limit: USER_SEARCH_PAGE_LIMIT, cursor })
+      .then((page) => {
+        // A page that resolves after the query/scope/account moved on belongs to
+        // a dead request; appending it would splice one search into another.
+        if (reqId !== peopleReqIdRef.current) return;
+        peopleCursorRef.current = page.nextCursor;
+        setPeopleHasMore(page.nextCursor !== null);
+        if (page.items.length === 0) return;
+        setPeopleResults((prev) => {
+          const seen = new Set(prev.map((user) => user.id));
+          return [...prev, ...page.items.filter((user) => !seen.has(user.id))];
+        });
+      })
+      .catch(() => {
+        if (reqId !== peopleReqIdRef.current) return;
+        setPeoplePageError(t('errors.loadMoreFailed'));
+      })
+      .finally(() => {
+        if (peoplePageInFlightRef.current === reqId) peoplePageInFlightRef.current = null;
+        if (reqId === peopleReqIdRef.current) setPeopleIsLoadingMore(false);
+      });
+  }, [
+    normalizedQuery,
+    searchScope,
+    peopleResultsFor,
+    currentPeopleIdentity,
+    peopleHasMore,
+    peoplePageError,
+    peopleIsLoadingMore,
+    t,
+  ]);
+
+  const loadMorePeople = useCallback(() => {
+    requestMorePeople(false);
+  }, [requestMorePeople]);
+
+  // Re-issues the same cursor: the cursor only advances on a successful append.
+  const retryPeoplePage = useCallback(() => {
+    requestMorePeople(true);
+  }, [requestMorePeople]);
 
   const handleSubmitSearch = useCallback(() => {
     const trimmed = query.trim();
@@ -614,6 +719,8 @@ export function useDiscoverySearch(initialQuery?: string) {
     setPeopleRetryCount((c) => c + 1);
   }, []);
 
+  const setSort = useCallback((sort: BrowseFilterState['sort']) => updateBrowseFilters({ sort }), [updateBrowseFilters]);
+
   // Results mode = a committed query at live-search length whose draft the
   // user has not diverged from. Typing past the commit (or clearing the
   // field) returns the surface to the focused suggestion layer; only a
@@ -625,6 +732,7 @@ export function useDiscoverySearch(initialQuery?: string) {
 
   return {
     query,
+    committedQuery,
     setQuery,
     setIsSearchFocused,
     isSearchFocused,
@@ -644,13 +752,24 @@ export function useDiscoverySearch(initialQuery?: string) {
     retrySearchPage,
     searchUsedFallback: searchResultsFor === currentSearchIdentity && searchUsedFallback,
     searchHasMore: searchResultsFor === currentSearchIdentity && searchHasMore,
+    searchResultTotal: searchResultsFor === currentSearchIdentity ? searchResultTotal : undefined,
     isSearchingMore: searchResultsFor === currentSearchIdentity && isSearchingMore,
     loadMoreSearch,
     peopleResults: peopleResultsFor === currentPeopleIdentity ? peopleResults : EMPTY_PEOPLE_RESULTS,
     isSearchingPeople,
     peopleError: peopleErrorFor === currentPeopleIdentity ? peopleError : null,
     retryPeopleSearch,
+    // The People rail pages exactly like the Items rail. Every field is gated
+    // on the request identity: a cursor earned by one search must never page
+    // another one.
+    peopleHasMore: peopleResultsFor === currentPeopleIdentity && peopleHasMore,
+    peopleIsLoadingMore: peopleResultsFor === currentPeopleIdentity && peopleIsLoadingMore,
+    peoplePageError: peopleResultsFor === currentPeopleIdentity ? peoplePageError : null,
+    loadMorePeople,
+    retryPeoplePage,
     activeSearchFilterCount,
+    activeSort: browseFilters.sort,
+    setSort,
     appliedFilters,
     removeSearchFilter,
     clearSearchFilters,

@@ -1,6 +1,7 @@
 import { useEffect } from 'react';
 import { getSharedManager } from '../upload/useUploadManager';
 import { useToast } from '../../../context/ToastContext';
+import { namespaceT } from '../../../i18n/i18n';
 
 // ── Upload reconciliation on startup ────────────────────────────────
 // Rehydrate any persisted upload jobs and re-queue work that was
@@ -15,7 +16,7 @@ export function useUploadReconcile(): void {
       try {
         const { resumedCount } = await getSharedManager().reconcileOnStartup();
         if (!cancelled && resumedCount > 0) {
-          toast.show(`Resumed ${resumedCount} upload${resumedCount === 1 ? '' : 's'}`, 'info');
+          toast.show(namespaceT('creator')('composer.history.uploadsResumed', { count: resumedCount }), 'info');
         }
       } catch {
         // Reconciliation is best-effort — never block the composer on a

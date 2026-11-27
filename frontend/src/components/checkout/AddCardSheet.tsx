@@ -23,7 +23,7 @@ import { createStableId } from '../../utils/createStableId';
 import {
   configureStripeMobile,
   getStripeReturnUrl } from '../../platform/payments/stripeMobile';
-import { LetterSpacing, Radius, Space, Typography } from '../../theme/designTokens';
+import { LetterSpacing, Radius, Space, Typography, RowGeometry } from '../../theme/designTokens';
 import { TypographyV2 } from '../../theme/typography.v2';
 import { useAppTheme } from '../../theme/ThemeContext';
 import { useHaptic } from '../../hooks/useHaptic';
@@ -275,7 +275,10 @@ const createStyles = (themed: {
     alignItems: 'center',
     flexDirection: 'row',
     gap: Space.md,
-    minHeight: 68,
+    // RowGeometry.target: this boundary row has no media block, so it declares only the target it must offer
+    // and takes its height from its own copy (a title line, a meta line, Space.sm padding). The 68 was a
+    // fixed number the content never asked for.
+    minHeight: RowGeometry.target,
     paddingHorizontal: Space.md,
     paddingVertical: Space.sm },
   boundaryCopy: {

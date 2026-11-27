@@ -34,6 +34,8 @@ import type { TaxonomyNode } from '../../contracts/taxonomy';
 import type { ListingMode } from '../../constants/listingModes';
 import type { ListingAttributes } from '../../services/categoryAttributes';
 import { makeStableId } from '../../utils/createStableId';
+import type { ReturnPolicy } from '../../components/sell/shippingOptionsModel';
+import { normalizeDeliveryEstimate, normalizeDispatchDays, normalizeReturnPolicy } from '../../components/sell/shippingOptionsModel';
 
 /* ── Field grammar ─────────────────────────────────────────────────────── */
 
@@ -61,6 +63,16 @@ export interface SellDraftFieldValues {
   listingMode: ListingMode;
   shippingMethod: 'standard' | 'express' | null;
   shippingPayer: 'buyer' | 'seller' | null;
+  /** Stated handling time in business days; null = no statement made. */
+  dispatchDays: number | null;
+  /** Stated delivery expectation in days; null = no estimate published. */
+  deliveryEstimate: number | null;
+  /** In-person collection offered for this item. */
+  localPickup: boolean;
+  /** The seller's own returns terms; null = the listing keeps the platform
+   *  policy. Restored values are always complete objects — a partial one
+   *  would claim terms the seller never set. */
+  returnPolicy: ReturnPolicy | null;
   startingBid: string;
   reservePrice: string;
   auctionDurationHours: number;
@@ -97,6 +109,10 @@ export const SELL_DRAFT_FIELD_KEYS = [
   'listingMode',
   'shippingMethod',
   'shippingPayer',
+  'dispatchDays',
+  'deliveryEstimate',
+  'localPickup',
+  'returnPolicy',
   'startingBid',
   'reservePrice',
   'auctionDurationHours',
@@ -131,6 +147,10 @@ export const SELL_DRAFT_STORE_KEY: Record<SellDraftFieldKey, keyof DraftListing>
   listingMode: 'listingMode',
   shippingMethod: 'shippingMethod',
   shippingPayer: 'shippingPayer',
+  dispatchDays: 'dispatchDays',
+  deliveryEstimate: 'deliveryEstimate',
+  localPickup: 'localPickup',
+  returnPolicy: 'returnPolicy',
   startingBid: 'startingBid',
   reservePrice: 'reservePrice',
   auctionDurationHours: 'auctionDurationHours',
@@ -307,6 +327,14 @@ export function readSellDraft(
   const listingMode = asListingMode(d.listingMode); if (listingMode) fields.listingMode = listingMode;
   const shippingMethod = asShippingMethod(d.shippingMethod); if (shippingMethod) fields.shippingMethod = shippingMethod;
   const shippingPayer = asShippingPayer(d.shippingPayer); if (shippingPayer) fields.shippingPayer = shippingPayer;
+  // Shipping terms are restored as the seller's own facts, not as a wire
+  // object: a handling time only restores when it is a real stated integer,
+  // and a return policy only restores whole (normalizeReturnPolicy refuses a
+  // partial one rather than filling in terms nobody chose).
+  const dispatchDays = normalizeDispatchDays(d.dispatchDays); if (dispatchDays !== undefined) fields.dispatchDays = dispatchDays;
+  const deliveryEstimate = normalizeDeliveryEstimate(d.deliveryEstimate); if (deliveryEstimate !== null) fields.deliveryEstimate = deliveryEstimate;
+  const localPickup = asBool(d.localPickup); if (localPickup !== undefined) fields.localPickup = localPickup;
+  const returnPolicy = normalizeReturnPolicy(d.returnPolicy); if (returnPolicy !== null) fields.returnPolicy = returnPolicy;
   const startingBid = asNonEmptyStr(d.startingBid); if (startingBid !== undefined) fields.startingBid = startingBid;
   const reservePrice = asNonEmptyStr(d.reservePrice); if (reservePrice !== undefined) fields.reservePrice = reservePrice;
   const auctionDurationHours = asNum(d.auctionDurationHours); if (auctionDurationHours !== undefined) fields.auctionDurationHours = auctionDurationHours;

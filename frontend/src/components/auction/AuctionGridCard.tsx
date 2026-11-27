@@ -162,13 +162,14 @@ function AuctionGridCardBase({
 
       <View style={styles.body}>
         {brand && <Text style={styles.brand} numberOfLines={1}>{brand}</Text>}
-        <Text style={styles.title} numberOfLines={2}>{title}</Text>
+        {/* Current value is the dominant object; the lot name is context. */}
         <AuctionValueLockup
           izeText={izeText}
           localText={localText}
           state={valueState}
           scale="supporting"
         />
+        <Text style={styles.title} numberOfLines={2}>{title}</Text>
         <View style={styles.metaRow}>
           <AuctionCountdown text={countdownText} urgent={urgent} compact />
           {bidCount > 0 && (

@@ -545,7 +545,7 @@ export default function AgentLedgerScreen({ navigation }: Props) {
       >
         <View style={styles.stateWrap}>
           <View style={[styles.stateIcon, { backgroundColor: colors.surfaceAlt }]}>
-            <AppIcon name="receipt-outline" size={IconSize.xl} color="textMuted" opticalCenter accessible={false} />
+            <AppIcon concept="receipt" size={IconSize.xl} color="textMuted" opticalCenter accessible={false} />
           </View>
           <Text style={[styles.stateTitle, { color: colors.textPrimary }]}>
             {t('empty.title')}

@@ -323,7 +323,91 @@ export type NetworkErrorType =
   | 'offline'
   | 'server_error'
   | 'client_error'
-  | 'network';
+  | 'network'
+  /** The caller cancelled (unmount, superseded query, navigation). Never a
+   *  timeout and never a network failure — no error surface should claim
+   *  one. Compare the reference RPC bus, which keeps cancellation separate
+   *  from `MessageTimeoutException` (OBSERVED static artifact). */
+  | 'cancelled';
+
+/**
+ * Why an in-flight request was stopped. The reference RPC bus carries two
+ * explicit cancellation shapes (`CancelWithReject`,
+ * `CancelWithOptomisticResolve`) and a separate timeout exception; our
+ * transport distinguishes the same three cases with an `AbortError`-shaped
+ * error carrying a reason. `name` stays `'AbortError'` so the hundreds of
+ * existing `err.name === 'AbortError'` checks keep working unchanged.
+ */
+export type AbortReason = 'timeout' | 'caller-cancel' | 'superseded';
+
+export interface CancellationError extends Error {
+  readonly cancellationReason: AbortReason;
+}
+
+const ABORT_REASON_PROPERTY = 'cancellationReason';
+
+function isAbortReason(value: unknown): value is AbortReason {
+  return value === 'timeout' || value === 'caller-cancel' || value === 'superseded';
+}
+
+function createAbortErrorBase(message: string): Error {
+  try {
+    return new DOMException(message, 'AbortError');
+  } catch {
+    // Hermes / legacy JSCore may lack the two-arg DOMException constructor.
+    return Object.assign(new Error(message), { name: 'AbortError' });
+  }
+}
+
+/** Builds an `AbortError`-shaped error tagged with why it was cancelled. */
+export function createCancellationError(
+  reason: AbortReason,
+  message?: string,
+): CancellationError {
+  const fallbackMessage = reason === 'timeout'
+    ? 'The request timed out.'
+    : reason === 'superseded'
+      ? 'The request was superseded by a newer one.'
+      : 'The user aborted a request.';
+  const error = createAbortErrorBase(message ?? fallbackMessage) as CancellationError;
+  try {
+    Object.defineProperty(error, ABORT_REASON_PROPERTY, {
+      value: reason,
+      enumerable: false,
+      configurable: true,
+    });
+  } catch {
+    (error as unknown as Record<string, unknown>)[ABORT_REASON_PROPERTY] = reason;
+  }
+  return error;
+}
+
+/** Reads the cancellation reason from a tagged error, or null for an
+ *  untagged/foreign AbortError. */
+export function getAbortReason(error: unknown): AbortReason | null {
+  if (!error || typeof error !== 'object') return null;
+  const reason = (error as Record<string, unknown>)[ABORT_REASON_PROPERTY];
+  return isAbortReason(reason) ? reason : null;
+}
+
+export function isCancellationError(error: unknown): boolean {
+  return error instanceof Error && error.name === 'AbortError';
+}
+
+/**
+ * Opt-in "optimistic cancel" (the reference `CancelWithOptomisticResolve`):
+ * callers that supersede a request can await this to turn a cancellation into
+ * a benign `undefined` instead of an error state or an unhandled rejection.
+ * Real transport/API failures still reject untouched.
+ */
+export async function ignoreCancellation<T>(promise: Promise<T>): Promise<T | undefined> {
+  try {
+    return await promise;
+  } catch (error) {
+    if (isCancellationError(error)) return undefined;
+    throw error;
+  }
+}
 
 /**
  * Classifies an error produced by the API client (or a raw fetch error) into
@@ -332,8 +416,13 @@ export type NetworkErrorType =
  * than re-implementing ad-hoc status-code checks.
  */
 export function classifyNetworkError(error: unknown): NetworkErrorType {
-  // AbortError from AbortController → timeout (or caller-initiated cancel).
   if (error instanceof Error && error.name === 'AbortError') {
+    const reason = getAbortReason(error);
+    if (reason === 'caller-cancel' || reason === 'superseded') {
+      return 'cancelled';
+    }
+    // Internal timeout AND legacy untagged AbortErrors keep the historic
+    // 'timeout' classification so existing callers are unaffected.
     return 'timeout';
   }
 
@@ -342,6 +431,12 @@ export function classifyNetworkError(error: unknown): NetworkErrorType {
     if (error.status === undefined) {
       const details = error.details;
       if (isRecord(details)) {
+        // `fetchJson`/`fetchWithAuth` wrap raw transport failures; carry the
+        // classification on the wrapper so adapter layers keep the exact
+        // kind instead of re-guessing it from display copy.
+        if (isNetworkErrorType(details.networkErrorType)) {
+          return details.networkErrorType;
+        }
         const code = typeof details.code === 'string' ? details.code : null;
         if (
           code === 'OFFLINE_WRITE_NOT_SUBMITTED' ||
@@ -372,6 +467,21 @@ export function classifyNetworkError(error: unknown): NetworkErrorType {
   return 'network';
 }
 
+/**
+ * Diagnostic copy for a classified error. A caller cancellation is NOT a
+ * network failure — keeping that distinction here prevents an aborted
+ * unmount/navigation from being reported as "Network request failed".
+ */
+function networkErrorCopyLabel(errorType: NetworkErrorType): string {
+  if (errorType === 'cancelled') return 'Request cancelled';
+  return errorType === 'timeout' ? 'Request timed out' : 'Network request failed';
+}
+
+function isNetworkErrorType(value: unknown): value is NetworkErrorType {
+  return value === 'timeout' || value === 'offline' || value === 'server_error'
+    || value === 'client_error' || value === 'network' || value === 'cancelled';
+}
+
 /** Returns true when a status code is a transient server error worth retrying. */
 function isTransientStatus(status: number): boolean {
   return status >= 500 && status < 600;
@@ -380,8 +490,10 @@ function isTransientStatus(status: number): boolean {
 /** Returns true when an error is a network-level failure worth retrying. */
 function isRetryableNetworkError(error: unknown): boolean {
   if (error instanceof Error && error.name === 'AbortError') {
-    // A timeout-aborted request is retryable (the server may just be slow).
-    return true;
+    // A timeout abort is retryable (the server may just be slow); a caller
+    // cancel or a superseded request is final and must never be retried.
+    const reason = getAbortReason(error);
+    return reason !== 'caller-cancel' && reason !== 'superseded';
   }
   if (error instanceof Error && error.message.includes('Network request failed')) {
     return true;
@@ -395,9 +507,15 @@ function delay(ms: number, signal?: AbortSignal | null): Promise<void> {
       resolve();
       return;
     }
-    const timeoutId = setTimeout(resolve, ms);
+    let onAbort: (() => void) | undefined;
+    const timeoutId = setTimeout(() => {
+      // Detach the abort listener when the timer wins: an un-aborted caller
+      // signal must not retain a listener per backoff slot (GAP-ROB-07).
+      if (signal && onAbort) signal.removeEventListener('abort', onAbort);
+      resolve();
+    }, ms);
     if (signal) {
-      const onAbort = () => {
+      onAbort = () => {
         clearTimeout(timeoutId);
         resolve();
       };
@@ -426,22 +544,56 @@ async function fetchWithTimeout(
   timeoutMs: number = DEFAULT_TIMEOUT_MS
 ): Promise<Response> {
   const controller = new AbortController();
-  const timeoutId = setTimeout(() => controller.abort(), timeoutMs);
+  // `abortReason` records WHO stopped the request. The platform's fetch may
+  // reject with its own untagged AbortError (RN frequently does), so the
+  // reason is re-applied to the error we surface instead of being inferred
+  // from the rejection shape.
+  let abortReason: AbortReason | null = null;
+  const timeoutId = setTimeout(() => {
+    abortReason = 'timeout';
+    controller.abort(createCancellationError('timeout'));
+  }, timeoutMs);
 
   const callerSignal = options.signal;
+  let onCallerAbort: (() => void) | undefined;
   if (callerSignal) {
     if (callerSignal.aborted) {
-      controller.abort();
+      abortReason = 'caller-cancel';
+      controller.abort(createCancellationError('caller-cancel'));
     } else {
-      // Propagate caller cancellation (e.g. unmount) to the fetch.
-      callerSignal.addEventListener('abort', () => controller.abort(), { once: true });
+      // Propagate caller cancellation (e.g. unmount) to the fetch with a
+      // tagged reason so it can never be mislabelled as a timeout.
+      onCallerAbort = () => {
+        abortReason = 'caller-cancel';
+        controller.abort(createCancellationError('caller-cancel'));
+      };
+      callerSignal.addEventListener('abort', onCallerAbort, { once: true });
     }
   }
 
   try {
     return await fetch(url, { ...options, signal: controller.signal });
+  } catch (error) {
+    // We own the controller: if it aborted, this rejection is a cancellation
+    // regardless of how the runtime shaped the error. Preserve an already
+    // tagged error, otherwise re-tag with the recorded reason.
+    if (controller.signal.aborted && abortReason) {
+      if (error instanceof Error && getAbortReason(error) === abortReason) {
+        throw error;
+      }
+      throw createCancellationError(
+        abortReason,
+        error instanceof Error ? error.message : undefined,
+      );
+    }
+    throw error;
   } finally {
     clearTimeout(timeoutId);
+    // An un-aborted caller signal must not keep a listener after the fetch
+    // settles — remove it on success, failure, and timeout (GAP-ROB-07).
+    if (callerSignal && onCallerAbort) {
+      callerSignal.removeEventListener('abort', onCallerAbort);
+    }
   }
 }
 
@@ -469,9 +621,13 @@ export async function fetchWithRetry(
   let lastError: Error | undefined;
 
   for (let attempt = 0; attempt <= maxRetries; attempt++) {
-    // If the caller has already cancelled, bail out immediately.
+    // If the caller has already cancelled, bail out immediately with a
+    // tagged cancellation (never a timeout / network error, never retried).
     if (options.signal?.aborted) {
-      throw new DOMException('The user aborted a request.', 'AbortError');
+      const taggedReason = getAbortReason(options.signal.reason);
+      throw createCancellationError(
+        taggedReason && taggedReason !== 'timeout' ? taggedReason : 'caller-cancel',
+      );
     }
 
     try {
@@ -507,9 +663,17 @@ export async function fetchWithRetry(
     } catch (error) {
       lastError = error as Error;
 
-      // Caller-initiated cancellation should not be retried.
+      // Caller-initiated cancellation wins over an internal timeout and is
+      // never retried. Re-tag if the platform surfaced the cancel untagged.
       if (options.signal?.aborted) {
-        throw error;
+        if (getAbortReason(error) === 'caller-cancel') {
+          throw error;
+        }
+        const taggedReason = getAbortReason(options.signal.reason);
+        throw createCancellationError(
+          taggedReason && taggedReason !== 'timeout' ? taggedReason : 'caller-cancel',
+          error instanceof Error ? error.message : undefined,
+        );
       }
 
       if (attempt < maxRetries && isRetryableNetworkError(error)) {
@@ -539,7 +703,7 @@ export async function fetchWithRetry(
 // load on the API. Write methods (POST/PUT/PATCH/DELETE) are never deduplicated.
 
 /**
- * Generates a RFC 4122 Â§4.4 UUID v4 using the platform CSPRNG when available
+ * Generates a RFC 4122 §4.4 UUID v4 using the platform CSPRNG when available
  * (Web Crypto / React Native `crypto.getRandomValues`), falling back to
  * `Math.random` on runtimes without a crypto implementation. The fallback is
  * only used in legacy environments — modern React Native ships crypto.
@@ -646,6 +810,8 @@ export interface FetchJsonOptions {
   accountScope?: AccountScope;
   /** Max retry attempts for transient failures (default 3). Set to 0 to disable retry. */
   maxRetries?: number;
+  /** Attempt an interactive write once. The caller owns any recovery. */
+  immediateWrite?: boolean;
   /**
    * When `true`, bypasses GET request deduplication for this call. Use when a
    * caller needs a fresh network round-trip even if an identical GET is
@@ -1088,6 +1254,7 @@ export async function fetchJson<T>(
     mergedInit.method !== undefined &&
     ['POST', 'PUT', 'DELETE', 'PATCH'].includes(mergedInit.method.toUpperCase());
   const isCollectionCreate = isNonReplayableCollectionCreate(path, mergedInit.method);
+  const immediateWrite = isWriteMethod && options?.immediateWrite === true;
 
   // Orchestrated publish/schedule commands and live bids carry their own
   // idempotency-key and persisted attempt-store recovery. They must NOT
@@ -1109,6 +1276,11 @@ export async function fetchJson<T>(
       throw new ApiRequestError('The session changed before this request was sent.');
     }
     if (networkState.isInternetReachable === false) {
+      if (immediateWrite) {
+        throw new ApiRequestError('This change was not sent. Reconnect and try again.', undefined, {
+          code: 'OFFLINE_UNREACHABLE', status: 'not_sent',
+        });
+      }
       if (isCollectionCreate) {
         throw new ApiRequestError(
           'You are offline. This collection was not created. Reconnect and try again.',
@@ -1185,7 +1357,7 @@ export async function fetchJson<T>(
     return fetchWithRetry(
       url,
       { ...mergedInit, headers },
-      isCollectionCreate ? 0 : maxRetries,
+      isCollectionCreate || immediateWrite ? 0 : maxRetries,
       timeoutMs
     );
   };
@@ -1205,10 +1377,20 @@ export async function fetchJson<T>(
 
       response = await execute();
     } catch (error) {
+      // A caller abort is not a network failure: never wrap it, and never
+      // enqueue a cancelled write for offline replay.
+      if (isCancellationError(error)) {
+        throw error;
+      }
       if (error instanceof ApiRequestError) {
         throw error;
       }
       if (isWriteMethod) {
+        if (immediateWrite) {
+          throw new ApiRequestError('The server did not confirm the result.', undefined, {
+            code: 'OFFLINE_UNREACHABLE', status: 'unknown',
+          });
+        }
         if (isCollectionCreate) {
           throw new ApiRequestError(
             'The connection dropped before collection creation was confirmed. Check your collections before retrying.',
@@ -1254,8 +1436,8 @@ export async function fetchJson<T>(
         );
       }
       const errorType = classifyNetworkError(error);
-      const label = errorType === 'timeout' ? 'Request timed out' : 'Network request failed';
-      throw new ApiRequestError(`${label} for ${url}: ${(error as Error).message}`);
+      const label = networkErrorCopyLabel(errorType);
+      throw new ApiRequestError(`${label} for ${url}: ${(error as Error).message}`, undefined, { networkErrorType: errorType });
     }
 
     if (
@@ -1269,9 +1451,12 @@ export async function fetchJson<T>(
         try {
           response = await execute(refreshedAccessToken);
         } catch (error) {
+          if (isCancellationError(error)) {
+            throw error;
+          }
           const errorType = classifyNetworkError(error);
-          const label = errorType === 'timeout' ? 'Request timed out' : 'Network request failed';
-          throw new ApiRequestError(`${label} for ${url}: ${(error as Error).message}`);
+          const label = networkErrorCopyLabel(errorType);
+          throw new ApiRequestError(`${label} for ${url}: ${(error as Error).message}`, undefined, { networkErrorType: errorType });
         }
       } else if (authSessionGeneration === requestGeneration) {
         // Token refresh failed — session is no longer valid. Trigger a
@@ -1435,12 +1620,15 @@ export async function fetchWithAuth(
   try {
     response = await execute();
   } catch (error) {
+    if (isCancellationError(error)) {
+      throw error;
+    }
     if (error instanceof ApiRequestError) {
       throw error;
     }
     const errorType = classifyNetworkError(error);
-    const label = errorType === 'timeout' ? 'Request timed out' : 'Network request failed';
-    throw new ApiRequestError(`${label} for ${url}: ${(error as Error).message}`);
+    const label = networkErrorCopyLabel(errorType);
+    throw new ApiRequestError(`${label} for ${url}: ${(error as Error).message}`, undefined, { networkErrorType: errorType });
   }
 
   if (
@@ -1454,9 +1642,12 @@ export async function fetchWithAuth(
       try {
         response = await execute(refreshedAccessToken);
       } catch (error) {
+        if (isCancellationError(error)) {
+          throw error;
+        }
         const errorType = classifyNetworkError(error);
-        const label = errorType === 'timeout' ? 'Request timed out' : 'Network request failed';
-        throw new ApiRequestError(`${label} for ${url}: ${(error as Error).message}`);
+        const label = networkErrorCopyLabel(errorType);
+        throw new ApiRequestError(`${label} for ${url}: ${(error as Error).message}`, undefined, { networkErrorType: errorType });
       }
     } else if (authSessionGeneration === requestGeneration) {
       try {

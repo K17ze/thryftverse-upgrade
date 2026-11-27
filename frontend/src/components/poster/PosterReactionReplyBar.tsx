@@ -243,7 +243,7 @@ export function PosterReactionReplyBar({
                 : t('replyBar.activityA11yNone')}
               accessibilityHint={t('replyBar.activityHint')}
             >
-              <AppIcon name="eye-outline" size={Control.iconCompact} color="scrimTextPrimary" accessible={false} />
+              <AppIcon concept="eye" size={Control.iconCompact} color="scrimTextPrimary" accessible={false} />
               <Text style={styles.activityBtnText}>
                 {viewerCount != null ? t('replyBar.viewerCount', { count: viewerCount }) : t('replyBar.activity')}
               </Text>
@@ -260,7 +260,7 @@ export function PosterReactionReplyBar({
               accessibilityLabel={t('replyBar.shareLabel')}
               accessibilityHint={t('replyBar.shareHint')}
             >
-              <AppIcon name="share-outline" size={Control.icon} color="scrimTextPrimary" accessible={false} />
+              <AppIcon concept="share" size={Control.icon} color="scrimTextPrimary" accessible={false} />
             </AnimatedPressable>
           )}
         </View>
@@ -458,7 +458,7 @@ export function PosterReactionReplyBar({
             accessibilityLabel={t('replyBar.shareLabel')}
             accessibilityHint={t('replyBar.shareHint')}
           >
-            <AppIcon name="share-outline" size={Control.icon} color="scrimTextPrimary" accessible={false} />
+            <AppIcon concept="share" size={Control.icon} color="scrimTextPrimary" accessible={false} />
           </AnimatedPressable>
         )}
       </View>

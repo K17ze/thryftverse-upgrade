@@ -6,6 +6,7 @@ import { LetterSpacing, Radius, Space } from '../../theme/designTokens';
 import { TypographyV2 } from '../../theme/typography.v2';
 import { CoOwnNumericText } from '../ui/CoOwnNumericText';
 import { useAppTranslation } from '../../i18n/useAppTranslation';
+import { ASSET_MARKET_STATUS_KEYS } from './marketSessionState';
 import { formatRatePercent, ratePercentSpoken } from '../../utils/currency';
 import type { CoOwnPositionState } from '../../data/coOwnModels';
 import { formatFullCount } from '../../utils/numberFormat';
@@ -71,11 +72,7 @@ export function CoOwnOwnershipPanel({
   const { t } = useAppTranslation('coOwn');
 
   const settlementLabel = '1ZE';
-  const statusLabel = status === 'open'
-    ? t('ownership.status.open')
-    : status === 'paused'
-      ? t('ownership.status.paused')
-      : t('ownership.status.closed');
+  const statusLabel = t(ASSET_MARKET_STATUS_KEYS[status]);
   const statusColor = status === 'open' ? colors.successText : status === 'paused' ? colors.textSecondary : colors.textMuted;
   // Pill fill is the `*Subtle` partner of the status ink — the token
   // contract that replaced `color + 'NN'` hex-alpha. Neutral inks

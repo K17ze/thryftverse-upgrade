@@ -55,7 +55,7 @@ export const LocationPicker = React.memo(function LocationPicker({ onClose, onAd
     <PickerShell title={isEditing ? t('stickers.location.editTitle') : t('stickers.location.addTitle')} onClose={onClose} compact>
       <View style={styles.textPickerBody}>
         <View style={styles.stickerPreviewPill}>
-          <AppIcon name="location-outline" size="sm" color="textInverse" decorative />
+          <AppIcon concept="location" size="sm" color="textInverse" decorative />
           <Text style={styles.stickerPreviewPillText}>{placeName || t('stickers.location.previewFallback')}</Text>
         </View>
         <Text style={styles.pickerSectionLabel}>{t('stickers.location.sectionLabel')}</Text>

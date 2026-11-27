@@ -16,6 +16,7 @@ import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 
 import { Space, Radius, Stroke, IconGrammar, FontFamily } from '../../../theme/designTokens';
+import { getIconName } from '../../../theme/iconTokens';
 import { TypographyV2 } from '../../../theme/typography.v2';
 import { CARD, COUNTDOWN_CARD, EMOJISLIDER_CARD, LOOK_CARD, MENTION_CARD, MUSIC_CARD, PRODUCT_CARD, QUESTION_CARD, QUIZ_CARD, VOTE_CARD, WEATHER_CARD, META_TEXT_TRACKING, listingPriceText, quizCardTexts } from '../../../../modules/thryft-media-export/src/stickerCardGeometry';
 import { formatCountdownRemaining, formatTimerLabel, remainingUntilMs } from '../../../../modules/thryft-media-export/src/stickerTimeFormats';
@@ -479,7 +480,8 @@ describe('the countdown card is the one the component composes', () => {
     expect(COUNTDOWN_CARD.minWidth).toBe(150);
     expect(COUNTDOWN_CARD.iconGap).toBe(Space.xs);
     expect(COUNTDOWN_CARD.labelGap).toBe(Space.xxs);
-    expect(clock).toMatch(/name="time-outline" size=\{IconGrammar\.badge\} color=\{payload\.textColor\}/);
+    expect(clock).toMatch(/concept="clock" size=\{IconGrammar\.badge\} color=\{payload\.textColor\}/);
+    expect(COUNTDOWN_CARD.glyph).toBe(getIconName('clock'));
     expect(COUNTDOWN_CARD.glyphSize).toBe(IconGrammar.badge);
     expect(installedGlyphs()[COUNTDOWN_CARD.glyph]).toBe(STICKER_GLYPH_CODEPOINTS[COUNTDOWN_CARD.glyph]);
   });

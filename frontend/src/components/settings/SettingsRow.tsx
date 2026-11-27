@@ -30,6 +30,36 @@ import { IconSize } from '../../theme/iconTokens';
 // (.flagship/scripts/settings-row-icon-branch.cjs).
 const ICON_SLOT_SIZE = IconSize.lg;
 
+/**
+ * The row's own geometry, declared once so the thing that stands in for this row
+ * while its data loads is derived from the row instead of restating it by hand.
+ * Nothing here changes what a live row draws — every value is the one the styles
+ * below have been using. The reason it is exported is measured, not stylistic:
+ * `SettingsListSkeleton` — the placeholder on SettingsScreen, PaymentsScreen,
+ * BlockedUsersScreen and RestrictedAccountsScreen — wrote its own row and got the
+ * geometry wrong in four ways at once (measured 2026-11-19, before this change): a
+ * 44pt round blob where this row reserves a 28×28 slot for a 24pt glyph, bars at
+ * font *sizes* (15, 12) rather than the line boxes the text occupies (21, 18), a
+ * 12pt gap where the row uses 8, and a 18pt circle where a value sits. Its rows
+ * measured 68pt against a live row of 52pt with no subtitle or 64pt with one, and
+ * every title started 20pt further right until the data arrived — the
+ * loading-to-final geometry shift AGENTS.md §4 asks to measure and §14 asks a
+ * skeleton to avoid. Read the row here and the placeholder cannot drift.
+ */
+export const SETTINGS_ROW_LAYOUT = {
+  paddingHorizontal: Space.md,
+  paddingVertical: Space.smMd,
+  minHeight: Control.row,
+  gap: Space.sm,
+  /** The slot the leading glyph is centred in. It is not the glyph's size. */
+  iconSlot: 28,
+  glyphSize: ICON_SLOT_SIZE,
+  textGap: Space.xs / 4,
+  titleRole: TypographyV2.bodyStrong,
+  subtitleRole: TypographyV2.captionElevated,
+  valueRole: TypographyV2.body,
+} as const;
+
 export interface SettingsRowProps {
   title: string;
   subtitle?: string;
@@ -215,33 +245,33 @@ const styles = StyleSheet.create({
   root: {
     flexDirection: 'row',
     alignItems: 'center',
-    paddingVertical: Space.smMd,
-    paddingHorizontal: Space.md,
-    minHeight: Control.row,
-    gap: Space.sm },
+    paddingVertical: SETTINGS_ROW_LAYOUT.paddingVertical,
+    paddingHorizontal: SETTINGS_ROW_LAYOUT.paddingHorizontal,
+    minHeight: SETTINGS_ROW_LAYOUT.minHeight,
+    gap: SETTINGS_ROW_LAYOUT.gap },
   // Compact decorative slot for the leading glyph — optical centering only.
   iconTarget: {
-    width: 28,
-    height: 28,
+    width: SETTINGS_ROW_LAYOUT.iconSlot,
+    height: SETTINGS_ROW_LAYOUT.iconSlot,
     alignItems: 'center',
     justifyContent: 'center' },
   textWrap: {
     flex: 1,
     minWidth: 0,
     justifyContent: 'center',
-    gap: Space.xs / 4 },
+    gap: SETTINGS_ROW_LAYOUT.textGap },
   // Label: 15sp semibold per TypographyV2.bodyStrong (2026 mobile UX spec).
   title: {
-    fontSize: TypographyV2.bodyStrong.size,
+    fontSize: SETTINGS_ROW_LAYOUT.titleRole.size,
     fontFamily: FontFamily.semibold,
-    letterSpacing: TypographyV2.bodyStrong.letterSpacing,
-    lineHeight: TypographyV2.bodyStrong.lineHeight },
+    letterSpacing: SETTINGS_ROW_LAYOUT.titleRole.letterSpacing,
+    lineHeight: SETTINGS_ROW_LAYOUT.titleRole.lineHeight },
   subtitle: {
-    fontSize: TypographyV2.captionElevated.size,
+    fontSize: SETTINGS_ROW_LAYOUT.subtitleRole.size,
     fontFamily: FontFamily.medium,
     marginTop: 0,
-    letterSpacing: TypographyV2.captionElevated.letterSpacing,
-    lineHeight: TypographyV2.captionElevated.lineHeight },
+    letterSpacing: SETTINGS_ROW_LAYOUT.subtitleRole.letterSpacing,
+    lineHeight: SETTINGS_ROW_LAYOUT.subtitleRole.lineHeight },
   right: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -251,7 +281,7 @@ const styles = StyleSheet.create({
     gap: Space.xs },
   // Value/status: 14sp muted per spec.
   value: {
-    fontSize: TypographyV2.body.size,
+    fontSize: SETTINGS_ROW_LAYOUT.valueRole.size,
     fontFamily: FontFamily.regular,
     flexShrink: 1,
     maxWidth: '100%',

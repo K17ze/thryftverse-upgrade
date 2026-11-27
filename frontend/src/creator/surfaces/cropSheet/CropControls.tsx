@@ -135,7 +135,7 @@ export function CropControls({
           hitSlop={HitSlop.around(Control.hit)}
         >
           <AppIcon
-            name="swap-vertical-outline"
+            concept="sort"
             size={IconGrammar.standard}
             color={flippedV ? 'brand' : 'textPrimary'}
             opticalCenter={true}

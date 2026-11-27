@@ -13,6 +13,7 @@ import { useMotionConfig } from '../../../hooks/useMotionConfig';
 import { useReducedMotion } from '../../../hooks/useReducedMotion';
 import { RecordingRing } from './RecordingRing';
 import { AnimatedPressable } from '../../../components/AnimatedPressable';
+import { useAppTranslation } from '../../../i18n/useAppTranslation';
 
 // 2026 Apple HIG: the capture button is the hero control. 78pt outer with
 // a white ring and 60pt inner fill (Snap 01-launch.xml: the capture ring
@@ -106,16 +107,17 @@ export function ShutterButton({
     onPress();
   }, [reducedMotion, shutterScale, spring, onPress]);
 
+  const { t } = useAppTranslation('creator');
   const showRing = isRecording;
   const showSpeedIndicator = speedMode && speedMode !== '1';
 
   const accessibilityLabel = isRecording
-    ? 'Stop recording'
+    ? t('camera.shutterStopRecording')
     : handsFreeMode
-      ? 'Start hands-free capture with 3 second countdown'
+      ? t('camera.shutterStartHandsFree')
       : videoCaptureEnabled
-        ? 'Take photo or hold for video'
-        : 'Take photo';
+        ? t('camera.shutterTakePhotoOrVideo')
+        : t('camera.shutterTakePhoto');
 
   return (
     <AnimatedPressable
@@ -130,12 +132,12 @@ export function ShutterButton({
       // (It used to pad to 126pt, overlapping the rail and gallery thumb.)
       accessibilityLabel={accessibilityLabel}
       accessibilityHint={isRecording
-        ? 'Stops the recording'
+        ? t('camera.shutterStopHint')
         : handsFreeMode
-          ? 'Starts a timed capture'
+          ? t('camera.shutterStartHint')
           : videoCaptureEnabled
-            ? 'Captures a photo; hold to record video'
-            : 'Captures a photo'}
+            ? t('camera.shutterPhotoOrVideoHint')
+            : t('camera.shutterPhotoHint')}
       accessibilityRole="button"
       accessibilityState={{ disabled: !!disabled, busy: isCapturing }}
       disabled={disabled}

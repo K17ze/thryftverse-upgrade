@@ -204,7 +204,7 @@ export default function WalletConvertScreen() {
             { backgroundColor: colors.dangerSubtle, borderBottomColor: colors.border },
           ]}
         >
-          <AppIcon name="cloud-offline-outline" size="sm" color="dangerText" decorative />
+          <AppIcon concept="offline" size="sm" color="dangerText" decorative />
           <Text style={[styles.offlineBannerText, { color: colors.textPrimary }]}>
             {t('offlineBanner')}
           </Text>

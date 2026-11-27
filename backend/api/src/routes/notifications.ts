@@ -471,8 +471,12 @@ export const registerNotificationRoutes = ({
       };
     }
 
-    // $1 = user id, $2 = limit. Filter params come next, cursor params last.
-    const params: (string | number | string[])[] = [authUserId, limit];
+    // $1 = user id, $2 = the probe count (limit + 1). Filter params come next,
+    // cursor params last. The extra row is the only honest way to answer
+    // "is there a next page": asking for exactly `limit` and reading a full
+    // page as evidence of more promises a page to a client that lands exactly
+    // on a page boundary.
+    const params: (string | number | string[])[] = [authUserId, limit + 1];
     const filterConditions: string[] = [];
     if (allowedTypes) {
       params.push([...allowedTypes]);
@@ -570,7 +574,12 @@ export const registerNotificationRoutes = ({
       filteredCount = Number.parseInt(countResult.rows[0].count, 10) || 0;
     }
 
-    const items = result.rows.map((row) => {
+    // The probe row is never serialized: the response carries `limit` rows and
+    // the extra one only decides whether a cursor is offered.
+    const hasMore = result.rows.length > limit;
+    const windowRows = hasMore ? result.rows.slice(0, limit) : result.rows;
+
+    const items = windowRows.map((row) => {
       const base = {
         id: row.id,
         userId: row.user_id,
@@ -597,7 +606,11 @@ export const registerNotificationRoutes = ({
       return upgradeNotificationEventV2(base);
     });
 
-    const last = items.length === limit ? items.at(-1) : undefined;
+    // The cursor names the last row this response actually carried, and it is
+    // offered only when the probe proved a row exists beyond it. A feed that
+    // ends mid-page says so instead of sending the client one request into an
+    // empty page.
+    const last = hasMore ? items.at(-1) : undefined;
     const nextCursor = last
       ? Buffer.from(`${last.createdAt}|${last.id}`).toString("base64")
       : null;

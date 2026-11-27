@@ -24,6 +24,7 @@ interface Props {
   onToggleSize: (size: string) => void;
   /** Dynamic facet counts keyed by lowercased size value. */
   counts?: Record<string, number>;
+  catalogueCounts?: ReadonlyMap<string, number>;
 }
 
 // Size section — a two-column grid of quiet cells. Snapshot sizes and saved
@@ -31,7 +32,7 @@ interface Props {
 // selectable even when absent from the snapshot); long-press still saves or
 // removes a size from the profile, and a quiet text action saves the whole
 // current selection.
-function FilterSizeSectionBase({ expanded, onToggle, sizeOptions, selectedSizes, onToggleSize, counts }: Props) {
+function FilterSizeSectionBase({ expanded, onToggle, sizeOptions, selectedSizes, onToggleSize, counts, catalogueCounts }: Props) {
   const { colors } = useAppTheme();
   const { t } = useAppTranslation('filters');
   const styles = React.useMemo(() => createFilterStyles(colors), [colors]);
@@ -87,7 +88,7 @@ function FilterSizeSectionBase({ expanded, onToggle, sizeOptions, selectedSizes,
       {sizeChoices.length > 8 ? (
         <View style={styles.brandSearchWrap}>
           <AppIcon
-            name="search-outline"
+            concept="search"
             size={IconSize.sm}
             color="textMuted"
             style={styles.brandSearchIcon}
@@ -138,9 +139,9 @@ function FilterSizeSectionBase({ expanded, onToggle, sizeOptions, selectedSizes,
                     key={size}
                     layout="cell"
                     role="checkbox"
-                    label={size}
+                    label={size.trim()}
                     selected={isActive}
-                    count={counts?.[size.toLowerCase()]}
+                    count={catalogueCounts?.get(size) ?? counts?.[size.toLowerCase()]}
                     showDivider={false}
                     showLeadingDivider={colIndex === 1}
                     marker={
@@ -195,7 +196,7 @@ function FilterSizeSectionBase({ expanded, onToggle, sizeOptions, selectedSizes,
             accessibilityRole="button"
             accessibilityLabel={t('sizes.saveA11y')}
           >
-            <AppIcon name="bookmark-outline" size={IconSize.xs} color="brand" accessible={false} />
+            <AppIcon concept="bookmark" size={IconSize.xs} color="brand" accessible={false} />
             <Text style={styles.optionQuietActionText}>{t('sizes.saveAsMine')}</Text>
           </AnimatedPressable>
         )

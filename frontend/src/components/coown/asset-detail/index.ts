@@ -16,7 +16,7 @@ export type { AssetDetailDockProps } from './AssetDetailDock';
 export { RelatedAssetsRail } from './RelatedAssetsRail';
 export type { RelatedAssetsRailProps } from './RelatedAssetsRail';
 
-export { AssetDetailIdentity } from './AssetDetailIdentity';
+export { AssetDetailIdentity, AssetDetailIssuer } from './AssetDetailIdentity';
 export type { AssetDetailIdentityProps } from './AssetDetailIdentity';
 
 export { CoOwnDossierRibbon } from './CoOwnDossierRibbon';

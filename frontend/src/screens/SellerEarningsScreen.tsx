@@ -35,7 +35,7 @@ import { RootStackParamList } from '../navigation/types';
 import { useStore } from '../store/useStore';
 import { useFormattedPrice } from '../hooks/useFormattedPrice';
 import { useToast } from '../context/ToastContext';
-import { Space, Radius, DockConstants } from '../theme/designTokens';
+import { Control, Space, Radius, DockConstants } from '../theme/designTokens';
 import { TypographyV2 } from '../theme/typography.v2';
 import { FlagshipScreen, FlagshipHeader } from '../components/flagship';
 import { CoOwnStateCanvas, CoOwnWalletBreakdownSkeleton } from '../components/coown';
@@ -162,7 +162,7 @@ export default function SellerEarningsScreen({ navigation }: Props) {
     <FlagshipScreen
       header={
         <FlagshipHeader
-          title="Seller earnings"
+          title={t('commerce:wallet.sellerEarnings')}
           onBack={handleBack}
         />
       }
@@ -192,7 +192,7 @@ export default function SellerEarningsScreen({ navigation }: Props) {
               No card border, no chip, no decorative chrome. */}
           <View style={styles.heroBlock}>
             <Text style={[styles.heroEyebrow, { color: colors.textMuted }]}>
-              Available
+              {t('translation:sellerEarnings.available')}
             </Text>
             <Text style={[styles.heroValue, { color: colors.textPrimary }]}>
               {formatFromFiat(balances?.availableGbp ?? 0, 'GBP', { displayMode: 'fiat' })}
@@ -202,11 +202,11 @@ export default function SellerEarningsScreen({ navigation }: Props) {
                 style={({ pressed }) => [styles.withdrawRow, pressed && { opacity: 0.6 }]}
                 onPress={handleWithdraw}
                 accessibilityRole="button"
-                accessibilityLabel="Withdraw available sale proceeds"
-                accessibilityHint="Opens the withdrawal flow"
+                accessibilityLabel={t('translation:sellerEarnings.a11y.withdrawAvailable')}
+                accessibilityHint={t('translation:sellerEarnings.a11y.opensWithdrawFlow')}
               >
                 <Text style={[styles.withdrawRowText, { color: colors.brand }]}>
-                  Withdraw
+                  {t('commerce:wallet.withdraw')}
                 </Text>
                 <AppIcon concept="chevron-right" size="sm" color="brand" decorative />
               </Pressable>
@@ -219,7 +219,9 @@ export default function SellerEarningsScreen({ navigation }: Props) {
           <View style={styles.secondaryBalances}>
             {(balances?.pendingGbp ?? 0) > 0 && (
               <View style={[styles.balanceRow, { borderBottomColor: colors.border }]}>
-                <Text style={[styles.balanceLabel, { color: colors.textSecondary }]}>Pending</Text>
+                <Text style={[styles.balanceLabel, { color: colors.textSecondary }]}>
+                  {t('translation:sellerEarnings.pending')}
+                </Text>
                 <Text style={[styles.balanceValue, { color: colors.textPrimary }]}>
                   {formatFromFiat(balances!.pendingGbp, 'GBP', { displayMode: 'fiat' })}
                 </Text>
@@ -227,7 +229,9 @@ export default function SellerEarningsScreen({ navigation }: Props) {
             )}
             {(balances?.heldInReserveGbp ?? 0) > 0 && (
               <View style={[styles.balanceRow, { borderBottomColor: colors.border }]}>
-                <Text style={[styles.balanceLabel, { color: colors.textSecondary }]}>In reserve</Text>
+                <Text style={[styles.balanceLabel, { color: colors.textSecondary }]}>
+                  {t('translation:sellerEarnings.inReserve')}
+                </Text>
                 <Text style={[styles.balanceValue, { color: colors.textPrimary }]}>
                   {formatFromFiat(balances!.heldInReserveGbp, 'GBP', { displayMode: 'fiat' })}
                 </Text>
@@ -252,13 +256,13 @@ export default function SellerEarningsScreen({ navigation }: Props) {
           {/* ── Per-order release schedule ── */}
           <View style={styles.scheduleSection}>
             <Text style={[styles.scheduleTitle, { color: colors.textPrimary }]}>
-              Pending release
+              {t('translation:sellerEarnings.pendingReleaseSchedule')}
             </Text>
 
             {!hasEarnings || (balances?.pendingBreakdown.length ?? 0) === 0 ? (
               <View style={styles.emptyScheduleWrap}>
                 <Text style={[styles.emptyScheduleText, { color: colors.textMuted }]}>
-                  No pending proceeds.
+                  {t('translation:sellerEarnings.noPendingProceeds')}
                 </Text>
               </View>
             ) : (
@@ -271,26 +275,32 @@ export default function SellerEarningsScreen({ navigation }: Props) {
                      with too. Nothing here compares a date to the phone's clock,
                      and nothing here infers a reason from an order status. */
                   const hold = resolveSellerEarningsHoldLine(item);
+                  const title = item.listingTitle ?? t('translation:sellerEarnings.order');
+                  const amount = formatFromFiat(item.amountGbp, 'GBP', { displayMode: 'fiat' });
                   const tone = hold.tone === 'alarm'
                     ? { border: colors.dangerBorder, meta: colors.dangerText, amount: colors.dangerText }
                     : hold.tone === 'warning'
                       ? { border: colors.warningBorder, meta: colors.warningText, amount: colors.textPrimary }
                       : { border: colors.border, meta: colors.textMuted, amount: colors.textPrimary };
                   return (
-                    <View key={item.orderId} style={[styles.scheduleItem, { borderTopColor: tone.border }]}>
+                    <View
+                      key={item.orderId}
+                      accessible
+                      accessibilityLabel={`${title}, ${amount}, ${hold.text}`}
+                      style={[styles.scheduleItem, { borderTopColor: tone.border }]}
+                    >
                       <View style={styles.scheduleItemInfo}>
                         <Text
                           style={[styles.scheduleItemTitle, { color: colors.textPrimary }]}
-                          numberOfLines={1}
                         >
-                          {item.listingTitle ?? 'Order'}
+                          {title}
                         </Text>
                         <Text style={[styles.scheduleItemMeta, { color: tone.meta }]}>
                           {hold.text}
                         </Text>
                       </View>
                       <Text style={[styles.scheduleItemAmount, { color: tone.amount }]}>
-                        {formatFromFiat(item.amountGbp, 'GBP', { displayMode: 'fiat' })}
+                        {amount}
                       </Text>
                     </View>
                   );
@@ -332,6 +342,8 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: Space.xxs,
+    minHeight: Control.row,
+    alignSelf: 'flex-start',
     paddingVertical: Space.sm,
     marginTop: Space.xs },
   withdrawRowText: {
@@ -379,25 +391,30 @@ const styles = StyleSheet.create({
     gap: 0 },
   scheduleItem: {
     flexDirection: 'row',
-    alignItems: 'center',
+    alignItems: 'flex-start',
     justifyContent: 'space-between',
     paddingVertical: Space.sm,
     borderTopWidth: StyleSheet.hairlineWidth },
   scheduleItemInfo: {
     flex: 1,
+    minWidth: 0,
     marginRight: Space.sm },
   scheduleItemTitle: {
+    flexShrink: 1,
     fontSize: TypographyV2.body.size,
     lineHeight: TypographyV2.body.lineHeight,
     fontFamily: TypographyV2.body.fontFamily,
     letterSpacing: TypographyV2.body.letterSpacing },
   scheduleItemMeta: {
+    flexShrink: 1,
     fontSize: TypographyV2.meta.size,
     lineHeight: TypographyV2.meta.lineHeight,
     fontFamily: TypographyV2.meta.fontFamily,
     letterSpacing: TypographyV2.meta.letterSpacing,
     marginTop: Space.xxs },
   scheduleItemAmount: {
+    flexShrink: 1,
+    maxWidth: '38%',
     fontSize: TypographyV2.priceList.size,
     lineHeight: TypographyV2.priceList.lineHeight,
     fontFamily: TypographyV2.priceList.fontFamily,

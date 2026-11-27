@@ -120,6 +120,11 @@ export default function MyReturnsScreen() {
   // not be re-entrant, and a failed page must not be silently no-op'd by a
   // stale hasMore. Same reason the orders list carries these in refs.
   const nextOffsetRef = useRef<number | null>(null);
+  // The offset whose page already failed. Passive scrolling must not re-issue
+  // it — on a weak connection that is a request loop running behind a ledger
+  // the reader is working through. The footer's own "Load more" and its retry
+  // are deliberate asks and are allowed to re-read the same offset.
+  const failedOffsetRef = useRef<number | null>(null);
   const isLoadingMoreRef = useRef(false);
   const setIsLoadingMoreSynced = useCallback((value: boolean) => {
     isLoadingMoreRef.current = value;
@@ -138,6 +143,7 @@ export default function MyReturnsScreen() {
     // rows it would have appended are being replaced by this read.
     setIsLoadingMoreSynced(false);
     setPaginationError(null);
+    failedOffsetRef.current = null;
     try {
       const result = await listReturnCases({ role: 'buyer', limit: PAGE_SIZE, offset: 0 });
       setItems(result.items);
@@ -159,9 +165,10 @@ export default function MyReturnsScreen() {
     }
   }, [setIsLoadingMoreSynced]);
 
-  const loadMore = useCallback(async () => {
+  const requestMore = useCallback(async (explicitRetry: boolean) => {
     const offset = nextOffsetRef.current;
     if (offset === null || isLoadingMoreRef.current) return;
+    if (!explicitRetry && failedOffsetRef.current === offset) return;
     setIsLoadingMoreSynced(true);
     setPaginationError(null);
     try {
@@ -182,19 +189,26 @@ export default function MyReturnsScreen() {
       });
       nextOffsetRef.current = result.nextOffset;
       setHasMore(result.hasMore);
+      failedOffsetRef.current = null;
     } catch {
       // The rows already loaded stay on screen. What failed is one page, and it
       // is stated as one page, where the reader would ask for it again.
+      failedOffsetRef.current = offset;
       setPaginationError(t('loadMoreFailed'));
     } finally {
       setIsLoadingMoreSynced(false);
     }
   }, [setIsLoadingMoreSynced, t]);
 
+  const loadMore = useCallback(() => requestMore(true), [requestMore]);
+
+  // Passive scrolling continues the ledger, but not a page that already
+  // failed: that would spin requests against the same broken page until the
+  // reader acts.
   const handleLoadMore = useCallback(() => {
     if (!hasMore) return;
-    void loadMore();
-  }, [hasMore, loadMore]);
+    void requestMore(false);
+  }, [hasMore, requestMore]);
 
   // Loading on focus is the propagation this surface needs: accept or decline a
   // remedy on the order page and come back, and the rows change underneath you.

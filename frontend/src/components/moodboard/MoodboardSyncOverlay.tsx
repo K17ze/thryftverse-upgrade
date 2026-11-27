@@ -70,7 +70,7 @@ export function MoodboardSyncOverlay({
       ) : syncStatus === 'error' ? (
         <View style={styles.errorRow}>
           <View style={styles.errorPill}>
-            <AppIcon name="cloud-offline-outline" size={IconSize.xs} color="textInverse" accessible={false} />
+            <AppIcon concept="offline" size={IconSize.xs} color="textInverse" accessible={false} />
             <Text style={styles.savingText}>{t('sync.saveFailed')}</Text>
           </View>
           <Pressable
@@ -85,7 +85,7 @@ export function MoodboardSyncOverlay({
         </View>
       ) : syncStatus === 'synced' ? (
         <View style={styles.syncedPill}>
-          <AppIcon name="checkmark" size={IconSize.xs} color="textInverse" accessible={false} />
+          <AppIcon concept="check" size={IconSize.xs} color="textInverse" accessible={false} />
           <Text style={styles.savingText}>{t('sync.synced')}</Text>
         </View>
       ) : (

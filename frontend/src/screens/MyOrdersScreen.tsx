@@ -5,8 +5,8 @@ import {
   Text,
   StyleSheet,
   Pressable,
-  ActivityIndicator,
   TextInput } from 'react-native';
+import { ListPaginationFooter, type ListPaginationFooterState } from '../components/ListPaginationFooter';
 import { AppRefreshControl } from '../components/AppRefreshControl';
 import { FlashList } from '@shopify/flash-list';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -131,6 +131,10 @@ export default function MyOrdersScreen() {
   const [isRefreshing, setIsRefreshing] = useState(false);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [paginationError, setPaginationError] = useState<string | null>(null);
+  // The cursor whose page just failed. Passive scrolling must not keep
+  // re-issuing it: on a weak connection that is a request loop running behind
+  // a ledger the user is reading. The footer's retry is the deliberate path.
+  const failedCursorRef = useRef<string | null>(null);
   // Server-truthful needs-action count — the page-scoped filter count
   // under-reports once the user has more orders than PAGE_SIZE.
   const [serverNeedsActionCount, setServerNeedsActionCount] = useState<number | null>(null);
@@ -238,9 +242,12 @@ export default function MyOrdersScreen() {
         nextCursorRef.current = result.nextCursor;
         setNextCursor(result.nextCursor);
         setLoadError(null);
+        // A window that landed answered: no page is in the failed state.
+        failedCursorRef.current = null;
       } catch (err: unknown) {
         const message = err instanceof Error ? err.message : namespaceT('orders')('list.loadErrorTitle');
         if (cursor) {
+          failedCursorRef.current = cursor;
           setPaginationError(message);
         } else {
           setLoadError(message);
@@ -264,6 +271,7 @@ export default function MyOrdersScreen() {
     setIsInitialLoading(true);
     setOrders([]);
     nextCursorRef.current = null;
+    failedCursorRef.current = null;
     isLoadingMoreRef.current = false;
     setNextCursor(null);
     setIsLoadingMore(false);
@@ -294,6 +302,7 @@ export default function MyOrdersScreen() {
     if (!viewerId) return;
     setIsRefreshing(true);
     nextCursorRef.current = null;
+    failedCursorRef.current = null;
     setNextCursor(null);
     setPaginationError(null);
     try {
@@ -311,11 +320,18 @@ export default function MyOrdersScreen() {
     }
   }, [viewerId, buildParams]);
 
-  const handleLoadMore = useCallback(() => {
-    if (nextCursorRef.current && !isLoadingMoreRef.current) {
-      void fetchOrders(nextCursorRef.current);
-    }
+  // Two paths on purpose. Scrolling asks for the next window and is refused
+  // when the window at that cursor already failed; the footer's retry is the
+  // deliberate ask and re-issues the held cursor.
+  const requestPage = useCallback((explicitRetry: boolean) => {
+    const cursor = nextCursorRef.current;
+    if (!cursor || isLoadingMoreRef.current) return;
+    if (!explicitRetry && failedCursorRef.current === cursor) return;
+    void fetchOrders(cursor);
   }, [fetchOrders]);
+
+  const handleLoadMore = useCallback(() => requestPage(false), [requestPage]);
+  const retryMore = useCallback(() => requestPage(true), [requestPage]);
 
   const handleClearSearch = useCallback(() => {
     setSearchQuery('');
@@ -557,7 +573,7 @@ export default function MyOrdersScreen() {
 
   const renderError = useCallback(() => (
     <View style={styles.errorContainer}>
-      <AppIcon name="cloud-offline-outline" size="xxl" color="textMuted" decorative />
+      <AppIcon concept="offline" size="xxl" color="textMuted" decorative />
       <Text style={styles.errorTitle}>{isOffline ? orderT('list.offlineTitle') : orderT('list.loadErrorTitle')}</Text>
       <Text style={styles.errorSubtitle}>{isOffline ? orderT('list.offlineSubtitle') : orderT('list.loadErrorSubtitle')}</Text>
       <Pressable
@@ -575,33 +591,29 @@ export default function MyOrdersScreen() {
     </View>
   ), [fetchOrders, isOffline, colors.textMuted, orderT]);
 
+  // The end row is a claim about the ledger and this server states it: a null
+  // cursor after loaded rows means the keyset is exhausted.
+  const listFooterState = (
+    isLoadingMore ? 'loading'
+      : paginationError ? 'error'
+        : !nextCursor && orders.length > 0 ? 'end'
+          : null
+  ) as ListPaginationFooterState | null;
+
   const renderListFooter = useCallback(() => (
     <View>
-      {isLoadingMore ? (
-        <View style={styles.footerLoading}>
-          <ActivityIndicator size="small" color={colors.textSecondary} />
-          <Text style={styles.footerLoadingText}>{orderT('list.loadingMore')}</Text>
-        </View>
-      ) : paginationError ? (
-        <View style={styles.footerError}>
-          <Text style={styles.footerErrorText}>{paginationError}</Text>
-          <Pressable
-            onPress={() => {
-              setPaginationError(null);
-              if (nextCursor) void fetchOrders(nextCursor);
-            }}
-            hitSlop={HitSlop.around(IconSize.sm)}
-            accessibilityRole="button"
-            accessibilityLabel={orderT('list.retryMoreA11y')}
-          >
-            <Text style={styles.retryLink}>{orderT('list.retry')}</Text>
-          </Pressable>
-        </View>
-      ) : !nextCursor && orders.length > 0 ? (
-        <View style={styles.footerEnd}>
-          <Text style={styles.footerEndText}>{orderT('list.allLoaded')}</Text>
-        </View>
-      ) : null}
+      {listFooterState === null ? null : (
+        <ListPaginationFooter
+          state={listFooterState}
+          labels={{
+            loading: orderT('list.loadingMore'),
+            failed: orderT('list.loadMoreFailed'),
+            retry: orderT('list.retry'),
+            end: orderT('list.allLoaded'),
+          }}
+          onRetry={retryMore}
+        />
+      )}
 
       {/* Support entry — present but never dominant. Per-order support lives
           on Order Detail; this is the general route for anything else. */}
@@ -619,7 +631,7 @@ export default function MyOrdersScreen() {
         </Pressable>
       ) : null}
     </View>
-  ), [isLoadingMore, paginationError, nextCursor, orders.length, fetchOrders, navigation, colors, orderT]);
+  ), [listFooterState, retryMore, orders.length, navigation, orderT]);
 
   const filterSummary = useMemo(() => {
     const parts: string[] = [];
@@ -763,7 +775,7 @@ export default function MyOrdersScreen() {
           Surface it quietly instead of swallowing the error. */}
       {!isOffline && loadError && orders.length > 0 ? (
         <View style={styles.staleBanner}>
-          <AppIcon name="cloud-offline-outline" size="xs" color="textMuted" decorative />
+          <AppIcon concept="offline" size="xs" color="textMuted" decorative />
           <Text style={styles.staleBannerText}>{orderT('list.staleBanner')}</Text>
           <Pressable
             onPress={() => { haptics.tap(); void handleRefresh(); }}
@@ -964,39 +976,6 @@ function createStyles(colors: ThemeColors) {
     fontSize: TypographyV2.body.size,
     fontFamily: TypographyV2.body.fontFamily,
     color: colors.textInverse },
-  footerLoading: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: Space.sm,
-    paddingVertical: Space.md },
-  footerLoadingText: {
-    fontSize: TypographyV2.meta.size,
-    lineHeight: TypographyV2.meta.lineHeight,
-    fontFamily: TypographyV2.meta.fontFamily,
-    letterSpacing: TypographyV2.meta.letterSpacing,
-    color: colors.textMuted },
-  footerError: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: Space.sm,
-    paddingVertical: Space.md },
-  footerErrorText: {
-    fontSize: TypographyV2.meta.size,
-    lineHeight: TypographyV2.meta.lineHeight,
-    fontFamily: TypographyV2.meta.fontFamily,
-    letterSpacing: TypographyV2.meta.letterSpacing,
-    color: colors.textMuted },
-  retryLink: {
-    fontSize: TypographyV2.meta.size,
-    lineHeight: TypographyV2.meta.lineHeight,
-    fontFamily: TypographyV2.meta.fontFamily,
-    letterSpacing: TypographyV2.meta.letterSpacing,
-    color: colors.brand },
-  footerEnd: {
-    alignItems: 'center',
-    paddingVertical: Space.md },
   supportRow: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -1008,12 +987,6 @@ function createStyles(colors: ThemeColors) {
     borderTopColor: colors.borderSubtle },
   supportRowText: {
     flex: 1,
-    fontSize: TypographyV2.meta.size,
-    lineHeight: TypographyV2.meta.lineHeight,
-    fontFamily: TypographyV2.meta.fontFamily,
-    letterSpacing: TypographyV2.meta.letterSpacing,
-    color: colors.textMuted },
-  footerEndText: {
     fontSize: TypographyV2.meta.size,
     lineHeight: TypographyV2.meta.lineHeight,
     fontFamily: TypographyV2.meta.fontFamily,

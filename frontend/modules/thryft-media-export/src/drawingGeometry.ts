@@ -1,4 +1,11 @@
 import { resolveBrushLook, type ResolvedBrush } from './brushGraph';
+import {
+  DEFAULT_EMOJI_CHARACTER,
+  DEFAULT_EMOJI_ROTATION_RANGE,
+  DEFAULT_EMOJI_STAMP_JITTER,
+  DEFAULT_EMOJI_STAMP_SIZE,
+  DEFAULT_EMOJI_STAMP_SPACING,
+} from './drawingDefaults';
 
 export interface DrawingStroke {
   points: Array<{ x: number; y: number }>;
@@ -15,6 +22,29 @@ export interface DrawingStroke {
   emojiJitter?: number;
   emojiRotation?: number;
   emojiArtworkId?: string;
+}
+
+/** One emoji stroke's fields, resolved to the documented defaults. */
+export interface EmojiStrokeFields {
+  emoji: string; size: number; spacing: number; jitter: number; rotationRange: number;
+}
+
+/**
+ * Read an emoji stroke without each surface inventing its own recovery value; the values come from
+ * `./drawingDefaults`, which the store schemas and the migration seam read too. An empty character counts
+ * as absent: `stroke.emoji ?? ''` reached `requireDrawingEmojiArtwork('')`, which throws, so one record
+ * drew on the web preview and failed on the canvas and in export.
+ */
+export function emojiStrokeFields(stroke: Pick<DrawingStroke,
+  'emoji' | 'emojiSize' | 'emojiSpacing' | 'emojiJitter' | 'emojiRotation'>): EmojiStrokeFields {
+  const orDefault = <T>(given: T | undefined, fallback: T): T => (given === undefined || given === null ? fallback : given);
+  return {
+    emoji: typeof stroke.emoji === 'string' && stroke.emoji.length > 0 ? stroke.emoji : DEFAULT_EMOJI_CHARACTER,
+    size: orDefault(stroke.emojiSize, DEFAULT_EMOJI_STAMP_SIZE),
+    spacing: orDefault(stroke.emojiSpacing, DEFAULT_EMOJI_STAMP_SPACING),
+    jitter: orDefault(stroke.emojiJitter, DEFAULT_EMOJI_STAMP_JITTER),
+    rotationRange: orDefault(stroke.emojiRotation, DEFAULT_EMOJI_ROTATION_RANGE),
+  };
 }
 
 interface DrawingPathWriter {

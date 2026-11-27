@@ -8,6 +8,7 @@ import {
 } from '../../core/projectStore/composition';
 import { CURVES_EFFECT_ID, getToneChannels, withToneChannels, applyToneChannelsToAllMediaLayers } from './colorRecipeNodes';
 import type { ToneChannels } from './colorRecipeNodes';
+import { buildFilterEffectNode, getPresetFilter, withPresetFilter, withPresetAmount } from './filterNode';
 
 // G8 tone curves — persisted as a `curves` recipe node inside a dedicated
 // filter EffectNode. These tests pin the upsert/remove semantics and the
@@ -73,6 +74,22 @@ describe('withToneChannels', () => {
     const snapshot = [...input];
     withToneChannels(input, CHANNELS);
     expect(input).toEqual(snapshot);
+  });
+
+  it('edits preset intensity and curve order independently of imported LUTs', () => {
+    const lut: EffectNode = { type: 'filter', id: 'lut', amount: 1 };
+    const grade = withToneChannels([], CHANNELS)[0];
+    const preset = buildFilterEffectNode('warm');
+    expect(getPresetFilter([grade, lut])).toBeUndefined();
+    expect(withPresetFilter([grade, lut], preset)).toEqual([preset, grade, lut]);
+    const stack = withPresetAmount([preset, grade, lut], 0.4);
+    expect(getPresetFilter(stack)?.amount).toBe(0.4);
+    expect(stack[1]).toBe(grade);
+    expect(stack[2]).toBe(lut);
+    expect(withPresetFilter(stack)).toEqual([grade, lut]);
+    const updated = withToneChannels(stack, { b: [[0, 0], [1, 0.8]] });
+    expect(updated[2]).toBe(lut);
+    expect(getToneChannels(updated)).toEqual({ b: [[0, 0], [1, 0.8]] });
   });
 });
 

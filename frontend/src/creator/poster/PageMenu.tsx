@@ -169,8 +169,8 @@ const styles = StyleSheet.create({
     fontFamily: Typography.family.semibold,
     fontSize: TypographyV2.sectionTitle.size },
   closeBtn: {
-    width: 44,
-    height: 44,
+    width: Control.hit,
+    height: Control.hit,
     justifyContent: 'center',
     alignItems: 'center',
     borderRadius: Radius.sm },

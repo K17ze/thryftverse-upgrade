@@ -16,6 +16,7 @@
 import { useCallback, useRef } from 'react';
 import type { CreatorLayer, CreatorPage } from '../core/projectStore/composition';
 import type { useHaptic } from '../../hooks/useHaptic';
+import { namespaceT } from '../../i18n/i18n';
 
 export interface MultiDragOwnerTransform { id: string; scale: number; rotation: number }
 export interface MultiDragPosition { id: string; x: number; y: number }
@@ -103,7 +104,7 @@ export function useMultiSelect(
         commitMultiLayerTransform(frozenPositions.map(({ id, x, y }) => ({ id, updates: {
           x, y, manuallyPositioned: true,
           ...(owner?.id === id ? { scale: owner.scale, rotation: owner.rotation } : {}),
-        } })), 'Move objects');
+        } })), namespaceT('creator')('composer.history.moveObjects'));
         haptic.light();
         return frozenPositions;
       }
@@ -141,7 +142,7 @@ export function useMultiSelect(
           ...(owner?.id === id ? { scale: owner.scale, rotation: owner.rotation } : {}) } });
         positions.push({ id, x: nx, y: ny });
       }
-      commitMultiLayerTransform(updates, 'Move objects');
+      commitMultiLayerTransform(updates, namespaceT('creator')('composer.history.moveObjects'));
       multiDragSnapshotRef.current = new Map();
       multiDragPageRef.current = null;
       haptic.light();
@@ -257,7 +258,7 @@ export function useMultiSelect(
         }
         updates.push({ id: l.id, updates: { x: newX, y: newY, manuallyPositioned: true } });
       }
-      commitMultiLayerTransform(updates, `Align ${alignment}`);
+      commitMultiLayerTransform(updates, namespaceT('creator')('composer.history.alignObject', { alignment: namespaceT('creator')(`composer.history.alignDir.${alignment}`) }));
       haptic.light();
     },
     [page, selectedLayerIds, commitMultiLayerTransform, haptic],
@@ -276,7 +277,7 @@ export function useMultiSelect(
       if (updates.length === 0) return;
       commitMultiLayerTransform(
         updates.map(({ id, x, y }) => ({ id, updates: { x, y, manuallyPositioned: true } })),
-        axis === 'horizontal' ? 'Distribute horizontally' : 'Distribute vertically',
+        axis === 'horizontal' ? namespaceT('creator')('composer.history.distributeHorizontal') : namespaceT('creator')('composer.history.distributeVertical'),
       );
       haptic.light();
     },

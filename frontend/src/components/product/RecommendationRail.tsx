@@ -4,12 +4,14 @@ import {
   Text,
   StyleSheet,
   Pressable,
+  ActivityIndicator,
   useWindowDimensions } from 'react-native';
 import { FlashList } from '@shopify/flash-list';
 import { AppIcon } from '../common/AppIcon';
+import { ListPrefetch } from '../../constants/listPrefetch';
 import { useAppTheme, type ThemeColors } from '../../theme/ThemeContext';
-import { Typography, Space, Radius, AspectRatio, Stroke, HitSlop } from '../../theme/designTokens';
-import { TypographyV2 } from '../../theme/typography.v2';
+import { Typography, Space, Radius, AspectRatio, Stroke, HitSlop, MediaTile } from '../../theme/designTokens';
+import { MAX_FONT_SCALE, TypographyV2 } from '../../theme/typography.v2';
 import type { RecommendationSection, RecommendationLook } from '../../platform/product';
 import { isRecommendationLook, ProductAnalytics } from '../../platform/product';
 import type { Listing } from '../../domain';
@@ -100,6 +102,14 @@ function RailCard({
   );
 }
 
+export interface RailPaginationLabels {
+  /** Shown when the next window failed. */
+  failed: string;
+  /** The retry control's visible label and its accessible name. */
+  retry: string;
+  retryA11y: string;
+}
+
 export interface RecommendationRailProps {
   section: RecommendationSection;
   listingId: string;
@@ -111,13 +121,33 @@ export interface RecommendationRailProps {
     personalised?: boolean,
   ) => void;
   onSeeAll?: () => void;
+  /** Optional continuation. Only cursor-backed sections (continue_exploring)
+   *  supply these; a rail without them behaves exactly as a fixed rail. */
+  hasMore?: boolean;
+  isPaginating?: boolean;
+  /** A page failed. The tiles already loaded stay; only the footer says so. */
+  paginationError?: string | null;
+  onLoadMore?: () => void;
+  /** The footer's deliberate retry of the page that failed. Defaults to
+   *  `onLoadMore` for a caller that has no passive/deliberate split. */
+  onRetryPage?: () => void;
+  /** The footer's words. They belong to the surface that owns the rail, not to
+   *  this component: a shared rail with its own English is a component that
+   *  cannot be localised. Without them the footer does not render at all. */
+  paginationLabels?: RailPaginationLabels;
 }
 
 export function RecommendationRail({
   section,
   listingId,
   onPressItem,
-  onSeeAll }: RecommendationRailProps) {
+  onSeeAll,
+  hasMore = false,
+  isPaginating = false,
+  paginationError = null,
+  onLoadMore,
+  onRetryPage,
+  paginationLabels }: RecommendationRailProps) {
   const { colors } = useAppTheme();
   const styles = React.useMemo(() => createStyles(colors), [colors]);
   const { width: screenWidth } = useWindowDimensions();
@@ -210,9 +240,85 @@ export function RecommendationRail({
         keyExtractor={(item) => item.id}
         renderItem={renderItem}
         ItemSeparatorComponent={() => <View style={{ width: Space.sm }} />}
+        onEndReached={onLoadMore ? onLoadMore : undefined}
+        onEndReachedThreshold={ListPrefetch.feed}
+        ListFooterComponent={
+          onLoadMore && paginationLabels ? (
+            <RailFooter
+              colors={colors}
+              styles={styles}
+              isPaginating={isPaginating}
+              paginationError={paginationError}
+              hasMore={hasMore}
+              labels={paginationLabels}
+              onRetry={onRetryPage ?? onLoadMore}
+            />
+          ) : null
+        }
       />
     </View>
   );
+}
+
+/**
+ * Horizontal rail footer for a paginating section. Three honest states only:
+ * a spinner while the next window is in flight; a one-tap retry if the page
+ * failed; and nothing at all when the cursor says the feed has ended — a rail
+ * that ends is not a failure, and inventing an "end" label on a horizontal
+ * strip would read as chrome. A fixed rail passes no footer.
+ */
+function RailFooter({
+  colors,
+  styles,
+  isPaginating,
+  paginationError,
+  hasMore,
+  labels,
+  onRetry,
+}: {
+  colors: ThemeColors;
+  styles: ReturnType<typeof createStyles>;
+  isPaginating: boolean;
+  paginationError: string | null;
+  hasMore: boolean;
+  labels: RailPaginationLabels;
+  onRetry: () => void;
+}) {
+  if (isPaginating) {
+    return (
+      <View style={styles.footerRow} accessibilityLiveRegion="polite">
+        <ActivityIndicator size="small" color={colors.textMuted} />
+      </View>
+    );
+  }
+  if (paginationError) {
+    return (
+      <View style={styles.footerRow}>
+        <Text
+          style={styles.footerText}
+          maxFontSizeMultiplier={MAX_FONT_SCALE.content}
+        >
+          {labels.failed}
+        </Text>
+        <Pressable
+          onPress={onRetry}
+          hitSlop={HitSlop.around(IconSize.xs)}
+          accessibilityRole="button"
+          accessibilityLabel={labels.retryA11y}
+          style={({ pressed }) => [styles.footerRetry, pressed && { opacity: 0.6 }]}
+        >
+          <Text
+            style={styles.footerRetryText}
+            maxFontSizeMultiplier={MAX_FONT_SCALE.content}
+          >
+            {labels.retry}
+          </Text>
+        </Pressable>
+      </View>
+    );
+  }
+  if (!hasMore) return null;
+  return <View style={styles.footerSpacer} />;
 }
 
 function createStyles(colors: ThemeColors) {
@@ -262,15 +368,15 @@ function createStyles(colors: ThemeColors) {
     listContent: {
       paddingHorizontal: Space.md },
     card: {
-      width: 160 },
+      width: MediaTile.lg.width },
     cardAccent: {
       borderWidth: Stroke.standard,
       borderColor: colors.brand,
       borderRadius: Radius.xl,
       padding: Space.xxs },
     cardImageWrap: {
-      width: 160,
-      height: 213,
+      width: MediaTile.lg.width,
+      height: MediaTile.lg.height,
       borderRadius: Radius.lg,
       overflow: 'hidden',
       backgroundColor: colors.surfaceAlt },
@@ -310,5 +416,27 @@ function createStyles(colors: ThemeColors) {
       lineHeight: TypographyV2.bodyStrong.lineHeight,
       fontFamily: TypographyV2.bodyStrong.fontFamily,
       color: colors.textPrimary,
-      marginTop: Space.xs } });
+      marginTop: Space.xs },
+    footerRow: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: Space.sm,
+      paddingHorizontal: Space.md },
+    footerText: {
+      fontSize: TypographyV2.meta.size,
+      lineHeight: TypographyV2.meta.lineHeight,
+      fontFamily: TypographyV2.meta.fontFamily,
+      color: colors.textMuted },
+    footerRetry: {
+      paddingHorizontal: Space.sm,
+      paddingVertical: Space.xxs,
+      borderWidth: Stroke.hairline,
+      borderColor: colors.border,
+      borderRadius: Radius.sm },
+    footerRetryText: {
+      fontSize: TypographyV2.meta.size,
+      fontFamily: TypographyV2.meta.fontFamily,
+      color: colors.textPrimary },
+    footerSpacer: {
+      width: Space.sm } });
 }

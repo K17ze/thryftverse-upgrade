@@ -11,9 +11,14 @@
  *    with automatic dark/light mode switching.
  * 5. Full Accessibility: Standardized screen-reader accessibility labeling.
  */
-import React, { memo } from 'react';
+import React, { memo, useEffect, useRef } from 'react';
 import { View, StyleSheet, type StyleProp, type ViewStyle, type TextStyle } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
+import Reanimated, {
+  useAnimatedStyle,
+  useSharedValue,
+  withSpring,
+} from 'react-native-reanimated';
 import {
   IconSize,
   ICON_STATUS_MIN_SIZE,
@@ -33,6 +38,8 @@ import {
 } from '../../theme/iconTokens';
 import { useAppTheme, type ThemeColors } from '../../theme/ThemeContext';
 import { Radius, Stroke } from '../../theme/designTokens';
+import { Motion } from '../../theme/motionTokens';
+import { useReducedMotion } from '../../hooks/useReducedMotion';
 import { HOUSE_GLYPHS, HOUSE_STATUS_NOUNS, isHouseGlyphName } from './HouseGlyphs';
 
 export interface AppIconProps {
@@ -148,6 +155,116 @@ export interface AppIconProps {
    * Optional testID.
    */
   testID?: string;
+}
+
+// ============================================================================
+// THE STATE-CHANGE TRANSITION
+// ============================================================================
+/**
+ * A state-bearing icon changes face when the user acts: `heart-outline` becomes
+ * `heart` because they pressed Save. Those are two different pictures in the font, and
+ * with nothing between them the mark the user just caused blinks into existence.
+ *
+ * AGENTS.md §17 lists "watch icon state transition" as encouraged motion and §27.9
+ * classifies like/save/follow as S1 — visual state change, no haptic. The reference
+ * trees do this with compiled animation: the extracted apps ship 25–52 animated-vector
+ * drawables and 242–1,013 `objectAnimator` elements each
+ * (.flagship/metrics/reference-icon-assets-wave66.json). This app animated two icon
+ * files, and its creator control already transitions its selected backplate
+ * (creator/controls/CreatorIconButton.tsx:136) while the shared one cut. That is the
+ * §4 "inconsistent primitives" defect, so it is closed here, in the shared primitive,
+ * where 52 state-declaring call sites reach it instead of each screen compensating.
+ *
+ * Timing and amplitude come from the published system, not invented here. Design.md
+ * `interaction-physics.selection-change` (:208) publishes "State fill/icon change is
+ * immediate or 120-180ms", and Design.md's Look action-row spec (:702) publishes the
+ * committed-state glyph as "outline → filled … spring scale 1.2 → 1.0 over
+ * `Duration.fast`". So: the peak is applied at the state change and released back to
+ * rest on `Motion.spring.settle` — `motionTokens.ts`'s no-overshoot spring (damping 24,
+ * stiffness 240, §27.3), the same spring AppIconButton's press-release already returns
+ * on. §27.9 puts like/save/follow at S1 — a visual state change with no celebration —
+ * which is why this releases on `settle` rather than `success` and why nothing here
+ * pulses or bounces.
+ *
+ * One amplitude is an addition rather than a published value, and §29 requires it to be
+ * documented:
+ *   0.78 — a 22% opacity dip at the peak. The published rule covers scale only, but a
+ *          font glyph swaps between two different outlines, and without a dip the cut
+ *          still reads as a flicker. Below ~0.70 it stops reading as a state change and
+ *          starts reading as a flicker; it has not been looked at on a device.
+ * The open question this file cannot answer without a render is whether 1.2 is right on
+ * a tab-bar glyph: Design.md:702 publishes it for a like/save action, and the same
+ * state mechanism serves nine tab-bar asks. If the device says the tab icons are too
+ * loud, the fix is to split the published rule by significance tier (§27.9 S0/S1) and
+ * change the spec, not to give this component a private number.
+ *
+ * What this deliberately does not do — a scope, not an oversight:
+ *   - It reaches only a *declared live state* (`focused`), the prop this file documents
+ *     as what "the tab bar and every like/save toggle use". A static `variant="filled"`
+ *     glyph cannot change face at runtime, so it is never wrapped: the ~2,400 static
+ *     glyphs and their 195 fixed-filled asks keep the exact code path and cost they had.
+ *   - The house-drawn family returns earlier in this component (the `isHouseGlyphName`
+ *     branch) and is untouched: its selected state is described there as the same
+ *     drawing at a different weight, so any transition for it belongs to that owner.
+ *     Recorded as open in .flagship/editor-creator-audit.md.
+ *   - Nothing animates on first paint (§16): the effect skips its first run, so a list
+ *     mounting forty saved cards does not animate forty hearts.
+ */
+const STATE_SWAP_SCALE_PEAK = 1.2;
+const STATE_SWAP_OPACITY_DIP = 0.78;
+
+const AnimatedGlyphBox = Reanimated.createAnimatedComponent(View);
+
+interface StateSwapBoxProps {
+  /** The resolved glyph name. Its identity changing IS the state change. */
+  faceKey: string;
+  children: React.ReactNode;
+}
+
+function StateSwapBox({ faceKey, children }: StateSwapBoxProps) {
+  const reduceMotion = useReducedMotion();
+  const settle = useSharedValue(0);
+  const firstPaint = useRef(true);
+
+  useEffect(() => {
+    // First paint is not a state change.
+    if (firstPaint.current) {
+      firstPaint.current = false;
+      return;
+    }
+    if (reduceMotion) {
+      // Design.md:209 — reduced motion takes the instant state, so the face still
+      // changes and nothing travels.
+      settle.value = 0;
+      return;
+    }
+    // The peak arrives with the state change itself; only the release is animated,
+    // and it releases on the no-overshoot settle so nothing bounces (§17).
+    settle.value = 1;
+    settle.value = withSpring(0, Motion.spring.settle);
+  }, [faceKey, reduceMotion, settle]);
+
+  const animatedStyle = useAnimatedStyle(() => {
+    const t = settle.value;
+    if (t === 0) return {};
+    return {
+      opacity: 1 - (1 - STATE_SWAP_OPACITY_DIP) * t,
+      transform: [{ scale: 1 + (STATE_SWAP_SCALE_PEAK - 1) * t }],
+    };
+  });
+
+  // The box is layout-neutral: no padding, no size, no radius. It exists so the
+  // swap has something to animate, and it stays out of the accessibility tree
+  // because the glyph or the control it sits inside already carries the label.
+  return (
+    <AnimatedGlyphBox
+      style={animatedStyle}
+      accessible={false}
+      importantForAccessibility="no-hide-descendants"
+    >
+      {children}
+    </AnimatedGlyphBox>
+  );
 }
 
 export const AppIcon = memo(function AppIcon({
@@ -328,8 +445,17 @@ export const AppIcon = memo(function AppIcon({
     />
   );
 
+  // A declared live state is the only path that can change face at runtime, so it is
+  // the only path that carries the transition. Every other glyph returns the element
+  // it always returned, with no extra node and no animated value.
+  const glyphElement = focused === undefined ? (
+    iconElement
+  ) : (
+    <StateSwapBox faceKey={resolvedGlyph}>{iconElement}</StateSwapBox>
+  );
+
   if (!isOffsetNeeded && !style && !isAccessible && !indicatorDot) {
-    return iconElement;
+    return glyphElement;
   }
 
   const offsetTransform = isOffsetNeeded
@@ -348,7 +474,7 @@ export const AppIcon = memo(function AppIcon({
       accessibilityLabel={accessibilityLabel}
       importantForAccessibility={isAccessible ? 'yes' : 'no-hide-descendants'}
     >
-      {iconElement}
+      {glyphElement}
       {indicatorDot}
     </View>
   );

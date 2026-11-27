@@ -20,8 +20,8 @@ export const cropSheetStyles = StyleSheet.create({
     paddingHorizontal: Space.md,
     height: 52 },
   topBtn: {
-    width: 44,
-    height: 44,
+    width: Control.hit,
+    height: Control.hit,
     justifyContent: 'center',
     alignItems: 'center' },
   resetBtn: {
@@ -34,7 +34,7 @@ export const cropSheetStyles = StyleSheet.create({
     fontFamily: Typography.family.medium },
   doneBtn: {
     minHeight: Control.row,
-    minWidth: 44,
+    minWidth: Control.hit,
     justifyContent: 'center',
     alignItems: 'center',
     paddingHorizontal: Space.lg,
@@ -133,8 +133,8 @@ export const cropSheetStyles = StyleSheet.create({
   toolBtn: {
     alignItems: 'center',
     justifyContent: 'center',
-    width: 44,
-    height: 44 },
+    width: Control.hit,
+    height: Control.hit },
   straightenRow: {
     flexDirection: 'row',
     alignItems: 'center',

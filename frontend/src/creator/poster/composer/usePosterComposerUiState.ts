@@ -57,6 +57,7 @@ export function usePosterComposerUiState({
   // exclusivity at the type level (audit item-29 §5.5).
   const { activeSheet, open: openSheet, close: closeSheet } = useActiveSheet();
   const showLayers = activeSheet === 'layers';
+  const showCaptions = activeSheet === 'captions';
   const showPublish = activeSheet === 'publish';
   const showSettings = activeSheet === 'settings';
   const showOverflow = activeSheet === 'overflow';
@@ -147,6 +148,7 @@ export function usePosterComposerUiState({
     openSheet,
     closeSheet,
     showLayers,
+    showCaptions,
     showPublish,
     showSettings,
     showOverflow,

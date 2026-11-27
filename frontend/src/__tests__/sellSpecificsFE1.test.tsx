@@ -192,6 +192,12 @@ const makeValues = (overrides: Partial<DraftValues> = {}): DraftValues => ({
   attributes: {},
   scheduledAt: '',
   autoRelist: false,
+  // Delivery & returns contract: null = the seller stated nothing, which is a
+  // real published state rather than a missing fixture value.
+  dispatchDays: null,
+  deliveryEstimate: null,
+  localPickup: false,
+  returnPolicy: null,
   mediaDraftItems: [],
   ...overrides,
 });

@@ -20,13 +20,15 @@ type IoniconName = React.ComponentProps<typeof Ionicons>['name'];
 interface Props {
   icon: IoniconName;
   message: string;
+  /** The failed region's localized name, so the retry is scoped to it. */
+  regionLabel?: string;
   actionLabel: string;
   onAction: () => void;
 }
 
-function CheckoutPartialDataBannerBase({ icon, message, actionLabel, onAction }: Props) {
+function CheckoutPartialDataBannerBase({ icon, message, regionLabel, actionLabel, onAction }: Props) {
   const { t } = useAppTranslation('commerce');
-
+  const retryHint = t('checkout.a11y.partialDataRetry');
   return (
     <AppInlineBanner
       placement="inset"
@@ -39,7 +41,7 @@ function CheckoutPartialDataBannerBase({ icon, message, actionLabel, onAction }:
         label: actionLabel,
         onPress: onAction,
         kind: 'button',
-        accessibilityHint: t('checkout.a11y.partialDataRetry'),
+        accessibilityHint: regionLabel ? `${retryHint} — ${regionLabel}` : retryHint,
       }}
     />
   );

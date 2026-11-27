@@ -156,6 +156,39 @@ describe('BackendDataContext — cursor pagination', () => {
     expect(latest.isLoadingMore).toBe(false);
     expect(latest.listings.map((l) => l.id)).toEqual(['a']);
   });
+
+  it('keeps the window open when a page fails and only the explicit retry re-reads it', async () => {
+    // A failed page is not the end of the feed. Earlier the empty-with-error
+    // response cleared the cursor and hasMore, turning a transient network
+    // failure into a false "you're all caught up".
+    mockedFetchHomeFeed
+      .mockResolvedValueOnce(feedPage(['a'], 'cursor-2'))
+      .mockResolvedValueOnce({ ...feedPage([], null), error: 'boom' });
+
+    await mount();
+    expect(latest.hasMore).toBe(true);
+
+    await act(async () => { await latest.loadMoreListings(); });
+
+    expect(latest.listings.map((l) => l.id)).toEqual(['a']);
+    expect(latest.hasMore).toBe(true);
+    expect(latest.loadMoreError).toBe(true);
+
+    // Passive onEndReached must not keep re-reading the page that just failed.
+    const callsBefore = mockedFetchHomeFeed.mock.calls.length;
+    await act(async () => { await latest.loadMoreListings(); });
+    await act(async () => { await latest.loadMoreListings(); });
+    expect(mockedFetchHomeFeed.mock.calls.length).toBe(callsBefore);
+
+    // The footer's deliberate retry re-issues the identical cursor and, on
+    // success, the failure fact is cleared.
+    mockedFetchHomeFeed.mockResolvedValueOnce(feedPage(['b'], 'cursor-3'));
+    await act(async () => { await latest.retryLoadMoreListings(); });
+    expect(mockedFetchHomeFeed).toHaveBeenLastCalledWith('cursor-2');
+    expect(latest.listings.map((l) => l.id)).toEqual(['a', 'b']);
+    expect(latest.loadMoreError).toBe(false);
+    expect(latest.hasMore).toBe(true);
+  });
 });
 
 describe('BackendDataContext — refresh failure keeps last-good (FRESH-02)', () => {
@@ -200,6 +233,63 @@ describe('BackendDataContext — refresh failure keeps last-good (FRESH-02)', ()
     expect(latest.listings.map((l) => l.id)).toEqual(['c']);
     expect(latest.source).toBe('api');
     expect(latest.lastError).toBeNull();
+  });
+
+  it('carries classified error metadata with the display string on a failed refresh', async () => {
+    mockedFetchHomeFeed
+      .mockResolvedValueOnce(feedPage(['a', 'b'], 'cursor-2'))
+      .mockResolvedValueOnce({
+        ...feedPage([], null),
+        error: 'Request cancelled.',
+        failed: true,
+        errorKind: 'cancelled',
+        retryable: false,
+      });
+
+    await mount();
+    await act(async () => { await latest.refreshListings(); });
+
+    // The string stays the display copy; the typed metadata travels beside
+    // it so the banner can refuse an immediate Retry for a cancellation.
+    expect(latest.lastError).toBe('Request cancelled.');
+    expect(latest.lastErrorKind).toBe('cancelled');
+    expect(latest.lastErrorRetryable).toBe(false);
+    expect(latest.listings.map((l) => l.id)).toEqual(['a', 'b']);
+    expect(latest.source).toBe('cache');
+  });
+
+  it('a stale failure cannot overwrite a newer refresh’s error metadata', async () => {
+    let releaseOld!: (value: ReturnType<typeof feedPage> & Record<string, unknown>) => void;
+    mockedFetchHomeFeed
+      .mockResolvedValueOnce(feedPage(['a'], 'cursor-2'))
+      .mockImplementationOnce(() => new Promise((resolve) => { releaseOld = resolve; }))
+      .mockResolvedValueOnce({
+        ...feedPage([], null),
+        error: 'Network hiccup.',
+        failed: true,
+        errorKind: 'network',
+        retryable: true,
+      });
+
+    await mount();
+    let older!: Promise<void>;
+    let newer!: Promise<void>;
+    act(() => {
+      older = latest.refreshListings();
+      newer = latest.refreshListings();
+    });
+    await act(async () => { await newer; });
+    expect(latest.lastErrorKind).toBe('network');
+    expect(latest.lastErrorRetryable).toBe(true);
+
+    await act(async () => {
+      releaseOld({ ...feedPage([], null), error: 'Superseded.', failed: true, errorKind: 'cancelled', retryable: false });
+      await older;
+    });
+    // Older response is a dead identity: no state write at all.
+    expect(latest.lastErrorKind).toBe('network');
+    expect(latest.lastErrorRetryable).toBe(true);
+    expect(latest.lastError).toBe('Network hiccup.');
   });
 
   it('reports the error without a cache source when there is nothing cached', async () => {

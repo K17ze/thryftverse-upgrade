@@ -65,7 +65,7 @@ export interface CreatorContextValue {
   /** Adds a layer. Returns false when the add was rejected (e.g. a second
    *  media layer on a poster page) so callers can offer a fallback. */
   addLayer: (layer: CreatorLayer) => boolean;
-  updateLayer: (id: string, updates: Partial<CreatorLayer>, label?: string) => void;
+  updateLayer: UseLayerOps['updateLayer'];
   /** Live (no-history) layer update — mutates document state without pushing
    *  to the undo/redo stack. Used for transient previews (e.g. live filter
    *  preview while scrolling the effect rail) that must not create history
@@ -86,6 +86,9 @@ export interface CreatorContextValue {
       drafts but must not pollute undo (e.g. playheadMs). */
   updateMetadataLive: (updates: Partial<CreatorDocument['metadata']>) => void;
   updateCanvas: (updates: Partial<CreatorDocument['canvas']>) => void;
+  /** Change the canvas format. Re-fits every layer on every page to the new frame — a format
+      change is a composition operation, not a canvas field write. */
+  resizeCanvasAspect: (aspectRatio: number) => void;
   addPage: () => void;
   duplicatePage: (index: number) => void;
   removePage: (index: number) => void;
@@ -405,6 +408,7 @@ export function CreatorProvider({ children, initialType, draftId, templateId, so
     updateMetadata,
     updateMetadataLive,
     updateCanvas,
+    resizeCanvasAspect,
   } = useDocumentOps({ setDocumentState, pushHistory, setIsDirty });
 
   // Persist the focused page into draft metadata — session state like
@@ -571,6 +575,7 @@ export function CreatorProvider({ children, initialType, draftId, templateId, so
       updateMetadata,
       updateMetadataLive,
       updateCanvas,
+      resizeCanvasAspect,
       addPage,
       duplicatePage,
       removePage,
@@ -650,6 +655,7 @@ export function CreatorProvider({ children, initialType, draftId, templateId, so
       updateMetadata,
       updateMetadataLive,
       updateCanvas,
+      resizeCanvasAspect,
       addPage,
       duplicatePage,
       removePage,

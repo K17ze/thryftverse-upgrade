@@ -4,7 +4,7 @@ import { FlashList } from '@shopify/flash-list';
 import { IconSize } from '../../theme/iconTokens';
 import { AppIcon } from '../common/AppIcon';
 import { useAppTheme, type ThemeColors } from '../../theme/ThemeContext';
-import { Space, Radius, HitSlop } from '../../theme/designTokens';
+import { Space, Radius, HitSlop, MediaTile } from '../../theme/designTokens';
 import { TypographyV2 } from '../../theme/typography.v2';
 import type { RecommendationLook } from '../../platform/product';
 import { CachedImage } from '../CachedImage';
@@ -70,7 +70,7 @@ export function SeenInLooksRail({ items, onPressItem, onSeeAll }: SeenInLooksRai
     <View style={styles.container}>
       <View style={styles.header}>
         <View style={styles.headerLeft}>
-          <AppIcon name="eye-outline" size={IconSize.sm} color={colors.textMuted} accessible={false} />
+          <AppIcon concept="eye" size={IconSize.sm} color={colors.textMuted} accessible={false} />
           <Text style={styles.title}>Seen in Looks</Text>
         </View>
         {onSeeAll && items.length > 2 ? (
@@ -82,7 +82,7 @@ export function SeenInLooksRail({ items, onPressItem, onSeeAll }: SeenInLooksRai
           >
             <View style={styles.seeAllRow}>
               <Text style={styles.seeAll}>See all</Text>
-              <AppIcon name="chevron-forward" size={IconSize.xs} color={colors.textMuted} accessible={false} />
+              <AppIcon concept="forward" size={IconSize.xs} color={colors.textMuted} accessible={false} />
             </View>
           </Pressable>
         ) : null}
@@ -139,10 +139,10 @@ function createStyles(colors: ThemeColors) {
   listContent: {
     paddingHorizontal: Space.md },
   lookCard: {
-    width: 160 },
+    width: MediaTile.lg.width },
   lookImageWrap: {
-    width: 160,
-    height: 200,
+    width: MediaTile.lg.width,
+    height: MediaTile.lg.height,
     borderRadius: Radius.lg,
     overflow: 'hidden',
     backgroundColor: colors.surfaceAlt },

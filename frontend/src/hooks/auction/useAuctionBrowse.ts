@@ -21,17 +21,21 @@ export interface UseAuctionBrowseResult {
   browseResult: BrowseResult;
   setBrowseResult: React.Dispatch<React.SetStateAction<BrowseResult>>;
   isLoadingMoreBrowse: boolean;
+  /** A page failed and the window stopped where it stopped. A fact, not a
+   *  sentence — the footer's copy belongs to the locale. */
+  browsePageFailed: boolean;
+  /** Passive scroll. Refuses while a page is already known to have failed. */
   loadMoreBrowse: () => Promise<void>;
+  /** The footer's deliberate retry: re-issues the cursor the window held. */
+  retryBrowsePage: () => Promise<void>;
 }
 
 export function useAuctionBrowse({
   browseState,
   browseRefreshTick,
-  setPaginationError,
 }: {
   browseState: AuctionBrowseState;
   browseRefreshTick: number;
-  setPaginationError: React.Dispatch<React.SetStateAction<string | null>>;
 }): UseAuctionBrowseResult {
   const [browseResult, setBrowseResult] = useState<BrowseResult>({
     status: 'idle',
@@ -39,6 +43,7 @@ export function useAuctionBrowse({
     cursor: null,
   });
   const [isLoadingMoreBrowse, setIsLoadingMoreBrowse] = useState(false);
+  const [browsePageFailed, setBrowsePageFailed] = useState(false);
   const browseReqIdRef = useRef(0);
 
   const isBrowsing = hasActiveFilters(browseState);
@@ -59,6 +64,10 @@ export function useAuctionBrowse({
       return;
     }
     const reqId = ++browseReqIdRef.current;
+    // A new filter set is a new window: its rows and its cursor come from its
+    // own first page, and a failure carried over from the previous window would
+    // be a claim about a request that no longer exists.
+    setBrowsePageFailed(false);
     setBrowseResult({ status: 'loading', items: [], cursor: null });
     const apiStatus = scopeToApiStatus(browseState.scope);
     const apiSort = sortToApiSort(browseState.sort);
@@ -90,10 +99,15 @@ export function useAuctionBrowse({
       });
   }, [browseState, isBrowsing, browseRefreshTick, watchingNeedsAuth]);
 
-  const loadMoreBrowse = useCallback(async () => {
+  const requestMoreBrowse = useCallback(async (explicitRetry: boolean) => {
     if (browseResult.cursor === null || isLoadingMoreBrowse) return;
+    // Scrolling must not keep re-firing a page that already failed: on a
+    // network blip that is a request loop behind a grid the user is reading.
+    // The footer's retry is the deliberate path back, and taking it means the
+    // failure is being retried, so the row stops claiming it while live.
+    if (browsePageFailed && !explicitRetry) return;
+    if (explicitRetry) setBrowsePageFailed(false);
     setIsLoadingMoreBrowse(true);
-    setPaginationError(null);
     const reqId = ++browseReqIdRef.current;
     try {
       const apiStatus = scopeToApiStatus(browseState.scope);
@@ -111,6 +125,7 @@ export function useAuctionBrowse({
         limit: 30,
       });
       if (reqId !== browseReqIdRef.current) return;
+      setBrowsePageFailed(false);
       setBrowseResult((prev) => {
         const existingIds = new Set(prev.items.map((a) => a.id));
         const newItems = result.items.map(toViewModel).filter((a: AuctionHomeItem) => !existingIds.has(a.id));
@@ -118,19 +133,26 @@ export function useAuctionBrowse({
       });
     } catch {
       if (reqId === browseReqIdRef.current) {
-        setPaginationError('Failed to load more results');
+        // The rows already on screen stay. Only the window's next step is
+        // unknown, and the footer is the one place that says so.
+        setBrowsePageFailed(true);
       }
     } finally {
       if (reqId === browseReqIdRef.current) {
         setIsLoadingMoreBrowse(false);
       }
     }
-  }, [browseResult.cursor, isLoadingMoreBrowse, browseState, setPaginationError]);
+  }, [browseResult.cursor, isLoadingMoreBrowse, browsePageFailed, browseState]);
+
+  const loadMoreBrowse = useCallback(() => requestMoreBrowse(false), [requestMoreBrowse]);
+  const retryBrowsePage = useCallback(() => requestMoreBrowse(true), [requestMoreBrowse]);
 
   return {
     browseResult,
     setBrowseResult,
     isLoadingMoreBrowse,
+    browsePageFailed,
     loadMoreBrowse,
+    retryBrowsePage,
   };
 }

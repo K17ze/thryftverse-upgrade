@@ -24,6 +24,7 @@ import { useReducer, useCallback, useRef } from 'react';
 
 export type ActiveSheet =
   | 'layers'
+  | 'captions'
   | 'publish'
   | 'settings'
   | 'overflow'

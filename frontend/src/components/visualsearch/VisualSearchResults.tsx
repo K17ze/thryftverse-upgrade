@@ -141,7 +141,7 @@ function VisualSearchResultsBase({
   // ── Error state with retry ────────────────────────────────────────────
   const renderErrorState = () => (
     <View style={styles.emptyState}>
-      <AppIcon name="cloud-offline-outline" size={IconSize.hero} color="textMuted" accessible={false} />
+      <AppIcon concept="offline" size={IconSize.hero} color="textMuted" accessible={false} />
       <Text style={styles.emptyTitle}>{t('results.errorTitle')}</Text>
       <Text style={styles.emptyText}>{t('results.errorSubtitle')}</Text>
       <AppButton
@@ -156,7 +156,7 @@ function VisualSearchResultsBase({
 
   const renderOfflineBanner = () => (
     <View style={styles.offlineBanner}>
-      <AppIcon name="cloud-offline-outline" size={IconSize.sm} color="textSecondary" accessible={false} />
+      <AppIcon concept="offline" size={IconSize.sm} color="textSecondary" accessible={false} />
       <Text style={styles.offlineBannerText}>{t('results.offlineBanner')}</Text>
     </View>
   );
@@ -176,7 +176,7 @@ function VisualSearchResultsBase({
     if (!honestNoteText && !disclosureLine) return null;
     return (
       <View style={styles.honestNote}>
-        <AppIcon name="information-circle-outline" size={IconSize.sm} color="textSecondary" accessible={false} />
+        <AppIcon concept="info" size={IconSize.sm} color="textSecondary" accessible={false} />
         <View style={styles.honestNoteBody}>
           {honestNoteText ? <Text style={styles.honestNoteText}>{honestNoteText}</Text> : null}
           {disclosureLine ? <Text style={styles.honestNoteMeta}>{disclosureLine}</Text> : null}

@@ -71,8 +71,12 @@ export type TabLayoutMap = Partial<Record<MediaTab, { x: number; width: number }
 
 export const GRID_COLUMNS = 3;
 
-// Max video duration accepted by the downstream editor/upload pipeline.
-export const MAX_VIDEO_DURATION_MS = 60_000;
+/**
+ * The video-duration rule is shared with the other media picker and is declared
+ * once, in `creator/shared/assetPickerLimits.ts`. Re-exported here so this
+ * module's existing import path is unchanged.
+ */
+export { MAX_VIDEO_DURATION_MS } from '../../shared/assetPickerLimits';
 
 // ── FlashList row model ─────────────────────────────────────────────
 

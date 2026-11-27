@@ -25,6 +25,7 @@
 
 import type { PosterClip } from './TimelineTypes';
 import { formatTimecode } from '../../core/playback/timecode';
+import { namespaceT } from '../../../i18n/i18n';
 
 /**
  * Minimum clip (page) duration for a sendable poster — the backend
@@ -101,11 +102,11 @@ export function invalidDurationAlertIfNeeded(clips: PosterClip[]): string | null
   if (verdict.valid) return null;
   switch (verdict.reason) {
     case 'empty':
-      return 'Add a clip before sending';
+      return namespaceT('creator')('poster.timelineGate.empty');
     case 'clipTooShort':
-      return `Clip is too short — minimum ${formatTimecode(TIMELINE_CLIP_MIN_DURATION_MS)}`;
+      return namespaceT('creator')('poster.timelineGate.clipTooShort', { min: formatTimecode(TIMELINE_CLIP_MIN_DURATION_MS) });
     case 'clipTooLong':
-      return `Clip is too long — maximum ${formatTimecode(TIMELINE_CLIP_MAX_DURATION_MS)}`;
+      return namespaceT('creator')('poster.timelineGate.clipTooLong', { max: formatTimecode(TIMELINE_CLIP_MAX_DURATION_MS) });
     default:
       return null;
   }

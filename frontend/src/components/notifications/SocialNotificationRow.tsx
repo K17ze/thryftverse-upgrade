@@ -1,32 +1,29 @@
 import React, { useMemo } from 'react';
 import { View, Text, StyleSheet, AccessibilityActionEvent, AccessibilityActionInfo } from 'react-native';
-import { AppIcon } from '../common/AppIcon';
 import { useAppTheme, type ThemeColors } from '../../theme/ThemeContext';
+import { resolveStatusAccent } from '../../theme/statusAccents';
 import { useAppTranslation } from '../../i18n/useAppTranslation';
 import { CachedImage } from '../CachedImage';
-import { AnimatedPressable } from '../AnimatedPressable';
+import type { HouseGlyphName } from '../common/HouseGlyphs';
 import {
   NotificationRowBase,
+  NotificationStatusIcon,
   NotificationThumbnail,
   type NotificationInlineAction } from './NotificationRowBase';
-import {
-  Control,
-  Radius,
-  FontFamily,
-  Stroke } from '../../theme/designTokens';
+import { Radius, FontFamily } from '../../theme/designTokens';
 import { TypographyV2 } from '../../theme/typography.v2';
 import type { Ionicons } from '@expo/vector-icons';
 import type { NotificationEventV2 } from '../../services/notificationsApi';
 import { IconSize } from '../../theme/iconTokens';
 
 /**
- * The glyph shown in the avatar circle when the actor has no avatar image,
- * and in the object thumbnail when the object carries no image. Each social
+ * The glyph that stands in for an actor with no avatar image, and for an
+ * object with no image. Each social
  * event type owns a distinct metaphor so an avatar-less row still reads as
  * its event type; the person silhouette marks genuinely unknown types only.
  * Exported for the row-family coverage test.
  */
-export function resolveSocialFallbackIcon(eventType: NotificationEventV2['eventType']): keyof typeof Ionicons.glyphMap {
+export function resolveSocialFallbackIcon(eventType: NotificationEventV2['eventType']): HouseGlyphName | keyof typeof Ionicons.glyphMap {
   switch (eventType) {
     case 'review_received':
       return 'star-outline';
@@ -41,7 +38,9 @@ export function resolveSocialFallbackIcon(eventType: NotificationEventV2['eventT
     case 'live_started':
       return 'videocam-outline';
     case 'new_listing_from_followed_seller':
-      return 'pricetag-outline';
+      // A new listing from a seller you follow IS an inventory item — the noun this product draws and the one
+      // the commerce family uses for listing_auto_relisted. `pricetag-outline` is on the family deny-list.
+      return 'inventory';
     default:
       return 'person-outline';
   }
@@ -54,8 +53,9 @@ export function resolveSocialFallbackIcon(eventType: NotificationEventV2['eventT
 // review_received, review_response_received, chat_message, new_follower,
 // follow_received, live_started, new_listing_from_followed_seller.
 // The ACTOR AVATAR always leads — the per-type glyph only fills in when
-// there is no avatar image (or no object image) to show.
-// Layout: actor avatar (with unread ring) → "X liked your item" → object thumbnail
+// there is no avatar image (or no object image) to show, and it fills in on the
+// row family's own 40px disc, so both states of the leading slot share one geometry.
+// Layout: actor avatar (unread is the dot NotificationRowBase draws) → "X liked your item" → object thumbnail
 // ---------------------------------------------------------------------------
 
 export interface SocialNotificationRowProps {
@@ -63,7 +63,7 @@ export interface SocialNotificationRowProps {
   time: string;
   aggregatedCount?: number;
   aggregatedActors?: string[];
-  inAttentionSection?: boolean;
+  isUnread?: boolean;
   onPress: () => void;
   onActorPress?: () => void;
   actionLabel?: string;
@@ -80,7 +80,7 @@ export function SocialNotificationRow({
   time,
   aggregatedCount,
   aggregatedActors,
-  inAttentionSection = false,
+  isUnread = !event.readAt,
   onPress,
   onActorPress,
   actionLabel,
@@ -93,7 +93,6 @@ export function SocialNotificationRow({
   const styles = useMemo(() => createStyles(colors), [colors]);
 
   const actor = event.actorRef;
-  const isUnread = !event.readAt;
   const objectLabel = event.objectRef?.label;
   const objectImage = event.objectRef?.imageUrl ?? event.imageUrl ?? undefined;
 
@@ -125,24 +124,19 @@ export function SocialNotificationRow({
       contentFit="cover"
     />
   ) : (
-    <View style={[styles.avatar, styles.avatarFallback]}>
-      <AppIcon name={fallbackIcon} size="md" color="textSecondary" decorative />
-    </View>
+    // The stand-in draws through the row family's own disc primitive, not a
+    // private circle: the same 40px silhouette, the same 24px glyph-on-disc
+    // ratio the other four presenters use, and an accent taken from the
+    // status-accent contract. The old form was a 2pt `colors.border` outline
+    // around a 20px glyph — the only 2pt outline in this list (the stroke
+    // grammar reserves 2pt for focus and selection), a second optical band in
+    // the same column, and containment that carries no meaning on an empty
+    // avatar.
+    <NotificationStatusIcon
+      icon={fallbackIcon}
+      accentColor={resolveStatusAccent(colors, 'textSecondary')}
+    />
   );
-  const leading = onActorPress ? (
-    <AnimatedPressable
-      onPress={onActorPress}
-      style={styles.avatarWrap}
-      accessibilityRole="button"
-      accessibilityLabel={t('a11y.viewProfile', { name: actorName })}
-      hapticFeedback="light"
-    >
-      {avatar}
-    </AnimatedPressable>
-  ) : (
-    <View style={styles.avatarWrap}>{avatar}</View>
-  );
-
   // Trailing: object thumbnail (smaller, secondary). No image → no tile:
   // glyph placeholders duplicated the leading visual and read as noise
   // (2026-11-04 notification-surface pass, DEP-025).
@@ -157,20 +151,23 @@ export function SocialNotificationRow({
   return (
     <NotificationRowBase
       event={event}
+      isUnread={isUnread}
       time={time}
-      aggregatedCount={aggregatedCount}
-      inAttentionSection={inAttentionSection}
       onPress={onPress}
       actionLabel={actionLabel}
       onActionPress={onActionPress}
       inlineActions={inlineActions}
       accessibilityActions={accessibilityActions}
       onAccessibilityAction={onAccessibilityAction}
-      leading={leading}
+      leading={avatar}
+      leadingAction={onActorPress ? {
+        label: t('a11y.viewProfile', { name: actor?.displayName ?? primaryActor }),
+        onPress: onActorPress,
+      } : undefined}
       trailing={trailing}
       accessibilityLabel={accessibilityLabel}
     >
-      <Text style={[styles.title, isUnread && styles.titleUnread]} numberOfLines={1}>
+      <Text style={[styles.title, isUnread && styles.titleUnread]} numberOfLines={2}>
         {event.title || actorName}
       </Text>
       <Text style={styles.body} numberOfLines={2}>
@@ -220,25 +217,10 @@ export function describeSocialEvent(
 
 function createStyles(colors: ThemeColors) {
   return StyleSheet.create({
-  // The avatar is 40 and the profile target used to reach 56 only through
-  // slop added outside its own bounds — which overlaps the
-  // row's other controls. The wrapper now declares the floor box (`Control.hit`
-  // = 44dp) and the avatar stays the 40dp media it is: the target is the box, the
-  // 40 is what is drawn inside it.
-  avatarWrap: {
-    minWidth: Control.hit,
-    minHeight: Control.hit,
-    alignItems: 'center',
-    justifyContent: 'center' },
     avatar: {
       width: 40,
       height: 40,
       borderRadius: Radius.full },
-    avatarFallback: {
-      borderWidth: Stroke.standard,
-      borderColor: colors.border,
-      alignItems: 'center',
-      justifyContent: 'center' },
     title: {
       fontSize: TypographyV2.bodyStrong.size,
       fontFamily: FontFamily.regular,

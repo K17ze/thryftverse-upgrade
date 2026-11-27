@@ -22,6 +22,7 @@ import {
   Control,
   HitSlop,
   IconHitTarget,
+  MediaTile,
 } from '../../theme/designTokens';
 import { TypographyV2 } from '../../theme/typography.v2';
 import { useAppTheme } from '../../theme/ThemeContext';
@@ -558,6 +559,9 @@ export function CreatorEntryScreen({
           accessibilityRole="button"
         >
           <AppIcon name="documents-outline" size="standard" color="scrimTextPrimary" decorative />
+          <Text style={[styles.draftsBtnLabel, { color: colors.scrimTextPrimary }]} numberOfLines={1}>
+            {t('entry.draftsButton')}
+          </Text>
           {drafts.length > 1 ? (
             <View style={[styles.draftsCountBadge, { backgroundColor: colors.brand }]}>
               <Text style={[styles.draftsCountText, { color: colors.textInverse }]}>
@@ -743,7 +747,7 @@ export function CreatorEntryScreen({
                   accessibilityLabel={t('entry.acceptInviteA11y', { title: String((draft.metadata && (draft.metadata as Record<string, unknown>).title) || draft.type) })}
                   accessibilityHint={t('entry.acceptInviteHint')}
                   style={{
-                    minHeight: 52,
+                    minHeight: Control.row, // a tappable list row declares the published row rung (48), not a 52 typed at the call site
                     justifyContent: 'center',
                     borderBottomWidth: StyleSheet.hairlineWidth,
                     borderBottomColor: colors.borderSubtle,
@@ -783,7 +787,7 @@ export function CreatorEntryScreen({
                   accessibilityLabel={t('entry.resumeSharedA11y', { title: String((draft.metadata as Record<string, unknown> | undefined)?.title || draft.type) })}
                   accessibilityHint={t('entry.resumeSharedHint')}
                   style={{
-                    minHeight: 52,
+                    minHeight: Control.row, // a tappable list row declares the published row rung (48), not a 52 typed at the call site
                     justifyContent: 'center',
                     borderBottomWidth: StyleSheet.hairlineWidth,
                     borderBottomColor: colors.borderSubtle,
@@ -842,17 +846,24 @@ const styles = StyleSheet.create({
   // legibility and the brand-color dot is the status signal.
   draftsBtn: {
     position: 'absolute',
-    width: IconHitTarget.preferred,
+    minWidth: IconHitTarget.preferred,
     height: IconHitTarget.preferred,
+    flexDirection: 'row',
+    gap: Space.xs,
+    paddingHorizontal: Space.xs,
     alignItems: 'center',
     justifyContent: 'center',
     zIndex: 20,
+  },
+  draftsBtnLabel: {
+    fontSize: TypographyV2.meta.size,
+    fontFamily: TypographyV2.meta.fontFamily,
   },
   // Subtle brand-color dot — signals "there is something to resume".
   draftsBadge: {
     position: 'absolute',
     top: 10,
-    right: 10,
+    left: Space.md + Space.xs,
     width: 7,
     height: 7,
     borderRadius: Radius.full,
@@ -862,8 +873,8 @@ const styles = StyleSheet.create({
   // Uses brand color fill with count text for clearer affordance.
   draftsCountBadge: {
     position: 'absolute',
-    top: -4,
-    right: -4,
+    top: Space.xxs,
+    left: Space.smMd,
     minWidth: 16,
     height: 16,
     paddingHorizontal: Space.xs,
@@ -891,7 +902,7 @@ const styles = StyleSheet.create({
     gap: Space.xs,
   },
   allDraftsBtn: {
-    minHeight: Control.hit,
+    minHeight: Control.row,
     paddingHorizontal: Space.sm,
     justifyContent: 'center',
   },
@@ -922,12 +933,12 @@ const styles = StyleSheet.create({
     paddingHorizontal: Space.lg,
   },
   draftCard: {
-    width: 140,
+    width: MediaTile.md.width,
     gap: Space.xs,
   },
   draftThumb: {
-    width: 140,
-    height: 175,
+    width: MediaTile.md.width,
+    height: MediaTile.md.height,
     borderRadius: Radius.md,
   },
   draftThumbPlaceholder: {

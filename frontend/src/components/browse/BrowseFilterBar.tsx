@@ -1,60 +1,62 @@
 import React from 'react';
 import { View, Text, ScrollView } from 'react-native';
 import { useNavigation } from '@react-navigation/native';
+import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { AnimatedPressable } from '../AnimatedPressable';
 import { AppIcon } from '../common/AppIcon';
 import { IconSize } from '../../theme/designTokens';
 import { MAX_FONT_SCALE } from '../../theme/typography.v2';
-// Side-effect import: initializes i18next so namespaced copy resolves even
-// when this bar mounts outside the app shell (tests, previews).
 import '../../i18n/i18n';
 import { useAppTranslation } from '../../i18n/useAppTranslation';
-import type { ThemeColors } from '../../theme/ThemeContext';
+import { useSortLabel } from '../filters/useContextualSortOptions';
+import type { RootStackParamList } from '../../navigation/types';
 import type { BrowseFilterState } from '../../store/useStore';
 import type { BrowseStyles } from './browseStyles';
 
 interface BrowseFilterBarProps {
   styles: BrowseStyles;
-  colors: ThemeColors;
   categoryId: string;
   subcategoryId?: string;
-  title: string;
-  browseFilters: BrowseFilterState;
+  title?: string;
+  browseContextKey: string;
+  sort: BrowseFilterState['sort'];
   hasActiveFilters: boolean;
   sortMenuOpen: boolean;
   onToggleSortMenu: () => void;
-  saveSearchLabel: string | undefined;
+  canSaveSearch: boolean;
   isCurrentSaved: boolean;
   onSaveSearch: () => void;
-  updateBrowseFilters: (updates: Partial<BrowseFilterState>) => void;
 }
 
 export function BrowseFilterBar({
   styles,
-  colors,
   categoryId,
   subcategoryId,
   title,
-  browseFilters,
+  browseContextKey,
+  sort,
   hasActiveFilters,
   sortMenuOpen,
   onToggleSortMenu,
-  saveSearchLabel,
+  canSaveSearch,
   isCurrentSaved,
   onSaveSearch,
-  updateBrowseFilters }: BrowseFilterBarProps) {
-  const navigation = useNavigation<any>();
+}: BrowseFilterBarProps) {
+  const navigation = useNavigation<NativeStackNavigationProp<RootStackParamList>>();
   const { t } = useAppTranslation('browse');
-
-  const openFilters = () =>
-    navigation.navigate('Filter', { categoryId, subcategoryId, title });
+  const sortLabel = useSortLabel();
+  const hasCustomSort = sort !== 'Recommended';
+  // The pill shows the same words the sort menu shows. It used to print the
+  // persisted value, so Browse read "Sort by Price: Low to High" while the
+  // menu underneath it offered "Price: lowest first".
+  const sortText = sortLabel(sort);
 
   return (
     <View style={styles.filterBar}>
       <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.filterRow}>
         <AnimatedPressable
           style={[styles.filterPill, hasActiveFilters && styles.filterPillActive]}
-          onPress={openFilters}
+          onPress={() => navigation.navigate('Filter', { categoryId, subcategoryId, title, browseContextKey })}
           activeOpacity={0.85}
           accessibilityRole="button"
           accessibilityLabel={t('filterBar.openFiltersA11y')}
@@ -67,82 +69,46 @@ export function BrowseFilterBar({
             color={hasActiveFilters ? 'textPrimary' : 'textMuted'}
             accessible={false}
           />
-          <Text style={[styles.filterPillText, hasActiveFilters && styles.filterPillTextActive]}>
+          <Text maxFontSizeMultiplier={MAX_FONT_SCALE.content}
+            style={[styles.filterPillText, hasActiveFilters && styles.filterPillTextActive]}>
             {hasActiveFilters ? t('filterBar.filterOn') : t('filterBar.filter')}
           </Text>
         </AnimatedPressable>
         <AnimatedPressable
-          style={[styles.sortTrigger, browseFilters.sort !== 'Recommended' && styles.sortTriggerActive]}
+          style={[styles.sortTrigger, hasCustomSort && styles.sortTriggerActive]}
           onPress={onToggleSortMenu}
           activeOpacity={0.85}
           accessibilityRole="button"
-          accessibilityLabel={t('filterBar.sortBy', { sort: browseFilters.sort })}
+          accessibilityLabel={t('filters:sortOptions.currentA11y', { label: sortText })}
+          accessibilityHint={t('filters:sortOptions.openA11y')}
           accessibilityState={{ expanded: sortMenuOpen }}
         >
           <AppIcon
             name="sort"
             size={IconSize.sm}
-            color={browseFilters.sort !== 'Recommended' ? 'textPrimary' : 'textMuted'}
+            color={hasCustomSort ? 'textPrimary' : 'textMuted'}
             accessible={false}
           />
-          <Text style={[styles.sortTriggerText, browseFilters.sort !== 'Recommended' && styles.sortTriggerTextActive]}>{browseFilters.sort}</Text>
+          <Text maxFontSizeMultiplier={MAX_FONT_SCALE.content}
+            style={[styles.sortTriggerText, hasCustomSort && styles.sortTriggerTextActive]}>
+            {sortText}
+          </Text>
           <AppIcon
             name={sortMenuOpen ? 'chevronUp' : 'chevronDown'}
             size={IconSize.micro}
-            color={browseFilters.sort !== 'Recommended' ? 'textPrimary' : 'textMuted'}
+            color={hasCustomSort ? 'textPrimary' : 'textMuted'}
             accessible={false}
           />
         </AnimatedPressable>
-        {/* Facet pills jump straight to the filter sheet — the sheet is the
-            single facet editor (a second inline editor would fork the state),
-            so each pill is a focused entry point, not a decorative label. */}
-        <AnimatedPressable
-          style={styles.filterPillOutline}
-          onPress={openFilters}
-          activeOpacity={0.85}
-          accessibilityRole="button"
-          accessibilityLabel={t('filterBar.brandA11y')}
-          accessibilityHint={browseFilters.brands.length > 0 ? t('filterBar.brandSelectedHint', { count: browseFilters.brands.length }) : t('filterBar.openBrandHint')}
-        >
-          <Text style={[styles.filterPillText, browseFilters.brands.length > 0 && styles.filterPillTextActive]}>
-            {browseFilters.brands.length > 0 ? t('filterBar.brandCount', { count: browseFilters.brands.length }) : t('filterBar.brand')}
-          </Text>
-          <AppIcon name="chevronDown" size={IconSize.micro} color={browseFilters.brands.length > 0 ? 'textPrimary' : 'textMuted'} accessible={false} />
-        </AnimatedPressable>
-        <AnimatedPressable
-          style={styles.filterPillOutline}
-          onPress={openFilters}
-          activeOpacity={0.85}
-          accessibilityRole="button"
-          accessibilityLabel={t('filterBar.sizeA11y')}
-          accessibilityHint={browseFilters.sizes.length > 0 ? t('filterBar.sizesSelectedHint', { count: browseFilters.sizes.length }) : t('filterBar.openSizeHint')}
-        >
-          <Text style={[styles.filterPillText, browseFilters.sizes.length > 0 && styles.filterPillTextActive]}>
-            {browseFilters.sizes.length > 0 ? t('filterBar.sizeCount', { count: browseFilters.sizes.length }) : t('filterBar.size')}
-          </Text>
-          <AppIcon name="chevronDown" size={IconSize.micro} color={browseFilters.sizes.length > 0 ? 'textPrimary' : 'textMuted'} accessible={false} />
-        </AnimatedPressable>
-        <AnimatedPressable
-          style={styles.filterPillOutline}
-          onPress={openFilters}
-          activeOpacity={0.85}
-          accessibilityRole="button"
-          accessibilityLabel={t('filterBar.conditionA11y')}
-          accessibilityHint={browseFilters.condition !== 'Any' ? t('filterBar.conditionSelectedHint', { condition: browseFilters.condition }) : t('filterBar.openConditionHint')}
-        >
-          <Text style={[styles.filterPillText, browseFilters.condition !== 'Any' && styles.filterPillTextActive]}>
-            {browseFilters.condition !== 'Any' ? browseFilters.condition : t('filterBar.condition')}
-          </Text>
-          <AppIcon name="chevronDown" size={IconSize.micro} color={browseFilters.condition !== 'Any' ? 'textPrimary' : 'textMuted'} accessible={false} />
-        </AnimatedPressable>
-        {saveSearchLabel && saveSearchLabel !== 'Browse All' && (
+        {canSaveSearch ? (
           <AnimatedPressable
-            style={[styles.filterPillOutline, isCurrentSaved && styles.saveSearchPillActive]}
+            style={styles.saveSearchAction}
             activeOpacity={0.85}
-            onPress={isCurrentSaved ? undefined : onSaveSearch}
+            onPress={onSaveSearch}
+            disabled={isCurrentSaved}
             accessibilityLabel={isCurrentSaved ? t('filterBar.savedA11y') : t('filterBar.saveA11y')}
             accessibilityRole="button"
-            accessibilityState={{ selected: isCurrentSaved }}
+            accessibilityState={{ disabled: isCurrentSaved, selected: isCurrentSaved }}
             accessibilityHint={isCurrentSaved ? t('filterBar.savedHint') : t('filterBar.saveHint')}
           >
             <AppIcon
@@ -156,7 +122,7 @@ export function BrowseFilterBar({
               {isCurrentSaved ? t('filterBar.saved') : t('filterBar.saveSearch')}
             </Text>
           </AnimatedPressable>
-        )}
+        ) : null}
       </ScrollView>
     </View>
   );

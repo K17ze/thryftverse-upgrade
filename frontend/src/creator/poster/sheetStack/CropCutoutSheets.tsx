@@ -9,6 +9,7 @@ import { CutoutPreviewSheet } from '../../surfaces/CutoutPreviewSheet';
 import type { CutoutResult } from '../../core/cutout/CutoutService';
 import type { CreatorLayer } from '../../core/projectStore/composition';
 import { buildCropCommit, cropSourceHasAlpha } from '../../surfaces/cropSheet/cropSheetShared';
+import { namespaceT } from '../../../i18n/i18n';
 
 interface CropCutoutSheetsProps {
   cropMode: boolean;
@@ -40,7 +41,7 @@ export function CropCutoutSheets({
           preserveAlpha={cropSourceHasAlpha(selectedLayer)}
           onClose={() => setCropMode(false)}
           onCropComplete={(result) => {
-            updateLayer(selectedLayer.id, buildCropCommit(selectedLayer, result, canvasAspectRatio), 'Crop media');
+            updateLayer(selectedLayer.id, buildCropCommit(selectedLayer, result, canvasAspectRatio), namespaceT('creator')('composer.history.cropMedia'));
             setCropMode(false);
           }}
         />
@@ -66,7 +67,7 @@ export function CropCutoutSheets({
                   contentFit: 'contain',
                 },
                 maskRef: result.maskRef?.uri,
-              } as Partial<CreatorLayer>, 'Apply cutout');
+              } as Partial<CreatorLayer>, namespaceT('creator')('composer.history.applyCutout'));
             }
             setCutoutPreviewTarget(null);
           }}

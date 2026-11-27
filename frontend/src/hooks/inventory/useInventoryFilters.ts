@@ -1,6 +1,7 @@
 import { useMemo, useState } from 'react';
 import type { ListingApiItem } from '../../services/listingsApi';
 import type { InventoryFilterTab, InventorySortOption } from './types';
+import { isSoldBucketStatus } from './types';
 
 /**
  * Owns the inventory filter/search/sort state and the derived
@@ -37,7 +38,9 @@ export function useInventoryFilters(listings: ListingApiItem[]) {
         break;
       case 'sold':
         // Reserved = sale pending payment — files under Sold (eBay Orders).
-        result = result.filter((l) => l.status === 'sold' || l.status === 'reserved');
+        // The bucket predicate is shared with the summary counts so the
+        // tab's number always describes the rows the tab reveals.
+        result = result.filter((l) => isSoldBucketStatus(l.status));
         break;
       default:
         result = result.filter((l) => l.status === activeFilter);

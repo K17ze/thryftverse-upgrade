@@ -2,6 +2,8 @@ import React from 'react';
 import { View, Text, StyleSheet } from 'react-native';
 import { BottomSheet } from './BottomSheet';
 import { AppButton } from './ui/AppButton';
+import { AppIcon } from './common/AppIcon';
+import { IconSize } from '../theme/iconTokens';
 import { useAppTheme, type ThemeColors } from '../theme/ThemeContext';
 import { Space, Radius } from '../theme/designTokens';
 import { TypographyV2 } from '../theme/typography.v2';
@@ -26,6 +28,14 @@ interface ConfirmationSheetProps {
    * pending state and keep `visible` true until the request settles.
    */
   busy?: boolean;
+  /**
+   * Why the last attempt failed. Rendered inline, above the actions, with the
+   * confirm action left live: a failure inside a confirmation must carry its
+   * own recovery rather than close the sheet and hand the reason to a toast.
+   * Callers drive this from the rejected request (`hooks/useConfirmation`
+   * owns that state machine).
+   */
+  error?: string | null;
 }
 
 /**
@@ -47,7 +57,8 @@ export function ConfirmationSheet({
   onConfirm,
   onCancel,
   variant = 'default',
-  busy = false }: ConfirmationSheetProps) {
+  busy = false,
+  error = null }: ConfirmationSheetProps) {
   const { colors } = useAppTheme();
   const styles = React.useMemo(() => createStyles(colors), [colors]);
 
@@ -84,6 +95,16 @@ export function ConfirmationSheet({
         {message ? (
           <Text style={styles.message}>{message}</Text>
         ) : null}
+        {error ? (
+          // Inline failure, not a second dialog and not a toast behind the
+          // sheet: the reason and the retry are in the same place the person
+          // just acted. No shake — a rejected request is not a blocking error
+          // that must move the screen.
+          <View style={styles.errorRow} accessibilityLiveRegion="polite">
+            <AppIcon concept="warning" size={IconSize.sm} color="dangerText" decorative />
+            <Text style={styles.errorText}>{error}</Text>
+          </View>
+        ) : null}
         <View style={styles.actions}>
           <AppButton
             title={confirmLabel}
@@ -94,9 +115,11 @@ export function ConfirmationSheet({
             loading={busy}
             accessibilityLabel={confirmLabel}
             accessibilityHint={
-              variant === 'danger'
-                ? 'Confirms this destructive action'
-                : 'Confirms this action'
+              error
+                ? 'Tries this again'
+                : variant === 'danger'
+                  ? 'Confirms this destructive action'
+                  : 'Confirms this action'
             }
           />
           <AppButton
@@ -134,6 +157,20 @@ const createStyles = (colors: ThemeColors) =>
       letterSpacing: TypographyV2.body.letterSpacing,
       color: colors.textSecondary,
       marginBottom: Space.lg },
+    errorRow: {
+      // Flat status row on the sheet canvas, separated by a hairline: the
+      // failure is a state of this surface, not a panel inside a panel.
+      flexDirection: 'row',
+      alignItems: 'flex-start',
+      gap: Space.sm,
+      paddingTop: Space.sm,
+      paddingBottom: Space.lg },
+    errorText: {
+      flex: 1,
+      fontSize: TypographyV2.bodyCopy.size,
+      lineHeight: TypographyV2.bodyCopy.lineHeight,
+      fontFamily: TypographyV2.bodyCopy.fontFamily,
+      color: colors.dangerText },
     actions: {
       gap: Space.sm },
     confirmButton: {

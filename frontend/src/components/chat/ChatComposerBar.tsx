@@ -439,8 +439,8 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
     paddingVertical: Platform.OS === 'ios' ? Space.sm : 6,
     gap: Space.xs },
   actionBtn: {
-    width: 44,
-    height: 44,
+    width: Control.hit,
+    height: Control.hit,
     justifyContent: 'center',
     alignItems: 'center',
     borderRadius: Radius.full },
@@ -467,8 +467,8 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
     paddingBottom: Platform.OS === 'ios' ? 4 : 6,
     maxHeight: MAX_INPUT_HEIGHT },
   sendBtn: {
-    width: 44,
-    height: 44,
+    width: Control.hit,
+    height: Control.hit,
     borderRadius: Radius.full,
     backgroundColor: colors.surfaceAlt,
     justifyContent: 'center',

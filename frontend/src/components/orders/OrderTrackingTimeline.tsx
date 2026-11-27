@@ -9,7 +9,11 @@ import { TypographyV2 } from '../../theme/typography.v2';
 export interface TimelineEntry {
   id: string;
   label: string;
-  subtitle: string;
+  /** The supporting line under a step. Optional because a surface can render a
+   * step it is only promising — the forward path `resolveReceiptNextSteps`
+   * produces says what comes next and has no second line to invent. Inventing
+   * one here would be the same fabrication this component exists to avoid. */
+  subtitle?: string;
   date?: string;
   state: 'completed' | 'active' | 'pending' | 'failure';
 }
@@ -53,13 +57,19 @@ export function OrderTrackingTimeline({ entries, warningText }: Props) {
                 ? colors.brand
                 : colors.border;
 
-        // The connector reports progress passed THROUGH this step: brand
-        // below completed and active steps, the failure tone below a
-        // failed one, plain hairline below a step still ahead.
+        // The connector reports progress passed THROUGH this step into the next
+        // one, so it reads the neighbour, not only the row it hangs from: brand
+        // when the order really did reach the step below, the failure tone below a
+        // failed one, plain hairline when that step is still ahead. A surface that
+        // renders a promise — the forward path on a confirmation screen — marks the
+        // step the order is waiting on as current without claiming it has been
+        // passed through.
+        const nextEntry = entries[index + 1];
+        const reachedNext = nextEntry?.state === 'completed' || nextEntry?.state === 'active';
         const connectorStyle =
           entry.state === 'failure'
             ? { backgroundColor: colors.dangerText }
-            : entry.state === 'completed' || entry.state === 'active'
+            : (entry.state === 'completed' || entry.state === 'active') && reachedNext
               ? { backgroundColor: colors.brand }
               : null;
 
@@ -68,7 +78,7 @@ export function OrderTrackingTimeline({ entries, warningText }: Props) {
             key={entry.id}
             style={styles.entryRow}
             accessible
-            accessibilityLabel={`${entry.label}. ${entry.subtitle}${entry.date ? ` ${entry.date}` : ''}`}
+            accessibilityLabel={[entry.label, entry.subtitle, entry.date].filter(Boolean).join('. ')}
           >
             <View style={styles.leftCol}>
               <AppIcon name={iconName} size="md" color={iconColor} decorative />
@@ -95,14 +105,16 @@ export function OrderTrackingTimeline({ entries, warningText }: Props) {
                   <Text style={styles.date}>{entry.date}</Text>
                 ) : null}
               </View>
-              <Text
-                style={[
-                  styles.subtitle,
-                  entry.state === 'pending' && styles.subtitlePending,
-                ]}
-              >
-                {entry.subtitle}
-              </Text>
+              {entry.subtitle ? (
+                <Text
+                  style={[
+                    styles.subtitle,
+                    entry.state === 'pending' && styles.subtitlePending,
+                  ]}
+                >
+                  {entry.subtitle}
+                </Text>
+              ) : null}
             </View>
           </View>
         );

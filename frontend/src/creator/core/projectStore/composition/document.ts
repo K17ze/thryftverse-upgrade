@@ -3,7 +3,9 @@ import { z } from 'zod';
 import { CreatorPageSchema } from './pages';
 import { CreatorBackgroundSchema } from './pages';
 import { CreatorMetadataSchema } from './metadata';
+import { LOOK_DEFAULT_ASPECT_RATIO } from './constants';
 import {
+  CREATOR_CANVAS_ASPECT_LIMITS,
   CREATOR_CHROME_THEMES,
   CREATOR_DOCUMENT_TYPES,
   CREATOR_MEDIA_TYPES,
@@ -41,7 +43,11 @@ export const CreatorDocumentSchema = z.object({
   // the authored document targets (Phase 8). Optional; absent on legacy docs.
   renderVersion: z.string().optional(),
   canvas: z.object({
-    aspectRatio: z.number().min(0.3).max(3).default(0.8),
+    aspectRatio: z
+      .number()
+      .min(CREATOR_CANVAS_ASPECT_LIMITS.min)
+      .max(CREATOR_CANVAS_ASPECT_LIMITS.max)
+      .default(LOOK_DEFAULT_ASPECT_RATIO),
     background: CreatorBackgroundSchema,
     /**
      * Project frame rate — the output/timeline frame grid (CapCut's

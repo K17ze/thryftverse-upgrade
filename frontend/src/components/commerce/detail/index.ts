@@ -49,6 +49,8 @@ export { MakeOfferSheet } from './MakeOfferSheet';
 export type { MakeOfferSheetProps, MakeOfferSheetListing } from './MakeOfferSheet';
 export { SellerInfoCard } from './SellerInfoCard';
 export type { SellerInfoCardProps } from './SellerInfoCard';
+export { SellerStandardsBadges } from './SellerStandardsBadges';
+export type { SellerStandardsBadgesProps } from './SellerStandardsBadges';
 export { RelatedItemsRail } from './RelatedItemsRail';
 export type { RelatedItemsRailProps } from './RelatedItemsRail';
 export { ShippingReturnsInfo } from './ShippingReturnsInfo';

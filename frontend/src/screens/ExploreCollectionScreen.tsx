@@ -41,7 +41,7 @@ export default function ExploreCollectionScreen() {
   const styles = useMemo(() => createStyles(colors, SCREEN_W), [colors, SCREEN_W]);
   const { listings, isSyncing, refreshListings } = useBackendData();
   const savedProducts = useStore((state) => state.savedProducts);
-  const { handleQuickSave, handleSaveLongPress, savePickerItemId, closeSavePicker } = useSaveToCollectionPicker();
+  const { handleQuickSave, handleSaveLongPress, savePickerItemId, savePickerPreview, closeSavePicker } = useSaveToCollectionPicker();
 
   const { title, subtitle, source } = route.params ?? {};
 
@@ -244,6 +244,7 @@ export default function ExploreCollectionScreen() {
       <SaveToCollectionModal
         visible={savePickerItemId !== null}
         itemId={savePickerItemId ?? ''}
+        itemPreview={savePickerPreview}
         onClose={closeSavePicker}
       />
     </FlagshipScreen>

@@ -2,7 +2,7 @@ import React, { useState, useCallback } from 'react';
 import { View, Text, StyleSheet, Pressable } from 'react-native';
 import { AppIcon } from '../common/AppIcon';
 import { useAppTheme, type ThemeColors } from '../../theme/ThemeContext';
-import { LetterSpacing, Radius, Space } from '../../theme/designTokens'
+import { LetterSpacing, Radius, Space, ThumbSize } from '../../theme/designTokens'
 import { TypographyV2 } from '../../theme/typography.v2';
 import { AnimatedPressable } from '../AnimatedPressable';
 import { AppButton } from '../ui/AppButton';
@@ -10,6 +10,7 @@ import { CachedImage } from '../CachedImage';
 import { haptics } from '../../utils/haptics';
 import { BottomSheet } from '../BottomSheet';
 import { useAppTranslation } from '../../i18n/useAppTranslation';
+import { Control, HitSlop } from '../../theme/designTokens';
 
 // ── Types ────────────────────────────────────────────────────────────────────
 
@@ -142,7 +143,7 @@ export function ReviewPromptSheet({
             />
             <Pressable
               onPress={handleSkip}
-              hitSlop={12}
+              hitSlop={HitSlop.around(Control.iconCompact)}
               accessibilityRole="button"
               accessibilityLabel={t('reviewPrompt.skipA11y')}
             >
@@ -194,8 +195,8 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
     borderRadius: Radius.lg,
     padding: Space.smPlus },
   itemImage: {
-    width: 48,
-    height: 48,
+    width: ThumbSize.row,
+    height: ThumbSize.row,
     borderRadius: Radius.md,
     flexShrink: 0 },
   itemImageFallback: {

@@ -376,12 +376,12 @@ export default function CreatePosterHighlightScreen({ navigation, route }: Props
           )}
           {isSelected && !isCover && (
             <View style={styles.checkBadge}>
-              <AppIcon name="checkmark" size={IconSize.sm} color="textInverse" accessible={false} />
+              <AppIcon concept="check" size={IconSize.sm} color="textInverse" accessible={false} />
             </View>
           )}
           {isCover && (
             <View style={styles.coverBadge}>
-              <AppIcon name="image-outline" size={IconSize.xs} color="textInverse" accessible={false} />
+              <AppIcon concept="image" size={IconSize.xs} color="textInverse" accessible={false} />
               <Text style={styles.coverBadgeText}>{t('highlightCreate.coverBadge')}</Text>
             </View>
           )}
@@ -450,7 +450,7 @@ export default function CreatePosterHighlightScreen({ navigation, route }: Props
           <View style={styles.iconBtn} />
         </View>
         <View style={styles.errorBody}>
-          <AppIcon name="cloud-offline-outline" size={IconSize.hero} color="textMuted" accessible={false} />
+          <AppIcon concept="offline" size={IconSize.hero} color="textMuted" accessible={false} />
           <Text style={styles.errorTitle}>{t('highlightCreate.loadFailed')}</Text>
           <Text style={styles.errorHint}>{t('highlightCreate.loadFailedHint')}</Text>
           <AnimatedPressable
@@ -466,7 +466,7 @@ export default function CreatePosterHighlightScreen({ navigation, route }: Props
             accessibilityLabel={t('common:buttons.retry')}
             accessibilityRole="button"
           >
-            <AppIcon name="refresh-outline" size={IconSize.sm} color="textInverse" accessible={false} />
+            <AppIcon concept="refresh" size={IconSize.sm} color="textInverse" accessible={false} />
             <Text style={styles.retryBtnText}>{t('common:buttons.retry')}</Text>
           </AnimatedPressable>
         </View>
@@ -552,7 +552,7 @@ export default function CreatePosterHighlightScreen({ navigation, route }: Props
                   </View>
                 )}
                 <View style={styles.coverPreviewBadge}>
-                  <AppIcon name="image-outline" size={IconSize.xs} color="textInverse" accessible={false} />
+                  <AppIcon concept="image" size={IconSize.xs} color="textInverse" accessible={false} />
                   <Text style={styles.coverPreviewBadgeText}>{t('highlightCreate.coverBadge')}</Text>
                 </View>
               </View>

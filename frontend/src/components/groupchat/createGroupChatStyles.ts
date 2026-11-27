@@ -6,7 +6,7 @@
 
 import { StyleSheet } from 'react-native';
 import type { ThemeColors } from '../../theme/ThemeContext';
-import {  Space, Radius, Control, Stroke } from '../../theme/designTokens';
+import { FieldGeometry, Space, Radius, Control, Stroke } from '../../theme/designTokens';
 import { TypographyV2 } from '../../theme/typography.v2';
 
 export function createGroupChatStyles(colors: ThemeColors) {
@@ -272,10 +272,16 @@ export function createGroupChatStyles(colors: ThemeColors) {
     borderColor: colors.border,
     backgroundColor: colors.surface,
     borderRadius: Radius.md,
-    minHeight: Space.xxl + Space.xl,
+    // Four lines of that body type, and this field declares no vertical padding, so the reservation is the
+    // text itself. Same 80pt the `Space.xxl + Space.xl` arithmetic produced — now stated as the lines a
+    // 280-character description is meant to show.
+    minHeight: FieldGeometry.multiline(4, TypographyV2.body, 0),
     paddingHorizontal: Space.smPlus },
   fieldInputMultiline: {
+    // The text half of the group-description field. It declares the line height the box's reservation is built
+    // on (fieldInputWrapMultiline below) — without it, a line count would not be the render.
     fontSize: TypographyV2.body.size,
+    lineHeight: TypographyV2.body.lineHeight,
     color: colors.textPrimary },
   charCount: {
     textAlign: 'right',

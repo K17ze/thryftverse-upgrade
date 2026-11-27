@@ -1,6 +1,6 @@
 import React from 'react';
 import TestRenderer, { act } from 'react-test-renderer';
-import { describe, expect, it, vi } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 const mocks = vi.hoisted(() => ({
   reorder: vi.fn(), add: vi.fn(), remove: vi.fn(), open: vi.fn(), show: vi.fn(),
@@ -37,6 +37,9 @@ vi.mock('../components/ui/Text', () => ({ BodyEmphasis: 'BodyEmphasis', Caption:
 vi.mock('../platform/product/openProductDetail', () => ({ openProductDetail: mocks.open }));
 
 import ManageCollectionItemsScreen from './ManageCollectionItemsScreen';
+import { setI18nLocale } from '../i18n/i18n';
+
+beforeEach(() => { setI18nLocale('en'); });
 
 describe('collection management operations', () => {
   it('blocks a second membership change while a reorder is pending and stops row navigation', async () => {
@@ -46,12 +49,12 @@ describe('collection management operations', () => {
     let tree!: TestRenderer.ReactTestRenderer;
     act(() => { tree = TestRenderer.create(<ManageCollectionItemsScreen
       navigation={{ goBack: vi.fn() } as never} route={{ params: { collectionId: 'c1' } } as never} />); });
-    const move = tree.root.findByProps({ accessibilityLabel: 'Move First later' });
+    const move = tree.root.findByProps({ accessibilityLabel: 'Move First later in this collection' });
     expect(move.props.style).toMatchObject({ width: 44, height: 44 });
     expect(move.props.accessibilityState.disabled).toBe(false);
     const add = tree.root.findByProps({ accessibilityLabel: 'Add Third to collection' });
     const open = tree.root.findByProps({ accessibilityLabel: 'First, £10' });
-    expect(open.findAllByProps({ accessibilityLabel: 'Move First later' })).toHaveLength(0);
+    expect(open.findAllByProps({ accessibilityLabel: 'Move First later in this collection' })).toHaveLength(0);
     expect(tree.root.findByProps({ accessibilityLabel: 'Remove First from collection' })).toBeTruthy();
     act(() => open.props.onPress());
     expect(mocks.open).toHaveBeenCalledOnce();

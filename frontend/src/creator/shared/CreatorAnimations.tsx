@@ -6,7 +6,9 @@
  *   solid elevated surface + 1pt hairline, and an optional title + Done header.
  *
  * Motion specs follow AGENTS.md §17:
- *   - 160–220ms for transitions
+ *   - Motion.tier.deliberate (280ms) for entrances/exits — the same
+ *     duration/easing pair BottomSurfaceTransition uses for composer
+ *     bottom surfaces, so sheet↔dock swaps share one language
  *   - spring only where spatial continuity benefits
  *   - no bounce, no continuous pulsing (except empty-state icon)
  *   - reduced-motion fallback: instant
@@ -42,7 +44,8 @@ import { AnimatedPressable } from '../../components/AnimatedPressable';
 //   - 60pt title header band (48pt Done control + 6pt inset) with a
 //     64pt-wide, 48pt-tall Done control
 //   - full-bleed through 640pt, then centred with equal side insets
-//   - slide-up entrance (220ms ease-out, no spring bounce)
+//   - slide-up entrance (Motion.tier.deliberate + Motion.easing.entrance,
+//     no spring bounce — shared with BottomSurfaceTransition)
 //   - velocity-aware swipe-to-dismiss (off-screen target = window height)
 //   - backdrop fade (180ms)
 //   - solid surfaceElevated background + 1pt top hairline (no glass/blur)
@@ -67,6 +70,8 @@ interface SheetContainerProps {
   title?: string;
   /** Accessibility hint for the Done button. Defaults to a translated "Closes this panel". */
   doneHint?: string;
+  /** A native dialog above this sheet owns both focus and dismissal. */
+  childModalVisible?: boolean;
   /**
    * The control that opened this sheet. Supplying it restores screen-reader
    * focus to that control when the sheet closes (WCAG 2.2 §2.4.3); without it,
@@ -83,6 +88,7 @@ export function SheetContainer({
   compact = false,
   title,
   doneHint,
+  childModalVisible = false,
   triggerRef,
 }: SheetContainerProps) {
   const { t } = useAppTranslation('creator');
@@ -124,7 +130,9 @@ export function SheetContainer({
         translateY.value = 0;
         backdropOpacity.value = 1;
       } else {
-        // Sheet entrance — 220ms ease-out timing, no spring bounce.
+        // Sheet entrance — Motion.tier.deliberate on Motion.easing.entrance,
+        // no spring bounce. The same pair BottomSurfaceTransition uses, so a
+        // bottom surface swapping into this sheet (and back) shares one spec.
         translateY.value = withTiming(0, { duration: Motion.duration.slow, easing: Motion.easing.entrance });
         backdropOpacity.value = withTiming(1, { duration: Motion.duration.normal, easing: Motion.easing.entrance });
       }
@@ -236,6 +244,7 @@ export function SheetContainer({
   const backdropStyle = useAnimatedStyle(() => ({
     opacity: backdropOpacity.value,
   }));
+  const backdropInteractive = visible && !childModalVisible;
 
   if (!visible && !mountedRef.current) return null;
 
@@ -255,8 +264,14 @@ export function SheetContainer({
       {/* Backdrop — dimming scrim (skipped in compact mode so the canvas
           stays visible and interactive while browsing). */}
       {!compact && (
-        <Reanimated.View accessibilityElementsHidden={!visible} style={[StyleSheet.absoluteFill, backdropStyle, { backgroundColor: colors.overlay }]}>
-          <AnimatedPressable style={StyleSheet.absoluteFill} onPress={dismissSheet}  accessibilityLabel={t('shared.closeSheet')} accessibilityHint={t('shared.dismissSheetHint')} accessibilityRole="button" />
+        <Reanimated.View
+          accessibilityElementsHidden={!backdropInteractive}
+          pointerEvents={backdropInteractive ? 'auto' : 'none'}
+          style={[StyleSheet.absoluteFill, backdropStyle, { backgroundColor: colors.overlay }]}
+        >
+          {backdropInteractive && (
+            <AnimatedPressable style={StyleSheet.absoluteFill} onPress={dismissSheet} accessibilityLabel={t('shared.closeSheet')} accessibilityHint={t('shared.dismissSheetHint')} accessibilityRole="button" />
+          )}
         </Reanimated.View>
       )}
 

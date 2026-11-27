@@ -116,7 +116,7 @@ export function AuctionBidHistorySheet({
             accessibilityRole="button"
             accessibilityLabel="Retry loading bid history"
           >
-            <Text style={[styles.retryText, { color: colors.brand }]}>Retry</Text>
+            <Text style={[styles.retryText, { color: colors.brand }]}>{t('common:buttons.retry')}</Text>
           </Pressable>
         </View>
       )}

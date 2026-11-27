@@ -5,6 +5,8 @@ import { LIGHT_COLORS } from '../constants/colors';
 import { IconSize } from '../theme/iconTokens';
 import { Radius, Space } from '../theme/designTokens';
 import { withAlpha } from '../utils/color';
+import type { NotificationEventV2 } from '../services/notificationsApi';
+import '../i18n/i18n';
 
 vi.mock('../theme/ThemeContext', () => ({ useAppTheme: () => ({ colors: LIGHT_COLORS }) }));
 
@@ -15,7 +17,11 @@ vi.mock('../theme/ThemeContext', () => ({ useAppTheme: () => ({ colors: LIGHT_CO
 vi.mock('../components/CachedImage', () => ({
   CachedImage: (props: Record<string, unknown>) => React.createElement('cached-image', props),
 }));
+vi.mock('../components/AnimatedPressable', () => ({
+  AnimatedPressable: (props: Record<string, unknown>) => React.createElement('test-control', props),
+}));
 import { NotificationStatusIcon } from '../components/notifications/NotificationRowBase';
+import { SocialNotificationRow } from '../components/notifications/SocialNotificationRow';
 
 const render = (el: React.ReactElement): TestRenderer.ReactTestRenderer => {
   let tree!: TestRenderer.ReactTestRenderer;
@@ -92,5 +98,47 @@ describe('NotificationStatusIcon event chip', () => {
     expect(chips).toHaveLength(1);
     expect(chips[0].backgroundColor).toBe(LIGHT_COLORS.surfaceAlt);
     expect(rootOf(tree).findByType('Ionicons').props.color).toBe('tomato');
+  });
+});
+
+describe('notification row interaction ownership', () => {
+  it('updates the visual and spoken unread state from the feed and exposes separate actions', () => {
+    const event = {
+      eventType: 'new_follower',
+      title: 'New follower',
+      readAt: null,
+      actorRef: { displayName: 'Alex', avatarUrl: 'https://example.com/avatar.png' },
+    } as NotificationEventV2;
+    const open = vi.fn();
+    const profile = vi.fn();
+    const action = vi.fn();
+    const row = (isUnread: boolean) => (
+      <SocialNotificationRow
+        event={event}
+        time="2h"
+        isUnread={isUnread}
+        onPress={open}
+        onActorPress={profile}
+        inlineActions={[{ id: 'review', label: 'Review', onPress: action }]}
+      />
+    );
+    const tree = render(row(true));
+    const getControls = () => tree.root.findAll((node) => typeof node.type === 'string' && node.props.accessibilityRole === 'button');
+    const controls = getControls();
+    expect(controls).toHaveLength(3);
+    expect(controls[1].props.accessibilityLabel).toMatch(/unread/i);
+    expect(controls[1].findAll((node) => node.props.accessibilityRole === 'button' && node !== controls[1])).toHaveLength(0);
+    const unreadMarkers = () => tree.root.findAll((node) =>
+      typeof node.type === 'string' && node.props.testID === 'notification-unread-indicator');
+    expect(unreadMarkers()).toHaveLength(1);
+    act(() => controls[2].props.onPress());
+    act(() => controls[0].props.onPress());
+    expect(open).not.toHaveBeenCalled();
+    expect(profile).toHaveBeenCalledOnce();
+    expect(action).toHaveBeenCalledOnce();
+    act(() => tree.update(row(false)));
+    expect(getControls()[1].props.accessibilityLabel).not.toMatch(/unread/i);
+    expect(unreadMarkers()).toHaveLength(0);
+    act(() => tree.unmount());
   });
 });

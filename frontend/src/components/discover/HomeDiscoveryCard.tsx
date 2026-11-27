@@ -19,11 +19,21 @@ import { useStore } from '../../store/useStore';
 import { useHaptic } from '../../hooks/useHaptic';
 import { useProductSave } from '../../hooks/useProductSave';
 import { SaveToCollectionModal } from '../ui/SaveToCollectionModal';
+import { useSignupWall } from '../../hooks/useSignupWall';
 import { recordPromotionClick } from '../../services/promotionsApi';
-import { Space, FontFamily, GlyphShadow, Radius } from '../../theme/designTokens';
+import { Control, FontFamily, GlyphShadow, HitSlop, Space } from '../../theme/designTokens';
 import { IconHitTarget } from '../../theme/iconTokens';
 import { TypographyV2 } from '../../theme/typography.v2';
 import type { HomeDiscoveryItemVM } from '../../presentation/homeDiscoveryViewModel';
+import { useAppTranslation } from '../../i18n/useAppTranslation';
+import { recordMeasuredMediaRatio, useMeasuredMediaRatio } from '../../utils/measuredMediaRatio';
+import {
+  TILE_PRICE_PLACEMENT,
+  createOnMediaPriceStyles,
+  ON_MEDIA_PRICE_SCRIM,
+  type PricePlacement,
+} from '../commerce/priceSlot';
+import { COMMERCE_GRID_GEOMETRY } from '../commerce/tileGridGeometry';
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 type FormatPriceFn = (...args: any[]) => string;
@@ -34,7 +44,8 @@ interface HomeDiscoveryCardProps {
   formatPrice: FormatPriceFn;
   onPress: (routeId: string | undefined, initialMediaUri?: string) => void;
   onLongPress: (item: HomeDiscoveryItemVM) => void;
-  /** Viewability-driven playback: only the most-visible video plays. */
+  onFeedOptions?: (item: HomeDiscoveryItemVM) => void;
+  /** Viewability-driven playback for the settled clip. */
   shouldPlay?: boolean;
 }
 
@@ -44,16 +55,25 @@ export const HomeDiscoveryCard = React.memo(function HomeDiscoveryCard({
   formatPrice,
   onPress,
   onLongPress,
+  onFeedOptions,
   shouldPlay = false }: HomeDiscoveryCardProps) {
   const { colors } = useAppTheme();
+  const { t } = useAppTranslation('feed');
   const styles = React.useMemo(() => createStyles(colors), [colors]);
+  // Declared slot: home discovery places money on the media via the one
+  // shared role; hide/feed-options/likes/shouldPlay stay owned by this tile.
+  const pricePlacement: PricePlacement = TILE_PRICE_PLACEMENT.HomeDiscoveryCard;
+  const priceStyles = React.useMemo(() => createOnMediaPriceStyles(colors), [colors]);
   const setWishlisted = useStore((state) => state.setWishlisted);
   const isWishlisted = useStore((state) =>
     item.routeId ? state.isWishlisted(item.routeId) : false
   );
   const haptic = useHaptic();
+  const { requireAuth } = useSignupWall();
   const [organizing, setOrganizing] = React.useState(false);
-  const organize = React.useCallback(() => setOrganizing(true), []);
+  const organize = React.useCallback(() => {
+    if (requireAuth('save_item')) setOrganizing(true);
+  }, [requireAuth]);
   const { saved, pending: savePending, toggle: toggleSaved } = useProductSave(item.routeId, organize);
   React.useEffect(() => { setOrganizing(false); }, [item.routeId]);
 
@@ -62,7 +82,12 @@ export const HomeDiscoveryCard = React.memo(function HomeDiscoveryCard({
     ? `image-${item.routeId}-0`
     : undefined;
 
-  const mediaHeight = Math.round(tileWidth * item.aspectRatio);
+  const measurementKey = item.media.measurementKey;
+  const measuredRatio = useMeasuredMediaRatio(measurementKey);
+  const mediaHeight = Math.round(measuredRatio == null ? tileWidth * item.aspectRatio : tileWidth / measuredRatio);
+  const handleCoverLoad = React.useCallback(({ source }: { source: { width: number; height: number } }) => {
+    recordMeasuredMediaRatio(measurementKey, source.width, source.height);
+  }, [measurementKey]);
 
   const handleDoubleTapLike = React.useCallback(() => {
     if (item.routeId && !isWishlisted) {
@@ -99,6 +124,7 @@ export const HomeDiscoveryCard = React.memo(function HomeDiscoveryCard({
     : null;
 
   const accessibilityLabel = [
+    item.disclosure ?? '',
     item.identity.primary,
     formattedPrice,
     item.price.originalMinor ? `was ${formattedOriginalPrice}` : '',
@@ -122,17 +148,16 @@ export const HomeDiscoveryCard = React.memo(function HomeDiscoveryCard({
 
   return (
     <View style={[styles.card, { width: tileWidth }]}>
-      <AnimatedPressable
-        style={styles.pressable}
-        accessible={!hasGallery}
-        onPress={() => handleTilePress()}
-        onLongPress={() => onLongPress(item)}
-        accessibilityLabel={accessibilityLabel}
-        accessibilityRole="button"
-        accessibilityHint="Opens item details. Long press to preview this listing"
-      >
-        {/* ── Media section ── */}
-        <View style={[styles.mediaWrap, { height: mediaHeight }]}>
+      <View style={[styles.mediaWrap, { height: mediaHeight }]}>
+        <AnimatedPressable
+          style={styles.pressable}
+          accessible={!hasGallery}
+          onPress={() => handleTilePress()}
+          onLongPress={() => onLongPress(item)}
+          accessibilityLabel={accessibilityLabel}
+          accessibilityRole="button"
+          accessibilityHint="Opens item details. Long press to preview this listing"
+        >
           <DoubleTapHeart
             isLiked={isWishlisted}
             onLike={handleDoubleTapLike}
@@ -142,8 +167,9 @@ export const HomeDiscoveryCard = React.memo(function HomeDiscoveryCard({
               sharedTransitionTag={sharedTag}
             >
               {item.gallery && item.gallery.length > 1 ? (
-                <DiscoveryMediaPager key={`${item.routeId}:${tileWidth}:${item.gallery.map((media) => media.uri).join('|')}`}
+                <DiscoveryMediaPager key={JSON.stringify([item.routeId, tileWidth, item.gallery.map((media) => media.uri)])}
                   media={item.gallery} width={tileWidth} height={mediaHeight} title={item.identity.primary} onOpen={handleTilePress}
+                  onCoverLoad={measurementKey ? handleCoverLoad : undefined}
                   onLongPress={() => onLongPress(item)} />
               ) : item.media.uri ? (
                 <CanonicalMediaPreview
@@ -163,6 +189,7 @@ export const HomeDiscoveryCard = React.memo(function HomeDiscoveryCard({
                   showPlayBadge
                   downscaleWidth={Math.round(tileWidth)}
                   derivatives={item.media.derivatives}
+                  onLoad={measurementKey ? handleCoverLoad : undefined}
                 />
               ) : (
                 <View style={styles.mediaPlaceholder}>
@@ -173,53 +200,57 @@ export const HomeDiscoveryCard = React.memo(function HomeDiscoveryCard({
             </SharedTransitionView>
           </DoubleTapHeart>
 
-          {/* Bottom scrim + on-image price — DEP-008/011/014: the references
-              reserve no permanent text height for money; the price rides the
-              media on a bottom gradient (8dp side inset, 10dp off the bottom
-              edge — both published Space rungs), with the discount encoded as
-              the fixed 12dp price-tag glyph beside the struck-through original
-              (DEP-010 `discountPriceTagSmall`). Same grammar the discovery
-              tile and the closet mosaic paint. */}
-          <LinearGradient
-            colors={['transparent', colors.mediaOverlayScrim]}
-            locations={[0.5, 1]}
-            style={styles.bottomScrim}
-            pointerEvents="none"
-          />
-          <View style={[styles.priceOverlay, hasGallery && styles.priceOverlayClearPager]} pointerEvents="none">
-            <View style={styles.priceRowOnMedia}>
-              {formattedOriginalPrice ? (
-                // The reference's small sale tag — a fixed micro price-tag
-                // glyph inline in the price row, beside the struck-through
-                // original (DEP-010 `discountPriceTagSmall` / DEP-014
-                // `saleIcon` 12×12). Never a corner badge, never a
-                // fabricated percentage.
-                <AppIcon concept="tag" variant="filled" size="micro" color="danger" decorative />
-              ) : null}
-              <Text style={styles.priceOnMedia} numberOfLines={1}>
-                {formattedPrice}
-              </Text>
-              {formattedOriginalPrice && (
-                <Text style={styles.priceWasOnMedia} numberOfLines={1}>
-                  {formattedOriginalPrice}
+          {/* Bottom scrim + on-image price — the one declared `onMedia` slot.
+              Scrim, inset, row and money text all come from `priceStyles`;
+              the gradient stops come from `ON_MEDIA_PRICE_SCRIM`. */}
+          {pricePlacement === 'onMedia' ? (
+          <>
+            <LinearGradient
+              colors={ON_MEDIA_PRICE_SCRIM.colorsFrom(colors)}
+              locations={ON_MEDIA_PRICE_SCRIM.locations}
+              style={priceStyles.bottomScrim}
+              pointerEvents="none"
+            />
+            <View style={[priceStyles.priceOverlay, hasGallery && priceStyles.priceOverlayClearPager]} pointerEvents="none">
+              <View style={priceStyles.priceRowOnMedia}>
+                {formattedOriginalPrice ? (
+                  // The reference's small sale tag — a fixed micro price-tag
+                  // glyph inline in the price row, beside the struck-through
+                  // original (DEP-010 `discountPriceTagSmall` / DEP-014
+                  // `saleIcon` 12×12). Never a corner badge, never a
+                  // fabricated percentage.
+                  <AppIcon concept="tag" variant="filled" size="micro" color="danger" decorative />
+                ) : null}
+                <Text style={priceStyles.priceOnMedia} numberOfLines={1}>
+                  {formattedPrice}
                 </Text>
-              )}
+                {formattedOriginalPrice && (
+                  <Text style={priceStyles.priceWasOnMedia} numberOfLines={1}>
+                    {formattedOriginalPrice}
+                  </Text>
+                )}
+              </View>
             </View>
-          </View>
+          </>
+          ) : null}
+        </AnimatedPressable>
 
-          {/* Save glyph — 48pt transparent hit area (DEP-012/DEP-063), 24pt
-              visible icon, no resting plate */}
-          <Pressable
-            onPress={handleSavePress}
-            onLongPress={(event) => { event.stopPropagation(); organize(); }}
-            disabled={savePending}
-            style={({ pressed }) => [styles.saveButton, { opacity: savePending ? 0.6 : pressed ? 0.7 : 1 }]}
-            accessibilityLabel={savePending ? 'Updating Saved' : saved ? 'Remove from Saved' : 'Save item'}
-            accessibilityRole="button"
-            accessibilityState={{ selected: saved, busy: savePending, disabled: savePending }}
-            accessibilityHint="Long press to organize in a collection"
-          >
-            {savePending ? <ActivityIndicator size="small" color={colors.scrimTextPrimary} /> : (
+        {/* Keep Saved separately focusable from the media's detail action. */}
+        <Pressable
+          onPress={handleSavePress}
+          onLongPress={(event) => { event.stopPropagation(); organize(); }}
+          disabled={savePending}
+          style={({ pressed }) => [styles.saveButton, { opacity: savePending ? 0.6 : pressed ? 0.7 : 1 }]}
+          accessibilityLabel={savePending ? 'Updating Saved' : saved ? 'Remove from Saved' : 'Save item'}
+          accessibilityRole="button"
+          accessibilityState={{ selected: saved, busy: savePending, disabled: savePending }}
+          accessibilityHint="Long press to organize in a collection"
+          accessibilityActions={[{ name: 'organize', label: 'Save to a collection' }]}
+          onAccessibilityAction={({ nativeEvent }) => {
+            if (nativeEvent.actionName === 'organize' && !savePending) organize();
+          }}
+        >
+          {savePending ? <ActivityIndicator size="small" color={colors.scrimTextPrimary} /> : (
             <AppIcon
               concept="save"
               focused={saved}
@@ -230,46 +261,49 @@ export const HomeDiscoveryCard = React.memo(function HomeDiscoveryCard({
               glyphStyle={styles.saveGlyph}
               decorative
             />
-            )}
-          </Pressable>
-
-        </View>
-
-        {/* ── Identity below media — the price now rides the media itself
-            (DEP-008/011/014), so this block keeps disclosure + identity +
-            context only. ── */}
-        <View style={styles.meta} accessible={hasGallery} accessibilityRole={hasGallery ? 'button' : undefined}
-            accessibilityLabel={hasGallery ? accessibilityLabel : undefined} onAccessibilityTap={() => handleTilePress()}>
-            {/* Paid-placement disclosure — server-stamped verbatim. Quiet
-                meta label above identity; never synthesised from promoted. */}
-            {item.disclosure ? (
-              <Text style={styles.disclosureLabel} numberOfLines={1}>
-                {item.disclosure}
-              </Text>
-            ) : null}
+          )}
+        </Pressable>
+      </View>
+      <View style={styles.caption}>
+        <Pressable
+          style={({ pressed }) => [styles.meta, pressed && styles.metaPressed]}
+          onPress={() => handleTilePress()}
+          onLongPress={() => onLongPress(item)}
+          accessible={hasGallery}
+          accessibilityElementsHidden={!hasGallery}
+          importantForAccessibility={hasGallery ? 'yes' : 'no-hide-descendants'}
+          accessibilityRole="button"
+          accessibilityLabel={accessibilityLabel}
+        >
+          {item.disclosure ? (
+            <Text style={styles.disclosureLabel} numberOfLines={1}>{item.disclosure}</Text>
+          ) : null}
+          <Text style={styles.identity} numberOfLines={2}>{item.identity.primary}</Text>
+          {item.context || likesLabel ? (
             <View style={styles.metaInfoRow}>
-              {likesLabel && (
-                <View style={styles.likesRow} pointerEvents="none">
+              {item.context ? <Text style={styles.contextText} numberOfLines={1}>{item.context.text}</Text> : null}
+              {likesLabel ? (
+                <View style={styles.likesRow}>
                   <AppIcon concept="heart" variant="filled" size="micro" color="textMuted" decorative />
-                  <Text style={styles.likesText} numberOfLines={1}>
-                    {likesLabel}
-                  </Text>
+                  <Text style={styles.likesText}>{likesLabel}</Text>
                 </View>
-              )}
+              ) : null}
             </View>
-            <Text
-              style={styles.identity}
-              numberOfLines={2}
-            >
-              {item.identity.primary}
-            </Text>
-            {item.context && (
-              <Text style={styles.contextText} numberOfLines={1}>
-                {item.context.text}
-              </Text>
-            )}
-          </View>
-      </AnimatedPressable>
+          ) : null}
+        </Pressable>
+        {onFeedOptions ? (
+          <AnimatedPressable
+            style={styles.feedOptions}
+            hitSlop={HitSlop.around(Control.hit, HitSlop.floor)}
+            accessibilityRole="button"
+            accessibilityLabel={t('hide.affordance')}
+            accessibilityHint={t('hide.affordanceHint')}
+            onPress={() => onFeedOptions(item)}
+          >
+            <AppIcon decorative name="more" size="md" color="textSecondary" />
+          </AnimatedPressable>
+        ) : null}
+      </View>
       {organizing ? <SaveToCollectionModal
         visible={organizing}
         itemId={item.routeId}
@@ -287,12 +321,12 @@ const createStyles = (colors: ThemeColors) =>
     card: {
       backgroundColor: colors.background },
     pressable: {
-      width: '100%' },
+      ...StyleSheet.absoluteFill },
     mediaWrap: {
       position: 'relative',
-      // Canonical product-media radius: Radius.xl (16pt) — one tile shape
-      // across feed, browse grid and flagship card (Pinterest LEGO grammar).
-      borderRadius: Radius.xl,
+      // Canonical product-media radius from the one named browse-grid
+      // geometry contract — one tile shape across feed and browse grid.
+      borderRadius: COMMERCE_GRID_GEOMETRY.browse.mediaRadius,
       overflow: 'hidden',
       backgroundColor: colors.surfaceAlt },
     sharedMedia: {
@@ -331,64 +365,26 @@ const createStyles = (colors: ThemeColors) =>
     saveGlyph: {
       ...GlyphShadow.glyph,
       textShadowColor: colors.shadow },
-    // ── On-media price strip — DEP-008/011/014 grammar shared with
-    //    ProductDiscoveryTile: the scrim exists solely to make the on-image
-    //    price legible; the below-media block keeps identity only. ──
-    // Bottom scrim — DEP-008's bottom-band gradient, interpolated between
-    // the legacy card's 60%-of-media band and the modular tile's fixed 40dp
-    // band; the stagger's sibling tiles paint the same bottom-half ramp.
-    bottomScrim: {
-      ...StyleSheet.absoluteFill },
-    // On-image price strip — DEP-011's measured inset: 8dp from the media's
-    // side edges (Space.sm) and 10dp off the bottom edge (Space.smPlus);
-    // both are published Space rungs, so the measured geometry lands on
-    // the scale exactly.
-    priceOverlay: {
-      position: 'absolute',
-      left: Space.sm,
-      right: Space.sm,
-      bottom: Space.smPlus },
-    // Gallery tiles reserve the pager counter's corner — the "NN / NN" chip
-    // sits bottom-right (~56pt incl. its own insets); the price row wraps
-    // inside the narrower measure instead of colliding with it.
-    priceOverlayClearPager: {
-      right: Space.xxl + Space.sm },
-    priceRowOnMedia: {
-      flexDirection: 'row',
-      alignItems: 'center',
-      gap: Space.xxs,
-      flexWrap: 'wrap' },
-    // Price: the named grid-money role — priceGrid (15/21/600, tabular) —
-    // now rendered in fixed on-scrim white over the bottom gradient.
-    // DEP-067 notes Depop's price emphasis comes through weight and a
-    // pinned row rather than a larger type rung.
-    priceOnMedia: {
-      fontSize: TypographyV2.priceGrid.size,
-      lineHeight: TypographyV2.priceGrid.lineHeight,
-      fontFamily: FontFamily.semibold,
-      color: colors.scrimTextPrimary,
-      fontVariant: ['tabular-nums'],
-      letterSpacing: TypographyV2.priceGrid.letterSpacing,
-      textShadowColor: colors.overlay,
-      textShadowOffset: { width: 0, height: 1 },
-      textShadowRadius: 3 } as TextStyle,
-    // Struck original — meta rung, secondary on-scrim ink, line-through.
-    // The discount itself is encoded by the 12dp price-tag glyph beside it
-    // (DEP-010), never as a fabricated percentage badge.
-    priceWasOnMedia: {
-      fontSize: TypographyV2.meta.size,
-      lineHeight: TypographyV2.meta.lineHeight,
-      fontFamily: FontFamily.regular,
-      color: colors.scrimTextSecondary,
-      textDecorationLine: 'line-through',
-      fontVariant: ['tabular-nums'],
-      textShadowColor: colors.overlay,
-      textShadowOffset: { width: 0, height: 1 },
-      textShadowRadius: 3 } as TextStyle,
+    // Money is NOT defined here — declared `onMedia` tiles consume the one
+    // shared role in `commerce/priceSlot.ts` (no local scrim/price duplicates).
     // ── Below-media metadata ──
+    caption: {
+      flexDirection: 'row',
+      alignItems: 'flex-start',
+    },
     meta: {
-      paddingTop: Space.xsSm,
-      paddingHorizontal: Space.xxs },
+      flex: 1,
+      paddingStart: Space.xxs,
+      paddingTop: Space.xs,
+      paddingBottom: Space.xxs,
+    },
+    metaPressed: { opacity: 0.72 },
+    feedOptions: {
+      width: Control.hit,
+      height: Control.hit,
+      alignItems: 'center',
+      justifyContent: 'center',
+    },
     // Paid-placement disclosure — quiet text-only label above the identity.
     // Server-stamped verbatim; subtle muted ink, no pill, no icon chrome
     // (same treatment as ProductDiscoveryTile's disclosureLabel).
@@ -405,12 +401,12 @@ const createStyles = (colors: ThemeColors) =>
       lineHeight: TypographyV2.body.lineHeight,
       fontFamily: FontFamily.medium,
       color: colors.textPrimary,
-      letterSpacing: TypographyV2.body.letterSpacing,
-      marginTop: Space.xxs } as TextStyle,
+      letterSpacing: TypographyV2.body.letterSpacing } as TextStyle,
     metaInfoRow: {
       flexDirection: 'row',
       flexWrap: 'wrap',
       alignItems: 'baseline',
+      marginTop: Space.xxs,
       columnGap: Space.sm,
       rowGap: Space.xxs },
     // Context: 12sp, secondary color, max one fact
@@ -418,8 +414,7 @@ const createStyles = (colors: ThemeColors) =>
       fontSize: TypographyV2.meta.size,
       lineHeight: TypographyV2.meta.lineHeight,
       fontFamily: FontFamily.regular,
-      color: colors.textSecondary,
-      marginTop: Space.xxs } as TextStyle,
+      color: colors.textSecondary } as TextStyle,
     // Social proof: subtle likes row — 12sp muted with small heart glyph.
     // Only shown when likes > 10 to avoid noise on low-engagement tiles.
     likesRow: {

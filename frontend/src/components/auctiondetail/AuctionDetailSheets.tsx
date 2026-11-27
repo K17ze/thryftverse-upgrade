@@ -343,7 +343,8 @@ export function AuctionDetailSheets({
       {/* ── PRODUCT-01: Save to collection + share (shared social actions) ── */}
       <SaveToCollectionModal
         visible={social.collectionModalVisible}
-        itemId={auction.id}
+        itemId={auction.listingId}
+        itemPreview={{ title: auction.title, imageUri: auction.imageUrl ?? undefined }}
         onClose={social.closeCollectionPicker}
       />
       <ShareSheet

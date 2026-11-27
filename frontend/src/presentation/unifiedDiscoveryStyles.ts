@@ -81,6 +81,62 @@ export function createUnifiedDiscoveryStyles(colors: ThemeColors) {
       borderWidth: 0,
       paddingHorizontal: 0,
       paddingVertical: 0 },
+    // Header Refine action — the one trailing affordance in the search band
+    // (Pinterest "Refine"; HIG scope/filter access from the search field).
+    // Uses the registered 44pt square `headerBtn` box; text label carries the
+    // state so a filter count is readable, not just an icon colour.
+    headerRefineBtn: {
+      height: Control.hit,
+      minWidth: Control.hit,
+      flexDirection: 'row',
+      alignItems: 'center',
+      justifyContent: 'center',
+      gap: Space.xxs,
+      paddingHorizontal: Space.xs },
+    headerRefineText: {
+      fontSize: TypographyV2.caption.size,
+      fontFamily: FontFamily.semibold,
+      color: colors.textSecondary },
+    headerRefineTextActive: {
+      color: colors.brand },
+    // Search results — ONE horizontal intent band. Scope, sort and applied
+    // filters are refinement chips in the same 44pt row (the category-pill
+    // band is reused as the target, so no new touch box is declared here).
+    // A hairline edge is the only separation; the masonry grid starts on the
+    // next line with no intervening band.
+    intentBand: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      borderBottomWidth: StyleSheet.hairlineWidth,
+      borderBottomColor: colors.border },
+    // The rail flexes; the pinned save action keeps its 48pt box beside it.
+    intentScroll: {
+      flex: 1 },
+    intentBandContent: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: Space.xs,
+      paddingHorizontal: DISCOVERY_GRID_PADDING },
+    intentCount: {
+      marginRight: Space.xs,
+      fontSize: TypographyV2.meta.size,
+      fontFamily: FontFamily.regular,
+      color: colors.textMuted },
+    intentChipVisual: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: Space.xxs,
+      paddingHorizontal: Space.smMd,
+      paddingVertical: Space.sm,
+      borderRadius: Radius.full,
+      borderWidth: StyleSheet.hairlineWidth,
+      borderColor: colors.border },
+    intentChipVisualActive: {
+      backgroundColor: colors.textPrimary,
+      borderColor: colors.textPrimary },
+    intentChipTextActive: {
+      color: colors.textInverse,
+      fontFamily: FontFamily.semibold },
     // Category pills — the Pinterest refinement-chip grammar: ONE 44pt
     // interaction band (`categoryPill`, the Pressable) wrapping a 32–36pt
     // visible selected pill (`categoryPillVisual`). Unselected refinements
@@ -89,7 +145,7 @@ export function createUnifiedDiscoveryStyles(colors: ThemeColors) {
     // following module's margin (hero) or feedStartSpace owns the
     // chips→content gap so it stays ≤8pt with no stacked double-padding.
     categoryBar: {
-      paddingTop: Space.xs },
+      paddingTop: 0 },
     categoryBarContent: {
       flexDirection: 'row',
       paddingHorizontal: DISCOVERY_GRID_PADDING,
@@ -110,6 +166,9 @@ export function createUnifiedDiscoveryStyles(colors: ThemeColors) {
       alignItems: 'center',
       gap: Space.xs,
       paddingHorizontal: Space.smMd,
+      // Visible refinement chip reads 32–36pt (caption line + two 8pt beats)
+      // inside the 44pt `categoryPill` band. Padding, not a second minHeight:
+      // the band owns the target, the visual owns the shape.
       paddingVertical: Space.sm,
       borderRadius: Radius.full,
       backgroundColor: 'transparent',
@@ -130,11 +189,9 @@ export function createUnifiedDiscoveryStyles(colors: ThemeColors) {
     // keeps text and first rail items aligned to the 16pt tile rail.
     headerBleed: {
       marginHorizontal: -DISCOVERY_GRID_INSET },
-    // Hero editorial — media, not a banner card: edge-to-edge bleed with
-    // title and metadata over a scrim. No eyebrow; the media is the label.
     heroWrap: {
-      aspectRatio: 3 / 2,
-      marginTop: Space.sm },
+      aspectRatio: 2.3,
+      marginTop: Space.xs },
     heroImage: {
       width: '100%',
       height: '100%' },
@@ -148,12 +205,12 @@ export function createUnifiedDiscoveryStyles(colors: ThemeColors) {
       position: 'absolute',
       left: Space.md,
       right: Space.md,
-      bottom: Space.smMd },
+      bottom: Space.sm },
     heroTitle: {
       color: colors.scrimTextPrimary,
       fontFamily: FontFamily.bold,
-      fontSize: TypographyV2.sectionTitle.size + 2,
-      lineHeight: TypographyV2.sectionTitle.lineHeight + 4,
+      fontSize: TypographyV2.sectionTitle.size,
+      lineHeight: TypographyV2.sectionTitle.lineHeight,
       marginBottom: Space.xxs },
     heroMeta: {
       color: colors.scrimTextSecondary,
@@ -208,7 +265,7 @@ export function createUnifiedDiscoveryStyles(colors: ThemeColors) {
       alignItems: 'center',
       justifyContent: 'center',
       paddingHorizontal: Space.sm,
-      minWidth: Control.hit,
+      minWidth: Control.row,
       minHeight: Control.row },
     // Results meta — quiet count + retrieval-fallback note above the grid.
     // Meta size, muted ink; the grid is the dominant object, not the label.
@@ -226,12 +283,28 @@ export function createUnifiedDiscoveryStyles(colors: ThemeColors) {
       fontFamily: FontFamily.regular,
       color: colors.textMuted,
  },
+    resultsControls: {
+      flexDirection: 'row',
+      flexWrap: 'wrap',
+      alignItems: 'center',
+      justifyContent: 'flex-end',
+      gap: Space.xs,
+      paddingHorizontal: DISCOVERY_GRID_PADDING,
+    },
+    resultsCount: { flexGrow: 1, flexShrink: 1 },
+    searchControlPressed: { opacity: 0.65 },
+    searchSortTitle: {
+      fontSize: TypographyV2.sectionTitle.size,
+      fontFamily: TypographyV2.sectionTitle.fontFamily,
+      color: colors.textPrimary,
+    },
     filterTrigger: {
       flexDirection: 'row',
       alignItems: 'center',
       gap: Space.xs,
       paddingVertical: Space.smPlus,
-      paddingLeft: DISCOVERY_GRID_PADDING,
+      paddingHorizontal: Space.sm,
+      minWidth: Control.row,
       minHeight: Control.row },
     filterTriggerText: {
       fontSize: TypographyV2.meta.size,

@@ -236,7 +236,7 @@ export default function ManageQuickRepliesScreen({ navigation, route }: Props) {
     >
       {isOffline ? (
         <View style={styles.offlineNotice}>
-          <AppIcon name="cloud-offline-outline" size="sm" color="textMuted" accessible={false} />
+          <AppIcon concept="offline" size="sm" color="textMuted" accessible={false} />
           <Text style={styles.offlineNoticeText}>
             {t('quickReplies.offlineNotice')}
           </Text>

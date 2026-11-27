@@ -517,7 +517,11 @@ export function refreshThemeFromRuntime(): ThemeMode {
 // States are distinguishable by shape + label + dot, not colour alone.
 // ============================================================================
 
-export type CoOwnMarketMode = 'continuous' | 'call_auction' | 'rfq' | 'halted' | 'closed';
+/** The venue session is defined once, in the market model. Re-exported here
+ *  because the exchange colour table is keyed by it; a second copy of the
+ *  union in this file was a third place the five modes could drift. */
+export type { CoOwnMarketMode } from '../data/coOwnModels';
+import type { CoOwnMarketMode } from '../data/coOwnModels';
 
 export const MARKET_COLORS = {
   // Continuous trading — deep navy. Calm, authoritative, "live but quiet".

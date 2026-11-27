@@ -14,7 +14,7 @@ interface UseBrowseListingsOptions {
   browseFilters: BrowseFilterState;
   categoryId: string;
   subcategoryId?: string;
-  title: string;
+  title?: string;
   activeSignal: DynamicSignalChip;
 }
 

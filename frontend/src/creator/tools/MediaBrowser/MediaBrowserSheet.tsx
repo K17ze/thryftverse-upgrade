@@ -82,9 +82,30 @@ import { AlbumListView } from './AlbumListView';
 import { MediaTabBar } from './MediaTabBar';
 import { ConfirmBottomBar, SheetHeader } from './MediaBrowserChrome';
 import { MediaGrid } from './MediaGrid';
+import type {
+  ListPaginationFooterLabels,
+  ListPaginationFooterState } from '../../../components/ListPaginationFooter';
 
 // Re-exported so existing consumers (`index.ts`) keep their import path.
 export type { MediaBrowserSheetProps, SelectedAsset };
+
+const PAGE_SIZE = 60;
+
+/**
+ * The device library's row shape is not the app's. Duration in particular comes
+ * back in seconds from the legacy API and everything downstream measures
+ * milliseconds, so the conversion happens here and nowhere else.
+ */
+function mapPageAssets(rows: MediaLibrary.Asset[]) {
+  return rows.map((a) => ({
+    id: a.id,
+    uri: a.uri,
+    mediaType: (a.mediaType === 'video' ? 'video' : 'image') as MediaAsset['mediaType'],
+    width: a.width,
+    height: a.height,
+    durationMs: a.duration != null ? Math.round(a.duration * 1000) : undefined,
+    filename: a.filename }));
+}
 
 // ── Main component ──────────────────────────────────────────────────
 
@@ -117,14 +138,26 @@ export function MediaBrowserSheet({
   const [status, requestPermission] = MediaLibrary.usePermissions();
   const [assets, setAssets] = useState<MediaAsset[]>([]);
   const [isLoading, setIsLoading] = useState(false);
+  // Two failures, kept apart on purpose. `loadError` means the library could not
+  // be read at all; `pageError` means one page could not be read while every
+  // thumbnail already on screen is still a real asset of the user's library.
   const [loadError, setLoadError] = useState(false);
+  const [pageError, setPageError] = useState(false);
   const [hasMore, setHasMore] = useState(true);
   const [loadingMore, setLoadingMore] = useState(false);
   // Ordered selection — preserved as an array so tap order is deterministic.
   const [selectedIds, setSelectedIds] = useState<string[]>([]);
   const [activeTab, setActiveTab] = useState<MediaTab>('recents');
   const [previewAsset, setPreviewAsset] = useState<MediaAsset | null>(null);
-  const cursorRef = useRef<string | undefined>(undefined);
+  const cursorRef = useRef<string | null>(null);
+  // The cursor whose page could not be read. Passive scrolling must not re-fire
+  // it; only an explicit retry may.
+  const failedCursorRef = useRef<string | null>(null);
+  // The window guards are refs, not the state the grid renders. Read from
+  // state, the loader's identity would change on every pagination event, and
+  // the load effect below would re-open the first page after each one.
+  const hasMoreRef = useRef(true);
+  const loadingMoreRef = useRef(false);
   const mountedRef = useRef(true);
 
   // ── Album/source model ──
@@ -168,66 +201,106 @@ export function MediaBrowserSheet({
   const tabLayoutsRef = useRef<TabLayoutMap>({});
 
   // ── Load media from the device library ──
-  const loadRecentMedia = useCallback(
-    async (reset: boolean) => {
-      if (reset) {
-        setIsLoading(true);
-        setLoadError(false);
-        cursorRef.current = undefined;
-      } else {
-        if (!hasMore || loadingMore) return;
-        setLoadingMore(true);
-      }
-
-      try {
-        const opts: MediaLibrary.AssetsOptions = {
-          first: 60,
-          mediaType: allowVideos ? ['photo', 'video'] : ['photo'],
-          sortBy: [['creationTime', false]] };
-        if (!reset && cursorRef.current) {
-          opts.after = cursorRef.current;
-        }
-        if (activeAlbumId) {
-          opts.album = activeAlbumId;
-        }
-
-        const page = await MediaLibrary.getAssetsAsync(opts);
-        if (!mountedRef.current) return;
-
-        const mapped: MediaAsset[] = page.assets.map((a) => ({
-          id: a.id,
-          uri: a.uri,
-          mediaType: a.mediaType === 'video' ? 'video' : 'image',
-          width: a.width,
-          height: a.height,
-          // Legacy expo-media-library returns duration in seconds; normalize
-          // to milliseconds at the boundary.
-          durationMs: a.duration != null ? Math.round(a.duration * 1000) : undefined,
-          filename: a.filename }));
-
-        setAssets((prev) => (reset ? mapped : [...prev, ...mapped]));
-        cursorRef.current = page.endCursor;
-        setHasMore(page.hasNextPage);
-      } catch {
-        if (reset) setAssets([]);
-        setLoadError(true);
-        setHasMore(false);
-      } finally {
-        if (mountedRef.current) {
-          if (reset) setIsLoading(false);
-          else setLoadingMore(false);
-        }
-      }
+  const buildPageOptions = useCallback(
+    (after: string | null): MediaLibrary.AssetsOptions => {
+      const opts: MediaLibrary.AssetsOptions = {
+        first: PAGE_SIZE,
+        mediaType: allowVideos ? ['photo', 'video'] : ['photo'],
+        sortBy: [['creationTime', false]] };
+      if (after) opts.after = after;
+      if (activeAlbumId) opts.album = activeAlbumId;
+      return opts;
     },
-    [hasMore, loadingMore, activeAlbumId, allowVideos],
+    [activeAlbumId, allowVideos],
   );
 
-  // Load/reload media when permission is granted or album changes
-  useEffect(() => {
-    if (status && status.granted && activeTab !== 'albums') {
-      loadRecentMedia(true);
+  /** Open a window. Its failure means nothing is readable. */
+  const loadFirstPage = useCallback(async () => {
+    setIsLoading(true);
+    setLoadError(false);
+    setPageError(false);
+    failedCursorRef.current = null;
+    cursorRef.current = null;
+    hasMoreRef.current = true;
+    setHasMore(true);
+    try {
+      const page = await MediaLibrary.getAssetsAsync(buildPageOptions(null));
+      if (!mountedRef.current) return;
+      setAssets(mapPageAssets(page.assets));
+      cursorRef.current = page.endCursor;
+      hasMoreRef.current = page.hasNextPage;
+      setHasMore(page.hasNextPage);
+    } catch {
+      // Nothing of this library is readable. That is a load failure, not a page
+      // failure, and it is the only case where the grid is emptied.
+      setAssets([]);
+      setLoadError(true);
+      hasMoreRef.current = false;
+      setHasMore(false);
+    } finally {
+      if (mountedRef.current) setIsLoading(false);
     }
-  }, [status, loadRecentMedia, activeTab]);
+  }, [buildPageOptions]);
+
+  /** Extend a window. Its failure changes nothing about the rows in hand. */
+  const requestMorePage = useCallback(async (explicitRetry: boolean) => {
+    const pendingCursor = cursorRef.current;
+    if (!hasMoreRef.current || loadingMoreRef.current) return;
+    if (!explicitRetry && failedCursorRef.current === pendingCursor) return;
+
+    loadingMoreRef.current = true;
+    setLoadingMore(true);
+    if (explicitRetry) {
+      failedCursorRef.current = null;
+      setPageError(false);
+    }
+
+    try {
+      const page = await MediaLibrary.getAssetsAsync(buildPageOptions(pendingCursor));
+      if (!mountedRef.current) return;
+      const mapped = mapPageAssets(page.assets);
+      setAssets((prev) => {
+        const seen = new Set(prev.map((a) => a.id));
+        return [...prev, ...mapped.filter((a) => !seen.has(a.id))];
+      });
+      cursorRef.current = page.endCursor;
+      hasMoreRef.current = page.hasNextPage;
+      setHasMore(page.hasNextPage);
+      failedCursorRef.current = null;
+      setPageError(false);
+    } catch {
+      // The library would not hand over the next page. The thumbnails already
+      // shown are still its assets, and the window is still open: `hasMore` is
+      // the library's claim, not this request's outcome, so it is left alone.
+      failedCursorRef.current = pendingCursor;
+      setPageError(true);
+    } finally {
+      loadingMoreRef.current = false;
+      if (mountedRef.current) setLoadingMore(false);
+    }
+  }, [buildPageOptions]);
+
+  /** Scrolling reached the end of the grid. */
+  const loadMore = useCallback(() => {
+    void requestMorePage(false);
+  }, [requestMorePage]);
+
+  /** The seller asked for that page again. */
+  const retryPage = useCallback(() => {
+    void requestMorePage(true);
+  }, [requestMorePage]);
+
+  // Open the window when permission is granted, when the tab moves away from
+  // the album list, or when the album changes (through `loadFirstPage`'s own
+  // identity). Deliberately not keyed to the pagination guards: keyed to those,
+  // this effect re-opened the first page after every successful "load more",
+  // discarding the pages already on screen and asking the device library for
+  // the same 60 assets again.
+  useEffect(() => {
+    if (status?.granted && activeTab !== 'albums') {
+      void loadFirstPage();
+    }
+  }, [status?.granted, activeTab, loadFirstPage]);
 
   // ── Tab switch with spring indicator ──
   const handleTabSwitch = useCallback(
@@ -266,6 +339,18 @@ export function MediaBrowserSheet({
     return assets;
   }, [assets, activeTab]);
 
+  // What the last row of this grid may truthfully say. `end` is a claim about
+  // the library and only the library's own `hasNextPage: false` may make it; a
+  // page that could not be read is not the end of the picker, and an idle
+  // window says nothing at all because scrolling is what asks for the next page.
+  const paginationState: ListPaginationFooterState | null = pageError
+    ? 'error'
+    : loadingMore
+      ? 'loading'
+      : !hasMore && filteredAssets.length > 0
+        ? 'end'
+        : null;
+
   // ── Toggle selection with video preflight ──
   const toggleSelect = useCallback(
     (asset: MediaAsset) => {
@@ -273,7 +358,13 @@ export function MediaBrowserSheet({
         if (!allowVideos) return;
         if (asset.durationMs != null && asset.durationMs > MAX_VIDEO_DURATION_MS) {
           haptic.medium();
-          toast.show('Video is too long. Maximum 60 seconds.', 'error');
+          toast.show(
+            t('mediaBrowser.videoTooLong', {
+              seconds: Math.floor(asset.durationMs / 1000),
+              max: MAX_VIDEO_DURATION_MS / 1000,
+            }),
+            'error',
+          );
           return;
         }
       }
@@ -286,7 +377,7 @@ export function MediaBrowserSheet({
         return [...prev, asset.id];
       });
     },
-    [haptic, maxSelections, allowVideos, toast],
+    [haptic, maxSelections, allowVideos, toast, t],
   );
 
   // ── Confirm selection ──
@@ -337,11 +428,11 @@ export function MediaBrowserSheet({
   const handleManageLimitedAccess = useCallback(async () => {
     try {
       await MediaLibrary.presentPermissionsPickerAsync();
-      loadRecentMedia(true);
+      void loadFirstPage();
     } catch {
       handleOpenSettings();
     }
-  }, [loadRecentMedia, handleOpenSettings]);
+  }, [loadFirstPage, handleOpenSettings]);
 
   const selectedCount = selectedIds.length;
 
@@ -462,7 +553,7 @@ export function MediaBrowserSheet({
           <MediaGridSkeleton />
         ) : loadError && filteredAssets.length === 0 ? (
           <MediaLoadErrorState
-            onRetry={() => { setLoadError(false); loadRecentMedia(true); }}
+            onRetry={() => void loadFirstPage()}
             colors={colors}
             styles={styles}
           />
@@ -480,8 +571,15 @@ export function MediaBrowserSheet({
             onManageLimitedAccess={handleManageLimitedAccess}
             gridData={gridData}
             renderItem={renderItem}
-            loadingMore={loadingMore}
-            onEndReached={() => loadRecentMedia(false)}
+            onEndReached={pageError ? undefined : loadMore}
+            paginationState={paginationState}
+            paginationLabels={{
+              loading: t('mediaBrowser.pagination.loadingMore'),
+              failed: t('mediaBrowser.pagination.loadMoreFailed'),
+              retry: t('mediaBrowser.pagination.retry'),
+              end: t('mediaBrowser.pagination.end'),
+            }}
+            onRetryPage={retryPage}
             colors={colors}
             styles={styles}
           />

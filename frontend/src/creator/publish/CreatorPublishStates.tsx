@@ -338,7 +338,7 @@ export function UnknownOutcomeView({
         scaleValue={0.97}
         
       >
-        <AppIcon name="refresh-outline" size="sm" color="textInverse" style={{ marginRight: Space.sm }} decorative />
+        <AppIcon concept="refresh" size="sm" color="textInverse" style={{ marginRight: Space.sm }} decorative />
         <Text style={localStyles.retryBtnText}>{isChecking ? t('publish.checking') : checkLabelText}</Text>
       </AnimatedPressable>
     </Reanimated.View>
@@ -451,7 +451,7 @@ export function ScheduleFailedView({
       accessibilityLiveRegion="polite"
     >
       <View style={localStyles.errorCircle}>
-        <AppIcon name="time-outline" size="xl" color="dangerText" decorative />
+        <AppIcon concept="clock" size="xl" color="dangerText" decorative />
       </View>
       <Text style={localStyles.centerStateTitle}>{t('publish.scheduleFailedTitle')}</Text>
       <Text style={localStyles.centerStateText}>

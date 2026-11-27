@@ -43,7 +43,10 @@ vi.mock('../../../theme/ThemeContext', () => ({
     colors: { background: '#ffffff', textPrimary: '#111111', brand: '#9b0202' },
   }),
 }));
-vi.mock('react-i18next', () => ({ useTranslation: () => ({ t: (key: string) => key }) }));
+vi.mock('react-i18next', () => ({
+  useTranslation: () => ({ t: (key: string) => key }),
+  initReactI18next: { type: '3rdParty', init: () => {} },
+}));
 
 beforeEach(() => {
   persist.mockReset();

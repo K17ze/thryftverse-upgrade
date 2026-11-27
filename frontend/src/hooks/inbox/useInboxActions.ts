@@ -1,4 +1,4 @@
-import { useCallback, useState } from 'react';
+import { useCallback, useRef, useState } from 'react';
 import { useStore } from '../../store/useStore';
 import { deleteConversationOnApi } from '../../services/chatApi';
 import { useHaptic } from '../useHaptic';
@@ -41,6 +41,7 @@ export function useInboxActions() {
   const mutedIds = useStore((state) => state.mutedConversationIds);
   const acceptMessageRequest = useStore((state) => state.acceptMessageRequest);
   const declineMessageRequest = useStore((state) => state.declineMessageRequest);
+  const pendingRows = useRef(new Set<string>());
 
   const [confirmSheet, setConfirmSheet] = useState<InboxConfirmSheetState>({
     visible: false,
@@ -67,9 +68,9 @@ export function useInboxActions() {
         setConfirmSheet((s) => ({ ...s, visible: false }));
         const previous = conversations.find((c) => c.id === id);
         deleteConversation(id);
-        showError(t('inbox.removed'), t('inbox.removedSub'));
         try {
           await deleteConversationOnApi(id, 'me');
+          showInfo(t('inbox.removed'), t('inbox.removedSub'));
         } catch {
           showError(t('inbox.removeError'), t('inbox.removeErrorSub'));
           if (previous) {
@@ -78,7 +79,7 @@ export function useInboxActions() {
         }
       },
     });
-  }, [conversations, deleteConversation, upsertConversation, showError, haptic, t]);
+  }, [conversations, deleteConversation, upsertConversation, showError, showInfo, haptic, t]);
 
   const handleMute = useCallback((id: string) => {
     haptic.light();
@@ -93,6 +94,9 @@ export function useInboxActions() {
   }, [toggleMutedConversation, mutedIds, showInfo, showError, haptic, t]);
 
   const handleArchive = useCallback((id: string) => {
+    const key = `archive:${id}`;
+    if (pendingRows.current.has(key)) return;
+    pendingRows.current.add(key);
     haptic.light();
     const nowArchived = !archivedIds.includes(id);
     toggleArchivedConversation(id)
@@ -101,10 +105,14 @@ export function useInboxActions() {
       })
       .catch(() => {
         showError(t('inbox.actionFailed'), t('inbox.archiveError'));
-      });
+      })
+      .finally(() => pendingRows.current.delete(key));
   }, [toggleArchivedConversation, archivedIds, showInfo, showError, haptic, t]);
 
   const handleAcceptRequest = useCallback((id: string) => {
+    const key = `request:${id}`;
+    if (pendingRows.current.has(key)) return;
+    pendingRows.current.add(key);
     haptic.medium();
     acceptMessageRequest(id)
       .then(() => {
@@ -112,10 +120,14 @@ export function useInboxActions() {
       })
       .catch(() => {
         showError(t('inbox.actionFailed'), t('requests.acceptError'));
-      });
+      })
+      .finally(() => pendingRows.current.delete(key));
   }, [acceptMessageRequest, showSuccess, showError, haptic, t]);
 
   const handleDeclineRequest = useCallback((id: string) => {
+    const key = `request:${id}`;
+    if (pendingRows.current.has(key)) return;
+    pendingRows.current.add(key);
     haptic.medium();
     declineMessageRequest(id)
       .then(() => {
@@ -123,7 +135,8 @@ export function useInboxActions() {
       })
       .catch(() => {
         showError(t('inbox.actionFailed'), t('requests.declineError'));
-      });
+      })
+      .finally(() => pendingRows.current.delete(key));
   }, [declineMessageRequest, showInfo, showError, haptic, t]);
 
   const handlePin = useCallback((id: string) => {
@@ -139,6 +152,9 @@ export function useInboxActions() {
   }, [conversations, toggleConversationPinned, showSuccess, showError, haptic, t]);
 
   const handleToggleRead = useCallback((id: string) => {
+    const key = `read:${id}`;
+    if (pendingRows.current.has(key)) return;
+    pendingRows.current.add(key);
     const convo = conversations.find((c) => c.id === id);
     const willMarkUnread = convo ? !convo.unread : false;
     haptic.light();
@@ -148,7 +164,8 @@ export function useInboxActions() {
       })
       .catch(() => {
         showError(t('inbox.actionFailed'), t('inbox.readError'));
-      });
+      })
+      .finally(() => pendingRows.current.delete(key));
   }, [conversations, toggleConversationUnread, showInfo, showError, haptic, t]);
 
   // Long-press quick actions: an ActionSheet exposing mute, pin, and

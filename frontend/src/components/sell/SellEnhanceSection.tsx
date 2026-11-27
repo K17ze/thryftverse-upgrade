@@ -2,7 +2,6 @@ import React from 'react';
 import { View, Text, TextInput, type LayoutChangeEvent } from 'react-native';
 import { useAppTheme } from '../../theme/ThemeContext';
 import { AppSwitch } from '../primitives';
-import { t } from '../../i18n';
 import { useAppTranslation } from '../../i18n/useAppTranslation';
 import { sanitizeDecimalInput } from '../../utils/currencyAuthoringFlows';
 import { PriceInput } from '../ui/PriceInput';
@@ -106,6 +105,7 @@ export function SellEnhanceSection({
   const { colors } = useAppTheme();
   const themed = useSellFormThemedStyles();
   const { t: tSell } = useAppTranslation('sell');
+  const { t } = useAppTranslation('listing');
   const { currencySymbol } = useFormattedPrice();
 
   const pct = Number(minOfferPct);
@@ -113,10 +113,10 @@ export function SellEnhanceSection({
   // hint must name GBP, not the reader's display currency.
   const floorHint = (() => {
     if (minOfferPct.trim() !== '' && hasValidPrice && Number.isInteger(pct) && pct >= 0 && pct <= 100) {
-      return t('listing.create.minOfferFloorHint', { amount: `${CURRENCIES.GBP.symbol}${((numericPrice * pct) / 100).toFixed(2)}` });
+      return t('create.minOfferFloorHint', { amount: `${CURRENCIES.GBP.symbol}${((numericPrice * pct) / 100).toFixed(2)}` });
     }
     if (minOfferPct.trim() === '') {
-      return t('listing.create.minOfferHelper');
+      return t('create.minOfferHelper');
     }
     return null;
   })();
@@ -124,12 +124,12 @@ export function SellEnhanceSection({
   return (
     <View style={styles.sectionGroup} onLayout={onSectionLayout}>
       <SellDisclosureRow
-        label={t('listing.create.enhanceTitle')}
-        hint={t('listing.create.enhanceHint')}
+        label={t('create.enhanceTitle')}
+        hint={t('create.enhanceHint')}
         expanded={expanded}
         onToggle={onToggle}
-        accessibilityLabel={t('listing.create.enhanceTitle')}
-        accessibilityHint={t('listing.create.enhanceHint')}
+        accessibilityLabel={t('create.enhanceTitle')}
+        accessibilityHint={t('create.enhanceHint')}
         error={error}
       />
       <SellHairline />
@@ -140,7 +140,7 @@ export function SellEnhanceSection({
               as description hashtags (composeDescriptionWithTags), the
               same mechanism Depop uses for tag discoverability. */}
           <View style={styles.fieldGroup}>
-            <SellFieldLabel label={t('listing.create.tags')} status="optional" />
+            <SellFieldLabel label={t('create.tags')} status="optional" />
             <TagInputWithSuggestions
               tags={tags}
               tagInput={tagInput}
@@ -153,9 +153,9 @@ export function SellEnhanceSection({
               onSuggestionsClear={onSuggestionsClear}
               onSuggestionPick={onSuggestionPick}
             />
-            <Text style={[styles.fieldHelper, themed.fieldHelper]}>{t('listing.create.tagsHelper')}</Text>
+            <Text style={[styles.fieldHelper, themed.fieldHelper]}>{t('create.tagsHelper')}</Text>
             {tags.length > 0 && tags.length < 3 ? (
-              <Text style={[styles.fieldHelper, themed.fieldHelper]}>{t('listing.create.addMoreTags', { count: 3 - tags.length, plural: 3 - tags.length > 1 ? 's' : '' })}</Text>
+              <Text style={[styles.fieldHelper, themed.fieldHelper]}>{t('create.addMoreTags', { count: 3 - tags.length })}</Text>
             ) : null}
             <SellHairline />
           </View>
@@ -195,7 +195,7 @@ export function SellEnhanceSection({
             <View style={styles.fieldGroup}>
               {/* Original price — discount framing against the list price;
                   labeled explicitly. */}
-              <Text style={[styles.fieldLabel, themed.fieldLabel]}>{t('listing.create.originalPrice')}</Text>
+              <Text style={[styles.fieldLabel, themed.fieldLabel]}>{t('create.originalPrice')}</Text>
               {/* Persists as `originalPriceGbp` — GBP-denominated entry. */}
               <PriceInput
                 variant="field"
@@ -204,13 +204,13 @@ export function SellEnhanceSection({
                 onChangeText={(v) => onOriginalPriceChange(sanitizeDecimalInput(v))}
                 placeholder="0"
                 maxLength={8}
-                accessibilityLabel={t('listing.create.originalPrice')}
+                accessibilityLabel={t('create.originalPrice')}
               />
               {hasDiscount ? (
-                <Text style={[styles.discountPreview, themed.discountPreview]}>{t('listing.create.discountOffOriginal', { percent: discountPercent })}</Text>
+                <Text style={[styles.discountPreview, themed.discountPreview]}>{t('create.discountOffOriginal', { percent: discountPercent })}</Text>
               ) : null}
               {!originalPrice && hasValidPrice ? (
-                <Text style={[styles.fieldHelper, themed.fieldHelper]}>{t('listing.create.originalPriceHelper')}</Text>
+                <Text style={[styles.fieldHelper, themed.fieldHelper]}>{t('create.originalPriceHelper')}</Text>
               ) : null}
               <SellHairline />
 
@@ -222,13 +222,13 @@ export function SellEnhanceSection({
               <AppSwitch
                 value={acceptsOffers}
                 onValueChange={onAcceptsOffersChange}
-                label={t('listing.create.acceptsOffersLabel')}
+                label={t('create.acceptsOffersLabel')}
                 testID="sell-accepts-offers"
               />
               <Text style={[styles.fieldHelper, themed.fieldHelper]}>
                 {acceptsOffers
-                  ? t('listing.create.acceptsOffersHelperOn')
-                  : t('listing.create.acceptsOffersHelperOff')}
+                  ? t('create.acceptsOffersHelperOn')
+                  : t('create.acceptsOffersHelperOff')}
               </Text>
 
               {/* ── Minimum offer floor ──
@@ -236,18 +236,18 @@ export function SellEnhanceSection({
                   rejected server-side (OFFER_BELOW_FLOOR). Optional — empty
                   means "no floor". Only editable while offers are open. */}
               <View style={!acceptsOffers ? styles.fieldMuted : undefined}>
-                <Text style={[styles.fieldLabel, themed.fieldLabel]}>{t('listing.create.minOfferLabel')}</Text>
+                <Text style={[styles.fieldLabel, themed.fieldLabel]}>{t('create.minOfferLabel')}</Text>
                 <View style={styles.priceInputRow}>
                   <TextInput
                     style={[styles.priceInput, themed.priceInput]}
-                    placeholder={t('listing.create.minOfferPlaceholder')}
+                    placeholder={t('create.minOfferPlaceholder')}
                     placeholderTextColor={colors.textMuted}
                     keyboardType="number-pad"
                     value={minOfferPct}
                     onChangeText={onMinOfferPctChange}
                     editable={acceptsOffers}
                     maxLength={3}
-                    accessibilityLabel={t('listing.create.minOfferLabel')}
+                    accessibilityLabel={t('create.minOfferLabel')}
                   />
                   <Text style={[styles.currencySymbol, themed.currencySymbol]}>%</Text>
                 </View>

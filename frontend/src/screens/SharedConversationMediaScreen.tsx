@@ -224,7 +224,7 @@ export default function SharedConversationMediaScreen({ navigation, route }: Pro
       // Keep the still-selected failed items in selection mode so the user
       // can see exactly what did not delete and retry.
       setSelectedIds(new Set(ids.filter((id) => !removedIds.has(id))));
-      show(t('sharedMedia.deleteError', { count: failedCount, plural: failedCount === 1 ? '' : 's' }), 'error');
+      show(t('sharedMedia.deleteError'), 'error');
     }
   }, [selectedIds, conversation, conversationId, replaceConversationMessages, exitSelectionMode, show, t]);
 
@@ -340,7 +340,7 @@ export default function SharedConversationMediaScreen({ navigation, route }: Pro
           style={styles.deleteBtn}
           accessibilityRole="button"
           accessibilityLabel={t('sharedMedia.deleteSelected')}
-          accessibilityHint={t('sharedMedia.removeSelectedHint', { count: selectedIds.size, plural: selectedIds.size === 1 ? '' : 's' })}
+          accessibilityHint={t('sharedMedia.removeSelectedHint')}
           accessibilityState={{ busy: isDeleting, disabled: selectedIds.size === 0 || isDeleting }}
           scaleValue={0.97}
           hapticFeedback="medium"
@@ -470,7 +470,7 @@ export default function SharedConversationMediaScreen({ navigation, route }: Pro
         visible={deleteConfirmVisible}
         onDismiss={() => setDeleteConfirmVisible(false)}
         title={t('sharedMedia.deleteConfirmTitle')}
-        message={t('sharedMedia.deleteConfirmMessage', { count: selectedIds.size, plural: selectedIds.size === 1 ? '' : 's' })}
+        message={t('sharedMedia.deleteConfirmMessage')}
         confirmLabel={t('common.delete')}
         variant="danger"
         onConfirm={() => { void confirmDelete(); }}

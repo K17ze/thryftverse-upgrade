@@ -34,6 +34,10 @@ export function useWithdrawData({ userId }: UseWithdrawDataOptions) {
   const [withdrawalsNextCursor, setWithdrawalsNextCursor] = useState<string | null>(null);
   const [withdrawalsLoadingMore, setWithdrawalsLoadingMore] = useState(false);
   const withdrawalsPageInFlight = useRef(false);
+  // A failed page of older history. The affordance stays available because the
+  // cursor is unchanged, but the user must be able to see that the last attempt
+  // failed rather than being handed the same list with no explanation.
+  const [withdrawalsPageError, setWithdrawalsPageError] = useState(false);
 
   useEffect(() => {
     let isCancelled = false;
@@ -133,6 +137,7 @@ export function useWithdrawData({ userId }: UseWithdrawDataOptions) {
 
   const loadWithdrawals = useCallback(async (loadUserId: string) => {
     setWithdrawalsLoadState('loading');
+    setWithdrawalsPageError(false);
     try {
       const page = await listPayoutRequests(loadUserId, { limit: 10 });
       // Most-recent first — backend may already order these, but enforce
@@ -156,6 +161,7 @@ export function useWithdrawData({ userId }: UseWithdrawDataOptions) {
     if (!withdrawalsNextCursor || withdrawalsLoadingMore || withdrawalsPageInFlight.current) return;
     withdrawalsPageInFlight.current = true;
     setWithdrawalsLoadingMore(true);
+    setWithdrawalsPageError(false);
     try {
       const page = await listPayoutRequests(loadUserId, { limit: 10, cursor: withdrawalsNextCursor });
       setWithdrawals((previous) => {
@@ -167,9 +173,11 @@ export function useWithdrawData({ userId }: UseWithdrawDataOptions) {
       });
       setWithdrawalsNextCursor(page.nextCursor);
     } catch {
-      // Failed page loads leave the loaded history intact; the caller's
-      // retry affordance re-invokes this with the same cursor.
+      // The loaded history and the cursor both stay, so the affordance can be
+      // used again for the same page. What must not stay invisible is that the
+      // attempt failed — a money ledger cannot fail quietly.
       setWithdrawalsLoadState('loaded');
+      setWithdrawalsPageError(true);
     } finally {
       withdrawalsPageInFlight.current = false;
       setWithdrawalsLoadingMore(false);
@@ -212,6 +220,9 @@ export function useWithdrawData({ userId }: UseWithdrawDataOptions) {
     loadWithdrawals,
     withdrawalsHasMore: withdrawalsNextCursor != null,
     withdrawalsLoadingMore,
+    /** A page of older history failed; the cursor is unchanged and the
+     *  affordance re-reads the same page. */
+    withdrawalsPageError,
     loadMoreWithdrawals,
   };
 }

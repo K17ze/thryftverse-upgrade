@@ -122,6 +122,10 @@ export { processCoOwnDripReinvestment } from './coOwnDripExecutionHandler.js';
 export type { CoOwnDripExecutionHandlerDeps } from './coOwnDripExecutionHandler.js';
 
 export { processSearchIndexSync } from './searchIndexSyncHandler.js';
+export { processCreatorTranscriptionJob } from './creatorTranscriptionHandler.js';
+export type {
+  CreatorTranscriptionHandlerDeps,
+} from './creatorTranscriptionHandler.js';
 export type { SearchIndexSyncJobData } from './searchIndexSyncHandler.js';
 
 export { sweepScheduledListings } from './listingScheduleHandler.js';

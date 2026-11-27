@@ -20,6 +20,7 @@ import {
   CommerceDetailUnavailableInline,
 } from '../../commerce/detail';
 import { CoOwnOrderBook, CoOwnDepthChart } from '../';
+import { resolveMarketSession } from '../marketSessionState';
 import {
   CoOwnExecutionTapeSkeleton,
   CoOwnOpenOrdersSkeleton,
@@ -28,6 +29,7 @@ import {
 import type { AssetLifecycleState } from './types';
 import { formatFullCount } from '../../../utils/numberFormat';
 import { readerLocale } from '../../../utils/readerLocale';
+import { useAppTranslation } from '../../../i18n/useAppTranslation';
 
 type OrderBookView = 'ladder' | 'depth' | 'tape';
 
@@ -87,6 +89,7 @@ export function AssetMarketSection({
   cancellingOrderId = null,
 }: AssetMarketSectionProps) {
   const { colors } = useAppTheme();
+  const { t } = useAppTranslation('coOwn');
 
   // ── Execution tape — last settled trades for this asset ──
   // The public executions feed carries no counterparty or side data, so the
@@ -143,15 +146,40 @@ export function AssetMarketSection({
   const isSecondaryMarket = lifecycleState === 'secondaryTrading';
   const orderBookIsLive = orderBook?.source === 'live';
   const depthStatus = isSecondaryMarket && marketDataStale
-    ? `Stale depth${marketDataAgeLabel ? ` · ${marketDataAgeLabel}` : ''}`
+    ? marketDataAgeLabel
+      ? t('market.depthStaleWithAge', { age: marketDataAgeLabel })
+      : t('market.depthStale')
     : depthStatusLabel;
-  const isMarketOpen = asset.isOpen
-    && !reconciliationActive
-    && !isOffline
-    && !(isSecondaryMarket && marketDataStale);
   const hasBidsOrAsks =
     (orderBook?.bids && orderBook.bids.length > 0) ||
     (orderBook?.asks && orderBook.asks.length > 0);
+
+  // The snapshot carries its own session state. `asset.isOpen` is the venue's
+  // standing permission to accept orders; a snapshot that arrives saying it is
+  // closed outranks it. Before this, `connectionStatus: 'closed'` was parsed
+  // by no surface in the app: a closed market rendered as a live, tappable
+  // ladder with a Buy action under it.
+  const snapshotClosed = snapshot?.connectionStatus === 'closed';
+  const session = resolveMarketSession({
+    isOffline,
+    quoteFetchFailed: orderBookError,
+    synchronizing: orderBookStreaming && !hasBidsOrAsks,
+    reconciliationActive,
+    dataStale: isSecondaryMarket && marketDataStale,
+    secondaryMarket: isSecondaryMarket,
+    assetOpen: asset.isOpen,
+    snapshotClosed,
+  });
+  const isMarketOpen = asset.isOpen
+    && !snapshotClosed
+    && !reconciliationActive
+    && !isOffline
+    && !(isSecondaryMarket && marketDataStale);
+  // A closed venue still has a resting book, and showing it frozen is more
+  // useful than showing a notice: the reader can see where the depth sits.
+  // One condition governs both the ladder branch and the quote-strip demotion,
+  // so they cannot disagree about whether the spread band is on screen.
+  const bookSessionVisible = isMarketOpen || (session.closed && isSecondaryMarket);
 
   // The embedded ladder's spread band is the canonical bid/spread/ask
   // location (audit F11). It renders only when the ladder is on screen —
@@ -161,7 +189,7 @@ export function AssetMarketSection({
   // of repeating the same quote twice.
   const canonicalBandVisible =
     orderBookView === 'ladder'
-    && isMarketOpen
+    && bookSessionVisible
     && hasBidsOrAsks
     && !orderBookError
     && !(orderBook != null && !orderBookIsLive)
@@ -250,40 +278,29 @@ export function AssetMarketSection({
         const formatted = sameDay
           ? stamp.toLocaleTimeString(readerLocale(), { hour: '2-digit', minute: '2-digit', second: '2-digit' })
           : stamp.toLocaleString(readerLocale(), { day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit' });
-        return `Updated ${formatted}`;
+        return t('market.updatedAt', { time: formatted });
       }
     }
-    return marketDataAgeLabel ? `Updated ${marketDataAgeLabel}` : null;
-  }, [orderBook?.serverTimestamp, snapshot?.sourceAsOf, marketDataAgeLabel]);
+    return marketDataAgeLabel ? t('market.updatedAt', { time: marketDataAgeLabel }) : null;
+  }, [orderBook?.serverTimestamp, snapshot?.sourceAsOf, marketDataAgeLabel, t]);
 
-  // Top-of-book state label — one honest status, never fake numbers.
-  const quoteStateLabel = isOffline
-    ? 'Offline'
-    : orderBookError
-      ? 'Quote error'
-      : orderBookStreaming && !hasBidsOrAsks
-        ? 'Synchronizing'
-        : reconciliationActive
-          ? 'Orders paused'
-          : isSecondaryMarket && marketDataStale
-            ? 'Stale quotes'
-            : !isMarketOpen && isSecondaryMarket
-              ? 'Market closed'
-              : null;
+  // Top-of-book state label — one honest status, never fake numbers. The kind,
+  // its label key and its dot tone come from one resolver (marketSessionState)
+  // so the colour can never be chosen by comparing translated text.
+  const sessionLabel = session.labelKey ? t(session.labelKey) : null;
 
-  // Connection dot — colour reinforces the text label, never replaces it:
-  // live → success, stale/degraded/errored/paused → warning, closed /
-  // offline / synchronizing → muted.
-  const connectionDotColor = quoteStateLabel == null
-    ? colors.successText
-    : quoteStateLabel === 'Offline' || quoteStateLabel === 'Market closed' || quoteStateLabel === 'Synchronizing'
-      ? colors.textMuted
-      : colors.warningText;
+  // Connection dot — colour reinforces the label, never replaces it.
+  const connectionDotColor =
+    session.dotTone === 'live'
+      ? colors.successText
+      : session.dotTone === 'attention'
+        ? colors.warningText
+        : colors.textMuted;
 
-  // When offline or the source watermark is stale, rendered bid/ask values
-  // are last-known, not live — mute them so the numbers read as quotes,
-  // not actionable prices.
-  const quotesMuted = isOffline || (isSecondaryMarket && marketDataStale);
+  // When offline, the source watermark is stale, or the session is closed,
+  // rendered bid/ask values are last-known, not live — mute them so the
+  // numbers read as quotes, not actionable prices.
+  const quotesMuted = isOffline || (isSecondaryMarket && marketDataStale) || session.closed;
 
   return (
     <View style={styles.container}>
@@ -302,20 +319,20 @@ export function AssetMarketSection({
          * pattern). The dot reinforces the label; text always carries the
          * truth. Never show fake numbers — show an honest state label
          * until real data resolves. */}
-        {quoteStateLabel != null || freshnessLabel != null ? (
+        {sessionLabel != null || freshnessLabel != null ? (
           <View style={styles.topOfBookMetaRow}>
             <View
               style={[styles.topOfBookMetaDot, { backgroundColor: connectionDotColor }]}
               accessibilityElementsHidden
               importantForAccessibility="no-hide-descendants"
             />
-            {quoteStateLabel != null ? (
+            {sessionLabel != null ? (
               <Text
                 style={[styles.topOfBookStateText, { color: colors.textMuted }]}
                 accessibilityRole="text"
-                accessibilityLabel={`Market state: ${quoteStateLabel}`}
+                accessibilityLabel={t('market.stateA11y', { label: sessionLabel })}
               >
-                {quoteStateLabel}
+                {sessionLabel}
               </Text>
             ) : null}
             {freshnessLabel != null ? (
@@ -325,7 +342,7 @@ export function AssetMarketSection({
                 accessibilityLiveRegion="polite"
                 accessibilityLabel={freshnessLabel}
               >
-                {quoteStateLabel != null ? `· ${freshnessLabel}` : freshnessLabel}
+                {sessionLabel != null ? `· ${freshnessLabel}` : freshnessLabel}
               </Text>
             ) : null}
           </View>
@@ -342,9 +359,9 @@ export function AssetMarketSection({
               accessibilityRole="text"
             >
               {[
-                bestBid ? `${formatFullCount(bestBid.units)} units at best bid` : null,
-                bestAsk ? `${formatFullCount(bestAsk.units)} units at best ask` : null,
-              ].filter(Boolean).join(' · ') || 'No units resting at the top of the book'}
+                bestBid ? t('market.topBidUnits', { count: formatFullCount(bestBid.units) }) : null,
+                bestAsk ? t('market.topAskUnits', { count: formatFullCount(bestAsk.units) }) : null,
+              ].filter(Boolean).join(' · ') || t('market.noTopUnits')}
             </Text>
           </View>
         ) : (
@@ -355,30 +372,30 @@ export function AssetMarketSection({
           <View style={styles.topOfBookQuoteRow}>
             <View style={styles.topOfBookSide}>
               <Text style={[styles.topOfBookLabel, { color: colors.textMuted }]}>
-                Bid
+                {t('market.bid')}
               </Text>
               <Text
                 style={[styles.topOfBookValue, { color: quotesMuted ? colors.textMuted : colors.coownUp }]}
                 accessibilityRole="text"
                 accessibilityLabel={bestBid
-                  ? `Bid price ${formatCoOwnGbp(bestBid.unitPriceGbp)}${quotesMuted ? ', last known' : ''}`
-                  : 'Bid price unavailable'}
+                  ? `${t('market.bidPriceA11y', { price: formatCoOwnGbp(bestBid.unitPriceGbp) })}${quotesMuted ? t('market.lastKnown') : ''}`
+                  : t('market.bidUnavailable')}
               >
                 {bestBid ? formatCoOwnGbp(bestBid.unitPriceGbp) : '—'}
               </Text>
               {bestBid ? (
                 <Text
                   style={[styles.topOfBookSize, { color: colors.textMuted }]}
-                  accessibilityLabel={`${formatFullCount(bestBid.units)} units at bid`}
+                  accessibilityLabel={t('market.unitsAtBid', { count: formatFullCount(bestBid.units) })}
                 >
-                  {`${formatFullCount(bestBid.units)} units`}
+                  {t('market.units', { count: formatFullCount(bestBid.units) })}
                 </Text>
               ) : null}
             </View>
 
             <View style={styles.topOfBookSpread}>
               <Text style={[styles.topOfBookLabel, { color: colors.textMuted }]}>
-                Spread
+                {t('market.spread')}
               </Text>
               <Text
                 style={[styles.topOfBookValue, { color: colors.textSecondary }]}
@@ -389,23 +406,23 @@ export function AssetMarketSection({
 
             <View style={[styles.topOfBookSide, styles.topOfBookAskSide]}>
               <Text style={[styles.topOfBookLabel, { color: colors.textMuted }]}>
-                Ask
+                {t('market.ask')}
               </Text>
               <Text
                 style={[styles.topOfBookValue, { color: quotesMuted ? colors.textMuted : colors.coownDown }]}
                 accessibilityRole="text"
                 accessibilityLabel={bestAsk
-                  ? `Ask price ${formatCoOwnGbp(bestAsk.unitPriceGbp)}${quotesMuted ? ', last known' : ''}`
-                  : 'Ask price unavailable'}
+                  ? `${t('market.askPriceA11y', { price: formatCoOwnGbp(bestAsk.unitPriceGbp) })}${quotesMuted ? t('market.lastKnown') : ''}`
+                  : t('market.askUnavailable')}
               >
                 {bestAsk ? formatCoOwnGbp(bestAsk.unitPriceGbp) : '—'}
               </Text>
               {bestAsk ? (
                 <Text
                   style={[styles.topOfBookSize, { color: colors.textMuted }]}
-                  accessibilityLabel={`${formatFullCount(bestAsk.units)} units at ask`}
+                  accessibilityLabel={t('market.unitsAtAsk', { count: formatFullCount(bestAsk.units) })}
                 >
-                  {`${formatFullCount(bestAsk.units)} units`}
+                  {t('market.units', { count: formatFullCount(bestAsk.units) })}
                 </Text>
               ) : null}
             </View>
@@ -419,36 +436,22 @@ export function AssetMarketSection({
           <View
             style={[
               styles.marketStateDot,
-              {
-                backgroundColor: reconciliationActive
-                  ? colors.warningText
-                  : isMarketOpen
-                    ? colors.successText
-                    : colors.textMuted,
-              },
+              { backgroundColor: connectionDotColor },
             ]}
           />
           <Text
             style={[
               styles.marketStateText,
               {
-                color: reconciliationActive
-                  ? colors.warningText
-                  : isMarketOpen
-                    ? colors.coownUp
+                color: session.dotTone === 'live'
+                  ? colors.coownUp
+                  : session.dotTone === 'attention'
+                    ? colors.warningText
                     : colors.textMuted,
               },
             ]}
           >
-            {isOffline
-              ? 'Offline · last known market'
-              : reconciliationActive
-              ? 'Orders paused'
-              : isSecondaryMarket && marketDataStale
-                ? 'Market data stale'
-              : isMarketOpen
-                ? 'Market open'
-                : 'Market closed'}
+            {t(session.venueLabelKey)}
           </Text>
         </View>
         {hasStatsStrip ? (
@@ -485,7 +488,7 @@ export function AssetMarketSection({
           a regulated securities exchange. */}
       <View style={styles.venueMetadataRow}>
         <Text style={[styles.venueMetadataText, { color: colors.textMuted }]}>
-          Issuer-run fractional market · Not a public exchange
+          {t('market.venueNote')}
         </Text>
       </View>
 
@@ -513,7 +516,7 @@ export function AssetMarketSection({
           hitSlop={HitSlop.around(IconSize.xs)}
           style={({ pressed }) => [styles.alertActionBtn, pressed && { opacity: 0.7 }]}
           accessibilityRole="button"
-          accessibilityLabel="Set price alert"
+          accessibilityLabel={t('market.alertA11y')}
         >
           <AppIcon
             name="notifications-outline"
@@ -521,7 +524,7 @@ export function AssetMarketSection({
             color={colors.brand}
             decorative
           />
-          <Text style={[styles.alertActionText, { color: colors.brand }]}>Alert</Text>
+          <Text style={[styles.alertActionText, { color: colors.brand }]}>{t('market.alert')}</Text>
         </Pressable>
       </View>
 
@@ -537,7 +540,7 @@ export function AssetMarketSection({
             style={[styles.orderBookCardTitle, { color: colors.textPrimary }]}
             accessibilityRole="header"
           >
-            Order book
+            {t('market.orderBookTitle')}
           </Text>
           <View style={styles.orderBookTabs}>
             {(['ladder', 'depth', 'tape'] as const).map((view) => {
@@ -549,7 +552,7 @@ export function AssetMarketSection({
                   hitSlop={HitSlop.around(IconSize.compact)}
                   style={({ pressed }) => [styles.orderBookTab, pressed && { opacity: 0.7 }]}
                   accessibilityRole="tab"
-                  accessibilityLabel={`Order book view: ${view === 'ladder' ? 'Book' : view === 'depth' ? 'Depth' : 'Trades'}`}
+                  accessibilityLabel={t('market.viewA11y', { view: view === 'ladder' ? t('market.tabBook') : view === 'depth' ? t('market.tabDepth') : t('market.tabTrades') })}
                   accessibilityState={{ selected: isActive }}
                 >
                   <Text
@@ -559,7 +562,7 @@ export function AssetMarketSection({
                       isActive && { fontFamily: FontFamily.semibold },
                     ]}
                   >
-                    {view === 'ladder' ? 'Book' : view === 'depth' ? 'Depth' : 'Trades'}
+                    {view === 'ladder' ? t('market.tabBook') : view === 'depth' ? t('market.tabDepth') : t('market.tabTrades')}
                   </Text>
                   {isActive && <View style={[styles.orderBookTabUnderline, { backgroundColor: colors.brand }]} />}
                 </Pressable>
@@ -578,17 +581,17 @@ export function AssetMarketSection({
               <CoOwnExecutionTapeSkeleton />
             ) : executionsFailed ? (
               <CommerceDetailUnavailableInline
-                title="Executions unavailable"
+                title={t('market.tapeUnavailableTitle')}
                 body={isOffline
-                  ? 'Recent trades could not be loaded while offline.'
-                  : 'Recent trades could not be loaded.'}
+                  ? t('market.tapeOfflineBody')
+                  : t('market.tapeFailedBody')}
                 onRetry={loadExecutions}
               />
             ) : tapeExecutions.length > 0 ? (
               <View>
                 {isOffline ? (
                   <Text style={[styles.offlineNoteText, { color: colors.textMuted }]}>
-                    Offline — last known trades
+                    {t('market.tapeOfflineNote')}
                   </Text>
                 ) : null}
                 {tapeExecutions.map((execution, idx) => {
@@ -615,7 +618,7 @@ export function AssetMarketSection({
                         {formatCoOwnGbp(execution.unitPriceGbp)}
                       </Text>
                       <Text style={[styles.tapeUnits, { color: colors.textSecondary }]}>
-                        {execution.units} units
+                        {t('market.tradeUnits', { count: formatFullCount(execution.units) })}
                       </Text>
                     </View>
                   );
@@ -623,50 +626,57 @@ export function AssetMarketSection({
               </View>
             ) : (
               <Text style={[styles.noTradesText, { color: colors.textMuted }]}>
-                No trades yet
+                {t('market.tapeEmpty')}
               </Text>
             )
           ) : orderBookError || (orderBook != null && !orderBookIsLive) ? (
             <View style={styles.depthNoticeBlock}>
-              <Text style={[styles.depthNoticeTitle, { color: colors.textPrimary }]}>Live market unavailable</Text>
+              <Text style={[styles.depthNoticeTitle, { color: colors.textPrimary }]}>{t('market.liveUnavailableTitle')}</Text>
               <Text style={[styles.depthNoticeBody, { color: colors.textSecondary }]}>
-                {orderBookError ? 'Could not synchronize live market depth.' : 'This view is not backed by a live market snapshot.'}
+                {orderBookError ? t('market.liveUnavailableBody') : t('market.notLiveBody')}
               </Text>
               <Pressable
                 onPress={onRetryOrderBook}
                 hitSlop={HitSlop.around(IconSize.compact)}
                 style={({ pressed }) => [styles.retryLink, pressed && { opacity: 0.7 }]}
                 accessibilityRole="button"
-                accessibilityLabel="Retry order book"
+                accessibilityLabel={t('market.retryOrderBook')}
               >
-                <Text style={[styles.retryLinkText, { color: colors.brand }]}>Retry</Text>
+                <Text style={[styles.retryLinkText, { color: colors.brand }]}>{t('market.retry')}</Text>
               </Pressable>
             </View>
           ) : isSecondaryMarket && marketDataStale ? (
             <View style={styles.depthNoticeBlock}>
-              <Text style={[styles.depthNoticeTitle, { color: colors.textPrimary }]}>Market data is stale</Text>
+              <Text style={[styles.depthNoticeTitle, { color: colors.textPrimary }]}>{t('market.staleTitle')}</Text>
               <Text style={[styles.depthNoticeBody, { color: colors.textSecondary }]}>
                 {marketDataAgeLabel
-                  ? `Last verified source: ${marketDataAgeLabel}. Trading paused until a fresh snapshot arrives.`
-                  : 'Trading paused until a fresh market snapshot arrives.'}
+                  ? t('market.staleBodyKnown', { age: marketDataAgeLabel })
+                  : t('market.staleBody')}
               </Text>
               <Pressable
                 onPress={onRetryOrderBook}
                 hitSlop={HitSlop.around(IconSize.compact)}
                 style={({ pressed }) => [styles.retryLink, pressed && { opacity: 0.7 }]}
                 accessibilityRole="button"
-                accessibilityLabel="Refresh market data"
+                accessibilityLabel={t('market.refreshMarketData')}
               >
-                <Text style={[styles.retryLinkText, { color: colors.brand }]}>Refresh</Text>
+                <Text style={[styles.retryLinkText, { color: colors.brand }]}>{t('market.refresh')}</Text>
               </Pressable>
             </View>
-          ) : isMarketOpen && hasBidsOrAsks ? (
+          ) : bookSessionVisible && hasBidsOrAsks ? (
             orderBookView === 'ladder' ? (
               <View>
                 <CoOwnOrderBook
                   bids={mappedBids}
                   asks={mappedAsks}
-                  mode={lifecycleState === 'secondaryTrading' ? 'continuous' : 'call_auction'}
+                  // A snapshot that reports its session as closed draws the
+                  // frozen book — the depth is still worth reading, the
+                  // levels are not tappable and the book says why.
+                  mode={session.closed
+                    ? 'closed'
+                    : lifecycleState === 'secondaryTrading'
+                      ? 'continuous'
+                      : 'call_auction'}
                   onSelectLevel={onSelectOrderBookLevel}
                   lastPrice={lastExecutionPriceGbp ?? undefined}
                   lastAgeSeconds={lastExecutionAgeSeconds}
@@ -689,12 +699,18 @@ export function AssetMarketSection({
           ) : (
             <View style={styles.depthNoticeBlock}>
               <Text style={[styles.depthNoticeTitle, { color: colors.textPrimary }]}>
-                {lifecycleState === 'initialOffering' ? 'Primary offering' : 'No bids or asks'}
+                {lifecycleState === 'initialOffering'
+                  ? t('market.primaryOffering')
+                  : session.closed
+                    ? t('market.marketClosed')
+                    : t('market.noBidsOrAsks')}
               </Text>
               <Text style={[styles.depthNoticeBody, { color: colors.textSecondary }]}>
                 {lifecycleState === 'initialOffering'
-                  ? `Initial allocation at ${formatCoOwnGbp(asset.unitPriceGbp)} per unit. Secondary trading activates once distribution closes.`
-                  : 'No bids or asks on the book. Place the first limit order or buy available float directly.'}
+                  ? t('market.offeringNotice', { price: formatCoOwnGbp(asset.unitPriceGbp) })
+                  : session.closed
+                    ? t('market.closedBody')
+                    : t('market.emptyBookNotice')}
               </Text>
             </View>
           )}
@@ -708,20 +724,20 @@ export function AssetMarketSection({
           Omitted entirely for anonymous viewers (yourOpenOrders = null
           with no failure and no loading → not rendered). */}
       {yourOpenOrders != null || yourOpenOrdersFailed || yourOpenOrdersLoading ? (
-        <CommerceDetailSection label="Your open orders">
+        <CommerceDetailSection label={t('market.openOrdersTitle')}>
           {yourOpenOrdersFailed ? (
             <View>
             <CommerceDetailUnavailableInline
-              title="Open orders unavailable"
+              title={t('market.openOrdersUnavailable')}
               body={isOffline
-                ? 'Your resting orders could not be loaded while offline.'
-                : 'Your resting orders could not be loaded.'}
+                ? t('market.openOrdersOfflineBody')
+                : t('market.openOrdersFailedBody')}
             />
             {onRetryOpenOrders && <Pressable onPress={onRetryOpenOrders} disabled={isOffline}
-              accessibilityRole="button" accessibilityLabel="Retry loading your open orders"
+              accessibilityRole="button" accessibilityLabel={t('market.openOrdersRetryA11y')}
               accessibilityState={{ disabled: isOffline }}
               style={({ pressed }) => [styles.retryLink, { opacity: isOffline ? 0.4 : pressed ? 0.7 : 1 }]}>
-              <Text style={[styles.retryLinkText, { color: colors.textPrimary }]}>Retry</Text>
+              <Text style={[styles.retryLinkText, { color: colors.textPrimary }]}>{t('market.retry')}</Text>
             </Pressable>}
             </View>
           ) : yourOpenOrdersLoading ? (
@@ -730,7 +746,7 @@ export function AssetMarketSection({
             <View>
               {isOffline ? (
                 <Text style={[styles.offlineNoteText, { color: colors.textMuted }]}>
-                  Offline — last known orders
+                  {t('market.openOrdersOfflineNote')}
                 </Text>
               ) : null}
               {yourOpenOrders.map((order, idx) => {
@@ -753,7 +769,7 @@ export function AssetMarketSection({
                     <View style={styles.openOrderLeading}>
                       <View style={[styles.sideDot, { backgroundColor: sideColor }]} />
                       <Text style={[styles.openOrderSideType, { color: colors.textPrimary }]}>
-                        {isBuy ? 'Buy' : 'Sell'} · {typeLabel}
+                        {isBuy ? t('market.sideBuy') : t('market.sideSell')} · {typeLabel}
                       </Text>
                     </View>
 
@@ -773,10 +789,10 @@ export function AssetMarketSection({
                         hitSlop={HitSlop.around(IconSize.md)}
                         style={({ pressed }) => [styles.cancelLink, pressed && { opacity: 0.6 }]}
                         accessibilityRole="button"
-                        accessibilityLabel={`Cancel ${isBuy ? 'buy' : 'sell'} order ${order.orderId}`}
+                        accessibilityLabel={t('market.cancelA11y', { side: isBuy ? t('market.sideBuy') : t('market.sideSell'), id: order.orderId })}
                       >
                         <Text style={[styles.cancelLinkText, { color: colors.warningText }]}>
-                          Cancel
+                          {t('market.cancel')}
                         </Text>
                       </Pressable>
                     ) : isCancelling ? (
@@ -788,7 +804,7 @@ export function AssetMarketSection({
             </View>
           ) : (
             <Text style={[styles.noOpenOrdersText, { color: colors.textMuted }]}>
-              No resting orders on this asset
+              {t('market.openOrdersEmpty')}
             </Text>
           )}
         </CommerceDetailSection>
@@ -804,18 +820,18 @@ export function AssetMarketSection({
           never fill beyond their protection price (utils/tradeFlow.ts,
           marketApi.ts). The contract has no market-wide circuit-breaker
           concept, so the row names the mechanism it actually backs. */}
-      <CommerceDetailSection label="Trading rules">
+      <CommerceDetailSection label={t('market.rulesTitle')}>
         <View style={styles.rulesCompactList}>
           <View style={[styles.ruleCompactRow, { borderTopColor: colors.borderSubtle }]}>
-            <Text style={[styles.ruleCompactLabel, { color: colors.textSecondary }]}>Price protection</Text>
+            <Text style={[styles.ruleCompactLabel, { color: colors.textSecondary }]}>{t('market.rulePriceProtection')}</Text>
             <Text style={[styles.ruleCompactValue, { color: colors.textPrimary }]}>
-              Protected orders never fill beyond their price cap
+              {t('market.rulePriceProtectionValue')}
             </Text>
           </View>
           <View style={[styles.ruleCompactRow, { borderTopColor: colors.borderSubtle }]}>
-            <Text style={[styles.ruleCompactLabel, { color: colors.textSecondary }]}>Settlement</Text>
+            <Text style={[styles.ruleCompactLabel, { color: colors.textSecondary }]}>{t('market.ruleSettlement')}</Text>
             <Text style={[styles.ruleCompactValue, { color: colors.textPrimary }]}>
-              1ZE{asset.tradingFeeRate != null ? ` · ${formatContractRatePercent(asset.tradingFeeRate)} fee` : ''}
+              1ZE{asset.tradingFeeRate != null ? ` · ${t('market.feeSuffix', { rate: formatContractRatePercent(asset.tradingFeeRate) })}` : ''}
             </Text>
           </View>
         </View>

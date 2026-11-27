@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo } from 'react';
+import React, { useCallback, useEffect, useLayoutEffect, useMemo } from 'react';
 import { StatusBar, useWindowDimensions } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { RouteProp, useIsFocused, useRoute, useScrollToTop } from '@react-navigation/native';
@@ -11,6 +11,9 @@ import { SyncRetryBanner } from '../components/SyncRetryBanner';
 import { OfflineBanner } from '../components/OfflineBanner';
 import { RootStackParamList } from '../navigation/types';
 import { useStore } from '../store/useStore';
+import { DEFAULT_BROWSE_FILTERS } from '../store/browseFilterContexts';
+import { isSortValueAllowedInContext } from '../components/filters/filterTypes';
+import { getSubcategoryToken } from '../utils/subcategoryToken';
 import { useBackendData } from '../context/BackendDataContext';
 import { useSaveToCollectionPicker } from '../hooks/useSaveToCollectionPicker';
 import { SaveToCollectionModal } from '../components/ui/SaveToCollectionModal';
@@ -62,55 +65,91 @@ export default function BrowseScreen() {
   const styles = useMemo(() => createBrowseStyles(colors, windowGutter), [colors, windowGutter]);
 
   const route = useRoute<BrowseRoute>();
-  const { title, categoryId, subcategoryId, searchQuery } = route.params || { title: 'Browse All', categoryId: 'search' };
-  const browseFilters = useStore((state) => state.browseFilters);
-  const updateBrowseFilters = useStore((state) => state.updateBrowseFilters);
+  const { title, categoryId, subcategoryId, searchQuery, initialFilters } = route.params || { title: 'Browse All', categoryId: 'search' };
+  const isFocused = useIsFocused();
+  const baseContextKey = `browse:${categoryId}${subcategoryId ? `:${subcategoryId}` : ''}`;
+  const routeScoped = categoryId === 'search' || initialFilters !== undefined;
+  const browseContextKey = routeScoped ? `${baseContextKey}:route:${route.key}` : baseContextKey;
+  const updateForContext = useStore((state) => state.updateBrowseFiltersForContext);
+  const browseFilters = useStore((state) => state.browseFiltersByContext[browseContextKey]) ?? DEFAULT_BROWSE_FILTERS;
+  const updateBrowseFilters = useCallback(
+    (updates: Partial<typeof browseFilters>) => updateForContext(browseContextKey, updates),
+    [browseContextKey, updateForContext],
+  );
+  useLayoutEffect(() => {
+    if (!routeScoped) return;
+    updateForContext(browseContextKey, {
+      ...DEFAULT_BROWSE_FILTERS,
+      ...initialFilters,
+      query: (searchQuery ?? initialFilters?.query ?? '').trim(),
+    });
+  }, [browseContextKey, initialFilters, routeScoped, searchQuery, updateForContext]);
+  useEffect(() => {
+    if (!routeScoped) return;
+    return () => {
+      useStore.setState((state) => {
+        const buckets = { ...state.browseFiltersByContext };
+        delete buckets[browseContextKey];
+        return state.browseContextKey === browseContextKey
+          ? { browseFiltersByContext: buckets, browseContextKey: 'default', browseFilters: buckets.default ?? DEFAULT_BROWSE_FILTERS }
+          : { browseFiltersByContext: buckets };
+      });
+    };
+  }, [browseContextKey, routeScoped]);
+  const liveQuery = browseFilters.query.trim();
+  // A saved search title may be its query or a friendly label. Keep it out of
+  // the legacy title-to-subcategory inference used by taxonomy navigation.
+  const catalogTitle = initialFilters ? undefined : title;
+  const subcategory = categoryId !== 'search' && categoryId !== 'all'
+    ? getSubcategoryToken(categoryId, subcategoryId, catalogTitle)
+    : '';
+  const browseTitle = !title || (categoryId === 'search' && searchQuery && !liveQuery)
+    ? browseT('common:buttons.browseAll')
+    : title;
   const isSavedProduct = useStore((state) => state.isSavedProduct);
   // Two-tier save: tap = quick-save, long-press = file to a collection.
   // The hook also owns the one-shot "Add to a list" teaching toast.
-  const { savePickerItemId, handleQuickSave, handleSaveLongPress, closeSavePicker } = useSaveToCollectionPicker();
-  const { listings, isSyncing, lastError, refreshListings, hasMore, isLoadingMore, loadMoreListings } = useBackendData();
+  const { savePickerItemId, savePickerPreview, handleQuickSave, handleSaveLongPress, closeSavePicker } = useSaveToCollectionPicker();
+  const { listings, isSyncing, lastError, refreshListings, hasMore, isLoadingMore, loadMoreError, loadMoreListings, retryLoadMoreListings } = useBackendData();
 
   // Column count is the published ladder's decision — the retired density
   // switch meant "3 columns on phones", which no surface should offer: the
   // references hold phones at two.
 
-  // Context-scoped filters: this surface owns the `browse:<category>` bucket.
-  // Activation runs on focus — back-navigation from a pushed screen (or a
-  // stacked sibling BrowseScreen) re-asserts the correct bucket before the
-  // backend fetch below observes it.
-  const isFocused = useIsFocused();
-  const browseContextKey = `browse:${categoryId}${subcategoryId ? `:${subcategoryId}` : ''}`;
   useEffect(() => {
     if (isFocused) useStore.getState().activateBrowseContext(browseContextKey);
   }, [isFocused, browseContextKey]);
 
   // Sort dropdown + persisted sort preference
-  const { sortMenuOpen, setSortMenuOpen, handleSortSelect } = useBrowseSortMenu(categoryId, searchQuery, browseContextKey);
+  const { sortMenuOpen, setSortMenuOpen, handleSortSelect } = useBrowseSortMenu(
+    categoryId, liveQuery, browseContextKey, initialFilters?.sort === undefined,
+  );
 
   // Pull-to-refresh: shared scroll offset, scroll-to-top ref, refresh timer
   const { refreshing, scrollY, scrollRef, refreshTimerRef, handleRefresh } = useBrowseRefresh();
 
   useScrollToTop(scrollRef);
 
-  // Route query ↔ browseFilters sync + backend-filtered fetch (effect order
-  // preserved: query-sync runs before the fetch effect, as before).
+  // Apply a new route search seed before fetching, then honor the live query.
   const { backendListings, backendLoading, backendError, backendHasMore, backendLoadingMore, backendPageError, loadMoreBackendListings, retryBackendListings } = useBrowseBackendListings({
     categoryId,
     subcategoryId,
-    title,
-    searchQuery,
+    title: catalogTitle,
     contextKey: browseContextKey,
+    enabled: isFocused,
     refreshTimerRef });
 
   // Derived filter status + clear-all
-  const { hasActiveFilters, hasAnyFiltering, handleClearFilters } = useBrowseFilterStatus();
+  const { hasActiveFilters, hasAnyFiltering, handleClearFilters } = useBrowseFilterStatus(browseFilters, updateBrowseFilters);
+  const hasSearchCriteria = liveQuery.length > 0 || hasActiveFilters;
 
   // Save-search pill state + action
-  const { saveSearchLabel, isCurrentSaved, handleSaveSearch } = useBrowseSavedSearch({
-    searchQuery,
-    title,
-    categoryId });
+  const { canSaveSearch, isCurrentSaved, handleSaveSearch } = useBrowseSavedSearch({
+    searchQuery: liveQuery,
+    categoryId,
+    subcategory,
+    browseFilters,
+  });
 
   // Client-side filter → sort → signal pipeline + display list selection
   const { dataToRender, displayListings, displayCount } = useBrowseListings({
@@ -119,7 +158,7 @@ export default function BrowseScreen() {
     browseFilters,
     categoryId,
     subcategoryId,
-    title,
+    title: catalogTitle,
     activeSignal: activeBrowseSignal });
 
   const showBrowseLoadingSkeleton = isSyncing && dataToRender.length === 0 && !lastError;
@@ -140,7 +179,7 @@ export default function BrowseScreen() {
 
       <BrowseHeader
         styles={styles}
-        title={title}
+        title={browseTitle}
         displayCount={displayCount}
         backendLoading={backendLoading}
       />
@@ -148,42 +187,36 @@ export default function BrowseScreen() {
       <BrowseResults
         scrollRef={scrollRef}
         listHeaderComponent={<>
-          {/* Filter/sort/signal chrome is search-scoped: it renders once a
-              query is active (route-seeded, typed, or filters applied),
-              not on the idle Explore landing. */}
-          {Boolean(searchQuery?.trim() || browseFilters.query.trim() || hasActiveFilters) ? (
-            <>
-              <BrowseFilterBar
-                styles={styles}
-                colors={colors}
-                categoryId={categoryId}
-                subcategoryId={subcategoryId}
-                title={title}
-                browseFilters={browseFilters}
-                hasActiveFilters={hasActiveFilters}
-                sortMenuOpen={sortMenuOpen}
-                onToggleSortMenu={() => setSortMenuOpen((v) => !v)}
-                saveSearchLabel={saveSearchLabel}
-                isCurrentSaved={isCurrentSaved}
-                onSaveSearch={handleSaveSearch}
-                updateBrowseFilters={updateBrowseFilters}
-              />
-
-              <BrowseSignalRail
-                styles={styles}
-                signals={browseSignals}
-                activeSignal={activeBrowseSignal}
-                onSelectSignal={selectBrowseSignal}
-              />
-            </>
-          ) : null}
+          <BrowseFilterBar
+            styles={styles}
+            categoryId={categoryId}
+            subcategoryId={subcategoryId}
+            title={catalogTitle}
+            browseContextKey={browseContextKey}
+            sort={browseFilters.sort}
+            hasActiveFilters={hasActiveFilters}
+            sortMenuOpen={sortMenuOpen}
+            onToggleSortMenu={() => setSortMenuOpen((v) => !v)}
+            canSaveSearch={canSaveSearch}
+            isCurrentSaved={isCurrentSaved}
+            onSaveSearch={handleSaveSearch}
+          />
 
           {sortMenuOpen ? (
             <BrowseSortMenu styles={styles} colors={colors} categoryId={categoryId}
-              searchQuery={searchQuery} activeSort={browseFilters.sort} onSelect={handleSortSelect} />
+              searchQuery={liveQuery} activeSort={browseFilters.sort} onSelect={handleSortSelect} />
           ) : null}
 
-          {hasActiveFilters || browseFilters.query.trim().length > 0 ? (
+          {hasSearchCriteria ? (
+            <BrowseSignalRail
+              styles={styles}
+              signals={browseSignals}
+              activeSignal={activeBrowseSignal}
+              onSelectSignal={selectBrowseSignal}
+            />
+          ) : null}
+
+          {hasSearchCriteria ? (
             <BrowseActiveFilterBadges
               styles={styles}
               colors={colors}
@@ -192,7 +225,12 @@ export default function BrowseScreen() {
               onClearAll={handleClearFilters}
               // The route-seeded query is a real filter dimension — its chip
               // removes exactly it, leaving the other applied facets in place.
-              onRemoveQuery={() => updateBrowseFilters({ query: '' })}
+              onRemoveQuery={() => updateBrowseFilters({
+                query: '',
+                sort: isSortValueAllowedInContext(browseFilters.sort, categoryId)
+                  ? browseFilters.sort
+                  : 'Recommended',
+              })}
             />
           ) : null}
 
@@ -235,14 +273,15 @@ export default function BrowseScreen() {
         onEndReached={handleEndReached}
         isLoadingMore={gridIsLoadingMore}
         hasMore={gridHasMore}
-        pageError={backendPageError}
-        onRetryPage={loadMoreBackendListings}
+        pageError={gridOnCursorPath ? backendPageError : (loadMoreError ? browseT('pagination.loadMoreFailed') : null)}
+        onRetryPage={gridOnCursorPath ? retryBackendListings : () => void retryLoadMoreListings()}
       />
 
       {/* ── Save-to-collection picker — long-press a tile bookmark ── */}
       <SaveToCollectionModal
         visible={savePickerItemId !== null}
         itemId={savePickerItemId ?? ''}
+        itemPreview={savePickerPreview}
         onClose={closeSavePicker}
       />
     </SafeAreaView>

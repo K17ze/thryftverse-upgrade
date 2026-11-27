@@ -30,7 +30,7 @@ export function CountdownLayerContent({ layer }: { layer: Extract<CreatorLayer, 
   return (
     <View style={[countdownStyles.container, { backgroundColor: payload.color }]} accessibilityLabel={t('layers.countdownA11y', { label: payload.label, time: timeStr })} accessibilityRole="timer" accessibilityHint={t('layers.countdownHint')}>
       <View style={countdownStyles.iconRow}>
-        <AppIcon name="time-outline" size={IconGrammar.badge} color={payload.textColor} decorative />
+        <AppIcon concept="clock" size={IconGrammar.badge} color={payload.textColor} decorative />
         {/* The icon already paints with the ink the document carries. The label
             and the readout inherited the platform's default instead, so a
             countdown showed two inks at once and a saved draft could not match

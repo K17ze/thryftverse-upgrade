@@ -3,7 +3,8 @@ import { compositionDrawingStrokes, workspaceDrawing } from './drawingDocumentAd
 import type { DrawingDocument } from '../../core/projectStore/composition/drawingTypes';
 import { traceDrawingPath } from '../../../../modules/thryft-media-export/src/drawingGeometry';
 import { CreatorLayerSchema } from '../../core/projectStore/composition/layers';
-import { DRAWING_EMOJI_ARTWORK_ID } from '../../../../modules/thryft-media-export/src/drawingEmojiArtwork';
+import { DRAWING_EMOJI_ARTWORK_ID, requireDrawingEmojiArtwork } from '../../../../modules/thryft-media-export/src/drawingEmojiArtwork';
+import { DEFAULT_EMOJI_CHARACTER, DEFAULT_EMOJI_ROTATION_RANGE } from '../../../../modules/thryft-media-export/src/drawingDefaults';
 
 const drawing = (): DrawingDocument => ({ width: 320, height: 400, strokes: [
   { id: 'pen', brushType: 'pen', size: 10, opacity: 0.25, color: '#ffffff',
@@ -62,5 +63,21 @@ describe('editable drawing document', () => {
     }
     expect(trace(3)).toEqual(trace(1).map(command => command.map(value => value * 3)));
     expect(trace(1, [{ x: 10, y: 20 }])).toEqual([[10, 20], [10.001, 20.001]]);
+  });
+  it('reopens a stroke whose character was never stored as a stroke that can draw', () => {
+    // A record written without the emoji character — an older document, or a build that left the field out —
+    // restored as `emoji: ''`. The authoring canvas then threw 'Required emoji drawing settings are
+    // missing', export threw 'This emoji artwork is unavailable', and the web preview drew a flame: the
+    // same saved drawing worked on one surface and failed on two. The recovery value is the one
+    // `drawingDefaults.ts` states, and it is a glyph the artwork table can actually resolve.
+    const strokes = compositionDrawingStrokes(drawing());
+    strokes[1].emoji = ''; delete strokes[1].emojiRotation;
+    const saved = CreatorLayerSchema.parse({ id: 'legacy', type: 'draw', payload: { strokes } });
+    if (saved.type !== 'draw') throw new Error('Expected draw layer');
+    const restored = workspaceDrawing(saved.payload, 320, 400);
+    expect(restored.strokes[1].emojiConfig?.emoji).toBe(DEFAULT_EMOJI_CHARACTER);
+    expect(restored.strokes[1].emojiConfig?.rotation).toBe(DEFAULT_EMOJI_ROTATION_RANGE);
+    expect(() => requireDrawingEmojiArtwork(restored.strokes[1].emojiConfig!.emoji,
+      restored.strokes[1].emojiConfig!.artworkId)).not.toThrow();
   });
 });

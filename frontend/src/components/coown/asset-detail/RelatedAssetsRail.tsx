@@ -12,13 +12,15 @@
 import React from 'react';
 import { View, Text, StyleSheet, ScrollView, Pressable } from 'react-native';
 import { useAppTheme } from '../../../theme/ThemeContext';
-import { Space, Radius } from '../../../theme/designTokens';
+import { ExchangeLayout, Space, Radius } from '../../../theme/designTokens';
 import { TypographyV2 } from '../../../theme/typography.v2';
 import { FontFamily } from '../../../theme/fontFamily';
 import { CachedImage } from '../../CachedImage';
+import { formatFullCount } from '../../../utils/numberFormat';
 import { CoOwnRelatedAssetsRailSkeleton } from '../CoOwnSkeletons';
 import { formatCoOwnIze } from '../../../utils/currency';
 import type { MarketCoOwnAsset } from '../../../services/marketApi';
+import { useAppTranslation } from '../../../i18n/useAppTranslation';
 
 export interface RelatedAssetsRailProps {
   assets: MarketCoOwnAsset[];
@@ -34,13 +36,14 @@ export function RelatedAssetsRail({
   onPressAsset,
 }: RelatedAssetsRailProps) {
   const { colors } = useAppTheme();
+  const { t } = useAppTranslation('coOwn');
 
   if (assets.length === 0 && !loading) return null;
 
   return (
     <View style={styles.section}>
       <Text style={[styles.heading, { color: colors.textPrimary }]}>
-        More from {issuerUsername}
+        {t('detail.related.moreFrom', { issuer: issuerUsername })}
       </Text>
       {loading ? (
         <CoOwnRelatedAssetsRailSkeleton />
@@ -61,7 +64,13 @@ export function RelatedAssetsRail({
                 onPress={() => onPressAsset(relAsset.id)}
                 style={({ pressed }) => [styles.chip, pressed && { opacity: 0.7 }]}
                 accessibilityRole="button"
-                accessibilityLabel={`${relAsset.title}, ${relPriceLabel} per unit, ${relAvailable ? 'units available' : 'fully allocated'}`}
+                accessibilityLabel={t('detail.related.itemA11y', {
+                  title: relAsset.title,
+                  price: relPriceLabel,
+                  availability: relAvailable
+                    ? t('detail.related.unitsAvailable')
+                    : t('detail.related.fullyAllocated'),
+                })}
               >
                 {relAsset.imageUrl ? (
                   <CachedImage
@@ -94,7 +103,9 @@ export function RelatedAssetsRail({
                     backgroundColor: relAvailable ? colors.success : colors.textMuted,
                   }]} />
                   <Text style={[styles.status, { color: colors.textMuted }]} numberOfLines={1}>
-                    {relAvailable ? `${relAsset.availableUnits} left` : 'Allocated'}
+                    {relAvailable
+                      ? t('detail.related.unitsLeft', { count: formatFullCount(relAsset.availableUnits) })
+                      : t('detail.related.allocated')}
                   </Text>
                 </View>
               </Pressable>
@@ -105,6 +116,13 @@ export function RelatedAssetsRail({
     </View>
   );
 }
+
+/**
+ * This rail takes its geometry from `ExchangeLayout` — its column width and the media that fills it, stated
+ * once in the token table because the rail and `CoOwnRelatedAssetsRailSkeleton` are the same shape and must
+ * read one value. The reasoning (including why the media is 112 and not the 84 both files used to type) is on
+ * the token itself.
+ */
 
 const styles = StyleSheet.create({
   section: {
@@ -121,15 +139,16 @@ const styles = StyleSheet.create({
     paddingRight: Space.md,
   },
   chip: {
-    width: 140,
+    width: ExchangeLayout.relatedRailChipWidth,
     gap: Space.xs,
   },
   image: {
     width: '100%',
-    height: 84,
+    height: ExchangeLayout.relatedRailMediaHeight,
     borderRadius: Radius.sm,
     marginBottom: Space.xs,
   },
+
   title: {
     fontSize: TypographyV2.caption.size,
     fontFamily: FontFamily.semibold,

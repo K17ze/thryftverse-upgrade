@@ -5,6 +5,7 @@ import { CreatorAnalytics } from '../../shared/creatorAnalytics';
 import { createLookProductLayer, createMediaLayer, type LookProductParams } from '../projectStore/composition';
 import { localizeEntryMedia } from './entryMediaLocalize';
 import { buildReplacedMediaLayer } from '../projectStore/composition/replaceMediaLayer';
+import { namespaceT } from '../../../i18n/i18n';
 
 export interface UseLookIntentsOptions {
   document: CreatorDocument;
@@ -155,7 +156,7 @@ export function useLookIntents({
       updateLayer(layerId, { ...replaced, payload: {
         ...replaced.payload,
         contentFit: replacement.contentFit ?? liveLayer.payload.contentFit,
-      } }, 'Swap asset');
+      } }, namespaceT('creator')('composer.history.swapAsset'));
     }).catch(() => {
       // See addLookCutout — a throw inside the commit path must not
       // surface as an unhandled rejection on a background hop.

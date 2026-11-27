@@ -4,8 +4,6 @@ import { SyncRetryBanner } from '../SyncRetryBanner';
 import { CommerceDetailUnavailableInline } from '../commerce/detail';
 import { useAppTranslation } from '../../i18n/useAppTranslation';
 import { Space } from '../../theme/designTokens';
-import { ItemDetailTrustBlock } from './ItemDetailTrustBlock';
-import type { ListingCommerceContext, SellerTrustSummary } from '../../platform/product';
 
 export interface ItemDetailFooterNoticesProps {
   /** recsError && recommendationSections.length === 0. */
@@ -17,26 +15,14 @@ export interface ItemDetailFooterNoticesProps {
   hasSyncError: boolean;
   isSyncing: boolean;
   onSyncRetry: () => void;
-  /** Seller trust summary — drives the member-since and reviews rows of
-   *  the trust tail. Absent suppresses those rows only. */
-  seller?: SellerTrustSummary | null;
-  /** Server commerce context — drives the buyer-protection row. */
-  commerce?: ListingCommerceContext | null;
-  /** True while the listing can still transact for this viewer — gates
-   *  the secure-checkout line (a sold, paused or brokered listing cannot
-   *  promise checkout). */
-  canTransact?: boolean;
-  /** Opens the "Costs, delivery & protection" terms sheet. */
-  onShowPurchaseDetails?: () => void;
-  /** Opens the seller profile — the surface that hosts reviews. */
-  onViewSeller?: () => void;
 }
 
 /**
- * Bottom-of-scroll tail — the transactional trust block first, then the
- * recommendations-unavailable inline error and the sync retry banner.
- * The trust block self-omits rows whose facts are absent; transient
- * error notices stay last so they read as the freshest state.
+ * Bottom-of-scroll notices only — the recommendations-unavailable inline
+ * error and the sync retry banner. The transactional trust band is NOT here:
+ * it is mounted once, directly under price/title, so buyer protection is
+ * seen before the buyer can act on the commitment dock. Transient error
+ * notices stay last so they read as the freshest state.
  */
 export function ItemDetailFooterNotices({
   showRecsError,
@@ -44,22 +30,10 @@ export function ItemDetailFooterNotices({
   hasSyncError,
   isSyncing,
   onSyncRetry,
-  seller = null,
-  commerce = null,
-  canTransact = false,
-  onShowPurchaseDetails,
-  onViewSeller,
 }: ItemDetailFooterNoticesProps) {
   const { t } = useAppTranslation('listing');
   return (
     <>
-      <ItemDetailTrustBlock
-        seller={seller}
-        commerce={commerce}
-        canTransact={canTransact}
-        onShowPurchaseDetails={onShowPurchaseDetails}
-        onViewSeller={onViewSeller}
-      />
       {showRecsError && (
         <View style={styles.recErrorRow}>
           <CommerceDetailUnavailableInline

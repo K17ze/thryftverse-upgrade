@@ -42,6 +42,34 @@ const CONVERTED = [
   'src/screens/EditListingScreen.tsx',
   'src/hooks/listing/useEditListingData.ts',
   'src/hooks/listing/useEditListingMedia.ts',
+  // The Sell tab, which is the same listing vocabulary arriving from the other
+  // side of the counter. Twelve of these files used to bind a namespace *and*
+  // read the flat table, so the copy they asked for could only ever be answered
+  // in English — `maintainedCopyInLanguage` borrows from the catalogue, and the
+  // catalogue had no `listing.create.*` entries to borrow.
+  'src/screens/SellScreen.tsx',
+  'src/components/sell/SellMediaSection.tsx',
+  'src/components/sell/SellFieldChrome.tsx',
+  'src/components/sell/SellDetailsSection.tsx',
+  'src/components/sell/SellTitleSection.tsx',
+  'src/components/sell/SellDescriptionSection.tsx',
+  'src/components/sell/SellShippingSection.tsx',
+  'src/components/sell/ShippingPickerSheet.tsx',
+  'src/components/sell/SellEnhanceSection.tsx',
+  'src/components/sell/SellQuickActionsRow.tsx',
+  'src/components/sell/SellAssistSection.tsx',
+  'src/components/sell/SellPricingSection.tsx',
+  'src/components/sell/AuctionFieldsSection.tsx',
+  'src/components/sell/SellCoOwnAuthSection.tsx',
+  'src/components/sell/SellCoOwnFieldsSection.tsx',
+  'src/hooks/sell/useListingPublishPipeline.ts',
+  'src/hooks/sell/useSellScreenActions.ts',
+  // The publish-success surface. Its copy lived in the flat table under two
+  // families at once (`listing.success.*` and `listingSuccess.*`) — 58 keys, one
+  // of them with no consumer at all — while the same file already bound the
+  // `listing` and `inventory` namespaces for the verbs it shared with the manage
+  // and inventory surfaces. One owner now: `listing.publish.*`.
+  'src/screens/ListingSuccessScreen.tsx',
 ];
 
 describe('a translation written as namespace:key', () => {
@@ -87,7 +115,7 @@ describe('a translation written as namespace:key', () => {
 
 const WALLET_FILE = 'src/components/wallet/WalletSubBalanceSection.tsx';
 
-describe('the edit-listing files that were moved', () => {
+describe('the listing files that were moved — editing a listing and creating one', () => {
   it('read their copy from the listing namespace and not from the flat table', () => {
     for (const rel of CONVERTED) {
       const source = readFileSync(fileURLToPath(new URL(rel, FRONTEND)), 'utf8');
@@ -159,7 +187,6 @@ describe('the wallet balance labels', () => {
  * to be visible as one.
  */
 const MID_MIGRATION = [
-  { rel: 'src/hooks/listing/useEditListingSave.ts', ns: 'listing' },
   { rel: 'src/components/listing/EditListingDescriptionSection.tsx', ns: 'listing' },
 ];
 
@@ -168,8 +195,15 @@ const MID_MIGRATION = [
  * remaining flat-table ask - commerce.wallet.a11y.viewAllActivity - was given the copy
  * that namespace now holds. That is what ending a mid-migration actually takes: the
  * translation, not the rename. The rename is what makes the missing translation visible.
+ *
+ * useEditListingSave.ts is in it for the same reason: the file now imports no legacy
+ * helper and every ask in it is namespaced, so there is nothing left in it to finish.
+ * Left in the list above, it would read as a file with work still owed to it.
  */
-const LEFT_MID_MIGRATION = ['src/components/wallet/WalletActivitySection.tsx'];
+const LEFT_MID_MIGRATION = [
+  { rel: 'src/components/wallet/WalletActivitySection.tsx', ask: 'commerce:wallet.a11y.' },
+  { rel: 'src/hooks/listing/useEditListingSave.ts', ask: 'listing:edit.' },
+];
 
 /**
  * The same split seen from the side that was not fixed before, because it looked
@@ -220,14 +254,18 @@ describe('the strings only the flat table has in a reader’s language', () => {
   });
 
   it('leaves English where no part of the system has the reader’s language', async () => {
-    // 'offers.action.withdraw' has no Japanese anywhere - not in the flat table,
-    // not in the offers namespace. Inventing one here would be the same lie as
-    // inventing a translation, so the answer stays English and stays honest.
+    // 'offers.action.decline' has no Japanese anywhere - not in the flat table, not
+    // in the offers namespace, in none of the thirteen locale files. Inventing one
+    // here would be the same lie as inventing a translation, so the answer stays
+    // English and stays honest. The label beside it is the opposite case, and it
+    // changed while this test was watching: ja.json now holds withdraw, so a
+    // Japanese reader is served Japanese rather than the flat table's English.
     await setI18nLocale('ja');
-    expect(translate('offers:action.withdraw')).toBe('Withdraw');
+    expect(translate('offers:action.decline')).toBe('Decline');
+    expect(translate('offers:action.withdraw')).toBe('出金');
 
     await setI18nLocale('en');
-    expect(translate('offers:action.withdraw')).toBe('Withdraw');
+    expect(translate('offers:action.decline')).toBe('Decline');
   });
 });
 /**
@@ -252,10 +290,11 @@ describe('the flat table the unmigrated files read', () => {
     expect(catalogueT('commerce.wallet.withdrawAmount')).toBe('出金額');
     expect(catalogueT('commerce.wallet.reservedForOrders')).toBe('注文用に予約済み');
 
-    // 'offers.action.withdraw' is written in no language but English here - not in
-    // this table's Japanese, not in the offers namespace - so the answer stays
-    // English instead of inventing a translation.
-    expect(catalogueT('offers.action.withdraw')).toBe('Withdraw');
+    // 'offers.action.withdraw' is in the reader's language now: ja.json holds it.
+    // The bridge serves that instead of the flat table's English. 'offers.action.decline'
+    // is still English in every part of the system, so that one stays English.
+    expect(catalogueT('offers.action.withdraw')).toBe('出金');
+    expect(catalogueT('offers.action.decline')).toBe('Decline');
 
     // Where the flat table was written in the reader's language, it is still used.
     setCatalogueLocale('de');
@@ -299,11 +338,11 @@ describe('files part-way onto the maintained catalogues', () => {
   });
 
   it('leaves the class only when the copy it was waiting for exists', () => {
-    for (const rel of LEFT_MID_MIGRATION) {
+    for (const { rel, ask } of LEFT_MID_MIGRATION) {
       const source = readFileSync(fileURLToPath(new URL(rel, FRONTEND)), 'utf8');
       expect(source, rel).not.toMatch(/\blegacyT\(/);
       expect(source, rel).not.toMatch(/from '\.[./]*i18n'/);
-      expect(source, rel).toMatch(/\bt\('commerce:wallet\.a11y\./);
+      expect(source, rel).toMatch(new RegExp("\\bt\\('" + ask.replaceAll('.', '\\.')));
     }
   });
 });

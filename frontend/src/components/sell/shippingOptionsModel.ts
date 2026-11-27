@@ -1,12 +1,13 @@
 /**
- * shippingOptionsModel.ts — the structured shipping/returns draft model.
+ * shippingOptionsModel.ts — the structured shipping / returns contract model.
  *
- * Wire contracts (GAP shared contracts, migration 393):
+ * Wire contracts (migration 395_listing_commerce_fields.sql, validated by
+ * backend/api/src/lib/listingCommerceFields.ts):
  *
  *   listing.shipping_options (JSONB):
  *     { mode: 'flat' | 'calculated' | 'free',
  *       options: [{ key, label, priceGbp, estimatedDays }],
- *       dispatchDays: number,
+ *       dispatchDays?: number,
  *       localPickup: boolean }
  *
  *   listing.return_policy (JSONB):
@@ -14,69 +15,50 @@
  *       windowDays: 14 | 30 | 60,
  *       refundType: 'money_back' | 'money_back_or_replacement',
  *       returnShippingPayer: 'buyer' | 'seller' }
+ *     …or exactly { accepted: false } when the seller refuses returns.
  *
- * Legacy `shipping_method`/`shipping_payer` columns stay readable; the new
- * JSONB wins when present. This module is the ONE place that defines,
- * normalizes and summarizes the frontend side of those objects so the
- * picker sheet, the summary section and the preview all read the same
- * spelling.
+ * The legacy `shipping_method`/`shipping_payer` columns are what checkout
+ * pricing reads (lib/orderPricing.ts); the JSONB is what the PDP advertises
+ * (platform/product/listingPurchaseTerms.ts). Both remain writable, so this
+ * module's job is to make them agree: `buildListingShippingContract` is the
+ * single place that turns the seller's choices into the wire object, and
+ * `buildShippingSummary` / `buildReturnSummary` render that same object back
+ * so the seller sees exactly what the buyer will be told.
  *
- * ── DRAFT PERSISTENCE SEAM (FE1 merge dependency) ─────────────────────
- * `DraftListing` lives in store/useStore.ts (FE1's file). Until their
- * merge lands, the three new draft slots are declared here via module
- * augmentation so reads/writes typecheck end-to-end. When FE1 adds the
- * fields to the interface proper, this `declare module` block collapses
- * to nothing — delete it if the declarations land with the same types.
- * The names match the GAP contract exactly: `shippingOptions`,
- * `dispatchDays` (top-level mirror the brief names, kept in sync with
- * `shippingOptions.dispatchDays` by `buildShippingOptionsPatch`), and
- * `returnPolicy` — plus `attributes`, FE1's item-specifics slot the
- * preview reads defensively.
+ * The sell draft persists the seller's authored facts (`dispatchDays`,
+ * `localPickup`, `returnPolicy`) — not this object — so a draft restores
+ * what the seller actually chose, and the wire shape is assembled at the
+ * moment it is sent.
  */
-import type { ListingAttributes } from '../../services/categoryAttributes';
+
+import type {
+  ListingReturnPolicyInput,
+  ListingShippingOptionPayload,
+  ListingShippingOptionsInput,
+} from '../../services/listingsApi';
 
 export type ShippingMode = 'flat' | 'calculated' | 'free';
 
-export interface ShippingOptionEntry {
-  key: string;
-  label: string;
-  priceGbp: number;
-  estimatedDays: string;
-}
-
-export interface ShippingOptions {
-  mode: ShippingMode;
-  options: ShippingOptionEntry[];
-  dispatchDays: number;
-  localPickup: boolean;
-}
+/** The wire shape is defined once, at the API boundary (services/
+ *  listingsApi.ts, mirroring backend/api/src/lib/listingCommerceFields.ts).
+ *  This module models the same object for authoring; it does not re-spell
+ *  it. */
+export type ShippingOptionEntry = ListingShippingOptionPayload;
+export type ShippingOptions = ListingShippingOptionsInput;
 
 export type ReturnRefundType = 'money_back' | 'money_back_or_replacement';
 export type ReturnShippingPayer = 'buyer' | 'seller';
 
-export interface ReturnPolicy {
-  accepted: boolean;
-  windowDays: number;
-  refundType: ReturnRefundType;
-  returnShippingPayer: ReturnShippingPayer;
-}
+/** The seller's returns terms, aliased to the write contract above rather
+ *  than re-declared. `accepted: false` is a complete policy: the server
+ *  normalises a refusal to exactly that shape, so the authoring model has
+ *  no window or payer fields to leave half-filled. */
+export type ReturnPolicy = ListingReturnPolicyInput;
 
-declare module '../../store/useStore' {
-  interface DraftListing {
-    /** Structured shipping model (GAP migration 393) — supersedes the
-     *  legacy shippingMethod/shippingPayer pair when present. FE1 owns the
-     *  interface proper; declared here until their merge lands. */
-    shippingOptions?: ShippingOptions;
-    /** Dispatch handling time — mirrored top-level for the draft key the
-     *  brief names; the wire object nests the same value. */
-    dispatchDays?: number;
-    /** Per-listing returns policy (GAP migration 393). */
-    returnPolicy?: ReturnPolicy;
-    /** Structured per-category item specifics — FE1's authoring surface
-     *  writes this; the preview reads it defensively. */
-    attributes?: ListingAttributes;
-  }
-}
+/** The accepted half of that union, named: an accepted policy is always
+ *  complete, so an editor can patch one term without the refused variant (or
+ *  `undefined`) leaking into the value it writes back. */
+export type AcceptedReturnPolicy = Extract<ReturnPolicy, { accepted: true }>;
 
 /* ── Defaults + vocabulary ───────────────────────────────────────────── */
 
@@ -87,12 +69,27 @@ export const DISPATCH_DAY_CHOICES = [0, 1, 2, 3] as const;
 /** Return-window choices — eBay "Allowed within" grammar (R3 §6). */
 export const RETURN_WINDOW_CHOICES = [14, 30, 60] as const;
 
+/** Seller-stated delivery expectation in days. A menu, not a promise: every
+ *  number here is a number the seller chose, and its absence is a state the
+ *  listing page renders as no delivery row at all. Values at or below a
+ *  stated handling time are filtered out by the picker — an item cannot be
+ *  delivered before it is posted. */
+export const DELIVERY_ESTIMATE_CHOICES = [1, 2, 3, 5, 7] as const;
+
+export function deliveryEstimateChoicesAbove(dispatchDays: number | null): number[] {
+  return DELIVERY_ESTIMATE_CHOICES.filter((days) => days > (dispatchDays ?? 0));
+}
+
 /** Delivery-service vocabulary — keys ride on shippingOptions.options[0].
  *  `key` mirrors the legacy shipping_method values so the same carrier
- *  choice keeps writing the legacy column truthfully. */
+ *  choice keeps writing the legacy column truthfully. The vocabulary carries
+ *  no transit band: the server requires every option to state an
+ *  `estimatedDays`, and a band this app invented would become a delivery
+ *  promise on the item page that no seller made (AGENTS §11, fail-closed).
+ *  The estimate is therefore a seller input — see DELIVERY_ESTIMATE_CHOICES. */
 export const SHIPPING_SERVICE_CHOICES = [
-  { key: 'standard', estimatedDays: '2-4' },
-  { key: 'express', estimatedDays: '1-2' },
+  { key: 'standard' },
+  { key: 'express' },
 ] as const;
 
 export type ShippingServiceKey = (typeof SHIPPING_SERVICE_CHOICES)[number]['key'];
@@ -101,9 +98,13 @@ export function shippingServiceForKey(key: string | null | undefined) {
   return SHIPPING_SERVICE_CHOICES.find((s) => s.key === key) ?? SHIPPING_SERVICE_CHOICES[0];
 }
 
-export const DEFAULT_RETURN_POLICY: ReturnPolicy = {
-  accepted: false,
-  windowDays: 30,
+/** The terms a seller gets when they first turn returns on: the shortest
+ *  window the platform offers (the same 14 days the statutory fallback
+ *  uses), money back, buyer pays return postage. Choosing "accept returns"
+ *  should not silently grant more than the seller agreed to. */
+export const ACCEPTED_RETURN_DEFAULT: AcceptedReturnPolicy = {
+  accepted: true,
+  windowDays: RETURN_WINDOW_CHOICES[0],
   refundType: 'money_back',
   returnShippingPayer: 'buyer',
 };
@@ -111,155 +112,268 @@ export const DEFAULT_RETURN_POLICY: ReturnPolicy = {
 /* ── Normalizers — defensive reads of persisted draft values ─────────── */
 
 function asMode(value: unknown): ShippingMode {
-  return value === 'flat' || value === 'calculated' || value === 'free' ? value : 'flat';
+  // 'calculated' is the honest fallback: it claims nothing about a price.
+  // Defaulting a malformed value to 'flat' would advertise "shipping £0.00"
+  // on the PDP from a draft that never declared a price.
+  return value === 'flat' || value === 'free' ? value : 'calculated';
 }
 
-function asNonNegativeNumber(value: unknown, fallback = 0): number {
-  return typeof value === 'number' && Number.isFinite(value) && value >= 0 ? value : fallback;
+/** Server bound (lib/listingCommerceFields.ts LISTING_DISPATCH_DAYS_MAX). A
+ *  persisted value outside it is not a fact we can restate, so it drops. */
+const DISPATCH_DAYS_MAX = 30;
+
+/** The one dispatch-time rule, shared by the projector and the draft
+ *  reader: a handling time is only a fact when it is a real integer inside
+ *  the server's bound. Anything else is absent, never coerced. */
+export function normalizeDispatchDays(value: unknown): number | undefined {
+  if (typeof value !== 'number' || !Number.isInteger(value) || value < 0 || value > DISPATCH_DAYS_MAX) {
+    return undefined;
+  }
+  return value;
+}
+
+/** A stored transit estimate is a free-text field the server accepts up to
+ *  30 characters, and existing rows hold bare numbers, ranges and whole
+ *  service descriptions. A number this flow can restate as a picker value is
+ *  read back as one; anything else stays verbatim, so the seller is shown the
+ *  words the listing actually carries rather than a rounded version of them. */
+export function normalizeDeliveryEstimate(value: unknown): number | null {
+  const raw = typeof value === 'string' ? value.trim() : value;
+  if (typeof raw === 'string') {
+    if (!/^\d+$/.test(raw)) return null;
+    return DELIVERY_ESTIMATE_CHOICES.find((days) => days === Number(raw)) ?? null;
+  }
+  if (typeof raw === 'number') {
+    return DELIVERY_ESTIMATE_CHOICES.find((days) => days === raw) ?? null;
+  }
+  return null;
+}
+
+export function readListedTransit(value: unknown): string | null {
+  if (typeof value === 'string' && value.trim()) return value.trim();
+  if (typeof value === 'number' && Number.isInteger(value) && value > 0) return String(value);
+  return null;
 }
 
 function asOptionEntry(value: unknown): ShippingOptionEntry | null {
   if (typeof value !== 'object' || value === null || Array.isArray(value)) return null;
   const v = value as Record<string, unknown>;
+  const key = typeof v.key === 'string' && v.key.trim() ? v.key.trim() : null;
+  const label = typeof v.label === 'string' && v.label.trim() ? v.label.trim() : null;
+  const estimatedDays = readListedTransit(v.estimatedDays);
   const price = typeof v.priceGbp === 'number' && Number.isFinite(v.priceGbp) && v.priceGbp >= 0
     ? v.priceGbp
     : null;
-  if (price === null) return null;
-  return {
-    key: typeof v.key === 'string' && v.key ? v.key : 'standard',
-    label: typeof v.label === 'string' && v.label ? v.label : 'Standard delivery',
-    priceGbp: price,
-    estimatedDays: typeof v.estimatedDays === 'string' && v.estimatedDays ? v.estimatedDays : '2-4',
-  };
+  // The server requires all four on every option. An option missing one is
+  // not a service this app can describe, so it is not restated.
+  if (!key || !label || estimatedDays === null || price === null) return null;
+  return { key, label, priceGbp: price, estimatedDays };
 }
 
 /**
- * Coerce a persisted `shippingOptions` value into the GAP shape. Returns
- * null only when the value is absent or not object-shaped — a partial
- * object still yields a usable model with field defaults (drafts written
- * by an older build stay readable).
+ * Coerce a persisted `shippingOptions` value into the wire shape. Returns
+ * null when the value is absent, not object-shaped, or describes a contract
+ * the server would not accept: `'flat'` and `'calculated'` shipping with no
+ * service is rejected on write (listingCommerceFields.ts), so a stored value
+ * like that has nothing for the item page to advertise.
  */
 export function normalizeShippingOptions(raw: unknown): ShippingOptions | null {
   if (typeof raw !== 'object' || raw === null || Array.isArray(raw)) return null;
   const v = raw as Record<string, unknown>;
+  const mode = asMode(v.mode);
   const options = Array.isArray(v.options)
     ? v.options.map(asOptionEntry).filter((o): o is ShippingOptionEntry => o !== null)
     : [];
+  if (mode !== 'free' && options.length === 0) return null;
+  const dispatchDays = normalizeDispatchDays(v.dispatchDays);
   return {
-    mode: asMode(v.mode),
+    mode,
     options,
-    dispatchDays: Math.floor(asNonNegativeNumber(v.dispatchDays, 1)),
+    ...(dispatchDays !== undefined ? { dispatchDays } : {}),
     localPickup: v.localPickup === true,
   };
 }
 
 /**
- * Coerce a persisted `returnPolicy` value. `accepted` reads strictly —
- * a draft that never authored the toggle must not render "returns".
+ * Coerce a persisted `returnPolicy` value. `accepted` reads strictly — a
+ * draft that never authored the toggle must not render "returns". An
+ * accepted policy must carry every field with a value the seller could
+ * actually have chosen; anything else returns null rather than inventing
+ * terms nobody agreed to (filling a corrupt window with a number would
+ * promise buyers a window the seller never set).
  */
 export function normalizeReturnPolicy(raw: unknown): ReturnPolicy | null {
   if (typeof raw !== 'object' || raw === null || Array.isArray(raw)) return null;
   const v = raw as Record<string, unknown>;
-  if (typeof v.accepted !== 'boolean') return null;
-  const windowDays = RETURN_WINDOW_CHOICES.includes(v.windowDays as 14 | 30 | 60)
-    ? (v.windowDays as number)
-    : DEFAULT_RETURN_POLICY.windowDays;
-  const refundType: ReturnRefundType =
-    v.refundType === 'money_back_or_replacement' ? 'money_back_or_replacement' : 'money_back';
-  const returnShippingPayer: ReturnShippingPayer =
-    v.returnShippingPayer === 'seller' ? 'seller' : 'buyer';
-  return { accepted: v.accepted, windowDays, refundType, returnShippingPayer };
+  if (v.accepted === false) return { accepted: false };
+  if (v.accepted !== true) return null;
+  const windowDays = RETURN_WINDOW_CHOICES.find((window) => window === v.windowDays);
+  const refundType: ReturnRefundType | null =
+    v.refundType === 'money_back' || v.refundType === 'money_back_or_replacement'
+      ? v.refundType
+      : null;
+  const returnShippingPayer: ReturnShippingPayer | null =
+    v.returnShippingPayer === 'buyer' || v.returnShippingPayer === 'seller'
+      ? v.returnShippingPayer
+      : null;
+  if (windowDays === undefined || refundType === null || returnShippingPayer === null) return null;
+  return { accepted: true, windowDays, refundType, returnShippingPayer };
 }
 
-/* ── Patch builder ───────────────────────────────────────────────────── */
+/* ── Authoring → wire projection ─────────────────────────────────────── */
 
-export interface ShippingDraftPatchInput {
-  shippingOptions: ShippingOptions;
+export interface ShippingAuthoring {
+  /** Delivery service the seller chose. null = not chosen yet. */
+  method: 'standard' | 'express' | null;
+  /** Who pays postage. null = not chosen yet. */
+  payer: 'buyer' | 'seller' | null;
+  /** Handling time in business days. null = never stated. */
+  dispatchDays: number | null;
+  /** Days the seller expects postage to take. null = never stated. */
+  deliveryEstimate: number | null;
+  localPickup: boolean;
 }
 
 /**
- * The draft patch a shipping mutation writes. `shippingOptions` carries
- * the GAP wire shape verbatim (dispatchDays + localPickup nested) and
- * `dispatchDays` is mirrored top-level — the draft key the brief names —
- * so either consumer spelling reads the same truth.
+ * Assemble `listings.shipping_options` from the seller's choices. Returns
+ * null while either required choice is still missing — nothing is sent, and
+ * nothing is claimed, until the seller has actually decided.
+ *
+ * `mode` is derived from the payer choice rather than authored beside it,
+ * because the two must agree: `listings.shipping_payer` is what checkout
+ * pricing reads (lib/orderPricing.ts), while `shipping_options` is what the
+ * PDP advertises. A seller who says they cover postage gets mode 'free' AND
+ * `shippingPayer: 'seller'`; a seller who leaves it to the buyer gets mode
+ * 'calculated' AND `shippingPayer: 'buyer'`.
+ *
+ * This flow never produces mode 'flat'. Postage here is priced from the
+ * carrier quote for the buyer's destination at checkout, so there is no
+ * per-listing flat price to declare — and the PDP only shows an advertised
+ * price for 'flat' (platform/product/listingPurchaseTerms.ts), so inventing
+ * one would promise a number the order never charges.
+ *
+ * `label` is the seller's own wording in the language they were writing in,
+ * the same as a title or description. `estimatedDays` is only ever a number
+ * the seller stated: 'free' may carry no option at all, so a seller-pays
+ * listing publishes no transit claim when none was made; 'calculated'
+ * requires a service and every service requires an estimate, so a buyer-pays
+ * listing without a stated estimate publishes no structured contract at all —
+ * this app will not fill that in on the seller's behalf, and the item page
+ * describes such a listing from `shipping_method` + `shipping_payer` instead.
  */
-export function buildShippingOptionsPatch(input: ShippingDraftPatchInput) {
-  return {
-    shippingOptions: input.shippingOptions,
-    dispatchDays: input.shippingOptions.dispatchDays,
+export function buildListingShippingContract(
+  authoring: ShippingAuthoring,
+  serviceLabels: Record<ShippingServiceKey, string>,
+): ShippingOptions | null {
+  if (!authoring.method || !authoring.payer) return null;
+  const service = shippingServiceForKey(authoring.method);
+  const dispatchDays = normalizeDispatchDays(authoring.dispatchDays);
+  const estimate = normalizeDeliveryEstimate(authoring.deliveryEstimate);
+  const options: ShippingOptionEntry[] = estimate !== null
+    ? [{
+        key: service.key,
+        label: serviceLabels[service.key],
+        priceGbp: 0,
+        estimatedDays: String(estimate),
+      }]
+    : [];
+  if (options.length === 0 && authoring.payer === 'buyer') return null;
+  const contract: ShippingOptions = {
+    mode: authoring.payer === 'seller' ? 'free' : 'calculated',
+    options,
+    localPickup: authoring.localPickup === true,
   };
-}
-
-export function buildReturnPolicyPatch(policy: ReturnPolicy) {
-  return { returnPolicy: policy };
+  if (dispatchDays !== undefined) contract.dispatchDays = dispatchDays;
+  return contract;
 }
 
 /* ── Summary derivation (section row + preview share the grammar) ────── */
 
+/**
+ * The published shipping terms as the seller is shown them. Each line is a
+ * line the item page carries in the same words, so the row previews the
+ * contract instead of restating the form. A null line means nothing was
+ * stated and nothing is published — the seller sees no claim exactly as the
+ * buyer sees no claim.
+ */
 export interface ShippingSummaryModel {
-  /** e.g. 'Flat · Standard delivery · £3.49 · 2-4 days' or 'Free shipping'. */
-  modeText: string;
-  /** e.g. 'Dispatches in 1 business day' — null when never set. */
-  dispatchText: string | null;
-  /** 'Local pickup available' when toggled. */
-  localPickupText: string | null;
+  /** 'Free shipping' or 'Calculated at checkout' — one of the two is always
+   *  true once both required choices exist. */
+  postageLine: string;
+  /** The service the seller named, or null when no option was published. */
+  serviceLine: string | null;
+  /** 'Within 2 business days' — null when no handling time was stated. */
+  dispatchLine: string | null;
+  /** '3 days', or a legacy range verbatim — null when none was stated. */
+  transitLine: string | null;
+  /** 'Seller lists local pickup' when collection is offered. */
+  pickupLine: string | null;
 }
 
 type ShippingStrings = {
-  modeLabel: (mode: ShippingMode) => string;
-  optionLabel: (entry: ShippingOptionEntry) => string;
   freeShipping: string;
+  calculatedAtCheckout: string;
   dispatchLabel: (days: number) => string;
+  transitLabel: (days: number) => string;
   localPickup: string;
 };
 
 /**
- * Build the summary strings for a shippingOptions model. The label
- * callbacks come from the caller's i18n layer so this stays pure and the
- * sheet, section and preview share the same sentence shape.
+ * Build the summary lines for a published shipping contract. The wording
+ * callbacks come from the caller's i18n layer so this stays pure, and the
+ * sell row, the preview and the item page read one vocabulary — including
+ * `detail.buying.dispatchSameDay` / `detail.buying.dispatchDays`, the app's
+ * single owner of the dispatch phrase.
  */
 export function buildShippingSummary(
   options: ShippingOptions,
   strings: ShippingStrings,
-  formatPrice: (gbp: number) => string,
 ): ShippingSummaryModel {
   const first = options.options[0];
-  let modeText: string;
-  if (options.mode === 'free') {
-    modeText = strings.freeShipping;
-  } else if (first) {
-    const price = options.mode === 'flat' ? ` · ${formatPrice(first.priceGbp)}` : '';
-    modeText = `${strings.modeLabel(options.mode)} · ${strings.optionLabel(first)}${price} · ${first.estimatedDays}`;
-  } else {
-    modeText = strings.modeLabel(options.mode);
-  }
+  const estimate = first ? normalizeDeliveryEstimate(first.estimatedDays) : null;
   return {
-    modeText,
-    dispatchText: options.dispatchDays >= 0 ? strings.dispatchLabel(options.dispatchDays) : null,
-    localPickupText: options.localPickup ? strings.localPickup : null,
+    postageLine: options.mode === 'free' ? strings.freeShipping : strings.calculatedAtCheckout,
+    // A service name appears only when an option was actually published.
+    serviceLine: first ? first.label : null,
+    // No claim without a stated handling time — the PDP applies the same
+    // rule (listingPurchaseTerms.ts resolves a null dispatchDays).
+    dispatchLine: options.dispatchDays != null ? strings.dispatchLabel(options.dispatchDays) : null,
+    // A range or a full service description stays verbatim, exactly as
+    // describeListedTransit renders it on the item page.
+    transitLine: first
+      ? (estimate !== null
+        ? strings.transitLabel(estimate)
+        : readListedTransit(first.estimatedDays))
+      : null,
+    pickupLine: options.localPickup === true ? strings.localPickup : null,
   };
 }
 
-/** Return-policy summary — '14 days · buyer pays' style, or null when the
- *  draft carries no authored policy (the platform statutory default is
- *  rendered by callers, not fabricated here). */
+/**
+ * The returns terms as the seller is shown them, in the words the item page
+ * uses (`detail.buying.sellerReturnsDeclined`, `detail.buying.refund*`,
+ * `detail.buying.returnPostage*`). Null when nothing was authored: the
+ * listing keeps the platform's terms and no row may imply otherwise.
+ */
+/**
+ * The returns promise as the seller is shown it, in the words they used to make
+ * it. Null when nothing was authored: the listing keeps the platform's terms,
+ * and a row that says nothing about returns is the truthful rendering.
+ *
+ * Only the promise belongs here. The window is part of it because a window is
+ * the promise's shape; the refund type and who pays return postage are terms
+ * that live inside the editor that authored them, not in a summary line.
+ */
 export function buildReturnSummary(
   policy: ReturnPolicy | null,
   strings: {
-    days: (n: number) => string;
-    payerBuyer: string;
-    payerSeller: string;
-    moneyBack: string;
-    moneyBackOrReplacement: string;
-    acceptedPrefix: string;
-    notAccepted: string;
+    accepted: string;
+    windowLabel: (days: number) => string;
+    declined: string;
   },
 ): string | null {
   if (!policy) return null;
-  if (!policy.accepted) return strings.notAccepted;
-  const payer = policy.returnShippingPayer === 'seller' ? strings.payerSeller : strings.payerBuyer;
-  const refund = policy.refundType === 'money_back_or_replacement'
-    ? strings.moneyBackOrReplacement
-    : strings.moneyBack;
-  return `${strings.acceptedPrefix} · ${strings.days(policy.windowDays)} · ${refund} · ${payer}`;
+  if (!policy.accepted) return strings.declined;
+  return `${strings.accepted} · ${strings.windowLabel(policy.windowDays)}`;
 }
+

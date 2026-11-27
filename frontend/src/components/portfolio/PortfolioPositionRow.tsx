@@ -1,7 +1,10 @@
 import React from 'react';
 import { CoOwnPositionCard } from '../coown';
 import type { CoOwnPositionVM } from '../../services/coOwnPortfolio';
-import { formatPositionStatus, formatQuoteAge, type FormatFromFiat } from './portfolioViewModels';
+import { useAppTranslation } from '../../i18n/useAppTranslation';
+import { formatFullCount } from '../../utils/numberFormat';
+import { ageSecondsFromTimestamp, formatQuoteAge } from '../../utils/quoteAge';
+import { formatPositionStatus, type FormatFromFiat } from './portfolioViewModels';
 
 export interface PortfolioPositionRowProps {
   item: CoOwnPositionVM;
@@ -24,6 +27,12 @@ export function PortfolioPositionRow({
   onBuyMore,
   onSell,
 }: PortfolioPositionRowProps) {
+  const { t } = useAppTranslation('coOwn');
+  // The backend returns the quote's timestamp, not its age. The age is derived in
+  // one place so a row cannot report an age in a different unit than the card
+  // beside it. No timestamp → no age line.
+  const quoteAgeSeconds = ageSecondsFromTimestamp(item.saleProceedsAsOf);
+
   return (
     <CoOwnPositionCard
       positionId={item.assetId}
@@ -36,17 +45,20 @@ export function PortfolioPositionRow({
       // never a fabricated £0.00.
       currentValueLabel={item.currentValueGbp != null ? formatFromFiat(item.currentValueGbp, 'GBP') : '—'}
       estimatedSaleProceedsLabel={item.estimatedSaleProceedsGbp === null
-        ? 'No current bids'
+        ? t('money.position.noCurrentBids')
         : formatFromFiat(item.estimatedSaleProceedsGbp, 'GBP')}
       saleDepthLabel={item.estimatedSaleProceedsGbp === null
         ? undefined
-        : `Bid depth: ${item.saleDepthUnits} units`}
+        : t('money.position.bidDepthUnits', { count: item.saleDepthUnits })}
       partialLiquidityLabel={item.estimatedSaleProceedsGbp === null
         ? undefined
-        : `Can sell ${item.saleDepthUnits} of ${item.unitsOwned} units at current bid`}
-      saleQuoteAgeLabel={item.saleProceedsAsOf
-        ? `Quote ${formatQuoteAge(item.saleProceedsAsOf)} old`
-        : undefined}
+        : t('money.position.partialLiquidity', {
+            count: item.unitsOwned,
+            sellable: formatFullCount(item.saleDepthUnits),
+          })}
+      saleQuoteAgeLabel={quoteAgeSeconds == null
+        ? undefined
+        : t('money.position.quoteAgeLabel', { age: formatQuoteAge(quoteAgeSeconds, t) })}
       avgEntryLabel={formatFromFiat(item.avgEntryPriceGbp, 'GBP')}
       unrealizedLabel={item.unrealizedPnlGbp != null
         ? (item.unrealizedPnlGbp >= 0

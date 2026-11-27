@@ -4,6 +4,20 @@ import { useStore } from '../store/useStore';
 import { fetchConversationsFromApi } from '../services/chatApi';
 
 /**
+ * The server's maximum window for one conversation request. These screens want
+ * as much of the list as one request can honestly carry.
+ */
+const CONVERSATION_WINDOW_LIMIT = 120;
+/**
+ * How far the lane will follow the cursor. An Archived or Muted screen is not a
+ * feed — it is a list a user works through in bulk, so it continues to the end
+ * rather than stopping at a page. The bound exists so a pathological account
+ * (thousands of archived threads) cannot make one focus event issue dozens of
+ * requests; past it the lane shows the deepest window it fetched and no more.
+ */
+const MAX_CONVERSATION_WINDOWS = 5;
+
+/**
  * useConversationManagementData — load gate for the conversation-management
  * surfaces (Archived / Muted). These screens render projections of the inbox
  * conversation set, but `conversationsLoaded` is only flipped by the inbox
@@ -11,11 +25,15 @@ import { fetchConversationsFromApi } from '../services/chatApi';
  * a cold start used to pin the skeleton forever.
  *
  * Contract:
- * - Every focus: fetch, upsert each remote conversation (which re-derives
- *   the muted/archived/request arrays from the server fields), then mark
- *   loaded. Cross-device mutes/archives made elsewhere surface truthfully;
- *   local rows never disappear mid-refresh because `upsertConversation`
- *   merges.
+ * - Every focus: fetch the deepest window the server allows, then keep
+ *   fetching after the cursor it returns until it says the list ends or the
+ *   bound is reached. These screens act on whole conversations (restore,
+ *   delete), so a projection that silently stopped at the first page would let
+ *   a bulk action miss rows the user can see are missing.
+ * - Each row is upserted (which re-derives the muted/archived/request arrays
+ *   from the server fields), then the lane is marked loaded. Cross-device
+ *   mutes/archives made elsewhere surface truthfully; local rows never
+ *   disappear mid-refresh because `upsertConversation` merges.
  * - `ready` mirrors `conversationsLoaded` — it flips true after the first
  *   fetch settles (success OR failure, matching the inbox gate) so screens
  *   never skeleton forever.
@@ -34,7 +52,7 @@ export function useConversationManagementData() {
   // same tick). Either source resolving is enough to leave the skeleton.
   const [settled, setSettled] = useState(conversationsLoaded);
   // Request-ordering guard: focus refetches and manual retries can overlap;
-  // only the newest response may upsert rows or move the error flag, so a
+  // only the newest fetch may upsert rows or move the error flag, so a
   // slower, staler fetch can't regress fresher conversation state. Mirrors
   // the syncRequestIdRef idiom in useInboxData/useConversationMessages.
   const syncRequestIdRef = useRef(0);
@@ -42,11 +60,32 @@ export function useConversationManagementData() {
   const load = useCallback(async () => {
     const requestId = ++syncRequestIdRef.current;
     const isLatestSync = () => requestId === syncRequestIdRef.current;
+    // Ids already merged in this fetch. The windows themselves do not
+    // overlap — each starts after the last row of the previous one — but a
+    // new message between requests re-ranks the list, so a row can legitimately
+    // appear again. Upserting it twice is harmless; fetching it twice is the
+    // reason the cursor is carried rather than a page count.
+    const seen = new Set<string>();
     try {
-      const remoteConversations = await fetchConversationsFromApi();
-      if (!isLatestSync()) return;
-      for (const conversation of remoteConversations) {
-        upsertConversation(conversation);
+      let cursor: string | null = null;
+      for (let window = 0; window < MAX_CONVERSATION_WINDOWS; window += 1) {
+        const page = await fetchConversationsFromApi(
+          cursor
+            ? { before: cursor, limit: CONVERSATION_WINDOW_LIMIT }
+            : { limit: CONVERSATION_WINDOW_LIMIT },
+        );
+        // A fetch that resolves after a newer one started is stale — dropping
+        // it whole keeps last-writer-wins from regressing fresher rows.
+        if (!isLatestSync()) return;
+
+        for (const conversation of page.items) {
+          if (seen.has(conversation.id)) continue;
+          seen.add(conversation.id);
+          upsertConversation(conversation);
+        }
+
+        if (!page.hasMore || !page.nextCursor) break;
+        cursor = page.nextCursor;
       }
       setLoadError(false);
     } catch {

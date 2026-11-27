@@ -1,6 +1,7 @@
 import React, { useMemo } from 'react';
 import { Text, StyleSheet, AccessibilityActionEvent, AccessibilityActionInfo } from 'react-native';
 import type { IoniconsGlyphName } from '../../theme/iconTokens';
+import { resolveStatusAccent, type StatusAccent } from '../../theme/statusAccents';
 import { useAppTheme, type ThemeColors } from '../../theme/ThemeContext';
 import { useAppTranslation } from '../../i18n/useAppTranslation';
 import { useFormattedPrice } from '../../hooks/useFormattedPrice';
@@ -36,7 +37,7 @@ export interface AuctionNotificationRowProps {
   event: NotificationEventV2;
   time: string;
   aggregatedCount?: number;
-  inAttentionSection?: boolean;
+  isUnread?: boolean;
   onPress: () => void;
   onAction?: () => void;
   /** Structured inline verbs (route-contract actions[]) — e.g. "Place bid"
@@ -49,13 +50,12 @@ export interface AuctionNotificationRowProps {
 
 export interface AuctionVisual {
   icon: IoniconsGlyphName;
-  /** Accent key into ThemeColors — 'brand' carries the neutral/info events
-   *  that have no outcome valence (same convention as CommerceNotificationRow).
-   *  'textSecondary' is reserved for the unregistered-legacy fallback below:
-   *  colour carries STATE, never category (2026-11-04 notification-surface
-   *  pass — EBAY-018/DEP-025/VNT-055: all three references render feed
+  /** Status accent from the one contract (`theme/statusAccents.ts`) — 'brand' carries the
+   *  neutral/info events that have no outcome valence, and 'textSecondary' is reserved for the
+   *  unregistered-legacy fallback below: colour carries STATE, never category (2026-11-04
+   *  notification-surface pass — EBAY-018/DEP-025/VNT-055: all three references render feed
    *  glyphs monochrome and reserve colour for urgency). */
-  accentKey: 'dangerText' | 'successText' | 'warningText' | 'brand' | 'textSecondary';
+  accentKey: StatusAccent;
   urgencyLabel: string;
   actionLabel: string;
 }
@@ -181,7 +181,7 @@ export function AuctionNotificationRow({
   event,
   time,
   aggregatedCount,
-  inAttentionSection = false,
+  isUnread = !event.readAt,
   onPress,
   onAction,
   inlineActions,
@@ -193,8 +193,7 @@ export function AuctionNotificationRow({
   const styles = useMemo(() => createStyles(colors), [colors]);
 
   const visual = useMemo(() => resolveAuctionVisual(event, t), [event, t]);
-  const accentColor = colors[visual.accentKey] ?? colors.brand;
-  const isUnread = !event.readAt;
+  const accentColor = resolveStatusAccent(colors, visual.accentKey);
 
   const objectLabel = event.objectRef?.label ?? t('rows.auction.theAuction');
   const objectImage = event.objectRef?.imageUrl ?? event.imageUrl ?? undefined;
@@ -255,9 +254,9 @@ export function AuctionNotificationRow({
   return (
     <NotificationRowBase
       event={event}
+      isUnread={isUnread}
       time={time}
       aggregatedCount={aggregatedCount}
-      inAttentionSection={inAttentionSection}
       onPress={onPress}
       actionLabel={event.requiresAction ? visual.actionLabel : undefined}
       onActionPress={event.requiresAction ? (onAction ?? onPress) : undefined}
@@ -268,7 +267,7 @@ export function AuctionNotificationRow({
       trailing={trailing}
       accessibilityLabel={accessibilityLabel}
     >
-      <Text style={[styles.title, isUnread && styles.titleUnread]} numberOfLines={1}>
+      <Text style={[styles.title, isUnread && styles.titleUnread]} numberOfLines={2}>
         {titleText}
       </Text>
       <Text style={styles.body} numberOfLines={2}>

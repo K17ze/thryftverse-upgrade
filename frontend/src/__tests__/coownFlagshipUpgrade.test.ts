@@ -170,7 +170,15 @@ describe('COOWN-FLAGSHIP: Co-Own department flagship upgrade', () => {
 
     it('TradeScreen names the side on the order review button', () => {
       const src = readSrc('screens/TradeScreen.tsx');
-      expect(src).toContain('title={`Review ${side} order`}');
+      const en = JSON.parse(readSrc('i18n/locales/en.json'));
+      // The side is named through catalogue copy for each direction, never by
+      // interpolating the 'buy' / 'sell' enum value into a sentence.
+      expect(src).toContain("t(side === 'buy' ? 'trade.review.buy' : 'trade.review.sell')");
+      expect(src).toContain('title={reviewTitle}');
+      expect(src).toContain('accessibilityLabel={reviewA11y}');
+      expect(en.coOwn.trade.review.buy).toBe('Review buy order');
+      expect(en.coOwn.trade.review.sell).toBe('Review sell order');
+      expect(src).not.toContain('`Review ${side} order`');
       expect(src).not.toContain('Buy Units');
     });
 

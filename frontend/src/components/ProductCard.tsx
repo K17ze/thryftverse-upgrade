@@ -24,6 +24,7 @@ import { isVideoUri, getCategoryFocalPoint, FACE_FOCAL_POINT, getListingCoverUri
 import { StaggeredItem } from './StaggeredGridEntrance';
 import { useReducedMotion } from '../hooks/useReducedMotion';
 import { showWishlistChangeOutcome } from '../platform/product/wishlistFeedback';
+import { describeListingCardPostage } from '../platform/product/listingPurchaseTerms';
 import { DEFAULT_LISTING_MEDIA_ASPECT_RATIO, resolveListingMediaAspectRatio, resolveServerListingMediaAspectRatio } from '../utils/listingMediaGeometry';
 import { recordMeasuredMediaRatio, useMeasuredMediaRatio } from '../utils/measuredMediaRatio';
 import { useRenderTrace } from '../performance/renderTrace';
@@ -36,6 +37,13 @@ import { recordPromotionClick } from '../services/promotionsApi';
 import { discoveryGallery } from '../presentation/discoveryGallery';
 import { DiscoveryMediaPager } from './discover/DiscoveryMediaPager';
 import { IconHitTarget, IconSize } from '../theme/iconTokens';
+import {
+  TILE_PRICE_PLACEMENT,
+  createOnMediaPriceStyles,
+  ON_MEDIA_PRICE_SCRIM,
+  type PricePlacement,
+} from './commerce/priceSlot';
+import { COMMERCE_GRID_GEOMETRY } from './commerce/tileGridGeometry';
 
 /** Shared text-shadow offset for glyph legibility on media surfaces.
  *  Extracted so all on-media glyphs use the same offset geometry. */
@@ -99,6 +107,8 @@ function ProductCardBase({
   const reducedMotionEnabled = useReducedMotion();
   const { colors } = useAppTheme();
   const styles = React.useMemo(() => createStyles(colors), [colors]);
+  // Declared slot: the full card places money below the media, never on it.
+  const pricePlacement: PricePlacement = TILE_PRICE_PLACEMENT.ProductCard;
 
   const [failedImageUri, setFailedImageUri] = useState<string | null>(null);
   const aspectRatio = mediaAspectRatio ?? resolveListingMediaAspectRatio(item);
@@ -321,6 +331,7 @@ function ProductCardBase({
             <Text style={styles.brandEyebrow} numberOfLines={1}>{item.brand}</Text>
           ) : null}
           <Text style={styles.title} numberOfLines={2}>{item.title}</Text>
+          {pricePlacement === 'belowMedia' ? (
           <View style={styles.priceRow}>
             {hasPriceDrop ? (
               // The discount mark is the reference's small sale tag: a fixed
@@ -337,6 +348,7 @@ function ProductCardBase({
               </Text>
             ) : null}
           </View>
+          ) : null}
           {sellerUsername ? (
             <View style={styles.sellerRow}>
               <AnimatedPressable
@@ -422,7 +434,7 @@ const createStyles = (colors: ReturnType<typeof useAppTheme>['colors']) => Style
   imageWrap: {
     position: 'relative',
     overflow: 'hidden',
-    borderRadius: Radius.xl,
+    borderRadius: COMMERCE_GRID_GEOMETRY.browse.mediaRadius,
     backgroundColor: colors.surfaceAlt },
   image: {
     width: '100%' },
@@ -644,6 +656,10 @@ function ProductDiscoveryTileBase({
   const { formatFromFiat, currencyCode } = useFormattedPrice();
   const haptic = useHaptic();
   const tileStyles = React.useMemo(() => createTileStyles(colors), [colors]);
+  // Declared slot: discovery places money on the media. The one shared money
+  // role owns the scrim/overlay/text blocks — no tile-local duplicates.
+  const pricePlacement: PricePlacement = TILE_PRICE_PLACEMENT.ProductDiscoveryTile;
+  const priceStyles = React.useMemo(() => createOnMediaPriceStyles(colors), [colors]);
   const gallery = React.useMemo(() => discoveryGallery({ images: item.images, media: item.media }), [item.images, item.media]);
   const [measuredWidth, setMeasuredWidth] = useState(0);
   const tileWidth = downscaleWidth ?? measuredWidth;
@@ -698,6 +714,14 @@ function ProductDiscoveryTileBase({
   // instead of the full-resolution original.
   const primaryMedia = findListingCoverMedia(item.media, primaryImage);
   const showSaveButton = !!onSaveToggle;
+  // The one postage fact a card may state, owned by the same module that owns
+  // the item page's postage and returns sentences. The row projects
+  // `shipping_payer` on every feed, search, browse and promoted query; a
+  // seller-covered row is vouched for, so it is stated. A buyer-paid row is
+  // silent here because this projection carries no priced service — the amount
+  // is a checkout fact, not a card fact. Sold items say nothing either: the
+  // promise no longer applies to them.
+  const postageCaption = item.isSold ? null : describeListingCardPostage(item.shippingPayer);
   // Category-sensitive focal point for art-directed crops (AGENTS.md §15:
   // "Do not rely on cover blindly"). Converted to ExpoImage's
   // `contentPosition` format — the same mechanism CachedImage uses.
@@ -750,7 +774,7 @@ function ProductDiscoveryTileBase({
 
   const itemLabel = [item.disclosure, item.title, priceLabel ?? 'price unavailable',
     hasPriceDrop && originalPriceLabel ? `discounted from ${originalPriceLabel}` : null,
-    item.condition, item.isSold ? 'Sold' : null, isSaved ? 'Saved' : null].filter(Boolean).join(', ');
+    postageCaption, item.condition, item.isSold ? 'Sold' : null, isSaved ? 'Saved' : null].filter(Boolean).join(', ');
 
   return (
     <AnimatedPressable
@@ -806,29 +830,26 @@ function ProductDiscoveryTileBase({
             <Text style={tileStyles.soldLabel}>Sold</Text>
           </View>
         ) : null}
-        {/* Bottom scrim + on-image price — DEP-008/011/014: the references
-            reserve no permanent text height for money; the price rides the
-            media on a bottom gradient (8dp side inset, 10dp off the bottom
-            edge — both published Space rungs), with the discount encoded as
-            the fixed 12dp price-tag glyph beside the struck-through original
-            (DEP-010 `discountPriceTagSmall`). Same grammar the closet mosaic
-            and the look/poster/moodboard tiles already paint. */}
-        {!item.isSold && priceLabel ? (
+        {/* Bottom scrim + on-image price — the one declared `onMedia` slot.
+            The scrim, inset, row and money text all come from `priceStyles`,
+            the single shared money role; the gradient stops come from
+            `ON_MEDIA_PRICE_SCRIM`. No tile-local duplicate of this block. */}
+        {pricePlacement === 'onMedia' && !item.isSold && priceLabel ? (
           <>
             <LinearGradient
-              colors={['transparent', colors.mediaOverlayScrim]}
-              locations={[0.5, 1]}
-              style={tileStyles.bottomScrim}
+              colors={ON_MEDIA_PRICE_SCRIM.colorsFrom(colors)}
+              locations={ON_MEDIA_PRICE_SCRIM.locations}
+              style={priceStyles.bottomScrim}
               pointerEvents="none"
             />
-            <View style={[tileStyles.priceOverlay, hasGallery && tileStyles.priceOverlayClearPager]} pointerEvents="none">
-              <View style={tileStyles.priceRowOnMedia}>
+            <View style={[priceStyles.priceOverlay, hasGallery && priceStyles.priceOverlayClearPager]} pointerEvents="none">
+              <View style={priceStyles.priceRowOnMedia}>
                 {hasPriceDrop ? (
                   <AppIcon concept="tag" variant="filled" size="micro" color="danger" decorative />
                 ) : null}
-                <Text style={tileStyles.priceOnMedia} numberOfLines={1}>{priceLabel}</Text>
+                <Text style={priceStyles.priceOnMedia} numberOfLines={1}>{priceLabel}</Text>
                 {hasPriceDrop && originalPriceLabel ? (
-                  <Text style={tileStyles.priceWasOnMedia} numberOfLines={1}>{originalPriceLabel}</Text>
+                  <Text style={priceStyles.priceWasOnMedia} numberOfLines={1}>{originalPriceLabel}</Text>
                 ) : null}
               </View>
             </View>
@@ -877,6 +898,17 @@ function ProductDiscoveryTileBase({
           <Text style={tileStyles.disclosureLabel}>{item.disclosure}</Text>
         ) : null}
         <Text style={tileStyles.title} numberOfLines={1}>{item.title}</Text>
+        {/* Postage caption — the inline card caption the references carry
+            ("who pays" beside an icon, no money figure). Icon-led for the
+            same reason the item page's shipping row is: at tile scale a glyph
+            is what separates a fact from a second title. Only a seller-covered
+            row renders it, and it states no amount, no service, no date. */}
+        {postageCaption ? (
+          <View style={tileStyles.postageRow}>
+            <AppIcon name="box" size="sm" color="textMuted" decorative />
+            <Text style={tileStyles.postageLabel} numberOfLines={1}>{postageCaption}</Text>
+          </View>
+        ) : null}
       </View>
     </AnimatedPressable>
   );
@@ -890,68 +922,17 @@ const createTileStyles = (colors: ReturnType<typeof useAppTheme>['colors']) => S
   media: {
     position: 'relative',
     overflow: 'hidden',
-    // 16pt media corner — Pinterest's shipped LEGO media radius
-    // (`dimen/corner_radius_gs_lego` = 16dp); matches the non-listing
-    // discovery tiles so the whole stagger shares one corner grammar.
-    borderRadius: Radius.xl },
+    // 16pt media corner from the one named browse-grid geometry contract;
+    // matches the non-listing discovery tiles so the stagger shares a corner.
+    borderRadius: COMMERCE_GRID_GEOMETRY.browse.mediaRadius },
   // Quiet missing-media state — flat tonal block (surfaceAlt comes from the
   // parent media frame) with a single muted glyph. No gradient, stripes,
   // or icon ring: chrome-free per the tile's restraint budget.
   mediaEmpty: {
     alignItems: 'center',
     justifyContent: 'center' },
-  // Bottom scrim — DEP-008's bottom-band gradient, interpolated between the
-  // legacy card's 60%-of-media band and the modular tile's fixed 40dp band;
-  // the stagger's sibling tiles already paint the same bottom-half ramp and
-  // the scrim exists solely to make the on-image price legible.
-  bottomScrim: {
-    ...StyleSheet.absoluteFill },
-  // On-image price strip — DEP-011's measured inset: 8dp from the media's
-  // side edges (Space.sm) and 10dp off the bottom edge (Space.smPlus); both
-  // are published Space rungs, so the measured geometry lands on the scale.
-  priceOverlay: {
-    position: 'absolute',
-    left: Space.sm,
-    right: Space.sm,
-    bottom: Space.smPlus },
-  // Gallery tiles reserve the pager counter's corner — the "NN / NN" chip
-  // sits bottom-right (~56pt incl. its own insets); the price row wraps
-  // inside the narrower measure instead of colliding with it.
-  priceOverlayClearPager: {
-    right: Space.xxl + Space.sm },
-  priceRowOnMedia: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: Space.xxs,
-    flexWrap: 'wrap' },
-  // priceGrid (15/21/600, tabular) — the published dense-grid money role.
-  // DEP-067 notes Depop's price emphasis comes through weight and a pinned
-  // row rather than a larger type rung, and priceGrid is the role the
-  // marketplace already uses for this exact job.
-  priceOnMedia: {
-    fontSize: TypographyV2.priceGrid.size,
-    lineHeight: TypographyV2.priceGrid.lineHeight,
-    fontFamily: TypographyV2.priceGrid.fontFamily,
-    color: colors.scrimTextPrimary,
-    letterSpacing: TypographyV2.priceGrid.letterSpacing,
-    fontVariant: ['tabular-nums'],
-    textShadowColor: colors.overlay,
-    textShadowOffset: GLYPH_TEXT_SHADOW_OFFSET,
-    textShadowRadius: 3 },
-  // Struck original — meta rung, secondary on-scrim ink, line-through.
-  // The discount itself is encoded by the 12dp price-tag glyph beside it
-  // (DEP-010), never as a fabricated percentage badge.
-  priceWasOnMedia: {
-    fontSize: TypographyV2.meta.size,
-    lineHeight: TypographyV2.meta.lineHeight,
-    fontFamily: TypographyV2.meta.fontFamily,
-    color: colors.scrimTextSecondary,
-    textDecorationLine: 'line-through',
-    letterSpacing: TypographyV2.meta.letterSpacing,
-    fontVariant: ['tabular-nums'],
-    textShadowColor: colors.overlay,
-    textShadowOffset: GLYPH_TEXT_SHADOW_OFFSET,
-    textShadowRadius: 3 },
+  // Money is NOT defined here. Declared `onMedia` tiles consume the single
+  // shared role in `commerce/priceSlot.ts` — no local scrim/price duplicates.
   // Sold — DEP-009: a full-bleed overlay with a centered label, never a
   // corner badge. `overlay` is the semantic media scrim; the label rides it
   // in fixed on-scrim white.
@@ -1007,6 +988,21 @@ const createTileStyles = (colors: ReturnType<typeof useAppTheme>['colors']) => S
     lineHeight: TypographyV2.meta.lineHeight,
     fontFamily: TypographyV2.meta.fontFamily,
     color: colors.textSecondary,
+    letterSpacing: TypographyV2.meta.letterSpacing },
+  // Postage caption — one step quieter than the title it sits under, and
+  // icon-led like the item page's delivery row (`box`, IconSize.sm) so the
+  // same fact keeps the same glyph across surfaces. No plate, no pill: the
+  // glyph and the words carry it, per the tile's chrome budget.
+  postageRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: Space.xxs },
+  postageLabel: {
+    flex: 1,
+    fontSize: TypographyV2.meta.size,
+    lineHeight: TypographyV2.meta.lineHeight,
+    fontFamily: TypographyV2.meta.fontFamily,
+    color: colors.textMuted,
     letterSpacing: TypographyV2.meta.letterSpacing } });
 
 export default ProductCard;

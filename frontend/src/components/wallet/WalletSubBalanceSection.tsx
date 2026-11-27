@@ -4,59 +4,62 @@ import { useAppTheme, type ThemeColors } from '../../theme/ThemeContext';
 import { AppIcon } from '../common/AppIcon';
 import type { CoOwn1ZeBalance } from '../coown';
 import { useAppTranslation } from '../../i18n/useAppTranslation';
-import { formatWalletBalance, hasWalletSubBalances } from './walletViewModels';
+import { formatWalletBalance, hasWalletCommittedHolds } from './walletViewModels';
 import { walletScreenStyles as styles } from './walletScreenStyles';
 import { MAX_FONT_SCALE } from '../../theme/typography.v2';
 
 export interface WalletSubBalanceSectionProps {
   balance: CoOwn1ZeBalance;
   withdrawable: number;
+  balanceHidden: boolean;
 }
 
 /**
  * WalletSubBalanceSection — the flat hairline-separated sub-balance rows
  * (spec 17 viewport 2). When any non-available bucket is present it renders
- * the full breakdown ending in an emphasised Withdrawable row; otherwise it
- * renders the standalone withdrawable row. Markup and a11y labels are
- * lifted verbatim from WalletScreen.
+ * the breakdown ending in an emphasised Withdrawable row; otherwise it
+ * renders the standalone withdrawable row. Incoming positions live by the hero.
  */
-export function WalletSubBalanceSection({ balance, withdrawable }: WalletSubBalanceSectionProps) {
+export function WalletSubBalanceSection({ balance, withdrawable, balanceHidden }: WalletSubBalanceSectionProps) {
   const { t } = useAppTranslation('commerce');
   const { colors } = useAppTheme();
+  const hiddenLabel = balanceHidden ? t('commerce:wallet.balanceHidden') : undefined;
+  const withdrawableLabel = t('commerce:wallet.withdrawable');
+  const withdrawableAmount = `${formatWalletBalance(withdrawable)} 1ZE`;
 
-  if (hasWalletSubBalances(balance)) {
+  if (hasWalletCommittedHolds(balance)) {
     return (
       <View style={[styles.breakdownSection, { borderTopColor: colors.border }]}>
         {balance.reservedForOrders > 0 && (
-          <SubBalanceRow label={t('commerce:wallet.reservedForOrders')} value={balance.reservedForOrders} colors={colors} />
+          <SubBalanceRow label={t('commerce:wallet.reservedForOrders')} value={balance.reservedForOrders} colors={colors} hiddenLabel={hiddenLabel} />
         )}
         {balance.redemptionInProgress > 0 && (
-          <SubBalanceRow label={t('commerce:wallet.redemptionPending')} value={balance.redemptionInProgress} colors={colors} />
+          <SubBalanceRow label={t('commerce:wallet.redemptionPending')} value={balance.redemptionInProgress} colors={colors} hiddenLabel={hiddenLabel} />
         )}
         {balance.otherHolds > 0 && (
-          <SubBalanceRow label={t('commerce:wallet.otherHolds')} value={balance.otherHolds} colors={colors} />
+          <SubBalanceRow label={t('commerce:wallet.otherHolds')} value={balance.otherHolds} colors={colors} hiddenLabel={hiddenLabel} />
         )}
-        {balance.pendingDeposit > 0 && (
-          <SubBalanceRow label={t('commerce:wallet.pendingDeposit')} value={balance.pendingDeposit} colors={colors} />
-        )}
-        {balance.unsettledSaleProceeds > 0 && (
-          <SubBalanceRow label={t('commerce:wallet.unsettledSaleProceeds')} value={balance.unsettledSaleProceeds} colors={colors} />
-        )}
-        <SubBalanceRow label={t('commerce:wallet.withdrawable')} value={withdrawable} colors={colors} emphasize />
+        <SubBalanceRow label={withdrawableLabel} value={withdrawable} colors={colors} hiddenLabel={hiddenLabel} emphasize />
       </View>
     );
   }
 
   // ── Withdrawable-only (no other sub-balances) ──
   return (
-    <View style={[styles.withdrawableRow, { borderTopColor: colors.border, borderBottomColor: colors.border }]}>
+    <View
+      style={[styles.withdrawableRow, { borderTopColor: colors.border, borderBottomColor: colors.border }]}
+      accessible
+      accessibilityRole="text"
+      accessibilityLabel={`${withdrawableLabel}: ${hiddenLabel ?? withdrawableAmount}`}
+    >
       <View style={styles.withdrawableLeft}>
         <AppIcon name="arrow-down-circle-outline" size="sm" color="textMuted" decorative />
-        <Text style={[styles.withdrawableLabel, { color: colors.textMuted }]}>{t('commerce:wallet.withdrawable')}</Text>
+        <Text style={[styles.withdrawableLabel, { color: colors.textMuted }]} maxFontSizeMultiplier={MAX_FONT_SCALE.content}>
+          {withdrawableLabel}
+        </Text>
       </View>
       <Text style={[styles.withdrawableValue, { color: colors.textSecondary }]} maxFontSizeMultiplier={MAX_FONT_SCALE.content}>
-        {formatWalletBalance(withdrawable)}
-        <Text style={[styles.subBalanceUnit, { color: colors.textMuted }]}> 1ZE</Text>
+        {balanceHidden ? '••••' : withdrawableAmount}
       </Text>
     </View>
   );
@@ -67,29 +70,31 @@ function SubBalanceRow({
   label,
   value,
   colors,
+  hiddenLabel,
   emphasize = false }: {
   label: string;
   value: number;
   colors: ThemeColors;
+  hiddenLabel?: string;
   emphasize?: boolean;
 }) {
+  const amount = `${formatWalletBalance(value)} 1ZE`;
   return (
     <View
       style={[styles.subBalanceRow, { borderBottomColor: colors.border }]}
+      accessible
       accessibilityRole="text"
-      accessibilityLabel={`${label}: ${formatWalletBalance(value)} 1ZE`}
+      accessibilityLabel={`${label}: ${hiddenLabel ?? amount}`}
     >
       <Text
         style={[styles.subBalanceLabel, { color: emphasize ? colors.textSecondary : colors.textMuted }]}
-        numberOfLines={1}
-       maxFontSizeMultiplier={MAX_FONT_SCALE.content}>
+        maxFontSizeMultiplier={MAX_FONT_SCALE.content}>
         {label}
       </Text>
       <Text
         style={[styles.subBalanceValue, { color: emphasize ? colors.textPrimary : colors.textSecondary }]}
-       maxFontSizeMultiplier={MAX_FONT_SCALE.content}>
-        {formatWalletBalance(value)}
-        <Text style={[styles.subBalanceUnit, { color: colors.textMuted }]}> 1ZE</Text>
+        maxFontSizeMultiplier={MAX_FONT_SCALE.content}>
+        {hiddenLabel ? '••••' : amount}
       </Text>
     </View>
   );

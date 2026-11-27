@@ -947,7 +947,7 @@ export default function PosterViewerScreen() {
             accessibilityLabel={t('viewer.tryAgain')}
             accessibilityHint={t('viewer.tryAgainHint')}
           >
-            <AppIcon name="refresh-outline" size={IconSize.sm} color="scrimTextPrimary" accessible={false} />
+            <AppIcon concept="refresh" size={IconSize.sm} color="scrimTextPrimary" accessible={false} />
             <Text style={styles.closeBtnText}>{t('viewer.tryAgain')}</Text>
           </AnimatedPressable>
         ) : null}
@@ -1150,7 +1150,7 @@ export default function PosterViewerScreen() {
             accessibilityLabel={t('viewer.retryMedia')}
             accessibilityHint={t('viewer.retryMediaHint')}
           >
-            <AppIcon name="refresh-outline" size={IconSize.sm} color="scrimTextPrimary" accessible={false} />
+            <AppIcon concept="refresh" size={IconSize.sm} color="scrimTextPrimary" accessible={false} />
             <Text style={styles.retryBtnText}>{t('viewer.retryMedia')}</Text>
           </AnimatedPressable>
         </View>
@@ -1298,7 +1298,7 @@ export default function PosterViewerScreen() {
               accessibilityRole="button"
               accessibilityHint={t('viewer.moreOptionsHint')}
             >
-              <AppIcon name="ellipsis-horizontal" size={IconSize.md} color="scrimTextPrimary" accessible={false} />
+              <AppIcon concept="more" size={IconSize.md} color="scrimTextPrimary" accessible={false} />
             </AnimatedPressable>
             <AnimatedPressable
               style={styles.topIconBtn}

@@ -359,29 +359,28 @@ describe('ShippingReturnsInfo structured shipping', () => {
         }}
       />,
     );
-    // Summary: cheapest declared option honestly labelled "from".
-    expect(hasText(renderer, 'Shipping from £3.49')).toBe(true);
+    expect(hasText(renderer, 'Listed shipping from £3.49')).toBe(true);
     // Expand the disclosure.
     const header = renderer.root.findAll(
       (n) => n.props?.accessibilityLabel?.startsWith('Shipping and returns'),
     )[0];
     await act(async () => header.props.onPress());
-    expect(hasText(renderer, 'Standard delivery')).toBe(true);
-    expect(hasText(renderer, '£3.49 · est. 2-4 days')).toBe(true);
-    expect(hasText(renderer, 'Express delivery')).toBe(true);
-    expect(hasText(renderer, '£6.99 · est. 1-2 days')).toBe(true);
+    expect(renderer.root.findAllByProps({ label: 'Checkout postage', value: 'Calculated at checkout' })).toHaveLength(1);
+    expect(renderer.root.findAllByProps({ label: 'Standard delivery', value: '£3.49', subLabel: '2-4 days' })).toHaveLength(1);
+    expect(renderer.root.findAllByProps({ label: 'Express delivery', value: '£6.99', subLabel: '1-2 days' })).toHaveLength(1);
     expect(hasText(renderer, 'Within 1 business day')).toBe(true);
-    expect(hasText(renderer, 'Local pickup available')).toBe(true);
+    expect(hasText(renderer, 'Seller lists local pickup')).toBe(true);
     expect(hasText(renderer, 'Money back or replacement')).toBe(true);
     expect(hasText(renderer, 'Seller pays')).toBe(true);
     act(() => renderer.unmount());
   });
 
-  it('free mode renders seller-covered postage without a price', async () => {
+  it('renders seller-covered checkout postage when the listing payer is the seller', async () => {
     const renderer = renderTree(
       <ShippingReturnsInfo
         commerce={{
           ...base,
+          shippingPayer: 'seller',
           shippingOptions: { mode: 'free', options: [], localPickup: false },
         }}
       />,
@@ -392,6 +391,25 @@ describe('ShippingReturnsInfo structured shipping', () => {
     )[0];
     await act(async () => header.props.onPress());
     expect(hasText(renderer, 'Covered by seller')).toBe(true);
+    act(() => renderer.unmount());
+  });
+
+  it('keeps a free listing declaration and the buyer checkout quote separate in the terms sheet', () => {
+    const renderer = renderTree(
+      <ShippingReturnsInfo
+        presentation="sheet"
+        commerce={{
+          ...base,
+          shippingOptions: { mode: 'free', options: [], localPickup: true },
+          returnPolicy: { accepted: false },
+        }}
+      />,
+    );
+    expect(renderer.root.findAllByProps({ label: 'Checkout postage', value: 'Calculated at checkout' })).toHaveLength(1);
+    expect(hasText(renderer, 'Seller lists free shipping')).toBe(true);
+    expect(hasText(renderer, 'Seller lists local pickup')).toBe(true);
+    expect(hasText(renderer, 'Covered by seller')).toBe(false);
+    expect(hasText(renderer, 'Seller does not accept returns')).toBe(true);
     act(() => renderer.unmount());
   });
 
@@ -417,13 +435,16 @@ describe('ShippingReturnsInfo structured shipping', () => {
     act(() => renderer.unmount());
   });
 
-  it('legacy payload without shippingOptions keeps the old fallback', () => {
+  it('labels legacy postage as a listing amount and keeps the checkout quote separate', async () => {
     const renderer = renderTree(
       <ShippingReturnsInfo
         commerce={{ ...base, shippingPrice: 3.49, shippingMethod: 'Royal Mail' }}
       />,
     );
-    expect(hasText(renderer, 'Shipping: £3.49 · Royal Mail')).toBe(true);
+    expect(hasText(renderer, 'Listed shipping £3.49 · Royal Mail')).toBe(true);
+    const header = renderer.root.findAll((n) => n.props?.accessibilityLabel?.startsWith('Shipping and returns'))[0];
+    await act(async () => header.props.onPress());
+    expect(renderer.root.findAllByProps({ label: 'Checkout postage', value: 'Calculated at checkout' })).toHaveLength(1);
     act(() => renderer.unmount());
   });
 });

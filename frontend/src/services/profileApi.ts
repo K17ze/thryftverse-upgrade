@@ -36,6 +36,10 @@ export type {
 } from '../../../packages/contracts/profile';
 export type ReportReason = UserReportReason;
 
+/** The people-search page size, stated once. The endpoint caps at 20 rows, so
+ *  every surface that reads people search asks for the same window. */
+export const USER_SEARCH_PAGE_LIMIT = 20;
+
 export async function fetchMyProfile(): Promise<ProfileUser> {
   const response = await fetchJson<ProfileResponse>('/users/me', { method: 'GET' });
   return response.user;
@@ -281,14 +285,47 @@ export async function fetchFollowing(userId: string, cursor?: string): Promise<{
   return { items: response.items ?? [], nextCursor: response.nextCursor ?? null };
 }
 
-export async function searchUsers(query: string, limit?: number): Promise<UserSearchResult[]> {
-  const trimmed = query.trim();
-  if (trimmed.length < 2) return [];
+/** One page of the people-search window. `nextCursor: null` means the server
+ *  has no more matches — it is not "the page happened to be short". */
+export interface UserSearchPage {
+  items: UserSearchResult[];
+  nextCursor: string | null;
+}
+
+export async function searchUsersPage(options: {
+  query: string;
+  limit?: number;
+  cursor?: string | null;
+  signal?: AbortSignal;
+}): Promise<UserSearchPage> {
+  const trimmed = options.query.trim();
+  if (trimmed.length < 2) return { items: [], nextCursor: null };
   const params = new URLSearchParams();
   params.set('q', trimmed);
-  if (limit) params.set('limit', String(Math.min(limit, 20)));
-  const response = await fetchJson<{ ok: boolean; items: UserSearchResult[] }>(
-    `/users/search?${params.toString()}`
-  );
-  return response.items;
+  // The endpoint caps people search at 20 rows; asking for more would be a
+  // request the server answers by clamping, so the cap is stated here instead.
+  params.set('limit', String(Math.min(options.limit ?? USER_SEARCH_PAGE_LIMIT, USER_SEARCH_PAGE_LIMIT)));
+  if (options.cursor) params.set('cursor', options.cursor);
+  const response = await fetchJson<{
+    ok: boolean;
+    items?: UserSearchResult[] | null;
+    nextCursor?: string | null;
+  }>(`/users/search?${params.toString()}`, { signal: options.signal });
+  const items = response.items ?? [];
+  if (typeof response.nextCursor !== 'string' && response.nextCursor !== null) {
+    // A people-search response without a cursor field is not an end of results;
+    // it is an answer we cannot page from.
+    throw new Error('People search response is missing a pagination cursor');
+  }
+  return { items, nextCursor: response.nextCursor };
+}
+
+/**
+ * Top-N people for a picker (mention, recipient, group-member). Those surfaces
+ * legitimately want the best few matches, not an infinite rail, so they read
+ * the first window and stop — but through the same single window owner, never
+ * a second copy of the request.
+ */
+export async function searchUsers(query: string, limit?: number): Promise<UserSearchResult[]> {
+  return (await searchUsersPage({ query, limit })).items;
 }

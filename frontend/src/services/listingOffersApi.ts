@@ -1,4 +1,5 @@
 import { ApiRequestError, fetchJson, isRecord } from '../lib/apiClient';
+import type { AccountScope } from '../lib/accountScope';
 import { parseServerDate } from '../utils/dateFormat';
 import type {
   AcceptedOfferCheckout,
@@ -90,7 +91,8 @@ function normalizeOffer(offer: WireListingOffer): ListingOffer {
 }
 
 export async function createListingOfferOnApi(
-  input: CreateListingOfferInput
+  input: CreateListingOfferInput,
+  scope?: AccountScope,
 ): Promise<ListingOffer> {
   const payload = await fetchJson<{ ok: true; offer: WireListingOffer }>(
     `/listings/${encodeURIComponent(input.listingId)}/offers`,
@@ -105,7 +107,8 @@ export async function createListingOfferOnApi(
         idempotencyKey: input.idempotencyKey,
         metadata: input.metadata ?? {},
       }),
-    }
+    },
+    { immediateWrite: true, accountScope: scope },
   );
   return normalizeOffer(payload.offer);
 }
@@ -117,7 +120,8 @@ export async function counterListingOfferOnApi(
     expiryHours?: number;
     conversationId?: string;
     idempotencyKey: string;
-  }
+  },
+  scope?: AccountScope,
 ): Promise<ListingOffer> {
   const payload = await fetchJson<{ ok: true; offer: WireListingOffer }>(
     `/offers/${encodeURIComponent(parentOfferId)}/counter`,
@@ -130,7 +134,8 @@ export async function counterListingOfferOnApi(
         conversationId: input.conversationId,
         idempotencyKey: input.idempotencyKey,
       }),
-    }
+    },
+    { immediateWrite: true, accountScope: scope },
   );
   return normalizeOffer(payload.offer);
 }
@@ -301,10 +306,13 @@ import type { LookupResult } from '../hooks/useUnknownOutcomeReconciliation';
 
 export async function lookupOfferByIdempotencyKey(
   idempotencyKey: string,
+  scope?: AccountScope,
 ): Promise<LookupResult<ListingOffer>> {
   try {
     const payload = await fetchJson<{ ok: true; status: 'acknowledged'; offer: WireListingOffer }>(
       `/users/me/offers/lookup-by-key/${encodeURIComponent(idempotencyKey)}`,
+      undefined,
+      { accountScope: scope, skipDedup: true },
     );
     return { status: 'acknowledged', value: normalizeOffer(payload.offer) };
   } catch (error: unknown) {

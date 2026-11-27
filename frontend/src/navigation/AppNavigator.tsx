@@ -355,7 +355,7 @@ export default function AppNavigator() {
       <Stack.Screen name="BotDetail" getComponent={withScreenErrorBoundary(() => require('../screens/BotDetailScreen').default, 'BotDetail')} />
       <Stack.Screen name="CustomBots" getComponent={withScreenErrorBoundary(() => require('../screens/CustomBotsScreen').default, 'CustomBots')} />
       <Stack.Screen name="BotBuilder" getComponent={withScreenErrorBoundary(() => require('../screens/BotBuilderScreen').default, 'BotBuilder')} options={modalScreenOptions} />
-      <Stack.Screen name="EditGroup" getComponent={withScreenErrorBoundary(() => require('../screens/EditGroupScreen').default, 'EditGroup')} />
+      <Stack.Screen name="EditGroup" getComponent={withScreenErrorBoundary(() => require('../screens/EditGroupScreen').default, 'EditGroup')} options={modalScreenOptions} />
 
       {/* ── Social / Profile ── */}
       <Stack.Screen name="UserProfile" getComponent={withScreenErrorBoundary(() => require('../screens/UserProfileScreen').default, 'UserProfile')} />
@@ -414,7 +414,7 @@ export default function AppNavigator() {
       <Stack.Screen name="SellerEarnings" getComponent={() => require('../screens/SellerEarningsScreen').default} />
       <Stack.Screen name="WalletConvert" getComponent={() => require('../screens/WalletConvertScreen').default} />
       <Stack.Screen name="WalletExchange" getComponent={() => require('../screens/WalletExchangeScreen').default} />
-      <Stack.Screen name="WalletSend" getComponent={() => require('../screens/WalletSendScreen').default} />
+      <Stack.Screen name="WalletSend" getComponent={() => require('../screens/WalletSendScreen').default} options={formSheetScreenOptions} />
       <Stack.Screen name="CoOwnStatements" getComponent={() => require('../screens/CoOwnStatementsScreen').default} />
       <Stack.Screen name="CoOwnIssuances" getComponent={() => require('../screens/CoOwnIssuancesScreen').default} />
       <Stack.Screen name="CoOwnRecurring" getComponent={() => require('../screens/CoOwnRecurringScreen').default} />
@@ -431,7 +431,7 @@ export default function AppNavigator() {
       <Stack.Screen name="BalanceHistory" getComponent={() => require('../screens/BalanceHistoryScreen').default} />
 
       {/* new screens */}
-      <Stack.Screen name="AddBankAccount" getComponent={() => require('../screens/AddBankAccountScreen').default} />
+      <Stack.Screen name="AddBankAccount" getComponent={() => require('../screens/AddBankAccountScreen').default} options={formSheetScreenOptions} />
 
       {/* new screens */}
       <Stack.Screen name="OrderDetail" getComponent={withScreenErrorBoundary(() => require('../screens/OrderDetailScreen').default, 'OrderDetail')} />
@@ -440,10 +440,10 @@ export default function AppNavigator() {
 
       {/* new screens */}
       <Stack.Screen name="Checkout" getComponent={withScreenErrorBoundary(() => require('../screens/CheckoutScreen').default, 'Checkout')} />
-      <Stack.Screen name="AddressForm" getComponent={() => require('../screens/AddressFormScreen').default} />
+      <Stack.Screen name="AddressForm" getComponent={() => require('../screens/AddressFormScreen').default} options={formSheetScreenOptions} />
       <Stack.Screen name="Success" getComponent={() => require('../screens/SuccessScreen').default} />
       <Stack.Screen name="ManageListing" getComponent={() => require('../screens/ManageListingScreen').default} />
-      <Stack.Screen name="Withdraw" getComponent={() => require('../screens/WithdrawScreen').default} />
+      <Stack.Screen name="Withdraw" getComponent={() => require('../screens/WithdrawScreen').default} options={formSheetScreenOptions} />
 
       {/* new screens */}
       <Stack.Screen name="ListingSuccess" getComponent={() => require('../screens/ListingSuccessScreen').default} />

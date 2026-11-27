@@ -25,7 +25,7 @@ import type { Listing } from '../../domain';
 import type { LookApiItem } from '../../services/looksApi';
 import type { SellerReviewItem, SellerReviewSummary } from '../../services/sellerReviewsApi';
 import type { SellerTrustSummary } from '../../platform/product';
-import { ClosetGrid, type ClosetGridProps } from './ClosetGrid';
+import { ClosetGrid } from './ClosetGrid';
 import { StorefrontAboutTab, type CoOwnHoldingPreview } from './StorefrontAboutTab';
 import type { StorefrontPolicies } from '../../services/storefrontApi';
 
@@ -58,6 +58,21 @@ export interface StorefrontTabsProps {
    *  the horizontal "front window" inside the Shop tab instead of pushing
    *  the tab rail down the page. */
   shopRail?: React.ReactNode;
+  /**
+   * Identity block + utility rail. When the Shop tab is active this becomes
+   * the closet list's own header, because the closet is the page scroll — a
+   * VirtualizedList that is not the scroller cannot recycle. Supplied only by
+   * the owner profile; every other storefront stays in the screen's ScrollView.
+   */
+  listingsChrome?: React.ReactNode;
+  /** Content that follows the closet in the same scroll (completion/growth). */
+  listingsFooter?: React.ReactNode;
+  /** Ref to whichever surface owns this screen's scroll. */
+  scrollOwnerRef?: React.MutableRefObject<any>;
+  /** Scroll worklet for the fixed cover parallax. */
+  scrollHandler?: unknown;
+  /** Reserve for the fixed cover overlay above the closet list. */
+  coverInset?: number;
   reorderMode: boolean;
   isSaving: boolean;
   onToggleReorder: () => void;
@@ -121,6 +136,11 @@ export function StorefrontTabs(props: StorefrontTabsProps) {
     // Listings
     listings,
     shopRail,
+    listingsChrome,
+    listingsFooter,
+    scrollOwnerRef,
+    scrollHandler,
+    coverInset,
     reorderMode,
     isSaving,
     onToggleReorder,
@@ -163,21 +183,66 @@ export function StorefrontTabs(props: StorefrontTabsProps) {
   const { colors } = useAppTheme();
   const { t: tt } = useAppTranslation('myProfile');
 
+  const tabRail = (
+    <MyProfileTabRail
+      tabs={tabs}
+      activeKey={activeKey}
+      onChange={(key) => onTabChange(key as TabKey)}
+    />
+  );
+
+  /* ── SHOP TAB ── The closet IS the screen scroll.
+     The identity block, the tab rail and the curated front window are this
+     list's header items, and the closet's own controls sit under them. The
+     previous shape rendered the closet as a `scrollEnabled={false}` list
+     nested inside the screen's ScrollView: a VirtualizedList that is not the
+     scroller has no viewport to bound its mounted cells, so a seller's whole
+     inventory mounted eagerly (AGENTS.md §16). This is the same architecture
+     the public profile ships through UserProfileList. */
+  if (activeKey === 'listings' && listingsChrome !== undefined) {
+    return (
+      <ClosetGrid
+        listings={listings}
+        reorderMode={reorderMode}
+        isSaving={isSaving}
+        reducedMotion={reducedMotion}
+        onToggleReorder={onToggleReorder}
+        onStartSelling={onStartSelling}
+        onImport={onImport}
+        renderItem={renderItem}
+        listHeader={(
+          <>
+            {listingsChrome}
+            {/* Measurement anchor for the stat → tab jump (FRESH-06): the
+                rail's position inside the list content is the offset the list
+                is asked to scroll to. */}
+            <View
+              onLayout={(e) => { onTabContentLayout?.(e.nativeEvent.layout.y); }}
+            >
+              {tabRail}
+            </View>
+            {shopRail}
+          </>
+        )}
+        listFooter={listingsFooter}
+        listRef={scrollOwnerRef}
+        scrollHandler={scrollHandler}
+        topInset={coverInset}
+      />
+    );
+  }
+
   return (
     <>
       {/* ── 9. STICKY FLAT TAB RAIL ── */}
-      <MyProfileTabRail
-        tabs={tabs}
-        activeKey={activeKey}
-        onChange={(key) => onTabChange(key as TabKey)}
-      />
+      {tabRail}
 
       {/* ── 10. ACTIVE TAB CONTENT ── */}
       <View
         onLayout={(e) => { onTabContentLayout?.(e.nativeEvent.layout.y); }}
       >
-        {/* SHOP TAB — curated featured rail (when present) leading the
-            three-column media mosaic, edge-to-edge (Depop grammar) */}
+        {/* SHOP TAB fallback — for a caller that supplies no storefront
+            chrome. The closet still owns its own scroll. */}
         {activeKey === 'listings' && (
           <>
             {shopRail}

@@ -4,7 +4,7 @@ import { Motion } from '../../theme/motionTokens';
 import { Ionicons } from '@expo/vector-icons';
 import { AppIcon } from '../common/AppIcon';
 import { useAppTheme } from '../../theme/ThemeContext';
-import { LetterSpacing, Radius, Space, Typography } from '../../theme/designTokens';
+import { LetterSpacing, Radius, RowGeometry, Space, Typography, ThumbSize } from '../../theme/designTokens';
 import { TypographyV2 } from '../../theme/typography.v2';
 import { CachedImage } from '../CachedImage';
 
@@ -107,7 +107,7 @@ export function CoOwnActivityRow({
       onPress={onPress}
       style={({ pressed }) => [styles.root, { backgroundColor: colors.background, opacity: pressed ? 0.7 : 1 }]}
       accessibilityRole="button"
-      accessibilityLabel={`${title}, ${isBuy ? 'bought' : 'sold'} ${units} units${showFilledInfo ? `, ${filledUnits} filled` : ''}, ${amountLabel}, ${statusCfg.label}${executionRef ? `, reference ${executionRef}` : ''}, ${timestamp}`}
+      accessibilityLabel={`${title}, ${isBuy ? 'bought' : 'sold'} ${units} units${showFilledInfo ? `, ${filledUnits} filled` : ''}, ${amountLabel}, ${statusCfg.label}${settlementCfg ? `, settlement ${settlementCfg.label}` : ''}${executionRef ? `, reference ${executionRef}` : ''}, ${amountLabel || 'amount unavailable'}, ${timestamp}`}
     >
       <View style={styles.imageWrap}>
         {imageUri ? (
@@ -122,7 +122,9 @@ export function CoOwnActivityRow({
       <View style={styles.body}>
         <View style={styles.titleRow}>
           <Text style={[styles.title, { color: colors.textPrimary }]} numberOfLines={1}>{title}</Text>
-          <Text style={[styles.amount, { color: colors.textPrimary }]}>{amountLabel}</Text>
+          <Text style={[styles.amount, { color: amountLabel ? colors.textPrimary : colors.textSecondary }]}>
+            {amountLabel || 'Amount unavailable'}
+          </Text>
         </View>
         <View style={styles.metaRow}>
           <View style={[styles.sidePill, { backgroundColor: isBuy ? colors.coownUpSubtle : colors.coownDownSubtle }]}>
@@ -178,10 +180,13 @@ export function CoOwnActivityRow({
 }
 
 const styles = StyleSheet.create({
+  // Activity row around a ThumbSize.row image: 48 + Space.xs x2 = RowGeometry.withMedia (56), down from a
+  // 72pt row built around a hand-sized 52 image with Space.smPlus padding around it.
   root: {
     flexDirection: 'row',
     gap: Space.md,
-    paddingVertical: Space.smPlus,
+    minHeight: RowGeometry.withMedia,
+    paddingVertical: Space.xs,
     paddingHorizontal: Space.md,
   },
   imageWrap: {
@@ -189,8 +194,8 @@ const styles = StyleSheet.create({
     overflow: 'hidden',
   },
   image: {
-    width: 52,
-    height: 52,
+    width: ThumbSize.row,
+    height: ThumbSize.row,
   },
   imageFallback: {
     alignItems: 'center',
@@ -212,6 +217,8 @@ const styles = StyleSheet.create({
     fontFamily: TypographyV2.bodyStrong.fontFamily,
   },
   amount: {
+    flexShrink: 1,
+    textAlign: 'right',
     fontSize: TypographyV2.bodyStrong.size,
     fontFamily: TypographyV2.bodyStrong.fontFamily,
     fontVariant: ['tabular-nums'],

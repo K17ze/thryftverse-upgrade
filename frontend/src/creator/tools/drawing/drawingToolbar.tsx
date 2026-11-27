@@ -218,7 +218,7 @@ function createStyles(colors: ThemeColors) {
       gap: Space.xs,
       paddingVertical: Space.xxs },
     brushPill: {
-      height: 36,
+      height: Control.chrome,
       paddingHorizontal: Space.md,
       borderRadius: Radius.sm,
       alignItems: 'center',

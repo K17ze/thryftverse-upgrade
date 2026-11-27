@@ -30,25 +30,24 @@ import { uploadMedia } from '../services/mediaUpload';
 import { parseApiError } from '../lib/apiClient';
 import { RootStackParamList } from '../navigation/types';
 import { readerLocale } from '../utils/readerLocale';
+import { coOwnDemandTypeLabel } from '../utils/coOwnVerification';
+import { useAppTranslation } from '../i18n/useAppTranslation';
 import { IconSize } from '../theme/iconTokens';
 
 type RouteT = RouteProp<RootStackParamList, 'VerificationResponse'>;
 
-const DEMAND_TYPE_LABELS: Record<string, string> = {
-  authenticity: 'Authenticity proof',
-  possession: 'Possession proof',
-  condition: 'Condition report',
-  inspection: 'In-person inspection' };
+/* The evidence limits are one contract, stated in four places: the picker's
+   selection limit, the two guards, the counter and the notes field. They were
+   bare `6` and `2000` literals in each, and `6` was also baked into copy. */
+const MAX_EVIDENCE_PHOTOS = 6;
+const MAX_EVIDENCE_NOTES = 2000;
 
-const DEMAND_TYPE_GUIDANCE: Record<string, string> = {
-  authenticity:
-    'Provide photos showing authenticity markers, serial numbers, certificates of authenticity, receipts, or brand verification documentation.',
-  possession:
-    'Provide a photo or video of the item in your possession, ideally with a visible timestamp or today\'s newspaper to prove current custody.',
-  condition:
-    'Provide detailed photos of the item from multiple angles, showing the current condition including any wear, tags, labels, and packaging.',
-  inspection:
-    'The buyer has requested an in-person inspection. Provide proposed dates/times for inspection, or photos/videos if remote inspection is acceptable.' };
+/* A demand type the app does not model keeps the generic prompt rather than
+   inventing guidance for a request it does not understand. */
+const GUIDANCE_KEYS = ['authenticity', 'possession', 'condition', 'inspection'];
+const PROOF_KEYS = ['authenticity', 'possession', 'condition', 'inspection'];
+const CLOSED_TITLE_KEYS = ['expired', 'failed'];
+const CLOSED_BODY_KEYS = ['expired', 'failed'];
 
 export default function VerificationResponseScreen() {
   const navigation = useNavigation<any>();
@@ -56,6 +55,7 @@ export default function VerificationResponseScreen() {
   const assetId = route.params?.assetId ?? '';
   const demandId = route.params?.demandId ?? 0;
   const { colors } = useAppTheme();
+  const { t } = useAppTranslation('coOwn');
   const styles = useMemo(() => createStyles(colors), [colors]);
   const { show } = useToast();
   const haptic = useHaptic();
@@ -95,22 +95,22 @@ export default function VerificationResponseScreen() {
   }, [loadData]);
 
   const handlePickPhotos = useCallback(async () => {
-    if (evidencePhotos.length >= 6) {
-      show('Attach up to 6 photos.', 'info');
+    if (evidencePhotos.length >= MAX_EVIDENCE_PHOTOS) {
+      show(t('common:listingMedia.limitReached'), 'info');
       return;
     }
     haptic.light();
     try {
       const permission = await ImagePicker.requestMediaLibraryPermissionsAsync();
       if (!permission.granted) {
-        show('Allow gallery access to upload evidence.', 'error');
+        show(t('verification.response.galleryPermission'), 'error');
         return;
       }
       const result = await ImagePicker.launchImageLibraryAsync({
         mediaTypes: ImagePicker.MediaTypeOptions.Images,
         allowsEditing: false,
         quality: 0.85,
-        selectionLimit: 6 - evidencePhotos.length });
+        selectionLimit: MAX_EVIDENCE_PHOTOS - evidencePhotos.length });
       if (result.canceled || !result.assets?.length) return;
       setIsUploading(true);
       const uploaded: string[] = [];
@@ -119,24 +119,24 @@ export default function VerificationResponseScreen() {
         uploaded.push(uploadedMedia.publicUrl);
       }
       setEvidencePhotos((prev) => [...prev, ...uploaded]);
-      show(`${uploaded.length} photo${uploaded.length > 1 ? 's' : ''} attached.`, 'success');
+      show(t('verification.response.attached', { count: uploaded.length }), 'success');
     } catch {
-      show('Unable to upload photo(s). Try again.', 'error');
+      show(t('verification.response.uploadBatchFailed'), 'error');
     } finally {
       setIsUploading(false);
     }
-  }, [evidencePhotos.length, haptic, show]);
+  }, [evidencePhotos.length, haptic, show, t]);
 
   const handleTakePhoto = useCallback(async () => {
-    if (evidencePhotos.length >= 6) {
-      show('Attach up to 6 photos.', 'info');
+    if (evidencePhotos.length >= MAX_EVIDENCE_PHOTOS) {
+      show(t('common:listingMedia.limitReached'), 'info');
       return;
     }
     haptic.light();
     try {
       const permission = await ImagePicker.requestCameraPermissionsAsync();
       if (!permission.granted) {
-        show('Allow camera access to take evidence photos.', 'error');
+        show(t('verification.response.cameraPermission'), 'error');
         return;
       }
       const result = await ImagePicker.launchCameraAsync({
@@ -148,13 +148,13 @@ export default function VerificationResponseScreen() {
       const asset = result.assets[0];
       const uploadedMedia = await uploadMedia(asset.uri, 'evidence');
       setEvidencePhotos((prev) => [...prev, uploadedMedia.publicUrl]);
-      show('Photo attached.', 'success');
+      show(t('verification.response.attachedOne'), 'success');
     } catch {
-      show('Unable to upload photo. Try again.', 'error');
+      show(t('verification.response.uploadFailed'), 'error');
     } finally {
       setIsUploading(false);
     }
-  }, [evidencePhotos.length, haptic, show]);
+  }, [evidencePhotos.length, haptic, show, t]);
 
   const handleRemovePhoto = useCallback((index: number) => {
     haptic.light();
@@ -162,22 +162,18 @@ export default function VerificationResponseScreen() {
   }, [haptic]);
 
   const handleSubmit = useCallback(async () => {
-    if (evidencePhotos.length === 0) {
-      show('Attach at least one photo as evidence.', 'error');
-      return;
-    }
     haptic.medium();
     setIsSubmitting(true);
     try {
-      // Use the first photo as primary evidence URL; all photos are uploaded already
-      const primaryEvidenceUrl = evidencePhotos[0];
-      const allEvidenceUrls = evidencePhotos.join(', ');
-      const notes = evidenceNotes.trim()
-        ? `${evidenceNotes.trim()}${evidencePhotos.length > 1 ? `\n\nEvidence photos: ${allEvidenceUrls}` : ''}`
-        : (evidencePhotos.length > 1 ? `Evidence photos: ${allEvidenceUrls}` : undefined);
+      // The evidence is the set the seller attached, and it is sent as a set.
+      // This used to send the first photo and write the remaining URLs into the
+      // notes field as a sentence, which meant the record held a paragraph
+      // where it should have held evidence — and the answered demand could only
+      // ever show one of the photographs that had been taken.
+      const notes = evidenceNotes.trim() || undefined;
 
-      await respondToVerificationDemand(assetId, demandId, primaryEvidenceUrl, notes);
-      show('Evidence submitted successfully. The buyer has been notified.', 'success');
+      await respondToVerificationDemand(assetId, demandId, evidencePhotos, notes);
+      show(t('verification.response.submitted'), 'success');
       setHasResponded(true);
       haptic.success();
       // Navigate back after a brief delay so the user sees the success state
@@ -190,25 +186,25 @@ export default function VerificationResponseScreen() {
     } finally {
       setIsSubmitting(false);
     }
-  }, [evidencePhotos, evidenceNotes, assetId, demandId, haptic, show, navigation]);
+  }, [evidencePhotos, evidenceNotes, assetId, demandId, haptic, show, navigation, t]);
 
   // ── States ──
   if (isLoading) {
     return (
-      <FlagshipScreen header={<FlagshipHeader title="Respond to Verification" onBack={() => navigation.goBack()} />}>
-        <FlagshipState variant="loading" title="Loading verification request..." />
+      <FlagshipScreen header={<FlagshipHeader title={t('verification.response.title')} onBack={() => navigation.goBack()} />}>
+        <FlagshipState variant="loading" title={t('verification.response.loading')} />
       </FlagshipScreen>
     );
   }
 
   if (error) {
     return (
-      <FlagshipScreen header={<FlagshipHeader title="Respond to Verification" onBack={() => navigation.goBack()} />}>
+      <FlagshipScreen header={<FlagshipHeader title={t('verification.response.title')} onBack={() => navigation.goBack()} />}>
         <FlagshipState
           variant="error"
-          title="Could not load request"
+          title={t('verification.response.loadFailed')}
           subtitle={error}
-          actionLabel="Try again"
+          actionLabel={t('common:buttons.retry')}
           onAction={() => void loadData()}
         />
       </FlagshipScreen>
@@ -217,12 +213,12 @@ export default function VerificationResponseScreen() {
 
   if (!demand) {
     return (
-      <FlagshipScreen header={<FlagshipHeader title="Respond to Verification" onBack={() => navigation.goBack()} />}>
+      <FlagshipScreen header={<FlagshipHeader title={t('verification.response.title')} onBack={() => navigation.goBack()} />}>
         <FlagshipState
           variant="empty"
-          title="Request not found"
-          subtitle="This verification request may have been withdrawn."
-          actionLabel="Go back"
+          title={t('verification.response.notFoundTitle')}
+          subtitle={t('verification.response.notFoundBody')}
+          actionLabel={t('common:accessibility.goBack')}
           onAction={() => navigation.goBack()}
         />
       </FlagshipScreen>
@@ -231,38 +227,53 @@ export default function VerificationResponseScreen() {
 
   // If already responded or closed
   if (hasResponded || demand.status === 'responded' || demand.status === 'compliant') {
+    // The contract carries the whole set; `evidenceUrl` is its first entry. A
+    // demand answered before the set existed has one, and one is a complete
+    // answer — read the set, and let a single URL be a set of one.
+    const evidence = demand.evidenceUrls?.length
+      ? demand.evidenceUrls
+      : demand.evidenceUrl ? [demand.evidenceUrl] : [];
     return (
-      <FlagshipScreen header={<FlagshipHeader title="Respond to Verification" onBack={() => navigation.goBack()} />}>
+      <FlagshipScreen header={<FlagshipHeader title={t('verification.response.title')} onBack={() => navigation.goBack()} />}>
         <View style={styles.respondedContainer}>
           <View style={[styles.respondedIcon, { backgroundColor: colors.surfaceAlt }]}>
             <AppIcon concept="success" variant="filled" size="display" color="successText" decorative />
           </View>
           <Text style={[styles.respondedTitle, { color: colors.textPrimary }]}>
-            Evidence submitted
+            {t('verification.response.submittedTitle')}
           </Text>
           <Text style={[styles.respondedSub, { color: colors.textSecondary }]}>
-            The buyer has been notified. You'll be informed of the platform's verdict.
+            {t('verification.response.submittedBody')}
           </Text>
-          {demand.evidenceUrl && (
+          {evidence.length > 0 && (
             <View style={[styles.evidencePreview, { backgroundColor: colors.surface, borderColor: colors.borderSubtle }]}>
-              <CachedImage
-                uri={demand.evidenceUrl}
-                style={styles.evidenceThumb}
-                contentFit="cover"
-              />
-              <View style={styles.evidenceInfo}>
-                <Text style={[styles.evidenceLabel, { color: colors.textMuted }]}>
-                  EVIDENCE SUBMITTED
-                </Text>
-                <Text style={[styles.evidenceDate, { color: colors.textSecondary }]}>
-                  {demand.respondedAt
-                    ? new Date(demand.respondedAt).toLocaleDateString(readerLocale(), {
+              {/* Every item that was attached, in the order it was attached. One
+                  thumbnail for a six-photo answer was the old contract speaking,
+                  not the seller's evidence. */}
+              <View style={styles.evidenceThumbs}>
+                {evidence.map((uri, index) => (
+                  <CachedImage
+                    key={`${uri}-${index}`}
+                    uri={uri}
+                    style={styles.evidenceThumb}
+                    contentFit="cover"
+                  />
+                ))}
+              </View>
+              {demand.respondedAt && (
+                /* The headline above already states that evidence was submitted;
+                   the label restated it and the date sat underneath unlabelled.
+                   The row's real information is when. */
+                <View style={styles.evidenceInfo}>
+                  <Text style={[styles.evidenceDate, { color: colors.textSecondary }]}>
+                    {t('verification.respondedOn', {
+                      date: new Date(demand.respondedAt).toLocaleDateString(readerLocale(), {
                         day: 'numeric',
                         month: 'short',
-                        year: 'numeric' })
-                    : ''}
-                </Text>
-              </View>
+                        year: 'numeric' }) })}
+                  </Text>
+                </View>
+              )}
             </View>
           )}
         </View>
@@ -272,26 +283,26 @@ export default function VerificationResponseScreen() {
 
   // If demand is no longer pending (expired, failed, etc.)
   if (demand.status !== 'pending') {
-    const statusLabel = demand.status === 'expired' ? 'Deadline passed' : demand.status;
+    /* The terminal headline names the outcome; it used to render the raw server
+       enum for every status except `expired`. `closedTitle.other` / `closedBody.other`
+       cover a status the app has not been given a treatment for. */
+    const outcomeKey = CLOSED_TITLE_KEYS.includes(demand.status) ? demand.status : 'other';
+    const bodyKey = CLOSED_BODY_KEYS.includes(demand.status) ? demand.status : 'other';
     const statusIcon: React.ComponentProps<typeof Ionicons>['name'] = demand.status === 'expired' ? 'time-outline'
       : demand.status === 'failed' ? 'close-circle'
       : 'alert-circle-outline';
 
     return (
-      <FlagshipScreen header={<FlagshipHeader title="Respond to Verification" onBack={() => navigation.goBack()} />}>
+      <FlagshipScreen header={<FlagshipHeader title={t('verification.response.title')} onBack={() => navigation.goBack()} />}>
         <View style={styles.respondedContainer}>
           <View style={[styles.respondedIcon, { backgroundColor: colors.surfaceAlt }]}>
             <AppIcon name={statusIcon} size="display" color="textMuted" decorative />
           </View>
           <Text style={[styles.respondedTitle, { color: colors.textPrimary }]}>
-            {statusLabel}
+            {t(`verification.response.closedTitle.${outcomeKey}`)}
           </Text>
           <Text style={[styles.respondedSub, { color: colors.textSecondary }]}>
-            {demand.status === 'expired'
-              ? 'The deadline for this verification request has passed. Recourse may have been triggered.'
-              : demand.status === 'failed'
-              ? 'This verification was marked as failed. Recourse has been triggered.'
-              : 'This verification request is no longer pending.'}
+            {t(`verification.response.closedBody.${bodyKey}`)}
           </Text>
         </View>
       </FlagshipScreen>
@@ -307,7 +318,7 @@ export default function VerificationResponseScreen() {
 
   return (
     <FlagshipScreen
-      header={<FlagshipHeader title="Respond to Verification" onBack={() => navigation.goBack()} />}
+      header={<FlagshipHeader title={t('verification.response.title')} onBack={() => navigation.goBack()} />}
       scrollEnabled={false}
       contentStyle={{ paddingHorizontal: 0, paddingTop: 0 }}
     >
@@ -331,11 +342,11 @@ export default function VerificationResponseScreen() {
                 />
               </View>
               <View style={styles.demandTypeInfo}>
-                <Text style={[styles.demandTypeLabel, { color: colors.textMuted }]}>
-                  VERIFICATION REQUEST
-                </Text>
+                {/* The header of this screen already reads "Respond to Verification";
+                    the eyebrow above the demand type restated it. The type is the
+                    label this card needs and the type alone. */}
                 <Text style={[styles.demandTypeTitle, { color: colors.textPrimary }]}>
-                  {DEMAND_TYPE_LABELS[demand.demandType] ?? demand.demandType}
+                  {coOwnDemandTypeLabel(t, demand.demandType)}
                 </Text>
               </View>
             </View>
@@ -352,18 +363,18 @@ export default function VerificationResponseScreen() {
               <Text style={[styles.deadlineBadgeText, {
                 color: isOverdue ? colors.dangerText : colors.textSecondary }]}>
                 {isOverdue
-                  ? 'Deadline passed — respond immediately'
+                  ? t('verification.response.dueNow')
                   : daysLeft <= 0
-                  ? 'Due today'
-                  : daysLeft === 1
-                  ? '1 day remaining'
-                  : `${daysLeft} days remaining`}
+                  ? t('verification.response.dueToday')
+                  : t('verification.response.daysRemaining', { count: daysLeft })}
               </Text>
             </View>
 
             {/* Guidance */}
             <Text style={[styles.guidanceText, { color: colors.textSecondary }]}>
-              {DEMAND_TYPE_GUIDANCE[demand.demandType] ?? 'Provide evidence to verify this asset.'}
+              {t(GUIDANCE_KEYS.includes(demand.demandType)
+                ? `verification.response.guidance.${demand.demandType}`
+                : 'verification.response.guidance.fallback')}
             </Text>
           </View>
         </View>
@@ -371,11 +382,21 @@ export default function VerificationResponseScreen() {
         {/* Evidence photo upload */}
         <View>
           <Text style={[styles.sectionLabel, { color: colors.textMuted }]}>
-            EVIDENCE PHOTOS
+            {t('verification.response.photosLabel')}
           </Text>
           <Text style={[styles.sectionHint, { color: colors.textSecondary }]}>
-            Upload photos proving {demand.demandType === 'authenticity' ? 'authenticity' : demand.demandType === 'possession' ? 'possession' : 'the item\'s condition'}. At least 1 required.
+            {t(PROOF_KEYS.includes(demand.demandType)
+              ? `verification.response.proof.${demand.demandType}`
+              : 'verification.response.proof.fallback')}
           </Text>
+          {evidencePhotos.length === 0 && (
+            /* The primary control is disabled until one photo exists. Stating the
+               requirement next to the control is what makes that disabled state
+               legible; it is removed once it is satisfied. */
+            <Text style={[styles.sectionHint, { color: colors.textMuted }]}>
+              {t('verification.response.minimumOne')}
+            </Text>
+          )}
 
           {evidencePhotos.length > 0 && (
             <View style={styles.photoGrid}>
@@ -392,7 +413,7 @@ export default function VerificationResponseScreen() {
                     onPress={() => handleRemovePhoto(index)}
                     hitSlop={HitSlop.around(IconSize.standard)}
                     accessibilityRole="button"
-                    accessibilityLabel={`Remove photo ${index + 1}`}
+                    accessibilityLabel={t('verification.response.removePhotoA11y', { position: index + 1 })}
                   >
                     <AppIcon concept="close" variant="filled" size="standard" color="dangerText" decorative />
                   </Pressable>
@@ -410,11 +431,11 @@ export default function VerificationResponseScreen() {
               scaleValue={0.97}
               hapticFeedback="light"
               accessibilityRole="button"
-              accessibilityLabel="Take a photo with camera"
+              accessibilityLabel={t('verification.response.cameraA11y')}
             >
               <AppIcon concept="camera" size="standard" color="brand" decorative />
               <Text style={[styles.uploadBtnText, { color: colors.textPrimary }]}>
-                Camera
+                {t('verification.response.cameraLabel')}
               </Text>
             </AnimatedPressable>
 
@@ -425,7 +446,7 @@ export default function VerificationResponseScreen() {
               scaleValue={0.97}
               hapticFeedback="light"
               accessibilityRole="button"
-              accessibilityLabel="Choose photos from gallery"
+              accessibilityLabel={t('verification.response.galleryA11y')}
             >
               {isUploading ? (
                 <ActivityIndicator size="small" color={colors.brand} />
@@ -433,33 +454,33 @@ export default function VerificationResponseScreen() {
                 <AppIcon concept="gallery" size="standard" color="brand" decorative />
               )}
               <Text style={[styles.uploadBtnText, { color: colors.textPrimary }]}>
-                Gallery
+                {t('verification.response.galleryLabel')}
               </Text>
             </AnimatedPressable>
           </View>
           <Text style={[styles.photoCount, { color: colors.textMuted }]}>
-            {evidencePhotos.length}/6 photos
+            {t('common:listingMedia.photoCount', { count: evidencePhotos.length, max: MAX_EVIDENCE_PHOTOS })}
           </Text>
         </View>
 
         {/* Evidence notes */}
         <View>
           <Text style={[styles.sectionLabel, { color: colors.textMuted }]}>
-            NOTES (OPTIONAL)
+            {t('verification.response.notesLabel')}
           </Text>
           <View style={[styles.inputCard, { backgroundColor: colors.surface, borderColor: colors.borderSubtle }]}>
             <TextInput
               style={[styles.input, { color: colors.textPrimary }]}
-              placeholder="Add context about your evidence — serial numbers, certificates, dates, etc."
+              placeholder={t('verification.response.contextPlaceholder')}
               placeholderTextColor={colors.textMuted}
               multiline
               textAlignVertical="top"
               value={evidenceNotes}
               onChangeText={setEvidenceNotes}
-              maxLength={2000}
+              maxLength={MAX_EVIDENCE_NOTES}
             />
             <Text style={[styles.charCount, { color: colors.textMuted }]}>
-              {evidenceNotes.length}/2000
+              {evidenceNotes.length}/{MAX_EVIDENCE_NOTES}
             </Text>
           </View>
         </View>
@@ -469,7 +490,7 @@ export default function VerificationResponseScreen() {
           <View style={[styles.warningBox, { backgroundColor: colors.warningSubtle, borderColor: colors.warningBorder }]}>
             <AppIcon concept="lock" size="compact" color="warningText" decorative />
             <Text style={[styles.warningText, { color: colors.textSecondary }]}>
-              Your personal liability guarantee is active. Failure to provide satisfactory evidence may trigger recourse proceedings.
+              {t('verification.response.liabilityWarning')}
             </Text>
           </View>
         </View>
@@ -477,13 +498,13 @@ export default function VerificationResponseScreen() {
         {/* Submit button */}
         <View style={styles.footer}>
           <AppButton
-            title={isSubmitting ? 'Submitting...' : 'Submit evidence'}
+            title={isSubmitting ? t('verification.response.submitting') : t('verification.response.submit')}
             onPress={handleSubmit}
             disabled={!canSubmit}
             variant="primary"
             size="lg"
             hapticFeedback="medium"
-            accessibilityLabel="Submit evidence to buyer"
+            accessibilityLabel={t('verification.response.submitA11y')}
           />
         </View>
       </KeyboardAwareScrollView>
@@ -523,13 +544,18 @@ function createStyles(colors: ThemeColors) {
       textAlign: 'center',
       maxWidth: Space.xxl * 6 - Space.sm },
     evidencePreview: {
-      flexDirection: 'row',
-      alignItems: 'center',
+      flexDirection: 'column',
       gap: Space.sm,
       marginTop: Space.lg,
       padding: Space.md,
       borderRadius: Radius.lg,
       borderWidth: StyleSheet.hairlineWidth },
+    /* The submitted set, wrapped rather than scrolled: an answer's evidence is
+       read once, not paged through, and six items must not shrink to icons. */
+    evidenceThumbs: {
+      flexDirection: 'row',
+      flexWrap: 'wrap',
+      gap: Space.sm },
     evidenceThumb: {
       width: Space.xxl + Space.sm,
       height: Space.xxl + Space.sm,
@@ -537,11 +563,6 @@ function createStyles(colors: ThemeColors) {
     evidenceInfo: {
       flex: 1,
       gap: Space.xxs },
-    evidenceLabel: {
-      fontSize: TypographyV2.meta.size,
-      fontFamily: TypographyV2.meta.fontFamily,
-      letterSpacing: LetterSpacing.wide + 0.18,
-      textTransform: 'uppercase' },
     evidenceDate: {
       fontSize: TypographyV2.body.size,
       fontFamily: TypographyV2.body.fontFamily },
@@ -564,11 +585,6 @@ function createStyles(colors: ThemeColors) {
     demandTypeInfo: {
       flex: 1,
       gap: Space.xxs },
-    demandTypeLabel: {
-      fontSize: TypographyV2.meta.size,
-      fontFamily: TypographyV2.meta.fontFamily,
-      letterSpacing: LetterSpacing.wide + 0.18,
-      textTransform: 'uppercase' },
     demandTypeTitle: {
       fontSize: TypographyV2.sectionTitle.size,
       fontFamily: TypographyV2.sectionTitle.fontFamily,

@@ -9,7 +9,7 @@ import {
 import { useNavigation, useRoute, RouteProp } from '@react-navigation/native';
 import * as ImagePicker from 'expo-image-picker';
 import { useToast } from '../context/ToastContext';
-import { Space, Radius, Stroke, HitSlop } from '../theme/designTokens';
+import { FieldGeometry, HitSlop, Radius, Space, Stroke, ThumbSize } from '../theme/designTokens';
 import { TypographyV2 } from '../theme/typography.v2';
 import { AnimatedPressable } from '../components/AnimatedPressable';
 import { AppButton } from '../components/ui/AppButton';
@@ -246,7 +246,7 @@ export default function WriteReviewScreen() {
     return (
       <FlagshipScreen header={<FlagshipHeader title={t('title')} onBack={() => navigation.goBack()} />}>
         <View style={styles.blockedState}>
-          <AppIcon name="time-outline" size={IconSize.xl} color="textMuted" opticalCenter={false} accessible={false} />
+          <AppIcon concept="clock" size={IconSize.xl} color="textMuted" opticalCenter={false} accessible={false} />
           <Text style={styles.blockedTitle}>{t('notReviewableTitle')}</Text>
           <Text style={styles.blockedSub}>
             {t('notReviewableSub')}
@@ -468,8 +468,8 @@ function createStyles(colors: ThemeColors) {
     borderBottomWidth: StyleSheet.hairlineWidth,
     borderBottomColor: colors.border },
   orderThumb: {
-    width: 48,
-    height: 48,
+    width: ThumbSize.row,
+    height: ThumbSize.row,
     borderRadius: Radius.md },
   orderInfo: {
     flex: 1,
@@ -500,10 +500,13 @@ function createStyles(colors: ThemeColors) {
   textSection: {
     gap: Space.xs },
   textInput: {
-    minHeight: 120,
-    maxHeight: 240,
+    // A review begins as four lines of body inside its own Space.md padding and may run to ten. The 120 here was
+    // the number the field primitive used to invent for every multiline field in the app.
+    minHeight: FieldGeometry.multiline(4, TypographyV2.body, Space.md),
+    maxHeight: FieldGeometry.cap(10, TypographyV2.body, Space.md),
     color: colors.textPrimary,
     fontSize: TypographyV2.body.size,
+    lineHeight: TypographyV2.body.lineHeight,
     fontFamily: TypographyV2.body.fontFamily,
     textAlignVertical: 'top',
     borderWidth: StyleSheet.hairlineWidth,
@@ -525,8 +528,8 @@ function createStyles(colors: ThemeColors) {
   photoTileWrap: {
     position: 'relative' },
   photoTile: {
-    width: 72,
-    height: 72,
+    width: ThumbSize.md,
+    height: ThumbSize.md,
     borderRadius: Radius.md },
   photoRemoveBtn: {
     position: 'absolute',
@@ -581,8 +584,8 @@ function createStyles(colors: ThemeColors) {
     gap: Space.sm,
     marginTop: Space.sm },
   existingPhoto: {
-    width: 64,
-    height: 64,
+    width: ThumbSize.sm,
+    height: ThumbSize.sm,
     borderRadius: Radius.md },
   // Blocked canvases — load error / not-yet-reviewable. Flat, icon-led.
   blockedState: {

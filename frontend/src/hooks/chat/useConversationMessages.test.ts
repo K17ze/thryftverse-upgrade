@@ -395,6 +395,73 @@ describe('useConversationMessages sync ordering', () => {
     expect(result.current.messages).toHaveLength(1);
     expect(result.current.messages[0]?.id).toBe('srv-0');
     expect(result.current.isLoadingOlder).toBe(false);
+    expect(result.current.olderHistoryError).toBe(false);
+  });
+
+  it('does not re-read a history page that already failed while the reader scrolls', async () => {
+    const headSync = deferred<ReturnType<typeof apiPage>>();
+    fetchMessagesMock.mockImplementationOnce(() => headSync.promise);
+
+    const options = makeOptions();
+    const { result } = renderHook(
+      (props: Options) => useConversationMessages(props),
+      options,
+    );
+
+    await act(async () => {
+      headSync.resolve(apiPage());
+    });
+
+    fetchMessagesMock.mockImplementationOnce(() => Promise.reject(new Error('offline')));
+    await act(async () => {
+      void result.current.loadOlderMessages();
+    });
+
+    // The thread the reader has stays on screen and stays true; what failed is
+    // one page, and it is stated as one page where they ran out of history.
+    expect(result.current.olderHistoryError).toBe(true);
+    expect(result.current.messages).toHaveLength(0);
+    expect(result.current.isLoadingOlder).toBe(false);
+    // The cursor is held, not advanced: the retry asks for the same page.
+    expect(result.current.hasMoreOlder).toBe(true);
+
+    // The near-top scroll handler fires on every scroll event in that region.
+    // Without the cursor guard a dropped connection turns reading a thread into
+    // a request loop.
+    const callsAfterFailure = fetchMessagesMock.mock.calls.length;
+    await act(async () => {
+      void result.current.loadOlderMessages();
+      void result.current.loadOlderMessages();
+    });
+    expect(fetchMessagesMock.mock.calls.length).toBe(callsAfterFailure);
+
+    // The row's retry is the deliberate ask, and it re-reads the same cursor.
+    const olderPage = deferred<ReturnType<typeof apiPage>>();
+    fetchMessagesMock.mockImplementationOnce(() => olderPage.promise);
+    await act(async () => {
+      void result.current.retryOlderMessages();
+    });
+    expect(fetchMessagesMock).toHaveBeenLastCalledWith('conv-1', { before: 'cur-1' });
+
+    await act(async () => {
+      olderPage.resolve(
+        apiPage({
+          messages: [
+            {
+              id: 'srv-0',
+              body: 'older message',
+              senderUserId: 'them',
+              senderType: 'user',
+              createdAt: '2025-12-31T00:00:00.000Z',
+            },
+          ],
+          oldestCursor: 'cur-0',
+        }),
+      );
+    });
+
+    expect(result.current.messages[0]?.id).toBe('srv-0');
+    expect(result.current.olderHistoryError).toBe(false);
   });
 });
 
@@ -555,6 +622,225 @@ describe('useConversationMessages terminal send rejections', () => {
           type: 'voice',
           mediaUri: 'https://cdn.example/voice.m4a',
         }),
+      }),
+    );
+  });
+});
+
+describe('useConversationMessages optimistic timestamps', () => {
+  it('stamps `date` on optimistic sends so bubbles render time/separators before resync', async () => {
+    fetchMessagesMock.mockResolvedValue(apiPage({ messages: [] }));
+    const options = makeOptions();
+    const { result } = renderHook(
+      (props: Options) => useConversationMessages(props),
+      options,
+    );
+    await act(async () => {});
+
+    act(() => {
+      result.current.sendMessage('hello', null, vi.fn(), vi.fn());
+    });
+    await act(async () => {});
+
+    const outgoing = result.current.messages.find((m) => m.text === 'hello');
+    // `date` is the alias every renderer/separator path reads — it must be
+    // present and ISO-parseable from the moment the bubble is optimistic.
+    expect(outgoing?.date).toBeTruthy();
+    expect(outgoing?.date).toBe(outgoing?.timestamp);
+    expect(Number.isNaN(Date.parse(outgoing!.date!))).toBe(false);
+  });
+
+  it('stamps `date` on optimistic media and voice sends', async () => {
+    fetchMessagesMock.mockResolvedValue(apiPage({ messages: [] }));
+    const options = makeOptions();
+    const { result } = renderHook(
+      (props: Options) => useConversationMessages(props),
+      options,
+    );
+    await act(async () => {});
+
+    act(() => {
+      result.current.handleSendPendingAttachment(
+        'cap',
+        { uri: 'file:///photo.jpg', mediaType: 'image' },
+        vi.fn(),
+      );
+    });
+    await act(async () => {
+      await result.current.handleSendVoice(voiceDraft);
+    });
+
+    const media = result.current.messages.find((m) => m.type === 'media');
+    const voice = result.current.messages.find((m) => m.type === 'voice');
+    expect(media?.date).toBeTruthy();
+    expect(voice?.date).toBeTruthy();
+  });
+});
+
+describe('useConversationMessages typed retry dispatch', () => {
+  it('retries a failed media send as media — never as caption-only text', async () => {
+    fetchMessagesMock.mockResolvedValue(apiPage({ messages: [] }));
+    const options = makeOptions();
+    const { result } = renderHook(
+      (props: Options) => useConversationMessages(props),
+      options,
+    );
+    await act(async () => {});
+
+    // First send dies terminally AFTER upload — status 'failed',
+    // uploadStatus 'sent', canonical mediaUri on the row.
+    sendMessageMock.mockRejectedValueOnce(makeApiError(403));
+    await act(async () => {
+      result.current.handleSendPendingAttachment(
+        'see this',
+        { uri: 'file:///photo.jpg', mediaType: 'image' },
+        vi.fn(),
+      );
+    });
+    await act(async () => {});
+
+    const media = result.current.messages.find((m) => m.type === 'media');
+    expect(media?.status).toBe('failed');
+    const callsBefore = sendMessageMock.mock.calls.length;
+
+    await act(async () => {
+      result.current.handleRetrySendMessage(media!.id);
+    });
+    await act(async () => {});
+
+    // The retry must re-enter the media send path with the SAME
+    // clientMessageId and the canonical URL — not a bare text send of
+    // the caption (which would silently drop the photo).
+    const retryCall = sendMessageMock.mock.calls[callsBefore];
+    expect(retryCall).toBeTruthy();
+    expect(retryCall![4]).toEqual(
+      expect.objectContaining({ type: 'image', mediaUri: 'https://cdn.example/photo.jpg' }),
+    );
+    expect(retryCall![3]).toBe(media!.clientMessageId);
+  });
+
+  it('retries a failed voice send through the voice path instead of no-oping', async () => {
+    fetchMessagesMock.mockResolvedValue(apiPage({ messages: [] }));
+    const options = makeOptions();
+    const { result } = renderHook(
+      (props: Options) => useConversationMessages(props),
+      options,
+    );
+    await act(async () => {});
+
+    sendMessageMock.mockRejectedValueOnce(makeApiError(403));
+    await act(async () => {
+      await result.current.handleSendVoice(voiceDraft);
+    });
+    await act(async () => {});
+
+    const voice = result.current.messages.find((m) => m.type === 'voice');
+    expect(voice?.status).toBe('failed');
+    const callsBefore = sendMessageMock.mock.calls.length;
+
+    await act(async () => {
+      result.current.handleRetrySendMessage(voice!.id);
+    });
+    await act(async () => {});
+
+    // Voice rows carry no `text` — the old text-only retry guard returned
+    // without sending anything. The retry must reach the API as a voice
+    // message reusing the canonical URL and clientMessageId.
+    const retryCall = sendMessageMock.mock.calls[callsBefore];
+    expect(retryCall).toBeTruthy();
+    expect(retryCall![4]).toEqual(
+      expect.objectContaining({ type: 'voice', mediaUri: 'https://cdn.example/voice.m4a' }),
+    );
+    expect(retryCall![3]).toBe(voice!.clientMessageId);
+  });
+
+  it('retries a failed document send through the document path', async () => {
+    fetchMessagesMock.mockResolvedValue(apiPage({ messages: [] }));
+    const options = makeOptions();
+    const { result } = renderHook(
+      (props: Options) => useConversationMessages(props),
+      options,
+    );
+    await act(async () => {});
+
+    sendMessageMock.mockRejectedValueOnce(makeApiError(403));
+    await act(async () => {
+      result.current.handleSendPendingDocument(
+        { uri: 'file:///doc.pdf', name: 'lease.pdf', mimeType: 'application/pdf' },
+        vi.fn(),
+      );
+    });
+    await act(async () => {});
+
+    const doc = result.current.messages.find((m) => m.type === 'document');
+    expect(doc?.status).toBe('failed');
+    const callsBefore = sendMessageMock.mock.calls.length;
+
+    await act(async () => {
+      result.current.handleRetrySendMessage(doc!.id);
+    });
+    await act(async () => {});
+
+    const retryCall = sendMessageMock.mock.calls[callsBefore];
+    expect(retryCall).toBeTruthy();
+    expect(retryCall![4]).toEqual(
+      expect.objectContaining({ type: 'document' }),
+    );
+    expect(retryCall![3]).toBe(doc!.clientMessageId);
+  });
+});
+
+describe('useConversationMessages listing share lifecycle', () => {
+  const listing = {
+    id: 'listing-1',
+    title: 'Vintage jacket',
+    price: 42,
+  };
+
+  it('fails a listing share terminally on 403 — no reconciling, no outbox', async () => {
+    fetchMessagesMock.mockResolvedValue(apiPage({ messages: [] }));
+    const options = makeOptions();
+    const { result } = renderHook(
+      (props: Options) => useConversationMessages(props),
+      options,
+    );
+    await act(async () => {});
+
+    sendMessageMock.mockRejectedValueOnce(makeApiError(403));
+    await act(async () => {
+      result.current.sendListingShare(listing);
+    });
+    await act(async () => {});
+
+    const share = result.current.messages.find((m) => m.type === 'listing_share');
+    expect(share?.status).toBe('failed');
+    expect(enqueueMock).not.toHaveBeenCalled();
+  });
+
+  it('reconciles + queues an unknown-outcome listing share to the outbox', async () => {
+    fetchMessagesMock.mockResolvedValue(apiPage({ messages: [] }));
+    const options = makeOptions();
+    const { result } = renderHook(
+      (props: Options) => useConversationMessages(props),
+      options,
+    );
+    await act(async () => {});
+
+    sendMessageMock.mockRejectedValueOnce(new Error('network dropped'));
+    await act(async () => {
+      result.current.sendListingShare(listing);
+    });
+    await act(async () => {});
+
+    const share = result.current.messages.find((m) => m.type === 'listing_share');
+    expect(share?.status).toBe('reconciling');
+    // The listingShare snapshot must ride the durable payload so the drain
+    // replays the card, not a bare text row.
+    expect(enqueueMock).toHaveBeenCalledWith(
+      expect.objectContaining({
+        conversationId: 'conv-1',
+        clientMessageId: share!.clientMessageId,
+        metadata: { listingShare: { listingId: 'listing-1' } },
       }),
     );
   });

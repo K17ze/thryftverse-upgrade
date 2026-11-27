@@ -49,6 +49,44 @@ beforeEach(() => {
 });
 
 describe('collection refresh ownership', () => {
+  it('coalesces ordinary reads and rereads if a confirmed edit overtakes the list response', async () => {
+    const remote = {
+      id: 'collection_remote', name: 'Weekend', description: null, isPrivate: true, itemIds: [] as string[],
+      createdAt: '2026-10-17T00:00:00Z', updatedAt: '2026-10-17T00:00:00Z',
+    };
+    const updated = { ...remote, itemIds: ['listing-id'] };
+    useStore.setState({ collections: [{ ...remote, description: undefined, createdAt: 1, updatedAt: 1 }] });
+    let finish!: (rows: [typeof remote]) => void;
+    api.listCollections.mockImplementationOnce(() => new Promise<[typeof remote]>(resolve => { finish = resolve; }))
+      .mockResolvedValueOnce([updated]);
+    api.getCollection.mockResolvedValueOnce(updated);
+    const first = useStore.getState().loadCollectionsFromApi();
+    const second = useStore.getState().loadCollectionsFromApi();
+    expect(api.listCollections).toHaveBeenCalledTimes(1);
+    await useStore.getState().addToCollectionOnApi(remote.id, 'listing-id');
+    finish([remote]);
+    await Promise.all([first, second]);
+    expect(api.listCollections).toHaveBeenCalledTimes(2);
+    expect(useStore.getState().collections[0].itemIds).toEqual(['listing-id']);
+  });
+
+  it('checks an uncertain write with a read started after an existing list request', async () => {
+    const remote = {
+      id: 'collection_remote', name: 'Weekend', description: null, isPrivate: true, itemIds: [] as string[],
+      createdAt: '2026-10-17T00:00:00Z', updatedAt: '2026-10-17T00:00:00Z',
+    };
+    let finish!: (rows: [typeof remote]) => void;
+    api.listCollections.mockImplementationOnce(() => new Promise<[typeof remote]>(resolve => { finish = resolve; }))
+      .mockResolvedValueOnce([{ ...remote, itemIds: ['listing-id'] }]);
+    const earlier = useStore.getState().loadCollectionsFromApi();
+    const checked = useStore.getState().loadCollectionsFromApi({ fresh: true });
+    expect(api.listCollections).toHaveBeenCalledTimes(1);
+    finish([remote]);
+    await Promise.all([earlier, checked]);
+    expect(api.listCollections).toHaveBeenCalledTimes(2);
+    expect(useStore.getState().collections[0].itemIds).toEqual(['listing-id']);
+  });
+
   it('reads authoritative collection state after a stale-order 409 and does not publish the rejected order', async () => {
     const local={id:'collection_remote',name:'Order',itemIds:['a','b'],createdAt:1,updatedAt:1};
     const server={id:'collection_remote',name:'Order',description:null,isPrivate:true,itemIds:['b','a'],coverImages:[],createdAt:'2026-10-17T00:00:00Z',updatedAt:'2026-10-30T00:00:00Z'};

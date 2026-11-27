@@ -329,7 +329,7 @@ export default function MoodboardEditorScreen({ route, navigation }: Partial<Pro
         accessibilityLabel={t('editor.comments')}
         accessibilityHint={t('editor.commentsHint')}
       >
-        <AppIcon name="chatbubble-outline" size={IconSize.md} color="textPrimary" accessible={false} />
+        <AppIcon concept="chat" size={IconSize.md} color="textPrimary" accessible={false} />
       </AnimatedPressable>
       <AnimatedPressable
         style={styles.headerActionButton}
@@ -344,7 +344,7 @@ export default function MoodboardEditorScreen({ route, navigation }: Partial<Pro
         accessibilityLabel={t('editor.versionHistory')}
         accessibilityHint={t('editor.versionHistoryHint')}
       >
-        <AppIcon name="time-outline" size={IconSize.md} color="textPrimary" accessible={false} />
+        <AppIcon concept="clock" size={IconSize.md} color="textPrimary" accessible={false} />
       </AnimatedPressable>
       <AnimatedPressable
         style={styles.headerActionButton}
@@ -359,7 +359,7 @@ export default function MoodboardEditorScreen({ route, navigation }: Partial<Pro
         accessibilityLabel={t('editor.collaborators')}
         accessibilityHint={t('editor.collaboratorsHint')}
       >
-        <AppIcon name="people-outline" size={IconSize.md} color="textPrimary" accessible={false} />
+        <AppIcon concept="people" size={IconSize.md} color="textPrimary" accessible={false} />
       </AnimatedPressable>
       <AnimatedPressable
         style={styles.headerActionButton}
@@ -373,7 +373,7 @@ export default function MoodboardEditorScreen({ route, navigation }: Partial<Pro
         disabled={publishing}
       >
         <AppIcon
-          name="share-outline"
+          concept="share"
           size={IconSize.md}
           color={publishing ? 'textMuted' : 'textPrimary'}
           accessible={false}

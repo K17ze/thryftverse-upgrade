@@ -74,18 +74,16 @@ export interface LookSourceTrayProps {
   }) => void;
   /** Whether the tray is expanded. */
   expanded: boolean;
+  maxHeight?: number;
   /** Toggle expand/collapse. */
   onToggle: () => void;
-  /** Called when the user drags a product onto the canvas. Optional.
-   *  When provided, receives the drop position in screen coordinates so
-   *  the parent can place the product at the drop point. When not
-   *  provided, drag-to-canvas falls back to onAddItem (center placement). */
+  /** Checks the release point in window coordinates and reports whether an item was placed. */
   onDropProduct?: (item: {
     listingId: string;
     snapshotTitle: string;
     snapshotImageUrl?: string;
     snapshotPriceGbp?: number;
-  }, dropPosition: { x: number; y: number }) => void;
+  }, dropPosition: { x: number; y: number }) => Promise<boolean>;
   /** Set of listing IDs already on the canvas. Items in this set show
    *  a subtle "On canvas" indicator and tapping them offers "Add again"
    *  instead of silently duplicating (§8.3: dedup — same source item
@@ -100,6 +98,7 @@ export interface LookSourceTrayProps {
 export function LookSourceTray({
   onAddItem,
   expanded,
+  maxHeight,
   onToggle,
   onDropProduct,
   onCanvasListingIds }: LookSourceTrayProps) {
@@ -234,7 +233,8 @@ export function LookSourceTray({
   const trayRef = useRef<View>(null);
 
   // ── Animation shared values ──
-  const heightSV = useSharedValue(expanded ? EXPANDED_HEIGHT : PEEK_HEIGHT);
+  const trayHeight = expanded ? Math.min(EXPANDED_HEIGHT, maxHeight ?? EXPANDED_HEIGHT) : PEEK_HEIGHT;
+  const heightSV = useSharedValue(trayHeight);
   const contentOpacitySV = useSharedValue(expanded ? 1 : 0);
   const chevronSV = useSharedValue(expanded ? 1 : 0);
   const sheetBgSV = useSharedValue(expanded ? 1 : 0);
@@ -249,18 +249,18 @@ export function LookSourceTray({
   // ── Animate expand/collapse ──
   useEffect(() => {
     if (motionConfig.isReducedMotion) {
-      heightSV.value = withTiming(expanded ? EXPANDED_HEIGHT : PEEK_HEIGHT, motionConfig.timing);
+      heightSV.value = withTiming(trayHeight, motionConfig.timing);
       contentOpacitySV.value = withTiming(expanded ? 1 : 0, motionConfig.timing);
       chevronSV.value = withTiming(expanded ? 1 : 0, motionConfig.timing);
       sheetBgSV.value = withTiming(expanded ? 1 : 0, motionConfig.timing);
     } else {
-      heightSV.value = withSpring(expanded ? EXPANDED_HEIGHT : PEEK_HEIGHT, motionConfig.spring.sheet);
+      heightSV.value = withSpring(trayHeight, motionConfig.spring.sheet);
       contentOpacitySV.value = withSpring(expanded ? 1 : 0, motionConfig.spring.sheet);
       chevronSV.value = withSpring(expanded ? 1 : 0, motionConfig.spring.sheet);
       sheetBgSV.value = withSpring(expanded ? 1 : 0, motionConfig.spring.sheet);
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [expanded, motionConfig.isReducedMotion]);
+  }, [expanded, trayHeight, motionConfig.isReducedMotion]);
 
   // ── Measure tray position for drag offset + drop detection ──
   const measureTray = useCallback(() => {
@@ -326,28 +326,31 @@ export function LookSourceTray({
   }, [haptic]);
 
   // ── Drag end: drop on canvas or cancel ──
-  const handleDragEnd = useCallback((item: TrayItem, x: number, y: number, isOverCanvas: boolean) => {
+  const handleDragEnd = useCallback(async (item: TrayItem, x: number, y: number, isAboveTray: boolean) => {
     setDraggingItem(null);
-    if (isOverCanvas) {
-      haptic.success();
-      const itemPayload = {
-        listingId: item.id,
-        snapshotTitle: item.title,
-        snapshotImageUrl: item.imageUrl ?? undefined,
-        snapshotPriceGbp: item.priceGbp };
-      if (onDropProduct) {
-        onDropProduct(itemPayload, { x, y });
-      } else {
-        // No drop handler — fall back to center placement
-        onAddItem(itemPayload);
-      }
-      // Auto-collapse after adding
-      if (expandedRef.current) {
-        onToggle();
-      }
-    } else {
-      // Not over canvas — cancel (preview already fading)
+    if (!isAboveTray) {
       haptic.light();
+      return;
+    }
+    const itemPayload = {
+      listingId: item.id,
+      snapshotTitle: item.title,
+      snapshotImageUrl: item.imageUrl ?? undefined,
+      snapshotPriceGbp: item.priceGbp,
+    };
+    try {
+      if (onDropProduct && !await onDropProduct(itemPayload, { x, y })) {
+        haptic.light();
+        return;
+      }
+      if (!onDropProduct) onAddItem(itemPayload);
+    } catch {
+      haptic.light();
+      return;
+    }
+    haptic.success();
+    if (expandedRef.current) {
+      onToggle();
     }
   }, [haptic, onAddItem, onDropProduct, onToggle]);
 
@@ -438,6 +441,7 @@ export function LookSourceTray({
         <TrayExpandedContent
           colors={colors}
           expanded={expanded}
+          availableHeight={expanded ? Math.max(0, trayHeight - PEEK_HEIGHT) : undefined}
           contentAnimStyle={contentAnimStyle}
           tabs={tabs}
           activeTab={activeTab}

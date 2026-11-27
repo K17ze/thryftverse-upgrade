@@ -91,6 +91,6 @@ const styles = StyleSheet.create({
     flexDirection: 'row', alignItems: 'center', paddingLeft: Space.md },
   message: { fontFamily: TypographyV2.body.fontFamily, fontSize: TypographyV2.body.size,
     lineHeight: TypographyV2.body.lineHeight, flexShrink: 1 },
-  retry: { minWidth: 44, minHeight: Control.row, justifyContent: 'center', alignItems: 'center',
+  retry: { minWidth: Control.hit, minHeight: Control.row, justifyContent: 'center', alignItems: 'center',
     paddingHorizontal: Space.md, marginLeft: 'auto' },
 });

@@ -741,7 +741,7 @@ export function TextLayerContent({ layer, canvasWidth }: { layer: Extract<Creato
       accessibilityState={{ busy: !font.ready && !font.failed }}
     >
       {font.failed ? (
-        <AnimatedPressable onPress={font.retry} style={{ minWidth: 44, minHeight: Control.hit,
+        <AnimatedPressable onPress={font.retry} style={{ minWidth: Control.hit, minHeight: Control.hit,
           justifyContent: 'center' }}
           accessibilityRole="button" accessibilityLabel={t('layers.fontRetryA11y')}
           accessibilityHint={t('layers.fontRetryHint')}>

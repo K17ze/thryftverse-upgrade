@@ -9,6 +9,7 @@ import { Space, Radius, FontFamily, Stroke } from '../../theme/designTokens';
 import { TypographyV2, MAX_FONT_SCALE } from '../../theme/typography.v2';
 import { RadiusRoleValue } from '../../theme/surfaceRadiusRules';
 import { useHaptic } from '../../hooks/useHaptic';
+import { useAppTranslation } from '../../i18n/useAppTranslation';
 import { useNavigation } from '@react-navigation/native';
 import { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { RootStackParamList } from '../../navigation/types';
@@ -29,6 +30,7 @@ export function HomeStoryRail({ postersLoading, posters }: HomeStoryRailProps) {
   const { colors } = useAppTheme();
   const styles = React.useMemo(() => createStyles(colors), [colors]);
   const haptic = useHaptic();
+  const { t } = useAppTranslation('home');
   const navigation = useNavigation<NavT>();
 
   if (postersLoading) {
@@ -92,7 +94,7 @@ export function HomeStoryRail({ postersLoading, posters }: HomeStoryRailProps) {
 
               {showUnwatchedBadge && (
                 <View style={styles.unwatchedBadge} accessible={false}>
-                  <Text style={styles.unwatchedBadgeText}>{unwatchedCount} new</Text>
+                  <Text style={styles.unwatchedBadgeText}>{t('stories.newCount', { count: unwatchedCount })}</Text>
                 </View>
               )}
             </>
@@ -103,8 +105,10 @@ export function HomeStoryRail({ postersLoading, posters }: HomeStoryRailProps) {
               style={styles.posterCard}
               onPress={() => { haptic.light(); navigation.navigate('PosterViewer', { storyId: story.id }); }}
               accessibilityRole="button"
-              accessibilityLabel={`Open poster story by @${story.creator.username ?? story.creatorId}${isUnwatched ? ', new' : ''}`}
-              accessibilityHint="Opens poster story viewer"
+              accessibilityLabel={t('stories.cardA11y', {
+                handle: story.creator.username ?? story.creatorId,
+                state: isUnwatched ? t('stories.cardA11yNew') : '' })}
+              accessibilityHint={t('stories.cardA11yHint')}
             >
               {isUnwatched ? (
                 <View style={styles.posterTileRing}>

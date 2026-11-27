@@ -18,6 +18,7 @@
       "share": "Share",
       "retry": "Retry",
       "close": "Close",
+      "clear": "Clear",
       "done": "Done",
       "continue": "Continue",
       "clearAll": "Clear all",
@@ -99,7 +100,8 @@
       "closePicker": "Close picker",
       "closePickerHint": "Close the picker sheet",
       "goBack": "Go back",
-      "backHint": "Returns to the previous screen"
+      "backHint": "Returns to the previous screen",
+      "actionHint": "Activates {{label}}"
     },
     "filters": {
       "removeQuery": "Remove the query {{value}}",
@@ -148,7 +150,57 @@
     },
     "looks": {
       "shopLabel": "Looks to shop",
-      "itemsCount": "{{count}} items"
+      "itemsCount": "{{count}} items",
+      "cardA11y": "Open Look{{title}} by @{{creator}}{{tagged}}",
+      "cardA11yHint": "Opens Look details",
+      "taggedSuffix": ", {{count}} tagged items"
+    },
+    "stories": {
+      "newCount": "{{count}} new",
+      "cardA11y": "Open poster story by @{{handle}}{{state}}",
+      "cardA11yNew": ", new",
+      "cardA11yHint": "Opens poster story viewer"
+    },
+    "recentlyViewed": {
+      "title": "Recently viewed",
+      "clear": "Clear",
+      "clearA11y": "Clear recently viewed"
+    },
+    "header": {
+      "guestA11y": "Browsing as guest. Tap to sign in.",
+      "guestA11yHint": "Opens the sign-in screen",
+      "guestLabel": "Browsing as guest · Sign in",
+      "liveA11y": "Live shopping — watch live streams",
+      "liveA11yHint": "Opens live shopping",
+      "liveBadge": "Live",
+      "listA11y": "List an item",
+      "listA11yHint": "Opens sell listing flow",
+      "searchA11y": "Search and discover",
+      "searchA11yHint": "Opens discovery — explore items, looks, mood boards, editorials and more",
+      "notificationsA11y": "Notifications",
+      "notificationsUnreadA11y": "Notifications, {{count}} unread",
+      "notificationsA11yHint": "Opens notifications center"
+    },
+    "feed": {
+      "tabForyouA11y": "For you feed",
+      "tabFollowingA11y": "Following feed",
+      "tabFollowingCountA11y": "Following feed, {{count}} listings",
+      "signalA11y": "Filter by {{label}}",
+      "signalPersonalized": ", personalized",
+      "refreshFailedCached": "Couldn't refresh — showing your last loaded items.",
+      "loadFailed": "Couldn't load the feed.",
+      "recommendationsLimited": "Recommendations are limited right now.",
+      "offlineTitle": "You are offline",
+      "offlineSubtitle": "Connect to the internet to load listings.",
+      "browseAll": "Browse all",
+      "clearFilter": "Clear filter",
+      "refresh": "Refresh",
+      "pullToRefreshHint": "Pull to refresh or browse all listings.",
+      "followingErrorTitle": "Couldn't load your Following feed",
+      "forYouErrorTitle": "Couldn't load your feed",
+      "forYouEmptyTitle": "Nothing picked for you yet",
+      "forYouEmptySubtitle": "Your feed builds as you browse and save.",
+      "filteredTitle": "No matches for “{{label}}”"
     },
     "poster": {
       "fallback": "Poster"
@@ -175,8 +227,15 @@
       "reachedEnd": "You've reached the end"
     },
     "peek": {
-      "closeButton": "Close",
-      "viewListing": "View Listing"
+      "closeBackdropA11y": "Close preview",
+      "closeA11y": "Close preview",
+      "closeHint": "Closes the quick listing preview",
+      "viewListing": "View Listing",
+      "viewListingA11y": "Open listing details",
+      "viewListingHint": "Navigates to full listing details",
+      "searchImage": "Search image",
+      "searchImageA11y": "Search image for {{title}}",
+      "searchImageHint": "Opens visual search seeded with this item's photo"
     }
   },
   "feed": {
@@ -204,6 +263,11 @@
     },
     "grid": {
       "endOfList": "You've reached the end",
+      "loadingMore": "Loading more…",
+      "loadMoreFailed": "Couldn't load more right now",
+      "loadMoreRetry": "Try again",
+      "loadMoreRetryA11y": "Retry loading more recommendations",
+      "allCaughtUp": "You're all caught up",
       "emptyTitle": "Nothing here yet",
       "emptySubtitle": "Check back soon for new finds."
     }
@@ -216,6 +280,15 @@
     }
   },
   "browse": {
+    "header": {
+      "loading": "Loading…",
+      "shown": "{{count}} shown",
+      "pulseFeedA11y": "Pulse feed",
+      "savedSearchesA11y": "Saved searches",
+      "searchA11y": "Search listings",
+      "allCategories": "All categories",
+      "allCategoriesHint": "Browse the full category tree"
+    },
     "results": {
       "filterUnavailable": "Couldn't load filters",
       "tryAgain": "Try again",
@@ -235,7 +308,6 @@
       "openFilterHint": "Opens the filter sheet",
       "filter": "Filter",
       "filterOn": "Filtered",
-      "sortBy": "Sort by {{sort}}",
       "brandA11y": "Filter by brand",
       "brandSelectedHint": "{{count}} selected",
       "openBrandHint": "Opens brand options",
@@ -262,15 +334,35 @@
       "retryToast": "Retry",
       "failedToast": "Saved on this device, but could not sync."
     },
-    "sortMenu": {
-      "dismissA11y": "Dismiss sort menu",
-      "sortByA11y": "Sort by {{label}}"
-    },
     "badges": {
       "queryLabel": "\"{{query}}\""
     },
+    "category": {
+      "title": "Category",
+      "rootTitle": "Categories",
+      "backA11y": "Back",
+      "loading": "Loading categories…",
+      "loadFailedBody": "Categories couldn't load. Browse the marketplace instead.",
+      "unavailableTitle": "Category unavailable",
+      "unavailableBody": "This category may have moved. Browse the current marketplace categories instead.",
+      "unavailableCta": "Browse marketplace",
+      "loadFailedTitle": "Couldn't load listings",
+      "loadFailedBody": "Check your connection and try loading this category again.",
+      "viewAll": "View all {{category}}",
+      "tileA11y": "{{category}} category",
+      "sectionCount_one": "{{count}} section",
+      "sectionCount_other": "{{count}} sections",
+      "subcategoryCount_one": "{{count}} subcategory",
+      "subcategoryCount_other": "{{count}} subcategories",
+      "railAll": "All {{category}}",
+      "railAllHint": "Shows every item in {{category}}",
+      "railNarrowHint": "Narrows this page to {{subcategory}}"
+    },
     "sync": {
       "delayed": "Still syncing. Results may lag behind."
+    },
+    "pagination": {
+      "loadMoreFailed": "Couldn't load more items."
     }
   },
   "filters": {
@@ -287,7 +379,8 @@
     "dismissA11y": "Dismiss filters",
     "dismissHint": "Closes without applying",
     "openCategoryTree": "Change category",
-    "categoryTreeHint": "Opens the category browser",
+    "categoryTreeHint": "Opens the category picker",
+    "categoryPickerTitle": "Choose a category",
     "syncDelayed": "Still syncing. Counts may lag behind.",
     "fixPriceRange": "Fix price range",
     "sections": {
@@ -301,13 +394,16 @@
       "expand": "Expand {{section}}",
       "collapse": "Collapse {{section}}"
     },
-    "sort": {
-      "recommendedA11y": "Sort by recommended",
-      "newestA11y": "Sort by newest",
-      "priceLowToHighA11y": "Sort by price, low to high",
-      "priceHighToLowA11y": "Sort by price, high to low",
-      "mostLikedA11y": "Sort by most liked",
-      "endingSoonA11y": "Sort by ending soon"
+    "sortOptions": {
+      "recommended": "Best Match",
+      "newest": "Newly listed",
+      "priceLowest": "Price: lowest first",
+      "priceHighest": "Price: highest first",
+      "mostLiked": "Most liked",
+      "endingSoonest": "Ending soonest",
+      "sortByA11y": "Sort by {{label}}",
+      "currentA11y": "Sort, currently {{label}}",
+      "openA11y": "Change sort"
     },
     "brands": {
       "searchPlaceholder": "Search brands",
@@ -374,6 +470,8 @@
     },
     "clearAll": "Clear all",
     "clearAllA11y": "Clear all filters",
+    "noMatchTitle": "No items match your filters",
+    "noMatchHint": "Try adjusting your filters or clearing them.",
     "openToOffers": "Open to offers",
     "applied": {
       "sort": "Sort: {{value}}",
@@ -427,6 +525,8 @@
       "categoryA11y": "Browse the {{term}} category",
       "fillAndSearchHint": "Fills the search box and runs the search",
       "clearRecent": "Clear recent searches",
+      "clearQueryA11y": "Clear search text",
+      "visualSearchA11y": "Search by image",
       "clearRecentA11y": "Clears the recent searches shown above",
       "dismissA11y": "Close search suggestions",
       "demo": "Showing built-in suggestions, not live marketplace suggestions",
@@ -483,6 +583,7 @@
     "results": {
       "fallbackNote": "Search is unreachable — showing the best matches from this device",
       "countMore": "{{count}} shown — more available",
+      "loadingMore": "Loading more results",
       "retryMore": "Retry loading more results"
     },
     "saveSearch": {
@@ -512,6 +613,31 @@
     }
   },
   "settings": {
+    "buildInfo": {
+      "title": "Build information",
+      "revision": "JS revision",
+      "source": "Source state",
+      "fingerprint": "Source fingerprint",
+      "bundle": "Bundle",
+      "application": "Application ID",
+      "version": "App version",
+      "nativeBuild": "Native build",
+      "environment": "Environment",
+      "dataMode": "Data mode",
+      "channel": "Update channel",
+      "runtime": "Runtime version",
+      "update": "Update ID",
+      "clean": "Clean source",
+      "dirty": "Local changes",
+      "unverified": "Source unverified",
+      "metro": "Metro",
+      "embedded": "Embedded",
+      "downloaded": "Downloaded",
+      "unknown": "Unavailable",
+      "copy": "Copy build information",
+      "copied": "Build information copied",
+      "copyFailed": "Could not copy build information"
+    },
     "dataPrivacy": {
       "title": "Data & privacy",
       "syncBanner": "These choices are saved to your Thryftverse account, so they hold on every device you sign in on.",
@@ -742,6 +868,10 @@
         "searchVisibilityOn": "Your profile now appears in search",
         "searchVisibilityOff": "Your profile no longer appears in search",
         "searchVisibilityFailed": "Couldn't change your search visibility. It's unchanged."
+      },
+      "mutation": {
+        "offline": "You're offline. Connect to change your profile privacy.",
+        "unconfirmed": "We couldn't confirm your profile privacy. Check it before you continue."
       },
       "a11y": {
         "retryVisibilityHint": "Reloads the two settings stored with your account"
@@ -1446,6 +1576,22 @@
       "noMatches": "No matching items",
       "noMatchesFor": "No items match “{{query}}” in this part of the shop."
     },
+    "reviews": {
+      "pagination": {
+        "loadingMore": "Loading more reviews…",
+        "loadMoreFailed": "Couldn't load more reviews.",
+        "retry": "Try again",
+        "end": "That's all the reviews."
+      }
+    },
+    "list": {
+      "pagination": {
+        "loadingMore": "Loading more…",
+        "loadMoreFailed": "Couldn't load more from this tab.",
+        "retry": "Try again",
+        "end": "Nothing more in this view."
+      }
+    },
     "hero": {
       "ratedA11y": "Rated {{rating}}",
       "ratedWithCountA11y_one": "Rated {{rating}} from {{count}} review — view reviews",
@@ -1778,7 +1924,134 @@
       "show": "Show the seller’s published shop policies",
       "hide": "Hide the seller’s shop policies"
     },
+    "publish": {
+      "outcome": {
+        "live": "Your item is live on Thryftverse and visible to buyers.",
+        "underReview": "It's waiting for review. Buyers can't see it yet.",
+        "paused": "It's paused and hidden from buyers until you resume it.",
+        "sold": "It's marked as sold and is no longer for sale.",
+        "draft": "It's saved as a draft. Publish it to make it visible.",
+        "checking": "We're confirming the listing's status with Thryftverse.",
+        "unrecognised": "We can't confirm this listing's status yet. Its latest state will appear here."
+      },
+      "yourListing": "Your listing",
+      "pricePending": "Price not set",
+      "actions": {
+        "viewListing": "View listing",
+        "manageListing": "Manage listing",
+        "shareListing": "Share listing",
+        "createAnother": "List another item",
+        "continueBrowsing": "Continue browsing"
+      },
+      "share": {
+        "title": "Share listing",
+        "message": "{{title}} on Thryftverse"
+      },
+      "support": "Get help with this listing"
+    },
     "manage": {
+      "title": "Manage listing",
+      "titleAuction": "Manage auction",
+      "titleCoOwn": "Manage Co-Own listing",
+      "listingNotFound": "Listing not found",
+      "listingRemoved": "This listing may have been removed.",
+      "couldNotLoad": "Could not load listing",
+      "permissionDenied": "Permission denied",
+      "noPermission": "You do not have permission to manage this listing.",
+      "statusActive": "Active",
+      "statusPaused": "Paused",
+      "statusSold": "Sold",
+      "statusDraft": "Draft",
+      "statusUnderReview": "Under review",
+      "statusHeldNote": "This listing is held pending review. Its status cannot be changed right now.",
+      "stateChanged": "This listing changed elsewhere. Its latest status is shown.",
+      "editListing": "Edit listing",
+      "poster": "Poster",
+      "preview": "Preview",
+      "more": "More",
+      "moreActions": "More actions",
+      "listingDetails": "Listing details",
+      "priceAndOffers": "Price & offers",
+      "delivery": "Delivery",
+      "shippingOptions": "Shipping options",
+      "format": "Format",
+      "buyerActivity": "Buyer activity",
+      "wishlists": "Wishlists",
+      "saves": "Saves",
+      "questions": "Questions",
+      "activeOffers": "Active offers",
+      "noOffersYet": "No offers yet",
+      "viewAnalytics": "View analytics",
+      "analyticsSubtitle": "Performance across all your listings",
+      "viewQuestions": "View questions",
+      "viewOffers": "View offers",
+      "timeOnMarket": "Time on market",
+      "offerToLikers": "Offer to likers",
+      "offerToLikersNone": "No likers could receive this offer",
+      "offerToLikersFailed": "Couldn't send the offer — try again",
+      "pauseListing": "Pause listing",
+      "pauseSubtitle": "Hide from buyers temporarily",
+      "markAsSold": "Mark as sold",
+      "markSoldSubtitle": "No longer available for purchase",
+      "reactivateListing": "Reactivate listing",
+      "reactivateSubtitle": "Make visible to buyers again",
+      "soldRecord": "Sold record",
+      "soldRecordSubtitle": "Sold listings are retained for sales history and cannot be reactivated or deleted.",
+      "deleteListing": "Delete listing",
+      "deleteSubtitle": "Permanently remove this listing",
+      "deleteHint": "This action cannot be undone",
+      "deleteTitle": "Delete Listing",
+      "deleteMessage": "This cannot be undone. Permanently remove this listing?",
+      "deleted": "Listing deleted.",
+      "deleteFailed": "Failed to delete listing",
+      "markSoldTitle": "Mark as Sold",
+      "markSoldMessage": "This item will no longer be available for purchase.",
+      "markSold": "Mark Sold",
+      "markedSold": "Listing marked as sold.",
+      "updateFailed": "Failed to update listing",
+      "paused": "Listing paused",
+      "reactivated": "Listing reactivated",
+      "shareFailed": "Could not share this listing",
+      "shareMessage": "Check out my listing \"{{title}}\" on Thryftverse for {{price}}. {{link}}",
+      "offerCount_one": "{{count}} offer",
+      "offerCount_other": "{{count}} offers",
+      "offersReceived_one": "{{count}} offer received",
+      "offersReceived_other": "{{count}} offers received",
+      "viewOffersActive_one": "{{count}} active offer",
+      "viewOffersActive_other": "{{count}} active offers",
+      "saveCount_one": "{{count}} save",
+      "saveCount_other": "{{count}} saves",
+      "questionCount_one": "{{count}} question",
+      "questionCount_other": "{{count}} questions",
+      "questionsToReview_one": "{{count}} buyer question to review",
+      "questionsToReview_other": "{{count}} buyer questions to review",
+      "daysCount_one": "{{count}} day",
+      "daysCount_other": "{{count}} days",
+      "offerToLikersSubtitle_one": "Send a private discount to {{count}} liker",
+      "offerToLikersSubtitle_other": "Send a private discount to {{count}} likers",
+      "offerSentToLikers_one": "Offer sent to {{count}} liker",
+      "offerSentToLikers_other": "Offer sent to {{count}} likers",
+      "a11y": {
+        "overflowHint": "Pause, reactivate, mark as sold or delete this listing",
+        "editListingHint": "Opens the listing editor",
+        "createPoster": "Create poster",
+        "createPosterHint": "Generate a promotional poster for this listing",
+        "shareListing": "Share listing",
+        "shareListingHint": "Share this listing",
+        "previewListing": "Preview listing",
+        "previewListingHint": "View this listing as buyers see it",
+        "viewAnalyticsHint": "Open seller analytics for performance insights",
+        "viewQuestionsHint": "Open your messages to review and answer buyer questions",
+        "viewOffersHint": "Opens the offers screen scoped to this listing",
+        "offerToLikersHint": "Opens the offer-to-likers sheet",
+        "priceAndOffers": "Price and offers",
+        "priceAndOffersHint": "Edit price and review offers",
+        "deliveryHint": "Edit shipping and delivery options",
+        "listingFormatHint": "Edit listing format — auction or fixed price",
+        "pauseListingHint": "Temporarily hide this listing from buyers",
+        "markAsSoldHint": "Mark this listing as sold",
+        "reactivateListingHint": "Make this listing visible to buyers again"
+      },
       "sellSimilar": "Sell similar",
       "endListing": "End listing",
       "relist": {
@@ -1797,8 +2070,25 @@
       "discard": "Discard",
       "keepEditing": "Keep editing",
       "unsaved": "Unsaved changes",
+      "savingButton": "Saving…",
+      "saveUnconfirmed": "Save unconfirmed",
       "updated": "Listing updated",
       "updateFailed": "Couldn't update the listing. Try again.",
+      "revisionCheck": "Check save",
+      "revisionChecking": "Checking your save…",
+      "revisionRetry": "Retry same save",
+      "revisionPending": "Check whether your last save reached the server.",
+      "revisionMissing": "Your save hasn’t appeared yet. You can retry the same changes.",
+      "revisionCheckFailed": "The result is still unconfirmed. Check again in a moment.",
+      "revisionOffline": "Reconnect to check your last save.",
+      "revisionStorageError": "Save recovery is unavailable on this device.",
+      "revisionReload": "Reload this listing to save the current version.",
+      "revisionConflict": "This listing changed while you were editing. Reload it before saving again.",
+      "revisionProcessing": "A photo or video is still processing. Try saving again in a moment.",
+      "revisionHeld": "Changes saved. This listing is under review.",
+      "leaveUnconfirmedTitle": "Leave editor?",
+      "leaveUnconfirmedMessage": "You can check this save when you reopen the editor.",
+      "leaveEditor": "Leave editor",
       "titlePlaceholder": "e.g. Vintage Levi's 501 Denim Jacket",
       "descriptionPlaceholder": "Describe the item's condition, size, and details",
       "selectCategory": "Select category",
@@ -1892,8 +2182,69 @@
       "inventory": "Inventory",
       "hub": "Hub",
       "tapToSet": "Tap to set",
+      "takePhoto": "Take photo",
+      "uploadFromLibrary": "Upload from library",
+      "authPhotos": "Authentication photos",
+      "authPhotosHelper": "Attach proof-of-authenticity photos for investor confidence.",
+      "selectCategory": "Select category",
+      "selectBrand": "Select brand",
+      "selectCondition": "Select condition",
+      "selectSize": "Select size",
+      "brandHelperOptional": "Add brand for better search discoverability",
+      "brandHelperRequired": "Brand is required for this category",
+      "descriptionPlaceholder": "Describe the fit, fabric, flaws, and why you love it…",
+      "charCountMin": "{{count}} characters · min 10",
+      "charCountMore": "{{count}} characters · add more detail",
+      "aiAssist": "Listing suggestions",
+      "aiAssistDesc": "Hints from your photo file names — title, brand and category. Review before applying.",
+      "originalPrice": "Original price",
+      "discountOffOriginal": "−{{percent}}% off original",
+      "priceCompetitively": "Price competitively for faster sales",
+      "suggestedPrice": "Suggested price: {{amount}}",
+      "afterFee": "after {{amount}} fee",
+      "youReceive": "You receive",
+      "youReceiveFromBid": "You receive (from starting bid)",
+      "pricedBelowRange": "Priced below recent sold range",
+      "pricedInRange": "Within recent sold range",
+      "pricedAboveRange": "Priced above recent sold range",
+      "soldCompsRange": "Similar items sold for {{min}}–{{max}} ({{count}} sold)",
+      "perShare": "{{amount}} per share",
+      "shareCount": "Share count",
+      "sharePrice": "Share price ({{code}})",
+      "maxShares": "Maximum 20 units per co-own",
+      "offeringWindow": "Offering window",
+      "acceptsOffersLabel": "Accept offers",
+      "acceptsOffersHelperOn": "Buyers can negotiate below your price. Turn off for a fixed-price listing.",
+      "acceptsOffersHelperOff": "Fixed price — the Make offer button is hidden and offers are declined.",
+      "minOfferLabel": "Minimum offer (%)",
+      "minOfferPlaceholder": "e.g. 70",
+      "minOfferHelper": "Optional — offers below this % of your price are declined automatically.",
+      "minOfferFloorHint": "Buyers can't offer below {{amount}}.",
+      "enhanceTitle": "Enhance your listing",
+      "enhanceHint": "Optional details that help buyers find your item and sell faster",
+      "tags": "Tags",
+      "tagsHelper": "Press space or comma to add. Up to 8 tags.",
+      "addMoreTags_one": "Add {{count}} more tag to improve discovery",
+      "addMoreTags_other": "Add {{count}} more tags to improve discovery",
+      "shippingMethodHint": "Set a shipping method so buyers know how it'll arrive",
+      "shippingPayerHint": "Specify who pays for shipping",
+      "draftRestored": "Draft restored — pick up where you left off",
+      "draftSavedToAccount": "Draft saved to your account",
+      "draftSaveFailed": "Couldn't save draft. Try again.",
+      "draftNeedsBasics": "Add a title, description and price to save a draft.",
+      "draftOffline": "You appear to be offline. Connect to save a draft to your account.",
+      "draftSignIn": "Sign in to save a draft.",
+      "errorAddTitle": "Add a title.",
+      "errorAddDescription": "Add a description with at least 10 characters.",
+      "errorValidPrice": "Enter a valid price greater than 0.",
+      "errorMinOfferPct": "Enter a whole number between 0 and 100.",
+      "errorGalleryAccess": "Allow gallery access to upload media.",
+      "errorPhotoLibrary": "Could not open photo library. Try again.",
+      "errorPublishFailed": "Failed to publish. Try again.",
       "a11y": {
-        "closeAndGoBack": "Close and go back"
+        "closeAndGoBack": "Close and go back",
+        "configureDelivery": "Configure delivery and returns",
+        "configureDeliveryHint": "Opens delivery, returns and local pickup options"
       }
     },
     "condition": {
@@ -1946,7 +2297,8 @@
         "secureCheckoutDetail": "Paid in the app — off-platform payments aren’t covered",
         "memberSince": "Member since {{date}}",
         "seeAllReviews": "See all reviews",
-        "seeAllReviewsHint": "Opens this seller’s reviews"
+        "seeAllReviewsHint": "Opens this seller’s reviews",
+        "usuallyResponds": "Usually responds {{label}}"
       },
       "manageListing": "Manage listing",
       "shareListing": "Share listing",
@@ -1970,6 +2322,18 @@
         }
       },
       "buying": {
+        "listedShippingFrom": "Listed shipping from {{price}}",
+        "listedShipping": "Listed shipping {{price}}",
+        "checkoutPostage": "Checkout postage",
+        "listedServices": "Seller’s listed services",
+        "sellerListsFree": "Seller lists free shipping",
+        "sellerDispatch": "Seller’s dispatch estimate",
+        "sellerListsPickup": "Seller lists local pickup",
+        "sellerReturnsDeclined": "Seller does not accept returns",
+        "sellerReturnPolicy": "Return policy",
+        "returnPolicyAtCheckout": "Return policy confirmed at checkout",
+        "perItem": "per item",
+        "protectionUnavailable": "Buyer protection unavailable",
         "onlyOneAvailable": "Only 1 available",
         "availableCount": "{{count}} available",
         "estimatedTotal": "Est. total {{total}}",
@@ -1978,7 +2342,26 @@
         "authenticityVerified": "Authenticity verified",
         "authenticityInProgress": "Verification in progress",
         "authenticityAvailable": "Authenticity check available",
-        "costsRowLabel": "Costs & buyer protection"
+        "costsRowLabel": "Costs & buyer protection",
+        "shippingReturnsTitle": "Shipping & returns",
+        "shippingReturnsA11y": "Shipping and returns. {{delivery}} · {{returns}}",
+        "shippingReturnsHintShow": "Show shipping and returns details",
+        "shippingReturnsHintHide": "Hide shipping and returns details",
+        "dispatchSameDay": "Same business day",
+        "dispatchDays_one": "Within {{days}} business day",
+        "dispatchDays_other": "Within {{days}} business days",
+        "transitDays_one": "{{count}} day",
+        "transitDays_other": "{{count}} days",
+        "transitRange": "{{range}} days",
+        "refundMoneyBackOrReplacement": "Money back or replacement",
+        "refundMoneyBack": "Money back",
+        "returnPostage": "Return postage",
+        "returnPostageSeller": "Seller pays",
+        "returnPostageBuyer": "Buyer pays",
+        "refund": "Refund",
+        "restockingFee": "Restocking fee",
+        "noRestockingFee": "No restocking fee",
+        "carbonNeutral": "Carbon-neutral shipping"
       },
       "priceMarket": {
         "rowLabel": "Price history & market",
@@ -1996,6 +2379,39 @@
         "reviewAlertSync": "Review sync",
         "reviewAlertSyncA11y": "Review this price alert in Settings sync"
       },
+      "dock": {
+        "yourListing": "Your listing",
+        "enquire": "Enquire",
+        "requestViewing": "Request viewing",
+        "sold": "Sold",
+        "blocked": "Blocked",
+        "sellerRestricted": "This seller's account is currently restricted",
+        "unavailableReserved": "Reserved",
+        "unavailableReservedBody": "This item is currently held for another buyer",
+        "unavailablePaused": "Paused",
+        "unavailablePausedBody": "The seller has paused this listing",
+        "unavailableDraft": "Not published",
+        "unavailableDraftBody": "This listing is not available to buy",
+        "unavailableMissingPrice": "Price unavailable",
+        "unavailableMissingPriceBody": "The seller has not supplied a valid price",
+        "unavailableMissingSeller": "Seller unavailable",
+        "unavailableMissingSellerBody": "Seller details could not be verified",
+        "unavailableUnknown": "Status unavailable",
+        "unavailableUnknownBody": "Purchase availability could not be verified",
+        "unavailableGeneric": "Unavailable",
+        "unavailableGenericBody": "This listing is no longer available",
+        "tierBrokered": "Brokered asset — enquire to arrange viewing",
+        "tierSpecialist": "Contact seller for details",
+        "tierLuxury": "High-value item — authentication may be available",
+        "buyerProtection": "Buyer protection"
+      },
+      "media": {
+        "share": "Share",
+        "save": "Save",
+        "saved": "Saved",
+        "savePending": "Updating Saved",
+        "saveHint": "Tap to save. Long-press to file into a collection."
+      },
       "quantity": {
         "label": "Quantity",
         "decreaseA11y": "Decrease quantity",
@@ -2012,7 +2428,9 @@
         "moreFromBrand": "More from {{brand}}",
         "moreCategory": "More {{category}}",
         "viewItemA11y": "View {{title}}",
-        "loadingA11y": "Loading more like this"
+        "loadingA11y": "Loading more like this",
+        "seeMore": "See all",
+        "seeMoreA11y": "See more items like these"
       },
       "sheets": {
         "sentToChat": "Sent to chat",
@@ -2054,6 +2472,9 @@
       "footer": {
         "recommendationsUnavailableTitle": "Recommendations unavailable",
         "recommendationsUnavailableBody": "Recommendations are temporarily unavailable.",
+        "railLoadMoreFailed": "Couldn't load more",
+        "railRetry": "Retry",
+        "railRetryA11y": "Retry loading more recommendations",
         "syncRetryMessage": "Pull latest listing changes now."
       },
       "specifics": {
@@ -2066,8 +2487,12 @@
         "no": "No"
       }
     },
+    "card": {
+      "freeDelivery": "Free delivery"
+    },
     "shipping": {
-      "title": "Delivery",
+      "termsTitle": "Delivery & returns",
+      "serviceGroup": "Delivery",
       "standard": "Standard",
       "express": "Express",
       "whoPays": "Who pays",
@@ -2075,8 +2500,21 @@
       "sellerPays": "I pay (free)",
       "freeShippingHint": "Free shipping can help your item sell faster",
       "sellerPaysHint": "The postage cost is deducted from your sale",
-      "close": "Close delivery options",
-      "closeOptions": "Close delivery options"
+      "dispatchLabel": "Handling time",
+      "estimateLabel": "Expected delivery",
+      "estimateHint": "Only a delivery time you state here is shown on the item page.",
+      "notStated": "Not stated",
+      "notStatedHint": "Nothing about timing is shown on the item page",
+      "localPickupTitle": "Local pickup",
+      "localPickupSubtitle": "Buyers can collect this item in person",
+      "returnsTitle": "Returns",
+      "returnsPlatform": "Platform policy",
+      "returnsPlatformHint": "Buyers see the platform’s return terms for this item.",
+      "returnsAccept": "I accept returns",
+      "returnsDecline": "I don’t accept returns",
+      "returnsOwnTermsHint": "Your terms replace the platform’s on this listing.",
+      "returnsWindowLabel": "Returns window",
+      "close": "Close delivery and returns options"
     },
     "qa": {
       "title": "Questions & answers",
@@ -2128,6 +2566,11 @@
       }
     }
   },
+  "comps": {
+    "soldRangeWindow": "Similar items sold for {{min}}–{{max}} ({{count}} sold) · {{window}}",
+    "similarSoldWindow": "{{count}} similar sold · {{window}}",
+    "verifiedSalesWindow": "{{count}} verified sales in {{category}} · {{window}}"
+  },
   "messaging": {
     "compose": {
       "placeholder": "Message...",
@@ -2168,6 +2611,10 @@
       "sendDraft": "Send",
       "memberCount": "{{count}} members",
       "loadError": "Couldn't load messages. Check your connection and try again.",
+      "olderHistoryFailed": "Couldn't load older messages.",
+      "olderHistoryRetry": "Try again",
+      "olderHistoryRetryA11y": "Retry loading older messages",
+      "olderHistoryLoadingA11y": "Loading older messages",
       "offlineMessage": "You are offline. Messages will be sent when you reconnect.",
       "copied": "Copied",
       "reportSubmitted": "Report submitted. Thank you.",
@@ -2204,7 +2651,6 @@
       "primary": "Primary",
       "buying": "Buying",
       "selling": "Selling",
-      "tabBadge": "{{label}} tab{{plural}}",
       "newBadge": ", {{count}} new",
       "openConversation": "Open {{title}}",
       "boughtBefore": "Bought from them before",
@@ -2238,6 +2684,9 @@
       "syncError": "Couldn't refresh messages",
       "syncErrorSub": "Check your connection and try again.",
       "retryLoad": "Retry loading conversations",
+      "loadMoreLoading": "Loading more conversations",
+      "loadMoreFailed": "Couldn't load more conversations",
+      "loadMoreRetry": "Load more conversations",
       "listingFilterSub": "Conversations about this listing",
       "showAllConversations": "Show all conversations",
       "showAllConversationsHint": "Clear the listing filter and show all conversations",
@@ -2321,7 +2770,6 @@
       "reportError": "This account cannot be reported here.",
       "blocked": "{{name}} blocked",
       "bannerA11y": "{{count}} message requests",
-      "pendingCount": "{{count}} pending request{{plural}}",
       "aboutListing": "About a listing",
       "declineMessageRequest": "Decline message request",
       "acceptedSub": "Message request accepted.",
@@ -2504,7 +2952,7 @@
       "viewSharedPhoto": "View shared photo",
       "selectHint": "Double tap to toggle selection",
       "selectedCount": "{{count}} selected",
-      "removeSelectedHint": "Removes {{count}} selected item{{plural}}",
+      "removeSelectedHint": "Removes the selected media",
       "filter": "{{label}} filter",
       "you": "You",
       "filterAll": "All",
@@ -2513,8 +2961,8 @@
       "loadError": "Couldn't load media",
       "loadErrorSubtitle": "Check your connection and try again.",
       "deleteSuccess": "Media removed",
-      "deleteError": "Could not remove {{count}} item{{plural}}. Check your connection and try again.",
-      "deleteConfirmTitle": "Remove {{count}} item{{plural}}?",
+      "deleteError": "Couldn't remove the selected media. Check your connection and try again.",
+      "deleteConfirmTitle": "Remove selected media?",
       "deleteConfirmMessage": "This removes the media for you only — the conversation keeps its copy for everyone else."
     },
     "attachments": {
@@ -2956,6 +3404,19 @@
       "actionFailedBody": "Nothing changed. Try again."
     },
     "make": {
+      "recovery": {
+        "title": "Offer confirmation pending",
+        "pending": "Check whether your offer was sent before sending another.",
+        "expiry": "{{hours}}-hour offer",
+        "offline": "Reconnect to check this offer.",
+        "listingClosed": "This listing is not accepting offers now.",
+        "checking": "Waiting for the server to confirm this offer.",
+        "missing": "The offer is not visible yet. You can retry the same offer safely.",
+        "checkFailed": "The result is still unconfirmed. Check again in a moment.",
+        "retrySame": "Retry same offer",
+        "check": "Check offer",
+        "unavailable": "Offer recovery is unavailable. Check your offers before trying again."
+      },
       "header": {
         "makeOffer": "Make an offer",
         "counterOffer": "Counter offer",
@@ -2981,6 +3442,7 @@
       },
       "explainer": {
         "howItWorks": "Send an offer and the seller can accept, decline or counter. Your offer stays valid for the time you choose below.",
+        "fixedExpiry": "The seller can accept, decline or counter. Your offer expires after {{hours}} hours.",
         "withFloor": "This listing has a minimum offer of {{amount}}."
       },
       "expiry": {
@@ -3102,6 +3564,9 @@
   },
   "commerce": {
     "deliverySelector": {
+      "destination": "Deliver to {{destination}}",
+      "apply": "Confirm delivery",
+      "current": "Current selection",
       "title": "Delivery options",
       "close": "Close delivery options",
       "choose": "Choose this delivery option",
@@ -3281,7 +3746,15 @@
         "emptyLostBody": "Bids you didn't win appear here.",
         "emptyWatchingTitle": "Not watching anything",
         "emptyWatchingBody": "Keep an eye on auctions by tapping Watch on any listing.",
-        "browseAuctions": "Browse auctions"
+        "browseAuctions": "Browse auctions",
+        "loadingBids": "Loading more bids",
+        "loadingWatching": "Loading more watched auctions",
+        "loadMoreFailed": "Couldn't load more.",
+        "retryMore": "Try again",
+        "endActive": "That's every auction you're in right now",
+        "endWon": "That's every auction you've won",
+        "endLost": "That's every auction you've lost",
+        "endWatching": "That's everything you're watching"
       },
       "bidHistory": {
         "retractionClosed": "Bids older than {{minutes}} minutes can't be retracted inside the final {{hours}} hours — the window has closed for your bids."
@@ -3313,16 +3786,43 @@
         "antiSnipingOff": "Extended bidding is off — the close time doesn't move.",
         "retractionPolicy": "Bid retraction: allowed with more than {{hours}}h to go, or within {{minutes}} min of placing a bid."
       },
+      "search": {
+        "closeA11y": "Close auction search",
+        "idleHint": "Search by title, brand, or category",
+        "scopeLive": "Live",
+        "scopeUpcoming": "Upcoming",
+        "scopeResults": "Results",
+        "scopeWatching": "Watching",
+        "placeholderLive": "Search live auctions…",
+        "placeholderUpcoming": "Search upcoming auctions…",
+        "placeholderResults": "Search your results…",
+        "placeholderWatching": "Search watched auctions…",
+        "scopeNotice": "Searching in {{scope}}"
+      },
       "home": {
         "endingSoon": "Ending soon",
         "yourBidsOffers": "Your bids & offers",
         "notWatchingTitle": "Not watching anything",
         "notWatchingBody": "Tap Watch on any auction to track it here.",
-        "browseLive": "Browse live auctions"
+        "browseLive": "Browse live auctions",
+        "loadingMore": "Loading more auctions",
+        "loadMoreFailed": "Couldn't load more auctions.",
+        "retryMore": "Try again"
       },
       "sellerCentre": {
+        "title": "Your auctions",
+        "create": "Create new auction",
+        "createFirst": "Create your first auction",
+        "countAuction_one": "{{count}} auction",
+        "countAuction_other": "{{count}} auctions",
+        "countFallback": "Auction listings",
         "relist": "Relist",
-        "relistA11y": "Relist this auction"
+        "relistA11y": "Relist this auction",
+        "pagination": {
+          "loadingMore": "Loading more auctions",
+          "loadMoreFailed": "Couldn't load more auctions.",
+          "retry": "Try again"
+        }
       },
       "dock": {
         "terminal": {
@@ -3589,6 +4089,29 @@
         }
       }
     },
+    "bag": {
+      "title": "Bundle Bag",
+      "selectItemA11y": "Select {{title}}",
+      "deselectItemA11y": "Deselect {{title}}",
+      "size": "Size: {{size}}",
+      "emptyTitle": "No items available",
+      "emptySubtitle": "This seller has no active listings to bundle.",
+      "emptyCta": "Browse",
+      "thisSeller": "this seller",
+      "selectedCount": "{{count}} selected",
+      "sellerItems_one": "{{count}} item from {{seller}}",
+      "sellerItems_other": "{{count}} items from {{seller}}",
+      "subtotal_one": "Subtotal ({{count}} item)",
+      "subtotal_other": "Subtotal ({{count}} items)",
+      "bundleSaving": "Bundle saving ({{pct}}% off)",
+      "addMore_one": "Add {{count}} more item for {{pct}}% off",
+      "addMore_other": "Add {{count}} more items for {{pct}}% off",
+      "calculatedAtCheckout": "Calculated at checkout",
+      "checkoutCta": "Checkout · {{total}}",
+      "selectMinimum": "Select 2+ items",
+      "checkoutA11y": "Checkout bundle items one at a time",
+      "paidIndividually": "Items are paid for one at a time — any bundle discount is applied automatically at checkout."
+    },
     "checkout": {
       "title": "Checkout",
       "subtotal": "Subtotal",
@@ -3685,6 +4208,8 @@
         "unknownOutcome": "We're checking your payment. Please don't retry yet."
       },
       "postage": {
+        "pendingPrice": "Pending",
+        "addressForQuote": "Add an address to see delivery options.",
         "sellerCovered": "Free delivery — covered by seller",
         "sellerCoveredValue": "Covered by seller",
         "etaUnavailable": "Unavailable",
@@ -3693,6 +4218,14 @@
         "workingDay_other": "{{count}} working days",
         "workingDaysRange": "{{min}}-{{max}} working days",
         "defaultLabel": "Standard shipping"
+      },
+      "returns": {
+        "accepted": "Returns accepted",
+        "notAccepted": "Returns not accepted",
+        "windowDays_one": "{{count}}-day returns",
+        "windowDays_other": "{{count}}-day returns",
+        "windowDaysFreePostage_one": "{{count}}-day returns · free return postage",
+        "windowDaysFreePostage_other": "{{count}}-day returns · free return postage"
       },
       "a11y": {
         "addDeliveryAddress": "Add delivery address",
@@ -3939,6 +4472,10 @@
         "emptySubtitle": "Your 1ZE and fiat transactions will appear here once you start trading.",
         "loadMoreRetry": "Couldn't load more · Retry",
         "loadMoreRetryA11y": "Retry loading more activity",
+        "loadMoreFailed": "Couldn't load more of your activity.",
+        "end": "Nothing more in this view.",
+        "loadMore": "Load more activity",
+        "loadMoreA11y": "Load older wallet activity",
         "loadingMore": "Loading more…",
         "rowA11y": "{{label}}, {{direction}} {{amount}}, {{time}}",
         "title": "Activity",
@@ -4420,7 +4957,9 @@
     "confirmation": {
       "title": "Thanks for your order!",
       "orderNumber": "Order #{{id}}",
-      "getIt": "Get it in {{eta}}"
+      "getIt": "Get it in {{eta}}",
+      "seller": "from {{seller}}",
+      "continueShopping": "Continue shopping"
     },
     "status": {
       "unavailable": "Status unavailable",
@@ -4577,6 +5116,7 @@
       "retry": "Retry",
       "retryLoadingA11y": "Retry loading orders",
       "loadingMore": "Loading more…",
+      "loadMoreFailed": "Couldn't load more orders.",
       "retryMoreA11y": "Retry loading more orders",
       "allLoaded": "All orders loaded",
       "getHelp": "Get help with an order",
@@ -5259,6 +5799,10 @@
       "endedTitle": "Holiday mode ended",
       "endedSubtitle": "Your return date passed — your shop is live and buyers can purchase as usual.",
       "saveFailed": "Couldn't save that change. Your shop is unchanged.",
+      "mutation": {
+        "offline": "You're offline. Connect to change your holiday mode.",
+        "unconfirmed": "We couldn't confirm your holiday mode. Check it before you continue."
+      },
       "sheet": {
         "title": "Holiday mode",
         "statusPausedUntil": "Paused until {{date}}",
@@ -5928,6 +6472,13 @@
     "refreshFailed": {
       "title": "Couldn't refresh",
       "body": "Showing the latest sessions we have."
+    },
+    "pagination": {
+      "loadingMore": "Loading more live sessions",
+      "loadMoreFailed": "Couldn't load more live sessions.",
+      "retryMore": "Try again",
+      "end": "That's every live and upcoming session",
+      "endCategory": "That's every session in {{category}}"
     },
     "empty": {
       "title": "No live sessions right now",
@@ -6623,7 +7174,8 @@
         "1M": "one month",
         "3M": "three months",
         "1Y": "one year",
-        "ALL": "all time"
+        "ALL": "all time",
+        "5Y": "five years"
       },
       "rangeA11y": "Candle chart range: {{range}}",
       "unknownTime": "Unknown time",
@@ -6649,14 +7201,10 @@
         "body": "No settled trades are available. Try another range."
       },
       "lastPrice": "Last",
-      "age": {
-        "now": "just now",
-        "minutes_one": "{{count}} minute ago",
-        "minutes_other": "{{count}} minutes ago",
-        "hours_one": "{{count}} hour ago",
-        "hours_other": "{{count}} hours ago",
-        "days_one": "{{count}} day ago",
-        "days_other": "{{count}} days ago"
+      "readout": {
+        "selectedClose": "Selected close",
+        "rangeClose": "Range close",
+        "volume": "Vol {{volume}}"
       }
     },
     "assetOverview": {
@@ -6675,6 +7223,11 @@
         "retryA11y": "Retry price history"
       }
     },
+    "marketHistory": {
+      "loadingMore": "Loading more orders…",
+      "loadMoreFailed": "Couldn't load more orders.",
+      "retry": "Retry"
+    },
     "tradeComposer": {
       "riskDisclosure": "Fractional ownership is irrevocable. Shares are subject to corporate actions and market volatility. Past performance does not guarantee future returns. You may lose some or all of your investment.",
       "noGuarantee": "No guaranteed returns",
@@ -6683,6 +7236,22 @@
     "detail": {
       "issuerTrust": "Issuer",
       "issuerProfileHint": "Opens this issuer's profile",
+      "identity": {
+        "units_one": "{{formatted}} unit",
+        "units_other": "{{formatted}} units",
+        "moveUp": "24 hour change up {{percent}} percent",
+        "moveDown": "24 hour change down {{percent}} percent",
+        "moveUnchanged": "24 hour change unchanged at 0.0 percent"
+      },
+      "related": {
+        "moreFrom": "More from {{issuer}}",
+        "unitsLeft_one": "{{count}} left",
+        "unitsLeft_other": "{{count}} left",
+        "allocated": "Allocated",
+        "unitsAvailable": "units available",
+        "fullyAllocated": "fully allocated",
+        "itemA11y": "{{title}}, {{price}} per unit, {{availability}}"
+      },
       "sharePrice": "Share price",
       "totalValue": "Total asset value",
       "ownershipPercent": "Your ownership",
@@ -6709,12 +7278,6 @@
         "supplySub": "Trading is disabled until this is corrected.",
         "back": "Back to Co-Own"
       },
-      "staleness": {
-        "ageUnavailable": "age unavailable",
-        "ageDaysAgo": "{{count}}d ago",
-        "ageHoursAgo": "{{count}}h ago",
-        "ageMinutesAgo": "{{count}}m ago"
-      },
       "depth": {
         "resyncing": "Resyncing depth",
         "live": "Live depth",
@@ -6722,6 +7285,7 @@
         "unavailable": "Depth unavailable"
       },
       "price": {
+        "reference": "Reference price",
         "offering": "Offering price",
         "lastTrade": "Last trade"
       },
@@ -6788,6 +7352,9 @@
         "retryLoadingMoreHint": "Fetches the next page of markets",
         "retryRefreshing": "Retry refreshing markets"
       },
+      "pagination": {
+        "loadMoreFailed": "Couldn't load more markets."
+      },
       "menu": {
         "orders": "Orders",
         "income": "Income",
@@ -6852,6 +7419,123 @@
     },
     "orderBook": {
       "yourLevelA11y": "includes your resting order"
+    },
+    "detailTabs": {
+      "overview": "Overview",
+      "market": "Market",
+      "ownership": "Ownership",
+      "sectionA11y": "section",
+      "badgeOrders": "You have active orders",
+      "badgeDistribution": "You have an actionable distribution to claim",
+      "selectedHint": "Currently selected",
+      "switchHint": "Switch to {{tab}}"
+    },
+    "market": {
+      "bid": "Bid",
+      "ask": "Ask",
+      "spread": "Spread",
+      "bidPriceA11y": "Bid price {{price}}",
+      "askPriceA11y": "Ask price {{price}}",
+      "bidUnavailable": "Bid price unavailable",
+      "askUnavailable": "Ask price unavailable",
+      "lastKnown": ", last known",
+      "unitsAtBid": "{{count}} units at bid",
+      "unitsAtAsk": "{{count}} units at ask",
+      "units": "{{count}} units",
+      "topBidUnits": "{{count}} units at best bid",
+      "topAskUnits": "{{count}} units at best ask",
+      "noTopUnits": "No units resting at the top of the book",
+      "updatedAt": "Updated {{time}}",
+      "stateOffline": "Offline",
+      "stateQuoteError": "Quote error",
+      "stateSynchronizing": "Synchronizing",
+      "stateOrdersPaused": "Orders paused",
+      "stateStaleQuotes": "Stale quotes",
+      "stateMarketClosed": "Market closed",
+      "stateA11y": "Market state: {{label}}",
+      "offlineLastKnown": "Offline · last known market",
+      "marketOpen": "Market open",
+      "marketClosed": "Market closed",
+      "marketDataStale": "Market data stale",
+      "venueNote": "Issuer-run fractional market · Not a public exchange",
+      "alert": "Alert",
+      "alertA11y": "Set price alert",
+      "orderBookTitle": "Order book",
+      "tabBook": "Book",
+      "tabDepth": "Depth",
+      "tabTrades": "Trades",
+      "viewA11y": "Order book view: {{view}}",
+      "retryOrderBook": "Retry order book",
+      "refreshMarketData": "Refresh market data",
+      "retry": "Retry",
+      "refresh": "Refresh",
+      "liveUnavailableTitle": "Live market unavailable",
+      "liveUnavailableBody": "Could not synchronize live market depth.",
+      "notLiveBody": "This view is not backed by a live market snapshot.",
+      "staleTitle": "Market data is stale",
+      "staleBodyKnown": "Last verified source: {{age}}. Trading paused until a fresh snapshot arrives.",
+      "staleBody": "Trading paused until a fresh market snapshot arrives.",
+      "primaryOffering": "Primary offering",
+      "noBidsOrAsks": "No bids or asks",
+      "offeringNotice": "Initial allocation at {{price}} per unit. Secondary trading activates once distribution closes.",
+      "emptyBookNotice": "No bids or asks on the book. Place the first limit order or buy available float directly.",
+      "tapeUnavailableTitle": "Executions unavailable",
+      "tapeOfflineBody": "Recent trades could not be loaded while offline.",
+      "tapeFailedBody": "Recent trades could not be loaded.",
+      "tapeOfflineNote": "Offline — last known trades",
+      "tapeEmpty": "No trades yet",
+      "tradeUnits": "{{count}} units",
+      "openOrdersTitle": "Your open orders",
+      "openOrdersUnavailable": "Open orders unavailable",
+      "openOrdersOfflineBody": "Your resting orders could not be loaded while offline.",
+      "openOrdersFailedBody": "Your resting orders could not be loaded.",
+      "openOrdersRetryA11y": "Retry loading your open orders",
+      "openOrdersOfflineNote": "Offline — last known orders",
+      "openOrdersEmpty": "No resting orders on this asset",
+      "cancel": "Cancel",
+      "cancelA11y": "Cancel {{side}} order {{id}}",
+      "sideBuy": "Buy",
+      "sideSell": "Sell",
+      "rulesTitle": "Trading rules",
+      "rulePriceProtection": "Price protection",
+      "rulePriceProtectionValue": "Protected orders never fill beyond their price cap",
+      "ruleSettlement": "Settlement",
+      "feeSuffix": "{{rate}} fee",
+      "rfqTitle": "Request for quote",
+      "rfqBody": "This instrument trades by request for quote. Ask the market maker for a price.",
+      "rfqAction": "Request quote",
+      "rfqUnavailable": "Quotes unavailable",
+      "closedBody": "Order book frozen. No new orders are accepted.",
+      "modeContinuous": "Continuous",
+      "modeCallAuction": "Call auction",
+      "modeRfq": "RFQ",
+      "modeHalted": "Halted",
+      "modeClosed": "Closed",
+      "columnPrice": "Price · GBP",
+      "columnUnits": "Units",
+      "columnCumulative": "Total units",
+      "sideBids": "Bids",
+      "sideAsks": "Asks",
+      "noBids": "No bids",
+      "noAsks": "No asks",
+      "startTradingHint": "Place a limit order or request a quote to start trading.",
+      "imbalanceA11y": "Order book imbalance: {{bid}}% bids, {{ask}}% asks across visible depth",
+      "imbalanceBid": "Bid {{pct}}%",
+      "imbalanceAsk": "{{pct}}% Ask",
+      "imbalanceScope": "Share of resting units across visible depth",
+      "lastTradeLabel": "Last",
+      "spreadA11y": "Spread {{price}} GBP",
+      "spreadBpsA11y": "Spread {{price}} GBP, {{basisPoints}}",
+      "lastTradeA11y": "Last trade {{price}} GBP",
+      "lastTradeAgeA11y": "Last trade {{price}} GBP, {{age}}",
+      "depthStale": "Stale depth",
+      "depthStaleWithAge": "Stale depth · {{age}}",
+      "nextSessionAt": "Next session {{date}}",
+      "dataStaleBadge": "Data stale",
+      "dataStaleBadgeWithAge": "Data stale · {{age}}",
+      "dataStaleA11y": "Data stale, last updated {{age}}",
+      "statusA11y": "{{mode}} market. {{detail}}",
+      "statusCountdownA11y": "{{mode}} market. {{detail}}. {{countdown}} remaining."
     },
     "ownership": {
       "title": "Your stake",
@@ -7352,6 +8036,7 @@
       "uncertain": {
         "title": "Submission not confirmed",
         "body": "We could not confirm your offer. It may already be live. Retry to check its status.",
+        "retryBody": "There’s no confirmed result yet. You can submit the same offer again safely.",
         "checking": "Checking…",
         "retry": "Retry check",
         "retryA11y": "Retry checking offer status"
@@ -7541,7 +8226,58 @@
       },
       "recourse": {
         "verificationSent": "Verification request sent to seller",
-        "verificationFailed": "Could not send verification request"
+        "verificationFailed": "Could not send verification request",
+        "sectionTitle": "Seller accountability",
+        "rowsA11y": "Seller accountability. {{rows}}",
+        "sellerLiability": {
+          "label": "Seller liability",
+          "signed": "Personal guarantee signed",
+          "signedWithCap": "Personal guarantee signed · {{amount}} liability",
+          "notSigned": "Recourse agreement not signed"
+        },
+        "triggered": {
+          "label": "Recourse triggered"
+        },
+        "sellerBackground": {
+          "label": "Seller background",
+          "row": "{{tier}} · {{check}}",
+          "tier": {
+            "standard": "Standard",
+            "elevated": "Elevated risk",
+            "high": "High risk",
+            "blocked": "Blocked"
+          },
+          "check": {
+            "passed": "Background check passed",
+            "pending": "Background check pending",
+            "failed": "Background check failed",
+            "expired": "Background check expired"
+          }
+        },
+        "totalLiability": {
+          "label": "Total seller liability",
+          "across_one": "{{amount}} across {{count}} asset",
+          "across_other": "{{amount}} across {{count}} assets"
+        },
+        "history": {
+          "label": "Recourse history",
+          "triggers_one": "{{count}} past recourse trigger",
+          "triggers_other": "{{count}} past recourse triggers"
+        },
+        "tradedValue": {
+          "label": "Total traded value",
+          "traded": "{{amount}} traded on this asset"
+        },
+        "verificationDemands": {
+          "label": "Verification demands",
+          "active_one": "{{count}} active demand from unit holders",
+          "active_other": "{{count}} active demands from unit holders"
+        },
+        "requestVerification": "Request verification",
+        "requestVerificationA11y": "Request verification from seller",
+        "respondVerification": "Respond to verification ({{pending}} pending)",
+        "respondVerificationA11y": "Respond to verification request",
+        "recentRequests": "Recent verification requests"
       },
       "audit": {
         "trustHistory": "Trust history",
@@ -7549,6 +8285,377 @@
       },
       "dock": {
         "backToAsset": "Back to asset"
+      }
+    },
+    "assetStory": {
+      "aboutTitle": "About this asset",
+      "storyUnavailable": "The asset story has not been published.",
+      "storyDiligenceLink": "Asset story & due diligence",
+      "storyDiligenceA11y": "Read full asset story and due diligence",
+      "badgeAuthenticated": "Authenticated",
+      "badgeInsuredCustody": "Insured custody",
+      "statVolume24h": "24h volume",
+      "statListed": "Listed",
+      "statHolders": "Holders",
+      "statAllTimeTraded": "All-time traded",
+      "appraisalPerUnit": "Appraisal / unit",
+      "appraisalNotTradable": "Valuation estimate, not a tradable price",
+      "tradingFee": "Trading fee",
+      "tradingFeeValue": "{{rate}} per execution",
+      "notPublished": "Not published",
+      "disclosureTitle": "Valuation & asset details",
+      "disclosureA11y": "Valuation, documents and asset details",
+      "groupValuation": "Valuation",
+      "fieldValuationDate": "Valuation date",
+      "fieldCustody": "Custody",
+      "groupRights": "Rights",
+      "fieldRightsVersion": "Rights version",
+      "documentsUnavailable": "No supporting documents published.",
+      "documentOpenFailed": "Could not open {{label}}.",
+      "documentRetry": "Try again",
+      "documentRetryA11y": "Retry opening {{label}}"
+    },
+    "trustSheets": {
+      "riskDisclosureTitle": "Risk disclosure",
+      "riskDisclosureCloseA11y": "Close risk disclosure",
+      "dossierTitle": "Asset dossier",
+      "dossierCloseA11y": "Close asset dossier",
+      "prospectusTitle": "Asset prospectus",
+      "prospectusCloseA11y": "Close asset prospectus",
+      "custodianUnpublished": "Custodian not published",
+      "locationUnpublished": "Location not published",
+      "valuationDateUnpublished": "Date not published",
+      "valueUnpublished": "Not published",
+      "openProspectus": "View asset prospectus",
+      "openProspectusA11y": "View asset prospectus",
+      "openRiskDisclosure": "Risk disclosure",
+      "openRiskDisclosureA11y": "Open risk disclosure",
+      "openDueDiligence": "Full due diligence",
+      "openDueDiligenceA11y": "Open full due diligence",
+      "feeTradingLabel": "Platform trading fee",
+      "feeTradingValue": "{{rate}} per execution",
+      "feeManagementValue": "{{rate}} per year",
+      "feePerformanceValue": "{{rate}} of profit",
+      "feeRightsLabel": "Rights / operating costs",
+      "feeNotPublished": "Not published"
+    },
+    "priceChart": {
+      "period": {
+        "1D": "1D",
+        "1W": "1W",
+        "1M": "1M",
+        "ALL": "All time"
+      },
+      "title": "Price",
+      "stateEmptyBody": "The last price will update after a settled execution.",
+      "periodA11y": "Price chart period: {{period}}",
+      "showVolumeA11y": "Show volume bars",
+      "hideVolumeA11y": "Hide volume bars",
+      "switchToLineA11y": "Switch to line chart",
+      "switchToCandleA11y": "Switch to candle chart",
+      "emptyNone": "No executions in this period",
+      "emptyNoneSub": "A chart appears only after real settled trades.",
+      "emptyOne": "One execution in this period",
+      "emptyOneSub": "A trend needs at least two settled executions.",
+      "footerHigh": "High",
+      "footerLow": "Low",
+      "footerVolume24h": "24h volume",
+      "footerTrades": "Trades",
+      "summaryOpen": "1ZE last {{price}}",
+      "summaryUp": "up {{rate}} over 24h",
+      "summaryDown": "down {{rate}} over 24h",
+      "summaryLastTrade": "last trade {{age}}",
+      "asOf": "as of {{timestamp}}",
+      "summaryTrades_one": "{{formatted}} trade in range.",
+      "summaryTrades_other": "{{formatted}} trades in range."
+    },
+    "quoteAge": {
+      "unavailable": "unknown",
+      "now": "just now",
+      "minutes_one": "{{count}} minute ago",
+      "minutes_other": "{{count}} minutes ago",
+      "hours_one": "{{count}} hour ago",
+      "hours_other": "{{count}} hours ago",
+      "days_one": "{{count}} day ago",
+      "days_other": "{{count}} days ago",
+      "minutesShort": "{{count}}m ago",
+      "hoursShort": "{{count}}h ago",
+      "daysShort": "{{count}}d ago"
+    },
+    "portfolio": {
+      "watchlistTitle": "Watchlist",
+      "watchlistCount_one": "{{count}} asset watched",
+      "watchlistCount_other": "{{count}} assets watched",
+      "watchlistA11y_one": "Open watchlist with {{count}} watched asset",
+      "watchlistA11y_other": "Open watchlist with {{count}} watched assets",
+      "rightsTitle": "Rights depend on the instrument",
+      "rightsBody": "Open a position to review."
+    },
+    "portfolioStory": {
+      "title": "Market price vs fundamental value",
+      "valuedAt": "valued {{date}}",
+      "spokenAbove": "trading above the latest independent valuation, {{rate}}",
+      "spokenBelow": "trading below the latest independent valuation, {{rate}}",
+      "spokenInLine": "trading in line with the latest independent valuation, {{rate}}",
+      "explanationNone": "Market price and fundamental value (NAV) are not yet available for comparison.",
+      "explanationAbove": "The market is trading {{rate}} above the latest independent valuation (NAV). This premium reflects market demand — it is not an appraisal gain. The NAV is the fundamental value; the last trade price is what the market is currently paying.",
+      "explanationBelow": "The market is trading {{rate}} below the latest independent valuation (NAV). This discount may reflect thin liquidity or near-term uncertainty — it is not a loss in fundamental value.",
+      "explanationInLine": "The market is trading in line with the latest independent valuation (NAV).",
+      "staleMark": "Mark is stale ({{age}}). The mark is more than 24h old — treat the price with caution."
+    },
+    "money": {
+      "actions": {
+        "buyUnits": "Buy units",
+        "buyMore": "Buy more",
+        "sell": "Sell",
+        "noSellable": "No sellable",
+        "noSellableUnitsA11y": "No sellable units",
+        "buyMoreA11y": "Buy more units of {{title}}",
+        "buyUnavailableA11y": "Buy unavailable — {{status}}",
+        "itemStatusHint": "Item is {{status}}",
+        "sellA11y": "Sell units of {{title}}",
+        "sellUnavailableA11y": "Sell unavailable for {{title}}",
+        "viewDetailsA11y": "View {{title}} details",
+        "sellUnits": "Sell units"
+      },
+      "dock": {
+        "statePositionUnavailable": "Position unavailable",
+        "holdingsUnverified": "Trading is disabled until your holdings are verified",
+        "retryPosition": "Retry position",
+        "stateMarketUpdating": "Market updating",
+        "stateMarketUnavailable": "Market unavailable",
+        "reconciliationSubtitle": "Orders are paused while balances settle",
+        "ordersUnverifiedSubtitle": "Live orders could not be verified",
+        "checkStatus": "Check status",
+        "tryAgain": "Try again",
+        "stateTradingUnavailable": "Trading unavailable",
+        "rightsReviewRequired": "Rights review required",
+        "reviewRights": "Review rights",
+        "stateIssuerView": "Issuer view",
+        "issuerUnitsAvailable": "{{count}} units available",
+        "viewOrders": "View orders",
+        "viewOrderHistoryA11y": "View co-own order history",
+        "stateTradingPaused": "Trading paused",
+        "tradingTemporarilyUnavailable": "Temporarily unavailable",
+        "stateFullyAllocated": "Fully allocated",
+        "secondaryMarketCheck": "Check the secondary market",
+        "browseSecondary": "Browse secondary",
+        "openOrdersChip_one": "{{count}} open",
+        "openOrdersChip_other": "{{count}} open",
+        "openOrdersA11y_one": "You have {{count}} open order",
+        "openOrdersA11y_other": "You have {{count}} open orders",
+        "openOrdersHint": "Switch to the Market tab to view your orders",
+        "pendingDistributionA11y": "You have a pending distribution",
+        "distributionPendingChip": "Distribution pending",
+        "distributionHint": "Switch to the Ownership tab to view distributions"
+      },
+      "position": {
+        "settledUnits": "Settled",
+        "reservedUnits": "Reserved",
+        "pendingIn": "Pending in",
+        "pendingOut": "Pending out",
+        "markedValue": "Marked value",
+        "markValue": "Mark value",
+        "averageEntryPerUnit": "Average entry / unit",
+        "unrealised": "Unrealised",
+        "realised": "Realised",
+        "estimatedSaleProceeds": "Est. sale proceeds",
+        "premiumLastNav": "Premium last/NAV",
+        "staleMark": "Stale mark",
+        "statusActive": "Active",
+        "statusClosed": "Closed",
+        "markLabel": "Mark",
+        "markSourceNone": "No mark",
+        "markSourceLast": "Last",
+        "markSourceNav": "NAV",
+        "markSourceReference": "Reference",
+        "markAgeUnknown": "unknown",
+        "navPerUnit": "NAV/unit",
+        "lockedUntil": "Locked until {{date}}",
+        "lockedUntilA11y": "Position locked until {{date}}",
+        "unitsOfSupply": "{{settled}} of {{supply}} units · {{pct}}",
+        "unitsOnly": "{{count}} units",
+        "cardA11y": "{{title}}, {{units}} settled units, {{status}}",
+        "settlingBadge": "Settling · {{units}} units pending",
+        "settlingBadgeWithEta": "Settling · {{eta}} · {{units}} units pending",
+        "positionBreakdown": "Position breakdown",
+        "hideBreakdown": "Hide breakdown",
+        "breakdownA11yShow": "Show position breakdown for {{title}}",
+        "breakdownA11yHide": "Hide position breakdown for {{title}}",
+        "distributionsReceived": "Distributions received: {{value}}",
+        "noCurrentBids": "No current bids",
+        "bidDepthUnits_one": "Bid depth: {{count}} unit",
+        "bidDepthUnits_other": "Bid depth: {{count}} units",
+        "partialLiquidity_one": "Can sell {{sellable}} of {{count}} unit at current bid",
+        "partialLiquidity_other": "Can sell {{sellable}} of {{count}} units at current bid",
+        "quoteAgeLabel": "Quote {{age}}"
+      },
+      "receipt": {
+        "status": {
+          "preview": "Order preview",
+          "pending": "Pending",
+          "open": "Open",
+          "partiallyFilled": "Partially filled",
+          "filled": "Filled",
+          "cancelled": "Cancelled",
+          "rejected": "Rejected",
+          "expired": "Expired"
+        },
+        "orderType": {
+          "market": "Market order",
+          "limit": "Limit order",
+          "protectedMarket": "Protected market"
+        },
+        "notAvailable": "Not available",
+        "limitPriceHeading": "Limit price",
+        "maxPriceHeading": "Max price",
+        "minPriceHeading": "Min price",
+        "sideBuy": "Buy",
+        "sideSell": "Sell",
+        "totalCost": "Total cost",
+        "netProceeds": "Net proceeds",
+        "maxReservedMoney": "MAX 1ZE RESERVED",
+        "maxReservedUnits": "UNITS RESERVED",
+        "plainLanguageOwn": "You'll own {{units}} units",
+        "plainLanguageHold": "You'll hold {{units}} units",
+        "plainLanguageOfOutstanding": " ({{pct}} of outstanding)",
+        "plainLanguageOfTotal": " of {{total}}",
+        "plainLanguageLegal": ", settled in 1ZE. This is a beneficial interest in {{vehicle}}, not title to the underlying asset.",
+        "plainLanguageEnd": ".",
+        "rightsAccepted": "{{version}} · accepted",
+        "a11yHead": "{{status}}. {{side}} {{orderType}}",
+        "a11yUnits": "{{units}} units",
+        "a11yLimitPrice": "limit price {{value}}",
+        "a11yMaxPrice": "maximum price {{value}}",
+        "a11yMinPrice": "minimum price {{value}}",
+        "a11yEstimatedFill": "{{units}} estimated fill",
+        "a11yUnfilled": "{{units}} unfilled remainder",
+        "a11yAverageFill": "average fill {{value}}",
+        "a11yWorstPrice": "worst price {{value}}",
+        "a11yDuration": "duration {{value}}",
+        "a11yGross": "gross {{value}}",
+        "a11yFee": "fee {{value}}",
+        "a11yTotalCost": "total cost {{value}}",
+        "a11yNetProceeds": "net proceeds {{value}}",
+        "a11ySettlement": "settlement {{value}}",
+        "a11yMaxReserved": "max reserved {{value}}",
+        "a11yAfterUnits": "after: {{units}} units",
+        "a11yOfOutstanding": ", {{pct}} of outstanding",
+        "a11yRights": "rights {{version}}",
+        "priceHeadingLimit": "Limit price",
+        "priceHeadingMax": "Max price",
+        "priceHeadingMin": "Min price",
+        "units": "Units",
+        "estimatedFill": "Estimated fill",
+        "unfilledRemainder": "Unfilled remainder",
+        "averageFillEstimate": "Avg fill est.",
+        "worstPrice": "Worst price",
+        "gross": "Gross",
+        "settlement": "Settlement",
+        "duration": "Duration",
+        "orderId": "Order ID",
+        "plainLanguage": "Plain language",
+        "marketLiquidity": "Market & liquidity"
+      },
+      "composer": {
+        "sideBuy": "BUY",
+        "sideSell": "SELL",
+        "availableNow": "Executable now",
+        "availableToSell": "Available to sell",
+        "unavailable": "Unavailable",
+        "orderQuote": "{{units}} units × {{price}}",
+        "expandDetailsA11y": "Expand details",
+        "collapseDetailsA11y": "Collapse details",
+        "feeLabel": "Fee ({{rate}})",
+        "feeUnavailable": "Fee unavailable",
+        "totalCost": "Total cost",
+        "netProceeds": "Net proceeds",
+        "detailsToggle": "Details",
+        "fillLiveEstimate": "Live estimate",
+        "fillEstimateIllustrative": "Estimated fill (illustrative)",
+        "priceBasisLimit": "Limit per unit",
+        "priceBasisEstimatedFill": "Estimated average fill per unit",
+        "priceBasisReference": "Reference price per unit",
+        "durationGfd": "GFD",
+        "durationGtc90": "GTC 90d",
+        "postTradeUnitsOfOutstanding": "{{units}} units · {{pct}} of outstanding",
+        "postTradeOutstanding": "{{formatted}} outstanding",
+        "reservationBuy": "The server confirms your 1ZE reservation at review.",
+        "reservationSell": "{{formatted}} units selected; reservation confirmed at review.",
+        "illustrativeNote": "Illustrative — not live market data. Actual fill depends on the real order book at execution.",
+        "riskNote": "Fractional ownership is irrevocable. Subject to corporate actions. No guaranteed return. Past performance does not indicate future results.",
+        "maxPerOrder": "Max per order",
+        "averageFillPrice": "Avg fill price",
+        "worstPrice": "Worst price",
+        "units": "Units",
+        "gross": "Gross",
+        "total": "Total",
+        "duration": "Duration",
+        "afterThisOrder": "After this order",
+        "captionIncludingFee": "Including {{rate}} fee",
+        "captionAfterFee": "After {{rate}} fee",
+        "captionQuoteFeeUnavailable": "Fee unavailable — refresh the quote",
+        "noImmediateFill": "No immediate fill"
+      },
+      "walletBreakdown": {
+        "spendableNow": "Spendable now",
+        "balanceHiddenA11y": "Balance hidden",
+        "balanceHiddenHint": "Activate the eye control to reveal your spendable balance",
+        "showBalanceA11y": "Show balance",
+        "hideBalanceA11y": "Hide balance",
+        "toggleBalanceHint": "Toggles privacy for your wallet balance",
+        "localFiatWithSource": "{{label}} · {{source}}",
+        "settledClaimSection": "Settled claim",
+        "safeguardedAt": "Safeguarded at {{partner}}",
+        "emptyClaim": "No settled 1ZE yet. Add 1ZE to start trading Co-Own units.",
+        "spendableCaption": "← spendable now",
+        "openOrdersCaption_one": "{{count}} open order",
+        "openOrdersCaption_other": "{{count}} open orders",
+        "redemptionCaption": "to GBP · ETA {{eta}}",
+        "settledCustomerClaim": "Settled customer claim",
+        "pendingSection": "Pending",
+        "pendingNote": "Not yet settled — separate from your settled claim.",
+        "settlingCaption": "settling {{eta}}",
+        "withdrawable": "Withdrawable",
+        "balanceRowA11y": "{{label}}: {{value}} 1ZE",
+        "balanceRowA11yWithCaption": "{{label}}: {{value}} 1ZE, {{caption}}",
+        "a11ySummary": "Wallet breakdown. Spendable now {{available}} 1ZE. Settled customer claim {{claim}} 1ZE. Withdrawable {{withdrawable}} 1ZE.",
+        "available": "Available",
+        "reservedForOrders": "Reserved for orders",
+        "redemptionPending": "Redemption pending",
+        "otherHolds": "Other holds",
+        "pendingDeposit": "Pending deposit",
+        "unsettledSaleProceeds": "Unsettled sale proceeds"
+      },
+      "valueStrip": {
+        "marketColumn": "Market",
+        "fundamentalColumn": "Fundamental",
+        "cashColumn": "Cash",
+        "last": "Last",
+        "navPerUnit": "NAV / unit",
+        "premiumDiscount": "Premium / discount",
+        "nextDistribution": "Next distribution",
+        "nextReporting": "Next reporting",
+        "indicativeLocal": "Indicative local",
+        "missingNoTrades": "No trades yet",
+        "missingNoOrder": "No current order",
+        "missingNotYetAvailable": "Not yet available",
+        "missingNeedsLastNav": "Needs last + NAV",
+        "missingNotScheduled": "Not scheduled",
+        "a11ySummary": "Value strip. {{parts}}",
+        "a11yLastValue": "Last {{price}} 1ZE, {{age}}",
+        "a11yLastValueOnly": "Last {{price}} 1ZE",
+        "a11yLastEmpty": "Last: no trades yet",
+        "a11yBidValue": "Bid {{price}} × {{size}}",
+        "a11yBidEmpty": "Bid: no current order",
+        "a11yAskValue": "Ask {{price}} × {{size}}",
+        "a11yAskEmpty": "Ask: no current order",
+        "a11ySpread": "Spread {{value}}",
+        "a11yNavValue": "NAV per unit {{price}}, valued {{date}}",
+        "a11yNavEmpty": "NAV: not yet available",
+        "a11yPremium": "Premium {{percent}}",
+        "a11yNextDistribution": "Next distribution {{date}}",
+        "a11yNextReporting": "Next reporting {{date}}"
       }
     },
     "dossier": {
@@ -7988,7 +9095,12 @@
         "performance": "Performance fee",
         "performanceDesc": "Charged on profit",
         "platform": "Platform fee",
-        "sourcing": "Sourcing fee"
+        "sourcing": "Sourcing fee",
+        "noFeesDisclosed": "No fees disclosed",
+        "feesApplyAnyway": "Fees apply whether the investment gains or loses value.",
+        "recurringBadge": "Recurring",
+        "recurringWord": "recurring",
+        "scheduleA11y": "Fee schedule: {{summary}}"
       },
       "conflicts": {
         "text": "Thryftverse and its affiliates may receive fees from this vehicle. The issuer controls asset decisions per the rights agreement."
@@ -8011,6 +9123,332 @@
         "safeguardingTermsA11y": "Open safeguarding terms",
         "buyerProtection": "Buyer protection",
         "buyerProtectionA11y": "Open buyer protection terms"
+      }
+    },
+    "concierge": {
+      "noOppositeSideTitle": "No sellers right now",
+      "noOppositeSideBody": "There are no open sell orders for this asset. Request a quote and the market maker will seek a counterparty.",
+      "wideSpreadTitle": "Wide spread",
+      "wideSpreadBody": "The bid-ask spread is wide, indicating thin liquidity. A quote request may get you a better price than a market order.",
+      "noRecentTradesTitle": "No recent trades",
+      "noRecentTradesBody": "This asset has not traded recently. Request a quote for an indicative price, or join the next call auction.",
+      "nextAuctionTitle": "Next call auction",
+      "indicativeUncrossing": "Indicative uncrossing: {{price}}",
+      "lastTradeLabel": "Last trade",
+      "requestQuoteAction": "Request quote",
+      "requestQuoteA11y": "Request quote for {{asset}}",
+      "requestQuoteA11yNoAsset": "Request quote",
+      "joinAuctionAction": "Join auction",
+      "joinAuctionA11y": "Join the next call auction for {{asset}}",
+      "joinAuctionA11yNoAsset": "Join the next call auction",
+      "contactAction": "Contact concierge"
+    },
+    "trade": {
+      "title": "Trade",
+      "side": {
+        "buy": "Buy",
+        "sell": "Sell",
+        "buyA11y": "Buy side",
+        "sellA11y": "Sell side"
+      },
+      "orderType": {
+        "heading": "Order type",
+        "limit": "Limit",
+        "limitA11y": "Limit — resting order",
+        "protectedInstant": "Protected instant",
+        "protectedInstantA11y": "Protected instant — marketable limit with visible protection price",
+        "hintBuyInstant": "Buy available units within your price limit. Any unfilled amount is cancelled.",
+        "hintSellInstant": "Sell available units within your price limit. Any unfilled amount is cancelled.",
+        "hintBuyLimit": "Buy at your limit or lower. The order stays open until filled or expired.",
+        "hintSellLimit": "Sell at your limit or higher. The order stays open until filled or expired."
+      },
+      "fields": {
+        "quantity": "Quantity",
+        "quantityA11y": "Trade quantity",
+        "setUnitsA11y": "Set {{units}} units",
+        "setMaxUnitsA11y": "Set maximum {{max}} units",
+        "maxChip": "Max",
+        "capped": "Capped",
+        "priceLabelMax": "Maximum price per unit · GBP",
+        "priceLabelMin": "Minimum price per unit · GBP",
+        "priceLabelLimit": "Limit price · GBP",
+        "priceA11yMax": "Maximum price per unit in GBP",
+        "priceA11yMin": "Minimum price per unit in GBP",
+        "priceA11yLimit": "Limit price in GBP",
+        "pricePlaceholderLimit": "Enter limit price",
+        "pricePlaceholderProtected": "Waiting for live ask or bid",
+        "fillHintBuyInstant": "Buy up to {{units}} units. Maximum price per unit: {{price}}. Any unfilled quantity is cancelled immediately.",
+        "fillHintSellInstant": "Sell up to {{units}} units. Minimum price per unit: {{price}}. Any unfilled quantity is cancelled immediately.",
+        "fillHintProtectedWaiting": "Waiting for a live quote to set your price limit.",
+        "fillHintLimitBuy": "Buy {{units}} units at {{price}} or lower. The order stays open until expiry.",
+        "fillHintLimitSell": "Sell {{units}} units at {{price}} or higher. The order stays open until expiry.",
+        "fee": "Fee",
+        "youOwn": "You own",
+        "unitsSuffix": "units"
+      },
+      "review": {
+        "buy": "Review buy order",
+        "sell": "Review sell order",
+        "buyWithReason": "Review buy order — {{reason}}",
+        "sellWithReason": "Review sell order — {{reason}}"
+      },
+      "blocked": {
+        "tradingUnavailable": "Trading is temporarily unavailable",
+        "checkingSell": "Checking sell availability…",
+        "noSellableUnits": "No unreserved units available to sell",
+        "maxSellableUnits": "Maximum {{max}} unreserved units available",
+        "maxPerOrder": "Maximum {{max}} units per order",
+        "primaryAllocationUnavailable": "Primary allocation unavailable — refreshing…",
+        "quoteError": "Live market data unavailable — refreshing…",
+        "sequenceGap": "Market data interrupted — refreshing…",
+        "notExecutable": "Trading paused. Displayed depth is not an executable quote.",
+        "sellAvailabilityUnavailable": "Sell availability is unavailable",
+        "feeReview": "Trading fee unavailable — refresh the asset before reviewing",
+        "rightsIncomplete": "Rights incomplete — not yet tradable",
+        "invalidQuantity": "Enter a valid quantity",
+        "missingLimitPrice": "Enter a limit price",
+        "quantityRange": "Quantity must be between 1 and {{max}} units",
+        "insufficientUnits": "Not enough units in your holdings",
+        "missingOfferPrice": "Enter a valid offer price"
+      },
+      "band": {
+        "primaryAllocation": "Primary allocation price · executable units available",
+        "liveDepth": "Live depth · updated {{age}}",
+        "liveSnapshot": "Live snapshot · updated {{age}}",
+        "retryA11y": "Retry live market data",
+        "liveDepthNoAge": "Live depth",
+        "liveSnapshotNoAge": "Live snapshot"
+      },
+      "error": {
+        "assetNotFound": "Asset not found",
+        "liveDataPaused": "Live market data is unavailable. Trading remains paused.",
+        "liveDataUnavailable": "Live market data is unavailable",
+        "notEligible": "This order is not eligible.",
+        "reconciliationInProgress": "Market reconciliation is in progress",
+        "reconnectToReview": "Reconnect to review this order",
+        "signInRequired": "Sign in is required to trade.",
+        "timestampUnavailable": "Market timestamp is unavailable",
+        "previewUnverified": "We could not verify the order amounts. Review the order again to refresh the preview.",
+        "prepareFailed": "Unable to prepare this order",
+        "complianceRequired": "Compliance checks required",
+        "submitFailed": "Unable to submit order"
+      },
+      "screen": {
+        "linkUnavailableTitle": "Trade link unavailable",
+        "linkMissingReference": "This trade link is missing its item reference."
+      },
+      "rights": {
+        "tbc": "To be confirmed"
+      },
+      "conciergeA11y": "Contact concierge for thin market assistance",
+      "paperBanner": "Paper trading — no real money is at risk. Orders simulate the full flow.",
+      "retry": {
+        "checking": "Checking…",
+        "sellA11y": "Retry loading sell availability",
+        "feeA11y": "Refresh asset fee schedule",
+        "refreshing": "Refreshing…"
+      },
+      "alerts": {
+        "restrictedTitle": "Trading restricted",
+        "rightsIncompleteTitle": "Rights incomplete",
+        "rightsIncompleteBody": "This instrument has rights rows marked \"{{tbc}}\". Trading is blocked until all rights are confirmed.",
+        "reason": "Reason: {{reason}}",
+        "expectedBy": "Expected by {{date}}",
+        "noConfirmationDate": "No confirmation date available."
+      },
+      "duration": {
+        "gfdA11y": "Good for day",
+        "gtc90A11y": "Good till cancelled, 90 days"
+      },
+      "caption": {
+        "feeScheduleUnavailable": "Fee schedule unavailable"
+      },
+      "hold": {
+        "floatBand": "Large order relative to asset supply — press and hold to confirm.",
+        "valueBand": "High-value order — press and hold to confirm."
+      },
+      "confirm": {
+        "title": "Confirm order",
+        "subtitleBuy": "Review your buy",
+        "subtitleSell": "Review your sell",
+        "unnamedAsset": "Co-Own asset",
+        "illiquidityWarning": "Co-Own units are illiquid. Exit may require time or may not be possible at the quoted price.",
+        "maxReservedUnits": "{{units}} units",
+        "orderKindResting": "Resting order",
+        "orderKindImmediate": "Immediate order",
+        "biometricReason": "Authenticate to place this order",
+        "biometricRequired": "Authentication required to place the order.",
+        "state": {
+          "quoteExpired": "This quote expired. Return to refresh the live market preview.",
+          "quoteChanged": "Quote changed since reservation. Return to review the updated price.",
+          "feeUnavailable": "Fee unavailable — refresh the quote before confirming.",
+          "quoteIncomplete": "This quote is incomplete. Return to the ticket for a fresh market preview.",
+          "quoteRefreshFailed": "Unable to refresh quote data. Return to the ticket for a fresh quote.",
+          "quoteExpiredTitle": "Quote expired",
+          "quoteExpiredBody": "This reservation has lapsed. Cancel to return to the ticket and request a fresh market preview.",
+          "quoteChangedTitle": "Quote changed",
+          "quoteChangedBody": "The live market price has moved against this quote since it was reserved. Return to the ticket to review the updated price before confirming."
+        },
+        "outcome": {
+          "rejected": "Order rejected by matching engine.",
+          "rejectedUnfilled": "Order rejected by matching engine. {{units}} units unfilled.",
+          "filled": "Filled immediately: {{units}} units executed.",
+          "filledConfirmed": "Filled immediately. Check order history for details.",
+          "partial": "Partial fill: {{filled}} units filled, {{resting}} units resting on the book.",
+          "partialConfirmed": "Partial fill. Remaining units are resting on the book.",
+          "resting": "Resting order: {{units}} units placed on the order book.",
+          "restingConfirmed": "Resting order placed on the server order book.",
+          "amlFlag": "Trade is flagged for AML review.",
+          "unknown": "Result not confirmed. Check order history before trying again.",
+          "notPlaced": "Order was not placed. Please retry.",
+          "engineUnavailable": "Trading engine unavailable. Retry once connection is restored."
+        },
+        "blocked": {
+          "incompleteTitle": "Quote incomplete",
+          "feeUnknownBody": "The fee rate for this quote could not be confirmed. You cannot commit to an order with an unknown fee — retry, or return to the ticket for a fresh quote.",
+          "fieldsMissingBody": "This quote is missing required fields and cannot be committed. Return to the ticket for a fresh market preview."
+        },
+        "hint": {
+          "quoteExpired": "Quote expired. Return to refresh.",
+          "quoteChanged": "Quote changed. Return to review the updated price.",
+          "feeUnavailable": "Fee unavailable. Refresh quote data before confirming.",
+          "quoteIncomplete": "Quote incomplete. Return to the ticket for a fresh preview."
+        },
+        "retryQuoteAction": "Retry quote data",
+        "retryQuoteA11y": "Retry fetching quote data",
+        "cancelA11y": "Cancel order",
+        "ctaBuy": "Confirm buy",
+        "ctaSell": "Confirm sell",
+        "holdBuyA11y": "Confirm buy order. {{reason}} Quote expires in {{seconds}} seconds.",
+        "holdSellA11y": "Confirm sell order. {{reason}} Quote expires in {{seconds}} seconds.",
+        "buyA11y": "Confirm buy order. Quote expires in {{seconds}} seconds.",
+        "sellA11y": "Confirm sell order. Quote expires in {{seconds}} seconds.",
+        "countdown": "Quote {{seconds}}s · market {{time}}",
+        "countdownPrimary": "Quote {{seconds}}s · primary allocation price"
+      }
+    },
+    "riskDisclosure": {
+      "title_one": "{{count}} key risk",
+      "title_other": "{{count}} key risks",
+      "viewAll": "View all risks",
+      "showFewer": "Show fewer",
+      "viewAllA11y_one": "View all {{count}} risk",
+      "viewAllA11y_other": "View all {{count}} risks",
+      "hideA11y": "Hide remaining risks",
+      "report": "Report an issue",
+      "reportA11y": "Report an issue with this Co-Own asset",
+      "acknowledged": "Risk disclosure acknowledged",
+      "acknowledge": "I understand — continue",
+      "structuredRow": "{{category}}: {{detail}}",
+      "category": {
+        "market": "Market",
+        "liquidity": "Liquidity",
+        "custody": "Custody",
+        "regulatory": "Regulatory",
+        "counterparty": "Counterparty",
+        "other": "Other"
+      },
+      "defaults": {
+        "market": "Co-Own units are not guaranteed to increase in value. You could receive less than you paid.",
+        "liquidity": "Liquidity is not guaranteed. Selling units depends on buyer demand.",
+        "ownership": "You own units in a shared asset, not the physical item itself.",
+        "buyout": "A buyout offer is not guaranteed to be accepted by all holders.",
+        "fees": "Fees apply to both buying and selling transactions."
+      }
+    },
+    "verification": {
+      "demandType": {
+        "authenticity": "Authenticity proof",
+        "possession": "Possession proof",
+        "condition": "Condition report",
+        "inspection": "In-person inspection"
+      },
+      "status": {
+        "pending": "Pending",
+        "responded": "Responded",
+        "compliant": "Verified",
+        "failed": "Not met",
+        "expired": "Expired",
+        "withdrawn": "Withdrawn"
+      },
+      "demandRow": "{{type}} · {{status}}",
+      "title": "Verification Requests",
+      "loading": "Loading verification requests...",
+      "loadFailed": "Could not load requests",
+      "emptyTitle": "No verification requests",
+      "emptyBody": "Requests for proof will appear here.",
+      "summaryPending_one": "{{count}} pending request",
+      "summaryPending_other": "{{count}} pending requests",
+      "summaryTotal": "total",
+      "demandA11y": "{{type}} demand, {{status}}",
+      "statusA11y": "Verification status: {{status}}",
+      "deadlineToday": "Due today",
+      "daysLeft_one": "{{count}} day left",
+      "daysLeft_other": "{{count}} days left",
+      "respondedOn": "Responded {{date}}",
+      "recourseTriggered": "Recourse triggered",
+      "actionPrompt": "Tap to upload evidence and respond",
+      "actionOverdue": "Deadline passed — recourse may be triggered",
+      "overdue": "Overdue",
+      "sectionAction": "Action required",
+      "sectionHistory": "History",
+      "response": {
+        "title": "Respond to Verification",
+        "loading": "Loading verification request...",
+        "loadFailed": "Could not load request",
+        "notFoundTitle": "Request not found",
+        "notFoundBody": "This verification request may have been withdrawn.",
+        "guidance": {
+          "authenticity": "Provide photos showing authenticity markers, serial numbers, certificates of authenticity, receipts, or brand verification documentation.",
+          "possession": "Provide a photo or video of the item in your possession, ideally with a visible timestamp or today's newspaper to prove current custody.",
+          "condition": "Provide detailed photos of the item from multiple angles, showing the current condition including any wear, tags, labels, and packaging.",
+          "inspection": "The buyer has requested an in-person inspection. Provide proposed dates/times for inspection, or photos/videos if remote inspection is acceptable.",
+          "fallback": "Provide evidence to verify this asset."
+        },
+        "galleryPermission": "Allow gallery access to upload evidence.",
+        "cameraPermission": "Allow camera access to take evidence photos.",
+        "attachedOne": "Photo attached.",
+        "attached_one": "{{count}} photo attached.",
+        "attached_other": "{{count}} photos attached.",
+        "uploadBatchFailed": "Unable to upload the photos. Try again.",
+        "uploadFailed": "Unable to upload the photo. Try again.",
+        "submitted": "Evidence submitted successfully. The buyer has been notified.",
+        "submittedTitle": "Evidence submitted",
+        "submittedBody": "The buyer has been notified. You'll be informed of the platform's verdict.",
+        "closedTitle": {
+          "expired": "Deadline passed",
+          "failed": "Verification not accepted",
+          "other": "Request closed"
+        },
+        "closedBody": {
+          "expired": "The deadline for this verification request has passed. Recourse may have been triggered.",
+          "failed": "This verification was marked as failed. Recourse has been triggered.",
+          "other": "This verification request is no longer pending."
+        },
+        "dueNow": "Deadline passed — respond immediately",
+        "dueToday": "Due today",
+        "daysRemaining_one": "{{count}} day remaining",
+        "daysRemaining_other": "{{count}} days remaining",
+        "photosLabel": "Evidence photos",
+        "minimumOne": "At least one photo is required.",
+        "proof": {
+          "authenticity": "Upload photos that prove the item is genuine.",
+          "possession": "Upload photos showing the item in your custody.",
+          "condition": "Upload photos that show the item's current condition.",
+          "inspection": "Upload photos or video of the item for inspection.",
+          "fallback": "Upload photos that support your response."
+        },
+        "cameraLabel": "Camera",
+        "cameraA11y": "Take a photo with camera",
+        "galleryLabel": "Gallery",
+        "galleryA11y": "Choose photos from gallery",
+        "removePhotoA11y": "Remove photo {{position}}",
+        "notesLabel": "Notes (optional)",
+        "contextPlaceholder": "Add context about your evidence — serial numbers, certificates, dates, etc.",
+        "liabilityWarning": "Your personal liability guarantee is active. Failure to provide satisfactory evidence may trigger recourse proceedings.",
+        "submit": "Submit evidence",
+        "submitA11y": "Submit evidence to buyer",
+        "submitting": "Submitting…"
       }
     }
   },
@@ -8516,6 +9954,62 @@
     }
   },
   "creator": {
+    "shortcuts": {
+      "title": "Toolbar shortcuts",
+      "summary": "{{count}} of {{limit}} saved on this device",
+      "limit": "Remove a shortcut to make room.",
+      "unavailable": "Unavailable shortcut {{position}}",
+      "loadError": "Couldn’t load shortcuts.",
+      "saveError": "Couldn’t save the shortcut. Try again.",
+      "empty": "No shortcuts are available here."
+    },
+    "captions": {
+      "title": "Captions",
+      "doneHint": "Closes the captions panel",
+      "add": "Add caption",
+      "addA11y": "Add caption",
+      "addHint": "Adds a caption at the playhead",
+      "empty": "No captions on this frame.",
+      "emptyHint": "Add a caption and time it to the frame.",
+      "editA11y": "Edit caption {{text}}",
+      "editHint": "Edit the caption text and timing",
+      "deleteA11y": "Delete caption {{text}}",
+      "deleteHint": "Removes the caption",
+      "lockedA11y": "Caption locked",
+      "lockedHint": "Unlock the layer to change it",
+      "wholeFrame": "whole frame",
+      "hiddenTag": "hidden",
+      "backA11y": "Back to captions",
+      "backHint": "Return to the caption list",
+      "textLabel": "Text",
+      "textA11y": "Caption text",
+      "textHint": "The words shown on screen",
+      "textPlaceholder": "Type the caption",
+      "startLabel": "Start (s)",
+      "startA11y": "Caption start in seconds",
+      "endLabel": "End (s)",
+      "endA11y": "Caption end in seconds",
+      "timingHint": "Seconds within this frame",
+      "timingInvalid": "Start and end must sit inside this frame",
+      "allowedRange": "Allowed {{start}} – {{end}}",
+      "highlightLabel": "Highlight",
+      "highlightNone": "None",
+      "highlightNoneA11y": "No highlight behind the caption",
+      "highlightSemi": "Soft",
+      "highlightSemiA11y": "Soft highlight behind the caption",
+      "highlightSolid": "Solid",
+      "highlightSolidA11y": "Solid highlight behind the caption",
+      "highlightHint": "Changes the highlight behind the caption",
+      "splitCues": "Split into cues",
+      "splitA11y": "Split the caption into timed cues",
+      "splitHint": "Divides the text across equal time slices",
+      "deleteCue": "Delete caption",
+      "deleteCueA11y": "Delete this caption",
+      "deleteCueHint": "Removes the caption from this frame",
+      "save": "Save",
+      "saveA11y": "Save caption",
+      "saveHint": "Applies the text and timing"
+    },
     "layersSheet": {
       "cancel": "Cancel",
       "cancelA11y": "Cancel layer changes",
@@ -8799,6 +10293,13 @@
         "sliderHint": "How long the zoom-out reveal into the grid lasts"
       },
       "curves": {
+        "compare": "View without curves",
+        "addPoint": "Add point",
+        "previousPoint": "Previous point",
+        "nextPoint": "Next point",
+        "moveLeft": "Move point left",
+        "moveRight": "Move point right",
+        "pointValue": "{{input}}% in · {{output}}% out",
         "entry": "Curves",
         "entryHint": "Adjust tone with point curves",
         "title": "Tone curves",
@@ -8811,6 +10312,22 @@
         "back": "Effects",
         "hint": "Tap to add a point. Drag points to shape the curve.",
         "a11y": "Tone curve editor"
+      },
+      "lut": {
+        "entry": "Import LUT",
+        "entryHint": "Apply a .cube color lookup file",
+        "importing": "Importing…",
+        "appliedRow": "Custom LUT · {{size}}³",
+        "remove": "Remove LUT",
+        "removeHint": "Removes the imported LUT",
+        "errors": {
+          "invalid": "That file isn't a valid .cube LUT",
+          "unsupported1d": "1D LUTs aren't supported — use a 3D .cube file",
+          "domain": "This LUT uses a custom color domain, which isn't supported",
+          "tooLarge": "This LUT file is too large to import",
+          "identity": "This LUT doesn't change color",
+          "generic": "Couldn't import that LUT"
+        }
       },
       "applyToAll": "Apply to all clips",
       "applyToAllHint": "Copy this clip's effects to every clip"
@@ -9029,10 +10546,65 @@
         "changeTextColor": "Change text color",
         "applyToAll": "Apply effects to all clips",
         "autoCutBeats": "Auto cut to beat",
-        "editCurves": "Edit tone curves"
+        "editCurves": "Edit tone curves",
+        "importLut": "Import LUT",
+        "removeLut": "Remove LUT",
+        "updateSettings": "Update settings",
+        "updateCanvas": "Update canvas",
+        "resizeCanvas": "Resize canvas",
+        "updateLayer": "Update layer",
+        "updateLayerOnPage": "Update layer",
+        "addLayerTyped": "Add {{type}} layer",
+        "removeLayer": "Remove layer",
+        "duplicateLayer": "Duplicate layer",
+        "moveLayerDir": "Move {{direction}}",
+        "zOrder": {
+          "front": "front",
+          "forward": "forward",
+          "backward": "backward",
+          "back": "back"
+        },
+        "lockLayer": "Lock layer",
+        "unlockLayer": "Unlock layer",
+        "reorderLayer": "Reorder layer",
+        "showLayer": "Show layer",
+        "hideLayer": "Hide layer",
+        "addPage": "Add page",
+        "duplicatePage": "Duplicate page",
+        "reorderPages": "Reorder pages",
+        "updateDuration": "Update duration",
+        "insertPage": "Insert page",
+        "removePage": "Remove page",
+        "removeSelectedLayers": "Remove selected layers",
+        "bringToFront": "Bring to front",
+        "sendToBack": "Send to back",
+        "addFrame": "Add frame",
+        "addFrames_one": "Add {{count}} frame",
+        "addFrames_other": "Add {{count}} frames",
+        "replaceFrameMedia": "Replace frame media",
+        "swapAsset": "Swap asset",
+        "moveObjects": "Move objects",
+        "alignObject": "Align {{alignment}}",
+        "alignDir": {
+          "left": "left",
+          "center": "center",
+          "right": "right",
+          "top": "top",
+          "middle": "middle",
+          "bottom": "bottom"
+        },
+        "distributeHorizontal": "Distribute horizontally",
+        "distributeVertical": "Distribute vertically",
+        "editText": "Edit text",
+        "editDrawing": "Edit drawing",
+        "addDrawing": "Add drawing",
+        "applyCutout": "Apply cutout",
+        "uploadsResumed_one": "Resumed {{count}} upload",
+        "uploadsResumed_other": "Resumed {{count}} uploads"
       },
       "exporting": "Exporting…",
       "exportingA11y": "Exporting image",
+      "exportingProgress": "Exporting… {{pct}}%",
       "playPauseHint": "Plays or pauses the timeline",
       "overflowManageFrames": "Manage frames",
       "overflowManageFramesHint": "Opens the frame organizer",
@@ -9042,7 +10614,8 @@
       "autoCutHint": "Splits clips on the detected beat grid",
       "autoCutNone": "No beats to cut on",
       "autoCutApplied_one": "Cut {{count}} clip on beat",
-      "autoCutApplied_other": "Cut {{count}} clips on beat"
+      "autoCutApplied_other": "Cut {{count}} clips on beat",
+      "pinnedToolHint": "Pinned tool, promoted to the front of the rail."
     },
     "drawing": {
       "finishingStroke": "Finishing drawing…",
@@ -9185,6 +10758,9 @@
       "tabUpload": "Upload",
       "tabOriginal": "Original",
       "tabHint": "Shows this audio tab",
+      "uploadedAudio": "Uploaded audio",
+      "originalAudio": "Original audio",
+      "selectedTrack": "Selected track",
       "volumeLabel": "Volume",
       "startLabel": "Start",
       "fadeInLabel": "Fade In",
@@ -9458,6 +11034,22 @@
         "toolBusy": "Finish the current edit, then try again.",
         "invalidDuration": "A clip is outside the allowed length. Adjust the timeline, then try again."
       },
+      "validation": {
+        "schemaFailed": "Schema validation failed: {{error}}",
+        "unsupportedVersion": "Unsupported schema version {{version}}. Supported: {{min}}-{{max}}",
+        "invalidType": "Invalid document type: {{type}}",
+        "emptyPages": "Document must have at least one page",
+        "lookSinglePage": "Look documents must have exactly one page",
+        "tooManyPages": "Documents cannot have more than 10 pages",
+        "lookNeedsMedia": "Look documents must contain at least one media layer",
+        "pageNeedsContent": "Page {{page}}: must contain at least one media or text layer",
+        "voteOptions": "Layer {{layer}}: vote must have 2-4 options",
+        "productNoListing": "Layer {{layer}}: product tag has no listing — select a listing or remove the tag before publishing",
+        "localUri": "Layer {{layer}}: {{field}} is a local URI — must be uploaded before publish",
+        "serialiseNonLook": "Cannot serialise non-look document to look payload",
+        "lookMediaRequired": "Look document must have a media layer",
+        "serialiseNonPoster": "Cannot serialise non-poster document to poster payload"
+      },
       "review": {
         "captionErrorRequired": "Add a caption before publishing this Look.",
         "captionOptional": "Caption",
@@ -9675,6 +11267,14 @@
       "photoboothCancel": "Cancel photobooth",
       "photoboothCancelHint": "Stops the photo strip and discards it",
       "photoboothProgress": "Photo {{current}} of {{count}}",
+      "shutterStopRecording": "Stop recording",
+      "shutterStartHandsFree": "Start hands-free capture with 3 second countdown",
+      "shutterTakePhotoOrVideo": "Take photo or hold for video",
+      "shutterTakePhoto": "Take photo",
+      "shutterStopHint": "Stops the recording",
+      "shutterStartHint": "Starts a timed capture",
+      "shutterPhotoOrVideoHint": "Captures a photo; hold to record video",
+      "shutterPhotoHint": "Captures a photo",
       "toolsOn": "On",
       "toolsOff": "Off",
       "effectsNone": "None",
@@ -9986,7 +11586,7 @@
         "editTitle": "Edit Hashtag",
         "previewFallback": "hashtag",
         "sectionLabel": "Hashtag",
-        "inputPlaceholder": "thryftverse",
+        "inputPlaceholder": "#thryftverse",
         "inputA11y": "Hashtag",
         "inputHint": "Type the hashtag",
         "saveA11yAdd": "Add hashtag",
@@ -10278,7 +11878,19 @@
         "selectSelectedA11y": "Select {{type}}, selected {{order}}",
         "longPressHint": "Long-press to preview",
         "previewA11y": "Preview, tap to dismiss",
-        "previewHint": "Closes the preview"
+        "previewHint": "Closes the preview",
+        "overlayIsImagesOnly": "Photo stickers can only be images.",
+        "loadFailedTitle": "Couldn't read your photo library",
+        "loadFailedBody": "Your photos are still there — this picker could not load them.",
+        "loadFailedRetry": "Try again",
+        "loadFailedRetryA11y": "Try loading the photo library again",
+        "loadFailedRetryHint": "Reloads the photo library",
+        "pagination": {
+          "loadingMore": "Loading more media…",
+          "loadMoreFailed": "Couldn't load more media from this library.",
+          "retry": "Try again",
+          "end": "Nothing more in this view."
+        }
       },
       "cat": {
         "auto": "Auto",
@@ -10727,6 +12339,7 @@
       "allDrafts": "All drafts",
       "allDraftsA11y": "See all drafts",
       "allDraftsHint": "Opens your full draft library with search and folders",
+      "draftsButton": "Drafts",
       "canRole": "Can {{role}}",
       "closeDraftsA11y": "Close drafts",
       "closeDraftsHint": "Closes the drafts view",
@@ -10823,7 +12436,7 @@
       "canvasRatio": "Canvas Ratio",
       "ratioA11y": "Canvas ratio {{label}}",
       "ratioA11yCurrent": "Canvas ratio {{label}}, current",
-      "ratioHint": "Sets the canvas aspect ratio",
+      "ratioHint": "Changes the frame. Your composition re-fits to it.",
       "draft": "Draft",
       "autosaveSaving": "Saving…",
       "autosaveSaved": "Saved",
@@ -11199,14 +12812,14 @@
       "hexValue": "Hex color value",
       "hexHint": "Enter a hex color value like #RRGGBB or #RRGGBBAA",
       "invalidHex": "Invalid hex",
-      "eyedropper": "Eyedropper — pick color from media",
-      "eyedropperHint": "Extracts dominant colors from your media to pick from",
+      "eyedropper": "Media palette",
+      "eyedropperHint": "Shows colors extracted from your media to pick from",
       "pickFromMedia": "Pick from media",
       "pickColor": "Pick color {{hex}}",
       "pickThisColorHint": "Picks this color",
       "extractingColors": "Extracting colors…",
       "noColorsExtracted": "No colors could be extracted",
-      "closeEyedropper": "Close eyedropper",
+      "closeEyedropper": "Close media palette",
       "closeEyedropperHint": "Closes without picking a color",
       "currentColor": "Current color {{hex}}. Tap to expand color picker.",
       "showPickerHint": "Shows the expanded color picker",
@@ -11682,6 +13295,7 @@
         "exportImage": "Export image",
         "stopSaveVideoProgress": "Stop saving video {{percent}}%",
         "stopSaveVideo": "Stop saving video",
+        "savingVideoProgress": "Saving video {{pct}}%",
         "saveVideo": "Save video",
         "drafts": "Drafts",
         "settings": "Settings",
@@ -11849,6 +13463,11 @@
         "finishEditingTextSwitchFrames": "Finish editing text to switch frames.",
         "finishEditingTextClipControls": "Finish editing text before using timeline clip controls."
       },
+      "timelineGate": {
+        "empty": "Add a clip before sending",
+        "clipTooShort": "Clip is too short — minimum {{min}}",
+        "clipTooLong": "Clip is too long — maximum {{max}}"
+      },
       "tools": {
         "oneMediaPerFrame": "Each frame holds one photo or clip",
         "addAsNewFrame": "Add as new frame",
@@ -11905,6 +13524,8 @@
         "transitionsHint": "Opens the transition picker for the current frame",
         "layers": "Layers",
         "layersHint": "Opens the layers panel",
+        "captions": "Captions",
+        "captionsHint": "Opens the captions panel",
         "preview": "Preview",
         "previewHint": "Previews the story",
         "templates": "Templates",
@@ -12108,7 +13729,11 @@
       "editObject": "Edit object",
       "moveLayer": "Move layer",
       "resizeRotateLayer": "Resize & rotate layer",
-      "transformLayer": "Transform layer"
+      "transformLayer": "Transform layer",
+      "addCaption": "Add caption",
+      "editCaption": "Edit caption",
+      "deleteCaption": "Delete caption",
+      "splitCaption": "Split caption"
     },
     "perf": {
       "showA11y": "Show performance overlay",
@@ -12145,6 +13770,13 @@
       "retry": "Retry",
       "retryA11y": "Retry loading photos",
       "retryHint": "Reloads the media library",
+      "videoTooLong": "That video is {{seconds}}s — the limit is {{max}}s.",
+      "pagination": {
+        "loadingMore": "Loading more media…",
+        "loadMoreFailed": "Couldn't load more media from this library.",
+        "retry": "Try again",
+        "end": "Nothing more in this view."
+      },
       "emptyPhotos": "No photos available",
       "emptyVideos": "No videos available",
       "takePhoto": "Take photo",
@@ -12502,6 +14134,14 @@
       "savedPrivacy": "Only you can see your saved items.",
       "wishlistTitle": "Your wishlist is empty",
       "wishlistBody": "Keep the pieces you want to come back to."
+    },
+    "collections": {
+      "syncTitle": "Couldn't load collections",
+      "syncBody": "Your collections couldn't be synced. Check your connection and try again.",
+      "emptyTitle": "No collections yet",
+      "emptyBody": "Group saved items by style, season, or vibe.",
+      "emptyCta": "Create collection",
+      "create": "Create collection"
     },
     "signals": {
       "endsIn": "Ends in {{time}}",
@@ -13990,6 +15630,7 @@
       "retrySendA11y": "Resend message",
       "loadMore": "Show more",
       "loadMoreError": "Could not load more messages.",
+      "loadMoreRetry": "Show more again",
       "source": "Source",
       "subtitleAi": "AI assistant",
       "subtitleHumanQueued": "Waiting for an agent",
@@ -14073,6 +15714,19 @@
       "handoffReason": "Customer requested a human agent"
     },
     "orderSupport": {
+      "returnOnFile": "Return on file",
+      "returnTrackBody": "Follow the return on your order.",
+      "returnUnconfirmedTitle": "Return status pending",
+      "returnUnconfirmedBody": "We have not confirmed whether the return was created. Check again before starting another request.",
+      "ticketUnconfirmedTitle": "Support ticket pending",
+      "ticketUnconfirmedBody": "We have not confirmed the support ticket. Retry to check this submission.",
+      "retryReturn": "Check and retry",
+      "retryTicket": "Retry support ticket",
+      "ticketBlockedBody": "This order already has an open support ticket. Follow up there.",
+      "ticketRejectedTitle": "Support ticket could not be created",
+      "editDetails": "Edit support details",
+      "escalationAvailableFrom": "Ask support to step in after {{date}}.",
+      "orderContextUnavailable": "Order details could not load.",
       "intro": "Tell us what's wrong and we'll help you sort it out.",
       "topicNotReceived": "Item not received",
       "topicNotReceivedDesc": "My order has not arrived within the expected timeframe.",
@@ -14927,6 +16581,8 @@
       "closeLabel": "Close highlight",
       "empty": "This highlight has no frames",
       "frameA11y": "Frame {{index}} of {{total}}",
+      "holdToPause": "Hold to pause or resume video",
+      "holdToPauseHint": "Press and hold, then release to resume",
       "loadFailed": "Could not load highlight",
       "mediaError": "Unable to load media",
       "mediaRetryHint": "Retries loading the media",
@@ -14935,6 +16591,8 @@
       "prevFrame": "Previous frame",
       "retryHint": "Retries loading the highlight data",
       "retryLabel": "Retry loading highlight",
+      "seekBack": "Seek back 5 seconds",
+      "seekForward": "Seek forward 5 seconds",
       "seekHint": "Drag to seek through the video",
       "seekLabel": "Seek video"
     },
@@ -15818,6 +17476,130 @@
   "collection": {
     "sections": {
       "other": "Everything else"
+    },
+    "notFoundTitle": "Collection not found",
+    "notFoundBody": "This collection may have been deleted.",
+    "unavailableItems_one": "{{count}} saved item could not be loaded. Tap to retry.",
+    "unavailableItems_other": "{{count}} saved items could not be loaded. Tap to retry.",
+    "deleteConfirmTitle": "Delete collection?",
+    "deleteConfirmBody": "This will permanently delete “{{name}}”. Items in your Saved will not be affected.",
+    "toastDeleted": "Collection deleted",
+    "deleteFailed": "Unable to delete collection. Try again.",
+    "count_one": "{{count}} item",
+    "count_other": "{{count}} items",
+    "availableCount": "{{count}} available",
+    "privateBadge": "Private",
+    "updatedShort": "updated {{time}}",
+    "onThisDevice": "On this device",
+    "manageItems": "Manage items",
+    "save": {
+      "title": "Save to",
+      "newTitle": "New collection",
+      "closeA11y": "Close save sheet",
+      "savedLabel": "Saved",
+      "savedToggleA11y": "Saved items",
+      "searchField": "Find a collection",
+      "clearSearchA11y": "Clear collection search",
+      "loadingA11y": "Loading collections",
+      "emptyFiltered": "No matching collections.",
+      "empty": "No collections yet.",
+      "createNewA11y": "Create new collection",
+      "createNewLabel": "New collection",
+      "nameField": "Collection name",
+      "createAndAdd": "Create and add",
+      "loadFailed": "Couldn't load collections.",
+      "refreshFailed": "Couldn't refresh collections.",
+      "checkFailed": "Couldn't check “{{name}}”.",
+      "creationUnknown": "Check whether “{{name}}” was created.",
+      "createdAddUnknown": "“{{name}}” was created. Check whether the item was added.",
+      "membershipUnknown": "Check the save status for “{{name}}”.",
+      "checkResult": "Check result",
+      "checkResultA11y": "Check result",
+      "checking": "Checking…",
+      "retryA11y": "Retry loading collections",
+      "addedTo": "Added to {{name}}",
+      "removedFrom": "Removed from {{name}}",
+      "inCollection": "In {{name}}",
+      "stillIn": "Still in {{name}}",
+      "tryAgain": "Try adding to {{name}} again",
+      "unavailable": "Collection unavailable",
+      "foundCreated": "Found “{{name}}”. Choose it to add this item."
+    },
+    "form": {
+      "nameLabel": "Name",
+      "namePlaceholder": "Collection name",
+      "nameA11y": "Collection name input",
+      "descriptionLabel": "Description",
+      "descriptionPlaceholder": "Describe your collection",
+      "descriptionA11y": "Collection description input",
+      "privateLabel": "Private collection",
+      "privateA11y": "Toggle private collection"
+    },
+    "create": {
+      "title": "New collection",
+      "action": "Create",
+      "actionA11y": "Create collection",
+      "selectItems": "Select items",
+      "selectedCount": "{{count}} selected",
+      "emptySavedTitle": "No saved items yet",
+      "browseCta": "Browse listings",
+      "browseCtaA11y": "Browse listings to save items",
+      "itemAddA11y": "Add {{title}} to collection",
+      "itemRemoveA11y": "Remove {{title}} from collection",
+      "submit": "Create collection",
+      "submitting": "Creating…",
+      "toastCreated": "Collection created",
+      "toastUnconfirmed_one": "Collection created. Check {{count}} item that could not be confirmed.",
+      "toastUnconfirmed_other": "Collection created. Check {{count}} items that could not be confirmed.",
+      "toastNotSent": "You are offline. The collection was not created. Reconnect and try again.",
+      "toastUnknown": "Could not confirm collection creation. Check your collections before trying again."
+    },
+    "edit": {
+      "title": "Edit collection",
+      "saveA11y": "Save changes",
+      "manageItemsA11y_one": "Manage items, {{count}} item in collection",
+      "manageItemsA11y_other": "Manage items, {{count}} items in collection",
+      "deleteLabel": "Delete collection",
+      "deleteA11y": "Delete collection",
+      "discardTitle": "Discard changes?",
+      "discardBody": "Your collection edits have not been saved.",
+      "discardCta": "Discard",
+      "keepEditing": "Keep editing",
+      "toastUpdated": "Collection updated",
+      "updateFailed": "Unable to update collection. Check your connection."
+    },
+    "manage": {
+      "title": "Manage items",
+      "inCollection": "In this collection",
+      "emptyTitle": "This collection is empty",
+      "emptyBody": "Add saved products to this collection from the section below.",
+      "addFromSaved": "Add from saved",
+      "removeConfirmTitle": "Remove item?",
+      "removeConfirmBody": "Remove “{{title}}” from this collection?",
+      "removeCta": "Remove",
+      "itemRemoveA11y": "Remove {{title}} from collection",
+      "itemAddA11y": "Add {{title}} to collection",
+      "moveEarlierA11y": "Move {{title}} earlier in this collection",
+      "moveLaterA11y": "Move {{title}} later in this collection",
+      "toastRemoved": "Item removed",
+      "removeFailed": "Failed to remove item. Try again.",
+      "removeOffline": "You're offline. That item is still in your collection.",
+      "toastAdded": "Item added to collection",
+      "addFailed": "Failed to add item. Try again.",
+      "addOffline": "You're offline. That item wasn't added.",
+      "orderSaveFailed": "Could not save collection order.",
+      "orderSaveOffline": "You're offline. Your collection order didn't change."
+    },
+    "detail": {
+      "privateNotShareable": "Private collections can’t be shared yet.",
+      "updatedAt": "Updated {{time}}",
+      "loadingItems": "Loading collection items…",
+      "emptyTitle": "This collection is empty",
+      "emptyBody": "Save items to this collection.",
+      "emptyCta": "Browse items",
+      "shareA11y": "Share collection",
+      "editA11y": "Edit collection",
+      "manageA11y": "Manage collection items"
     }
   },
   "preview": {
@@ -15881,6 +17663,17 @@
       "partialNote": "Counts for loaded items"
     },
     "retry": "Retry",
+    "title": "Inventory",
+    "offlineTitle": "You are offline",
+    "loadErrorTitle": "Could not load inventory",
+    "emptyTitle": "No listings yet",
+    "emptySubtitle": "Create your first listing to start selling.",
+    "emptyCta": "Create listing",
+    "filteredEmptyTitle": "No items match this filter",
+    "filteredEmptySearch": "No results for \"{{query}}\" in {{filter}}.",
+    "managePromotions": "Manage promotions",
+    "createListing": "Create new listing",
+    "promotionStarted": "Promotion started — your listing will appear in Sponsored slots",
     "a11y": {
       "retryLoadMore": "Retry loading more",
       "sortBy": "Sort by {{option}}",
@@ -15929,6 +17722,35 @@
       "promote": "Promote",
       "deleteDraft": "Delete draft",
       "endListing": "End listing"
+    },
+    "outcome": {
+      "rowPaused": "Listing paused",
+      "rowResumed": "Listing resumed",
+      "rowDeleted": "Listing deleted",
+      "paused": "{{applied}} paused",
+      "resumed": "{{applied}} resumed",
+      "deleted": "{{applied}} deleted",
+      "updated": "{{applied}} updated",
+      "failed": "{{rejected}} failed",
+      "checking": "{{unknown}} checking",
+      "allPaused_one": "{{count}} listing paused",
+      "allPaused_other": "{{count}} listings paused",
+      "allResumed_one": "{{count}} listing resumed",
+      "allResumed_other": "{{count}} listings resumed",
+      "allDeleted_one": "{{count}} listing deleted",
+      "allDeleted_other": "{{count}} listings deleted",
+      "allUpdated_one": "{{count}} listing updated",
+      "allUpdated_other": "{{count}} listings updated"
+    },
+    "confirm": {
+      "deleteTitle": "Delete listing",
+      "deleteMessage": "Delete \"{{title}}\"? This cannot be undone.",
+      "bulkDeleteTitle_one": "Delete {{count}} listing",
+      "bulkDeleteTitle_other": "Delete {{count}} listings"
+    },
+    "status": {
+      "reserved": "Reserved",
+      "unknown": "Unknown"
     },
     "empty": {
       "all": "Nothing for sale yet",
@@ -16080,7 +17902,7 @@
       "totalFee": "Total fee",
       "youReceive": "You receive",
       "finalNote": "The final fee is calculated when the item sells.",
-      "legal": "Fees follow the ThryftVerse Terms of Sale."
+      "legal": "Fees follow the Thryftverse Terms of Sale."
     },
     "relist": {
       "action": "Relist",
@@ -16164,14 +17986,12 @@
       "sheetTitle": "Reset preferences",
       "sheetMessage": "Reset all preferences to their default values?",
       "sheetConfirm": "Reset",
-      "toastSaved": "Preferences reset to defaults.",
       "toastFailed": "Could not reset preferences. Try again."
     },
-    "toasts": {
-      "saveFailed": "Could not save your preference. Try again.",
-      "categoriesUpdated": "Categories and sizes preference updated.",
-      "brandsUpdated": "Brand preference updated.",
-      "membersUpdated": "Member preference updated."
+    "mutation": {
+      "offline": "You're offline. Connect to save your preferences.",
+      "unconfirmed": "We couldn't confirm your preferences. Check them before you continue.",
+      "failed": "Couldn't save that change. Your preferences are unchanged."
     },
     "onboarding": {
       "skip": "Skip for now",
@@ -16661,6 +18481,67 @@
       }
     }
   },
+  "postage": {
+    "header": {
+      "subtitle": "Carrier and postage defaults"
+    },
+    "summary": {
+      "selectCarrier": "Select a default carrier",
+      "selectCarrierHint": "Select a default carrier below."
+    },
+    "eta": {
+      "day_one": "{{count}} day",
+      "day_other": "{{count}} days",
+      "range": "{{min}}–{{max}} days"
+    },
+    "carrier": {
+      "from": "from {{price}} · {{eta}}",
+      "trackingSuffix": " · tracking",
+      "trackingIncludedSuffix": ", tracking included",
+      "a11yLabel": "{{label}}, from {{price}}, {{eta}}",
+      "pricingNote": "Actual shipping costs are calculated at checkout based on item size, weight, and destination."
+    },
+    "mutation": {
+      "offline": "You're offline. Connect to save your shipping defaults.",
+      "unconfirmed": "We couldn't confirm your shipping defaults. Check them before you publish.",
+      "failed": "Couldn't save that change. Your shipping defaults are unchanged."
+    },
+    "error": {
+      "loadFailed": "Couldn't load carriers"
+    },
+    "state": {
+      "preferencesFailedTitle": "Couldn't load your saved shipping defaults",
+      "preferencesFailedDetail": "Showing the copy saved on this device.",
+      "preferencesRetryHint": "Loads the saved defaults again without leaving this page"
+    },
+    "section": {
+      "defaultCarrier": "Default carrier",
+      "region": "Region: {{scope}}",
+      "shippingOptions": "Shipping options",
+      "delivery": "Delivery"
+    },
+    "options": {
+      "freeShippingTitle": "Offer free shipping",
+      "freeShippingSubtitle": "You cover postage",
+      "bundleTitle": "Bundle discount",
+      "bundleSubtitle": "Reward buyers who take {{min}}+ items in one order",
+      "combinedTitle": "Combined postage",
+      "combinedSubtitle": "Buyers pay one postage when they take {{min}}+ items in one order",
+      "rateLabel": "Discount per item in a bundle",
+      "rateHint": "Pick a rate — 0% discounts nothing",
+      "rateA11y": "{{percent}}% bundle discount"
+    },
+    "delivery": {
+      "addressesSubtitle": "Manage delivery addresses for checkout"
+    },
+    "footer": {
+      "overrideNote": "You can override these defaults for individual items when creating a listing."
+    },
+    "empty": {
+      "title": "No carriers available",
+      "subtitle": "Shipping options unavailable for your region."
+    }
+  },
   "promotions": {
     "shopBoost": {
       "title": "Boost shop",
@@ -16877,6 +18758,43 @@
     "toasts": {
       "linkCopied": "Invite link copied to clipboard.",
       "codeCopied": "Referral code copied."
+    }
+  },
+  "catalogImport": {
+    "review": {
+      "tabs": {
+        "ready": "Ready",
+        "needsInput": "Needs input",
+        "duplicates": "Duplicates",
+        "excluded": "Excluded"
+      },
+      "summaryReady": "{{count}} ready",
+      "summaryAttention_one": "{{count}} needs attention",
+      "summaryAttention_other": "{{count}} need attention",
+      "summaryEmpty": "No items yet",
+      "loadFailedTitle": "Couldn't load items",
+      "loadFailedBody": "Check your connection and try again.",
+      "retryCta": "Try again",
+      "emptyTitle": "No items to review",
+      "emptyBody": "All items have been processed.",
+      "pagination": {
+        "loadingMore": "Loading more items",
+        "loadMoreFailed": "Couldn't load more items.",
+        "retry": "Try again",
+        "end": "Nothing more in this view."
+      },
+      "reviewIssues_one": "Review {{count}} issue",
+      "reviewIssues_other": "Review {{count}} issues",
+      "approveDrafts_one": "Approve {{count}} draft",
+      "approveDrafts_other": "Approve {{count}} drafts",
+      "confirmTitle": "Confirm what you're approving",
+      "confirmBody_one": "{{count}} draft will be created in your shop.",
+      "confirmBody_other": "{{count}} drafts will be created in your shop.",
+      "attest": {
+        "ownRights": "I own or have permission to reuse the listing text and media",
+        "factsAccurate": "The imported facts, condition, price, and quantity are accurate",
+        "noPersonalData": "The files contain no buyer or customer personal data"
+      }
     }
   }
 }

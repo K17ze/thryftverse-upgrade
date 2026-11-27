@@ -26,7 +26,7 @@ export function LocationLayerContent({ layer }: { layer: Extract<CreatorLayer, {
       borderRadius: Radius.md,
       backgroundColor: colors.mediaOverlayScrim,
       minWidth: 100 }} accessibilityLabel={place ? t('layers.locationA11y', { place }) : t('layers.locationName')} accessibilityRole="link" accessibilityHint={t('layers.locationHint')}>
-      <AppIcon name="location-outline" size={IconGrammar.metadata} color={colors.scrimTextPrimary} decorative />
+      <AppIcon concept="location" size={IconGrammar.metadata} color={colors.scrimTextPrimary} decorative />
       <Text style={{ fontFamily: TypographyV2.meta.fontFamily, fontSize: TypographyV2.caption.size, color: colors.scrimTextPrimary }} numberOfLines={1}>
         {place}
       </Text>

@@ -13,7 +13,7 @@ import { NativeSheet } from '../../platform/native';
 import { CachedImage } from '../CachedImage';
 import { FlagshipState } from '../flagship/FlagshipState';
 import { useAppTheme, type ThemeColors } from '../../theme/ThemeContext';
-import { Space, Radius, ButtonGeometry, Control, HitSlop } from '../../theme/designTokens';
+import { Space, Radius, ButtonGeometry, Control, HitSlop, AvatarSize } from '../../theme/designTokens';
 import { TypographyV2 } from '../../theme/typography.v2';
 import { SegmentedControl } from './ProfileTabRail';
 import { useFollowersInfinite, useFollowingInfinite, useFollowMutation } from '../../platform/server';
@@ -285,7 +285,7 @@ function createStyles(colors: ThemeColors) {
   rowPressed: { opacity: 0.6 },
   rowDivider: { height: StyleSheet.hairlineWidth, backgroundColor: colors.border, marginLeft: Space.xxl + Space.sm },
   avatarWrap: {},
-  avatar: { width: 44, height: 44, borderRadius: Radius.full },
+  avatar: { width: AvatarSize.thread, height: AvatarSize.thread, borderRadius: Radius.full },
   avatarFallback: { backgroundColor: colors.surfaceAlt, alignItems: 'center', justifyContent: 'center' },
   avatarInitials: { fontSize: TypographyV2.bodyStrong.size, fontFamily: TypographyV2.bodyStrong.fontFamily, color: colors.textSecondary },
   identityCol: { flex: 1 },
@@ -312,7 +312,7 @@ function createStyles(colors: ThemeColors) {
   followBtnTextFollowing: { color: colors.textPrimary },
   // Skeleton rows
   skeletonRow: { flexDirection: 'row', alignItems: 'center', gap: Space.md, paddingVertical: Space.smPlus, minHeight: Space.xxl + Space.xxl + Space.xs },
-  skeletonAvatar: { width: Space.xl + Space.smMd, height: Space.xl + Space.smMd, borderRadius: Radius.full, backgroundColor: colors.surfaceAlt },
+  skeletonAvatar: { width: AvatarSize.thread, height: AvatarSize.thread, borderRadius: Radius.full, backgroundColor: colors.surfaceAlt },
   skeletonIdentity: { flex: 1, gap: Space.xs },
   skeletonName: { width: Space.xxl + Space.xxl + Space.sm, height: TypographyV2.body.size, borderRadius: Radius.sm, backgroundColor: colors.surfaceAlt },
   skeletonHandle: { width: Space.xxl + Space.xxl - Space.xs, height: TypographyV2.meta.size, borderRadius: Radius.sm, backgroundColor: colors.surfaceAlt },

@@ -414,7 +414,7 @@ const waveStyles = StyleSheet.create({
     flexShrink: 1,
   },
   errorRetry: {
-    minWidth: 44,
+    minWidth: Control.hit,
     minHeight: Control.row,
     justifyContent: 'center',
     alignItems: 'center',

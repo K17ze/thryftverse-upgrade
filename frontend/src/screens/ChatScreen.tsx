@@ -51,7 +51,7 @@ import {
   useChatSearchScroll,
   useNewMessageTracker,
   type Message } from "../hooks/chat";
-import { useTypingIndicator, useChatGroupIdentityEvent } from "../services/realtimeClient";
+import { useTypingIndicator, useChatGroupIdentityEvent, setActiveChatConversation } from "../services/realtimeClient";
 type Props = NativeStackScreenProps<RootStackParamList, "Chat">;
 
 export default function ChatScreen({ navigation, route }: Props) {
@@ -233,6 +233,16 @@ export default function ChatScreen({ navigation, route }: Props) {
 
   const isTyping = useTypingIndicator(conversationId);
 
+  // Register this thread as the on-screen conversation so the mounted
+  // inbox's realtime handler doesn't flag it unread while the user is
+  // reading it (handler ordering between the two subscriptions is not
+  // guaranteed — the tracker is the source of truth).
+  useEffect(() => {
+    if (!conversationId) return;
+    setActiveChatConversation(conversationId);
+    return () => setActiveChatConversation(null);
+  }, [conversationId]);
+
   // Real-time group identity updates — when an admin changes the group name,
   // avatar, cover, or description, merge it into the local store immediately
   // so the chat header and info screen stay current without a refetch.
@@ -284,6 +294,9 @@ export default function ChatScreen({ navigation, route }: Props) {
     dateSeparatorIndices,
     unreadDividerIndex,
     handleMessageListScroll: hookHandleMessageListScroll,
+    isLoadingOlder,
+    olderHistoryError,
+    retryOlderMessages,
     syncMessagesFromApi } = useConversationMessages({
     conversationId,
     routeOfferPayload,
@@ -715,6 +728,9 @@ export default function ChatScreen({ navigation, route }: Props) {
           chatBackground={chatBackground}
           onScroll={handleMessageListScroll}
           onRetrySync={() => void syncMessagesFromApi()}
+          isLoadingOlder={isLoadingOlder}
+          olderHistoryError={olderHistoryError}
+          onRetryOlder={() => void retryOlderMessages()}
         />
 
         <ChatComposer

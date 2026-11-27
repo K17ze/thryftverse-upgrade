@@ -216,7 +216,7 @@ export default function CatalogImportConsentScreen() {
           accessibilityLabel="Go back"
           style={styles.backHit}
         >
-          <AppIcon name="chevron-back" size={Control.icon} color="textPrimary" accessible={false} />
+          <AppIcon concept="back" size={Control.icon} color="textPrimary" accessible={false} />
         </AnimatedPressable>
       </View>
 
@@ -380,7 +380,7 @@ function AttestationRow({
         ]}
       >
         {checked && (
-          <AppIcon name="checkmark" size={Control.icon} color="textInverse" accessible={false} />
+          <AppIcon concept="check" size={Control.icon} color="textInverse" accessible={false} />
         )}
       </View>
       <Text style={styles.label}>{label}</Text>

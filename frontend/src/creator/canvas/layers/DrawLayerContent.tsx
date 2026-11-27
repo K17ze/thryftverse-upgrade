@@ -8,7 +8,7 @@ import { EmojiStroke } from '../../core/drawing/EmojiStroke';
 import { DoodleClockContext, useCanvasDoodleClock } from '../../core/drawing/useDoodleClock';
 import { useReducedMotion } from '../../../hooks/useReducedMotion';
 import { BRUSH_LOOKS } from '../../../../modules/thryft-media-export/src/brushGraph';
-import { drawingWidthScale, traceDrawingPath } from '../../../../modules/thryft-media-export/src/drawingGeometry';
+import { drawingWidthScale, emojiStrokeFields, traceDrawingPath } from '../../../../modules/thryft-media-export/src/drawingGeometry';
 import { brushStrokeElements, DoodleStrokeElements } from '../../core/drawing/drawingSkia';
 import { useAppTranslation } from '../../../i18n/useAppTranslation';
 
@@ -52,10 +52,11 @@ export function DrawLayerContent({ layer, width, height }: { layer: Extract<Crea
         {payload.strokes.map((stroke, index) => {
           if (stroke.tool === 'emoji') {
             const scale = drawingWidthScale(stroke.sourceWidth, width);
-            return <EmojiStroke key={index} emoji={stroke.emoji ?? ''} artworkId={stroke.emojiArtworkId}
+            const fields = emojiStrokeFields(stroke);
+            return <EmojiStroke key={index} emoji={fields.emoji} artworkId={stroke.emojiArtworkId}
               points={stroke.points.map(point => ({ x: point.x * width, y: point.y * height }))}
-              size={stroke.emojiSize * scale} spacing={stroke.emojiSpacing * scale}
-              jitter={stroke.emojiJitter} rotation={stroke.emojiRotation ?? 15} opacity={stroke.opacity ?? 1} seed={index} />;
+              size={fields.size * scale} spacing={fields.spacing * scale}
+              jitter={fields.jitter} rotation={fields.rotationRange} opacity={stroke.opacity ?? 1} seed={index} />;
           }
           const sp = strokePaths.get(index);
           if (!sp) return null;

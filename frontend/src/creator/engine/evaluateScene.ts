@@ -43,6 +43,11 @@ import {
 } from '../capabilities/registry';
 import type { RenderProfile } from './renderProfiles';
 import { isCapabilityActive } from './renderProfiles';
+import {
+  assertSupportedEngineVersion,
+  CREATOR_ENGINE_VERSION,
+  type CreatorEngineVersion,
+} from './contract';
 import { resolveAssetUri } from '../../../modules/thryft-media-export/src/imageResources';
 import {
   normalizeMotionEffect,
@@ -172,6 +177,12 @@ export interface ResolvedScene {
   skipBackground: boolean;
   /** The render profile used to evaluate this scene. */
   profile: RenderProfile;
+  /**
+   * Engine contract version that produced this scene. Consumers can verify
+   * they are reading a scene from the pipeline they support (Snapchat
+   * `SnapEditorVersion` / GAP-ENG-04).
+   */
+  engineVersion: CreatorEngineVersion;
 }
 
 // ── Temporal visibility ──────────────────────────────────────────────
@@ -379,10 +390,14 @@ export interface EvaluateSceneOptions {
  * always produce the same output. Safe to call inside useMemo.
  */
 export function evaluateScene(options: EvaluateSceneOptions): ResolvedScene {
+  assertSupportedEngineVersion(options.document);
   const { document, timeMs, clipTimeMs, viewport, profile, compareOriginal = false } = options;
   const page = options.page ?? document.pages[0];
   if (!page) {
-    return { layers: [], pageId: '', aspectRatio: document.canvas.aspectRatio, skipBackground: false, profile };
+    return {
+      layers: [], pageId: '', aspectRatio: document.canvas.aspectRatio,
+      skipBackground: false, profile, engineVersion: CREATOR_ENGINE_VERSION,
+    };
   }
 
   const allLayers = page.layers;
@@ -476,6 +491,7 @@ export function evaluateScene(options: EvaluateSceneOptions): ResolvedScene {
     aspectRatio: document.canvas.aspectRatio,
     skipBackground: hasFullBleedMediaLayer(page),
     profile,
+    engineVersion: CREATOR_ENGINE_VERSION,
   };
 }
 

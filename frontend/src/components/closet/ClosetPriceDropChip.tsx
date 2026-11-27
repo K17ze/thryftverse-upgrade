@@ -40,7 +40,7 @@ export function ClosetPriceDropChip({ count, active, onToggle }: ClosetPriceDrop
     >
       <AppIcon
         decorative
-        name="cash-outline"
+        concept="payout"
         size={IconSize.xs}
         color={active ? colors.background : colors.brand}
       />

@@ -19,20 +19,30 @@ import { inventorySharedStyles, type InventoryScreenStyles } from './inventorySc
 import { AppIcon, type AppIconProps } from '../../components/common/AppIcon';
 import { IconSize } from '../../theme/iconTokens';
 import { HitSlop } from '../../theme/designTokens';
-import { t, type TranslationKey } from '../../i18n';
 
 // ── Status config ──
 // Localized, truthful labels — 'risk_pending' is a real seller-visible hold
 // (risk/moderation gate) rendered as "Under review", never collapsed into
 // Active or dropped to the raw enum.
-const STATUS_CONFIG: Record<string, { labelKey: TranslationKey; accent: 'success' | 'muted' | 'warning' | 'brand' | 'default' }> = {
-  active: { labelKey: 'myListings.tabActive', accent: 'success' },
-  sold: { labelKey: 'myListings.tabSold', accent: 'muted' },
-  paused: { labelKey: 'myListings.tabPaused', accent: 'warning' },
-  draft: { labelKey: 'myListings.tabDraft', accent: 'brand' },
-  reserved: { labelKey: 'inventory.statusReserved', accent: 'warning' },
-  risk_pending: { labelKey: 'myListings.statusUnderReview', accent: 'warning' },
-  unknown: { labelKey: 'inventory.statusUnknown', accent: 'default' } };
+// One spelling per status word: these resolve through the same inventory
+// namespace the tab bar uses, so a status cannot read differently in two places.
+type InventoryStatusLabelKey =
+  | 'tabs.active'
+  | 'tabs.sold'
+  | 'tabs.paused'
+  | 'tabs.draft'
+  | 'tabs.underReview'
+  | 'status.reserved'
+  | 'status.unknown';
+
+const STATUS_CONFIG: Record<string, { labelKey: InventoryStatusLabelKey; accent: 'success' | 'muted' | 'warning' | 'brand' | 'default' }> = {
+  active: { labelKey: 'tabs.active', accent: 'success' },
+  sold: { labelKey: 'tabs.sold', accent: 'muted' },
+  paused: { labelKey: 'tabs.paused', accent: 'warning' },
+  draft: { labelKey: 'tabs.draft', accent: 'brand' },
+  reserved: { labelKey: 'status.reserved', accent: 'warning' },
+  risk_pending: { labelKey: 'tabs.underReview', accent: 'warning' },
+  unknown: { labelKey: 'status.unknown', accent: 'default' } };
 
 /**
  * eBay seller-listing row grammar (REA, seller_hub_lists / seller_listings_impl):
@@ -142,7 +152,7 @@ export function InventoryRow({
             accessibilityLabel={isSelected ? ti('a11y.deselectListing') : ti('a11y.selectListing')}
             hitSlop={HitSlop.around(IconSize.xs)}
           >
-            {isSelected ? <AppIcon name="checkmark" size={IconSize.xs} color="textInverse" accessible={false} /> : null}
+            {isSelected ? <AppIcon concept="check" size={IconSize.xs} color="textInverse" accessible={false} /> : null}
           </Pressable>
         ) : null}
 
@@ -156,7 +166,7 @@ export function InventoryRow({
           />
         ) : (
           <View style={[styles.thumbnailWrap, styles.thumbnailFallback]}>
-            <AppIcon name="bag-handle-outline" size={IconSize.md} color="textMuted" accessible={false} />
+            <AppIcon concept="cart" size={IconSize.md} color="textMuted" accessible={false} />
           </View>
         )}
 
@@ -179,7 +189,7 @@ export function InventoryRow({
             {/* Status badge */}
             <View style={styles.statusBadge}>
               <View style={[styles.statusDot, { backgroundColor: statusColor }]} />
-              <Text style={[styles.statusText, { color: statusColor }]}>{t(statusConfig.labelKey)}</Text>
+              <Text style={[styles.statusText, { color: statusColor }]}>{ti(statusConfig.labelKey)}</Text>
             </View>
             {/* Lifecycle context — eBay shows "Updated: %s" on drafts and
                 time-left on live auctions. */}
@@ -254,7 +264,7 @@ export function InventoryRow({
             accessibilityRole="button"
             accessibilityLabel={ti('a11y.rowActions', { title: item.title })}
           >
-            <AppIcon name="ellipsis-horizontal" size={IconSize.sm} color="textSecondary" accessible={false} />
+            <AppIcon concept="more" size={IconSize.sm} color="textSecondary" accessible={false} />
           </Pressable>
         )}
       </AnimatedPressable>

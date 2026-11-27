@@ -305,14 +305,26 @@ describe('LiveShoppingHomeScreen — keyset pagination', () => {
       list!.props.onEndReached();
     });
 
-    // Loaded content survives the failed page; the footer surfaces retry.
+    // Loaded content survives the failed page; the shared end-of-window row
+    // surfaces the retry (its copy comes from the screen's copy namespace,
+    // and `t` here is the identity mock).
     expect(countText(renderer, 'UPCOMING u1')).toBe(1);
     const retry = renderer.root
       .findAll((n) => isHost(n, 'Pressable'))
-      .find((n) => n.props.accessibilityLabel === 'Retry loading more auctions');
+      .find((n) => n.props.accessibilityLabel === 'pagination.retryMore');
     expect(retry).toBeTruthy();
 
-    // Retrying the same cursor lands the next page — position was kept.
+    // Scrolling past a page that already failed must not re-issue it. On a
+    // network blip that is a request loop running behind a list the user is
+    // still reading, and it never succeeds until the user acts.
+    const callsAfterFailure = fetchLiveSessionsMock.mock.calls.length;
+    await act(async () => {
+      findDirectoryList(renderer)!.props.onEndReached();
+    });
+    expect(fetchLiveSessionsMock).toHaveBeenCalledTimes(callsAfterFailure);
+
+    // The footer's retry is the deliberate path back, and it re-issues the
+    // cursor the window held.
     await act(async () => {
       retry!.props.onPress();
     });

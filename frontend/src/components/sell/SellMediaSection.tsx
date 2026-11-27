@@ -5,7 +5,6 @@ import { IconSize } from '../../theme/iconTokens';
 import { useAppTheme } from '../../theme/ThemeContext';
 import { EmptyState } from '../EmptyState';
 import { ListingMediaStudio } from '../listing/ListingMediaStudio';
-import { t } from '../../i18n';
 import { useAppTranslation } from '../../i18n/useAppTranslation';
 import type { ListingMediaDraftItem, MediaEditResult } from '../../utils/mediaUploadAsset';
 import type { UploadQueueItem } from '../../services/mediaUploadQueue';
@@ -67,7 +66,7 @@ export function SellMediaSection({
         <View style={styles.draftHintRow}>
           <AppIcon name="document" size={IconSize.sm} color="brand" opticalCenter accessible={false} />
           <Text style={[styles.draftHintText, { color: colors.textSecondary }]}>
-            {t('listing.create.draftRestored')}
+            {tListing('create.draftRestored')}
           </Text>
         </View>
       ) : null}
@@ -97,11 +96,11 @@ export function SellMediaSection({
       {items.length === 0 ? (
         <EmptyState
           icon="camera"
-          title={t('listing.create.addPhotosTitle')}
-          subtitle={t('listing.create.addPhotosSubtitle')}
-          ctaLabel={t('listing.create.uploadFromLibrary')}
+          title={tListing('create.addPhotosTitle')}
+          subtitle={tListing('create.addPhotosSubtitle')}
+          ctaLabel={tListing('create.uploadFromLibrary')}
           onCtaPress={onPickFromLibrary}
-          secondaryCtaLabel={t('listing.create.takePhoto')}
+          secondaryCtaLabel={tListing('create.takePhoto')}
           onSecondaryCtaPress={onPickFromCamera}
         />
       ) : (

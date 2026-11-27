@@ -22,13 +22,11 @@ import {
   fetchSellerVerificationDemands,
   type SellerVerificationDemand } from '../services/marketApi';
 import { parseApiError } from '../lib/apiClient';
-
-
-const DEMAND_TYPE_LABELS: Record<string, string> = {
-  authenticity: 'Authenticity proof',
-  possession: 'Possession proof',
-  condition: 'Condition report',
-  inspection: 'In-person inspection' };
+import { useAppTranslation } from '../i18n/useAppTranslation';
+import { readerLocale } from '../utils/readerLocale';
+import {
+  coOwnDemandStatusLabel,
+  coOwnDemandTypeLabel } from '../utils/coOwnVerification';
 
 const STATUS_ICONS: Record<string, React.ComponentProps<typeof Ionicons>['name']> = {
   pending: 'hourglass-outline',
@@ -53,6 +51,7 @@ function getStatusColor(status: string, colors: ThemeColors): string {
 export default function SellerVerificationScreen() {
   const navigation = useNavigation<any>();
   const { colors } = useAppTheme();
+  const { t } = useAppTranslation('coOwn');
   const styles = useMemo(() => createStyles(colors), [colors]);
   const currentUser = useStore((s) => s.currentUser);
   const { show } = useToast();
@@ -113,6 +112,10 @@ export default function SellerVerificationScreen() {
     const now = new Date();
     const isOverdue = demand.status === 'pending' && deadline < now;
     const daysLeft = Math.ceil((deadline.getTime() - now.getTime()) / (1000 * 60 * 60 * 24));
+    /* The badge, its accessible name and the row's accessible name have to say
+     * the same thing. The raw server enum was being read to the person as
+     * "compliant", and an overdue request was still announced as "pending". */
+    const statusWord = isOverdue ? t('verification.overdue') : coOwnDemandStatusLabel(t, demand.status);
 
     return (
       <View key={demand.id} style={!isLast && styles.demandSeparator}>
@@ -123,7 +126,9 @@ export default function SellerVerificationScreen() {
           ]}
           onPress={() => handleDemandPress(demand)}
           accessibilityRole="button"
-          accessibilityLabel={`${DEMAND_TYPE_LABELS[demand.demandType] ?? demand.demandType} demand, ${demand.status}`}
+          accessibilityLabel={t('verification.demandA11y', {
+            type: coOwnDemandTypeLabel(t, demand.demandType),
+            status: statusWord })}
         >
           {/* Asset thumbnail + title */}
           <View style={styles.demandHeader}>
@@ -144,7 +149,7 @@ export default function SellerVerificationScreen() {
                 {demand.assetTitle}
               </Text>
               <Text style={[styles.demandType, { color: colors.textSecondary }]}>
-                {DEMAND_TYPE_LABELS[demand.demandType] ?? demand.demandType}
+                {coOwnDemandTypeLabel(t, demand.demandType)}
               </Text>
             </View>
             <AppIcon concept="chevron-right" size="compact" color="textMuted" decorative />
@@ -155,7 +160,7 @@ export default function SellerVerificationScreen() {
             <View
               style={styles.statusBadge}
               accessibilityRole="text"
-              accessibilityLabel={`Verification status: ${isOverdue ? 'Overdue' : demand.status}`}
+              accessibilityLabel={t('verification.statusA11y', { status: statusWord })}
             >
               <AppIcon
                 name={statusIcon}
@@ -169,32 +174,27 @@ export default function SellerVerificationScreen() {
                   { color: isOverdue ? colors.dangerText : statusColor },
                 ]}
               >
-                {isOverdue ? 'Overdue' : demand.status}
+                {statusWord}
               </Text>
             </View>
 
             {demand.status === 'pending' && !isOverdue && (
               <Text style={[styles.deadlineText, { color: colors.textMuted }]}>
-                {daysLeft <= 0
-                  ? 'Due today'
-                  : daysLeft === 1
-                  ? '1 day left'
-                  : `${daysLeft} days left`}
+                {daysLeft <= 0 ? t('verification.deadlineToday') : t('verification.daysLeft', { count: daysLeft })}
               </Text>
             )}
             {demand.status === 'responded' && demand.respondedAt && (
               <Text style={[styles.deadlineText, { color: colors.textMuted }]}>
-                Responded {new Date(demand.respondedAt).toLocaleDateString(undefined, { month: 'short', day: 'numeric' })}
+                {t('verification.respondedOn', {
+                  date: new Date(demand.respondedAt).toLocaleDateString(readerLocale(), { month: 'short', day: 'numeric' }) })}
               </Text>
             )}
-            {demand.status === 'compliant' && (
-              <Text style={[styles.deadlineText, { color: colors.textMuted }]}>
-                Verified
-              </Text>
-            )}
+            {/* A compliant demand needs no second label: the badge above already
+                says it, and restating it in muted text is a heading that adds
+                nothing. A failed one does — the consequence is not the status. */}
             {demand.status === 'failed' && (
               <Text style={[styles.deadlineText, { color: colors.dangerText }]}>
-                Recourse triggered
+                {t('verification.recourseTriggered')}
               </Text>
             )}
           </View>
@@ -215,33 +215,33 @@ export default function SellerVerificationScreen() {
                 ]}
               >
                 {isOverdue
-                  ? 'Deadline passed — recourse may be triggered'
-                  : 'Tap to upload evidence and respond'}
+                  ? t('verification.actionOverdue')
+                  : t('verification.actionPrompt')}
               </Text>
             </View>
           )}
         </Pressable>
       </View>
     );
-  }, [colors, styles, handleDemandPress]);
+  }, [colors, styles, handleDemandPress, t]);
 
   // ── States ──
   if (isLoading) {
     return (
-      <FlagshipScreen header={<FlagshipHeader title="Verification Requests" onBack={() => navigation.goBack()} />}>
-        <FlagshipState variant="loading" title="Loading verification requests..." />
+      <FlagshipScreen header={<FlagshipHeader title={t('verification.title')} onBack={() => navigation.goBack()} />}>
+        <FlagshipState variant="loading" title={t('verification.loading')} />
       </FlagshipScreen>
     );
   }
 
   if (error) {
     return (
-      <FlagshipScreen header={<FlagshipHeader title="Verification Requests" onBack={() => navigation.goBack()} />}>
+      <FlagshipScreen header={<FlagshipHeader title={t('verification.title')} onBack={() => navigation.goBack()} />}>
         <FlagshipState
           variant="error"
-          title="Could not load requests"
+          title={t('verification.loadFailed')}
           subtitle={error}
-          actionLabel="Try again"
+          actionLabel={t('common:buttons.retry')}
           onAction={() => void loadDemands()}
         />
       </FlagshipScreen>
@@ -250,7 +250,7 @@ export default function SellerVerificationScreen() {
 
   return (
     <FlagshipScreen
-      header={<FlagshipHeader title="Verification Requests" onBack={() => navigation.goBack()} />}
+      header={<FlagshipHeader title={t('verification.title')} onBack={() => navigation.goBack()} />}
       contentStyle={{ paddingHorizontal: 0, paddingTop: 0 }}
     >
       <ScrollView
@@ -273,7 +273,7 @@ export default function SellerVerificationScreen() {
                 {pendingCount}
               </Text>
               <Text style={[styles.summaryLabel, { color: colors.textMuted }]}>
-                {pendingCount === 1 ? 'pending request' : 'pending requests'}
+                {t('verification.summaryPending', { count: pendingCount })}
               </Text>
             </View>
             <View style={[styles.summaryDivider, { backgroundColor: colors.borderSubtle }]} />
@@ -282,7 +282,7 @@ export default function SellerVerificationScreen() {
                 {demands.length}
               </Text>
               <Text style={[styles.summaryLabel, { color: colors.textMuted }]}>
-                total
+                {t('verification.summaryTotal')}
               </Text>
             </View>
           </View>
@@ -292,8 +292,8 @@ export default function SellerVerificationScreen() {
         {demands.length === 0 ? (
           <FlagshipState
             variant="empty"
-            title="No verification requests"
-            subtitle="Requests for proof will appear here."
+            title={t('verification.emptyTitle')}
+            subtitle={t('verification.emptyBody')}
             icon="checkmark-circle-outline"
           />
         ) : (
@@ -302,7 +302,7 @@ export default function SellerVerificationScreen() {
             {pendingDemands.length > 0 && (
               <View style={styles.section}>
                 <Text style={[styles.sectionTitle, { color: colors.textSecondary }]}>
-                  Action required
+                  {t('verification.sectionAction')}
                 </Text>
                 <FlatList
                   data={pendingDemands}
@@ -317,7 +317,7 @@ export default function SellerVerificationScreen() {
             {otherDemands.length > 0 && (
               <View style={styles.section}>
                 <Text style={[styles.sectionTitle, { color: colors.textSecondary }]}>
-                  History
+                  {t('verification.sectionHistory')}
                 </Text>
                 <FlatList
                   data={otherDemands}

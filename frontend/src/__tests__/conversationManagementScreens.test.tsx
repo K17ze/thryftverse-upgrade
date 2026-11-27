@@ -24,6 +24,16 @@ const api = vi.hoisted(() => ({
   unmuteConversationOnApi: vi.fn(),
 }));
 
+/**
+ * What the conversation service answers when the list ends at the window it
+ * sent: an empty window with the server saying there is nothing past it. The
+ * management hooks read `items`/`hasMore`, so a bare array is no longer a
+ * faithful stand-in.
+ */
+function conversationsEndHere() {
+  return { items: [], hasMore: false, nextCursor: null };
+}
+
 const navigation = vi.hoisted(() => ({
   navigate: vi.fn(),
   goBack: vi.fn(),
@@ -173,8 +183,8 @@ vi.mock('expo-haptics', () => ({
 
 // The shimmer's reanimated loop needs more surface than the shared mock
 // provides; the gate states under test don't depend on it.
-vi.mock('../components/SkeletonLoader', () => ({
-  ConversationListSkeleton: () => React.createElement('ConversationListSkeleton'),
+vi.mock('../components/chat/ConversationManagementRowSkeleton', () => ({
+  ConversationManagementRowSkeleton: () => React.createElement('ConversationManagementRowSkeleton'),
 }));
 
 // AnimatedPressable's cleanup path calls reanimated's cancelAnimation, which
@@ -219,7 +229,7 @@ function reset() {
   storeState.markConversationsLoaded = vi.fn(() => {
     storeState.conversationsLoaded = true;
   });
-  api.fetchConversationsFromApi.mockResolvedValue([]);
+  api.fetchConversationsFromApi.mockResolvedValue(conversationsEndHere());
   vi.clearAllMocks();
 }
 
@@ -325,7 +335,7 @@ describe('ArchivedConversationsScreen', () => {
     expect(states[0].props.title).toBe("Couldn't load archived conversations");
 
     // Retry re-fires the fetch.
-    api.fetchConversationsFromApi.mockResolvedValue([]);
+    api.fetchConversationsFromApi.mockResolvedValue(conversationsEndHere());
     await act(async () => {
       states[0].props.onAction();
       await Promise.resolve();

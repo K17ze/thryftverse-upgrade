@@ -113,7 +113,7 @@ export function ImportListingTile({ item, onPress }: Props) {
           />
         ) : (
           <View style={styles.placeholder}>
-            <AppIcon name="image-outline" size={Control.iconCompact} color="textMuted" accessible={false} />
+            <AppIcon concept="image" size={Control.iconCompact} color="textMuted" accessible={false} />
           </View>
         )}
 

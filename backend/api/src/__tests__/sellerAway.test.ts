@@ -2608,8 +2608,13 @@ test('a second ask at evidence_review records the request and leaves the case wh
  * this fixture is its own. It records parameters, because the fact being tested is what
  * lands in the column.
  */
-function buildReturnRequestDb(order: Record<string, unknown> = {}) {
+function buildReturnRequestDb(
+  order: Record<string, unknown> = {},
+  existingCase: { id: string; status: string } | null = null,
+) {
   const statements: { sql: string; params: unknown[] }[] = [];
+  const createdCases = new Map<string, Record<string, unknown>>();
+  const creationHashes = new Map<string, string>();
   const row: Record<string, unknown> = {
     id: 'order_1',
     buyer_id: 'buyer_1',
@@ -2628,6 +2633,53 @@ function buildReturnRequestDb(order: Record<string, unknown> = {}) {
       if (normalized.includes('FROM orders')) {
         return { rowCount: 1, rows: [row] };
       }
+      if (normalized.includes('FROM return_cases rc')) {
+        const [id, buyerId] = params as [string, string];
+        const replay = createdCases.get(id);
+        return replay && replay.buyer_id === buyerId
+          ? {
+              rowCount: 1,
+              rows: [{ ...replay, request_payload_hash: creationHashes.get(id) ?? null }],
+            }
+          : { rowCount: 0, rows: [] };
+      }
+      if (normalized.includes('FROM return_cases')) {
+        // Mirror returnCaseOccupiesOrderSql: a withdrawn case frees the order,
+        // while settled-but-not-withdrawn cases still occupy it.
+        const occupiesOrder = existingCase !== null && existingCase.status !== 'closed';
+        return occupiesOrder
+          ? { rowCount: 1, rows: [existingCase] }
+          : { rowCount: 0, rows: [] };
+      }
+      if (normalized.startsWith('INSERT INTO return_cases')) {
+        const [id, orderId, buyerId, sellerId, basis, reason, description, deadline, amount] = params;
+        createdCases.set(String(id), {
+          id,
+          order_id: orderId,
+          buyer_id: buyerId,
+          seller_id: sellerId,
+          basis,
+          status: 'requested',
+          reason,
+          description,
+          requested_amount_gbp: amount,
+          return_window_deadline: new Date(String(deadline)).toISOString(),
+          updated_at: new Date().toISOString(),
+        });
+        return { rowCount: 1, rows: [] };
+      }
+      if (normalized.startsWith('INSERT INTO return_case_events')) {
+        const [, caseId, fromStatus, toStatus, , actorRole, , metadata] = params;
+        if (fromStatus === null && toStatus === 'requested' && actorRole === 'buyer') {
+          const decoded = typeof metadata === 'string'
+            ? JSON.parse(metadata) as Record<string, unknown>
+            : metadata as Record<string, unknown>;
+          if (typeof decoded.requestPayloadHash === 'string') {
+            creationHashes.set(String(caseId), decoded.requestPayloadHash);
+          }
+        }
+        return { rowCount: 1, rows: [] };
+      }
       if (normalized.startsWith('INSERT INTO domain_outbox')) {
         return { rowCount: 1, rows: [{ id: 'evt_1' }] };
       }
@@ -2641,8 +2693,15 @@ function buildReturnRequestDb(order: Record<string, unknown> = {}) {
   };
 }
 
-async function openReturnRequest(body: Record<string, unknown>) {
-  const built = buildReturnRequestDb();
+async function openReturnRequest(
+  body: Record<string, unknown>,
+  options: {
+    order?: Record<string, unknown>;
+    existingCase?: { id: string; status: string } | null;
+    idempotencyKey?: string;
+  } = {},
+) {
+  const built = buildReturnRequestDb(options.order, options.existingCase);
   const { app, handlers } = createRouteHarness();
   registerReturnRoutes({
     app,
@@ -2653,12 +2712,187 @@ async function openReturnRequest(body: Record<string, unknown>) {
   const handler = handlers.get('POST /orders/:orderId/return-request');
   assert.ok(handler);
   const reply = createReply();
+  const invoke = async (
+    requestBody: Record<string, unknown>,
+    key: string | undefined,
+    requestOrderId = 'order_1',
+  ) => {
+    const invokeReply = createReply();
+    const result = await handler(
+      {
+        params: { orderId: requestOrderId },
+        body: requestBody,
+        headers: key === undefined ? {} : { 'idempotency-key': key },
+      },
+      invokeReply,
+    );
+    return { result, reply: invokeReply };
+  };
   return {
-    run: () => handler({ params: { orderId: 'order_1' }, body }, reply),
+    run: () => handler({
+      params: { orderId: 'order_1' },
+      body,
+      headers: options.idempotencyKey === undefined
+        ? {}
+        : { 'idempotency-key': options.idempotencyKey },
+    }, reply),
+    invoke,
     reply,
     statements: built.statements,
   };
 }
+
+test('a retry resolves the buyer-owned occupying case before current order eligibility', async () => {
+  const { run, reply, statements } = await openReturnRequest(
+    { reason: 'damaged', description: 'The item arrived damaged.' },
+    {
+      // The original request may have committed before its response was lost;
+      // today the window can be over and the order may have advanced.
+      order: {
+        status: 'refunded',
+        delivered_at: new Date(Date.now() - 30 * 24 * 3_600_000).toISOString(),
+      },
+      existingCase: { id: 'rc_canonical', status: 'requested' },
+    },
+  );
+  const result = await run();
+
+  assert.equal(reply.statusCode, 409);
+  assert.deepEqual(result, {
+    ok: false,
+    error: 'An active return case already exists for this order',
+    code: 'RETURN_ALREADY_OPEN',
+    returnCaseId: 'rc_canonical',
+    status: 'requested',
+  });
+  const orderLock = statements.findIndex((entry) => entry.sql.includes('FROM orders'));
+  const caseLookup = statements.findIndex((entry) => entry.sql.includes('FROM return_cases'));
+  assert.ok(orderLock >= 0 && caseLookup > orderLock, 'order ownership is read and locked first');
+  assert.ok(statements[orderLock].sql.includes('FOR UPDATE'));
+  assert.equal(statements.some((entry) => entry.sql.startsWith('INSERT INTO return_cases')), false);
+});
+
+test('a closed withdrawn case frees the slot but does not bypass an expired window', async () => {
+  const { run, reply, statements } = await openReturnRequest(
+    { reason: 'damaged', description: 'The item arrived damaged.' },
+    {
+      order: { delivered_at: new Date(Date.now() - 30 * 24 * 3_600_000).toISOString() },
+      existingCase: { id: 'rc_withdrawn', status: 'closed' },
+    },
+  );
+  const result = await run();
+
+  assert.equal(reply.statusCode, 409);
+  assert.equal(result.code, 'RETURN_WINDOW_EXPIRED');
+  assert.equal('returnCaseId' in result, false);
+  assert.equal(statements.some((entry) => entry.sql.startsWith('INSERT INTO return_cases')), false);
+});
+
+test('a refund-confirmed case continues to occupy the order on a later retry', async () => {
+  const { run, reply } = await openReturnRequest(
+    { reason: 'damaged', description: 'The item arrived damaged.' },
+    {
+      order: { status: 'refunded' },
+      existingCase: { id: 'rc_settled', status: 'refund_confirmed' },
+    },
+  );
+  const result = await run();
+
+  assert.equal(reply.statusCode, 409);
+  assert.equal(result.code, 'RETURN_ALREADY_OPEN');
+  assert.equal(result.returnCaseId, 'rc_settled');
+  assert.equal(result.status, 'refund_confirmed');
+});
+
+test('return creation replays a buyer-keyed case from its immutable creation receipt', async () => {
+  const key = '550E8400-E29B-41D4-A716-446655440000';
+  const original = {
+    reason: 'damaged',
+    description: '  The item arrived damaged.  ',
+    requestedAmountGbp: 42.504,
+    evidenceMediaUrls: ['https://cdn.test/first.jpg', 'https://cdn.test/second.jpg'],
+  };
+  const harness = await openReturnRequest(original, { idempotencyKey: key });
+  const created = await harness.run();
+  const createdResult = created as {
+    ok: boolean;
+    returnCaseId: string;
+    status: string;
+    basis: string;
+    requestedAmountGbp: number | null;
+  };
+
+  assert.equal(harness.reply.statusCode, 200);
+  assert.equal(createdResult.ok, true);
+  assert.equal(createdResult.returnCaseId.length, 64);
+  assert.match(createdResult.returnCaseId, /^rc_i_[0-9a-f]{59}$/);
+
+  const eventInsert = harness.statements.find((entry) =>
+    entry.sql.startsWith('INSERT INTO return_case_events'),
+  );
+  assert.ok(eventInsert, 'the idempotency receipt is committed with the creation event');
+  const metadata = JSON.parse(String(eventInsert.params[7])) as Record<string, unknown>;
+  assert.match(String(metadata.requestPayloadHash), /^[0-9a-f]{64}$/);
+
+  const replay = await harness.invoke({
+    ...original,
+    description: 'The item arrived damaged.',
+    requestedAmountGbp: 42.5,
+  }, key.toLowerCase());
+  assert.equal(replay.reply.statusCode, 200);
+  assert.equal(replay.result.returnCaseId, createdResult.returnCaseId);
+  assert.equal(replay.result.status, createdResult.status);
+  assert.equal(
+    harness.statements.filter((entry) => entry.sql.startsWith('INSERT INTO return_cases')).length,
+    1,
+  );
+  assert.equal(
+    harness.statements.filter((entry) => entry.sql.startsWith('INSERT INTO return_case_events')).length,
+    1,
+  );
+});
+
+test('return creation rejects reuse of a key for any changed request field', async () => {
+  const key = '550e8400-e29b-41d4-a716-446655440001';
+  const original = {
+    reason: 'damaged',
+    description: 'The item arrived damaged.',
+    requestedAmountGbp: 21.25,
+    evidenceMediaUrls: ['https://cdn.test/first.jpg'],
+  };
+  const harness = await openReturnRequest(original, { idempotencyKey: key });
+  await harness.run();
+
+  const mismatches: Array<{ body: Record<string, unknown>; orderId?: string }> = [
+    { body: { ...original, reason: 'wrong_item' } },
+    { body: { ...original, description: 'The item is missing.' } },
+    { body: { ...original, requestedAmountGbp: 21.5 } },
+    { body: { ...original, evidenceMediaUrls: ['https://cdn.test/other.jpg'] } },
+    { body: original, orderId: 'order_2' },
+  ];
+
+  for (const mismatch of mismatches) {
+    const replay = await harness.invoke(mismatch.body, key, mismatch.orderId);
+    assert.equal(replay.reply.statusCode, 409);
+    assert.equal(replay.result.code, 'IDEMPOTENCY_KEY_REUSED');
+  }
+  assert.equal(
+    harness.statements.filter((entry) => entry.sql.startsWith('INSERT INTO return_cases')).length,
+    1,
+  );
+});
+
+test('return creation rejects a malformed Idempotency-Key before opening a transaction', async () => {
+  const { run, reply, statements } = await openReturnRequest(
+    { reason: 'damaged', description: 'The item arrived damaged.' },
+    { idempotencyKey: 'not-a-uuid' },
+  );
+  const result = await run();
+
+  assert.equal(reply.statusCode, 400);
+  assert.equal(result.code, 'INVALID_IDEMPOTENCY_KEY');
+  assert.equal(statements.length, 0);
+});
 
 function reasonColumn(params: unknown[]): unknown {
   // INSERT INTO return_cases (id, order_id, buyer_id, seller_id, basis, status, reason,

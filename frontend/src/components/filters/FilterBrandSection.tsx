@@ -17,6 +17,8 @@ import { useAppTranslation } from '../../i18n/useAppTranslation';
 export interface BrandOption {
   name: string;
   keywords: string[];
+  value?: string;
+  count?: number;
 }
 
 interface Props {
@@ -45,11 +47,12 @@ function FilterBrandSectionBase({ expanded, onToggle, brandOptions, selectedBran
     const q = query.trim().toLowerCase();
     const filtered = q
       ? brandOptions.filter((option) =>
+          selectedBrands.includes(option.value ?? option.name) ||
           option.name.toLowerCase().includes(q) ||
           option.keywords.some((keyword) => keyword.toLowerCase().includes(q)))
       : brandOptions;
-    const selected = filtered.filter((option) => selectedBrands.includes(option.name));
-    const rest = filtered.filter((option) => !selectedBrands.includes(option.name));
+    const selected = filtered.filter((option) => selectedBrands.includes(option.value ?? option.name));
+    const rest = filtered.filter((option) => !selectedBrands.includes(option.value ?? option.name));
     return [...selected, ...rest];
   }, [brandOptions, query, selectedBrands]);
 
@@ -68,7 +71,7 @@ function FilterBrandSectionBase({ expanded, onToggle, brandOptions, selectedBran
       {brandOptions.length > 8 ? (
         <View style={styles.brandSearchWrap}>
           <AppIcon
-            name="search-outline"
+            concept="search"
             size={IconSize.sm}
             color="textMuted"
             style={styles.brandSearchIcon}
@@ -102,12 +105,12 @@ function FilterBrandSectionBase({ expanded, onToggle, brandOptions, selectedBran
         <View style={styles.optionList}>
           {visibleBrandOptions.map((option, index) => (
             <FilterOptionRow
-              key={option.name}
+              key={option.value ?? option.name}
               role="checkbox"
               label={option.name}
-              selected={selectedBrands.includes(option.name)}
-              count={counts?.[option.name.toLowerCase()]}
-              onPress={() => onToggleBrand(option.name)}
+              selected={selectedBrands.includes(option.value ?? option.name)}
+              count={option.count ?? counts?.[option.name.toLowerCase()]}
+              onPress={() => onToggleBrand(option.value ?? option.name)}
               showDivider={index < visibleBrandOptions.length - 1}
               accessibilityLabel={t('brands.toggleA11y', { brand: option.name })}
             />

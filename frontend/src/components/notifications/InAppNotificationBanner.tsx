@@ -2,6 +2,7 @@ import React, { useEffect, useMemo } from 'react';
 import { StyleSheet, View, Text, AccessibilityInfo } from 'react-native';
 import { AppIcon } from '../common/AppIcon';
 import type { IoniconsGlyphName } from '../../theme/iconTokens';
+import { resolveStatusAccent, type StatusAccent } from '../../theme/statusAccents';
 import Reanimated, {
   useSharedValue,
   useAnimatedStyle,
@@ -40,14 +41,7 @@ interface TypeConfig {
   icon: IoniconsGlyphName;
   /** Semantic accent color key from ThemeColors — the readable *Text
    *  foregrounds, since the accent drives icon + action text (F08). */
-  accentKey:
-    | 'successText'
-    | 'warningText'
-    | 'dangerText'
-    | 'brand'
-    | 'discovery'
-    | 'social'
-    | 'commerceTrust';
+  accentKey: StatusAccent;
 }
 
 const TYPE_CONFIG: Record<NotificationType, TypeConfig> = {
@@ -87,7 +81,7 @@ export function InAppNotificationBanner({
   const insets = useSafeAreaInsets();
 
   const config = TYPE_CONFIG[notification.type] ?? TYPE_CONFIG.info;
-  const accentColor = colors[config.accentKey] ?? colors.brand;
+  const accentColor = resolveStatusAccent(colors, config.accentKey);
 
   // Entrance / exit animation values.
   const translateY = useSharedValue(-120);

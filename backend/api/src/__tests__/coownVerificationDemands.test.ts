@@ -90,6 +90,9 @@ const DEMAND_ROW = {
   status: 'pending',
   responded_at: null,
   evidence_url: null,
+  // The set, and the first entry of it. A row that answered before the set
+  // existed has one URL, so a null pair here is an unanswered demand.
+  evidence_urls: null,
   evidence_notes: null,
   inspector_verdict: null,
   created_at: '2026-03-01T00:00:00.000Z',
@@ -176,6 +179,7 @@ test('seller verification-demands joins via recourse agreement seller and serial
     'demandType',
     'evidenceNotes',
     'evidenceUrl',
+    'evidenceUrls',
     'id',
     'inspectorVerdict',
     'requestedBy',
@@ -203,11 +207,15 @@ function buildRespondDb(opts: {
   updatedRow?: Record<string, unknown> | null;
 }) {
   const statements: string[] = [];
+  /** The parameters bound to the demand UPDATE, so the test can assert what was
+   *  written rather than only that something was written. */
+  const writes: unknown[][] = [];
   const client = {
-    async query(sql: string, _params?: unknown[]) {
+    async query(sql: string, params?: unknown[]) {
       const normalized = sql.replace(/\s+/g, ' ').trim();
       statements.push(normalized);
       if (normalized.startsWith('UPDATE coown_verification_demands')) {
+        writes.push(params ?? []);
         return { rows: opts.updatedRow ? [opts.updatedRow] : [], rowCount: opts.updatedRow ? 1 : 0 };
       }
       return { rows: [], rowCount: 0 };
@@ -227,7 +235,7 @@ function buildRespondDb(opts: {
       return client;
     },
   } as unknown as Pool;
-  return { db, statements };
+  return { db, statements, writes };
 }
 
 function respondRequest(authUser: unknown) {
@@ -311,6 +319,128 @@ test('verification respond transitions a pending demand, logs the audit event an
 
   assert.equal(notifications.length, 1);
   assert.equal((notifications[0] as { userId: string }).userId, 'buyer_9');
+});
+
+test('verification respond stores the whole evidence set, with the primary URL as its first entry', async () => {
+  const photos = [
+    'https://cdn.example.com/clasp.jpg',
+    'https://cdn.example.com/serial-plate.jpg',
+    'https://cdn.example.com/box-label.jpg',
+  ];
+  const updatedRow = {
+    ...DEMAND_ROW,
+    status: 'responded',
+    responded_at: '2026-03-05T12:00:00.000Z',
+    evidence_urls: photos,
+    evidence_url: photos[0],
+    evidence_notes: 'Serial plate and clasp photographed separately.',
+  };
+  const { db, writes } = buildRespondDb({
+    demandRow: { id: '7', status: 'pending', requested_by: 'buyer_9', seller_id: 'seller_1' },
+    updatedRow,
+  });
+  const handlers = register(db, []);
+  const handler = handlers.get('POST /co-own/assets/:assetId/verification-demand/:demandId/respond');
+  assert.ok(handler);
+
+  const result = await handler(
+    {
+      authUser: { userId: 'seller_1', role: 'seller' },
+      params: { assetId: 'asset_1', demandId: '7' },
+      body: { evidenceUrls: photos, evidenceNotes: 'Serial plate and clasp photographed separately.' },
+      log: { error() {} },
+    },
+    createReply(),
+  );
+
+  assert.equal(result.ok, true);
+  // The set is the answer, in submission order, and `evidenceUrl` is its first
+  // entry — the same value the column held when one URL was the whole contract.
+  assert.deepEqual(result.demand.evidenceUrls, photos);
+  assert.equal(result.demand.evidenceUrl, photos[0]);
+  assert.deepEqual(writes[0], [
+    7,
+    'asset_1',
+    photos,
+    photos[0],
+    'Serial plate and clasp photographed separately.',
+  ]);
+});
+
+test('verification respond accepts the single-URL form it always accepted, as a set of one', async () => {
+  const url = 'https://cdn.example.com/evidence.jpg';
+  const updatedRow = {
+    ...DEMAND_ROW,
+    status: 'responded',
+    responded_at: '2026-03-05T12:00:00.000Z',
+    evidence_urls: [url],
+    evidence_url: url,
+    evidence_notes: 'Serial verified',
+  };
+  const { db, writes } = buildRespondDb({
+    demandRow: { id: '7', status: 'pending', requested_by: 'buyer_9', seller_id: 'seller_1' },
+    updatedRow,
+  });
+  const handlers = register(db, []);
+  const handler = handlers.get('POST /co-own/assets/:assetId/verification-demand/:demandId/respond');
+  assert.ok(handler);
+
+  const result = await handler(respondRequest({ userId: 'seller_1', role: 'seller' }), createReply());
+
+  assert.equal(result.ok, true);
+  assert.deepEqual(result.demand.evidenceUrls, [url]);
+  assert.deepEqual(writes[0], [7, 'asset_1', [url], url, 'Serial verified']);
+});
+
+test('a demand answered before the evidence set existed reads back as a set of one', async () => {
+  const url = 'https://cdn.example.com/legacy-evidence.jpg';
+  const updatedRow = {
+    ...DEMAND_ROW,
+    status: 'responded',
+    responded_at: '2026-03-05T12:00:00.000Z',
+    evidence_url: url,
+    evidence_notes: 'Answered under the previous contract',
+  };
+  const { db } = buildRespondDb({
+    demandRow: { id: '7', status: 'pending', requested_by: 'buyer_9', seller_id: 'seller_1' },
+    updatedRow,
+  });
+  const handlers = register(db, []);
+  const handler = handlers.get('POST /co-own/assets/:assetId/verification-demand/:demandId/respond');
+  assert.ok(handler);
+
+  const result = await handler(respondRequest({ userId: 'seller_1', role: 'seller' }), createReply());
+
+  assert.equal(result.ok, true);
+  // The serializer's back-compat rule: a stored single URL is a one-item answer,
+  // so old rows are not silently answered with nothing.
+  assert.deepEqual(result.demand.evidenceUrls, [url]);
+});
+
+test('verification respond refuses an answer with no evidence', async () => {
+  const { db, writes } = buildRespondDb({
+    demandRow: { id: '7', status: 'pending', requested_by: 'buyer_9', seller_id: 'seller_1' },
+    updatedRow: { ...DEMAND_ROW, status: 'responded' },
+  });
+  const handlers = register(db, []);
+  const handler = handlers.get('POST /co-own/assets/:assetId/verification-demand/:demandId/respond');
+  assert.ok(handler);
+
+  await assert.rejects(
+    () =>
+      handler(
+        {
+          authUser: { userId: 'seller_1', role: 'seller' },
+          params: { assetId: 'asset_1', demandId: '7' },
+          body: { evidenceNotes: 'I have nothing to attach.' },
+          log: { error() {} },
+        },
+        createReply(),
+      ),
+    /evidence/i,
+  );
+  // Refused before anything was written.
+  assert.deepEqual(writes, []);
 });
 
 test('verification respond does not notify platform-requested demands', async () => {

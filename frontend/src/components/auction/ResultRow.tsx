@@ -79,7 +79,7 @@ export const ResultRow = memo(function ResultRow({
       {continuationLabel && (
         <View style={styles.resultActionWrap}>
           <Text style={styles.resultActionLabel}>{continuationLabel}</Text>
-          <AppIcon name="chevron-forward" size={IconSize.xs} color="textMuted" decorative />
+          <AppIcon concept="forward" size={IconSize.xs} color="textMuted" decorative />
         </View>
       )}
     </Pressable>

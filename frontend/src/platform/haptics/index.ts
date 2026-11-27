@@ -50,6 +50,21 @@ export {
 // React hook
 export { useHaptics } from './useHaptics';
 
+// The single gate: Reduce Motion (OS + in-app) and the outcome / decorative
+// classification. Nothing else in the app decides whether a haptic may fire.
+export {
+  DECORATIVE_HAPTICS,
+  OUTCOME_HAPTICS,
+  isReducedMotion,
+  mayFire,
+  setAppReducedMotion,
+} from './hapticGate';
+
+// The single vocabulary: primitive levels, compound product patterns, and the
+// textured engine patterns, all gated through the gate above.
+export { HapticPatterns, HapticVocabulary } from './hapticVocabulary';
+export type { HapticLevel } from './hapticVocabulary';
+
 // Pattern registry and conversion utility
 export { HapticPatternRegistry, ahapToHapticEvents } from './hapticPatterns';
 

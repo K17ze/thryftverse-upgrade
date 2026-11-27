@@ -3,7 +3,7 @@ import { StyleSheet, Text, View } from 'react-native';
 import { Motion } from '../../theme/motionTokens';
 import { AppIcon } from '../common/AppIcon';
 import { useAppTheme, type ThemeColors } from '../../theme/ThemeContext';
-import { Control, LetterSpacing, Radius, Space } from '../../theme/designTokens';
+import { Control, FieldGeometry, LetterSpacing, Radius, Space } from '../../theme/designTokens';
 import { TypographyV2 } from '../../theme/typography.v2';
 import { AnimatedPressable } from '../AnimatedPressable';
 import { CachedImage } from '../CachedImage';
@@ -187,7 +187,9 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
     minHeight: 80,
   },
   title: {
-    minHeight: 38,
+    // Two lines of bodyStrong — the type this title is set in, and the numberOfLines={2} that bounds it. 38 was
+    // four points short of that.
+    minHeight: FieldGeometry.text(2, TypographyV2.bodyStrong),
     fontSize: TypographyV2.bodyStrong.size,
     lineHeight: TypographyV2.bodyStrong.lineHeight,
     fontFamily: TypographyV2.bodyStrong.fontFamily,

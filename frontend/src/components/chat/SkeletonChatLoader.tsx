@@ -54,6 +54,23 @@ export function SkeletonChatLoader({ count = 8 }: { count?: number }) {
 
   return (
     <View style={styles.container}>
+      {/* Date-divider placeholder. The real list opens with a centered date
+          separator (ChatMessageItem:dateWrap); without it the loader's first
+          row lands where the divider should be and the list visibly jumps
+          when data arrives. Same hairline-stroke grammar as the live divider. */}
+      <View style={styles.dateWrap} pointerEvents="none" accessible={false}>
+        <ShimmerBar
+          width={72 + Space.smPlus * 2}
+          // Derived from ChatMessageItem's datePill: meta line box + its
+          // vertical padding + hairline border, so loading and live rows
+          // occupy the same height instead of shifting on arrival.
+          height={TypographyV2.meta.lineHeight + Space.xxs * 2 + 1}
+          style={[styles.dateBar, { borderColor: colors.border }]}
+          color={barColor}
+          progress={progress}
+        />
+      </View>
+
       {Array.from({ length: count }).map((_, index) => {
         const isMe = index % 3 === 0;
         // Show a sender label on some non-me messages to match group-chat
@@ -95,6 +112,7 @@ export function SkeletonChatLoader({ count = 8 }: { count?: number }) {
               <View
                 style={[
                   styles.bubble,
+                  isMe ? styles.bubbleMe : styles.bubbleThem,
                   isMe
                     ? { backgroundColor: colors.brand }
                     : { backgroundColor: colors.surfaceAlt, borderColor: colors.borderSubtle },
@@ -127,6 +145,16 @@ const styles = StyleSheet.create({
     flex: 1,
     paddingHorizontal: Space.md,
     paddingVertical: Space.sm },
+  // Mirrors ChatMessageItem's centered date separator so the skeleton's
+  // first row occupies the same space as the live list's first row.
+  dateWrap: {
+    alignItems: 'center',
+    marginVertical: Space.md,
+    alignSelf: 'center' },
+  dateBar: {
+    borderRadius: Radius.sm,
+    borderWidth: StyleSheet.hairlineWidth,
+    borderColor: 'transparent' },
   // Matches MessageBubble row: flexDirection row, alignItems flex-end, gap Space.sm.
   row: {
     flexDirection: 'row',
@@ -147,11 +175,22 @@ const styles = StyleSheet.create({
   senderName: {
     marginLeft: Space.xs,
     marginBottom: Space.xxs },
-  // Matches MessageBubble bubble: paddingHorizontal Space.smPlus, paddingVertical Space.sm, gap 3.
+  // Matches MessageBubble's capsule body. The tail corner is applied per
+  // side so the loader's row has the same silhouette as the live bubble
+  // instead of a generic rounded rectangle.
   bubble: {
-    borderRadius: Radius.lg,
     paddingHorizontal: Space.smPlus,
     paddingVertical: Space.sm,
     gap: Space.xs,
     borderWidth: StyleSheet.hairlineWidth,
-    borderColor: 'transparent' } });
+    borderColor: 'transparent' },
+  bubbleMe: {
+    borderTopLeftRadius: Radius.chat,
+    borderTopRightRadius: Radius.chat,
+    borderBottomLeftRadius: Radius.chat,
+    borderBottomRightRadius: Radius.sm },
+  bubbleThem: {
+    borderTopLeftRadius: Radius.chat,
+    borderTopRightRadius: Radius.chat,
+    borderBottomLeftRadius: Radius.sm,
+    borderBottomRightRadius: Radius.chat } });

@@ -10,7 +10,11 @@
 import React from 'react';
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import TestRenderer, { act } from 'react-test-renderer';
+// Real translations so the menu's own t() calls (the save-progress bar
+// label) resolve the same copy a device would paint.
+import '../../../../i18n/i18n';
 import { LookOverflowMenu, type GlobalOverflowGroup } from '../LookOverflowMenu';
+import { lookVideoSaveSignal } from '../../../export/progressSignal';
 import { AccessibilityPreferencesProvider } from '../../../../context/AccessibilityPreferencesContext';
 import { buildLookGlobalOverflow } from '../lookGlobalOverflow';
 // Resolves defaultValue (with {{var}} interpolation) so label assertions
@@ -147,6 +151,9 @@ describe('pressing a row in the overflow sheet', () => {
     setShowOverflow.mockReset();
     handleSaveVideo.mockReset();
     handleStopVideoSave.mockReset();
+    // The save-progress signal is module state — never let one test's
+    // publish leak a phantom "saving" into the next render.
+    lookVideoSaveSignal.publish({ active: false, progress: null });
   });
 
   it('keeps the sheet open when the row starts a save, so the progress has a place to be seen', () => {
@@ -181,5 +188,57 @@ describe('pressing a row in the overflow sheet', () => {
     pressRow(tree, 'Export image');
 
     expect(setShowOverflow).toHaveBeenCalledWith(false);
+  });
+});
+
+describe('the running save’s progress affordance', () => {
+  beforeEach(() => {
+    lookVideoSaveSignal.publish({ active: false, progress: null });
+  });
+
+  it('renders a determinate progress bar under the Stop row while the signal is live', () => {
+    // The hook publishes through the shared signal; the menu reads it —
+    // the generated row's label keeps the percent for the action, the bar
+    // is the determinate affordance for the same work.
+    lookVideoSaveSignal.publish({ active: true, progress: 0.42 });
+    const tree = renderSheet(realGroups({
+      videoSaveStatus: 'saving',
+      videoSaveProgress: 0.42,
+    }));
+
+    const bars = tree.root.findAll(
+      (n) => n.props?.accessibilityRole === 'progressbar',
+    );
+    // react-native-web forwards the role through composite + host nodes,
+    // so the same bar can appear twice in the test tree — assert on the
+    // bar that carries the live value, not on instance count.
+    const live = bars.find(
+      (n) => n.props.accessibilityValue?.now === 42,
+    );
+    expect(live).toBeDefined();
+    expect(live!.props.accessibilityValue).toMatchObject({
+      min: 0, max: 100, now: 42,
+    });
+    expect(live!.props.accessibilityLabel).toBe('Saving video 42%');
+    // The Stop row itself is untouched — still the reachable cancel.
+    pressRow(tree, 'Stop saving video 42%');
+    expect(handleStopVideoSave).toHaveBeenCalled();
+  });
+
+  it('renders no bar when the save is not running', () => {
+    const tree = renderSheet(realGroups());
+    expect(
+      tree.root.findAll((n) => n.props?.accessibilityRole === 'progressbar'),
+    ).toHaveLength(0);
+  });
+
+  it('renders no bar for a stale active signal once the row is gone', () => {
+    // Signal says active but the sheet's rows were built for idle — the
+    // bar is anchored to the Stop row, not to the signal alone.
+    lookVideoSaveSignal.publish({ active: true, progress: 0.5 });
+    const tree = renderSheet(realGroups());
+    expect(
+      tree.root.findAll((n) => n.props?.accessibilityRole === 'progressbar'),
+    ).toHaveLength(0);
   });
 });

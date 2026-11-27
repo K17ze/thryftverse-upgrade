@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useRouter } from "next/navigation";
 import { useSession } from "@/lib/session/SessionProvider";
@@ -28,6 +28,10 @@ import { CanonicalHistoryPanel } from "./CanonicalHistoryPanel";
 import { CanonicalTimeline } from "./CanonicalTimeline";
 import { IconButton } from "@/components/ui/IconButton";
 import { useDocumentHistory } from "@/lib/creator/useDocumentHistory";
+import type {
+  HistoryContext,
+  HistoryRestore,
+} from "@/lib/creator/documentHistory";
 
 /** Browser editor for documents authored on either client. It changes the
  * common title/caption/page controls and preserves every unrecognised layer
@@ -43,6 +47,16 @@ export function CanonicalDocumentComposer({
   onSaved: () => void;
   initialFile?: File;
 }) {
+  // Edit-origin context for the history stack: the page the user was viewing
+  // when each commit landed. The ref is rewritten every render so setDocument
+  // — shared by every child editor — captures it at push time with no prop
+  // drilling. selectedLayerIds stays empty: CanonicalLayerEditor keeps no
+  // layer-selection state (its panels are uncontrolled <details>), so the
+  // field rides along for native contract parity and restores as a no-op.
+  const historyContextRef = useRef<HistoryContext>({
+    pageIndex: 0,
+    selectedLayerIds: [],
+  });
   const {
     document,
     setDocument,
@@ -51,8 +65,15 @@ export function CanonicalDocumentComposer({
     redo,
     canUndo,
     canRedo,
-  } = useDocumentHistory<CreatorDocument>(source);
+  } = useDocumentHistory<CreatorDocument, HistoryContext>(
+    source,
+    historyContextRef,
+  );
   const [activePageIndex, setActivePageIndex] = useState(0);
+  historyContextRef.current = {
+    pageIndex: activePageIndex,
+    selectedLayerIds: [],
+  };
   const [saving, setSaving] = useState(false);
   const [dueAt, setDueAt] = useState("");
   const { show } = useToast();
@@ -138,6 +159,27 @@ export function CanonicalDocumentComposer({
       if (serialized !== cleanDocumentRef.current) flush();
     };
   }, [document, recoveryCandidate, recoveryReady, user?.id]);
+  // Undo/redo hand back the popped entry's edit context; re-apply its page
+  // half clamped into the restored document's bounds — a redo can land on
+  // fewer pages than the edit saw. The selection half has no web state yet
+  // (see historyContextRef above), so only the page is restored.
+  const applyHistoryContext = useCallback(
+    (restored: HistoryRestore<CreatorDocument, HistoryContext> | null) => {
+      const context = restored?.context;
+      if (!restored || !context || context.pageIndex === null) return;
+      const lastPageIndex = Math.max(0, restored.document.pages.length - 1);
+      setActivePageIndex(
+        Math.min(Math.max(0, context.pageIndex), lastPageIndex),
+      );
+    },
+    [],
+  );
+  const undoEdit = useCallback(() => {
+    applyHistoryContext(undo());
+  }, [applyHistoryContext, undo]);
+  const redoEdit = useCallback(() => {
+    applyHistoryContext(redo());
+  }, [applyHistoryContext, redo]);
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent) => {
       if (!(event.ctrlKey || event.metaKey) || event.altKey) return;
@@ -156,16 +198,16 @@ export function CanonicalDocumentComposer({
       if (key === "y" || event.shiftKey) {
         if (!canRedo) return;
         event.preventDefault();
-        redo();
+        redoEdit();
       } else {
         if (!canUndo) return;
         event.preventDefault();
-        undo();
+        undoEdit();
       }
     };
     window.addEventListener("keydown", onKeyDown);
     return () => window.removeEventListener("keydown", onKeyDown);
-  }, [canUndo, canRedo, undo, redo]);
+  }, [canUndo, canRedo, undoEdit, redoEdit]);
   const scheduleQuery = useQuery({
     queryKey: ["creator-schedule", document.id],
     queryFn: ({ signal }) =>
@@ -730,7 +772,7 @@ export function CanonicalDocumentComposer({
             aria-label="Undo last edit"
             title="Undo last edit"
             disabled={!canUndo}
-            onClick={undo}
+            onClick={undoEdit}
           />
           <IconButton
             name="redo"
@@ -738,7 +780,7 @@ export function CanonicalDocumentComposer({
             aria-label="Redo last edit"
             title="Redo last edit"
             disabled={!canRedo}
-            onClick={redo}
+            onClick={redoEdit}
           />
         </div>
       </header>

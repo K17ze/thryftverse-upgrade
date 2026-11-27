@@ -7,6 +7,7 @@ import { useAppTheme, type ThemeColors } from '../../theme/ThemeContext';
 import { Space, Radius } from '../../theme/designTokens';
 import { TypographyV2 } from '../../theme/typography.v2';
 import { PressPresets } from '../../hooks/usePremiumPressFeedback';
+import { useAppTranslation } from '../../i18n/useAppTranslation';
 
 const COLLAGE_GAP = Space.xxs;
 
@@ -52,10 +53,21 @@ export function ClosetBoardCard({
   index = 0,
 }: ClosetBoardCardProps) {
   const { colors } = useAppTheme();
+  const { t } = useAppTranslation('collection');
   const { width: SCREEN_W } = useWindowDimensions();
   const cardW = (SCREEN_W - Space.lg) / 2;
   const styles = React.useMemo(() => createStyles(colors, cardW), [colors, cardW]);
   const hasCovers = covers.length > 0;
+
+  // The card shows a private board's lock instead of its count, so the count is
+  // only ever spoken. It stays in the label because a board's size is the fact
+  // that tells a screen-reader user whether this board is the one they want.
+  const accessibilityLabel = [
+    title,
+    t('count', { count: itemCount }),
+    isPrivate ? t('privateBadge') : null,
+    updatedAt ? t('updatedShort', { time: formatRelativeTime(updatedAt) }) : null,
+  ].filter(Boolean).join(', ');
 
   return (
     <AnimatedPressable
@@ -63,7 +75,7 @@ export function ClosetBoardCard({
       onPress={onPress}
       {...PressPresets.card}
       accessibilityRole="button"
-      accessibilityLabel={`${title} board, ${itemCount} items${isPrivate ? ', private' : ''}${updatedAt ? `, updated ${formatRelativeTime(updatedAt)} ago` : ''}`}
+      accessibilityLabel={accessibilityLabel}
     >
       {/* Cover — 1:1 square media container (matches Instagram/Pinterest saved collections benchmark) */}
       <View style={styles.coverContainer}>
@@ -120,11 +132,11 @@ export function ClosetBoardCard({
           {isPrivate ? (
             <View style={styles.privateMetaWrap}>
               <AppIcon concept="lock" variant="filled" size="micro" color="textMuted" decorative />
-              <Text style={styles.meta}>Private</Text>
+              <Text style={styles.meta}>{t('privateBadge')}</Text>
             </View>
           ) : (
             <Text style={styles.meta}>
-              {itemCount} {itemCount === 1 ? 'item' : 'items'}
+              {t('count', { count: itemCount })}
             </Text>
           )}
           {updatedAt ? (

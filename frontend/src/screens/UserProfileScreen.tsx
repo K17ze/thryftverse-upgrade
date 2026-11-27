@@ -24,6 +24,7 @@ import { ProfileReviewRow } from '../components/profile/ProfileReviews';
 import { boardsTabCount, boardsTabVisible } from '../components/profile/boardItems';
 import { type TabKey } from '../components/profile/ProfileTabRail';
 import { OfflineBanner } from '../components/OfflineBanner';
+import type { ListPaginationFooterState } from '../components/ListPaginationFooter';
 import { useAppTranslation } from '../i18n/useAppTranslation';
 import { track } from '../analytics';
 import {
@@ -110,9 +111,9 @@ export default function UserProfileScreen({ navigation, route }: Props) {
     listData,
     shopRailItems,
     isRefreshing,
-    isFetchingNextPage,
     reviewSummary,
     handleLoadMore,
+    retryNextPage,
     handleRefresh,
     refetchProfile,
     refetchReviews,
@@ -195,6 +196,15 @@ export default function UserProfileScreen({ navigation, route }: Props) {
   // it). Looks keep the standard page inset.
   // Grid gap is the shared feed grammar — `Space.sm` (8pt) on shop and
   // looks alike; tiles carry the same Radius.xl media corner as the feed.
+  // Shop tiles are media-only, so geometry is the whole design. `cardWidth`
+  // and `cardHeight` are passed to ProfileShopTile. The in-list loading
+  // skeleton now derives its geometry from the same CARD_ASPECT/SHOP_COLS
+  // constants, so that skeleton cannot shift into a different grid on resolve
+  // (the aggregate-load ProfileSkeleton is a separate, out-of-scope file).
+  // The first viewport's 3:4 media comes from the backend-pinned curated
+  // ShopRail (140×186 portrait cards) promoted above policy copy in
+  // UserProfileHeader; the main archive grid stays square for dense product
+  // comparison, which Design.md explicitly permits.
   const cardWidth = useMemo(() => (screenWidth - Space.sm * (SHOP_COLS - 1)) / SHOP_COLS, [screenWidth]);
   const cardHeight = cardWidth * CARD_ASPECT;
   const lookTileWidth = useMemo(() => (screenWidth - Space.lg * (LOOK_COLS - 1)) / LOOK_COLS, [screenWidth]);
@@ -333,6 +343,20 @@ export default function UserProfileScreen({ navigation, route }: Props) {
   // The empty component must stay null (not an element rendering null) so
   // the list can distinguish "no state to show" from a mounted empty view.
   const visibleListData = activeTab === 'Listings' && shopSearch.isDebouncing ? [] : listData;
+
+  // What the last row of this list may truthfully say, derived from the same
+  // rows the list renders. `null` renders nothing — a window that is simply open
+  // has no claim to make. `end` requires the endpoint to have said this list is
+  // exhausted: `hasNextPage === undefined` means the query has not answered yet,
+  // which is not the same fact and must not be reported as one.
+  const paginationState: ListPaginationFooterState | null = activeQuery.isFetchNextPageError
+    ? 'error'
+    : activeQuery.isFetchingNextPage
+      ? 'loading'
+      : activeQuery.hasNextPage === false && visibleListData.length > 0
+        ? 'end'
+        : null;
+
   const showListState = activeTab === 'About' || activeTab === 'Boards' || activeQuery.isLoading || Boolean(activeQuery.error) || visibleListData.length === 0;
   const listEmpty = showListState ? (
     <UserProfileListStates
@@ -408,10 +432,16 @@ export default function UserProfileScreen({ navigation, route }: Props) {
         reducedMotion={reducedMotion}
         scrollHandler={scrollHandler}
         isRefreshing={isRefreshing}
-        isFetchingNextPage={isFetchingNextPage}
-        nextPageError={activeQuery.isFetchNextPageError}
+        paginationState={paginationState}
+        paginationLabels={{
+          loading: t('list.pagination.loadingMore'),
+          failed: t('list.pagination.loadMoreFailed'),
+          retry: t('list.pagination.retry'),
+          end: t('list.pagination.end'),
+        }}
         onRefresh={handleRefresh}
         onLoadMore={handleLoadMore}
+        onRetryPage={retryNextPage}
         onContentSizeChange={handleContentSizeChange}
       />
 

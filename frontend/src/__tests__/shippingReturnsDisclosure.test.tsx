@@ -4,6 +4,7 @@ import TestRenderer, { act } from 'react-test-renderer';
 import { ShippingReturnsInfo } from '../components/commerce/detail/ShippingReturnsInfo';
 import { sellerCoveredPostageLabel, sellerCoveredPostageValue } from '../utils/checkoutFlow';
 import type { ListingCommerceContext } from '../platform/product/listingDetailContract';
+import '../i18n/i18n';
 
 vi.mock('../theme/ThemeContext', () => ({
   useAppTheme: () => ({ colors: { textPrimary: '#111111', textSecondary: '#666666', textMuted: '#767676' } }),
@@ -31,7 +32,7 @@ function renderPolicy(returnPolicy: ListingCommerceContext['returnPolicy']) {
 
 describe('shipping and returns disclosure', () => {
   it.each([
-    [{ accepted: false }, 'No returns'],
+    [{ accepted: false }, 'Seller does not accept returns'],
     [{ accepted: true, windowDays: 14 }, '14-day returns'],
     [{ accepted: null, summary: 'Seller will confirm return terms' }, 'Seller will confirm return terms'],
     [null, 'Return policy confirmed at checkout'],
@@ -50,7 +51,7 @@ describe('shipping and returns disclosure', () => {
       // The expanded cell states the same fact in its own form. Neither the
       // summary sentence leaks into a label/value row, nor does the row
       // invent a second term for the same postage fact.
-      const costCell = renderer.root.findAll((node) => node.props.label === 'Shipping cost')[0];
+      const costCell = renderer.root.findAll((node) => node.props.label === 'Checkout postage')[0];
       expect(costCell?.props.value).toBe(sellerCoveredPostageValue());
       // An unknown fee must remain absent even after opening the details.
       expect(renderer.root.findAll((node) => node.props.value === 'No restocking fee')).toHaveLength(0);

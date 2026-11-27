@@ -590,8 +590,8 @@ function createStyles(colors: ThemeColors) {
     gap: Space.sm,
   },
   headerPillButton: {
-    width: 44,
-    height: 44,
+    width: Control.hit,
+    height: Control.hit,
     borderRadius: Radius.full,
     backgroundColor: colors.mediaOverlayScrim,
     justifyContent: 'center',
@@ -630,7 +630,7 @@ function createStyles(colors: ThemeColors) {
   },
   cancelButton: {
     minHeight: Control.row,
-    minWidth: 44,
+    minWidth: Control.hit,
     justifyContent: 'center',
   },
   cancelButtonText: {

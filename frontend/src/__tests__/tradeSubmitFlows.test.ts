@@ -36,7 +36,6 @@ describe('trade submit flow decisions', () => {
     expect(decision).toEqual({
       ok: true,
       kind: 'execute',
-      message: 'Order can execute',
     });
   });
 
@@ -63,8 +62,10 @@ describe('trade submit flow decisions', () => {
     });
 
     expect(decision.ok).toBe(false);
-    expect(decision.kind).toBe('error');
-    expect(decision.message.toLowerCase()).toContain('kyc');
+    expect(decision.kind).toBe('execute');
+    // The server's own eligibility wording is carried through verbatim; no
+    // client catalogue sentence pretends to restate it.
+    expect(decision.reason).toEqual({ verbatim: BLOCKED.message });
   });
 
   it('queues non-crossing limit buy orders', () => {
@@ -82,7 +83,6 @@ describe('trade submit flow decisions', () => {
     expect(decision).toEqual({
       ok: true,
       kind: 'queue',
-      message: 'Offer sent to owners. Raise your offer for instant fill.',
     });
   });
 
@@ -100,8 +100,8 @@ describe('trade submit flow decisions', () => {
 
     expect(decision).toEqual({
       ok: false,
-      kind: 'error',
-      message: 'Not enough units in holdings',
+      kind: 'execute',
+      reason: { key: 'trade.blocked.insufficientUnits' },
     });
   });
 });

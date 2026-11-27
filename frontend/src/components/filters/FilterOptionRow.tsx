@@ -4,6 +4,7 @@ import { AppIcon } from '../common/AppIcon';
 import { IconSize } from '../../theme/iconTokens';
 import { AnimatedPressable } from '../AnimatedPressable';
 import { useAppTheme } from '../../theme/ThemeContext';
+import { useAppTranslation } from '../../i18n/useAppTranslation';
 import { MAX_FONT_SCALE } from '../../theme/typography.v2';
 import { createFilterStyles } from './filterStyles';
 import { groupedNumber } from '../../utils/currency';
@@ -52,7 +53,10 @@ function FilterOptionRowBase({
   accessibilityLabel,
   accessibilityHint }: Props) {
   const { colors } = useAppTheme();
+  const { t } = useAppTranslation('filters');
   const styles = React.useMemo(() => createFilterStyles(colors), [colors]);
+  const countLabel = count != null && count > 0 ? groupedNumber(count, 0) : undefined;
+  const optionLabel = accessibilityLabel ?? label;
 
   return (
     <AnimatedPressable
@@ -69,7 +73,9 @@ function FilterOptionRowBase({
       // Both roles report through `checked`: radios announced via `selected`
       // are silent on VoiceOver, which reserves that state for tabs.
       accessibilityState={{ checked: selected }}
-      accessibilityLabel={accessibilityLabel ?? label}
+      accessibilityLabel={countLabel
+        ? t('catalogue.optionCount', { label: optionLabel, count: countLabel, defaultValue: '{{label}}, {{count}} matches' })
+        : optionLabel}
       accessibilityHint={accessibilityHint}
     >
       {marker}
@@ -82,22 +88,22 @@ function FilterOptionRowBase({
       >
         {label}
       </Text>
-      {count != null && count > 0 ? (
+      {countLabel ? (
         <Text style={styles.optionCount} accessibilityElementsHidden maxFontSizeMultiplier={MAX_FONT_SCALE.content}>
-          ({groupedNumber(count, 0)})
+          ({countLabel})
         </Text>
       ) : null}
       {role === 'radio' ? (
         // Fixed slot so the label never reflows when the check toggles.
         <View style={styles.optionCheckSlot}>
           {selected ? (
-            <AppIcon name="checkmark" size={IconSize.md} color="brand" accessible={false} />
+            <AppIcon concept="check" size={IconSize.md} color="brand" accessible={false} />
           ) : null}
         </View>
       ) : (
         <View style={[styles.optionCheckbox, selected && styles.optionCheckboxSelected]}>
           {selected ? (
-            <AppIcon name="checkmark" size={IconSize.xs} color="brand" accessible={false} />
+            <AppIcon concept="check" size={IconSize.xs} color="brand" accessible={false} />
           ) : null}
         </View>
       )}

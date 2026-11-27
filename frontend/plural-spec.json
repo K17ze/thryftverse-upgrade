@@ -1,0 +1,2427 @@
+{
+ "es": {
+  "settings.sync.collectionReviewBody": [
+   "one",
+   "other"
+  ],
+  "settings.sync.collectionReviewOnlyBody": [
+   "one",
+   "other"
+  ],
+  "settings.sync.reviewBody": [
+   "one",
+   "other"
+  ],
+  "settings.sync.reviewOnlyBody": [
+   "one",
+   "other"
+  ],
+  "settings.sync.collectionDiscardConfirmBody": [
+   "one",
+   "other"
+  ],
+  "settings.sync.reviewDiscardConfirmBody": [
+   "one",
+   "other"
+  ],
+  "settings.security.sessions.otherCount": [
+   "one",
+   "other"
+  ],
+  "settings.security.sessions.revokedCount": [
+   "one",
+   "other"
+  ],
+  "settings.security.passkeys.count": [
+   "one",
+   "other"
+  ],
+  "listing.detail.buying.dispatchDays": [
+   "one",
+   "other"
+  ],
+  "listing.qa.viewAll": [
+   "one",
+   "other"
+  ],
+  "commerce.auction.dock.live.bidsSoFar": [
+   "one",
+   "other"
+  ],
+  "commerce.auction.presentation.msg.soldWithBidsAwaiting": [
+   "one",
+   "other"
+  ],
+  "commerce.auction.presentation.a11y.bids": [
+   "one",
+   "other"
+  ],
+  "commerce.bag.sellerItems": [
+   "one",
+   "other"
+  ],
+  "commerce.bag.subtotal": [
+   "one",
+   "other"
+  ],
+  "commerce.bag.addMore": [
+   "one",
+   "other"
+  ],
+  "commerce.preBidSheet.context.preBidWord": [
+   "one",
+   "other"
+  ],
+  "orders.returnCase.account.special.attachmentsRemoved.acted": [
+   "one",
+   "other"
+  ],
+  "orders.returnCase.account.special.attachmentsRemoved.unnamed": [
+   "one",
+   "other"
+  ],
+  "orders.returnCase.evidenceShortfall.unit": [
+   "one",
+   "other"
+  ],
+  "orders.returnCase.evidenceShortfall.aux": [
+   "one",
+   "other"
+  ],
+  "galleria.desk.composer.meta.words": [
+   "one",
+   "other"
+  ],
+  "galleria.desk.composer.meta.readSuffix": [
+   "one",
+   "other"
+  ],
+  "galleria.desk.list.counts.drafts": [
+   "one",
+   "other"
+  ],
+  "galleria.desk.list.counts.published": [
+   "one",
+   "other"
+  ],
+  "coOwn.detail.identity.units": [
+   "one",
+   "other"
+  ],
+  "coOwn.detail.related.unitsLeft": [
+   "one",
+   "other"
+  ],
+  "coOwn.ownership.unitsLabel": [
+   "one",
+   "other"
+  ],
+  "coOwn.diligence.ownership.holders": [
+   "one",
+   "other"
+  ],
+  "coOwn.diligence.costs.settlementHours": [
+   "one",
+   "other"
+  ],
+  "coOwn.distributions.aggregate.paymentsLine": [
+   "one",
+   "other"
+  ],
+  "coOwn.distributions.summary.settledCount": [
+   "one",
+   "other"
+  ],
+  "coOwn.corporateAction.deadline.closesIn": [
+   "one",
+   "other"
+  ],
+  "creator.composer.history.addFrames": [
+   "one",
+   "other"
+  ],
+  "creator.composer.history.uploadsResumed": [
+   "one",
+   "other"
+  ],
+  "creator.mediaBrowser.nextCount": [
+   "one",
+   "other"
+  ],
+  "creator.mediaBrowser.nextA11y": [
+   "one",
+   "other"
+  ],
+  "creator.mediaBrowser.albumA11y": [
+   "one",
+   "other"
+  ],
+  "creator.mediaBrowser.albumCount": [
+   "one"
+  ],
+  "poster.activity.viewedFramesA11y": [
+   "one",
+   "other"
+  ],
+  "promotions.shopBoost.status.line": [
+   "one",
+   "other"
+  ],
+  "promotions.shopBoost.spend.impressions": [
+   "one",
+   "other"
+  ],
+  "promotions.shopBoost.spend.taps": [
+   "one",
+   "other"
+  ],
+  "promotions.shopBoost.sheet.estimate": [
+   "one",
+   "other"
+  ],
+  "promotions.shopBoost.confirm.message": [
+   "one",
+   "other"
+  ]
+ },
+ "fr": {
+  "settings.sync.collectionReviewBody": [
+   "one",
+   "other"
+  ],
+  "settings.sync.collectionReviewOnlyBody": [
+   "one",
+   "other"
+  ],
+  "settings.sync.reviewBody": [
+   "one",
+   "other"
+  ],
+  "settings.sync.reviewOnlyBody": [
+   "one",
+   "other"
+  ],
+  "settings.sync.collectionDiscardConfirmBody": [
+   "one",
+   "other"
+  ],
+  "settings.sync.reviewDiscardConfirmBody": [
+   "one",
+   "other"
+  ],
+  "settings.security.sessions.otherCount": [
+   "one",
+   "other"
+  ],
+  "settings.security.sessions.revokedCount": [
+   "one",
+   "other"
+  ],
+  "settings.security.passkeys.count": [
+   "one",
+   "other"
+  ],
+  "listing.detail.buying.dispatchDays": [
+   "one",
+   "other"
+  ],
+  "listing.qa.viewAll": [
+   "one",
+   "other"
+  ],
+  "commerce.auction.dock.live.bidsSoFar": [
+   "one",
+   "other"
+  ],
+  "commerce.auction.presentation.msg.soldWithBidsAwaiting": [
+   "one",
+   "other"
+  ],
+  "commerce.auction.presentation.a11y.bids": [
+   "one",
+   "other"
+  ],
+  "commerce.bag.sellerItems": [
+   "one",
+   "other"
+  ],
+  "commerce.bag.subtotal": [
+   "one",
+   "other"
+  ],
+  "commerce.bag.addMore": [
+   "one",
+   "other"
+  ],
+  "commerce.preBidSheet.context.preBidWord": [
+   "one",
+   "other"
+  ],
+  "orders.returnCase.account.special.attachmentsRemoved.acted": [
+   "one",
+   "other"
+  ],
+  "orders.returnCase.account.special.attachmentsRemoved.unnamed": [
+   "one",
+   "other"
+  ],
+  "orders.returnCase.evidenceShortfall.unit": [
+   "one",
+   "other"
+  ],
+  "orders.returnCase.evidenceShortfall.aux": [
+   "one",
+   "other"
+  ],
+  "galleria.desk.composer.meta.words": [
+   "one",
+   "other"
+  ],
+  "galleria.desk.composer.meta.readSuffix": [
+   "one",
+   "other"
+  ],
+  "galleria.desk.list.counts.drafts": [
+   "one",
+   "other"
+  ],
+  "galleria.desk.list.counts.published": [
+   "one",
+   "other"
+  ],
+  "coOwn.detail.identity.units": [
+   "one",
+   "other"
+  ],
+  "coOwn.detail.related.unitsLeft": [
+   "one",
+   "other"
+  ],
+  "coOwn.ownership.unitsLabel": [
+   "one",
+   "other"
+  ],
+  "coOwn.diligence.ownership.holders": [
+   "one",
+   "other"
+  ],
+  "coOwn.diligence.costs.settlementHours": [
+   "one",
+   "other"
+  ],
+  "coOwn.distributions.aggregate.paymentsLine": [
+   "one",
+   "other"
+  ],
+  "coOwn.distributions.summary.settledCount": [
+   "one",
+   "other"
+  ],
+  "coOwn.corporateAction.deadline.closesIn": [
+   "one",
+   "other"
+  ],
+  "creator.composer.history.addFrames": [
+   "one",
+   "other"
+  ],
+  "creator.composer.history.uploadsResumed": [
+   "one",
+   "other"
+  ],
+  "creator.mediaBrowser.nextCount": [
+   "one",
+   "other"
+  ],
+  "creator.mediaBrowser.nextA11y": [
+   "one",
+   "other"
+  ],
+  "creator.mediaBrowser.albumA11y": [
+   "one",
+   "other"
+  ],
+  "creator.mediaBrowser.albumCount": [
+   "one"
+  ],
+  "poster.activity.viewedFramesA11y": [
+   "one",
+   "other"
+  ],
+  "promotions.shopBoost.status.line": [
+   "one",
+   "other"
+  ],
+  "promotions.shopBoost.spend.impressions": [
+   "one",
+   "other"
+  ],
+  "promotions.shopBoost.spend.taps": [
+   "one",
+   "other"
+  ],
+  "promotions.shopBoost.sheet.estimate": [
+   "one",
+   "other"
+  ],
+  "promotions.shopBoost.confirm.message": [
+   "one",
+   "other"
+  ]
+ },
+ "de": {
+  "settings.sync.collectionReviewBody": [
+   "one",
+   "other"
+  ],
+  "settings.sync.collectionReviewOnlyBody": [
+   "one",
+   "other"
+  ],
+  "settings.sync.reviewBody": [
+   "one",
+   "other"
+  ],
+  "settings.sync.reviewOnlyBody": [
+   "one",
+   "other"
+  ],
+  "settings.sync.collectionDiscardConfirmBody": [
+   "one",
+   "other"
+  ],
+  "settings.sync.reviewDiscardConfirmBody": [
+   "one",
+   "other"
+  ],
+  "settings.security.sessions.otherCount": [
+   "one",
+   "other"
+  ],
+  "settings.security.sessions.revokedCount": [
+   "one",
+   "other"
+  ],
+  "settings.security.passkeys.count": [
+   "one",
+   "other"
+  ],
+  "listing.detail.buying.dispatchDays": [
+   "one",
+   "other"
+  ],
+  "listing.qa.viewAll": [
+   "one",
+   "other"
+  ],
+  "commerce.auction.dock.live.bidsSoFar": [
+   "one",
+   "other"
+  ],
+  "commerce.auction.presentation.msg.soldWithBidsAwaiting": [
+   "one",
+   "other"
+  ],
+  "commerce.auction.presentation.a11y.bids": [
+   "one",
+   "other"
+  ],
+  "commerce.bag.sellerItems": [
+   "one",
+   "other"
+  ],
+  "commerce.bag.subtotal": [
+   "one",
+   "other"
+  ],
+  "commerce.bag.addMore": [
+   "one",
+   "other"
+  ],
+  "commerce.preBidSheet.context.preBidWord": [
+   "one",
+   "other"
+  ],
+  "orders.returnCase.account.special.attachmentsRemoved.acted": [
+   "one",
+   "other"
+  ],
+  "orders.returnCase.account.special.attachmentsRemoved.unnamed": [
+   "one",
+   "other"
+  ],
+  "orders.returnCase.evidenceShortfall.unit": [
+   "one",
+   "other"
+  ],
+  "orders.returnCase.evidenceShortfall.aux": [
+   "one",
+   "other"
+  ],
+  "galleria.desk.composer.meta.words": [
+   "one",
+   "other"
+  ],
+  "galleria.desk.composer.meta.readSuffix": [
+   "one",
+   "other"
+  ],
+  "galleria.desk.list.counts.drafts": [
+   "one",
+   "other"
+  ],
+  "galleria.desk.list.counts.published": [
+   "one",
+   "other"
+  ],
+  "coOwn.detail.identity.units": [
+   "one",
+   "other"
+  ],
+  "coOwn.detail.related.unitsLeft": [
+   "one",
+   "other"
+  ],
+  "coOwn.ownership.unitsLabel": [
+   "one",
+   "other"
+  ],
+  "coOwn.diligence.ownership.holders": [
+   "one",
+   "other"
+  ],
+  "coOwn.diligence.costs.settlementHours": [
+   "one",
+   "other"
+  ],
+  "coOwn.distributions.aggregate.paymentsLine": [
+   "one",
+   "other"
+  ],
+  "coOwn.distributions.summary.settledCount": [
+   "one",
+   "other"
+  ],
+  "coOwn.corporateAction.deadline.closesIn": [
+   "one",
+   "other"
+  ],
+  "creator.composer.history.addFrames": [
+   "one",
+   "other"
+  ],
+  "creator.composer.history.uploadsResumed": [
+   "one",
+   "other"
+  ],
+  "creator.mediaBrowser.nextCount": [
+   "one",
+   "other"
+  ],
+  "creator.mediaBrowser.nextA11y": [
+   "one",
+   "other"
+  ],
+  "creator.mediaBrowser.albumA11y": [
+   "one",
+   "other"
+  ],
+  "creator.mediaBrowser.albumCount": [
+   "one"
+  ],
+  "poster.activity.viewedFramesA11y": [
+   "one",
+   "other"
+  ],
+  "promotions.shopBoost.status.line": [
+   "one",
+   "other"
+  ],
+  "promotions.shopBoost.spend.impressions": [
+   "one",
+   "other"
+  ],
+  "promotions.shopBoost.spend.taps": [
+   "one",
+   "other"
+  ],
+  "promotions.shopBoost.sheet.estimate": [
+   "one",
+   "other"
+  ],
+  "promotions.shopBoost.confirm.message": [
+   "one",
+   "other"
+  ]
+ },
+ "ar": {
+  "settings.sync.collectionReviewBody": [
+   "one",
+   "two",
+   "few",
+   "many",
+   "other"
+  ],
+  "settings.sync.collectionReviewOnlyBody": [
+   "one",
+   "two",
+   "few",
+   "many",
+   "other"
+  ],
+  "settings.sync.reviewBody": [
+   "one",
+   "two",
+   "few",
+   "many",
+   "other"
+  ],
+  "settings.sync.reviewOnlyBody": [
+   "one",
+   "two",
+   "few",
+   "many",
+   "other"
+  ],
+  "settings.sync.collectionDiscardConfirmBody": [
+   "one",
+   "two",
+   "few",
+   "many",
+   "other"
+  ],
+  "settings.sync.reviewDiscardConfirmBody": [
+   "one",
+   "two",
+   "few",
+   "many",
+   "other"
+  ],
+  "settings.security.sessions.otherCount": [
+   "one",
+   "two",
+   "few",
+   "many",
+   "other"
+  ],
+  "settings.security.sessions.revokedCount": [
+   "one",
+   "two",
+   "few",
+   "many",
+   "other"
+  ],
+  "settings.security.passkeys.count": [
+   "one",
+   "two",
+   "few",
+   "many",
+   "other"
+  ],
+  "listing.detail.buying.dispatchDays": [
+   "one",
+   "two",
+   "few",
+   "many",
+   "other"
+  ],
+  "listing.qa.viewAll": [
+   "one",
+   "two",
+   "few",
+   "many",
+   "other"
+  ],
+  "commerce.auction.dock.live.bidsSoFar": [
+   "one",
+   "two",
+   "few",
+   "many",
+   "other"
+  ],
+  "commerce.auction.presentation.msg.soldWithBidsAwaiting": [
+   "one",
+   "two",
+   "few",
+   "many",
+   "other"
+  ],
+  "commerce.auction.presentation.a11y.bids": [
+   "one",
+   "two",
+   "few",
+   "many",
+   "other"
+  ],
+  "commerce.bag.sellerItems": [
+   "one",
+   "two",
+   "few",
+   "many",
+   "other"
+  ],
+  "commerce.bag.subtotal": [
+   "one",
+   "two",
+   "few",
+   "many",
+   "other"
+  ],
+  "commerce.bag.addMore": [
+   "one",
+   "two",
+   "few",
+   "many",
+   "other"
+  ],
+  "commerce.preBidSheet.context.preBidWord": [
+   "one",
+   "two",
+   "few",
+   "many",
+   "other"
+  ],
+  "orders.eta.window.day": [
+   "one",
+   "two",
+   "few",
+   "many"
+  ],
+  "orders.returnCase.account.special.attachmentsRemoved.acted": [
+   "one",
+   "two",
+   "few",
+   "many",
+   "other"
+  ],
+  "orders.returnCase.account.special.attachmentsRemoved.unnamed": [
+   "one",
+   "two",
+   "few",
+   "many",
+   "other"
+  ],
+  "orders.returnCase.evidenceShortfall.unit": [
+   "one",
+   "two",
+   "few",
+   "many",
+   "other"
+  ],
+  "orders.returnCase.evidenceShortfall.aux": [
+   "one",
+   "two",
+   "few",
+   "many",
+   "other"
+  ],
+  "galleria.desk.composer.meta.words": [
+   "one",
+   "two",
+   "few",
+   "many",
+   "other"
+  ],
+  "galleria.desk.composer.meta.readSuffix": [
+   "one",
+   "two",
+   "few",
+   "many",
+   "other"
+  ],
+  "galleria.desk.list.counts.drafts": [
+   "one",
+   "two",
+   "few",
+   "many",
+   "other"
+  ],
+  "galleria.desk.list.counts.published": [
+   "one",
+   "two",
+   "few",
+   "many",
+   "other"
+  ],
+  "coOwn.chart.summary.template": [
+   "one",
+   "two",
+   "few",
+   "many",
+   "other"
+  ],
+  "coOwn.chart.age.minutes": [
+   "one",
+   "two",
+   "few",
+   "many",
+   "other"
+  ],
+  "coOwn.chart.age.hours": [
+   "one",
+   "two",
+   "few",
+   "many",
+   "other"
+  ],
+  "coOwn.chart.age.days": [
+   "one",
+   "two",
+   "few",
+   "many",
+   "other"
+  ],
+  "coOwn.detail.identity.units": [
+   "one",
+   "two",
+   "few",
+   "many",
+   "other"
+  ],
+  "coOwn.detail.related.unitsLeft": [
+   "one",
+   "two",
+   "few",
+   "many",
+   "other"
+  ],
+  "coOwn.ownership.unitsLabel": [
+   "one",
+   "two",
+   "few",
+   "many",
+   "other"
+  ],
+  "coOwn.diligence.ownership.holders": [
+   "one",
+   "two",
+   "few",
+   "many",
+   "other"
+  ],
+  "coOwn.diligence.costs.settlementHours": [
+   "one",
+   "two",
+   "few",
+   "many",
+   "other"
+  ],
+  "coOwn.distributions.aggregate.paymentsLine": [
+   "one",
+   "two",
+   "few",
+   "many",
+   "other"
+  ],
+  "coOwn.distributions.summary.settledCount": [
+   "one",
+   "two",
+   "few",
+   "many",
+   "other"
+  ],
+  "coOwn.corporateAction.deadline.closesIn": [
+   "one",
+   "two",
+   "few",
+   "many",
+   "other"
+  ],
+  "creator.composer.history.addFrames": [
+   "one",
+   "two",
+   "few",
+   "many",
+   "other"
+  ],
+  "creator.composer.history.uploadsResumed": [
+   "one",
+   "two",
+   "few",
+   "many",
+   "other"
+  ],
+  "creator.composer.autoCutApplied": [
+   "two",
+   "few",
+   "many"
+  ],
+  "creator.mediaBrowser.nextCount": [
+   "one",
+   "two",
+   "few",
+   "many",
+   "other"
+  ],
+  "creator.mediaBrowser.nextA11y": [
+   "one",
+   "two",
+   "few",
+   "many",
+   "other"
+  ],
+  "creator.mediaBrowser.albumA11y": [
+   "one",
+   "two",
+   "few",
+   "many",
+   "other"
+  ],
+  "creator.mediaBrowser.albumCount": [
+   "one",
+   "two",
+   "few",
+   "many"
+  ],
+  "poster.activity.viewedFramesA11y": [
+   "one",
+   "two",
+   "few",
+   "many",
+   "other"
+  ],
+  "promotions.shopBoost.status.line": [
+   "one",
+   "two",
+   "few",
+   "many",
+   "other"
+  ],
+  "promotions.shopBoost.spend.impressions": [
+   "one",
+   "two",
+   "few",
+   "many",
+   "other"
+  ],
+  "promotions.shopBoost.spend.taps": [
+   "one",
+   "two",
+   "few",
+   "many",
+   "other"
+  ],
+  "promotions.shopBoost.sheet.estimate": [
+   "one",
+   "two",
+   "few",
+   "many",
+   "other"
+  ],
+  "promotions.shopBoost.confirm.message": [
+   "one",
+   "two",
+   "few",
+   "many",
+   "other"
+  ]
+ },
+ "hi": {
+  "settings.sync.collectionReviewBody": [
+   "one",
+   "other"
+  ],
+  "settings.sync.collectionReviewOnlyBody": [
+   "one",
+   "other"
+  ],
+  "settings.sync.reviewBody": [
+   "one",
+   "other"
+  ],
+  "settings.sync.reviewOnlyBody": [
+   "one",
+   "other"
+  ],
+  "settings.sync.collectionDiscardConfirmBody": [
+   "one",
+   "other"
+  ],
+  "settings.sync.reviewDiscardConfirmBody": [
+   "one",
+   "other"
+  ],
+  "settings.security.sessions.otherCount": [
+   "one",
+   "other"
+  ],
+  "settings.security.sessions.revokedCount": [
+   "one",
+   "other"
+  ],
+  "settings.security.passkeys.count": [
+   "one",
+   "other"
+  ],
+  "listing.detail.buying.dispatchDays": [
+   "one",
+   "other"
+  ],
+  "listing.qa.viewAll": [
+   "one",
+   "other"
+  ],
+  "commerce.auction.dock.live.bidsSoFar": [
+   "one",
+   "other"
+  ],
+  "commerce.auction.presentation.msg.soldWithBidsAwaiting": [
+   "one",
+   "other"
+  ],
+  "commerce.auction.presentation.a11y.bids": [
+   "one",
+   "other"
+  ],
+  "commerce.bag.sellerItems": [
+   "one",
+   "other"
+  ],
+  "commerce.bag.subtotal": [
+   "one",
+   "other"
+  ],
+  "commerce.bag.addMore": [
+   "one",
+   "other"
+  ],
+  "commerce.preBidSheet.context.preBidWord": [
+   "one",
+   "other"
+  ],
+  "orders.returnCase.account.special.attachmentsRemoved.acted": [
+   "one",
+   "other"
+  ],
+  "orders.returnCase.account.special.attachmentsRemoved.unnamed": [
+   "one",
+   "other"
+  ],
+  "orders.returnCase.evidenceShortfall.unit": [
+   "one",
+   "other"
+  ],
+  "orders.returnCase.evidenceShortfall.aux": [
+   "one",
+   "other"
+  ],
+  "galleria.desk.composer.meta.words": [
+   "one",
+   "other"
+  ],
+  "galleria.desk.composer.meta.readSuffix": [
+   "one",
+   "other"
+  ],
+  "galleria.desk.list.counts.drafts": [
+   "one",
+   "other"
+  ],
+  "galleria.desk.list.counts.published": [
+   "one",
+   "other"
+  ],
+  "coOwn.chart.summary.template": [
+   "one",
+   "other"
+  ],
+  "coOwn.chart.age.minutes": [
+   "one",
+   "other"
+  ],
+  "coOwn.chart.age.hours": [
+   "one",
+   "other"
+  ],
+  "coOwn.chart.age.days": [
+   "one",
+   "other"
+  ],
+  "coOwn.detail.identity.units": [
+   "one",
+   "other"
+  ],
+  "coOwn.detail.related.unitsLeft": [
+   "one",
+   "other"
+  ],
+  "coOwn.ownership.unitsLabel": [
+   "one",
+   "other"
+  ],
+  "coOwn.diligence.ownership.holders": [
+   "one",
+   "other"
+  ],
+  "coOwn.diligence.costs.settlementHours": [
+   "one",
+   "other"
+  ],
+  "coOwn.distributions.aggregate.paymentsLine": [
+   "one",
+   "other"
+  ],
+  "coOwn.distributions.summary.settledCount": [
+   "one",
+   "other"
+  ],
+  "coOwn.corporateAction.deadline.closesIn": [
+   "one",
+   "other"
+  ],
+  "creator.composer.history.addFrames": [
+   "one",
+   "other"
+  ],
+  "creator.composer.history.uploadsResumed": [
+   "one",
+   "other"
+  ],
+  "creator.mediaBrowser.nextCount": [
+   "one",
+   "other"
+  ],
+  "creator.mediaBrowser.nextA11y": [
+   "one",
+   "other"
+  ],
+  "creator.mediaBrowser.albumA11y": [
+   "one",
+   "other"
+  ],
+  "creator.mediaBrowser.albumCount": [
+   "one"
+  ],
+  "poster.activity.viewedFramesA11y": [
+   "one",
+   "other"
+  ],
+  "promotions.shopBoost.status.line": [
+   "one",
+   "other"
+  ],
+  "promotions.shopBoost.spend.impressions": [
+   "one",
+   "other"
+  ],
+  "promotions.shopBoost.spend.taps": [
+   "one",
+   "other"
+  ],
+  "promotions.shopBoost.sheet.estimate": [
+   "one",
+   "other"
+  ],
+  "promotions.shopBoost.confirm.message": [
+   "one",
+   "other"
+  ]
+ },
+ "zh": {
+  "settings.sync.collectionReviewBody": [
+   "other"
+  ],
+  "settings.sync.collectionReviewOnlyBody": [
+   "other"
+  ],
+  "settings.sync.reviewBody": [
+   "other"
+  ],
+  "settings.sync.reviewOnlyBody": [
+   "other"
+  ],
+  "settings.sync.collectionDiscardConfirmBody": [
+   "other"
+  ],
+  "settings.sync.reviewDiscardConfirmBody": [
+   "other"
+  ],
+  "settings.security.sessions.otherCount": [
+   "other"
+  ],
+  "settings.security.sessions.revokedCount": [
+   "other"
+  ],
+  "settings.security.passkeys.count": [
+   "other"
+  ],
+  "listing.detail.buying.dispatchDays": [
+   "other"
+  ],
+  "listing.qa.viewAll": [
+   "other"
+  ],
+  "commerce.auction.dock.live.bidsSoFar": [
+   "other"
+  ],
+  "commerce.auction.presentation.msg.soldWithBidsAwaiting": [
+   "other"
+  ],
+  "commerce.auction.presentation.a11y.bids": [
+   "other"
+  ],
+  "commerce.bag.sellerItems": [
+   "other"
+  ],
+  "commerce.bag.subtotal": [
+   "other"
+  ],
+  "commerce.bag.addMore": [
+   "other"
+  ],
+  "commerce.preBidSheet.context.preBidWord": [
+   "other"
+  ],
+  "orders.returnCase.account.special.attachmentsRemoved.acted": [
+   "other"
+  ],
+  "orders.returnCase.account.special.attachmentsRemoved.unnamed": [
+   "other"
+  ],
+  "orders.returnCase.evidenceShortfall.unit": [
+   "other"
+  ],
+  "orders.returnCase.evidenceShortfall.aux": [
+   "other"
+  ],
+  "galleria.desk.composer.meta.words": [
+   "other"
+  ],
+  "galleria.desk.composer.meta.readSuffix": [
+   "other"
+  ],
+  "galleria.desk.list.counts.drafts": [
+   "other"
+  ],
+  "galleria.desk.list.counts.published": [
+   "other"
+  ],
+  "coOwn.chart.summary.template": [
+   "other"
+  ],
+  "coOwn.chart.age.minutes": [
+   "other"
+  ],
+  "coOwn.chart.age.hours": [
+   "other"
+  ],
+  "coOwn.chart.age.days": [
+   "other"
+  ],
+  "coOwn.detail.identity.units": [
+   "other"
+  ],
+  "coOwn.detail.related.unitsLeft": [
+   "other"
+  ],
+  "coOwn.ownership.unitsLabel": [
+   "other"
+  ],
+  "coOwn.diligence.ownership.holders": [
+   "other"
+  ],
+  "coOwn.diligence.costs.settlementHours": [
+   "other"
+  ],
+  "coOwn.distributions.aggregate.paymentsLine": [
+   "other"
+  ],
+  "coOwn.distributions.summary.settledCount": [
+   "other"
+  ],
+  "coOwn.corporateAction.deadline.closesIn": [
+   "other"
+  ],
+  "creator.composer.history.addFrames": [
+   "other"
+  ],
+  "creator.composer.history.uploadsResumed": [
+   "other"
+  ],
+  "creator.mediaBrowser.nextCount": [
+   "other"
+  ],
+  "creator.mediaBrowser.nextA11y": [
+   "other"
+  ],
+  "creator.mediaBrowser.albumA11y": [
+   "other"
+  ],
+  "poster.activity.viewedFramesA11y": [
+   "other"
+  ],
+  "promotions.shopBoost.status.line": [
+   "other"
+  ],
+  "promotions.shopBoost.spend.impressions": [
+   "other"
+  ],
+  "promotions.shopBoost.spend.taps": [
+   "other"
+  ],
+  "promotions.shopBoost.sheet.estimate": [
+   "other"
+  ],
+  "promotions.shopBoost.confirm.message": [
+   "other"
+  ]
+ },
+ "pt": {
+  "settings.sync.collectionReviewBody": [
+   "one",
+   "other"
+  ],
+  "settings.sync.collectionReviewOnlyBody": [
+   "one",
+   "other"
+  ],
+  "settings.sync.reviewBody": [
+   "one",
+   "other"
+  ],
+  "settings.sync.reviewOnlyBody": [
+   "one",
+   "other"
+  ],
+  "settings.sync.collectionDiscardConfirmBody": [
+   "one",
+   "other"
+  ],
+  "settings.sync.reviewDiscardConfirmBody": [
+   "one",
+   "other"
+  ],
+  "settings.security.sessions.otherCount": [
+   "one",
+   "other"
+  ],
+  "settings.security.sessions.revokedCount": [
+   "one",
+   "other"
+  ],
+  "settings.security.passkeys.count": [
+   "one",
+   "other"
+  ],
+  "listing.detail.buying.dispatchDays": [
+   "one",
+   "other"
+  ],
+  "listing.qa.viewAll": [
+   "one",
+   "other"
+  ],
+  "commerce.auction.dock.live.bidsSoFar": [
+   "one",
+   "other"
+  ],
+  "commerce.auction.presentation.msg.soldWithBidsAwaiting": [
+   "one",
+   "other"
+  ],
+  "commerce.auction.presentation.a11y.bids": [
+   "one",
+   "other"
+  ],
+  "commerce.bag.sellerItems": [
+   "one",
+   "other"
+  ],
+  "commerce.bag.subtotal": [
+   "one",
+   "other"
+  ],
+  "commerce.bag.addMore": [
+   "one",
+   "other"
+  ],
+  "commerce.preBidSheet.context.preBidWord": [
+   "one",
+   "other"
+  ],
+  "orders.returnCase.account.special.attachmentsRemoved.acted": [
+   "one",
+   "other"
+  ],
+  "orders.returnCase.account.special.attachmentsRemoved.unnamed": [
+   "one",
+   "other"
+  ],
+  "orders.returnCase.evidenceShortfall.unit": [
+   "one",
+   "other"
+  ],
+  "orders.returnCase.evidenceShortfall.aux": [
+   "one",
+   "other"
+  ],
+  "galleria.desk.composer.meta.words": [
+   "one",
+   "other"
+  ],
+  "galleria.desk.composer.meta.readSuffix": [
+   "one",
+   "other"
+  ],
+  "galleria.desk.list.counts.drafts": [
+   "one",
+   "other"
+  ],
+  "galleria.desk.list.counts.published": [
+   "one",
+   "other"
+  ],
+  "coOwn.chart.summary.template": [
+   "one",
+   "other"
+  ],
+  "coOwn.chart.age.minutes": [
+   "one",
+   "other"
+  ],
+  "coOwn.chart.age.hours": [
+   "one",
+   "other"
+  ],
+  "coOwn.chart.age.days": [
+   "one",
+   "other"
+  ],
+  "coOwn.detail.identity.units": [
+   "one",
+   "other"
+  ],
+  "coOwn.detail.related.unitsLeft": [
+   "one",
+   "other"
+  ],
+  "coOwn.ownership.unitsLabel": [
+   "one",
+   "other"
+  ],
+  "coOwn.diligence.ownership.holders": [
+   "one",
+   "other"
+  ],
+  "coOwn.diligence.costs.settlementHours": [
+   "one",
+   "other"
+  ],
+  "coOwn.distributions.aggregate.paymentsLine": [
+   "one",
+   "other"
+  ],
+  "coOwn.distributions.summary.settledCount": [
+   "one",
+   "other"
+  ],
+  "coOwn.corporateAction.deadline.closesIn": [
+   "one",
+   "other"
+  ],
+  "creator.composer.history.addFrames": [
+   "one",
+   "other"
+  ],
+  "creator.composer.history.uploadsResumed": [
+   "one",
+   "other"
+  ],
+  "creator.mediaBrowser.nextCount": [
+   "one",
+   "other"
+  ],
+  "creator.mediaBrowser.nextA11y": [
+   "one",
+   "other"
+  ],
+  "creator.mediaBrowser.albumA11y": [
+   "one",
+   "other"
+  ],
+  "creator.mediaBrowser.albumCount": [
+   "one"
+  ],
+  "poster.activity.viewedFramesA11y": [
+   "one",
+   "other"
+  ],
+  "promotions.shopBoost.status.line": [
+   "one",
+   "other"
+  ],
+  "promotions.shopBoost.spend.impressions": [
+   "one",
+   "other"
+  ],
+  "promotions.shopBoost.spend.taps": [
+   "one",
+   "other"
+  ],
+  "promotions.shopBoost.sheet.estimate": [
+   "one",
+   "other"
+  ],
+  "promotions.shopBoost.confirm.message": [
+   "one",
+   "other"
+  ]
+ },
+ "ja": {
+  "settings.sync.collectionReviewBody": [
+   "other"
+  ],
+  "settings.sync.collectionReviewOnlyBody": [
+   "other"
+  ],
+  "settings.sync.reviewBody": [
+   "other"
+  ],
+  "settings.sync.reviewOnlyBody": [
+   "other"
+  ],
+  "settings.sync.collectionDiscardConfirmBody": [
+   "other"
+  ],
+  "settings.sync.reviewDiscardConfirmBody": [
+   "other"
+  ],
+  "settings.security.sessions.otherCount": [
+   "other"
+  ],
+  "settings.security.sessions.revokedCount": [
+   "other"
+  ],
+  "settings.security.passkeys.count": [
+   "other"
+  ],
+  "listing.detail.buying.dispatchDays": [
+   "other"
+  ],
+  "listing.qa.viewAll": [
+   "other"
+  ],
+  "commerce.auction.dock.live.bidsSoFar": [
+   "other"
+  ],
+  "commerce.auction.presentation.msg.soldWithBidsAwaiting": [
+   "other"
+  ],
+  "commerce.auction.presentation.a11y.bids": [
+   "other"
+  ],
+  "commerce.bag.sellerItems": [
+   "other"
+  ],
+  "commerce.bag.subtotal": [
+   "other"
+  ],
+  "commerce.bag.addMore": [
+   "other"
+  ],
+  "commerce.preBidSheet.context.preBidWord": [
+   "other"
+  ],
+  "orders.returnCase.account.special.attachmentsRemoved.acted": [
+   "other"
+  ],
+  "orders.returnCase.account.special.attachmentsRemoved.unnamed": [
+   "other"
+  ],
+  "orders.returnCase.evidenceShortfall.unit": [
+   "other"
+  ],
+  "orders.returnCase.evidenceShortfall.aux": [
+   "other"
+  ],
+  "galleria.desk.composer.meta.words": [
+   "other"
+  ],
+  "galleria.desk.composer.meta.readSuffix": [
+   "other"
+  ],
+  "galleria.desk.list.counts.drafts": [
+   "other"
+  ],
+  "galleria.desk.list.counts.published": [
+   "other"
+  ],
+  "coOwn.chart.summary.template": [
+   "other"
+  ],
+  "coOwn.chart.age.minutes": [
+   "other"
+  ],
+  "coOwn.chart.age.hours": [
+   "other"
+  ],
+  "coOwn.chart.age.days": [
+   "other"
+  ],
+  "coOwn.detail.identity.units": [
+   "other"
+  ],
+  "coOwn.detail.related.unitsLeft": [
+   "other"
+  ],
+  "coOwn.ownership.unitsLabel": [
+   "other"
+  ],
+  "coOwn.diligence.ownership.holders": [
+   "other"
+  ],
+  "coOwn.diligence.costs.settlementHours": [
+   "other"
+  ],
+  "coOwn.distributions.aggregate.paymentsLine": [
+   "other"
+  ],
+  "coOwn.distributions.summary.settledCount": [
+   "other"
+  ],
+  "coOwn.corporateAction.deadline.closesIn": [
+   "other"
+  ],
+  "creator.composer.history.addFrames": [
+   "other"
+  ],
+  "creator.composer.history.uploadsResumed": [
+   "other"
+  ],
+  "creator.mediaBrowser.nextCount": [
+   "other"
+  ],
+  "creator.mediaBrowser.nextA11y": [
+   "other"
+  ],
+  "creator.mediaBrowser.albumA11y": [
+   "other"
+  ],
+  "poster.activity.viewedFramesA11y": [
+   "other"
+  ],
+  "promotions.shopBoost.status.line": [
+   "other"
+  ],
+  "promotions.shopBoost.spend.impressions": [
+   "other"
+  ],
+  "promotions.shopBoost.spend.taps": [
+   "other"
+  ],
+  "promotions.shopBoost.sheet.estimate": [
+   "other"
+  ],
+  "promotions.shopBoost.confirm.message": [
+   "other"
+  ]
+ },
+ "ru": {
+  "settings.sync.collectionReviewBody": [
+   "one",
+   "few",
+   "many",
+   "other"
+  ],
+  "settings.sync.collectionReviewOnlyBody": [
+   "one",
+   "few",
+   "many",
+   "other"
+  ],
+  "settings.sync.reviewBody": [
+   "one",
+   "few",
+   "many",
+   "other"
+  ],
+  "settings.sync.reviewOnlyBody": [
+   "one",
+   "few",
+   "many",
+   "other"
+  ],
+  "settings.sync.collectionDiscardConfirmBody": [
+   "one",
+   "few",
+   "many",
+   "other"
+  ],
+  "settings.sync.reviewDiscardConfirmBody": [
+   "one",
+   "few",
+   "many",
+   "other"
+  ],
+  "settings.security.sessions.otherCount": [
+   "one",
+   "few",
+   "many",
+   "other"
+  ],
+  "settings.security.sessions.revokedCount": [
+   "one",
+   "few",
+   "many",
+   "other"
+  ],
+  "settings.security.passkeys.count": [
+   "one",
+   "few",
+   "many",
+   "other"
+  ],
+  "listing.detail.buying.dispatchDays": [
+   "one",
+   "few",
+   "many",
+   "other"
+  ],
+  "listing.qa.viewAll": [
+   "one",
+   "few",
+   "many",
+   "other"
+  ],
+  "commerce.auction.dock.live.bidsSoFar": [
+   "one",
+   "few",
+   "many",
+   "other"
+  ],
+  "commerce.auction.presentation.msg.soldWithBidsAwaiting": [
+   "one",
+   "few",
+   "many",
+   "other"
+  ],
+  "commerce.auction.presentation.a11y.bids": [
+   "one",
+   "few",
+   "many",
+   "other"
+  ],
+  "commerce.bag.sellerItems": [
+   "one",
+   "few",
+   "many",
+   "other"
+  ],
+  "commerce.bag.subtotal": [
+   "one",
+   "few",
+   "many",
+   "other"
+  ],
+  "commerce.bag.addMore": [
+   "one",
+   "few",
+   "many",
+   "other"
+  ],
+  "commerce.preBidSheet.context.preBidWord": [
+   "one",
+   "few",
+   "many",
+   "other"
+  ],
+  "orders.eta.window.day": [
+   "few",
+   "many"
+  ],
+  "orders.returnCase.account.special.attachmentsRemoved.acted": [
+   "one",
+   "few",
+   "many",
+   "other"
+  ],
+  "orders.returnCase.account.special.attachmentsRemoved.unnamed": [
+   "one",
+   "few",
+   "many",
+   "other"
+  ],
+  "orders.returnCase.evidenceShortfall.unit": [
+   "one",
+   "few",
+   "many",
+   "other"
+  ],
+  "orders.returnCase.evidenceShortfall.aux": [
+   "one",
+   "few",
+   "many",
+   "other"
+  ],
+  "galleria.desk.composer.meta.words": [
+   "one",
+   "few",
+   "many",
+   "other"
+  ],
+  "galleria.desk.composer.meta.readSuffix": [
+   "one",
+   "few",
+   "many",
+   "other"
+  ],
+  "galleria.desk.list.counts.drafts": [
+   "one",
+   "few",
+   "many",
+   "other"
+  ],
+  "galleria.desk.list.counts.published": [
+   "one",
+   "few",
+   "many",
+   "other"
+  ],
+  "coOwn.chart.summary.template": [
+   "one",
+   "few",
+   "many",
+   "other"
+  ],
+  "coOwn.chart.age.minutes": [
+   "one",
+   "few",
+   "many",
+   "other"
+  ],
+  "coOwn.chart.age.hours": [
+   "one",
+   "few",
+   "many",
+   "other"
+  ],
+  "coOwn.chart.age.days": [
+   "one",
+   "few",
+   "many",
+   "other"
+  ],
+  "coOwn.detail.identity.units": [
+   "one",
+   "few",
+   "many",
+   "other"
+  ],
+  "coOwn.detail.related.unitsLeft": [
+   "one",
+   "few",
+   "many",
+   "other"
+  ],
+  "coOwn.ownership.unitsLabel": [
+   "one",
+   "few",
+   "many",
+   "other"
+  ],
+  "coOwn.diligence.ownership.holders": [
+   "one",
+   "few",
+   "many",
+   "other"
+  ],
+  "coOwn.diligence.costs.settlementHours": [
+   "one",
+   "few",
+   "many",
+   "other"
+  ],
+  "coOwn.distributions.aggregate.paymentsLine": [
+   "one",
+   "few",
+   "many",
+   "other"
+  ],
+  "coOwn.distributions.summary.settledCount": [
+   "one",
+   "few",
+   "many",
+   "other"
+  ],
+  "coOwn.corporateAction.deadline.closesIn": [
+   "one",
+   "few",
+   "many",
+   "other"
+  ],
+  "creator.composer.history.addFrames": [
+   "one",
+   "few",
+   "many",
+   "other"
+  ],
+  "creator.composer.history.uploadsResumed": [
+   "one",
+   "few",
+   "many",
+   "other"
+  ],
+  "creator.composer.autoCutApplied": [
+   "few",
+   "many"
+  ],
+  "creator.mediaBrowser.nextCount": [
+   "one",
+   "few",
+   "many",
+   "other"
+  ],
+  "creator.mediaBrowser.nextA11y": [
+   "one",
+   "few",
+   "many",
+   "other"
+  ],
+  "creator.mediaBrowser.albumA11y": [
+   "one",
+   "few",
+   "many",
+   "other"
+  ],
+  "creator.mediaBrowser.albumCount": [
+   "one",
+   "few",
+   "many"
+  ],
+  "poster.activity.viewedFramesA11y": [
+   "one",
+   "few",
+   "many",
+   "other"
+  ],
+  "promotions.shopBoost.status.line": [
+   "one",
+   "few",
+   "many",
+   "other"
+  ],
+  "promotions.shopBoost.spend.impressions": [
+   "one",
+   "few",
+   "many",
+   "other"
+  ],
+  "promotions.shopBoost.spend.taps": [
+   "one",
+   "few",
+   "many",
+   "other"
+  ],
+  "promotions.shopBoost.sheet.estimate": [
+   "one",
+   "few",
+   "many",
+   "other"
+  ],
+  "promotions.shopBoost.confirm.message": [
+   "one",
+   "few",
+   "many",
+   "other"
+  ]
+ },
+ "tr": {
+  "settings.sync.collectionReviewBody": [
+   "one",
+   "other"
+  ],
+  "settings.sync.collectionReviewOnlyBody": [
+   "one",
+   "other"
+  ],
+  "settings.sync.reviewBody": [
+   "one",
+   "other"
+  ],
+  "settings.sync.reviewOnlyBody": [
+   "one",
+   "other"
+  ],
+  "settings.sync.collectionDiscardConfirmBody": [
+   "one",
+   "other"
+  ],
+  "settings.sync.reviewDiscardConfirmBody": [
+   "one",
+   "other"
+  ],
+  "settings.security.sessions.otherCount": [
+   "one",
+   "other"
+  ],
+  "settings.security.sessions.revokedCount": [
+   "one",
+   "other"
+  ],
+  "settings.security.passkeys.count": [
+   "one",
+   "other"
+  ],
+  "listing.detail.buying.dispatchDays": [
+   "one",
+   "other"
+  ],
+  "listing.qa.viewAll": [
+   "one",
+   "other"
+  ],
+  "commerce.auction.dock.live.bidsSoFar": [
+   "one",
+   "other"
+  ],
+  "commerce.auction.presentation.msg.soldWithBidsAwaiting": [
+   "one",
+   "other"
+  ],
+  "commerce.auction.presentation.a11y.bids": [
+   "one",
+   "other"
+  ],
+  "commerce.bag.sellerItems": [
+   "one",
+   "other"
+  ],
+  "commerce.bag.subtotal": [
+   "one",
+   "other"
+  ],
+  "commerce.bag.addMore": [
+   "one",
+   "other"
+  ],
+  "commerce.preBidSheet.context.preBidWord": [
+   "one",
+   "other"
+  ],
+  "orders.returnCase.account.special.attachmentsRemoved.acted": [
+   "one",
+   "other"
+  ],
+  "orders.returnCase.account.special.attachmentsRemoved.unnamed": [
+   "one",
+   "other"
+  ],
+  "orders.returnCase.evidenceShortfall.unit": [
+   "one",
+   "other"
+  ],
+  "orders.returnCase.evidenceShortfall.aux": [
+   "one",
+   "other"
+  ],
+  "galleria.desk.composer.meta.words": [
+   "one",
+   "other"
+  ],
+  "galleria.desk.composer.meta.readSuffix": [
+   "one",
+   "other"
+  ],
+  "galleria.desk.list.counts.drafts": [
+   "one",
+   "other"
+  ],
+  "galleria.desk.list.counts.published": [
+   "one",
+   "other"
+  ],
+  "coOwn.chart.summary.template": [
+   "one",
+   "other"
+  ],
+  "coOwn.chart.age.minutes": [
+   "one",
+   "other"
+  ],
+  "coOwn.chart.age.hours": [
+   "one",
+   "other"
+  ],
+  "coOwn.chart.age.days": [
+   "one",
+   "other"
+  ],
+  "coOwn.detail.identity.units": [
+   "one",
+   "other"
+  ],
+  "coOwn.detail.related.unitsLeft": [
+   "one",
+   "other"
+  ],
+  "coOwn.ownership.unitsLabel": [
+   "one",
+   "other"
+  ],
+  "coOwn.diligence.ownership.holders": [
+   "one",
+   "other"
+  ],
+  "coOwn.diligence.costs.settlementHours": [
+   "one",
+   "other"
+  ],
+  "coOwn.distributions.aggregate.paymentsLine": [
+   "one",
+   "other"
+  ],
+  "coOwn.distributions.summary.settledCount": [
+   "one",
+   "other"
+  ],
+  "coOwn.corporateAction.deadline.closesIn": [
+   "one",
+   "other"
+  ],
+  "creator.composer.history.addFrames": [
+   "one",
+   "other"
+  ],
+  "creator.composer.history.uploadsResumed": [
+   "one",
+   "other"
+  ],
+  "creator.mediaBrowser.nextCount": [
+   "one",
+   "other"
+  ],
+  "creator.mediaBrowser.nextA11y": [
+   "one",
+   "other"
+  ],
+  "creator.mediaBrowser.albumA11y": [
+   "one",
+   "other"
+  ],
+  "creator.mediaBrowser.albumCount": [
+   "one"
+  ],
+  "poster.activity.viewedFramesA11y": [
+   "one",
+   "other"
+  ],
+  "promotions.shopBoost.status.line": [
+   "one",
+   "other"
+  ],
+  "promotions.shopBoost.spend.impressions": [
+   "one",
+   "other"
+  ],
+  "promotions.shopBoost.spend.taps": [
+   "one",
+   "other"
+  ],
+  "promotions.shopBoost.sheet.estimate": [
+   "one",
+   "other"
+  ],
+  "promotions.shopBoost.confirm.message": [
+   "one",
+   "other"
+  ]
+ },
+ "ko": {
+  "settings.sync.collectionReviewBody": [
+   "other"
+  ],
+  "settings.sync.collectionReviewOnlyBody": [
+   "other"
+  ],
+  "settings.sync.reviewBody": [
+   "other"
+  ],
+  "settings.sync.reviewOnlyBody": [
+   "other"
+  ],
+  "settings.sync.collectionDiscardConfirmBody": [
+   "other"
+  ],
+  "settings.sync.reviewDiscardConfirmBody": [
+   "other"
+  ],
+  "settings.security.sessions.otherCount": [
+   "other"
+  ],
+  "settings.security.sessions.revokedCount": [
+   "other"
+  ],
+  "settings.security.passkeys.count": [
+   "other"
+  ],
+  "listing.detail.buying.dispatchDays": [
+   "other"
+  ],
+  "listing.qa.viewAll": [
+   "other"
+  ],
+  "commerce.auction.dock.live.bidsSoFar": [
+   "other"
+  ],
+  "commerce.auction.presentation.msg.soldWithBidsAwaiting": [
+   "other"
+  ],
+  "commerce.auction.presentation.a11y.bids": [
+   "other"
+  ],
+  "commerce.bag.sellerItems": [
+   "other"
+  ],
+  "commerce.bag.subtotal": [
+   "other"
+  ],
+  "commerce.bag.addMore": [
+   "other"
+  ],
+  "commerce.preBidSheet.context.preBidWord": [
+   "other"
+  ],
+  "orders.returnCase.account.special.attachmentsRemoved.acted": [
+   "other"
+  ],
+  "orders.returnCase.account.special.attachmentsRemoved.unnamed": [
+   "other"
+  ],
+  "orders.returnCase.evidenceShortfall.unit": [
+   "other"
+  ],
+  "orders.returnCase.evidenceShortfall.aux": [
+   "other"
+  ],
+  "galleria.desk.composer.meta.words": [
+   "other"
+  ],
+  "galleria.desk.composer.meta.readSuffix": [
+   "other"
+  ],
+  "galleria.desk.list.counts.drafts": [
+   "other"
+  ],
+  "galleria.desk.list.counts.published": [
+   "other"
+  ],
+  "coOwn.chart.summary.template": [
+   "other"
+  ],
+  "coOwn.chart.age.minutes": [
+   "other"
+  ],
+  "coOwn.chart.age.hours": [
+   "other"
+  ],
+  "coOwn.chart.age.days": [
+   "other"
+  ],
+  "coOwn.detail.identity.units": [
+   "other"
+  ],
+  "coOwn.detail.related.unitsLeft": [
+   "other"
+  ],
+  "coOwn.ownership.unitsLabel": [
+   "other"
+  ],
+  "coOwn.diligence.ownership.holders": [
+   "other"
+  ],
+  "coOwn.diligence.costs.settlementHours": [
+   "other"
+  ],
+  "coOwn.distributions.aggregate.paymentsLine": [
+   "other"
+  ],
+  "coOwn.distributions.summary.settledCount": [
+   "other"
+  ],
+  "coOwn.corporateAction.deadline.closesIn": [
+   "other"
+  ],
+  "creator.composer.history.addFrames": [
+   "other"
+  ],
+  "creator.composer.history.uploadsResumed": [
+   "other"
+  ],
+  "creator.mediaBrowser.nextCount": [
+   "other"
+  ],
+  "creator.mediaBrowser.nextA11y": [
+   "other"
+  ],
+  "creator.mediaBrowser.albumA11y": [
+   "other"
+  ],
+  "poster.activity.viewedFramesA11y": [
+   "other"
+  ],
+  "promotions.shopBoost.status.line": [
+   "other"
+  ],
+  "promotions.shopBoost.spend.impressions": [
+   "other"
+  ],
+  "promotions.shopBoost.spend.taps": [
+   "other"
+  ],
+  "promotions.shopBoost.sheet.estimate": [
+   "other"
+  ],
+  "promotions.shopBoost.confirm.message": [
+   "other"
+  ]
+ },
+ "id": {
+  "settings.sync.collectionReviewBody": [
+   "other"
+  ],
+  "settings.sync.collectionReviewOnlyBody": [
+   "other"
+  ],
+  "settings.sync.reviewBody": [
+   "other"
+  ],
+  "settings.sync.reviewOnlyBody": [
+   "other"
+  ],
+  "settings.sync.collectionDiscardConfirmBody": [
+   "other"
+  ],
+  "settings.sync.reviewDiscardConfirmBody": [
+   "other"
+  ],
+  "settings.security.sessions.otherCount": [
+   "other"
+  ],
+  "settings.security.sessions.revokedCount": [
+   "other"
+  ],
+  "settings.security.passkeys.count": [
+   "other"
+  ],
+  "listing.detail.buying.dispatchDays": [
+   "other"
+  ],
+  "listing.qa.viewAll": [
+   "other"
+  ],
+  "commerce.auction.dock.live.bidsSoFar": [
+   "other"
+  ],
+  "commerce.auction.presentation.msg.soldWithBidsAwaiting": [
+   "other"
+  ],
+  "commerce.auction.presentation.a11y.bids": [
+   "other"
+  ],
+  "commerce.bag.sellerItems": [
+   "other"
+  ],
+  "commerce.bag.subtotal": [
+   "other"
+  ],
+  "commerce.bag.addMore": [
+   "other"
+  ],
+  "commerce.preBidSheet.context.preBidWord": [
+   "other"
+  ],
+  "orders.returnCase.account.special.attachmentsRemoved.acted": [
+   "other"
+  ],
+  "orders.returnCase.account.special.attachmentsRemoved.unnamed": [
+   "other"
+  ],
+  "orders.returnCase.evidenceShortfall.unit": [
+   "other"
+  ],
+  "orders.returnCase.evidenceShortfall.aux": [
+   "other"
+  ],
+  "galleria.desk.composer.meta.words": [
+   "other"
+  ],
+  "galleria.desk.composer.meta.readSuffix": [
+   "other"
+  ],
+  "galleria.desk.list.counts.drafts": [
+   "other"
+  ],
+  "galleria.desk.list.counts.published": [
+   "other"
+  ],
+  "coOwn.chart.summary.template": [
+   "other"
+  ],
+  "coOwn.chart.age.minutes": [
+   "other"
+  ],
+  "coOwn.chart.age.hours": [
+   "other"
+  ],
+  "coOwn.chart.age.days": [
+   "other"
+  ],
+  "coOwn.detail.identity.units": [
+   "other"
+  ],
+  "coOwn.detail.related.unitsLeft": [
+   "other"
+  ],
+  "coOwn.ownership.unitsLabel": [
+   "other"
+  ],
+  "coOwn.diligence.ownership.holders": [
+   "other"
+  ],
+  "coOwn.diligence.costs.settlementHours": [
+   "other"
+  ],
+  "coOwn.distributions.aggregate.paymentsLine": [
+   "other"
+  ],
+  "coOwn.distributions.summary.settledCount": [
+   "other"
+  ],
+  "coOwn.corporateAction.deadline.closesIn": [
+   "other"
+  ],
+  "creator.composer.history.addFrames": [
+   "other"
+  ],
+  "creator.composer.history.uploadsResumed": [
+   "other"
+  ],
+  "creator.mediaBrowser.nextCount": [
+   "other"
+  ],
+  "creator.mediaBrowser.nextA11y": [
+   "other"
+  ],
+  "creator.mediaBrowser.albumA11y": [
+   "other"
+  ],
+  "poster.activity.viewedFramesA11y": [
+   "other"
+  ],
+  "promotions.shopBoost.status.line": [
+   "other"
+  ],
+  "promotions.shopBoost.spend.impressions": [
+   "other"
+  ],
+  "promotions.shopBoost.spend.taps": [
+   "other"
+  ],
+  "promotions.shopBoost.sheet.estimate": [
+   "other"
+  ],
+  "promotions.shopBoost.confirm.message": [
+   "other"
+  ]
+ }
+}

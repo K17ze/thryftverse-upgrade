@@ -102,7 +102,7 @@ export function ProductLayerContent({ layer }: { layer: Extract<CreatorLayer, { 
       accessibilityRole="link"
     >
       <View style={o.overlayRow}>
-        <AppIcon name="bag-handle-outline" size="micro" color="textPrimary" decorative />
+        <AppIcon concept="cart" size="micro" color="textPrimary" decorative />
         <Text style={[o.overlayLabel, { fontFamily: TypographyV2.body.fontFamily }]} numberOfLines={1}>{payload.snapshotTitle || t('layers.listingFallback')}</Text>
       </View>
       {payload.snapshotPriceGbp !== undefined && (

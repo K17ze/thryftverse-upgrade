@@ -63,10 +63,12 @@ interface UserProfileHeaderProps {
 }
 
 /**
- * The list header for the public profile: identity hero, away-mode banner,
- * storefront announcement, DSA trader disclosure,
- * curated shop window, and the tab rail (whose layout Y seeds the sticky
- * rail threshold) with its For sale / Sold segment.
+ * The list header for the public profile, ordered as a storefront rather than
+ * a settings page: identity hero → tab rail → inventory controls + curated
+ * 3:4 shop window (real backend-pinned items) → status/policy copy → review
+ * summary. The tab rail stays first after the hero so its measured Y seeds
+ * the sticky-rail threshold; the curated rail is intentionally the first
+ * media the eye meets in the first viewport.
  */
 export function UserProfileHeader({
   targetProfile,
@@ -135,82 +137,11 @@ export function UserProfileHeader({
         onShopSegmentSelect={(s) => onSegmentChange(s)}
       />
 
-      {/* Away-mode banner - shown when the profile aggregate reports holiday mode.
-          The aggregate is the authoritative source for away state (privacy-aware,
-          viewer-dependent). sellerTrust is a secondary signal for detailed trust. */}
-      {awayState?.holidayMode === true ? (
-        <View style={[styles.awayBanner, { backgroundColor: colors.surfaceAlt, borderColor: colors.border }]}>
-          <AppIcon name="pause-circle" size="compact" color="textMuted" decorative />
-          <View style={styles.awayBannerTextWrap}>
-            <Text style={[styles.awayBannerTitle, { color: TEXT }]}>
-              {t('common:awayMode.shopOnHoliday')}
-            </Text>
-            <Text style={[styles.awayBannerSub, { color: MUTED }]}>
-              {awayState.awayMessage?.trim()
-                ? awayState.awayMessage.trim()
-                : t('common:awayMode.awayDefaultMessage')}
-            </Text>
-            {awayState.holidayModeUntil ? (
-              <Text style={[styles.awayBannerSub, { color: MUTED }]}>
-                {t('common:awayMode.backOn', { date: formatShortDate(awayState.holidayModeUntil) })}
-              </Text>
-            ) : null}
-          </View>
-        </View>
-      ) : null}
-
-      {/* Storefront announcement — the seller's shop greeting.
-          Only rendered when a published storefront with an announcement exists.
-          No decorative container — just text with spacing, per anti-AI design. */}
-      {storefrontSummary?.announcement?.trim() ? (
-        <View style={styles.announcementWrap}>
-          <Text style={[styles.announcementText, { color: TEXT }]}>
-            {storefrontSummary.announcement.trim()}
-          </Text>
-        </View>
-      ) : null}
-
-      {/* DSA Article 30 trader disclosure — legally required in EU/UK.
-          Subtle, factual, no decorative chrome. Buyers must know whether
-          they are transacting with a business or a private individual.
-          Legal details (name, address, registration) are only shown for
-          verified traders — non-traders see only the classification. */}
-      {traderDisclosure ? (
-        <View style={[styles.traderDisclosureWrap, { borderTopColor: colors.border }]}>
-          <Text style={[styles.traderClassification, { color: TEXT }]}>
-            {traderDisclosure.classification === 'trader'
-              ? t('trader.business')
-              : t('trader.private')}
-          </Text>
-          {traderDisclosure.classification === 'trader' && traderDisclosure.legalName ? (
-            <Text style={[styles.traderDetail, { color: MUTED }]}>
-              {traderDisclosure.legalName}
-            </Text>
-          ) : null}
-          {traderDisclosure.classification === 'trader' && traderDisclosure.address ? (
-            <Text style={[styles.traderDetail, { color: MUTED }]}>
-              {traderDisclosure.address}
-            </Text>
-          ) : null}
-          {traderDisclosure.classification === 'trader' && traderDisclosure.registrationNumber ? (
-            <Text style={[styles.traderDetail, { color: MUTED }]}>
-              {t('trader.reg', { value: traderDisclosure.registrationNumber })}
-            </Text>
-          ) : null}
-          {traderDisclosure.classification === 'trader' && traderDisclosure.vatNumber ? (
-            <Text style={[styles.traderDetail, { color: MUTED }]}>
-              {t('trader.vat', { value: traderDisclosure.vatNumber })}
-            </Text>
-          ) : null}
-          {traderDisclosure.classification === 'trader' && traderDisclosure.contactEmail ? (
-            <Text style={[styles.traderDetail, { color: MUTED }]}>
-              {traderDisclosure.contactEmail}
-            </Text>
-          ) : null}
-        </View>
-      ) : null}
-
-      {/* Tab rail - measures Y for sticky threshold */}
+      {/* Tab rail - measures Y for sticky threshold. It stays directly after
+          the hero so the measured Y (and therefore the sticky-rail threshold)
+          reflects only persistent identity chrome. Status and policy copy is
+          deliberately placed BELOW the curated media rail so the first
+          viewport reads as a storefront, not a settings page. */}
       <View onLayout={(e) => onTabRailLayout(e.nativeEvent.layout.y)}>
         <TabRail
           tabs={tabs}
@@ -235,6 +166,74 @@ export function UserProfileHeader({
               during search cannot move the focused input. */}
           <ShopRail items={shopRailItems} onPressItem={onPressShopItem} />
         </>
+      ) : null}
+
+      {/* Status and policy copy lives BELOW the curated 3:4 media rail. All of
+          it is backend-gated: null/empty ⇒ no render, so no trust signal is
+          fabricated. It remains within the first scroll, just no longer
+          displacing the storefront media from the first viewport. */}
+      {/* Away-mode banner — the profile aggregate is authoritative (privacy-
+          aware, viewer-dependent); sellerTrust is a secondary trust signal. */}
+      {awayState?.holidayMode === true ? (
+        <View style={[styles.awayBanner, { backgroundColor: colors.surfaceAlt, borderColor: colors.border }]}>
+          <AppIcon name="pause-circle" size="compact" color="textMuted" decorative />
+          <View style={styles.awayBannerTextWrap}>
+            <Text style={[styles.awayBannerTitle, { color: TEXT }]}>
+              {t('common:awayMode.shopOnHoliday')}
+            </Text>
+            <Text style={[styles.awayBannerSub, { color: MUTED }]}>
+              {awayState.awayMessage?.trim()
+                ? awayState.awayMessage.trim()
+                : t('common:awayMode.awayDefaultMessage')}
+            </Text>
+            {awayState.holidayModeUntil ? (
+              <Text style={[styles.awayBannerSub, { color: MUTED }]}>
+                {t('common:awayMode.backOn', { date: formatShortDate(awayState.holidayModeUntil) })}
+              </Text>
+            ) : null}
+          </View>
+        </View>
+      ) : null}
+
+      {/* Storefront announcement — only a published, real greeting renders.
+          No decorative container: the seller's words are the label. */}
+      {storefrontSummary?.announcement?.trim() ? (
+        <View style={styles.announcementWrap}>
+          <Text style={[styles.announcementText, { color: TEXT }]}>
+            {storefrontSummary.announcement.trim()}
+          </Text>
+        </View>
+      ) : null}
+
+      {/* DSA Article 30 trader disclosure — legally required in EU/UK. One
+          compact, reflowable line instead of a stacked settings-style block;
+          every fact is backend-sourced and non-traders see only the class. */}
+      {traderDisclosure ? (
+        <View style={[styles.traderDisclosureWrap, { borderTopColor: colors.border }]}>
+          <Text style={[styles.traderDisclosureText, { color: MUTED }]}>
+            <Text style={[styles.traderClassification, { color: TEXT }]}>
+              {traderDisclosure.classification === 'trader'
+                ? t('trader.business')
+                : t('trader.private')}
+            </Text>
+            {(traderDisclosure.classification === 'trader'
+              ? [
+                  traderDisclosure.legalName,
+                  traderDisclosure.address,
+                  traderDisclosure.registrationNumber
+                    ? t('trader.reg', { value: traderDisclosure.registrationNumber })
+                    : null,
+                  traderDisclosure.vatNumber
+                    ? t('trader.vat', { value: traderDisclosure.vatNumber })
+                    : null,
+                  traderDisclosure.contactEmail,
+                ]
+              : []
+            ).filter((fact): fact is string => Boolean(fact)).map((fact, index) => (
+              <Text key={index}>{` · ${fact}`}</Text>
+            ))}
+          </Text>
+        </View>
       ) : null}
 
       {activeTab === 'Reviews' && reviewSummary && reviewCount > 0 ? (
@@ -294,16 +293,15 @@ const styles = StyleSheet.create({
     paddingBottom: Space.sm,
     borderTopWidth: StyleSheet.hairlineWidth,
     marginTop: Space.xs,
-    gap: Space.xxs,
+  },
+  traderDisclosureText: {
+    fontSize: TypographyV2.meta.size,
+    fontFamily: FontFamily.regular,
+    lineHeight: TypographyV2.meta.lineHeight + 1,
   },
   traderClassification: {
     fontSize: TypographyV2.meta.size,
     fontFamily: FontFamily.semibold,
-    lineHeight: TypographyV2.meta.lineHeight,
-  },
-  traderDetail: {
-    fontSize: TypographyV2.meta.size,
-    fontFamily: FontFamily.regular,
-    lineHeight: TypographyV2.meta.lineHeight,
+    lineHeight: TypographyV2.meta.lineHeight + 1,
   },
 });

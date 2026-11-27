@@ -14,6 +14,7 @@ import { CoOwnDossierRibbon } from './CoOwnDossierRibbon';
 import type { AssetLifecycleState, CandleDataPoint } from './types';
 import { readerLocale } from '../../../utils/readerLocale';
 import { withPriceHistoryDeadline } from './priceHistoryDeadline';
+import type { CandleWindow } from '../candleTimeAxis';
 
 export interface AssetOverviewSectionProps {
   asset: MarketCoOwnAsset;
@@ -47,17 +48,21 @@ export interface AssetOverviewSectionProps {
    *  line under the "What you own" block. */
   onOpenRiskDisclosure?: () => void;
   lifecycleState: AssetLifecycleState;
+  marketChartOnly?: boolean;
 }
 
 /** Range → server price-history query. All chart ranges map to a
  * supported server interval ('1h' | '4h' | '1d' | '1w'). */
 const RANGE_HISTORY_PARAMS: Record<CoOwnCandleRange, { interval: '1h' | '4h' | '1d' | '1w'; limit: number; spanDays: number }> = {
   '1D': { interval: '1h', limit: 48, spanDays: 1 },
-  '1W': { interval: '4h', limit: 42, spanDays: 7 },
-  '1M': { interval: '1d', limit: 30, spanDays: 30 },
-  '3M': { interval: '1d', limit: 90, spanDays: 90 },
-  '1Y': { interval: '1w', limit: 52, spanDays: 365 },
-  'ALL': { interval: '1w', limit: 52, spanDays: 365 * 5 },
+  '1W': { interval: '4h', limit: 43, spanDays: 7 },
+  '1M': { interval: '1d', limit: 31, spanDays: 30 },
+  '3M': { interval: '1d', limit: 91, spanDays: 90 },
+  // The API returns the newest N buckets inside the explicit date window.
+  // Include both partial calendar weeks at the edges so a 1Y/ALL selection
+  // cannot silently collapse to roughly one year of history.
+  '1Y': { interval: '1w', limit: 54, spanDays: 365 },
+  'ALL': { interval: '1w', limit: 262, spanDays: 365 * 5 },
 };
 
 // A range change should not leave the chart in a permanent loading state if
@@ -65,6 +70,13 @@ const RANGE_HISTORY_PARAMS: Record<CoOwnCandleRange, { interval: '1h' | '4h' | '
 // resolution waits; apply the same recovery principle at this native request
 // boundary without importing its WebView implementation.
 const PRICE_HISTORY_TIMEOUT_MS = 10_000;
+const BUCKET_HOURS = { '1h': 1, '4h': 4, '1d': 24, '1w': 168 } as const;
+
+type ChartHistory = {
+  assetId: string;
+  range: CoOwnCandleRange;
+  window: CandleWindow;
+} & ({ status: 'loading' | 'failed' } | { status: 'ready'; candles: CandleDataPoint[] });
 
 /** Compute the explicit from/to window for a range so the server can never
  *  silently return an arbitrary latest-N slice. The window is anchored to
@@ -73,6 +85,10 @@ function rangeWindow(range: CoOwnCandleRange): { from: string; to: string } {
   const params = RANGE_HISTORY_PARAMS[range];
   const to = new Date();
   const from = new Date(to.getTime() - params.spanDays * 86_400_000);
+  if (range === '1Y' || range === 'ALL') {
+    from.setTime(to.getTime());
+    from.setUTCFullYear(to.getUTCFullYear() - (range === '1Y' ? 1 : 5));
+  }
   return { from: from.toISOString(), to: to.toISOString() };
 }
 
@@ -80,6 +96,7 @@ function rangeWindow(range: CoOwnCandleRange): { from: string; to: string } {
 function toCandlePoints(candles: PriceCandle[]): CandleDataPoint[] {
   return candles.map((c) => ({
     t: new Date(c.timestamp).getTime(),
+    ...(c.periodStart && c.periodEnd ? { periodStart: Date.parse(c.periodStart), periodEnd: Date.parse(c.periodEnd) } : {}),
     o: c.openGbpMinor / 100,
     h: c.highGbpMinor / 100,
     l: c.lowGbpMinor / 100,
@@ -104,6 +121,7 @@ export function AssetOverviewSection({
   onOpenProspectus,
   onOpenRiskDisclosure,
   lifecycleState,
+  marketChartOnly = false,
   lastExecutionAgeSeconds = null,
   marketDataStale = false,
   marketDataAgeLabel,
@@ -115,31 +133,23 @@ export function AssetOverviewSection({
   // The chart's range chips drive a real fetch. Only the embedded one-week
   // response can stand in for the default range; a failed 1M/1Y/ALL request
   // stays visibly unavailable instead of relabelling seven-day data.
-  const [historyCandles, setHistoryCandles] = React.useState<CandleDataPoint[] | null>(null);
-  const [historyRange, setHistoryRange] = React.useState<CoOwnCandleRange | null>(null);
-  const [historyAssetId, setHistoryAssetId] = React.useState<string | null>(null);
-  const [historyLoading, setHistoryLoading] = React.useState(false);
-  const [historyFailed, setHistoryFailed] = React.useState(false);
+  const [history, setHistory] = React.useState<ChartHistory | null>(null);
   // Retry nonce — incrementing this re-triggers the history fetch effect
   // without changing the range. Used by the "Retry price history" button.
   const [retryNonce, setRetryNonce] = React.useState(0);
 
   React.useEffect(() => {
     let cancelled = false;
-    setHistoryLoading(true);
-    setHistoryFailed(false);
-    // Drop the previous range's candles immediately so the chart never
-    // renders stale data under the new range label; the embedded asset
-    // candles cover the gap until the fetch resolves.
-    setHistoryCandles(null);
-    setHistoryRange(null);
-    setHistoryAssetId(null);
+    const { interval, limit } = RANGE_HISTORY_PARAMS[candleRange];
+    const { from, to } = rangeWindow(candleRange);
+    const context = {
+      assetId: asset.id,
+      range: candleRange,
+      window: { from: Date.parse(from), to: Date.parse(to), bucketMs: BUCKET_HOURS[interval] * 3_600_000 },
+    };
+    setHistory({ ...context, status: 'loading' });
     const historyRequest = withPriceHistoryDeadline(
-      (signal) => fetchCoOwnPriceHistory(asset.id, {
-        ...RANGE_HISTORY_PARAMS[candleRange],
-        ...rangeWindow(candleRange),
-        signal,
-      }),
+      (signal) => fetchCoOwnPriceHistory(asset.id, { interval, limit, from, to, signal }),
       PRICE_HISTORY_TIMEOUT_MS,
     );
     void historyRequest.promise
@@ -148,19 +158,11 @@ export function AssetOverviewSection({
         // Distinguish "fetch succeeded with empty" ([]) from "fetch failed"
         // (null). A successful empty response must NOT fall back to embedded
         // candles — the server authoritatively says there is no data.
-        setHistoryCandles(toCandlePoints(candles));
-        setHistoryRange(candleRange);
-        setHistoryAssetId(asset.id);
-        setHistoryFailed(false);
-        setHistoryLoading(false);
+        setHistory({ ...context, status: 'ready', candles: toCandlePoints(candles) });
       })
       .catch(() => {
         if (cancelled) return;
-        setHistoryCandles(null);
-        setHistoryRange(candleRange);
-        setHistoryAssetId(asset.id);
-        setHistoryFailed(true);
-        setHistoryLoading(false);
+        setHistory({ ...context, status: 'failed' });
       });
     return () => {
       cancelled = true;
@@ -175,17 +177,22 @@ export function AssetOverviewSection({
   // The effect runs after render, so match both the range and the asset
   // before displaying a result or its error. This prevents another asset's
   // prices from appearing when navigation reuses this screen.
-  const historyIsCurrent = historyAssetId === asset.id && historyRange === candleRange;
-  const chartLoading = historyLoading || !historyIsCurrent;
-  const chartFailed = historyIsCurrent && historyFailed;
-  const chartCandles = (historyIsCurrent ? historyCandles : null)
-    ?? (candleRange === '1W' ? candleData : []);
+  const currentHistory = history?.assetId === asset.id && history.range === candleRange ? history : null;
+  const chartLoading = !currentHistory || currentHistory.status === 'loading';
+  const chartFailed = currentHistory?.status === 'failed';
+  const usingEmbedded = currentHistory?.status !== 'ready' && candleRange === '1W';
+  const chartCandles = currentHistory?.status === 'ready' ? currentHistory.candles : usingEmbedded ? candleData : [];
+  const embeddedAsOf = Date.parse(asset.marketSnapshot?.asOf ?? '');
+  const embeddedEnd = Number.isFinite(embeddedAsOf) ? embeddedAsOf : currentHistory?.window.to;
+  const chartWindow = usingEmbedded && embeddedEnd != null
+    ? { from: embeddedEnd - 7 * 86_400_000, to: embeddedEnd, bucketMs: 86_400_000 }
+    : currentHistory?.window;
   const hasChartCandles = chartCandles.length > 0;
   const volumeAvailable = chartCandles.some((c) => c.v > 0);
   // "Saved history" — shown when the 1W fetch failed and the chart fell back
   // to the embedded asset candles. The label is honest: the data is from the
   // asset payload, not a fresh server response.
-  const usingSavedHistory = chartFailed && candleRange === '1W' && chartCandles === candleData;
+  const usingSavedHistory = chartFailed && usingEmbedded && hasChartCandles;
 
   const appraisalDateLabel = asset.appraisalValuedAt
     ? `Valuation updated ${new Date(asset.appraisalValuedAt).toLocaleDateString(readerLocale(), { day: 'numeric', month: 'short', year: 'numeric' })}`
@@ -222,8 +229,8 @@ export function AssetOverviewSection({
     asset.rights?.jurisdiction,
   ].filter(Boolean).join(' · ') || null;
 
-  return (
-    <View style={styles.container}>
+  const ownershipDetails = (
+    <>
       {/* ── 1. Asset Dossier Ribbon — compact chip bar ──
           Pillar 2: replaces the former "Physical Asset & Provenance"
           section (story text, trust facts, condition/custody grid) and
@@ -302,7 +309,11 @@ export function AssetOverviewSection({
         onPress={onOpenRiskDisclosure}
         accessibilityLabel="Risk warning: you could lose all the money you invest. Open the full risk disclosure."
       />
+    </>
+  );
 
+  return (
+    <View style={styles.container}>
       {/* ── 2. Valuation & Price Chart — flat on canvas, no card wrapper ──
           Stock-broker pattern: chart sits directly on the surface with
           hairline-separated metric rows below. No filled card container. */}
@@ -310,7 +321,7 @@ export function AssetOverviewSection({
         <View style={styles.chartHeaderRow}>
           <View style={styles.chartHeaderLeft}>
             <Text style={[styles.chartHeading, { color: colors.textPrimary }]}>Price history</Text>
-            {referenceVsAppraisalPct != null ? (
+            {!marketChartOnly && referenceVsAppraisalPct != null ? (
               <Text style={[styles.chartSubHeading, { color: colors.textSecondary }]} numberOfLines={1}>
                 <Text style={styles.chartSubHeadingStrong}>
                   {`${formatRatePercent(percentNumberToRatio(Math.abs(referenceVsAppraisalPct)), 1)} `}
@@ -318,11 +329,11 @@ export function AssetOverviewSection({
                 {referenceVsAppraisalPct >= 0 ? 'premium' : 'discount'} to appraisal
                 {chartLoading ? ' · loading…' : ''}
               </Text>
-            ) : (
+            ) : chartLoading ? (
               <Text style={[styles.chartSubHeading, { color: colors.textSecondary }]} numberOfLines={1}>
-                {chartLoading ? 'Loading price history…' : 'Reference vs appraisal'}
+                {t('assetOverview.history.loadingTitle')}
               </Text>
-            )}
+            ) : null}
             {marketDataStale ? (
               <Text style={[styles.chartStaleLine, { color: colors.warningText }]} numberOfLines={1}>
                 Stale{marketDataAgeLabel ? ` · ${marketDataAgeLabel}` : ''}
@@ -351,13 +362,16 @@ export function AssetOverviewSection({
             state-specific empty copy via emptyStateTitle/emptyStateBody. */}
         <View style={styles.chartWrapper}>
           <CoOwnCandleChart
+            key={asset.id}
             candles={chartCandles}
             range={candleRange}
+            window={chartWindow}
             onRangeChange={onCandleRangeChange}
             chartType={chartType}
             onChartTypeChange={onChartTypeChange}
             showVolume={showVolume && volumeAvailable}
             lastPrice={lastExecutionPriceGbp ?? undefined}
+            lastPriceAt={asset.marketSnapshot?.lastExecutionAt}
             lastAgeSeconds={lastExecutionAgeSeconds}
             emptyStateTitle={chartLoading
               ? t('assetOverview.history.loadingTitle')
@@ -414,7 +428,7 @@ export function AssetOverviewSection({
             Broker hierarchy: the appraised number dominates; valuer and
             valuation date ride one quiet caption line instead of competing
             as equal-width cells. */}
-        <View style={[styles.valuationDetailRow, { borderTopColor: colors.borderSubtle }]}>
+        {!marketChartOnly && <View style={[styles.valuationDetailRow, { borderTopColor: colors.borderSubtle }]}>
           <View style={styles.valuationPrimary}>
             <Text style={[styles.metaLabel, { color: colors.textMuted }]}>Appraised / unit</Text>
             <Text style={[styles.valuationBigNum, { color: colors.textPrimary }]}>
@@ -429,14 +443,15 @@ export function AssetOverviewSection({
               {appraisalDateLabel ?? 'Valuation date not published'}
             </Text>
           </View>
-        </View>
+        </View>}
       </View>
+      {!marketChartOnly && ownershipDetails}
 
       {/* ── 3. Due diligence & fees — now in the dossier sheet ──
           Pillar 2: the former "Due diligence & fees" section (document
           chips, fee rows, risk disclosure row) is consolidated into the
           CoOwnAssetDossierSheet opened via the ribbon above. The chart
-          is now the dominant first-viewport content. */}
+          is the first Overview module. */}
     </View>
   );
 }

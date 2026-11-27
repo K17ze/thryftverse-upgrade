@@ -42,7 +42,7 @@ export function GroupDescriptionBar({
       accessibilityLabel={t('a11y.description')}
       accessibilityHint={description}
     >
-      <AppIcon name="people-outline" size={IconSize.sm} color={colors.textMuted} decorative />
+      <AppIcon concept="people" size={IconSize.sm} color={colors.textMuted} decorative />
       <Text style={styles.text} numberOfLines={2}>
         {description}
       </Text>

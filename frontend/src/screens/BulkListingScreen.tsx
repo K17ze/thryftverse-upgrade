@@ -706,7 +706,7 @@ const BulkRow = React.memo(function BulkRow({
           <CachedImage uri={item.images[0]} style={styles.thumb} containerStyle={styles.thumbWrap} contentFit="cover" />
         ) : (
           <View style={[styles.thumbWrap, styles.thumbFallback]}>
-            <AppIcon name="image-outline" size={IconSize.compact} color="textMuted" accessible={false} />
+            <AppIcon concept="image" size={IconSize.compact} color="textMuted" accessible={false} />
           </View>
         )}
 
@@ -873,7 +873,7 @@ function DraftForm({
               accessibilityRole="button"
               accessibilityLabel={t('bulkListing.a11y.addPhotos')}
             >
-              <AppIcon name="camera-outline" size={IconSize.md} color="brand" accessible={false} />
+              <AppIcon concept="camera" size={IconSize.md} color="brand" accessible={false} />
               <Text style={[styles.photoAddText, { color: colors.brand }]}>{t('bulkListing.add')}</Text>
             </AnimatedPressable>
           )}

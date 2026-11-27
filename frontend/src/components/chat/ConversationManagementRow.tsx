@@ -2,7 +2,7 @@ import React from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import type { Conversation } from '../../domain';
-import { Control, Space, Typography, Radius } from '../../theme/designTokens';
+import { AvatarSize, Control, Space, Typography, Radius } from '../../theme/designTokens';
 import { TypographyV2 } from '../../theme/typography.v2';
 import { useAppTheme } from '../../theme/ThemeContext';
 import { AnimatedPressable } from '../AnimatedPressable';
@@ -51,6 +51,32 @@ export function resolveConversationIdentity(
 ) {
   return resolveIdentity(conversation, currentUserId, t);
 }
+
+/**
+ * This row's own geometry, named.
+ *
+ * A loading state and the surface it stands in for must read one value. Measured 2026-11-23 against the
+ * reference packages (see `.flagship/ops/wave78ReferencePlaceholderGeometry.cjs` →
+ * `.flagship/metrics/reference-placeholder-geometry-wave78.json`): of 95 placeholder/empty/loading layouts, 84
+ * declare no dimension at all and the values the other eleven do carry are references into the same named
+ * dimens their live layouts use — Depop's `include_receipts_empty_state` marginTop is the value 9 live
+ * layouts use, eBay's `xo_pudo_store_location_empty_view` paddings are the values 15 and 11 live layouts use.
+ * 41 of the 95 sit in the same name family as the live layout they preview. Nothing here restates a rung
+ * that already has one: the row's actions keep taking `Control.row` from the control grammar, and its avatar
+ * takes `AvatarSize.thread` like every other media-bearing row in this app (the inbox conversation row draws
+ * the same rung at `components/inbox/InboxList.tsx:77`). This row drew 46 — a hand-typed near-miss beside
+ * 48, which is the defect the rung exists to prevent.
+ */
+export const ConversationManagementRowGeometry = {
+  /** 74pt — the height this row takes when it carries a title line and a preview line beside two action
+   *  cells. It is the row's authored height, and it is now stated once: the row reads it and the loading
+   *  state of both screens that use this row reads the same number, so the two states cannot drift. */
+  height: 74,
+  /** The row avatar: `AvatarSize.thread` (48pt), the rung every media-bearing row in this app draws. */
+  avatar: AvatarSize.thread,
+  /** 52pt — the width an action cell in this row reserves around its `Control.row` (48pt) target, so two
+   *  cells side by side keep a `Space.sm` gutter between their targets. */
+  actionWidth: 52 } as const;
 
 
 export function ConversationManagementRow({
@@ -166,24 +192,24 @@ export function ConversationManagementRow({
 
 const styles = StyleSheet.create({
   row: {
-    minHeight: 74,
+    minHeight: ConversationManagementRowGeometry.height,
     flexDirection: 'row',
     alignItems: 'center',
     marginLeft: Space.md },
   main: {
     minWidth: 0,
     flex: 1,
-    minHeight: 74,
+    minHeight: ConversationManagementRowGeometry.height,
     flexDirection: 'row',
     alignItems: 'center',
     gap: Space.md },
   avatar: {
-    width: 46,
-    height: 46,
+    width: ConversationManagementRowGeometry.avatar,
+    height: ConversationManagementRowGeometry.avatar,
     borderRadius: Radius.full },
   avatarFallback: {
-    width: 46,
-    height: 46,
+    width: ConversationManagementRowGeometry.avatar,
+    height: ConversationManagementRowGeometry.avatar,
     borderRadius: Radius.full,
     alignItems: 'center',
     justifyContent: 'center' },

@@ -4,6 +4,39 @@ import en from '../../i18n/locales/en.json';
 import es from '../../i18n/locales/es.json';
 import fr from '../../i18n/locales/fr.json';
 import de from '../../i18n/locales/de.json';
+import { candleAxisPosition, candleRuns, candleTimeAxis, nearestCandleIndex } from './candleTimeAxis';
+
+describe('candle time axis', () => {
+  it('keeps an inactive period visible and scrubs to the nearest real candle', () => {
+    const { centers, bodyWidth } = candleTimeAxis([0, 10, 90], 8, 200);
+    expect(centers[2] - centers[1]).toBeCloseTo(8 * (centers[1] - centers[0]));
+    expect(nearestCandleIndex(centers, centers[2] - 25)).toBe(2);
+    expect(bodyWidth).toBeLessThan(centers[1] - centers[0]);
+  });
+
+  it('centers a single observation and returns no selection for an empty range', () => {
+    expect(candleTimeAxis([10], 8, 200).centers).toEqual([108]);
+    expect(nearestCandleIndex([], 10)).toBeNull();
+  });
+
+  it('preserves quiet time on both edges of a requested window', () => {
+    const window = { from: 0, to: 100, bucketMs: 10 };
+    const { centers } = candleTimeAxis([25, 65], 8, 200, window);
+    expect(centers[0]).toBeGreaterThan(55);
+    expect(centers[1]).toBeLessThan(144);
+    expect(nearestCandleIndex(centers, 142)).toBe(1);
+  });
+
+  it('positions a clipped bucket using either the current or legacy wire shape', () => {
+    const window = { from: 14, to: 32, bucketMs: 10 };
+    expect(candleAxisPosition({ t: 10 }, window)).toBe(17);
+    expect(candleAxisPosition({ t: 30, periodStart: 30, periodEnd: 32 }, window)).toBe(31);
+  });
+
+  it('ends line and area runs where a bucket is missing', () => {
+    expect(candleRuns([0, 10, 40, 60, 70], 10)).toEqual([[0, 1], [2], [3, 4]]);
+  });
+});
 
 describe('candle chart accessibility navigation', () => {
   it('starts at the first candle and moves one candle in either direction', () => {

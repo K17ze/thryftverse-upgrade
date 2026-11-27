@@ -11,7 +11,7 @@ import {
   Modal,
 } from 'react-native';
 import { Image } from 'expo-image';
-import { Space, Radius, HitSlop } from '../../../theme/designTokens';
+import { Control, Space, Radius, HitSlop } from '../../../theme/designTokens';
 import { TypographyV2 } from '../../../theme/typography.v2';
 import type { ThemeColors } from '../../../theme/ThemeContext';
 import { Motion } from '../../../theme/motionTokens';
@@ -98,8 +98,8 @@ const previewStyles = StyleSheet.create({
     position: 'absolute',
     top: 50,
     right: Space.md,
-    width: 44,
-    height: 44,
+    width: Control.hit,
+    height: Control.hit,
     borderRadius: Radius.full,
     alignItems: 'center',
     justifyContent: 'center' } });

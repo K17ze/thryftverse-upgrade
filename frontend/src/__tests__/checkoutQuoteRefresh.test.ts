@@ -1,12 +1,12 @@
 import { describe, expect, it } from 'vitest';
 import type { ShippingQuoteItem } from '../services/commerceApi';
-import { selectRefreshedShippingQuote } from '../utils/checkoutFlow';
+import { selectRefreshedShippingQuote, toPostageOptionFromQuote } from '../utils/checkoutFlow';
 
 function quote(overrides: Partial<ShippingQuoteItem> = {}): ShippingQuoteItem {
   return {
     quoteId: 'quote-a',
     quoteHash: 'hash-a',
-    expiresAt: '2026-10-20T12:00:00.000Z',
+    expiresAt: new Date(Date.now() + 60_000).toISOString(),
     carrierId: 'carrier-a',
     label: 'Tracked delivery',
     priceFromGbp: 4.25,
@@ -99,5 +99,51 @@ describe('selectRefreshedShippingQuote', () => {
       [quote({ quoteId: null })],
       quote({ quoteId: 'foreign-quote' })
     )).toBeNull();
+  });
+
+  it('drops expired and malformed prices before honoring a recommendation', () => {
+    const expired = quote({ quoteId: 'expired', expiresAt: '2025-01-01T00:00:00.000Z' });
+    const invalid = quote({ quoteId: 'invalid', buyerPostageGbp: NaN });
+    const valid = quote({ quoteId: 'valid' });
+    expect(selectRefreshedShippingQuote(
+      { quoteId: 'expired', carrierId: 'carrier-a' }, [expired, invalid, valid], expired
+    )).toBe(valid);
+  });
+});
+
+describe('toPostageOptionFromQuote — seller-covered postage honesty', () => {
+  it('bills a seller-covered quote at £0 even when the pre-v2 payload carries no buyerPostageGbp', () => {
+    // Regression: a seller-paid quote minted before postage model v2 has no
+    // buyerPostageGbp field. The checkout total chain reads
+    // `buyerPostageGbp ?? priceFromGbp`, so an absent field used to charge
+    // the carrier's label price beside a "Free delivery — covered by
+    // seller" row — an overstated total the server then repriced.
+    const sellerCovered = quote({
+      shippingPayer: 'seller',
+      buyerPostageGbp: undefined,
+      priceFromGbp: 6.4,
+    });
+    const option = toPostageOptionFromQuote(sellerCovered);
+    expect(option.sellerCovered).toBe(true);
+    expect(option.buyerPostageGbp).toBe(0);
+    // The downstream total chain must resolve to zero, never the label price.
+    expect(option.buyerPostageGbp ?? option.priceFromGbp).toBe(0);
+  });
+
+  it('keeps an explicit buyerPostageGbp on a seller-covered quote verbatim', () => {
+    const option = toPostageOptionFromQuote(
+      quote({ shippingPayer: 'seller', buyerPostageGbp: 0, priceFromGbp: 6.4 }),
+    );
+    expect(option.buyerPostageGbp).toBe(0);
+    expect(option.sellerCovered).toBe(true);
+  });
+
+  it('keeps the label-price fallback for a buyer-paid quote with no buyerPostageGbp', () => {
+    const option = toPostageOptionFromQuote(
+      quote({ shippingPayer: 'buyer', buyerPostageGbp: undefined, priceFromGbp: 4.25 }),
+    );
+    expect(option.sellerCovered).toBe(false);
+    expect(option.buyerPostageGbp).toBeUndefined();
+    expect(option.buyerPostageGbp ?? option.priceFromGbp).toBe(4.25);
   });
 });

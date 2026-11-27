@@ -131,7 +131,7 @@ export default function PushNotificationsScreen({ navigation }: Props) {
     <FlagshipScreen header={<FlagshipHeader title={t('push.title')} onBack={() => navigation.goBack()} />}>
       {permissionDenied && (
         <View style={styles.permissionBanner}>
-          <AppIcon name="notifications-off-outline" size={Control.iconCompact} color="dangerText" decorative />
+          <AppIcon concept="notifications-off" size={Control.iconCompact} color="dangerText" decorative />
           <Text style={styles.permissionBannerText}>
             {t('push.blocked')}
           </Text>

@@ -8,7 +8,11 @@ import type { CreatorGlyphName } from '../../controls/CreatorGlyph';
 import { lookComposerStyles as styles } from '../LookComposerStyles';
 import { AnimatedPressable } from '../../../components/AnimatedPressable';
 import { ExportQualityPicker, type ExportQuality } from '../../export/ExportQualityPicker';
-
+import { lookVideoSaveSignal, useProgressSignal } from '../../export/progressSignal';
+import { ExportProgressBar } from '../../export/ExportProgress';
+import { useAppTranslation } from '../../../i18n/useAppTranslation';
+import { ToolShortcutPanel } from '../../controls/ToolShortcutPanel';
+import type { ContextToolRailModel } from '../../controls/ContextToolRail';
 // ── Global overflow groups ────────────────────────────────────────────
 // Grouped like the Poster composer's overflow sheet: Canvas, Project,
 // Accessibility, Help. Context tools render above these.
@@ -46,6 +50,7 @@ export function LookOverflowMenu({
   overflowContextTools,
   globalOverflowGroups,
   exportQuality,
+  shortcuts,
   onExportQualityChange,
   showExportQuality,
   setShowOverflow,
@@ -56,13 +61,22 @@ export function LookOverflowMenu({
   overflowContextTools: ReturnType<typeof getOverflowTools>;
   globalOverflowGroups: GlobalOverflowGroup[];
   /** G7 export tier — persistent row so the choice is visible before
-   *  either export action fires; hidden when no export path is live. */
+   *  the user commits to a quality level. */
   exportQuality: ExportQuality;
+  shortcuts?: ContextToolRailModel['shortcuts'];
   onExportQualityChange: (quality: ExportQuality) => void;
   showExportQuality: boolean;
   setShowOverflow: (show: boolean) => void;
   colors: ReturnType<typeof useAppTheme>['colors'];
 }) {
+  const { t } = useAppTranslation('creator');
+  // The save's progress is owned by useLookVideoSave — a different subtree
+  // than this menu — so it arrives through the shared signal. The generated
+  // Stop row already carries the percent in its label; the bar rendered
+  // under it is the determinate affordance for the same work, not a second
+  // readout.
+  const videoSaveSignal = useProgressSignal(lookVideoSaveSignal);
+  const videoSavePct = videoSaveSignal.active ? videoSaveSignal.progress : null;
   return (
     <>
       {/* ── Overflow menu (context tools, then grouped global tools) ────── */}
@@ -75,6 +89,7 @@ export function LookOverflowMenu({
             ]}
           >
             <ScrollView showsVerticalScrollIndicator={false}>
+              {shortcuts && <ToolShortcutPanel model={shortcuts} />}
               {showExportQuality && (
                 <View style={styles.overflowQualityRow}>
                   <ExportQualityPicker value={exportQuality} onChange={onExportQualityChange} />
@@ -104,23 +119,41 @@ export function LookOverflowMenu({
                   key={group.id}
                   style={[styles.overflowGroup, groupIndex > 0 && styles.overflowGroupGap]}
                 >
-                  {group.items.map((item) => (
-                    <OverflowItem
-                      key={item.id}
-                      icon={item.icon}
-                      glyph={item.glyph}
-                      selected={item.selected}
-                      label={item.label}
-                      onPress={() => {
-                        // Read the intent before the press: a row that keeps the
-                        // sheet open is asking to keep showing its own work.
-                        const keepSheetOpen = item.keepSheetOpen === true;
-                        item.onPress();
-                        if (!keepSheetOpen) setShowOverflow(false);
-                      }}
-                      colors={colors}
-                    />
-                  ))}
+                  {group.items.map((item) => {
+                    const isVideoSaveStop = item.id === 'look-stop-video-save';
+                    return (
+                      <View key={item.id}>
+                        <OverflowItem
+                          icon={item.icon}
+                          glyph={item.glyph}
+                          selected={item.selected}
+                          label={item.label}
+                          onPress={() => {
+                            // Read the intent before the press: a row that keeps the
+                            // sheet open is asking to keep showing its own work.
+                            const keepSheetOpen = item.keepSheetOpen === true;
+                            item.onPress();
+                            if (!keepSheetOpen) setShowOverflow(false);
+                          }}
+                          colors={colors}
+                        />
+                        {isVideoSaveStop && videoSavePct != null && (
+                          <View style={styles.overflowItemProgress}>
+                            <ExportProgressBar
+                              progress={videoSavePct}
+                              trackColor={colors.border}
+                              fillColor={colors.brand}
+                              accessibilityLabel={t('look.overflow.savingVideoProgress', {
+                                pct: Math.round(videoSavePct * 100),
+                                defaultValue: 'Saving video {{pct}}%',
+                              })}
+                              height={2}
+                            />
+                          </View>
+                        )}
+                      </View>
+                    );
+                  })}
                 </View>
               ))}
             </ScrollView>

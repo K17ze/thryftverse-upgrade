@@ -491,7 +491,7 @@ export default function PosterStoryActivityScreen({ navigation, route }: Props) 
             accessibilityHint={t('activity.backHint')}
             accessibilityRole="button"
           >
-            <AppIcon name="chevron-back" size={IconSize.lg} color={colors.textPrimary} decorative />
+            <AppIcon concept="back" size={IconSize.lg} color={colors.textPrimary} decorative />
           </AnimatedPressable>
           <Text style={styles.topTitle}>{t('activity.title')}</Text>
           <View style={styles.iconBtn} />
@@ -522,7 +522,7 @@ export default function PosterStoryActivityScreen({ navigation, route }: Props) 
             accessibilityHint={t('activity.backHint')}
             accessibilityRole="button"
           >
-            <AppIcon name="chevron-back" size={IconSize.lg} color={colors.textPrimary} decorative />
+            <AppIcon concept="back" size={IconSize.lg} color={colors.textPrimary} decorative />
           </AnimatedPressable>
           <Text style={styles.topTitle}>{t('activity.title')}</Text>
           <View style={styles.iconBtn} />
@@ -579,14 +579,14 @@ export default function PosterStoryActivityScreen({ navigation, route }: Props) 
             accessibilityHint={t('activity.backHint')}
             accessibilityRole="button"
           >
-            <AppIcon name="chevron-back" size={IconSize.lg} color={colors.textPrimary} decorative />
+            <AppIcon concept="back" size={IconSize.lg} color={colors.textPrimary} decorative />
           </AnimatedPressable>
           <Text style={styles.topTitle}>{t('activity.title')}</Text>
           <View style={styles.iconBtn} />
         </View>
         <View style={styles.errorBody}>
           <View style={styles.errorIconWrap}>
-            <AppIcon name="cloud-offline-outline" size={IconSize.hero} color={colors.textMuted} decorative />
+            <AppIcon concept="offline" size={IconSize.hero} color={colors.textMuted} decorative />
           </View>
           <Text style={styles.errorTitle}>{t('activity.loadFailed')}</Text>
           <Text style={styles.errorHint}>{t('activity.loadFailedHint')}</Text>
@@ -600,7 +600,7 @@ export default function PosterStoryActivityScreen({ navigation, route }: Props) 
             accessibilityHint={t('activity.retryHint')}
             accessibilityRole="button"
           >
-            <AppIcon name="refresh-outline" size={IconSize.sm} color={colors.textInverse} decorative />
+            <AppIcon concept="refresh" size={IconSize.sm} color={colors.textInverse} decorative />
             <Text style={styles.retryBtnText}>{t('common:buttons.retry')}</Text>
           </AnimatedPressable>
         </View>
@@ -631,7 +631,7 @@ export default function PosterStoryActivityScreen({ navigation, route }: Props) 
             accessibilityHint={t('activity.backHint')}
             accessibilityRole="button"
           >
-            <AppIcon name="chevron-back" size={IconSize.lg} color={colors.textPrimary} decorative />
+            <AppIcon concept="back" size={IconSize.lg} color={colors.textPrimary} decorative />
           </AnimatedPressable>
           <Text style={styles.topTitle}>{t('activity.title')}</Text>
           <View style={styles.iconBtn} />
@@ -671,7 +671,7 @@ export default function PosterStoryActivityScreen({ navigation, route }: Props) 
           accessibilityHint={t('activity.backHint')}
           accessibilityRole="button"
         >
-          <AppIcon name="chevron-back" size={IconSize.lg} color={colors.textPrimary} decorative />
+          <AppIcon concept="back" size={IconSize.lg} color={colors.textPrimary} decorative />
         </AnimatedPressable>
         <Text style={styles.topTitle}>{t('activity.title')}</Text>
         <View style={styles.iconBtn} />

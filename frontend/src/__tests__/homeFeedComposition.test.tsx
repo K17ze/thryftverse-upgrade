@@ -3,7 +3,8 @@ import TestRenderer, { act } from 'react-test-renderer';
 import { describe, expect, it, vi } from 'vitest';
 import { LIGHT_COLORS } from '../constants/colors';
 import { HomeMasonryFeed, extractFeedImageUri, type FeedDataItem } from '../components/home/HomeMasonryFeed';
-import { composeHomeFeed, isLookMarker, isSupportMarker } from '../presentation/homeFeedComposition';
+import { composeHomeFeed, firstViewableHomeClip, homeFeedPlaybackKey, isLookMarker, isSupportMarker } from '../presentation/homeFeedComposition';
+import { useViewabilityPlayback } from '../hooks/useViewabilityPlayback';
 import { toHomeDiscoveryItemVM } from '../presentation/homeDiscoveryViewModel';
 
 vi.mock('@shopify/flash-list', () => ({ FlashList: (props: Record<string, unknown>) => React.createElement('feed-list', props) }));
@@ -38,7 +39,7 @@ describe('home heterogeneous discovery composition', () => {
       data={data} contentContainerStyle={{}} onScroll={vi.fn()}
       supportingContent={React.createElement('stories-and-history')}
       gridTileWidth={170} windowWidth={360} formatPrice={() => '£40'}
-      onTilePress={open} onTileLongPress={peek} onHideTile={hide} activePlaybackIndex={0} />); });
+      onTilePress={open} onTileLongPress={peek} onHideTile={hide} activePlaybackKey={null} />); });
     const grid = tree.root.findByType('feed-list' as never);
     expect(grid.props.getItemType(data[0])).toBe('listing');
     expect(grid.props.getItemType(data[1])).toBe('support');
@@ -55,8 +56,49 @@ describe('home heterogeneous discovery composition', () => {
     expect(productNode.props.item.gallery).toHaveLength(2);
     productNode.props.onPress('product'); productNode.props.onLongPress(product);
     expect(open).toHaveBeenCalledWith('product'); expect(peek).toHaveBeenCalledWith(product);
-    const hideControl = card.root.findAllByProps({ accessibilityLabel: 'hide.affordance' }).find(node => typeof node.type === 'string')!;
-    hideControl.props.onPress(); expect(hide).toHaveBeenCalledWith(product);
+    productNode.props.onFeedOptions(product);
+    expect(hide).toHaveBeenCalledWith(product);
     await act(async () => { tree.unmount(); module.unmount(); card.unmount(); });
+  });
+  it('keeps playback attached to an eligible clip across modules, reorders and cover edits', () => {
+    const rail = { id: 'support', type: 'support' } as const;
+    const clip: typeof product = { ...product, id: 'clip', isVideo: true, media: { uri: 'opaque-video', kind: 'video' } };
+    const items = [product, rail, clip];
+    const viewable = items.map((item, index) => ({ item, index, key: item.id, isViewable: true }));
+    expect(firstViewableHomeClip(viewable, items)).toBe(homeFeedPlaybackKey(clip));
+    expect(firstViewableHomeClip(viewable, [clip, product, rail])).toBeNull();
+    expect(firstViewableHomeClip(viewable, [product, rail, { ...clip, media: { uri: 'edited', kind: 'video' } }])).toBeNull();
+    expect(firstViewableHomeClip(viewable.slice(0, 2), items)).toBeNull();
+  });
+
+  it('waits for a settled clip and cancels pending playback when covered or replaced', async () => {
+    vi.useFakeTimers();
+    let tree: TestRenderer.ReactTestRenderer | undefined;
+    let playback!: ReturnType<typeof useViewabilityPlayback>;
+    function Harness({ enabled }: { enabled: boolean }) {
+      playback = useViewabilityPlayback(enabled, 350);
+      return null;
+    }
+    try {
+      await act(async () => { tree = TestRenderer.create(<Harness enabled />); });
+      expect(playback.viewabilityConfig).toEqual({ itemVisiblePercentThreshold: 60, minimumViewTime: 0 });
+      await act(async () => playback.setCandidateKey('first'));
+      await act(async () => { vi.advanceTimersByTime(200); });
+      await act(async () => playback.setCandidateKey('second'));
+      await act(async () => { vi.advanceTimersByTime(349); });
+      expect(playback.activeKey).toBeNull();
+      await act(async () => { vi.advanceTimersByTime(1); });
+      expect(playback.activeKey).toBe('second');
+      await act(async () => tree!.update(<Harness enabled={false} />));
+      expect(playback.activeKey).toBeNull();
+      await act(async () => tree!.update(<Harness enabled />));
+      expect(playback.activeKey).toBeNull();
+      await act(async () => playback.reset());
+      await act(async () => { vi.advanceTimersByTime(350); });
+      expect(playback.activeKey).toBeNull();
+    } finally {
+      await act(async () => tree?.unmount());
+      vi.useRealTimers();
+    }
   });
 });

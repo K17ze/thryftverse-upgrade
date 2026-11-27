@@ -65,6 +65,15 @@
     "on": "مفعّل",
     "off": "معطّل",
     "none": "لا شيء",
+    "mediaUpload": {
+      "processing": "قيد المعالجة",
+      "uploadComplete": "اكتمل الرفع",
+      "photo": "صورة",
+      "video": "فيديو"
+    },
+    "listingMedia": {
+      "coverTag": "غلاف"
+    },
     "accessibility": {
       "closePicker": "إغلاق المنتقي",
       "closePickerHint": "إغلاق ورقة المنتقي",
@@ -81,7 +90,6 @@
       "sizeMatch": "المقاس {{size}}",
       "following": "يتابع"
     },
-    "brandTitle": "Thryftverse",
     "tabs": {
       "foryou": "من أجلك",
       "following": "يتابع"
@@ -119,6 +127,78 @@
       "viewListing": "عرض الإدراج"
     }
   },
+  "feed": {
+    "hide": {
+      "undo": "تراجع"
+    },
+    "pills": {
+      "refresh": "تحديث"
+    },
+    "grid": {
+      "endOfList": "لقد وصلت إلى النهاية",
+      "emptyTitle": "لا شيء هنا بعد"
+    }
+  },
+  "browse": {
+    "results": {
+      "tryAgain": "حاول مرة أخرى",
+      "emptyTitle": "لا شيء هنا بعد"
+    },
+    "filterBar": {
+      "filter": "فلتر",
+      "brandSelectedHint": "{{count}} محدد",
+      "brand": "العلامة التجارية",
+      "sizesSelectedHint": "{{count}} محدد",
+      "size": "المقاس",
+      "condition": "الحالة",
+      "saved": "تم الحفظ",
+      "retryToast": "إعادة المحاولة"
+    }
+  },
+  "filters": {
+    "reset": "إعادة الضبط",
+    "liveData": "مباشر",
+    "apply": "تطبيق",
+    "sections": {
+      "sortBy": "الترتيب حسب",
+      "brand": "العلامة التجارية",
+      "size": "المقاس",
+      "condition": "الحالة",
+      "priceRange": "السعر",
+      "sellerRating": "تقييم البائع",
+      "advanced": "متقدّم"
+    },
+    "brands": {
+      "clear": "مسح"
+    },
+    "sizes": {
+      "searchPlaceholder": "ابحث عن المقاسات",
+      "clearA11y": "مسح البحث عن المقاسات",
+      "actionSave": "حفظ",
+      "actionRemove": "إزالة"
+    },
+    "sellerRating": {
+      "any": "الكل",
+      "anyA11y": "أي تقييم للبائع",
+      "fourAndUp": "4★ فأكثر",
+      "fourAndUpA11y": "تقييم البائع 4 من 5 أو أعلى",
+      "fourPointEightAndUp": "4.8★ فأكثر",
+      "fourPointEightAndUpA11y": "تقييم البائع 4.8 من 5 أو أعلى",
+      "unratedNote": "لا يظهر البائعون الذين ليس لديهم تقييم."
+    },
+    "price": {
+      "clear": "مسح"
+    },
+    "presets": {
+      "save": "حفظ",
+      "cancel": "إلغاء"
+    },
+    "clearAll": "مسح الكل",
+    "applied": {
+      "sellerRating": "{{rating}}★ فأكثر",
+      "clearAll": "مسح الكل"
+    }
+  },
   "search": {
     "placeholder": "ابحث عن عناصر، بائعين، أنماط",
     "scope": {
@@ -151,6 +231,11 @@
       "category": "الفئة",
       "item": "العنصر",
       "search": "بحث"
+    },
+    "autocomplete": {
+      "clearRecent": "مسح عمليات البحث الأخيرة",
+      "clearQueryA11y": "مسح نص البحث",
+      "visualSearchA11y": "البحث بالصورة"
     },
     "typeahead": {
       "searchFor": "ابحث عن «{{query}}»",
@@ -191,30 +276,43 @@
     "follow": {
       "following": "يتابع",
       "follow": "متابعة"
-    }
-  },
-  "filters": {
-    "sizes": {
-      "searchPlaceholder": "ابحث عن المقاسات",
-      "clearA11y": "مسح البحث عن المقاسات"
     },
-    "sections": {
-      "sellerRating": "تقييم البائع"
+    "navigation": {
+      "backHint": "يعود إلى الشاشة السابقة"
     },
-    "sellerRating": {
-      "any": "الكل",
-      "anyA11y": "أي تقييم للبائع",
-      "fourAndUp": "4★ فأكثر",
-      "fourAndUpA11y": "تقييم البائع 4 من 5 أو أعلى",
-      "fourPointEightAndUp": "4.8★ فأكثر",
-      "fourPointEightAndUpA11y": "تقييم البائع 4.8 من 5 أو أعلى",
-      "unratedNote": "لا يظهر البائعون الذين ليس لديهم تقييم."
-    },
-    "applied": {
-      "sellerRating": "{{rating}}★ فأكثر"
+    "saveSearch": {
+      "retry": "إعادة المحاولة"
     }
   },
   "settings": {
+    "dataPrivacy": {
+      "title": "البيانات والخصوصية",
+      "accountTitle": "الحساب"
+    },
+    "dataRetention": {
+      "classes": {
+        "chat_messages": {
+          "title": "الرسائل"
+        }
+      }
+    },
+    "dataExport": {
+      "title": "تنزيل بياناتي",
+      "groups": {
+        "account": {
+          "title": "حسابك"
+        }
+      },
+      "categories": {
+        "paymentMethods": "طرق الدفع",
+        "orders": "الطلبات",
+        "chatMessages": "الرسائل",
+        "orderReviews": "التقييمات",
+        "savedSearches": "عمليات البحث المحفوظة",
+        "notificationPreferences": "تفضيلات الإشعارات",
+        "emailPreferences": "تفضيلات البريد الإلكتروني"
+      }
+    },
     "header": {
       "title": "الإعدادات"
     },
@@ -222,7 +320,111 @@
       "placeholder": "ابحث في الإعدادات",
       "results": "النتائج",
       "allSettings": "جميع الإعدادات",
-      "noMatching": "لا توجد إعدادات مطابقة"
+      "noMatching": "لا توجد إعدادات مطابقة",
+      "sections": {
+        "yourAccount": "حسابك",
+        "buyingSelling": "الشراء والبيع",
+        "notifications": "الإشعارات",
+        "experience": "التجربة",
+        "connectedServices": "الخدمات المتصلة",
+        "helpLegal": "المساعدة والقانون",
+        "advanced": "متقدّم"
+      },
+      "routes": {
+        "EditProfile": {
+          "label": "تعديل الملف الشخصي والحساب"
+        },
+        "ChangePassword": {
+          "label": "تغيير كلمة المرور"
+        },
+        "ConnectedAccounts": {
+          "label": "الحسابات المتصلة"
+        },
+        "AccountSecurity": {
+          "label": "الأجهزة والجلسات"
+        },
+        "AccountControl": {
+          "label": "التحكم بالحساب"
+        },
+        "DataExport": {
+          "label": "تنزيل بياناتي"
+        },
+        "DeleteAccount": {
+          "label": "حذف الحساب"
+        },
+        "PrivacySettings": {
+          "label": "الخصوصية والأمان"
+        },
+        "DataPrivacy": {
+          "label": "البيانات والخصوصية"
+        },
+        "BlockedUsers": {
+          "label": "المستخدمون المحظورون"
+        },
+        "SavedAddresses": {
+          "label": "العناوين المحفوظة"
+        },
+        "Payments": {
+          "label": "طرق الدفع"
+        },
+        "Wallet": {
+          "label": "حساب الدفع"
+        },
+        "BalanceHistory": {
+          "label": "سجل المدفوعات"
+        },
+        "Postage": {
+          "label": "تفضيلات الشحن"
+        },
+        "CoOwnPriceAlerts": {
+          "label": "تنبيهات الأسعار"
+        },
+        "ResolutionCentre": {
+          "label": "مركز حل النزاعات"
+        },
+        "NotificationPreferences": {
+          "label": "تفضيلات الإشعارات"
+        },
+        "PushNotifications": {
+          "label": "الإشعارات الفورية على هذا الجهاز"
+        },
+        "EmailNotifications": {
+          "label": "تفضيلات البريد الإلكتروني"
+        },
+        "Personalisation": {
+          "label": "تفضيلات المحتوى"
+        },
+        "AIPreferences": {
+          "label": "التوصيات"
+        },
+        "YourAlgorithm": {
+          "label": "خلاصتك"
+        },
+        "SustainabilityPreferences": {
+          "label": "الاستدامة"
+        },
+        "AccessibilitySettings": {
+          "label": "إمكانية الوصول"
+        },
+        "BotDirectory": {
+          "label": "الوكلاء"
+        },
+        "AIAgentIntegration": {
+          "label": "الاتصالات"
+        },
+        "CustomBots": {
+          "label": "وكلاؤك"
+        },
+        "HelpSupport": {
+          "label": "مركز المساعدة"
+        },
+        "About": {
+          "label": "حول Thryftverse"
+        },
+        "RuntimeSmokeTest": {
+          "label": "اختبار التشغيل"
+        }
+      }
     },
     "verification": {
       "promptTitle": "تحقّق من هويتك",
@@ -264,10 +466,44 @@
       "sellerTools": "أدوات البائع",
       "aboutSupport": "حول والدعم"
     },
+    "sync": {
+      "discardConfirm": "تجاهل",
+      "collectionReviewBody_one": "قد يكون إنشاء مجموعة محفوظ واحد قد نجح بالفعل. تحقق من مجموعاتك قبل تجاهله. لا تزال الإجراءات الفاشلة الأخرى قابلة لإعادة المحاولة.",
+      "collectionReviewBody_two": "قد يكون إنشاءا مجموعتين محفوظتين قد نجحا بالفعل. تحقق من مجموعاتك قبل تجاهلهما. لا تزال الإجراءات الفاشلة الأخرى قابلة لإعادة المحاولة.",
+      "collectionReviewBody_few": "قد تكون {{count}} عمليات إنشاء مجموعات محفوظة قد نجحت بالفعل. تحقق من مجموعاتك قبل تجاهلها. لا تزال الإجراءات الفاشلة الأخرى قابلة لإعادة المحاولة.",
+      "collectionReviewBody_many": "قد تكون {{count}} عملية إنشاء مجموعة محفوظة قد نجحت بالفعل. تحقق من مجموعاتك قبل تجاهلها. لا تزال الإجراءات الفاشلة الأخرى قابلة لإعادة المحاولة.",
+      "collectionReviewBody_other": "قد تكون {{count}} عملية إنشاء مجموعة محفوظة قد نجحت بالفعل. تحقق من مجموعاتك قبل تجاهلها. لا تزال الإجراءات الفاشلة الأخرى قابلة لإعادة المحاولة.",
+      "collectionReviewOnlyBody_one": "قد يكون إنشاء مجموعة محفوظ واحد قد نجح بالفعل. تحقق من مجموعاتك قبل تجاهله.",
+      "collectionReviewOnlyBody_two": "قد يكون إنشاءا مجموعتين محفوظتين قد نجحا بالفعل. تحقق من مجموعاتك قبل تجاهلهما.",
+      "collectionReviewOnlyBody_few": "قد تكون {{count}} عمليات إنشاء مجموعات محفوظة قد نجحت بالفعل. تحقق من مجموعاتك قبل تجاهلها.",
+      "collectionReviewOnlyBody_many": "قد تكون {{count}} عملية إنشاء مجموعة محفوظة قد نجحت بالفعل. تحقق من مجموعاتك قبل تجاهلها.",
+      "collectionReviewOnlyBody_other": "قد تكون {{count}} عملية إنشاء مجموعة محفوظة قد نجحت بالفعل. تحقق من مجموعاتك قبل تجاهلها.",
+      "reviewBody_one": "قد تكون كتابة واحدة محفوظة لقائمة رغبات أو مجموعة قد نجحت بالفعل. تحقق من قائمة رغباتك ومجموعاتك قبل تجاهلها. لا تزال الإجراءات الفاشلة الأخرى قابلة لإعادة المحاولة.",
+      "reviewBody_two": "قد تكون كتابتا قائمة رغبات أو مجموعة محفوظتان قد نجحتا بالفعل. تحقق من قائمة رغباتك ومجموعاتك قبل تجاهلهما. لا تزال الإجراءات الفاشلة الأخرى قابلة لإعادة المحاولة.",
+      "reviewBody_few": "قد تكون {{count}} كتابات محفوظة لقوائم الرغبات أو المجموعات قد نجحت بالفعل. تحقق من قائمة رغباتك ومجموعاتك قبل تجاهلها. لا تزال الإجراءات الفاشلة الأخرى قابلة لإعادة المحاولة.",
+      "reviewBody_many": "قد تكون {{count}} كتابة محفوظة لقائمة رغبات أو مجموعة قد نجحت بالفعل. تحقق من قائمة رغباتك ومجموعاتك قبل تجاهلها. لا تزال الإجراءات الفاشلة الأخرى قابلة لإعادة المحاولة.",
+      "reviewBody_other": "قد تكون {{count}} كتابة محفوظة لقائمة رغبات أو مجموعة قد نجحت بالفعل. تحقق من قائمة رغباتك ومجموعاتك قبل تجاهلها. لا تزال الإجراءات الفاشلة الأخرى قابلة لإعادة المحاولة.",
+      "reviewOnlyBody_one": "قد تكون كتابة واحدة محفوظة لقائمة رغبات أو مجموعة قد نجحت بالفعل. تحقق من قائمة رغباتك ومجموعاتك قبل تجاهلها.",
+      "reviewOnlyBody_two": "قد تكون كتابتا قائمة رغبات أو مجموعة محفوظتان قد نجحتا بالفعل. تحقق من قائمة رغباتك ومجموعاتك قبل تجاهلهما.",
+      "reviewOnlyBody_few": "قد تكون {{count}} كتابات محفوظة لقوائم الرغبات أو المجموعات قد نجحت بالفعل. تحقق من قائمة رغباتك ومجموعاتك قبل تجاهلها.",
+      "reviewOnlyBody_many": "قد تكون {{count}} كتابة محفوظة لقائمة رغبات أو مجموعة قد نجحت بالفعل. تحقق من قائمة رغباتك ومجموعاتك قبل تجاهلها.",
+      "reviewOnlyBody_other": "قد تكون {{count}} كتابة محفوظة لقائمة رغبات أو مجموعة قد نجحت بالفعل. تحقق من قائمة رغباتك ومجموعاتك قبل تجاهلها.",
+      "collectionDiscardConfirmBody_one": "سيؤدي هذا إلى تجاهل إجراء واحد نهائيًا. تحقق من مجموعاتك أولاً؛ فقد يكون إنشاء المجموعة المحفوظ قد نجح بالفعل. لا يمكن التراجع عن هذا.",
+      "collectionDiscardConfirmBody_two": "سيؤدي هذا إلى تجاهل إجراءين نهائيًا. تحقق من مجموعاتك أولاً؛ فقد يكون إنشاء المجموعتين المحفوظ قد نجح بالفعل. لا يمكن التراجع عن هذا.",
+      "collectionDiscardConfirmBody_few": "سيؤدي هذا إلى تجاهل {{count}} إجراءات نهائيًا. تحقق من مجموعاتك أولاً؛ فقد يكون إنشاء المجموعات المحفوظ قد نجح بالفعل. لا يمكن التراجع عن هذا.",
+      "collectionDiscardConfirmBody_many": "سيؤدي هذا إلى تجاهل {{count}} إجراءً نهائيًا. تحقق من مجموعاتك أولاً؛ فقد يكون إنشاء المجموعة المحفوظة قد نجح بالفعل. لا يمكن التراجع عن هذا.",
+      "collectionDiscardConfirmBody_other": "سيؤدي هذا إلى تجاهل {{count}} إجراء نهائيًا. تحقق من مجموعاتك أولاً؛ فقد يكون إنشاء المجموعة المحفوظة قد نجح بالفعل. لا يمكن التراجع عن هذا.",
+      "reviewDiscardConfirmBody_one": "سيؤدي هذا إلى تجاهل إجراء واحد نهائيًا. تحقق من قائمة رغباتك ومجموعاتك أولاً؛ فقد تكون كتابة محفوظة قد نجحت بالفعل. لا يمكن التراجع عن هذا.",
+      "reviewDiscardConfirmBody_two": "سيؤدي هذا إلى تجاهل إجراءين نهائيًا. تحقق من قائمة رغباتك ومجموعاتك أولاً؛ فقد تكون كتابتان محفوظتان قد نجحتا بالفعل. لا يمكن التراجع عن هذا.",
+      "reviewDiscardConfirmBody_few": "سيؤدي هذا إلى تجاهل {{count}} إجراءات نهائيًا. تحقق من قائمة رغباتك ومجموعاتك أولاً؛ فقد تكون كتابة محفوظة قد نجحت بالفعل. لا يمكن التراجع عن هذا.",
+      "reviewDiscardConfirmBody_many": "سيؤدي هذا إلى تجاهل {{count}} إجراءً نهائيًا. تحقق من قائمة رغباتك ومجموعاتك أولاً؛ فقد تكون كتابة محفوظة قد نجحت بالفعل. لا يمكن التراجع عن هذا.",
+      "reviewDiscardConfirmBody_other": "سيؤدي هذا إلى تجاهل {{count}} إجراء نهائيًا. تحقق من قائمة رغباتك ومجموعاتك أولاً؛ فقد تكون كتابة محفوظة قد نجحت بالفعل. لا يمكن التراجع عن هذا."
+    },
     "rows": {
       "verification": "التوثيق",
       "changePassword": "تغيير كلمة المرور",
       "twoFAEnabled": "المصادقة الثنائية مفعّلة",
+      "twoFADisabled": "المصادقة الثنائية معطلة",
       "passwordOnly": "كلمة المرور فقط",
       "biometricLock": "قفل القياس الحيوي",
       "biometricNotAvailable": "غير متاح على هذا الجهاز",
@@ -287,6 +523,7 @@
       "dataPrivacy": "البيانات والخصوصية",
       "dataPrivacySubtitle": "ضوابط الخصوصية والاحتفاظ بالبيانات",
       "blockedUsers": "المستخدمون المحظورون",
+      "blockedUsersSubtitle": "إدارة الحسابات المحظورة",
       "blockedCount": "{{count}} محظور",
       "savedAddresses": "العناوين المحفوظة",
       "oneSaved": "1 محفوظ",
@@ -299,10 +536,6 @@
       "shippingPreferences": "تفضيلات الشحن",
       "priceAlerts": "تنبيهات الأسعار",
       "priceAlertsSubtitle": "الإشعار عند بلوغ حدود السعر",
-      "autoInvestPlans": "خطط الاستثمار التلقائي",
-      "autoInvestPlansSubtitle": "جداول الشراء المتكررة",
-      "taxDocuments": "المستندات الضريبية",
-      "taxDocumentsSubtitle": "الكشوف السنوية والأرباح والخسائر",
       "resolutionCentre": "مركز حل النزاعات",
       "resolutionCentreSubtitle": "النزاعات والحلول",
       "enableNotifications": "تفعيل الإشعارات",
@@ -358,8 +591,12 @@
       "autoTranslate": "ترجمة الرسائل تلقائياً",
       "autoTranslateEnabled": "الرسائل الأجنبية تُترجم تلقائياً",
       "autoTranslateDisabled": "اضغط لترجمة الرسائل الأجنبية يدوياً",
-      "twoFADisabled": "المصادقة الثنائية معطلة",
-      "blockedUsersSubtitle": "إدارة الحسابات المحظورة"
+      "emailOn": "تشغيل",
+      "emailOff": "إيقاف",
+      "autoInvestPlans": "خطط الاستثمار التلقائي",
+      "autoInvestPlansSubtitle": "جداول الشراء المتكررة",
+      "taxDocuments": "المستندات الضريبية",
+      "taxDocumentsSubtitle": "الكشوف السنوية والأرباح والخسائر"
     },
     "toast": {
       "themeApplying": "جارٍ تطبيق سمة {{theme}}…",
@@ -385,89 +622,237 @@
       "themeSystem": "النظام",
       "themeLight": "فاتح",
       "themeDark": "داكن"
+    },
+    "identity": {
+      "notSignedIn": "غير مسجّل الدخول"
+    },
+    "balance": {
+      "wallet": "المحفظة",
+      "unavailable": "غير متاح"
+    },
+    "connectedAccounts": {
+      "emailPasswordActive": "نشط",
+      "retry": "إعادة المحاولة"
+    },
+    "accountControl": {
+      "title": "التحكم بالحساب",
+      "twoFactorRow": "المصادقة ثنائية العوامل"
+    },
+    "accessibilitySettings": {
+      "title": "إمكانية الوصول",
+      "preview": "معاينة"
+    },
+    "aiPreferences": {
+      "title": "التوصيات"
+    },
+    "sustainability": {
+      "title": "الاستدامة",
+      "targetNone": "لا شيء"
+    },
+    "resolutionCentre": {
+      "filterAll": "الكل",
+      "errorSubtitle": "تحقق من اتصالك وحاول مرة أخرى.",
+      "retry": "حاول مرة أخرى"
+    },
+    "accountDeletion": {
+      "title": "حذف الحساب",
+      "fields": {
+        "passwordPlaceholder": "كلمة المرور"
+      },
+      "oauth": {
+        "missingToken": "رمز هوية Apple مفقود",
+        "change": "تغيير"
+      }
+    },
+    "security": {
+      "retry": "حاول مرة أخرى",
+      "time": {
+        "unknown": "غير معروف",
+        "minutesAgo": "قبل {{count}} دقيقة",
+        "hoursAgo": "قبل {{count}} ساعة",
+        "daysAgo": "قبل {{count}} يوم"
+      },
+      "sessions": {
+        "revoked": "ملغى",
+        "otherCount_one": "جلسة أخرى واحدة",
+        "otherCount_two": "جلستان أخريان",
+        "otherCount_few": "{{count}} جلسات أخرى",
+        "otherCount_many": "{{count}} جلسة أخرى",
+        "otherCount_other": "{{count}} جلسة أخرى",
+        "revokedCount_one": "تم إلغاء جلسة واحدة",
+        "revokedCount_two": "تم إلغاء جلستين",
+        "revokedCount_few": "تم إلغاء {{count}} جلسات",
+        "revokedCount_many": "تم إلغاء {{count}} جلسة",
+        "revokedCount_other": "تم إلغاء {{count}} جلسة"
+      },
+      "passkeys": {
+        "emptyHint": "استخدم Face ID أو Touch ID أو مفتاح أمان لتسجيل الدخول",
+        "remove": "إزالة",
+        "removeSheet": {
+          "confirm": "إزالة"
+        },
+        "count_one": "تم تسجيل مفتاح مرور واحد",
+        "count_two": "تم تسجيل مفتاحي مرور",
+        "count_few": "تم تسجيل {{count}} مفاتيح مرور",
+        "count_many": "تم تسجيل {{count}} مفتاح مرور",
+        "count_other": "تم تسجيل {{count}} مفتاح مرور"
+      }
     }
   },
   "profile": {
+    "shop": {
+      "newest": "الأحدث"
+    },
+    "hero": {
+      "moreOptionsA11y": "المزيد من الخيارات",
+      "follow": "متابعة",
+      "following": "يتابع",
+      "message": "رسالة",
+      "more": "المزيد"
+    },
     "userProfile": "ملف {{name}} الشخصي",
+    "connections": {
+      "titleFollowers": "المتابعون",
+      "titleFollowing": "يتابع",
+      "fallbackName": "مستخدم Thryft",
+      "following": "يتابع"
+    },
     "tabs": {
-      "boards": "لوحات"
+      "listings": "المتجر",
+      "looks": "الإطلالات",
+      "boards": "لوحات",
+      "about": "حول",
+      "reviews": "التقييمات"
+    },
+    "segments": {
+      "sold": "تم البيع"
+    },
+    "shopRail": {
+      "title": "المتجر"
+    },
+    "tile": {
+      "sold": "تم البيع",
+      "hasVideo": "فيديو"
     },
     "states": {
+      "tapToRetry": "اضغط لإعادة المحاولة",
+      "goBackA11y": "رجوع",
+      "shareProfileA11y": "مشاركة الملف الشخصي",
       "loadingBoards": "جارٍ تحميل اللوحات",
       "loadErrorBoards": "تعذّر تحميل اللوحات",
+      "emptyForSaleBody": "صوّر عنصرًا وانشره عندما تكون جاهزًا.",
       "emptyBoardsTitle": "{{username}} لم ينشئ أي لوحات بعد…",
-      "emptyBoardsBody": ""
+      "emptyBoardsBody": "صوّر عنصرًا وانشره عندما تكون جاهزًا.",
+      "emptyLooksBody": "صوّر عنصرًا وانشره عندما تكون جاهزًا.",
+      "emptyReviewsBody": "صوّر عنصرًا وانشره عندما تكون جاهزًا."
+    },
+    "about": {
+      "website": "الموقع الإلكتروني",
+      "payments": "المدفوعات",
+      "paymentsValue": "دفع آمن مع حماية المشتري",
+      "shipping": "الشحن",
+      "shippingDispatch": "البائع {{label}}. يتم توفير التتبع عند الشحن.",
+      "shippingFallback": "يتم توفير التتبع عند الشحن.",
+      "returns": "الإرجاع",
+      "returnsFallback": "يُقبل الإرجاع للعناصر غير المطابقة للوصف.",
+      "responseRate": "معدل الاستجابة",
+      "response": "الاستجابة",
+      "responseTime": "يرد البائع عادةً خلال {{label}}.",
+      "responseFallback": "يسعى البائع للرد بسرعة."
+    },
+    "edit": {
+      "title": "تعديل الملف الشخصي",
+      "signedOut": {
+        "title": "غير مسجّل الدخول",
+        "cta": "تسجيل الدخول"
+      },
+      "save": {
+        "text": "حفظ"
+      },
+      "actions": {
+        "retry": "إعادة المحاولة",
+        "discard": "تجاهل"
+      },
+      "a11y": {
+        "retryCover": "إعادة محاولة رفع الغلاف"
+      },
+      "sections": {
+        "shop": "المتجر",
+        "account": "الحساب"
+      },
+      "fields": {
+        "location": {
+          "label": "الموقع"
+        },
+        "website": {
+          "label": "الموقع الإلكتروني"
+        }
+      },
+      "shop": {
+        "status": {
+          "draft": {
+            "label": "مسودة"
+          },
+          "published": {
+            "label": "مباشر"
+          },
+          "paused": {
+            "label": "متوقف مؤقتًا"
+          }
+        },
+        "action": {
+          "pause": "إيقاف مؤقت",
+          "publish": "نشر"
+        }
+      },
+      "private": {
+        "gender": {
+          "custom": "مخصص"
+        },
+        "email": {
+          "label": "البريد الإلكتروني"
+        },
+        "verified": "موثّق",
+        "notAvailable": "غير متوفر"
+      },
+      "security": {
+        "verification": {
+          "title": "التوثيق"
+        },
+        "password": {
+          "title": "كلمة المرور"
+        },
+        "twofa": {
+          "title": "المصادقة ثنائية العوامل",
+          "on": "تشغيل",
+          "off": "إيقاف"
+        }
+      },
+      "account": {
+        "control": {
+          "title": "التحكم بالحساب"
+        }
+      },
+      "confirm": {
+        "discard": {
+          "title": "تغييرات غير محفوظة",
+          "confirm": "تجاهل"
+        },
+        "default": "تأكيد"
+      }
     }
   },
   "listing": {
-    "create": {
-      "title": "بيع",
-      "createListing": "إنشاء إدراج",
-      "editTitle": "تعديل الإدراج",
-      "errorValidWeight": "أدخل وزناً صالحاً حتى 1000 كجم.",
-      "listingTitle": "العنوان",
-      "description": "الوصف",
-      "price": "السعر",
-      "category": "الفئة",
-      "condition": "الحالة",
-      "size": "المقاس",
-      "brand": "العلامة التجارية",
-      "photos": "الصور",
-      "publish": "نشر",
-      "saveDraft": "حفظ المسودة",
-      "saved": "تم الحفظ",
-      "details": "التفاصيل",
-      "priceAndCondition": "السعر والحالة",
-      "required": "مطلوب",
-      "optional": "اختياري",
-      "addPhotosTitle": "أضف صوراً للبدء",
-      "addPhotosSubtitle": "الصور الجيدة الإضاءة من زوايا متعددة تُباع أسرع.",
-      "photoTips": "نصائح للصور",
-      "photoTipsMin": "يُنصح بـ 3 صور على الأقل",
-      "photoTipLighting": "إضاءة جيدة",
-      "photoTipAngles": "اعرض جميع الزوايا",
-      "photoTipBackground": "خلفية طبيعية",
-      "titlePlaceholder": "مثال: سترة Levi's 501 الدنيم الكلاسيكية",
-      "descriptionHelper": "أضف مزيداً من التفاصيل لمساعدة المشترين في العثور على هذا العنصر",
-      "suggestedDetails": "التفاصيل المقترحة",
-      "applyToEmptyFields": "تطبيق على الحقول الفارغة",
-      "startingBid": "مزايدة ابتدائية",
-      "reservePriceOptional": "السعر الاحتياطي (اختياري)",
-      "duration": "المدة",
-      "totalValuation": "إجمالي التقييم",
-      "originalPriceHelper": "أضف السعر الأصلي لإظهار القيمة",
-      "readyToPublish": "جاهز للنشر",
-      "bulkList": "إدراج جماعي",
-      "inventory": "المخزون",
-      "hub": "المركز",
-      "tapToSet": "اضغط للتعيين"
-    },
-    "detail": {
-      "addToCart": "أضف إلى السلة",
-      "buyNow": "اشترِ الآن",
-      "makeOffer": "قدّم عرضاً",
-      "seller": "البائع",
-      "itemCondition": "الحالة",
-      "itemSize": "المقاس",
-      "itemBrand": "العلامة التجارية",
-      "postedOn": "نُشر في {{date}}",
-      "addedToWishlist": "أُضيف إلى قائمة الرغبات",
-      "priceDropAlertsEnabled": "تم تفعيل تنبيهات انخفاض السعر لهذا العنصر",
-      "priceDropAlertsDisabled": "تم تعطيل تنبيهات انخفاض السعر",
-      "couldNotUpdatePriceAlert": "تعذّر تحديث تنبيه السعر. حاول مرة أخرى.",
-      "browseSimilar": "تصفح مشابه",
-      "manageListing": "إدارة الإدراج",
-      "sheets": {
-        "returnWindow_one": "يوم واحد",
-        "returnWindow_two": "يومان",
-        "returnWindow_few": "{{count}} أيام",
-        "returnWindow_many": "{{count}} يومًا",
-        "returnWindow_other": "{{count}} يوم"
-      }
+    "sellerPolicies": {
+      "shipping": "الشحن",
+      "returns": "الإرجاع"
     },
     "edit": {
       "couldNotLoad": "تعذّر تحميل هذا الإدراج",
       "retryLoad": "إعادة المحاولة",
+      "loadMoreLoading": "جارٍ تحميل المزيد من المحادثات",
+      "loadMoreFailed": "تعذّر تحميل المزيد من المحادثات",
+      "loadMoreRetry": "تحميل المزيد من المحادثات",
       "discardTitle": "هل تريد تجاهل التغييرات؟",
       "discardMessage": "لم يتم حفظ تغييراتك بعد.",
       "discard": "تجاهل",
@@ -524,6 +909,135 @@
       "statusActive": "نشط",
       "statusPaused": "متوقف مؤقتًا",
       "statusSold": "تم البيع"
+    },
+    "create": {
+      "title": "بيع",
+      "createListing": "إنشاء إدراج",
+      "editTitle": "تعديل الإدراج",
+      "errorValidWeight": "أدخل وزناً صالحاً حتى 1000 كجم.",
+      "listingTitle": "العنوان",
+      "description": "الوصف",
+      "price": "السعر",
+      "category": "الفئة",
+      "subcategory": "النوع",
+      "selectSubcategory": "اختر النوع",
+      "condition": "الحالة",
+      "size": "المقاس",
+      "brand": "العلامة التجارية",
+      "photos": "الصور",
+      "publish": "نشر",
+      "saveDraft": "حفظ المسودة",
+      "saved": "تم الحفظ",
+      "details": "التفاصيل",
+      "priceAndCondition": "السعر والحالة",
+      "required": "مطلوب",
+      "optional": "اختياري",
+      "addPhotosTitle": "أضف صوراً للبدء",
+      "addPhotosSubtitle": "الصور الجيدة الإضاءة من زوايا متعددة تُباع أسرع.",
+      "photoTips": "نصائح للصور",
+      "photoTipsMin": "يُنصح بـ 3 صور على الأقل",
+      "photoTipLighting": "إضاءة جيدة",
+      "photoTipAngles": "اعرض جميع الزوايا",
+      "photoTipBackground": "خلفية طبيعية",
+      "titlePlaceholder": "مثال: سترة Levi's 501 الدنيم الكلاسيكية",
+      "descriptionHelper": "أضف مزيداً من التفاصيل لمساعدة المشترين في العثور على هذا العنصر",
+      "suggestedDetails": "التفاصيل المقترحة",
+      "applyToEmptyFields": "تطبيق على الحقول الفارغة",
+      "startingBid": "مزايدة ابتدائية",
+      "reservePriceOptional": "السعر الاحتياطي (اختياري)",
+      "duration": "المدة",
+      "totalValuation": "إجمالي التقييم",
+      "originalPriceHelper": "أضف السعر الأصلي لإظهار القيمة",
+      "readyToPublish": "جاهز للنشر",
+      "bulkList": "إدراج جماعي",
+      "inventory": "المخزون",
+      "hub": "المركز",
+      "tapToSet": "اضغط للتعيين"
+    },
+    "detail": {
+      "addToCart": "أضف إلى السلة",
+      "buyNow": "اشترِ الآن",
+      "makeOffer": "قدّم عرضاً",
+      "seller": "البائع",
+      "itemCondition": "الحالة",
+      "itemSize": "المقاس",
+      "itemBrand": "العلامة التجارية",
+      "postedOn": "نُشر في {{date}}",
+      "addedToWishlist": "أُضيف إلى قائمة الرغبات",
+      "priceDropAlertsEnabled": "تم تفعيل تنبيهات انخفاض السعر لهذا العنصر",
+      "priceDropAlertsDisabled": "تم تعطيل تنبيهات انخفاض السعر",
+      "couldNotUpdatePriceAlert": "تعذّر تحديث تنبيه السعر. حاول مرة أخرى.",
+      "browseSimilar": "تصفح مشابه",
+      "follow": "متابعة",
+      "following": "يتابع",
+      "messageSeller": "رسالة",
+      "thisSeller": "هذا البائع",
+      "manageListing": "إدارة الإدراج",
+      "shareListing": "مشاركة الإدراج",
+      "itemDetails": {
+        "conditionA11y": "الحالة: {{condition}}"
+      },
+      "buying": {
+        "listedShippingFrom": "الشحن المعلن يبدأ من {{price}}",
+        "listedShipping": "الشحن المعلن {{price}}",
+        "checkoutPostage": "رسوم الشحن عند الدفع",
+        "listedServices": "الخدمات التي أعلنها البائع",
+        "sellerListsFree": "البائع يعلن عن شحن مجاني",
+        "sellerDispatch": "موعد الإرسال التقديري من البائع",
+        "sellerListsPickup": "البائع يعلن عن الاستلام المحلي",
+        "sellerReturnsDeclined": "البائع لا يقبل الإرجاع",
+        "sellerReturnPolicy": "سياسة الإرجاع",
+        "perItem": "لكل قطعة",
+        "protectionUnavailable": "حماية المشتري غير متاحة",
+        "availableCount": "{{count}} متاحة",
+        "dispatchDays_one": "خلال يوم عمل واحد",
+        "dispatchDays_two": "خلال يومي عمل",
+        "dispatchDays_few": "خلال {{count}} أيام عمل",
+        "dispatchDays_many": "خلال {{count}} يوم عمل",
+        "dispatchDays_other": "خلال {{count}} يوم عمل"
+      },
+      "priceMarket": {
+        "retryAlertStatus": "إعادة المحاولة"
+      },
+      "sheets": {
+        "shipping": "الشحن",
+        "buyerProtection": "حماية المشتري",
+        "returns": "الإرجاع",
+        "accepted": "مقبول",
+        "returnWindow_one": "يوم واحد",
+        "returnWindow_other": "{{count}} يوم",
+        "verified": "موثّق",
+        "reportListing": "إبلاغ عن إدراج",
+        "conditionTitle": "الحالة",
+        "returnWindow_two": "يومان",
+        "returnWindow_few": "{{count}} أيام",
+        "returnWindow_many": "{{count}} يومًا"
+      }
+    },
+    "shipping": {
+      "title": "التوصيل",
+      "standard": "عادي",
+      "express": "سريع",
+      "buyerPays": "المشتري يدفع"
+    },
+    "qa": {
+      "retry": "إعادة المحاولة",
+      "sellerFallback": "البائع",
+      "cancel": "إلغاء",
+      "time": {
+        "minutesAgo": "قبل {{count}} دقيقة",
+        "hoursAgo": "قبل {{count}} ساعة",
+        "daysAgo": "قبل {{count}} يوم"
+      },
+      "report": {
+        "cancel": "إلغاء",
+        "confirm": "إبلاغ"
+      },
+      "viewAll_one": "عرض السؤال الواحد",
+      "viewAll_two": "عرض السؤالين",
+      "viewAll_few": "عرض {{count}} أسئلة",
+      "viewAll_many": "عرض {{count}} سؤالًا",
+      "viewAll_other": "عرض {{count}} سؤال"
     }
   },
   "messaging": {
@@ -537,10 +1051,10 @@
       "dismissSafetyWarning": "تجاهل تحذير الأمان",
       "dismissCautionWarning": "تجاهل تحذير الحذر",
       "removeAttachment": "إزالة المرفق",
+      "attachmentPreviewA11y": "معاينة المرفق {{index}}",
       "addAttachment": "إضافة مرفق",
       "openCamera": "فتح الكاميرا",
-      "quickReply": "رد سريع: {{label}}",
-      "attachmentPreviewA11y": "معاينة المرفق {{index}}"
+      "quickReply": "رد سريع: {{label}}"
     },
     "conversation": {
       "title": "الرسائل",
@@ -562,36 +1076,47 @@
       "memberCount": "{{count}} أعضاء",
       "loadError": "تعذّر تحميل الرسائل. تحقق من اتصالك وحاول مرة أخرى.",
       "offlineMessage": "أنت غير متصل. ستُرسل الرسائل عند إعادة الاتصال.",
-      "messageDeleted": "تم حذف هذه الرسالة",
-      "youDeletedMessage": "لقد حذفت هذه الرسالة",
       "copied": "تم النسخ",
       "reportSubmitted": "تم إرسال البلاغ. شكراً لك.",
       "reportFailed": "فشل إرسال البلاغ. حاول مرة أخرى.",
       "exitSelectionMode": "إنهاء وضع التحديد",
       "exitSelectionModeHint": "يغلق شريط أدوات تحديد الرسائل",
+      "selectedCount": "{{count}} محدد",
       "deleteSelected": "حذف الرسائل المحددة",
       "deleteSelectedHint": "يزيل الرسائل المحددة نهائياً من هذه المحادثة",
       "undoMessageDeletion": "التراجع عن حذف الرسالة",
       "reactWith": "تفاعل بـ {{emoji}}",
       "openLink": "فتح رابط {{domain}}",
-      "typingIndicator": "يكتب..."
+      "typingIndicator": "يكتب...",
+      "savedInChat": "تم الحفظ",
+      "tapToRetry": "اضغط لإعادة المحاولة",
+      "messageDeleted": "تم حذف هذه الرسالة",
+      "youDeletedMessage": "لقد حذفت هذه الرسالة"
     },
     "inbox": {
       "primary": "الرئيسية",
       "buying": "الشراء",
       "selling": "البيع",
-      "tabBadge": "تبويب {{label}}{{plural}}",
       "newBadge": "، {{count}} جديد",
       "openConversation": "فتح {{title}}",
-      "performAction": "{{action}} {{title}}",
-      "performSecondaryAction": "{{action}} {{title}}",
+      "boughtBefore": "سبق أن اشتريت من هذا البائع",
+      "soldBefore": "سبق أن بعت لهذا المشتري",
       "linkedListing": "إدراج مرتبط: {{title}}، {{price}}، {{availability}}",
       "listingHint": "يفتح صفحة تفاصيل الإدراج",
       "scrollToBottom": "التمرير إلى الأسفل{{unread}}",
       "scrollToBottomHint": "يتمرير إلى أحدث رسالة",
       "unread": "، {{count}} غير مقروء",
-      "boughtBefore": "سبق أن اشتريت من هذا البائع",
-      "soldBefore": "سبق أن بعت لهذا المشتري"
+      "all": "الكل",
+      "searchPlaceholder": "ابحث في الدردشة",
+      "badgeUnread": "، {{count}} غير مقروء",
+      "tabA11y": "تبويب {{label}}{{badge}}",
+      "filterA11y": "تصفية {{label}}",
+      "offers": "العروض",
+      "syncErrorSub": "تحقق من اتصالك وحاول مرة أخرى.",
+      "viewAll": "عرض الكل",
+      "unmute": "إلغاء الكتم",
+      "offlineBanner": "أنت غير متصل",
+      "listingFallback": "المنتج"
     },
     "requests": {
       "title": "طلبات الرسائل",
@@ -626,7 +1151,8 @@
       "removed": "تمت إزالة المحادثة",
       "removeError": "تعذّر حذف هذه المحادثة. تحقق من اتصالك وحاول مرة أخرى.",
       "cleared": "تم مسح الأرشيف",
-      "clearError": "تم حذف {{deleted}} · فشل {{failed}}"
+      "clearError": "تم حذف {{deleted}} · فشل {{failed}}",
+      "loadErrorSubtitle": "تحقق من اتصالك وحاول مرة أخرى."
     },
     "muted": {
       "title": "المحادثات المكتومة",
@@ -634,7 +1160,33 @@
       "noMuted": "لا توجد محادثات مكتومة",
       "noMutedSubtitle": "لم تكتم أي دردشة. ستظهر المحادثات المكتومة هنا.",
       "unmute": "إلغاء الكتم",
-      "unmuteError": "تعذّر إلغاء كتم هذه المحادثة. تحقق من اتصالك وحاول مرة أخرى."
+      "unmuteError": "تعذّر إلغاء كتم هذه المحادثة. تحقق من اتصالك وحاول مرة أخرى.",
+      "loadErrorSubtitle": "تحقق من اتصالك وحاول مرة أخرى."
+    },
+    "chatSettings": {
+      "none": "لا شيء",
+      "sections": {
+        "requests": "طلبات الرسائل",
+        "notifications": "الإشعارات"
+      },
+      "rows": {
+        "yourAgents": "وكلاؤك",
+        "pendingRequestsCount": "{{count}} معلّقة"
+      }
+    },
+    "restricted": {
+      "loadErrorSubtitle": "تحقق من اتصالك وحاول مرة أخرى."
+    },
+    "quickReplies": {
+      "add": "إضافة",
+      "save": "حفظ",
+      "closeEditorA11y": "إغلاق المحرر",
+      "loadErrorSubtitle": "تحقق من اتصالك وحاول مرة أخرى."
+    },
+    "mediaPreview": {
+      "closeA11y": "إغلاق المعاينة",
+      "saved": "تم الحفظ في ألبوم الكاميرا",
+      "savePermission": "اسمح بالوصول إلى الصور للحفظ"
     },
     "sharedMedia": {
       "title": "الوسائط المشتركة",
@@ -643,14 +1195,17 @@
       "videoThumbnail": "صورة مصغّرة للفيديو",
       "deleteSelected": "حذف الوسائط المحددة",
       "summary": "{{photoCount}} صورة{{photoPlural}} · {{videoCount}} فيديو{{videoPlural}}",
-      "selectItem": "{{action}} {{type}}",
       "select": "تحديد",
       "deselect": "إلغاء التحديد",
       "photo": "صورة",
       "video": "فيديو",
       "selectedCount": "{{count}} محدد",
-      "removeSelectedHint": "يزيل {{count}} عنصر{{plural}} محدد",
-      "filter": "تصفية {{label}}"
+      "removeSelectedHint": "يزيل الوسائط المحددة",
+      "filter": "تصفية {{label}}",
+      "you": "أنت",
+      "filterAll": "الكل",
+      "filterPhotos": "الصور",
+      "loadErrorSubtitle": "تحقق من اتصالك وحاول مرة أخرى."
     },
     "attachments": {
       "reviewTitle": "مراجعة المرفق",
@@ -686,7 +1241,11 @@
       "verified": "موثّق",
       "verifiedSystemUpdate": "تحديث النظام الموثّق",
       "counterRound": "عرض مضاد #{{round}}",
-      "expiresIn": "ينتهي خلال {{time}}"
+      "expiresIn": "ينتهي خلال {{time}}",
+      "withdraw": "سحب"
+    },
+    "listingShare": {
+      "sold": "تم البيع"
     },
     "agentPicker": {
       "title": "إضافة وكيل AI",
@@ -704,6 +1263,8 @@
       "addAssistantDescription": "انشر مساعد AI في هذه الدردشة",
       "addAgent": "إضافة وكيل {{name}}",
       "alreadyAdded": "تمت إضافة {{name}} بالفعل",
+      "activeAgents_one": "{{name}} نشط. اضغط لإدارة الوكلاء.",
+      "activeAgents_other": "{{count}} وكيلًا نشطًا. اضغط لإدارة الوكلاء.",
       "openManagement": "فتح إدارة الوكلاء",
       "activeOne": "{{name}} نشط. اضغط لإدارة الوكلاء.",
       "activeMany": "{{count}} وكلاء نشطون. اضغط لإدارة الوكلاء.",
@@ -711,11 +1272,9 @@
       "activeShortMany": "{{count}} وكلاء نشطون",
       "retryDraft": "إعادة إرسال مسودة الوكيل",
       "sendDraft": "إرسال مسودة الوكيل",
-      "activeAgents_one": "{{name}} نشط. اضغط لإدارة الوكلاء.",
       "activeAgents_two": "وكيلان نشيطان. اضغط لإدارة الوكلاء.",
       "activeAgents_few": "{{count}} وكلاء نشطون. اضغط لإدارة الوكلاء.",
-      "activeAgents_many": "{{count}} وكيلًا نشطًا. اضغط لإدارة الوكلاء.",
-      "activeAgents_other": "{{count}} وكيلًا نشطًا. اضغط لإدارة الوكلاء."
+      "activeAgents_many": "{{count}} وكيلًا نشطًا. اضغط لإدارة الوكلاء."
     },
     "suggestedReplies": {
       "title": "الردود المقترحة",
@@ -776,6 +1335,10 @@
       "cancelledBody": "تم إلغاء هذا الطلب.",
       "refunded": "تم الاسترداد",
       "refundedBody": "تم استرداد دفعتك.",
+      "extensionRequestedBody_one": "طلب البائع {{count}} يومًا إضافيًا لتوسيع مدة الشحن.",
+      "extensionRequestedBody_other": "طلب البائع {{count}} يومًا لإطالة مدة الشحن.",
+      "repeatBuyer_one": "سبق أن بعت لهذا المشتري.",
+      "repeatBuyer_other": "لقد بعت لهذا المشتري {{count}} مرات في المجموع.",
       "orderPreview": "{{title}}. {{subtitle}}. {{orderId}}. {{timestamp}}. اضغط لعرض تفاصيل الطلب.",
       "viewDetails": "عرض التفاصيل",
       "dispatchItem": "إرسال العنصر",
@@ -787,16 +1350,12 @@
       "etaWindow": "{{min}}–{{max}} يوم",
       "etaDay": "{{count}} يوم",
       "orderStatusAccessibility": "الطلب {{status}}{{deadline}}{{cta}}",
-      "extensionRequestedBody_one": "طلب البائع {{count}} يومًا إضافيًا لتوسيع مدة الشحن.",
       "extensionRequestedBody_two": "طلب البائع يومين إضافيين لتوسيع مدة الشحن.",
       "extensionRequestedBody_few": "طلب البائع {{count}} أيام إضافية لتوسيع مدة الشحن.",
       "extensionRequestedBody_many": "طلب البائع {{count}} يومًا إضافيًا لإطالة مدة الشحن.",
-      "extensionRequestedBody_other": "طلب البائع {{count}} يومًا لإطالة مدة الشحن.",
-      "repeatBuyer_one": "سبق أن بعت لهذا المشتري.",
       "repeatBuyer_two": "سبق أن بعت لهذا المشتري مرتين.",
       "repeatBuyer_few": "سبق أن بعت لهذا المشتري {{count}} مرات.",
-      "repeatBuyer_many": "سبق أن بعت لهذا المشتري {{count}} مرة.",
-      "repeatBuyer_other": "لقد بعت لهذا المشتري {{count}} مرات في المجموع."
+      "repeatBuyer_many": "سبق أن بعت لهذا المشتري {{count}} مرة."
     },
     "safety": {
       "title": "أبقِ المدفوعات على Thryftverse",
@@ -820,10 +1379,6 @@
       "cancel": "إلغاء",
       "goBack": "رجوع",
       "verifiedUser": "مستخدم موثّق",
-      "thryftUser": "مستخدم Thryft",
-      "you": "أنت",
-      "systemSender": "النظام",
-      "untitledGroup": "مجموعة بلا عنوان",
       "retry": "إعادة المحاولة",
       "delete": "حذف",
       "block": "حظر",
@@ -832,12 +1387,20 @@
       "clearAll": "مسح الكل",
       "restore": "استعادة",
       "blockWithName": "حظر {{name}}",
-      "reportWithName": "إبلاغ {{name}}"
+      "reportWithName": "إبلاغ {{name}}",
+      "accept": "قبول",
+      "confirm": "تأكيد",
+      "thryftUser": "مستخدم Thryft",
+      "you": "أنت",
+      "systemSender": "النظام",
+      "untitledGroup": "مجموعة بلا عنوان",
+      "noMessages": "لا رسائل بعد"
     },
     "messageActions": {
       "dismissReply": "تجاهل الرد",
       "scrollToOriginal": "يتمرير إلى الرسالة الأصلية",
-      "quotedReply": "رد مقتبس من {{sender}}"
+      "quotedReply": "رد مقتبس من {{sender}}",
+      "edit": "تعديل"
     },
     "translation": {
       "translate": "ترجمة",
@@ -845,19 +1408,305 @@
       "translating": "جارٍ الترجمة...",
       "translationFailed": "الترجمة غير متاحة",
       "translatedFrom": "مترجم من {{language}}"
+    },
+    "newMessage": {
+      "browseListings": "تصفح الإدراجات",
+      "searchErrorSubtitle": "تحقق من اتصالك وحاول مرة أخرى.",
+      "noUsersSubtitle": "جرّب اسماً أو اسم مستخدم مختلفاً.",
+      "requests": "طلبات الرسائل",
+      "requestsPending": "{{count}} معلّقة"
+    },
+    "blockedUsers": {
+      "subtitleCount": "{{count}} محظور",
+      "loadErrorSub": "تحقق من اتصالك وحاول مرة أخرى."
+    },
+    "conversationInfo": {
+      "profile": "الملف الشخصي",
+      "media": "وسائط"
+    }
+  },
+  "offers": {
+    "header": {
+      "title": "العروض"
+    },
+    "role": {
+      "seller": "البائع"
+    },
+    "status": {
+      "pending": "قيد الانتظار",
+      "accepted": "مقبول",
+      "declined": "مرفوض",
+      "expired": "منتهٍ",
+      "cancelled": "ملغى"
+    },
+    "row": {
+      "orderPlaced": "تم تقديم الطلب",
+      "listingFallback": "المنتج"
+    },
+    "action": {
+      "accept": "قبول",
+      "counter": "عرض مضاد",
+      "withdraw": "سحب"
+    },
+    "error": {
+      "subtitle": "تحقق من اتصالك وحاول مرة أخرى.",
+      "retry": "حاول مرة أخرى",
+      "offlineTitle": "أنت غير متصل"
+    },
+    "toast": {
+      "acceptedTitle": "تم قبول العرض",
+      "declinedTitle": "تم رفض العرض"
+    },
+    "make": {
+      "header": {
+        "makeOffer": "تقديم عرض",
+        "counterOffer": "عرض مضاد"
+      },
+      "summary": {
+        "total": "الإجمالي"
+      },
+      "footer": {
+        "loading": "جارٍ التحميل…"
+      },
+      "action": {
+        "back": "رجوع",
+        "sending": "جارٍ الإرسال…",
+        "retry": "حاول مرة أخرى"
+      },
+      "a11y": {
+        "offerAmount": "مبلغ العرض"
+      }
+    },
+    "likers": {
+      "close": "إغلاق",
+      "summaryShipping": "الشحن"
     }
   },
   "commerce": {
+    "deliverySelector": {
+      "destination": "التوصيل إلى {{destination}}",
+      "apply": "تأكيد التوصيل",
+      "current": "الخيار الحالي",
+      "estimated": "تقديري"
+    },
+    "auction": {
+      "create": {
+        "emptyTitle": "لا توجد عروض متاحة",
+        "emptySubtitle": "أنشئ عرضًا أولًا لإطلاق مزاد.",
+        "emptyCta": "إنشاء عرض",
+        "selectListingError": "اختر عرضًا لإطلاق المزاد.",
+        "invalidStartingBid": "أدخل عطاء بداية صحيحًا.",
+        "invalidReserve": "أدخل سعرًا احتياطيًا صحيحًا.",
+        "reserveBelowBid": "يجب أن يكون السعر الاحتياطي مساويًا لعرض البداية أو أعلى منه.",
+        "buyNowBelowBid": "يجب أن يكون سعر «اشترِ الآن» أعلى من عطاء البداية.",
+        "reserveAboveBuyNow": "يجب أن يكون السعر الاحتياطي مساويًا لسعر «اشترِ الآن» أو أقل منه.",
+        "live": "المزاد مباشر الآن.",
+        "scheduled": "تم جدولة المزاد بنجاح.",
+        "launchFailed": "تعذر إطلاق المزاد. حاول مرة أخرى.",
+        "scheduledStart": "يبدأ في {{date}} الساعة {{time}}",
+        "launchCta": "إطلاق المزاد المباشر",
+        "scheduleCta": "جدولة المزاد",
+        "launchingCta": "جارٍ الإطلاق…",
+        "schedulingCta": "جارٍ الجدولة…",
+        "resultLiveTitle": "المزاد مباشر",
+        "resultScheduledTitle": "تمت جدولة مزادك",
+        "enterLiveRoom": "ادخل غرفة المزاد المباشر",
+        "viewAuction": "عرض المزاد",
+        "instantDropInsight": "إصدار فوري — تظهر قطعتك على منصة العرض المباشرة الآن.",
+        "scheduledDropInsight": "تُخطِر الإصدارات المجدولة هواة الجمع المتابعين قبل بدء العد التنازلي.",
+        "headerTitle": "إطلاق إصدار المزاد",
+        "headerSubtitle": "استوديو الأرشيف المباشر",
+        "phaseTiming": "الإصدار والتوقيت",
+        "phaseEconomics": "الاقتصاد وسلم المزايدة",
+        "selectionEyebrow": "اختيار من الأرشيف",
+        "selectionHeading": "قطعة مجدولة للإصدار",
+        "noPieceSelected": "لم تُختَر أي قطعة",
+        "catalogValuation": "تقييم الكتالوج",
+        "switchPiece": "بدّل القطعة ({{count}} متاحة)",
+        "scheduleEyebrow": "جدول الإصدار",
+        "scheduleHeading": "نافذة وقت الإطلاق",
+        "durationEyebrow": "الحد الزمني",
+        "durationHeading": "مدة الإصدار",
+        "window": {
+          "m0": "إصدار مباشر الآن",
+          "m30": "بعد 30 دقيقة",
+          "m60": "بعد ساعة واحدة",
+          "m180": "بعد 3 ساعات"
+        },
+        "windowBadge": {
+          "m0": "فوري",
+          "m30": "تشويقي",
+          "m60": "الساعة الذهبية",
+          "m180": "ذروة الزيارات"
+        },
+        "duration": {
+          "h3": "3 ساعات خاطفة",
+          "h6": "6 ساعات مميزة",
+          "h12": "12 ساعة مسائية",
+          "h24": "24 ساعة يوم كامل",
+          "h72": "3 أيام أرشيف"
+        },
+        "durationSub": {
+          "h3": "كثافة عالية",
+          "h6": "النافذة القياسية",
+          "h12": "عبر المناطق الزمنية",
+          "h24": "أقصى وصول",
+          "h72": "قطعة لهواة الجمع"
+        },
+        "liveNow": "مباشر الآن",
+        "liveImmediately": "مباشر فورًا",
+        "editTiming": "تعديل التوقيت",
+        "startsInMinutes": "يبدأ بعد {{minutes}} د",
+        "durationFallback": "{{hours}} س",
+        "durationDays": "{{days}} يوم",
+        "floorEyebrow": "حد البداية",
+        "floorHeading": "عطاء المطرقة الافتتاحي",
+        "startingBidA11y": "عطاء البداية",
+        "equivalentTo": "يعادل {{amount}}",
+        "quickPresets": "إعدادات سريعة:",
+        "presetFloor50": "50% من الحد الأدنى",
+        "presetValue70": "70% من القيمة",
+        "presetRetail90": "90% قريبًا من سعر التجزئة",
+        "minBidStep": "الحد الأدنى لخطوة العطاء",
+        "minBidStepHint": "يجب أن يتجاوز كل عطاء جديد سابقه بهذا المبلغ على الأقل.",
+        "minBidStepA11y": "الحد الأدنى لخطوة العطاء",
+        "invalidIncrement": "أدخل خطوة عطاء صحيحة.",
+        "incrementTooLarge": "خطوة العطاء كبيرة جدًا.",
+        "reserveEyebrow": "حماية الأمان",
+        "confidentialPill": "سري",
+        "reserveHeading": "السعر الاحتياطي (اختياري)",
+        "reserveDesc": "مخفي عن المزايدين. إذا لم تصل المزايدة إلى سعرك الاحتياطي، فلست ملزمًا بالبيع.",
+        "reserveA11y": "السعر الاحتياطي",
+        "reservePlaceholder": "0.00 (اتركه فارغًا لعدم وجود سعر احتياطي)",
+        "protectedAt": "محمي عند {{amount}}",
+        "setReserve": "تعيين الاحتياطي:",
+        "presetReserve20": "+20% فوق البداية",
+        "presetReserveRetail": "سعر الكتالوج",
+        "clearReserve": "مسح",
+        "buyNowEyebrow": "فتح فوري",
+        "buyNowHeading": "خيار «اشترِ الآن»",
+        "buyNowTitle": "تفعيل الدفع الفوري",
+        "buyNowDesc": "يتيح لمشتٍ حاسم إنهاء المزاد والشراء فورًا.",
+        "buyNowA11y": "سعر «اشترِ الآن»",
+        "instantBuyoutAt": "شراء فوري بسعر {{amount}}",
+        "invalidBuyNow": "أدخل سعر «اشترِ الآن» صحيحًا.",
+        "settlementHeading": "ضمان بروتوكول المزاد",
+        "protocolFeeLabel": "رسوم البروتوكول",
+        "protocolFeeValue": "3% عند البيع الناجح",
+        "escrowLabel": "تحرير الضمان",
+        "escrowValue": "يُحرَّر عند تأكيد التسليم",
+        "antiSnipingLabel": "حماية ضد المزايدة الخاطفة",
+        "antiSnipingValue": "+5 دقائق على العطاءات في آخر 5 دقائق",
+        "antiSnipingHeading": "حماية ضد المزايدة الخاطفة",
+        "antiSnipingMode": {
+          "standard": "عادي",
+          "off": "إيقاف"
+        },
+        "continueCta": "اضبط اقتصاديات الإصدار ←",
+        "continueA11y": "متابعة إلى الاقتصاديات",
+        "backToTiming": "التوقيت",
+        "launchA11y": "إطلاق إصدار المزاد",
+        "resultOpeningBid": "العطاء الافتتاحي",
+        "resultReserve": "الاحتياطي (سري)",
+        "resultBuyNow": "سقف «اشترِ الآن»",
+        "returnToStudio": "العودة إلى استوديو البائع",
+        "picker": {
+          "title": "اختر قطعة",
+          "search": "ابحث في عروضك",
+          "noMatches": "لا توجد عروض مطابقة لبحثك",
+          "empty": "لا توجد عروض متاحة",
+          "rowA11y": "اختر {{title}}"
+        }
+      },
+      "activity": {
+        "browseAuctions": "تصفّح المزادات"
+      },
+      "dock": {
+        "terminal": {
+          "viewOrder": "عرض الطلب"
+        },
+        "value": {
+          "secondChance": "فرصة ثانية"
+        },
+        "actions": {
+          "payNow": "ادفع الآن",
+          "more": "المزيد",
+          "notifyMe": "أشعرني",
+          "buyNow": "اشترِ الآن"
+        },
+        "live": {
+          "bidsSoFar_one": "مزايدة واحدة حتى الآن",
+          "bidsSoFar_two": "مزايدتان حتى الآن",
+          "bidsSoFar_few": "{{count}} مزايدات حتى الآن",
+          "bidsSoFar_many": "{{count}} مزايدة حتى الآن",
+          "bidsSoFar_other": "{{count}} مزايدة حتى الآن"
+        }
+      },
+      "detail": {
+        "payConfirmed": "تم تأكيد الدفع",
+        "auctionCancelled": "تم إلغاء المزاد"
+      },
+      "presentation": {
+        "state": {
+          "scheduled": "تشويقي",
+          "live": "مباشر",
+          "cancelled": "ملغى",
+          "settled": "مُسوّاة",
+          "awaitingPayment": "في انتظار الدفع",
+          "paymentExpired": "انتهت مهلة الدفع",
+          "secondChance": "فرصة ثانية",
+          "reserveNotMet": "لم يُبلغ السعر الاحتياطي"
+        },
+        "action": {
+          "payNow": "ادفع الآن",
+          "viewAuction": "عرض المزاد",
+          "share": "مشاركة",
+          "notifyMe": "أشعرني",
+          "buyNow": "اشترِ الآن",
+          "placeBid": "قدّم مزايدة"
+        },
+        "price": {
+          "starting": "مزايدة ابتدائية",
+          "current": "المزايدة الحالية"
+        },
+        "count": {
+          "expired": "منتهٍ"
+        },
+        "misc": {
+          "sold": "تم البيع"
+        },
+        "bidder": {
+          "you": "أنت"
+        },
+        "time": {
+          "minutesAgo": "قبل {{count}} دقيقة",
+          "hoursAgo": "قبل {{count}} ساعة",
+          "daysAgo": "قبل {{count}} يوم"
+        },
+        "a11y": {
+          "mediaType": {
+            "video": "فيديو"
+          },
+          "bids_one": "، مزايدة واحدة",
+          "bids_two": "، مزايدتان",
+          "bids_few": "، {{count}} مزايدات",
+          "bids_many": "، {{count}} مزايدة",
+          "bids_other": "، {{count}} مزايدة"
+        },
+        "msg": {
+          "soldWithBidsAwaiting_one": "تم البيع بمزايدة واحدة · بانتظار الدفع",
+          "soldWithBidsAwaiting_two": "تم البيع بمزايدتين · بانتظار الدفع",
+          "soldWithBidsAwaiting_few": "تم البيع بـ{{count}} مزايدات · بانتظار الدفع",
+          "soldWithBidsAwaiting_many": "تم البيع بـ{{count}} مزايدة · بانتظار الدفع",
+          "soldWithBidsAwaiting_other": "تم البيع بـ{{count}} مزايدة · بانتظار الدفع"
+        }
+      }
+    },
     "checkout": {
       "title": "إتمام الشراء",
       "subtotal": "المجموع الفرعي",
       "shipping": "الشحن",
       "tax": "الضريبة",
-      "postage": {
-        "sellerCovered": "توصيل مجاني — على البائع",
-        "sellerCoveredValue": "على البائع",
-        "shippingAtCheckout": "تُحسب رسوم التوصيل عند إتمام الشراء"
-      },
       "vatIncluded": "الضريبة مشمولة",
       "total": "الإجمالي",
       "payNow": "ادفع الآن",
@@ -908,7 +1757,36 @@
       "paymentInProgress": "الدفع قيد التنفيذ",
       "paymentInProgressBody": "قد يكتمل تأكيد الدفع حتى بعد مغادرتك. تحقق من طلباتك قبل المحاولة مرة أخرى.",
       "stay": "البقاء",
-      "leave": "مغادرة"
+      "leave": "مغادرة",
+      "reservationHeldUntil": "المنتج محجوز حتى {{time}} — ادفع قبل ذلك للاحتفاظ بهذا الطلب",
+      "orderLoadFailedBody": "تحقق من اتصالك وحاول مرة أخرى.",
+      "postage": {
+        "pendingPrice": "قيد الحساب",
+        "addressForQuote": "أضف عنوانًا لعرض خيارات التوصيل.",
+        "sellerCovered": "توصيل مجاني — على البائع",
+        "sellerCoveredValue": "على البائع",
+        "etaUnavailable": "غير متاح",
+        "shippingAtCheckout": "تُحسب رسوم التوصيل عند إتمام الشراء"
+      },
+      "balance": {
+        "available": "{{amount}} متاحة"
+      },
+      "error": {
+        "offline": "يبدو أنك غير متصل. تحقق من اتصالك وحاول مرة أخرى."
+      },
+      "footer": {
+        "buyerProtectionShort": "حماية المشتري",
+        "verification": "التوثيق"
+      },
+      "itemSummary": {
+        "sellerFallback": "البائع"
+      },
+      "paymentSelector": {
+        "defaultBadge": "افتراضي"
+      },
+      "progress": {
+        "payment": "الدفع"
+      }
     },
     "offer": {
       "makeOffer": "قدّم عرضًا",
@@ -927,8 +1805,8 @@
       "winning": "الفائز"
     },
     "wallet": {
-      "depositPending": "إيداع {{amount}} 1ZE معلّق",
       "proceedsUnsettled": "عوائد غير مستقرة {{amount}} 1ZE",
+      "depositPending": "إيداع {{amount}} 1ZE معلّق",
       "a11y": {
         "activateEyeToReveal": "فعّل زر العين لإظهار رصيدك القابل للسحب",
         "addMoneyToWallet": "إضافة أموال إلى المحفظة",
@@ -1009,7 +1887,6 @@
         "title": "النشاط",
         "subtitle": "حركة الأموال في المحفظة",
         "filterAll": "الكل",
-        "filter1ze": "1ZE",
         "filterFiat": "ورقية",
         "filterAllA11y": "إظهار كل النشاط",
         "filter1zeA11y": "إظهار نشاط 1ZE",
@@ -1037,6 +1914,19 @@
         "anchor": "القيمة المرجعية (INR)",
         "rate": "سعر الذهب (INR/غ)",
         "copy": "نسخ {{value}}"
+      },
+      "send": {
+        "removeRecipient": "إزالة",
+        "cancelAction": "إلغاء"
+      },
+      "transfer": {
+        "status": {
+          "processing": "قيد المعالجة",
+          "delivered": "تم التسليم",
+          "refunded": "تم الاسترداد",
+          "cancelled": "ملغى",
+          "failed": "فاشل"
+        }
       }
     },
     "order": {
@@ -1069,136 +1959,257 @@
           "deliver": "شركة الشحن توصله إلى عنوانك",
           "confirm_review": "تؤكد الاستلام ويمكنك ترك تقييم"
         },
+        "offlineTitle": "أنت غير متصل",
+        "loadErrorSubtitle": "تحقق من اتصالك وحاول مرة أخرى.",
         "etaDay_one": "يوم واحد",
+        "etaDay_other": "{{count}} يوم",
+        "etaDaysRange": "من {{min}} إلى {{max}} أيام",
+        "roleSeller": "البائع",
+        "unknownUser": "غير معروف",
+        "rowDate": "التاريخ",
+        "sellerCoveredDelivery": "توصيل مجاني — على البائع",
+        "rowShipped": "تم الشحن",
+        "rowDelivered": "تم التسليم",
         "etaDay_two": "يومان",
         "etaDay_few": "{{count}} أيام",
-        "etaDay_many": "{{count}} يومًا",
-        "etaDay_other": "{{count}} يوم",
-        "etaDaysRange": "من {{min}} إلى {{max}} أيام"
+        "etaDay_many": "{{count}} يومًا"
       }
     },
-    "auction": {
-      "create": {
-        "emptyTitle": "لا توجد عروض متاحة",
-        "emptySubtitle": "أنشئ عرضًا أولًا لإطلاق مزاد.",
-        "emptyCta": "إنشاء عرض",
-        "selectListingError": "اختر عرضًا لإطلاق المزاد.",
-        "invalidStartingBid": "أدخل عطاء بداية صحيحًا.",
-        "invalidReserve": "أدخل سعرًا احتياطيًا صحيحًا.",
-        "reserveBelowBid": "يجب أن يكون السعر الاحتياطي مساويًا لعرض البداية أو أعلى منه.",
-        "buyNowBelowBid": "يجب أن يكون سعر «اشترِ الآن» أعلى من عطاء البداية.",
-        "live": "المزاد مباشر الآن.",
-        "scheduled": "تم جدولة المزاد بنجاح.",
-        "launchFailed": "تعذر إطلاق المزاد. حاول مرة أخرى.",
-        "reserveAboveBuyNow": "يجب أن يكون السعر الاحتياطي مساويًا لسعر «اشترِ الآن» أو أقل منه.",
-        "scheduledStart": "يبدأ في {{date}} الساعة {{time}}",
-        "launchCta": "إطلاق المزاد المباشر",
-        "scheduleCta": "جدولة المزاد",
-        "launchingCta": "جارٍ الإطلاق…",
-        "schedulingCta": "جارٍ الجدولة…",
-        "resultLiveTitle": "المزاد مباشر",
-        "resultScheduledTitle": "تمت جدولة مزادك",
-        "enterLiveRoom": "ادخل غرفة المزاد المباشر",
-        "viewAuction": "عرض المزاد",
-        "instantDropInsight": "إصدار فوري — تظهر قطعتك على منصة العرض المباشرة الآن.",
-        "scheduledDropInsight": "تُخطِر الإصدارات المجدولة هواة الجمع المتابعين قبل بدء العد التنازلي.",
-        "headerTitle": "إطلاق إصدار المزاد",
-        "headerSubtitle": "استوديو الأرشيف المباشر",
-        "phaseTiming": "الإصدار والتوقيت",
-        "phaseEconomics": "الاقتصاد وسلم المزايدة",
-        "selectionEyebrow": "اختيار من الأرشيف",
-        "selectionHeading": "قطعة مجدولة للإصدار",
-        "noPieceSelected": "لم تُختَر أي قطعة",
-        "catalogValuation": "تقييم الكتالوج",
-        "switchPiece": "بدّل القطعة ({{count}} متاحة)",
-        "scheduleEyebrow": "جدول الإصدار",
-        "scheduleHeading": "نافذة وقت الإطلاق",
-        "durationEyebrow": "الحد الزمني",
-        "durationHeading": "مدة الإصدار",
-        "window": {
-          "m0": "إصدار مباشر الآن",
-          "m30": "بعد 30 دقيقة",
-          "m60": "بعد ساعة واحدة",
-          "m180": "بعد 3 ساعات"
+    "bidSheet": {
+      "context": {
+        "currentBid": "المزايدة الحالية"
+      },
+      "review": {
+        "seller": "البائع"
+      },
+      "actions": {
+        "cancel": "إلغاء"
+      },
+      "success": {
+        "title": "تم تقديم المزايدة",
+        "done": "تم"
+      },
+      "error": {
+        "tryAgain": "حاول مرة أخرى",
+        "close": "إغلاق"
+      }
+    },
+    "preBidSheet": {
+      "entry": {
+        "withdraw": "سحب",
+        "cancel": "إلغاء"
+      },
+      "review": {
+        "seller": "البائع"
+      },
+      "success": {
+        "done": "تم"
+      },
+      "error": {
+        "tryAgain": "حاول مرة أخرى",
+        "close": "إغلاق"
+      },
+      "context": {
+        "preBidWord_one": "مزايدة مسبقة",
+        "preBidWord_two": "مزايدتان مسبقتان",
+        "preBidWord_few": "مزايدات مسبقة",
+        "preBidWord_many": "مزايدات مسبقة",
+        "preBidWord_other": "مزايدات مسبقة"
+      }
+    },
+    "buyNowSheet": {
+      "review": {
+        "cancel": "إلغاء"
+      },
+      "success": {
+        "done": "تم"
+      },
+      "error": {
+        "checkResult": "تحقق من النتيجة",
+        "tryAgain": "حاول مرة أخرى",
+        "close": "إغلاق"
+      }
+    },
+    "offerSheet": {
+      "field": {
+        "a11y": "مبلغ العرض"
+      },
+      "review": {
+        "total": "الإجمالي"
+      },
+      "footer": {
+        "sending": "جارٍ الإرسال…",
+        "back": "رجوع"
+      },
+      "errors": {
+        "offline": "يبدو أنك غير متصل. تحقق من اتصالك وحاول مرة أخرى."
+      }
+    },
+    "bag": {
+      "sellerItems_one": "عنصر واحد من {{seller}}",
+      "sellerItems_two": "عنصران من {{seller}}",
+      "sellerItems_few": "{{count}} عناصر من {{seller}}",
+      "sellerItems_many": "{{count}} عنصرًا من {{seller}}",
+      "sellerItems_other": "{{count}} عنصر من {{seller}}",
+      "subtotal_one": "المجموع الفرعي (عنصر واحد)",
+      "subtotal_two": "المجموع الفرعي (عنصران)",
+      "subtotal_few": "المجموع الفرعي ({{count}} عناصر)",
+      "subtotal_many": "المجموع الفرعي ({{count}} عنصرًا)",
+      "subtotal_other": "المجموع الفرعي ({{count}} عنصر)",
+      "addMore_one": "أضف عنصرًا آخر بخصم {{pct}}٪",
+      "addMore_two": "أضف عنصرين آخرين بخصم {{pct}}٪",
+      "addMore_few": "أضف {{count}} عناصر أخرى بخصم {{pct}}٪",
+      "addMore_many": "أضف {{count}} عنصرًا آخر بخصم {{pct}}٪",
+      "addMore_other": "أضف {{count}} عنصر آخر بخصم {{pct}}٪"
+    }
+  },
+  "orders": {
+    "confirmation": {
+      "orderNumber": "طلب رقم {{id}}"
+    },
+    "status": {
+      "created": {
+        "label": "في انتظار الدفع"
+      },
+      "processing": {
+        "label": "قيد المعالجة"
+      },
+      "shipped": {
+        "label": "تم الشحن",
+        "explanation": "تم إرسال الطرد."
+      },
+      "in transit": {
+        "label": "قيد النقل"
+      },
+      "delivered": {
+        "label": "تم التسليم",
+        "explanation": "تم تأكيد التسليم."
+      },
+      "cancelled": {
+        "label": "ملغى"
+      },
+      "refunded": {
+        "label": "تم الاسترداد"
+      }
+    },
+    "detail": {
+      "retry": "إعادة المحاولة",
+      "moreOptionsA11y": "المزيد من الخيارات",
+      "loadErrorBody": "تحقق من اتصالك وحاول مرة أخرى.",
+      "actionTrackParcel": "تتبّع الطرد",
+      "overflowBuyerProtection": "حماية المشتري",
+      "toastCancelled": "تم إلغاء الطلب"
+    },
+    "list": {
+      "title": "الطلبات",
+      "signInCta": "تسجيل الدخول",
+      "clearFilters": "مسح عوامل التصفية",
+      "offlineTitle": "أنت غير متصل",
+      "offlineSubtitle": "تحقق من اتصالك وحاول مرة أخرى.",
+      "retry": "إعادة المحاولة",
+      "loadingMore": "جارٍ تحميل المزيد…",
+      "returns": "الإرجاع",
+      "filter": "فلتر",
+      "clear": "مسح",
+      "clearA11y": "مسح عوامل التصفية",
+      "filterClassification": {
+        "active": "نشط",
+        "cancelled": "ملغى"
+      },
+      "tabs": {
+        "all": "الكل",
+        "buying": "الشراء",
+        "selling": "البيع"
+      },
+      "contextSold": "تم البيع",
+      "deadlineBy": "أرسِل بحلول {{date}}"
+    },
+    "hint": {
+      "etaDay_one": "يوم واحد",
+      "etaDay_other": "{{count}} يوم",
+      "etaDaysRange": "من {{min}} إلى {{max}} أيام",
+      "etaDay_two": "يومان",
+      "etaDay_few": "{{count}} أيام",
+      "etaDay_many": "{{count}} يومًا"
+    },
+    "eta": {
+      "window": {
+        "range": "{{min}}–{{max}} يوم",
+        "day_other": "{{count}} يوم",
+        "day_one": "يوم واحد",
+        "day_two": "يومان",
+        "day_few": "{{count}} أيام",
+        "day_many": "{{count}} يومًا"
+      }
+    },
+    "verification": {
+      "acceptConfirm": "قبول"
+    },
+    "tracking": {
+      "minutesAgo": "قبل {{minutes}} دقيقة",
+      "hoursAgo": "قبل {{hours}} ساعة",
+      "daysAgo": "قبل {{days}} يوم",
+      "event": {
+        "in_transit": {
+          "label": "قيد النقل"
         },
-        "windowBadge": {
-          "m0": "فوري",
-          "m30": "تشويقي",
-          "m60": "الساعة الذهبية",
-          "m180": "ذروة الزيارات"
-        },
-        "duration": {
-          "h3": "3 ساعات خاطفة",
-          "h6": "6 ساعات مميزة",
-          "h12": "12 ساعة مسائية",
-          "h24": "24 ساعة يوم كامل",
-          "h72": "3 أيام أرشيف"
-        },
-        "durationSub": {
-          "h3": "كثافة عالية",
-          "h6": "النافذة القياسية",
-          "h12": "عبر المناطق الزمنية",
-          "h24": "أقصى وصول",
-          "h72": "قطعة لهواة الجمع"
-        },
-        "liveNow": "مباشر الآن",
-        "liveImmediately": "مباشر فورًا",
-        "editTiming": "تعديل التوقيت",
-        "startsInMinutes": "يبدأ بعد {{minutes}} د",
-        "durationFallback": "{{hours}} س",
-        "floorEyebrow": "حد البداية",
-        "floorHeading": "عطاء المطرقة الافتتاحي",
-        "startingBidA11y": "عطاء البداية",
-        "equivalentTo": "يعادل {{amount}}",
-        "quickPresets": "إعدادات سريعة:",
-        "presetFloor50": "50% من الحد الأدنى",
-        "presetValue70": "70% من القيمة",
-        "presetRetail90": "90% قريبًا من سعر التجزئة",
-        "minBidStep": "الحد الأدنى لخطوة العطاء",
-        "minBidStepHint": "يجب أن يتجاوز كل عطاء جديد سابقه بهذا المبلغ على الأقل.",
-        "minBidStepA11y": "الحد الأدنى لخطوة العطاء",
-        "invalidIncrement": "أدخل خطوة عطاء صحيحة.",
-        "incrementTooLarge": "خطوة العطاء كبيرة جدًا.",
-        "reserveEyebrow": "حماية الأمان",
-        "confidentialPill": "سري",
-        "reserveHeading": "السعر الاحتياطي (اختياري)",
-        "reserveDesc": "مخفي عن المزايدين. إذا لم تصل المزايدة إلى سعرك الاحتياطي، فلست ملزمًا بالبيع.",
-        "reserveA11y": "السعر الاحتياطي",
-        "reservePlaceholder": "0.00 (اتركه فارغًا لعدم وجود سعر احتياطي)",
-        "protectedAt": "محمي عند {{amount}}",
-        "setReserve": "تعيين الاحتياطي:",
-        "presetReserve20": "+20% فوق البداية",
-        "presetReserveRetail": "سعر الكتالوج",
-        "clearReserve": "مسح",
-        "buyNowEyebrow": "فتح فوري",
-        "buyNowHeading": "خيار «اشترِ الآن»",
-        "buyNowTitle": "تفعيل الدفع الفوري",
-        "buyNowDesc": "يتيح لمشتٍ حاسم إنهاء المزاد والشراء فورًا.",
-        "buyNowA11y": "سعر «اشترِ الآن»",
-        "instantBuyoutAt": "شراء فوري بسعر {{amount}}",
-        "invalidBuyNow": "أدخل سعر «اشترِ الآن» صحيحًا.",
-        "settlementHeading": "ضمان بروتوكول المزاد",
-        "protocolFeeLabel": "رسوم البروتوكول",
-        "protocolFeeValue": "3% عند البيع الناجح",
-        "escrowLabel": "تحرير الضمان",
-        "escrowValue": "يُحرَّر عند تأكيد التسليم",
-        "antiSnipingLabel": "حماية ضد المزايدة الخاطفة",
-        "antiSnipingValue": "+5 دقائق على العطاءات في آخر 5 دقائق",
-        "continueCta": "اضبط اقتصاديات الإصدار ←",
-        "continueA11y": "متابعة إلى الاقتصاديات",
-        "backToTiming": "التوقيت",
-        "launchA11y": "إطلاق إصدار المزاد",
-        "resultOpeningBid": "العطاء الافتتاحي",
-        "resultReserve": "الاحتياطي (سري)",
-        "resultBuyNow": "سقف «اشترِ الآن»",
-        "returnToStudio": "العودة إلى استوديو البائع",
-        "picker": {
-          "title": "اختر قطعة",
-          "search": "ابحث في عروضك",
-          "noMatches": "لا توجد عروض مطابقة لبحثك",
-          "empty": "لا توجد عروض متاحة",
-          "rowA11y": "اختر {{title}}"
+        "delivered": {
+          "label": "تم التسليم"
         }
+      }
+    },
+    "filter": {
+      "apply": "تطبيق"
+    },
+    "returnCase": {
+      "approve": "موافقة",
+      "withdrawReason": {
+        "other": "شيء آخر"
+      },
+      "submitAppeal": "تقديم الاستئناف",
+      "actor": {
+        "you": "أنت"
+      },
+      "account": {
+        "special": {
+          "attachmentsRemoved": {
+            "acted_one": "أزال مرفقًا واحدًا من هذا الإرجاع",
+            "acted_two": "أزال مرفقين من هذا الإرجاع",
+            "acted_few": "أزال {{count}} مرفقات من هذا الإرجاع",
+            "acted_many": "أزال {{count}} مرفقًا من هذا الإرجاع",
+            "acted_other": "أزال {{count}} مرفق من هذا الإرجاع",
+            "unnamed_one": "تم إزالة مرفق واحد من هذا الإرجاع",
+            "unnamed_two": "تم إزالة مرفقين من هذا الإرجاع",
+            "unnamed_few": "تم إزالة {{count}} مرفقات من هذا الإرجاع",
+            "unnamed_many": "تم إزالة {{count}} مرفقًا من هذا الإرجاع",
+            "unnamed_other": "تم إزالة {{count}} مرفق من هذا الإرجاع"
+          }
+        }
+      },
+      "evidenceShortfall": {
+        "unit_one": "صورة",
+        "unit_two": "صورتان",
+        "unit_few": "صور",
+        "unit_many": "صور",
+        "unit_other": "صور",
+        "aux_one": "تم إرفاقها",
+        "aux_two": "تم إرفاقهما",
+        "aux_few": "تم إرفاقها",
+        "aux_many": "تم إرفاقها",
+        "aux_other": "تم إرفاقها"
+      }
+    },
+    "timeline": {
+      "paid": {
+        "label": "تم تأكيد الدفع"
+      },
+      "shipped": {
+        "label": "تم الشحن",
+        "subtitle": "تم إرسال الطرد."
+      },
+      "delivered": {
+        "label": "تم التسليم",
+        "subtitle": "تم تأكيد التسليم."
       }
     }
   },
@@ -1241,7 +2252,9 @@
       "bringOverListings": "نقل إدراجاتك الحالية",
       "viewAll": "عرض الكل",
       "sold": "تم البيع",
-      "listingsCount": "{{count}} إدراجات"
+      "listingsCount": "{{count}} إدراجات",
+      "editOrder": "تعديل",
+      "done": "تم"
     },
     "looks": {
       "errorTitle": "تعذّر تحميل إطلالاتك",
@@ -1258,6 +2271,10 @@
       "emptyTitle": "لا توجد لوحات بعد",
       "emptySubtitle": "أنشئ لوحتك الأولى لجمع مصادر إلهامك.",
       "createBoard": "إنشاء لوحة"
+    },
+    "reviews": {
+      "errorSubtitle": "تحقق من اتصالك وحاول مرة أخرى.",
+      "tryAgain": "حاول مرة أخرى"
     },
     "about": {
       "coOwnPortfolio": "محفظة الملكية المشتركة",
@@ -1280,8 +2297,7 @@
       "noDetails": "لا تتوفر تفاصيل إضافية."
     },
     "completion": {
-      "title": "أكمل ملفك الشخصي",
-      "progress": "{{percent}}% · {{done}}/{{total}}"
+      "title": "أكمل ملفك الشخصي"
     },
     "growth": {
       "title": "ازدهر على Thryftverse",
@@ -1385,6 +2401,56 @@
       "featuredCollection": "مجموعة مميزة: {{title}}",
       "asset": "{{title}}، بقيمة {{value}}",
       "assetHint": "يفتح تفاصيل الأصل"
+    },
+    "desk": {
+      "guest": {
+        "signIn": "تسجيل الدخول"
+      },
+      "alert": {
+        "withdraw": "سحب"
+      },
+      "composer": {
+        "saveDraft": "حفظ المسودة",
+        "publish": "نشر",
+        "blocks": {
+          "remove": "إزالة"
+        },
+        "meta": {
+          "words_one": "كلمة واحدة",
+          "words_two": "كلمتان",
+          "words_few": "{{count}} كلمات",
+          "words_many": "{{count}} كلمة",
+          "words_other": "{{count}} كلمة",
+          "readSuffix_one": " · حوالي دقيقة واحدة للقراءة",
+          "readSuffix_two": " · حوالي دقيقتين للقراءة",
+          "readSuffix_few": " · حوالي {{count}} دقائق للقراءة",
+          "readSuffix_many": " · حوالي {{count}} دقيقة للقراءة",
+          "readSuffix_other": " · حوالي {{count}} دقيقة للقراءة"
+        }
+      },
+      "list": {
+        "tryAgain": "حاول مرة أخرى",
+        "status": {
+          "published": "منشور",
+          "draft": "مسودة"
+        },
+        "actions": {
+          "edit": "تعديل",
+          "withdraw": "سحب"
+        },
+        "counts": {
+          "drafts_one": "مسودة واحدة",
+          "drafts_two": "مسودتان",
+          "drafts_few": "{{count}} مسودات",
+          "drafts_many": "{{count}} مسودة",
+          "drafts_other": "{{count}} مسودة",
+          "published_one": "قصة واحدة",
+          "published_two": "قصتان",
+          "published_few": "{{count}} قصص",
+          "published_many": "{{count}} قصة",
+          "published_other": "{{count}} قصة"
+        }
+      }
     }
   },
   "agentLedger": {
@@ -1465,7 +2531,6 @@
       "loadError": "تعذر تحميل تتبع التشغيل",
       "retry": "إعادة المحاولة",
       "empty": "لا توجد خطوات مسجلة لهذا التشغيل",
-      "approvalLine": "{{tool}} · {{status}}",
       "status": {
         "pending": "قيد الانتظار",
         "running": "قيد التنفيذ",
@@ -1545,7 +2610,9 @@
     },
     "chat": {
       "seller": "البائع",
-      "placeholder": "أرسل رسالة..."
+      "placeholder": "أرسل رسالة...",
+      "reportSuccess": "تم إرسال البلاغ. شكراً لك.",
+      "reportFailed": "فشل إرسال البلاغ. حاول مرة أخرى."
     },
     "product": {
       "bids": "مزايدات"
@@ -1595,6 +2662,9 @@
     "featured": {
       "currentBid": "المزايدة الحالية"
     },
+    "card": {
+      "currentBid": "المزايدة الحالية"
+    },
     "replay": {
       "justEnded": "انتهى للتو",
       "hoursAgo": "قبل {{count}} ساعة",
@@ -1608,8 +2678,7 @@
     },
     "scheduled": {
       "inMinutes": "خلال {{minutes}} دقيقة · {{time}}",
-      "inHours": "خلال {{hours}} س {{minutes}} د · {{time}}",
-      "inDays": "{{day}} · {{time}}"
+      "inHours": "خلال {{hours}} س {{minutes}} د · {{time}}"
     },
     "noLive": {
       "text": "لا يوجد بث مباشر الآن"
@@ -1624,6 +2693,19 @@
       "title": "لا توجد جلسات مباشرة الآن",
       "subtitle": "تفقّد قريبًا، أو ابدأ جلستك الخاصة من مركز البائع.",
       "goToSellerHub": "اذهب إلى مركز البائع"
+    }
+  },
+  "liveReplay": {
+    "error": {
+      "subtitle": "تحقق من اتصالك وحاول مرة أخرى.",
+      "retry": "إعادة المحاولة",
+      "goBack": "رجوع"
+    },
+    "playbackError": {
+      "retry": "إعادة المحاولة"
+    },
+    "meta": {
+      "justEnded": "انتهى للتو"
     }
   },
   "conversationalSearch": {
@@ -1706,14 +2788,18 @@
       "deviceLocalKeys": "مفاتيح الجهاز المحلية"
     },
     "status": {
-      "agents": " وكيل/وكلاء",
       "connections": "اتصالات",
-      "pendingApprovals": "{{count}} موافقة/موافقات معلّقة",
-      "viewPending": "عرض {{count}} موافقة/موافقات معلّقة",
       "subtitleNone": "أنشئ وكيلًا واتصل بمزوّد للبدء",
       "subtitleNoAgents": "اتصل بمزوّد، ثم أنشئ وكيلك الأول",
       "subtitleNoConnections": "اتصل بمزوّد على مستوى الخادم لتشغيل تنفيذ الوكيل",
-      "subtitleReady": "يعمل الوكلاء على مفاتيحك المتصلة على مستوى الخادم"
+      "subtitleReady": "يعمل الوكلاء على مفاتيحك المتصلة على مستوى الخادم",
+      "resources": {
+        "agents": "الوكلاء",
+        "connections": "الاتصالات"
+      },
+      "agents": " وكيل/وكلاء",
+      "pendingApprovals": "{{count}} موافقة/موافقات معلّقة",
+      "viewPending": "عرض {{count}} موافقة/موافقات معلّقة"
     },
     "agentStatus": {
       "draft": "مسودة",
@@ -1733,12 +2819,13 @@
     },
     "agents": {
       "empty": "لا يوجد وكلاء بعد. أنشئ واحدًا لمنحه تخصصًا وحدودًا وسياقًا.",
+      "retry": "إعادة المحاولة",
       "create": "إنشاء وكيل",
       "pauseAll": "إيقاف جميع الوكلاء مؤقتًا",
       "noSessionsRunning": "لا توجد جلسات وكيل قيد التشغيل",
-      "sessionsRunning": "{{count}} جلسة/جلسات وكيل قيد التشغيل",
       "activity": "نشاط الوكيل",
-      "activitySub": "سجل خادم لتشغيلات الوكلاء والموافقات"
+      "activitySub": "سجل خادم لتشغيلات الوكلاء والموافقات",
+      "sessionsRunning": "{{count}} جلسة/جلسات وكيل قيد التشغيل"
     },
     "connect": {
       "cancel": "إلغاء",
@@ -1760,10 +2847,11 @@
       "verifying": "جارٍ التحقق…",
       "remove": "إزالة",
       "removing": "جارٍ الإزالة…",
+      "retry": "إعادة المحاولة",
       "verified": "تم التحقق {{time}}",
       "notVerified": "لم يتم التحقق بعد",
-      "modelsCount": "{{count}} نموذج/نماذج",
-      "more": "المزيد"
+      "more": "المزيد",
+      "modelsCount": "{{count}} نموذج/نماذج"
     },
     "health": {
       "healthy": "سليم",
@@ -1782,7 +2870,6 @@
     "provider": {
       "soon": "قريبًا",
       "comingSoon": "قريبًا — غير متاح بعد على هذا النشر.",
-      "modelsAvailable": "{{count}} نموذج/نماذج متاحة",
       "discoveringModels": "جارٍ اكتشاف النماذج…",
       "storedLocally": "مخزّن محليًا · {{storage}}",
       "secureStorage": "تخزين آمن",
@@ -1796,16 +2883,17 @@
       "noModelsReturned": "لم يُرجع {{name}} أي نماذج.",
       "modelsAfterConnect": "تُكتشف النماذج من {{name}} بعد الاتصال.",
       "testing": "جارٍ الاختبار…",
-      "testSave": "اختبار وحفظ"
+      "testSave": "اختبار وحفظ",
+      "modelsAvailable": "{{count}} نموذج/نماذج متاحة"
     },
     "toast": {
       "connectionSaved": "تم التحقق من الاتصال وحفظه.",
       "verifyFailed": "تعذّر التحقق من المفتاح. تحقق من المفتاح وحاول مرة أخرى.",
       "reverified": "تمت إعادة التحقق من الاتصال.",
       "reverifyFailed": "فشلت إعادة التحقق.",
-      "removedWithAgents": "تمت الإزالة. تم تحديث {{count}} وكيل/وكلاء.",
       "connectionRemoved": "تمت إزالة الاتصال.",
-      "removeFailed": "تعذّر إزالة الاتصال."
+      "removeFailed": "تعذّر إزالة الاتصال.",
+      "removedWithAgents": "تمت الإزالة. تم تحديث {{count}} وكيل/وكلاء."
     },
     "help": {
       "title": "ما يمكن للوكلاء فعله وما لا يمكنهم فعله",
@@ -1823,6 +2911,32 @@
     "offline": {
       "banner": "أنت غير متصل. نعرض الملف الشخصي المحفوظ الأخير."
     },
+    "empty": {
+      "title": "لا توجد مواضيع بعد",
+      "subtitle": "خلاصتك مبنية على الشعبية العامة. أضف موضوعًا أدناه لبدء تشكيل توصياتك."
+    },
+    "topics": {
+      "title": "المواضيع التي تؤثر على خلاصتك",
+      "removeTopic": "إزالة الموضوع",
+      "lockHint": "محفوظ لأغراض الثقة والمحاسبة. يمكنك إيقاف تأثيره على خلاصتك.",
+      "caption": "اضغط على موضوع لضبط وزنه أو إزالته.",
+      "influenceWeight": "وزن التأثير"
+    },
+    "addTopic": {
+      "placeholder": "مثال: ساعات كلاسيكية",
+      "addBtn": "إضافة موضوع",
+      "title": "إضافة موضوع",
+      "caption": "أخبرنا بما يهمّك."
+    },
+    "error": {
+      "title": "تعذّر تحميل خوارزميتك",
+      "subtitle": "لم نتمكن من جلب ملفك الشخصي للخوارزمية. تحقق من اتصالك وحاول مرة أخرى.",
+      "retry": "إعادة المحاولة",
+      "dismiss": "تجاهل"
+    },
+    "suggested": {
+      "sustainability": "الاستدامة"
+    },
     "summary": {
       "activeTopics": "المواضيع النشطة",
       "signals": "الإشارات",
@@ -1831,31 +2945,9 @@
     "howItWorks": {
       "title": "كيف يعمل هذا"
     },
-    "empty": {
-      "title": "لا توجد مواضيع بعد",
-      "subtitle": "خلاصتك مبنية على الشعبية العامة. أضف موضوعًا أدناه لبدء تشكيل توصياتك."
-    },
-    "topics": {
-      "title": "المواضيع التي تؤثر على خلاصتك",
-      "caption": "اضغط على موضوع لضبط وزنه أو إزالته.",
-      "influenceWeight": "وزن التأثير",
-      "removeTopic": "إزالة الموضوع",
-      "lockHint": "محفوظ لأغراض الثقة والمحاسبة. يمكنك إيقاف تأثيره على خلاصتك."
-    },
     "signals": {
       "title": "الإشارات الأخيرة",
       "caption": "أحدث الإجراءات التي شكّلت خلاصتك."
-    },
-    "addTopic": {
-      "title": "إضافة موضوع",
-      "caption": "أخبرنا بما يهمّك.",
-      "placeholder": "مثال: ساعات كلاسيكية",
-      "addBtn": "إضافة موضوع"
-    },
-    "error": {
-      "title": "تعذّر تحميل خوارزميتك",
-      "subtitle": "لم نتمكن من جلب ملفك الشخصي للخوارزمية. تحقق من اتصالك وحاول مرة أخرى.",
-      "retry": "إعادة المحاولة"
     }
   },
   "aiListing": {
@@ -1869,6 +2961,7 @@
       "category": "الفئة",
       "brand": "العلامة التجارية",
       "condition": "الحالة",
+      "size": "المقاس",
       "price": "السعر (جنيه إسترليني)",
       "tags": "الوسوم",
       "materialComposition": "تكوين المواد",
@@ -1880,7 +2973,6 @@
       "selectCategory": "اختر الفئة",
       "brand": "العلامة التجارية",
       "selectCondition": "اختر الحالة",
-      "price": "0.00",
       "addTag": "إضافة وسم",
       "material": "مثال: قطن، بوليستر، صوف...",
       "weight": "مثال: 0.45"
@@ -1999,8 +3091,7 @@
     },
     "details": {
       "label": "تفاصيل إضافية (اختياري)",
-      "placeholder": "صِف ما حدث",
-      "characterCount": "{{current}}/{{max}}"
+      "placeholder": "صِف ما حدث"
     },
     "evidence": {
       "label": "صور الأدلة (اختياري)",
@@ -2042,18 +3133,32 @@
       "other": "شيء آخر",
       "otherDesc": "أخبر فريق الإشراف بما حدث"
     },
+    "userSheet": {
+      "moreTitle": "المزيد من الخيارات",
+      "share": "مشاركة",
+      "report": "إبلاغ",
+      "block": "حظر",
+      "reportTitle": "إبلاغ",
+      "detailsRequired": "التفاصيل",
+      "blockTitle": "حظر {{handle}}؟",
+      "cancel": "إلغاء",
+      "actions": {
+        "unfollow": "إلغاء المتابعة",
+        "cancel": "إلغاء"
+      }
+    },
     "toast": {
       "attachUpTo3": "أرفق حتى 3 صور.",
       "offline": "يبدو أنك غير متصل. تحقق من اتصالك وحاول مرة أخرى.",
       "allowPhotoAccess": "اسمح بالوصول إلى الصور لرفع الأدلة.",
       "allowCameraAccess": "اسمح بالوصول إلى الكاميرا لالتقاط صور الأدلة.",
-      "photosAttached": "تم إرفاق {{count}} صورة/صور.",
       "uploadFailed": "تعذّر رفع الصورة/الصور. حاول مرة أخرى.",
       "singleUploadFailed": "تعذّر رفع الصورة. حاول مرة أخرى.",
       "photoAttached": "تم إرفاق الصورة.",
       "reportFailed": "تعذّر إرسال البلاغ. تحقق من اتصالك وحاول مرة أخرى.",
       "accountBlocked": "تم حظر الحساب",
-      "blockFailed": "تعذّر حظر هذا الحساب. حاول مرة أخرى."
+      "blockFailed": "تعذّر حظر هذا الحساب. حاول مرة أخرى.",
+      "photosAttached": "تم إرفاق {{count}} صورة/صور."
     }
   },
   "appeal": {
@@ -2101,8 +3206,7 @@
     },
     "grounds": {
       "label": "لماذا تعتقد أن هذا القرار خاطئ؟",
-      "placeholder": "اشرح لماذا ينبغي إعادة النظر في القرار",
-      "characterCount": "{{current}}/{{max}}"
+      "placeholder": "اشرح لماذا ينبغي إعادة النظر في القرار"
     },
     "evidence": {
       "label": "صور الأدلة (اختياري)",
@@ -2125,32 +3229,341 @@
       "offline": "يبدو أنك غير متصل. تحقق من اتصالك وحاول مرة أخرى.",
       "allowPhotoAccess": "اسمح بالوصول إلى الصور لرفع الأدلة.",
       "allowCameraAccess": "اسمح بالوصول إلى الكاميرا لالتقاط صور الأدلة.",
-      "photosAttached": "تم إرفاق {{count}} صورة/صور.",
       "uploadFailed": "تعذّر رفع الصورة/الصور. حاول مرة أخرى.",
       "singleUploadFailed": "تعذّر رفع الصورة. حاول مرة أخرى.",
       "photoAttached": "تم إرفاق الصورة.",
-      "appealFailed": "تعذّر تقديم الاستئناف. تحقق من اتصالك وحاول مرة أخرى."
+      "appealFailed": "تعذّر تقديم الاستئناف. تحقق من اتصالك وحاول مرة أخرى.",
+      "photosAttached": "تم إرفاق {{count}} صورة/صور."
     }
   },
   "coOwn": {
+    "assetOverview": {
+      "history": {
+        "retry": "إعادة المحاولة"
+      }
+    },
     "tradeComposer": {
       "riskDisclosure": "الملكية الجزئية لا رجعة فيها. تخضع الحصص للإجراءات المؤسسية وتقلبات السوق. الأداء السابق لا يضمن العوائد المستقبلية. قد تخسر جزءًا أو كل استثمارك.",
       "noGuarantee": "لا عوائد مضمونة",
       "irrevocable": "التزام لا رجعة فيه"
     },
     "detail": {
+      "price": {
+        "reference": "السعر المرجعي",
+        "offering": "سعر الطرح",
+        "lastTrade": "آخر صفقة"
+      },
       "issuerTrust": "المُصدِر",
       "sharePrice": "سعر الحصة",
       "totalValue": "القيمة الإجمالية للأصل",
       "ownershipPercent": "حصتك الملكية",
-      "distributions": "التوزيعات"
+      "distributions": "التوزيعات",
+      "share": {
+        "share": "مشاركة"
+      },
+      "issuerFallback": "المُصدِر",
+      "identity": {
+        "units_one": "حصة واحدة",
+        "units_two": "حصتان",
+        "units_few": "{{count}} حصص",
+        "units_many": "{{count}} حصة",
+        "units_other": "{{count}} حصة"
+      },
+      "related": {
+        "unitsLeft_one": "متبقٍ واحدة",
+        "unitsLeft_two": "متبقيتان",
+        "unitsLeft_few": "{{count}} متبقية",
+        "unitsLeft_many": "{{count}} متبقية",
+        "unitsLeft_other": "{{count}} متبقية"
+      }
+    },
+    "hub": {
+      "menu": {
+        "orders": "الطلبات",
+        "priceAlerts": "تنبيهات الأسعار"
+      },
+      "positions": {
+        "retry": "إعادة المحاولة"
+      }
+    },
+    "ownership": {
+      "status": {
+        "paused": "متوقف مؤقتًا"
+      },
+      "viewer": {
+        "settled": "مُسوّاة"
+      },
+      "distStatus": {
+        "settled": "مُسوّاة",
+        "scheduled": "تشويقي",
+        "pending": "قيد الانتظار"
+      },
+      "unavailable": "غير متاح",
+      "distributions": {
+        "title": "التوزيعات"
+      },
+      "unitsLabel_one": "{{formatted}} حصة",
+      "unitsLabel_two": "{{formatted}} حصتان",
+      "unitsLabel_few": "{{formatted}} حصص",
+      "unitsLabel_many": "{{formatted}} حصة",
+      "unitsLabel_other": "{{formatted}} حصة"
+    },
+    "reportIssue": {
+      "itemUnavailable": "العنصر غير متوفر",
+      "itemLoading": "جارٍ التحميل…",
+      "descriptionLabel": "الوصف"
+    },
+    "priceAlerts": {
+      "sections": {
+        "active": "نشط",
+        "paused": "متوقف مؤقتًا"
+      }
     },
     "recurring": {
       "runs_one": "{{count}} تشغيل",
+      "runs_other": "{{count}} تشغيل",
+      "statusActive": "نشط",
+      "statusCancelled": "ملغى",
       "runs_two": "تشغيلان",
       "runs_few": "{{count}} تشغيلات",
-      "runs_many": "{{count}} تشغيلًا",
-      "runs_other": "{{count}} تشغيل"
+      "runs_many": "{{count}} تشغيلًا"
+    },
+    "statements": {
+      "distributions": "التوزيعات"
+    },
+    "create": {
+      "a11y": {
+        "selectListingItem": "اختر {{title}}"
+      },
+      "errorState": {
+        "action": "حاول مرة أخرى"
+      },
+      "emptyState": {
+        "noListings": {
+          "action": "إنشاء إدراج"
+        },
+        "signIn": {
+          "action": "تسجيل الدخول"
+        }
+      },
+      "kyc": {
+        "unavailable": {
+          "retry": "إعادة المحاولة"
+        }
+      },
+      "form": {
+        "unitsSuffix": "وحدات"
+      },
+      "vehicle": {
+        "none": "لا شيء"
+      },
+      "review": {
+        "splitSuffix": "تقسيم",
+        "listing": "المنتج"
+      },
+      "leaveConfirm": {
+        "confirm": "مغادرة"
+      }
+    },
+    "buyout": {
+      "position": {
+        "unavailable": "غير متاح"
+      },
+      "breakdown": {
+        "accepted": "مقبول"
+      },
+      "confirm": {
+        "submit": "إرسال العرض",
+        "cancel": "إلغاء",
+        "confirmLabel": "تأكيد",
+        "cancelLabel": "إلغاء"
+      },
+      "offers": {
+        "retry": "حاول مرة أخرى",
+        "retrying": "جارٍ التحميل…",
+        "expired": "منتهٍ",
+        "acceptCta": "قبول العرض"
+      },
+      "dock": {
+        "back": "رجوع",
+        "backA11y": "رجوع",
+        "submitOffer": "إرسال العرض"
+      }
+    },
+    "diligence": {
+      "error": {
+        "back": "رجوع"
+      },
+      "sections": {
+        "evidence": "الأدلة"
+      },
+      "rightsLabels": {
+        "distributions": "التوزيعات",
+        "reserve": "حماية الأمان"
+      },
+      "states": {
+        "active": "نشط",
+        "notAvailable": "غير متوفر"
+      },
+      "custody": {
+        "location": "الموقع"
+      },
+      "appraisal": {
+        "cancel": "إلغاء"
+      },
+      "rightsSection": {
+        "published": "منشور"
+      },
+      "costs": {
+        "safeguarded": "محمي",
+        "viewSafeguardingA11y": "عرض أدلة الحماية",
+        "viewSafeguarding": "عرض أدلة الحماية",
+        "settlementHours_one": "~ساعة واحدة",
+        "settlementHours_two": "~ساعتين",
+        "settlementHours_few": "~{{count}} ساعات",
+        "settlementHours_many": "~{{count}} ساعة",
+        "settlementHours_other": "~{{count}} ساعة"
+      },
+      "ownership": {
+        "holders_one": "حامل واحد",
+        "holders_two": "حاملان",
+        "holders_few": "{{count}} حاملي ملكية",
+        "holders_many": "{{count}} حامل ملكية",
+        "holders_other": "{{count}} حامل ملكية"
+      }
+    },
+    "dossier": {
+      "sections": {
+        "condition": "الحالة"
+      },
+      "fields": {
+        "location": "الموقع",
+        "safeguarded": "محمي",
+        "buyerProtection": "حماية المشتري"
+      },
+      "values": {
+        "safeguarded": "محمي"
+      }
+    },
+    "distributions": {
+      "title": "التوزيعات",
+      "actions": {
+        "retry": "إعادة المحاولة"
+      },
+      "summary": {
+        "pending": "قيد الانتظار",
+        "reversed": "مُعكَسة",
+        "settledCount_one": "توزيع واحد مسوّى",
+        "settledCount_two": "توزيعان مسوّيان",
+        "settledCount_few": "{{count}} توزيعات مسوّاة",
+        "settledCount_many": "{{count}} توزيعًا مسوّى",
+        "settledCount_other": "{{count}} توزيع مسوّى"
+      },
+      "fallbacks": {
+        "asset": "الأصل"
+      },
+      "details": {
+        "reference": "المرجع"
+      },
+      "aggregate": {
+        "paymentsLine_one": "دفعة واحدة · الأحدث {{date}}",
+        "paymentsLine_two": "دفعتان · الأحدث {{date}}",
+        "paymentsLine_few": "{{count}} دفعات · الأحدث {{date}}",
+        "paymentsLine_many": "{{count}} دفعة · الأحدث {{date}}",
+        "paymentsLine_other": "{{count}} دفعة · الأحدث {{date}}"
+      }
+    },
+    "corporateAction": {
+      "retry": "إعادة المحاولة",
+      "details": "التفاصيل",
+      "statuses": {
+        "pending": "قيد الانتظار",
+        "cancelled": "ملغى"
+      },
+      "rows": {
+        "amount": "المبلغ"
+      },
+      "dock": {
+        "back": "رجوع",
+        "backA11y": "رجوع"
+      },
+      "deadline": {
+        "closesIn_one": "{{date}} · يُغلق خلال يوم واحد",
+        "closesIn_two": "{{date}} · يُغلق خلال يومين",
+        "closesIn_few": "{{date}} · يُغلق خلال {{count}} أيام",
+        "closesIn_many": "{{date}} · يُغلق خلال {{count}} يومًا",
+        "closesIn_other": "{{date}} · يُغلق خلال {{count}} يوم"
+      }
+    },
+    "pools": {
+      "tryAgain": "حاول مرة أخرى",
+      "errors": {
+        "generic": "حدث خطأ ما"
+      },
+      "withdraw": {
+        "confirm": "سحب"
+      },
+      "members": {
+        "you": "أنت"
+      },
+      "executions": {
+        "time": {
+          "minutesAgo": "قبل {{count}} دقيقة",
+          "hoursAgo": "قبل {{count}} ساعة",
+          "daysAgo": "قبل {{count}} يوم"
+        }
+      }
+    },
+    "prospectus": {
+      "statusOffering": {
+        "failed": "فاشل"
+      },
+      "statusMarket": {
+        "paused": "متوقف مؤقتًا"
+      },
+      "statusListingTier": {
+        "preview": "معاينة"
+      },
+      "sections": {
+        "issuer": "المُصدِر"
+      },
+      "rows": {
+        "issuer": "المُصدِر",
+        "verification": "التوثيق"
+      },
+      "docs": {
+        "buyerProtection": "حماية المشتري"
+      }
+    },
+    "chart": {
+      "summary": {
+        "template_one": "مخطط {{currency}} {{range}}: شمعة واحدة، الافتتاح {{opened}}، الأعلى {{high}}، الأدنى {{low}}، آخر إغلاق {{close}}، {{change}}، الحجم {{volume}}{{age}}.",
+        "template_two": "مخطط {{currency}} {{range}}: شمعتان، الافتتاح {{opened}}، الأعلى {{high}}، الأدنى {{low}}، آخر إغلاق {{close}}، {{change}}، الحجم {{volume}}{{age}}.",
+        "template_few": "مخطط {{currency}} {{range}}: {{count}} شموع، الافتتاح {{opened}}، الأعلى {{high}}، الأدنى {{low}}، آخر إغلاق {{close}}، {{change}}، الحجم {{volume}}{{age}}.",
+        "template_many": "مخطط {{currency}} {{range}}: {{count}} شمعة، الافتتاح {{opened}}، الأعلى {{high}}، الأدنى {{low}}، آخر إغلاق {{close}}، {{change}}، الحجم {{volume}}{{age}}.",
+        "template_other": "مخطط {{currency}} {{range}}: {{count}} شمعة، الافتتاح {{opened}}، الأعلى {{high}}، الأدنى {{low}}، آخر إغلاق {{close}}، {{change}}، الحجم {{volume}}{{age}}."
+      }
+    },
+    "quoteAge": {
+      "minutesShort": "قبل {{count}} دقيقة",
+      "hoursShort": "قبل {{count}} ساعة",
+      "daysShort": "قبل {{count}} يوم",
+      "days_one": "منذ يوم واحد",
+      "days_two": "منذ يومين",
+      "days_few": "منذ {{count}} أيام",
+      "days_many": "منذ {{count}} يومًا",
+      "days_other": "منذ {{count}} يوم",
+      "hours_one": "منذ ساعة واحدة",
+      "hours_two": "منذ ساعتين",
+      "hours_few": "منذ {{count}} ساعات",
+      "hours_many": "منذ {{count}} ساعة",
+      "hours_other": "منذ {{count}} ساعة",
+      "minutes_one": "منذ دقيقة واحدة",
+      "minutes_two": "منذ دقيقتين",
+      "minutes_few": "منذ {{count}} دقائق",
+      "minutes_many": "منذ {{count}} دقيقة",
+      "minutes_other": "منذ {{count}} دقيقة",
+      "now": "الآن"
     }
   },
   "stateCopy": {
@@ -2202,13 +3615,17 @@
         "body": "لا توجد أوامر نشطة من أحد الجانبين. استخدم أوامر محدودة أو اطلب عرض سعر."
       }
     },
-    "actions": {
-      "goBack": "رجوع",
-      "tryAgain": "إعادة المحاولة",
-      "refresh": "تحديث",
-      "browseListings": "تصفح الإدراجات",
-      "addListing": "إضافة إدراج",
-      "clearFilters": "مسح عوامل التصفية"
+    "conversations": {
+      "errorRecovery": "تحقق من اتصالك وحاول مرة أخرى."
+    },
+    "listings": {
+      "errorRecovery": "تحقق من اتصالك وحاول مرة أخرى."
+    },
+    "inventory": {
+      "errorRecovery": "تحقق من اتصالك وحاول مرة أخرى."
+    },
+    "orders": {
+      "errorRecovery": "تحقق من اتصالك وحاول مرة أخرى."
     },
     "wallet": {
       "loading": "جارٍ تحميل محفظتك",
@@ -2218,9 +3635,348 @@
       "errorRecovery": "تحقق من اتصالك وحاول مرة أخرى.",
       "offline": "أنت غير متصل. سيتم تحديث رصيدك عند استئناف الاتصال.",
       "stale": "قد يكون رصيدك قديمًا. حدّث لترى أحدث المعاملات."
+    },
+    "sellerHub": {
+      "errorRecovery": "تحقق من اتصالك وحاول مرة أخرى."
+    },
+    "profile": {
+      "errorRecovery": "تحقق من اتصالك وحاول مرة أخرى."
+    },
+    "actions": {
+      "goBack": "رجوع",
+      "tryAgain": "إعادة المحاولة",
+      "refresh": "تحديث",
+      "browseListings": "تصفح الإدراجات",
+      "addListing": "إضافة إدراج",
+      "clearFilters": "مسح عوامل التصفية"
+    },
+    "contextual": {
+      "domains": {
+        "inbox": {
+          "empty": {
+            "actionLabel": "تصفح الإدراجات"
+          },
+          "error": {
+            "body": "تحقق من اتصالك وحاول مرة أخرى.",
+            "actionLabel": "إعادة المحاولة"
+          },
+          "offline": {
+            "actionLabel": "إعادة المحاولة"
+          }
+        },
+        "chat": {
+          "empty": {
+            "headline": "ابدأ المحادثة"
+          },
+          "error": {
+            "body": "تحقق من اتصالك وحاول مرة أخرى.",
+            "actionLabel": "إعادة المحاولة"
+          },
+          "offline": {
+            "headline": "أنت غير متصل"
+          }
+        },
+        "discovery": {
+          "empty": {
+            "actionLabel": "تصفح الفئات"
+          },
+          "error": {
+            "actionLabel": "إعادة المحاولة"
+          }
+        },
+        "pdp": {
+          "error": {
+            "actionLabel": "إعادة المحاولة"
+          },
+          "unavailable": {
+            "actionLabel": "تصفح مشابه"
+          }
+        },
+        "checkout": {
+          "empty": {
+            "actionLabel": "تصفح الإدراجات"
+          },
+          "error": {
+            "actionLabel": "إعادة المحاولة"
+          },
+          "offline": {
+            "actionLabel": "إعادة المحاولة"
+          }
+        },
+        "settings": {
+          "error": {
+            "actionLabel": "إعادة المحاولة"
+          }
+        },
+        "sellerHub": {
+          "error": {
+            "actionLabel": "إعادة المحاولة"
+          }
+        },
+        "analytics": {
+          "error": {
+            "actionLabel": "إعادة المحاولة"
+          },
+          "partial": {
+            "actionLabel": "إعادة المحاولة"
+          }
+        },
+        "inventory": {
+          "empty": {
+            "actionLabel": "إضافة إدراج"
+          },
+          "error": {
+            "actionLabel": "إعادة المحاولة"
+          }
+        },
+        "orders": {
+          "empty": {
+            "actionLabel": "تصفح الإدراجات"
+          },
+          "error": {
+            "actionLabel": "إعادة المحاولة"
+          }
+        },
+        "wallet": {
+          "empty": {
+            "headline": "لا توجد معاملات بعد"
+          },
+          "error": {
+            "actionLabel": "إعادة المحاولة"
+          }
+        },
+        "profile": {
+          "empty": {
+            "actionLabel": "تصفح الإدراجات"
+          },
+          "error": {
+            "actionLabel": "إعادة المحاولة"
+          }
+        },
+        "search": {
+          "empty": {
+            "headline": "لا توجد نتائج",
+            "actionLabel": "تصفح الفئات"
+          },
+          "error": {
+            "actionLabel": "إعادة المحاولة"
+          }
+        }
+      },
+      "screens": {
+        "homeFeed": {
+          "firstUse": {
+            "actionLabel": "تصفح الفئات"
+          },
+          "cleared": {
+            "actionLabel": "مسح عوامل التصفية"
+          }
+        },
+        "searchResults": {
+          "firstUse": {
+            "actionLabel": "تصفح الفئات"
+          },
+          "cleared": {
+            "headline": "لا توجد نتائج",
+            "actionLabel": "مسح عوامل التصفية"
+          }
+        },
+        "inbox": {
+          "firstUse": {
+            "actionLabel": "تصفح الإدراجات"
+          },
+          "cleared": {
+            "actionLabel": "تصفح الإدراجات"
+          }
+        },
+        "myListings": {
+          "firstUse": {
+            "actionLabel": "إضافة إدراج"
+          },
+          "cleared": {
+            "actionLabel": "إضافة إدراج"
+          }
+        },
+        "orders": {
+          "firstUse": {
+            "actionLabel": "تصفح الإدراجات"
+          },
+          "cleared": {
+            "actionLabel": "مسح عوامل التصفية"
+          }
+        },
+        "offers": {
+          "firstUse": {
+            "actionLabel": "تصفح الإدراجات"
+          },
+          "cleared": {
+            "actionLabel": "تصفح الإدراجات"
+          }
+        },
+        "watchlist": {
+          "firstUse": {
+            "actionLabel": "تصفح الإدراجات"
+          },
+          "cleared": {
+            "actionLabel": "تصفح الإدراجات"
+          }
+        },
+        "reviews": {
+          "firstUse": {
+            "actionLabel": "تصفح الإدراجات"
+          },
+          "cleared": {
+            "actionLabel": "تصفح الإدراجات"
+          }
+        },
+        "checkoutCart": {
+          "firstUse": {
+            "actionLabel": "تصفح الإدراجات"
+          },
+          "cleared": {
+            "actionLabel": "تصفح الإدراجات"
+          }
+        }
+      },
+      "errors": {
+        "network": {
+          "headline": "تعذّر تحميل هذا",
+          "body": "تحقق من اتصالك وحاول مرة أخرى.",
+          "actionLabel": "إعادة المحاولة"
+        },
+        "rateLimited": {
+          "actionLabel": "إعادة المحاولة"
+        }
+      }
     }
   },
   "creator": {
+    "shortcuts": {
+      "title": "اختصارات شريط الأدوات",
+      "summary": "تم حفظ {{count}} من {{limit}} على هذا الجهاز",
+      "limit": "احذف اختصارًا لتوفير مساحة.",
+      "unavailable": "اختصار غير متاح {{position}}",
+      "loadError": "تعذر تحميل الاختصارات.",
+      "saveError": "تعذر حفظ الاختصار. حاول مرة أخرى.",
+      "empty": "لا توجد اختصارات متاحة هنا."
+    },
+    "layersSheet": {
+      "cancel": "إلغاء",
+      "cancelA11y": "إلغاء تغييرات الطبقات",
+      "cancelHint": "مغادرة اللوحة دون تغيير الطبقات",
+      "closeA11y": "إغلاق لوحة الطبقات",
+      "closeActionsA11y": "إغلاق إجراءات الطبقة",
+      "closeActionsHint": "إخفاء قائمة إجراءات الطبقة",
+      "closeHint": "إغلاق لوحة الطبقات",
+      "delete": "حذف",
+      "done": "تم",
+      "doneA11y": "إنهاء تحرير الطبقات",
+      "doneReorderingA11y": "إنهاء إعادة ترتيب الطبقات",
+      "dragHandleHint": "اضغط مطولًا واسحب لنقل هذه الطبقة",
+      "dragToReorder": "اسحب لإعادة الترتيب",
+      "empty": "لا توجد طبقات في هذه الصفحة بعد.",
+      "exitReorderHint": "أنهِه للخروج من وضع إعادة الترتيب",
+      "hideA11y": "إخفاء هذه الطبقة",
+      "lock": "قفل",
+      "moreA11y": "المزيد من الإجراءات لهذه الطبقة",
+      "moreHint": "فتح إجراءات هذه الطبقة",
+      "moveDownA11y": "نقل هذه الطبقة إلى الخلف",
+      "moveDownHint": "إرسال هذه الطبقة خطوة إلى الخلف",
+      "moveUpA11y": "نقل هذه الطبقة إلى الأمام",
+      "moveUpHint": "إحضار هذه الطبقة خطوة إلى الأمام",
+      "overflowBack": "إرسال إلى الخلف",
+      "overflowBackHint": "نقل هذه الطبقة خطوة إلى الخلف",
+      "overflowDelete": "حذف الطبقة",
+      "overflowDeleteHint": "إزالة هذه الطبقة",
+      "overflowDuplicate": "نسخ الطبقة",
+      "overflowDuplicateHint": "إضافة نسخة من هذه الطبقة",
+      "overflowFront": "إحضار إلى الأمام",
+      "overflowFrontHint": "نقل هذه الطبقة خطوة إلى الأمام",
+      "reorderA11y": "إعادة ترتيب الطبقات {{name}}",
+      "reorderLayerA11y": "إعادة ترتيب هذه الطبقة",
+      "reorderTitle": "إعادة ترتيب الطبقات",
+      "rowA11y": "طبقة",
+      "rowHint": "فتح هذه الطبقة",
+      "rowHintReorder": "اضغط مطولًا لنقل هذه الطبقة",
+      "showA11y": "إظهار هذه الطبقة",
+      "swipeHint": "اسحب لعرض إجراءات الطبقة",
+      "swipeHintReorder": "استخدم إجراءات النقل لإعادة ترتيب هذه الطبقة",
+      "title": "الطبقات",
+      "unlock": "إلغاء القفل",
+      "visibilityHint": "تغيير ما إذا كانت هذه الطبقة مرئية"
+    },
+    "layerLabel": {
+      "poster": {
+        "media": "وسائط",
+        "product": "منتج"
+      },
+      "look": {
+        "media": "صورة",
+        "product": "العنصر",
+        "default": "كائن"
+      },
+      "text": "نص",
+      "mention": "إشارة",
+      "lookType": "إطلالة",
+      "vote": "استطلاع",
+      "quiz": "كويز",
+      "question": "سؤال",
+      "emojiSlider": "شريط تمرير",
+      "countdown": "عدّ تنازلي",
+      "decorative": "شكل",
+      "draw": "رسم",
+      "gif": "GIF",
+      "music": "موسيقى",
+      "link": "رابط",
+      "location": "الموقع",
+      "hashtag": "وسم",
+      "time": "الوقت",
+      "weather": "الطقس",
+      "mediaPhoto": "صورة",
+      "mediaVideo": "فيديو",
+      "product": "منتج",
+      "default": "طبقة"
+    },
+    "export": {
+      "quality": {
+        "label": "الجودة",
+        "standard": "عادي",
+        "hd": "HD",
+        "standardCaption": "دقة عادية — ملف أصغر ومشاركة أسرع",
+        "hdCaption": "دقة أعلى — ملف أكبر وتصدير أطول"
+      },
+      "imageSave": {
+        "background": "الخلفية في هذا الإطار لم تعد على هذا الجهاز — أضفها مجددًا لحفظ نسخة.",
+        "media": "صورة في هذا الإطار لم تعد على هذا الجهاز — أضفها مجددًا لحفظ نسخة.",
+        "mask": "القصّ لهذا الإطار ما زال قيد التحضير — حاول مجددًا بعد قليل.",
+        "artwork": "غلاف الألبوم في هذا الإطار ما زال يُحمَّل — حاول مجددًا بعد قليل.",
+        "videoFrame": "هذا الإطار فيديو — استخدم «حفظ الفيديو» للاحتفاظ به كفيديو.",
+        "unsupportedLayers": "يحتوي هذا الإطار على طبقات لا يستطيع التصدير على الجهاز رسمها{{kinds}} — لم يتغيّر أي شيء في إطارك.",
+        "kindsSuffix": " ({{names}})",
+        "kindsMore_one": "، +{{count}} أخرى",
+        "kindsMore_other": "، +{{count}} أخرى"
+      },
+      "exportability": {
+        "noPages": "لا يوجد شيء لتصديره بعد.",
+        "pageNotFound": "هذا الإطار لم يعد جزءًا من التركيبة.",
+        "noMedia": "لا يوجد مقطع لتصديره كفيديو.",
+        "durationTooShort": "هذا المقطع قصير جدًا عن التصدير.",
+        "durationTooLong": "يمكن أن تكون المقاطع {{seconds}} ثانية كحد أقصى — قصّ هذا المقطع لتصديره."
+      },
+      "serverFrame": {
+        "notSignedIn": "لقد سجّلت الخروج — سجّل الدخول وحاول الحفظ مجددًا.",
+        "documentMissing": "تعذّر العثور على هذه المسودة على الخادم — احفظها مجددًا وأعد المحاولة.",
+        "noPage": "هذه الصفحة لم تعد جزءًا من المسودة — أعد فتحها وحاول مجددًا.",
+        "videoPage": "هذا الإطار فيديو — استخدم «حفظ الفيديو» للاحتفاظ به كفيديو.",
+        "mediaUnbound": "لا يمكن للخادم الوصول إلى صورة هذا الإطار — حاول مجددًا بعد قليل.",
+        "mediaNotReady": "صورتك ما زالت قيد المعالجة — حاول مجددًا بعد قليل.",
+        "documentInvalid": "هذه المسودة بصيغة لا يستطيع الخادم قراءتها بعد — حاول مجددًا بعد انتهاء المزامنة.",
+        "renderFailed": "تعذّر على الخادم عرض هذا الإطار — حاول مجددًا بعد قليل.",
+        "noCacheDirectory": "تعذّر على هذا الجهاز تجهيز الحفظ — تحقق من المساحة المتاحة وحاول مجددًا.",
+        "noMedia": "كل الصور في هذا الإطار مخفية — أظهر واحدة وحاول مجددًا.",
+        "mediaLocal": "صورة هذا الإطار موجودة على هذا الجهاز فقط — لا يستطيع الخادم استخدامها في الإطار."
+      }
+    },
     "effects": {
       "title": "تأثيرات",
       "closeHint": "يغلق لوحة التأثيرات",
@@ -2241,7 +3997,190 @@
       "autoLabel": "تصحيح الألوان التلقائي",
       "autoRemoveHint": "يزيل تصحيح الألوان التلقائي",
       "autoApplyHint": "يطبِّق تصحيح الألوان بلمسة واحدة",
-      "empty": "اختر صورة"
+      "empty": "اختر صورة",
+      "item": {
+        "autoEnhance": {
+          "name": "تحسين تلقائي",
+          "desc": "تحسين بلمسة واحدة. يضبط التعريض والتباين والتشبع وتوازن الأبيض باعتدال للحصول على مظهر متوازن ومصحَّح."
+        },
+        "skinSmooth": {
+          "name": "تنعيم البشرة",
+          "desc": "يلطّف درجات البشرة في الصور الشخصية بتنعيم لطيف للصورة كاملة مع الحفاظ على الدرجات الدافئة. مرشح تنعيم حتمي."
+        },
+        "bgBlur": {
+          "name": "ضبابية العمق",
+          "desc": "ضبابية بتدرّج عمق مع تظليل أطراف تحاكي العمق الضحل للمجال. مرشح تنعيم للإطار كاملًا، وليس فصل الموضوع عن الخلفية."
+        },
+        "bgRemove": {
+          "name": "كبت الأخضر",
+          "desc": "يكبت المناطق الغالبة بالخضرة وينزّل تشبع الخلفية. مرشح لوني حتمي — لا يمكنه إزالة الخلفية أو إنتاج قصّ."
+        },
+        "skyReplace": {
+          "name": "تحسين السماء",
+          "desc": "يُثري مناطق الأزرق الموجودة نحو سماء فيروزية زاهية عبر تحديد نطاق لوني مع رفع التباين. يحسّن السماء ولا يستبدلها."
+        },
+        "colorPop": {
+          "name": "دفعة لونية",
+          "desc": "نزع تشبع جزئي معزَّز بالتباين يبرز المناطق المشبعة أصلًا لدفعة لونية حية. مرشح لوني حتمي."
+        },
+        "vintageFilm": {
+          "name": "فيلم كلاسيكي",
+          "desc": "حبيبات فيلم ودرجة لونية دافئة وتظليل أطراف ناعم لمظهر تناظري كلاسيكي."
+        },
+        "glitch": {
+          "name": "خلل رقمي",
+          "desc": "تأثير خلل رقمي مع إزاحة قنوات RGB وضجيج خطوط المسح لمظهر تقني كلاسيكي."
+        },
+        "prism": {
+          "name": "منشور",
+          "desc": "تراكب منشور وتسريب ضوء مع تلوين ثنائي الدرجات وتوهج ناعم لمظهر انكساري حالِم."
+        },
+        "dreamy": {
+          "name": "حالم",
+          "desc": "توهج ناعم وتفتح مع رفع التعريض وخفض التباين لإحساس أثيري رومانسي."
+        },
+        "noir": {
+          "name": "نوار",
+          "desc": "أبيض وأسود عالي التباين مع حبيبات فيلم لمظهر أحادي اللون درامي."
+        },
+        "cinematic": {
+          "name": "سينمائي",
+          "desc": "درجة لونية سينمائية فيروزي-برتقالي مع رفع التباين وتظليل أطراف لمظهر فيلمي."
+        }
+      },
+      "tabs": {
+        "all": "الكل",
+        "portrait": "بورتريه",
+        "creative": "إبداعي",
+        "color": "لون",
+        "atmospheric": "جوّي"
+      },
+      "tabA11y": "تأثيرات {{name}}",
+      "tabHint": "يعرض فئة التأثيرات هذه",
+      "emptyTitle": "لا توجد تأثيرات في هذه الفئة",
+      "emptyHint": "بدّل الفئات لتصفح المزيد من التأثيرات.",
+      "appliedHint": "مطبَّق على هذه الوسائط",
+      "badgeA11y": "قدرة {{name}}",
+      "badgeHint": "يعرض مستوى قدرة هذا التأثير",
+      "badge": {
+        "filter": "فلتر",
+        "manual": "يدوي",
+        "ml": "ML",
+        "ai": "AI",
+        "hintMl": "تعذّر استخدام تعلّم الآلة على الجهاز؛ يتم استخدام مرشح حتمي كبديل.",
+        "hintGen": "النموذج التوليدي على الجهاز غير متاح؛ يتم استخدام مرشح حتمي كبديل."
+      },
+      "cap": {
+        "filter": "فلتر",
+        "manual": "يدوي",
+        "ml": "مدعوم بالذكاء الاصطناعي",
+        "generative": "توليدي",
+        "unavailable": "غير متاح"
+      },
+      "browser": {
+        "closeA11y": "إغلاق متصفح التأثيرات",
+        "closeHint": "يغلق ورقة متصفح التأثيرات",
+        "aiNote": "مدعوم بالذكاء الاصطناعي",
+        "sliderLabel": "الشدة",
+        "sliderA11y": "شدة التأثير",
+        "sliderHint": "يعدّل قوة التأثير",
+        "remove": "إزالة",
+        "removeA11y": "إزالة التأثير",
+        "removeHint": "يزيل التأثير المحدد",
+        "apply": "تطبيق",
+        "applyA11y": "تطبيق التأثير",
+        "applyHint": "يطبّق {{name}} بشدة {{percent}}%",
+        "applyHintEmpty": "حدد تأثيرًا أولًا",
+        "theEffect": "التأثير"
+      },
+      "motion": {
+        "railA11y": "تأثيرات الحركة",
+        "railHint": "مرّر عبر تأثيرات الحركة المتحركة لهذه الوسائط",
+        "none": "لا شيء",
+        "noneA11y": "بدون تأثير حركة",
+        "noneHint": "يزيل تأثير الحركة من هذه الوسائط",
+        "selectHint": "يطبّق تأثير الحركة {{name}}",
+        "sliderA11y": "شدة الحركة",
+        "sliderHint": "يعدّل قوة تأثير الحركة",
+        "preset": {
+          "handheld": {
+            "name": "يدوي",
+            "desc": "اهتزاز كاميرا محمولة باليد"
+          },
+          "kenBurns": {
+            "name": "كين بيرنز",
+            "desc": "انجراف وتقريب بطيء"
+          },
+          "zoomBlur": {
+            "name": "انفجار تقريب",
+            "desc": "نبضات تقريب متزامنة مع الإيقاع"
+          },
+          "swerve": {
+            "name": "انحناءة",
+            "desc": "مسح متمايل مع دوران"
+          },
+          "roulette": {
+            "name": "روليت",
+            "desc": "دوران متذبذب يستقر"
+          },
+          "gridZoom": {
+            "name": "تقريب شبكي",
+            "desc": "يفتح كشبكة 3×3 ويكبّر نحو الخلية المركزية"
+          }
+        }
+      },
+      "grid": {
+        "railA11y": "تخطيطات كولاج شبكي",
+        "railHint": "مرّر عبر تخطيطات الشبكة المبلطة لهذه الوسائط",
+        "none": "لا شيء",
+        "noneA11y": "بدون كولاج شبكي",
+        "noneHint": "يزيل التخطيط الشبكي من هذه الوسائط",
+        "thumbA11y": "كولاج شبكي {{name}}",
+        "thumbSelectHint": "يرصّ هذه الوسائط في شبكة {{name}}",
+        "introOn": "مقدمة {{duration}}",
+        "introOff": "بدون مقدمة",
+        "sliderA11y": "مدة المقدمة الشبكية",
+        "sliderHint": "مدة كشف التصغير إلى الشبكة"
+      },
+      "curves": {
+        "compare": "عرض بدون منحنيات",
+        "addPoint": "إضافة نقطة",
+        "previousPoint": "النقطة السابقة",
+        "nextPoint": "النقطة التالية",
+        "moveLeft": "تحريك النقطة إلى اليسار",
+        "moveRight": "تحريك النقطة إلى اليمين",
+        "pointValue": "الإدخال {{input}}٪ · الإخراج {{output}}٪",
+        "entry": "منحنيات",
+        "entryHint": "اضبط النغمة بمنحنيات النقاط",
+        "title": "منحنيات النغمة",
+        "master": "رئيسي",
+        "red": "أحمر",
+        "green": "أخضر",
+        "blue": "أزرق",
+        "removePoint": "إزالة النقطة",
+        "reset": "إعادة الضبط",
+        "back": "تأثيرات",
+        "hint": "اضغط لإضافة نقطة. اسحب النقاط لتشكيل المنحنى.",
+        "a11y": "محرر منحنيات النغمة"
+      },
+      "lut": {
+        "entry": "استيراد LUT",
+        "entryHint": "طبّق ملف بحث لوني .cube",
+        "importing": "جارٍ الاستيراد…",
+        "appliedRow": "LUT مخصص · {{size}}³",
+        "remove": "إزالة LUT",
+        "removeHint": "يزيل LUT المستورد",
+        "errors": {
+          "invalid": "هذا الملف ليس LUT .cube صالحًا",
+          "unsupported1d": "لا يتم دعم LUT أحادية البعد — استخدم ملف .cube ثلاثي الأبعاد",
+          "domain": "يستخدم هذا LUT نطاق ألوان مخصصًا غير مدعوم",
+          "tooLarge": "ملف LUT هذا كبير جدًا على الاستيراد",
+          "identity": "هذا LUT لا يغيّر الألوان",
+          "generic": "تعذّر استيراد ذلك LUT"
+        }
+      },
+      "applyToAll": "تطبيق على كل المقاطع",
+      "applyToAllHint": "انسخ تأثيرات هذا المقطع إلى كل المقاطع"
     },
     "adjust": {
       "exposure": "التعريض",
@@ -2278,7 +4217,430 @@
       "forestWash": "تدرّج الأخضر",
       "wineWash": "تدرّج النبيذي"
     },
+    "composer": {
+      "closeEditor": "إغلاق المحرر",
+      "closeEditorHint": "إغلاق وحفظ المسودة",
+      "next": "التالي",
+      "nextHint": "مراجعة ونشر",
+      "textColorPicker": {
+        "title": "لون النص",
+        "label": "لون النص",
+        "hint": "اختر لونًا للنص المحدد",
+        "doneHint": "يطبّق هذا اللون على النص"
+      },
+      "undo": "تراجع",
+      "undoNamed": "تراجع عن {{label}}",
+      "undoHint": "تراجع عن آخر تعديل",
+      "redo": "إعادة",
+      "redoNamed": "إعادة {{label}}",
+      "redoHint": "إعادة آخر تعديل",
+      "saveDraft": "حفظ المسودة",
+      "saveDraftHint": "يحفظ مسودة من هذه التركيبة على هذا الجهاز",
+      "autosaved": "حُفظ تلقائيًا",
+      "autosavedHint": "تم حفظ تغييراتك للتو على هذا الجهاز",
+      "muteAudio": "كتم الصوت",
+      "unmuteAudio": "إلغاء كتم الصوت",
+      "audioMuteHint": "يبدّل الصوت في هذه التركيبة",
+      "moreOptions": "المزيد من الخيارات",
+      "moreOptionsHint": "فتح المزيد من الخيارات",
+      "deselectHint": "إلغاء تحديد العنصر",
+      "selectAll": "تحديد الكل",
+      "selectAllHint": "تحديد كل العناصر",
+      "selectedCount": "{{count}} محدد",
+      "exitMultiSelectHint": "الخروج من التحديد المتعدد",
+      "instantCut": "Instant Cut",
+      "instantCutHint": "ركّب وانشر فورًا تلقائيًا",
+      "frameLabel": "الإطار {{index}}",
+      "frameHint": "ينتقل إلى هذا الإطار. اضغط مطوّلًا لخيارات الإطار.",
+      "addFrame": "إضافة إطار",
+      "addFrameHint": "يضيف إطارًا جديدًا إلى القصة",
+      "shareStory": "مشاركة القصة",
+      "shareStoryHint": "يفتح ورقة النشر لمشاركة قصتك",
+      "previewPost": "معاينة",
+      "previewPostHint": "معاينة بملء الشاشة لهذه المنشورة",
+      "previewPreparing": "جارٍ تحضير المعاينة…",
+      "previewError": "تعذّر عرض المعاينة",
+      "closePreview": "إغلاق المعاينة",
+      "goBack": "رجوع",
+      "goBackHint": "يعود إلى المحرر",
+      "emptyPreview": "أضف محتوى لرؤية المعاينة.",
+      "publish": "نشر",
+      "publishHint": "يفتح تدفق النشر",
+      "sendTo": "إرسال",
+      "sendToHint": "يفتح ورقة المشاركة",
+      "offlinePreview": "غير متصل — معاينة فقط، انشر عند الاتصال.",
+      "timelineToolbar": "أدوات الخط الزمني",
+      "toolRail": "أدوات التحرير",
+      "toolRailHint": "أدوات التحرير على الحافة اليمنى للوحة",
+      "toolRailBottomHint": "اسحب لليسار أو اليمين لتصفح أدوات التحرير",
+      "framePosition": "الإطار {{position}} من {{total}}",
+      "timelinePlay": "تشغيل",
+      "timelinePause": "إيقاف مؤقت",
+      "playbackHint": "يشغّل الخط الزمني أو يوقفه مؤقتًا",
+      "collapseTimelineHint": "يطوي الخط الزمني ويعود إلى أدوات اللوحة",
+      "trimClip": "قصّ المقطع",
+      "splitClip": "تقسيم",
+      "duplicateClip": "تكرار",
+      "replaceClip": "استبدال",
+      "lockClip": "قفل",
+      "unlockClip": "إلغاء القفل",
+      "deleteClip": "حذف",
+      "speed": "السرعة",
+      "volume": "مستوى الصوت",
+      "speedCurve": "منحنى سرعة متغير",
+      "speedCurveHint": "يفتح محرر منحدر السرعة لهذا المقطع",
+      "toolHint": "يفعّل أداة الخط الزمني هذه",
+      "sliderHint": "اسحب لضبط القيمة",
+      "addFirstClip": "أضف أول مقطع لك",
+      "add": "إضافة",
+      "addMedia": "إضافة وسائط",
+      "addMediaHint": "يفتح المكتبة لإضافة أول مقطع لك",
+      "addMediaSubtitle": "أضف مقاطع أو سجّل فيديوً للبدء بالتحرير",
+      "loading": "جارٍ التحميل…",
+      "draftErrorTitle": "تعذّر تحميل المسودة",
+      "draftRetry": "إعادة محاولة تحميل المسودة",
+      "draftRetryHint": "يعيد تحميل المسودة",
+      "closeTools": "إغلاق الأدوات",
+      "closeToolsHint": "يغلق فيض الأدوات",
+      "overflowAdvanced": "تحرير متقدم",
+      "overflowAccessibility": "إمكانية الوصول",
+      "overflowProject": "المشروع",
+      "movePrecisely": "نقل بدقة",
+      "arrangePrecisely": "ترتيب بدقة",
+      "resizeRotate": "تغيير الحجم والتدوير",
+      "helpShortcuts": "المساعدة والاختصارات",
+      "clipLabel": "مقطع، {{time}}",
+      "selectClipHint": "يحدد هذا المقطع",
+      "clipLocked": "المقطع مقفل",
+      "clipLockedHint": "يشير إلى أن المقطع لا يمكن تحريره",
+      "speedLabel": "السرعة {{speed}}×",
+      "speedHint": "يعرض سرعة تشغيل المقطع",
+      "reversedLabel": "تشغيل عكسي",
+      "reversedHint": "يشير إلى أن المقطع يُشغَّل بالعكس",
+      "freezeLabel": "إطار مجمّد",
+      "freezeHint": "يشير إلى أن المقطع يحتوي إطارًا مجمّدًا",
+      "mutedLabel": "الصوت مكتوم",
+      "mutedHint": "يشير إلى أن صوت المقطع مكتوم",
+      "volumeLabel": "مستوى الصوت {{pct}} بالمئة",
+      "volumeHint": "يعرض مستوى صوت المقطع",
+      "slipLabel": "إزاحة نافذة مصدر المقطع",
+      "slipHint": "اسحب لليسار أو اليمين لتغيير الجزء المُشغَّل من الوسائط المصدر",
+      "trimStartLabel": "قصّ البداية",
+      "trimStartHint": "اسحب لتغيير بداية المقطع",
+      "trimEndLabel": "قصّ النهاية",
+      "trimEndHint": "اسحب لتغيير نهاية المقطع",
+      "playhead": "رأس التشغيل",
+      "playheadHint": "اسحب لتحريك الخط الزمني",
+      "timelineRuler": "مسطرة الخط الزمني — اسحب للتحريك",
+      "timelineRulerHint": "اسحب لتحريك رأس التشغيل",
+      "timelineRulerValue": "اسحب أفقيًا لتحريك رأس التشغيل",
+      "timelineClipTrack": "مسار مقاطع الخط الزمني",
+      "timelineClipTrackHint": "يحتوي مقاطع الفيديو",
+      "transitionSet": "انتقال {{preset}}، اضغط للتغيير",
+      "addTransition": "إضافة انتقال بين المقاطع",
+      "transitionHint": "يفتح منتقي الانتقالات لحدود هذا المقطع",
+      "overlayTrack": "مسار التراكب",
+      "overlayTrackHint": "صف الخط الزمني لعناصر التراكب",
+      "overlayBarLabel": "تراكب {{type}}: {{label}}",
+      "overlayBarHint": "اضغط للتحديد؛ اسحب لإعادة التموضع",
+      "waveformTrack": "مسار موجة الصوت",
+      "waveformExtracting": "مسار موجة الصوت، جارٍ استخراج الموجة",
+      "waveformError": "مسار موجة الصوت، تعذّر تحميل الموجة",
+      "waveformEmpty": "مسار موجة الصوت، لا توجد موجة صوتية",
+      "waveformHint": "يعرض موجة الصوت للمقطع",
+      "waveformErrorText": "تعذّر تحميل الموجة",
+      "waveformRetry": "إعادة محاولة استخراج الموجة",
+      "waveformRetryHint": "يعيد محاولة تحميل الموجة",
+      "backGuard": {
+        "title": "حفظ المسودة؟",
+        "message": "تغييرات غير منشورة.",
+        "confirm": "حفظ المسودة",
+        "errorTitle": "تعذّر حفظ المسودة",
+        "errorMessage": "حاول مجددًا."
+      },
+      "history": {
+        "applyFilter": "تطبيق الفلتر",
+        "adjustFilterIntensity": "ضبط شدة الفلتر",
+        "adjustPhoto": "ضبط الصورة",
+        "resetAdjustments": "إعادة ضبط التعديلات",
+        "applyAutoAdjust": "تطبيق الضبط التلقائي",
+        "removeAutoAdjust": "إزالة الضبط التلقائي",
+        "applyAiEffect": "تطبيق تأثير الذكاء الاصطناعي",
+        "removeAiEffect": "إزالة تأثير الذكاء الاصطناعي",
+        "changeFontStyle": "تغيير نمط الخط",
+        "changeAlignment": "تغيير المحاذاة",
+        "applyLayoutNamed": "تطبيق تخطيط {{name}}",
+        "adjustSpacing": "ضبط التباعد",
+        "trimClip": "قصّ المقطع",
+        "slipClip": "إزاحة المقطع",
+        "changeSpeed": "تغيير السرعة",
+        "changeVolume": "تغيير مستوى الصوت",
+        "splitClip": "تقسيم المقطع",
+        "duplicateClip": "تكرار المقطع",
+        "deleteClip": "حذف المقطع",
+        "editSpeedCurve": "تحرير منحنى السرعة",
+        "lockClip": "قفل المقطع",
+        "unlockClip": "فتح قفل المقطع",
+        "moveOverlay": "نقل التراكب",
+        "applyTransition": "تطبيق الانتقال",
+        "clearTransition": "مسح الانتقال",
+        "addKeyframe": "إضافة إطار مفتاح",
+        "updateKeyframe": "تحديث إطار المفتاح",
+        "removeKeyframe": "إزالة إطار المفتاح",
+        "replaceClipMedia": "استبدال وسائط المقطع",
+        "editLayer": "تحرير الطبقة",
+        "transformObject": "نقل العنصر",
+        "moveObject": "نقل العنصر",
+        "resizeRotateObject": "تغيير حجم العنصر أو تدويره",
+        "cropMedia": "قصّ الوسائط",
+        "changeTextColor": "تغيير لون النص",
+        "applyToAll": "تطبيق التأثيرات على كل المقاطع",
+        "autoCutBeats": "قصّ تلقائي على الإيقاع",
+        "editCurves": "تحرير منحنيات النغمة",
+        "importLut": "استيراد LUT",
+        "removeLut": "إزالة LUT",
+        "addFrames_one": "أضف إطارًا واحدًا",
+        "addFrames_two": "أضف إطارين",
+        "addFrames_few": "أضف {{count}} إطارات",
+        "addFrames_many": "أضف {{count}} إطارًا",
+        "addFrames_other": "أضف {{count}} إطار",
+        "uploadsResumed_one": "تم استئناف رفع واحد",
+        "uploadsResumed_two": "تم استئناف رفعين",
+        "uploadsResumed_few": "تم استئناف {{count}} عمليات رفع",
+        "uploadsResumed_many": "تم استئناف {{count}} عملية رفع",
+        "uploadsResumed_other": "تم استئناف {{count}} عملية رفع"
+      },
+      "exporting": "جارٍ التصدير…",
+      "exportingA11y": "جارٍ تصدير الصورة",
+      "playPauseHint": "يشغّل الخط الزمني أو يوقفه مؤقتًا",
+      "overflowManageFrames": "إدارة الإطارات",
+      "overflowManageFramesHint": "يفتح منظم الإطارات",
+      "overflowExportImage": "تصدير الصورة",
+      "overflowExportImageHint": "يحفظ الإطار الحالي في معرض كاميرتك",
+      "autoCut": "قصّ تلقائي",
+      "autoCutHint": "يقسّم المقاطع على شبكة الإيقاع المكتشفة",
+      "autoCutNone": "لا توجد إيقاعات للقصّ عليها",
+      "autoCutApplied_one": "قُصّ {{count}} مقطع على الإيقاع",
+      "autoCutApplied_other": "قُصّ {{count}} مقاطع على الإيقاع",
+      "autoCutApplied_two": "قُصّت مقطعتان على الإيقاع",
+      "autoCutApplied_few": "قُصّت {{count}} مقاطع على الإيقاع",
+      "autoCutApplied_many": "قُصّ {{count}} مقطعًا على الإيقاع"
+    },
+    "drawing": {
+      "finishingStroke": "جارٍ إنهاء الرسم…",
+      "finishStrokeFirst": "أكمل الخط أولًا",
+      "snapshotFailed": "تعذّر إنهاء الرسم. حاول مرة أخرى",
+      "retrySnapshotHint": "يعيد محاولة إجراء الرسم بعد اكتمال الخط",
+      "saving": "جارٍ حفظ الرسم…",
+      "saved": "حُفظ على هذا الجهاز",
+      "saveFailed": "فشل آخر حفظ للرسم",
+      "discardFailed": "فشل حفظ التجاهل الأخير",
+      "retrySave": "إعادة محاولة الحفظ",
+      "retrySaveHint": "يعيد محاولة حفظ الرسم على هذا الجهاز",
+      "changed": "تغيّر هذا الإطار. أغلق الرسم وأعد فتحه للمتابعة.",
+      "done": "تم",
+      "doneHint": "يُبقي الرسم في تكوينك ويخرج",
+      "canvasUnavailable": "لوحتك غير متاحة. أغلق الرسم وأعد فتحه.",
+      "close": "إغلاق الرسم",
+      "closeHint": "يعود إلى التكوين",
+      "unavailable": "الرسم غير متاح",
+      "retry": "حاول مرة أخرى",
+      "retryHint": "يعيد تحميل محرك الرسم",
+      "preparing": "جارٍ تجهيز اللوحة",
+      "hiddenPreview": "معاينة مخفية",
+      "hiddenPreviewHint": "هذه الطبقة معروضة للتعديل لكنها غير ظاهرة في التكوين في هذا الإطار.",
+      "discardTitle": "هل تجاهل تغييرات الرسم؟",
+      "discardMessage": "ستضيع التغييرات التي أجريتها منذ فتح الرسم.",
+      "discard": "تجاهل",
+      "brushPen": "قلم",
+      "brushMarker": "قلم تحديد",
+      "brushHighlighter": "قلم تمييز",
+      "brushNeon": "نيون",
+      "brushGlow": "توهج",
+      "brushChalk": "طباشير",
+      "brushWiggle": "تمايل",
+      "brushElectric": "كهربائي",
+      "brushGlitter": "بريق",
+      "brushWater": "ماء",
+      "brushPixel": "بكسل",
+      "brushEraser": "ممحاة",
+      "brushEmoji": "إيموجي",
+      "brushA11y": "فرشاة {{name}}",
+      "brushHint": "يحدد نمط الفرشاة هذا",
+      "paletteDefault": "افتراضي",
+      "palettePastel": "باستيل",
+      "paletteVibrant": "نابض",
+      "paletteMono": "أحادي",
+      "paletteEarth": "أرضي",
+      "paletteNeon": "نيون",
+      "paletteSkin": "بشرة",
+      "paletteCustom": "مخصص",
+      "paletteA11y": "لوحة {{name}}",
+      "paletteBarA11y": "لوحة ألوان خط الرسم",
+      "paletteBarHint": "اختر لون الخط",
+      "paletteColorsA11y": "ألوان اللوحة الحالية",
+      "paletteColorsHint": "اسحب أفقيًا لتصفح ألوان اللوحة",
+      "paletteHint": "يطبّق هذه اللوحة",
+      "paletteEmpty": "لا توجد ألوان محفوظة بعد",
+      "palettesTitle": "اللوحات",
+      "colorA11y": "لون {{color}}",
+      "colorHint": "يحدد هذا اللون",
+      "customPickerA11y": "منتقي الألوان المخصص",
+      "customPickerHint": "يعرض منتقي الألوان المخصص",
+      "customColorA11y": "لون رسم مخصص",
+      "customColorHint": "اختر لونًا مخصصًا",
+      "saveCustomA11y": "حفظ اللون في اللوحة المخصصة",
+      "saveCustomHint": "يضيف اللون الحالي إلى المخصصة",
+      "saveCustomLabel": "حفظ في المخصص",
+      "switchPaletteA11y": "تبديل اللوحة",
+      "switchPaletteHint": "يفتح قائمة اللوحات",
+      "closePalettesA11y": "إغلاق اللوحات",
+      "closePalettesHint": "يغلق قائمة اللوحات",
+      "gradientSpectrum": "الطيف",
+      "gradientSpectrumLower": "الطيف",
+      "gradientBright": "ساطع",
+      "gradientBrightLower": "ساطع",
+      "gradientGrayscale": "تدرجات رمادية",
+      "gradientGrayscaleLower": "تدرجات رمادية",
+      "gradientMore": "المزيد",
+      "gradientLess": "أقل",
+      "gradientBarA11y": "شريط ألوان {{name}}",
+      "gradientBarHint": "اسحب لاختيار لون {{name}}",
+      "gradientValue": "{{name}} {{percent}} بالمئة",
+      "gradientBarsA11y": "أشرطة ألوان التدرج",
+      "gradientBarsHint": "يعرض أشرطة ألوان الطيف والساطع والرمادي",
+      "sizeLabel": "المقاس",
+      "sizeDownA11y": "تصغير حجم الفرشاة",
+      "sizeDownHint": "يقلّص حجم الفرشاة بنقطة واحدة، الحد الأدنى {{min}} نقاط",
+      "sizeUpA11y": "تكبير حجم الفرشاة",
+      "sizeUpHint": "يزيد حجم الفرشاة بنقطة واحدة، الحد الأقصى {{max}} نقاط",
+      "sizeA11y": "حجم الفرشاة",
+      "sizeHint": "يضبط عرض الخط",
+      "opacityLabel": "العتامة",
+      "opacityA11y": "عتامة الفرشاة",
+      "opacityHint": "يضبط عتامة الخط",
+      "clearTitle": "مسح الرسم؟",
+      "clearMessage": "مسح كل الخطوط؟ يمكن التراجع.",
+      "clear": "مسح",
+      "clearA11y": "مسح الرسم",
+      "clearHint": "يمحو كل الخطوط",
+      "dismissMenuA11y": "إغلاق القائمة",
+      "dismissMenuHint": "يغلق قائمة الفيض",
+      "emojiCatA11y": "فئة إيموجي {{name}}",
+      "emojiCatHint": "يعرض الإيموجي في هذه الفئة",
+      "emojiSelectA11y": "حدد إيموجي {{emoji}}",
+      "emojiSelectHint": "يضبط هذا الإيموجي كختم",
+      "emojiSizeA11y": "حجم ختم الإيموجي",
+      "emojiSizeHint": "يضبط حجم ختم الإيموجي",
+      "spacingA11y": "تباعد",
+      "spacingHint": "يحدد شريط تمرير تباعد الختم أدناه",
+      "emojiSpacingA11y": "تباعد ختم الإيموجي",
+      "emojiSpacingHint": "يضبط المسافة بين أختام الإيموجي",
+      "emojiCat": {
+        "faces": "وجوه",
+        "hearts": "قلوب",
+        "hands": "أيدٍ",
+        "animals": "حيوانات",
+        "food": "طعام",
+        "symbols": "رموز"
+      },
+      "toolbar": {
+        "brushTool": "أداة الفرشاة",
+        "brushToolHint": "ينتقل إلى أداة الفرشاة",
+        "eraserTool": "أداة الممحاة",
+        "eraserToolHint": "ينتقل إلى أداة الممحاة",
+        "colorPicker": "منتقي الألوان",
+        "colorPickerHint": "يعرض خيارات لون الخط",
+        "undo": "تراجع",
+        "undoHint": "تراجع عن آخر خط",
+        "redo": "إعادة",
+        "redoHint": "إعادة آخر خط متراجع عنه",
+        "moreOptions": "المزيد من الخيارات",
+        "overflowHint": "يعرض قائمة الفيض"
+      }
+    },
+    "audio": {
+      "title": "موسيقى",
+      "closeA11y": "إغلاق متصفح الصوت",
+      "closeHint": "يغلق ورقة اختيار الصوت",
+      "doneHint": "يطبّق إعداد الصوت ويغلق الورقة",
+      "tabUpload": "رفع",
+      "tabOriginal": "أصلي",
+      "tabHint": "يعرض علامة التبويب الصوتية هذه",
+      "volumeLabel": "مستوى الصوت",
+      "startLabel": "البداية",
+      "fadeInLabel": "تلاشي داخلي",
+      "fadeOutLabel": "تلاشي خارجي",
+      "trimInLabel": "قصّ الدخول",
+      "trimOutLabel": "قصّ الخروج",
+      "noTrack": "لا يوجد مقطع",
+      "yourAudioTitle": "صوتك",
+      "uploadEmptyHint": "ارفع ملف صوت لديك إذن باستخدامه.",
+      "uploadA11yUploading": "جارٍ رفع الصوت",
+      "uploadA11yReplace": "استبدال ملف الصوت",
+      "uploadA11yChoose": "رفع ملف صوت",
+      "uploadHint": "اختر ملف صوت وارفعه لهذه التركيبة.",
+      "uploadBtnUploading": "جارٍ رفع الصوت…",
+      "uploadBtnReplace": "استبدال ملف الصوت",
+      "uploadBtnChoose": "اختر ملف صوت",
+      "uploadFailed": "تعذّر إكمال رفع الصوت. حاول مجددًا.",
+      "uploadTooLarge": "اختر ملف صوت أصغر من 16 MiB.",
+      "uploadInvalidSize": "تعذّر التحقق من حجم ملف الصوت المحدد. اختر الملف مجددًا.",
+      "uploadUnsupported": "اختر ملف صوت M4A/MP4 أو AAC أو OGG أو WebM.",
+      "artworkUploadFailed": "تعذّر إكمال رفع الغلاف. حاول مجددًا.",
+      "titlePlaceholder": "عنوان المقطع",
+      "titleA11y": "عنوان المقطع",
+      "titleHint": "حرّر العنوان المعروض على طبقة الموسيقى.",
+      "artistPlaceholder": "الفنان (اختياري)",
+      "artistA11y": "الفنان",
+      "artistHint": "أضف أو حرّر اسم الفنان المعروض على طبقة الموسيقى.",
+      "artworkPreviewA11y": "غلاف مرفوع",
+      "artworkPreviewHint": "غلاف هذا المقطع الصوتي.",
+      "artworkA11yReplace": "استبدال غلاف",
+      "artworkA11yAdd": "إضافة غلاف",
+      "artworkHint": "اختر ملف صورة وارفعه كغلاف للمقطع.",
+      "artworkBtnUploading": "جارٍ رفع الغلاف…",
+      "artworkBtnReplace": "استبدال غلاف",
+      "artworkBtnAdd": "إضافة غلاف",
+      "removeArtworkA11y": "إزالة الغلاف",
+      "removeArtworkHint": "يزيل الغلاف المرفوع من طبقة الموسيقى هذه.",
+      "removeLabel": "إزالة",
+      "previewPlay": "معاينة",
+      "voiceover": {
+        "discard": "تجاهل"
+      }
+    },
+    "keyframe": {
+      "propOpacity": "العتامة",
+      "timeLabel": "الوقت"
+    },
+    "speedCurve": {
+      "speedLabel": "السرعة"
+    },
+    "crop": {
+      "done": "تم",
+      "reset": "إعادة الضبط",
+      "close": "إغلاق",
+      "straighten": "تقويم",
+      "rotate": "تدوير",
+      "flipHorizontal": "قلب أفقي",
+      "flipVertical": "قلب عمودي",
+      "focalPoint": "النقطة المحورية",
+      "processing": "جارٍ المعالجة",
+      "loadError": "تعذّر تحميل هذه الصورة.",
+      "retry": "حاول مرة أخرى",
+      "undoA11y": "تراجع عن آخر تعديل",
+      "aspectOriginal": "أصلي",
+      "safeZonesOn": "تشغيل",
+      "safeZonesOff": "إيقاف"
+    },
     "publish": {
+      "sharing": "جارٍ النشر…",
+      "saveAsDraft": "حفظ كمسودة",
+      "saveAsDraftHint": "يحفظ عملك في الاستوديو لتتمكن من نشره لاحقًا",
+      "sharedTitle": "منشور",
+      "publishNow": "النشر الآن",
+      "scheduledTitle": "تشويقي",
       "veto": {
         "uploadsInFlight": "لا يزال هناك رفع قيد التقدم. انتظر اكتماله ثم حاول مرة أخرى.",
         "uploadsUnresolved": "يحتاج رفع سابق إلى انتباه. استأنفه أو أزله ثم حاول مرة أخرى.",
@@ -2330,47 +4692,19 @@
         "saveDraft": "حفظ كمسودة",
         "saveDraftHint": "يحفظ عملك في الاستوديو لتتمكن من نشره لاحقًا",
         "pickFutureTime": "اختر وقتًا لا يقل عن خمس دقائق من الآن."
+      },
+      "tools": {
+        "remove": "إزالة",
+        "closeSharing": "إغلاق"
+      },
+      "uploadError": {
+        "generic": "حدث خطأ ما. حاول مرة أخرى.",
+        "network": "تحقق من اتصالك وحاول مرة أخرى."
       }
     },
-    "drawing": {
-      "finishingStroke": "جارٍ إنهاء الرسم…",
-      "finishStrokeFirst": "أكمل الخط أولًا",
-      "snapshotFailed": "تعذّر إنهاء الرسم. حاول مرة أخرى",
-      "retrySnapshotHint": "يعيد محاولة إجراء الرسم بعد اكتمال الخط",
-      "saving": "جارٍ حفظ الرسم…",
-      "saved": "حُفظ على هذا الجهاز",
-      "saveFailed": "فشل آخر حفظ للرسم",
-      "discardFailed": "فشل حفظ التجاهل الأخير",
-      "retrySave": "إعادة محاولة الحفظ",
-      "retrySaveHint": "يعيد محاولة حفظ الرسم على هذا الجهاز",
-      "changed": "تغيّر هذا الإطار. أغلق الرسم وأعد فتحه للمتابعة.",
-      "done": "تم",
-      "doneHint": "يُبقي الرسم في تكوينك ويخرج",
-      "canvasUnavailable": "لوحتك غير متاحة. أغلق الرسم وأعد فتحه.",
-      "close": "إغلاق الرسم",
-      "closeHint": "يعود إلى التكوين",
-      "unavailable": "الرسم غير متاح",
-      "retry": "حاول مرة أخرى",
-      "retryHint": "يعيد تحميل محرك الرسم",
-      "preparing": "جارٍ تجهيز اللوحة",
-      "hiddenPreview": "معاينة مخفية",
-      "hiddenPreviewHint": "هذه الطبقة معروضة للتعديل لكنها غير ظاهرة في التكوين في هذا الإطار.",
-      "discardTitle": "هل تجاهل تغييرات الرسم؟",
-      "discardMessage": "ستضيع التغييرات التي أجريتها منذ فتح الرسم.",
-      "discard": "تجاهل"
-    },
-    "crop": {
-      "done": "تم",
-      "reset": "إعادة الضبط",
-      "close": "إغلاق",
-      "straighten": "تقويم",
-      "rotate": "تدوير",
-      "flipHorizontal": "قلب أفقي",
-      "flipVertical": "قلب عمودي",
-      "focalPoint": "النقطة المحورية",
-      "processing": "جارٍ المعالجة",
-      "loadError": "تعذّر تحميل هذه الصورة.",
-      "retry": "حاول مرة أخرى"
+    "credentials": {
+      "verified": "موثّق",
+      "unverified": "غير موثّق"
     },
     "capture": {
       "reviewRetake": "إعادة الالتقاط",
@@ -2409,7 +4743,32 @@
       "stagingRemoveHint": "يزيل هذه اللقطة من الدفعة",
       "stagingDone": "تم ({{count}})",
       "stagingDoneA11y": "تم، تم تحديد {{count}} لقطات",
-      "stagingDoneHint": "ينهي الالتقاط المتعدد ويفتح المحرر بجميع اللقطات"
+      "stagingDoneHint": "ينهي الالتقاط المتعدد ويفتح المحرر بجميع اللقطات",
+      "modeLook": "إطلالة",
+      "modePoster": "الملصق",
+      "modeSearch": "بحث"
+    },
+    "camera": {
+      "toolsClose": "إغلاق الأدوات",
+      "toolsTimerOff": "إيقاف",
+      "toolsEffects": "تأثيرات",
+      "toolsSpeed": "السرعة",
+      "toolsOn": "تشغيل",
+      "toolsOff": "إيقاف",
+      "effectsNone": "لا شيء",
+      "effectsNoir": "نوار",
+      "effectsFade": "التلاشي",
+      "greenScreen": {
+        "remove": "إزالة",
+        "colorGreen": "أخضر",
+        "colorBlue": "أزرق",
+        "colorRed": "أحمر",
+        "apply": "تطبيق",
+        "photoAccessTitle": "الوصول إلى الصور مطلوب",
+        "confirmFallback": "تأكيد"
+      },
+      "initErrorRetry": "حاول مرة أخرى",
+      "permDeniedTitle": "الوصول إلى الكاميرا مطلوب"
     },
     "text": {
       "emphasis": "تمييز",
@@ -2427,7 +4786,15 @@
       "colorTargetBox": "مربع",
       "colorTargetHint": "يلوّن {{target}} باللون المختار",
       "colorTargetA11y": "لون {{target}}",
-      "colorScopeCaptionBox": "مربع الوصف"
+      "colorScopeCaptionBox": "مربع الوصف",
+      "shapeLabel": "شكل",
+      "shapeBlock": "مربع",
+      "textColorA11y": "لون النص",
+      "animNone": "لا شيء",
+      "animFade": "التلاشي",
+      "animType": "النوع",
+      "treatmentNone": "لا شيء",
+      "treatmentBlock": "حظر"
     },
     "upload": {
       "phase": {
@@ -2454,6 +4821,658 @@
         "pendingDeletion": "هذه المسودة قيد الحذف ولا يمكن فتحها الآن."
       },
       "resumeRepaired": "فُتحت المسودة مع إزالة بعض المحتوى"
+    },
+    "stickers": {
+      "link": {
+        "defaultCta": "رابط",
+        "colorLabel": "لون"
+      },
+      "shared": {
+        "closeA11y": "إغلاق المنتقي"
+      },
+      "hashtag": {
+        "sectionLabel": "وسم",
+        "inputA11y": "وسم"
+      },
+      "location": {
+        "previewFallback": "الموقع"
+      },
+      "time": {
+        "sectionLabel": "الصيغة",
+        "formatTime": "الوقت",
+        "formatDate": "التاريخ"
+      },
+      "shape": {
+        "colorSection": "لون"
+      },
+      "countdown": {
+        "sheetTitle": "عدّ تنازلي",
+        "colorSection": "لون"
+      },
+      "emojiSlider": {
+        "emojiSection": "إيموجي"
+      },
+      "weather": {
+        "conditionSection": "الحالة",
+        "tempLabel": "حرارة اللون",
+        "tempA11y": "حرارة اللون",
+        "locationLabel": "الموقع"
+      },
+      "gif": {
+        "catAnimals": "حيوانات",
+        "sheetTitle": "GIF"
+      },
+      "mention": {
+        "retryA11y": "إعادة محاولة البحث"
+      },
+      "quiz": {
+        "emojiSection": "إيموجي"
+      },
+      "vote": {
+        "questionSection": "سؤال"
+      },
+      "product": {
+        "tabSearch": "بحث",
+        "tabSaved": "تم الحفظ",
+        "tabRecent": "الأخيرة",
+        "selectA11y": "اختر {{name}}"
+      },
+      "media": {
+        "selectTitle": "اختيار",
+        "openSettingsCta": "فتح الإعدادات",
+        "catRecent": "الأخيرة",
+        "catPhotos": "الصور",
+        "cameraLabel": "الكاميرا",
+        "cameraAccessTitle": "الوصول إلى الكاميرا مطلوب",
+        "openCameraA11y": "فتح الكاميرا",
+        "openCamera": "فتح الكاميرا",
+        "selectA11y": "اختر {{type}}"
+      },
+      "cat": {
+        "auto": "تلقائي",
+        "emoji": "إيموجي",
+        "symbols": "رموز"
+      },
+      "item": {
+        "symbol-question": {
+          "name": "سؤال"
+        },
+        "photo-overlay": {
+          "name": "صورة"
+        },
+        "poll": {
+          "name": "استطلاع"
+        },
+        "product": {
+          "name": "العنصر"
+        },
+        "look": {
+          "name": "إطلالة"
+        },
+        "quiz": {
+          "name": "كويز"
+        },
+        "emoji-slider": {
+          "name": "شريط تمرير"
+        },
+        "countdown": {
+          "name": "عدّ تنازلي"
+        },
+        "time": {
+          "name": "الوقت"
+        },
+        "weather": {
+          "name": "الطقس"
+        },
+        "location": {
+          "name": "الموقع"
+        },
+        "hashtag": {
+          "name": "وسم"
+        },
+        "link": {
+          "name": "رابط"
+        },
+        "music": {
+          "name": "موسيقى"
+        },
+        "auto-water": {
+          "name": "ماء"
+        }
+      },
+      "browser": {
+        "done": "تم",
+        "searchPlaceholder": "بحث"
+      },
+      "auto": {
+        "eyebrow": "مقترح"
+      }
+    },
+    "draftList": {
+      "back": "رجوع",
+      "backHint": "يعود إلى الشاشة السابقة",
+      "sort": {
+        "recent": "الأخيرة",
+        "type": "النوع"
+      },
+      "selectedCount_one": "{{count}} محدد",
+      "selectedCount_other": "{{count}} محدد",
+      "retry": "إعادة المحاولة",
+      "actionDuplicate": "تكرار",
+      "toastUndo": "تراجع",
+      "toastDismissA11y": "تجاهل",
+      "confirmDelete": "حذف",
+      "cancelA11y": "إلغاء",
+      "cancel": "إلغاء",
+      "typeLook": "إطلالة",
+      "typePoster": "الملصق",
+      "selectedCount": "{{count}} محدد"
+    },
+    "pageMenu": {
+      "title": "الإطار {{index}}",
+      "duration": "المدة",
+      "order": "الطلب",
+      "duplicate": "تكرار",
+      "delete": "حذف"
+    },
+    "frameTray": {
+      "addA11y": "إضافة إطار",
+      "addHint": "يضيف إطارًا جديدًا إلى القصة",
+      "frameA11y": "الإطار {{index}}"
+    },
+    "overflowMenu": {
+      "layers": "الطبقات",
+      "look": "إطلالة",
+      "mention": "إشارة",
+      "preview": "معاينة",
+      "redo": "إعادة",
+      "settings": "الإعدادات",
+      "undo": "تراجع"
+    },
+    "entry": {
+      "refreshList": "تحديث",
+      "timeDaysAgo": "قبل {{count}} يوم",
+      "timeHoursAgo": "قبل {{count}} ساعة",
+      "timeMinutesAgo": "قبل {{count}} دقيقة",
+      "tryAgain": "حاول مرة أخرى"
+    },
+    "settingsSheet": {
+      "title": "الإعدادات",
+      "sectionTitle": "العنوان",
+      "sectionCaption": "الوصف",
+      "captionPlaceholder": "أضف تعليقاً...",
+      "captionA11y": "الوصف",
+      "public": "عام",
+      "repliesA11y": "السماح بالردود",
+      "reactionsA11y": "السماح بالتفاعلات",
+      "bg": {
+        "dark": "داكن",
+        "plum": "برقوقي"
+      },
+      "draft": "مسودة",
+      "autosaveSaved": "تم الحفظ",
+      "retrySaveA11y": "إعادة محاولة الحفظ",
+      "retry": "إعادة المحاولة",
+      "save": "حفظ"
+    },
+    "a11yCanvas": {
+      "layerKind": {
+        "text": "نص",
+        "drawing": "رسم",
+        "gif": "GIF"
+      },
+      "colorName": {
+        "red": "أحمر",
+        "green": "أخضر",
+        "blue": "أزرق"
+      },
+      "tool": {
+        "media": "إضافة وسائط",
+        "effects": "تأثيرات",
+        "trim": "قصّ المقطع",
+        "speed": "السرعة",
+        "volume": "مستوى الصوت",
+        "color": "منتقي الألوان",
+        "undo": "تراجع",
+        "redo": "إعادة",
+        "delete": "حذف",
+        "duplicate": "تكرار",
+        "split": "تقسيم المقطع",
+        "play": "تشغيل",
+        "pause": "إيقاف مؤقت",
+        "layers": "الطبقات"
+      }
+    },
+    "a11yMove": {
+      "title": "نقل بدقة",
+      "apply": "تطبيق"
+    },
+    "a11yTransform": {
+      "title": "تغيير الحجم والتدوير",
+      "rotate": "تدوير",
+      "apply": "تطبيق",
+      "reset": "إعادة الضبط"
+    },
+    "a11yZOrder": {
+      "title": "ترتيب بدقة",
+      "bringForward": "إحضار إلى الأمام",
+      "sendBackward": "إرسال إلى الخلف"
+    },
+    "cutoutSheet": {
+      "cancel": "إلغاء",
+      "processing": "قيد المعالجة",
+      "eraserToolA11y": "أداة الممحاة",
+      "preview": "معاينة",
+      "undo": "تراجع",
+      "clear": "مسح"
+    },
+    "folderOrganize": {
+      "save": "حفظ",
+      "cancel": "إلغاء",
+      "cancelA11y": "إلغاء",
+      "itemDragA11y": "{{title}} خلال {{folder}} ثوانٍ"
+    },
+    "instantCut": {
+      "title": "Instant Cut",
+      "photo": "صورة",
+      "photos": "الصور",
+      "edit": "تعديل",
+      "publish": "نشر"
+    },
+    "helpShortcuts": {
+      "title": "المساعدة والاختصارات"
+    },
+    "color": {
+      "picker": "منتقي الألوان",
+      "advanced": "متقدّم"
+    },
+    "controls": {
+      "on": "تشغيل",
+      "off": "إيقاف",
+      "sliderFallback": "شريط تمرير",
+      "confirmLabel": "تأكيد"
+    },
+    "shared": {
+      "done": "تم",
+      "retry": "إعادة المحاولة",
+      "tryAgain": "حاول مرة أخرى"
+    },
+    "layers": {
+      "linkName": "رابط",
+      "locationName": "الموقع",
+      "listingFallback": "المنتج",
+      "soldBadge": "مُباع",
+      "timeName": "الوقت"
+    },
+    "templateBrowser": {
+      "replaceConfirm": "استبدال"
+    },
+    "templates": {
+      "category": {
+        "all": "الكل"
+      }
+    },
+    "look": {
+      "background": {
+        "photoAccessTitle": "الوصول إلى الصور مطلوب"
+      },
+      "canvas": {
+        "retryDraftHint": "يعيد تحميل المسودة"
+      },
+      "export": {
+        "allowPhotoAccess": "اسمح بالوصول إلى الصور للحفظ",
+        "savedToCameraRoll": "تم الحفظ في ألبوم الكاميرا"
+      },
+      "floatingMenu": {
+        "duplicate": "تكرار",
+        "lock": "قفل",
+        "unlock": "إلغاء القفل",
+        "delete": "حذف"
+      },
+      "layout": {
+        "spacing": "تباعد"
+      },
+      "overflow": {
+        "preview": "معاينة",
+        "exportImage": "تصدير الصورة",
+        "settings": "الإعدادات",
+        "layers": "الطبقات",
+        "resizeRotate": "تغيير الحجم والتدوير"
+      },
+      "sourceTray": {
+        "tabDiscover": "اكتشف",
+        "tabCloset": "الخزانة",
+        "tabSearch": "بحث",
+        "items": "العناصر",
+        "itemsErrorSubtitle": "تحقق من اتصالك وحاول مرة أخرى."
+      },
+      "toolRail": {
+        "text": "نص",
+        "items": "العناصر",
+        "photo": "صورة",
+        "addPhotoA11y": "إضافة صورة",
+        "gif": "GIF",
+        "shape": "شكل",
+        "effects": "تأثيرات",
+        "replace": "استبدال",
+        "auto": "تلقائي",
+        "back": "رجوع",
+        "bringForwardA11y": "إحضار إلى الأمام",
+        "sendBackwardA11y": "إرسال إلى الخلف",
+        "duplicate": "تكرار",
+        "delete": "حذف",
+        "edit": "تعديل",
+        "color": "لون",
+        "item": "العنصر"
+      }
+    },
+    "poster": {
+      "export": {
+        "allowPhotoAccess": "اسمح بالوصول إلى الصور للحفظ",
+        "savedToCameraRoll": "تم الحفظ في ألبوم الكاميرا"
+      },
+      "layerMenu": {
+        "duplicate": "تكرار",
+        "lock": "قفل",
+        "unlock": "إلغاء القفل",
+        "delete": "حذف"
+      },
+      "timeline": {
+        "kindText": "نص",
+        "kindListing": "المنتج",
+        "kindMusic": "موسيقى",
+        "kindDrawing": "رسم"
+      },
+      "tools": {
+        "freezeFrame": {
+          "duration": "المدة",
+          "clear": "مسح"
+        },
+        "audioFade": {
+          "fadeIn": "تلاشي داخلي",
+          "fadeOut": "تلاشي خارجي"
+        }
+      },
+      "topBar": {
+        "audioMuted": "الصوت مكتوم"
+      },
+      "toolRail": {
+        "layers": "الطبقات",
+        "preview": "معاينة",
+        "settings": "الإعدادات",
+        "addFrameA11y": "إضافة إطار",
+        "listing": "المنتج",
+        "text": "نص",
+        "effects": "تأثيرات",
+        "gif": "GIF",
+        "music": "موسيقى",
+        "shape": "شكل",
+        "replace": "استبدال",
+        "duplicateClipA11y": "تكرار المقطع",
+        "deleteClipA11y": "حذف المقطع",
+        "auto": "تلقائي",
+        "back": "رجوع",
+        "bringForwardA11y": "إحضار إلى الأمام",
+        "sendBackwardA11y": "إرسال إلى الخلف",
+        "duplicate": "تكرار",
+        "delete": "حذف",
+        "edit": "تعديل",
+        "color": "لون",
+        "item": "العنصر",
+        "price": "السعر"
+      },
+      "transitions": {
+        "name": {
+          "fade": "التلاشي",
+          "glitch": "خلل رقمي",
+          "light-wipe": "فاتح",
+          "shape-wipe": "شكل"
+        }
+      }
+    },
+    "history": {
+      "changeTextColor": "تغيير لون النص"
+    },
+    "mediaBrowser": {
+      "closeA11y": "إغلاق",
+      "next": "التالي",
+      "retry": "إعادة المحاولة",
+      "albumCount_other": "{{count}} عناصر",
+      "tab": {
+        "photos": "الصور"
+      },
+      "type": {
+        "image": "صورة",
+        "video": "فيديو"
+      },
+      "itemA11y": "اختر {{type}}",
+      "permDenied": {
+        "title": "الوصول إلى الصور مطلوب",
+        "cta": "فتح الإعدادات"
+      },
+      "nextCount_one": "التالي ({{count}})",
+      "nextCount_two": "التالي ({{count}})",
+      "nextCount_few": "التالي ({{count}})",
+      "nextCount_many": "التالي ({{count}})",
+      "nextCount_other": "التالي ({{count}})",
+      "nextA11y_one": "التالي، محدد واحد",
+      "nextA11y_two": "التالي، محددان",
+      "nextA11y_few": "التالي، {{count}} محددة",
+      "nextA11y_many": "التالي، {{count}} محددًا",
+      "nextA11y_other": "التالي، {{count}} محدد",
+      "albumA11y_one": "ألبوم {{title}}، عنصر واحد",
+      "albumA11y_two": "ألبوم {{title}}، عنصران",
+      "albumA11y_few": "ألبوم {{title}}، {{count}} عناصر",
+      "albumA11y_many": "ألبوم {{title}}، {{count}} عنصرًا",
+      "albumA11y_other": "ألبوم {{title}}، {{count}} عنصر",
+      "albumCount_one": "عنصر واحد",
+      "albumCount_two": "عنصران",
+      "albumCount_few": "{{count}} عناصر",
+      "albumCount_many": "{{count}} عنصرًا"
+    }
+  },
+  "cutout": {
+    "retry": "حاول مرة أخرى",
+    "modes": {
+      "restore": "استعادة"
+    },
+    "controls": {
+      "reset": "إعادة الضبط",
+      "refine": "تحسين"
+    },
+    "onboarding": {
+      "start": "البداية"
+    },
+    "footer": {
+      "cancel": "إلغاء",
+      "apply": "تطبيق"
+    }
+  },
+  "visualSearch": {
+    "frame": {
+      "reset": "إعادة الضبط"
+    },
+    "query": {
+      "retake": "إعادة الالتقاط",
+      "retakeLabel": "إعادة التقاط الصورة",
+      "swap": "المكتبة",
+      "removePhoto": "إزالة الصورة"
+    },
+    "results": {
+      "errorKicker": "البحث غير متاح",
+      "clearFilters": "مسح عوامل التصفية",
+      "errorSubtitle": "تحقق من اتصالك وحاول مرة أخرى.",
+      "retry": "حاول مرة أخرى",
+      "items": "{{count}} عناصر",
+      "saved": "تم الحفظ",
+      "retryToast": "إعادة المحاولة"
+    },
+    "camera": {
+      "permissionTitle": "الوصول إلى الكاميرا مطلوب",
+      "gallery": "المعرض"
+    },
+    "refine": {
+      "all": "الكل",
+      "brandLabel": "العلامة التجارية",
+      "maxPlaceholder": "الكل",
+      "clear": "مسح"
+    }
+  },
+  "walletFx": {
+    "retry": "إعادة المحاولة",
+    "expired": "منتهٍ",
+    "refresh": "تحديث",
+    "ctaConfirm": "تأكيد",
+    "ctaDone": "تم",
+    "authCancel": "إلغاء",
+    "receiptFee": "الرسوم",
+    "errorTryAgain": "حاول مرة أخرى",
+    "errorCancel": "إلغاء",
+    "stepAmount": "المبلغ",
+    "stepDone": "تم",
+    "a11y": {
+      "selectCurrency": "اختر {{currency}}"
+    }
+  },
+  "bulkListing": {
+    "pickerSubcategory": "اختر النوع",
+    "field": {
+      "subcategory": "النوع"
+    },
+    "a11y": {
+      "selectSubcategory": "اختر النوع"
+    }
+  },
+  "closet": {
+    "title": "الخزانة",
+    "errors": {
+      "loadFailedBody": "تحقق من اتصالك وحاول مرة أخرى."
+    },
+    "wishlistSync": {
+      "retry": "إعادة المحاولة"
+    },
+    "signals": {
+      "reserved": "محجوزة",
+      "paused": "متوقف مؤقتًا",
+      "sold": "تم البيع"
+    },
+    "searches": {
+      "openSearchA11y": "ابحث عن {{query}}",
+      "newBadge": "{{count}} جديد",
+      "timeMinutesAgo_one": "قبل {{count}} دقيقة",
+      "timeMinutesAgo_other": "قبل {{count}} دقيقة",
+      "timeHoursAgo_one": "قبل {{count}} ساعة",
+      "timeHoursAgo_other": "قبل {{count}} ساعة",
+      "timeDaysAgo_one": "قبل {{count}} يوم",
+      "timeDaysAgo_other": "قبل {{count}} يوم",
+      "updateFailedBody": "تحقق من اتصالك وحاول مرة أخرى.",
+      "removeFailedBody": "تحقق من اتصالك وحاول مرة أخرى."
+    }
+  },
+  "exploreCollection": {
+    "items": "{{count}} عناصر",
+    "empty": {
+      "title": "لا شيء هنا بعد",
+      "browseAll": "تصفح الكل"
+    }
+  },
+  "looks": {
+    "tabs": {
+      "forYou": "من أجلك",
+      "following": "يتابع"
+    },
+    "tile": {
+      "fallbackTitle": "إطلالة",
+      "verified": "موثّق"
+    },
+    "error": {
+      "subtitle": "تحقق من اتصالك وحاول مرة أخرى."
+    },
+    "actions": {
+      "retry": "إعادة المحاولة"
+    },
+    "detail": {
+      "confirm": "تأكيد",
+      "audioMuted": "الصوت مكتوم",
+      "pageOf": "الصفحة {{page}} من {{total}}",
+      "tryAgain": "حاول مرة أخرى",
+      "profileA11y": "ملف {{name}} الشخصي",
+      "follow": "متابعة",
+      "following": "يتابع",
+      "verified": "موثّق",
+      "more": "المزيد",
+      "less": "أقل",
+      "offlineTitle": "أنت غير متصل"
+    },
+    "nav": {
+      "back": "رجوع",
+      "options": "المزيد من الخيارات"
+    },
+    "overflow": {
+      "report": "إبلاغ"
+    },
+    "inspect": {
+      "viewDetails": "عرض التفاصيل",
+      "soldBadge": "تم البيع",
+      "unavailable": "غير متاح"
+    },
+    "comments": {
+      "tapRetry": "اضغط لإعادة المحاولة",
+      "emptySub": "ابدأ المحادثة",
+      "cancelMenu": "إلغاء",
+      "verified": "موثّق",
+      "copied": "تم النسخ",
+      "reportAction": "إبلاغ"
+    },
+    "social": {
+      "save": "حفظ",
+      "share": "مشاركة"
+    },
+    "hotspot": {
+      "sold": "تم البيع"
+    },
+    "composer": {
+      "allowLibrary": "السماح بالوصول إلى مكتبة الصور",
+      "allowCamera": "السماح بالوصول إلى الكاميرا",
+      "removePhoto": "إزالة الصورة",
+      "gallery": "المعرض",
+      "camera": "الكاميرا",
+      "change": "تغيير"
+    },
+    "hooks": {
+      "savedCameraRoll": "تم الحفظ في ألبوم الكاميرا",
+      "allowPhotoAccess": "اسمح بالوصول إلى الصور للحفظ",
+      "loadConnection": "تحقق من اتصالك وحاول مرة أخرى."
+    }
+  },
+  "pulseFeed": {
+    "sections": {
+      "liveNow": "مباشر الآن"
+    },
+    "event": {
+      "item": "العنصر"
+    },
+    "actions": {
+      "bid": "مزايدة",
+      "seeAll": "عرض الكل",
+      "viewAll": "عرض الكل"
+    },
+    "empty": {
+      "browseAll": "تصفح الكل"
+    },
+    "filter": {
+      "all": "الكل",
+      "auction_live": "مزادات مباشرة",
+      "fresh_drop": "إصدارات جديدة",
+      "price_drop": "تخفيضات",
+      "emptyTitle": "لا شيء هنا بعد",
+      "emptySubtitle": "لا توجد عناصر من هذا النوع حاليًا."
+    },
+    "type": {
+      "auction_live": "مزاد مباشر",
+      "fresh_drop": "إصدار جديد",
+      "price_drop": "تخفيض",
+      "sold": "مُباع"
     }
   },
   "auth": {
@@ -2484,6 +5503,9 @@
       "devBypass": "تسجيل دخول المطور (seed_u1)",
       "devBypassHint": "يسجل الدخول بحساب المطور المُعد مسبقًا لاختبار الواجهة"
     },
+    "onboarding": {
+      "tryAgain": "حاول مرة أخرى"
+    },
     "legal": {
       "terms": "الشروط",
       "privacy": "سياسة الخصوصية",
@@ -2508,7 +5530,22 @@
       "recoveryLabelOptional": "رمز الاسترداد (اختياري)",
       "lostAccessHint": "فقدت الوصول؟ استخدم رمز استرداد أدناه بدلًا من ذلك.",
       "cancelLabel": "إلغاء المصادقة ثنائية العوامل",
-      "cancelToOtpHint": "يعود إلى حقل الرمز"
+      "cancelToOtpHint": "يعود إلى حقل الرمز",
+      "setup": {
+        "confirm": {
+          "authenticatorLabel": "رمز المصادقة",
+          "recoveryLabel": "رمز الاستعادة"
+        },
+        "enroll": {
+          "retry": "حاول مرة أخرى"
+        },
+        "verify": {
+          "verifying": "جارٍ التحقق…"
+        },
+        "recovery": {
+          "copied": "تم النسخ"
+        }
+      }
     },
     "errors": {
       "googleTokenUnavailable": "تعذّر الحصول على رمز هوية Google.",
@@ -2543,14 +5580,41 @@
       "verifyOtpAction": "تحقَّق من الرمز وسجِّل الدخول",
       "verifying": "جارٍ التحقق…",
       "otpRequired": "أدخل الرمز الذي أرسلناه إلى بريدك.",
-      "twoFactorContinue": "أدخل رمز المصادقة (أو رمز استرداد) للمتابعة.",
-      "twoFactorRequired": "مطلوب المصادقة ثنائية العوامل. أدخل الرمز من تطبيق المصادقة للمتابعة.",
-      "failedWithAttempts": "{{message}} المحاولات المتبقية: {{count}}.",
-      "otpVerifyFailed": "تعذّر التحقق من الرمز الآن.",
       "otpSent": "أرسلنا رمزًا إلى بريدك. أدخله أدناه.",
+      "otpVerifyFailed": "تعذّر التحقق من الرمز الآن.",
+      "failedWithAttempts": "{{message}} المحاولات المتبقية: {{count}}.",
       "sendOtpFailed": "تعذّر إرسال الرمز الآن.",
       "sendMagicFailed": "تعذّر إرسال الرابط السحري الآن.",
-      "loginFailed": "تعذّر تسجيل الدخول الآن."
+      "loginFailed": "تعذّر تسجيل الدخول الآن.",
+      "twoFactorContinue": "أدخل رمز المصادقة (أو رمز استرداد) للمتابعة.",
+      "twoFactorRequired": "مطلوب المصادقة ثنائية العوامل. أدخل الرمز من تطبيق المصادقة للمتابعة."
+    },
+    "signUp": {
+      "social": {
+        "missingToken": "رمز هوية Apple مفقود"
+      },
+      "validation": {
+        "emailRequired": "البريد الإلكتروني مطلوب.",
+        "emailInvalid": "أدخل عنوان بريد إلكتروني صالحًا.",
+        "passwordRequired": "كلمة المرور مطلوبة."
+      },
+      "a11y": {
+        "goBack": "رجوع",
+        "backScreen": "يعود إلى الشاشة السابقة",
+        "dismissError": "إغلاق الخطأ"
+      },
+      "fields": {
+        "email": "البريد الإلكتروني",
+        "password": "كلمة المرور"
+      },
+      "terms": {
+        "termsLink": "شروط الخدمة",
+        "privacyLink": "سياسة الخصوصية"
+      },
+      "actions": {
+        "continue": "متابعة",
+        "createAccountA11y": "إنشاء حساب"
+      }
     },
     "validation": {
       "fillBoth": "أدخل البريد وكلمة المرور معًا.",
@@ -2581,57 +5645,59 @@
       "sendFailed": "تعذر إرسال رابط إعادة التعيين الآن.",
       "resentConfirm": "أُعيد إرسال الرابط. تحقق من بريدك ومن مجلد الرسائل غير المرغوب فيها.",
       "resendFailed": "تعذر إعادة الإرسال الآن. حاول بعد قليل."
-    }
-  },
-  "groups": {
-    "members": {
-      "totalCount_one": "عضو واحد",
-      "addedCount_one": "تمت إضافة عضو واحد",
-      "totalCount_two": "عضوان",
-      "addedCount_two": "تمت إضافة عضوين",
-      "totalCount_few": "{{count}} أعضاء",
-      "addedCount_few": "تمت إضافة {{count}} أعضاء",
-      "totalCount_many": "{{count}} عضوًا",
-      "addedCount_many": "تمت إضافة {{count}} عضوًا",
-      "totalCount_other": "{{count}} عضو",
-      "addedCount_other": "تمت إضافة {{count}} عضو"
-    }
-  },
-  "ageGate": {
-    "statement": "يجب أن يكون عمرك 18 عامًا أو أكثر لاستخدام Thryftverse.",
-    "declaration": "هذا إقرار ذاتي يُحفظ على جهازك. قد تتطلب بعض الميزات التحقق من العمر لاحقًا.",
-    "confirm": "عمري 18 عامًا أو أكثر",
-    "confirmLabel": "تأكيد أن عمري 18 عامًا أو أكثر",
-    "confirmHint": "يؤكد أن عمرك لا يقل عن 18 عامًا ويكمل إلى السوق",
-    "under": "عمري أقل من 18 عامًا",
-    "underLabel": "أخبرنا أن عمري أقل من 18 عامًا",
-    "underHint": "يوضح أنك دون السن المطلوبة",
-    "deniedTitle": "Thryftverse لمن هم 18 عامًا وأكثر",
-    "deniedBody": "هذا التطبيق متاح فقط لمن هم في سن 18 عامًا أو أكثر.",
-    "close": "إغلاق التطبيق",
-    "iosCloseHint": "اسحب من أسفل الشاشة لإغلاق التطبيق."
-  },
-  "pulseFeed": {
-    "filter": {
-      "all": "الكل",
-      "auction_live": "مزادات مباشرة",
-      "fresh_drop": "إصدارات جديدة",
-      "price_drop": "تخفيضات",
-      "emptyTitle": "لا شيء هنا بعد",
-      "emptySubtitle": "لا توجد عناصر من هذا النوع حاليًا."
     },
-    "type": {
-      "auction_live": "مزاد مباشر",
-      "fresh_drop": "إصدار جديد",
-      "price_drop": "تخفيض",
-      "sold": "مُباع"
+    "changePassword": {
+      "cta": "تغيير كلمة المرور",
+      "twoFactorRowTitleOn": "المصادقة ثنائية العوامل",
+      "twoFactorRowA11y": "المصادقة ثنائية العوامل",
+      "forgotLink": "هل نسيت كلمة المرور؟"
+    },
+    "resetPassword": {
+      "errorRateLimited": "محاولات كثيرة جدًا. انتظر لحظة ثم أعد المحاولة.",
+      "errorOffline": "أنت غير متصل. اتصل بالإنترنت ثم أعد المحاولة."
     }
   },
   "notifications": {
+    "screen": {
+      "title": "الإشعارات"
+    },
+    "filters": {
+      "all": "الكل",
+      "order": "الطلبات",
+      "new_item": "العناصر",
+      "review": "التقييمات",
+      "auction": "المزادات",
+      "tabA11y": "تصفية {{label}}",
+      "messages": "الرسائل",
+      "system": "النظام"
+    },
+    "states": {
+      "retry": "إعادة المحاولة"
+    },
+    "swipe": {
+      "clear": "مسح"
+    },
+    "actions": {
+      "completeCheckout": "أكمل إتمام الشراء",
+      "placeBid": "قدّم مزايدة",
+      "viewAuction": "عرض المزاد",
+      "acceptExtension": "قبول"
+    },
     "rows": {
       "commerce": {
+        "inTransit": "قيد النقل",
+        "delivered": "تم التسليم",
+        "cancelled": "ملغى",
+        "refunded": "تم الاسترداد",
+        "offerAccepted": "تم قبول العرض",
+        "offerDeclined": "تم رفض العرض",
+        "offerExpired": "انتهت صلاحية العرض",
         "smartSell": "تحديث Smart Sell",
-        "caseOpened": "تم فتح حالة"
+        "caseOpened": "تم فتح حالة",
+        "lifecycle": {
+          "shipped": "تم الشحن",
+          "delivered": "تم التسليم"
+        }
       },
       "auction": {
         "secondChance": "فرصة ثانية",
@@ -2640,9 +5706,12 @@
         "reserveNotMet": "لم يُبلغ السعر الاحتياطي",
         "awaitingPayment": "في انتظار الدفع",
         "paymentExpired": "انتهت مهلة الدفع",
-        "sold": "مُباع"
+        "sold": "مُباع",
+        "yourBid": "مزايدتك",
+        "currentBid": "المزايدة الحالية"
       },
       "financial": {
+        "verification": "التوثيق",
         "buyoutAccepted": "تم قبول الشراء",
         "verificationResponded": "استجابة التوثيق",
         "priceAlert": "تنبيه سعر",
@@ -2662,15 +5731,466 @@
         "opsAlert": "تنبيه الخدمة",
         "safetyOutcome": "اكتملت مراجعة السلامة"
       }
+    },
+    "prefs": {
+      "delivery": "التوصيل",
+      "categories": "الفئات",
+      "previewOptions": {
+        "hidden": "سري"
+      },
+      "openSettings": "فتح الإعدادات",
+      "category": {
+        "messages": {
+          "label": "رسائل جديدة"
+        }
+      }
+    },
+    "email": {
+      "retry": "إعادة المحاولة",
+      "categories": {
+        "messageNotifications": "الرسائل"
+      }
     }
   },
-  "bulkListing": {
-    "pickerSubcategory": "اختر النوع",
-    "field": {
-      "subcategory": "النوع"
+  "liveSeller": {
+    "setup": {
+      "done": "تم",
+      "nowLabel": "الآن",
+      "presetIn1h": "بعد ساعة واحدة",
+      "presetIn3h": "بعد 3 ساعات",
+      "retry": "حاول مرة أخرى"
     },
-    "a11y": {
-      "selectSubcategory": "اختر النوع"
+    "live": {
+      "badgeLabel": "مباشر"
+    },
+    "lot": {
+      "cancel": "إلغاء",
+      "statusScheduled": "تشويقي",
+      "statusOpen": "مفتوح للمزايدة",
+      "statusSold": "تم البيع",
+      "statusCancelled": "ملغى"
+    },
+    "summary": {
+      "viewers": "المشاهدون",
+      "done": "تم"
+    },
+    "moderation": {
+      "cancelAction": "إلغاء"
+    },
+    "broadcast": {
+      "allowCameraA11y": "السماح بالوصول إلى الكاميرا"
+    }
+  },
+  "support": {
+    "state": {
+      "queued": "في قائمة الانتظار"
+    },
+    "event": {
+      "case_created": "تم فتح حالة",
+      "message_sent": "تم إرسال الرسالة",
+      "case_resolved": "تم حل الحالة"
+    },
+    "case": {
+      "errorSub": "تحقق من اتصالك وحاول مرة أخرى.",
+      "retry": "إعادة المحاولة",
+      "goBack": "رجوع",
+      "send": "إرسال",
+      "appealAction": "استئناف القرار",
+      "appealConfirm": "تقديم الاستئناف",
+      "appealToast": "تم تقديم الاستئناف",
+      "contextOrder": "الطلب",
+      "contextListing": "المنتج",
+      "confirm": "تأكيد"
+    },
+    "ticket": {
+      "orderLabel": "الطلب",
+      "dateLabel": "التاريخ",
+      "details": "التفاصيل",
+      "evidence": "الأدلة",
+      "closeConfirm": "إغلاق",
+      "viewOrder": "عرض الطلب",
+      "confirm": "تأكيد"
+    },
+    "actor": {
+      "agentHuman": "الدعم",
+      "customer": "أنت",
+      "system": "النظام"
+    },
+    "conversation": {
+      "screenTitle": "الدعم",
+      "tryAgain": "حاول مرة أخرى",
+      "emptyTitle": "لا شيء هنا بعد",
+      "emptySubtitle": "أرسل رسالة أدناه للبدء.",
+      "tapToRetry": "اضغط لإعادة المحاولة"
+    },
+    "context": {
+      "order": "الطلب",
+      "listing": "المنتج",
+      "report": "إبلاغ",
+      "auction": "المزاد"
+    },
+    "help": {
+      "searchErrorHint": "تحقق من اتصالك وحاول مرة أخرى.",
+      "categoryBuying": "الشراء",
+      "categorySelling": "البيع",
+      "categoryPayments": "المدفوعات",
+      "categoryAccount": "الحساب",
+      "terms": "شروط الخدمة",
+      "privacy": "سياسة الخصوصية",
+      "accessibilityStatement": "إمكانية الوصول",
+      "retry": "إعادة المحاولة"
+    },
+    "orderSupport": {
+      "returnOnFile": "تم تسجيل الإرجاع",
+      "returnTrackBody": "تابع الإرجاع من طلبك.",
+      "returnUnconfirmedTitle": "حالة الإرجاع قيد الانتظار",
+      "returnUnconfirmedBody": "تعذر تأكيد إنشاء الإرجاع. تحقق قبل بدء طلب آخر.",
+      "ticketUnconfirmedTitle": "تذكرة الدعم قيد الانتظار",
+      "ticketUnconfirmedBody": "تعذر تأكيد تذكرة الدعم. أعد المحاولة للتحقق من الإرسال.",
+      "retryReturn": "تحقق وأعد المحاولة",
+      "retryTicket": "أعد محاولة تذكرة الدعم",
+      "ticketBlockedBody": "يوجد طلب دعم مفتوح لهذا الطلب بالفعل. تابع هناك.",
+      "ticketRejectedTitle": "تعذر إنشاء تذكرة الدعم",
+      "editDetails": "تعديل تفاصيل الدعم",
+      "escalationAvailableFrom": "اطلب تدخل الدعم بعد {{date}}.",
+      "orderContextUnavailable": "تعذر تحميل تفاصيل الطلب.",
+      "evidence": "الأدلة",
+      "addPhoto": "إضافة صورة",
+      "maxPhotosToast": "أرفق حتى 3 صور.",
+      "photoUploadError": "تعذّر رفع الصورة/الصور. حاول مرة أخرى.",
+      "whatHappensNext": "ما الخطوة التالية",
+      "done": "تم"
+    },
+    "buyerProtection": {
+      "descLabel": "الوصف",
+      "cancel": "إلغاء",
+      "retry": "حاول مرة أخرى"
+    }
+  },
+  "discovery": {
+    "modes": {
+      "discover": "اكتشف",
+      "looks": "الإطلالات"
+    },
+    "feedback": {
+      "undo": "تراجع",
+      "retry": "إعادة المحاولة"
+    },
+    "feed": {
+      "pillAll": "الكل",
+      "moduleLooks": "الإطلالات",
+      "browseAll": "تصفح الكل"
+    },
+    "collection": {
+      "a11y": "مجموعة: {{title}}"
+    },
+    "filterNav": {
+      "title": "بحث"
+    }
+  },
+  "moodboard": {
+    "history": {
+      "undo": "تراجع",
+      "redo": "إعادة"
+    },
+    "home": {
+      "itemPlural": "عناصر",
+      "discover": "اكتشف",
+      "itemCount_other": "{{count}} عناصر",
+      "relHr": "{{count}} س"
+    },
+    "import": {
+      "stageQueued": "في قائمة الانتظار",
+      "stageFailed": "إعادة المحاولة"
+    },
+    "selection": {
+      "cancelVisible": "إلغاء",
+      "selectedCount_one": "{{count}} محدد",
+      "selectedCount_other": "{{count}} محدد"
+    },
+    "source": {
+      "retry": "إعادة المحاولة",
+      "tabLooks": "الإطلالات",
+      "tabPhotos": "الصور"
+    },
+    "sync": {
+      "retry": "إعادة المحاولة",
+      "ok": "حسناً"
+    },
+    "sheets": {
+      "retry": "إعادة المحاولة",
+      "remove": "إزالة",
+      "send": "إرسال",
+      "restore": "استعادة",
+      "dismiss": "تجاهل"
+    }
+  },
+  "verification": {
+    "title": "التوثيق",
+    "status": {
+      "loadErrorBody": "تحقق من اتصالك وحاول مرة أخرى.",
+      "retry": "حاول مرة أخرى",
+      "signInAction": "تسجيل الدخول"
+    },
+    "banner": {
+      "verifiedTitle": "موثّق",
+      "unverifiedTitle": "غير موثّق"
+    },
+    "steps": {
+      "emailValuePending": "قيد الانتظار",
+      "identityValueVerified": "موثّق",
+      "identityValuePending": "قيد الانتظار",
+      "identityValueStart": "البداية"
+    },
+    "kyc": {
+      "continueToReview": "متابعة",
+      "back": "رجوع",
+      "submit": "التوثيق"
+    },
+    "kycScreen": {
+      "goBack": "رجوع",
+      "done": "تم",
+      "tryAgain": "حاول مرة أخرى",
+      "retry": "إعادة المحاولة",
+      "offlineTitle": "أنت غير متصل",
+      "offlineBody": "تحقق من اتصالك وحاول مرة أخرى."
+    },
+    "dac7": {
+      "cancelA11y": "إلغاء",
+      "countrySelectA11y": "اختر {{code}}",
+      "cancel": "إلغاء",
+      "save": "حفظ"
+    },
+    "statusScreen": {
+      "offlineFallback": "يبدو أنك غير متصل. تحقق من اتصالك وحاول مرة أخرى.",
+      "hero": {
+        "verified": {
+          "title": "موثّق"
+        }
+      },
+      "timeline": {
+        "emailLabel": "تم تأكيد البريد الإلكتروني",
+        "emailVerified": "موثّق",
+        "documentApproved": "تمت الموافقة",
+        "documentRejected": "مرفوض",
+        "finalApproved": "تمت الموافقة",
+        "finalDeclined": "مرفوض",
+        "finalExpired": "منتهٍ"
+      }
+    }
+  },
+  "poster": {
+    "viewer": {
+      "close": "إغلاق",
+      "deleteConfirm": "حذف",
+      "frameOfTotal": "الإطار {{index}} من {{total}}",
+      "hoursAgo": "قبل {{count}} ساعة",
+      "loadFailedBody": "تحقق من اتصالك وحاول مرة أخرى.",
+      "minutesAgo": "قبل {{count}} دقيقة",
+      "moreOptions": "المزيد من الخيارات",
+      "offlineTitle": "أنت غير متصل",
+      "paused": "متوقف مؤقتًا",
+      "retryMedia": "حاول مرة أخرى",
+      "savedToCameraRoll": "تم الحفظ في ألبوم الكاميرا",
+      "savedToast": "تم الحفظ",
+      "tryAgain": "حاول مرة أخرى"
+    },
+    "activity": {
+      "backHint": "يعود إلى الشاشة السابقة",
+      "backLabel": "رجوع",
+      "frameLabel": "الإطار {{index}}",
+      "loadFailedHint": "تحقق من اتصالك وحاول مرة أخرى.",
+      "timeHours": "{{count}} س",
+      "viewersTab": "المشاهدون",
+      "viewedFramesA11y_one": "{{user}} شاهد إطارًا واحدًا",
+      "viewedFramesA11y_two": "{{user}} شاهد إطارين",
+      "viewedFramesA11y_few": "{{user}} شاهد {{count}} إطارات",
+      "viewedFramesA11y_many": "{{user}} شاهد {{count}} إطارًا",
+      "viewedFramesA11y_other": "{{user}} شاهد {{count}} إطار"
+    },
+    "archive": {
+      "backHint": "يعود إلى الشاشة السابقة",
+      "backLabel": "رجوع",
+      "daysAgo": "قبل {{count}} يوم",
+      "expiredPill": "منتهٍ",
+      "hoursAgo": "قبل {{count}} ساعة",
+      "loadFailedHint": "تحقق من اتصالك وحاول مرة أخرى.",
+      "minutesAgo": "قبل {{count}} دقيقة"
+    },
+    "highlight": {
+      "frameA11y": "الإطار {{index}} من {{total}}"
+    },
+    "highlightCreate": {
+      "coverBadge": "غلاف",
+      "discardConfirm": "تجاهل",
+      "discardMessage": "لم يتم حفظ تغييراتك بعد.",
+      "discardTitle": "هل تريد تجاهل التغييرات؟",
+      "loadFailedHint": "تحقق من اتصالك وحاول مرة أخرى.",
+      "textFrame": "نص"
+    },
+    "replyBar": {
+      "activity": "النشاط",
+      "quickReplyA11y": "رد سريع: {{text}}",
+      "shareLabel": "مشاركة القصة"
+    },
+    "stickers": {
+      "poll": "استطلاع",
+      "question": "سؤال",
+      "quiz": "كويز"
+    },
+    "stickerLayer": {
+      "duplicate": "تكرار",
+      "lock": "قفل"
+    }
+  },
+  "groups": {
+    "media": {
+      "removePhoto": "إزالة الصورة"
+    },
+    "create": {
+      "recent": "الأخيرة",
+      "suggested": "مقترح",
+      "selectA11y": "اختر {{name}}",
+      "uploading": "جارٍ الرفع…",
+      "retrySearch": "إعادة محاولة البحث"
+    },
+    "edit": {
+      "descriptionSection": "الوصف",
+      "checkResult": "تحقق من النتيجة"
+    },
+    "infoScreen": {
+      "themeLoading": "جارٍ التحميل…",
+      "notifications": "الإشعارات",
+      "searchAction": "بحث",
+      "add": "إضافة",
+      "reportGroup": "إبلاغ عن مجموعة",
+      "themeShort": "السمة",
+      "all": "الكل",
+      "sectionMedia": "وسائط",
+      "noneDetail": "لا شيء",
+      "sectionSettings": "الإعدادات",
+      "confirmFallback": "تأكيد",
+      "cancelFallback": "إلغاء"
+    },
+    "members": {
+      "totalCount_one": "عضو واحد",
+      "totalCount_other": "{{count}} عضو",
+      "you": "أنت",
+      "removeConfirm": "إزالة",
+      "leaveShort": "مغادرة",
+      "addedCount_one": "تمت إضافة عضو واحد",
+      "addedCount_other": "تمت إضافة {{count}} عضو",
+      "totalCount_two": "عضوان",
+      "addedCount_two": "تمت إضافة عضوين",
+      "totalCount_few": "{{count}} أعضاء",
+      "addedCount_few": "تمت إضافة {{count}} أعضاء",
+      "totalCount_many": "{{count}} عضوًا",
+      "addedCount_many": "تمت إضافة {{count}} عضوًا"
+    }
+  },
+  "agents": {
+    "builder": {
+      "titleCreate": "إنشاء وكيل",
+      "publish": {
+        "ready": "جاهز للنشر",
+        "saveDraft": "حفظ المسودة",
+        "saveDraftOnly": "حفظ كمسودة",
+        "action": "نشر"
+      },
+      "loadFailedSub": "تحقق من اتصالك وحاول مرة أخرى.",
+      "fields": {
+        "category": "الفئة"
+      },
+      "capabilities": {
+        "search": {
+          "run": "بحث"
+        },
+        "auction": {
+          "buy_now": "اشترِ الآن"
+        }
+      }
+    },
+    "detail": {
+      "loadFailedSub": "تحقق من اتصالك وحاول مرة أخرى.",
+      "connected": "متصل",
+      "removeFromChat": "إزالة",
+      "removeConfirm": "إزالة",
+      "running": "قيد التشغيل",
+      "memberCount": "{{count}} أعضاء",
+      "tokensBreakdown": "{{input}} دخول · {{output}} خروج",
+      "clear": "مسح"
+    },
+    "directory": {
+      "title": "الوكلاء",
+      "yourAgents": "وكلاؤك",
+      "loadFailed": "تعذّر تحميل الوكلاء",
+      "loadFailedSub": "تحقق من اتصالك وحاول مرة أخرى.",
+      "categories": {
+        "all": "الكل"
+      }
+    },
+    "groupMgmt": {
+      "sectionConnected": "متصل"
+    },
+    "myBots": {
+      "title": "وكلاؤك",
+      "createA11y": "إنشاء وكيل",
+      "sections": {
+        "published": "منشور",
+        "disabled": "معطّل"
+      },
+      "emptyCta": "إنشاء وكيل",
+      "offlineNote": "أنت غير متصل",
+      "loadFailedSub": "تحقق من اتصالك وحاول مرة أخرى.",
+      "rowDraft": "مسودة"
+    }
+  },
+  "supportMedia": {
+    "addPhoto": "إضافة صورة",
+    "uploading": "جارٍ الرفع…",
+    "galleryPermission": "اسمح بالوصول إلى الصور لرفع الأدلة.",
+    "camera": "الكاميرا",
+    "errors": {
+      "network": "تحقق من اتصالك وحاول مرة أخرى."
+    }
+  },
+  "photoEnhance": {
+    "offline": {
+      "applyError": "يبدو أنك غير متصل. تحقق من اتصالك وحاول مرة أخرى."
+    },
+    "error": {
+      "title": "حدث خطأ ما",
+      "retry": "حاول مرة أخرى"
+    },
+    "outcomeUnknown": {
+      "title": "تحقق من النتيجة"
+    },
+    "actions": {
+      "cancel": "إلغاء",
+      "goBack": "رجوع"
+    },
+    "sceneCategoryA11y": "الفئة: {{category}}",
+    "compareView": {
+      "center": "تقسيم"
+    }
+  },
+  "ageGate": {
+    "statement": "يجب أن يكون عمرك 18 عامًا أو أكثر لاستخدام Thryftverse.",
+    "declaration": "هذا إقرار ذاتي يُحفظ على جهازك. قد تتطلب بعض الميزات التحقق من العمر لاحقًا.",
+    "confirm": "عمري 18 عامًا أو أكثر",
+    "confirmLabel": "تأكيد أن عمري 18 عامًا أو أكثر",
+    "confirmHint": "يؤكد أن عمرك لا يقل عن 18 عامًا ويكمل إلى السوق",
+    "under": "عمري أقل من 18 عامًا",
+    "underLabel": "أخبرنا أن عمري أقل من 18 عامًا",
+    "underHint": "يوضح أنك دون السن المطلوبة",
+    "deniedTitle": "Thryftverse لمن هم 18 عامًا وأكثر",
+    "deniedBody": "هذا التطبيق متاح فقط لمن هم في سن 18 عامًا أو أكثر.",
+    "close": "إغلاق التطبيق",
+    "iosCloseHint": "اسحب من أسفل الشاشة لإغلاق التطبيق."
+  },
+  "lookDetail": {
+    "explore": {
+      "filterAll": "الكل"
     }
   },
   "preview": {
@@ -2694,6 +6214,45 @@
       "abovePct": "يقبل العروض من {{pct}}% من السعر"
     }
   },
+  "inventory": {
+    "tabs": {
+      "all": "الكل",
+      "active": "نشط",
+      "offers": "العروض",
+      "paused": "متوقف مؤقتًا",
+      "draft": "مسودة",
+      "sold": "تم البيع"
+    },
+    "search": {
+      "a11yLabel": "ابحث في عروضك"
+    },
+    "summary": {
+      "items": "العناصر",
+      "active": "نشط",
+      "sold": "تم البيع",
+      "paused": "متوقف مؤقتًا"
+    },
+    "retry": "إعادة المحاولة",
+    "bulk": {
+      "done": "تم",
+      "edit": "تعديل",
+      "pause": "إيقاف مؤقت",
+      "delete": "حذف"
+    },
+    "actions": {
+      "edit": "تعديل",
+      "pause": "إيقاف مؤقت"
+    },
+    "bulkEdit": {
+      "priceSection": "السعر",
+      "shippingMethodSection": "طريقة الشحن",
+      "optStandard": "عادي",
+      "optExpress": "سريع",
+      "optSeller": "البائع",
+      "cancel": "إلغاء",
+      "done": "تم"
+    }
+  },
   "sell": {
     "form": {
       "fields": {
@@ -2711,8 +6270,7 @@
       },
       "ready": "جاهز للنشر",
       "missing": "مفقود: {{fields}}",
-      "suggested": "مقترح: {{fields}}",
-      "counter": "{{count}}/{{max}}"
+      "suggested": "مقترح: {{fields}}"
     },
     "templates": {
       "label": "قوالب الإدراج",
@@ -2742,16 +6300,223 @@
       "addHint": "يفتح مكتبة الصور",
       "remove": "إزالة صورة التوثيق",
       "photoA11y": "صورة التوثيق {{index}}"
+    },
+    "specifics": {
+      "requiredGroup": "مطلوب",
+      "selectValue": "اختر {{name}}"
+    },
+    "fees": {
+      "close": "إغلاق",
+      "basis": {
+        "price": "السعر",
+        "startingBid": "مزايدة ابتدائية",
+        "totalValuation": "إجمالي التقييم"
+      }
     }
   },
-  "orders": {
-    "hint": {
-      "etaDay_one": "يوم واحد",
-      "etaDay_two": "يومان",
-      "etaDay_few": "{{count}} أيام",
-      "etaDay_many": "{{count}} يومًا",
-      "etaDay_other": "{{count}} يوم",
-      "etaDaysRange": "من {{min}} إلى {{max}} أيام"
+  "personalisation": {
+    "audience": {
+      "all": {
+        "label": "الكل"
+      }
+    },
+    "options": {
+      "brands": {
+        "any": "الكل"
+      }
+    },
+    "reset": {
+      "sheetConfirm": "إعادة الضبط"
+    },
+    "onboarding": {
+      "continue": "متابعة"
+    }
+  },
+  "withdraw": {
+    "error": {
+      "tryAgain": "حاول مرة أخرى"
+    }
+  },
+  "addBank": {
+    "errorSubtitle": "تحقق من اتصالك وحاول مرة أخرى.",
+    "tryAgain": "حاول مرة أخرى",
+    "gateBack": "رجوع"
+  },
+  "returns": {
+    "title": "الإرجاع",
+    "tryAgain": "حاول مرة أخرى",
+    "retry": "إعادة المحاولة"
+  },
+  "addresses": {
+    "title": "العناوين المحفوظة",
+    "edit": "تعديل",
+    "emptyCta": "إضافة عنوان",
+    "errorSubtitle": "تحقق من اتصالك وحاول مرة أخرى.",
+    "errorRetry": "إعادة المحاولة",
+    "remove": "إزالة",
+    "cancel": "إلغاء",
+    "form": {
+      "title": {
+        "add": "إضافة عنوان"
+      },
+      "signedOut": {
+        "cta": "تسجيل الدخول"
+      },
+      "discard": {
+        "title": "هل تريد تجاهل التغييرات؟",
+        "confirm": "تجاهل",
+        "cancel": "متابعة التحرير"
+      },
+      "removeSheet": {
+        "confirm": "إزالة"
+      },
+      "postcode": {
+        "usePrefix": "استخدام"
+      }
+    }
+  },
+  "reviews": {
+    "loadErrorSub": "تحقق من اتصالك وحاول مرة أخرى."
+  },
+  "commandPalette": {
+    "chrome": {
+      "emptyTitle": "لا توجد نتائج",
+      "resultCount": {
+        "singular": "{{count}} نتيجة",
+        "plural": "{{count}} نتائج"
+      }
+    },
+    "sections": {
+      "recent": "الأخيرة",
+      "search": "بحث",
+      "settings": "الإعدادات"
+    },
+    "commands": {
+      "nav-home": {
+        "label": "الرئيسية"
+      },
+      "nav-search": {
+        "label": "بحث"
+      },
+      "nav-sell": {
+        "label": "بيع"
+      },
+      "nav-wallet": {
+        "label": "المحفظة"
+      },
+      "nav-profile": {
+        "label": "الملف الشخصي"
+      },
+      "nav-settings": {
+        "label": "الإعدادات"
+      },
+      "nav-notifications": {
+        "label": "الإشعارات"
+      },
+      "nav-closet": {
+        "label": "الخزانة"
+      },
+      "nav-auctions": {
+        "label": "المزادات"
+      },
+      "nav-sellerhub": {
+        "label": "مركز البائع"
+      },
+      "action-create-listing": {
+        "label": "إنشاء إدراج"
+      },
+      "search-saved": {
+        "label": "عمليات البحث المحفوظة"
+      },
+      "settings-agent-activity": {
+        "label": "نشاط الوكيل"
+      },
+      "settings-notifications": {
+        "label": "تفضيلات الإشعارات"
+      },
+      "settings-privacy": {
+        "label": "الخصوصية والبيانات"
+      },
+      "settings-accessibility": {
+        "label": "إمكانية الوصول"
+      },
+      "settings-payments": {
+        "label": "المدفوعات والمبالغ المستلمة"
+      },
+      "help-buyer-protection": {
+        "label": "حماية المشتري"
+      },
+      "help-about": {
+        "label": "حول Thryftverse"
+      }
+    }
+  },
+  "promotions": {
+    "shopBoost": {
+      "status": {
+        "on": "تشغيل",
+        "line_one": "إعلان واحد معزز · {{price}}/يوم للواحد · حتى {{total}}/يوم",
+        "line_two": "إعلانان معززان · {{price}}/يوم للواحد · حتى {{total}}/يوم",
+        "line_few": "{{count}} إعلانات معززة · {{price}}/يوم للواحد · حتى {{total}}/يوم",
+        "line_many": "{{count}} إعلانًا معززًا · {{price}}/يوم للواحد · حتى {{total}}/يوم",
+        "line_other": "{{count}} إعلان معزز · {{price}}/يوم للواحد · حتى {{total}}/يوم"
+      },
+      "enrolment": {
+        "paused": "متوقف مؤقتًا",
+        "fallbackTitle": "المنتج"
+      },
+      "actions": {
+        "retry": "حاول مرة أخرى",
+        "cancel": "إلغاء"
+      },
+      "spend": {
+        "impressions_one": "ظهور واحد",
+        "impressions_two": "ظهوران",
+        "impressions_few": "{{count}} مرات ظهور",
+        "impressions_many": "{{count}} مرة ظهور",
+        "impressions_other": "{{count}} مرة ظهور",
+        "taps_one": "نقرة واحدة",
+        "taps_two": "نقرتان",
+        "taps_few": "{{count}} نقرات",
+        "taps_many": "{{count}} نقرة",
+        "taps_other": "{{count}} نقرة"
+      },
+      "sheet": {
+        "estimate_one": "إعلان مباشر واحد — حتى {{amount}}/يوم إجمالًا",
+        "estimate_two": "إعلانان مباشران — حتى {{amount}}/يوم إجمالًا",
+        "estimate_few": "{{count}} إعلانات مباشرة — حتى {{amount}}/يوم إجمالًا",
+        "estimate_many": "{{count}} إعلانًا مباشرًا — حتى {{amount}}/يوم إجمالًا",
+        "estimate_other": "{{count}} إعلان مباشر — حتى {{amount}}/يوم إجمالًا"
+      },
+      "confirm": {
+        "message_one": "سيغادر إعلان واحد معزز مواضع الرعاية ولن تُفرض رسوم يومية إضافية. يبقى الإنفاق الذي تم خصمه بالفعل في سجلك.",
+        "message_two": "سيغادر إعلانان معززان مواضع الرعاية ولن تُفرض رسوم يومية إضافية. يبقى الإنفاق الذي تم خصمه بالفعل في سجلك.",
+        "message_few": "ستغادر {{count}} إعلانات معززة مواضع الرعاية ولن تُفرض رسوم يومية إضافية. يبقى الإنفاق الذي تم خصمه بالفعل في سجلك.",
+        "message_many": "سيغادر {{count}} إعلانًا معززًا مواضع الرعاية ولن تُفرض رسوم يومية إضافية. يبقى الإنفاق الذي تم خصمه بالفعل في سجلك.",
+        "message_other": "سيغادر {{count}} إعلان معزز مواضع الرعاية ولن تُفرض رسوم يومية إضافية. يبقى الإنفاق الذي تم خصمه بالفعل في سجلك."
+      }
+    }
+  },
+  "analytics": {
+    "listingDetail": {
+      "status": {
+        "unknown": "غير معروف"
+      },
+      "a11y": {
+        "viewHint": "يفتح صفحة تفاصيل الإدراج"
+      },
+      "actions": {
+        "retry": "إعادة المحاولة"
+      },
+      "stats": {
+        "offers": "العروض"
+      }
+    }
+  },
+  "referrals": {
+    "share": {
+      "email": "البريد الإلكتروني",
+      "more": "المزيد"
     }
   }
 }

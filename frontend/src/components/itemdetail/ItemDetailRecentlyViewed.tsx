@@ -2,9 +2,11 @@ import React from 'react';
 import { View, Text, StyleSheet } from 'react-native';
 import { useAppTheme, type ThemeColors } from '../../theme/ThemeContext';
 import { FontFamily, Space, Radius, LetterSpacing, Typography } from '../../theme/designTokens';
+import { RadiusRoleValue } from '../../theme/surfaceRadiusRules';
 import { TypographyV2, MAX_FONT_SCALE } from '../../theme/typography.v2';
 import { HorizontalRail } from '../HorizontalRail';
 import { CachedImage } from '../CachedImage';
+import { ImageEmptyGraphic } from '../ImageEmptyGraphic';
 import { AnimatedPressable } from '../AnimatedPressable';
 import { useHaptic } from '../../hooks/useHaptic';
 import { useFormattedPrice } from '../../hooks/useFormattedPrice';
@@ -29,7 +31,9 @@ const TILE_IMAGE_HEIGHT = 185;
  * `useRecentlyViewedListings` store the PDP itself records into, so the
  * rail only ever shows real prior visits. Renders nothing when the only
  * entry is the current listing (or history is empty) — absence of data
- * is never padded with fabricated items.
+ * is never padded with fabricated items. A history entry that carries no
+ * image URL gets the same restrained, aspect-correct placeholder the
+ * discovery grid uses, never a grey empty block.
  */
 export function ItemDetailRecentlyViewed({
   entries,
@@ -76,7 +80,18 @@ export function ItemDetailRecentlyViewed({
                   contentFit="cover"
                   downscaleWidth={TILE_WIDTH}
                 />
-              ) : null}
+              ) : (
+                // No image on this history entry — show the same restrained,
+                // aspect-correct placeholder the discovery grid uses instead
+                // of an empty surface-coloured block. The frame is already
+                // TILE_WIDTH x TILE_IMAGE_HEIGHT, so arrival of a cached
+                // image later causes no geometry shift.
+                <ImageEmptyGraphic
+                  icon="shirt-outline"
+                  style={styles.media}
+                  accessibilityElementsHidden
+                />
+              )}
             </View>
             <Text style={styles.title} numberOfLines={1} maxFontSizeMultiplier={MAX_FONT_SCALE.heading}>
               {entry.title}
@@ -111,7 +126,9 @@ const createStyles = (colors: ThemeColors) =>
     mediaWrap: {
       width: TILE_WIDTH,
       height: TILE_IMAGE_HEIGHT,
-      borderRadius: Radius.xl,
+      // Same media radius the similar-items grid and detail hero draw —
+      // the PDP keeps one thumbnail radius grammar, not a second 16pt rung.
+      borderRadius: RadiusRoleValue.mediaThumbnail,
       overflow: 'hidden',
       backgroundColor: colors.surfaceAlt },
     media: {

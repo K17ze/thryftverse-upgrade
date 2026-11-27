@@ -5,15 +5,11 @@ import { ListPrefetch } from '../../constants/listPrefetch';
 import Reanimated, {
   useAnimatedStyle,
   type SharedValue } from 'react-native-reanimated';
-import { useAppTheme, type ThemeColors } from '../../theme/ThemeContext';
-import { Space, Control, GlyphShadow, FeedLayout } from '../../theme/designTokens';
-import { AppIcon } from '../common/AppIcon';
-import { AnimatedPressable } from '../AnimatedPressable';
-import { useAppTranslation } from '../../i18n/useAppTranslation';
+import { Space, FeedLayout } from '../../theme/designTokens';
 import { HomeDiscoveryCard } from '../discover/HomeDiscoveryCard';
 import type { HomeDiscoveryItemVM } from '../../presentation/homeDiscoveryViewModel';
 import { HomeLookBreak } from './HomeLookBreak';
-import { isLookMarker, isSupportMarker, type FeedDataItem } from '../../presentation/homeFeedComposition';
+import { homeFeedPlaybackKey, isLookMarker, isSupportMarker, type FeedDataItem } from '../../presentation/homeFeedComposition';
 export { isLookMarker, isSupportMarker } from '../../presentation/homeFeedComposition';
 export type { FeedDataItem, LookFeedMarker } from '../../presentation/homeFeedComposition';
 
@@ -60,9 +56,9 @@ export interface HomeMasonryFeedProps {
   formatPrice: (...args: any[]) => string;
   onTilePress: (routeId: string | undefined, initialMediaUri?: string) => void;
   onTileLongPress: (item: HomeDiscoveryItemVM) => void;
-  /** In-cell hide affordance — opens the hide-reason sheet for this tile. */
+  /** Opens feed options for the selected listing. */
   onHideTile: (item: HomeDiscoveryItemVM) => void;
-  activePlaybackIndex: number;
+  activePlaybackKey: string | null;
 }
 
 export const HomeMasonryFeed = React.forwardRef<any, HomeMasonryFeedProps>(function HomeMasonryFeed({
@@ -86,10 +82,7 @@ export const HomeMasonryFeed = React.forwardRef<any, HomeMasonryFeedProps>(funct
   onTilePress,
   onTileLongPress,
   onHideTile,
-  activePlaybackIndex }, ref) {
-  const { colors } = useAppTheme();
-  const styles = React.useMemo(() => createStyles(colors), [colors]);
-  const { t } = useAppTranslation('feed');
+  activePlaybackKey }, ref) {
 
   const feedOpacityStyle = useAnimatedStyle(() => ({
     opacity: feedOpacity.value }));
@@ -112,7 +105,7 @@ export const HomeMasonryFeed = React.forwardRef<any, HomeMasonryFeedProps>(funct
   // FlashList v2 performance: memoized renderItem prevents full re-render of
   // all visible items on every parent state change.
   const renderFeedItem = React.useCallback(
-    ({ item, index }: { item: FeedDataItem; index: number }) => {
+    ({ item }: { item: FeedDataItem }) => {
       if (isSupportMarker(item)) return <View style={{ width: windowWidth - gridInset * 2 }}>{supportingContent}</View>;
       if (isLookMarker(item)) {
         return <HomeLookBreak looks={item.looks} windowWidth={windowWidth} gridInset={gridInset} />;
@@ -130,32 +123,13 @@ export const HomeMasonryFeed = React.forwardRef<any, HomeMasonryFeedProps>(funct
             formatPrice={formatPrice}
             onPress={onTilePress}
             onLongPress={onTileLongPress}
-            shouldPlay={activePlaybackIndex === index}
+            onFeedOptions={onHideTile}
+            shouldPlay={activePlaybackKey != null && homeFeedPlaybackKey(item) === activePlaybackKey}
           />
-          {/* In-cell hide affordance — 44pt transparent target (the same
-              idiom as the card's save glyph), 20pt glyph mirrored to the
-              top-left corner so it never collides with it. Canonical
-              press feedback; the parent owns the selection haptic. */}
-          <AnimatedPressable
-            style={styles.hideButton}
-            onPress={() => onHideTile(item)}
-            hapticFeedback="none"
-            accessibilityRole="button"
-            accessibilityLabel={t('hide.affordance')}
-            accessibilityHint={t('hide.affordanceHint')}
-          >
-            <AppIcon
-              decorative
-              name="more"
-              size="md"
-              color="scrimTextPrimary"
-              glyphStyle={styles.hideGlyph}
-            />
-          </AnimatedPressable>
         </View>
       );
     },
-    [supportingContent, gridTileWidth, windowWidth, formatPrice, onTilePress, onTileLongPress, onHideTile, activePlaybackIndex, styles, t],
+    [supportingContent, gridTileWidth, windowWidth, gridInset, gridEdgeMargin, formatPrice, onTilePress, onTileLongPress, onHideTile, activePlaybackKey],
   );
 
   return (
@@ -193,26 +167,10 @@ export const HomeMasonryFeed = React.forwardRef<any, HomeMasonryFeedProps>(funct
   );
 });
 
-const createStyles = (colors: ThemeColors) => StyleSheet.create({
+const styles = StyleSheet.create({
   feedShell: {
     flex: 1 },
   flashListItem: {
     paddingHorizontal: Space.xs,
     paddingBottom: GRID_GAP },
-  // Mirrors HomeDiscoveryCard.saveButton — transparent 44pt target, no
-  // visible chrome; the glyph's legibility over media comes from the
-  // shared GlyphShadow treatment.
-  hideButton: {
-    position: 'absolute',
-    top: Space.xs,
-    left: Space.xs,
-    width: Control.hit,
-    height: Control.hit,
-    alignItems: 'center',
-    justifyContent: 'center',
-    backgroundColor: 'transparent',
-    zIndex: 5 },
-  hideGlyph: {
-    ...GlyphShadow.glyph,
-    textShadowColor: colors.shadow },
 });

@@ -9,6 +9,7 @@ import {
   Platform,
   AccessibilityInfo,
   findNodeHandle,
+  Keyboard,
 } from 'react-native';
 import { AppRefreshControl } from '../components/AppRefreshControl';
 import { useA11yAudit } from '../hooks/useA11yAudit';
@@ -48,7 +49,9 @@ import { computeIncludedVatGbp } from '../components/checkout/vatDisclosure';
 import { CheckoutSheets } from '../components/checkout/CheckoutSheets';
 import { isPlatformPaySupported } from '@stripe/stripe-react-native';
 import { isStripeMobileReady, subscribeStripeMobileReady } from '../platform/payments/stripeMobile';
-import { checkoutStageLabel, sellerCoveredPostageLabel } from '../utils/checkoutFlow';
+import {
+  checkoutStageLabel, isSelectableShippingQuote, resolveCheckoutSubtotalGbp, sellerCoveredPostageLabel,
+} from '../utils/checkoutFlow';
 import { useAppTranslation } from '../i18n/useAppTranslation';
 import { CommerceDetailOfflineBanner } from '../components/commerce/detail';
 import { haptics } from '../utils/haptics';
@@ -69,7 +72,8 @@ import {
   resolveCheckoutReturnsDisclosure,
   resolveCheckoutProtectionTrust,
   isCheckoutCardBackedTender,
-  buildPartialDataPrompt,
+  buildPartialDataPrompts,
+  resolveCheckoutCommitState,
   computeCheckoutRowErrors,
   computeCheckoutStepCompletion,
   getCheckoutAddressSubtitle,
@@ -126,6 +130,18 @@ export default function CheckoutScreen() {
   // (200% dynamic type — S21-01) never hides content behind the sticky
   // summary/pay column. 0 = not yet measured; falls back to the legacy inset.
   const [footerHeight, setFooterHeight] = useState(0);
+  // iOS does not resize the root window when the keyboard opens, so an
+  // absolutely positioned dock can be covered. Lift it by the overlap.
+  // Android uses adjustResize — no inset (avoid double-shifting the CTA).
+  const [keyboardInset, setKeyboardInset] = useState(0);
+  useEffect(() => {
+    if (Platform.OS !== 'ios') return;
+    const show = Keyboard.addListener('keyboardWillShow', (e) => {
+      setKeyboardInset(e.endCoordinates.height);
+    });
+    const hide = Keyboard.addListener('keyboardWillHide', () => setKeyboardInset(0));
+    return () => { show.remove(); hide.remove(); };
+  }, []);
   const [addCardSheetVisible, setAddCardSheetVisible] = useState(false);
   const [paymentSelectorVisible, setPaymentSelectorVisible] = useState(false);
   const [deliverySelectorVisible, setDeliverySelectorVisible] = useState(false);
@@ -164,6 +180,8 @@ export default function CheckoutScreen() {
     itemId,
     orderId,
     item,
+    quantity,
+    bundleListingIds,
     userId: currentUser?.id,
     savedAddressId: savedAddress?.id,
     savedAddressPostcode: savedAddress?.postalCode,
@@ -219,8 +237,14 @@ export default function CheckoutScreen() {
   // 1ZE requirement estimate — the same GBPâ†’1ZE conversion the wallet
   // debit applies (at-par via the FX bridge). The server-provided
   // `onezeRequiredIze` overrides this once an intent response carries it.
-  const estimatedGrossGbp = (boundOrder?.subtotalGbp ?? item?.price ?? 0)
-    + (boundOrder?.platformChargeGbp ?? calculatePlatformChargeGbp(boundOrder?.subtotalGbp ?? item?.price ?? 0))
+  const estimatedSubtotalGbp = resolveCheckoutSubtotalGbp({
+    boundOrderSubtotalGbp: boundOrder?.subtotalGbp,
+    unitPriceGbp: item?.price,
+    quantity,
+    isBundle: (bundleListingIds?.length ?? 0) > 1 || (boundOrder?.bundleListingIds?.length ?? 0) > 1,
+  }) ?? 0;
+  const estimatedGrossGbp = estimatedSubtotalGbp
+    + (boundOrder?.platformChargeGbp ?? calculatePlatformChargeGbp(estimatedSubtotalGbp))
     + (boundOrder?.postageFeeGbp ?? postageOption.buyerPostageGbp ?? postageOption.priceFromGbp);
   const onezeRequiredEstimate = useMemo(
     () => toIze(estimatedGrossGbp, 'GBP', fxRates),
@@ -306,11 +330,18 @@ export default function CheckoutScreen() {
     variant: 'default' | 'danger';
   }>({ visible: false, title: '', message: '', confirmLabel: checkoutT('common:buttons.confirm'), cancelLabel: checkoutT('common:buttons.cancel'), onConfirm: () => {}, variant: 'default' });
 
-  // --- Delivery selection change ---
-  // The selector opens when more than one persisted server quote exists —
-  // capability carriers alone aren't selectable (they carry no quoteId the
-  // order route requires).
-  const canChangePostage = shippingQuotes.filter(quote => quote.quoteId?.trim()).length > 1;
+  const selectedDeliveryQuote = shippingQuotes.find((quote) => quote.quoteId === postageOption.quoteId);
+  const hasCurrentDelivery = !isHydrating && !!selectedDeliveryQuote && isSelectableShippingQuote(selectedDeliveryQuote);
+  const quoteExpiry = selectedDeliveryQuote?.expiresAt;
+  const [, setQuoteClock] = useState(Date.now);
+  useEffect(() => {
+    const remaining = quoteExpiry ? Date.parse(quoteExpiry) - Date.now() : 0;
+    if (!Number.isFinite(remaining) || remaining <= 0) return;
+    const timeout = setTimeout(() => setQuoteClock(Date.now()), remaining + 25);
+    return () => clearTimeout(timeout);
+  }, [quoteExpiry]);
+  const availableDeliveryCount = shippingQuotes.filter((quote) => isSelectableShippingQuote(quote)).length;
+  const canChangePostage = Boolean(!isOffline && savedAddress?.id && (!hasCurrentDelivery || availableDeliveryCount > 1));
   const allowCardPayments = isPaymentMethodAllowed(checkoutCapabilities, 'card');
 
   // Selection-change actions: each clears inline validation, cancels any
@@ -347,14 +378,28 @@ export default function CheckoutScreen() {
     interactionLocked: isInteractionLocked || isHydrating,
   });
 
+  const handleDeliveryReview = useCallback(() => {
+    if (!canChangePostage || isInteractionLocked || isHydrating || isSelectingDelivery) return;
+    handleDeliveryPress();
+    if (availableDeliveryCount === 0) void handleRefreshCheckout();
+  }, [canChangePostage, isInteractionLocked, isHydrating, isSelectingDelivery,
+    handleDeliveryPress, availableDeliveryCount, handleRefreshCheckout]);
+
   // Every payment entry point observes the delivery-selection lock, including
   // the inline retry action after a dismissed delivery sheet.
   const handlePay = useCallback(async () => {
-    if (!isSelectingDelivery) await payForCheckout();
-  }, [isSelectingDelivery, payForCheckout]);
+    if (isSelectingDelivery || isHydrating) return;
+    if (selectedDeliveryQuote && isSelectableShippingQuote(selectedDeliveryQuote)) {
+      await payForCheckout();
+    } else {
+      handleDeliveryReview();
+    }
+  }, [isSelectingDelivery, isHydrating, selectedDeliveryQuote, payForCheckout, handleDeliveryReview]);
   const handlePlatformPay = useCallback(() => {
-    if (!isSelectingDelivery) return payWithPlatformWallet();
-  }, [isSelectingDelivery, payWithPlatformWallet]);
+    if (!isSelectingDelivery && !isHydrating && selectedDeliveryQuote && isSelectableShippingQuote(selectedDeliveryQuote)) {
+      return payWithPlatformWallet();
+    }
+  }, [isSelectingDelivery, isHydrating, selectedDeliveryQuote, payWithPlatformWallet]);
 
   // Order-bound checkout (accepted offer / resumed order): the order is the
   // source of truth for price — the listing is paused server-side after a
@@ -439,13 +484,13 @@ export default function CheckoutScreen() {
     ? formatShortDate(checkoutSellerTrust.holidayModeUntil)
     : null;
 
-  // --- Partial data state (Â§14) ---
+  // --- Partial data state (§14) ---
   // Computed before early returns so the useMemo hook order is stable
   // regardless of which guard branch fires (Rules of Hooks).
   const addressLoaded = backendAddresses.length > 0 || !!savedAddress?.id;
   const paymentLoaded = backendPaymentMethods.length > 0 || !!savedPaymentMethod?.id;
 
-  const partialDataPrompt = useMemo(() => buildPartialDataPrompt({
+  const partialDataPrompts = useMemo(() => buildPartialDataPrompts({
     isHydrating,
     isInteractionLocked,
     shippingError,
@@ -659,7 +704,7 @@ export default function CheckoutScreen() {
 
   // â”€â”€ Loading skeleton â”€â”€
   // Show a skeleton that matches the final layout geometry when hydrating
-  // with no cached data (first load). Per AGENTS.md Â§14: "Skeletons should
+  // with no cached data (first load). Per AGENTS.md §14: "Skeletons should
   // resemble the final layout. Do not use a generic centred spinner."
   if (isHydrating && !savedAddress?.id && !savedPaymentMethod?.id && backendAddresses.length === 0) {
     return (
@@ -681,7 +726,13 @@ export default function CheckoutScreen() {
 
   // The bound order's stored platform charge is authoritative; the listing
   // path derives it from the item price as before.
-  const PLATFORM_CHARGE = boundOrder?.platformChargeGbp ?? calculatePlatformChargeGbp(displayItem.price);
+  const orderSubtotal = resolveCheckoutSubtotalGbp({
+    boundOrderSubtotalGbp: boundOrder?.subtotalGbp,
+    unitPriceGbp: displayItem.price,
+    quantity,
+    isBundle: (bundleListingIds?.length ?? 0) > 1 || (boundOrder?.bundleListingIds?.length ?? 0) > 1,
+  }) ?? displayItem.price;
+  const PLATFORM_CHARGE = boundOrder?.platformChargeGbp ?? calculatePlatformChargeGbp(orderSubtotal);
   // The client-side total remains visible in the breakdown, but only a fee stored on the
   // bound order evidences the protection claim.
   const protectionTrust = resolveCheckoutProtectionTrust({ boundOrder });
@@ -697,13 +748,14 @@ export default function CheckoutScreen() {
     ?? postageOption.priceFromGbp;
   const postageSellerCovered =
     boundOrder?.postageModel === 'seller_covered' || postageOption.sellerCovered === true;
-  const postageDisplayLabel = postageSellerCovered
-    ? sellerCoveredPostageLabel()
-    : formatFromFiat(POSTAGE_FEE, 'GBP');
+  const hasPostageAmount = hasCurrentDelivery || Number.isFinite(boundOrder?.postageFeeGbp);
+  const pendingPriceLabel = checkoutT('checkout.postage.pendingPrice');
+  const postageDisplayLabel = !hasPostageAmount ? pendingPriceLabel
+    : postageSellerCovered ? sellerCoveredPostageLabel()
+      : formatFromFiat(POSTAGE_FEE, 'GBP');
   // Money source of truth: a bound order's subtotal is the server-locked
   // price (e.g. an accepted offer), not the listing's current price —
   // displaying displayItem.price here would misquote the order total.
-  const orderSubtotal = boundOrder?.subtotalGbp ?? displayItem.price;
   const GROSS_TOTAL = orderSubtotal + PLATFORM_CHARGE + POSTAGE_FEE;
   // VAT-included disclosure. Prices are VAT-inclusive GBP, so this is a disclosure
   // ONLY — it never enters GROSS_TOTAL or TOTAL and never changes a charge. The
@@ -712,11 +764,16 @@ export default function CheckoutScreen() {
   // Plain derived value, like GROSS_TOTAL beside it, not a hook: this line sits
   // after the guard returns (seller-away, hydrating skeleton), and a hook below an
   // early return breaks hook ordering between renders (react-hooks/rules-of-hooks).
-  const VAT_INCLUDED_LABEL = formatFromFiat(computeIncludedVatGbp(GROSS_TOTAL).taxIncludedGbp, 'GBP');
+  const VAT_INCLUDED_LABEL = hasPostageAmount
+    ? formatFromFiat(computeIncludedVatGbp(GROSS_TOTAL).taxIncludedGbp, 'GBP')
+    : pendingPriceLabel;
   // Wallet split-tender has no order-bound endpoint — hide the toggle and
   // never subtract balance from an order-bound total.
   const balanceApplied = useBalance && !orderId ? Math.min(walletBalance, GROSS_TOTAL) : 0;
   const TOTAL = Math.max(0, GROSS_TOTAL - balanceApplied);
+  const totalDisplayLabel = hasPostageAmount ? formatFromFiat(TOTAL, 'GBP') : pendingPriceLabel;
+  const walletAppliedLabel = hasPostageAmount && useBalance && balanceApplied > 0
+    ? formatFromFiat(balanceApplied, 'GBP') : undefined;
 
   const addressNeedsSave = savedAddress && !savedAddress.id;
   const addressSubtitle = getCheckoutAddressSubtitle(savedAddress);
@@ -741,9 +798,21 @@ export default function CheckoutScreen() {
     || (Platform.OS === 'android' && isPaymentMethodAllowed(checkoutCapabilities, 'google_pay', false))
   );
 
+  // Single source for the commit gate — shared by the label, the state shape
+  // and the dock, so disabled copy and a disabled affordance cannot diverge.
+  const payDisabled = !checkoutEligible || !hasCurrentDelivery
+    || isInteractionLocked || isSelectingDelivery;
+  const commitState = resolveCheckoutCommitState({
+    stage,
+    isSubmitting,
+    isCheckingPaymentStatus,
+    payDisabled,
+  });
+
   const payLabel = getCheckoutPayLabel({
     stage,
     isSubmitting,
+    payDisabled,
     useOnezePayment,
     onezeRequiredIze: onezeRequiredIze ?? onezeRequiredEstimate,
     orderReleased: paymentIssue === 'released',
@@ -754,7 +823,7 @@ export default function CheckoutScreen() {
   const { deliveryStepComplete, paymentStepComplete, reviewStepComplete } =
     computeCheckoutStepCompletion({
       hasSavedAddressId: !!savedAddress?.id,
-      hasCarrier: !!postageOption.carrierId,
+      hasCarrier: hasCurrentDelivery,
       useOnezePayment,
       onezeBalance,
       onezeRequiredIze: onezeRequiredIze ?? onezeRequiredEstimate,
@@ -775,7 +844,8 @@ export default function CheckoutScreen() {
     inlineAddressError,
     inlinePaymentError,
   } = computeCheckoutRowErrors({
-    partialDataIcon: partialDataPrompt?.icon,
+    partialDataIcon: partialDataPrompts[0]?.icon,
+    partialDataIcons: partialDataPrompts.map((prompt) => prompt.icon),
     hasCarrier: !!postageOption.carrierId,
     hasAttemptedPay,
     hasSavedAddressId: !!savedAddress?.id,
@@ -816,21 +886,24 @@ export default function CheckoutScreen() {
         reviewComplete={reviewStepComplete}
       />
 
-      {/* Partial-data inline prompt (Â§14). Quiet, friendly — the checkout is
+      {/* Partial-data inline prompt (§14). Quiet, friendly — the checkout is
           still usable. Distinct from full error states. */}
-      {partialDataPrompt ? (
+      {partialDataPrompts.map((prompt) => (
         <CheckoutPartialDataBanner
-          icon={partialDataPrompt.icon}
-          message={partialDataPrompt.message}
-          actionLabel={partialDataPrompt.action.label}
-          onAction={partialDataPrompt.action.onPress}
+          key={prompt.region}
+          icon={prompt.icon}
+          message={prompt.message}
+          regionLabel={prompt.regionLabel}
+          actionLabel={prompt.action.label}
+          onAction={prompt.action.onPress}
         />
-      ) : null}
+      ))}
 
       <ScrollView
         showsVerticalScrollIndicator={false}
         contentContainerStyle={[styles.scrollContent, { paddingBottom: (footerHeight > 0 ? footerHeight + Space.md : 300) + insets.bottom }]}
         keyboardShouldPersistTaps="handled"
+        keyboardDismissMode="on-drag"
         refreshControl={
           <AppRefreshControl
             refreshing={isRefreshing}
@@ -874,6 +947,7 @@ export default function CheckoutScreen() {
               stage === 'payment_failed'
               && paymentIssue !== 'sold'
               && paymentIssue !== 'seller_unavailable'
+              && (paymentIssue === 'insufficient_oneze' || hasCurrentDelivery || canChangePostage)
               && !(paymentIssue === 'insufficient_oneze' && !useOnezePayment)
             }
             onRetry={
@@ -883,9 +957,11 @@ export default function CheckoutScreen() {
             }
             retryLabel={
               paymentIssue === 'released'
+                && hasCurrentDelivery
                 ? checkoutT('checkout.buyAgain')
                 : paymentIssue === 'insufficient_oneze'
                   ? checkoutT('checkout.payByCard')
+                  : !hasCurrentDelivery ? checkoutT('deliverySelector.retry')
                   : checkoutT('checkout.retryPayment')
             }
           />
@@ -898,7 +974,7 @@ export default function CheckoutScreen() {
           />
         ) : null}
 
-        {/* 2â€“5. Product/seller summary + delivery/payment selection rows */}
+        {/* 2–5. Product/seller summary + delivery/payment selection rows */}
         <CheckoutSelectionSection
           title={displayItem.title}
           imageUrl={getListingCoverUri(displayItem.images, '')}
@@ -912,6 +988,7 @@ export default function CheckoutScreen() {
             reviewCount: checkoutSellerTrust?.reviewCount ?? (resolvedSeller as { reviewCount?: number | null }).reviewCount ?? null,
           }}
           priceLabel={formatFromFiat(orderSubtotal, 'GBP')}
+          quantity={boundOrder?.quantity ?? quantity}
           onPressSeller={
             resolvedSeller.id
               ? () => { haptics.tap(); openProfile(navigation, resolvedSeller.id, currentUser?.id); }
@@ -944,12 +1021,15 @@ export default function CheckoutScreen() {
           }}
           deliveryRow={{
             label: checkoutT('checkout.delivery'),
-            title: postageOption.label,
-            subtitle: `${postageOption.etaLabel}${postageOption.liveQuote ? '' : ` (${checkoutT('checkout.estimated')})`}${postageOption.tracking ? ` · ${checkoutT('checkout.tracking')}` : ''}`,
-            actionLabel: postageDisplayLabel,
-            onPress: canChangePostage ? handleDeliveryPress : undefined,
-            icon: 'car-outline',
-            isFilled: !!postageOption.carrierId,
+            title: hasCurrentDelivery ? postageOption.label : checkoutT('checkout.delivery'),
+            subtitle: hasCurrentDelivery
+              ? `${postageOption.etaLabel}${postageOption.liveQuote ? '' : ` (${checkoutT('checkout.estimated')})`}${postageOption.tracking ? ` · ${checkoutT('checkout.tracking')}` : ''}`
+              : !savedAddress?.id ? checkoutT('checkout.postage.addressForQuote') : undefined,
+            actionLabel: canChangePostage && !hasCurrentDelivery ? checkoutT('common:buttons.retry') : postageDisplayLabel,
+            onPress: canChangePostage && !isInteractionLocked && !isHydrating && !isSelectingDelivery
+              ? handleDeliveryReview : undefined,
+            icon: 'box',
+            isFilled: hasCurrentDelivery,
             // Order-bound checkout for an away seller: the order stays
             // payable but dispatch waits for the seller's return — the
             // ETA label still describes transit time, so the away shift
@@ -959,19 +1039,17 @@ export default function CheckoutScreen() {
                 ? checkoutT('checkout.sellerAwayShipsAfter', { date: sellerBackLabel })
                 : checkoutT('checkout.sellerAwayShipsAfterNoDate')
               : undefined,
-            errorText: !postageOption.carrierId
-              ? checkoutT('checkout.shippingNotAvailable')
-              : suppressShippingError
-                ? undefined
-                : shippingError ?? undefined,
-            accessibilityLabel: checkoutT('checkout.a11y.deliveryOption', {
+            errorText: !suppressShippingError && !isHydrating
+              ? shippingError ?? (savedAddress?.id && !hasCurrentDelivery ? checkoutT('checkout.shippingQuoteStale') : undefined)
+              : undefined,
+            accessibilityLabel: hasCurrentDelivery ? checkoutT('checkout.a11y.deliveryOption', {
               label: postageOption.label,
               eta: postageOption.etaLabel,
               quote: postageOption.liveQuote
                 ? checkoutT('deliverySelector.live')
                 : checkoutT('deliverySelector.estimated'),
               price: postageDisplayLabel,
-            }),
+            }) : canChangePostage ? checkoutT('deliverySelector.retry') : undefined,
             accessibilityHint: canChangePostage ? checkoutT('checkout.a11y.changeDelivery') : undefined,
           }}
           paymentRow={{
@@ -1005,7 +1083,7 @@ export default function CheckoutScreen() {
                 : checkoutT('checkout.a11y.addPaymentMethod'),
             accessibilityHint: checkoutT('checkout.a11y.paymentHint'),
           }}
-          onezeOption={onezeBalance > 0 && !balanceLoading && !useOnezePayment
+          onezeOption={hasPostageAmount && onezeBalance > 0 && !balanceLoading && !useOnezePayment
             ? {
                 onezeBalance,
                 // 1ZE-denominated requirement — the option renders this as
@@ -1084,16 +1162,21 @@ export default function CheckoutScreen() {
       {/* 8. Sticky compact order summary + trust badges + Pay footer */}
       <CheckoutFooter
         itemLabel={formatFromFiat(orderSubtotal, 'GBP')}
-        deliveryLabel={formatFromFiat(POSTAGE_FEE, 'GBP')}
+        deliveryLabel={postageDisplayLabel}
         protectionLabel={formatFromFiat(PLATFORM_CHARGE, 'GBP')}
         verificationLabel={verificationRequested ? checkoutT('checkout.free') : undefined}
         vatIncludedLabel={VAT_INCLUDED_LABEL}
-        walletAppliedLabel={useBalance && balanceApplied > 0 ? formatFromFiat(balanceApplied, 'GBP') : undefined}
-        totalLabel={formatFromFiat(TOTAL, 'GBP')}
+        walletAppliedLabel={walletAppliedLabel}
+        totalLabel={totalDisplayLabel}
         onPressSummary={() => setBreakdownSheetVisible(true)}
         payLabel={payLabel}
-        payDisabled={!checkoutEligible || isInteractionLocked || isSelectingDelivery}
+        payDisabled={payDisabled}
         isSubmitting={isSubmitting}
+        commitState={commitState}
+        protectionConfirmed={protectionTrust != null}
+        returnsLabel={returnsTrustLabel}
+        cardBackedTender={cardBackedTender}
+        keyboardInset={keyboardInset}
         walletAvailable={walletAvailable}
         // Branded tender CTAs fail closed: unverified capabilities (null
         // after a failed fetch) mean no wallet button — never a promise the
@@ -1102,12 +1185,12 @@ export default function CheckoutScreen() {
         showGooglePay={Platform.OS === 'android' && platformPaySupported && isPaymentMethodAllowed(checkoutCapabilities, 'google_pay', false) && !isSubmitting}
         onPay={handlePay}
         onWalletPay={handlePlatformPay}
-        walletPayDisabled={!platformPayEligible || isInteractionLocked || isSelectingDelivery}
+        walletPayDisabled={!platformPayEligible || !hasCurrentDelivery || isInteractionLocked || isSelectingDelivery}
         reducedMotion={reducedMotionEnabled}
         onHeightChange={setFooterHeight}
       />
 
-      {/* Non-blocking progress overlay — keeps checkout visible (Â§14) */}
+      {/* Non-blocking progress overlay — keeps checkout visible (§14) */}
       {(stage === 'creating_order' || stage === 'opening_payment' || stage === 'authenticating') && (
         <CheckoutProgressOverlay
           label={checkoutStageLabel(stage)}
@@ -1133,7 +1216,11 @@ export default function CheckoutScreen() {
           setAddCardSheetVisible(true);
         }}
         deliverySelectorVisible={deliverySelectorVisible}
-        deliveryBusy={isSelectingDelivery || isInteractionLocked || isHydrating}
+        deliveryBusy={isInteractionLocked || isHydrating}
+        deliveryApplying={isSelectingDelivery}
+        deliveryDestination={savedAddress?.id
+          ? [savedAddress.city, savedAddress.postalCode].filter(Boolean).join(' ')
+          : undefined}
         deliveryError={shippingError ?? capabilityError}
         onRefreshDelivery={handleRefreshCheckout}
         onDismissDeliverySelector={() => setDeliverySelectorVisible(false)}
@@ -1146,13 +1233,13 @@ export default function CheckoutScreen() {
           itemTitle: displayItem.title,
           itemLabel: formatFromFiat(orderSubtotal, 'GBP'),
           protectionLabel: formatFromFiat(PLATFORM_CHARGE, 'GBP'),
-          deliveryRowLabel: `${checkoutT('checkout.delivery')}${postageOption.liveQuote ? '' : ` (${checkoutT('checkout.estimated')})`}`,
+          deliveryRowLabel: `${checkoutT('checkout.delivery')}${hasCurrentDelivery && !postageOption.liveQuote ? ` (${checkoutT('checkout.estimated')})` : ''}`,
           deliveryLabel: postageDisplayLabel,
           vatIncludedLabel: VAT_INCLUDED_LABEL,
           verificationLabel: verificationRequested ? checkoutT('checkout.free') : undefined,
-          walletAppliedLabel: useBalance && balanceApplied > 0 ? formatFromFiat(balanceApplied, 'GBP') : undefined,
+          walletAppliedLabel,
           useBalance,
-          totalLabel: formatFromFiat(TOTAL, 'GBP'),
+          totalLabel: totalDisplayLabel,
           returnsDisclosure: returnsPolicyDisclosure,
           // The protection note asserts coverage — only claim it when the
           // same evidence object that feeds the trust cluster exists.

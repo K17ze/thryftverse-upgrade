@@ -5,7 +5,7 @@ import { useConnectivity } from '../useConnectivity';
 import { fetchUserListingsFromApi, type ListingApiItem } from '../../services/listingsApi';
 import { fetchSellerInventoryTotals, type SellerInventoryTotals } from '../../services/sellerHubApi';
 import { parseApiError } from '../../lib/apiClient';
-import type { InventorySummary } from './types';
+import { isSoldBucketStatus, type InventorySummary } from './types';
 
 const PAGE_SIZE = 50;
 
@@ -30,6 +30,10 @@ export function useInventoryData() {
   // Tracks whether rows exist so focus revalidates silently instead of
   // unmounting the list behind a full-screen loading state.
   const hasRowsRef = useRef(false);
+  // The cursor whose page already failed. Reaching the end of the inventory
+  // list is a passive ask; without this it re-issues the same broken page on
+  // every pass. The footer's retry is the deliberate one.
+  const failedCursorRef = useRef<string | null>(null);
 
   const load = useCallback(async (silent = false) => {
     if (!currentUser?.id) {
@@ -41,6 +45,7 @@ export function useInventoryData() {
     setLoadMoreError(null);
     setCursor(null);
     setHasMore(false);
+    failedCursorRef.current = null;
     try {
       const [res, invTotals] = await Promise.all([
         fetchUserListingsFromApi(currentUser.id, { limit: PAGE_SIZE }),
@@ -64,8 +69,12 @@ export function useInventoryData() {
     }
   }, [currentUser?.id, isOffline]);
 
-  const loadMore = useCallback(async () => {
+  const requestMore = useCallback(async (explicitRetry: boolean) => {
     if (!currentUser?.id || isLoadingMore || !hasMore || !cursor) return;
+    // Scrolling asks for the next window; the footer's retry asks for the one
+    // that already failed. Without the distinction a weak connection turns the
+    // end of the list into a request loop.
+    if (!explicitRetry && failedCursorRef.current === cursor) return;
     setIsLoadingMore(true);
     setLoadMoreError(null);
     try {
@@ -73,20 +82,23 @@ export function useInventoryData() {
       setListings((prev) => [...prev, ...res.items]);
       setCursor(res.nextCursor ?? null);
       setHasMore(Boolean(res.nextCursor));
+      failedCursorRef.current = null;
     } catch (err) {
       // Non-fatal — the list footer renders a retry row so the failure is
       // visible and recoverable without a pull-to-refresh.
+      failedCursorRef.current = cursor;
       setLoadMoreError(parseApiError(err, 'Could not load more listings').message);
     } finally {
       setIsLoadingMore(false);
     }
   }, [currentUser?.id, isLoadingMore, hasMore, cursor]);
 
-  // Same fetch as loadMore — a dedicated name lets the footer's retry row
-  // express intent without re-triggering via onEndReached bookkeeping.
+  const loadMore = useCallback(() => requestMore(false), [requestMore]);
+
+  // The footer's deliberate retry of the page that failed.
   const retryLoadMore = useCallback(() => {
-    void loadMore();
-  }, [loadMore]);
+    void requestMore(true);
+  }, [requestMore]);
 
   useFocusEffect(
     useCallback(() => {
@@ -118,7 +130,10 @@ export function useInventoryData() {
     // window (≤ PAGE_SIZE rows), not the store. isPartial tells the row to
     // label them as such instead of presenting them as store-wide totals.
     const active = listings.filter((l) => l.status === 'active');
-    const sold = listings.filter((l) => l.status === 'sold');
+    // 'reserved' files under Sold (sale pending payment) — the same bucket
+    // predicate the filter rail uses, so the fallback count can never
+    // disagree with the rows the Sold tab reveals.
+    const sold = listings.filter((l) => isSoldBucketStatus(l.status));
     const paused = listings.filter((l) => l.status === 'paused');
     const draft = listings.filter((l) => l.status === 'draft');
     const totalValue = active.reduce((sum, l) => sum + l.priceGbp, 0);

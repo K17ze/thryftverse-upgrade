@@ -1,17 +1,16 @@
 import React, { useCallback, useMemo } from 'react';
 import { ListPrefetch } from '../constants/listPrefetch';
 import {
-  ActivityIndicator,
   FlatList,
-  Pressable,
   StyleSheet,
   Text,
   View,
 } from 'react-native';
 import { AppRefreshControl } from '../components/AppRefreshControl';
+import { ListPaginationFooter, type ListPaginationFooterState } from '../components/ListPaginationFooter';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 import { useAppTheme, type ThemeColors } from '../theme/ThemeContext';
-import { ChromeGeometry, AvatarSize, Control, Radius, Space } from '../theme/designTokens';
+import { ChromeGeometry, AvatarSize, Radius, Space } from '../theme/designTokens';
 import { TypographyV2 } from '../theme/typography.v2';
 import { FlagshipScreen, FlagshipHeader } from '../components/flagship';
 import { EmptyState } from '../components/EmptyState';
@@ -79,7 +78,17 @@ export default function SellerReviewsScreen({ navigation, route }: Props) {
     void refetch();
   }, [refetch]);
 
+  // Two ways to ask for the next page, kept apart on purpose. Scrolling reaches
+  // the end of what is on screen; a reader who wants the page that just failed
+  // asked for it. Left as one path, every scroll after a failure re-issued the
+  // same failing request, so the retry the footer offers reads as the deliberate
+  // act it is supposed to be instead of being drowned out by scroll.
   const handleLoadMore = useCallback(() => {
+    if (isFetchNextPageError) return;
+    if (hasNextPage && !isFetchingNextPage) void fetchNextPage();
+  }, [isFetchNextPageError, hasNextPage, isFetchingNextPage, fetchNextPage]);
+
+  const retryNextPage = useCallback(() => {
     if (hasNextPage && !isFetchingNextPage) void fetchNextPage();
   }, [hasNextPage, isFetchingNextPage, fetchNextPage]);
 
@@ -128,33 +137,19 @@ export default function SellerReviewsScreen({ navigation, route }: Props) {
     />
   );
 
-  // Pagination follows the profile/inbox list convention: the list pages as
-  // the reader approaches the end, shows a quiet indicator while the next page
-  // is in flight, and only surfaces a control when that page failed — a retry
-  // is the one thing the reader has to be able to do by hand.
-  const listFooter = isLoading || isError
-    ? null
-    : isFetchNextPageError
-      ? (
-        <Pressable
-          style={({ pressed }) => [styles.footerAction, pressed && styles.pressed]}
-          onPress={handleLoadMore}
-          accessibilityRole="button"
-          accessibilityLabel={t('shop.retryMore')}
-          accessibilityHint={t('shop.retryMoreHint')}
-        >
-          <Text style={[styles.footerActionText, { color: colors.brand }]}>
-            {t('shop.retryMore')}
-          </Text>
-        </Pressable>
-      )
-      : isFetchingNextPage
-        ? (
-          <View style={styles.footerIndicator}>
-            <ActivityIndicator size="small" color={colors.textMuted} />
-          </View>
-        )
-        : <View style={styles.footerSpacer} />;
+  // Pagination follows the app's window convention: the list pages as the reader
+  // approaches the end, says quietly when the next page is on its way, says plainly
+  // when that page failed and offers the one thing the reader can do about it. An
+  // end row is a claim about the reviews and only the endpoint's own exhausted
+  // cursor may make it — `hasNextPage: undefined` is not "there are no more", it
+  // is "not known yet", so it claims nothing.
+  const paginationState: ListPaginationFooterState | null = isFetchNextPageError
+    ? 'error'
+    : isFetchingNextPage
+      ? 'loading'
+      : hasNextPage === false && reviews.length > 0
+        ? 'end'
+        : null;
 
   return (
     <FlagshipScreen
@@ -175,13 +170,24 @@ export default function SellerReviewsScreen({ navigation, route }: Props) {
         role="list"
         contentContainerStyle={styles.listContent}
         showsVerticalScrollIndicator={false}
-        onEndReached={handleLoadMore}
+        onEndReached={isFetchNextPageError ? undefined : handleLoadMore}
         onEndReachedThreshold={ListPrefetch.roster}
         ListHeaderComponent={
           summary && !isLoading ? <ReviewSummaryBlock summary={summary} /> : null
         }
         ListEmptyComponent={listState}
-        ListFooterComponent={listFooter}
+        ListFooterComponent={paginationState ? (
+          <ListPaginationFooter
+            state={paginationState}
+            labels={{
+              loading: t('reviews.pagination.loadingMore'),
+              failed: t('reviews.pagination.loadMoreFailed'),
+              retry: t('reviews.pagination.retry'),
+              end: t('reviews.pagination.end'),
+            }}
+            onRetry={retryNextPage}
+          />
+        ) : null}
         refreshControl={
           <AppRefreshControl
             refreshing={isRefetching && !isFetchingNextPage}
@@ -269,29 +275,6 @@ function createStyles(colors: ThemeColors) {
     },
     listContent: {
       paddingBottom: ChromeGeometry.screenBottomInset,
-    },
-    footerAction: {
-      minHeight: Control.row,
-      alignItems: 'center',
-      justifyContent: 'center',
-      paddingHorizontal: Space.md,
-      borderTopWidth: StyleSheet.hairlineWidth,
-      borderTopColor: colors.border,
-    },
-    footerActionText: {
-      fontSize: TypographyV2.bodyStrong.size,
-      lineHeight: TypographyV2.bodyStrong.lineHeight,
-      fontFamily: TypographyV2.bodyStrong.fontFamily,
-    },
-    footerIndicator: {
-      paddingVertical: Space.md,
-      alignItems: 'center',
-    },
-    pressed: {
-      opacity: 0.6,
-    },
-    footerSpacer: {
-      height: Space.md,
     },
     skeletonRoot: {
       paddingBottom: Space.md,

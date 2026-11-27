@@ -5,13 +5,15 @@ export interface UseRelatedLooksResult {
   relatedLooks: LookApiItem[];
   relatedLoading: boolean;
   relatedLoadingMore: boolean;
+  /** Whether the server declared a deeper page. A failed request never sets
+   *  this false — that would claim the exploration ended when it did not. */
   relatedHasMore: boolean;
   relatedError: boolean;
   /** Infinite-scroll: load more related looks when the user nears the bottom. */
   loadMoreRelated: () => Promise<void>;
   /** Retry the initial related-looks fetch after an error. */
   retryRelatedFetch: () => void;
-  /** Retry pagination after a load-more error — preserves already-loaded items. */
+  /** Deliberate retry of the page that failed — preserves already-loaded items. */
   retryLoadMore: () => void;
 }
 
@@ -35,6 +37,8 @@ export function useRelatedLooks(look: LookApiItem | null): UseRelatedLooksResult
   // React's async state update, causing duplicate API calls and duplicate
   // items. The ref check is synchronous.
   const loadingMoreRef = useRef(false);
+  // The cursor whose page already failed, so passive scrolling cannot re-fire it.
+  const failedCursorRef = useRef<string | null>(null);
 
   // Related looks — server-ranked by tag overlap, cursor-paginated for
   // infinite scroll. Runs after the look loads.
@@ -47,6 +51,7 @@ export function useRelatedLooks(look: LookApiItem | null): UseRelatedLooksResult
     setRelatedCursor(null);
     setRelatedHasMore(true);
     setRelatedError(false);
+    failedCursorRef.current = null;
     fetchRelatedLooksFromApi(look.id, { limit: 24 })
       .then((res) => {
         if (cancelled) return;
@@ -69,10 +74,12 @@ export function useRelatedLooks(look: LookApiItem | null): UseRelatedLooksResult
   }, [look]);
 
   // Shared page fetch — reads the cursor passed in so retries are not
-  // hostage to stale guard closures (a failed load-more leaves hasMore
-  // false in the render that produced the last loadMoreRelated closure).
-  const fetchPage = useCallback(async (cursor: string) => {
+  // hostage to stale guard closures. `explicitRetry` separates the footer's
+  // deliberate retry from a scroll callback that keeps firing at the bottom
+  // of the grid while the same page is unreachable.
+  const fetchPage = useCallback(async (cursor: string, explicitRetry: boolean) => {
     if (!look || loadingMoreRef.current) return;
+    if (!explicitRetry && failedCursorRef.current === cursor) return;
     loadingMoreRef.current = true;
     setRelatedLoadingMore(true);
     setRelatedError(false);
@@ -87,10 +94,12 @@ export function useRelatedLooks(look: LookApiItem | null): UseRelatedLooksResult
       });
       setRelatedCursor(res.nextCursor ?? null);
       setRelatedHasMore(!!res.nextCursor);
+      failedCursorRef.current = null;
     } catch {
-      // Non-fatal — surface a retry affordance in the footer.
+      // Non-fatal — surface a retry affordance in the footer. The window is
+      // still open; hasMore stays exactly as the server declared it.
+      failedCursorRef.current = cursor;
       setRelatedError(true);
-      setRelatedHasMore(false);
     } finally {
       loadingMoreRef.current = false;
       setRelatedLoadingMore(false);
@@ -100,7 +109,7 @@ export function useRelatedLooks(look: LookApiItem | null): UseRelatedLooksResult
   // Infinite-scroll: load more related looks when the user nears the bottom.
   const loadMoreRelated = useCallback(async () => {
     if (relatedLoading || !relatedHasMore || !relatedCursor) return;
-    await fetchPage(relatedCursor);
+    await fetchPage(relatedCursor, false);
   }, [relatedLoading, relatedHasMore, relatedCursor, fetchPage]);
 
   // Retry the initial related-looks fetch after an error.
@@ -111,6 +120,7 @@ export function useRelatedLooks(look: LookApiItem | null): UseRelatedLooksResult
     setRelatedLooks([]);
     setRelatedCursor(null);
     setRelatedHasMore(true);
+    failedCursorRef.current = null;
     fetchRelatedLooksFromApi(look.id, { limit: 24 })
       .then((res) => {
         setRelatedLooks(res.items);
@@ -124,14 +134,12 @@ export function useRelatedLooks(look: LookApiItem | null): UseRelatedLooksResult
       .finally(() => setRelatedLoading(false));
   }, [look]);
 
-  // Retry pagination after a load-more error — preserves already-loaded
-  // items. Calls fetchPage directly with the last-known cursor: the
-  // load-more catch path leaves relatedHasMore=false, so delegating to
-  // loadMoreRelated would hit its stale guard closure and silently no-op.
+  // The footer's deliberate retry of the page that failed. It needs no
+  // compensation: a failed page never closed the window, so the cursor is
+  // still the cursor and hasMore is still what the server said.
   const retryLoadMore = useCallback(() => {
     if (!relatedCursor) return;
-    setRelatedHasMore(true);
-    void fetchPage(relatedCursor);
+    void fetchPage(relatedCursor, true);
   }, [relatedCursor, fetchPage]);
 
   return {

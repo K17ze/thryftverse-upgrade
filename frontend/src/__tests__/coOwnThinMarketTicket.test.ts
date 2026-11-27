@@ -29,9 +29,15 @@ describe('Co-Own buy quantity cap', () => {
   it('uses the policy max for the composer max row and labels depth separately', () => {
     const screen = readFileSync(resolve(__dirname, '../screens/TradeScreen.tsx'), 'utf8');
     const composer = readFileSync(resolve(__dirname, '../components/coown/CoOwnTradeComposer.tsx'), 'utf8');
+    const en = JSON.parse(readFileSync(resolve(__dirname, '../i18n/locales/en.json'), 'utf8'));
     expect(screen).toContain('getCoOwnBuyOrderCap(ticketOrderType, maxOrderUnits, executableUnits)');
-    expect(composer).toContain("isBuy ? 'Executable now' : 'Available to sell'");
-    expect(composer).toContain("maxForSide === null ? 'Unavailable' : formatFullCount(maxForSide)");
+    // A buy is executable against the book; a sell is only an availability claim.
+    expect(composer).toContain("isBuy ? t('money.composer.availableNow') : t('money.composer.availableToSell')");
+    expect(en.coOwn.money.composer.availableNow).toBe('Executable now');
+    expect(en.coOwn.money.composer.availableToSell).toBe('Available to sell');
+    // An unknown cap reads as unavailable, never as a number.
+    expect(composer).toContain("maxForSide === null ? t('money.composer.unavailable') : formatFullCount(maxForSide)");
+    expect(en.coOwn.money.composer.unavailable).toBe('Unavailable');
   });
 });
 

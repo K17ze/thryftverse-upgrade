@@ -1,7 +1,5 @@
 import React, { useRef, useState } from 'react';
-import {
-  ScrollView,
-   } from 'react-native';
+import { ScrollView } from 'react-native';
 import { AppRefreshControl } from '../components/AppRefreshControl';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { NativeStackScreenProps } from '@react-navigation/native-stack';
@@ -11,7 +9,7 @@ import { useStore } from '../store/useStore';
 import { useFormattedPrice } from '../hooks/useFormattedPrice';
 import { useCurrencyContext } from '../context/CurrencyContext';
 import { useA11yAudit } from '../hooks/useA11yAudit';
-import { Space, DockConstants } from '../theme/designTokens';
+import { Control, DockConstants, HitSlop, Space } from '../theme/designTokens';
 import { AppIcon } from '../components/common/AppIcon';
 import { haptics } from '../utils/haptics';
 import {
@@ -34,7 +32,7 @@ import {
   WalletErrorScreen,
   WalletEmptyScreen } from '../components/wallet/WalletStates';
 import { walletScreenStyles as styles } from '../components/wallet/walletScreenStyles';
-import { formatWalletBalance } from '../components/wallet/walletViewModels';
+import { getNonZeroWalletPockets, hasWallet1zePosition } from '../components/wallet/walletViewModels';
 import { useWalletData, useWalletActions, useWalletDerived } from '../hooks/wallet';
 import { useScreenCaptureProtection } from '../platform/screenCapture';
 import { t as legacyT } from '../i18n';
@@ -70,6 +68,8 @@ export default function WalletScreen({ navigation }: Props) {
     balance,
     availableFiatBalance,
     fiatPocketCurrency,
+    currencyBalances,
+    currencyBalancesError,
     sellerBalances,
     sellerBalancesError,
     isLoading,
@@ -91,8 +91,6 @@ export default function WalletScreen({ navigation }: Props) {
   const {
     isWalletOperational,
     withdrawable,
-    hasPendingAttention,
-    pendingAttentionTitle,
     usdLabel,
   } = useWalletDerived(balance, isOffline);
 
@@ -100,9 +98,6 @@ export default function WalletScreen({ navigation }: Props) {
   // Add money is handled by the extracted AddMoneySheet (spec 17).
   // Convert is handled by the dedicated WalletConvertScreen (Phase 3.1).
   const [addMoneyVisible, setAddMoneyVisible] = useState(false);
-  // Multi-currency pockets refetch signal — bumped by pull-to-refresh so
-  // WalletCurrencyBalances reloads alongside the canonical wallet data.
-  const [currencyBalancesToken, setCurrencyBalancesToken] = useState(0);
   // ── Privacy eye (spec 17 viewport 1) ──
   const [balanceHidden, setBalanceHidden] = useState(false);
 
@@ -114,11 +109,9 @@ export default function WalletScreen({ navigation }: Props) {
     setAddMoneyVisible(true);
   }, []);
 
-  // Pull-to-refresh also refetches the multi-currency pockets.
-  const handleRefreshAll = React.useCallback(() => {
-    handleRefresh();
-    setCurrencyBalancesToken((n) => n + 1);
-  }, [handleRefresh]);
+  const reloadBalancesSilently = React.useCallback(() => {
+    loadBalance(true);
+  }, [loadBalance]);
 
   // ── Privacy eye toggle (spec 17 viewport 1) ──
   const handleTogglePrivacy = React.useCallback(() => {
@@ -144,7 +137,7 @@ export default function WalletScreen({ navigation }: Props) {
       isWalletOperational={isWalletOperational}
       // Silent reload — the sheet already confirmed success; a non-silent
       // load would unmount the ScrollView and flash the skeleton.
-      onCompleted={() => loadBalance(true)}
+      onCompleted={reloadBalancesSilently}
       userId={currentUser?.id}
     />
   );
@@ -185,10 +178,23 @@ export default function WalletScreen({ navigation }: Props) {
     );
   }
 
+  const activityAction = (
+    <AnimatedPressable
+      onPress={handleViewActivity}
+      style={styles.activityHeaderButton}
+      hitSlop={HitSlop.around(Control.hit, HitSlop.floor)}
+      accessibilityRole="button"
+      accessibilityLabel={t('commerce:wallet.activity')}
+      accessibilityHint={t('commerce:wallet.a11y.viewAllWalletActivity')}
+    >
+      <AppIcon concept="receipt" size="standard" color="textPrimary" decorative />
+    </AnimatedPressable>
+  );
+
   // ── Seller-earnings row copy ──
   // One segment per non-zero bucket so reserve and delivery-exception money
   // are never silently dropped — each state keeps its own amount and label.
-  const sellerSegmentParts = sellerBalances
+  const sellerSegmentParts = sellerBalances && !balanceHidden
     ? ([
         sellerBalances.availableGbp > 0
           ? t('wallet.sellerSegments.available', { amount: formatFromFiat(sellerBalances.availableGbp, 'GBP', { displayMode: 'fiat' }) })
@@ -204,32 +210,21 @@ export default function WalletScreen({ navigation }: Props) {
           : null,
       ] as (string | null)[]).filter((s): s is string => s !== null)
     : [];
-  const sellerSubtitle = sellerSegmentParts.join(' · ');
-  const sellerA11yLabel = `${t('commerce:wallet.sellerEarnings')}: ${sellerSegmentParts.join(', ')}`;
-
-  // ── Empty state ──
-  // "Empty" must mean *no money anywhere*: a seller whose 1ZE is zero but who
-  // has fiat earnings available/pending/reserved — or money held by a
-  // delivery exception — must still see the wallet. exceptionHeldGbp is a
-  // separate ledger state (failed-delivery proceeds are neither available
-  // nor on the pending release schedule); dropping it here showed a funded
-  // seller an empty wallet (RW P0-3).
+  const sellerTitle = t('commerce:wallet.sellerEarnings');
+  const sellerSubtitle = balanceHidden ? t('commerce:wallet.balanceHidden') : sellerSegmentParts.join(' · ');
+  const sellerA11yLabel = `${sellerTitle}: ${balanceHidden ? sellerSubtitle : sellerSegmentParts.join(', ')}`;
   const hasSellerFunds =
     sellerBalances !== null &&
     (sellerBalances.availableGbp > 0 ||
       sellerBalances.pendingGbp > 0 ||
       sellerBalances.heldInReserveGbp > 0 ||
       sellerBalances.exceptionHeldGbp > 0);
-  if (balance.available === 0 && balance.reservedForOrders === 0 && !hasSellerFunds) {
-    // Seller-balance fetch failed — a real-balance seller must not land on
-    // the empty state and read their funds as gone. Offer error + retry.
-    if (sellerBalancesError) {
-      return (
-        <WalletErrorScreen onBack={handleBack} onRetry={loadBalance} />
-      );
-    }
+  const pockets = getNonZeroWalletPockets(currencyBalances);
+  const balancesKnown = currencyBalances !== null && !currencyBalancesError &&
+    sellerBalances !== null && !sellerBalancesError;
+  if (isWalletOperational && balancesKnown && !hasWallet1zePosition(balance) && !hasSellerFunds && pockets.length === 0) {
     return (
-      <WalletEmptyScreen onBack={handleBack} onAddMoney={handleAddMoney}>
+      <WalletEmptyScreen onBack={handleBack} onAddMoney={handleAddMoney} activityAction={activityAction}>
         {addMoneySheet}
       </WalletEmptyScreen>
     );
@@ -242,18 +237,7 @@ export default function WalletScreen({ navigation }: Props) {
         <FlagshipHeader
           title={t('commerce:wallet.title')}
           onBack={handleBack}
-          rightAction={
-            <AnimatedPressable
-              onPress={handleViewActivity}
-              scaleValue={0.97}
-              hapticFeedback="light"
-              accessibilityRole="button"
-              accessibilityLabel={t('commerce:wallet.activity')}
-              accessibilityHint={t('commerce:wallet.a11y.viewAllWalletActivity')}
-            >
-              <AppIcon concept="receipt" size="standard" color="textPrimary" decorative />
-            </AnimatedPressable>
-          }
+          rightAction={activityAction}
         />
       }
       scrollEnabled={false}
@@ -273,14 +257,14 @@ export default function WalletScreen({ navigation }: Props) {
         refreshControl={
           <AppRefreshControl
             refreshing={refreshing}
-            onRefresh={handleRefreshAll}
+            onRefresh={handleRefresh}
             tintColor={colors.textSecondary}
           />
         }
       >
         {/* ── Balance hero — flat, largest text on screen (spec 17 viewport 1) ── */}
         <WalletBalanceHero
-          available={balance.available}
+          balance={balance}
           balanceHidden={balanceHidden}
           usdLabel={usdLabel}
           onTogglePrivacy={handleTogglePrivacy}
@@ -295,61 +279,49 @@ export default function WalletScreen({ navigation }: Props) {
           onConvert={handleConvert}
         />
 
-        {/* ── Pending attention — if real (spec 17 viewport 1) ── */}
-        {hasPendingAttention && !balanceHidden && (
-          <FlagshipNavigationRow
-            icon="time-outline"
-            iconColor={colors.warningText}
-            title={pendingAttentionTitle}
-            onPress={handleViewEarnings}
-            style={{ marginTop: Space.md }}
-            accessibilityLabel={t('commerce:wallet.a11y.pendingAttention', { deposit: `${formatWalletBalance(balance.pendingDeposit)} 1ZE`, unsettled: `${formatWalletBalance(balance.unsettledSaleProceeds)} 1ZE` })}
-            accessibilityHint={t('commerce:wallet.a11y.viewSellerEarnings')}
-          />
-        )}
+        <WalletSubBalanceSection balance={balance} withdrawable={withdrawable} balanceHidden={balanceHidden} />
+        <WalletCurrencyBalances
+          pockets={pockets}
+          hasError={currencyBalancesError}
+          onRetry={reloadBalancesSilently}
+          balanceHidden={balanceHidden}
+        />
 
-        {/* ── Seller earnings summary (spec 17: "Seller earnings · {currencySymbol}X available · {currencySymbol}Y pending") ──
-            The subtitle is composed from one segment per non-zero bucket so
-            reserve and delivery-exception money are never silently dropped —
-            each state keeps its own amount and its own label. ── */}
-        {sellerBalances !== null && (sellerBalances.pendingGbp > 0 || sellerBalances.availableGbp > 0 || sellerBalances.heldInReserveGbp > 0 || sellerBalances.exceptionHeldGbp > 0) && (
+        {hasSellerFunds && (
           <FlagshipNavigationRow
             icon="cash-outline"
             iconColor={colors.brand}
-            title={t('commerce:wallet.sellerEarnings')}
+            title={sellerTitle}
             subtitle={sellerSubtitle}
+            style={styles.walletNavigationRow}
             onPress={handleViewEarnings}
             accessibilityLabel={sellerA11yLabel}
             accessibilityHint={t('commerce:wallet.a11y.viewSellerEarnings')}
           />
         )}
 
-        {/* ── Seller-earnings fetch failed while the wallet is funded ──
-            The empty-state gate above only covers the all-zero case; a
-            funded wallet whose seller fetch failed must not silently drop
-            the earnings row — show an honest recoverable affordance in its
-            place. Silent reload keeps the rendered balances on screen. */}
-        {sellerBalances === null && sellerBalancesError && (
+        {sellerBalancesError && (
           <FlagshipNavigationRow
             icon="refresh-outline"
             iconColor={colors.warningText}
             title={legacyT('sellerEarnings.error.unableToLoad')}
             subtitle={legacyT('sellerEarnings.action.tryAgain')}
-            onPress={() => loadBalance(true)}
+            style={styles.walletNavigationRow}
+            onPress={reloadBalancesSilently}
             showChevron={false}
             accessibilityLabel={legacyT('sellerEarnings.error.unableToLoad')}
             accessibilityHint={legacyT('sellerEarnings.action.tryAgain')}
           />
         )}
 
-        {/* ── Balance breakdown — flat hairline-separated rows (spec 17 viewport 2),
-               or the withdrawable-only row when no sub-balances exist ── */}
-        <WalletSubBalanceSection balance={balance} withdrawable={withdrawable} />
-
-        {/* ── Multi-currency pockets + Exchange affordance (hidden when only
-               the default fiat pocket exists) ── */}
-        <WalletCurrencyBalances userId={currentUser?.id} reloadToken={currencyBalancesToken} />
-        <FlagshipNavigationRow icon="send-outline" iconColor={colors.brand} title={t('wallet.sendMoney')} subtitle={t('wallet.sendMoneySubtitle')} onPress={()=>navigation.navigate('WalletSend')} accessibilityLabel={t('wallet.sendMoneyA11y')}/>
+        <FlagshipNavigationRow
+          icon="send-outline"
+          title={t('wallet.sendMoney')}
+          subtitle={t('wallet.sendMoneySubtitle')}
+          style={styles.walletNavigationRow}
+          onPress={() => navigation.navigate('WalletSend')}
+          accessibilityLabel={t('wallet.sendMoneyA11y')}
+        />
 
         {/* ── Transaction history (spec 17 viewport 2: latest activity) ── */}
         <WalletActivitySection onViewActivity={handleViewActivity} />

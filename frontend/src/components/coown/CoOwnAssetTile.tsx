@@ -3,12 +3,16 @@ import { View, Text, StyleSheet } from 'react-native';
 import { Motion } from '../../theme/motionTokens';
 import { AppIcon } from '../common/AppIcon';
 import { useAppTheme } from '../../theme/ThemeContext';
-import { AspectRatio, LetterSpacing, Radius, Space } from '../../theme/designTokens';
+import { AspectRatio, LetterSpacing, Radius, Space, ThumbSize } from '../../theme/designTokens';
 import { TypographyV2 } from '../../theme/typography.v2';
 import { CachedImage } from '../CachedImage';
 import { AnimatedPressable } from '../AnimatedPressable';
 import { formatRatePercent, percentNumberToRatio } from '../../utils/currency';
+import { useAppTranslation } from '../../i18n/useAppTranslation';
+import { MARKET_MODE_KEYS } from './marketSessionState';
+import type { CoOwnMarketMode } from '../../data/coOwnModels';
 import type { CoOwnAssetStatus } from './CoOwnFeaturedAsset';
+import { ASSET_MARKET_STATUS_KEYS } from './marketSessionState';
 
 export type CoOwnAssetTileVariant = 'discovery' | 'market';
 
@@ -29,7 +33,7 @@ export interface CoOwnMarketTileData {
   /** Depth ±2% label. */
   depthLabel?: string;
   /** Market mode for status pill. */
-  marketMode?: 'continuous' | 'call_auction' | 'rfq' | 'halted' | 'closed';
+  marketMode?: CoOwnMarketMode;
 }
 
 export interface CoOwnAssetTileProps {
@@ -60,9 +64,10 @@ export function CoOwnAssetTile({
   marketData,
 }: CoOwnAssetTileProps) {
   const { colors } = useAppTheme();
+  const { t } = useAppTranslation('coOwn');
   const allocatedPct = totalUnits > 0 ? Math.round(((totalUnits - availableUnits) / totalUnits) * 100) : 0;
 
-  const statusLabel = status === 'open' ? 'Available' : status === 'paused' ? 'Paused' : 'Allocated';
+  const statusLabel = t(ASSET_MARKET_STATUS_KEYS[status]);
   const statusColor = status === 'open' ? colors.successText : status === 'paused' ? colors.textSecondary : colors.textMuted;
 
   // Market variant — sortable market row
@@ -100,7 +105,9 @@ export function CoOwnAssetTile({
               <View style={styles.marketStatusRow}>
                 <View style={[styles.marketStatusDot, { backgroundColor: statusColor }]} />
                 <Text style={[styles.marketStatusText, { color: colors.textSecondary }]} numberOfLines={1}>
-                  {marketData?.marketMode === 'halted' ? 'Halted' : marketData?.marketMode === 'closed' ? 'Closed' : marketData?.marketMode === 'rfq' ? 'RFQ' : marketData?.marketMode === 'call_auction' ? 'Auction' : statusLabel}
+                  {marketData?.marketMode
+                    ? t(MARKET_MODE_KEYS[marketData.marketMode])
+                    : statusLabel}
                 </Text>
               </View>
             </View>
@@ -287,8 +294,8 @@ const styles = StyleSheet.create({
     overflow: 'hidden',
   },
   marketImage: {
-    width: 44,
-    height: 44,
+    width: ThumbSize.row,
+    height: ThumbSize.row,
     borderRadius: Radius.sm,
   },
   marketIdentity: {

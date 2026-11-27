@@ -509,7 +509,7 @@ export default function CorporateActionVoteScreen() {
         {/* Uncertain-submit reconciliation */}
         {castUncertain && !voteError && (
           <View style={[styles.myVoteNote, { backgroundColor: colors.warningSubtle }]}>
-            <AppIcon name="cloud-offline-outline" size="sm" color="warningText" decorative />
+            <AppIcon concept="offline" size="sm" color="warningText" decorative />
             <Text maxFontSizeMultiplier={MAX_FONT_SCALE.heading} style={[styles.myVoteText, { color: colors.textPrimary }]}>
               Vote not confirmed — check back.
             </Text>

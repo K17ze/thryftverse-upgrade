@@ -67,7 +67,7 @@ function LookDetailInfoSectionImpl({
           accessibilityRole="link"
           accessibilityLabel={t('detail.repostedFrom', { handle: sourceCreatorHandle })}
         >
-          <AppIcon name="repeat-outline" size={IconSize.xs} color="textMuted" accessible={false} />
+          <AppIcon concept="repeat" size={IconSize.xs} color="textMuted" accessible={false} />
           <Text style={styles.repostAttributionText}>
             {t('detail.repostedFrom', { handle: sourceCreatorHandle })}
           </Text>

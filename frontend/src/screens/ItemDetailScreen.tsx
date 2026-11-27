@@ -21,6 +21,7 @@ import { useHaptic } from '../hooks/useHaptic';
 import { useSignupWall } from '../hooks/useSignupWall';
 import { useFormattedPrice } from '../hooks/useFormattedPrice';
 import { useConnectivity } from '../hooks/useConnectivity';
+import { usePendingListingOffer } from '../hooks/offers/useListingOfferAttempt';
 import { useReducedMotion } from '../hooks/useReducedMotion';
 import { useMotionConfig } from '../hooks/useMotionConfig';
 import { useBreakpoint, useWindowGutter } from '../hooks/useBreakpoint';
@@ -30,6 +31,7 @@ import {
   BundleUpsellRow,
   SeenInLooksRail,
   RecommendationRail,
+  ContinueExploringRail,
   ListingQA,
 } from '../components/product';
 import {
@@ -52,7 +54,10 @@ import {
   ItemDetailFooterNotices,
   ItemDetailRecentlyViewed,
   ItemDetailSheets,
+  ItemDetailTrustBlock,
 } from '../components/itemdetail';
+import { buildRelatedBrowseParams } from '../components/itemdetail/relatedBrowseRoute';
+import { useAppTranslation } from '../i18n/useAppTranslation';
 import {
   ProductAnalytics,
   isRecommendationLook,
@@ -79,8 +84,10 @@ export default function ItemDetailScreen() {
   const { isDark, colors } = useAppTheme();
   const route = useRoute<ItemDetailRoute>();
   const navigation = useNavigation<ItemDetailNav>();
+  const { t: tListing } = useAppTranslation('listing');
   const insets = useSafeAreaInsets();
   const { height: screenHeight, isCommerceCompact: isCompactScreen } = useBreakpoint();
+  const galleryHeightFraction = isCompactScreen ? 0.46 : 0.52;
   // Window-size content gutter (eBay EBAY-003): body sections self-pad at
   // the 16pt keyline (Space.md); the scroll container adds only the DELTA
   // to the resolved window gutter so every padded child lands on the
@@ -110,6 +117,7 @@ export default function ItemDetailScreen() {
   const { isSyncing, lastError, refreshListings } = useBackendData();
 
   const { itemId, initialMediaUri, sectionKey, position, reasonCode, personalised } = route.params || {};
+  const { pending: pendingOffer } = usePendingListingOffer(itemId ?? '');
 
   // ── Product-query domain (listing, seller, recommendations, comparables,
   // price history, Q&A, analytics session) ──
@@ -283,7 +291,7 @@ export default function ItemDetailScreen() {
       <ItemDetailStateCanvas
         state="loading"
         family="direct"
-        heroFraction={isCompactScreen ? 0.56 : 0.6}
+        heroFraction={galleryHeightFraction}
       />
     );
   }
@@ -331,9 +339,8 @@ export default function ItemDetailScreen() {
     displayTitle, hasPrice, hasDiscount, formattedPrice, formattedOriginal,
     discountPercent, formattedProtectionTotal, priceIzeText, capabilities,
     commerce, bundleItems, seenInLooksItems, socialProofLine,
-    attributeLine, conditionMeta, secondaryLine, mediaItems,
+    attributeLine, conditionMeta, mediaItems,
     scrollBottomPadding, priceInsightRows, priceInsightSummary,
-    purchaseSummary,
   } = buildItemDetailDerived({
     item, seller, listingEngagement, serverCommerce,
     currentUserId: currentUser?.id, isFav, isItemSavedAnywhere,
@@ -396,6 +403,44 @@ export default function ItemDetailScreen() {
     haptic.selection();
     navigation.navigate('VisualSearch', { initialImageUri: searchImageSeedUri });
   };
+
+  // "More like this" deep link — the truthful destination for both the grid's
+  // "See all" and the action dock's "Browse similar". The scope matches the
+  // section the recommendation surface actually drew from (the item's own
+  // category, or its brand when no category scope exists), so the buyer lands
+  // on a genuinely filtered browse — never the generic Explore tab.
+  const openRelatedBrowse = (params: ReturnType<typeof buildRelatedBrowseParams>) => {
+    if (!params) return;
+    haptic.selection();
+    navigation.navigate('Browse', params);
+  };
+
+  const handleSeeSimilar = (params: NonNullable<ReturnType<typeof buildRelatedBrowseParams>>) => {
+    openRelatedBrowse(params);
+  };
+
+  const handleBrowseSimilar = () => {
+    const category = item?.category ?? null;
+    const brand = item?.brand ?? null;
+    const relatedTitle = brand
+      ? tListing('detail.similar.moreFromBrand', { brand })
+      : category
+        ? tListing('detail.similar.moreCategory', { category: category.toLowerCase() })
+        : tListing('detail.similar.moreLikeThis');
+    const params = buildRelatedBrowseParams({
+      category,
+      brand,
+      title: relatedTitle,
+    });
+    // No category or brand to scope by: fall back to the real Explore surface
+    // rather than an unfiltered "related" browse that would be a lie.
+    if (!params) {
+      navigation.navigate('MainTabs', { screen: 'Explore' });
+      return;
+    }
+    openRelatedBrowse(params);
+  };
+
 
   const handlePressRecommendation = (
     recItem: { id: string },
@@ -521,7 +566,9 @@ export default function ItemDetailScreen() {
           onMediaLongPress={handleMediaLongPress}
           onZoomStart={() => { if (item) ProductAnalytics.mediaZoom(item.id); }}
           onOpenFullscreen={media.openViewer}
-          heightFraction={isCompactScreen ? 0.56 : 0.6}
+          playbackSuspended={anyOverlayVisible}
+          mediaLabel={displayTitle}
+          heightFraction={galleryHeightFraction}
           initialIndex={media.activeIndex}
           onActiveIndexChange={(index) => {
             media.setActiveIndex(index);
@@ -573,56 +620,19 @@ export default function ItemDetailScreen() {
           formattedOriginal={formattedOriginal}
           hasDiscount={hasDiscount}
           discountPercent={discountPercent}
-          secondaryLine={secondaryLine}
           priceIzeText={priceIzeText}
           attributeLine={attributeLine}
           socialProofLine={socialProofLine}
-          conditionMeta={conditionMeta}
           isCompactScreen={isCompactScreen}
           onConditionPress={() => overlay.open.conditionInfo()}
           onSizeGuidePress={() => overlay.open.sizeGuide()}
-          onPriceDetailsPress={() => overlay.open.purchaseDetails()}
         />
 
-        {/* ── First-viewport trust facts (no identity row) ──
-            Rating / response / dispatch facts only. Seller identity is
-            rendered once — the navigable SellerInfoCard in Zone E is the
-            sole profile entry point. */}
-        <CommerceTrustDossier
-          seller={seller}
-          commerce={commerce}
-        />
-
-        {/* ── Zone D — Description (progressive disclosure) ──
-            Description + condition + category evidence + posted date.
-            Sits after trust facts, before shipping. */}
-        <ItemDetailItemDetails
-          item={item}
-          conditionMeta={conditionMeta}
-          descriptionExpanded={descriptionExpanded}
-          setDescriptionExpanded={setDescriptionExpanded}
-          onOpenViewer={media.openViewer}
-        />
-
-        {/* Purchase decisions precede the seller's other listings.
-            Costs and policies remain accessible before discovery rails. */}
-        <ItemDetailBuyingSection
-          purchaseSummary={purchaseSummary}
-          commerce={commerce}
-          listingId={item.id}
-          quantityAvailable={quantityAvailable}
-          selectedQuantity={selectedQuantity}
-          onSelectQuantity={setSelectedQuantity}
-          onShowPurchaseDetails={() => {
-            haptic.light();
-            overlay.open.purchaseDetails();
-          }}
-        />
-
-        {/* Seller identity and its working follow/message/shop actions.
-            The seller's other listings render once, richer, in
-            BundleUpsellRow below — the old hardcoded empty-rail dead
-            path was removed from this component entirely. */}
+        {/* Seller identity belongs in the first decision seam: the buyer should
+            know who stands behind the listing before reading trust promises or
+            reaching the sticky purchase action. This is the existing canonical
+            seller strip (with its real follow/message/shop handlers), moved up
+            from below the description so source and price are read together. */}
         <ItemDetailSellerSection
           seller={seller}
           isOwner={capabilities.isOwner}
@@ -642,6 +652,48 @@ export default function ItemDetailScreen() {
           }}
           onMessage={handleMessageSeller}
           onViewShop={handleViewSeller}
+        />
+
+        {/* ── Zone B2 — Transactional trust, BEFORE commitment ──
+            The fully backend-gated trust band (Buyer Protection / Secure
+            checkout / Member since / Reviews) sits directly under price and
+            title, ahead of every commercial term and ahead of the always-on
+            Buy-now dock. A buyer can read what covers the trade before they
+            can act on the primary CTA, instead of meeting these facts only
+            at the bottom of the page. Single mount — this band is no longer
+            duplicated in the footer tail. Every row self-omits without a
+            backing server field; no badge is fabricated. */}
+        <ItemDetailTrustBlock
+          seller={seller}
+          commerce={commerce}
+          canTransact={
+            (capabilities.canBuy || capabilities.canOffer)
+            && seller?.reachState !== 'suspended'
+            && !isSellerBlocked
+          }
+          onShowPurchaseDetails={() => overlay.open.purchaseDetails()}
+        />
+
+        {/* Costs, delivery and protection terms follow the trust band —
+            the buyer has already seen what covers the trade. */}
+        <ItemDetailBuyingSection
+          commerce={commerce}
+          listingId={item.id}
+          quantityAvailable={quantityAvailable}
+          selectedQuantity={selectedQuantity}
+          onSelectQuantity={setSelectedQuantity}
+          onShowPurchaseDetails={() => overlay.open.purchaseDetails()}
+        />
+        <CommerceTrustDossier seller={seller} />
+
+        {/* ── Description (progressive disclosure) ──
+            The listing story follows the first useful purchase facts. */}
+        <ItemDetailItemDetails
+          item={item}
+          conditionMeta={conditionMeta}
+          descriptionExpanded={descriptionExpanded}
+          setDescriptionExpanded={setDescriptionExpanded}
+          onOpenViewer={media.openViewer}
         />
 
         {/* ── Price history & market ──
@@ -723,6 +775,7 @@ export default function ItemDetailScreen() {
           formatFromFiat={formatFromFiat}
           onPressItem={handlePressRecommendation}
           loading={data.recommendationsLoading}
+          onSeeMore={handleSeeSimilar}
         />
 
         {/* Seen in Looks — community-styled outfits featuring this item.
@@ -744,12 +797,26 @@ export default function ItemDetailScreen() {
             empty item lists, so a section with no real results renders
             nothing — never a padded or fabricated rail. */}
         {pdpRecommendationRails.map((section) => (
-          <RecommendationRail
-            key={section.key}
-            section={section}
-            listingId={item.id}
-            onPressItem={handlePressRecommendation}
-          />
+          // continue_exploring is the one section the backend keyset-pages and
+          // hands a nextCursor for, so it renders as a rail that genuinely
+          // continues on swipe. Every other section is a fixed rail — the
+          // backend returns a bounded set for them and inventing a "more"
+          // affordance there would be a lie.
+          section.key === 'continue_exploring' ? (
+            <ContinueExploringRail
+              key={section.key}
+              section={section}
+              listingId={item.id}
+              onPressItem={handlePressRecommendation}
+            />
+          ) : (
+            <RecommendationRail
+              key={section.key}
+              section={section}
+              listingId={item.id}
+              onPressItem={handlePressRecommendation}
+            />
+          )
         ))}
 
         {/* Recently viewed — continue-browsing module fed by the shared
@@ -761,29 +828,15 @@ export default function ItemDetailScreen() {
           onPressItem={handlePressRecentlyViewed}
         />
 
-        {/* Trust tail: quiet fact rows gated on the real seller/commerce
-            payload — buyer protection (→ terms sheet), secure checkout
-            (only while the listing can transact for this viewer), seller
-            member-since, and a reviews link (→ the seller profile that
-            hosts the Reviews tab). Every row self-omits without data. */}
+        {/* Footer notices: quiet recovery rows for recommendation/sync failures.
+            Transactional trust already owns its rows above; this footer must
+            not be described as a second trust surface. */}
         <ItemDetailFooterNotices
           showRecsError={recsError && recommendationSections.length === 0}
           onRecsRetry={handleRecsRetry}
           hasSyncError={!!lastError}
           isSyncing={isSyncing}
           onSyncRetry={() => void refreshListings()}
-          seller={seller}
-          commerce={commerce}
-          canTransact={
-            (capabilities.canBuy || capabilities.canOffer)
-            && seller?.reachState !== 'suspended'
-            && !isSellerBlocked
-          }
-          onShowPurchaseDetails={() => {
-            haptic.light();
-            overlay.open.purchaseDetails();
-          }}
-          onViewSeller={handleViewSeller}
         />
       </Reanimated.ScrollView>
 
@@ -804,11 +857,12 @@ export default function ItemDetailScreen() {
         formattedPrice={formattedPrice}
         formattedOriginal={formattedOriginal}
         hasDiscount={hasDiscount}
+        offerPending={pendingOffer != null}
         onManageListing={() => {
           if (!listingIsCurrent) return;
           navigation.navigate('ManageListing', { itemId: item.id });
         }}
-        onBrowseSimilar={() => navigation.navigate('MainTabs', { screen: 'Explore' })}
+        onBrowseSimilar={handleBrowseSimilar}
         onBuyNow={() => {
           if (!listingIsCurrent) return;
           if (!requireAuth('purchase')) return;
@@ -830,7 +884,7 @@ export default function ItemDetailScreen() {
         onMakeOffer={() => {
           if (!listingIsCurrent) return;
           if (!requireAuth('purchase')) return;
-          if (item) ProductAnalytics.offerStart(item.id);
+          if (!pendingOffer) ProductAnalytics.offerStart(item.id);
           overlay.open.makeOffer();
         }}
         onEnquire={handleEnquire}
@@ -848,6 +902,8 @@ export default function ItemDetailScreen() {
         formattedPrice={formattedPrice}
         hasPrice={hasPrice}
         commerce={commerce}
+        canSubmitOffer={capabilities.canOffer && capabilities.isAvailable && !isSellerBlocked
+          && seller?.reachState !== 'suspended' && !seller?.holidayMode}
         formattedProtectionTotal={formattedProtectionTotal}
         selectedQuantity={selectedQuantity}
         conditionMeta={conditionMeta}

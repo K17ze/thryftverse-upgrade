@@ -75,6 +75,8 @@ const FLOOR_REGISTER = [
   { file: 'creator/studio/folderOrganize/folderOrganizeStyles.ts', styleKey: 'quickChip', reason: 'compact folder chip; minHeight: Control.hit is the complete 44pt box' },
   { file: 'creator/tools/effects/AutoAdjustButton.tsx', styleKey: 'touch', reason: 'glyph/chip touch wrapper; minWidth and minHeight are both 44pt, with 4pt hitSlop' },
   { file: 'creator/tools/effects/EffectPreviewThumb.tsx', styleKey: 'touch', reason: 'glyph/chip touch wrapper; minWidth and minHeight are both 44pt' },
+  { file: 'creator/tools/effects/ToneCurveEditor.tsx', styleKey: 'channelBtn', reason: 'compact channel-tab chip in the curves editor toolbar; 44pt box matches Pinterest closeup_action_button_size = 44dp' },
+  { file: 'creator/tools/effects/ToneCurveEditor.tsx', styleKey: 'actionBtn', reason: 'compact editor action chip (remove point / reset); same 44pt chip family as channelBtn' },
   // These creator controls are deliberately compact. Each reaches 44pt through
   // its declared box; the advanced toggle also has hitSlop {8,8,4,4}.
   { file: 'creator/color/NumericColorFields.tsx', styleKey: 'advancedToggle', reason: 'compact toggle beside compact color chrome; 44pt box plus hitSlop top/bottom 8 and left/right 4 exceeds the 44pt floor' },

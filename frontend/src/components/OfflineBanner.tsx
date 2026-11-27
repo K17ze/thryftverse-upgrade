@@ -75,7 +75,7 @@ export function OfflineBanner({
       accessibilityLiveRegion="polite"
       accessibilityLabel={accessibilityLabel}
     >
-      <AppIcon name="cloud-offline-outline" size="xs" color="warningText" decorative />
+      <AppIcon concept="offline" size="xs" color="warningText" decorative />
       <Text
         style={[styles.text, { color: colors.warningText }]}
         numberOfLines={compact ? 1 : 2}

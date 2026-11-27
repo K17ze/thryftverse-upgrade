@@ -27,6 +27,25 @@ export interface TaxonomyCollection {
   materials: TaxonomyNode[];
 }
 
+/**
+ * The case-and-punctuation-insensitive token a category row is addressed by.
+ *
+ * A route carries either a row id (`women-clothing`) or a display name
+ * ("Clothing"), and a listing row carries its category in `category` /
+ * `subcategory`. The category index, the category listings page and the
+ * listing matcher all have to agree on what "the same category" means, so the
+ * normalisation lives with the taxonomy contract instead of being rewritten in
+ * each screen — a link the index produces is a link the listings page reads.
+ */
+export function normalizeTaxonomyToken(value?: string): string {
+  return (value ?? '').trim().toLocaleLowerCase().replace(/[^a-z0-9]+/g, '-');
+}
+
+/** Whether a route token addresses this row — by id or by display name. */
+export function matchesTaxonomyRow(row: TaxonomyNode, token: string): boolean {
+  return normalizeTaxonomyToken(row.id) === token || normalizeTaxonomyToken(row.name) === token;
+}
+
 const categoryNodes: TaxonomyNode[] = [
   {
     id: 'women',

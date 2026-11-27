@@ -1,4 +1,4 @@
-import { fetchJson } from '../lib/apiClient';
+import { fetchJson, ApiRequestError } from '../lib/apiClient';
 
 /**
  * Creator publication orchestrator client.
@@ -132,9 +132,10 @@ export async function lookupPublicationByKey(
       `/creator/documents/${documentId}/publications/${encodeURIComponent(idempotencyKey)}`,
     );
   } catch (error) {
-    // 404 means no publication found — the command didn't reach the server.
-    // This is an honest "not yet published" result, not an error to surface.
-    if (error instanceof Error && error.message.includes('404')) {
+    // 404 is the authoritative typed status: no row exists for this key, so
+    // the command did not reach the server. String matching could turn an
+    // unrelated 500 into a false "not published" result.
+    if (error instanceof ApiRequestError && error.status === 404) {
       return null;
     }
     throw error;
@@ -279,6 +280,20 @@ export class PublishAsyncFailedError extends Error {
   }
 }
 
+/**
+ * A schedule reports `published` but the keyed publication lookup resolved
+ * no authoritative id. That is an UNKNOWN outcome, never a success — an
+ * empty target id must not satisfy the success branch (GAP-PUB-02).
+ * Extends the timeout error so the existing classifier maps it to the
+ * "still processing / Check result" state without a fabricated success.
+ */
+export class PublishAsyncUnknownError extends PublishAsyncTimeoutError {
+  constructor(scheduleId: string) {
+    super(scheduleId);
+    this.name = 'PublishAsyncUnknownError';
+  }
+}
+
 export interface PublishAsyncOptions {
   /** Poll interval in ms (default 1500). */
   pollIntervalMs?: number;
@@ -363,12 +378,18 @@ export async function publishCreatorDocumentAsync(
           );
           if (pub?.publicationId) publicationId = pub.publicationId;
           if (pub?.targetId) targetId = pub.targetId;
+          // Fail closed: a published schedule with no authoritative id is
+          // an UNKNOWN outcome, not a success with an empty id. The caller
+          // maps this to the "Check result" state (GAP-PUB-02).
+          if (!publicationId || !targetId) {
+            throw new PublishAsyncUnknownError(schedule.scheduleId);
+          }
         }
         return {
           ok: true,
           documentId,
-          publicationId: publicationId ?? '',
-          targetId: targetId ?? '',
+          publicationId,
+          targetId,
           destination: command.destination,
           revisionNumber: command.revision,
           state: 'published',
@@ -426,8 +447,9 @@ export async function lookupScheduleByKey(
       `/creator/documents/${documentId}/schedule/${encodeURIComponent(idempotencyKey)}`,
     );
   } catch (error) {
-    // 404 means no schedule found — the command didn't reach the server.
-    if (error instanceof Error && error.message.includes('404')) {
+    // Typed 404: the schedule command never landed. Other failures stay
+    // thrown so reconciliation can retry them instead of recording NOT_FOUND.
+    if (error instanceof ApiRequestError && error.status === 404) {
       return null;
     }
     throw error;
