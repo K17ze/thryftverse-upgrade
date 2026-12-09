@@ -94,6 +94,7 @@
       "photoCount": "{{count}} of {{max}}",
       "photoCountA11y": "{{count}} of {{max}} photos added",
       "coverTag": "Cover",
+      "setCoverA11y": "Set photo {{position}} as cover",
       "limitReached": "Photo limit reached — remove one to add more"
     },
     "accessibility": {
@@ -2528,6 +2529,15 @@
       "returnsOwnTermsHint": "Your terms replace the platform’s on this listing.",
       "returnsWindowLabel": "Returns window",
       "close": "Close delivery and returns options"
+    },
+    "studio": {
+      "addPhotos": "Add photos",
+      "addPhotosA11y": "Add photos from your library",
+      "takePhoto": "Take photo",
+      "takePhotoA11y": "Take a photo with the camera",
+      "addMore": "Add more",
+      "addMoreA11y": "Add more photos from your library",
+      "editCoverA11y": "Edit cover photo"
     },
     "qa": {
       "title": "Questions & answers",

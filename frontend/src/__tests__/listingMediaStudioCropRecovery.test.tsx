@@ -68,7 +68,7 @@ describe('ListingMediaStudio crop source recovery', () => {
     });
 
     await act(async () => {
-      renderer.root.findByProps({ accessibilityLabel: 'Edit cover photo' }).props.onPress();
+      renderer.root.findByProps({ accessibilityLabel: 'studio.editCoverA11y' }).props.onPress();
       await Promise.resolve();
     });
 
@@ -78,7 +78,7 @@ describe('ListingMediaStudio crop source recovery', () => {
 
     copyAsync.mockResolvedValueOnce(undefined);
     await act(async () => {
-      renderer.root.findByProps({ accessibilityLabel: 'Edit cover photo' }).props.onPress();
+      renderer.root.findByProps({ accessibilityLabel: 'studio.editCoverA11y' }).props.onPress();
       await Promise.resolve();
     });
 
@@ -96,7 +96,7 @@ describe('ListingMediaStudio crop source recovery', () => {
       queueItems={[]} maxCount={8} onTransformItem={vi.fn()} />;
     let renderer!: TestRenderer.ReactTestRenderer;
     act(() => { renderer = TestRenderer.create(renderStudio('ph://old')); });
-    act(() => { renderer.root.findByProps({ accessibilityLabel: 'Edit cover photo' }).props.onPress(); });
+    act(() => { renderer.root.findByProps({ accessibilityLabel: 'studio.editCoverA11y' }).props.onPress(); });
     act(() => { renderer.update(renderStudio('ph://replacement')); });
     await act(async () => { finish(); await Promise.resolve(); });
     expect(cropSheetVisible).not.toHaveBeenCalledWith(true);
@@ -110,7 +110,7 @@ describe('ListingMediaStudio crop source recovery', () => {
       queueItems={[]} maxCount={8} onTransformItem={transform} />;
     let renderer!: TestRenderer.ReactTestRenderer;
     act(() => { renderer = TestRenderer.create(renderStudio('file:///old.jpg')); });
-    await act(async () => { renderer.root.findByProps({ accessibilityLabel: 'Edit cover photo' }).props.onPress(); await Promise.resolve(); });
+    await act(async () => { renderer.root.findByProps({ accessibilityLabel: 'studio.editCoverA11y' }).props.onPress(); await Promise.resolve(); });
     const complete = cropCallbacks.mock.calls.at(-1)?.[0] as (result: { uri: string; width: number; height: number; focalPoint: { x: number; y: number } }) => void;
     expect(complete).toBeTypeOf('function');
     act(() => { renderer.update(renderStudio('file:///new.jpg')); });
@@ -128,7 +128,7 @@ describe('ListingMediaStudio crop source recovery', () => {
     act(() => { renderer = TestRenderer.create(renderStudio()); });
     const open = async () => {
       await act(async () => {
-        renderer.root.findByProps({ accessibilityLabel: 'Edit cover photo' }).props.onPress();
+        renderer.root.findByProps({ accessibilityLabel: 'studio.editCoverA11y' }).props.onPress();
         await Promise.resolve();
       });
     };
@@ -160,7 +160,7 @@ describe('ListingMediaStudio crop source recovery', () => {
         queueItems={[]} maxCount={8} onTransformItem={transform} />);
     });
     await act(async () => {
-      renderer.root.findByProps({ accessibilityLabel: 'Edit cover photo' }).props.onPress();
+      renderer.root.findByProps({ accessibilityLabel: 'studio.editCoverA11y' }).props.onPress();
       await Promise.resolve();
     });
     const complete = cropCallbacks.mock.calls.at(-1)?.[0] as (result: { uri: string; width: number; height: number; focalPoint: { x: number; y: number } }) => void;
