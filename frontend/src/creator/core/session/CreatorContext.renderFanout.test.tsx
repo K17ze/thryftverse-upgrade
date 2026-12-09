@@ -15,6 +15,7 @@ import TestRenderer, { act } from 'react-test-renderer';
 import { describe, expect, it, vi } from 'vitest';
 import type { CreatorContextValue } from './CreatorContext';
 import type { CreatorLayer } from '../projectStore/composition';
+import { createEmptyDocument } from '../projectStore/composition';
 import { baseLayer } from '../projectStore/composition/baseLayer';
 
 // ── Module mocks for the provider's durable-store / side-effect edges ──
@@ -106,6 +107,9 @@ vi.mock('../recovery/autosaveScheduler', () => ({
 }));
 
 import { CreatorProvider, useCreator, useCreatorSelector } from './CreatorContext';
+import { setAccountScope } from '../../../lib/accountScope';
+import { getAccountScope } from '../../../lib/accountScope';
+import { createCreatorDraftStorage } from '../projectStore/draftStorage';
 
 // ── Render counters ──────────────────────────────────────────────────
 
@@ -218,6 +222,84 @@ function resetCounts() {
 }
 
 describe('CreatorContext render fanout', () => {
+  it('saves a new editor draft to its account scope without creating a legacy draft', async () => {
+    setAccountScope('creator-scope-test');
+    const mounted = await mount();
+    try {
+      act(() => { driver!.updateMetadata({ title: 'Account draft' }); });
+      const id = driver!.document.id;
+      await act(async () => { await driver!.saveDraft(); });
+      const scope = getAccountScope();
+      const owned = await createCreatorDraftStorage(scope).loadDraft(id);
+      const legacy = await createCreatorDraftStorage(scope, { kind: 'legacy-device' }).loadDraft(id);
+      expect(owned?.metadata.title).toBe('Account draft');
+      expect(legacy).toBeNull();
+    } finally {
+      mounted.unmount();
+      setAccountScope(null);
+    }
+  });
+
+  it.each(['account', 'legacy-device'] as const)('reopens and saves a %s draft in its original namespace', async (kind) => {
+    setAccountScope('creator-reopen-test');
+    const scope = getAccountScope();
+    const origin = kind === 'account' ? { kind, ownerId: 'creator-reopen-test' } as const : { kind } as const;
+    const source = createCreatorDraftStorage(scope, origin);
+    const document = createEmptyDocument('look');
+    await source.saveDraft(document);
+    let tree!: TestRenderer.ReactTestRenderer;
+    await act(async () => {
+      tree = TestRenderer.create(<CreatorProvider initialType="look" draftId={document.id} draftOrigin={origin}><Driver /></CreatorProvider>);
+    });
+    try {
+      await vi.waitFor(() => expect(driver?.document.id).toBe(document.id));
+      act(() => { driver!.updateMetadata({ title: 'Edited in place' }); });
+      await act(async () => { await driver!.saveDraft(); });
+      expect((await source.loadDraft(document.id))?.metadata.title).toBe('Edited in place');
+      const otherOrigin = kind === 'account' ? { kind: 'legacy-device' } as const : { kind: 'account', ownerId: 'creator-reopen-test' } as const;
+      expect(await createCreatorDraftStorage(scope, otherOrigin).loadDraft(document.id)).toBeNull();
+    } finally {
+      act(() => tree.unmount());
+      setAccountScope(null);
+    }
+  });
+
+  it('keeps a guest draft when a new editor signs in and later saves to the account', async () => {
+    setAccountScope(null);
+    const mounted = await mount();
+    try {
+      act(() => { driver!.updateMetadata({ title: 'Guest version' }); });
+      const id = driver!.document.id;
+      await act(async () => { await driver!.saveDraft(); });
+      act(() => setAccountScope('creator-signin-test'));
+      act(() => { driver!.updateMetadata({ title: 'Signed-in version' }); });
+      await act(async () => { await driver!.saveDraft(); });
+      expect((await createCreatorDraftStorage(getAccountScope()).loadDraft(id))?.metadata.title).toBe('Signed-in version');
+      act(() => setAccountScope(null));
+      expect((await createCreatorDraftStorage(getAccountScope()).loadDraft(id))?.metadata.title).toBe('Guest version');
+    } finally {
+      mounted.unmount();
+      setAccountScope(null);
+    }
+  });
+  it('keeps the editor bound to its original account across batched account changes', async () => {
+    setAccountScope('owner-a');
+    const mounted = await mount();
+    try {
+      expect(driver!.isPublishingAccountCurrent()).toBe(true);
+      act(() => {
+        setAccountScope('owner-b');
+        expect(driver!.isPublishingAccountCurrent()).toBe(false);
+        setAccountScope('owner-a');
+        expect(driver!.isPublishingAccountCurrent()).toBe(false);
+      });
+      expect(driver!.isPublishingAccountCurrent()).toBe(false);
+    } finally {
+      mounted.unmount();
+      setAccountScope(null);
+    }
+  });
+
   it('measures which consumers re-render for document, history and selection changes', async () => {
     const mounted = await mount();
     try {
@@ -282,6 +364,43 @@ describe('CreatorContext render fanout', () => {
       // Action identities stay stable across document commits so action-
       // only consumers never observe churn.
       expect(lastActionIds).not.toBeNull();
+    } finally {
+      mounted.unmount();
+    }
+  });
+
+  it('applyTemplateDocument commits an undoable, dirty replacement that clears stale selection', async () => {
+    const mounted = await mount();
+    try {
+      // Establish a prior composition with a selected layer, so the template
+      // replacement has something to invalidate.
+      act(() => { driver!.addLayer(textLayer('layer-before')); });
+      act(() => { driver!.selectLayer('layer-before'); });
+      const beforeDoc = driver!.document;
+      const beforeLayerCount = beforeDoc.pages[0].layers.length;
+      expect(driver!.selectedLayerId).toBe('layer-before');
+
+      // A freshly-built template document (one page, one text layer).
+      const templateDoc = createEmptyDocument('look');
+      templateDoc.pages[0].layers = [textLayer('layer-template')];
+
+      act(() => { driver!.applyTemplateDocument(templateDoc, 'Apply template'); });
+
+      // The replacement is live and the stale selection is gone.
+      expect(driver!.document).toBe(templateDoc);
+      expect(driver!.selectedLayerId).toBeNull();
+      expect(driver!.document.pages[0].layers).toHaveLength(1);
+
+      // The change is dirty, so autosave (gated on isDirty) will persist it —
+      // a template must never be marked "saved" while it is only in memory.
+      expect(driver!.isDirty).toBe(true);
+
+      // It is undoable: undo restores the prior composition and selection
+      // context, which is what a template-as-edit contract promises.
+      expect(driver!.canUndo).toBe(true);
+      act(() => { driver!.undo(); });
+      expect(driver!.document).toBe(beforeDoc);
+      expect(driver!.document.pages[0].layers).toHaveLength(beforeLayerCount);
     } finally {
       mounted.unmount();
     }

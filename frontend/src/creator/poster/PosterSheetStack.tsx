@@ -146,7 +146,7 @@ export interface PosterSheetStackProps {
 
   // ── Templates ──
   setShowTemplates: (v: boolean) => void;
-  setDocument: (doc: CreatorDocument) => void;
+  applyTemplateDocument: (doc: CreatorDocument, label: string) => void;
 
   // ── Asset picker ──
   pickerMode: AssetPickerMode | null;
@@ -253,7 +253,7 @@ export function PosterSheetStack(props: PosterSheetStackProps) {
     cutoutPreviewTarget,
     setCutoutPreviewTarget,
     setShowTemplates,
-    setDocument,
+    applyTemplateDocument,
     pickerMode,
     editingLayer,
     drawingScene,
@@ -373,7 +373,7 @@ export function PosterSheetStack(props: PosterSheetStackProps) {
         showTemplates={showTemplates}
         document={document}
         setShowTemplates={setShowTemplates}
-        setDocument={setDocument}
+        applyTemplateDocument={applyTemplateDocument}
         pickerMode={pickerMode}
         editingLayer={editingLayer}
         drawingScene={drawingScene}

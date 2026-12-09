@@ -75,7 +75,7 @@ export function LookSheetHost({
   document,
   mediaLayers,
   updateCanvas,
-  setDocument,
+  applyTemplateDocument,
   activeAIEffectId,
   effectsSourceUri,
   handleAIEffectApply,
@@ -126,7 +126,7 @@ export function LookSheetHost({
   document: CreatorDocument;
   mediaLayers: CreatorLayer[];
   updateCanvas: CreatorContextValue['updateCanvas'];
-  setDocument: CreatorContextValue['setDocument'];
+  applyTemplateDocument: CreatorContextValue['applyTemplateDocument'];
   activeAIEffectId: React.ComponentProps<typeof AIEffectBrowserSheet>['initialEffectId'];
   effectsSourceUri: React.ComponentProps<typeof AIEffectBrowserSheet>['sourceImageUri'];
   handleAIEffectApply: React.ComponentProps<typeof AIEffectBrowserSheet>['onApply'];
@@ -276,8 +276,8 @@ export function LookSheetHost({
         hasExistingWork={document.pages.some((p) => p.layers.length > 0)}
         onClose={() => setShowTemplates(false)}
         onApply={(template: CreatorTemplate) => {
-          const doc = template.build();
-          setDocument(doc);
+          // Undoable + persisted: a template is an edit, not a draft load.
+          applyTemplateDocument(template.build(), t('composer.history.applyTemplate'));
         }}
       />
       {/* In-canvas crop overlay — non-destructive crop handles rendered

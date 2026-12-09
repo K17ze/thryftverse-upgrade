@@ -36,8 +36,17 @@ import { useClipboard } from './useClipboard';
 import { useMultiSelectOps } from './useMultiSelectOps';
 import { usePosterFrames } from './usePosterFrames';
 import { useLookIntents } from './useLookIntents';
+import { getAccountScope, subscribeAccountScope } from '../../../lib/accountScope';
+import { advanceCreatorAccountBinding, canPublishForCreatorBinding, type CreatorAccountBinding } from './creatorAccountBinding';
+import { createCreatorDraftStorage, type CreatorDraftStorageOrigin } from '../projectStore/draftStorage';
 
 export interface CreatorContextValue {
+  /** Owner captured by this editor document; invalidated after an account switch. */
+  accountBinding: CreatorAccountBinding;
+  /** The editor cannot write to its original local draft scope. */
+  draftSessionUnavailable: boolean;
+  /** Synchronous fail-closed check used at publish boundaries. */
+  isPublishingAccountCurrent: () => boolean;
   document: CreatorDocument;
   activePageIndex: number;
   selectedLayerId: string | null;
@@ -51,6 +60,11 @@ export interface CreatorContextValue {
   /** True while a route-param media seed is still localizing + landing —
    *  entry overlays must treat the doc as having content during the hop. */
   entryMediaSeeding: boolean;
+  /** Number of imported assets still using a temporary picker URI. */
+  entryMediaLocalizationFailedCount: number;
+  entryMediaLocalizationRetrying: boolean;
+  /** Retries copying failed imports and patches successful copies into history. */
+  retryEntryMediaLocalization: () => Promise<void>;
   /** Set when a draft load failed on mount (corrupt/missing). null otherwise. */
   draftError: string | null;
   /** Clear the draft error and retry loading the given draft id. */
@@ -59,6 +73,12 @@ export interface CreatorContextValue {
   setDocument: (doc: CreatorDocument) => void;
   /** Commit a document update through the history stack (undo/redo). */
   commitDocument: (doc: CreatorDocument, label: string) => void;
+  /** Replace the whole document with a freshly-built one (a template) as an
+   *  UNDOABLE edit. Unlike `setDocument` — a draft load that resets history and
+   *  marks the doc clean — this pushes a history entry, keeps the change dirty so
+   *  autosave persists it, and clears the selection/page that pointed into the
+   *  replaced document. Undo restores the prior composition. */
+  applyTemplateDocument: (doc: CreatorDocument, label: string) => void;
   setActivePageIndex: (index: number) => void;
   selectLayer: (id: string | null) => void;
 
@@ -84,7 +104,7 @@ export interface CreatorContextValue {
   updateMetadata: (updates: Partial<CreatorDocument['metadata']>) => void;
   /** No-history metadata write for session state that should persist into
       drafts but must not pollute undo (e.g. playheadMs). */
-  updateMetadataLive: (updates: Partial<CreatorDocument['metadata']>) => void;
+  updateMetadataLive: (updates: Partial<CreatorDocument['metadata']> | ((current: CreatorDocument['metadata']) => Partial<CreatorDocument['metadata']> | null)) => void;
   updateCanvas: (updates: Partial<CreatorDocument['canvas']>) => void;
   /** Change the canvas format. Re-fits every layer on every page to the new frame — a format
       change is a composition operation, not a canvas field write. */
@@ -104,6 +124,8 @@ export interface CreatorContextValue {
   undo: () => void;
   redo: () => void;
   retryAutosave: () => Promise<void>;
+  /** Preserve a snapshot in the unassigned device-local draft library. */
+  saveDeviceRecoveryCopy: () => Promise<void>;
 
   saveDraft: () => Promise<void>;
   beginDrawingEdit: (pageId: string, layer: DrawingLayer, editingExisting: boolean) => DrawingEditSession;
@@ -215,6 +237,7 @@ export interface CreatorProviderProps {
   children: React.ReactNode;
   initialType: 'look' | 'poster';
   draftId?: string;
+  draftOrigin?: CreatorDraftStorageOrigin;
   templateId?: string;
   sourceDocumentId?: string;
   /**
@@ -232,7 +255,52 @@ export interface CreatorProviderProps {
   initialMedia?: CreatorInitialMedia[];
 }
 
-export function CreatorProvider({ children, initialType, draftId, templateId, sourceDocumentId, initialMediaUri, initialMedia }: CreatorProviderProps) {
+export function CreatorProvider({ children, initialType, draftId, draftOrigin, templateId, sourceDocumentId, initialMediaUri, initialMedia }: CreatorProviderProps) {
+  const [storageScope, setStorageScope] = useState(() => getAccountScope());
+  // Older routes without an origin always refer to the original device store.
+  const storageOriginRef = useRef<CreatorDraftStorageOrigin | undefined>(
+    draftOrigin ?? (draftId ? { kind: 'legacy-device' } : undefined),
+  );
+  const [accountBinding, setAccountBinding] = useState<CreatorAccountBinding>(() => ({
+    ownerId: getAccountScope().ownerId,
+    invalidated: false,
+  }));
+  const accountBindingRef = useRef(accountBinding);
+  accountBindingRef.current = accountBinding;
+  useEffect(() => {
+    const reconcile = (scope: ReturnType<typeof getAccountScope>) => {
+      setStorageScope(scope);
+      const previous = accountBindingRef.current;
+      const next = advanceCreatorAccountBinding(previous, scope);
+      if (next !== previous) {
+        accountBindingRef.current = next;
+        setAccountBinding(next);
+      }
+    };
+    const unsubscribe = subscribeAccountScope(reconcile);
+    // Close the render→effect subscription gap. The identity may have
+    // changed after this provider's initializer captured its owner.
+    reconcile(getAccountScope());
+    return unsubscribe;
+  }, []);
+  const draftStorage = useMemo(() => {
+    if (accountBinding.invalidated) return null;
+    try {
+      return createCreatorDraftStorage(storageScope, storageOriginRef.current);
+    } catch {
+      return null;
+    }
+  }, [accountBinding.invalidated, storageScope]);
+  const draftStorageRef = useRef(draftStorage);
+  draftStorageRef.current = draftStorage;
+  const isDraftSessionCurrent = useCallback(() => {
+    const binding = accountBindingRef.current;
+    if (binding.invalidated || binding.ownerId !== getAccountScope().ownerId || !draftStorageRef.current) return false;
+    try { draftStorageRef.current.assertCurrent(); return true; } catch { return false; }
+  }, []);
+  const isPublishingAccountCurrent = useCallback(() =>
+    canPublishForCreatorBinding(accountBindingRef.current, getAccountScope()) && isDraftSessionCurrent(), [isDraftSessionCurrent]);
+
   const initialDoc = useMemo(() => createEmptyDocument(initialType), [initialType]);
   const [document, setDocumentState] = useState<CreatorDocument>(initialDoc);
   // Live document mirror for save paths. No-history writes (updateMetadataLive,
@@ -290,7 +358,10 @@ export function CreatorProvider({ children, initialType, draftId, templateId, so
     setIsDirty(true);
   }, [pushHistory]);
 
+  const documentReplacementRevisionRef = useRef(0);
+  const getDocumentRevision = useCallback(() => documentReplacementRevisionRef.current, []);
   const setDocument = useCallback((doc: CreatorDocument) => {
+    documentReplacementRevisionRef.current++;
     resetHistory(doc);
     setDocumentState(doc);
     setSelectedLayerId(null);
@@ -301,6 +372,21 @@ export function CreatorProvider({ children, initialType, draftId, templateId, so
     setIsDirty(false);
     lastSavedDocRef.current = JSON.stringify(doc);
   }, [resetHistory, setSelectedLayerId, setSelectedLayerIds]);
+
+  // A template is a user edit, not a draft load: it must be undoable and must
+  // reach the server. `setDocument` would reset the undo stack and mark the doc
+  // clean (autosave is gated on isDirty, so the template would never persist),
+  // so this commits through history, keeps the change dirty, and clears the
+  // transient selection/page that pointed into the document being replaced.
+  const applyTemplateDocument = useCallback((doc: CreatorDocument, label: string) => {
+    pushHistory(doc, label, false);
+    setDocumentState(doc);
+    setSelectedLayerId(null);
+    setSelectedLayerIds([]);
+    const savedPage = doc.metadata?.activePageIndex ?? 0;
+    setActivePageIndex(Math.min(Math.max(savedPage, 0), Math.max(doc.pages.length - 1, 0)));
+    setIsDirty(true);
+  }, [pushHistory, setSelectedLayerId, setSelectedLayerIds]);
 
   // Restores the page and selection captured when the undone/redone action
   // happened. A null context means an uncommitted preview was discarded —
@@ -346,14 +432,19 @@ export function CreatorProvider({ children, initialType, draftId, templateId, so
     }
   }, [redoHistory, applyHistoryContext, document.type]);
 
-  const entryMediaSeeding = useEntryMediaSeeding({
+  const entryMediaSeedState = useEntryMediaSeeding({
     initialType,
     initialMediaUri,
     initialMedia,
+    entryDocument: initialDoc,
+    currentDocument: document,
     setDocumentState,
     resetHistory,
     setIsDirty,
+    commitDocument: commit,
+    getDocumentRevision,
   });
+  const entryMediaSeeding = entryMediaSeedState.pending;
 
   const {
     projectStoreRef,
@@ -362,7 +453,7 @@ export function CreatorProvider({ children, initialType, draftId, templateId, so
     recoverCrashedProject,
     dismissRecovery,
     importAsset,
-  } = useProjectStore({ initialType, setDocument, setIsDirty, draftId, initialMedia, initialMediaUri });
+  } = useProjectStore({ initialType, setDocument, setIsDirty, draftId, initialMedia, initialMediaUri, draftStorage });
 
   useUploadReconcile();
 
@@ -374,17 +465,21 @@ export function CreatorProvider({ children, initialType, draftId, templateId, so
   } = useDocumentBootstrap({
     initialType,
     draftId,
+    draftOrigin,
     templateId,
     sourceDocumentId,
     setDocument,
   });
 
-  const { autosaveStatus, saveDraft, retryAutosave } = useAutosave({
+  const { autosaveStatus, saveDraft, retryAutosave, saveDeviceRecoveryCopy } = useAutosave({
     document,
     documentRef,
     isDirty,
     setIsDirty,
     lastSavedDocRef,
+    isDraftSessionCurrent,
+    getDocumentRevision,
+    draftStorage,
   });
 
   const beginDrawingEdit = useCallback((pageId: string, layer: DrawingLayer, editingExisting: boolean) =>
@@ -545,6 +640,9 @@ export function CreatorProvider({ children, initialType, draftId, templateId, so
 
   const value = useMemo<CreatorContextValue>(
     () => ({
+      accountBinding,
+      draftSessionUnavailable: draftStorage === null,
+      isPublishingAccountCurrent,
       document,
       activePageIndex,
       selectedLayerId,
@@ -556,10 +654,14 @@ export function CreatorProvider({ children, initialType, draftId, templateId, so
       autosaveStatus,
       isLoadingDraft,
       entryMediaSeeding,
+      entryMediaLocalizationFailedCount: entryMediaSeedState.failedMediaCount,
+      entryMediaLocalizationRetrying: entryMediaSeedState.retryingLocalization,
+      retryEntryMediaLocalization: entryMediaSeedState.retryLocalization,
       draftError,
       retryDraftLoad,
       setDocument,
       commitDocument: commit,
+      applyTemplateDocument,
       setActivePageIndex,
       selectLayer,
       addLayer,
@@ -586,6 +688,7 @@ export function CreatorProvider({ children, initialType, draftId, templateId, so
       undo,
       redo,
       retryAutosave,
+      saveDeviceRecoveryCopy,
       saveDraft,
       beginDrawingEdit,
       loadDraft,
@@ -625,6 +728,9 @@ export function CreatorProvider({ children, initialType, draftId, templateId, so
     }),
     // eslint-disable-next-line react-hooks/exhaustive-deps -- ref.current reads are stable value captures
     [
+      accountBinding,
+      draftStorage,
+      isPublishingAccountCurrent,
       document,
       activePageIndex,
       selectedLayerId,
@@ -636,6 +742,9 @@ export function CreatorProvider({ children, initialType, draftId, templateId, so
       autosaveStatus,
       isLoadingDraft,
       entryMediaSeeding,
+      entryMediaSeedState.failedMediaCount,
+      entryMediaSeedState.retryingLocalization,
+      entryMediaSeedState.retryLocalization,
       draftError,
       retryDraftLoad,
       setDocument,
@@ -666,6 +775,7 @@ export function CreatorProvider({ children, initialType, draftId, templateId, so
       undo,
       redo,
       retryAutosave,
+      saveDeviceRecoveryCopy,
       saveDraft,
       beginDrawingEdit,
       loadDraft,

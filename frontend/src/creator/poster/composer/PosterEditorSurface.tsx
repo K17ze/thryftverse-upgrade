@@ -31,6 +31,7 @@ import type { UsePosterPlaybackResult } from '../usePosterPlayback';
 import type { UsePosterTimelineResult } from '../usePosterTimeline';
 import { PosterRecoveryBanner } from './PosterRecoveryBanner';
 import { DraftSaveFailure } from '../../shared/DraftSaveFailure';
+import { EntryMediaLocalizationBanner } from '../../shared/EntryMediaLocalizationBanner';
 import { BottomSurfaceTransition } from '../../shared/BottomSurfaceTransition';
 import { PosterCanvasStage } from './PosterCanvasStage';
 import { usePosterPageTransition } from '../transitions/engine/usePosterPageTransition';
@@ -176,7 +177,7 @@ export function PosterEditorSurface({
     isLoadingDraft,
     draftError,
     retryDraftLoad,
-    setDocument,
+    applyTemplateDocument,
     hasPendingRecovery,
     recoverCrashedProject,
     dismissRecovery,
@@ -203,7 +204,14 @@ export function PosterEditorSurface({
 
   return (
     <View style={styles.container}>
-      {creator.autosaveStatus === 'failed' && <DraftSaveFailure onRetry={creator.retryAutosave} />}
+      {(creator.autosaveStatus === 'failed' || ((creator.accountBinding.invalidated || creator.draftSessionUnavailable) && creator.isDirty)) && (
+        <DraftSaveFailure onRetry={creator.retryAutosave} accountChanged={creator.accountBinding.invalidated || creator.draftSessionUnavailable} onSaveDeviceCopy={creator.saveDeviceRecoveryCopy} />
+      )}
+      <EntryMediaLocalizationBanner
+        failedCount={creator.entryMediaLocalizationFailedCount}
+        retrying={creator.entryMediaLocalizationRetrying}
+        onRetry={() => { void creator.retryEntryMediaLocalization(); }}
+      />
       {/* ── Crash recovery banner ── */}
       {hasPendingRecovery && (
         <PosterRecoveryBanner
@@ -403,6 +411,7 @@ export function PosterEditorSurface({
           hasAudioContent={media.hasAudioContent}
           audioUri={media.audioUri}
           beatMarkers={timeline.beatMarkers}
+          musicBeatTimelineMs={timeline.musicBeatTimelineMs}
           autoCutBeatCount={timeline.autoCutBeatCount}
           onAutoCutBeats={timeline.handleAutoCutBeats}
           haptic={haptic}
@@ -547,7 +556,7 @@ export function PosterEditorSurface({
         cutoutPreviewTarget={crop.cutoutPreviewTarget}
         setCutoutPreviewTarget={crop.setCutoutPreviewTarget}
         setShowTemplates={ui.setShowTemplates}
-        setDocument={setDocument}
+        applyTemplateDocument={applyTemplateDocument}
         pickerMode={edit.pickerMode}
         editingLayer={edit.editingLayer}
         drawingScene={page ? { document, page, playbackClock: playback.playbackClock,

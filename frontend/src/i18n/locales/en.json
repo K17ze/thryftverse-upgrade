@@ -239,6 +239,18 @@
     }
   },
   "feed": {
+    "likesLabel": "{{value}} likes",
+    "tileOpenHint": "Opens item details. Long press to preview this listing",
+    "photoUnavailable": "Photo unavailable",
+    "wasPrice": "was {{price}}",
+    "savedState": "Saved",
+    "saveItem": "Save item",
+    "removeSaved": "Remove from saved",
+    "updatingSaved": "Updating saved",
+    "moduleCollections": "Collections",
+    "curatedCollections": "Curated collections",
+    "moduleFailed": "{{label}} couldn’t load.",
+    "moduleFailedA11y": "{{label}} couldn’t load.",
     "hide": {
       "affordance": "Hide this item",
       "affordanceHint": "Opens options to hide this item from your feed",
@@ -343,11 +355,12 @@
       "backA11y": "Back",
       "loading": "Loading categories…",
       "loadFailedBody": "Categories couldn't load. Browse the marketplace instead.",
+      "listingsLoadFailedTitle": "Listings couldn't load",
+      "listingsLoadFailedBody": "The listings in this category couldn't load. Check your connection and try again.",
       "unavailableTitle": "Category unavailable",
       "unavailableBody": "This category may have moved. Browse the current marketplace categories instead.",
       "unavailableCta": "Browse marketplace",
       "loadFailedTitle": "Couldn't load listings",
-      "loadFailedBody": "Check your connection and try loading this category again.",
       "viewAll": "View all {{category}}",
       "tileA11y": "{{category}} category",
       "sectionCount_one": "{{count}} section",
@@ -2564,6 +2577,44 @@
         "postQuestion": "Could not post question. Try again.",
         "postAnswer": "Could not post answer. Try again."
       }
+    },
+    "status": {
+      "draft": {
+        "label": "Draft"
+      },
+      "active": {
+        "label": "On sale"
+      },
+      "paused": {
+        "label": "Paused"
+      },
+      "sold": {
+        "label": "Sold"
+      },
+      "deleted": {
+        "label": "Removed"
+      },
+      "risk_pending": {
+        "label": "Under review",
+        "explanation": "This listing is being reviewed and is not available to buy right now."
+      },
+      "scheduled": {
+        "label": "Scheduled",
+        "explanation": "This listing is queued and will go live soon.",
+        "actionLabel": "Unschedule",
+        "outcome": "Listing removed from the schedule."
+      },
+      "unknown": {
+        "label": "Unavailable"
+      },
+      "reserved": {
+        "label": "Reserved",
+        "explanation": "A checkout is holding this item until it completes or expires."
+      },
+      "inAuction": {
+        "label": "In auction",
+        "explanation": "This item is being sold through a live auction."
+      }
     }
   },
   "comps": {
@@ -2585,7 +2636,15 @@
       "attachmentPreviewA11y": "Attachment {{index}} preview",
       "addAttachment": "Add attachment",
       "openCamera": "Open camera",
-      "quickReply": "Quick reply: {{label}}"
+      "quickReply": "Quick reply: {{label}}",
+      "sendA11y": "Send message",
+      "sendingA11y": "Sending message",
+      "attachmentLimit": "You can attach up to {{limit}} items per message.",
+      "galleryPermission": "Allow photo access to attach photos and videos.",
+      "galleryFailed": "Couldn't open your photo library. Try again.",
+      "cameraPermission": "Allow camera access to take a photo or video.",
+      "cameraFailed": "Couldn't open the camera. Try again.",
+      "documentUnavailable": "Document attachments are unavailable right now."
     },
     "conversation": {
       "title": "Messages",
@@ -2963,7 +3022,11 @@
       "deleteSuccess": "Media removed",
       "deleteError": "Couldn't remove the selected media. Check your connection and try again.",
       "deleteConfirmTitle": "Remove selected media?",
-      "deleteConfirmMessage": "This removes the media for you only — the conversation keeps its copy for everyone else."
+      "deleteConfirmMessage": "This removes the media for you only — the conversation keeps its copy for everyone else.",
+      "summaryPhotos_one": "{{count}} photo",
+      "summaryPhotos_other": "{{count}} photos",
+      "summaryVideos_one": "{{count}} video",
+      "summaryVideos_other": "{{count}} videos"
     },
     "attachments": {
       "reviewTitle": "Review attachment",
@@ -3576,7 +3639,8 @@
       "retry": "Retry delivery options",
       "tracked": "Tracked",
       "live": "Live quote",
-      "estimated": "Estimated"
+      "estimated": "Estimated",
+      "priceHeldUntil": "Price held until {{time}}"
     },
     "sellerPolicies": {
       "quoteSource": "Shop policies saved with this quote",
@@ -3596,6 +3660,12 @@
         "live": "Auction is now live",
         "scheduled": "Auction scheduled successfully",
         "launchFailed": "Failed to launch auction. Try again.",
+        "launchNotCreated": "Auction wasn't created. You can launch it again.",
+        "minStepRaisedToTier": "Minimum bid increase raised to {{amount}} for this price tier.",
+        "outcomeUnknownTitle": "Checking your launch",
+        "outcomeUnknownBody": "We haven't confirmed whether your auction went live. Check your auction centre — don't launch it again yet.",
+        "outcomeUnknownAction": "View auction centre",
+        "outcomeUnknownActionA11y": "Open the seller auction centre to check whether your auction launched",
         "scheduledStart": "Starts {{date}} at {{time}}",
         "launchCta": "Launch live auction",
         "scheduleCta": "Schedule auction",
@@ -3738,6 +3808,17 @@
         "bidsLabel": "Bids",
         "bids_one": "{{count}} bid",
         "bids_other": "{{count}} bids",
+        "preBids": "Pre-bids",
+        "preBidsCount_one": "{{count}} pre-bid",
+        "preBidsCount_other": "{{count}} pre-bids",
+        "noPreBidsYet": "No pre-bids yet",
+        "liveBids": "Live bids",
+        "bidActivity": "Bid activity",
+        "watchingCount_one": "{{count}} watching",
+        "watchingCount_other": "{{count}} watching",
+        "viewAllBids_one": "View {{count}} bid",
+        "viewAllBids_other": "View all {{count}} bids",
+        "viewBidHistory": "View bid history",
         "emptyActiveTitle": "No active bids",
         "emptyActiveBody": "Start bidding on auctions and they'll show up here.",
         "emptyWonTitle": "No wins yet",
@@ -3757,7 +3838,11 @@
         "endWatching": "That's everything you're watching"
       },
       "bidHistory": {
-        "retractionClosed": "Bids older than {{minutes}} minutes can't be retracted inside the final {{hours}} hours — the window has closed for your bids."
+        "retractionClosed": "Bids older than {{minutes}} minutes can't be retracted inside the final {{hours}} hours — the window has closed for your bids.",
+        "coverage": {
+          "bounded_one": "Showing the most recent {{count}} bid",
+          "bounded_other": "Showing the most recent {{count}} bids"
+        }
       },
       "retract": {
         "title": "Retract your bid",
@@ -3816,7 +3901,6 @@
         "countAuction_one": "{{count}} auction",
         "countAuction_other": "{{count}} auctions",
         "countFallback": "Auction listings",
-        "relist": "Relist",
         "relistA11y": "Relist this auction",
         "pagination": {
           "loadingMore": "Loading more auctions",
@@ -3861,16 +3945,10 @@
         "actions": {
           "accepting": "Accepting…",
           "acceptHighestBid": "Accept highest bid",
-          "relist": "Relist",
           "payWithin": "Pay within {{deadline}}",
           "processing": "Processing…",
-          "payNow": "Pay now",
           "manageAuction": "Manage auction",
           "more": "More",
-          "acceptSecondChance": "Accept second chance",
-          "watching": "Watching",
-          "notifyMe": "Notify me",
-          "buyNow": "Buy now",
           "saving": "Saving…"
         },
         "live": {
@@ -4110,7 +4188,9 @@
       "checkoutCta": "Checkout · {{total}}",
       "selectMinimum": "Select 2+ items",
       "checkoutA11y": "Checkout bundle items one at a time",
-      "paidIndividually": "Items are paid for one at a time — any bundle discount is applied automatically at checkout."
+      "paidIndividually": "Items are paid for one at a time — any bundle discount is applied automatically at checkout.",
+      "restStayInBag_one": "{{count}} more item stays in your bag.",
+      "restStayInBag_other": "{{count}} more items stay in your bag."
     },
     "checkout": {
       "title": "Checkout",
@@ -8012,7 +8092,8 @@
         "targetA11y": "Target units to acquire",
         "targetPlaceholderAll": "All remaining units",
         "targetPlaceholderRemaining": "All remaining ({{count}})",
-        "targetHint": "Leave blank to offer on all remaining units."
+        "targetHint": "Leave blank to offer on all remaining units.",
+        "mechanicHint": "Holders are notified and can accept or decline."
       },
       "breakdown": {
         "line": "£{{price}} per unit × {{units}} units = £{{total}} commitment",
@@ -9954,6 +10035,14 @@
     }
   },
   "creator": {
+    "mediaImport": {
+      "retryNotice_one": "One selected item could not be prepared. Effects or export may not work until media access is restored.",
+      "retryNotice_other": "{{count}} selected items could not be prepared. Effects or export may not work until media access is restored.",
+      "retry": "Try again",
+      "retrying": "Retrying…",
+      "retryA11y": "Retry preparing selected media",
+      "retryHint": "Attempts to copy the selected media into the app."
+    },
     "shortcuts": {
       "title": "Toolbar shortcuts",
       "summary": "{{count}} of {{limit}} saved on this device",
@@ -10008,7 +10097,43 @@
       "deleteCueHint": "Removes the caption from this frame",
       "save": "Save",
       "saveA11y": "Save caption",
-      "saveHint": "Applies the text and timing"
+      "saveHint": "Applies the text and timing",
+      "autoTitle": "Auto captions",
+      "autoHint": "Transcribe this frame's video and add the words as captions",
+      "autoA11y": "Generate auto captions",
+      "autoUploading": "Uploading clip…",
+      "autoSaving": "Saving poster…",
+      "autoTranscribing": "Transcribing…",
+      "autoReady": "{{count}} captions ready",
+      "autoEditNote": "Tap a segment to fix the transcript before adding",
+      "autoSegmentPlaceholder": "Segment text",
+      "autoSegmentTextA11y": "Caption segment {{index}} of {{count}}",
+      "autoSegmentTextHint": "Fix the transcript. Empty segments are skipped when added.",
+      "autoResetEdits": "Reset edits",
+      "autoResetEditsA11y": "Reset all segment edits to the transcript",
+      "autoAdd": "Add {{count}} captions",
+      "autoAddA11y": "Add {{count}} captions to this frame",
+      "autoDiscard": "Discard",
+      "autoDiscardA11y": "Discard the auto captions",
+      "autoApplied": "Added {{count}} captions",
+      "autoDone": "Done",
+      "doneA11y": "Close the auto captions",
+      "autoFailedUnavailable": "Auto captions aren't available right now.",
+      "autoFailedReceiptMissing": "This clip's media hasn't finished uploading.",
+      "autoFailedReceiptMismatch": "This clip's media doesn't match what was uploaded.",
+      "autoFailedNotReady": "This clip is still processing. Try again in a moment.",
+      "autoFailedMediaUnavailable": "This clip's media isn't available.",
+      "autoFailedForbidden": "You no longer have access to edit this poster.",
+      "autoFailedNotFound": "This poster couldn't be found.",
+      "autoFailedProvider": "Auto captions failed. The transcription service didn't respond.",
+      "autoFailedNetwork": "Couldn't reach the transcription service. Check your connection.",
+      "autoFailedNoVideo": "Add a video clip to this frame to use auto captions.",
+      "autoFailedConflict": "This poster was changed elsewhere. Reload it before transcribing.",
+      "autoFailedNoPlaceable": "None of the transcribed segments could be placed on this frame.",
+      "autoRetry": "Try again",
+      "autoRetryA11y": "Retry auto captions",
+      "autoDismiss": "Dismiss",
+      "autoDismissA11y": "Dismiss the auto-caption result"
     },
     "layersSheet": {
       "cancel": "Cancel",
@@ -10520,6 +10645,7 @@
         "changeFontStyle": "Change font style",
         "changeAlignment": "Change alignment",
         "applyLayoutNamed": "Apply {{name}} layout",
+        "applyTemplate": "Apply template",
         "adjustSpacing": "Adjust spacing",
         "trimClip": "Trim clip",
         "slipClip": "Slip clip",
@@ -10600,7 +10726,8 @@
         "addDrawing": "Add drawing",
         "applyCutout": "Apply cutout",
         "uploadsResumed_one": "Resumed {{count}} upload",
-        "uploadsResumed_other": "Resumed {{count}} uploads"
+        "uploadsResumed_other": "Resumed {{count}} uploads",
+        "restoreMedia": "Restore imported media access"
       },
       "exporting": "Exporting…",
       "exportingA11y": "Exporting image",
@@ -13733,7 +13860,8 @@
       "addCaption": "Add caption",
       "editCaption": "Edit caption",
       "deleteCaption": "Delete caption",
-      "splitCaption": "Split caption"
+      "splitCaption": "Split caption",
+      "addAutoCaptions": "Add auto captions"
     },
     "perf": {
       "showA11y": "Show performance overlay",
@@ -18630,6 +18758,169 @@
     }
   },
   "analytics": {
+    "seller": {
+      "title": "Seller Analytics",
+      "listingTitle": "Listing analytics",
+      "loadErrorTitle": "Couldn't load your analytics",
+      "loadErrorSubtitle": "Check your connection and try again.",
+      "partial": {
+        "loadFailed": "Some data didn't load. Figures shown may be incomplete.",
+        "stalePeriod": "Showing the previous period — pull to refresh."
+      },
+      "dimension": {
+        "sales": "Sales trajectory",
+        "orders": "Order volume",
+        "views": "Store traffic",
+        "conversion": "Conversion trajectory"
+      },
+      "tab": {
+        "sales": "Sales",
+        "orders": "Orders",
+        "views": "Views",
+        "conversion": "Conversion"
+      },
+      "period": {
+        "days": "{{days}} days",
+        "shortDays": "{{days}}d"
+      },
+      "range": {
+        "customLabel": "Custom",
+        "customTitle": "Custom range",
+        "lastDays": "Last {{days}} days",
+        "lastPeriod": "Last period",
+        "between": "{{start}} – {{end}}",
+        "start": "Start date",
+        "end": "End date",
+        "apply": "Apply",
+        "invalidDates": "Enter valid dates",
+        "futureDates": "Dates cannot be in the future",
+        "startAfterEnd": "Start must be before end",
+        "tooLong": "Range cannot exceed {{maxDays}} days"
+      },
+      "comparison": {
+        "priorPeriod": "vs. prior {{period}}",
+        "priorRange": "vs. {{range}}"
+      },
+      "hero": {
+        "revenue": "Revenue",
+        "netSales": "Net sales",
+        "lastPeriod": "Last period",
+        "priorValue": "{{comparison}}: {{value}}"
+      },
+      "chart": {
+        "bar": "Bar chart view",
+        "line": "Line chart view",
+        "peak": "Peak {{value}} on {{date}}",
+        "avgPerDay": "{{value}} avg per day",
+        "storeAverage": "Store average {{value}}",
+        "periodPeak": "Period peak",
+        "datePlaceholder": "Date"
+      },
+      "legend": {
+        "thisPeriod": "This period ({{period}})",
+        "previousPeriod": "Previous period ({{period}})"
+      },
+      "empty": {
+        "noSales": "No sales in this period",
+        "noTraffic": "No traffic in this period",
+        "recovery": "Activity appears here once buyers view or purchase your listings."
+      },
+      "metrics": {
+        "impressions": "Impressions",
+        "impressionsHint": "Times your listings appeared in discovery",
+        "clickThrough": "Click-through rate",
+        "clickThroughHint": "Detail views per impression",
+        "views": "Views",
+        "viewsPerDay": "{{value}} per day",
+        "watchlistSaves": "Saves",
+        "orders": "Orders",
+        "aov": "{{value}} avg order value",
+        "conversionRate": "Conversion rate",
+        "sellThrough": "Sell-through rate"
+      },
+      "basis": {
+        "conversion": "{{sold}} sold of {{views}} views",
+        "sellThrough": "{{sold}} sold of {{listed}} listed"
+      },
+      "lever": {
+        "views": "Refresh photos and titles to win more detail views.",
+        "saves": "Sharpen pricing or imagery to turn viewers into savers.",
+        "offers": "Respond faster to offers and inquiries to keep buyers engaged.",
+        "purchases": "Check postage cost and handling time — both affect checkout completion.",
+        "general": "Review the listings below for the biggest drop-off."
+      },
+      "funnel": {
+        "impressions": "Discovery impressions",
+        "views": "Qualified detail views",
+        "saves": "Vault saves",
+        "offers": "Direct offers & inquiries",
+        "purchases": "Settled sales"
+      },
+      "portfolio": {
+        "journey": "Conversion journey",
+        "aggregate": "Aggregated over {{period}}",
+        "unavailable": "Unavailable",
+        "bottleneckTitle": "Biggest drop-off: {{from}} to {{to}}",
+        "bottleneckDrop": "{{percent}}% drop",
+        "seeAttentionListings": "See listings that need attention",
+        "storeConversion": "Store conversion",
+        "categoryMix": "Inventory category mix",
+        "listedCount_one": "{{count}} listing",
+        "listedCount_other": "{{count}} listings",
+        "uncategorized": "Uncategorised",
+        "activeListings": "Active listings",
+        "aov": "Avg order value",
+        "repeatBuyers": "Repeat buyers",
+        "merchantRating": "Seller rating",
+        "ratingCount_one": "{{count}} rating",
+        "ratingCount_other": "{{count}} ratings",
+        "responseRate": "Response rate",
+        "dispatchTime": "Dispatch time",
+        "shipWithin24h": "Within 24h",
+        "shipDays": "{{days}} days"
+      },
+      "listings": {
+        "topPerformers": "Top performers",
+        "velocity": "Velocity opportunities",
+        "attentionSubtitle_one": "{{count}} offer pending",
+        "attentionSubtitle_other": "{{count}} offers pending",
+        "rowMeta": "{{views}} views · {{saves}} saves",
+        "rowMetaViewsOnly": "{{views}} views",
+        "emptyTitle": "No listing data yet",
+        "emptyBody": "Your listings' performance will appear here once buyers start viewing them."
+      },
+      "scope": {
+        "byPiece": "By piece",
+        "all_one": "All ({{count}})",
+        "all_other": "All ({{count}})",
+        "storeOverviewLabel": "Store overview"
+      },
+      "actions": {
+        "adjustPrice": "Adjust price"
+      },
+      "a11y": {
+        "deltaUnchanged": "No change from the previous period",
+        "deltaUp": "Up {{percent}}% from the previous period",
+        "deltaDown": "Down {{percent}}% from the previous period",
+        "periodPreset": "Show the last {{label}}",
+        "periodPresetHint": "Switches the analytics window to the last {{label}}",
+        "customRange": "Choose a custom date range",
+        "customRangeHint": "Opens the date range picker",
+        "customRangeApplied": "Custom range applied: {{range}}",
+        "customRangeAppliedHint": "The analytics window is set to your custom dates",
+        "selectRange": "Select range: {{label}}",
+        "cancelRange": "Cancel and keep the current range",
+        "applyRange": "Apply the selected date range",
+        "storeOverview": "Back to store overview",
+        "storeOverviewHint": "Clears the listing filter and shows store-wide analytics",
+        "scopeAllStore": "Show analytics for all listings",
+        "filterByListing": "Show analytics for {{title}}",
+        "viewListingAnalytics": "View analytics for {{title}}",
+        "openListingAnalyticsHint": "Opens this listing's performance detail",
+        "showDimension": "Show the {{label}} chart",
+        "adjustPrice": "Adjust the price of {{title}}"
+      }
+    },
     "listingDetail": {
       "status": {
         "unknown": "Unknown"

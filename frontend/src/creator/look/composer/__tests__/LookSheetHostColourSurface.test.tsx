@@ -123,7 +123,7 @@ function hostProps(showTextColorPicker: boolean, setShowTextColorPicker: (show: 
     document: { canvas: { background: null }, pages: [] } as never,
     mediaLayers: [],
     updateCanvas: vi.fn(),
-    setDocument: vi.fn(),
+    applyTemplateDocument: vi.fn(),
     activeAIEffectId: null,
     effectsSourceUri: null as never,
     handleAIEffectApply: vi.fn(),

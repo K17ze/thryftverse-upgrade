@@ -10,12 +10,13 @@ import { CreatorAssetPicker } from '../../surfaces/CreatorAssetPicker';
 import type { AssetPickerMode } from '../../shared/assetPickerModes';
 import type { CreatorLayer, CreatorDocument } from '../../core/projectStore/composition';
 import type { DrawingScene } from '../../tools/drawing/DrawingCompositionStage';
+import { useAppTranslation } from '../../../i18n/useAppTranslation';
 
 interface TemplatePickerSheetsProps {
   showTemplates: boolean;
   document: CreatorDocument;
   setShowTemplates: (v: boolean) => void;
-  setDocument: (doc: CreatorDocument) => void;
+  applyTemplateDocument: (doc: CreatorDocument, label: string) => void;
   pickerMode: AssetPickerMode | null;
   editingLayer: CreatorLayer | null;
   drawingScene?: DrawingScene;
@@ -27,12 +28,13 @@ export function TemplatePickerSheets({
   showTemplates,
   document,
   setShowTemplates,
-  setDocument,
+  applyTemplateDocument,
   pickerMode,
   editingLayer,
   drawingScene,
   handlePickerClose,
   handlePickerAddLayer }: TemplatePickerSheetsProps) {
+  const { t } = useAppTranslation('creator');
   return (
     <>
       <CreatorTemplateBrowser
@@ -41,8 +43,8 @@ export function TemplatePickerSheets({
         hasExistingWork={document.pages.some((p) => p.layers.length > 0)}
         onClose={() => setShowTemplates(false)}
         onApply={(template: CreatorTemplate) => {
-          const doc = template.build();
-          setDocument(doc);
+          // Undoable + persisted: a template is an edit, not a draft load.
+          applyTemplateDocument(template.build(), t('composer.history.applyTemplate'));
         }}
       />
       <CreatorAssetPicker

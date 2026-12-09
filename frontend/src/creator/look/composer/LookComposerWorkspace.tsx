@@ -19,6 +19,7 @@ import { CreatorEntryEditorCrossfade } from '../../canvas/CreatorEntryEditorCros
 import { lookComposerStyles as styles } from '../LookComposerStyles';
 import { useToneCurvePreview } from '../../tools/effects/useToneCurvePreview';
 import { LookRecoveryBanner } from './LookRecoveryBanner';
+import { EntryMediaLocalizationBanner } from '../../shared/EntryMediaLocalizationBanner';
 import { LookCanvasStage } from './LookCanvasStage';
 import { LookTopBar } from './LookTopBar';
 import { LookBottomSurfaces } from './LookBottomSurfaces';
@@ -61,9 +62,10 @@ export function LookComposerWorkspace({
     updateLayer,
     updateLayerLive,
     updateCanvas,
-    setDocument,
+    applyTemplateDocument,
     isLoadingDraft,
     draftId,
+    sourceDocumentId,
     draftError,
     retryDraftLoad,
     autosaveStatus,
@@ -246,10 +248,18 @@ export function LookComposerWorkspace({
       <LookRecoveryBanner
         autosaveStatus={autosaveStatus}
         retryAutosave={retryAutosave}
+        accountChanged={vm.accountBinding.invalidated || vm.draftSessionUnavailable}
+        isDirty={isDirty}
+        saveDeviceRecoveryCopy={vm.saveDeviceRecoveryCopy}
         hasPendingRecovery={hasPendingRecovery}
         recoverCrashedProject={recoverCrashedProject}
         dismissRecovery={dismissRecovery}
         colors={colors}
+      />
+      <EntryMediaLocalizationBanner
+        failedCount={vm.entryMediaLocalizationFailedCount}
+        retrying={vm.entryMediaLocalizationRetrying}
+        onRetry={() => { void vm.retryEntryMediaLocalization(); }}
       />
       {/* ── Neutral workspace canvas ────────────────────────────────── */}
       <LookCanvasStage
@@ -294,7 +304,11 @@ export function LookComposerWorkspace({
         isLoadingSourceLook={isLoadingSourceLook}
         isLoadingDraft={isLoadingDraft}
         draftError={draftError}
-        onRetryDraft={draftId ? () => retryDraftLoad(draftId) : undefined}
+        onRetryDraft={draftId
+          ? () => retryDraftLoad(draftId)
+          : sourceDocumentId
+            ? () => retryDraftLoad(sourceDocumentId)
+          : undefined}
         sourceLookError={sourceLookError}
         handleRetrySourceLook={handleRetrySourceLook}
         colors={colors}
@@ -421,7 +435,7 @@ export function LookComposerWorkspace({
         document={document}
         mediaLayers={mediaLayers}
         updateCanvas={updateCanvas}
-        setDocument={setDocument}
+        applyTemplateDocument={applyTemplateDocument}
         activeAIEffectId={activeAIEffectId}
         effectsSourceUri={effectsSourceUri}
         handleAIEffectApply={handleAIEffectApply}
