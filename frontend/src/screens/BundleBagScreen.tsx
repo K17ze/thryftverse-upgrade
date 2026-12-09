@@ -2,7 +2,7 @@ import React, { useState, useMemo, useCallback } from 'react';
 import { View, Text, StyleSheet } from 'react-native';
 import { AppRefreshControl } from '../components/AppRefreshControl';
 import { FlashList } from '@shopify/flash-list';
-import { useNavigation, useRoute, RouteProp } from '@react-navigation/native';
+import { useFocusEffect, useNavigation, useRoute, RouteProp } from '@react-navigation/native';
 import { AppIcon } from '../components/common/AppIcon';
 import { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { useAppTheme, type ThemeColors } from '../theme/ThemeContext';
@@ -11,9 +11,11 @@ import { TypographyV2 } from '../theme/typography.v2';
 import { RootStackParamList } from '../navigation/types';
 import { FlagshipScreen, FlagshipHeader, SkeletonBlock, SkeletonTextLine } from '../components/flagship';
 import { AnimatedPressable } from '../components/AnimatedPressable';
+import { AppCheckbox } from '../components/primitives/AppCheckbox';
 import { AppButton } from '../components/ui/AppButton';
 import { CachedImage } from '../components/CachedImage';
 import { EmptyState } from '../components/EmptyState';
+import { SyncRetryBanner } from '../components/SyncRetryBanner';
 import { useBackendData } from '../context/BackendDataContext';
 import { useFormattedPrice } from '../hooks/useFormattedPrice';
 import { useHaptic } from '../hooks/useHaptic';
@@ -49,7 +51,7 @@ export default function BundleBagScreen() {
   const navigation = useNavigation<NavT>();
   const route = useRoute<RouteT>();
   const { sellerId, sellerName } = route.params ?? { sellerId: '', sellerName: '' };
-  const { listings, isSyncing, refreshListings } = useBackendData();
+  const { listings, isSyncing, lastError, lastErrorRetryable, refreshListings } = useBackendData();
   const { formatFromFiat } = useFormattedPrice();
   const haptic = useHaptic();
   const { t } = useAppTranslation('commerce');
@@ -108,6 +110,20 @@ export default function BundleBagScreen() {
     setRefreshing(false);
   }, [refreshListings]);
 
+  // Propagation (§37.6): after a bundle checkout the bought listing is
+  // sold, and the bag is the surface that still shows it as available.
+  // Re-fetch on every RE-focus (not the first mount — the context already
+  // feeds the screen) so the sequential check-out flow never offers a
+  // sold item again.
+  const hasMountedRef = React.useRef(false);
+  useFocusEffect(useCallback(() => {
+    if (!hasMountedRef.current) {
+      hasMountedRef.current = true;
+      return;
+    }
+    void refreshListings();
+  }, [refreshListings]));
+
   const toggleSelect = useCallback((id: string) => {
     haptic.selection();
     setSelectedIds((prev) => {
@@ -155,8 +171,12 @@ export default function BundleBagScreen() {
           ? t('bag.deselectItemA11y', { title: item.title })
           : t('bag.selectItemA11y', { title: item.title })}
       >
-        <View style={[styles.checkbox, isSelected && styles.checkboxChecked]}>
-          {isSelected && <AppIcon concept="check" size="sm" color="background" decorative />}
+        {/* Canonical checkbox grammar as a pure visual: the row owns the
+            press (and its haptic), so the primitive is render-only here —
+            pointerEvents none keeps its internal Pressable from stealing
+            the tap and double-toggling. */}
+        <View style={{ pointerEvents: 'none' }}>
+          <AppCheckbox checked={isSelected} onCheckedChange={() => {}} />
         </View>
         {item.images?.[0] ? (
           <CachedImage uri={item.images[0]} style={styles.itemImage} contentFit="cover" />
@@ -174,7 +194,14 @@ export default function BundleBagScreen() {
     );
   };
 
-  if (isSyncing && sellerListings.length === 0) {
+  // A failed bag read is not an empty bag. The bag is a checkout path, so an
+  // empty state on a failed load tells the buyer their items are gone when the
+  // read simply did not come back — and offers "explore" where the only useful
+  // action is retrying the read. `lastErrorRetryable` is the context's own
+  // classification: an immediate Retry is offered only where one can succeed.
+  const bagLoadFailed = Boolean(lastError) && sellerListings.length === 0;
+
+  if (isSyncing && sellerListings.length === 0 && !bagLoadFailed) {
     return (
       <FlagshipScreen header={<FlagshipHeader title={t('bag.title')} onBack={() => navigation.goBack()} />}>
         {/* EBAY-011: same-slot skeleton reserving the bag's final geometry —
@@ -192,16 +219,38 @@ export default function BundleBagScreen() {
     >
       {sellerListings.length === 0 ? (
         <View style={styles.loadingBody}>
-          <EmptyState
-            icon="bag-outline"
-            title={t('bag.emptyTitle')}
-            subtitle={t('bag.emptySubtitle')}
-            ctaLabel={t('bag.emptyCta')}
-            onCtaPress={() => navigation.navigate('MainTabs', { screen: 'Explore' })}
-          />
+          {bagLoadFailed ? (
+            <EmptyState
+              icon="cloud-offline-outline"
+              iconColor={colors.dangerText}
+              title={t('bag.loadFailedTitle')}
+              subtitle={t('bag.loadFailedBody')}
+              ctaLabel={lastErrorRetryable ? t('common:buttons.retry') : undefined}
+              onCtaPress={lastErrorRetryable ? () => { void refreshListings(); } : undefined}
+            />
+          ) : (
+            <EmptyState
+              icon="bag-outline"
+              title={t('bag.emptyTitle')}
+              subtitle={t('bag.emptySubtitle')}
+              ctaLabel={t('bag.emptyCta')}
+              onCtaPress={() => navigation.navigate('MainTabs', { screen: 'Explore' })}
+            />
+          )}
         </View>
       ) : (
         <View style={styles.body}>
+          {/* Items are visible but the latest read failed: say the prices may
+              lag rather than silently trading on a stale bag. */}
+          {lastError ? (
+            <SyncRetryBanner
+              message={t('bag.syncDelayed')}
+              onRetry={() => { void refreshListings(); }}
+              isRetrying={isSyncing}
+              retryLabel={t('common:buttons.retry')}
+              telemetryContext="bundle_bag_sync"
+            />
+          ) : null}
           {/* Hero summary — flat, no card */}
           <View style={styles.heroWrap}>
             <View style={styles.heroRow}>
@@ -264,7 +313,14 @@ export default function BundleBagScreen() {
               <AppButton
                 title={selectedItems.length < 2
                   ? t('bag.selectMinimum')
-                  : t('bag.checkoutCta', { total: formatFromFiat(total, 'GBP', { displayMode: 'fiat' }) })}
+                  // Money-surface honesty: this tap purchases ONE listing
+                  // (the first of the selection) — the button prices what
+                  // it charges, never the whole selection's discounted
+                  // total. The rest stay in the bag for the next tap.
+                  : t('bag.checkoutFirstItemCta', {
+                      count: selectedItems.length,
+                      total: formatFromFiat(selectedItems[0].price, 'GBP', { displayMode: 'fiat' }),
+                    })}
                 variant="primary"
                 size="lg"
                 style={styles.checkoutBtn}
@@ -274,9 +330,14 @@ export default function BundleBagScreen() {
                 hapticFeedback="light"
               />
               {selectedItems.length >= 2 && (
-                <Text style={styles.bundleNote}>
-                  {t('bag.paidIndividually')}
-                </Text>
+                <>
+                  <Text style={styles.bundleNote}>
+                    {t('bag.paidIndividually')}
+                  </Text>
+                  <Text style={styles.bundleNote}>
+                    {t('bag.restStayInBag', { count: selectedItems.length - 1 })}
+                  </Text>
+                </>
               )}
             </View>
           )}
@@ -326,17 +387,6 @@ function createStyles(colors: ThemeColors) {
   itemSeparator: {
     height: StyleSheet.hairlineWidth,
     backgroundColor: colors.borderSubtle },
-  checkbox: {
-    width: Space.lg,
-    height: Space.lg,
-    borderRadius: Radius.lg,
-    borderWidth: Stroke.emphasis,
-    borderColor: colors.border,
-    alignItems: 'center',
-    justifyContent: 'center' },
-  checkboxChecked: {
-    backgroundColor: colors.brand,
-    borderColor: colors.brand },
   itemImage: {
     width: Space.xxl + Space.sm,
     height: Space.xxl + Space.sm,
