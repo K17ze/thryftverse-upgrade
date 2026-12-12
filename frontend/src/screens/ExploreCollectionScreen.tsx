@@ -195,7 +195,15 @@ export default function ExploreCollectionScreen() {
     [subtitle, filteredListings.length, styles, t],
   );
 
-  if ((isSyncing || isFetching) && filteredListings.length === 0) {
+  // The skeleton waits for THE SOURCE THIS SCREEN OWNS, not for unrelated
+  // global sync: a backend-paged source's first page is `isFetching`, while a
+  // derived source's rows come from the shared listings context (`isSyncing`).
+  // Gating on the global flag meant a failed first page rendered the skeleton
+  // — instead of its error + retry — for as long as an unrelated home refresh
+  // happened to be in flight.
+  const isOwnSourceLoading = isBackendSource ? isFetching : isSyncing || isFetching;
+
+  if (isOwnSourceLoading && filteredListings.length === 0) {
     return (
       <FlagshipScreen
         scrollEnabled={false}

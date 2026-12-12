@@ -59,7 +59,8 @@ import { useDynamicAlgorithmSignals } from '../hooks/useDynamicAlgorithmSignals'
 import { matchesSignal, type DynamicSignalChip } from '../services/algorithmicSignalsService';
 import { HomeHeader } from '../components/home/HomeHeader';
 import { PostingIndicator } from '../creator/publish/PostingIndicator';
-import { HomeMasonryFeed, type FeedDataItem, type LookFeedMarker, extractFeedImageUri } from '../components/home/HomeMasonryFeed';
+import { HomeMasonryFeed, type FeedDataItem, type LookFeedMarker, extractFeedImageUri, isLookMarker, isSupportMarker } from '../components/home/HomeMasonryFeed';
+import { resolveCachedImageSourceUri } from '../components/CachedImage';
 import { HomeFeedFooter } from '../components/home/HomeFeedFooter';
 import { composeHomeFeed, firstViewableHomeClip } from '../presentation/homeFeedComposition';
 import { HomeSupportingRails, NO_RECENT_ENTRIES } from '../components/home/HomeSupportingRails';
@@ -874,12 +875,29 @@ export default function HomeScreen() {
     const uris: string[] = [];
     for (const item of ahead) {
       const uri = extractFeedImageUri(item);
-      if (uri) uris.push(uri);
+      if (!uri) continue;
+      if (isSupportMarker(item)) continue;
+      if (isLookMarker(item)) {
+        // Look units render their URI verbatim — no derivative ladder at this
+        // layer — so the raw URI is already the cache key the render reads.
+        uris.push(uri);
+        continue;
+      }
+      // Product tiles render through the derivative/CDN ladder at the grid
+      // tile width (HomeDiscoveryCard → CanonicalMediaPreview), so warming
+      // the raw URI heats a cache key nothing reads. Resolve the exact
+      // delivery URI the renderer will request — the same rule the discovery
+      // masonry grid already follows.
+      uris.push(resolveCachedImageSourceUri(uri, {
+        downscaleWidth: Math.round(gridTileWidth),
+        mediaKind: item.media.kind,
+        derivatives: item.media.derivatives,
+      }));
     }
     if (uris.length > 0) {
       void preloadCriticalImages(uris, { priority: 'normal', cachePolicy: 'disk' });
     }
-  }, [isFocused, isForeground, setPlaybackCandidate, onImpressionViewableItemsChanged, feedGridData, feedMode]);
+  }, [isFocused, isForeground, setPlaybackCandidate, onImpressionViewableItemsChanged, feedGridData, feedMode, gridTileWidth]);
 
   return (
     <SafeAreaView style={styles.container} edges={['left', 'right']}>
