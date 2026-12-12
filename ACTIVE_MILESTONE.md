@@ -1,4 +1,34 @@
-# ACTIVE MILESTONE — Auction/commerce i18n defect closure + redirect to composition
+# ACTIVE MILESTONE — Pulse/Looks/Payments honest-state + media-pipeline batch
+
+2026-12-12 · `feat/product-detail-contract-media-device-closure` · HEAD `44766ac9` (pushed)
+
+- **Three verified-defect batches** (from parallel wallet + discovery audits), committed `44766ac9`:
+  - **Pulse** — a failed first read showed a false "Nothing moving yet" empty state → now an
+    error + retry (gated by `lastErrorRetryable`) with a browse escape hatch; a failed
+    continuation page silently stopped the feed → now a truthful retry footer; brand-less
+    fresh-drop/markdown cards fabricated a "Thryftverse" subtitle → subtitle is the brand or no
+    row (`PulseEvent.subtitle: string | null`).
+  - **Looks** — the related-looks masonry pulled full-res originals into ~120–190pt slots with no
+    placeholder → covers now ride the discovery ladder (blurhash/LQIP, focal point,
+    `FeedLayout.tileWidth` downscale) on both tile variants.
+  - **Payments** — a failed payment-methods read rendered as "you have no cards" → the read's real
+    outcome is tracked and shows an error + retry.
+- **Production.** `screens/PulseFeedScreen.tsx`, `components/pulse/buildPulseEvents.ts(+test)`,
+  `i18n/locales/en.json` (pulseFeed.error.*), `components/look/LookMasonryTile.tsx`,
+  `components/lookdetail/LookExploreTile.tsx`, `screens/LookDetailScreen.tsx`,
+  `screens/PaymentsScreen.tsx`.
+- **Checks.** `tsc --noEmit` clean; 82 tests pass (buildPulseEvents, useLookDetailActions,
+  copyCatalogueIntegrity, structuralArchitecture). Pushed. Device/visual validation pending.
+- **Next (ledgered audit findings, not yet built).** Wallet: buy-1ze idempotency key is in-memory
+  only (a lost-response purchase is never reconciled — money-critical); `fxApi.majorToMinorUnits`
+  float→minor can be off by a penny; the exchange screen fabricates a zero balance for an absent
+  pocket row. Discovery: Home feed prefetch warms the raw URI (misses the derivative cache key);
+  UnifiedDiscovery loses the feed scroll position on a search round-trip; ExploreCollection's
+  skeleton is gated on an unrelated global sync flag.
+
+---
+
+# Previous — Auction/commerce i18n defect closure + redirect to composition
 
 2026-12-12 · `feat/product-detail-contract-media-device-closure` · HEAD `aef0df1e` (+4 unpushed)
 
