@@ -17,7 +17,10 @@ export interface PulseEvent {
   id: string;
   type: PulseEventType;
   title: string;
-  subtitle: string;
+  /** The listing's brand when it carries one; null otherwise. The card renders
+   *  no subtitle row in that case rather than restating a fabricated platform
+   *  name over the brand slot (a label that merely names the obvious object). */
+  subtitle: string | null;
   image: string;
   blurhash?: string | null;
   lqip?: string | null;
@@ -66,10 +69,8 @@ export interface PulseCopy {
   auctionSubtitle: (currentBid: number) => string;
   auctionMeta: (endsAtMs: number) => string;
   freshDropTitle: (listing: PulseListingInput) => string;
-  freshDropSubtitle: (listing: PulseListingInput) => string;
   freshDropMeta: (listing: PulseListingInput) => string;
   priceDropTitle: (listing: PulseListingInput) => string;
-  priceDropSubtitle: (listing: PulseListingInput) => string;
   priceDropMeta: (listing: PulseListingInput, dropPct: number) => string;
 }
 
@@ -114,7 +115,7 @@ export function buildPulseEvents(
       id: `drop_${l.id}`,
       type: 'fresh_drop',
       title: l.title ?? copy.freshDropTitle(l),
-      subtitle: l.brand ?? copy.freshDropSubtitle(l),
+      subtitle: l.brand ?? null,
       image: primaryMedia?.uri ?? l.images?.[0] ?? '',
       blurhash: primaryMedia?.blurhash ?? null,
       lqip: primaryMedia?.lqip ?? null,
@@ -135,7 +136,7 @@ export function buildPulseEvents(
         id: `drop_${l.id}_price`,
         type: 'price_drop',
         title: l.title ?? copy.priceDropTitle(l),
-        subtitle: l.brand ?? copy.priceDropSubtitle(l),
+        subtitle: l.brand ?? null,
         image: primaryMedia?.uri ?? l.images?.[0] ?? '',
         blurhash: primaryMedia?.blurhash ?? null,
         lqip: primaryMedia?.lqip ?? null,

@@ -14831,6 +14831,13 @@
       "fresh_drop": "FRESH DROP",
       "price_drop": "MARKDOWN",
       "sold": "SOLD"
+    },
+    "error": {
+      "title": "Couldn’t load Pulse",
+      "subtitle": "New drops, auctions and price cuts land here. Check your connection and try again.",
+      "retry": "Try again",
+      "retryHint": "Reloads the Pulse feed",
+      "loadMoreFailed": "Couldn’t load more activity"
     }
   },
   "auth": {

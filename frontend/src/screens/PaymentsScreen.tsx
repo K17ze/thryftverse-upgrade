@@ -43,6 +43,11 @@ export default function PaymentsScreen({ navigation }: Props) {
   const useBalance = paymentPreferences.useBalance;
   const [backendPaymentMethods, setBackendPaymentMethods] = useState<CommercePaymentMethod[]>([]);
   const [isSyncing, setIsSyncing] = useState(false);
+  // The methods read failing is tracked explicitly, not inferred from an empty
+  // array: allSettled maps a rejected fetch to [], and [] alone is
+  // indistinguishable from "you have no cards" — which would show the genuine
+  // empty state over a failed load instead of an error with a retry.
+  const [methodsLoadFailed, setMethodsLoadFailed] = useState(false);
   const [addCardSheetVisible, setAddCardSheetVisible] = useState(false);
   const [countryCapabilities, setCountryCapabilities] = useState<UserCountryCapabilities | null>(null);
   const [isUpdatingDefault, setIsUpdatingDefault] = useState(false);
@@ -88,6 +93,9 @@ export default function PaymentsScreen({ navigation }: Props) {
           getUserCountryCapabilities(userId),
         ]);
         if (isCancelled?.()) return;
+        // Record the read's real outcome before mapping it — a rejection is a
+        // failed load, not an empty wallet.
+        setMethodsLoadFailed(methodsResult.status === 'rejected');
         const methods = methodsResult.status === 'fulfilled' ? methodsResult.value : [];
         setBackendPaymentMethods(methods);
         const preferredMethod = methods.find((method) => method.isDefault) ?? methods[0];
@@ -104,6 +112,7 @@ export default function PaymentsScreen({ navigation }: Props) {
         setCountryCapabilities(capabilitiesResult.status === 'fulfilled' ? capabilitiesResult.value : null);
       } catch {
         if (isCancelled?.()) return;
+        setMethodsLoadFailed(true);
         setBackendPaymentMethods([]);
         setCountryCapabilities(null);
       } finally {
@@ -245,7 +254,8 @@ export default function PaymentsScreen({ navigation }: Props) {
     });
   };
 
-  const hasError = !isSyncing && backendPaymentMethods.length === 0 && countryCapabilities === null;
+  const hasError = !isSyncing &&
+    (methodsLoadFailed || (backendPaymentMethods.length === 0 && countryCapabilities === null));
 
   // Auto-prompt biometric once availability is confirmed.
   useEffect(() => {

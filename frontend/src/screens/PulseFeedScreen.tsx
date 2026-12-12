@@ -15,7 +15,7 @@ import { AnimatedPressable } from '../components/AnimatedPressable';
 import { CachedImage } from '../components/CachedImage';
 import { SkeletonLoader } from '../components/SkeletonLoader';
 import { useAppTheme, type ThemeColors } from '../theme/ThemeContext';
-import { ChromeGeometry, Space, Radius, Typography, LetterSpacing } from '../theme/designTokens';
+import { ChromeGeometry, Space, Radius, Typography, LetterSpacing, Control } from '../theme/designTokens';
 import { TypographyV2 } from '../theme/typography.v2';
 import { useHaptic } from '../hooks/useHaptic';
 import { EmptyState } from '../components/EmptyState';
@@ -84,7 +84,9 @@ function EventCard({ event, index }: { event: PulseEvent; index: number }) {
           </Text>
         </View>
         <Text style={styles.cardTitle} numberOfLines={2}>{event.title}</Text>
-        <Text style={styles.cardSubtitle} numberOfLines={1}>{event.subtitle}</Text>
+        {event.subtitle ? (
+          <Text style={styles.cardSubtitle} numberOfLines={1}>{event.subtitle}</Text>
+        ) : null}
         <Text style={[styles.cardMeta, event.metaAccent && styles.cardMetaAccent]}>{event.meta}</Text>
       </View>
     </AnimatedPressable>
@@ -136,7 +138,10 @@ export default function PulseFeedScreen() {
   const { t } = useAppTranslation('pulseFeed');
   const { colors } = useAppTheme();
   const styles = useMemo(() => createStyles(colors), [colors]);
-  const { listings, isSyncing, refreshListings, hasMore, loadMoreListings } = useBackendData();
+  const {
+    listings, isSyncing, refreshListings, hasMore, loadMoreListings,
+    lastError, lastErrorRetryable, loadMoreError, retryLoadMoreListings,
+  } = useBackendData();
   const { isOffline } = useConnectivity();
   const { formatFromFiat, currencyCode } = useFormattedPrice();
   const customAuctions = useStore((state) => state.customAuctions);
@@ -182,10 +187,8 @@ export default function PulseFeedScreen() {
     auctionSubtitle: (bid) => t('event.currentBid', { bid: formatFromFiat(bid, 'GBP') }),
     auctionMeta: (endsAtMs) => t('event.endsIn', { time: formatCountdownHms(Math.max(0, endsAtMs - now)) }),
     freshDropTitle: () => t('event.newListing'),
-    freshDropSubtitle: () => 'Thryftverse',
     freshDropMeta: (l) => formatFromFiat(l.price, 'GBP'),
     priceDropTitle: () => t('event.item'),
-    priceDropSubtitle: () => 'Thryftverse',
     priceDropMeta: (l, pct) => t('event.priceDropMeta', { pct, price: formatFromFiat(l.price, 'GBP') }),
   }), [t, formatFromFiat, now]);
 
@@ -214,6 +217,32 @@ export default function PulseFeedScreen() {
           {isOffline && <OfflineBanner onRetry={refreshListings} />}
           <PulseFeedSkeleton />
         </View>
+      </FlagshipScreen>
+    );
+  }
+
+  // A failed first read is not an empty feed. Pulse used to render "Nothing
+  // moving yet" over a dropped request — telling the user the feed is quiet
+  // when the read never landed. Home distinguishes the two (hasSyncError);
+  // this is the same honesty. Retry is offered only when an immediate one can
+  // plausibly win (lastErrorRetryable); the browse escape hatch stays so a
+  // non-retryable failure is still a dead end the user can leave.
+  if (!isSyncing && listings.length === 0 && lastError) {
+    return (
+      <FlagshipScreen
+        scrollEnabled={false}
+        header={<FlagshipHeader title={t('title')} onBack={() => navigation.goBack()} />}
+      >
+        {isOffline && <OfflineBanner onRetry={refreshListings} />}
+        <EmptyState
+          icon="alert-circle-outline"
+          title={t('error.title')}
+          subtitle={t('error.subtitle')}
+          ctaLabel={lastErrorRetryable ? t('error.retry') : undefined}
+          onCtaPress={lastErrorRetryable ? () => { haptic.selection(); void refreshListings(); } : undefined}
+          secondaryCtaLabel={t('empty.browseAll')}
+          onSecondaryCtaPress={() => navigation.navigate('Browse', { categoryId: 'all', title: t('empty.browseAll') })}
+        />
       </FlagshipScreen>
     );
   }
@@ -290,9 +319,26 @@ export default function PulseFeedScreen() {
           <AppRefreshControl refreshing={refreshing} onRefresh={handleRefresh} tintColor={colors.brand} />
         }
         ListFooterComponent={
-          visibleEvents.length > 0 && !hasMore ? (
-            <Text style={styles.caughtUp}>{t('caughtUp')}</Text>
-          ) : null
+          visibleEvents.length === 0 ? null
+            : loadMoreError ? (
+              // A continuation that failed is not a spent cursor: the rows above
+              // still stand, and the reader is told only that the next page did
+              // not come — with the same walk to retry it (HomeFeedFooter's
+              // error rung, in Pulse's own grammar).
+              <View style={styles.loadMoreError}>
+                <Text style={styles.loadMoreErrorText}>{t('error.loadMoreFailed')}</Text>
+                <AnimatedPressable
+                  onPress={() => { haptic.selection(); void retryLoadMoreListings(); }}
+                  accessibilityRole="button"
+                  accessibilityLabel={t('error.retry')}
+                  accessibilityHint={t('error.retryHint')}
+                >
+                  <Text style={styles.loadMoreRetry}>{t('error.retry')}</Text>
+                </AnimatedPressable>
+              </View>
+            ) : !hasMore ? (
+              <Text style={styles.caughtUp}>{t('caughtUp')}</Text>
+            ) : null
         }
         ListEmptyComponent={
           <EmptyState
@@ -391,5 +437,27 @@ function createStyles(colors: ThemeColors) {
       fontSize: TypographyV2.meta.size,
       fontFamily: TypographyV2.meta.fontFamily,
       color: colors.textMuted,
-      letterSpacing: TypographyV2.meta.letterSpacing } });
+      letterSpacing: TypographyV2.meta.letterSpacing },
+    // ── Failed continuation ──
+    // A failed page is stated at the end of the rows it follows, not as a
+    // surface: the rows above still stand, so this is a quiet line + a retry
+    // affordance, not a card. The retry is a real control (44pt row target).
+    loadMoreError: {
+      paddingVertical: Space.md,
+      alignItems: 'center',
+      gap: Space.xs },
+    loadMoreErrorText: {
+      fontSize: TypographyV2.meta.size,
+      fontFamily: TypographyV2.meta.fontFamily,
+      color: colors.textMuted,
+      letterSpacing: TypographyV2.meta.letterSpacing,
+      textAlign: 'center' },
+    loadMoreRetry: {
+      minHeight: Control.row,
+      paddingHorizontal: Space.lg,
+      paddingVertical: Space.xs,
+      justifyContent: 'center',
+      fontSize: TypographyV2.body.size,
+      fontFamily: Typography.family.semibold,
+      color: colors.brand } });
 }

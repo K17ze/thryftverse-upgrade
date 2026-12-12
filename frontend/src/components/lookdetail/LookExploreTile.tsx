@@ -11,6 +11,8 @@ export interface LookExploreTileProps {
   /** Column gutter — Space.xs (4px) for discovery density. */
   gap: number;
   onPress: (lookId: string) => void;
+  /** Rendered tile width in dp — drives the cover's resolution ladder. */
+  tileWidth?: number;
 }
 
 /**
@@ -18,7 +20,7 @@ export interface LookExploreTileProps {
  * media-type badges (video/carousel), template-driven aspect ratios for
  * masonry rhythm. Tighter gutters (Space.xs = 4px) for discovery density.
  */
-function LookExploreTileImpl({ look, index, gap, onPress }: LookExploreTileProps) {
+function LookExploreTileImpl({ look, index, gap, onPress, tileWidth }: LookExploreTileProps) {
   const template = resolveLookTemplate(look, index, 1);
   return (
     <View style={{ paddingHorizontal: gap / 2, paddingBottom: gap, width: '100%' }}>
@@ -27,6 +29,7 @@ function LookExploreTileImpl({ look, index, gap, onPress }: LookExploreTileProps
         onPress={onPress}
         aspectRatio={template.aspect}
         variant="explore"
+        tileWidth={tileWidth}
       />
     </View>
   );

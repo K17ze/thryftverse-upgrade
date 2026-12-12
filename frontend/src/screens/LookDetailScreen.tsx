@@ -66,6 +66,14 @@ export default function LookDetailScreen() {
    * rhythm this grid is after comes from the aspect-ratio cycle in the tile heights,
    * not from squeezing an extra column onto a narrow screen. */
   const exploreColumns = useMemo(() => FeedLayout.columnsFor(SCREEN_W), [SCREEN_W]);
+  // Rendered tile width for the related-looks masonry — the same published
+  // formula the discovery grids use, so each cover can be delivered through
+  // the resolution ladder (derivative/CDN resize) instead of a full-res
+  // original pulled into a ~120-190pt slot.
+  const exploreTileWidth = useMemo(
+    () => FeedLayout.tileWidth(SCREEN_W, exploreColumns),
+    [SCREEN_W, exploreColumns],
+  );
   const styles = useMemo(() => createStyles(colors), [colors]);
 
   const { lookId } = route.params ?? {};
@@ -362,9 +370,10 @@ export default function LookDetailScreen() {
         index={index}
         gap={exploreGap}
         onPress={handleRelatedLookPress}
+        tileWidth={exploreTileWidth}
       />
     ),
-    [handleRelatedLookPress, exploreGap],
+    [handleRelatedLookPress, exploreGap, exploreTileWidth],
   );
 
   /* Span control — every tile here is span-1, at whatever column count the ladder

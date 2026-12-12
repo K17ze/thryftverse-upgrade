@@ -21,6 +21,10 @@ export interface LookMasonryTileProps {
   /** Visual variant: 'default' shows caption/creator overlay; 'explore' is
    *  Media-only with small media-type badges, no text. */
   variant?: 'default' | 'explore';
+  /** Rendered tile width in dp. When provided, the cover is delivered through
+   *  the same resolution ladder as the discovery feed (derivative/CDN resize)
+   *  instead of pulling a full-resolution original into a ~120-190pt slot. */
+  tileWidth?: number;
 }
 
 function LookMasonryTileImpl({
@@ -28,7 +32,8 @@ function LookMasonryTileImpl({
   onPress,
   aspectRatio = 4 / 5,
   testID,
-  variant = 'default' }: LookMasonryTileProps) {
+  variant = 'default',
+  tileWidth }: LookMasonryTileProps) {
   const { colors } = useAppTheme();
   const styles = useMemo(() => createStyles(colors, variant), [colors, variant]);
   useRenderTrace('LookMasonryTile', { lookId: look.id, aspectRatio, variant });
@@ -65,6 +70,14 @@ function LookMasonryTileImpl({
             style={StyleSheet.absoluteFill}
             contentFit="cover"
             priority="high"
+            // Server-truth placeholder + resolution ladder, the same contract
+            // the discovery feed ships: blurhash/LQIP on first paint (never a
+            // blank or grey slot), the authored crop anchor, and a delivery
+            // rendition sized to the tile instead of a full-res original.
+            blurhash={look.blurhash ?? undefined}
+            previewUri={look.lqip ?? undefined}
+            focalPoint={look.focalPoint ?? undefined}
+            downscaleWidth={tileWidth}
           />
 
           {/* Media-type badge — bare glyph top-right with drop-shadow for
@@ -119,6 +132,11 @@ function LookMasonryTileImpl({
           style={StyleSheet.absoluteFill}
           contentFit="cover"
           priority="normal"
+          // Server-truth placeholder + resolution ladder (see explore variant).
+          blurhash={look.blurhash ?? undefined}
+          previewUri={look.lqip ?? undefined}
+          focalPoint={look.focalPoint ?? undefined}
+          downscaleWidth={tileWidth}
         />
         <LinearGradient
           colors={['transparent', 'rgba(0,0,0,0.5)']}

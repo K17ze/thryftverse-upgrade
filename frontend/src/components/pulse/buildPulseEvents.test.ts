@@ -5,10 +5,8 @@ const copy: PulseCopy = {
   auctionSubtitle: (bid) => `bid:${bid}`,
   auctionMeta: (ends) => `ends:${ends}`,
   freshDropTitle: () => 'New listing',
-  freshDropSubtitle: () => 'Thryftverse',
   freshDropMeta: (l) => `price:${l.price}`,
   priceDropTitle: () => 'item',
-  priceDropSubtitle: () => 'Thryftverse',
   priceDropMeta: (_l, pct) => `-${pct}%` };
 
 const NOW = Date.parse('2026-10-25T12:00:00Z');
