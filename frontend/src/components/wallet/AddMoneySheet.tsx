@@ -46,7 +46,12 @@ import {
   createIzeMintQuote,
   createStripeIntentSheet,
   buyIze,
-  lookupBuyIzeByIdempotencyKey } from '../../services/walletApi';
+  lookupBuyIzeByIdempotencyKey,
+  type BuyIzePurchase } from '../../services/walletApi';
+import {
+  beginBuyIzeSubmission,
+  computeBuyIzeCommandFingerprint,
+  markBuyIzeSubmissionResolved } from '../../services/buyIzeSubmissionSession';
 import {
   configureStripeMobile,
   getStripeReturnUrl } from '../../platform/payments/stripeMobile';
@@ -171,11 +176,11 @@ export function AddMoneySheet({
   } | null>(null);
   const [quoteLoading, setQuoteLoading] = useState(false);
   const amountRef = useRef<TextInput>(null);
-  // Persisted across retries: the backend replays a stored response for a
-  // repeated (userId, 'buy_1ze', key) — a retry after a lost response must
-  // not debit fiat and mint 1ZE twice. Reset when the amount changes (the
-  // stored payload hash covers amount+currency) or on success.
-  const fiatBuyKeyRef = useRef<string | null>(null);
+  // The fiat-balance buy's idempotency identity lives in a persisted session
+  // (services/buyIzeSubmissionSession), not an in-memory ref: a lost response
+  // that outlives this sheet — remount, app kill, or an amount edit — must
+  // still reconcile under the same key, never mint a second purchase for money
+  // already moved.
 
   // Reset internal state whenever the sheet is reopened.
   React.useEffect(() => {
@@ -186,19 +191,18 @@ export function AddMoneySheet({
       setIsProcessing(false);
       setCardQuote(null);
       setQuoteLoading(false);
-      fiatBuyKeyRef.current = null;
+      // The fiat-balance buy key is deliberately NOT reset here: the persisted
+      // session must survive a sheet close/reopen so a purchase whose response
+      // was lost still reconciles under its original key.
     }
   }, [visible]);
 
   const fiatValue = Number(amountInput || '0');
-  // A changed amount/currency is a different purchase — the stored payload
-  // hash would mismatch, so the key resets with the inputs. The fiat-balance
-  // path is denominated in the wallet pocket's own currency
-  // (fiatPocketCurrencyCode), so a source or pocket-currency switch also
-  // redefines what the typed digits mean.
-  React.useEffect(() => {
-    fiatBuyKeyRef.current = null;
-  }, [amountInput, currencyCode, source, fiatPocketCurrencyCode]);
+  // A changed amount/currency is a different purchase command. It no longer
+  // resets an in-memory key here — the persisted session fingerprints the
+  // command, and handleFiatBalanceAdd reconciles a stale key by lookup (or
+  // rotates it) when the fingerprint differs, so the old attempt is never
+  // orphaned and never reused silently for the new one.
   // ── At-par model: 1 1ZE = $1.00 USD ──
   // Card path: the user enters an amount in their display currency; we
   // convert to USD (the settlement currency the backend quotes), then issue
@@ -441,6 +445,17 @@ export function AddMoneySheet({
   };
 
   // ── Fiat balance → 1ZE ──
+  // Commits a purchase receipt from a server-authoritative BuyIzePurchase —
+  // the amounts are whatever the committed row reports, never a client guess.
+  const commitPurchaseReceipt = (p: BuyIzePurchase) => {
+    setAmountInput('');
+    setReceipt({
+      title: `${formatIzeAmount(p.izeAmount)} added to your wallet`,
+      subtitle: `Paid ${formatFiatMoney(p.fiatAmount, p.fiatCurrency)} · Fee (${formatFeeRateFromBasisPoints(p.feeBps)}) ${formatFiatMoney(p.feeFiat, p.fiatCurrency)} · 1ZE received ${formatIzeAmount(p.izeAmount)}`,
+    });
+    onCompleted();
+  };
+
   const handleFiatBalanceAdd = async () => {
     if (!canSubmitFiatBalance) {
       show('Enter a valid amount within your fiat balance.', 'error');
@@ -452,44 +467,71 @@ export function AddMoneySheet({
     }
 
     setIsProcessing(true);
+    // The key actually sent, captured so the catch block can reconcile the
+    // exact attempt it made even if the session-store write raced the read.
+    let submittedKey: string | null = null;
     try {
-      if (!fiatBuyKeyRef.current) {
-        fiatBuyKeyRef.current =
-          typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function'
-            ? crypto.randomUUID()
-            : `buy_${userId}_${Date.now()}_${Math.random().toString(36).slice(2)}`;
-      }
-      const result = await buyIze({
+      const fingerprint = computeBuyIzeCommandFingerprint({
         userId,
         fiatAmount: fiatValue,
         // The pocket's own code — the exact currency the debit resolves.
         fiatCurrency: fiatPocketCurrencyCode,
-        idempotencyKey: fiatBuyKeyRef.current });
-      const p = result.purchase;
-      fiatBuyKeyRef.current = null;
-      setAmountInput('');
-      // The receipt is written in the currency the purchase response
-      // reports — the stored money's own unit, not a hardcoded guess.
-      setReceipt({
-        title: `${formatIzeAmount(p.izeAmount)} added to your wallet`,
-        subtitle: `Paid ${formatFiatMoney(p.fiatAmount, p.fiatCurrency)} · Fee (${formatFeeRateFromBasisPoints(p.feeBps)}) ${formatFiatMoney(p.feeFiat, p.fiatCurrency)} · 1ZE received ${formatIzeAmount(p.izeAmount)}` });
-      onCompleted();
+      });
+      const { record } = await beginBuyIzeSubmission(userId, fingerprint);
+
+      // A persisted key from a DIFFERENT command (the typed amount or funding
+      // currency changed since it was minted) must not buy under the old key.
+      // Reconcile that attempt first: if it actually committed, the buyer
+      // already has a top-up — show its receipt and stop; if it is provably
+      // uncommitted, rotate to a fresh key for the new command. This is the
+      // case the old in-memory ref got wrong: an amount edit after a lost
+      // response orphaned the first purchase and debited a second one.
+      let key = record.key;
+      if (record.commandFingerprint !== fingerprint) {
+        // The persisted key belongs to a DIFFERENT command (the typed amount
+        // or funding currency changed since it was minted). The buy lookup can
+        // prove that attempt committed (acknowledged) but can never prove its
+        // absence — "absence is never proof" is this route's own contract — so
+        // we must NOT rotate-and-buy here, which could debit a second time for
+        // money already moved. If it committed, the buyer already has a top-up:
+        // show that receipt and stop. If its state is still unknown, hold this
+        // purchase until it settles rather than move more money on an
+        // ambiguity. (A same-command retry above reuses the key, and the
+        // server's dedupe slot makes that safe.)
+        const stale = await lookupBuyIzeByIdempotencyKey(userId, record.key);
+        if (stale.status === 'acknowledged') {
+          await markBuyIzeSubmissionResolved(userId, record.key);
+          commitPurchaseReceipt(stale.value);
+          return;
+        }
+        show(
+          'We could not confirm your previous top-up yet. Wait for it to settle before starting a new one.',
+          'info',
+        );
+        return;
+      }
+
+      submittedKey = key;
+      const result = await buyIze({
+        userId,
+        fiatAmount: fiatValue,
+        fiatCurrency: fiatPocketCurrencyCode,
+        idempotencyKey: key,
+      });
+      await markBuyIzeSubmissionResolved(userId, key);
+      commitPurchaseReceipt(result.purchase);
     } catch (error) {
       const parsed = parseApiError(error, 'Unable to add 1ZE right now.');
       // A lost response is not a failed purchase. The buy writes its own
       // idempotency row, so resolve the ambiguity before telling the buyer
-      // anything: an acknowledged result is a completed top-up.
-      const key = fiatBuyKeyRef.current;
-      if (key && isMutationOutcomeUnknown(parsed)) {
-        const lookup = await lookupBuyIzeByIdempotencyKey(userId, key);
+      // anything: an acknowledged result is a completed top-up. Otherwise the
+      // record stays unresolved and a later session reconciles it by key —
+      // recover, never duplicate.
+      if (submittedKey && isMutationOutcomeUnknown(parsed)) {
+        const lookup = await lookupBuyIzeByIdempotencyKey(userId, submittedKey);
         if (lookup.status === 'acknowledged') {
-          const p = lookup.value;
-          fiatBuyKeyRef.current = null;
-          setAmountInput('');
-          setReceipt({
-            title: `${formatIzeAmount(p.izeAmount)} added to your wallet`,
-            subtitle: `Paid ${formatFiatMoney(p.fiatAmount, p.fiatCurrency)} · Fee (${formatFeeRateFromBasisPoints(p.feeBps)}) ${formatFiatMoney(p.feeFiat, p.fiatCurrency)} · 1ZE received ${formatIzeAmount(p.izeAmount)}` });
-          onCompleted();
+          await markBuyIzeSubmissionResolved(userId, submittedKey);
+          commitPurchaseReceipt(lookup.value);
           return;
         }
         show(
